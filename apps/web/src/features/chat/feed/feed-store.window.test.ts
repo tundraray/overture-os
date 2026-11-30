@@ -1,0 +1,145 @@
+// live-feed / web - FeedStore window tests (no React, no network: `createFeedStore` over a stub `api`, as feed-store.test.ts).
+// Design Doc: docs/features/live-feed/design-web.md (KD-2, KD-4, Flow 2, Flow 4). PRD: docs/features/live-feed/prd.md.
+// Generated: 2026-11-28 | Part: web | Test type: Unit (provenAt: unit for the store half of AC-07.1 / AC-07.3 and UXRD LF-02)
+//
+// The store rules live here once; the integration file proves only that the button reaches them.
+// Not tested: window size and `hasOlder` computation (server part), the scroll position of the viewer (needs a real browser, see
+// the generation report), id stability `seq-N` (existing to-feed rule), "a match the feed already holds reads nothing" (the
+// rule of search-target.tsx, shown by the second match of conversation-search-thread.int.test.tsx).
+
+import type { ConversationView, HistoryQuery } from '@overture-os/contracts';
+import { describe, expect, it, vi } from 'vitest';
+import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
+import { createAnnouncerStore } from '@/lib/live/announcer-store';
+import { conversationView, historyEntry, threadSummary } from '@/test/fixtures';
+import { createFeedStore, type FeedStore } from './feed-store';
+
+const THREAD = 't1';
+
+/** Model answers at the given numbers. */
+const answers = (...seqs: number[]) =>
+  seqs.map((seq) => historyEntry({ kind: 'model_answer', seq }));
+
+type Answer = () => ConversationView | Promise<ConversationView>;
+
+/** A store whose reads are answered in order by `script`; `queries` records what each read asked. */
+function storeOver(script: Answer[]): {
+  store: FeedStore;
+  queries: HistoryQuery[];
+} {
+  const queries: HistoryQuery[] = [];
+  const api = {
+    getConversation: vi.fn(async (_id: string, query: HistoryQuery) => {
+      const answer = script[queries.length];
+      queries.push(query);
+      if (answer === undefined) throw new Error('read outside the script');
+      return answer();
+    }),
+  } as unknown as ThreadsApiClient;
+  const store = createFeedStore({
+    source: { kind: 'thread', threadId: THREAD },
+    api,
+    announcer: createAnnouncerStore(),
+    logger: { info: vi.fn(), warn: vi.fn() },
+  });
+  return { store, queries };
+}
+
+const seqsOf = (store: FeedStore): number[] =>
+  (store.getState().view?.entries ?? []).map((entry) => entry.seq);
+
+describe('feed-store - windows (KD-2, KD-4)', () => {
+  // AC: AC-07.1 "Given a conversation of several thousand entries with nothing unread, when the employee opens it, then the last entries are visible."
+  // AC: AC-07.3 "…presses «Show earlier messages» and the earlier window loads, then this entry stays at the same place on screen." (store half: window goes before the entries)
+  // Catches: a first read that still starts from the first entry (the whole conversation is read page by page); a window put
+  //   after the entries or beforeSeq taken from the wrong end (duplicated or skipped entries); old conversation info that
+  //   overwrites the newer one from the last catch-up (stale state/title shown).
+  it('AC-07.1 AC-07.3: the first read takes the last window; loadEarlier puts the window before the entries and keeps the newer conversation info', async () => {
+    const { store, queries } = storeOver([
+      () =>
+        conversationView({
+          thread: threadSummary({ id: THREAD, title: 'New name' }),
+          entries: answers(50, 51, 52),
+          hasOlder: true,
+        }),
+      () =>
+        conversationView({
+          thread: threadSummary({ id: THREAD, title: 'Old name' }),
+          entries: answers(47, 48, 49),
+          hasOlder: false,
+        }),
+    ]);
+
+    await store.load();
+    expect(queries).toEqual([{}]);
+    expect(seqsOf(store)).toEqual([50, 51, 52]);
+    expect(store.getState().view?.hasOlder).toBe(true);
+
+    await store.loadEarlier();
+    expect(queries[1]).toEqual({ beforeSeq: 50 });
+    expect(seqsOf(store)).toEqual([47, 48, 49, 50, 51, 52]);
+    const { view } = store.getState();
+    expect(view?.hasOlder).toBe(false);
+    expect(view?.kind === 'thread' && view.thread.title).toBe('New name');
+
+    // The start of the history is reached: nothing more is asked.
+    await store.loadEarlier();
+    expect(queries).toHaveLength(2);
+  });
+
+  // AC: AC-07.3 failure path - design-web FR-07 "A load that failed shows MC-1 and «Retry»… «Retry» loads the same window."
+  // Catches: a failed load that wipes or reorders the read entries; a retry that asks for another window (a hole in the history).
+  it('FR-07: a failed window load keeps the entries and flags the error; the retry asks for the same window', async () => {
+    const { store, queries } = storeOver([
+      () => conversationView({ entries: answers(50, 51), hasOlder: true }),
+      () => Promise.reject(new Error('network down')),
+      () => conversationView({ entries: answers(48, 49), hasOlder: true }),
+    ]);
+    await store.load();
+
+    await store.loadEarlier();
+    expect(store.getState().earlierFailed).toBe(true);
+    expect(seqsOf(store)).toEqual([50, 51]);
+
+    await store.loadEarlier();
+    expect(queries.slice(1)).toEqual([{ beforeSeq: 50 }, { beforeSeq: 50 }]);
+    expect(store.getState().earlierFailed).toBe(false);
+    expect(seqsOf(store)).toEqual([48, 49, 50, 51]);
+  });
+
+  // AC: UXRD LF-02 / KD-4 "A match with an entry number the feed does not hold, the feed opens: the window before the entry by beforeSeq, the page after it by afterSeq…"
+  // Catches: two separate store updates (the mark is placed on a half-built feed); a hole kept between the match and the end of
+  //   the conversation; catch-up racing the reveal (reads interleave and entries duplicate).
+  it('KD-4: a match older than the feed opens with the window before it and one page after, then catch-up appends below', async () => {
+    const { store, queries } = storeOver([
+      () => conversationView({ entries: answers(90, 91), hasOlder: true }),
+      () => conversationView({ entries: answers(38, 39, 40), hasOlder: true }),
+      () => conversationView({ entries: answers(41, 42), nextAfterSeq: 42 }),
+      () => conversationView({ entries: answers(43) }),
+      () => conversationView({ entries: [] }),
+    ]);
+    await store.load();
+    const shown: number[][] = [];
+    store.subscribe(() => {
+      const seqs = seqsOf(store);
+      if (seqs.join() !== shown.at(-1)?.join()) shown.push(seqs);
+    });
+
+    // A live re-read asked while the jump is still reading: it waits its turn in the one queue.
+    const opened = store.openAt(40);
+    await Promise.all([opened, store.load()]);
+    await vi.waitFor(() => expect(seqsOf(store)).toContain(43));
+
+    expect(queries.slice(1, 4)).toEqual([
+      { beforeSeq: 41 },
+      { afterSeq: 40 },
+      { afterSeq: 42 },
+    ]);
+    // One change holds the match with both its sides; the rest of the history lands below it, nothing twice.
+    expect(shown).toEqual([
+      [38, 39, 40, 41, 42],
+      [38, 39, 40, 41, 42, 43],
+    ]);
+    expect(store.getState().view?.hasOlder).toBe(true);
+  });
+});

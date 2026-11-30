@@ -1,0 +1,259 @@
+{
+  "status": {
+    "working": "Working",
+    "awaiting_confirmation": "Waiting for you",
+    "interrupted": "Interrupted",
+    "completed": "Completed",
+    "failed": "Failed",
+    "stopped": "Stopped"
+  },
+  "composerPlaceholder": "{status, select, working {Message the agent — it gets it after the current step} awaiting_confirmation {Message the agent — it gets it after the current step} interrupted {Write what to do next} other {Write to continue with the same history}}",
+  "brief": {
+    "question": "Question",
+    "boundaries": "Scope",
+    "result": "Result"
+  },
+  "list": {
+    "loading": "Loading agents…",
+    "loadFailed": "Couldn't load agents",
+    "retry": "Retry",
+    "showMore": "Show more",
+    "empty": "No agents yet",
+    "emptyHint": "Ask in a chat to do a task in the background — the agent will appear here."
+  },
+  "tree": {
+    "columns": {
+      "agent": "Agent",
+      "record": "From library",
+      "status": "Status",
+      "model": "Model",
+      "started": "Started",
+      "chat": "Chat"
+    },
+    "toggle": "{open, select, yes {Hide nested: {description}} other {Show nested: {description}}}",
+    "model": "<hidden>model </hidden>{model}",
+    "started": "<hidden>started </hidden><time>{at}</time>",
+    "chat": "<hidden>chat </hidden>{title}"
+  },
+  "meta": {
+    "started": "started <time>{at}</time>",
+    "deepAgent": "Deep agent “{name}”",
+    "fromAgent": "started by agent “<link>{name}</link>”",
+    "fromChat": "from chat “<link>{title}</link>”"
+  },
+  "header": {
+    "stop": "Stop",
+    "stopFailed": "Couldn't stop the agent. Try again.",
+    "restart": "Start over",
+    "restartFailed": "Couldn't start the agent over.",
+    "restartUnavailable": "The {kind, select, agent {agent} other {deep agent}} isn't available — can't start over",
+    "restartVersion": "Will run on version {version}",
+    "menu": "Agent actions",
+    "open": "Open"
+  },
+  "report": {
+    "title": "<prefix>Report · </prefix><link>{description}</link>",
+    "label": "Report: {description}",
+    "stopped": "{withParent, select, yes {stopped with its parent} other {stopped by you}}",
+    "empty": "No report.",
+    "inBranch": "The document stayed in the source conversation"
+  },
+  "interrupt": "Interrupt",
+  "values": {
+    "yes": "yes",
+    "no": "no"
+  },
+  "valueRows": {
+    "showJson": "Show as JSON",
+    "hideJson": "Hide JSON"
+  },
+  "runCode": {
+    "class": {
+      "read": "read-only",
+      "write": "writing: can change data in external systems"
+    },
+    "script": "Script",
+    "showScript": "Show script",
+    "hideScript": "Hide script",
+    "canCall": {
+      "title": "Can call",
+      "changes": "changes",
+      "reads": "reads",
+      "note": "Listed by the platform from the script: the run won't call any other tools",
+      "none": "No tools: the run won't reach any external systems"
+    }
+  },
+  "decision": {
+    "byChat": "Chat wants to run:",
+    "byAgent": "Agent “<link>{description}</link>” wants to run:",
+    "groupAction": "Decision needed: {tool}",
+    "groupBrief": "Brief: {question}",
+    "approve": "Approve",
+    "reject": "Reject",
+    "allowInConversation": "Allow in this conversation",
+    "approved": "Approved · {time}",
+    "allowedInConversation": "Allowed in this conversation: “{tool}” without approval · {time}",
+    "rejected": "Rejected · {time}",
+    "briefApproved": "Brief approved · {time}",
+    "briefRejected": "Brief rejected · {time}",
+    "cancelled": "Not needed: the agent was stopped",
+    "sendFailed": "Couldn't send the decision. Try again.",
+    "launch": "Run",
+    "edit": "Edit",
+    "launchEdited": "Run with edits",
+    "cancelEdit": "Cancel",
+    "emptyQuestion": "The question can't be empty",
+    "selfLearning": "The deep agent learns: it remembers what this run finds, and other employees' runs get it."
+  },
+  "recordCard": {
+    "create": "{kind, select, agent {Create agent} skill {Create skill} other {Create deep agent}}",
+    "edit": "Change “{name}”",
+    "delete": "Delete “{name}”",
+    "deleteNote": "The {kind, select, agent {agent} skill {skill} other {deep agent}} will be removed from the library. This can't be undone.",
+    "changed": "changed",
+    "new": "new",
+    "removed": "Removed: {what}",
+    "createButton": "Create",
+    "saveButton": "Save changes",
+    "deleteButton": "Delete",
+    "created": "Created · {time}",
+    "changedOutcome": "Changed · {time}",
+    "deleted": "Deleted · {time}",
+    "notSaved": "Not saved: {reason}",
+    "showDiagram": "Show diagram"
+  },
+  "question": {
+    "source": "{who, select, chat {Chat asks:} other {Agent “<link>{description}</link>” asks:}}",
+    "sourcePast": "{who, select, chat {Chat asked:} other {Agent “<link>{description}</link>” asked:}}",
+    "group": "{who, select, chat {Question from the chat} other {Question from agent “{description}”}}",
+    "multiSelect": "several allowed",
+    "other": "Other",
+    "otherPlaceholder": "Your answer…",
+    "otherLabel": "Your answer to question {number}",
+    "unansweredOne": "No answer: question {a} — the agent decides itself",
+    "unansweredTwo": "No answer: questions {a} and {b} — the agent decides itself",
+    "unansweredThree": "No answer: questions {a}, {b} and {c} — the agent decides itself",
+    "answer": "Answer",
+    "skip": "Skip",
+    "answerUnavailable": "Choose an answer to at least one question or press “Skip”",
+    "sendFailed": "Couldn't send the answer. Try again.",
+    "answered": "Answered · {time}",
+    "skipped": "Skipped · {time}",
+    "cancelled": "Not needed",
+    "ownAnswer": "Your answer: {text}",
+    "noAnswer": "No answer"
+  },
+  "recordTool": {
+    "list_records": "Library list",
+    "read_record": "Read “{name}”",
+    "create_record": "Create “{name}”",
+    "edit_record": "Edit “{name}”",
+    "delete_record": "Delete “{name}”"
+  },
+  "run": {
+    "label": "{name}: {status}",
+    "stepLabel": "{hasSubagent, select, yes {{subagent}, } other {}}{description}, {status}",
+    "open": "Open",
+    "openLabel": "Open agent “{description}”",
+    "openRun": "Open run",
+    "rerun": "Run again",
+    "changedAfterRun": "The {kind, select, agent {agent} other {deep agent}} changed after the run: now version {version}",
+    "limitReached": "call limit reached",
+    "notCalled": "not called"
+  },
+  "event": {
+    "interrupted": "Interrupted by you",
+    "stopped": "Stopped by you",
+    "stopped_with_parent": "Stopped with its parent",
+    "continued": "Continued with history",
+    "compacted": "History compacted for the model",
+    "reportMissing": "Answer not accepted: waiting for the report from “{name}”"
+  },
+  "queue": {
+    "region": "Waiting for delivery",
+    "heading": "Waiting for delivery · {count}",
+    "more": "and {count} more",
+    "blocked": "Waiting for your decision on the request above — the messages will go after it.",
+    "toDecision": "Go to request",
+    "source": {
+      "user": "You",
+      "report": "Report",
+      "parent": "Agent"
+    }
+  },
+  "taskStatus": {
+    "pending": "Pending",
+    "in_progress": "In progress",
+    "completed": "Completed",
+    "unfinished": "Not finished",
+    "skipped": "Not needed"
+  },
+  "trainingStatus": {
+    "running": "Running",
+    "done": "Done",
+    "stopped": "Stopped manually",
+    "capped": "Stopped at the cap",
+    "failed": "Failed: {reason}",
+    "failedNoReason": "Failed"
+  },
+  "delegationStatus": {
+    "running": "Running",
+    "completed": "Done",
+    "failed": "Failed",
+    "cancelled": "Cancelled"
+  },
+  "delegations": {
+    "title": "Delegations · {count}",
+    "listLabel": "Delegations",
+    "summary": {
+      "running": "running {count}",
+      "completed": "done {count}",
+      "failed": "failed {count}",
+      "cancelled": "cancelled {count}"
+    },
+    "rowLabel": "{subagent}: {item}, {status}"
+  },
+  "tasks": {
+    "tabs": {
+      "activity": "Activity",
+      "tasks": "Plan · {count}"
+    },
+    "listLabel": "Plan",
+    "rowButton": "Step {number}: {subject}, {status}",
+    "emptyTitle": "No plan yet",
+    "emptyHint": "The plan's steps and the agent's delegations appear here.",
+    "loading": "Loading the plan…",
+    "loadError": "Couldn't load the plan",
+    "retry": "Try again"
+  },
+  "documents": {
+    "tab": "Documents · {count}",
+    "listLabel": "Documents",
+    "writing": "Writing",
+    "showAll": "Show in full",
+    "collapse": "Collapse",
+    "openInPanel": "Open in panel",
+    "back": "Back to documents",
+    "loadError": "Couldn't load the document",
+    "retry": "Try again"
+  },
+  "fork": {
+    "from": "Forked from “<link>{title}</link>”",
+    "fromDeleted": "Forked from a deleted conversation"
+  },
+  "instructions": {
+    "title": "How to work with me",
+    "description": "Your agents read this text at every step — in chat, in schedules and in training. Only you can see it.",
+    "empty": "Empty: agents won’t get a personal instruction",
+    "placeholder": "For example: I’m an SRE on the payments team. Answer briefly, give commands for bash.",
+    "save": "Save",
+    "edit": "Edit",
+    "reject": "Decline",
+    "saveEdited": "Save with edits",
+    "cancel": "Cancel",
+    "saved": "Saved · {time}",
+    "rejected": "Declined · {time}",
+    "notSaved": "Not saved: {reason}",
+    "cancelled": "Not needed"
+  }
+}

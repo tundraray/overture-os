@@ -1,0 +1,286 @@
+import { ALL_SERVERS, McpServerModeSchema } from '@overture-os/contracts';
+import {
+  McpAccountsRepository,
+  McpServersRepository,
+  type McpServerRow,
+} from '@overture-os/db';
+import { Inject, Injectable } from '@nestjs/common';
+import type { z } from 'zod';
+
+import type { AccessGate } from '../access-gate';
+import { ACCESS_GATE } from '../agents.tokens';
+import { type McpTool, storedMcpTools } from '../mcp/mcp-tool';
+import { mcpToolDescription } from '../mcp/tool-shape';
+import type { JsonSchemaObject } from '../model/mastra-turn';
+import type { AgentTool, ToolDeclaration, ToolDisplay } from './tool';
+
+/** What every tool of an agent's list has: an `AgentToolDefinition` of the model call. */
+interface OfferedTool {
+  /** The name the model sees. */
+  readonly name: string;
+  readonly description: string;
+}
+
+/** A tool of an MCP server in an agent's list. */
+export type McpSessionTool = OfferedTool & {
+  readonly kind: 'external';
+  readonly inputSchema: JsonSchemaObject;
+  readonly mcp: McpTool;
+};
+
+/**
+ * The group a tool of an agent's list comes from (tool-declaration.md): `runtime` — bound to the agent's launch
+ * context (`RuntimeTools`); `own` — it comes with the agent's class (`OwnTools`); `external` — the registry gives it
+ * by the owner's rights (`toolsFor`): an MCP tool or a tool `apps/api` registers.
+ */
+export type ToolGroup = 'runtime' | 'own' | 'external';
+
+/** A tool of an agent's list for a turn, and what runs it; an MCP tool is always `external`. */
+export type SessionTool =
+  | (OfferedTool & {
+      readonly kind: ToolGroup;
+      readonly inputSchema: z.ZodType<unknown>;
+      readonly tool: AgentTool;
+    })
+  | McpSessionTool;
+
+export function isMcp(tool: SessionTool): tool is McpSessionTool {
+  return 'mcp' in tool;
+}
+
+/** The tool and the server of a call as the history and the confirmation request hold them. */
+export interface ToolTarget {
+  readonly tool: string;
+  readonly server: string | null;
+}
+
+export function callTarget(tool: SessionTool): ToolTarget {
+  return isMcp(tool)
+    ? { tool: tool.mcp.tool, server: tool.mcp.server }
+    : { tool: tool.name, server: null };
+}
+
+/** The target of a requested name in a tool set; an unknown name stays as written, with no server. */
+export function callTargetOf(
+  tools: readonly SessionTool[],
+  name: string,
+): ToolTarget {
+  const tool = tools.find((candidate) => candidate.name === name);
+  return tool === undefined ? { tool: name, server: null } : callTarget(tool);
+}
+
+/**
+ * The arguments of a call as the log may hold them, which reaches Sentry: all of an MCP call and of a tool without
+ * `loggedArgs`, else what its `loggedArgs` keeps; a non-object is not logged then.
+ */
+export function loggedArgs(tool: SessionTool, args: unknown): unknown {
+  if (isMcp(tool) || tool.tool.loggedArgs === undefined) return args;
+  return typeof args === 'object' && args !== null
+    ? tool.tool.loggedArgs(args)
+    : null;
+}
+
+/**
+ * {@link loggedArgs} of a requested name in the agent's list; for a name the list does not hold only the argument
+ * keys, since nothing says what its arguments may hold.
+ */
+export function loggedArgsOf(
+  tools: readonly SessionTool[],
+  call: { readonly name: string; readonly args: unknown },
+): unknown {
+  const tool = tools.find((candidate) => candidate.name === call.name);
+  if (tool !== undefined) return loggedArgs(tool, call.args);
+  return typeof call.args === 'object' && call.args !== null
+    ? { keys: Object.keys(call.args) }
+    : null;
+}
+
+/** The tool as the declaring agent sees it, in its group: by its `describe`, or its own description and schema. */
+export function sessionToolOf(
+  tool: AgentTool,
+  kind: ToolGroup,
+  declaration: ToolDeclaration,
+): SessionTool {
+  const { description, argsSchema } = tool.describe?.(declaration) ?? tool;
+  return {
+    kind,
+    name: tool.name,
+    description,
+    inputSchema: argsSchema ?? tool.argsSchema,
+    tool,
+  };
+}
+
+/**
+ * The tools of a group the declaration selects: those it names, in its order, then for a root the `rootOnly`
+ * ones it does not name. A name the group does not hold is another group's.
+ */
+export function declaredTools(
+  tools: readonly AgentTool[],
+  declaration: ToolDeclaration,
+  kind: ToolGroup,
+): SessionTool[] {
+  const named = declaration.tools.flatMap((name) =>
+    tools.filter((tool) => tool.name === name),
+  );
+  const rootOnly = declaration.root
+    ? tools.filter(
+        (tool) =>
+          tool.rootOnly === true && !declaration.tools.includes(tool.name),
+      )
+    : [];
+  return [...named, ...rootOnly].map((tool) =>
+    sessionToolOf(tool, kind, declaration),
+  );
+}
+
+/**
+ * The registry of the external tools (tool-declaration.md): the MCP tools of the registry's servers and the tools
+ * `apps/api` registers. It knows no tool by name: the tools are registered into it from outside.
+ */
+@Injectable()
+export class ToolRegistry {
+  private readonly tools = new Map<string, AgentTool>();
+  private sealed = false;
+
+  constructor(
+    /** The MCP registry and the accounts are read from it for every tool set (KD-2). */
+    @Inject(McpServersRepository)
+    private readonly mcpServerRows: McpServersRepository,
+    @Inject(McpAccountsRepository)
+    private readonly mcpAccountRows: McpAccountsRepository,
+    /** Which server–tool pairs the owner may use: asked once per tool set. */
+    @Inject(ACCESS_GATE) private readonly access: Pick<AccessGate, 'tools'>,
+  ) {}
+
+  /** Adds a tool of an upper part before `seal()`; a repeated name or a registration after `seal()` throws. */
+  register(tool: AgentTool): void {
+    if (this.sealed) {
+      throw new Error(
+        `Tool ${tool.name} is registered after start(): register tools before it`,
+      );
+    }
+    if (this.tools.has(tool.name)) {
+      throw new Error(`Tool ${tool.name} is registered twice`);
+    }
+    this.tools.set(tool.name, tool);
+  }
+
+  /** Closes registration; called when the agents start. */
+  seal(): void {
+    this.sealed = true;
+  }
+
+  /** Names of the registered tools. */
+  toolNames(): string[] {
+    return [...this.tools.keys()];
+  }
+
+  /** A registered tool by its name. */
+  toolOf(name: string): AgentTool | undefined {
+    return this.tools.get(name);
+  }
+
+  /**
+   * How the given calls read for the employee, in their order: the server's titles of an MCP tool;
+   * empty for any other tool and for an MCP tool that is not listed now. The servers are read in one query.
+   */
+  async displays(calls: readonly ToolTarget[]): Promise<ToolDisplay[]> {
+    const names = new Set(
+      calls.flatMap(({ server }) => (server === null ? [] : [server])),
+    );
+    const rows = await this.mcpServerRows.findMany([...names]);
+    const listed = new Map(rows.map((row) => [row.name, storedMcpTools(row)]));
+    return calls.map(
+      ({ tool, server }): ToolDisplay =>
+        (server === null
+          ? undefined
+          : listed.get(server)?.find((mcp) => mcp.tool === tool)?.display) ??
+        {},
+    );
+  }
+
+  /**
+   * The one entry of the registry: the external tools of an agent's turn, for the owner of its task and what its
+   * agent declares (tool-declaration.md; design-mcp-connect.md DC-1; design-runtime.md KD-4, KD-6).
+   *
+   * - The registered tools the declaration selects (`declaredTools`): those it names, the `rootOnly` ones for a
+   *   root. A tool with `describe` reads as it says for this declaration.
+   * - The MCP tools of the declared servers (`*` — all) that are enabled in the registry, not switched off by the
+   *   admin (access-levels KD-2), whose server–tool pair the gate allows the owner (one `AccessGate.tools` per
+   *   set; a disabled owner gets no MCP tool, and his model call fails the step) and, for an `oauth` server, that
+   *   the owner has an account on.
+   */
+  async toolsFor(
+    ownerId: string,
+    declaration: ToolDeclaration,
+  ): Promise<SessionTool[]> {
+    const rows = await this.withAccounts(
+      await this.enabledServers(declaration.servers),
+      ownerId,
+    );
+    return [
+      ...declaredTools([...this.tools.values()], declaration, 'external'),
+      ...(await this.allowedTools(rows, ownerId)),
+    ];
+  }
+
+  /**
+   * The MCP tools of the enabled servers among the declared ones, before the owner's access filter and
+   * without accounts: the set a `run_code` run checks its calls against, so a server the owner may not use
+   * is `no_access`, not `tool_not_in_definition` (code-execution DC-6; ADR-0011).
+   */
+  async declaredMcpTools(
+    servers: readonly string[],
+  ): Promise<McpSessionTool[]> {
+    return mcpToolsOf(await this.enabledServers(servers));
+  }
+
+  /** Enabled registry servers among the declared ones; a name the registry does not hold gives nothing (DC-11). */
+  private enabledServers(servers: readonly string[]): Promise<McpServerRow[]> {
+    return this.mcpServerRows.enabledWithTools(
+      servers.includes(ALL_SERVERS) ? ALL_SERVERS : servers,
+    );
+  }
+
+  /** The MCP tools of the given servers the admin left on and the gate allows the owner; none for a disabled owner. */
+  private async allowedTools(
+    rows: readonly McpServerRow[],
+    ownerId: string,
+  ): Promise<McpSessionTool[]> {
+    if (rows.length === 0) return [];
+    const answer = await this.access.tools(ownerId);
+    if (answer.kind === 'owner_disabled') return [];
+    return mcpToolsOf(rows).filter(
+      (tool) => tool.mcp.enabled && answer.allows(tool.mcp),
+    );
+  }
+
+  /** Keeps a shared server, and an `oauth` server only when the owner has an account on it. */
+  private async withAccounts(
+    rows: McpServerRow[],
+    ownerId: string,
+  ): Promise<McpServerRow[]> {
+    const isOAuth = (row: McpServerRow) =>
+      row.mode === McpServerModeSchema.enum.oauth;
+    if (!rows.some(isOAuth)) return rows;
+    const connected = new Set(
+      (await this.mcpAccountRows.listOwned(ownerId)).map(
+        (account) => account.server,
+      ),
+    );
+    return rows.filter((row) => !isOAuth(row) || connected.has(row.name));
+  }
+}
+
+function mcpToolsOf(rows: readonly McpServerRow[]): McpSessionTool[] {
+  return rows.flatMap((row) =>
+    (storedMcpTools(row) ?? []).map((mcp): McpSessionTool => ({
+      kind: 'external',
+      name: mcp.name,
+      description: mcpToolDescription(mcp),
+      inputSchema: mcp.inputSchema,
+      mcp,
+    })),
+  );
+}

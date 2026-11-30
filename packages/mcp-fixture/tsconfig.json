@@ -1,0 +1,7 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // No tests here, so no Vitest globals.
+    "types": ["node"]
+  }
+}

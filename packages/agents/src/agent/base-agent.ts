@@ -1,0 +1,524 @@
+import {
+  AgentMessageKindSchema,
+  ASK_USER_TOOL,
+  READ_SKILL_TOOL,
+  type RecordHeader,
+  ToolCallStateSchema,
+} from '@overture-os/contracts';
+import {
+  ConversationsRepository,
+  ConversationTasksRepository,
+  IdentityUsersRepository,
+  MemoriesRepository,
+  MessagesRepository,
+  RuntimeTasksRepository,
+  SchedulesRepository,
+  SettingsRepository,
+  ToolResultsRepository,
+} from '@overture-os/db';
+import {
+  Inbox,
+  type StepContext,
+  type StepMessage,
+  type StepResult,
+  TaskControl,
+} from '@overture-os/runtime';
+import { Inject } from '@nestjs/common';
+
+import type { AccessAudit } from '../access-gate';
+import { ACCESS_AUDIT, AGENTS_CONFIG, RECORD_LIBRARY } from '../agents.tokens';
+import type { AgentsConfig } from '../config';
+import { ModelClient } from '../model/model-client';
+import { CallRecords } from '../session/call-records';
+import { History } from '../session/history';
+import type { RecordLibrary } from '../start/record-library';
+import { CHAT_LISTING_BUDGET, chatListing } from '../start/chat-listing';
+import { type CallState, isDelegated } from '../session/call-state';
+import {
+  type RunDefinition,
+  runDefinition,
+  type RunStart,
+} from '../start/run-definition';
+import {
+  type AgentTaskInput,
+  agentTaskInputOf,
+  type Session,
+  Sessions,
+} from '../session/sessions';
+import { RuntimeTools } from '../tools/agents/runtime-tools';
+import { TASK_LIST_TOOLS } from '../tools/task-list/task-list-tools';
+import type { ToolCaller, ToolDeclaration } from '../tools/tool';
+import { type SessionTool, ToolRegistry } from '../tools/tool-registry';
+import { ToolRunner } from '../tools/tool-runner';
+import { inTrainingTree } from '../training/training-tree';
+import {
+  type AgentState,
+  loadState,
+  type SessionHistory,
+  agentOwner,
+} from './agent-state';
+import { compactionDue, runCompactionStep } from './step/compaction-step';
+import {
+  continuationOf,
+  closesOpen,
+  interruptWait,
+  preludeOf,
+  type StepPlan,
+  withPrelude,
+} from './step/prelude';
+import { hasOtherMessages } from './step/deliver';
+import type {
+  CallClosing,
+  Delegation,
+  DelegationInput,
+  FinalAnswer,
+} from './step/delegation';
+import {
+  childrenInFlight,
+  runModelStep,
+  type TurnAnswer,
+  type TurnEnd,
+} from './step/model-step';
+import type { StepPrelude } from './step/step-common';
+import { runToolStep } from './step/tool-step';
+import { assembleTurnTools, type TurnTools } from './step/turn-tools';
+import { endOfTurn } from './rules/turn-rules';
+import { OwnTools } from './own-tools';
+
+const { interrupt } = AgentMessageKindSchema.enum;
+const { done } = ToolCallStateSchema.enum;
+
+/**
+ * The declaration of a turn with its skill catalogue (plugins design-skills.md, KD-2, KD-3): `read_skill` stays
+ * only while the owner's list holds a skill, whatever its flag, and the catalogue lines go to its description.
+ */
+export function withSkillCatalogue(
+  declaration: ToolDeclaration,
+  listed: readonly RecordHeader[],
+  skills: readonly string[],
+): ToolDeclaration {
+  const anySkill = listed.some((header) => header.kind === 'skill');
+  return {
+    ...declaration,
+    skills,
+    tools: anySkill
+      ? declaration.tools
+      : declaration.tools.filter((name) => name !== READ_SKILL_TOOL),
+  };
+}
+
+/** The task an agent is of: the fields of the step's context that never change. */
+export type AgentTask = Pick<
+  StepContext,
+  'taskId' | 'rootId' | 'parentId' | 'ownerId' | 'depth' | 'type' | 'input'
+>;
+
+/** What the agent's start finds from its session: the run and what follows from it. */
+interface Launch {
+  readonly run: RunStart;
+  readonly definition: RunDefinition;
+  readonly caller: ToolCaller;
+  readonly declaration: ToolDeclaration;
+}
+
+/**
+ * The agent of one task for one step (design-agents.md: C3 `AgentStepHandler`, KD-3, Flow 6; agent-launch.md).
+ * `AgentFactory` builds it anew for every step of the task, of the class it picks by the task's type, with
+ * `ModuleRef.create`: what an agent works with is its own properties, each with its `@Inject` token — the shared
+ * ones here, a kind's extras on its subclass; there is no constructor. The agent then enters its session by the
+ * task's id (`start`) — a new task and one after a restart alike: whoever launched it has written its task and its
+ * session — and the factory calls `step`; everything a step does is a method here, with its stage in the file of
+ * the same name (`tool-step.ts`, `compaction-step.ts`, `model-step.ts`).
+ *
+ * The object holds what `start` read — the task, its parsed input, the version its session names, the definition,
+ * the caller and the declaration — and the state of its session (`AgentState`): the row, the history the model sees
+ * and its calls. The database is the only source of truth: a step only reads the state, and its writes go to the
+ * commit. Nothing outlives the step: the step's tools (`assembleTurnTools`), the owner's list of records and the
+ * descriptions read from it (`stepToolsOf`), the memory block, the task list and the children in flight are read on
+ * every step.
+ *
+ * The class is abstract and holds what every agent does. Its four subclasses, one task type each: `Agent`
+ * (`agent.ts`) — an agent's record and a deep agent's subagent; `ChatAgent` (`chat-agent.ts`) — a conversation's
+ * root; `DeepAgent` (`deep/deep-agent.ts`); `Trainer` (`training/trainer.ts`) — a training's root. The methods
+ * below the stages are the points they override; their bodies here are the ordinary agent's: it declares the tools of its version, delegates nothing, ends its turn
+ * with its own answer. What a version hands the model — prompt, tools, flags —
+ * is data: `runDefinition`. An agent never picks its tools: it declares them (`declaration`), across the three groups
+ * (tool-declaration.md): the runtime tools, its own tools and the external tools of the registry.
+ */
+export abstract class BaseAgent {
+  /** The session of the agent, made from its task input and read back; `sessionRows` — its other reads and writes. */
+  @Inject(Sessions) readonly sessions!: Sessions;
+  @Inject(ConversationsRepository)
+  readonly sessionRows!: ConversationsRepository;
+  /** The session's history as entries; `messageRows` — the reads that give no entry. */
+  @Inject(History) readonly history!: History;
+  @Inject(MessagesRepository) readonly messageRows!: MessagesRepository;
+  /** The closings of the step's calls. */
+  @Inject(CallRecords) readonly callRecords!: CallRecords;
+  /** The full result of a direct MCP call, written with its closing. */
+  @Inject(ToolResultsRepository)
+  readonly toolResultRows!: ToolResultsRepository;
+  /** The session's task list, read for the task block of every model call. */
+  @Inject(ConversationTasksRepository)
+  readonly sessionTaskRows!: ConversationTasksRepository;
+  /** The memory block of every step: the records visible to the run and the size setting (design-memory.md KD-3). */
+  @Inject(MemoriesRepository) readonly memoryRows!: MemoriesRepository;
+  @Inject(SettingsRepository) readonly settingsRows!: SettingsRepository;
+  /** The task owner's personal instruction, read for the instruction block of every model call (agent-guidance KD-4). */
+  @Inject(IdentityUsersRepository)
+  readonly userRows!: Pick<IdentityUsersRepository, 'instructions'>;
+  /** The permission of the schedule whose mark the conversation's last message carries (improvements KD-2). */
+  @Inject(SchedulesRepository) readonly scheduleRows!: SchedulesRepository;
+  /**
+   * The three groups of an agent's tools, assembled on every step (tool-declaration.md): the runtime tools, the
+   * agent's own tools and the external tools the registry gives for the task's owner.
+   */
+  @Inject(RuntimeTools)
+  readonly runtimeTools!: Pick<RuntimeTools, 'tools' | 'maxDepth'>;
+  @Inject(OwnTools)
+  readonly ownTools!: Pick<OwnTools, 'named' | 'reading' | 'codeRun'>;
+  @Inject(ToolRegistry) readonly registry!: Pick<ToolRegistry, 'toolsFor'>;
+  @Inject(ToolRunner) readonly runner!: ToolRunner;
+  /**
+   * Gets the `access_denied` record of a refused model call, and the `tool_call_refused` record of each MCP call
+   * the tool step refuses for its arguments or as a repeat (KD-6).
+   */
+  @Inject(ACCESS_AUDIT) readonly audit!: AccessAudit;
+  /**
+   * The catalogue as the owner sees it now: the lines of an agent's `start_agent` and the chat listing are
+   * read from it on every step (KD-4; data-model design-agents.md, KD-6), and so is the skill catalogue of a
+   * version's `read_skill` (agent-guidance KD-6). An agent's start reads its version from it.
+   */
+  @Inject(RECORD_LIBRARY) readonly library!: RecordLibrary;
+  @Inject(ModelClient) readonly modelClient!: Pick<ModelClient, 'call'>;
+  /** Children of the agent: the end of a turn waits for the unfinished ones (DC-3); the root's type marks a training tree. */
+  @Inject(TaskControl) readonly tasks!: Pick<TaskControl, 'get' | 'listTree'>;
+  /** `child_finished` notices still pending in the agent's queue (plan Notes 6). */
+  @Inject(Inbox) readonly inbox!: Pick<Inbox, 'listPending'>;
+  /** The sender of the attention events a step commits (live-feed design-server.md KD-4). */
+  @Inject(RuntimeTasksRepository)
+  readonly signals!: Pick<RuntimeTasksRepository, 'notify'>;
+  @Inject(AGENTS_CONFIG)
+  protected readonly config!: Pick<
+    AgentsConfig,
+    'compactAtTokens' | 'maxDepth'
+  >;
+
+  /** The task `start` was given; `undefined` until then. */
+  private startedTask: AgentTask | undefined = undefined;
+  /** The task's input, parsed in `start`. */
+  private startedInput: AgentTaskInput | undefined = undefined;
+  /** What `start` found; assigned only there. */
+  private launch: Launch | undefined = undefined;
+  /** The session as `start` read it; `undefined` until then. */
+  private state: AgentState | undefined = undefined;
+
+  /** `AGENT_COMPACT_AT_TOKENS`. */
+  get compactAtTokens(): number {
+    return this.config.compactAtTokens;
+  }
+
+  /** The task the agent is of: the launch context the runtime gave the step. */
+  get task(): AgentTask {
+    if (this.startedTask === undefined)
+      throw new Error('The agent is used before its start');
+    return this.startedTask;
+  }
+
+  /** The task's input, parsed: the fields a subagent's answer must have. */
+  get input(): AgentTaskInput {
+    if (this.startedInput === undefined)
+      throw new Error('The agent is used before its start');
+    return this.startedInput;
+  }
+
+  /** The run's start: the version, name, team member and model its conversation keeps (KD-8). */
+  get run(): RunStart {
+    return this.launched().run;
+  }
+
+  /** What the version hands the model. */
+  get definition(): RunDefinition {
+    return this.launched().definition;
+  }
+
+  /** The agent as its tools see it. */
+  get caller(): ToolCaller {
+    return this.launched().caller;
+  }
+
+  /**
+   * What the agent declares of its tools, as plain data of its definition: its servers, the tools it names — its
+   * version's, its kind's (`kindTools`) and the task-list tools when it keeps a task list, a root always does —
+   * and whom it may call when the version fixes it (a deep agent's team). Whom a root or an agent may start is
+   * read on every step (`offeredDeclaration`). The turn's tools are selected by it.
+   */
+  get declaration(): ToolDeclaration {
+    return this.launched().declaration;
+  }
+
+  /**
+   * Takes the task and enters the agent's session by its id, rebuilding the context from it — the one way an
+   * object gets ready, for a new task and after a restart alike: the session row and its entries from the last
+   * compaction on (`loadState`), the version the row names and whether the task is in a training tree
+   * (`inTrainingTree`). An agent task without a session is a defect: the start throws, and the step
+   * fails with `handler_error`.
+   */
+  async start(task: AgentTask): Promise<void> {
+    this.startedTask = task;
+    this.startedInput = agentTaskInputOf(task.input);
+    const state = await loadState(this, task.taskId);
+    const { session } = state;
+    const run: RunStart = {
+      version: await this.library.version(session.versionId),
+      name: session.name,
+      subagent: session.origin.subagent,
+      model: session.model,
+    };
+    this.launch = this.launchOf(run, await inTrainingTree(this.tasks, task));
+    this.state = state;
+  }
+
+  private launched(): Launch {
+    if (this.launch === undefined)
+      throw new Error(`Agent ${this.task.taskId} is used before its start`);
+    return this.launch;
+  }
+
+  private launchOf(run: RunStart, training: boolean): Launch {
+    const { task } = this;
+    const definition = runDefinition(run);
+    return {
+      run,
+      definition,
+      caller: {
+        agentId: task.taskId,
+        ownerId: agentOwner(task),
+        rootId: task.rootId,
+        parentId: task.parentId,
+        root: this.root,
+        depth: task.depth,
+        run,
+        servers: definition.servers,
+        training,
+        fixedTasks: this.fixedTasks,
+        scheduleId: null,
+        listed: [],
+      },
+      declaration: {
+        servers: definition.servers,
+        tools: [...definition.tools, ...this.kindTools, ...this.taskListTools],
+        root: this.root,
+        startable: this.root ? null : definition.startable,
+        deepAgents: null,
+        skills: [],
+        listDelegation: definition.listDelegation,
+        scripts: definition.scripts,
+      },
+    };
+  }
+
+  /** The agent is a conversation's root. Overridden by `ChatAgent`. */
+  protected get root(): boolean {
+    return false;
+  }
+
+  /** The task-list tools: every agent declares all four (design-task-list.md KD-2). Overridden by `Trainer`. */
+  protected get taskListTools(): readonly string[] {
+    return TASK_LIST_TOOLS;
+  }
+
+  /**
+   * Tools the agent's kind declares beyond its version's: `ask_user` (agent-guidance KD-1) and `read_skill`, which a
+   * turn keeps only while its list holds a skill (plugins design-skills.md, KD-3). Overridden by `ChatAgent` and
+   * `Trainer`, which has neither.
+   */
+  protected get kindTools(): readonly string[] {
+    return [ASK_USER_TOOL, READ_SKILL_TOOL];
+  }
+
+  /** `ToolCaller.fixedTasks`: `null`, an ordinary list. Overridden by `Trainer`. */
+  protected get fixedTasks(): readonly number[] | null {
+    return null;
+  }
+
+  /**
+   * One step of the agent.
+   *
+   * 1. The state is the one `start` read before the step, since every agent task has its session from its
+   *    creation on (KD-8).
+   * 2. A finished agent continues (`continuationOf`): its stop entries and `continued` go first. An `interrupt`
+   *    closes the open calls and writes `interrupted`; with no other message the agent is marked and waits,
+   *    with one the step goes on to its work.
+   * 3. The tools of the step, assembled anew (`assembleTurnTools`).
+   * 4. The work: open calls → the tool step; input of the previous call at the threshold → compaction;
+   *    else the model step (its turn limit check is d3).
+   */
+  async step(ctx: StepContext): Promise<StepResult> {
+    const startedAt = Date.now();
+    const { state } = this;
+    if (state === undefined)
+      throw new Error(`Agent ${ctx.taskId} steps before its start`);
+    const { session } = state;
+
+    const plan: StepPlan = {
+      continuation: continuationOf({ session, messages: ctx.messages }),
+      interrupted: ctx.messages.some((message) => message.kind === interrupt),
+      otherMessages: await hasOtherMessages(this, ctx),
+      open: state.calls.filter((call) => call.state !== done),
+    };
+    const prelude = preludeOf(this, ctx, session, plan);
+    // `prelude` is set: an interrupt always writes its event.
+    if (plan.interrupted && !plan.otherMessages && prelude !== undefined) {
+      return interruptWait(this, ctx, prelude, startedAt);
+    }
+    const turn = await assembleTurnTools(this, ctx);
+
+    // A stop or an interrupt closes the open calls, but a sent `task` call the tool step closes, from the
+    // `child_finished` of its subagents this step delivers (data-model/design-runtime.md).
+    const toRun = closesOpen(plan) ? plan.open.filter(isDelegated) : plan.open;
+    if (toRun.length > 0) {
+      // The tool step does not know the prelude: its commit is wrapped so the prelude goes first.
+      return withPrelude(
+        this,
+        ctx,
+        await this.toolStep(ctx, state, toRun, turn),
+        prelude,
+      );
+    }
+    // A compaction is written only here, with no call left open: the state from the last compaction on relies on it.
+    if (compactionDue(session, this.compactAtTokens)) {
+      return this.compactionStep(ctx, session, state, turn, prelude);
+    }
+    return this.modelStep(ctx, session, state, turn, prelude);
+  }
+
+  /**
+   * The tool step (KD-1): each open call of the model's last answer in answer order — its check against the
+   * turn's tools, the repeat rule, the employee's confirmation, its run — and the closings in the commit
+   * (`tool-step.ts`), with the agent's state: its session, its history and the calls of its entries.
+   */
+  toolStep(
+    ctx: StepContext,
+    state: AgentState,
+    openCalls: readonly CallState[],
+    turn: TurnTools,
+  ): Promise<StepResult> {
+    return runToolStep(this, ctx, state, openCalls, turn);
+  }
+
+  /** The compaction step (KD-7): the model summarizes the history it sees (`compaction-step.ts`). */
+  compactionStep(
+    ctx: StepContext,
+    session: Session,
+    view: SessionHistory,
+    turn: TurnTools,
+    prelude?: StepPrelude,
+  ): Promise<StepResult> {
+    return runCompactionStep(this, ctx, session, view, turn, prelude);
+  }
+
+  /**
+   * The model step (KD-1): the definition from the version, the turn limit, the prompt with its memory and
+   * task blocks, the turn's tools, one model call, the answer entry and the end of the turn (`model-step.ts`).
+   */
+  modelStep(
+    ctx: StepContext,
+    session: Session,
+    view: SessionHistory,
+    turn: TurnTools,
+    prelude?: StepPrelude,
+  ): Promise<StepResult> {
+    return runModelStep(this, ctx, session, view, turn, prelude);
+  }
+
+  /**
+   * The declaration out of the owner's list (`listed`, his `listVisible`; plugins design-skills.md, KD-2): at a
+   * turn's start it selects the turn's tools, on every step it describes them (`stepToolsOf`). `declaration` with the skill
+   * catalogue of the list's skills through `chatListing` in `CHAT_LISTING_BUDGET`. A kind that declares no
+   * `read_skill` (the trainer) gets no catalogue. Overridden by `Agent` and `ChatAgent`.
+   */
+  async offeredDeclaration(
+    ctx: StepContext,
+    listed: readonly RecordHeader[],
+  ): Promise<ToolDeclaration> {
+    if (!this.declaration.tools.includes(READ_SKILL_TOOL))
+      return this.declaration;
+    const skills = listed.filter((header) => header.kind === 'skill');
+    const listing = chatListing({
+      headers: skills,
+      sessionCounts: new Map(),
+      budget: CHAT_LISTING_BUDGET,
+    });
+    ctx.logger.info('skill catalogue built', {
+      agentId: ctx.taskId,
+      rootId: ctx.rootId,
+      ownerId: ctx.ownerId,
+      stepNo: ctx.stepNo,
+      listed: skills.length,
+      lines: listing.skills.length,
+      described: listing.described,
+      length: listing.skills.reduce((sum, line) => sum + line.length, 0),
+    });
+    return withSkillCatalogue(this.declaration, listed, listing.skills);
+  }
+
+  /** The turn counter after the step's messages are delivered (DC-1): unchanged. Overridden by `ChatAgent`. */
+  turnsAfterDelivery(turns: number, _messages: readonly StepMessage[]): number {
+    return turns;
+  }
+
+  /**
+   * How the turn ends on an answer without tool calls (`endOfTurn` in `turn-rules.ts`): the agent waits for its
+   * unfinished children, is reminded, or completes with its report — its own answer, or what
+   * `finalAnswer` names. Overridden by `ChatAgent`.
+   */
+  async endOfTurn(ctx: StepContext, answer: TurnAnswer): Promise<TurnEnd> {
+    const inFlight = await childrenInFlight(this, ctx);
+    const finalAnswer = await this.finalAnswer(ctx);
+    const ending = endOfTurn({
+      unfinishedChildren: inFlight.unfinished,
+      pendingChildNotices: inFlight.pending,
+      finalSubagent: finalAnswer?.subagent ?? null,
+      finalSubagentReport: finalAnswer?.report ?? null,
+      answerFields: answer.answerFields,
+      text: answer.text,
+      cutOff: answer.cutOff,
+    });
+    return { ending, inFlight };
+  }
+
+  /**
+   * The closings of the sent delegated calls this step delivers the outcomes of, asked by the tool step first.
+   * Overridden by `DeepAgent`.
+   */
+  async closeDelegated(
+    _ctx: StepContext,
+    _calls: readonly CallState[],
+  ): Promise<CallClosing[]> {
+    return [];
+  }
+
+  /**
+   * Whether a call of this tool is delegated — kept until every other call of the answer is closed — and not
+   * run. Overridden by `DeepAgent`.
+   */
+  delegates(_tool: Pick<SessionTool, 'kind' | 'name'>): boolean {
+    return false;
+  }
+
+  /** Checks the delegated calls of one answer together, outside any transaction. Overridden by `DeepAgent`. */
+  async delegate(input: DelegationInput): Promise<Delegation> {
+    throw new Error(
+      `Agent ${input.caller.agentId} has ${input.calls.length} delegated calls, but its kind delegates none`,
+    );
+  }
+
+  /**
+   * The final subagent rule of the end of a turn; `null` — the agent's own answer ends its run. Overridden by
+   * `DeepAgent`.
+   */
+  protected async finalAnswer(_ctx: StepContext): Promise<FinalAnswer | null> {
+    return null;
+  }
+}

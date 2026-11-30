@@ -1,0 +1,71 @@
+import { type CallState, foldCalls } from '../session/call-state';
+import type { HistoryEntry } from '../session/history-entries';
+import type { ForkPrefix } from '../model/provider-messages';
+import type { Session } from '../session/sessions';
+import type { BaseAgent } from './base-agent';
+
+/** The history the model sees: the fork prefix and the own entries. */
+export interface SessionHistory {
+  /** The parent's part of a fork's history, until the fork's first compaction: a summary covers it too (KD-7). */
+  readonly forkPrefix?: ForkPrefix;
+  /** The own entries from the last compaction on, in `seq` order. */
+  readonly entries: readonly HistoryEntry[];
+  /** `seq` of the last own entry; 0 for an empty history. */
+  readonly lastSeq: number;
+}
+
+/**
+ * What an agent reads of its session at its start: the session row, the history the model sees and the calls of
+ * its entries (`foldCalls`). Bounded by the last compaction; a fork's prefix goes at its first one. A value:
+ * nothing edits it.
+ */
+export interface AgentState extends SessionHistory {
+  readonly session: Session;
+  readonly calls: readonly CallState[];
+}
+
+/**
+ * The state of the agent as the database holds it: its session, its entries from the last compaction on
+ * (`history.visible`) and, for a fork that has not compacted yet, the parent's entries through the fork point.
+ * Every agent task has its session from its creation on (KD-8): one without it is a defect and throws.
+ */
+export async function loadState(
+  agent: Pick<BaseAgent, 'sessions' | 'history'>,
+  taskId: string,
+): Promise<AgentState> {
+  const session = await agent.sessions.get(taskId);
+  if (session === undefined) throw new Error(`Agent ${taskId} has no session`);
+  const entries = await agent.history.visible(taskId);
+  const compacted = entries.some((entry) => entry.kind === 'compaction');
+  const forkPrefix: ForkPrefix | undefined =
+    compacted || session.parentId === null || session.forkedThroughSeq === null
+      ? undefined
+      : {
+          throughSeq: session.forkedThroughSeq,
+          entries: await agent.history.through(
+            session.parentId,
+            session.forkedThroughSeq,
+          ),
+        };
+  return {
+    session,
+    ...(forkPrefix === undefined ? {} : { forkPrefix }),
+    entries,
+    lastSeq: entries.at(-1)?.seq ?? 0,
+    calls: foldCalls(entries),
+  };
+}
+
+/**
+ * The owner of an agent's task. Only the platform's own work runs without an owner (data-model design-schema.md
+ * KD-4); an agent always runs for an employee, so a task without one is a broken invariant, not a case to handle.
+ */
+export function agentOwner(task: {
+  readonly taskId: string;
+  readonly ownerId: string | null;
+}): string {
+  if (task.ownerId === null) {
+    throw new Error(`Agent task ${task.taskId} has no owner`);
+  }
+  return task.ownerId;
+}

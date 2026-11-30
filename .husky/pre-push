@@ -1,0 +1,15 @@
+. .husky/has-code.sh
+
+# Files changed by the pushed refs. A new branch is compared with origin/main; when the range
+# cannot be computed (the remote commit is not fetched) the push counts as code.
+zero=$(git hash-object --stdin </dev/null | tr '0-9a-f' '0')
+changed=$(while read -r _ local_sha _ remote_sha; do
+	[ "$local_sha" = "$zero" ] && continue
+	if [ "$remote_sha" = "$zero" ]; then range="origin/main...$local_sha"; else range="$remote_sha..$local_sha"; fi
+	git diff --name-only "$range" 2>/dev/null || echo unknown-range
+done)
+printf '%s\n' "$changed" | has_code || exit 0
+
+# One task at a time: in parallel the type checker and the linter run out of memory on a laptop.
+pnpm turbo lint typecheck build test --concurrency=1
+pnpm format:check

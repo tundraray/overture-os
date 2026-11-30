@@ -1,0 +1,44 @@
+{
+  "name": "overture-os",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "typecheck": "turbo typecheck",
+    "test": "turbo test",
+    "test:e2e": "pnpm --filter api build && pnpm -r --workspace-concurrency=1 --if-present test:e2e",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "knip": "knip",
+    "check": "turbo lint typecheck build test && knip",
+    "db:up": "docker compose -f infra/docker-compose.yml -f infra/docker-compose.dev.yml up -d postgres",
+    "prepare": "husky",
+    "db:generate": "pnpm --filter @overture-os/db db:generate",
+    "db:migrate": "pnpm --filter api db:migrate"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "UNLICENSED",
+  "private": true,
+  "engines": {
+    "node": ">=26"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.2.4",
+    "@commitlint/config-conventional": "^21.2.4",
+    "husky": "^9.1.7",
+    "knip": "^6.47.0",
+    "prettier": "^3.10.1",
+    "turbo": "^2.11.13",
+    "typescript": "^6.0.3"
+  },
+  "packageManager": "pnpm@10.9.0",
+  "pnpm": {
+    "overrides": {
+      "@nestjs/mau>undici": "6.29.1",
+      "@nestjs/mau>inquirer": "8.2.7"
+    }
+  }
+}

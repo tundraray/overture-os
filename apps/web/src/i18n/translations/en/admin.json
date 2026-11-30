@@ -1,0 +1,708 @@
+{
+  "panel": "Admin panel",
+  "back": "Back to chat",
+  "section": {
+    "users": "Employees",
+    "roles": "Roles",
+    "sign-in": "Sign-in",
+    "servers": "MCP servers",
+    "models": "Models",
+    "library": "Library",
+    "instructions": "Agent instructions",
+    "appearance": "Appearance"
+  },
+  "appearance": {
+    "heading": "Organization theme",
+    "hint": "Employees who haven't chosen their own theme see it from their next page load.",
+    "loadFailed": "Couldn't load the organization theme"
+  },
+  "table": {
+    "retry": "Retry",
+    "loadMore": "Show more",
+    "action": "{action}: {record}",
+    "menu": "Actions: {record}",
+    "nestedIn": "in {parent}: "
+  },
+  "copy": {
+    "label": "Copy: {label}",
+    "copied": "Copied"
+  },
+  "secret": {
+    "set": "Set",
+    "notSet": "Not set",
+    "replace": "Replace",
+    "replaceLabel": "Replace: {label}",
+    "cancelReplace": "Cancel replacement",
+    "placeholder": "New value",
+    "show": "Show the typed value",
+    "endsWith": ", ends with {tail}"
+  },
+  "users": {
+    "employee": "Employee",
+    "status": "Status",
+    "roles": "Roles",
+    "lastSignIn": "Last sign-in",
+    "local": "local",
+    "search": "Search by name, login or email",
+    "active": "Active",
+    "disabled": "Suspended",
+    "never": "never",
+    "noMatches": "No one found",
+    "create": "Create account",
+    "loadFailed": "Couldn't load employees",
+    "account": {
+      "title": "New account",
+      "login": "Login",
+      "name": "Name",
+      "email": "Email",
+      "password": "Initial password",
+      "hint": "Give the login and password to the employee yourself — they'll change the password on the “My access” page.",
+      "submit": "Create",
+      "created": "Account {login} created"
+    },
+    "reset": {
+      "title": "New password for {name}",
+      "password": "New password",
+      "submit": "Reset",
+      "done": "Password reset — give the new one to the employee"
+    },
+    "page": {
+      "block": "Suspend",
+      "unblock": "Reactivate",
+      "blockTitle": "Suspend {name}?",
+      "blockBody": "The employee's sessions end at once, and running agents stop at their next step. Chats and data are kept.",
+      "blocked": "Employee suspended",
+      "unblocked": "Employee reactivated",
+      "resetPassword": "Reset password",
+      "assignRole": "Assign role",
+      "removeRole": "Remove role",
+      "everyone": "every employee has it",
+      "noOtherRoles": "No other roles",
+      "adminPersonal": "yes: personally",
+      "adminByRole": "{count, plural, one {yes: role {roles}} other {yes: roles {roles}}}",
+      "adminNone": "no",
+      "grantPersonal": "Give personally",
+      "revokePersonal": "Remove personally",
+      "grantTitle": "Give {name} the admin permission?",
+      "grantBody": "The employee will be able to manage accounts, roles, permissions, sign-in methods, MCP servers and models.",
+      "grantConfirm": "Give permission",
+      "loadFailed": "Couldn't load the employee"
+    },
+    "tabs": {
+      "tools": "Tools",
+      "models": "Models",
+      "rights": "Permissions",
+      "roles": "Roles"
+    },
+    "tools": {
+      "caption": "Access of {name} to MCP servers",
+      "noServers": "No servers yet",
+      "noServersBefore": "Register a server in ",
+      "noServersLink": "“MCP servers”",
+      "loadFailed": "Couldn't load the employee's access",
+      "superAdmin": "{name} is a super administrator: every tool of the enabled servers is available, except the ones turned off for everyone. Personal levels don't apply while the employee holds this role."
+    }
+  },
+  "roles": {
+    "role": "Role",
+    "memberCount": "Employees",
+    "admins": "Admins",
+    "isAdmin": "yes",
+    "notAdmin": "—",
+    "builtin": "built-in",
+    "create": "Create role",
+    "rename": "Rename",
+    "save": "Save",
+    "name": "Role name",
+    "remove": "Delete",
+    "adminRight": "Admin permission",
+    "trainOwn": {
+      "label": "Train own agents",
+      "hint": "Train and activate versions of agents the employee authored."
+    },
+    "trainAny": {
+      "label": "Train any agents",
+      "hint": "The same for built-in agents and agents of plugins."
+    },
+    "alwaysOn": "Always on.",
+    "noMembers": "The role has no employees",
+    "removeTitle": "Delete the “{role}” role?",
+    "removeBody": "The role's employees lose its access and permissions at once.",
+    "removed": "Role deleted",
+    "grantAdminTitle": "Give the “{role}” role the admin permission?",
+    "grantAdminBody": "{members, plural, =0 {The role has no employees now; anyone added to it will become an admin.} other {Every employee of the role will become an admin: {members}.}}",
+    "grantAdmin": "Give permission",
+    "listLoadFailed": "Couldn't load roles",
+    "loadFailed": "Couldn't load the role",
+    "search": "Find a role",
+    "noMatches": "No roles found",
+    "everyoneCount": "all",
+    "newRole": "New role",
+    "copy": "Create a copy",
+    "copyFrom": "Copy from role",
+    "optional": "(optional)",
+    "noCopy": "Don't copy",
+    "copyHint": "The copy gets the levels of access to servers and the model permissions with quotas. It doesn't get the employees, the admin permission or the training permissions.",
+    "copyName": "{role} (copy)",
+    "created": "Role “{role}” created",
+    "tabs": {
+      "tools": "Tools",
+      "models": "Models",
+      "rights": "Permissions",
+      "members": "Members"
+    },
+    "everyoneRights": "The “All employees” role has none of these permissions and cannot have them: every employee holds it.",
+    "everyoneMembers": "Every enabled employee is in this role by itself. It is not assigned or removed.",
+    "tools": {
+      "description": "The level is how many of a server’s tools the role gets. “Read only” and “All” also give the tools that appear on the server later; “Selected” gives only the checked ones.",
+      "caption": "Access of the {role} role to MCP servers",
+      "noServers": "No servers yet",
+      "noServersBefore": "Register a server in ",
+      "noServersLink": "“MCP servers”",
+      "noServersAfter": ", and it will appear here.",
+      "loadFailed": "Couldn't load the role's access",
+      "superAdmin": "This role has every tool of every enabled MCP server, except the ones turned off for everyone. Levels are not set for it.",
+      "everyoneWarning": "The levels of this role apply to every employee, including one who signs in for the first time."
+    },
+    "createSubmit": "Create",
+    "managePlugins": {
+      "label": "Lead plugins",
+      "hint": "Create plugins from copies of one’s own records, release versions and share them with colleagues by name."
+    }
+  },
+  "grants": {
+    "title": "Models",
+    "addAllow": "Allow a model",
+    "addDeny": "Deny a model",
+    "allow": "Permission",
+    "deny": "Block",
+    "kind": "Type",
+    "quotaColumn": "Quota",
+    "noQuota": "no quota",
+    "notApplicable": "—",
+    "changeQuota": "Change quota",
+    "remove": "Remove",
+    "loadFailed": "Couldn't load permissions",
+    "emptyRole": "The role isn't allowed any model",
+    "emptyUser": "No personal model permissions",
+    "dialog": {
+      "model": "Model",
+      "allow": "Allow",
+      "deny": "Deny",
+      "held": "already given"
+    },
+    "quota": {
+      "label": "Monthly quota, $",
+      "hint": "Empty — no quota",
+      "submit": "Save"
+    }
+  },
+  "models": {
+    "defaultsTitle": "Default models",
+    "providersTitle": "Providers",
+    "catalogTitle": "Model catalog",
+    "addProvider": "Add provider",
+    "addModel": "Add model",
+    "addModelNeedsProvider": "Add a provider first",
+    "optionName": "{name}, provider {provider}",
+    "optionNameOff": "{name}, provider {provider}, {reason}",
+    "unavailable": {
+      "provider_disabled": "provider off",
+      "provider_missing": "no provider",
+      "provider_key_missing": "no key"
+    },
+    "kind": {
+      "keyNeededHint": "Without a key, this provider's models don't work.",
+      "anthropic": {
+        "label": "Anthropic",
+        "baseUrlHint": "Empty — the official Anthropic address."
+      },
+      "gemini": {
+        "label": "Google Gemini",
+        "hint": "With a Gemini API key.",
+        "baseUrlHint": "Empty — the official Gemini API address."
+      },
+      "openai_compatible": {
+        "label": "OpenAI-compatible",
+        "hint": "OpenAI, vLLM, a corporate gateway — any server with an OpenAI-format API.",
+        "baseUrlHint": "The server's API address, for example http://vllm.corp:8000/v1. Empty — the OpenAI address.",
+        "apiKeyHint": "Leave empty if the server needs no key."
+      }
+    },
+    "defaults": {
+      "chat": {
+        "label": "Chat model",
+        "hint": "The chat and the system agents run on it, and every new agent gets it. Agents with their own model stay on theirs.",
+        "notChosen": "Until a chat model is chosen, the chat doesn't answer employees.",
+        "consequence": "Until then, the chat doesn't answer.",
+        "nothingToChoose": "The catalog has no working chat models — add a model below."
+      },
+      "embedding": {
+        "label": "Embedding model",
+        "hint": "Embeddings are computed on it.",
+        "notChosen": "Until an embedding model is chosen, embeddings aren't computed.",
+        "consequence": "Until then, embeddings aren't computed.",
+        "nothingToChoose": "The catalog has no working embedding models — add a model with the “Embeddings” purpose below."
+      },
+      "none": "Not chosen",
+      "notWorking": "The {model} model doesn't work now: {reason, select, provider_disabled {provider {provider} is off} provider_missing {provider {provider} is gone} other {provider {provider} has no key}}.",
+      "offBadge": "Off · {reason}",
+      "offLabel": "{label} — Off: {reason}",
+      "save": "Save",
+      "saved": "Default models saved",
+      "loadFailed": "Couldn't load default models"
+    },
+    "providers": {
+      "provider": "Provider",
+      "kind": "Type",
+      "key": "Key",
+      "models": "Models",
+      "enabled": "On",
+      "defaultUrl": "default address",
+      "keyEnding": "…{last4}",
+      "keyEndingName": "key ends with {last4}",
+      "keyNeeded": "Key needed",
+      "keyNeededName": "no key set, models don't work",
+      "noKey": "no key",
+      "enabledSwitch": "On: {name}",
+      "edit": "Edit",
+      "check": "Check connection",
+      "remove": "Delete",
+      "empty": "No providers yet",
+      "emptyDescription": "Add a provider to connect its models: Anthropic, Google Gemini or an OpenAI-compatible server.",
+      "loadFailed": "Couldn't load providers",
+      "offTitle": "Turn off the “{name}” provider?",
+      "offChat": "{model} is the default chat model: while the provider is off, the chat doesn't answer employees.",
+      "offEmbedding": "{model} is the default embedding model: while the provider is off, embeddings aren't computed.",
+      "off": "Turn off",
+      "cannotRemoveTitle": "Can't delete “{name}”",
+      "cannotRemoveBody": "Models of this provider in the catalog: {count}. Remove them from the catalog first.",
+      "understood": "Got it",
+      "removeTitle": "Delete the “{name}” provider?",
+      "removeBody": "The provider's key is deleted with it. This can't be undone.",
+      "removed": "Provider deleted",
+      "checking": "Checking connection…",
+      "works": "Works",
+      "checkedAt": "· {time}",
+      "keyRejected": "Key rejected",
+      "keyRejectedWith": "Key rejected: {message}",
+      "unreachable": "Address unreachable",
+      "unreachableWith": "Address unreachable: {message}",
+      "checkNoConnection": "Couldn't check: no connection to the server",
+      "checkFailed": "Couldn't check: {message}",
+      "checkingName": "Checking connection of {name}…",
+      "worksName": "{name}: works",
+      "keyRejectedName": "{name}: key rejected",
+      "unreachableName": "{name}: address unreachable",
+      "checkFailedName": "{name}: couldn't check"
+    },
+    "providerDialog": {
+      "addTitle": "New provider",
+      "editTitle": "Provider {name}",
+      "kind": "Type",
+      "name": "Name",
+      "nameHint": "The first part of its models' IDs: {name}/'<model>'. The name can't change once added.",
+      "namePlaceholder": "name",
+      "baseUrl": "Address (optional)",
+      "apiKeyOptional": "Key (optional)",
+      "apiKey": "Key",
+      "fixed": "{name} · {kind}",
+      "fixedHint": "The name and type don't change. Need others? Add a new provider.",
+      "add": "Add",
+      "save": "Save",
+      "added": "Provider {name} added",
+      "saved": "Provider {name} saved"
+    },
+    "dialog": {
+      "edit": "Edit",
+      "provider": "Provider",
+      "providerOption": "{name} · {kind}",
+      "purpose": "Purpose",
+      "chat": "Chat",
+      "embedding": "Embeddings",
+      "noAnthropicEmbeddings": "Anthropic has no embedding models.",
+      "modelName": "Model name at the provider",
+      "modelNameHint": "What the model is called in the provider's API, for example gemini-2.5-flash.",
+      "idPreview": "ID: {provider}/{modelName}",
+      "providerPlaceholder": "provider",
+      "modelNamePlaceholder": "name",
+      "name": "Name",
+      "dimensions": "Dimensions",
+      "dimensionsHint": "How many numbers are in a vector, for example 768. Can't change once added.",
+      "fixed": "{id} · {purpose}",
+      "fixedDimensions": " · {dimensions}",
+      "price": {
+        "inputUsdPerMTok": "Input",
+        "outputUsdPerMTok": "Output",
+        "cacheWriteUsdPerMTok": "Cache write",
+        "cacheReadUsdPerMTok": "Cache read"
+      },
+      "priceUnit": "$ per 1M tokens",
+      "longPriceUnit": "$ per 1M tokens for long requests",
+      "longContext": "Different prices for long requests",
+      "threshold": "Threshold, input tokens",
+      "save": "Save",
+      "added": "Model added",
+      "saved": "Model saved",
+      "chooseDefault": "Make default"
+    },
+    "catalog": {
+      "model": "Model",
+      "noProvider": "No provider",
+      "remove": "Remove from catalog",
+      "embeddingPurpose": "Embeddings · {dimensions}",
+      "above": "above {threshold} input tokens",
+      "newPrices": "New prices apply to the next calls. Past costs aren't recalculated.",
+      "removeTitle": "Remove the “{name}” model from the catalog?",
+      "removeBody": "All permissions and personal blocks on this model will be deleted. Agents can no longer choose it, and those running on it will fail with “model not connected”.",
+      "defaultChat": "This is the default chat model: until you choose another, the chat doesn't answer.",
+      "defaultEmbedding": "This is the default embedding model: until you choose another, embeddings aren't computed.",
+      "empty": "The catalog is empty",
+      "emptyDescription": "Add a model so agents can work.",
+      "emptyNoProviders": "Add a provider first, then its models.",
+      "loadFailed": "Couldn't load the model catalog",
+      "removed": "Model removed from the catalog"
+    }
+  },
+  "library": {
+    "tabs": {
+      "system": "Built-in",
+      "plugins": "Plugins"
+    },
+    "record": "Name",
+    "kind": "Type",
+    "version": "Version",
+    "builtin": "built-in",
+    "loadFailed": "Couldn't load",
+    "settings": {
+      "title": "New record settings",
+      "defaultMaxTurns": "Step limit for a new record",
+      "hint": "This number fills in “Maximum steps” of a new agent or deep agent. Each record can change it; records already created stay as they are.",
+      "save": "Save",
+      "saved": "Step limit saved",
+      "loadFailed": "Couldn't load the settings"
+    },
+    "selfLearning": {
+      "title": "Deep agent self-learning",
+      "memoryIndexTokens": "Memory index size, tokens",
+      "memoryIndexTokensHint": "How much room the description lines of memory records take in each step of a run; when the records don't fit, the most recently changed ones go first.",
+      "trainingCapUsd": "Spend cap of one training, $",
+      "trainingCapUsdHint": "On reaching the cap, the training stops.",
+      "save": "Save",
+      "saved": "Self-learning settings saved",
+      "loadFailed": "Couldn't load the settings"
+    },
+    "plugin": "Plugin",
+    "lead": "Led by",
+    "audience": "Who sees it",
+    "pluginsEmpty": "No plugins yet.",
+    "pluginsEmptyHint": "Employees with the “Lead plugins” right create them."
+  },
+  "servers": {
+    "register": "Register server",
+    "server": "Server",
+    "toolCount": "Tools",
+    "status": "Status",
+    "credentials": "Credentials",
+    "empty": "No servers yet",
+    "emptyHint": "Register your first MCP server by its address.",
+    "listLoadFailed": "Couldn't load MCP servers",
+    "mode": {
+      "shared": "Shared account",
+      "oauth": "Personal OAuth"
+    },
+    "modeHint": {
+      "shared": "One token for everyone: every call goes with it.",
+      "oauth": "Each employee connects their own account. To get the tool list, connect yours."
+    },
+    "state": {
+      "enabled": "On",
+      "disabled": "Off",
+      "awaiting_admin_account": "Waiting for the admin account"
+    },
+    "sharedToken": "Access token",
+    "oauthClientId": "Client ID",
+    "oauthClientSecret": "Client Secret",
+    "oauthClientHint": "Needed only when the server doesn't let clients register themselves — GitHub, for example. Create an app on the server's side and paste its data here.",
+    "oauthRedirectUri": "Redirect URI — set it in the app",
+    "optional": "(optional)",
+    "checking": "Checking the server…",
+    "registration": {
+      "title": "Registration",
+      "name": "Name",
+      "nameHint": "Agent definitions point to the server by this name. The name can't change after registration.",
+      "url": "Address",
+      "submit": "Register"
+    },
+    "page": {
+      "enabled": "On",
+      "disabled": "Off",
+      "refresh": "Refresh list",
+      "refreshing": "Refreshing…",
+      "refreshed": "List refreshed: {added} new, {removed} removed",
+      "connect": "Connect my account",
+      "readOnlyHint": "To change the address or mode, delete the server and register it again.",
+      "save": "Save",
+      "remove": "Delete",
+      "removeTitle": "Delete the “{server}” server?",
+      "removeBody": "Agents lose its tools at once. This can't be undone. Employees' connected accounts on this server will be deleted.",
+      "loadFailed": "Couldn't load the server",
+      "removed": "Server deleted",
+      "connectReturn": {
+        "connect_failed": "Couldn't connect your account: the sign-in was canceled or not finished. Try again.",
+        "tools_failed": "Account connected, but the tool list couldn't be fetched. Click “Refresh list”."
+      },
+      "disabledHint": "The server is off. Tool settings and access can be set in advance — they take effect once the server is turned on."
+    },
+    "toolResults": {
+      "title": "Large tool results",
+      "storeFromChars": "Replace an answer with a reference if it's longer than, characters",
+      "storeFromCharsHint": "An MCP tool answer longer than this reaches the agent as a reference with the answer's beginning, and the agent reads the rest in parts.",
+      "previewChars": "Answer beginning in the reference, characters",
+      "previewCharsHint": "How many first characters of the answer the agent sees at once. Less than the length at which the answer is replaced with a reference.",
+      "readMaxTokens": "Agent reads at a time, tokens",
+      "readMaxTokensHint": "How much the agent gets for one read or one search through the saved answer.",
+      "save": "Save",
+      "saved": "Result settings saved",
+      "loadFailed": "Couldn't load the settings"
+    },
+    "tabs": {
+      "tools": "Tools",
+      "access": "Access"
+    },
+    "tools": {
+      "description": "A tool that is off reaches no agent, not even a super administrator’s. Role rights to it are kept and act again once it is turned on.",
+      "listName": "Tools of {server}",
+      "search": "Find a tool",
+      "group": {
+        "changes": "Change · {m}",
+        "reads": "Read · {m}",
+        "disabled": "off: {k}"
+      },
+      "isNew": "new",
+      "more": "More",
+      "less": "Less",
+      "available": "Available",
+      "availableName": "Available: {title}",
+      "className": "Class: {title}",
+      "class": {
+        "reads": "Reads",
+        "changes": "Changes"
+      },
+      "overridden": "corrected",
+      "serverMark": {
+        "reads": "server: reads",
+        "changes": "server: changes",
+        "none": "server: no mark"
+      },
+      "revert": "Reset to the server’s mark",
+      "revertName": "Reset to the server’s mark: {title}",
+      "movedTo": {
+        "reads": "Now in the “Read” group",
+        "changes": "Now in the “Change” group"
+      },
+      "newWarning": "New tools: {count}. Until you review them they count as changing: roles with the “Read only” level do not get them, and their calls ask for confirmation.",
+      "markReviewed": "Mark as reviewed",
+      "newClass": "new — counts as changing",
+      "showNew": "Show new",
+      "showAll": "Show all",
+      "confirm": {
+        "title": "Make “{tool}” a reading tool?",
+        "body": "Its calls will go without the employee’s confirmation, and roles with the “Read only” level get it from the agent’s next step.",
+        "action": "Make reading"
+      },
+      "announce": {
+        "disabled": "{tool}: off for everyone",
+        "enabled": "{tool}: on",
+        "reads": "{tool}: reads",
+        "changes": "{tool}: changes"
+      },
+      "empty": "No tools yet",
+      "awaitingHint": "The list appears once you connect your {server} account: the server gives its tools only to a signed-in user. You can give roles access already now on the “Access” tab.",
+      "noToolsHint": "The server gave no tools. When they appear, click “Refresh list”.",
+      "noMatches": "No tools match this search",
+      "resetSearch": "Reset search"
+    },
+    "access": {
+      "description": "Roles with access to {server}. Employees’ personal access is on their pages.",
+      "caption": "Roles with access to {server}",
+      "search": "Find a role",
+      "superAdmin": "All · levels are not set",
+      "everyone": "every employee",
+      "members": "employees: {count}",
+      "pickTools": "Choose tools",
+      "grant": "Give roles access",
+      "add": "Add ({count})",
+      "allGranted": "Every role has access",
+      "none": "No other role has access",
+      "noneHint": "Click “Give roles access” to give the server to several roles at once.",
+      "noMatches": "No roles match this search",
+      "loadFailed": "Couldn’t load the access"
+    }
+  },
+  "signIn": {
+    "addProvider": "Add provider",
+    "methods": "Sign-in methods",
+    "button": "Button",
+    "password": "Login and password",
+    "builtin": "built-in",
+    "alwaysOn": "Always on",
+    "googleWarning": "An enabled Google provider lets in anyone with a Google account: the first sign-in creates an account without roles. Until you give it permissions, the chat doesn't answer it.",
+    "methodsLoadFailed": "Couldn't load sign-in methods",
+    "type": "Type",
+    "name": "Button name",
+    "nameHint": "Employees will see “Sign in with {name}”",
+    "enabled": "On",
+    "disabled": "Off",
+    "enabledSwitch": "On: {name}",
+    "newProvider": {
+      "title": "New provider",
+      "create": "Create",
+      "oidcHint": "Okta or any corporate IdP over OIDC"
+    },
+    "provider": {
+      "settings": "Provider settings",
+      "providerData": "Data for the provider",
+      "providerDataHint": "Copy these values into the Overture OS app settings at the provider",
+      "redirectUri": "Redirect URI",
+      "save": "Save",
+      "loadFailed": "Couldn't load the provider"
+    },
+    "settings": {
+      "title": "Sign-in settings",
+      "publicUrl": "Overture OS public address",
+      "idle": "Without activity",
+      "absolute": "Total since sign-in",
+      "hours": "hours",
+      "idleHint": "From 0.25 to 24 hours.",
+      "absoluteHint": "From 1 to 720 hours (30 days), no less than the inactivity limit.",
+      "note": "New limits also apply to employees already signed in — from their next request. Copy the new address into “Data for the provider” of each provider.",
+      "save": "Save",
+      "saved": "Sign-in settings saved",
+      "loadFailed": "Couldn't load sign-in settings"
+    }
+  },
+  "levels": {
+    "role": {
+      "none": {
+        "label": "None",
+        "hint": "No tools"
+      },
+      "read": {
+        "label": "Read only",
+        "hint": "All read tools, and new read tools too"
+      },
+      "all": {
+        "label": "All",
+        "hint": "All tools, and new ones too"
+      },
+      "pick": {
+        "label": "Selected",
+        "hint": "Only the checked ones; new ones aren't given"
+      }
+    },
+    "personal": {
+      "none": {
+        "label": "None",
+        "hint": "Nothing personally: roles give access"
+      },
+      "read": {
+        "label": "Read only",
+        "hint": "Personally all read tools, and new read tools too"
+      },
+      "all": {
+        "label": "All",
+        "hint": "Personally all tools, and new ones too"
+      },
+      "pick": {
+        "label": "Selected",
+        "hint": "Personally allow or deny single tools"
+      },
+      "denied": {
+        "label": "Denied",
+        "hint": "No tools, whatever the roles give"
+      }
+    },
+    "pickUnavailable": "The server hasn't given its tool list yet",
+    "accessName": {
+      "server": "Access: {server}",
+      "role": "Access of role {role}",
+      "personal": "Personal access: {server}"
+    },
+    "total": "{n} of {total}",
+    "nothing": "—",
+    "tools": "Tools",
+    "toolsOf": "Tools {server}",
+    "searchTool": "Find a tool",
+    "noTools": "No tools match this search",
+    "resetSearch": "Reset search",
+    "group": {
+      "changes": "Change",
+      "reads": "Read",
+      "picked": "checked {k} of {m}",
+      "toggleChanges": "Change: {server}",
+      "toggleReads": "Read: {server}",
+      "allChanges": "All changing tools {server}",
+      "allReads": "All read tools {server}",
+      "available": "available {k} of {m}"
+    },
+    "toolName": "{title} ({name})",
+    "isNew": "new",
+    "disabled": "off for everyone",
+    "orphan": "Not on the server",
+    "coverage": {
+      "available": "available",
+      "none": "no",
+      "denied": "denied personally"
+    },
+    "from": {
+      "role": "{role} — {level}",
+      "personal": "personally",
+      "superAdmin": "Super administrator"
+    },
+    "choice": {
+      "unset": "—",
+      "allow": "Allowed",
+      "deny": "Denied"
+    },
+    "choiceName": "Personal: {title}",
+    "bar": {
+      "region": "Saving",
+      "none": "No changes",
+      "servers": "Servers changed: {count}",
+      "roles": "Roles changed: {count}",
+      "short": "Changed: {count}",
+      "discard": "Discard",
+      "save": "Save",
+      "announce": "Changes: {count}"
+    },
+    "saveFailed": "Couldn't save: {reason}. No change was applied — they stayed on the screen.",
+    "saveFailedReason": {
+      "network": "no connection to the server",
+      "other": "try again"
+    },
+    "tabChanged": "has unsaved changes",
+    "searchServer": "Find a server",
+    "filter": {
+      "label": "Which servers to show",
+      "all": "All",
+      "granted": "With access"
+    },
+    "shown": "Showing {n} of {total}",
+    "noMatches": "No servers match this search",
+    "resetFilter": "Reset the filter",
+    "column": {
+      "server": "Server",
+      "role": "Role",
+      "access": "Access",
+      "total": "Total",
+      "personal": "Personal",
+      "from": "From"
+    }
+  },
+  "instructions": {
+    "description": "Every employee’s agents receive this text at every step.",
+    "warning": "An employee can see this text through their agent. Do not put passwords, tokens or other secrets here.",
+    "placeholder": "For example: file tickets in the OPS project. The “cashier” service is called payments in the logs."
+  }
+}

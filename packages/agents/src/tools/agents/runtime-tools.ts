@@ -1,0 +1,126 @@
+import type { Logger } from '@overture-os/common';
+import {
+  START_AGENT_TOOL,
+  START_DEEP_AGENT_TOOL,
+} from '@overture-os/contracts';
+import {
+  ConversationTasksRepository,
+  MessagesRepository,
+} from '@overture-os/db';
+import { TaskControl } from '@overture-os/runtime';
+import { Inject, Injectable } from '@nestjs/common';
+
+import type { AccessAudit, AccessGate } from '../../access-gate';
+import {
+  ACCESS_AUDIT,
+  ACCESS_GATE,
+  AGENTS_CONFIG,
+  AGENTS_LOGGER,
+  RECORD_LIBRARY,
+} from '../../agents.tokens';
+import type { AgentsConfig } from '../../config';
+import { AgentsProviders } from '../../model/providers/provider-registry';
+import { History } from '../../session/history';
+import { Sessions } from '../../session/sessions';
+import type { RecordLibrary } from '../../start/record-library';
+import {
+  auditStartRefusal,
+  resolveNamedStart,
+} from '../../start/resolve-start';
+import type { AgentTool, ToolCaller, ToolDeclaration } from '../tool';
+import { createTaskListTools } from '../task-list/task-list-tools';
+import { declaredTools, type SessionTool } from '../tool-registry';
+import {
+  createListAgentsTool,
+  createMessageAgentTool,
+  createStopAgentTool,
+} from './agent-control-tools';
+import { createStartAgentTool } from './start-agent';
+import { createStartDeepAgentTool } from './start-deep-agent';
+
+/** The tools that start a child: not given at the depth limit. */
+const START_TOOLS: readonly string[] = [
+  START_AGENT_TOOL,
+  START_DEEP_AGENT_TOOL,
+];
+
+/**
+ * The runtime tools (tool-declaration.md), what the platform gives every agent as a system capability: the session's
+ * task list (`task_create`, `task_update`, `task_get`, `task_list`; design-task-list.md KD-2) and `start_agent`,
+ * `start_deep_agent`, `stop_agent`, `message_agent` and `list_agents`, built once on the runtime's primitives and the
+ * session write. An agent gets them at the start of each turn, bound to its launch context — the caller carries the
+ * owner, root, parent and depth (`runtimeToolsOf`).
+ */
+@Injectable()
+export class RuntimeTools {
+  readonly tools: readonly AgentTool[];
+  /** `AGENT_MAX_DEPTH`: an agent at it gets no start tool. */
+  readonly maxDepth: number;
+
+  constructor(
+    @Inject(Sessions) sessions: Sessions,
+    @Inject(MessagesRepository) messageRows: MessagesRepository,
+    @Inject(ConversationTasksRepository)
+    sessionTaskRows: ConversationTasksRepository,
+    @Inject(History) history: History,
+    @Inject(TaskControl) tasks: Pick<TaskControl, 'listTree' | 'stop'>,
+    @Inject(RECORD_LIBRARY) library: RecordLibrary,
+    @Inject(ACCESS_GATE) access: AccessGate,
+    @Inject(AgentsProviders) providers: Pick<AgentsProviders, 'connection'>,
+    @Inject(ACCESS_AUDIT) audit: AccessAudit,
+    @Inject(AGENTS_CONFIG) config: Pick<AgentsConfig, 'maxDepth'>,
+    @Inject(AGENTS_LOGGER) logger: Logger,
+  ) {
+    const { maxDepth } = config;
+    const startDeps = { library, access, providers, audit };
+    this.maxDepth = maxDepth;
+    this.tools = [
+      ...createTaskListTools({ sessionTaskRows, logger }),
+      createStartAgentTool({
+        ...startDeps,
+        maxDepth,
+        sessions,
+        messageRows,
+        history,
+        logger,
+      }),
+      createStartDeepAgentTool({
+        resolveNamedStart: (request) => resolveNamedStart(request, startDeps),
+        answeredChip: (agentId, callId) =>
+          history.answeredChip(agentId, callId),
+        auditStartRefusal: (refusal) => auditStartRefusal(audit, refusal),
+        sessions,
+        maxDepth,
+        logger,
+      }),
+      createMessageAgentTool({ tasks }),
+      createListAgentsTool({ tasks, sessions }),
+      createStopAgentTool({ tasks }),
+    ];
+  }
+
+  /** A runtime tool by its name. */
+  toolOf(name: string): AgentTool | undefined {
+    return this.tools.find((tool) => tool.name === name);
+  }
+}
+
+/**
+ * The runtime tools of an agent's turn: those its declaration selects (`declaredTools`: the named ones, and
+ * `start_deep_agent` of a root), without the start tools when a child of the caller would be deeper than
+ * `AGENT_MAX_DEPTH`.
+ */
+export function runtimeToolsOf(
+  runtime: Pick<RuntimeTools, 'tools' | 'maxDepth'>,
+  declaration: ToolDeclaration,
+  caller: Pick<ToolCaller, 'depth'>,
+): SessionTool[] {
+  const startsChildren = caller.depth + 1 <= runtime.maxDepth;
+  return declaredTools(
+    runtime.tools.filter(
+      (tool) => startsChildren || !START_TOOLS.includes(tool.name),
+    ),
+    declaration,
+    'runtime',
+  );
+}

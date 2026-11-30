@@ -1,0 +1,21 @@
+node_modules/
+dist/
+.next/
+.turbo/
+.env
+.env.local
+*.log
+*.tsbuildinfo
+
+# Run directories of the self-check program (default reports directory)
+apps/api/self-check-reports/
+
+# Claude Code agent memory (local)
+.claude/agent-memory/
+.playwright-mcp
+docs/features/*/*/*.md
+!docs/features/*/*/l1-browser-scenarios.md
+docs/features/*/*/*/*.md
+docs/**/task-*.md
+docs/**/_overview.md
+agent-memory

@@ -1,0 +1,81 @@
+import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import {
+  type AgentsConfig,
+  AgentsModule as AgentsPackageModule,
+  parseAgentsConfig,
+} from '@overture-os/agents';
+import { AccessModule } from '../access/access.module';
+import { IdentityModule } from '../identity/identity.module';
+import { createAppLogger } from '../logging/app-logger';
+import { SettingsModule } from '../settings/settings.module';
+import { AdminMcpServersController } from './admin-mcp-servers.controller';
+import { AdminModelProvidersController } from './admin-model-providers.controller';
+import { AdminToolResultsController } from './admin-tool-results.controller';
+import { AgentsPortsModule } from './agents-ports.module';
+import { McpConnectionsController } from './mcp-connections.controller';
+
+/** The variables of Runtime settings (design-agents.md) that `parseAgentsConfig` checks. */
+const AGENTS_VARIABLES = [
+  'AGENT_MAX_OUTPUT_TOKENS',
+  'AGENT_MAX_DEPTH',
+  'AGENT_COMPACT_AT_TOKENS',
+  'MCP_CALL_TIMEOUT_MS',
+  'CODE_RUN_TIMEOUT_MS',
+  'CODE_RUN_MEMORY_MB',
+  'CODE_RUN_MAX_TOOL_CALLS',
+  'CODE_RUN_MAX_CONCURRENT',
+  'CODE_RUN_MAX_CONCURRENT_PER_USER',
+  // Development (`http` MCP addresses allowed) is anything but `production`.
+  'NODE_ENV',
+] as const;
+
+/**
+ * Reads the agents settings through `read` (the application's environment) and parses them with
+ * `parseAgentsConfig` (ADR-0004: only `apps/api` reads the environment). An invalid value throws naming
+ * the variable, which stops the start.
+ */
+function readAgentsSettings(
+  read: (name: string) => string | undefined,
+): AgentsConfig {
+  return parseAgentsConfig(
+    Object.fromEntries(AGENTS_VARIABLES.map((name) => [name, read(name)])),
+  );
+}
+
+/**
+ * The agents package in `apps/api` (composition-root.md, design-agents.md C2 `api`, design-chat.md):
+ * the package's module with the settings read from the environment and the ports of
+ * `AgentsPortsModule`, over the services of `RuntimeModule` and the pool of `DbModule`. It logs through a
+ * logger of its own.
+ */
+const agentsPackage = AgentsPackageModule.forRootAsync({
+  imports: [AgentsPortsModule],
+  inject: [ConfigService],
+  useFactory: (config: ConfigService) =>
+    readAgentsSettings((name) => config.get<string>(name)),
+  // Provider keys reach the mask through the process's secret memory, not a list (KD-7).
+  logger: () => createAppLogger(process.env),
+});
+
+/**
+ * The agents in `apps/api`: imports the package's module and hands its services on to the modules that
+ * import this one. The package registers its agents, handlers, task end hooks and system tools in
+ * `onModuleInit`; upper modules register their tools in theirs; the tools library closes in
+ * `onApplicationBootstrap`.
+ *
+ * Its controllers are the HTTP layer of `AgentsMcp` (an employee's MCP accounts and the admin's registry),
+ * of `AgentsProviders` (the admin's model provider registry) and the admin's settings of large tool results
+ * (through `SettingsService`).
+ */
+@Module({
+  imports: [IdentityModule, AccessModule, SettingsModule, agentsPackage],
+  controllers: [
+    McpConnectionsController,
+    AdminMcpServersController,
+    AdminToolResultsController,
+    AdminModelProvidersController,
+  ],
+  exports: [agentsPackage],
+})
+export class AgentsModule {}

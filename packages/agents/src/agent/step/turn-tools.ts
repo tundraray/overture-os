@@ -1,0 +1,126 @@
+import type { RecordHeader } from '@overture-os/contracts';
+import type { StepContext } from '@overture-os/runtime';
+
+import { runtimeToolsOf } from '../../tools/agents/runtime-tools';
+import type { ToolDeclaration } from '../../tools/tool';
+import {
+  isMcp,
+  type SessionTool,
+  sessionToolOf,
+} from '../../tools/tool-registry';
+import { agentOwner, type SessionHistory } from '../agent-state';
+import type { BaseAgent } from '../base-agent';
+import { ownToolsOf, skillScriptToolsOf } from '../own-tools';
+import { skillScriptsOf, type StepSkills, stepSkills } from './skill-block';
+
+/**
+ * The tools of an agent's step (tool-declaration.md, the turn's list): assembled at the step's start, never stored.
+ */
+export interface TurnTools {
+  /** The agent's declaration with the catalogue lines read at the turn's start (`offeredDeclaration`): it selects the tools. */
+  readonly declaration: ToolDeclaration;
+  /** The runtime tools, the agent's own tools and the external tools; a call runs only from these. */
+  readonly tools: readonly SessionTool[];
+}
+
+/**
+ * Assembles the tools of a step at its start: the owner's list (`listVisible`) and the declaration from it,
+ * then the three groups the declaration selects — the runtime tools bound to the agent's launch context
+ * (`runtimeToolsOf`), its own tools (`ownToolsOf`) and the external tools the registry gives by the owner's rights
+ * (`toolsFor`). The log names every tool and counts each group; never an argument or a secret.
+ */
+export async function assembleTurnTools(
+  agent: Pick<
+    BaseAgent,
+    | 'library'
+    | 'registry'
+    | 'runtimeTools'
+    | 'ownTools'
+    | 'caller'
+    | 'offeredDeclaration'
+  >,
+  ctx: StepContext,
+): Promise<TurnTools> {
+  const startedAt = Date.now();
+  const listed = await agent.library.listVisible(agentOwner(ctx));
+  const declaration = await agent.offeredDeclaration(ctx, listed);
+  const { caller } = agent;
+  const runtime = runtimeToolsOf(agent.runtimeTools, declaration, caller);
+  const own = ownToolsOf(agent.ownTools, declaration);
+  const external = await agent.registry.toolsFor(agentOwner(ctx), declaration);
+  const tools = [...runtime, ...own, ...external];
+  ctx.logger.info('turn tools assembled', {
+    agentId: ctx.taskId,
+    rootId: ctx.rootId,
+    parentId: ctx.parentId,
+    ownerId: ctx.ownerId,
+    stepNo: ctx.stepNo,
+    depth: caller.depth,
+    versionId: caller.run.version.id,
+    runName: caller.run.name,
+    listed: listed.length,
+    runtime: runtime.length,
+    own: own.length,
+    external: external.length,
+    tools: tools.map((tool) => tool.name),
+    durationMs: Date.now() - startedAt,
+  });
+  return { declaration, tools };
+}
+
+/** The tools of one step, the owner's list they were described from and the skills the step loaded. */
+export interface StepTools {
+  /**
+   * What the task's owner may use, read for this step (`listVisible`): records are data, so one created or edited
+   * earlier in the turn is here. `read_skill` and a start by name pick their record from it (plugins
+   * design-skills.md, KD-2).
+   */
+  readonly listed: readonly RecordHeader[];
+  /** The turn's list, described from `listed`, and the tools of the loaded skills' scripts. */
+  readonly tools: readonly SessionTool[];
+  readonly skills: StepSkills;
+}
+
+/**
+ * The tools of one step: the owner's list read now, the turn's tools described from it — whom the agent may start,
+ * the skill catalogue (`offeredDeclaration`) — and the scripts of the skills the step has loaded: the preloaded ones
+ * and those a `read_skill` of the history read, so a skill read in this turn gives its scripts from the next step on
+ * (plugins design-skills.md, KD-5). Which tools there are stays the turn's: a description changes, the set does not.
+ */
+export async function stepToolsOf(
+  agent: Pick<
+    BaseAgent,
+    'library' | 'ownTools' | 'definition' | 'offeredDeclaration'
+  >,
+  ctx: StepContext,
+  turn: TurnTools,
+  view: SessionHistory,
+): Promise<StepTools> {
+  const startedAt = Date.now();
+  const listed = await agent.library.listVisible(agentOwner(ctx));
+  const declaration = await agent.offeredDeclaration(ctx, listed);
+  const skills = await stepSkills(agent, agent.definition.skills, view, listed);
+  ctx.logger.info('step list read', {
+    agentId: ctx.taskId,
+    rootId: ctx.rootId,
+    ownerId: ctx.ownerId,
+    stepNo: ctx.stepNo,
+    listed: listed.length,
+    loadedSkills: skills.loaded.length,
+    durationMs: Date.now() - startedAt,
+  });
+  return {
+    listed,
+    skills,
+    tools: [
+      ...turn.tools.map((tool) =>
+        isMcp(tool) ? tool : sessionToolOf(tool.tool, tool.kind, declaration),
+      ),
+      ...skillScriptToolsOf(
+        agent.ownTools,
+        skillScriptsOf(ctx, skills.loaded),
+        declaration,
+      ),
+    ],
+  };
+}

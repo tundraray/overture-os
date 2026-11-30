@@ -1,0 +1,157 @@
+import { AgentMessageKindSchema } from '@overture-os/contracts';
+import type { TaskControl } from '@overture-os/runtime';
+import { z } from 'zod';
+
+import { agentStatus } from '../../session/agent-view';
+import { messagePayload } from '../../session/resume';
+import type { Sessions } from '../../session/sessions';
+import { descendantsOf, hasOpenQuestion } from '../../session/task-tree';
+import type { InCommitAgentTool, OutsideAgentTool } from '../tool';
+
+/** The task operations the built-in tools use. */
+export type BuiltinTasks = Pick<TaskControl, 'listTree' | 'stop'>;
+
+const ListAgentsArgsSchema = z.object({});
+type ListAgentsArgs = z.infer<typeof ListAgentsArgsSchema>;
+
+export interface ListAgentsDeps {
+  readonly tasks: BuiltinTasks;
+  readonly sessions: Sessions;
+}
+
+/** `list_agents` (design-agents.md): the caller's descendants — id, description, name, model, status. */
+export function createListAgentsTool(
+  deps: ListAgentsDeps,
+): OutsideAgentTool<ListAgentsArgs> {
+  return {
+    name: 'list_agents',
+    description:
+      'A snapshot of the agents you started and the agents they started: id, description, name, model and status. ' +
+      'Use it to answer a question about the agents, never to wait for them: their reports arrive on their own as messages.',
+    argsSchema: ListAgentsArgsSchema,
+    mode: 'outside',
+    async execute({ caller }) {
+      const tree = await deps.tasks.listTree(caller.rootId, caller.ownerId);
+      const descendants = descendantsOf(tree, caller.agentId);
+      const sessionsById = await deps.sessions.getMany(
+        descendants.map((task) => task.taskId),
+      );
+      const agents = descendants.flatMap((task) => {
+        const session = sessionsById.get(task.taskId);
+        if (session === undefined) return [];
+        return [
+          {
+            agentId: task.taskId,
+            description: session.description,
+            name: session.name,
+            model: session.model,
+            status: agentStatus({
+              taskStatus: task.status,
+              waitReason: task.waitReason,
+              pendingInterrupt: false,
+              sessionInterrupted: session.interrupted,
+              openQuestion: hasOpenQuestion(tree, task.taskId),
+            }),
+          },
+        ];
+      });
+      return agents.length === 0
+        ? {
+            kind: 'done',
+            outcome: 'empty',
+            text: 'You have started no agents.',
+          }
+        : { kind: 'done', outcome: 'success', text: JSON.stringify(agents) };
+    },
+  };
+}
+
+const MessageAgentArgsSchema = z.object({
+  agentId: z
+    .string()
+    .min(1)
+    .describe('Id of an agent you started, or of one it started'),
+  message: z.string().min(1).describe('The text of the message'),
+});
+type MessageAgentArgs = z.infer<typeof MessageAgentArgsSchema>;
+
+/**
+ * `message_agent` in the commit transaction (design-agents.md): the target is only a
+ * descendant of the caller (`unknown_agent` otherwise); the message goes with `revive`, so a finished
+ * descendant continues. A message to a stopped agent carries the `resume` mark (plan Notes 5).
+ */
+export function createMessageAgentTool(deps: {
+  readonly tasks: BuiltinTasks;
+}): InCommitAgentTool<MessageAgentArgs> {
+  return {
+    name: 'message_agent',
+    description:
+      'Send a message to an agent you started (or one it started). A finished agent continues its work with the message.',
+    argsSchema: MessageAgentArgsSchema,
+    mode: 'in_commit',
+    async execute({ args, caller, effects }) {
+      const tree = await deps.tasks.listTree(caller.rootId, caller.ownerId);
+      const target = descendantsOf(tree, caller.agentId).find(
+        (task) => task.taskId === args.agentId,
+      );
+      if (target === undefined)
+        return { kind: 'refused', reason: 'unknown_agent' };
+      const targetParent =
+        tree.find((task) => task.taskId === target.parentId) ?? null;
+      await effects.enqueue({
+        recipientId: target.taskId,
+        kind: AgentMessageKindSchema.enum.agent_message,
+        payload: {
+          ...messagePayload(args.message, target, targetParent),
+          fromAgentId: caller.agentId,
+        },
+        revive: true,
+      });
+      return {
+        kind: 'done',
+        outcome: 'success',
+        text: `Message delivered to agent ${target.taskId}.`,
+      };
+    },
+  };
+}
+
+const StopAgentArgsSchema = z.object({
+  agentId: z
+    .string()
+    .min(1)
+    .describe('Id of an agent you started, or of one it started'),
+});
+type StopAgentArgs = z.infer<typeof StopAgentArgsSchema>;
+
+/**
+ * `stop_agent` (design-agents.md): stops a descendant of the caller and its own
+ * descendants through `tasks.stop`; any other target is refused with `unknown_agent`.
+ */
+export function createStopAgentTool(deps: {
+  readonly tasks: BuiltinTasks;
+}): OutsideAgentTool<StopAgentArgs> {
+  return {
+    name: 'stop_agent',
+    description:
+      'Stop an agent you started (or one it started) together with the agents it started.',
+    argsSchema: StopAgentArgsSchema,
+    mode: 'outside',
+    async execute({ args, caller }) {
+      const tree = await deps.tasks.listTree(caller.rootId, caller.ownerId);
+      const isDescendant = descendantsOf(tree, caller.agentId).some(
+        (task) => task.taskId === args.agentId,
+      );
+      if (!isDescendant) return { kind: 'refused', reason: 'unknown_agent' };
+      const stopped = await deps.tasks.stop(args.agentId, caller.ownerId);
+      return {
+        kind: 'done',
+        outcome: 'success',
+        text:
+          stopped.length === 0
+            ? `Agent ${args.agentId} had already finished.`
+            : JSON.stringify({ stopped }),
+      };
+    },
+  };
+}

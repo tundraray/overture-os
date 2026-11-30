@@ -1,0 +1,291 @@
+import { createLogger, type LogRecord } from '@overture-os/common';
+import {
+  type AgentVersion,
+  type ChipRecord,
+  type RecordHeader,
+  type SkillContent,
+  type SkillVersion,
+  skillScriptToolName,
+} from '@overture-os/contracts';
+
+import type { ToolCaller, ToolRunResult } from './tool';
+import { createReadSkillTool, ReadSkillArgsSchema } from './read-skill';
+
+// plugins design-skills.md KD-2, KD-3, KD-6, Flow 1, Flow 2 (AC-01.2, AC-02.1, AC-03.1, AC-03.2, AC-06.2; plugins KD-3):
+// `read_skill` takes its skill only from the step's list — the task owner's `listVisible` — in every session, so a
+// skill the list does not hold is refused even though the library would give its version by id; a part reads by its
+// name without case, an unknown part is refused with the skill's parts; a skill with auto-invocation off reads by the
+// chip of the message the call answers, a chip naming a skill outside the list opens nothing; a plugin's skill reads
+// by `<plugin>:<name>`; the run's preloaded skill wins its name over the name rule.
+// Catches: the catalogue bypassed by a name (a colleague's private skill read), a part looked up case-sensitively or
+// a wrong part read silently, a chip taken as a right to an unlisted record, a colon refused by the arguments.
+
+const OWNER = '00000000-0000-4000-8000-0000000000b1';
+const COLLEAGUE = '00000000-0000-4000-8000-0000000000c1';
+
+function id(n: number): string {
+  return `00000000-0000-4000-8000-${n.toString().padStart(12, '0')}`;
+}
+
+interface Skill {
+  readonly header: RecordHeader;
+  readonly version: SkillVersion;
+}
+
+function skill(
+  n: number,
+  name: string,
+  content: Partial<SkillContent> & Pick<SkillContent, 'text'>,
+  header: Partial<RecordHeader> = {},
+): Skill {
+  return {
+    header: {
+      id: id(n),
+      kind: 'skill',
+      name,
+      description: `When ${name}`,
+      version: 1,
+      versionId: id(n + 100),
+      builtinKey: null,
+      author: { id: OWNER, name: 'Boris', disabled: false },
+      mine: true,
+      shared: false,
+      offerInChat: true,
+      ...header,
+    },
+    version: {
+      id: id(n + 100),
+      agentId: id(n),
+      number: 1,
+      kind: 'skill',
+      content: { parts: [], scripts: [], ...content },
+    },
+  };
+}
+
+const OWN = skill(1, 'Reconcile', {
+  text: 'OWN main text',
+  parts: [{ name: 'Totals', description: 'Read for totals', text: 'OWN part' }],
+  scripts: [
+    {
+      name: 'sum',
+      description: 'Adds the totals',
+      input: '',
+      code: 'return "sum";',
+      class: 'read',
+    },
+  ],
+});
+/** A colleague's private skill: the library holds its version, the owner's list does not. */
+const FOREIGN = skill(
+  2,
+  'Foreign',
+  { text: 'FOREIGN secret' },
+  {
+    mine: false,
+    author: { id: COLLEAGUE, name: 'Anya', disabled: false },
+  },
+);
+/** Auto-invocation off (KD-3): the catalogue leaves it out, the chip still reads it. */
+const OFF = skill(3, 'Manual', { text: 'OFF text' }, { offerInChat: false });
+/** A plugin's skill, named by the list `<plugin>:<name>` (plugins KD-3). */
+const PLUGIN = skill(
+  4,
+  'sre-tools:Deploy',
+  { text: 'PLUGIN text' },
+  { mine: false, author: { id: COLLEAGUE, name: 'Anya', disabled: false } },
+);
+/** A system skill of the own skill's name: the name rule takes the own one, the preload this one. */
+const SYSTEM_NAMESAKE = skill(
+  5,
+  'Reconcile',
+  { text: 'SYSTEM text' },
+  { mine: false, author: null },
+);
+
+const LISTED = [OWN, OFF, PLUGIN, SYSTEM_NAMESAKE].map((entry) => entry.header);
+const ALL = [OWN, FOREIGN, OFF, PLUGIN, SYSTEM_NAMESAKE];
+
+function versionOf(preloaded: readonly string[]): AgentVersion {
+  return {
+    id: id(900),
+    agentId: id(901),
+    number: 1,
+    kind: 'agent',
+    content: {
+      prompt: 'Help.',
+      servers: [],
+      model: 'anthropic/claude-haiku-5-5',
+      maxTurns: 10,
+      agents: [],
+      tools: [],
+      skills: [...preloaded],
+    },
+  };
+}
+
+function callerOf(preloaded: readonly string[]): ToolCaller {
+  return {
+    agentId: id(800),
+    ownerId: OWNER,
+    rootId: id(800),
+    parentId: null,
+    root: true,
+    depth: 0,
+    run: {
+      version: versionOf(preloaded),
+      name: 'Helper',
+      subagent: null,
+      model: 'anthropic/claude-haiku-5-5',
+    },
+    servers: [],
+    training: false,
+    fixedTasks: null,
+    scheduleId: null,
+    listed: LISTED,
+  };
+}
+
+async function read(
+  args: { name: string; part?: string },
+  options: { chip?: ChipRecord; preloaded?: readonly string[] } = {},
+): Promise<{ result: ToolRunResult; log: LogRecord[] }> {
+  const log: LogRecord[] = [];
+  const logger = createLogger({
+    sinks: [{ write: (record) => log.push(record) }],
+    secrets: [],
+    minLevel: 'info',
+  });
+  const tool = createReadSkillTool({
+    // Every version by id, as the real library reads them without a visibility check (KD-2).
+    library: {
+      skills: async (versionIds) =>
+        ALL.flatMap((entry) =>
+          versionIds.includes(entry.version.id) ? [entry.version] : [],
+        ),
+    },
+    history: { answeredChip: async () => options.chip ?? null },
+    logger,
+  });
+  const result = await tool.execute({
+    args: ReadSkillArgsSchema.parse(args),
+    caller: callerOf(options.preloaded ?? []),
+    callId: 'call-1',
+    signal: new AbortController().signal,
+    logger,
+    guard: (async () => {}) as never,
+  });
+  return { result, log };
+}
+
+/** The result as the model reads it: outcome or refusal reason, and the text. */
+function shown(result: ToolRunResult): [string, string] {
+  return result.kind === 'done'
+    ? [result.outcome, result.text]
+    : [result.reason, result.text ?? ''];
+}
+
+const OWN_READING = [
+  'OWN main text',
+  "Parts of this skill, read with read_skill by the skill's name and the part:",
+  '- Totals — Read for totals',
+  'Scripts of this skill, as tools:',
+  `- ${skillScriptToolName(OWN.header.id, 'sum')} — Adds the totals`,
+].join('\n');
+
+describe('read_skill reads only a skill of the step list', () => {
+  it.each<{
+    case: string;
+    args: { name: string; part?: string };
+    chip?: ChipRecord;
+    preloaded?: readonly string[];
+    expected: [string, string];
+    /** The skill whose version was read, and how it was found; absent on a refusal. */
+    read?: { skillId: string; foundBy: string };
+  }>([
+    {
+      case: 'an own skill by its name without case: its reading with its parts and its scripts as tools',
+      args: { name: 'reconcile' },
+      expected: ['success', OWN_READING],
+      read: { skillId: OWN.header.id, foundBy: 'name' },
+    },
+    {
+      case: "a colleague's private skill the list does not hold is refused, though the library has its version",
+      args: { name: 'Foreign' },
+      expected: [
+        'record_unavailable',
+        'There is no skill "Foreign" in your catalogue.',
+      ],
+    },
+    {
+      case: 'a part by its name without case: the part text',
+      args: { name: 'Reconcile', part: 'totals' },
+      expected: ['success', 'OWN part'],
+      read: { skillId: OWN.header.id, foundBy: 'name' },
+    },
+    {
+      case: "an unknown part is refused with the skill's parts",
+      args: { name: 'Reconcile', part: 'Missing' },
+      expected: [
+        'invalid_arguments',
+        'Skill "Reconcile" has no part "Missing". Its parts: "Totals".',
+      ],
+    },
+    {
+      case: 'a part of a skill without parts is refused',
+      args: { name: 'Manual', part: 'Any' },
+      expected: ['invalid_arguments', 'Skill "Manual" has no parts.'],
+    },
+    {
+      case: 'a skill with auto-invocation off reads by the chip of the message',
+      args: { name: 'Manual' },
+      chip: { id: OFF.header.id, kind: 'skill', name: 'Manual' },
+      expected: ['success', 'OFF text'],
+      read: { skillId: OFF.header.id, foundBy: 'chip' },
+    },
+    {
+      case: 'a chip naming a skill outside the list opens nothing',
+      args: { name: 'Foreign' },
+      chip: { id: FOREIGN.header.id, kind: 'skill', name: 'Foreign' },
+      expected: [
+        'record_unavailable',
+        'There is no skill "Foreign" in your catalogue.',
+      ],
+    },
+    {
+      case: "a plugin's skill by `<plugin>:<name>`",
+      args: { name: 'SRE-tools:deploy' },
+      expected: ['success', 'PLUGIN text'],
+      read: { skillId: PLUGIN.header.id, foundBy: 'name' },
+    },
+    {
+      case: "the run's preloaded skill wins its name over the name rule",
+      args: { name: 'Reconcile' },
+      preloaded: [SYSTEM_NAMESAKE.header.id],
+      expected: ['success', 'SYSTEM text'],
+      read: { skillId: SYSTEM_NAMESAKE.header.id, foundBy: 'preloaded' },
+    },
+    {
+      case: 'a preloaded skill outside the list is not read: the name rule decides',
+      args: { name: 'Foreign' },
+      preloaded: [FOREIGN.header.id],
+      expected: [
+        'record_unavailable',
+        'There is no skill "Foreign" in your catalogue.',
+      ],
+    },
+  ])('$case', async ({ args, chip, preloaded, expected, read: found }) => {
+    const { result, log } = await read(args, { chip, preloaded });
+
+    expect(shown(result)).toEqual(expected);
+    const reads = log.filter((record) => record.message === 'skill read');
+    expect(
+      reads.map((record) => ({
+        skillId: record.fields.skillId,
+        foundBy: record.fields.foundBy,
+      })),
+    ).toEqual(found === undefined ? [] : [found]);
+    // The texts of the skills never reach the log (Security Considerations).
+    expect(JSON.stringify(log)).not.toMatch(/OWN|FOREIGN|OFF text|PLUGIN text/);
+  });
+});

@@ -1,0 +1,8 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Runs in the browser and in Node: only what both have, so no Node types.
+    "lib": ["ES2023", "DOM"],
+    "types": []
+  }
+}

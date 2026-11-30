@@ -1,0 +1,92 @@
+'use client';
+
+import { useTranslations } from 'next-intl';
+import { RecordPlaceholder } from '@/components/admin-header';
+import { DeepAgentCard } from '@/features/library/deep-agent-card';
+import { RecordEditor } from '@/features/library/record-editor';
+import { useResource } from '@/hooks/use-resource';
+import { adminApi } from '@/features/admin/admin-api';
+import { modelUnavailableReason } from '@/features/admin/model-providers';
+import { libraryApi } from '@/features/library/library-api';
+import type {
+  EditorRecord,
+  ShownRecord,
+} from '@/features/library/record-rules';
+
+/**
+ * `/admin/library/<id>` of a built-in record: AL-02, the record editor in mode `system` for an agent or
+ * a skill (agent-guidance SK-05); a company deep agent opens in its card (deep-agents UXRD DA-13).
+ */
+export function SystemRecordPage({
+  record,
+  created,
+}: {
+  record: ShownRecord;
+  created: boolean;
+}) {
+  if (record.kind === 'deep_agent')
+    return <DeepAgentCard mode="system" record={record} />;
+  return <SystemEditor record={record} created={created} />;
+}
+
+/**
+ * The editor's data in the panel, read on open (design-web.md): the whole registry
+ * (`adminApi.servers.list`), the model catalogue (`adminApi.models.list`) and the model providers
+ * (`adminApi.modelProviders.list`); the platform's default model and "Maximum steps" of a new record — from
+ * `choices`. The editor waits for the registry and the default model; the catalogue and the providers fill the
+ * model field once both are read.
+ */
+function SystemEditor({
+  record,
+  created,
+}: {
+  record: EditorRecord;
+  created: boolean;
+}) {
+  const t = useTranslations('admin.library');
+  const choices = useResource(libraryApi.choices, 'choices', 'library');
+  const servers = useResource(adminApi.servers.list, 'servers', 'library');
+  const models = useResource(adminApi.models.list, 'models', 'library');
+  const providers = useResource(
+    adminApi.modelProviders.list,
+    'model-providers',
+    'library',
+  );
+  const providerList = providers.data;
+
+  if (choices.data === undefined || servers.data === undefined) {
+    const waiting = choices.data === undefined ? choices : servers;
+    return (
+      <RecordPlaceholder
+        section="library"
+        resource={waiting}
+        loadFailed={t('loadFailed')}
+      />
+    );
+  }
+  return (
+    <RecordEditor
+      mode="system"
+      source={{ saved: record }}
+      created={created}
+      choices={{
+        ...choices.data,
+        servers: servers.data.map((server) => server.name),
+        // Readiness by the providers' list (KD-5); the field waits for both reads, so no model shows as broken meanwhile.
+        models:
+          providerList === undefined
+            ? undefined
+            : models.data
+                ?.filter((model) => model.purpose === 'chat')
+                .map((model) => ({
+                  model: model.id,
+                  name: model.name,
+                  unavailableReason: modelUnavailableReason(
+                    model.id,
+                    providerList,
+                  ),
+                })),
+      }}
+    />
+  );
+}

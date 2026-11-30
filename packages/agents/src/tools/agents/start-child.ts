@@ -1,0 +1,129 @@
+import type { Logger } from '@overture-os/common';
+import { AGENT_TASK_TYPE, DEEP_AGENT_TASK_TYPE } from '@overture-os/contracts';
+import type { StepEffects } from '@overture-os/runtime';
+
+import { AgentsError } from '../../errors';
+import type { StartResolution, StartSource } from '../../start/resolve-start';
+import type { RunStart } from '../../start/run-definition';
+import type { AgentTaskInput, Sessions } from '../../session/sessions';
+import type { ToolCaller } from '../tool';
+
+/**
+ * The task type a run under a parent is created with: a deep agent's version runs as `DeepAgent`, any other run
+ * — a team member of a deep agent's version among them — as `Agent`.
+ */
+export function childTypeOf(run: RunStart): string {
+  return run.version.kind === 'deep_agent' && run.subagent === null
+    ? DEEP_AGENT_TASK_TYPE
+    : AGENT_TASK_TYPE;
+}
+
+/** What a child's start writes with. */
+export interface StartChildDeps {
+  readonly sessions: Pick<Sessions, 'ensureSession'>;
+  /** `AGENT_MAX_DEPTH`. */
+  readonly maxDepth: number;
+}
+
+/** The step's commit and the parent a child is started in: the call's id becomes the child's `start_call_id`. */
+export interface StartChildScope {
+  readonly effects: StepEffects;
+  readonly caller: ToolCaller;
+  readonly callId: string;
+}
+
+/** What a child is started on; owner and parent are the caller's. */
+export interface StartChildRequest {
+  /** The child's version, name and model, resolved by `resolveStart` before the commit. */
+  readonly run: RunStart;
+  readonly prompt: string;
+  readonly description: string;
+  /** Set only by `start_agent` with `fork`: the caller's history up to `throughSeq` precedes the child's. */
+  readonly forkedFrom?: {
+    readonly throughSeq: number;
+  };
+}
+
+/**
+ * The start of a child agent inside its parent's step commit (agent-launch.md), as `Delegations.open` starts a
+ * subagent: the child is not deeper than `AGENT_MAX_DEPTH` (`DEPTH_LIMIT`), then `effects.spawn` of a task of
+ * the child's type (`childTypeOf`) with an empty input, then its session and `task` entry by
+ * `Sessions.ensureSession` in the same transaction (KD-8). After the commit the child exists whole; its object
+ * is built by `AgentFactory` for each of its steps. Answers the child's id at once.
+ */
+export async function startChild(
+  deps: StartChildDeps,
+  { effects, caller, callId }: StartChildScope,
+  { run, prompt, description, forkedFrom }: StartChildRequest,
+): Promise<string> {
+  if (caller.depth + 1 > deps.maxDepth) {
+    throw new AgentsError(
+      'DEPTH_LIMIT',
+      `A child of an agent at depth ${caller.depth} is deeper than AGENT_MAX_DEPTH ${deps.maxDepth}`,
+    );
+  }
+  const input: AgentTaskInput = {};
+  const agentId = await effects.spawn({ type: childTypeOf(run), input });
+  await deps.sessions.ensureSession(
+    { taskId: agentId, ownerId: caller.ownerId, parentId: caller.agentId },
+    {
+      run,
+      prompt,
+      description,
+      ...(forkedFrom === undefined
+        ? {}
+        : { forkedThroughSeq: forkedFrom.throughSeq }),
+      startCallId: callId,
+    },
+  );
+  return agentId;
+}
+
+/** One start as the log gets it (design-runtime.md, Logging): no prompt and no record content. */
+export interface StartLogEntry {
+  readonly ownerId: string;
+  readonly rootId: string | null;
+  readonly parentId: string | null;
+  /** The started agent; `null` when the start was refused. */
+  readonly agentId: string | null;
+  /** The kind of the start's source, `name` for a call by name; `null` when nothing was resolved. */
+  readonly source: StartSource['kind'] | 'name' | null;
+  /** The record the start named, when it named one by id. */
+  readonly recordId?: string;
+  /** The name a call gave. */
+  readonly name?: string;
+  /** The record of the chip of the message a call by name answers; absent — no chip. */
+  readonly chipRecordId?: string;
+  /** What the start procedure answered; `null` when it found a name of another kind. */
+  readonly resolution: StartResolution | null;
+  /** The refusal of the start, when it was refused. */
+  readonly refusal: string | null;
+  readonly startedAt: number;
+}
+
+/** Logs a start or its refusal with the record, its version and the subagent (design-runtime.md, Logging). */
+export function logStart(logger: Logger, entry: StartLogEntry): void {
+  const run =
+    entry.resolution?.kind === 'started' ? entry.resolution.run : null;
+  logger.info(
+    entry.refusal === null ? 'agents start done' : 'agents start refused',
+    {
+      ownerId: entry.ownerId,
+      rootId: entry.rootId,
+      parentId: entry.parentId,
+      agentId: entry.agentId,
+      source: entry.source,
+      recordId: run?.version.agentId ?? entry.recordId ?? null,
+      name: run?.name ?? entry.name ?? null,
+      chipRecordId: entry.chipRecordId ?? null,
+      versionId: run?.version.id ?? null,
+      version: run?.version.number ?? null,
+      subagent: run?.subagent ?? null,
+      model: run?.model ?? null,
+      outcome: entry.refusal ?? 'started',
+      refusedModel:
+        entry.resolution?.kind === 'refused' ? entry.resolution.model : null,
+      durationMs: Date.now() - entry.startedAt,
+    },
+  );
+}

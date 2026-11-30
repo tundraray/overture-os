@@ -1,0 +1,228 @@
+{
+  "sidebar": {
+    "newChat": "New chat",
+    "newChatTooltip": "New chat · {shortcut}",
+    "panel": "Admin panel",
+    "tasks": "Tasks",
+    "agents": "Agents",
+    "library": "Library",
+    "schedules": "Schedules",
+    "awaiting": "{section}, decisions waiting: {count}"
+  },
+  "rail": {
+    "label": "Sections",
+    "adminPanel": "Admin panel"
+  },
+  "search": {
+    "label": "Search chats",
+    "clear": "Clear search",
+    "results": "Matches",
+    "searching": "Searching…",
+    "found": "Matches found",
+    "empty": "Nothing found",
+    "emptyHint": "Search looks in chat titles, messages, agents' work and tool results.",
+    "failed": "Couldn't search",
+    "retry": "Retry",
+    "showMore": "Show more",
+    "inMessage": "In a message",
+    "inToolResult": "In the {tool} result",
+    "atAgent": "At agent “{name}”",
+    "atAgentToolResult": "At agent “{name}” · in the {tool} result",
+    "matchName": "{title}, {where}, {date}: {snippet}",
+    "titleMatchName": "{title}, {date}"
+  },
+  "dateGroup": {
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "previous7": "Previous 7 days",
+    "previous30": "Previous 30 days",
+    "older": "Older"
+  },
+  "list": {
+    "loading": "Loading chats…",
+    "loadFailed": "Couldn't load chats",
+    "retry": "Retry",
+    "empty": "No chats yet",
+    "emptyHint": "Start a new chat — it will appear here.",
+    "loadingMore": "Loading more chats…",
+    "loadMoreFailed": "Couldn't load more chats",
+    "showMore": "Show more<hidden> chats</hidden>"
+  },
+  "thread": {
+    "untitled": "New chat",
+    "actions": "Actions for chat “{title}”",
+    "rename": "Rename",
+    "delete": "Delete",
+    "titleLabel": "Chat title",
+    "titleRequired": "Enter a title",
+    "renameFailed": "Couldn't rename the chat. Try again.",
+    "deleted": "Chat deleted",
+    "deleteFailed": "Couldn't delete the chat. Try again.",
+    "fork": "Fork chat",
+    "forkMark": ", fork",
+    "notifications": "Notifications",
+    "levelDefault": "Default · {level}",
+    "enableInBrowser": "Turn on in browser",
+    "browserBlocked": "Browser doesn't show notifications — details",
+    "notificationsFailed": "Couldn't change notifications for this chat. Try again.",
+    "silentMark": ", notifications off",
+    "state": {
+      "working": "Working",
+      "waiting_for_you": "Waiting for you",
+      "new_answer": "New answer",
+      "failed": "Failed"
+    },
+    "stateMark": {
+      "working": ", working",
+      "waiting_for_you": ", waiting for you",
+      "new_answer": ", new answer",
+      "failed": ", failed"
+    }
+  },
+  "deleteDialog": {
+    "title": "Delete chat?",
+    "description": "Chat “{title}” and all its messages will be deleted. This can't be undone.",
+    "agents": "Agents and deep agents in this chat will be deleted too; running ones will be stopped.",
+    "cancel": "Cancel",
+    "confirm": "Delete"
+  },
+  "userMenu": {
+    "label": "{named, select, yes {User menu {name}} other {User menu}}{needsAuth, plural, =0 {} other {, sign-in needed: #}}",
+    "myAccess": "My access",
+    "mode": "Mode",
+    "modeLight": "Light",
+    "modeDark": "Dark",
+    "modeSystem": "System",
+    "theme": "Theme: {theme}",
+    "signOut": "Sign out",
+    "signOutFailed": "Couldn't sign out. Try again."
+  },
+  "notifications": {
+    "offer": "Get notified when an agent finishes or needs you?",
+    "enable": "Turn on notifications",
+    "dismiss": "Dismiss",
+    "denied": "The browser didn't allow notifications. You can turn them on in the site settings.",
+    "event": {
+      "decision": "Waiting for your decision",
+      "answer": "Reply ready",
+      "failure": "Failed: the agent stopped with an error"
+    }
+  },
+  "spend": {
+    "ready": "Spending for {month}: {amount}",
+    "loading": "Loading spending…",
+    "unavailable": "Spending unavailable"
+  },
+  "header": {
+    "menu": "Menu",
+    "menuTooltip": "Menu · {shortcut}",
+    "sidebarHide": "Hide sidebar · {shortcut}",
+    "sidebarShow": "Show sidebar · {shortcut}"
+  },
+  "forks": {
+    "label": "Forks of this chat: {count}",
+    "tooltip": "Forks · {count}",
+    "loading": "Loading forks…",
+    "loadFailed": "Couldn't load forks",
+    "retry": "Retry"
+  },
+  "page": {
+    "agents": "Agents",
+    "account": "My access"
+  },
+  "skipLink": {
+    "content": "Skip to content",
+    "message": "Skip to message"
+  },
+  "connectionLost": "No connection to the server. Reconnecting…",
+  "welcome": {
+    "title": "How can I help?",
+    "hint": "Ask a question, request a text or a breakdown of a task."
+  },
+  "schema": {
+    "title": "Diagram",
+    "close": "Close diagram",
+    "resize": "Resize diagram",
+    "openInLibrary": "Open in library",
+    "emptyTitle": "The diagram appears here",
+    "emptyHint": "Ask the chat to create or show an agent — its diagram appears here.",
+    "gone": "{kind, select, agent {Agent} skill {Skill} other {Deep agent}} “{name}” was deleted or closed to you",
+    "loadError": "Couldn't load the diagram",
+    "retry": "Try again",
+    "runTitle": "Progress and outcome",
+    "runClose": "Close progress and outcome",
+    "asideTab": "Aside",
+    "asideClose": "Close side chat",
+    "asideResize": "Resize side chat"
+  },
+  "leaveGuard": {
+    "title": "Leave without saving?",
+    "body": "Changes to “{name}” aren't saved and will be lost.",
+    "bodyNew": "Changes aren't saved and will be lost.",
+    "stay": "Stay",
+    "leave": "Leave without saving",
+    "bodyAccess": "Unsaved access changes will be lost: {count}.",
+    "leaveAccess": "Leave"
+  },
+  "notice": {
+    "notFound": {
+      "title": "Chat not found",
+      "description": "It may have been deleted, or the link is wrong."
+    },
+    "loadError": {
+      "title": "Couldn't load the chat",
+      "description": "Check your connection and try again."
+    },
+    "deleted": {
+      "title": "Chat deleted",
+      "description": "It was deleted in another tab or window."
+    },
+    "agentNotFound": {
+      "title": "Agent not found",
+      "description": "It may have been deleted together with its chat, or the link is wrong."
+    },
+    "agentLoadError": {
+      "title": "Couldn't load the agent",
+      "description": "Check your connection and try again."
+    },
+    "noAccess": {
+      "title": "No access",
+      "description": "The admin panel is open only to Overture OS administrators."
+    },
+    "recordNotFound": {
+      "title": "Record not found",
+      "description": "It may have been deleted, or the link is wrong."
+    },
+    "libraryNotFound": {
+      "title": "Not found",
+      "description": "This agent or deep agent doesn't exist: it was deleted, closed to you, or the link is wrong."
+    },
+    "libraryLoadError": {
+      "title": "Couldn't load",
+      "description": "Check your connection and try again."
+    },
+    "scheduleNotFound": {
+      "title": "Schedule not found",
+      "description": "It was deleted, or it belongs to another employee."
+    },
+    "scheduleLoadError": {
+      "title": "Couldn't load the schedule",
+      "description": "Check your connection and try again."
+    },
+    "taskNotFound": {
+      "title": "Task not found",
+      "description": "It was deleted, or it belongs to another employee."
+    },
+    "taskLoadError": {
+      "title": "Couldn't load the task",
+      "description": "Check your connection and try again."
+    },
+    "retry": "Retry",
+    "toAgents": "Back to agents",
+    "toChat": "Go to chat",
+    "toList": "Back to list",
+    "toLibrary": "Go to library",
+    "toSchedules": "Back to schedules",
+    "toTasks": "Back to tasks"
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "extends": ["../../.oxlintrc.json"],
+  "env": {
+    "node": true
+  },
+  "rules": {
+    // The one package that declares Mastra: the shared list without the Mastra ban, plus the rule
+    // that its code builds no SQL — every table query lives in the repositories of @overture-os/db.
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": ["drizzle-orm", "drizzle-orm/**"],
+            "message": "No table query outside packages/db: call a repository of @overture-os/db."
+          },
+          {
+            "group": ["@sentry/*", "@sentry/**"],
+            "message": "ADR-0004: packages log through the logger of @overture-os/common; Sentry stays in the applications."
+          },
+          {
+            "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
+            "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+          }
+        ]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      // Tests check rows with raw queries: the same list without the drizzle-orm ban.
+      "files": ["**/*.spec.ts", "test/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@sentry/*", "@sentry/**"],
+                "message": "ADR-0004: packages log through the logger of @overture-os/common; Sentry stays in the applications."
+              },
+              {
+                "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
+                "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,204 @@
+import type {
+  CreateRecordBody,
+  LibraryRecordCard,
+  LibraryRejectReason,
+  RecordAuthor,
+  StartableBody,
+} from '@overture-os/contracts';
+import type { LibraryViewer } from '@overture-os/db';
+import type { StoredRecord } from './records/stored-records';
+import type { RefusedField } from './records/save-rules';
+
+/**
+ * The types the library's services share (design-library.md; deep-agents design-agent-types.md): the
+ * record as the services read it, who acts, the facts the callers give, and the refusals of a save and
+ * of a chat change.
+ */
+
+interface NamedHolder {
+  readonly id: string;
+  readonly name: string;
+}
+
+/** The audience of a record: "everyone", roles and employees, each by name, then the id of its row. */
+export interface RecordHolders {
+  readonly everyone: boolean;
+  readonly roles: readonly NamedHolder[];
+  readonly users: readonly NamedHolder[];
+}
+
+/** A stored record with its author and its audience by name (`LibraryRecords`). */
+export interface LibraryRecord extends Omit<StoredRecord, 'holders'> {
+  /** `null` — a system record. */
+  readonly author: RecordAuthor | null;
+  readonly holders: RecordHolders;
+}
+
+/** The employee of a route: the id from the session, the admin right and the right to lead plugins (`req.user`). */
+export interface LibraryActor {
+  readonly id: string;
+  readonly isAdmin: boolean;
+  readonly managePlugins: boolean;
+}
+
+/** Facts only the agents package has, given by the caller (KD-4, port-module-split.md): servers usable to the actor. */
+export interface ServerFacts {
+  readonly usableServers: readonly string[];
+}
+
+/** An admin on a system record chooses from the whole MCP registry. */
+export interface PanelServerFacts extends ServerFacts {
+  readonly registryServers: readonly string[];
+}
+
+/** A deep agent whose memory is open to the actor: what the memory routes need. */
+export interface MemoryTarget {
+  readonly agentId: string;
+  /** The flag of the deep agent's last version. */
+  readonly selfLearning: boolean;
+}
+
+/** A deep agent the actor sees, with what the training rule and routes need (self-learning design-training.md, KD-8). */
+export interface TrainingTarget {
+  readonly agentId: string;
+  readonly name: string;
+  readonly description: string;
+  readonly builtinKey: string | null;
+  /** The actor is the author of a personal agent, or leads the plugin of a plugin's agent (`leadsPlugin`). */
+  readonly isAuthor: boolean;
+  /**
+   * The panel shows it — a built-in agent or a plugin's agent; read only for a holder of the right to
+   * train any agent, `false` for the others, whom the rule does not ask.
+   */
+  readonly inPanel: boolean;
+  readonly activeVersion: { readonly id: string; readonly number: number };
+  /** The flag of the active version. */
+  readonly selfLearning: boolean;
+}
+
+/** Why a save is refused; each route answers it with its own error. */
+export type SaveRefusal =
+  | 'not_found'
+  | 'read_only'
+  | 'version_conflict'
+  | 'name_taken'
+  | 'system_name'
+  | 'invalid'
+  | LibraryRejectReason;
+
+/** `plugin` — a record of a plugin, changed by its lead (plugins design-plugins.md, KD-9). */
+export type SaveScope = 'employee' | 'system' | 'plugin';
+
+interface SaveTarget {
+  readonly id: string;
+  readonly version: number;
+}
+
+interface SaveRequestFields {
+  readonly author: LibraryViewer;
+  readonly body: CreateRecordBody;
+  /** Servers usable to the author (employee, plugin) or the MCP registry (system). */
+  readonly servers: readonly string[];
+  /** The id of a new record chosen before the save (a chat card, deep-agents KD-3); absent — the database's. */
+  readonly newId?: string;
+  /**
+   * The models the author may choose, read before a transaction opened (the chat's save runs in the step's
+   * transaction); absent — read here: allowed to the employee, or the chat models of the catalogue.
+   */
+  readonly models?: readonly string[];
+}
+
+/**
+ * A save: a personal record made or edited, an edit of a built-in record, or an edit of a plugin's record with the
+ * rights of the one who leads it. Only a personal record is ever made by a save: no path writes a record without an
+ * owner (the built-in rows migration aside).
+ */
+export type SaveRequest = SaveRequestFields &
+  (
+    | {
+        readonly scope: 'employee';
+        readonly target: SaveTarget | null;
+      }
+    | {
+        readonly scope: 'system';
+        readonly target: SaveTarget;
+      }
+    | {
+        readonly scope: 'plugin';
+        readonly target: SaveTarget;
+        readonly lead: LibraryActor;
+      }
+  );
+
+/** A refusal of the save, with the part of the record the rule is about when a rule of the content decided. */
+export interface Refused {
+  readonly outcome: 'refused';
+  readonly refusal: SaveRefusal;
+  readonly field?: RefusedField;
+}
+
+export type SaveResult =
+  { readonly outcome: 'saved'; readonly record: LibraryRecord } | Refused;
+
+/** What the checks before the write decided: the stored record an edit changes, or the refusal. */
+export type SaveCheck =
+  | { readonly outcome: 'allowed'; readonly previous: LibraryRecord | null }
+  | Refused;
+
+/** A record's name, description and kind with its content, as a chat change names it. */
+export interface ChatRecordInput {
+  readonly name: string;
+  readonly description: string;
+  readonly body: StartableBody;
+}
+
+/**
+ * A change the main chat asks for (deep-agents KD-3). The self-learning flag in `body` is not the
+ * chat's: the service sets it — off on create, the stored one on edit.
+ */
+export type ChatChange =
+  | {
+      readonly action: 'create';
+      readonly record: ChatRecordInput;
+    }
+  | {
+      readonly action: 'edit';
+      readonly recordId: string;
+      readonly record: ChatRecordInput;
+    }
+  | { readonly action: 'delete'; readonly recordId: string };
+
+/** The facts a chat call is decided with, read before any transaction (`LibraryChatService.chatContext`). */
+export interface ChatContext {
+  readonly viewer: LibraryViewer;
+  readonly servers: ServerFacts;
+  readonly allowedModels: readonly string[];
+}
+
+/**
+ * Why a chat change is refused: a refusal of the save, or a rule only the chat has — an edit that leaves a
+ * saved script without its owner (`script_owner`).
+ */
+export type ChatRefusalCode = SaveRefusal | 'script_owner';
+
+/** A refused chat change, with the part of the record the rule is about when one is. */
+export interface ChatRefusal {
+  readonly outcome: 'refused';
+  readonly refusal: ChatRefusalCode;
+  readonly field?: RefusedField;
+  /** The servers usable to the employee, when a rule of the content refused. */
+  readonly allowedServers?: readonly string[];
+}
+
+/** The answer of the check before the card: the refusal, or the card's content. */
+export type ChatReview =
+  ChatRefusal | { readonly outcome: 'card'; readonly card: LibraryRecordCard };
+
+/** The answer of the save of an approved card; `version` `null` — the record was deleted. */
+export type ChatSaveResult =
+  | ChatRefusal
+  | {
+      readonly outcome: 'saved';
+      readonly recordId: string;
+      readonly version: number | null;
+    };

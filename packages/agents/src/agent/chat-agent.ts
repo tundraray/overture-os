@@ -1,0 +1,119 @@
+import type { Logger } from '@overture-os/common';
+import {
+  ASK_USER_TOOL,
+  READ_SKILL_TOOL,
+  type RecordHeader,
+  TRACKER_REPORT_TOOL,
+} from '@overture-os/contracts';
+import type { StepContext, StepMessage } from '@overture-os/runtime';
+import { Inject } from '@nestjs/common';
+
+import { AGENTS_LOGGER } from '../agents.tokens';
+import {
+  CHAT_LISTING_BUDGET,
+  type ChatListing,
+  chatListing,
+} from '../start/chat-listing';
+import type { ToolDeclaration } from '../tools/tool';
+import { BaseAgent, withSkillCatalogue } from './base-agent';
+import { chatTurns } from './step/deliver';
+import type { TurnEnd } from './step/model-step';
+import { agentOwner } from './agent-state';
+
+/**
+ * The chat: the root of a conversation, the agent the employee talks to (design-agents.md KD-2, KD-6). Its task
+ * is created only by `sessions.start` and the restart of a root, with the `chat` task type. Over the shared step it differs in this:
+ * it declares itself a root — so it gets the root's tools and always keeps a task list — and lists the employee's
+ * records as they are now in the descriptions of its tools, starts a new turn with every message of the
+ * employee, never ends by itself — it waits for the next message.
+ */
+export class ChatAgent extends BaseAgent {
+  /** Logs the chat listing of each model call. */
+  @Inject(AGENTS_LOGGER) private readonly logger!: Logger;
+
+  protected override get root(): boolean {
+    return true;
+  }
+
+  /**
+   * `ask_user` and `read_skill`, which a turn keeps only while its list holds a skill (agent-guidance KD-1;
+   * plugins design-skills.md, KD-3); in a conversation a tracker delegation opened, `tracker_report` too
+   * (task-tracker KD-4).
+   */
+  protected override get kindTools(): readonly string[] {
+    return [
+      ASK_USER_TOOL,
+      READ_SKILL_TOOL,
+      ...(this.input.trackerTask === true ? [TRACKER_REPORT_TOOL] : []),
+    ];
+  }
+
+  /**
+   * The declaration lists whom the chat may start as the employee's library is now: the agents for
+   * `start_agent`, the deep agents for `start_deep_agent` — and the skills it offers for `read_skill`, one
+   * catalogue from the owner's list (agent-guidance KD-7; plugins design-skills.md, KD-2).
+   */
+  override async offeredDeclaration(
+    ctx: StepContext,
+    listed: readonly RecordHeader[],
+  ): Promise<ToolDeclaration> {
+    const listing = await this.listing(ctx, listed);
+    return withSkillCatalogue(
+      {
+        ...this.declaration,
+        startable: listing.agents,
+        deepAgents: listing.deepAgents,
+      },
+      listed,
+      listing.skills,
+    );
+  }
+
+  /** The chat listing of the root's owner (KD-4): the step's list and his session counts, read now. */
+  private async listing(
+    ctx: StepContext,
+    headers: readonly RecordHeader[],
+  ): Promise<ChatListing> {
+    const { sessionRows } = this;
+    const startedAt = Date.now();
+    const counts = await sessionRows.recordCounts(agentOwner(ctx));
+    const sessionCounts = new Map(
+      counts.map((row) => [row.recordId, row.sessions]),
+    );
+    const listing = chatListing({
+      headers,
+      sessionCounts,
+      budget: CHAT_LISTING_BUDGET,
+    });
+    this.logger.child({ service: 'agents.tools' }).info('chat listing built', {
+      ownerId: ctx.ownerId,
+      agentId: ctx.taskId,
+      visible: headers.length,
+      described: listing.described,
+      skills: listing.skills.length,
+      length: [
+        ...listing.agents,
+        ...listing.deepAgents,
+        ...listing.skills,
+      ].reduce((sum, line) => sum + line.length, 0),
+      durationMs: Date.now() - startedAt,
+    });
+    return listing;
+  }
+
+  /** Every message of the employee starts a new turn (DC-1). */
+  override turnsAfterDelivery(
+    turns: number,
+    messages: readonly StepMessage[],
+  ): number {
+    return chatTurns(turns, messages);
+  }
+
+  /** An answer without tool calls is the chat's reply: it waits for the next message, whatever its children do. */
+  override async endOfTurn(): Promise<TurnEnd> {
+    return {
+      ending: { kind: 'wait' },
+      inFlight: { unfinished: 0, pending: 0 },
+    };
+  }
+}

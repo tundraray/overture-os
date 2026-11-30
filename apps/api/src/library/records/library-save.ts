@@ -1,0 +1,305 @@
+import { type HttpException, Injectable } from '@nestjs/common';
+import type { CreateRecordBody, RecordDetail } from '@overture-os/contracts';
+import { AgentsRepository, Db, type LibraryViewer } from '@overture-os/db';
+import { isUuid } from '../../common/is-uuid';
+import {
+  LibraryRecords,
+  notFound,
+  present,
+  readOnly,
+  refersToRecords,
+} from './library-records';
+import { kindChangedError, libraryError } from '../library.errors';
+import type {
+  LibraryActor,
+  LibraryRecord,
+  SaveCheck,
+  SaveRefusal,
+  SaveRequest,
+  SaveResult,
+  SaveScope,
+  ServerFacts,
+} from '../library.types';
+import { inPlugin, isPersonalOf, leadsPlugin } from './plugin-rules';
+import type { ViewContext } from './record-view';
+import { decideSave, type SaveChoices, type SaveInput } from './save-rules';
+
+type ViewScope = ViewContext['scope'];
+
+/** Thrown inside a save transaction to roll it back; caught right outside it. */
+class SaveRefused {
+  constructor(readonly refusal: SaveRefusal) {}
+}
+
+/** The HTTP answer of a refused save. */
+function saveRefusalError(refusal: SaveRefusal): HttpException {
+  switch (refusal) {
+    case 'not_found':
+      return notFound();
+    case 'read_only':
+      return readOnly();
+    case 'version_conflict':
+      return libraryError('RECORD_VERSION_CONFLICT');
+    case 'name_taken':
+      return libraryError('RECORD_NAME_TAKEN', 'own');
+    case 'system_name':
+      return libraryError('RECORD_NAME_TAKEN', 'system');
+    case 'invalid':
+      return kindChangedError();
+    default:
+      return libraryError('RECORD_REJECTED', refusal);
+  }
+}
+
+/** A skill's body carries its auto-invocation (KD-3); an agent's save leaves the flag to the "Access" window. */
+function offerInChatOf(body: CreateRecordBody): boolean | undefined {
+  return body.kind === 'skill' ? body.offerInChat : undefined;
+}
+
+/** The save of a record, shared by the employee's routes, the panel's and the main chat (Flow 1). */
+@Injectable()
+export class LibrarySave {
+  constructor(
+    private readonly db: Db,
+    private readonly records: LibraryRecords,
+    private readonly repository: AgentsRepository,
+  ) {}
+
+  /**
+   * The one save path of POST and PUT (employee and panel) and of the chat's save (Flow 1): visibility →
+   * the right to change → the rule → the versioned write and its audit event in one transaction. An edit
+   * writes two rows (data-model design-agents.md, KD-2): a new version by the author, and the agent pointed
+   * at it with its name and description, only while the version the edit started from is still active. A
+   * refusal writes nothing. With no transaction open the write opens its own; inside the caller's
+   * transaction it is a savepoint, so a refusal after a write rolls back only the save and the caller's
+   * transaction goes on.
+   */
+  async save(request: SaveRequest): Promise<SaveResult> {
+    const check = await this.checkSave(request);
+    if (check.outcome === 'refused') return check;
+    const { previous } = check;
+    const write = (): Promise<LibraryRecord> =>
+      previous === null
+        ? this.insertSaved(request)
+        : this.updateSaved(request, previous);
+    try {
+      const record = await this.db.savepoint(write);
+      return { outcome: 'saved', record };
+    } catch (error) {
+      if (error instanceof SaveRefused)
+        return { outcome: 'refused', refusal: error.refusal };
+      throw error;
+    }
+  }
+
+  /** The checks of {@link save} before its write; writes nothing, so the chat asks it before the card. */
+  async checkSave(request: SaveRequest): Promise<SaveCheck> {
+    // A disabled author sees no record, so whatever was written could not be read back (KD-2).
+    if (!request.author.active)
+      return { outcome: 'refused', refusal: 'not_found' };
+    let previous: LibraryRecord | null = null;
+    if (request.target !== null) {
+      const { id } = request.target;
+      const record = isUuid(id)
+        ? await this.readOne(request.scope, request.author, id)
+        : undefined;
+      if (record === undefined)
+        return { outcome: 'refused', refusal: 'not_found' };
+      const refusal = await this.changeRefusal(request, record);
+      if (refusal !== null) return { outcome: 'refused', refusal };
+      if (record.body.kind !== request.body.kind)
+        return { outcome: 'refused', refusal: 'invalid' };
+      previous = record;
+    }
+    const decision = decideSave(await this.saveInput(request, previous));
+    if (decision.kind === 'name_taken')
+      return {
+        outcome: 'refused',
+        refusal: decision.reason === 'own' ? 'name_taken' : 'system_name',
+        field: { path: decision.path, values: decision.values },
+      };
+    if (decision.kind === 'refused')
+      return {
+        outcome: 'refused',
+        refusal: decision.reason,
+        field: { path: decision.path, values: decision.values },
+      };
+    return { outcome: 'allowed', previous };
+  }
+
+  /**
+   * Whether the author may change the record he found: his own personal record (employee), a built-in one
+   * (system), a plugin's record of a plugin he leads (plugin, KD-7) — a holder who does not lead it gets
+   * `read_only`, anyone else `not_found` (KD-8).
+   */
+  private async changeRefusal(
+    request: SaveRequest,
+    record: LibraryRecord,
+  ): Promise<'read_only' | 'not_found' | null> {
+    if (request.scope === 'plugin') {
+      if (!inPlugin(record)) return 'not_found';
+      if (leadsPlugin(request.lead, record)) return null;
+      const seen = await this.records.visibleOne(request.author, record.id);
+      return seen === undefined ? 'not_found' : 'read_only';
+    }
+    if (request.scope === 'employee')
+      return isPersonalOf(record, request.author.id) ? null : 'read_only';
+    // The panel changes only a built-in record; a plugin's is led on the library's routes (plugins KD-8).
+    return record.ownerId === null ? null : 'not_found';
+  }
+
+  /**
+   * The input of the save rule: other records' names, the author's choices, the agents he sees. A plugin's
+   * record is named within its plugin and names only the plugin's and the built-in records; its servers and
+   * models are the lead's as an employee (plugins KD-2, KD-9).
+   */
+  private async saveInput(
+    request: SaveRequest,
+    previous: LibraryRecord | null,
+  ): Promise<SaveInput> {
+    const { scope, author, body } = request;
+    const exceptId = previous?.id;
+    const refers = refersToRecords(body);
+    const pluginId = scope === 'plugin' ? previous?.plugin?.id : undefined;
+    const [ownNames, systemNames, visible, builtins, models] =
+      await Promise.all([
+        this.ownNames(request, exceptId, pluginId),
+        scope === 'plugin'
+          ? []
+          : this.repository.names(
+              'builtin',
+              scope === 'system' ? exceptId : undefined,
+            ),
+        pluginId === undefined
+          ? this.records.visibleRecordIds(author, refers)
+          : this.records.pluginRecordIds(author, pluginId, refers),
+        // A built-in record names only built-in skills (plugins design-plugins.md).
+        this.records.builtinRecordIds(author, refers && scope === 'system'),
+        request.models ??
+          (scope === 'system'
+            ? this.records.catalogueModelIds()
+            : this.records.allowedModelIds(author.id)),
+      ]);
+    const choices: SaveChoices =
+      scope !== 'system'
+        ? {
+            scope: 'employee',
+            usableServers: request.servers,
+            allowedModels: models,
+            visibleAgentIds: visible.agentIds,
+            visibleSkillIds: visible.skillIds,
+          }
+        : {
+            scope,
+            registryServers: request.servers,
+            catalogueModels: models,
+            visibleAgentIds: visible.agentIds,
+            visibleSkillIds: builtins.skillIds,
+          };
+    return {
+      name: body.name,
+      body,
+      previous: previous && {
+        name: previous.name,
+        body: previous.body,
+        builtinKey: previous.builtinKey,
+      },
+      takenNames: { own: ownNames, system: systemNames },
+      choices,
+    };
+  }
+
+  /** The names taken in the group the record is named in (KD-2): the author's own, or its plugin's records. */
+  private ownNames(
+    request: SaveRequest,
+    exceptId: string | undefined,
+    pluginId: string | undefined,
+  ): Promise<string[]> | string[] {
+    if (request.scope === 'system') return [];
+    if (pluginId !== undefined)
+      return this.repository.names({ pluginId }, exceptId);
+    return this.repository.names({ ownerId: request.author.id }, exceptId);
+  }
+
+  private async insertSaved(request: SaveRequest): Promise<LibraryRecord> {
+    const { scope, author, body } = request;
+    const inserted = await this.repository.insert({
+      ...(request.newId === undefined ? {} : { id: request.newId }),
+      // Only a personal record is created here: the system and the plugin scopes always edit (`SaveRequest`).
+      ownerId: author.id,
+      name: body.name,
+      description: body.description,
+      offerInChat: offerInChatOf(body) ?? true,
+      kind: body.kind,
+      content: body.content,
+      authorId: author.id,
+    });
+    if (inserted.outcome === 'name_taken') throw new SaveRefused('name_taken');
+    const record = present(
+      await this.readOne(scope, author, inserted.id),
+      inserted.id,
+    );
+    await this.records.audit(author.id, 'library_create', null, record);
+    return record;
+  }
+
+  /**
+   * Every refusal is thrown, so the savepoint rolls back the version it may have written: `name_taken`,
+   * `number_taken` and a `stale` activation alike (DC-17).
+   */
+  private async updateSaved(
+    request: SaveRequest,
+    previous: LibraryRecord,
+  ): Promise<LibraryRecord> {
+    const { scope, author, body } = request;
+    const created = await this.repository.createVersion({
+      agentId: previous.id,
+      content: body.content,
+      authorId: author.id,
+    });
+    if (created.outcome === 'number_taken')
+      throw new SaveRefused('version_conflict');
+    const activated = await this.repository.activateVersion({
+      agentId: previous.id,
+      versionId: created.id,
+      expectedNumber: request.target?.version ?? previous.version,
+      name: body.name,
+      description: body.description,
+      offerInChat: offerInChatOf(body),
+    });
+    if (activated === 'name_taken') throw new SaveRefused('name_taken');
+    const current = await this.readOne(scope, author, previous.id);
+    if (activated === 'stale')
+      throw new SaveRefused(
+        current === undefined ? 'not_found' : 'version_conflict',
+      );
+    const record = present(current, previous.id);
+    await this.records.audit(author.id, 'library_update', previous, record);
+    return record;
+  }
+
+  async savedDetail(
+    result: SaveResult,
+    author: LibraryViewer,
+    actor: LibraryActor,
+    scope: ViewScope,
+    facts: ServerFacts,
+  ): Promise<RecordDetail> {
+    if (result.outcome === 'refused') throw saveRefusalError(result.refusal);
+    return this.records.detail(result.record, author, actor, scope, facts);
+  }
+
+  /**
+   * The one record an employee route (visibility) or a panel route and a plugin's lead (panel condition, plugins
+   * KD-8) may touch.
+   */
+  private readOne(
+    scope: SaveScope,
+    viewer: LibraryViewer,
+    id: string,
+  ): Promise<LibraryRecord | undefined> {
+    return scope === 'employee'
+      ? this.records.visibleOne(viewer, id)
+      : this.records.panelOne(id);
+  }
+}

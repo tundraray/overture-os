@@ -1,0 +1,52 @@
+import {
+  Controller,
+  Inject,
+  Query,
+  Req,
+  Sse,
+  type MessageEvent,
+} from '@nestjs/common';
+import { LOGGER, type Logger } from '@overture-os/common';
+import { EventsQuerySchema, type EventsQuery } from '@overture-os/contracts';
+import { defer, finalize, map, type Observable } from 'rxjs';
+import { ZodValidationPipe } from '../../common/zod-validation.pipe';
+import type { AuthedRequest } from '../../identity/auth-user';
+import { parseWatch } from './live-filter';
+import { LiveHub } from './live-hub';
+
+/** The reconnection hint of the stream (`retry`), sent with its first event. */
+const RETRY_MS = 2000;
+
+/**
+ * `GET /events?watch` (design-chat.md, Contract Definitions): the owner's SSE stream of `ready`, `tree`,
+ * `delta` and `ping` events (`LiveEventSchema`). An unknown or foreign `watch` is not an error — the
+ * stream just carries no parts. Connecting and disconnecting are logged with `ownerId` and `watch`.
+ */
+@Controller('events')
+export class EventsController {
+  private readonly logger: Logger;
+
+  constructor(
+    private readonly hub: LiveHub,
+    @Inject(LOGGER) logger: Logger,
+  ) {
+    this.logger = logger.child({ service: 'chat.events' });
+  }
+
+  @Sse()
+  events(
+    @Query(new ZodValidationPipe(EventsQuerySchema)) query: EventsQuery,
+    @Req() req: AuthedRequest,
+  ): Observable<MessageEvent> {
+    const fields = { ownerId: req.user.id, watch: query.watch ?? null };
+    return defer(() => {
+      this.logger.info('live stream connected', fields);
+      return this.hub.register(fields.ownerId, parseWatch(query.watch));
+    }).pipe(
+      map((event, index) =>
+        index === 0 ? { ...event, retry: RETRY_MS } : event,
+      ),
+      finalize(() => this.logger.info('live stream disconnected', fields)),
+    );
+  }
+}

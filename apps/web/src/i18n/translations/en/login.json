@@ -1,0 +1,25 @@
+{
+  "title": "Sign in",
+  "heading": "Sign in to Overture OS",
+  "loginLabel": "Login",
+  "passwordLabel": "Password",
+  "loginRequired": "Enter your login",
+  "passwordRequired": "Enter your password",
+  "submit": "Sign in",
+  "submitting": "Signing in…",
+  "forgotPassword": "Forgot your password? Contact your Overture OS administrator.",
+  "or": "or",
+  "providerSignIn": "Sign in with {provider}",
+  "providerLeaving": "Going to {provider}…",
+  "reason": {
+    "invalidCredentials": "Wrong login or password.",
+    "cancelled": "Sign-in cancelled. Try again.",
+    "accountDisabled": "Your account is disabled. Contact your Overture OS administrator.",
+    "sessionExpired": "Your session has ended. Sign in again.",
+    "signedOut": "You signed out of Overture OS.",
+    "signInFailed": "Couldn't sign in. Try again or contact your Overture OS administrator.",
+    "signInFailedNamed": "Couldn't sign in with {provider}. Try again or contact your Overture OS administrator.",
+    "noEmail": "The provider didn't share your email, so you can't sign in. Sign in another way or contact your Overture OS administrator.",
+    "noEmailNamed": "{provider} didn't share your email, so you can't sign in. Sign in another way or contact your Overture OS administrator."
+  }
+}

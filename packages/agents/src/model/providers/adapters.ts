@@ -1,0 +1,306 @@
+import type { ModelProviderKind } from '@overture-os/contracts';
+
+import type { JsonValue, TurnModel } from '../mastra-turn';
+import type { ProviderConnection } from './provider-registry';
+import { createAnthropic } from '@ai-sdk/anthropic';
+import { createGoogleGenerativeAI } from '@ai-sdk/google';
+import {
+  createOpenAICompatible,
+  type OpenAICompatibleProvider,
+} from '@ai-sdk/openai-compatible';
+
+/** Whether the texts are kept (`document`) or are the question searched with (`query`). */
+export type EmbeddingInputType = 'document' | 'query';
+
+/** Provider options of a request or a message, keyed by the provider's name in the AI SDK. */
+export type ProviderOptions = Readonly<
+  Record<string, Readonly<Record<string, JsonValue>>>
+>;
+
+/** An AI SDK embedding model; the three provider packages share one `@ai-sdk/provider`. */
+export type EmbeddingModel = ReturnType<
+  OpenAICompatibleProvider['embeddingModel']
+>;
+
+/** The one request of the connection check: a `GET` of the provider's model list, no model is called (FR-15). */
+export interface CheckRequest {
+  readonly url: string;
+  readonly headers: Readonly<Record<string, string>>;
+}
+
+export interface ProviderEmbeddings {
+  model(connection: ProviderConnection, modelName: string): EmbeddingModel;
+  /**
+   * What the kind tells the provider about the texts and the catalogue's `dimensions` of the vectors;
+   * `undefined` when it tells nothing.
+   */
+  providerOptions(
+    inputType: EmbeddingInputType,
+    dimensions: number,
+  ): ProviderOptions | undefined;
+}
+
+/**
+ * Everything that depends on the provider's kind (KD-3): the AI SDK model on the connection's address and
+ * key, the cache mark, the embeddings, the «tools not accepted» and context overflow markers of an error body and the check
+ * request. Building a model touches no network; the key is read from the connection on every call (KD-1).
+ */
+export interface ProviderAdapter {
+  languageModel(connection: ProviderConnection, modelName: string): TurnModel;
+  /** The «cache up to here» mark of a message, or `null` when the provider caches the request's start itself. */
+  readonly cacheMark: ProviderOptions | null;
+  /** `null` when the kind serves no embedding models. */
+  readonly embeddings: ProviderEmbeddings | null;
+  /** Whether a rejection is about the request's tools (design-core.md). */
+  toolsRejected(statusCode: number, body: string): boolean;
+  /**
+   * Whether a rejection says the request does not fit the model's context window (runtime-fixes
+   * design-steps.md KD-4): structured fields first, the provider's fixed error text where it has none.
+   */
+  contextOverflow(statusCode: number, body: string): boolean;
+  checkRequest(connection: ProviderConnection): CheckRequest;
+}
+
+/**
+ * The adapter of a kind. A function, not a constant map: the adapter files import `rejectionText` and `keyHeader` from here,
+ * so the map is read only when called, after every module of the cycle has run.
+ */
+export function providerAdapter(kind: ModelProviderKind): ProviderAdapter {
+  switch (kind) {
+    case 'anthropic':
+      return anthropicAdapter;
+    case 'gemini':
+      return geminiAdapter;
+    case 'openai_compatible':
+      return openAICompatibleAdapter;
+  }
+}
+
+/** The header that carries the key, or no header when the provider has no key. */
+function keyHeader(name: string, value: string | null): Record<string, string> {
+  return value === null ? {} : { [name]: value };
+}
+
+/** A rejection of a malformed request: only these statuses can carry the «tools not accepted» marker. */
+const TOOLS_REJECTION_STATUSES: ReadonlySet<number> = new Set([400, 422]);
+
+/** The only status a context overflow is read from (runtime-fixes design-steps.md). */
+const CONTEXT_OVERFLOW_STATUS = 400;
+
+/**
+ * The text fields of a provider's error body; empty strings when the body says none of them.
+ * `errorType` is `metadata.error_type`, where OpenRouter names the error.
+ */
+export interface ProviderErrorText {
+  readonly message: string;
+  readonly param: string;
+  readonly type: string;
+  readonly code: string;
+  readonly errorType: string;
+}
+
+function field(value: unknown, name: string): unknown {
+  return typeof value === 'object' && value !== null
+    ? Reflect.get(value, name)
+    : undefined;
+}
+
+function textField(value: unknown, name: string): string {
+  const text = field(value, name);
+  return typeof text === 'string' ? text : '';
+}
+
+/**
+ * The fields of the error — under `error` as Anthropic, Gemini and OpenAI send it, or at the top of the body
+ * as vLLM and Mistral do. A body that is not JSON gives empty strings.
+ */
+function errorText(body: string): ProviderErrorText {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    parsed = null;
+  }
+  const error =
+    typeof parsed === 'object' && parsed !== null && 'error' in parsed
+      ? parsed.error
+      : parsed;
+  return {
+    message: textField(error, 'message'),
+    param: textField(error, 'param'),
+    type: textField(error, 'type'),
+    code: textField(error, 'code'),
+    errorType: textField(field(error, 'metadata'), 'error_type'),
+  };
+}
+
+/** Reads a rejection for the «tools not accepted» marker: `null` unless the status is 400 or 422. */
+function rejectionText(
+  statusCode: number,
+  body: string,
+): ProviderErrorText | null {
+  return TOOLS_REJECTION_STATUSES.has(statusCode) ? errorText(body) : null;
+}
+
+/** Reads a rejection for the context overflow marker: `null` unless the status is 400. */
+function overflowText(
+  statusCode: number,
+  body: string,
+): ProviderErrorText | null {
+  return statusCode === CONTEXT_OVERFLOW_STATUS ? errorText(body) : null;
+}
+
+/** The Messages API version the check request asks for. */
+const ANTHROPIC_VERSION = '2023-06-01';
+
+/**
+ * Anthropic Messages through `@ai-sdk/anthropic` on the provider's versioned address (`…/v1`). Only this kind
+ * marks where to cache to: an `ephemeral` breakpoint (KD-6). It serves no embeddings.
+ */
+const anthropicAdapter: ProviderAdapter = {
+  languageModel(connection, modelName) {
+    return createAnthropic({
+      baseURL: connection.baseUrl,
+      apiKey: connection.apiKey ?? undefined,
+    })(modelName);
+  },
+  cacheMark: { anthropic: { cacheControl: { type: 'ephemeral' } } },
+  embeddings: null,
+  toolsRejected(statusCode, body) {
+    return (
+      rejectionText(statusCode, body)?.message.startsWith('tools.') ?? false
+    );
+  },
+  contextOverflow(statusCode, body) {
+    const error = overflowText(statusCode, body);
+    return (
+      error !== null &&
+      error.type === 'invalid_request_error' &&
+      error.message.startsWith('prompt is too long')
+    );
+  },
+  checkRequest(connection) {
+    return {
+      url: `${connection.baseUrl}/models`,
+      headers: {
+        'anthropic-version': ANTHROPIC_VERSION,
+        ...keyHeader('x-api-key', connection.apiKey),
+      },
+    };
+  },
+};
+
+/** The Gemini task type of each kind of embedded text. */
+const TASK_TYPES: Readonly<Record<EmbeddingInputType, string>> = {
+  document: 'RETRIEVAL_DOCUMENT',
+  query: 'RETRIEVAL_QUERY',
+};
+
+function geminiProvider(connection: ProviderConnection) {
+  return createGoogleGenerativeAI({
+    baseURL: connection.baseUrl,
+    apiKey: connection.apiKey ?? undefined,
+  });
+}
+
+/**
+ * Gemini through `@ai-sdk/google`. Its model's provider is `google.generative-ai`, so Mastra cleans each tool
+ * schema with its Google compatibility layer before the request — the raw JSON Schema of an MCP tool too
+ * (task-06 Investigation Notes); the adapter adds nothing to it. Gemini caches the request's start itself.
+ */
+const geminiAdapter: ProviderAdapter = {
+  languageModel(connection, modelName) {
+    return geminiProvider(connection)(modelName);
+  },
+  cacheMark: null,
+  embeddings: {
+    model(connection, modelName) {
+      return geminiProvider(connection).embeddingModel(modelName);
+    },
+    // `gemini-embedding-001` answers 3072 dimensions unless asked for the catalogue's size.
+    providerOptions(inputType, dimensions) {
+      return {
+        google: {
+          taskType: TASK_TYPES[inputType],
+          outputDimensionality: dimensions,
+        },
+      };
+    },
+  },
+  toolsRejected(statusCode, body) {
+    return (
+      rejectionText(statusCode, body)?.message.includes(
+        'function_declarations',
+      ) ?? false
+    );
+  },
+  // Neither Google's documentation nor its code shows the body of an overflow: none is recognised.
+  contextOverflow() {
+    return false;
+  },
+  checkRequest(connection) {
+    return {
+      url: `${connection.baseUrl}/models`,
+      headers: keyHeader('x-goog-api-key', connection.apiKey),
+    };
+  },
+};
+
+/** The server is named by the provider's name; it streams the usage only when asked (`includeUsage`). */
+function openAICompatibleProvider(connection: ProviderConnection) {
+  return createOpenAICompatible({
+    name: connection.name,
+    baseURL: connection.baseUrl,
+    apiKey: connection.apiKey ?? undefined,
+    includeUsage: true,
+  });
+}
+
+/**
+ * The OpenAI Chat Completions API through `@ai-sdk/openai-compatible`: OpenAI itself or a local server such
+ * as vLLM, with or without a key. The server caches the request's start itself; embeddings take no options.
+ */
+const openAICompatibleAdapter: ProviderAdapter = {
+  languageModel(connection, modelName) {
+    return openAICompatibleProvider(connection).chatModel(modelName);
+  },
+  cacheMark: null,
+  embeddings: {
+    model(connection, modelName) {
+      return openAICompatibleProvider(connection).embeddingModel(modelName);
+    },
+    providerOptions() {
+      return undefined;
+    },
+  },
+  toolsRejected(statusCode, body) {
+    const error = rejectionText(statusCode, body);
+    return (
+      error !== null &&
+      (error.message.includes('tools') || error.param.startsWith('tools'))
+    );
+  },
+  // One adapter serves every OpenAI-compatible server, so each server's marker is checked: OpenAI and Groq
+  // (`code`), OpenRouter (`metadata.error_type`), Mistral and llama.cpp (`type`), vLLM (fixed text, which
+  // also catches OpenAI's code-less «This model's maximum context length»).
+  contextOverflow(statusCode, body) {
+    const error = overflowText(statusCode, body);
+    return (
+      error !== null &&
+      (error.code === 'context_length_exceeded' ||
+        error.errorType === 'context_length_exceeded' ||
+        error.type === 'invalid_request_prompt_too_long' ||
+        error.type === 'exceed_context_size_error' ||
+        error.message.includes('maximum context length'))
+    );
+  },
+  checkRequest(connection) {
+    return {
+      url: `${connection.baseUrl}/models`,
+      headers: keyHeader(
+        'authorization',
+        connection.apiKey === null ? null : `Bearer ${connection.apiKey}`,
+      ),
+    };
+  },
+};
