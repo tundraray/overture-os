@@ -318,6 +318,10 @@ export class StartOperations {
             ...(firstEntry.schedule === null
               ? {}
               : { schedule: firstEntry.schedule }),
+            // An edited first message is sent now; a kept one keeps its time.
+            ...(firstEdited || first.content.sentAt === null
+              ? {}
+              : { sentAt: first.content.sentAt }),
           },
           after: async (forkId) => {
             if (firstEdited) {

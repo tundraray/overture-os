@@ -19,6 +19,7 @@ import {
   PasswordChangeBodySchema,
   PasswordSignInBodySchema,
   ThemeBodySchema,
+  TimeZoneBodySchema,
   type CurrentUser,
   type LanguageBody,
   type NotificationLevelBody,
@@ -27,6 +28,7 @@ import {
   type ProviderButtonList,
   type SignInError,
   type ThemeBody,
+  type TimeZoneBody,
 } from '@overture-os/contracts';
 import type { CookieOptions, Request, Response } from 'express';
 import { AuditLog } from '../../audit/audit-log';
@@ -174,6 +176,7 @@ export class AuthController {
       managePlugins,
       notificationLevel,
       theme,
+      timeZone,
     } = req.user;
     const { trainingCapUsd } = (
       await this.settings.read('self_learning_settings')
@@ -194,6 +197,7 @@ export class AuthController {
       notificationLevel,
       theme,
       organizationTheme,
+      timeZone,
     };
   }
 
@@ -238,6 +242,25 @@ export class AuthController {
       userId: req.user.id,
       sessionId: req.user.sessionId,
       theme: body.theme,
+      outcome: 'ok',
+    });
+  }
+
+  /**
+   * 204; the browser's zone of the employee of `req.user` (turn-context KD-1). 400 VALIDATION_FAILED — a name the
+   * IANA time zone database does not hold.
+   */
+  @Put('me/time-zone')
+  @HttpCode(204)
+  async changeTimeZone(
+    @Body(new ZodValidationPipe(TimeZoneBodySchema)) body: TimeZoneBody,
+    @Req() req: AuthedRequest,
+  ): Promise<void> {
+    await this.users.setOwnTimeZone(req.user.id, body.timeZone);
+    this.logger.info('time zone saved', {
+      userId: req.user.id,
+      sessionId: req.user.sessionId,
+      timeZone: body.timeZone,
       outcome: 'ok',
     });
   }

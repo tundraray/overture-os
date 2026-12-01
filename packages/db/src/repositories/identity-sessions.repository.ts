@@ -92,6 +92,7 @@ export class IdentitySessionsRepository {
         hasPassword: sql<boolean>`${identityUsers.passwordHash} is not null`,
         language: identityUsers.language,
         theme: identityUsers.theme,
+        timeZone: identityUsers.timeZone,
         notificationLevel: identityUsers.notificationLevel,
         signInSettings: settings.value,
       })

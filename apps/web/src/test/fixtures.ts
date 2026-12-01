@@ -174,6 +174,7 @@ export function currentUser(overrides: Partial<CurrentUser> = {}): CurrentUser {
     notificationLevel: 'all',
     theme: null,
     organizationTheme: 'graphite',
+    timeZone: null,
     ...overrides,
   });
 }
@@ -250,8 +251,8 @@ type EntryContent<K extends FixtureEntryKind> = Extract<
 >['content'];
 
 const ENTRY_CONTENT: { [K in FixtureEntryKind]: EntryContent<K> } = {
-  task: { text: 'Task', record: null, schedule: null },
-  user_message: { text: 'Message', record: null, schedule: null },
+  task: { text: 'Task', record: null, schedule: null, sentAt: null },
+  user_message: { text: 'Message', record: null, schedule: null, sentAt: null },
   agent_message: { text: 'Agent message', agentId: 'a1' },
   child_report: {
     agentId: 'a1',

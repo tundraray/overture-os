@@ -105,6 +105,17 @@ export class IdentityUsersRepository {
     return row?.instructions;
   }
 
+  /** What the turn context block of the employee's steps shows (turn-context KD-1); `undefined` for an unknown one. */
+  async turnProfile(
+    userId: string,
+  ): Promise<{ name: string; timeZone: string | null } | undefined> {
+    const [row] = await this.db.client
+      .select({ name: identityUsers.name, timeZone: identityUsers.timeZone })
+      .from(identityUsers)
+      .where(eq(identityUsers.id, userId));
+    return row;
+  }
+
   /** Whether the employee has the admin right now; `false` for an unknown one. */
   async hasAdminRight(userId: string): Promise<boolean> {
     const [row] = await this.db.client
@@ -213,6 +224,14 @@ export class IdentityUsersRepository {
     await this.db.client
       .update(identityUsers)
       .set({ theme })
+      .where(eq(identityUsers.id, userId));
+  }
+
+  /** Records the employee's browser time zone, an IANA name the caller checked. */
+  async setTimeZone(userId: string, timeZone: string): Promise<void> {
+    await this.db.client
+      .update(identityUsers)
+      .set({ timeZone })
       .where(eq(identityUsers.id, userId));
   }
 

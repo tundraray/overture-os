@@ -24,6 +24,7 @@ import {
   type StepPrelude,
   withStepBlocks,
 } from './step-common';
+import { readTurnContext } from './turn-context';
 import { agentOwner, type SessionHistory } from '../agent-state';
 
 /** The step kind in the step log. */
@@ -80,6 +81,8 @@ export async function runCompactionStep(
   const shown = previewEntries(view.lastSeq, prelude?.entries ?? []);
   // The model step's system text without the instructions (design-memory.md KD-3, agent-guidance KD-3).
   const memory = await memoryBlock(agent, agent.caller, ctx.logger);
+  // The same turn context as the model step's (turn-context KD-1, DD §AC FR-01).
+  const context = await readTurnContext(agent, ctx);
   // History holds tool calls, and the provider takes them only with the tools defined: the same tools a model
   // step would offer now (`offeredTools`). A message this step delivers is written only in its commit, so the
   // schedule mark read here is of the last message written before it; the summary calls no tool.
@@ -117,9 +120,15 @@ export async function runCompactionStep(
         personal: null,
         skills: null,
         memory,
+        turn: context.block,
       }),
       messages: [
-        ...providerMessagesOf(view, shown, previewChars),
+        ...providerMessagesOf(view, shown, {
+          timeZone: context.timeZone,
+          ...(previewChars === undefined
+            ? {}
+            : { toolResultPreviewChars: previewChars }),
+        }),
         { role: 'user', content: COMPACTION_REQUEST },
       ],
       tools: sessionTools,

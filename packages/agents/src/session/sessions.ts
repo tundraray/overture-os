@@ -12,6 +12,7 @@ import {
   ConversationsRepository,
   type RootConversationRow,
 } from '@overture-os/db';
+import { CLOCK, type Clock } from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
@@ -70,6 +71,8 @@ export interface SessionStart {
   readonly schedule?: ScheduleMark;
   /** The parent's tool call that started this child; absent on a root (data-model design-schema.md R3). */
   readonly startCallId?: string;
+  /** A fork that keeps its source's first message: when that message was sent; otherwise the start's time. */
+  readonly sentAt?: string;
 }
 
 /** A `conversations` row: the run's name, parent, origin read through its version, and first-run mark. */
@@ -213,6 +216,7 @@ export class Sessions {
   constructor(
     @Inject(ConversationsRepository)
     private readonly rows: ConversationsRepository,
+    @Inject(CLOCK) private readonly clock: Pick<Clock, 'now'>,
   ) {}
 
   /**
@@ -220,7 +224,8 @@ export class Sessions {
    * starter calls it in the transaction that creates the task (KD-8); `ON CONFLICT DO NOTHING` keeps a repeat
    * of that transaction safe. The version, the name, the team member and the model come from the start, the
    * parent and the root from the task; `first_run` is set when the owner had no earlier conversation with the
-   * version's agent. A root session starts with an empty title and its list time.
+   * version's agent. A root session starts with an empty title and its list time. The root's `task` entry is sent
+   * at the start's time; a subagent's has no send time (turn-context KD-1).
    */
   async ensureSession(task: SessionTask, start: SessionStart): Promise<void> {
     const { taskId, ownerId } = task;
@@ -248,6 +253,7 @@ export class Sessions {
         text: start.prompt,
         record: start.record ?? null,
         schedule: start.schedule ?? null,
+        sentAt: root ? (start.sentAt ?? this.clock.now().toISOString()) : null,
       },
     );
   }

@@ -54,6 +54,8 @@ export interface FoundSession {
     theme: ThemeId | null;
     /** The default notification level. */
     notificationLevel: NotificationLevel;
+    /** The browser's IANA time zone, or null until the web reports it. */
+    timeZone: string | null;
   };
 }
 
@@ -108,6 +110,7 @@ export class SessionStore {
       language,
       theme,
       notificationLevel,
+      timeZone,
       signInSettings,
     } = row;
     const limits = parseSettingsValue('sign_in_settings', signInSettings);
@@ -130,6 +133,7 @@ export class SessionStore {
         language: LanguageSchema.nullable().parse(language),
         theme: ThemeIdSchema.nullable().parse(theme),
         notificationLevel: NotificationLevelSchema.parse(notificationLevel),
+        timeZone,
       },
     };
   }

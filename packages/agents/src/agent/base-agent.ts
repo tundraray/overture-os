@@ -17,6 +17,8 @@ import {
   ToolResultsRepository,
 } from '@overture-os/db';
 import {
+  CLOCK,
+  type Clock,
   Inbox,
   type StepContext,
   type StepMessage,
@@ -164,9 +166,17 @@ export abstract class BaseAgent {
   /** The memory block of every step: the records visible to the run and the size setting (design-memory.md KD-3). */
   @Inject(MemoriesRepository) readonly memoryRows!: MemoriesRepository;
   @Inject(SettingsRepository) readonly settingsRows!: SettingsRepository;
-  /** The task owner's personal instruction, read for the instruction block of every model call (agent-guidance KD-4). */
+  /**
+   * The task owner's personal instruction, read for the instruction block of every model call (agent-guidance KD-4),
+   * and his name and zone, read for the turn context block of every model and compaction call (turn-context KD-1).
+   */
   @Inject(IdentityUsersRepository)
-  readonly userRows!: Pick<IdentityUsersRepository, 'instructions'>;
+  readonly userRows!: Pick<
+    IdentityUsersRepository,
+    'instructions' | 'turnProfile'
+  >;
+  /** The date of the turn context block (turn-context KD-1); the tests fix it. */
+  @Inject(CLOCK) readonly clock!: Pick<Clock, 'now'>;
   /** The permission of the schedule whose mark the conversation's last message carries (improvements KD-2). */
   @Inject(SchedulesRepository) readonly scheduleRows!: SchedulesRepository;
   /**

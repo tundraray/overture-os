@@ -99,6 +99,7 @@ const briefTask: AgentHistoryEntry = {
     }),
     record: null,
     schedule: null,
+    sentAt: null,
   },
 };
 

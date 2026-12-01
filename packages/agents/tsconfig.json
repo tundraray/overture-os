@@ -3,7 +3,17 @@
   "compilerOptions": {
     // Nest DI: decorators with emitted metadata.
     "experimentalDecorators": true,
-    "emitDecoratorMetadata": true
+    "emitDecoratorMetadata": true,
+    // The libraries of target ES2023 plus `Temporal`, which Node 26 has built in: the date and time zone of a turn.
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable",
+      "DOM.AsyncIterable",
+      "ScriptHost",
+      "WebWorker.ImportScripts",
+      "ESNext.Temporal"
+    ]
   },
   // The child processes of the tests run from source through `tsx`, which applies these options
   // only to the files listed here: the decorated source of the packages below is listed too.

@@ -129,7 +129,13 @@ export async function entriesOf(
         MessagePayloadSchemas.user_message.parse(message.payload);
       entries.push({
         kind: 'user_message',
-        content: { text, record: record ?? null, schedule: schedule ?? null },
+        content: {
+          text,
+          record: record ?? null,
+          schedule: schedule ?? null,
+          // The time the message waited in the queue from (turn-context KD-1, AC-01.2).
+          sentAt: message.createdAt.toISOString(),
+        },
       });
     } else if (message.kind === agentMessage) {
       const { text, fromAgentId } = MessagePayloadSchemas.agent_message.parse(

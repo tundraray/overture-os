@@ -42,6 +42,7 @@ import {
   withStepBlocks,
 } from './step-common';
 import { preloadBlock } from './skill-block';
+import { readTurnContext } from './turn-context';
 import {
   type EndOfTurn,
   type EndOfTurnInput,
@@ -215,6 +216,8 @@ export async function runModelStep(
   const memory = await memoryBlock(agent, agent.caller, ctx.logger);
   // The two instructions are live data too (agent-guidance KD-4): a change reaches the next step.
   const instructions = await instructionBlocks(agent, ctx);
+  // The date, zone and name of the turn, read for every call (turn-context KD-1); the send times follow its zone.
+  const context = await readTurnContext(agent, ctx);
   // The model gets the step's tools without what this turn could not call anyway (`offeredTools`). The delivered
   // message is written above, so the schedule mark read here is this turn's.
   const shownTools = await offeredTools(agent, ctx, step.tools);
@@ -229,8 +232,11 @@ export async function runModelStep(
         ...instructions,
         skills,
         memory,
+        turn: context.block,
       }),
-      messages: providerMessagesOf(view, shown),
+      messages: providerMessagesOf(view, shown, {
+        timeZone: context.timeZone,
+      }),
       tools: shownTools,
       streamsText: true,
       signal: ctx.signal,

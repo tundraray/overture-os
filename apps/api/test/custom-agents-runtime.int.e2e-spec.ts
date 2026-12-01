@@ -198,6 +198,7 @@ function recordingModel(): { model: ScriptedModel; calls: ModelCall[] } {
           finishReason: 'stop',
           text: UNSCRIPTED_ANSWER,
           toolCalls: [],
+          reasoning: [],
           usage: DEFAULT_USAGE,
         };
       }

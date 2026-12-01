@@ -411,7 +411,8 @@ export type ScheduleMark = z.infer<typeof ScheduleMarkSchema>;
  * One entry of an agent's history (design-agents.md, HistoryEntry) as the agents' `history` returns it:
  * a `model_answer` carries its tool calls. A `task` carries a chip only at a conversation's root: its
  * first message becomes the root's task. `schedule` marks a message a schedule sent; `null` for one typed
- * by hand.
+ * by hand. `sentAt` — when the employee sent a `task` or a `user_message`, ISO 8601 in UTC; `null` on a subagent's
+ * `task` (turn-context KD-1).
  */
 export const HistoryEntrySchema = z.discriminatedUnion('kind', [
   entry(
@@ -420,6 +421,7 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       text: z.string(),
       record: ChipRecordSchema.nullable(),
       schedule: ScheduleMarkSchema.nullable(),
+      sentAt: z.iso.datetime().nullable(),
     }),
   ),
   entry(
@@ -428,6 +430,7 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       text: z.string(),
       record: ChipRecordSchema.nullable(),
       schedule: ScheduleMarkSchema.nullable(),
+      sentAt: z.iso.datetime().nullable(),
     }),
   ),
   entry('agent_message', z.object({ text: z.string(), agentId: z.string() })),

@@ -341,6 +341,11 @@ export class UsersService {
     await this.users.setLanguage(userId, language);
   }
 
+  /** The employee's browser saves his time zone (turn-context KD-1); no audit: it grants nothing. */
+  async setOwnTimeZone(userId: string, timeZone: string): Promise<void> {
+    await this.users.setTimeZone(userId, timeZone);
+  }
+
   /** The employee saves his own theme, null — as in the organisation (theming KD-1); no audit: it grants nothing. */
   async setOwnTheme(userId: string, theme: ThemeId | null): Promise<void> {
     await this.users.setTheme(userId, theme);

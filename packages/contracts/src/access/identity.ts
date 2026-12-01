@@ -117,8 +117,26 @@ export const CurrentUserSchema = z.object({
   notificationLevel: NotificationLevelSchema,
   theme: ThemeIdSchema.nullable(),
   organizationTheme: ThemeIdSchema,
+  /** The browser's IANA time zone; null until the web reports it (turn-context KD-1). */
+  timeZone: z.string().nullable(),
 });
 export type CurrentUser = z.infer<typeof CurrentUserSchema>;
+
+/** Whether the name is a time zone of the IANA database the runtime knows. */
+function knownTimeZone(timeZone: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Body of PUT /api/auth/me/time-zone: the browser's IANA time zone (turn-context KD-1). */
+export const TimeZoneBodySchema = z.object({
+  timeZone: z.string().min(1).refine(knownTimeZone, 'unknown time zone'),
+});
+export type TimeZoneBody = z.infer<typeof TimeZoneBodySchema>;
 
 /** Body of PUT /api/auth/me/theme: the employee's own theme, or null — as in the organisation (KD-1). */
 export const ThemeBodySchema = z.object({ theme: ThemeIdSchema.nullable() });

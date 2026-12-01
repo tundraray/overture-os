@@ -1,6 +1,6 @@
 {
-  "id": "f0d3b765-08e6-4b44-96ef-91450a35173b",
-  "prevId": "d7594207-85a1-4170-bc07-73412b1202b7",
+  "id": "89419995-9fc0-4c6c-8308-0a6e45423475",
+  "prevId": "c9af3a36-95d3-468a-b90e-00268323b5f2",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1675,6 +1675,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "''"
+        },
+        "time_zone": {
+          "name": "time_zone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",

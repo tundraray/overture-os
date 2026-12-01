@@ -41,6 +41,8 @@ export const identityUsers = app.table(
       .default(NotificationLevelSchema.enum.all),
     /** The employee's personal instruction, read by every step of their tasks; empty — none (agent-guidance KD-4). */
     instructions: text('instructions').notNull().default(''),
+    /** The browser's IANA time zone; null until the web reports it. Checked on write (turn-context KD-1). */
+    timeZone: text('time_zone'),
     createdAt: createdAt(),
   },
   (t) => [

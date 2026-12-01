@@ -52,22 +52,26 @@ export type AnswerCall = z.infer<typeof AnswerCallSchema>;
  */
 export const HistoryContentSchemas = {
   /**
-   * The task text; the agent's first own entry. At a conversation's root it keeps its first message's chip and
-   * the mark of the schedule that started it (schedules KD-5).
+   * The task text; the agent's first own entry. At a conversation's root it keeps its first message's chip, the
+   * mark of the schedule that started it (schedules KD-5) and when it was sent: the start operation's time; a
+   * subagent's `sentAt` is `null` (turn-context KD-1).
    */
   task: z.object({
     text: z.string(),
     record: ChipRecordSchema.nullable(),
     schedule: ScheduleMarkSchema.nullable(),
+    sentAt: z.iso.datetime().nullable(),
   }),
   /**
    * A message of the employee, with the record chip it carries, if any (design-runtime.md KD-4), and the mark
-   * of the schedule that sent it; `null` for one typed by hand.
+   * of the schedule that sent it; `null` for one typed by hand. `sentAt` — when its queue row was inserted, not
+   * when the agent took it (turn-context KD-1).
    */
   user_message: z.object({
     text: z.string(),
     record: ChipRecordSchema.nullable(),
     schedule: ScheduleMarkSchema.nullable(),
+    sentAt: z.iso.datetime().nullable(),
   }),
   /** A message of the parent agent. */
   agent_message: z.object({ text: z.string(), agentId: z.string() }),

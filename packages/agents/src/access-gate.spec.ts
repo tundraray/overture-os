@@ -210,7 +210,9 @@ async function refusedAgent(refusal: Refusal) {
     } as unknown as SettingsRepository,
     userRows: {
       instructions: async () => '',
+      turnProfile: async () => ({ name: '', timeZone: null }),
     } as unknown as IdentityUsersRepository,
+    clock: systemClock,
     scheduleRows: new SchedulesRepository(db),
   };
   const registry = new ToolRegistry(
@@ -264,7 +266,7 @@ async function refusedAgent(refusal: Refusal) {
   const agent = Object.assign(new ChatAgent(), {
     ...stores,
     // The start reads the session and its version.
-    sessions: Object.assign(new Sessions(sessionRows), {
+    sessions: Object.assign(new Sessions(sessionRows, systemClock), {
       get: async () => SESSION,
     }),
     // The specs hand the steps an empty turn: no group is read.

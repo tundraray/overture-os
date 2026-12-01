@@ -28,6 +28,8 @@ export interface AuthUser {
   theme: ThemeId | null;
   /** The employee's default notification level (`CurrentUser.notificationLevel`). */
   notificationLevel: NotificationLevel;
+  /** The browser's IANA time zone, or null until the web reports it (`CurrentUser.timeZone`). */
+  timeZone: string | null;
   sessionId: string;
 }
 

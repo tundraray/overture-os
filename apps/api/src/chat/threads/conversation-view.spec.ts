@@ -333,6 +333,7 @@ describe('conversation view maps confirmations, the agent tree and the pending q
             name: 'Incident review',
           },
           schedule: null,
+          sentAt: '2026-11-14T10:00:00.000Z',
         },
       },
       expected: {
@@ -347,6 +348,7 @@ describe('conversation view maps confirmations, the agent tree and the pending q
             name: 'Incident review',
           },
           schedule: null,
+          sentAt: '2026-11-14T10:00:00.000Z',
         },
       },
     },

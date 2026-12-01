@@ -22,6 +22,7 @@ import {
 } from '../../model/model-client';
 import type { AgentTurnMessage } from '../../model/mastra-turn';
 import { buildProviderMessages } from '../../model/provider-messages';
+import { sentLine } from './turn-context';
 import type { NewHistoryEntry } from '../../session/history';
 import type { Session } from '../../session/sessions';
 import type { BaseAgent } from '../base-agent';
@@ -75,11 +76,20 @@ function withChip(text: string, record: ChipRecord | null): string {
     : `${text}\n\n[The employee chose a record: ${record.kind} ${record.id} "${record.name}"]`;
 }
 
-/** The entries as the model reads them: a task or a message with a chip carries it as a line. */
-function withChipLines(entries: readonly HistoryEntry[]): HistoryEntry[] {
+/**
+ * The entries as the model reads them: a task or a message carries the time it was sent before its text, in the
+ * turn's zone (turn-context KD-1), and its chip as a line after it.
+ */
+function asModelReads(
+  entries: readonly HistoryEntry[],
+  timeZone: string,
+): HistoryEntry[] {
   return entries.map((entry) => {
     if (entry.kind === 'task' || entry.kind === 'user_message') {
-      const text = withChip(entry.content.text, entry.content.record);
+      const { sentAt } = entry.content;
+      const chipped = withChip(entry.content.text, entry.content.record);
+      const text =
+        sentAt === null ? chipped : `${sentLine(sentAt, timeZone)}\n${chipped}`;
       return entry.kind === 'task'
         ? { ...entry, content: { ...entry.content, text } }
         : { ...entry, content: { ...entry.content, text } };
@@ -89,15 +99,20 @@ function withChipLines(entries: readonly HistoryEntry[]): HistoryEntry[] {
 }
 
 /**
- * The provider messages of a step: the history read, then the entries not written yet (`shown`);
- * `toolResultPreviewChars` — the compaction with the overflow mark shows long tool results by their start (KD-5).
+ * The provider messages of a step: the history read, then the entries not written yet (`shown`); `timeZone` — the
+ * zone of the step's turn context, the send times are shown in it (turn-context KD-1); `toolResultPreviewChars` —
+ * the compaction with the overflow mark shows long tool results by their start (KD-5).
  */
 export function providerMessagesOf(
   view: SessionHistory,
   shown: readonly HistoryEntry[],
-  toolResultPreviewChars?: number,
+  options: {
+    readonly timeZone: string;
+    readonly toolResultPreviewChars?: number;
+  },
 ): AgentTurnMessage[] {
   const { forkPrefix } = view;
+  const { timeZone, toolResultPreviewChars } = options;
   return buildProviderMessages({
     ...(toolResultPreviewChars === undefined ? {} : { toolResultPreviewChars }),
     ...(forkPrefix === undefined
@@ -105,10 +120,10 @@ export function providerMessagesOf(
       : {
           forkPrefix: {
             ...forkPrefix,
-            entries: withChipLines(forkPrefix.entries),
+            entries: asModelReads(forkPrefix.entries, timeZone),
           },
         }),
-    entries: withChipLines([...view.entries, ...shown]),
+    entries: asModelReads([...view.entries, ...shown], timeZone),
   });
 }
 
@@ -319,15 +334,17 @@ interface StepBlocks {
   /** The preloaded skills (plugins design-skills.md, KD-4); the compaction step passes `null`. */
   readonly skills: string | null;
   readonly memory: string | null;
+  /** The date, zone and name of the turn (turn-context KD-1): never empty, the last block. */
+  readonly turn: string;
 }
 
 /**
  * The system text of a step (step-prompt-block.md; self-learning design-memory.md KD-3; agent-guidance KD-3;
  * plugins design-skills.md KD-4): the definition's prompt, then each block after an empty line in a fixed order,
  * from the most constant to the most live — the organisation's instruction, the owner's instruction, the
- * preloaded skills, then memory — so the start of the text stays the same from step to step. The
- * model step and the compaction step both build their `instructions` here; the compaction passes no instruction
- * and no skills. No block — the prompt unchanged, byte for byte.
+ * preloaded skills, memory, then the turn context (turn-context KD-1) — so the start of the text stays the same
+ * from step to step. The model step and the compaction step both build their `instructions` here; the compaction
+ * passes no instruction and no skills.
  */
 export function withStepBlocks(prompt: string, blocks: StepBlocks): string {
   return [
@@ -336,6 +353,7 @@ export function withStepBlocks(prompt: string, blocks: StepBlocks): string {
     blocks.personal,
     blocks.skills,
     blocks.memory,
+    blocks.turn,
   ]
     .filter((part) => part !== null)
     .join('\n\n');
