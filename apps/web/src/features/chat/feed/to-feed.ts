@@ -327,8 +327,11 @@ export type FeedPartData = {
   [FEED_PART.queued]: QueuedPartData;
 };
 
-/** `error` of the reply error block TH-08: the root's failure reason and model (MC-11). */
-export type ReplyErrorData = { reason: ChatFailureReason; model: string };
+/**
+ * `error` of the reply error block TH-08: the root's failure reason (MC-11). No model: the conversation's model
+ * is the next turn's, not necessarily the one that failed.
+ */
+export type ReplyErrorData = { reason: ChatFailureReason };
 
 /** `artifact` of a `tool-call` part: what tool-call.md shows besides arguments and result. */
 export type ToolCallArtifact = {
@@ -715,7 +718,7 @@ function entryMessage(
         event === 'failed' &&
         isChatFailureReason(reason)
       ) {
-        const error: ReplyErrorData = { reason, model: view.chat.model };
+        const error: ReplyErrorData = { reason };
         return {
           id,
           role: 'assistant',

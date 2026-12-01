@@ -1,5 +1,6 @@
 import {
   ModelRefusedReasonSchema,
+  ThreadsErrorCodeSchema,
   type ModelRefusedReason,
   type MyModel,
   type MyModels,
@@ -142,8 +143,10 @@ function modelRefusedKey(
       return 'quota';
     case 'reasoning_not_supported':
       return 'reasoning';
-    default:
-      // `model_not_connected` and the provider's reasons.
+    case 'model_not_connected':
+    case 'provider_missing':
+    case 'provider_disabled':
+    case 'provider_key_missing':
       return 'provider';
   }
 }
@@ -153,7 +156,11 @@ export function modelRefusedReasonText(
   t: ErrorsTranslator,
   error: unknown,
 ): string | null {
-  if (!isApiRequestError(error) || error.code !== 'MODEL_REFUSED') return null;
+  if (
+    !isApiRequestError(error) ||
+    error.code !== ThreadsErrorCodeSchema.enum.MODEL_REFUSED
+  )
+    return null;
   const reason = ModelRefusedReasonSchema.safeParse(error.reason);
   return reason.success
     ? t(`modelChoice.reason.${modelRefusedKey(reason.data)}`)

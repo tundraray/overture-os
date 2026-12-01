@@ -85,7 +85,7 @@ describe('access texts (MC-10, MC-11, MC-14, QS-01)', () => {
         'anthropic/claude-sonnet-5-5',
       ),
       expected:
-        "You aren't allowed any model. Contact your Overture OS administrator.",
+        'No model is allowed for you. Contact your Overture OS administrator.',
     },
     {
       where: 'chat reply error',

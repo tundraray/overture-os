@@ -210,10 +210,7 @@ async function getThreadDocument(
 }
 
 /** What a conversation's message carries besides its text: the chip's record (KD-5), and the first message's choice. */
-export type ThreadMessageFields = Omit<
-  SendThreadMessageRequest,
-  'text' | 'sendKey'
->;
+type ThreadMessageFields = Omit<SendThreadMessageRequest, 'text' | 'sendKey'>;
 
 /**
  * 202: the message is queued; `messageId` is null for the conversation's first message and for a repeat of

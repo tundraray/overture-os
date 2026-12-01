@@ -115,7 +115,6 @@ export type LibraryErrorText = {
 };
 
 const START_REFUSED = 'START_REFUSED';
-const MODEL_REFUSED = 'MODEL_REFUSED';
 
 /** The general place of a context, for an error without a place of its own. */
 function placeOf(where: LibraryErrorWhere): LibraryErrorPlace {
@@ -462,7 +461,7 @@ export function describeLibraryError(
       return rejected(t, error, context);
     case START_REFUSED:
       return startRefused(t, error, context);
-    case MODEL_REFUSED: {
+    case ThreadsErrorCodeSchema.enum.MODEL_REFUSED: {
       // turn-context MC-3: a new conversation's first message refused for its model choice; text and choice stay.
       const reason = modelRefusedReasonText(t, error);
       if (context.where === 'first_message' && reason !== null)

@@ -99,7 +99,7 @@ describe('«Models and spending» (MA-02)', () => {
 
     expect(
       await screen.findByText(
-        "You aren't allowed any model. Contact your Overture OS administrator.",
+        'No model is allowed for you. Contact your Overture OS administrator.',
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();

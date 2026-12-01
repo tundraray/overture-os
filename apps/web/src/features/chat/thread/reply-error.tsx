@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState, type FC } from 'react';
+import { ThreadsErrorCodeSchema } from '@overture-os/contracts';
 
 import { Button } from '@/components/ui/button';
 import { replyFailureText } from '@/features/admin/access-texts';
@@ -16,17 +17,13 @@ import { useShellServices } from '@/features/shell/shell-actions';
 import type { ErrorsTranslator } from '@/i18n/catalog';
 import { isApiRequestError } from '@/lib/api/api-request';
 
-/** The text of a reply error: by the `ReplyErrorData` toFeed puts on the message, or the generic one. */
+/** The text of a reply error: MC-11 without a model name by the `ReplyErrorData` toFeed puts on the message, or the generic one. */
 function replyErrorText(t: ErrorsTranslator, error: unknown): string {
-  if (typeof error !== 'object' || error === null)
-    return replyFailureText(t, null, null);
-  const reason: unknown = Reflect.get(error, 'reason');
-  const model: unknown = Reflect.get(error, 'model');
-  return replyFailureText(
-    t,
-    typeof reason === 'string' ? reason : null,
-    typeof model === 'string' ? model : null,
-  );
+  const reason: unknown =
+    typeof error === 'object' && error !== null
+      ? Reflect.get(error, 'reason')
+      : null;
+  return replyFailureText(t, typeof reason === 'string' ? reason : null, null);
 }
 
 /** The retry states of turn-context DD §State Transitions; `idle` is «can retry» while the server offers it. */
@@ -77,7 +74,8 @@ export const ReplyErrorBlock: FC = () => {
       setState('started');
     } catch (cause) {
       setState(
-        isApiRequestError(cause) && cause.code === 'RETRY_NOT_AVAILABLE'
+        isApiRequestError(cause) &&
+          cause.code === ThreadsErrorCodeSchema.enum.RETRY_NOT_AVAILABLE
           ? 'movedOn'
           : 'failed',
       );

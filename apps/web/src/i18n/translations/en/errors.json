@@ -123,7 +123,7 @@
     "model_not_connected": "Model not connected: {model}"
   },
   "platformRefusal": "The platform refused the call",
-  "noModelsAllowed": "You aren't allowed any model. Contact your Overture OS administrator.",
+  "noModelsAllowed": "No model is allowed for you. Contact your Overture OS administrator.",
   "replyFailed": "Couldn't get a reply.",
   "replyFailure": {
     "model_not_allowed": "You aren't allowed the {model} model. Contact your Overture OS administrator.",

@@ -90,7 +90,7 @@ export type FeedState = {
 };
 
 /** How a message goes out besides its text and chip; see `FeedStore.send`. */
-export type SendOptions = {
+type SendOptions = {
   quiet?: boolean;
   choice?: ModelChoice;
   plan?: boolean;

@@ -540,7 +540,7 @@ export function DecisionCard({
           onClick={() => void decide('approve', APPROVE)}
         />
         <DecisionButton
-          label={tAgents('actionPlan.reject')}
+          label={tAgents('decision.reject')}
           variant="outline"
           pressed={pressed === 'reject'}
           busy={busy}

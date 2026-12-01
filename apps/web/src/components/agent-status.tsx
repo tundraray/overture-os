@@ -41,7 +41,7 @@ type StatusLook = { Icon: LucideIcon; tone: string };
  * What the status component shows for an agent: one of the six statuses, or «Queued» — a working agent waiting for a
  * place under the running-agents limit (turn-context KD-5). Not a seventh status: the contract's enum stays as is.
  */
-export type AgentStatusView = AgentStatusValue | 'queued';
+type AgentStatusView = AgentStatusValue | 'queued';
 
 /** The one way to «Queued» (turn-context Invariant 3): `working` with `agent_limit`; every other pair shows its status. */
 export function agentStatusView(agent: {

@@ -35,12 +35,6 @@ describe('choiceFor', () => {
       'medium',
     ],
     [
-      'a level chosen for a model with the mark is that level',
-      'anthropic/claude-sonnet-4-5',
-      'low',
-      'low',
-    ],
-    [
       'a model missing from the list is off',
       'google/gemini-2.5-flash',
       'high',

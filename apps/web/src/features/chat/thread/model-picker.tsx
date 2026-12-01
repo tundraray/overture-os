@@ -208,7 +208,8 @@ export function ModelPicker({ target }: { target: SeedTarget }) {
   return (
     <DropdownMenu
       onOpenChange={(open) => {
-        if (open) list.reload();
+        // A reload from the error state shows the skeleton in the button's place and would unmount the open menu.
+        if (open && list.status !== 'error') list.reload();
         else setFailure(null);
       }}
     >

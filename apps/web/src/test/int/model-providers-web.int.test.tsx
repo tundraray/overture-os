@@ -1183,8 +1183,8 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
   //   without a default model) (DC-4, DC-5)
   // Behavior: rows, one test with `resetRow()` between them:
   //   row A (running conversation, root agent on `anthropic/claude-haiku-5-5`): the root ends failed with `provider_disabled`, then in a second
-  //     run with `provider_unavailable` -> the thread shows the reply error block «The Haiku model's provider is turned off. Contact your Overture OS
-  //     administrator.», then «The Haiku model's provider isn't responding. Try again later or choose another model.»; no event line is drawn for the failure.
+  //     run with `provider_unavailable` -> the thread shows the reply error block «The model's provider is turned off. Contact your Overture OS
+  //     administrator.», then «The model's provider isn't responding. Try again later or choose another model.»; no event line is drawn for the failure.
   //   row B (new conversation on a deployment without a default chat model): the employee types the first message and sends -> the
   //     conversation is created and watched, the server answers the message 409 START_REFUSED `model_not_configured` (the empty conversation
   //     is removed, the address goes back to `/`) -> the typed text stays in the field and under it stands MC-11 «No chat model is set
@@ -1192,7 +1192,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
   // Verification items:
   // - row A: the reply error block text equals the literal string above for each reason; the document has no event line for that failure
   // - row B: the field value equals the typed text; the MC-11 text is the field's error (visible under it), not a block in the thread
-  // - the model is named by id («Haiku» short name), not by a catalogue title (the design's recorded difference from the UXRD)
+  // - the block names no model: the conversation's model is the next turn's, not necessarily the one that failed
   // Catches: a provider failure drawn as an event line instead of the reply error block (`CHAT_FAILURE_REASONS` missing the six `provider_*`
   //   reasons), and the first-message refusal wiped from the field or put where the thread has no row for it. The words per reason are a unit
   //   table; only this test sees the failure travel through the real feed -> thread -> block, and the 409 through the real message field.
@@ -1203,9 +1203,9 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     const user = userEvent.setup({ delay: null });
     const api = trackRequests(server);
     const DISABLED =
-      "The Haiku model's provider is turned off. Contact your Overture OS administrator.";
+      "The model's provider is turned off. Contact your Overture OS administrator.";
     const UNAVAILABLE =
-      "The Haiku model's provider isn't responding. Try again later or choose another model.";
+      "The model's provider isn't responding. Try again later or choose another model.";
     const NOT_CONFIGURED =
       'No chat model is set up. Contact your Overture OS administrator.';
 
