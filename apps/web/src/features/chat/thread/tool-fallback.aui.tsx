@@ -27,6 +27,7 @@ import {
   MEMORY_TOOLS,
   NOTEPAD_CREATE_TOOL,
   NOTEPAD_TOOLS,
+  PROPOSE_STEPS_TOOL,
   START_AGENT_TOOL,
   START_DEEP_AGENT_TOOL,
   scriptNameOf,
@@ -91,8 +92,12 @@ import {
   useOpenOnMark,
 } from '@/features/search/search-target';
 
-/** The outcomes of tool-call.md: the finished ones and two of an open call. */
-type CallOutcome = ToolOutcome | 'running' | 'awaiting_confirmation';
+/**
+ * The outcomes of tool-call.md: the finished ones, two of an open call, and the web's `approved` — a successful
+ * `propose_steps`, which the server ends `success` (turn-context KD-3).
+ */
+type CallOutcome =
+  ToolOutcome | 'running' | 'awaiting_confirmation' | 'approved';
 
 type OutcomeLook = { Icon: LucideIcon; tone: string; showsResult: boolean };
 
@@ -100,6 +105,11 @@ type OutcomeLook = { Icon: LucideIcon; tone: string; showsResult: boolean };
 const OUTCOME_LOOK: Record<CallOutcome, OutcomeLook> = {
   running: { ...agentStatusGlyph('working'), showsResult: false },
   success: { Icon: CircleCheckIcon, tone: 'text-success', showsResult: true },
+  approved: {
+    Icon: CircleCheckIcon,
+    tone: 'text-success',
+    showsResult: false,
+  },
   empty: { Icon: CircleIcon, tone: 'text-muted-foreground', showsResult: true },
   tool_error: {
     Icon: CircleXIcon,
@@ -198,7 +208,7 @@ function textField(
  * The outcome of a call from the `artifact` toFeed puts on its part. A value the contract does not hold
  * reads as `unknown` and is warned about once.
  */
-function outcomeOf(artifact: unknown): CallOutcome {
+function outcomeOf(artifact: unknown, toolName: string): CallOutcome {
   const state = ToolCallStateSchema.safeParse(field(artifact, 'state'));
   if (!state.success) {
     warnOnce('state', field(artifact, 'state'));
@@ -211,7 +221,12 @@ function outcomeOf(artifact: unknown): CallOutcome {
     warnOnce('outcome', field(artifact, 'outcome'));
     return 'unknown';
   }
-  return outcome.data;
+  const builtin = field(artifact, 'server') === null;
+  return outcome.data === 'success' &&
+    builtin &&
+    toolName === PROPOSE_STEPS_TOOL
+    ? 'approved'
+    : outcome.data;
 }
 
 const RefusalDetailSchema = z.object({ model: z.string() });
@@ -517,7 +532,7 @@ function ToolBlock({
   const tAgents = useTranslations('agents');
   const { tools } = useMessages();
 
-  const outcome = outcomeOf(artifact);
+  const outcome = outcomeOf(artifact, toolName);
   const look = OUTCOME_LOOK[outcome];
   const outcomeText = tChat(`tool.outcome.${outcome}`);
   const server = textField(artifact, 'server');

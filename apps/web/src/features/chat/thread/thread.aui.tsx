@@ -10,6 +10,7 @@ import {
 } from '@/features/chat/thread/agent-mention';
 import { ComposerActions } from '@/features/chat/thread/composer-actions';
 import { ModelPicker } from '@/features/chat/thread/model-picker';
+import { PlanToggle, usePlanMode } from '@/features/chat/thread/plan-toggle';
 import { TestRunFooter } from '@/features/chat/thread/test-run-footer';
 import {
   TEST_RUN_ICON,
@@ -1112,6 +1113,8 @@ const SeededComposer: FC<{
   const record = chip === null || 'action' in chip ? null : chip;
   const testRun = useTestRunStart(target, action);
   const mention = useAgentMention(target);
+  // turn-context KD-2: the action chip's message goes to the trainer, so plan mode does not apply to it.
+  const plan = usePlanMode(target) && action === null;
   useEffect(() => {
     if (chip === null || announcedChips.has(chip)) return;
     announcedChips.add(chip);
@@ -1141,13 +1144,20 @@ const SeededComposer: FC<{
                 ? 'composer.testRun.placeholderNew'
                 : 'composer.testRun.placeholderThread',
             )
-          : record === null
-            ? placeholder
-            : t('chipPlaceholder', { kind: record.kind, name: record.name })
+          : plan
+            ? t('composer.plan.placeholder')
+            : record === null
+              ? placeholder
+              : t('chipPlaceholder', { kind: record.kind, name: record.name })
       }
       newThreadFailure={newThreadFailure}
       textTarget={target}
-      actions={<ComposerActions target={target} />}
+      actions={
+        <>
+          <ComposerActions target={target} />
+          {action === null && <PlanToggle target={target} />}
+        </>
+      }
       picker={<ModelPicker target={target} />}
       mention={mention}
       chip={

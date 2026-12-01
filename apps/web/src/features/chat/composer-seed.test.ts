@@ -65,6 +65,20 @@ const cases: Array<
     },
     { [NEW_THREAD_TARGET]: 'Log review' },
   ],
+  // turn-context Invariant 2: the first message of a new conversation keeps its plan mode on the created one.
+  [
+    'plan mode moves with the chip to the created conversation and an accepted send turns it off there only',
+    (seed) => {
+      seed.put(NEW_THREAD_TARGET, { record: LOGS });
+      seed.setPlan(NEW_THREAD_TARGET, true);
+      seed.setPlan('t2', true);
+      seed.move(NEW_THREAD_TARGET, 't1');
+      expect([...seed.getState().plans].sort()).toEqual(['t1', 't2']);
+      seed.setPlan('t1', false);
+      expect([...seed.getState().plans]).toEqual(['t2']);
+    },
+    { t1: 'Log review' },
+  ],
 ];
 
 // Invariant 4 (one chip per composer), KD-5: the text is taken once, the chip waits for send or «✕».

@@ -139,6 +139,10 @@
   },
   "notepad_list": { "title": "Документы блокнота", "args": {} },
   "notepad_past": { "title": "Прошлые документы", "args": {} },
+  "propose_steps": {
+    "title": "Порядок действий",
+    "args": { "steps": "Шаги" }
+  },
   "ask_user": {
     "title": "Вопрос сотруднику",
     "args": { "questions": "Вопросы" }

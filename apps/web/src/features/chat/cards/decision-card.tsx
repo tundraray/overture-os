@@ -9,10 +9,12 @@ import {
 } from 'next-intl';
 import {
   RunCodeConfirmationContentSchema,
+  AGENTS_ACTION_PLAN_CONFIRMATION,
   AGENTS_BRIEF_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
   isCodeRunCall,
   LIBRARY_RECORD_CONFIRMATION,
+  ProposeStepsArgsSchema,
   type AnswerToolCall,
   type Confirmation,
   type DecisionRequest,
@@ -186,6 +188,48 @@ function briefOf(confirmation: Confirmation): Brief | null {
     return null;
   }
   return { deepAgent: args.data.deepAgent, text: pickText(content.data) };
+}
+
+/**
+ * The steps of an `agents.action_plan` card (`content.steps`, turn-context KD-3); null for any other request. Content
+ * outside the contract is warned about, and the card then shows the request as an action, which can still be decided.
+ */
+function stepsOf(confirmation: Confirmation): string[] | null {
+  if (confirmation.kind !== AGENTS_ACTION_PLAN_CONFIRMATION) return null;
+  const content = ProposeStepsArgsSchema.safeParse(confirmation.content);
+  if (!content.success) {
+    logger.warn('[web-feed] action plan confirmation outside the contract', {
+      decisionId: confirmation.decisionId,
+    });
+    return null;
+  }
+  return content.data.steps;
+}
+
+/**
+ * The body of «Proposed steps» (decision-card.md, Variants; UXRD TC-03): the title from the tool's label, the steps
+ * as the agent wrote them in a numbered list, never cut, and the MC-5 hint under them.
+ */
+function StepsBody({ title, steps }: { title: string; steps: string[] }) {
+  const t = useTranslations('agents.actionPlan');
+  return (
+    <>
+      <h3 className="text-base font-semibold break-words">{title}</h3>
+      <ol className="marker:text-muted-foreground flex list-decimal flex-col gap-1 ps-5 marker:text-xs marker:tabular-nums">
+        {steps.map((step, index) => (
+          <li
+            key={index}
+            className="text-foreground text-sm leading-5 break-words whitespace-pre-wrap"
+          >
+            {step}
+          </li>
+        ))}
+      </ol>
+      <p className="text-muted-foreground text-xs leading-4 font-medium">
+        {t('hint')}
+      </p>
+    </>
+  );
 }
 
 /**
@@ -392,7 +436,7 @@ function SelfLearningLine({ deepAgentId }: { deepAgentId: string }) {
 
 /**
  * The one decision window of KD-5 in the waiting stack (decision-card.md, UXRD CV-03, MC-19, MC-20, MC-21): a mutating
- * action of an agent or the chat, a deep agent's brief, or a record card. Sending lasts until the re-read, which takes
+ * action of an agent or the chat, a deep agent's brief, a record card, or the chat's proposed steps (turn-context TC-03). Sending lasts until the re-read, which takes
  * the answered card out of the stack, also when it was answered in another copy.
  */
 export function DecisionCard({
@@ -402,6 +446,7 @@ export function DecisionCard({
 }: WaitingCardProps) {
   const brief = briefOf(confirmation);
   const record = brief === null ? recordViewOf(confirmation) : null;
+  const steps = stepsOf(confirmation);
   const tAgents = useTranslations('agents');
   const tChat = useTranslations('chat');
   const { tools } = useMessages();
@@ -414,7 +459,10 @@ export function DecisionCard({
     argLabels: confirmation.argLabels,
   });
   const thirdAnswer =
-    brief === null && record === null && allowsInConversation(confirmation);
+    brief === null &&
+    record === null &&
+    steps === null &&
+    allowsInConversation(confirmation);
   const { pressed, busy, failed, decide, clearFailure } =
     useDecisionSend<Pressed>(onDecide);
   const [emptyQuestion, setEmptyQuestion] = useState(false);
@@ -475,7 +523,32 @@ export function DecisionCard({
   let body: ReactNode;
   let actions: ReactNode;
 
-  if (record !== null) {
+  if (steps !== null) {
+    body = (
+      <>
+        <OriginLabel confirmation={confirmation} byChat={byChat} />
+        <StepsBody title={toolName} steps={steps} />
+      </>
+    );
+    actions = (
+      <>
+        <DecisionButton
+          label={tAgents('actionPlan.approve')}
+          variant="default"
+          pressed={pressed === 'approve'}
+          busy={busy}
+          onClick={() => void decide('approve', APPROVE)}
+        />
+        <DecisionButton
+          label={tAgents('actionPlan.reject')}
+          variant="outline"
+          pressed={pressed === 'reject'}
+          busy={busy}
+          onClick={() => void decide('reject', REJECT)}
+        />
+      </>
+    );
+  } else if (record !== null) {
     const primary = {
       create: 'recordCard.createButton',
       edit: 'recordCard.saveButton',

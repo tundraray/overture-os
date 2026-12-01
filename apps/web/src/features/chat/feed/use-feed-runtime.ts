@@ -47,22 +47,16 @@ function textOf(message: AppendMessage): string {
     .join('');
 }
 
-/** The chip a composer shows, with where it stands: the message carries exactly this record (Invariant 4). */
-type ComposerChip = {
-  record: ChipRecord;
-  composerSeed: ComposerSeed;
-  target: SeedTarget;
-};
+/** Where a composer stands: its message carries this target's chip and plan mode (Invariant 4, turn-context KD-2). */
+type ComposerSeat = { composerSeed: ComposerSeed; target: SeedTarget };
 
-function chipOf(
-  composerSeed: ComposerSeed,
-  target: SeedTarget,
-): ComposerChip | undefined {
+/** The record chip of the seat; the action chip never travels with a message: its composer starts a test run instead. */
+function recordChipOf({
+  composerSeed,
+  target,
+}: ComposerSeat): ChipRecord | undefined {
   const chip = composerSeed.getState().chips.get(target);
-  // The action chip never travels with a message: its composer starts a test run instead.
-  return chip === undefined || 'action' in chip
-    ? undefined
-    : { record: chip, composerSeed, target };
+  return chip === undefined || 'action' in chip ? undefined : chip;
 }
 
 const isRecordNotFound = (error: unknown): boolean =>
@@ -73,23 +67,28 @@ const isRecordNotFound = (error: unknown): boolean =>
  * `sendFailure`, which the composer shows with its text (KD-4, MC-27); assistant-ui gets no error,
  * because an error there would not return the text and would mark nothing the UXRD asks for.
  * The chip leaves the field once the message is accepted, or when the server cannot start its record
- * (404 `RECORD_NOT_FOUND`, DC-10); any other failure keeps it for the next try (KD-5).
+ * (404 `RECORD_NOT_FOUND`, DC-10); any other failure keeps it for the next try (KD-5). Plan mode goes with the
+ * message and turns off once it is accepted; a failure keeps it on (turn-context AC-09.1).
  */
 async function sendToFeed(
   feed: FeedStore,
   text: string,
-  chip?: ComposerChip,
+  seat?: ComposerSeat,
   choice?: ModelChoice,
 ): Promise<void> {
+  const chip = seat === undefined ? undefined : recordChipOf(seat);
+  const plan = seat?.composerSeed.getState().plans.has(seat.target) ?? false;
   try {
-    await feed.send(text, chip?.record, { choice });
+    await feed.send(text, chip, { choice, plan });
   } catch (error) {
     // Handled by the store: logged once in its command wrapper and recorded as `sendFailure`.
-    if (chip !== undefined && isRecordNotFound(error))
-      chip.composerSeed.clear(chip.target, chip.record);
+    if (seat !== undefined && chip !== undefined && isRecordNotFound(error))
+      seat.composerSeed.clear(seat.target, chip);
     return;
   }
-  chip?.composerSeed.clear(chip.target, chip.record);
+  if (seat === undefined) return;
+  if (chip !== undefined) seat.composerSeed.clear(seat.target, chip);
+  if (plan) seat.composerSeed.setPlan(seat.target, false);
 }
 
 function useFeedState(feed: FeedStore | null): FeedState | null {
@@ -165,10 +164,14 @@ export function useThreadFeedRuntime(
     async (text: string): Promise<void> => {
       const { composerSeed } = services;
       if (feed !== null && remoteId !== undefined)
-        return sendToFeed(feed, text, chipOf(composerSeed, remoteId));
-      // The seam of the spike on a chip in a new conversation (custom-agents KD-5): the new conversation's chip is read
-      // before `initialize()`, which gives the item its remoteId and so moves the composer to another target.
-      const chip = chipOf(composerSeed, NEW_THREAD_TARGET);
+        return sendToFeed(feed, text, { composerSeed, target: remoteId });
+      // The seam of the spike on a chip in a new conversation (custom-agents KD-5): the new conversation's chip and
+      // plan mode are read before `initialize()`, which gives the item its remoteId and so moves the composer to
+      // another target.
+      const fresh = { composerSeed, target: NEW_THREAD_TARGET };
+      const carried =
+        recordChipOf(fresh) !== undefined ||
+        composerSeed.getState().plans.has(NEW_THREAD_TARGET);
       // turn-context KD-1: the choice stays on the new conversation's composer until the first message is accepted.
       const choice = composerSeed.getState().choices.get(NEW_THREAD_TARGET);
       const { setNewThreadSendFailure } = services.status.getState();
@@ -185,14 +188,14 @@ export function useThreadFeedRuntime(
         throw new MessageNotSentError();
       }
       setCreatedId(created);
-      // The chip follows its conversation: the created one's field holds it until the send is accepted.
-      if (chip !== undefined) composerSeed.move(NEW_THREAD_TARGET, created);
+      // The chip and plan mode follow their conversation: the created one's field holds them until the send is accepted.
+      if (carried) composerSeed.move(NEW_THREAD_TARGET, created);
       await services.live.watch(`thread:${created}`);
       const createdFeed = services.feeds.forThread(created, itemId);
       await sendToFeed(
         createdFeed,
         text,
-        chip === undefined ? undefined : { ...chip, target: created },
+        { composerSeed, target: created },
         choice,
       );
       const failure = createdFeed.getState().sendFailure;
@@ -201,7 +204,7 @@ export function useThreadFeedRuntime(
         return;
       }
       // The first message was not accepted, so the conversation is empty: it is removed, and its failure
-      // (text and notice) and chip go back to the new conversation's composer. A copy of the failure: the
+      // (text and notice), chip and plan mode go back to the new conversation's composer. A copy of the failure: the
       // composer returns the text of each failure object once.
       setNewThreadSendFailure({ ...failure });
       composerSeed.move(created, NEW_THREAD_TARGET);

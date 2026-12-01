@@ -89,6 +89,13 @@ export type FeedState = {
   sendFailure: SendFailure | null;
 };
 
+/** How a message goes out besides its text and chip; see `FeedStore.send`. */
+export type SendOptions = {
+  quiet?: boolean;
+  choice?: ModelChoice;
+  plan?: boolean;
+};
+
 export type FeedStore = StoreApi<FeedState> & {
   /**
    * The first read takes the last window of the history, and its failure is the screen's load error; a later one
@@ -110,12 +117,13 @@ export type FeedStore = StoreApi<FeedState> & {
    * Rejects when the server did not accept the message. `record` — the composer's chip: the message
    * carries its id (KD-5, Invariant 4); an agent page has no chip. `quiet` — a card's button sent it: a refusal
    * stays on the card and never returns the text to the composer (create-and-test KD-4). `choice` — the model and
-   * level a new conversation's first message starts on (turn-context KD-1).
+   * level a new conversation's first message starts on (turn-context KD-1). `plan` — the message goes in plan mode,
+   * «Agree on steps first» (turn-context KD-2).
    */
   send: (
     text: string,
     record?: ChipRecord,
-    options?: { quiet?: boolean; choice?: ModelChoice },
+    options?: SendOptions,
   ) => Promise<void>;
   /**
    * Saves a conversation's model and level for its next turn, then re-reads the view, so the picker shows the saved
@@ -485,12 +493,13 @@ export function createFeedStore({
     text: string,
     sendKey: string,
     record: ChipRecord | null,
-    choice: ModelChoice | undefined,
+    { choice, plan }: SendOptions,
   ): Promise<SendMessageResponse> =>
     source.kind === 'thread'
       ? api.sendThreadMessage(source.threadId, text, sendKey, {
           ...(record !== null && { recordId: record.id }),
           ...choice,
+          ...(plan === true && { plan: true }),
         })
       : api.sendAgentMessage(source.agentId, text, sendKey);
 
@@ -513,11 +522,7 @@ export function createFeedStore({
       const draft = applyDraftPart(get().draft, part);
       if (draft !== get().draft) set({ draft });
     },
-    send: (
-      text: string,
-      record?: ChipRecord,
-      options?: { quiet?: boolean; choice?: ModelChoice },
-    ) => {
+    send: (text: string, record?: ChipRecord, options: SendOptions = {}) => {
       // Only a conversation's message carries a chip (KD-5).
       const chip = source.kind === 'thread' ? (record ?? null) : null;
       return deliver(
@@ -528,7 +533,7 @@ export function createFeedStore({
             chip === null ? {} : { recordId: chip.id };
           const { messageId } = await command(
             'send',
-            () => sendCall(text, sendKey, chip, options?.choice),
+            () => sendCall(text, sendKey, chip, options),
             extra,
           );
           if (chip !== null)
@@ -542,7 +547,7 @@ export function createFeedStore({
         },
         isBusy(get().view) ? 'tray' : 'feed',
         chip,
-        options?.quiet ?? false,
+        options.quiet ?? false,
       );
     },
     chooseModel: async (choice: ModelChoice) => {

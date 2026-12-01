@@ -116,6 +116,12 @@
     "changedOutcome": "Изменено · {time}",
     "notSaved": "Не сохранено: {reason}"
   },
+  "actionPlan": {
+    "source": "{who, select, chat {Чат предлагает:} other {Агент «<link>{description}</link>» предлагает:}}",
+    "hint": "Каждое изменение агент всё равно спросит отдельно, если вы не разрешили его в беседе. Чтобы поменять порядок, отклоните его и напишите, что поправить.",
+    "approve": "Одобрить",
+    "reject": "Отклонить"
+  },
   "question": {
     "source": "{who, select, chat {Чат спрашивает:} other {Агент «<link>{description}</link>» спрашивает:}}",
     "group": "{who, select, chat {Вопрос от чата} other {Вопрос от агента «{description}»}}",

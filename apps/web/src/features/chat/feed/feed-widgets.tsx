@@ -118,7 +118,7 @@ export const FEED_WIDGETS = {
   [LIBRARY_RECORD_CONFIRMATION]: { waiting: DecisionCard },
   [AGENTS_QUESTION_CONFIRMATION]: { waiting: QuestionCard },
   [IDENTITY_INSTRUCTIONS_CONFIRMATION]: { waiting: InstructionsCard },
-  // The order of steps (turn-context KD-4) waits on the plain decision card until its own card is built.
+  // The order of steps (turn-context KD-3): DecisionCard picks its «Proposed steps» variant by the kind.
   [AGENTS_ACTION_PLAN_CONFIRMATION]: { waiting: DecisionCard },
 } satisfies {
   [K in FeedPartName]:

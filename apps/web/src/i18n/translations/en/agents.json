@@ -116,6 +116,12 @@
     "changedOutcome": "Changed · {time}",
     "notSaved": "Not saved: {reason}"
   },
+  "actionPlan": {
+    "source": "{who, select, chat {Chat proposes:} other {Agent “<link>{description}</link>” proposes:}}",
+    "hint": "The agent will still ask about each change separately unless you allowed it in this conversation. To change the steps, reject them and write what to fix.",
+    "approve": "Approve",
+    "reject": "Reject"
+  },
   "question": {
     "source": "{who, select, chat {Chat asks:} other {Agent “<link>{description}</link>” asks:}}",
     "group": "{who, select, chat {Question from the chat} other {Question from agent “{description}”}}",

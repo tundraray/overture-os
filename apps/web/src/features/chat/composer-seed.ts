@@ -21,6 +21,8 @@ export type ComposerSeedState = {
   texts: ReadonlyMap<SeedTarget, string>;
   /** The model and level chosen before the first message (turn-context KD-1); it goes with that message. */
   choices: ReadonlyMap<SeedTarget, ModelChoice>;
+  /** Targets whose next message goes in plan mode, «Agree on steps first» (turn-context KD-2). */
+  plans: ReadonlySet<SeedTarget>;
 };
 
 /**
@@ -39,7 +41,9 @@ export type ComposerSeed = StoreApi<ComposerSeedState> & {
   clear: (target: SeedTarget, chip?: SeedChip) => void;
   /** The target's model choice becomes `choice`; `null` drops it once the first message is accepted. */
   choose: (target: SeedTarget, choice: ModelChoice | null) => void;
-  /** The conversation `from` is gone: its chip and untaken text go to `to` (Flow 3). */
+  /** Turns plan mode of the target's next message on or off; an accepted send turns it off (AC-09.1). */
+  setPlan: (target: SeedTarget, on: boolean) => void;
+  /** The conversation `from` is gone: its chip, untaken text and plan mode go to `to` (Flow 3, turn-context Flow 2). */
   move: (from: SeedTarget, to: SeedTarget) => void;
 };
 
@@ -74,6 +78,7 @@ export function createComposerSeed(): ComposerSeed {
     chips: new Map(),
     texts: new Map(),
     choices: new Map(),
+    plans: new Set(),
   }));
   const { getState: get, setState: set } = store;
 
@@ -106,8 +111,20 @@ export function createComposerSeed(): ComposerSeed {
     choose: (target: SeedTarget, choice: ModelChoice | null): void => {
       set({ choices: withEntry(get().choices, target, choice ?? undefined) });
     },
+    setPlan: (target: SeedTarget, on: boolean): void => {
+      const { plans } = get();
+      if (plans.has(target) === on) return;
+      const next = new Set(plans);
+      if (on) next.add(target);
+      else next.delete(target);
+      set({ plans: next });
+    },
     move: (from: SeedTarget, to: SeedTarget): void => {
-      const { chips, texts } = get();
+      const { chips, texts, plans } = get();
+      const plan = plans.has(from) || plans.has(to);
+      const nextPlans = new Set(plans);
+      nextPlans.delete(from);
+      if (plan) nextPlans.add(to);
       set({
         chips: withEntry(
           without(chips, from),
@@ -119,6 +136,7 @@ export function createComposerSeed(): ComposerSeed {
           to,
           texts.get(from) ?? texts.get(to),
         ),
+        plans: nextPlans,
       });
     },
   });

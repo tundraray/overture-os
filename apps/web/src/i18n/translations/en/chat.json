@@ -115,6 +115,11 @@
   },
   "chipPlaceholder": "{kind, select, agent {Describe the task for “{name}”…} skill {Describe the task — the model will read “{name}”…} other {Describe what to look into — the chat will prepare a brief for “{name}”…}}",
   "composer": {
+    "plan": {
+      "name": "Agree on steps first",
+      "hint": "The agent will first propose the steps and wait for your approval",
+      "placeholder": "Describe the task — the agent will propose the steps first…"
+    },
     "message": "Message",
     "dictate": "Voice input",
     "startDictation": "Start voice input",
@@ -175,7 +180,7 @@
   "replying": "Assistant is replying…",
   "replyRetry": {
     "action": "Try again",
-    "name": "Retry the answer",
+    "name": "Try again: retry the answer",
     "movedOn": "The conversation has moved on — this answer can't be retried.",
     "failed": "Couldn't retry. Try again."
   },
@@ -195,6 +200,7 @@
       "refused": "refused",
       "auth_required": "sign-in needed",
       "awaiting_confirmation": "awaiting confirmation",
+      "approved": "approved",
       "rejected": "rejected",
       "recorded": "recorded, not executed",
       "interrupted": "interrupted",

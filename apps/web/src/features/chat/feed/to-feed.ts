@@ -12,6 +12,7 @@ import {
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
   LibraryRecordCardSchema,
   MANAGE_SCHEDULE_TOOL,
+  PROPOSE_STEPS_TOOL,
   SCHEDULE_ACCESS_DROPPED_LINE,
   ScheduleToolActionSchema,
   START_AGENT_TOOL,
@@ -1415,8 +1416,10 @@ export function waitingTitleOf(decision: Confirmation): WaitingTitle {
       : (decision.toolTitle ?? decision.tool);
   switch (decision.kind) {
     case AGENTS_TOOL_CONFIRMATION:
-    case AGENTS_ACTION_PLAN_CONFIRMATION:
       return tool;
+    // KD-3: the head, the call row and the group name read the one label of `propose_steps` in `tools.json`.
+    case AGENTS_ACTION_PLAN_CONFIRMATION:
+      return { builtinTool: PROPOSE_STEPS_TOOL };
     case AGENTS_BRIEF_CONFIRMATION: {
       const name = stringField(decision.args, 'deepAgent');
       return name === undefined
@@ -1451,13 +1454,21 @@ export function waitingSourceOf(
   switch (decision.kind) {
     case AGENTS_TOOL_CONFIRMATION:
     case LIBRARY_RECORD_CONFIRMATION:
-    case AGENTS_ACTION_PLAN_CONFIRMATION:
       return byChat
         ? { key: 'agents.decision.byChat' }
         : {
             key: 'agents.decision.byAgent',
             values: { description: decision.description },
           };
+    // MC-5: "Chat proposes:", "Agent “{name}” proposes:".
+    case AGENTS_ACTION_PLAN_CONFIRMATION:
+      return {
+        key: 'agents.actionPlan.source',
+        values: {
+          who: byChat ? 'chat' : 'agent',
+          description: decision.description,
+        },
+      };
     case AGENTS_QUESTION_CONFIRMATION:
       return {
         key: 'agents.question.source',
