@@ -133,6 +133,12 @@ export interface OfferFacts {
   readonly cardByArgs: boolean;
   /** `AgentTool.attendedOnly`. */
   readonly attendedOnly: boolean;
+  /** The tool only reads: `AgentTool.readOnly`, an MCP tool's `readOnly` (turn-context KD-4). */
+  readonly readOnly: boolean;
+  /** The tool is `propose_steps`, the order of steps of plan mode (turn-context KD-4). */
+  readonly proposesSteps: boolean;
+  /** The step is the root's own, and its last message is in plan mode with no approved order of steps after it. */
+  readonly planMode: boolean;
   /** The access level of the schedule whose run the step is; `null` — the employee's own turn. */
   readonly scheduleAccess: ScheduleAccess | null;
   /** The agent's tree is a training: nobody is asked there. */
@@ -145,8 +151,62 @@ export type ToolOffer =
   | { readonly kind: 'without_card' }
   | {
       readonly kind: 'hidden';
-      readonly reason: 'unattended' | 'nobody_to_answer';
+      readonly reason:
+        | 'unattended'
+        | 'nobody_to_answer'
+        | 'plan_not_approved'
+        | 'not_in_plan_mode';
     };
+
+/** What the model reads for a changing call refused in plan mode (turn-context FR-03). */
+const PLAN_NOT_APPROVED_TEXT =
+  'The employee asked to agree on the steps first and has not approved any yet, so this call was not made. ' +
+  'Keep reading, then propose the order of steps with propose_steps, or answer in text if no change is needed.';
+
+/** What of a tool decides it in plan mode: the same facts for its offer and for its calls. */
+type PlanToolFacts = Pick<
+  OfferFacts,
+  'readOnly' | 'proposesSteps' | 'cardByArgs'
+>;
+
+/**
+ * Whether a call runs in plan mode (turn-context KD-4, Invariant 1): a reading tool and `propose_steps` do, a tool
+ * that needs its card only for some calls (`run_code`) runs the calls without one, every other call is refused
+ * `plan_not_approved` — also of a tool the model was not offered. Outside plan mode nothing is refused here.
+ */
+export function planRefusal(
+  facts: PlanToolFacts & {
+    readonly planMode: boolean;
+    /** This call needs its card (`ToolRunner.needsConfirmation`). */
+    readonly needsCard: boolean;
+  },
+): {
+  readonly reason: typeof ToolRefusalReasonSchema.enum.plan_not_approved;
+  readonly text: string;
+} | null {
+  if (!facts.planMode || facts.readOnly || facts.proposesSteps) return null;
+  if (facts.cardByArgs && !facts.needsCard) return null;
+  return {
+    reason: ToolRefusalReasonSchema.enum.plan_not_approved,
+    text: PLAN_NOT_APPROVED_TEXT,
+  };
+}
+
+/**
+ * The offer of plan mode, by the table of `planRefusal`: `propose_steps` only in plan mode; in it, a tool none of
+ * whose calls would run is hidden and one whose calls without a card run is offered `without_card`; `null` — plan
+ * mode leaves the tool to the other rules.
+ */
+function planOffer(facts: OfferFacts): ToolOffer | null {
+  if (facts.proposesSteps)
+    return facts.planMode
+      ? null
+      : { kind: 'hidden', reason: 'not_in_plan_mode' };
+  if (!facts.planMode || facts.readOnly) return null;
+  return facts.cardByArgs
+    ? { kind: 'without_card' }
+    : { kind: 'hidden', reason: 'plan_not_approved' };
+}
 
 /**
  * Whether a tool is offered to the model: a tool whose every call would be refused, or answered by nobody, for a
@@ -154,6 +214,8 @@ export type ToolOffer =
  * by, so the two cannot differ: `cardRefusalText` of `callRule`, and `attendedOnly` of `ATTENDED_ONLY_REFUSAL`.
  *
  * - A question card (`ask_user`) where nobody can answer — a schedule's run, a training tree: hidden.
+ * - Plan mode (`planOffer`): only reading tools, `run_code` without its card and `propose_steps`, which is hidden
+ *   outside plan mode.
  * - In a schedule's run: an `attendedOnly` tool is hidden; a tool whose card the run refuses is hidden when every
  *   call of it needs the card, and offered `without_card` when only some do (`run_code`: its `write` class).
  * - Everything else is offered: what a call's arguments, the employee's rights at the send or the employee decide
@@ -166,6 +228,8 @@ export function toolOffer(facts: OfferFacts): ToolOffer {
     (facts.training || scheduleAccess !== null)
   )
     return { kind: 'hidden', reason: 'nobody_to_answer' };
+  const plan = planOffer(facts);
+  if (plan !== null) return plan;
   if (scheduleAccess === null) return { kind: 'offered' };
   if (facts.attendedOnly) return { kind: 'hidden', reason: 'unattended' };
   if (cardKind === null || cardRefusalText(cardKind, scheduleAccess) === null)

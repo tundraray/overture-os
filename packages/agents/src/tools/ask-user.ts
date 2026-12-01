@@ -78,6 +78,7 @@ export function createAskUserTool(deps: {
   const logger = deps.logger.child({ service: 'agents.questions' });
   return {
     name: ASK_USER_TOOL,
+    readOnly: true,
     description: DESCRIPTION,
     argsSchema: AskUserArgsSchema,
     mode: 'outside',

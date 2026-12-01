@@ -155,6 +155,7 @@ export class StartOperations {
     description,
     record,
     schedule,
+    plan,
     title,
     trackerTask,
     choice,
@@ -169,6 +170,7 @@ export class StartOperations {
         trackerTask: trackerTask ?? false,
         chosenModel: choice?.model ?? null,
         reasoning: choice?.reasoning ?? null,
+        plan: plan ?? false,
       },
       async () => {
         const started = await this.startRun(
@@ -189,6 +191,7 @@ export class StartOperations {
             ...(choice === undefined ? {} : { reasoning: choice.reasoning }),
             ...(record === undefined ? {} : { record }),
             ...(schedule === undefined ? {} : { schedule }),
+            ...(plan === undefined ? {} : { plan }),
           },
           {
             ...(agentId === undefined ? {} : { agentId }),
@@ -333,6 +336,9 @@ export class StartOperations {
             ...(firstEntry.schedule === null
               ? {}
               : { schedule: firstEntry.schedule }),
+            ...(firstEdited || first.content.plan === undefined
+              ? {}
+              : { plan: first.content.plan }),
             // An edited first message is sent now; a kept one keeps its time.
             ...(firstEdited || first.content.sentAt === null
               ? {}

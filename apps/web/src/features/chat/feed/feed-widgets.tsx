@@ -4,6 +4,7 @@ import { useContext, type ComponentType, type FC } from 'react';
 import { usePathname } from 'next/navigation';
 import type { DataMessagePartComponent } from '@assistant-ui/react';
 import {
+  AGENTS_ACTION_PLAN_CONFIRMATION,
   AGENTS_BRIEF_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
@@ -112,6 +113,8 @@ export const FEED_WIDGETS = {
   [LIBRARY_RECORD_CONFIRMATION]: { waiting: DecisionCard },
   [AGENTS_QUESTION_CONFIRMATION]: { waiting: QuestionCard },
   [IDENTITY_INSTRUCTIONS_CONFIRMATION]: { waiting: InstructionsCard },
+  // The order of steps (turn-context KD-4) waits on the plain decision card until its own card is built.
+  [AGENTS_ACTION_PLAN_CONFIRMATION]: { waiting: DecisionCard },
 } satisfies {
   [K in FeedPartName]:
     | { class: 'row'; Row: FC<{ data: FeedPartData[K] }> }

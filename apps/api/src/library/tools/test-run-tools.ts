@@ -275,6 +275,7 @@ function createTestRunTools(deps: {
 
   const libraryOverview: OutsideAgentTool<Record<string, never>> = {
     name: LIBRARY_OVERVIEW_TOOL,
+    readOnly: true,
     description: LIBRARY_OVERVIEW_DESCRIPTION,
     argsSchema: NoArgsSchema,
     mode: 'outside',

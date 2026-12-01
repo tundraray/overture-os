@@ -2,7 +2,7 @@ import type { StepContext } from '@overture-os/runtime';
 
 import type { BaseAgent } from '../base-agent';
 import { agentOwner } from '../agent-state';
-import { scheduleMarkOf } from './offered-tools';
+import { messageMarksOf } from './offered-tools';
 
 /** Where the zone of a turn comes from (turn-context design-server.md KD-1). */
 type ZoneSource = 'schedule' | 'employee' | 'system';
@@ -80,7 +80,7 @@ export async function readTurnContext(
   const profile = await agent.userRows.turnProfile(ownerId);
   if (profile === undefined)
     throw new Error(`Agent task ${ctx.taskId} has an unknown owner ${ownerId}`);
-  const scheduleId = await scheduleMarkOf(agent, ctx.rootId);
+  const { scheduleId } = await messageMarksOf(agent, ctx);
   const schedule =
     scheduleId === null
       ? undefined

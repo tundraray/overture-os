@@ -72,6 +72,8 @@ export interface SessionStart {
   readonly record?: ChipRecord;
   /** At a conversation's root a schedule started, its mark (schedules KD-5). */
   readonly schedule?: ScheduleMark;
+  /** At a conversation's root, its first message is sent in plan mode (turn-context KD-4). */
+  readonly plan?: true;
   /** The parent's tool call that started this child; absent on a root (data-model design-schema.md R3). */
   readonly startCallId?: string;
   /** A fork that keeps its source's first message: when that message was sent; otherwise the start's time. */
@@ -273,6 +275,7 @@ export class Sessions {
         record: start.record ?? null,
         schedule: start.schedule ?? null,
         sentAt: root ? (start.sentAt ?? this.clock.now().toISOString()) : null,
+        ...(start.plan === undefined ? {} : { plan: start.plan }),
       },
     );
   }

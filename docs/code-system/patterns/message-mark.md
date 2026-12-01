@@ -13,7 +13,7 @@
 
 ## Reference
 
-- `packages/agents/src/agent/step/offered-tools.ts` — `scheduleMarkOf`: чтение метки последнего сообщения корня для показа инструментов
+- `packages/agents/src/agent/step/offered-tools.ts` — `messageMarksOf`: обе метки (`scheduleId`, `planMode`) одним чтением последнего сообщения корня для показа инструментов
 
 ## Not For
 

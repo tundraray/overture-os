@@ -1,4 +1,5 @@
 import {
+  AGENTS_ACTION_PLAN_CONFIRMATION,
   AGENTS_BRIEF_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
@@ -11,6 +12,7 @@ import {
   callRule,
   type CallRuling,
   type OfferFacts,
+  planRefusal,
   toolOffer,
   type ToolOffer,
   type PastCall,
@@ -140,6 +142,9 @@ function offer(overrides: Partial<OfferFacts>): OfferFacts {
     cardKind: null,
     cardByArgs: false,
     attendedOnly: false,
+    readOnly: false,
+    proposesSteps: false,
+    planMode: false,
     scheduleAccess: null,
     training: false,
     ...overrides,
@@ -158,10 +163,20 @@ const CHANGING_MCP = { cardKind: AGENTS_TOOL_CONFIRMATION };
 const WRITE_SCRIPT = CHANGING_MCP;
 const RECORD_WRITE = { cardKind: LIBRARY_RECORD_CONFIRMATION };
 const SET_INSTRUCTIONS = { cardKind: IDENTITY_INSTRUCTIONS_CONFIRMATION };
-const ASK_USER = { cardKind: AGENTS_QUESTION_CONFIRMATION };
+const ASK_USER = { cardKind: AGENTS_QUESTION_CONFIRMATION, readOnly: true };
 const START_DEEP_AGENT = { cardKind: AGENTS_BRIEF_CONFIRMATION };
 const RUN_CODE = { cardKind: AGENTS_TOOL_CONFIRMATION, cardByArgs: true };
 const MANAGE_SCHEDULE = { attendedOnly: true };
+const READING = { readOnly: true };
+const START_AGENT = {};
+const PROPOSE_STEPS = {
+  cardKind: AGENTS_ACTION_PLAN_CONFIRMATION,
+  proposesSteps: true,
+};
+const planNotApproved: ToolOffer = {
+  kind: 'hidden',
+  reason: 'plan_not_approved',
+};
 
 describe('the offer of a tool to the model', () => {
   it.each<[string, OfferFacts, ToolOffer]>([
@@ -230,6 +245,43 @@ describe('the offer of a tool to the model', () => {
       offer({ ...CHANGING_MCP, training: true }),
       offered,
     ],
+    // turn-context KD-4, AC-03.1, Invariant 1: plan mode shows only reading tools, run_code without its card and
+    // propose_steps; propose_steps is hidden outside it, an approved order of steps shows everything again.
+    [
+      'plan mode offers a reading tool',
+      offer({ ...READING, planMode: true }),
+      offered,
+    ],
+    [
+      'plan mode offers ask_user',
+      offer({ ...ASK_USER, planMode: true }),
+      offered,
+    ],
+    [
+      'plan mode hides a changing MCP tool',
+      offer({ ...CHANGING_MCP, planMode: true }),
+      planNotApproved,
+    ],
+    [
+      'plan mode hides a changing tool without a card',
+      offer({ ...START_AGENT, planMode: true }),
+      planNotApproved,
+    ],
+    [
+      'plan mode offers run_code without its write class',
+      offer({ ...RUN_CODE, planMode: true }),
+      { kind: 'without_card' },
+    ],
+    [
+      'plan mode offers propose_steps',
+      offer({ ...PROPOSE_STEPS, planMode: true }),
+      offered,
+    ],
+    [
+      'outside plan mode, approved included, propose_steps is hidden',
+      offer(PROPOSE_STEPS),
+      { kind: 'hidden', reason: 'not_in_plan_mode' },
+    ],
     ...[
       CHANGING_MCP,
       RECORD_WRITE,
@@ -244,6 +296,56 @@ describe('the offer of a tool to the model', () => {
     ]),
   ])('%s', (_, given, expected) => {
     expect(toolOffer(given)).toEqual(expected);
+  });
+});
+
+// turn-context KD-4, FR-03, AC-03.1, AC-03.3, Invariant 1. Catches: a changing call run before the order of steps
+// is approved — also of a tool the model was not offered but named; a reading call, run_code's read class or
+// propose_steps refused in plan mode; a call refused once plan mode is over.
+describe('the call rule of plan mode', () => {
+  const refusedNotApproved = expect.objectContaining({
+    reason: 'plan_not_approved',
+  }) as ReturnType<typeof planRefusal>;
+  it.each<
+    [string, Parameters<typeof planRefusal>[0], ReturnType<typeof planRefusal>]
+  >([
+    [
+      'refuses a changing MCP call',
+      { ...offer({ ...CHANGING_MCP, planMode: true }), needsCard: true },
+      refusedNotApproved,
+    ],
+    [
+      'refuses a hidden changing tool the model named anyway',
+      { ...offer({ ...START_AGENT, planMode: true }), needsCard: false },
+      refusedNotApproved,
+    ],
+    [
+      'refuses the write class of run_code',
+      { ...offer({ ...RUN_CODE, planMode: true }), needsCard: true },
+      refusedNotApproved,
+    ],
+    [
+      'runs the read class of run_code',
+      { ...offer({ ...RUN_CODE, planMode: true }), needsCard: false },
+      null,
+    ],
+    [
+      'runs a reading call',
+      { ...offer({ ...READING, planMode: true }), needsCard: false },
+      null,
+    ],
+    [
+      'runs propose_steps on its card',
+      { ...offer({ ...PROPOSE_STEPS, planMode: true }), needsCard: true },
+      null,
+    ],
+    [
+      'runs a changing call after the approval and in a subagent step',
+      { ...offer(CHANGING_MCP), needsCard: true },
+      null,
+    ],
+  ])('%s', (_, given, expected) => {
+    expect(planRefusal(given)).toEqual(expected);
   });
 });
 

@@ -48,6 +48,8 @@ export const LIBRARY_RECORD_CONFIRMATION = 'library.record';
 export const AGENTS_QUESTION_CONFIRMATION = 'agents.question';
 /** Decision kind of a `set_personal_instructions` card: the employee edits and saves his text (agent-guidance KD-8). */
 export const IDENTITY_INSTRUCTIONS_CONFIRMATION = 'identity.instructions';
+/** Decision kind of a `propose_steps` card: the employee approves the order of steps (turn-context KD-4). */
+export const AGENTS_ACTION_PLAN_CONFIRMATION = 'agents.action_plan';
 
 // Limits of a question card (agent-guidance design-server.md).
 export const ASK_USER_QUESTIONS_MAX = 4;
@@ -102,6 +104,23 @@ export const AskUserArgsSchema = z.object({
   questions: z.array(QuestionSchema).min(1).max(ASK_USER_QUESTIONS_MAX),
 });
 export type AskUserArgs = z.infer<typeof AskUserArgsSchema>;
+
+/** Bounds of an order of steps (turn-context design-server.md, «Карточка `agents.action_plan`»). */
+export const ACTION_PLAN_STEPS_MIN = 1;
+export const ACTION_PLAN_STEPS_MAX = 20;
+
+/**
+ * Arguments of `propose_steps` and the content of its `agents.action_plan` card: the steps of the order of actions,
+ * in order.
+ */
+export const ProposeStepsArgsSchema = z.object({
+  steps: z
+    .array(z.string().trim().min(1).describe('One step, a short sentence'))
+    .min(ACTION_PLAN_STEPS_MIN)
+    .max(ACTION_PLAN_STEPS_MAX)
+    .describe('The steps you will take, in order'),
+});
+export type ProposeStepsArgs = z.infer<typeof ProposeStepsArgsSchema>;
 
 /** The employee's answer to one question (form "Reply"); no answer — empty `selected` and `other: null`. */
 export const QuestionAnswerSchema = z.object({
@@ -187,6 +206,8 @@ export type SendMessageRequest = z.infer<typeof SendMessageRequestSchema>;
 export const SendThreadMessageRequestSchema = SendMessageRequestSchema.extend({
   model: ModelChoiceSchema.shape.model.optional(),
   reasoning: ModelChoiceSchema.shape.reasoning.optional(),
+  /** The message is sent in plan mode: the agent only reads until the employee approves its steps (KD-4). */
+  plan: z.boolean().optional(),
 }).refine((body) => body.reasoning === undefined || body.model !== undefined, {
   message: 'reasoning needs model',
   path: ['reasoning'],
@@ -439,7 +460,7 @@ export type ScheduleMark = z.infer<typeof ScheduleMarkSchema>;
  * a `model_answer` carries its tool calls. A `task` carries a chip only at a conversation's root: its
  * first message becomes the root's task. `schedule` marks a message a schedule sent; `null` for one typed
  * by hand. `sentAt` — when the employee sent a `task` or a `user_message`, ISO 8601 in UTC; `null` on a subagent's
- * `task` (turn-context KD-1).
+ * `task` (turn-context KD-1). `plan` — `true` on a message sent in plan mode, absent otherwise (KD-4).
  */
 export const HistoryEntrySchema = z.discriminatedUnion('kind', [
   entry(
@@ -449,6 +470,7 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       record: ChipRecordSchema.nullable(),
       schedule: ScheduleMarkSchema.nullable(),
       sentAt: z.iso.datetime().nullable(),
+      plan: z.boolean().optional(),
     }),
   ),
   entry(
@@ -458,6 +480,7 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       record: ChipRecordSchema.nullable(),
       schedule: ScheduleMarkSchema.nullable(),
       sentAt: z.iso.datetime().nullable(),
+      plan: z.boolean().optional(),
     }),
   ),
   entry('agent_message', z.object({ text: z.string(), agentId: z.string() })),
@@ -546,6 +569,7 @@ export const ConfirmationKindSchema = z.enum([
   LIBRARY_RECORD_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
+  AGENTS_ACTION_PLAN_CONFIRMATION,
 ]);
 export type ConfirmationKind = z.infer<typeof ConfirmationKindSchema>;
 

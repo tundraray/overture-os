@@ -194,12 +194,14 @@ export function createNotepadTools(deps: {
     readonly name: string;
     readonly description: string;
     readonly argsSchema: z.ZodType<Args>;
+    readonly readOnly?: true;
     run(args: Args, runId: string, caller: ToolCaller): Promise<ToolRunResult>;
   }): InCommitAgentTool<Args> {
     return {
       name: tool.name,
       description: tool.description,
       argsSchema: tool.argsSchema,
+      ...(tool.readOnly === undefined ? {} : { readOnly: tool.readOnly }),
       mode: 'in_commit',
       loggedArgs: loggedNotepadArgs,
       async execute({ args, caller, callId }) {
@@ -286,6 +288,7 @@ export function createNotepadTools(deps: {
 
   const read = notepadTool({
     name: NOTEPAD_READ_TOOL,
+    readOnly: true,
     description: READ_DESCRIPTION,
     argsSchema: ReadArgsSchema,
     async run(args, runId, caller) {
@@ -319,6 +322,7 @@ export function createNotepadTools(deps: {
 
   const list = notepadTool({
     name: NOTEPAD_LIST_TOOL,
+    readOnly: true,
     description: LIST_DESCRIPTION,
     argsSchema: NoArgsSchema,
     async run(_args, runId) {
@@ -337,6 +341,7 @@ export function createNotepadTools(deps: {
 
   const past = notepadTool({
     name: NOTEPAD_PAST_TOOL,
+    readOnly: true,
     description: PAST_DESCRIPTION,
     argsSchema: NoArgsSchema,
     async run(_args, runId, caller) {

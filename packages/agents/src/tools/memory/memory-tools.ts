@@ -288,6 +288,7 @@ export function createMemoryTools(deps: {
 
   const read: InCommitAgentTool<RecordArgs> = {
     name: READ_MEMORY_TOOL,
+    readOnly: true,
     description: READ_DESCRIPTION,
     argsSchema: RecordArgsSchema,
     mode: 'in_commit',

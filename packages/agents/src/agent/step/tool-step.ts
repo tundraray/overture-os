@@ -50,6 +50,7 @@ import {
   callRule,
   type CallRuling,
   type PastCall,
+  planRefusal,
   repeatMarkText,
   repeatOf,
   repeatRefusalText,
@@ -57,7 +58,7 @@ import {
 import type { BaseAgent } from '../base-agent';
 import type { CallClosing, DelegatedCall } from './delegation';
 import { type ChildWaitingPayload, entriesOf, waitsForOf } from './deliver';
-import { scheduleAccessOf, scheduleMarkOf } from './offered-tools';
+import { messageMarksOf, scheduleAccessOf, toolFactsOf } from './offered-tools';
 import { logStep, refusedResult, signalAttention } from './step-common';
 import { stepToolsOf, type TurnTools } from './turn-tools';
 
@@ -410,13 +411,11 @@ export async function runToolStep(
     turn,
     state,
   );
-  // The schedule mark of the root's last message, straight from the table (chat-scheduling KD-4): the call rule and
-  // the tools read it from the caller of this step; `read_skill` and a start by name read the step's list.
-  const caller: ToolCaller = {
-    ...agent.caller,
-    scheduleId: await scheduleMarkOf(agent, agent.caller.rootId),
-    listed,
-  };
+  // The marks of the root's last message, straight from the table: the call rule and the tools read the schedule
+  // mark (chat-scheduling KD-4) from the caller of this step, plan mode rules the calls below (turn-context KD-4);
+  // `read_skill` and a start by name read the step's list.
+  const { scheduleId, planMode } = await messageMarksOf(agent, ctx);
+  const caller: ToolCaller = { ...agent.caller, scheduleId, listed };
   const argsOf = (call: CallState): unknown =>
     loggedArgsOf(sessionTools, { name: requestedName(call), args: call.args });
   const closings: CallClosing[] = [];
@@ -682,6 +681,28 @@ export async function runToolStep(
           sameCallIds: repeat.callIds,
         });
         marks.set(call.callId, repeatMarkText(repeat.callIds));
+      }
+
+      // Plan mode (turn-context KD-4, Invariant 1): a changing call waits for the approved order of steps, also one
+      // of a tool the model step did not offer.
+      const planRefused = planRefusal({
+        ...toolFactsOf(resolved.tool),
+        planMode,
+        needsCard: runner.needsConfirmation(resolved),
+      });
+      if (planRefused !== null) {
+        ctx.logger.info(
+          'tool call refused: the order of steps is not approved',
+          {
+            callId: call.callId,
+            agentId: ctx.taskId,
+            rootId: caller.rootId,
+            tool: call.tool,
+            server: call.server,
+          },
+        );
+        refuse(planRefused.reason, planRefused.text);
+        continue;
       }
 
       // A tool of the employee's own turn in a schedule's run (chat-scheduling KD-4): it builds no card, so the

@@ -200,6 +200,14 @@ export class History {
     >;
   }
 
+  /**
+   * Whether a call of the built-in tool succeeded after the session's last message, whatever was compacted since
+   * (turn-context KD-4): an approved order of steps.
+   */
+  succeededSinceLastMessage(taskId: string, tool: string): Promise<boolean> {
+    return this.rows.succeededSinceLastMessage(taskId, tool);
+  }
+
   /** Every entry through `throughSeq`, in order: the parent's part of a fork's history (KD-7). */
   async through(taskId: string, throughSeq: number): Promise<HistoryEntry[]> {
     return (await this.rows.through(taskId, throughSeq)).map(toEntry);

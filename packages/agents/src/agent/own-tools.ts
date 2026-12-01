@@ -28,6 +28,7 @@ import { createTaskTool } from '../deep/task-delegation';
 import { History } from '../session/history';
 import type { RecordLibrary } from '../start/record-library';
 import { createAskUserTool } from '../tools/ask-user';
+import { createProposeStepsTool } from '../tools/propose-steps';
 import { MemoryRecords } from '../tools/memory/memory-records';
 import { createMemoryTools } from '../tools/memory/memory-tools';
 import { createNotepadTools } from '../tools/notepad/notepad-tools';
@@ -86,6 +87,8 @@ export class OwnTools {
       // trainer (KD-1).
       createReadSkillTool({ library, history, logger }),
       createAskUserTool({ logger }),
+      // The chat's order of steps in plan mode (turn-context KD-4).
+      createProposeStepsTool({ logger }),
       // Declared by a deep agent with self-learning on and each of its subagents (design-memory.md KD-4).
       ...createMemoryTools({ records: memoryRecords, maskSecrets, logger }),
       // Declared by every deep agent and its subagents (design-notepad.md KD-3).

@@ -274,7 +274,7 @@ export class ThreadsController {
     @Req() req: AuthedRequest,
   ): Promise<SendMessageResponse> {
     const ownerId = req.user.id;
-    const { recordId, model, reasoning } = body;
+    const { recordId, model, reasoning, plan } = body;
     return this.run({
       route: 'POST /threads/:threadId/messages',
       fields: {
@@ -283,6 +283,7 @@ export class ThreadsController {
         ...(recordId === undefined ? {} : { recordId }),
         ...(model === undefined ? {} : { model }),
         ...(reasoning === undefined ? {} : { reasoning }),
+        plan: plan === true,
       },
       work: () => this.conversations.send(threadId, ownerId, body),
       outcomeOf: (sent) => ({ messageId: sent.messageId }),

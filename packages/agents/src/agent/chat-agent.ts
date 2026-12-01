@@ -1,6 +1,7 @@
 import type { Logger } from '@overture-os/common';
 import {
   ASK_USER_TOOL,
+  PROPOSE_STEPS_TOOL,
   READ_SKILL_TOOL,
   type RecordHeader,
   TRACKER_REPORT_TOOL,
@@ -37,13 +38,14 @@ export class ChatAgent extends BaseAgent {
 
   /**
    * `ask_user` and `read_skill`, which a turn keeps only while its list holds a skill (agent-guidance KD-1;
-   * plugins design-skills.md, KD-3); in a conversation a tracker delegation opened, `tracker_report` too
-   * (task-tracker KD-4).
+   * plugins design-skills.md, KD-3); `propose_steps`, offered only in plan mode (turn-context KD-4); in a
+   * conversation a tracker delegation opened, `tracker_report` too (task-tracker KD-4).
    */
   protected override get kindTools(): readonly string[] {
     return [
       ASK_USER_TOOL,
       READ_SKILL_TOOL,
+      PROPOSE_STEPS_TOOL,
       ...(this.input.trackerTask === true ? [TRACKER_REPORT_TOOL] : []),
     ];
   }

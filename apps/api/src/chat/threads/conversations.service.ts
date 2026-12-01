@@ -283,7 +283,14 @@ export class ConversationsService {
   async send(
     threadId: string,
     ownerId: string,
-    { text, recordId, sendKey, model, reasoning }: SendThreadMessageRequest,
+    {
+      text,
+      recordId,
+      sendKey,
+      model,
+      reasoning,
+      plan,
+    }: SendThreadMessageRequest,
   ): Promise<SendMessageResponse> {
     if (!isUuid(threadId)) throw threadNotFound();
     const choice: ModelChoice | undefined =
@@ -300,7 +307,11 @@ export class ConversationsService {
         threadId,
         ownerId,
         text,
-        record ? { record } : {},
+        {
+          ...(record === undefined ? {} : { record }),
+          // Plan mode (turn-context KD-4): the mark goes into the message or the root's `task` entry.
+          ...(plan === true ? { plan } : {}),
+        },
         choice === undefined ? {} : { choice },
       );
     });
@@ -367,7 +378,11 @@ export class ConversationsService {
     threadId: string,
     ownerId: string,
     text: string,
-    chip: { readonly record?: ChipRecord; readonly schedule?: ScheduleMark },
+    chip: {
+      readonly record?: ChipRecord;
+      readonly schedule?: ScheduleMark;
+      readonly plan?: true;
+    },
     opening: {
       readonly title?: string;
       readonly trackerTask?: true;
@@ -696,6 +711,7 @@ export class ConversationsService {
     chip: {
       readonly record?: ChipRecord;
       readonly schedule?: ScheduleMark;
+      readonly plan?: true;
       readonly title?: string;
       readonly trackerTask?: true;
       readonly choice?: ModelChoice;

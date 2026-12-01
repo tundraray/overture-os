@@ -163,6 +163,7 @@ export class ControlOperations {
     text,
     record,
     schedule,
+    plan,
   }: SendRequest): Promise<{ messageId: string }> {
     return this.logged(
       'send',
@@ -171,6 +172,7 @@ export class ControlOperations {
         ownerId,
         recordId: record?.id ?? null,
         scheduleId: schedule?.scheduleId ?? null,
+        plan: plan ?? false,
       },
       async () => {
         const target = await agentTask(this.tasks, agentId, ownerId);
@@ -207,6 +209,7 @@ export class ControlOperations {
               ...messagePayload(text, target, parent),
               ...(record === undefined ? {} : { record }),
               ...(schedule === undefined ? {} : { schedule }),
+              ...(plan === undefined ? {} : { plan }),
             },
             revive: true,
           }),

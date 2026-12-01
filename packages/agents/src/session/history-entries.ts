@@ -74,6 +74,8 @@ export const HistoryContentSchemas = {
     record: ChipRecordSchema.nullable(),
     schedule: ScheduleMarkSchema.nullable(),
     sentAt: z.iso.datetime().nullable(),
+    /** The message was sent in plan mode (turn-context KD-4): `true`, absent otherwise. */
+    plan: z.literal(true).optional(),
   }),
   /**
    * A message of the employee, with the record chip it carries, if any (design-runtime.md KD-4), and the mark
@@ -85,6 +87,8 @@ export const HistoryContentSchemas = {
     record: ChipRecordSchema.nullable(),
     schedule: ScheduleMarkSchema.nullable(),
     sentAt: z.iso.datetime().nullable(),
+    /** The message was sent in plan mode (turn-context KD-4): `true`, absent otherwise. */
+    plan: z.literal(true).optional(),
   }),
   /** A message of the parent agent. */
   agent_message: z.object({ text: z.string(), agentId: z.string() }),

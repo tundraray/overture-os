@@ -257,6 +257,7 @@ export function createTaskListTools(deps: {
 
   const get: InCommitAgentTool<TaskGetInput> = {
     name: TASK_GET_TOOL,
+    readOnly: true,
     description: GET_DESCRIPTION,
     argsSchema: TaskGetArgsSchema,
     mode: 'in_commit',
@@ -283,6 +284,7 @@ export function createTaskListTools(deps: {
 
   const list: InCommitAgentTool<TaskListInput> = {
     name: TASK_LIST_TOOL,
+    readOnly: true,
     description: LIST_DESCRIPTION,
     argsSchema: TaskListArgsSchema,
     mode: 'in_commit',

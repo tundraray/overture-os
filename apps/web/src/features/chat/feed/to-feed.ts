@@ -1,4 +1,5 @@
 import {
+  AGENTS_ACTION_PLAN_CONFIRMATION,
   AGENTS_BRIEF_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
@@ -1385,6 +1386,7 @@ export function waitingTitleOf(decision: Confirmation): WaitingTitle {
       : (decision.toolTitle ?? decision.tool);
   switch (decision.kind) {
     case AGENTS_TOOL_CONFIRMATION:
+    case AGENTS_ACTION_PLAN_CONFIRMATION:
       return tool;
     case AGENTS_BRIEF_CONFIRMATION: {
       const name = stringField(decision.args, 'deepAgent');
@@ -1420,6 +1422,7 @@ export function waitingSourceOf(
   switch (decision.kind) {
     case AGENTS_TOOL_CONFIRMATION:
     case LIBRARY_RECORD_CONFIRMATION:
+    case AGENTS_ACTION_PLAN_CONFIRMATION:
       return byChat
         ? { key: 'agents.decision.byChat' }
         : {

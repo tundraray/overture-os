@@ -455,6 +455,7 @@ function createRecordTools(options: RecordToolsOptions) {
 
   const listRecords: InCommitAgentTool<ListRecordsArgs, string> = {
     name: LIST_RECORDS_TOOL,
+    readOnly: true,
     description: LIST_DESCRIPTION,
     argsSchema: ListRecordsArgsSchema,
     mode: 'in_commit',
@@ -481,6 +482,7 @@ function createRecordTools(options: RecordToolsOptions) {
 
   const readRecord: InCommitAgentTool<ReadRecordArgs, string | null> = {
     name: READ_RECORD_TOOL,
+    readOnly: true,
     description: READ_DESCRIPTION,
     argsSchema: ReadRecordArgsSchema,
     mode: 'in_commit',

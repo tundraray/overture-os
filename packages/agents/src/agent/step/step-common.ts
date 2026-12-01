@@ -76,9 +76,14 @@ function withChip(text: string, record: ChipRecord | null): string {
     : `${text}\n\n[The employee chose a record: ${record.kind} ${record.id} "${record.name}"]`;
 }
 
+/** The line after the text of a message sent in plan mode (turn-context KD-4). */
+const PLAN_MODE_LINE =
+  '[Plan mode: the employee wants to agree on the steps first. Only read; then propose the order of steps with propose_steps, or answer in text if no change is needed]';
+
 /**
  * The entries as the model reads them: a task or a message carries the time it was sent before its text, in the
- * turn's zone (turn-context KD-1), and its chip as a line after it.
+ * turn's zone (turn-context KD-1), its chip as a line after it, and the plan mode line after that when it was sent
+ * in plan mode (KD-4).
  */
 function asModelReads(
   entries: readonly HistoryEntry[],
@@ -88,8 +93,12 @@ function asModelReads(
     if (entry.kind === 'task' || entry.kind === 'user_message') {
       const { sentAt } = entry.content;
       const chipped = withChip(entry.content.text, entry.content.record);
+      const marked =
+        entry.content.plan === true
+          ? `${chipped}\n\n${PLAN_MODE_LINE}`
+          : chipped;
       const text =
-        sentAt === null ? chipped : `${sentLine(sentAt, timeZone)}\n${chipped}`;
+        sentAt === null ? marked : `${sentLine(sentAt, timeZone)}\n${marked}`;
       return entry.kind === 'task'
         ? { ...entry, content: { ...entry.content, text } }
         : { ...entry, content: { ...entry.content, text } };

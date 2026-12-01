@@ -26,6 +26,8 @@ const MessagePayloadSchemas = {
     record: ChipRecordSchema.optional(),
     /** The schedule that sent the message (schedules KD-5). */
     schedule: ScheduleMarkSchema.optional(),
+    /** Sent in plan mode (turn-context KD-4). */
+    plan: z.literal(true).optional(),
     resume: ResumeMarkSchema.optional(),
   }),
   agent_message: z.object({
@@ -175,7 +177,7 @@ export async function entriesOf(
   const entries: NewHistoryEntry[] = [];
   for (const message of messages) {
     if (message.kind === userMessage) {
-      const { text, record, schedule } =
+      const { text, record, schedule, plan } =
         MessagePayloadSchemas.user_message.parse(message.payload);
       entries.push({
         kind: 'user_message',
@@ -185,6 +187,7 @@ export async function entriesOf(
           schedule: schedule ?? null,
           // The time the message waited in the queue from (turn-context KD-1, AC-01.2).
           sentAt: message.createdAt.toISOString(),
+          ...(plan === undefined ? {} : { plan }),
         },
       });
     } else if (message.kind === agentMessage) {

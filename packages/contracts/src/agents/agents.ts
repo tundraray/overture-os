@@ -30,6 +30,8 @@ export const AGENTS_TOOL_CONFIRMATION = 'agents.tool_confirmation';
 export const ASK_USER_TOOL = 'ask_user';
 /** The main chat's tool that replaces the employee's personal instruction (agent-guidance KD-8). */
 export const SET_PERSONAL_INSTRUCTIONS_TOOL = 'set_personal_instructions';
+/** The main chat's tool that proposes the order of steps of a message sent in plan mode (turn-context KD-4). */
+export const PROPOSE_STEPS_TOOL = 'propose_steps';
 
 /** Kind of a history entry. */
 export const HistoryEntryKindSchema = z.enum([
@@ -146,6 +148,8 @@ export const ToolRefusalReasonSchema = z.enum([
   'memory_changed',
   /** A changing call in a scheduled run that nobody is there to confirm (improvements design-server.md). */
   'unattended',
+  /** A changing call of the root before the employee approved its order of steps (turn-context KD-4, FR-03). */
+  'plan_not_approved',
 ]);
 export type ToolRefusalReason = z.infer<typeof ToolRefusalReasonSchema>;
 

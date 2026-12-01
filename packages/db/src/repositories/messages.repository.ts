@@ -264,6 +264,40 @@ export class MessagesRepository {
     return row;
   }
 
+  /**
+   * Whether a call of the built-in tool succeeded after the session's last message (turn-context KD-4): read from
+   * the table, whatever was compacted since.
+   */
+  async succeededSinceLastMessage(
+    taskId: string,
+    tool: string,
+  ): Promise<boolean> {
+    const lastMessageSeq = this.db.client
+      .select({ seq: max(messages.seq) })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.conversationId, taskId),
+          inArray(messages.kind, ['task', 'user_message']),
+        ),
+      );
+    const [row] = await this.db.client
+      .select({ seq: messages.seq })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.conversationId, taskId),
+          isResult,
+          sql`${messages.content} ->> 'tool' = ${tool}`,
+          sql`${messages.content} ->> 'server' is null`,
+          sql`${messages.content} ->> 'outcome' = ${ToolOutcomeSchema.enum.success}`,
+          sql`${messages.seq} > (${lastMessageSeq})`,
+        ),
+      )
+      .limit(1);
+    return row !== undefined;
+  }
+
   /** The records of the given calls, in order: only call records carry a `call_id`. */
   async callRecords(
     taskId: string,

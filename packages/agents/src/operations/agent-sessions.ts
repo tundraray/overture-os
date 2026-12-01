@@ -31,6 +31,8 @@ export interface StartRequest {
   readonly record?: ChipRecord;
   /** The schedule that starts the conversation: its mark goes to the root's `task` entry (schedules KD-5). */
   readonly schedule?: ScheduleMark;
+  /** The first message is sent in plan mode: the mark goes to the root's `task` entry (turn-context KD-4). */
+  readonly plan?: true;
   /** The conversation's title, written in the transaction that creates the root (schedules KD-6). */
   readonly title?: string;
   /** A tracker delegation opens the conversation: the mark goes into the root's task input (task-tracker KD-4). */
@@ -82,6 +84,8 @@ export interface SendRequest extends AgentRef {
   readonly record?: ChipRecord;
   /** The schedule that sends the message: only the history gets it (schedules KD-5). */
   readonly schedule?: ScheduleMark;
+  /** The message is sent in plan mode (turn-context KD-4). */
+  readonly plan?: true;
 }
 
 /** A page of the owner's root sessions: strictly after `after`, at most `limit`; all without either. */

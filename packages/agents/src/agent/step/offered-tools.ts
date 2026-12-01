@@ -1,5 +1,6 @@
 import {
   AGENTS_TOOL_CONFIRMATION,
+  PROPOSE_STEPS_TOOL,
   type ScheduleAccess,
   ScheduleAccessSchema,
 } from '@overture-os/contracts';
@@ -9,18 +10,34 @@ import { isMcp, type SessionTool } from '../../tools/tool-registry';
 import type { BaseAgent } from '../base-agent';
 import { type OfferFacts, toolOffer } from '../rules/call-rule';
 
+/** The marks of the root's last message as a step reads them (message-mark.md). */
+export interface MessageMarks {
+  /** The schedule that sent the message (chat-scheduling KD-4); `null` — the employee wrote it. Binds the whole tree. */
+  readonly scheduleId: string | null;
+  /**
+   * The step is the root's own, the message is in plan mode and no order of steps was approved after it
+   * (turn-context KD-4, Invariant 1). A subagent's step never is (AC-03.7).
+   */
+  readonly planMode: boolean;
+}
+
 /**
- * The schedule mark of the root's last message, straight from the table (chat-scheduling KD-4); `null` — the
- * employee wrote it.
+ * The marks of the root's last message, straight from the table in one read, and the approval plan mode waits for,
+ * read from the table too: compaction may have hidden the loaded part of the history.
  */
-export async function scheduleMarkOf(
+export async function messageMarksOf(
   agent: Pick<BaseAgent, 'history'>,
-  rootId: string,
-): Promise<string | null> {
-  return (
-    (await agent.history.lastMessage(rootId))?.content.schedule?.scheduleId ??
-    null
+  ctx: Pick<StepContext, 'taskId' | 'rootId'>,
+): Promise<MessageMarks> {
+  const last = await agent.history.lastMessage(ctx.rootId);
+  const scheduleId = last?.content.schedule?.scheduleId ?? null;
+  if (last?.content.plan !== true || ctx.taskId !== ctx.rootId)
+    return { scheduleId, planMode: false };
+  const approved = await agent.history.succeededSinceLastMessage(
+    ctx.rootId,
+    PROPOSE_STEPS_TOOL,
   );
+  return { scheduleId, planMode: !approved };
 }
 
 /**
@@ -40,24 +57,31 @@ export async function scheduleAccessOf(
 
 /**
  * What `toolOffer` reads of a tool — the same facts its calls are ruled by (`ToolRunner.needsConfirmation` and
- * `confirmationRequest`): a changing MCP tool asks `agents.tool_confirmation` on every call, a registered tool
- * the card of its `confirmation`.
+ * `confirmationRequest`, `planRefusal`): a changing MCP tool asks `agents.tool_confirmation` on every call, a
+ * registered tool the card of its `confirmation`.
  */
-function offerFactsOf(
+export function toolFactsOf(
   tool: SessionTool,
-): Pick<OfferFacts, 'cardKind' | 'cardByArgs' | 'attendedOnly'> {
+): Pick<
+  OfferFacts,
+  'cardKind' | 'cardByArgs' | 'attendedOnly' | 'readOnly' | 'proposesSteps'
+> {
   if (isMcp(tool)) {
     return {
       cardKind: tool.mcp.readOnly ? null : AGENTS_TOOL_CONFIRMATION,
       cardByArgs: false,
       attendedOnly: false,
+      readOnly: tool.mcp.readOnly,
+      proposesSteps: false,
     };
   }
-  const { confirmation, attendedOnly } = tool.tool;
+  const { confirmation, attendedOnly, readOnly, name } = tool.tool;
   return {
     cardKind: confirmation?.kind ?? null,
     cardByArgs: confirmation?.required !== undefined,
     attendedOnly: attendedOnly === true,
+    readOnly: readOnly === true,
+    proposesSteps: name === PROPOSE_STEPS_TOOL,
   };
 }
 
@@ -75,8 +99,8 @@ function withoutCard(tool: SessionTool): SessionTool {
 
 /**
  * What a model call or a compaction call is offered: the step's tools (`stepToolsOf`) without what could not be
- * called now anyway (`toolOffer`) — the schedule mark and its access level are read once here, the training mark is
- * the caller's. A hidden tool stays in the step's tools, so a call of it is still refused by its own rule.
+ * called now anyway (`toolOffer`) — the marks of the root's last message and the schedule's access level are read
+ * once here, the training mark is the caller's. A hidden tool stays in the step's tools, so a call of it is still refused by its own rule.
  */
 export async function offeredTools(
   agent: Pick<BaseAgent, 'history' | 'scheduleRows' | 'caller'>,
@@ -84,7 +108,7 @@ export async function offeredTools(
   tools: readonly SessionTool[],
 ): Promise<SessionTool[]> {
   const { caller } = agent;
-  const scheduleId = await scheduleMarkOf(agent, caller.rootId);
+  const { scheduleId, planMode } = await messageMarksOf(agent, ctx);
   const scheduleAccess =
     scheduleId === null
       ? null
@@ -94,7 +118,8 @@ export async function offeredTools(
   const narrowed: string[] = [];
   const shown = tools.flatMap((tool): SessionTool[] => {
     const offer = toolOffer({
-      ...offerFactsOf(tool),
+      ...toolFactsOf(tool),
+      planMode,
       scheduleAccess,
       training: caller.training,
     });
@@ -115,6 +140,7 @@ export async function offeredTools(
       stepNo: ctx.stepNo,
       scheduleId,
       scheduleAccess,
+      planMode,
       training: caller.training,
       hidden,
       withoutCard: narrowed,

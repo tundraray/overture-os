@@ -215,6 +215,11 @@ interface AgentToolBase<Args> {
    */
   readonly attendedOnly?: boolean;
   /**
+   * The tool only reads (turn-context KD-4), as an MCP tool's `readOnly`: a root in plan mode is offered and runs
+   * it. Without the mark the tool changes something and waits for the approved order of steps.
+   */
+  readonly readOnly?: boolean;
+  /**
    * What of the call's arguments may go to the log, which reaches Sentry: a tool whose arguments carry
    * a prompt, a record's content or a brief names only the fields that identify the call
    * (design-runtime.md, Logging). Without it the arguments are logged whole. It may get the

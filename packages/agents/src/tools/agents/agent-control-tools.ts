@@ -25,6 +25,7 @@ export function createListAgentsTool(
 ): OutsideAgentTool<ListAgentsArgs> {
   return {
     name: 'list_agents',
+    readOnly: true,
     description:
       'A snapshot of the agents you started and the agents they started: id, description, name, model and status. ' +
       'Use it to answer a question about the agents, never to wait for them: their reports arrive on their own as messages.',
