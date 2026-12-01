@@ -259,10 +259,10 @@ Files changed: `packages/contracts/src/agents/agents.ts`, `packages/contracts/sr
 - `docs/adr/ADR-0023-live-task-objects-one-stepping-process.md`, `docs/adr/ADR-0025-settings-key-table.md` — bind
 
 #### Work Items
-- [ ] 1. Ключ `running_agents_settings` со строкой по умолчанию в миграции встроенных строк; администратор читает и задаёт его маршрутами с проверкой и аудитом `admin_change` — covers AC-06.5, AC-06.6
-- [ ] 2. Захват берёт самую старую задачу в очереди, у владельца которой работающих задач меньше лимита; лимит читается в транзакции захвата; `0` снимает лимит; в счёт идут все задачи владельца в `running`, ждущие — нет — covers AC-06.1, AC-06.2, AC-06.3, AC-06.7, Invariant 5
-- [ ] 3. Вид агента на каждом маршруте и вид беседы выводят `waitReason` при чтении — covers AC-06.4
-- [ ] 4. Схемная миграция пересоздана (CHECK ключей, частичный индекс); оркестратор пересоздаёт обе базы — covers DD §Constraints «Схема и база»
+- [x] 1. Ключ `running_agents_settings` со строкой по умолчанию в миграции встроенных строк; администратор читает и задаёт его маршрутами с проверкой и аудитом `admin_change` — covers AC-06.5, AC-06.6
+- [x] 2. Захват берёт самую старую задачу в очереди, у владельца которой работающих задач меньше лимита; лимит читается в транзакции захвата; `0` снимает лимит; в счёт идут все задачи владельца в `running`, ждущие — нет — covers AC-06.1, AC-06.2, AC-06.3, AC-06.7, Invariant 5
+- [x] 3. Вид агента на каждом маршруте и вид беседы выводят `waitReason` при чтении — covers AC-06.4
+- [x] 4. Схемная миграция пересоздана (CHECK ключей, частичный индекс); оркестратор пересоздаёт обе базы — covers DD §Constraints «Схема и база»
 
 #### Proof Obligations
 - AC-06.1–AC-06.7, Invariant 5 — `integration` и `e2e` (маршруты администратора), шаг тестов (Notes). Unit-доказательства нет: правило — условие запроса.
@@ -271,6 +271,16 @@ Files changed: `packages/contracts/src/agents/agents.ts`, `packages/contracts/sr
 - Оркестратор, API локально: `GET /api/admin/settings/running-agents` — `perEmployee: 4`; `PUT` с `-1` и `1.5` — 400; `PUT` с `1` — новое значение и запись аудита; при лимите 1 главный агент запускает двух сабагентов — один в `running`, второй с `waitReason: agent_limit` в дереве, затем стартует. Вернуть 4.
 
 #### Investigation Notes
+
+- Захват: `RuntimeTasksRepository.findReady(types, perOwner)` — условие в том же запросе: задача без владельца или `(select count(*) … owner_running where owner_id = задача.owner_id and status = 'running') < perOwner`; при `0` условия нет. Задача полного владельца пропускается, следующая по возрасту чужая берётся. Лимит читает `Dispatcher.claimNext` внутри транзакции `withTxRetry` захвата (`readRunningLimit`, `SettingsRepository` + `parseSettingsValue`). Сгенерированный SQL проверен чтением на `overture_os_test` (запрос валиден, `current_database()` подтверждена).
+- Частичный индекс `runtime_tasks_owner_running_idx` по `owner_id` где `status = 'running'`; он служит и счёту захвата, и виду.
+- Правило вида — чистая `waitsForSlot` (`packages/runtime/src/tasks/running-limit.ts`): `queued`, владелец есть, лимит > 0, работающих ≥ лимита; unit-таблица `running-limit.spec.ts` (на границе, выше, свободное место, `0`, без владельца, `running`, `waiting`). `TaskControl.waitsForSlot(task)` читает счёт и лимит только для задачи в очереди; `ViewOperations.view` кладёт его в `toAgentView`, поэтому `waitReason` несут дерево, список агентов и страница агента; `chat.waitReason` — `waitReason` вида корня. Условие запроса захвата и `waitsForSlot` — одно правило в двух местах (SQL и вид); unit-тест покрывает только вид.
+- Решение исполнителя: задача без владельца (`owner_id` null, работа платформы) под лимит не попадает.
+- Маршруты: `AdminRunningAgentsController` (`apps/api/src/settings/`, `@AdminOnly()`, по образцу `AdminAppearanceController`), запись через `SettingsService.write` с `admin_change`; схема `UpdateRunningAgentsSettingsBodySchema` — целое ≥ 0, strict.
+- Миграция: `0000_schema.sql` пересоздана `drizzle-kit generate --name schema` (дифф — CHECK `settings_key_check` с новым ключом и индекс), `0001_builtin_rows.sql` — пустой custom-файл с прежним текстом и строкой `('running_agents_settings', '{"perEmployee": 4}')`. Базы не пересоздавались — шаг оркестратора.
+- Вход для int-теста (шаг тестов): лимит 1, два корня одного владельца и корень другого в очереди в порядке A1, A2, B1; A1 в `running` → захват берёт B1, не A2; A2 — `waitReason: agent_limit`; A1 переходит в `waiting` → захват берёт A2. Лимит 0 — берётся A2 при работающем A1.
+- Проверено: typecheck contracts/db/runtime/agents/api/web, lint тех же, unit `running-limit.spec.ts` (runtime), `deep-agent-run.spec.ts`, `agent-view.spec.ts` (agents), `conversation-view.spec.ts` (api), `to-feed.test.ts`, `threads-api-client.test.ts` (web), `prettier --check .`. Int/e2e не запускались.
+- Files changed: `packages/contracts/src/settings.ts`, `conversations/chat.ts`; `packages/db/src/schema/runtime-tasks.ts`, `repositories/runtime-tasks.repository.ts`, `migrations/*`; `packages/runtime/src/tasks/{running-limit.ts,running-limit.spec.ts,task-control.ts}`, `steps/dispatcher.ts`; `packages/agents/src/session/agent-view.ts`, `operations/view-operations.ts`, `deep/deep-agent-run.spec.ts`; `apps/api/src/settings/{admin-running-agents.controller.ts,settings.module.ts}`, `chat/threads/{conversation-view.ts,conversation-view.spec.ts,conversations.service.ts}`; `apps/web/src/test/fixtures.ts`, `features/chat/feed/to-feed.test.ts`, `src/test/int/{agent-platform,deep-agents,live-feed,model-providers,self-learning}-web.int.test.tsx`.
 
 ### Phase 8: Сообщение в режиме согласования
 **Purpose**: сообщение с меткой «сначала согласовать» оставляет главному агенту только чтение, пока сотрудник не одобрит порядок действий карточкой `agents.action_plan`.

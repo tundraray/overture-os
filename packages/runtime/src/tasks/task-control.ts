@@ -10,6 +10,7 @@ import {
   Db,
   RuntimeTasksRepository,
   type RuntimeTaskRow,
+  SettingsRepository,
 } from '@overture-os/db';
 import { Inject, Injectable } from '@nestjs/common';
 import { RuntimeError } from '../errors';
@@ -28,6 +29,7 @@ import {
   payloadTooLarge,
   reservedKindProblem,
 } from '../messaging/inbox';
+import { readRunningLimit, waitsForSlot } from './running-limit';
 import { RunningTaskRegistry } from './running-task.registry';
 import type { RuntimeConfig } from '../runtime-config';
 import { RUNTIME_CONFIG, RUNTIME_LOGGER } from '../runtime.tokens';
@@ -118,6 +120,7 @@ interface TaskControlDeps extends TaskEndDeps {
   interruptHooks: TaskInterruptHooks;
   /** `INBOX_PAYLOAD_MAX_BYTES`: bound of an interrupt message's payload and of an answer. */
   inboxPayloadMaxBytes: number;
+  settingsRows: SettingsRepository;
 }
 
 /**
@@ -174,6 +177,7 @@ export class TaskControl {
     @Inject(TaskInterruptHooks) interruptHooks: TaskInterruptHooks,
     @Inject(RUNTIME_LOGGER) logger: Logger,
     @Inject(RUNTIME_CONFIG) config: RuntimeConfig,
+    @Inject(SettingsRepository) settingsRows: SettingsRepository,
   ) {
     this.deps = {
       db,
@@ -186,6 +190,7 @@ export class TaskControl {
       interruptHooks,
       logger,
       inboxPayloadMaxBytes: config.inboxPayloadMaxBytes,
+      settingsRows,
     };
   }
 
@@ -257,6 +262,19 @@ export class TaskControl {
   async listTree(rootId: string, ownerId: string): Promise<Task[]> {
     const rows = await this.deps.taskRows.listTree(rootId, ownerId);
     return rows.map(toTask);
+  }
+
+  /**
+   * Whether the task waits in the queue because its owner's running tasks fill the limit (turn-context KD-7): the
+   * rule the claim skips by, derived when read. Reads only for a queued task with an owner.
+   */
+  async waitsForSlot(task: Pick<Task, 'status' | 'ownerId'>): Promise<boolean> {
+    if (task.status !== queued || task.ownerId === null) return false;
+    const [ownerRunning, perOwner] = await Promise.all([
+      this.deps.taskRows.countRunningOfOwner(task.ownerId),
+      readRunningLimit(this.deps.settingsRows),
+    ]);
+    return waitsForSlot(task, ownerRunning, perOwner);
   }
 
   /**

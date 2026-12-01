@@ -398,6 +398,7 @@ describe('toFeed', () => {
           model: 'claude-haiku-4-5',
           reasoning: 'off',
           retryable: false,
+          waitReason: null,
         },
         entries: [task, answer(2)],
         pending: [
@@ -710,6 +711,7 @@ describe('toFeed', () => {
           model: 'claude-haiku-4-5',
           reasoning: 'off',
           retryable: false,
+          waitReason: null,
         },
         entries: [task, answer(2)],
       }),
@@ -799,6 +801,7 @@ describe('canFork', () => {
     model: 'claude-haiku-4-5',
     reasoning: 'off' as const,
     retryable: false,
+    waitReason: null,
   });
 
   // improvements KD-3, AC-14.2, AC-09.3: the branch buttons hide exactly when the server would refuse the fork.

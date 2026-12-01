@@ -120,6 +120,7 @@ export function toAgentView(view: AgentsAgentView): AgentView {
     model: view.model,
     status: view.status,
     failureReason: view.failureReason,
+    waitReason: view.waitReason,
     forkedFrom: view.forkedFrom === null ? null : { ...view.forkedFrom },
     createdAt: iso(view.createdAt),
     finishedAt: isoOrNull(view.finishedAt),

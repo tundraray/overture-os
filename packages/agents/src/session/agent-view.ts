@@ -1,5 +1,6 @@
 import type {
   AgentStatus,
+  AgentWaitReason,
   RunOrigin,
   TaskStatus,
   WaitReason,
@@ -76,6 +77,8 @@ export interface AgentView {
   readonly status: AgentStatus;
   /** Set when `failed`: `turn_limit`, `model_error` or the runtime's reason. */
   readonly failureReason: string | null;
+  /** `agent_limit` while the agent is queued and its owner's running agents fill the limit (turn-context KD-7). */
+  readonly waitReason: AgentWaitReason | null;
   /** Set for a fork: the parent's history through `throughSeq` precedes this one. */
   readonly forkedFrom: {
     readonly agentId: string;
@@ -89,7 +92,13 @@ export interface AgentView {
 export function toAgentView(
   task: Task,
   session: Session,
-  marks: Pick<AgentStatusInput, 'pendingInterrupt' | 'openQuestion'>,
+  {
+    waitsForSlot,
+    ...marks
+  }: Pick<AgentStatusInput, 'pendingInterrupt' | 'openQuestion'> & {
+    /** `TaskControl.waitsForSlot` of the task. */
+    readonly waitsForSlot: boolean;
+  },
 ): AgentView {
   const status = agentStatus({
     taskStatus: task.status,
@@ -109,6 +118,7 @@ export function toAgentView(
     model: session.model,
     status,
     failureReason: status === 'failed' ? (task.failure?.reason ?? null) : null,
+    waitReason: waitsForSlot ? 'agent_limit' : null,
     forkedFrom:
       session.parentId !== null && session.forkedThroughSeq !== null
         ? {

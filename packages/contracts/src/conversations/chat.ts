@@ -326,6 +326,13 @@ export const RunOriginSchema = z.object({
 export type RunOrigin = z.infer<typeof RunOriginSchema>;
 
 /**
+ * Why a queued agent does not start yet (turn-context KD-7): `agent_limit` — its owner already runs as many agents
+ * as `running_agents_settings.perEmployee` allows. Derived when read, never stored.
+ */
+export const AgentWaitReasonSchema = z.enum(['agent_limit']);
+export type AgentWaitReason = z.infer<typeof AgentWaitReasonSchema>;
+
+/**
  * An agent (design-agents.md, AgentView) as the API returns it. `name` is the run's name from its
  * snapshot; `origin` is `null` for a conversation's root; `firstRun` — the owner had no earlier
  * session with this record.
@@ -342,6 +349,8 @@ export const AgentViewSchema = z.object({
   model: z.string().min(1),
   status: AgentStatusSchema,
   failureReason: z.string().nullable(),
+  /** `agent_limit` while the agent is queued and its owner's running agents fill the limit; else `null`. */
+  waitReason: AgentWaitReasonSchema.nullable(),
   forkedFrom: z
     .object({ agentId: z.string().min(1), throughSeq: SeqSchema })
     .nullable(),
@@ -684,6 +693,8 @@ export const ConversationViewSchema = z.object({
     reasoning: ReasoningLevelSchema,
     /** The failed turn may be retried (`isRetryable`, turn-context KD-5). */
     retryable: z.boolean(),
+    /** The root's `waitReason` (turn-context KD-7). */
+    waitReason: AgentWaitReasonSchema.nullable(),
   }),
   entries: z.array(HistoryEntrySchema).max(HISTORY_PAGE_SIZE),
   nextAfterSeq: NextAfterSeqSchema,

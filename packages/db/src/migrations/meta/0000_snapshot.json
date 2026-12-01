@@ -1,5 +1,5 @@
 {
-  "id": "8c06bd4a-54b3-4cb7-81b0-dcaa2c086132",
+  "id": "634d0dd3-17a8-4b3a-9a39-d713fdc3d19d",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -171,6 +171,22 @@
           ],
           "isUnique": false,
           "where": "\"app\".\"runtime_tasks\".\"status\" = 'queued'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "runtime_tasks_owner_running_idx": {
+          "name": "runtime_tasks_owner_running_idx",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"app\".\"runtime_tasks\".\"status\" = 'running'",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -4722,7 +4738,7 @@
       "checkConstraints": {
         "settings_key_check": {
           "name": "settings_key_check",
-          "value": "\"app\".\"settings\".\"key\" in ('sign_in_settings', 'library_settings', 'tool_result_settings', 'model_defaults', 'self_learning_settings', 'organisation_instructions', 'appearance_settings')"
+          "value": "\"app\".\"settings\".\"key\" in ('sign_in_settings', 'library_settings', 'tool_result_settings', 'model_defaults', 'self_learning_settings', 'organisation_instructions', 'appearance_settings', 'running_agents_settings')"
         }
       },
       "isRLSEnabled": false

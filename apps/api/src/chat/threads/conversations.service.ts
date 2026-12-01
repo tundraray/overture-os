@@ -584,6 +584,7 @@ export class ConversationsService {
         ...nextTurnOf(conversation),
         // A training tree is not resumed, and the retry route refuses it as missing (turn-context KD-5).
         retryable: training === undefined && isRetryable(root),
+        waitReason: root.waitReason,
       },
       ...toWindowFields(window, query),
       pending: toPending(messages, views, confirmations),

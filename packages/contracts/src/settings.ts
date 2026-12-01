@@ -78,6 +78,7 @@ export const SettingsKeySchema = z.enum([
   'self_learning_settings',
   'organisation_instructions',
   'appearance_settings',
+  'running_agents_settings',
 ]);
 export type SettingsKey = z.infer<typeof SettingsKeySchema>;
 
@@ -119,6 +120,24 @@ export const AppearanceSettingsSchema =
   });
 export type AppearanceSettings = z.infer<typeof AppearanceSettingsSchema>;
 
+/**
+ * Body of PUT /api/admin/settings/running-agents and the value of `running_agents_settings` (turn-context KD-7): how
+ * many agents of one employee run at once; `0` — no limit. The claim of a step reads it.
+ */
+export const UpdateRunningAgentsSettingsBodySchema = z.strictObject({
+  perEmployee: z.number().int().min(0),
+});
+export type UpdateRunningAgentsSettingsBody = z.infer<
+  typeof UpdateRunningAgentsSettingsBodySchema
+>;
+
+/** Response of GET/PUT /api/admin/settings/running-agents. `updatedAt: null` while the default row stands. */
+export const RunningAgentsSettingsSchema =
+  UpdateRunningAgentsSettingsBodySchema.extend({
+    updatedAt: z.iso.datetime().nullable(),
+  });
+export type RunningAgentsSettings = z.infer<typeof RunningAgentsSettingsSchema>;
+
 /** The schema of each key's value; a new key comes with its schema here and its default row in the migration. */
 export const SETTINGS_VALUE_SCHEMAS = {
   sign_in_settings: UpdateSignInSettingsBodySchema,
@@ -128,6 +147,7 @@ export const SETTINGS_VALUE_SCHEMAS = {
   self_learning_settings: UpdateSelfLearningSettingsBodySchema,
   organisation_instructions: UpdateOrganisationInstructionsBodySchema,
   appearance_settings: UpdateAppearanceSettingsBodySchema,
+  running_agents_settings: UpdateRunningAgentsSettingsBodySchema,
 } satisfies Record<SettingsKey, z.ZodType>;
 
 /** The value of a key as its schema gives it. */

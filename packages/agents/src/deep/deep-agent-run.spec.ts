@@ -75,6 +75,7 @@ function agentView(
     model: MODEL,
     status: 'completed',
     failureReason: null,
+    waitReason: null,
     forkedFrom: null,
     createdAt: new Date('2026-11-14T10:00:00Z'),
     finishedAt: new Date('2026-11-14T10:05:00Z'),

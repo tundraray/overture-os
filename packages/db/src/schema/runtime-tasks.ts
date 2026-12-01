@@ -93,6 +93,10 @@ export const runtimeTasks = app.table(
     index('runtime_tasks_ready_idx')
       .on(t.createdAt, t.taskId)
       .where(sql`${t.status} = ${literal(TaskStatusSchema.enum.queued)}`),
+    /** The owner's running tasks: the claim's limit and the view's wait reason count them (turn-context KD-7). */
+    index('runtime_tasks_owner_running_idx')
+      .on(t.ownerId)
+      .where(sql`${t.status} = ${literal(TaskStatusSchema.enum.running)}`),
     index('runtime_tasks_root_idx').on(t.rootId),
     /** Children of a task, and the count of a waiting parent's unfinished awaited children. */
     index('runtime_tasks_parent_idx').on(t.parentId),

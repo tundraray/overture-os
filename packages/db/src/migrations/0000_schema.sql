@@ -497,7 +497,7 @@ CREATE TABLE "app"."settings" (
 	"value" jsonb NOT NULL,
 	"updated_at" timestamp with time zone,
 	"updated_by" uuid,
-	CONSTRAINT "settings_key_check" CHECK ("app"."settings"."key" in ('sign_in_settings', 'library_settings', 'tool_result_settings', 'model_defaults', 'self_learning_settings', 'organisation_instructions', 'appearance_settings'))
+	CONSTRAINT "settings_key_check" CHECK ("app"."settings"."key" in ('sign_in_settings', 'library_settings', 'tool_result_settings', 'model_defaults', 'self_learning_settings', 'organisation_instructions', 'appearance_settings', 'running_agents_settings'))
 );
 --> statement-breakpoint
 CREATE TABLE "app"."audit_events" (
@@ -578,6 +578,7 @@ ALTER TABLE "app"."tracker_task_events" ADD CONSTRAINT "tracker_task_events_conv
 ALTER TABLE "app"."send_keys" ADD CONSTRAINT "send_keys_user_id_identity_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "app"."identity_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."settings" ADD CONSTRAINT "settings_updated_by_identity_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "app"."identity_users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "runtime_tasks_ready_idx" ON "app"."runtime_tasks" USING btree ("created_at","task_id") WHERE "app"."runtime_tasks"."status" = 'queued';--> statement-breakpoint
+CREATE INDEX "runtime_tasks_owner_running_idx" ON "app"."runtime_tasks" USING btree ("owner_id") WHERE "app"."runtime_tasks"."status" = 'running';--> statement-breakpoint
 CREATE INDEX "runtime_tasks_root_idx" ON "app"."runtime_tasks" USING btree ("root_id");--> statement-breakpoint
 CREATE INDEX "runtime_tasks_parent_idx" ON "app"."runtime_tasks" USING btree ("parent_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "runtime_tasks_exclusive_key_idx" ON "app"."runtime_tasks" USING btree ("type","exclusive_key") WHERE "app"."runtime_tasks"."exclusive_key" is not null and "app"."runtime_tasks"."status" in ('queued', 'running', 'waiting');--> statement-breakpoint

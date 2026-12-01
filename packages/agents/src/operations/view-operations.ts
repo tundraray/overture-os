@@ -147,7 +147,10 @@ export class ViewOperations {
     @Inject(ConversationTasksRepository)
     private readonly sessionTaskRows: ConversationTasksRepository,
     @Inject(TaskControl)
-    private readonly tasks: Pick<TaskControl, 'get' | 'listTree'>,
+    private readonly tasks: Pick<
+      TaskControl,
+      'get' | 'listTree' | 'waitsForSlot'
+    >,
     @Inject(Inbox) private readonly inbox: Pick<Inbox, 'listPending'>,
     @Inject(ToolRegistry)
     private readonly registry: Pick<ToolRegistry, 'displays'>,
@@ -605,6 +608,7 @@ export class ViewOperations {
     return toAgentView(task, session, {
       pendingInterrupt: await this.pendingInterrupt(task),
       openQuestion: await this.openQuestion(task, tree),
+      waitsForSlot: await this.tasks.waitsForSlot(task),
     });
   }
 
