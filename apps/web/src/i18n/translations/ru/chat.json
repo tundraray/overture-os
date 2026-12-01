@@ -236,6 +236,21 @@
     "failedAfter": "В визуализации ошибка: {text}",
     "confirmTitle": "Открыть адрес из визуализации?",
     "confirmText": "Проверьте адрес целиком: страница могла дописать в него данные беседы.",
-    "open": "Открыть"
+    "open": "Открыть",
+    "openInPanel": "Открыть в панели",
+    "openNamedInPanel": "Открыть «{title}» в панели",
+    "openUntitledInPanel": "Открыть визуализацию в панели"
+  },
+  "waitingStack": {
+    "region": "Ждут вашего ответа"
+  },
+  "compactCard": {
+    "open": "Открыть",
+    "openLabel": "Открыть «{name}» в панели",
+    "writing": "Пишется",
+    "trainerPlan": "План тренера",
+    "similarAgent": "Похожий агент · {author}",
+    "similarAgentNoAuthor": "Похожий агент",
+    "documentDeleted": "Документ удалён"
   }
 }

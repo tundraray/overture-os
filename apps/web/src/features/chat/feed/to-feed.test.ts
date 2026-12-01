@@ -3,12 +3,16 @@ import type { ThreadMessageLike } from '@assistant-ui/react';
 import { describe, expect, it } from 'vitest';
 
 import {
+  agentContent,
   agentNode,
   confirmation,
   conversationView,
+  fixtureId,
   fixtureTime,
   historyEntry,
   pendingMessage,
+  recordConfirmation,
+  testRunSummary,
   threadSummary,
   DEEP_AGENT_NAME,
   deepAgentOrigin,
@@ -23,6 +27,7 @@ import {
   stripAgents,
   toFeed,
   trayEntries,
+  waitingDecisions,
   type DraftPart,
   type OptimisticEntry,
   type AnswerRefusedPartData,
@@ -73,7 +78,7 @@ function result(
   seq: number,
   callId: string,
   tool: string,
-  outcome: 'success' | 'refused',
+  outcome: 'success' | 'refused' | 'rejected',
 ): HistoryEntry {
   return historyEntry({
     kind: 'tool_result',
@@ -173,13 +178,27 @@ describe('toFeed', () => {
     toolFree?: string[];
   }>([
     {
-      name: 'a chat request sits right under the answer with its call',
+      // feed-widgets AC-05.1, Invariant 5: the waiting call keeps its row; neither its decision nor a subagent's is drawn.
+      name: 'a call waiting for its decision keeps its row and no decision is drawn',
       view: conversationView({
         entries: [
           task,
-          answer(2, [['c1', 'create_ticket']]),
-          result(3, 'c1', 'create_ticket', 'success'),
-          answer(4),
+          historyEntry({
+            kind: 'model_answer',
+            seq: 2,
+            content: {
+              text: 'Reply',
+              toolCalls: [
+                {
+                  callId: 'c1',
+                  tool: 'create_ticket',
+                  server: 'backoffice',
+                  args: {},
+                  state: 'awaiting_confirmation' as const,
+                },
+              ],
+            },
+          }),
         ],
         decisions: [
           confirmation({
@@ -187,16 +206,16 @@ describe('toFeed', () => {
             agentId: 'root',
             createdAt: fixtureTime(2.5),
           }),
+          confirmation({
+            decisionId: 'd2',
+            agentId: 'a1',
+            createdAt: fixtureTime(2.6),
+          }),
         ],
       }),
       draft: null,
       optimistic: [],
-      feed: [
-        'seq-1',
-        'seq-2 tool:create_ticket#c1',
-        'decision-d1 data-decision',
-        'seq-4',
-      ],
+      feed: ['seq-1', 'seq-2 tool:create_ticket#c1'],
       tray: [],
     },
     {
@@ -217,24 +236,7 @@ describe('toFeed', () => {
       toolFree: ['seq-4'],
     },
     {
-      name: 'a background agent request sits where it arrived',
-      view: conversationView({
-        entries: [task, answer(2), answer(3)],
-        decisions: [
-          confirmation({
-            decisionId: 'd2',
-            agentId: 'a1',
-            createdAt: fixtureTime(2.5),
-          }),
-        ],
-      }),
-      draft: null,
-      optimistic: [],
-      feed: ['seq-1', 'seq-2', 'decision-d2 data-decision', 'seq-3'],
-      tray: [],
-    },
-    {
-      name: 'the deep agent run card sits right under the brief card',
+      name: 'the deep agent run row stands for its successful start',
       view: conversationView({
         entries: [
           task,
@@ -266,90 +268,105 @@ describe('toFeed', () => {
       }),
       draft: null,
       optimistic: [],
-      feed: [
-        'seq-1',
-        'seq-2',
-        'decision-brief data-decision',
-        'agent-w1 data-run-card',
-        'seq-4',
-      ],
+      feed: ['seq-1', 'seq-2', 'agent-w1 data-run-card', 'seq-4'],
       tray: [],
     },
     {
-      name: 'equal times keep the order of the API list',
-      view: conversationView({
-        entries: [task, answer(2)],
-        decisions: [
-          confirmation({ decisionId: 'd2', createdAt: fixtureTime(2) }),
-          confirmation({ decisionId: 'd1', createdAt: fixtureTime(2) }),
-        ],
-      }),
-      draft: null,
-      optimistic: [],
-      feed: [
-        'seq-1',
-        'seq-2',
-        'decision-d2 data-decision',
-        'decision-d1 data-decision',
-      ],
-      tray: [],
-    },
-    {
-      name: 'a successful start_agent is not drawn, a refused one is',
+      // feed-widgets KD-5: only a successful start is its run row; a refused or rejected start keeps its call row.
+      name: 'a successful start_agent is not drawn, a refused and a rejected one are',
       view: conversationView({
         entries: [
           task,
           answer(2, [
             ['c1', 'start_agent'],
             ['c2', 'start_agent'],
+            ['c3', 'start_agent'],
           ]),
           result(3, 'c1', 'start_agent', 'success'),
           result(4, 'c2', 'start_agent', 'refused'),
+          result(5, 'c3', 'start_agent', 'rejected'),
         ],
         agents: [agentNode({ agentId: 'a1', createdAt: fixtureTime(2.5) })],
       }),
       draft: null,
       optimistic: [],
-      feed: ['seq-1', 'seq-2 tool:start_agent#c2', 'agent-a1 data-run-card'],
+      feed: [
+        'seq-1',
+        'seq-2 tool:start_agent#c2 tool:start_agent#c3',
+        'agent-a1 data-run-card',
+      ],
       tray: [],
     },
     {
-      // agent-guidance KD-2, DC-4: the card stands instead of the call line of the same agent's same questions.
-      name: 'an ask_user call has no line while its question card is in the feed',
+      // feed-widgets KD-5: a schedule's successful call is its schedule card, not a call row.
+      name: 'a successful manage_schedule call is its schedule card',
+      view: conversationView({
+        entries: [
+          task,
+          historyEntry({
+            kind: 'model_answer',
+            seq: 2,
+            content: {
+              text: 'Reply',
+              toolCalls: [
+                {
+                  callId: 'c1',
+                  tool: 'manage_schedule',
+                  server: null,
+                  args: { action: 'create' },
+                  state: 'done' as const,
+                },
+              ],
+            },
+          }),
+          historyEntry({
+            kind: 'tool_result',
+            seq: 3,
+            content: {
+              callId: 'c1',
+              tool: 'manage_schedule',
+              server: null,
+              outcome: 'success',
+              text: 'Schedule s-1: Payments summary',
+            },
+          }),
+        ],
+      }),
+      draft: null,
+      optimistic: [],
+      feed: ['seq-1', 'seq-2', 'schedule-c1 data-schedule-card'],
+      tray: [],
+    },
+    {
+      // feed-widgets KD-5: the trainer's plan call is its plan card, not a call row.
+      name: "a trainer's plan call is its plan card",
+      view: conversationView({
+        entries: [task, answer(2, [['c1', 'propose_plan']])],
+        training: {
+          agentId: fixtureId(1),
+          trainingId: fixtureId(2),
+          isRoot: true,
+          testRun: true,
+          run: testRunSummary({
+            plans: [{ callId: 'c1', revision: 1, state: 'waiting', at: null }],
+          }),
+        },
+      }),
+      draft: null,
+      optimistic: [],
+      feed: ['seq-1', 'seq-2', 'plan-c1 data-plan'],
+      tray: [],
+    },
+    {
+      // feed-widgets AC-05.1: the question card waits in the stack, its call keeps the row in the feed.
+      name: 'an ask_user call keeps its row while its question card waits',
       view: conversationView({
         entries: [task, askAnswer(2, 'c1')],
         decisions: [questionCard('root')],
       }),
       draft: null,
       optimistic: [],
-      feed: ['seq-1', 'seq-2', 'decision-q1 data-decision'],
-      tray: [],
-    },
-    {
-      // agent-guidance DC-4, QC-04: refused or nobody to answer — no card, the line «Question to the employee» stays.
-      name: 'an ask_user call without its card is drawn',
-      view: conversationView({
-        entries: [
-          task,
-          askAnswer(2, 'c1'),
-          result(3, 'c1', 'ask_user', 'success'),
-        ],
-      }),
-      draft: null,
-      optimistic: [],
       feed: ['seq-1', 'seq-2 tool:ask_user#c1'],
-      tray: [],
-    },
-    {
-      // agent-guidance KD-2: another agent's card with the same questions is not this call's card.
-      name: 'an ask_user call stays drawn beside another agent’s question card',
-      view: conversationView({
-        entries: [task, askAnswer(2, 'c1')],
-        decisions: [questionCard('a1')],
-      }),
-      draft: null,
-      optimistic: [],
-      feed: ['seq-1', 'seq-2 tool:ask_user#c1', 'decision-q1 data-decision'],
       tray: [],
     },
     {
@@ -392,7 +409,7 @@ describe('toFeed', () => {
       tray: ['m2'],
     },
   ])(
-    'toFeed places entries by seq and decisions and run cards after the last entry created not later than them: $name',
+    'toFeed places entries by seq and run rows after the last entry created not later than them: $name',
     ({ view, draft, optimistic, feed, tray, toolFree }) => {
       const feedView = feedViewOf(view);
       const messages = toFeed(feedView, draft, optimistic);
@@ -411,6 +428,145 @@ describe('toFeed', () => {
       ).toEqual(tray);
     },
   );
+
+  // feed-widgets AC-05.1: a call read before its decision opened keeps its read state in the entry; while the feed's
+  // own agent waits on an open decision for that tool the row reads «awaiting confirmation», as a full read gives it.
+  // Catches a live row that spins as «running» for as long as the card waits.
+  it.each([
+    {
+      name: "the feed's agent waits on the tool",
+      agentId: 'root',
+      state: 'awaiting_confirmation',
+    },
+    {
+      name: "another agent's decision for the same tool",
+      agentId: 'a1',
+      state: 'requested',
+    },
+  ])('the state of an unfinished call: $name', ({ agentId, state }) => {
+    const messages = toFeed(
+      feedViewOf(
+        conversationView({
+          entries: [
+            task,
+            historyEntry({
+              kind: 'model_answer',
+              seq: 2,
+              content: {
+                text: 'Reply',
+                toolCalls: [
+                  {
+                    callId: 'c1',
+                    tool: 'set_personal_instructions',
+                    server: null,
+                    args: { text: 'Answer briefly.' },
+                    state: 'requested' as const,
+                  },
+                ],
+              },
+            }),
+          ],
+          decisions: [
+            confirmation({
+              decisionId: 'i1',
+              agentId,
+              kind: 'identity.instructions',
+              tool: 'set_personal_instructions',
+              server: null,
+              args: { text: 'Answer briefly.' },
+              content: { text: 'Answer briefly.' },
+              createdAt: fixtureTime(2.5),
+            }),
+          ],
+        }),
+      ),
+      null,
+      [],
+    );
+    const call = messages
+      .flatMap((message) =>
+        typeof message.content === 'string' ? [] : message.content,
+      )
+      .find((part) => part.type === 'tool-call');
+    expect(
+      call?.type === 'tool-call'
+        ? Reflect.get(Object(call.artifact), 'state')
+        : undefined,
+    ).toBe(state);
+  });
+
+  // feed-widgets AC-05.4, KD-5: an approved record card's call offers "Use in chat" and "Open" by the record it saved,
+  // paired by the `recordSaveOf` rule — the first call of its tool written after the decision.
+  it.each<{
+    name: string;
+    resolution: { approve: boolean; args: unknown };
+    outcome: 'success' | 'refused';
+    saved: { id: string; kind: string; name: string } | null;
+  }>([
+    {
+      name: 'a saved create carries its record',
+      resolution: { approve: true, args: {} },
+      outcome: 'success',
+      saved: { id: fixtureId(7), kind: 'agent', name: 'Triage' },
+    },
+    {
+      name: 'a create that did not go through carries none',
+      resolution: { approve: true, args: {} },
+      outcome: 'refused',
+      saved: null,
+    },
+    {
+      name: 'a rejected card pairs with no call',
+      resolution: { approve: false, args: {} },
+      outcome: 'success',
+      saved: null,
+    },
+  ])('the record tool call: $name', ({ resolution, outcome, saved }) => {
+    const card = recordConfirmation(
+      {
+        action: 'create',
+        recordId: fixtureId(7),
+        kind: 'agent',
+        next: {
+          name: 'Triage',
+          description: 'Sorts incidents',
+          content: agentContent(),
+        },
+        previous: null,
+      },
+      {
+        decisionId: 'r1',
+        status: 'resolved',
+        resolution,
+        createdAt: fixtureTime(2.2),
+        resolvedAt: fixtureTime(2.4),
+      },
+    );
+    const messages = toFeed(
+      feedViewOf(
+        conversationView({
+          entries: [
+            task,
+            answer(2, [['c1', 'create_record']]),
+            result(3, 'c1', 'create_record', outcome),
+          ],
+          decisions: [card],
+        }),
+      ),
+      null,
+      [],
+    );
+    const call = messages
+      .flatMap((message) =>
+        typeof message.content === 'string' ? [] : message.content,
+      )
+      .find((part) => part.type === 'tool-call');
+    expect(
+      call?.type === 'tool-call'
+        ? Reflect.get(Object(call.artifact), 'savedRecord')
+        : undefined,
+    ).toEqual(saved);
+  });
 
   // UXRD run card part 4: the deep agent card shows the question of the brief that started it; data-model KD-5:
   // the brief names its deep agent by name (here in another case), and another deep agent's brief is not its.
@@ -564,6 +720,70 @@ describe('toFeed', () => {
     });
 
     expect(summary(toFeed(view, draft, []))).toEqual(['seq-1', 'seq-2']);
+  });
+});
+
+describe('waitingDecisions', () => {
+  // feed-widgets AC-05.2, AC-05.5: the stack holds the open decisions of the whole tree in the order they were made.
+  // Catches a stack that loses a subagent's decision, keeps an answered one or mixes up the order.
+  it.each([
+    {
+      name: 'only open decisions, an answered and a cancelled one leave',
+      decisions: [
+        confirmation({ decisionId: 'open', createdAt: fixtureTime(3) }),
+        confirmation({
+          decisionId: 'answered',
+          status: 'resolved',
+          resolution: { approve: true, args: {} },
+          createdAt: fixtureTime(1),
+          resolvedAt: fixtureTime(2),
+        }),
+        confirmation({
+          decisionId: 'stopped',
+          status: 'cancelled',
+          createdAt: fixtureTime(2),
+        }),
+      ],
+      stack: ['open'],
+    },
+    {
+      name: 'creation order, whatever the API order',
+      decisions: [
+        confirmation({ decisionId: 'late', createdAt: fixtureTime(5) }),
+        confirmation({ decisionId: 'early', createdAt: fixtureTime(1) }),
+        confirmation({ decisionId: 'middle', createdAt: fixtureTime(3) }),
+      ],
+      stack: ['early', 'middle', 'late'],
+    },
+    {
+      name: "the root's and a nested subagent's decisions stand together",
+      decisions: [
+        confirmation({
+          decisionId: 'sub',
+          agentId: 'deep-sub',
+          createdAt: fixtureTime(2),
+        }),
+        confirmation({
+          decisionId: 'chat',
+          agentId: 'root',
+          createdAt: fixtureTime(4),
+        }),
+      ],
+      stack: ['sub', 'chat'],
+    },
+    {
+      name: 'equal times keep the API order',
+      decisions: [
+        confirmation({ decisionId: 'd2', createdAt: fixtureTime(2) }),
+        confirmation({ decisionId: 'd1', createdAt: fixtureTime(2) }),
+      ],
+      stack: ['d2', 'd1'],
+    },
+  ])('$name', ({ decisions, stack }) => {
+    const view = feedViewOf(conversationView({ decisions }));
+    expect(
+      waitingDecisions(view).map((decision) => decision.decisionId),
+    ).toEqual(stack);
   });
 });
 

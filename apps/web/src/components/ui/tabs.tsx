@@ -23,9 +23,9 @@ function Tabs({
 }
 
 /**
- * `default` — a segmented row on `--muted`; `line` — an underline; `pill` — the 28 px pills of a panel's
- * chrome row, 4 px apart, scrolling sideways without a visible bar (design system, tab-pill); the row's scroll clips
- * outside the pills, so their focus ring stands inside.
+ * `default` — a segmented row on `--muted`; `line` — an underline; `pill` — the panel's tab row: 28 px pills 4 px
+ * apart, never shrinking, scrolling sideways without a visible bar (design system,
+ * tab-pill); the row's scroll clips outside the pills, so their focus ring stands inside.
  */
 const tabsListVariants = cva(
   'group/tabs-list inline-flex w-fit items-center text-muted-foreground group-data-[orientation=vertical]/tabs:h-fit group-data-[orientation=vertical]/tabs:flex-col',
@@ -68,7 +68,8 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
         'group-data-[variant=default]/tabs-list:h-full group-data-[variant=default]/tabs-list:flex-1 group-data-[variant=default]/tabs-list:px-3 group-data-[variant=default]/tabs-list:text-sm group-data-[variant=default]/tabs-list:font-medium group-data-[variant=default]/tabs-list:hover:text-foreground group-data-[variant=default]/tabs-list:data-active:bg-background group-data-[variant=default]/tabs-list:data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-xs',
         'group-data-[variant=line]/tabs-list:h-full group-data-[variant=line]/tabs-list:flex-1 group-data-[variant=line]/tabs-list:px-3 group-data-[variant=line]/tabs-list:text-sm group-data-[variant=line]/tabs-list:font-medium group-data-[variant=line]/tabs-list:hover:text-foreground group-data-[variant=line]/tabs-list:data-active:text-foreground',
         'after:absolute after:bg-foreground after:opacity-0 after:transition-opacity group-data-[orientation=horizontal]/tabs:after:inset-x-0 group-data-[orientation=horizontal]/tabs:after:-bottom-[5px] group-data-[orientation=horizontal]/tabs:after:h-0.5 group-data-[variant=line]/tabs-list:data-active:after:opacity-100',
-        "group-data-[variant=pill]/tabs-list:h-7 group-data-[variant=pill]/tabs-list:focus-inset group-data-[variant=pill]/tabs-list:max-w-45 group-data-[variant=pill]/tabs-list:shrink-0 group-data-[variant=pill]/tabs-list:pr-2 group-data-[variant=pill]/tabs-list:pl-1.5 group-data-[variant=pill]/tabs-list:text-xs group-data-[variant=pill]/tabs-list:hover:bg-state-hover group-data-[variant=pill]/tabs-list:data-active:bg-state-active group-data-[variant=pill]/tabs-list:data-active:text-foreground group-data-[variant=pill]/tabs-list:touch:h-9 group-data-[variant=pill]/tabs-list:[&_svg:not([class*='size-'])]:size-3.5 group-data-[variant=pill]/tabs-list:*:[span]:truncate",
+        // A pill's fill and its «×» belong to its wrapper in the panel's tab row (tab-pill): the tab is the icon and the name.
+        "group-data-[variant=pill]/tabs-list:h-full group-data-[variant=pill]/tabs-list:focus-inset group-data-[variant=pill]/tabs-list:shrink-0 group-data-[variant=pill]/tabs-list:pr-1 group-data-[variant=pill]/tabs-list:pl-1.5 group-data-[variant=pill]/tabs-list:text-xs group-data-[variant=pill]/tabs-list:[&_svg:not([class*='size-'])]:size-3.5 group-data-[variant=pill]/tabs-list:*:[span]:max-w-40 group-data-[variant=pill]/tabs-list:*:[span]:truncate",
         className,
       )}
       {...props}

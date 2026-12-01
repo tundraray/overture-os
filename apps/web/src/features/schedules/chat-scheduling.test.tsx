@@ -171,15 +171,13 @@ function cardOfResult(text: string): ScheduleCardPartData {
 }
 
 describe('ScheduleCard (CS-01, CS-02)', () => {
-  // KD-1, KD-2, AC-04.4. Catches: a chat change that silently took full access away (the result's `Access: full -> read`
-  //   line never reaches the card); a deleted schedule shown as a live card whose «Open» opens an empty dialog or
-  //   an error.
-  it('the result line of dropped full access shows the notice; a schedule that answers 404 reads «Schedule deleted» with «Open» unavailable', async () => {
-    let reads = 0;
+  // KD-1, KD-2, AC-04.4; feed-widgets AC-04.6. Catches: a chat change that silently took full access away (the result's
+  //   `Access: full -> read` line never reaches the card); a deleted schedule shown as a live card, or one whose «Open»
+  //   no longer opens its tab, which says the schedule is gone.
+  it('the result line of dropped full access shows the notice; a schedule that answers 404 reads «Schedule deleted» and «Open» still opens', async () => {
     let exists = true;
     server.use(
       http.get(`${API}/api/schedules/s-1`, () => {
-        reads += 1;
         return exists
           ? HttpResponse.json(schedule({}))
           : HttpResponse.json(
@@ -195,10 +193,12 @@ describe('ScheduleCard (CS-01, CS-02)', () => {
     const dropped = cardOfResult(
       'Schedule s-1: Payments summary\nAccess: full -> read',
     );
-    const live = render(<ScheduleCard {...dropped} />, { wrapper: Services });
+    const live = render(<ScheduleCard data={dropped} onOpen={vi.fn()} />, {
+      wrapper: Services,
+    });
     const card = within(
       await screen.findByRole('group', {
-        name: 'Schedule “Payments summary”',
+        name: 'Payments summary',
       }),
     );
 
@@ -212,18 +212,19 @@ describe('ScheduleCard (CS-01, CS-02)', () => {
     // The same call without the line, on a schedule deleted since
     exists = false;
     const user = userEvent.setup();
+    const onOpen = vi.fn();
     render(
-      <ScheduleCard {...cardOfResult('Schedule s-1: Payments summary')} />,
+      <ScheduleCard
+        data={cardOfResult('Schedule s-1: Payments summary')}
+        onOpen={onOpen}
+      />,
       { wrapper: Services },
     );
     expect(await screen.findByText('Schedule deleted')).toBeInTheDocument();
     expect(screen.queryByText(/^Full access removed/)).toBeNull();
     const open = screen.getByRole('button', { name: /Open the schedule/ });
-    expect(open).toHaveAttribute('aria-disabled', 'true');
-    expect(open).toHaveAccessibleDescription('Schedule deleted');
-    const readsBefore = reads;
+    expect(open).not.toHaveAttribute('aria-disabled');
     await user.click(open);
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(reads).toBe(readsBefore);
+    expect(onOpen).toHaveBeenCalledWith(open, 'Payments summary');
   });
 });

@@ -640,11 +640,9 @@ describe('improvements / web — conversation states in the list', () => {
     await user.click(await screen.findByRole('button', { name: 'Ask aside' }));
     // The open panel folds the sidebar (jsdom has no width); closing it brings the list back.
     const panel = await screen.findByRole('complementary', {
-      name: 'Aside',
+      name: 'Panel',
     });
-    await user.click(
-      within(panel).getByRole('button', { name: 'Close side chat' }),
-    );
+    await user.click(within(panel).getByRole('button', { name: 'Hide panel' }));
     const listAgain = await screen.findByRole('navigation', {
       name: 'Chat history',
     });

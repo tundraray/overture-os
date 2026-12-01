@@ -29,8 +29,6 @@ import { server } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
-// deep-agents DA-12, MC-25: the workspace is the panel «Diagram»; with no record in focus it shows its empty state.
-const PLACEHOLDER = 'The diagram appears here';
 
 describe('Shell: workspace panel (FR-11, AC-11.1 / AC-11.3)', () => {
   // AC-11.3: "When the same button or «×» is pressed, the system shall hide the panel, with focus on the header button."
@@ -40,7 +38,7 @@ describe('Shell: workspace panel (FR-11, AC-11.1 / AC-11.3)', () => {
   //   AC-11.1: When (event: page load at ≥ 1024 px) — the same ChatShell render, asserted before the panel is opened.
   // ROI: 3.5 | Business Value: 6 | Frequency: 5 | Legal: false | Defect Detection: 8 (focus is lost when the focused «×» unmounts)
   // ROI (AC-11.1): 6.0 | Business Value: 6 (chat gets full width by default) | Frequency: 10 | Legal: false | Defect Detection: 6
-  // Behavior: render at '/', desktop media → button «Diagram» aria-expanded="false", no complementary «Diagram» (AC-11.1)
+  // Behavior: render at '/', desktop media → button «Open panel» aria-expanded="false", no complementary «Panel» (AC-11.1)
   //   → click HD-04 → panel visible, aria-expanded="true" → close by the row's closer → panel gone, aria-expanded="false", focus on HD-04
   // Primary failure mode: closing via «×» leaves focus on <body> (the focused element unmounted), the HD-04 toggle only opens,
   //   or focus jumps into the panel/body on close; AC-11.1: the panel is open by default (the pre-feature layout kept a permanent 60 % panel)
@@ -48,11 +46,11 @@ describe('Shell: workspace panel (FR-11, AC-11.1 / AC-11.3)', () => {
   // @dependency: ChatShell (workspaceOpen state), ChatHeader (HD-04), WorkspacePanel (WS-03), MSW
   // @complexity: medium
   // Table rows (implement with it.each):
-  //   | closer                                   | focus before close | focus after close            |
-  //   | button "Close diagram" (WS-03) | on «×» (in panel)  | button "Diagram" (HD-04) |
-  //   | button "Diagram" (HD-04)         | on HD-04           | button "Diagram" (HD-04) |
-  it.each([{ closer: 'Close diagram' }, { closer: 'Diagram' }])(
-    'AC-11.3 + AC-11.1: the workspace is hidden on load; closing it by "$closer" hides it and leaves focus on the header button',
+  //   | closer                        | focus before close | focus after close     |
+  //   | the panel's «×» (WS-03)       | on «×» (in panel)  | the panel button      |
+  //   | the panel button (HD-04)      | on HD-04           | the panel button      |
+  it.each([{ closer: 'panel' }, { closer: 'header' }])(
+    'AC-11.3 + AC-11.1: the workspace is hidden on load; closing it by the $closer button hides it and leaves focus on the header button',
     async ({ closer }) => {
       // Arrange
       server.use(
@@ -68,25 +66,24 @@ describe('Shell: workspace panel (FR-11, AC-11.1 / AC-11.3)', () => {
       await screen.findByText('No chats yet');
 
       // Assert 1 (AC-11.1): hidden by default, HD-04 not pressed
-      const toggle = screen.getByRole('button', { name: 'Diagram' });
-      expect(
-        screen.queryByRole('complementary', { name: 'Diagram' }),
-      ).toBeNull();
+      const toggle = screen.getByRole('button', { name: 'Open panel' });
+      expect(screen.queryByRole('complementary', { name: 'Panel' })).toBeNull();
       expect(toggle).toHaveAttribute('aria-expanded', 'false');
 
       // Act 2: open
       await user.click(toggle);
-      const panel = screen.getByRole('complementary', { name: 'Diagram' });
+      const panel = screen.getByRole('complementary', { name: 'Panel' });
       expect(toggle).toHaveAttribute('aria-expanded', 'true');
-      expect(panel).toHaveTextContent(PLACEHOLDER);
 
       // Act 3: close by the row's closer
-      await user.click(screen.getByRole('button', { name: closer }));
+      await user.click(
+        closer === 'panel'
+          ? within(panel).getByRole('button', { name: 'Hide panel' })
+          : toggle,
+      );
 
       // Assert 2 (AC-11.3)
-      expect(
-        screen.queryByRole('complementary', { name: 'Diagram' }),
-      ).toBeNull();
+      expect(screen.queryByRole('complementary', { name: 'Panel' })).toBeNull();
       expect(toggle).toHaveAttribute('aria-expanded', 'false');
       expect(toggle).toHaveFocus();
     },
@@ -218,8 +215,8 @@ describe('Shell: side chat (improvements FR-09, AC-09.1 / AC-09.3)', () => {
   });
 
   // improvements UC-4 (b): AC-09.2 (design-web.md KD-7, Flow 1; UXRD IM-06, IM-07, MC-7). Catches: the text sent into
-  //   the branch instead of the main conversation, sent with a chip, or put into the main field; the panel still named
-  //   «Diagram» on «Aside». The popover over a selection is left to the browser check: jsdom has no selection layout.
+  //   the branch instead of the main conversation, sent with a chip, or put into the main field. The popover over a
+  //   selection is left to the browser check: jsdom has no selection layout.
   it('UC-4: «To main chat» of an answer on «Aside» sends its text as the main conversation’s next message', async () => {
     const answer = 'The log collector failed at 03:12.';
     const thread = threadSummary({ id: SOURCE, title: 'Incident analysis' });
@@ -265,9 +262,6 @@ describe('Shell: side chat (improvements FR-09, AC-09.1 / AC-09.3)', () => {
     renderWithRuntime({ pathname: `/chat/${SOURCE}`, media: DESKTOP });
     await user.click(await screen.findByRole('button', { name: 'Ask aside' }));
     const panel = await screen.findByRole('tabpanel', { name: 'Aside' });
-    expect(
-      screen.getByRole('complementary', { name: 'Aside' }),
-    ).toBeInTheDocument();
     // Only the branch's answer has it; the main feed's answer has «Ask aside» instead.
     const toMain = await within(panel).findByRole('button', {
       name: 'To main chat',

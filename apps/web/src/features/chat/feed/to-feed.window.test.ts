@@ -51,13 +51,7 @@ describe('toFeed - partial history window (KD-3)', () => {
       hasOlder: true,
       seenThroughSeq: 40,
       lacksTask: false,
-      messages: [
-        'decision-d-open',
-        'agent-a-work',
-        'seq-50',
-        'seq-51',
-        'seq-52',
-      ],
+      messages: ['agent-a-work', 'seq-50', 'seq-51', 'seq-52'],
       divider: null,
     },
     {
@@ -65,13 +59,7 @@ describe('toFeed - partial history window (KD-3)', () => {
       hasOlder: true,
       seenThroughSeq: 50,
       lacksTask: false,
-      messages: [
-        'decision-d-open',
-        'agent-a-work',
-        'seq-50',
-        'seq-51',
-        'seq-52',
-      ],
+      messages: ['agent-a-work', 'seq-50', 'seq-51', 'seq-52'],
       divider: 52,
     },
     {
@@ -79,15 +67,7 @@ describe('toFeed - partial history window (KD-3)', () => {
       hasOlder: false,
       seenThroughSeq: 40,
       lacksTask: true,
-      messages: [
-        'decision-d-old',
-        'decision-d-open',
-        'agent-a-done',
-        'agent-a-work',
-        'seq-50',
-        'seq-51',
-        'seq-52',
-      ],
+      messages: ['agent-a-done', 'agent-a-work', 'seq-50', 'seq-51', 'seq-52'],
       divider: 50,
     },
   ])('$name', (row) => {

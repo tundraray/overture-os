@@ -34,7 +34,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useNow } from '@/features/shell/use-now';
 import { focusAfterNewChat } from '@/lib/focus';
 import { createCoalescedRunner } from '@/lib/live/coalesced-runner';
-import { asideOf } from '@/features/shell/workspace/workspace-store';
+import { asideTabOf } from '@/features/shell/workspace/panel-store';
 import { logger } from '@/lib/logger';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import {
@@ -511,7 +511,11 @@ export function ThreadHistoryList() {
   const loadMoreFailed = useShellStatus((s) => s.loadMoreFailed);
   const activityAt = useShellStatus((s) => s.activityAt);
   const titleWaiting = useShellStatus((s) => s.titleWaiting);
-  const asideBranchId = useStore(services.workspace, (s) => s.aside?.branchId);
+  // The branch on the side chat's tab of the conversation on screen (KD-5).
+  const asideBranchId = useStore(
+    services.panel,
+    (s) => asideTabOf(s)?.branchId ?? null,
+  );
   const savedLevels = useShellStatus((s) => s.savedLevels);
   const defaultLevel = useStore(
     services.currentUser,
@@ -564,14 +568,6 @@ export function ThreadHistoryList() {
     () => groupThreadsByDate(entries, now),
     [entries, now],
   );
-  // The branch on "Aside" counts as on screen only beside its own conversation: the tab is there only then (KD-5).
-  const mainRemoteId =
-    entries.find((entry) => entry.id === mainThreadId)?.remoteId ?? null;
-  const shownBranchId = useStore(
-    services.workspace,
-    (s) => asideOf(s, mainRemoteId)?.branchId ?? null,
-  );
-
   // The skeleton covers the first load and a retry after an error; a later reload keeps the list on screen.
   const hasError = loadError !== undefined && loadError !== null;
   const [listShown, setListShown] = useState(false);
@@ -633,7 +629,7 @@ export function ThreadHistoryList() {
     (threadId: string) => !entries.some((entry) => entry.remoteId === threadId),
   );
   useEffect(() => {
-    if (asideBranchId !== undefined && isUnlisted(asideBranchId)) requestRead();
+    if (asideBranchId !== null && isUnlisted(asideBranchId)) requestRead();
   }, [asideBranchId]);
 
   useEffect(() => {
@@ -724,7 +720,7 @@ export function ThreadHistoryList() {
             onScreen:
               entry.id === mainThreadId ||
               (entry.remoteId !== undefined &&
-                entry.remoteId === shownBranchId),
+                entry.remoteId === asideBranchId),
           })}
           isActive={entry.id === mainThreadId}
           titlePending={

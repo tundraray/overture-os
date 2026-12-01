@@ -1,9 +1,10 @@
 // agent-guidance / web - the question card and the personal instruction card (RTL; the card's `onDecide` is its only way out).
 // UXRD: docs/features/agent-guidance/uxrd.md v1.2 (KD-3, MC-2, MC-3, Screen 2). Design Doc: design-web.md v1.2 (DC-1, KD-4, KD-8).
 //
-// Not tested here: the conversion of the marks into `answers` (question-answers.test.ts), the outcome lines of a decided card
-// (they come from the re-read card, to-feed.test.ts), the server's check of `answers` (apps/api).
+// Not tested here: the conversion of the marks into `answers` (question-answers.test.ts), the server's check of `answers`
+// (apps/api).
 
+import type { ReactElement } from 'react';
 import { fireEvent, render, screen, within } from '@/test/render';
 import userEvent from '@testing-library/user-event';
 import {
@@ -15,8 +16,18 @@ import {
 } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
 import { confirmation } from '@/test/fixtures';
+import { WaitingFrameContext } from './card-parts';
 import { InstructionsCard } from './instructions-card';
 import { QuestionCard } from './question-card';
+
+/** A card as the open card of the waiting stack shows it. */
+const inStack = (card: ReactElement) => (
+  <WaitingFrameContext.Provider
+    value={{ head: null, expanded: true, bodyId: 'body' }}
+  >
+    {card}
+  </WaitingFrameContext.Provider>
+);
 
 /** The decisions a card sent, and how the server answers the next one. */
 function decisions() {
@@ -43,30 +54,32 @@ describe('QuestionCard (QC-01, KD-3)', () => {
     });
     const user = userEvent.setup();
     render(
-      <QuestionCard
-        byChat
-        onDecide={onDecide}
-        confirmation={confirmation({
-          decisionId: 'q1',
-          kind: AGENTS_QUESTION_CONFIRMATION,
-          tool: 'ask_user',
-          server: null,
-          content: {
-            questions: [
-              {
-                question: 'Which service should I review?',
-                options: [option('payments'), option('checkout')],
-                multiSelect: false,
-              },
-              {
-                question: 'What should go into the report?',
-                options: [option('Chart'), option('Top errors')],
-                multiSelect: true,
-              },
-            ],
-          },
-        })}
-      />,
+      inStack(
+        <QuestionCard
+          byChat
+          onDecide={onDecide}
+          confirmation={confirmation({
+            decisionId: 'q1',
+            kind: AGENTS_QUESTION_CONFIRMATION,
+            tool: 'ask_user',
+            server: null,
+            content: {
+              questions: [
+                {
+                  question: 'Which service should I review?',
+                  options: [option('payments'), option('checkout')],
+                  multiSelect: false,
+                },
+                {
+                  question: 'What should go into the report?',
+                  options: [option('Chart'), option('Top errors')],
+                  multiSelect: true,
+                },
+              ],
+            },
+          })}
+        />,
+      ),
     );
     const answer = screen.getByRole('button', { name: 'Answer' });
 
@@ -119,19 +132,21 @@ describe('InstructionsCard (PI-01, KD-8)', () => {
     const { sent, onDecide } = decisions();
     const user = userEvent.setup();
     render(
-      <InstructionsCard
-        saved={null}
-        onDecide={onDecide}
-        confirmation={confirmation({
-          decisionId: 'i1',
-          agentId: 'root',
-          kind: IDENTITY_INSTRUCTIONS_CONFIRMATION,
-          tool: 'set_personal_instructions',
-          server: null,
-          args: { text: 'Answer in detail.' },
-          content: { text: 'Answer in detail.' },
-        })}
-      />,
+      inStack(
+        <InstructionsCard
+          byChat
+          onDecide={onDecide}
+          confirmation={confirmation({
+            decisionId: 'i1',
+            agentId: 'root',
+            kind: IDENTITY_INSTRUCTIONS_CONFIRMATION,
+            tool: 'set_personal_instructions',
+            server: null,
+            args: { text: 'Answer in detail.' },
+            content: { text: 'Answer in detail.' },
+          })}
+        />,
+      ),
     );
     const card = within(screen.getByRole('group'));
 

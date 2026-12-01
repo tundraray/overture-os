@@ -1,8 +1,5 @@
 import {
-  AGENTS_BRIEF_CONFIRMATION,
-  AGENTS_QUESTION_CONFIRMATION,
   type ChipRecord,
-  type Confirmation,
   type ConversationView,
   type AgentPageView,
   type DecisionRequest,
@@ -15,7 +12,7 @@ import {
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import { createCoalescedRunner } from '@/lib/live/coalesced-runner';
-import type { Announcement, AnnouncerStore } from '@/lib/live/announcer-store';
+import type { AnnouncerStore } from '@/lib/live/announcer-store';
 import type { logger as appLogger } from '@/lib/logger';
 import type {
   HistoryStatus,
@@ -32,6 +29,8 @@ import {
   feedViewOf,
   isBusy,
   lacksTask,
+  waitingDecisions,
+  waitingTitleOf,
   type DraftPart,
   type FeedView,
   type OptimisticEntry,
@@ -40,6 +39,29 @@ import {
 /** What the store shows: a conversation or an agent page. */
 export type FeedSource =
   { kind: 'thread'; threadId: string } | { kind: 'agent'; agentId: string };
+
+/** A feed's source as one string, `thread:<id>` or `agent:<id>`: a key, and a selector's primitive `sourceOfKey` turns back. */
+export const sourceKeyOf = (source: FeedSource): string =>
+  source.kind === 'thread'
+    ? `thread:${source.threadId}`
+    : `agent:${source.agentId}`;
+
+export const sourceOfKey = (key: string): FeedSource => {
+  const [kind, id = ''] = key.split(/:(.*)/s);
+  return kind === 'thread'
+    ? { kind: 'thread', threadId: id }
+    : { kind: 'agent', agentId: id };
+};
+
+/** The key of the source a feed's view shows; null before the first read. */
+export const viewSourceKeyOf = (view: FeedView | null): string | null =>
+  view === null
+    ? null
+    : sourceKeyOf(
+        view.kind === 'thread'
+          ? { kind: 'thread', threadId: view.threadId }
+          : { kind: 'agent', agentId: view.agent.agentId },
+      );
 
 export type FeedState = {
   /**
@@ -112,65 +134,12 @@ export type CreateFeedStoreInput = {
   api: ThreadsApiClient;
   /** The shell's history statuses: a conversation writes `loading`, `ready`, `not_found`, `load_failed`, `deleted`. */
   status?: ShellStatusStore;
-  announcer: AnnouncerStore;
+  /** Absent for a run's nested feed: the feed of the screen already announces its decisions and reports (feed-widgets KD-5). */
+  announcer?: AnnouncerStore;
   logger: FeedLogger;
   /** A message was accepted: the conversation rises in the list. */
   onActivity?: () => void;
 };
-
-const askedBy = (view: FeedView, decision: Confirmation): 'chat' | 'agent' =>
-  view.kind === 'thread' && decision.agentId === view.chat.rootAgentId
-    ? 'chat'
-    : 'agent';
-
-/**
- * MC-25 for decisions that opened since the previous read; a deep agent's brief — deep-agents MC-22. Each new question
- * card has its own phrase (agent-guidance MC-5), so several at once still say who asks; the rest read as before.
- */
-function decisionAnnouncements(
-  view: FeedView,
-  opened: readonly Confirmation[],
-): Announcement[] {
-  const questions = opened.filter(
-    (d) => d.kind === AGENTS_QUESTION_CONFIRMATION,
-  );
-  const others = opened.filter((d) => d.kind !== AGENTS_QUESTION_CONFIRMATION);
-  const other = decisionAnnouncement(view, others);
-  return [
-    ...questions.map((question): Announcement => ({
-      key: 'announce.questionAsked',
-      values: { who: askedBy(view, question), agent: question.description },
-    })),
-    ...(other === null ? [] : [other]),
-  ];
-}
-
-function decisionAnnouncement(
-  view: FeedView,
-  opened: readonly Confirmation[],
-): Announcement | null {
-  if (opened.length === 0) return null;
-  if (opened.length > 1)
-    return {
-      key: 'announce.decisionsOpened',
-      values: { count: opened.length },
-    };
-  const [decision] = opened;
-  if (decision.kind === AGENTS_BRIEF_CONFIRMATION)
-    return { key: 'announce.briefReady' };
-  return {
-    key: 'announce.decisionRequested',
-    values: {
-      who: askedBy(view, decision),
-      agent: decision.description,
-      // Only a call without a server is a built-in tool's; an MCP tool reads by its name.
-      tool:
-        decision.server === null
-          ? { builtinTool: decision.tool }
-          : decision.tool,
-    },
-  };
-}
 
 export function createFeedStore({
   source,
@@ -229,12 +198,15 @@ export function createFeedStore({
     next: FeedView,
     added: readonly HistoryEntry[],
   ): void {
+    if (announcer === undefined) return;
+    // feed-widgets MC-7: each card new to the waiting stack, once, in the stack's order.
     const known = new Set(previous.decisions.map((d) => d.decisionId));
-    const opened = next.decisions.filter(
-      (d) => d.status === 'open' && !known.has(d.decisionId),
-    );
-    for (const decision of decisionAnnouncements(next, opened))
-      announcer.getState().announce(decision.key, decision.values);
+    for (const decision of waitingDecisions(next)) {
+      if (!known.has(decision.decisionId))
+        announcer.getState().announce('announce.waitingForAnswer', {
+          title: waitingTitleOf(decision),
+        });
+    }
     for (const entry of added) {
       if (entry.kind === 'child_report') {
         announcer.getState().announce('announce.reportArrived', {

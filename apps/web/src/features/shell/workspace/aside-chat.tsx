@@ -26,8 +26,8 @@ import {
   selectThreadId,
 } from '@/features/chat/feed/to-feed';
 import { useFeedRuntime } from '@/features/chat/feed/use-feed-runtime';
-import { focusShellTarget, shellTargetElement } from '@/lib/focus';
-import type { AsideChat } from '@/features/shell/workspace/workspace-store';
+import { focusShellTarget } from '@/lib/focus';
+import type { PanelTab } from '@/features/shell/workspace/panel-store';
 import { threadPath } from '@/lib/shell-route';
 import { useShellServices } from '../shell-actions';
 import { ShellLink } from '@/components/shell-link';
@@ -73,24 +73,13 @@ const toolFreeSeqOf = (s: AssistantState): number | null => {
     : null;
 };
 
-const askKey = (threadId: string, seq: number): string => `${threadId}:${seq}`;
-
-/**
- * Where focus goes when the panel closes on "Aside" (UXRD Accessibility): the "Ask aside" of the answer
- * the branch was asked from while it is on screen, otherwise the main composer.
- */
-export function asideReturnElement(aside: AsideChat): HTMLElement | null {
-  return (
-    document.querySelector<HTMLElement>(
-      `[data-aside-ask="${CSS.escape(askKey(aside.threadId, aside.throughSeq))}"]`,
-    ) ?? shellTargetElement('composer')
-  );
-}
+/** The side chat's tab: the branch and the answer it was cut after (improvements KD-1). */
+export type AsideTab = Extract<PanelTab, { kind: 'aside' }>;
 
 /** "Ask aside" (IM-05) after "Copy" of an answer without tool calls, while the conversation can be forked. */
 export const AskAsideButton: FC = () => {
   const t = useTranslations('chat.aside');
-  const { workspace, composerSeed, announcer } = useShellServices();
+  const { panel, composerSeed, announcer } = useShellServices();
   const seq = useAuiState(toolFreeSeqOf);
   const text = useAuiState(messageTextOf);
   const threadId = useFeedSelector(threadIdOf, null);
@@ -101,7 +90,7 @@ export const AskAsideButton: FC = () => {
 
   if (seq === null || threadId === null || !forkable) return null;
 
-  const ask = async (): Promise<void> => {
+  const ask = async (button: HTMLElement): Promise<void> => {
     setPending(true);
     const branch = await fork(threadId, { throughSeq: seq });
     setPending(false);
@@ -110,7 +99,12 @@ export const AskAsideButton: FC = () => {
     // The conversation stays on screen: its re-read brings the header's count of branches.
     void feed?.load();
     composerSeed.put(branch.id, { text: quoteOf(text) });
-    workspace.openAside({ branchId: branch.id, threadId, throughSeq: seq });
+    // A new side chat replaces the branch on the same tab (AC-07.3).
+    panel.open(
+      threadId,
+      { kind: 'aside', branchId: branch.id, throughSeq: seq },
+      button,
+    );
     focusShellTarget('aside-composer');
     announcer.getState().announce('announce.asideOpened');
   };
@@ -120,8 +114,7 @@ export const AskAsideButton: FC = () => {
       variant="ghost"
       size="sm"
       disabled={pending}
-      data-aside-ask={askKey(threadId, seq)}
-      onClick={() => void ask()}
+      onClick={(event) => void ask(event.currentTarget)}
     >
       {pending ? (
         <LoaderCircle className="animate-spin" aria-hidden />
@@ -146,7 +139,7 @@ const ASIDE_COMPONENTS: ThreadComponents = {
  * selection in its messages (IM-07). The field takes the quote once and is its own focus target. A history that does
  * not load shows the main feed's notice. Keyed by the branch at its use, so a new side chat starts with a fresh runtime.
  */
-export function AsideChatTab({ aside }: { aside: AsideChat }) {
+export function AsideChatTab({ aside }: { aside: AsideTab }) {
   const { feeds } = useShellServices();
   const feed = useMemo(
     () => feeds.forThread(aside.branchId),

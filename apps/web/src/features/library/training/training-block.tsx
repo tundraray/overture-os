@@ -69,9 +69,10 @@ export function TrainingBlock({
     'library',
   );
   const { starting, startError, train } = useStartTraining(id, state.reload);
-  const { workspace } = useShellServices();
-  // The training's conversation opens with its tab shown (KD-7); only its starter can open it.
-  const showRun = (): void => workspace.show({ tab: 'run' });
+  const { panel } = useShellServices();
+  // The training's conversation opens with its tab «Training» (feed-widgets KD-2): put in that conversation before going there.
+  const showRun = (threadId: string) => (): void =>
+    panel.open(threadId, { kind: 'run' });
 
   if (state.data === undefined || !state.data.canTrain) return null;
   const { running, lastFinished, capUsd } = state.data;
@@ -114,7 +115,7 @@ export function TrainingBlock({
               {running.startedByMe && (
                 <ShellLink
                   href={threadPath(running.id)}
-                  onNavigate={showRun}
+                  onNavigate={showRun(running.id)}
                   className={LINK}
                 >
                   {t('training.openConversation')}
@@ -143,7 +144,7 @@ export function TrainingBlock({
               </p>
               <ShellLink
                 href={threadPath(lastFinished.id)}
-                onNavigate={showRun}
+                onNavigate={showRun(lastFinished.id)}
                 className={LINK}
               >
                 {t('training.openResult')}

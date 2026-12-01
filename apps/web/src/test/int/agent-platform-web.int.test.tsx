@@ -37,7 +37,7 @@ import {
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import {
   agentListPage,
   agentNode,
@@ -52,7 +52,6 @@ import {
   threadSummary,
   DEEP_AGENT_NAME,
   deepAgentOrigin,
-  deepAgentRunView,
   type Deferred,
 } from '@/test/fixtures';
 import { createTestLiveSource, type TestLiveSource } from '@/test/live-source';
@@ -63,10 +62,6 @@ const API = 'http://api.test';
 const THREAD = threadSummary({ id: 'a', title: 'Export' });
 /** The stream once the shell watches conversation `a` (KD-2). */
 const WATCH_A = `${API}/api/events?watch=thread%3Aa`;
-
-afterEach(() => {
-  vi.useRealTimers();
-});
 
 // ---------------------------------------------------------------------------------------------------
 // Local helpers: the emulated server of conversation `a` and a readable picture of the feed.
@@ -170,17 +165,10 @@ function describeFeedItem(item: HTMLElement): string {
   }
   const run = item.querySelector('[data-slot="run-card"]');
   if (run !== null) {
-    const steps = Array.from(run.querySelectorAll('li a'), (step) =>
-      step.getAttribute('aria-label'),
-    );
-    return `Run: ${run.getAttribute('aria-label')}${steps.length === 0 ? '' : ` — ${steps.join('; ')}`}`;
+    return `Run: ${run.querySelector('[data-agent-id]')?.getAttribute('aria-label') ?? '?'}`;
   }
-  const decision = item.querySelector('[data-slot="decision-card"]');
-  if (decision !== null) {
-    return `Decision: ${decision.getAttribute('aria-label')} (${decision.getAttribute('data-state')})`;
-  }
-  const report = item.querySelector('[data-slot="agent-report"]');
-  if (report !== null) return `${report.getAttribute('aria-label')}`;
+  const card = item.querySelector('[data-slot="compact-card"]');
+  if (card !== null) return `${card.getAttribute('aria-label')}`;
   const event = item.querySelector('[data-slot="agent-status-event"]');
   if (event !== null)
     return `Event: ${textWithout(event, 'time, [aria-hidden]')}`;
@@ -331,23 +319,22 @@ describe('Agent platform web: the conversation feed, live and after a re-read (U
   //   coordinator called and their statuses, and the picture updates without a reload."
   // AC: AC-22.2 "Given an agent is working, when the employee looks at its history, then new entries appear without a reload."
   // AC: DC-1 (design-web) "The feed after a re-read with afterSeq matches the feed built live: entries are neither repeated nor lost."
-  // Behavior: open /chat/a (view: chat answer, an MCP tool call with its result, a confirmed brief, a deep agent run with two steps)
-  //   → the event source delivers `ready`, then `delta` parts, then a `tree` note whose re-read (afterSeq = last seq) adds a third step
-  //   and a report → the draft text is shown until its history entry arrives and is replaced by it; the run card sits under the
-  //   brief card with three steps and their statuses; the report is last; no entry appears twice
+  // Behavior: open /chat/a (view: chat answer, an MCP tool call with its result, a confirmed brief, a deep agent run)
+  //   → the event source delivers `ready`, then `delta` parts, then a `tree` note whose re-read (afterSeq = last seq) completes the run
+  //   and adds a report → the draft text is shown until its history entry arrives and is replaced by it; the run row stands for its
+  //   successful start with the run's status; the report is last; no entry appears twice
   // Catches: toFeed places a decision or a run card by the wrong rule (KD-3), or a re-read with afterSeq duplicates or drops entries
   //   (invariant 2), or the draft is left next to the entry that replaced it
   // Verification items:
   // - draft visible before its history entry exists, gone (not duplicated) after the re-read that brings the entry
-  // - run card is placed directly under the brief card (CV-01), with 3 steps in order, each named by its subagent
-  //   (`origin.subagent`, custom-agents AC-27.1), with its task and status
+  // - run row stands where its successful start was, with the run's status; the approved brief draws no line of its own
   // - `GET history` after the `tree` note carries afterSeq equal to the last seq of the first load
   // - the successful start_agent / start_deep_agent tool call is not drawn (the run card replaces it, MC-23)
   // @category: core-functionality
   // @dependency: LiveStore (injected event source), FeedStore, toFeed, useFeedRuntime, threadsApiClient, Thread, AssistantMessage, RunCard, MSW
   // @complexity: high
-  it('AC-24.1 / AC-22.2 / DC-1: live draft is replaced by its history entry, the run card sits under its brief with three steps, and the re-read repeats no entry', async () => {
-    // Arrange: a chat answer with an MCP call and its result, a confirmed brief, a deep agent run with two steps
+  it('AC-24.1 / AC-22.2 / DC-1: live draft is replaced by its history entry, the run row stands for its successful start, and the re-read repeats no entry', async () => {
+    // Arrange: a chat answer with an MCP call and its result, a confirmed brief, a deep agent run
     const briefArgs = {
       deepAgent: DEEP_AGENT_NAME,
       question: 'Why does the export fail?',
@@ -368,27 +355,7 @@ describe('Agent platform web: the conversation feed, live and after a re-read (U
       createdAt: fixtureTime(4),
       resolvedAt: fixtureTime(4.5),
     });
-    // Each step carries the subagent it runs as (custom-agents KD-7): the card names steps by it.
-    const step = (
-      agentId: string,
-      subagent: string,
-      description: string,
-      status: 'working' | 'completed',
-      at: number,
-    ) =>
-      agentNode({
-        agentId,
-        parentId: 'w1',
-        depth: 2,
-        origin: { ...deepAgentOrigin(), subagent },
-        description,
-        status,
-        createdAt: fixtureTime(at),
-      });
-    const run = (
-      status: 'working' | 'completed',
-      steps: ReturnType<typeof step>[],
-    ) =>
+    const run = (status: 'working' | 'completed') =>
       agentNode({
         agentId: 'w1',
         name: 'Research',
@@ -396,7 +363,6 @@ describe('Agent platform web: the conversation feed, live and after a re-read (U
         description: 'Research',
         status,
         createdAt: fixtureTime(5),
-        children: steps,
       });
     const firstEntries = [
       historyEntry({
@@ -470,26 +436,8 @@ describe('Agent platform web: the conversation feed, live and after a re-read (U
         },
         entries: firstEntries,
         decisions: [brief],
-        agents: [
-          run('working', [
-            step('s1', 'Logs', 'Log search', 'completed', 5.1),
-            step('s2', 'Analysis', 'Error analysis', 'working', 5.2),
-          ]),
-        ],
+        agents: [run('working')],
       }),
-    );
-    // The card reads the run's view (custom-agents KD-7); the whole team is called, so no «not called» rows.
-    const team = ['Logs', 'Analysis', 'Summary'].map((name) => ({
-      name,
-      maxRuns: 1,
-      final: name === 'Summary',
-    }));
-    server.use(
-      http.get(`${API}/api/agents/w1/run`, () =>
-        HttpResponse.json(
-          deepAgentRunView({ deepAgent: run('working', []), team }),
-        ),
-      ),
     );
     const { live } = await openConversation('Looking at the logs.');
 
@@ -504,22 +452,21 @@ describe('Agent platform web: the conversation feed, live and after a re-read (U
       text: 'waiting for the report.',
     });
 
-    // Assert (live): the draft is last; the run card stands right under its brief; the start call is not drawn (MC-23)
+    // Assert (live): the draft is last; the run row stands for its successful start, which is not drawn (MC-23)
     const head = [
       'You: Find out why the nightly export fails',
       'Answer: Looking at the logs. · 1 tool call',
       'Answer: Preparing a brief.',
-      'Decision: Brief: Why does the export fail? (approved)',
     ];
     await waitFor(() =>
       expect(feedItems()).toEqual([
         ...head,
-        'Run: Research: Working — Logs, Log search, Completed; Analysis, Error analysis, Working',
+        'Run: Research: Working',
         'Answer: Started the research, waiting for the report.',
       ]),
     );
 
-    // Act: the server stores the answer, a third step and the report; a `tree` note re-reads
+    // Act: the server stores the answer and the report, the run completes; a `tree` note re-reads
     conversation.view = {
       ...conversation.view,
       chat: { ...conversation.view.chat, status: 'idle' },
@@ -546,23 +493,17 @@ describe('Agent platform web: the conversation feed, live and after a re-read (U
           },
         }),
       ],
-      agents: [
-        run('completed', [
-          step('s1', 'Logs', 'Log search', 'completed', 5.1),
-          step('s2', 'Analysis', 'Error analysis', 'completed', 5.2),
-          step('s3', 'Summary', 'Summary of findings', 'completed', 5.3),
-        ]),
-      ],
+      agents: [run('completed')],
     };
     live.emit('change', { threadId: 'a', kind: 'state' });
 
-    // Assert (after the re-read): the draft gave way to its entry, three steps with new statuses, the report last, no repeats
+    // Assert (after the re-read): the draft gave way to its entry, the run's new status, the report last, no repeats
     await waitFor(() =>
       expect(feedItems()).toEqual([
         ...head,
-        'Run: Research: Completed — Logs, Log search, Completed; Analysis, Error analysis, Completed; Summary, Summary of findings, Completed',
+        'Run: Research: Completed',
         'Answer: Started the research, waiting for the report.',
-        'Report: Research',
+        'Report · Research',
       ]),
     );
     expect(conversation.afterSeqs).toEqual([0, 5, 5]);
@@ -758,22 +699,18 @@ describe('Agent platform web: the decision card (UC-3)', () => {
   // AC: AC-28.3 "Given a brief waits, when the employee declines, then the workflow does not start, and the chat gets the result «rejected by the user» (as AC-12.4)."
   // Behavior: /chat/a with an open brief and an open mutating-action request of a background agent
   //   → edit the brief question and press "Run with edits": POST decisions carries approve, the `deepAgent` from the Confirmation
-  //     unchanged and the three brief fields with the edited question → the card shows «Brief approved» (MC-21), focus is on the card
+  //     unchanged and the three brief fields with the edited question
   //   → press "Reject" on the action request, the first POST fails with a network error → the card returns to waiting with the MC-19
-  //     error line (role="alert") → repeat the same button: the card shows «Rejected»
+  //     error line (role="alert") → repeat the same button: the decline goes out again
   // Catches: the brief decision sent without `deepAgent` or with the original instead of the edited text (the deep agent would start from
   //   the wrong brief), a failed decision that leaves the card stuck in sending or loses the retry button
   // Verification items:
   // - request body of the brief decision: approve true, deepAgent as in the Confirmation, question = edited value
-  // - the focus moves to the card container after the outcome
   // - the error line of the failed decision is announced inside the card; the retry button is the same control
   // @category: core-functionality
   // @dependency: FeedStore.decide, toFeed (decisions placement), DecisionCard, threadsApiClient, MSW
   // @complexity: medium
-  it('AC-24.2 / AC-28.2 / AC-28.3: an edited brief is sent with its deep agent and the card confirms; a failed decline shows MC-19 and the retry gives "Rejected"', async () => {
-    // Arrange: the clock is on the fixture day, so outcome times read «HH:MM» (FIXTURE_TIME 10:00Z = 11:00 Berlin)
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-10-28T12:00:00+01:00'));
+  it('AC-24.2 / AC-28.2 / AC-28.3: an edited brief is sent with its deep agent; a failed decline shows MC-19 and the same button retries', async () => {
     const briefArgs = {
       deepAgent: DEEP_AGENT_NAME,
       question: 'Why does the export fail?',
@@ -880,15 +817,7 @@ describe('Agent platform web: the decision card (UC-3)', () => {
       ),
     );
     const user = userEvent.setup();
-    const { container } = await openConversation('I propose a brief.');
-    const cardOf = (decisionId: string): HTMLElement => {
-      const card = container.querySelector<HTMLElement>(
-        `[data-decision-id="${decisionId}"]`,
-      );
-      if (card === null)
-        throw new Error(`decision card ${decisionId} is not rendered`);
-      return card;
-    };
+    await openConversation('I propose a brief.');
 
     // Act 1: edit the brief question and launch with the edits
     const briefCard = await screen.findByRole('group', {
@@ -904,12 +833,8 @@ describe('Agent platform web: the decision card (UC-3)', () => {
       within(briefCard).getByRole('button', { name: 'Run with edits' }),
     );
 
-    // Assert 1: approve with the deep agent unchanged and the edited question; the card confirms and takes focus
-    await waitFor(() =>
-      expect(
-        within(cardOf('d-brief')).getByText('Brief approved · 11:01'),
-      ).toBeInTheDocument(),
-    );
+    // Assert 1: approve with the deep agent unchanged and the edited question
+    await waitFor(() => expect(decisionBodies).toHaveLength(1));
     expect(decisionBodies).toEqual([
       {
         decisionId: 'd-brief',
@@ -924,14 +849,13 @@ describe('Agent platform web: the decision card (UC-3)', () => {
         },
       },
     ]);
-    expect(
-      within(cardOf('d-brief')).getByText('Why does the nightly export fail?'),
-    ).toBeInTheDocument();
-    await waitFor(() => expect(cardOf('d-brief')).toHaveFocus());
 
-    // Act 2: decline the background agent's request; the first POST is lost
+    // Act 2: decline the background agent's request, open once the brief has left; the first POST is lost
     const ticketCard = screen.getByRole('group', {
       name: 'Decision needed: Create ticket',
+    });
+    const reject = await within(ticketCard).findByRole('button', {
+      name: 'Reject',
     });
     expect(ticketCard).toHaveTextContent('Agent “Ticket review” wants to run:');
     // The action reads as the tool's title over «name · server», its arguments as rows «label — value»
@@ -960,9 +884,6 @@ describe('Agent platform web: the decision card (UC-3)', () => {
     expect(
       within(ticketArgs).getByRole('region', { name: 'JSON' }),
     ).toHaveTextContent('"urgent": true');
-    const reject = within(ticketCard).getByRole('button', {
-      name: 'Reject',
-    });
     await user.click(reject);
 
     // Assert 2: back to waiting with the MC-19 error line inside the card; the same button retries
@@ -970,7 +891,6 @@ describe('Agent platform web: the decision card (UC-3)', () => {
       "Couldn't send the decision. Try again.",
     );
     expect(ticketCard).toHaveAttribute('data-state', 'open');
-    expect(within(ticketCard).getByText('Waiting for you')).toBeInTheDocument();
     expect(within(ticketCard).getByRole('button', { name: 'Reject' })).toBe(
       reject,
     );
@@ -980,14 +900,8 @@ describe('Agent platform web: the decision card (UC-3)', () => {
     // Act 3: the same button again
     await user.click(reject);
 
-    // Assert 3: «Rejected», the error line is gone, focus on the card
-    await waitFor(() =>
-      expect(
-        within(cardOf('d-ticket')).getByText('Rejected · 11:02'),
-      ).toBeInTheDocument(),
-    );
-    expect(within(cardOf('d-ticket')).queryByRole('alert')).toBeNull();
-    await waitFor(() => expect(cardOf('d-ticket')).toHaveFocus());
+    // Assert 3: the decline went out again
+    await waitFor(() => expect(decisionBodies).toHaveLength(3));
     expect(decisionBodies.slice(1)).toEqual([
       { decisionId: 'd-ticket', body: { approve: false } },
       { decisionId: 'd-ticket', body: { approve: false } },
@@ -995,11 +909,9 @@ describe('Agent platform web: the decision card (UC-3)', () => {
   });
 
   // improvements design-web.md UC-2 (AC-08.1, FR-08, IM-04): the third answer only on an MCP tool's card.
-  // Catches: «Allow in this conversation» on a brief or on a tool card without a server, the answer sent without `allowInConversation`, or the re-read card
-  //   showing the plain «Approved» instead of MC-4.
-  it('AC-08.1: an MCP card answers «Allow in this conversation» with allowInConversation and shows MC-4; a brief and a code run keep their buttons', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-10-28T12:00:00+01:00'));
+  // Catches: «Allow in this conversation» on a brief or on a tool card without a server, or the answer sent without
+  //   `allowInConversation`.
+  it('AC-08.1: an MCP card answers «Allow in this conversation» with allowInConversation; a brief and a code run keep their buttons', async () => {
     const briefArgs = {
       deepAgent: DEEP_AGENT_NAME,
       question: 'Why does the export fail?',
@@ -1106,10 +1018,15 @@ describe('Agent platform web: the decision card (UC-3)', () => {
           ['Approve', 'Allow in this conversation', 'Reject'].includes(label),
         );
 
+    // The stack opens the earliest card, the brief; each other card opens by its head.
+    const open = async (card: HTMLElement): Promise<void> =>
+      user.click(within(card).getByRole('button', { expanded: false }));
+
     // Assert 1: three answers in the IM-04 order on the MCP card, none of them on the brief
     const ticketCard = await screen.findByRole('group', {
       name: 'Decision needed: Create ticket',
     });
+    await open(ticketCard);
     expect(buttonsOf(ticketCard)).toEqual([
       'Approve',
       'Allow in this conversation',
@@ -1126,24 +1043,21 @@ describe('Agent platform web: the decision card (UC-3)', () => {
     const codeCard = screen.getByRole('group', {
       name: 'Decision needed: Run code',
     });
+    await open(codeCard);
     expect(buttonsOf(codeCard)).toEqual(['Approve', 'Reject']);
 
     // Act: the third answer
+    await open(ticketCard);
     await user.click(
       within(ticketCard).getByRole('button', {
         name: 'Allow in this conversation',
       }),
     );
 
-    // Assert 2: the request carries the flag; the re-read card shows MC-4
+    // Assert 2: the request carries the flag
     await waitFor(() =>
-      expect(
-        screen.getByText(
-          'Allowed in this conversation: “Create ticket” without approval · 11:02',
-        ),
-      ).toBeInTheDocument(),
+      expect(bodies).toEqual([{ approve: true, allowInConversation: true }]),
     );
-    expect(bodies).toEqual([{ approve: true, allowInConversation: true }]);
   });
 });
 
@@ -1448,11 +1362,7 @@ describe('Agent platform web: the stream drops and comes back (UC-E1)', () => {
     const { live } = await openConversation('Starting.');
     live.emit('ready', {});
     await waitFor(() => expect(conversation.served).toBe(2));
-    const head = [
-      'You: Build a sales report',
-      'Answer: Starting.',
-      'Decision: Decision needed: create_ticket (open)',
-    ];
+    const head = ['You: Build a sales report', 'Answer: Starting.'];
     const spoken = trackAnnouncements();
 
     // Act: the root's answer starts streaming, then the stream errors and closes itself
@@ -1506,7 +1416,7 @@ describe('Agent platform web: the stream drops and comes back (UC-E1)', () => {
     ]);
     expect(conversation.afterSeqs).toEqual([0, 2, 2]);
 
-    // Assert: the tray and the decision card are still there, taken from the full `pending` and `decisions`
+    // Assert: the tray and the waiting card are still there, taken from the full `pending` and `decisions`
     const queueTray = tray();
     expect(queueTray).not.toBeNull();
     expect(

@@ -8,11 +8,11 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import type { RecordFocusAction } from '@overture-os/contracts';
 import { usePathname } from 'next/navigation';
 import { CloudOff } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { Layout, LayoutChangedMeta } from 'react-resizable-panels';
+import { useAuiState } from '@assistant-ui/react';
 import { useStore } from 'zustand';
 import { AgentFeedProvider } from '@/features/agents/agent-feed-provider';
 import { LocaleSync } from '@/i18n/locale-sync';
@@ -30,14 +30,14 @@ import {
   setUnauthorizedHandler,
 } from '@/lib/api/api-request';
 import { redirectToLogin } from '@/features/auth/session-redirect';
-import { useFeedStoreSelector } from '@/features/chat/feed/feed-context';
-import type { FeedState, FeedStore } from '@/features/chat/feed/feed-store';
-import { selectThreadId } from '@/features/chat/feed/to-feed';
-import type { FocusTarget } from '@/lib/focus';
 import {
-  asideOf,
-  asideOnScreen,
-} from '@/features/shell/workspace/workspace-store';
+  FeedProvider,
+  useFeedSelector,
+  useFeedStoreSelector,
+} from '@/features/chat/feed/feed-context';
+import type { FeedStore } from '@/features/chat/feed/feed-store';
+import { useThreadDocuments } from '@/features/chat/cards/notepad-document';
+import type { FocusTarget } from '@/lib/focus';
 import type { LiveStore, OpenEventSource } from '@/lib/live/live-store';
 import {
   isPageRoute,
@@ -46,14 +46,15 @@ import {
 } from '@/lib/shell-route';
 import { Announcer } from './announcer';
 import { AppSidebar } from './app-sidebar';
-import { asideReturnElement } from './workspace/aside-chat';
 import { ChatHeader } from './chat-header';
 import { ChatRuntimeProvider } from './chat-runtime-provider';
 import { DocumentTitle } from './document-title';
 import { LeaveGuardDialog } from './leave-guard-dialog';
-import { MainView, useConversationFeed } from './main-view';
+import { MainView, useConversationFeed, useMainViewState } from './main-view';
+import { PanelTabs } from './workspace/panel-tabs';
 import {
-  SchemaPanel,
+  selectFocus,
+  selectRun,
   useChatTasks,
   type ChatTasks,
 } from './workspace/schema-panel';
@@ -126,24 +127,19 @@ export function ChatShell({
   );
 }
 
-/** Focus actions that open the panel by themselves from 1024 px (deep-agents UXRD KD-7); a read, a delete or a start does not. */
-const OPENING_ACTIONS: ReadonlySet<RecordFocusAction> = new Set([
-  'created',
-  'changed',
-]);
-
 /**
- * The main area: the chat panel and the diagram panel (WS-01…WS-03, deep-agents DA-12) — beside the feed while
- * open from 1024 px, the right shelf below it. The open panel's width narrows the sidebar first (D-18); where even a 240 px
+ * The main area: the chat panel and the panel of tabs (WS-01…WS-03, feed-widgets FW-01) — beside the feed while
+ * open from 1024 px, the right shelf below it. Only the employee's actions open the panel (feed-widgets Invariant 1);
+ * off a conversation's route it is not shown, and its state in the conversation does not change. The open panel's width narrows the sidebar first (D-18); where even a 240 px
  * sidebar leaves no room for the panel at its minimum, the sidebar folds for the time the panel stays open, without
  * touching the saved cookies (Invariant 1).
  */
 function ShellMain({ children }: { children: ReactNode }) {
   const route = parseShellRoute(usePathname());
-  // Agent, panel and library routes have no diagram (UXRD KD-1): its button is hidden and an open panel closes.
+  // Agent, panel and library routes have no panel (feed-widgets UXRD FW-09): its button is hidden.
   const workspaceAllowed = route.kind === 'chat';
-  const { live, workspace } = useShellServices();
-  const workspaceOpen = useStore(workspace, (state) => state.open);
+  const { live, panel } = useShellServices();
+  const workspaceOpen = useStore(panel, (state) => state.open);
   // The dragged width lives for the tab session only.
   const [workspaceSize, setWorkspaceSize] = useState<number>();
   const desktop = useMediaQuery('(min-width: 1024px)');
@@ -159,21 +155,24 @@ function ShellMain({ children }: { children: ReactNode }) {
   const sidebarOpenRef = useRef(sidebarOpen);
   const sidebarFoldedRef = useRef(false);
   const feed = useConversationFeed();
-  // A test run's or a training's own conversation: no "Tasks", and the panel never opens by itself (KD-6).
+  // A test run's or a training's own conversation: no "Plan" (KD-6).
   const runRoot = useFeedStoreSelector(
     feed,
     (state) => state.view?.training?.isRoot === true,
     false,
   );
   const chatTasks = useChatTasks(workspaceAllowed && !runRoot ? feed : null);
-  const threadId = useFeedStoreSelector(
-    feed,
-    (state) => selectThreadId(state.view),
-    null,
-  );
-  const asideShown = useStore(workspace, (state) =>
-    asideOnScreen(state, threadId),
-  );
+
+  // The panel follows the conversation on screen: its saved tabs come back (feed-widgets KD-3, Flow 1).
+  const { mainRemoteId } = useMainViewState();
+  const mainItemId = useAuiState((s) => s.threadListItem.id);
+  useEffect(() => {
+    panel.showThread(mainRemoteId ?? null, mainItemId);
+  }, [panel, mainRemoteId, mainItemId]);
+
+  const hidePanel = useCallback((): void => {
+    if (panel.getState().open) panel.toggle();
+  }, [panel]);
 
   // Even a 240 px sidebar leaves the panel less than its minimum beside the feed.
   const noRoomForBoth = useCallback(
@@ -189,14 +188,10 @@ function ShellMain({ children }: { children: ReactNode }) {
     sidebarOpenRef.current = sidebarOpen;
     if (!sidebarOpen || !sidebarFoldedRef.current) return;
     sidebarFoldedRef.current = false;
-    if (noRoomForBoth()) workspace.close();
-  }, [sidebarOpen, noRoomForBoth, workspace]);
+    if (noRoomForBoth()) hidePanel();
+  }, [sidebarOpen, noRoomForBoth, hidePanel]);
 
-  useEffect(() => {
-    if (!workspaceAllowed) workspace.close();
-  }, [workspaceAllowed, workspace]);
-
-  // Whoever opened the panel (the header, a record card, a record change), and however narrow the window gets
+  // Whoever opened the panel (the header, a card, the menu «+»), and however narrow the window gets
   // while it stays open, it folds a sidebar that leaves no room.
   useEffect(() => {
     if (!workspaceVisible) {
@@ -219,24 +214,22 @@ function ShellMain({ children }: { children: ReactNode }) {
 
   const workspaceShelfOpen = workspaceOpen && workspaceAllowed && !desktop;
 
-  // Closed on the side chat, focus goes back to where it was asked (improvements UXRD Accessibility).
+  // Esc on the shelf: back to the button that opened the selected tab while it is on screen, else the panel button.
   const returnFocusElement = (): HTMLElement | null => {
-    const state = workspace.getState();
-    const aside = asideOf(state, threadId);
-    return state.tab === 'aside' && aside !== null
-      ? asideReturnElement(aside)
-      : toggleElement();
+    const key = panel.getState().selected;
+    return (key === null ? null : panel.openerOf(key)) ?? toggleElement();
   };
 
+  // «×» or the panel button hides the panel: focus goes to the panel button (chat-shell, «Порядок фокуса»);
+  // the resize library moves focus to its handle while the panel goes, so it is put back explicitly.
   const closeWorkspace = (): void => {
-    const target = returnFocusElement();
-    workspace.close();
-    target?.focus();
+    hidePanel();
+    toggleElement()?.focus();
   };
 
   const toggleWorkspace = (): void => {
     if (workspaceOpen) closeWorkspace();
-    else workspace.show();
+    else panel.toggle();
   };
 
   const rememberWorkspaceSize = (
@@ -259,9 +252,6 @@ function ShellMain({ children }: { children: ReactNode }) {
             : undefined
       }
     >
-      {workspaceAllowed && feed !== null && !runRoot && (
-        <SchemaAutoOpen feed={feed} chatTasks={chatTasks} desktop={desktop} />
-      )}
       <ResizablePanelGroup
         orientation="horizontal"
         onLayoutChanged={rememberWorkspaceSize}
@@ -297,13 +287,11 @@ function ShellMain({ children }: { children: ReactNode }) {
             }
             onClose={closeWorkspace}
             onWidthChange={setWorkspaceWidth}
-            run={runRoot}
-            aside={asideShown}
           >
-            <SchemaPanel
+            <PanelContent
               feed={feed}
               chatTasks={chatTasks}
-              onClose={closeWorkspace}
+              onHide={closeWorkspace}
             />
           </WorkspacePanel>
         )}
@@ -311,16 +299,10 @@ function ShellMain({ children }: { children: ReactNode }) {
       {workspaceAllowed && !desktop && (
         <WorkspaceDrawer
           open={workspaceOpen}
-          onClose={() => workspace.close()}
+          onClose={hidePanel}
           returnFocus={returnFocusElement}
-          run={runRoot}
-          aside={asideShown}
         >
-          <SchemaPanel
-            feed={feed}
-            chatTasks={chatTasks}
-            onClose={() => workspace.close()}
-          />
+          <PanelContent feed={feed} chatTasks={chatTasks} onHide={hidePanel} />
         </WorkspaceDrawer>
       )}
       {children}
@@ -328,80 +310,44 @@ function ShellMain({ children }: { children: ReactNode }) {
   );
 }
 
-type SchemaAutoOpenProps = {
-  feed: FeedStore;
-  chatTasks: ChatTasks;
-  desktop: boolean;
-};
-
 /**
- * deep-agents UXRD KD-7, DA-12: from 1024 px the panel opens by itself — on "Diagram" when the conversation's focus
- * moves to a new event that created or changed a record, on "Tasks" when the conversation gets its first task.
- * What the conversation already had when it was opened is not an event, and after «×» the panel waits for the
- * next one. An open side chat keeps the panel on "Aside" (improvements KD-1). Focus stays in the feed; below 1024 px nothing opens and no tab is switched, so the drawer never covers
- * the conversation.
+ * The open panel's content over the conversation's store; mounted only while the panel is shown, so a panel saved
+ * hidden reads nothing (feed-widgets AC-08.3). `feed` is null on `/` before the first message.
  */
-function SchemaAutoOpen({ feed, chatTasks, desktop }: SchemaAutoOpenProps) {
-  const { workspace } = useShellServices();
-  const desktopRef = useRef(desktop);
-  useEffect(() => {
-    desktopRef.current = desktop;
-  }, [desktop]);
-
-  useEffect(() => {
-    // undefined until the conversation's first read: what it shows then happened before this visit.
-    let seen: string | null | undefined;
-    const check = ({ view }: FeedState): void => {
-      if (view?.kind !== 'thread') return;
-      const onAside = asideOnScreen(workspace.getState(), view.threadId);
-      const focus = view.focus;
-      const key =
-        focus === null ? null : `${focus.recordId}|${focus.action}|${focus.at}`;
-      if (seen === undefined || key === seen) {
-        seen = key;
-        return;
-      }
-      seen = key;
-      if (
-        focus !== null &&
-        OPENING_ACTIONS.has(focus.action) &&
-        desktopRef.current &&
-        !onAside
-      ) {
-        workspace.show({ tab: 'schema' });
-      }
-    };
-    check(feed.getState());
-    return feed.subscribe(check);
-  }, [feed, workspace]);
-
-  // The tab "Tasks" as the last read of this root showed it; the first read only records it.
-  const { rootAgentId, tasks, tabShown } = chatTasks;
-  const threadId = useFeedStoreSelector(
-    feed,
-    (state) => selectThreadId(state.view),
-    null,
+function PanelContent({
+  feed,
+  chatTasks,
+  onHide,
+}: {
+  feed: FeedStore | null;
+  chatTasks: ChatTasks;
+  onHide: () => void;
+}) {
+  return (
+    <FeedProvider feed={feed}>
+      <PanelContentData chatTasks={chatTasks} onHide={onHide} />
+    </FeedProvider>
   );
-  const read = tasks.status === 'ready' && rootAgentId !== null;
-  const seenTab = useRef<{ rootAgentId: string; tabShown: boolean } | null>(
-    null,
-  );
-  useEffect(() => {
-    if (!read || rootAgentId === null) return;
-    const before = seenTab.current;
-    seenTab.current = { rootAgentId, tabShown };
-    if (
-      before?.rootAgentId === rootAgentId &&
-      !before.tabShown &&
-      tabShown &&
-      desktopRef.current &&
-      !asideOnScreen(workspace.getState(), threadId)
-    ) {
-      workspace.show({ tab: 'tasks' });
-    }
-  }, [read, rootAgentId, tabShown, workspace, threadId]);
+}
 
-  return null;
+function PanelContentData({
+  chatTasks,
+  onHide,
+}: {
+  chatTasks: ChatTasks;
+  onHide: () => void;
+}) {
+  const { panel } = useShellServices();
+  const threadId = useStore(panel, (state) => state.threadId);
+  const documents = useThreadDocuments(threadId);
+  const run = useFeedSelector(selectRun, null);
+  const focus = useFeedSelector(selectFocus, null);
+  return (
+    <PanelTabs
+      data={{ threadId, chatTasks, documents, run, focus }}
+      onHide={onHide}
+    />
+  );
 }
 
 /**

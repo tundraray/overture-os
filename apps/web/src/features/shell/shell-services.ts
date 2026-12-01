@@ -44,9 +44,9 @@ import {
   type SearchStore,
 } from '@/features/search/search-store';
 import {
-  createWorkspaceStore,
-  type WorkspaceStore,
-} from '@/features/shell/workspace/workspace-store';
+  createPanelStore,
+  type PanelStore,
+} from '@/features/shell/workspace/panel-store';
 import {
   createComposerSeed,
   type ComposerSeed,
@@ -126,8 +126,8 @@ export type ShellServices = {
   createdHandoff: CreatedHandoff;
   /** Unsaved changes on screen, asked about before every navigation (KD-4). */
   leaveGuard: LeaveGuard;
-  /** Whether the diagram panel is open and on which tab (deep-agents KD-6). */
-  workspace: WorkspaceStore;
+  /** The panel's tabs of the conversation on screen, saved per conversation (feed-widgets KD-2, KD-3). */
+  panel: PanelStore;
   listAdapter: ReturnType<typeof createThreadListAdapter>;
   auiConfig: AuiConfig;
   /** Loads `url` in the whole tab (a page outside the shell, an OAuth connect redirect). */
@@ -303,7 +303,7 @@ export function createShellServices({
     composerSeed: createComposerSeed(),
     createdHandoff: createCreatedHandoff(),
     leaveGuard: createLeaveGuard(),
-    workspace: createWorkspaceStore(),
+    panel: createPanelStore({ logger }),
     listAdapter,
     auiConfig: AuiConfig({}),
     // `window` is read at the call: the services are also built during server rendering.

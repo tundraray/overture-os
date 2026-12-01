@@ -6,6 +6,7 @@ import {
   BotIcon,
   ClockIcon,
   LibraryBigIcon,
+  MessagesSquareIcon,
   ListChecksIcon,
   PanelLeftIcon,
   PanelLeftOpenIcon,
@@ -85,6 +86,13 @@ export function NavRail({ onMobilePick }: NavRailProps) {
         className="flex min-h-0 w-full flex-1 flex-col items-center"
       >
         <div className="flex flex-col items-center gap-1.5 pt-2.5">
+          <RailLink
+            href="/"
+            label={t('sidebar.chats')}
+            icon={MessagesSquareIcon}
+            current={route.kind === 'chat'}
+            onPick={onPick}
+          />
           <RailLink
             href={trackerPath()}
             label={t('sidebar.tasks')}

@@ -45,9 +45,8 @@ import { useChatAgents } from '@/features/chat/thread/composer-actions';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
-  DialogClose,
+  DIALOG_FOOTER,
   DialogContent,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
@@ -60,8 +59,8 @@ import { schedulesApi } from '@/features/schedules/schedules-api';
 import { describeSchedulesError } from '@/features/schedules/schedules-errors';
 
 /**
- * SP-04: the schedule dialog (settings-form, dialog form, comfortable density), opened by the pages and by the
- * schedule card. A new schedule starts empty, with the chat agent, the default rule, the browser's zone and "Read
+ * SP-04: the schedule dialog (settings-form, dialog form, comfortable density), opened by the schedules pages; the
+ * same form stands in a schedule's panel tab (feed-widgets KD-7). A new schedule starts empty, with the chat agent, the default rule, the browser's zone and "Read
  * only"; an edit starts from the saved schedule. The body mounts with the open dialog, so every open starts from
  * those values — and with the consent unticked (chat-scheduling KD-3, KD-5).
  */
@@ -104,6 +103,7 @@ export function ScheduleDialog({
             onOpenChange(false);
             onSaved(saved);
           }}
+          onCancel={() => onOpenChange(false)}
         />
       </DialogContent>
     </Dialog>
@@ -171,12 +171,18 @@ function startOf(mode: ScheduleDialogMode, now: Date): Start {
   };
 }
 
-function ScheduleForm({
+/**
+ * The schedule form with its own row of "Save" and "Cancel" (feed-widgets KD-7): the dialog passes its close, the
+ * panel tab the tab's close; the checks, the consent and the save are the form's alone.
+ */
+export function ScheduleForm({
   mode,
   onSaved,
+  onCancel,
 }: {
   mode: ScheduleDialogMode;
   onSaved: (schedule: ScheduleView) => void;
+  onCancel: () => void;
 }) {
   const t = useTranslations('schedules');
   const tCommon = useTranslations('common');
@@ -449,7 +455,7 @@ function ScheduleForm({
           {t('dialog.access.consentHint')}
         </p>
       )}
-      <DialogFooter className="md:justify-start">
+      <div className={cn(DIALOG_FOOTER, 'md:justify-start')}>
         <Button
           type="submit"
           className="aria-disabled:opacity-50"
@@ -462,13 +468,15 @@ function ScheduleForm({
             ? tCommon('saving')
             : t(mode.kind === 'edit' ? 'dialog.save' : 'dialog.create')}
         </Button>
-        <DialogClose
-          render={<Button type="button" variant="outline" />}
+        <Button
+          type="button"
+          variant="outline"
           disabled={saving}
+          onClick={onCancel}
         >
           {tCommon('cancel')}
-        </DialogClose>
-      </DialogFooter>
+        </Button>
+      </div>
     </form>
   );
 }

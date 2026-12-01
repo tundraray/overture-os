@@ -20,7 +20,11 @@ import {
 import { File, getFileHref } from '@/features/chat/content/file';
 import { ThreadFollowupSuggestions } from '@/features/chat/thread/follow-up-suggestions.aui';
 import { Image as MessageImage } from '@/features/chat/content/image';
-import { visualizationLanguages } from '@/features/chat/inline-vis/inline-visualization';
+import {
+  VisualizationPlaceContext,
+  visualizationLanguages,
+  type OpenVisualization,
+} from '@/features/chat/inline-vis/inline-visualization';
 import { MarkdownText } from '@/features/chat/content/markdown-text';
 import {
   Reasoning,
@@ -46,24 +50,21 @@ import {
   ToolGroupRoot,
   ToolGroupTrigger,
 } from '@/features/chat/thread/tool-group.aui';
-import { AgentReport } from '@/features/chat/cards/agent-report';
-import {
-  DecisionCard,
-  OfferCard,
-  PlanCard,
-} from '@/features/chat/cards/decision-card';
-import { InstructionsCard } from '@/features/chat/cards/instructions-card';
-import { QuestionCard } from '@/features/chat/cards/question-card';
-import {
-  EventLine,
-  AnswerRefusedLine,
-  NewDivider,
-} from '@/features/chat/cards/event-line';
+import { NewDivider } from '@/features/chat/cards/event-line';
 import { InterruptButton } from '@/features/chat/cards/interrupt-button';
 import { AgentsStrip } from '@/features/chat/cards/agents-strip';
+import { NestedFeedContext } from '@/features/chat/cards/run-card';
 import { QueueTray } from '@/features/chat/cards/queue-tray';
-import { RunCard, TestRunCard } from '@/features/chat/cards/run-card';
-import { ScheduleCard } from '@/features/schedules/schedule-card';
+import {
+  useWaitingStack,
+  WaitingStack,
+} from '@/features/chat/cards/waiting-stack';
+import { useIsMobile } from '@/hooks/use-mobile';
+import {
+  FEED_PART_COMPONENTS,
+  useOpenTab,
+} from '@/features/chat/feed/feed-widgets';
+import { sourceOfKey, viewSourceKeyOf } from '@/features/chat/feed/feed-store';
 import { Chip, RecordLabel } from '@/features/library/record-label';
 import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import { Button } from '@/components/ui/button';
@@ -71,25 +72,17 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useShellServices } from '@/features/shell/shell-actions';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
 import { useSeenMark } from '@/features/chat/feed/use-seen-mark';
+import { useFeedRuntime } from '@/features/chat/feed/use-feed-runtime';
 import {
   canInterrupt,
-  FEED_PART,
   feedSeqOf,
   newDividerSeq,
   stripAgents,
   trayEntries,
+  waitingDecisions,
   windowStartOf,
   type UnreadRange,
-  type DecisionPartData,
-  type EventPartData,
   type OptimisticEntry,
-  type AnswerRefusedPartData,
-  type OfferPartData,
-  type PlanPartData,
-  type ReportPartData,
-  type RunCardPartData,
-  type ScheduleCardPartData,
-  type TestRunCardPartData,
 } from '@/features/chat/feed/to-feed';
 import { useTranslations } from 'next-intl';
 import { replyFailureText } from '@/features/admin/access-texts';
@@ -106,21 +99,18 @@ import {
 import type { SendFailure } from '@/features/shell/shell-status-store';
 import { cn } from '@/lib/utils';
 import {
-  AGENTS_QUESTION_CONFIRMATION,
   ChipRecordSchema,
-  IDENTITY_INSTRUCTIONS_CONFIRMATION,
   ScheduleMarkSchema,
   type ChipRecord,
-  type DecisionRequest,
   type ScheduleMark,
 } from '@overture-os/contracts';
 import { useStore } from 'zustand';
 import {
   ActionBarPrimitive,
+  AssistantRuntimeProvider,
   AuiIf,
   type AssistantState,
   ComposerPrimitive,
-  type DataMessagePartComponent,
   groupPartByType,
   MessagePrimitive,
   SuggestionPrimitive,
@@ -357,14 +347,16 @@ export const Thread: FC<ThreadProps> = ({
 
   return (
     <ThreadComponentsContext.Provider value={components}>
-      <ThreadRoot
-        isEmpty={isNewChat && !historyPending}
-        historyPending={historyPending}
-        placeholder={composerPlaceholder ?? t('placeholder')}
-        seedTarget={seedTarget}
-        textTarget={textTarget}
-        focusTarget={focusTarget}
-      />
+      <NestedFeedContext.Provider value={renderNestedFeed}>
+        <ThreadRoot
+          isEmpty={isNewChat && !historyPending}
+          historyPending={historyPending}
+          placeholder={composerPlaceholder ?? t('placeholder')}
+          seedTarget={seedTarget}
+          textTarget={textTarget}
+          focusTarget={focusTarget}
+        />
+      </NestedFeedContext.Provider>
     </ThreadComponentsContext.Provider>
   );
 };
@@ -470,9 +462,7 @@ const ThreadRoot: FC<{
                     data-slot="aui_message-group"
                     className="mb-4 flex flex-col gap-y-2 empty:hidden"
                   >
-                    <ThreadPrimitive.Messages>
-                      {() => <ThreadMessage />}
-                    </ThreadPrimitive.Messages>
+                    <FeedMessages />
                   </div>
                 </>
               )}
@@ -552,8 +542,53 @@ const ThreadRoot: FC<{
   );
 };
 
+/** The task message is left out of the feed (a deep agent's nested feed). */
+const TaskHiddenContext = createContext(false);
+
 /** The `seq` of the message the "New messages" divider stands before; null — no divider. */
 const NewDividerContext = createContext<number | null>(null);
+
+/** The feed's message list (feed-widgets KD-6): the conversation's feed, the agent page and a run's nested feed draw it. */
+const FeedMessages: FC = () => (
+  <ThreadPrimitive.Messages>{() => <ThreadMessage />}</ThreadPrimitive.Messages>
+);
+
+/**
+ * A run's nested feed (feed-widgets KD-6, Flow 3): the message list on a second runtime over the feed store
+ * around it — the agent's, from `AgentFeedProvider`. The conversation's own components, search mark and
+ * "New messages" divider stop here: they belong to the feed of the screen. `withoutTask` drops the task message: a deep
+ * agent's run shows its task line above the feed instead (agent-run-card.md, part 4).
+ */
+const NestedFeed: FC<{ withoutTask: boolean }> = ({ withoutTask }) => {
+  const feed = useFeed();
+  if (feed === null)
+    throw new Error('NestedFeed must be used inside a FeedProvider');
+  const runtime = useFeedRuntime(feed);
+  return (
+    <AssistantRuntimeProvider runtime={runtime}>
+      <ThreadComponentsContext.Provider value={EMPTY_COMPONENTS}>
+        <SearchMarkProvider value={null}>
+          <NewDividerContext.Provider value={null}>
+            <TaskHiddenContext.Provider value={withoutTask}>
+              <div
+                data-slot="nested-feed"
+                className="flex min-w-0 flex-col gap-y-2"
+              >
+                <ThreadLoadEarlier />
+                <FeedMessages />
+              </div>
+            </TaskHiddenContext.Provider>
+          </NewDividerContext.Provider>
+        </SearchMarkProvider>
+      </ThreadComponentsContext.Provider>
+    </AssistantRuntimeProvider>
+  );
+};
+
+/** What `RunCard` draws under an open row: the thread hands it down (run-card.tsx, `NestedFeedContext`). */
+const renderNestedFeed = (withoutTask: boolean): ReactNode => (
+  <NestedFeed withoutTask={withoutTask} />
+);
 
 const NEW_DIVIDER_SELECTOR = '[data-slot="feed-divider"][data-variant="new"]';
 
@@ -720,96 +755,17 @@ const ScheduleCaption: FC<{ mark: ScheduleMark; className?: string }> = ({
   );
 };
 
-const RunCardPart: DataMessagePartComponent<RunCardPartData> = ({ data }) => (
-  <RunCard data={data} />
-);
-
-const DecisionPart: DataMessagePartComponent<DecisionPartData> = ({ data }) => {
-  const feed = useFeed();
-  // Decision parts come only from a feed; a screen without its store has nothing to decide with.
-  if (feed === null) return null;
-  const onDecide = (decision: DecisionRequest): Promise<void> =>
-    feed.decide(data.confirmation.decisionId, decision);
-  // Each kind mounts its own card (agent-guidance KD-1); the others are the decision card's variants.
-  if (data.confirmation.kind === AGENTS_QUESTION_CONFIRMATION)
-    return (
-      <QuestionCard
-        confirmation={data.confirmation}
-        byChat={data.byChat}
-        onDecide={onDecide}
-      />
-    );
-  if (data.confirmation.kind === IDENTITY_INSTRUCTIONS_CONFIRMATION)
-    return (
-      <InstructionsCard
-        confirmation={data.confirmation}
-        saved={data.saved}
-        onDecide={onDecide}
-      />
-    );
-  return (
-    <DecisionCard
-      confirmation={data.confirmation}
-      byChat={data.byChat}
-      saved={data.saved}
-      onDecide={onDecide}
-    />
-  );
-};
-
-const OfferPart: DataMessagePartComponent<OfferPartData> = ({ data }) => (
-  <OfferCard data={data} />
-);
-
-const PlanPart: DataMessagePartComponent<PlanPartData> = ({ data }) => (
-  <PlanCard data={data} />
-);
-
-const TestRunCardPart: DataMessagePartComponent<TestRunCardPartData> = ({
-  data,
-}) => <TestRunCard data={data} />;
-
-const ScheduleCardPart: DataMessagePartComponent<ScheduleCardPartData> = ({
-  data,
-}) => <ScheduleCard {...data} />;
-
-const ReportPart: DataMessagePartComponent<ReportPartData> = ({ data }) => (
-  <AgentReport data={data} />
-);
-
-const EventPart: DataMessagePartComponent<EventPartData> = ({ data }) => (
-  <EventLine data={data} />
-);
-
-const AnswerRefusedPart: DataMessagePartComponent<AnswerRefusedPartData> = ({
-  data,
-}) => <AnswerRefusedLine data={data} />;
-
-/** The feed's `data-*` parts by name (spike S-1, e): each renders its own component. */
-const FEED_PART_COMPONENTS = {
-  data: {
-    by_name: {
-      [FEED_PART.runCard]: RunCardPart,
-      [FEED_PART.decision]: DecisionPart,
-      [FEED_PART.report]: ReportPart,
-      [FEED_PART.event]: EventPart,
-      [FEED_PART.answerRefused]: AnswerRefusedPart,
-      [FEED_PART.offer]: OfferPart,
-      [FEED_PART.plan]: PlanPart,
-      [FEED_PART.testRunCard]: TestRunCardPart,
-      [FEED_PART.scheduleCard]: ScheduleCardPart,
-    },
-  },
-};
-
-/** A card, a report or an event line of the feed: across the column, 8 px from its neighbours like any feed row (TH-01). */
+/**
+ * A card, a report or an event line of the feed: across the column, 8 px from its neighbours like any feed row (TH-01);
+ * a report and the document it names stand as two cards in a row.
+ */
 const FeedPartMessage: FC = () => {
   const markProps = useMessageMarkProps();
   return (
     <MessagePrimitive.Root
       data-slot="aui_feed-part"
       {...markProps}
-      className={cn('relative', SEARCH_MARK_CLASS)}
+      className={cn('relative flex flex-col gap-2', SEARCH_MARK_CLASS)}
     >
       <MessagePrimitive.Parts components={FEED_PART_COMPONENTS} />
     </MessagePrimitive.Root>
@@ -1232,22 +1188,43 @@ function useSeedText(target: SeedTarget | undefined): void {
 }
 
 /**
- * CV-04: the queue tray of the screen's feed above the composer, and above it a conversation's strip "Conversation agents"
- * (improvements IM-11), 8 px apart; nothing without a feed.
+ * The area above the composer (message-queue.md, «Область над композером»; feed-widgets FW-07): a conversation's strip
+ * "Conversation agents" (improvements IM-11), the queue tray (CV-04) and the waiting stack, 8 px apart and together
+ * within the height rule — half of the main area from 768 px, 40 % of the visible height below; nothing without a feed.
  */
-const FeedTray: FC = () =>
-  useFeed() === null ? null : (
-    <div className="flex flex-col gap-2 empty:hidden">
-      <FeedAgentsStrip />
-      <FeedQueueTray />
+const FeedTray: FC = () => (useFeed() === null ? null : <FeedTrayArea />);
+
+const NO_OPTIMISTIC: readonly OptimisticEntry[] = [];
+
+const FeedTrayArea: FC = () => {
+  const area = useRef<HTMLDivElement>(null);
+  const view = useFeedSelector((state) => state.view, null);
+  const optimistic = useFeedSelector(
+    (state) => state.optimistic,
+    NO_OPTIMISTIC,
+  );
+  const agents = useMemo(() => stripAgents(view), [view]);
+  const tray = useMemo(() => trayEntries(view, optimistic), [view, optimistic]);
+  const decisions = useMemo(() => waitingDecisions(view), [view]);
+  const stack = useWaitingStack(decisions, area);
+  const mobile = useIsMobile();
+  const earliest = decisions[0]?.decisionId;
+  return (
+    <div
+      ref={area}
+      className="flex max-h-[40dvh] min-h-0 flex-col gap-2 empty:hidden md:max-h-[50dvh]"
+    >
+      <AgentsStrip agents={agents} onOpenDecision={stack.reveal} />
+      <QueueTray
+        tray={tray}
+        folded={mobile && decisions.length > 0}
+        onToRequest={
+          earliest === undefined ? null : () => stack.reveal(earliest)
+        }
+      />
+      <WaitingStack view={view} stack={stack} />
     </div>
   );
-
-/** An agent page's view gives no agents: the strip is the conversation's only. */
-const FeedAgentsStrip: FC = () => {
-  const view = useFeedSelector((state) => state.view, null);
-  const agents = useMemo(() => stripAgents(view), [view]);
-  return <AgentsStrip agents={agents} />;
 };
 
 /**
@@ -1290,18 +1267,6 @@ const TrainingLine: FC<{ root: boolean; testRun: boolean }> = ({
       )}
     </div>
   );
-};
-
-const NO_OPTIMISTIC: readonly OptimisticEntry[] = [];
-
-const FeedQueueTray: FC = () => {
-  const view = useFeedSelector((state) => state.view, null);
-  const optimistic = useFeedSelector(
-    (state) => state.optimistic,
-    NO_OPTIMISTIC,
-  );
-  const tray = useMemo(() => trayEntries(view, optimistic), [view, optimistic]);
-  return <QueueTray tray={tray} />;
 };
 
 const Composer: FC<{
@@ -1586,6 +1551,39 @@ const ReplyErrorBlock: FC = () => {
   );
 };
 
+/**
+ * An answer's text: its visualization blocks offer "Open in panel" (feed-widgets FW-08) where the feed can open a tab,
+ * by the same rule as a card's «Открыть» (KD-6).
+ */
+const AnswerText: FC = () => {
+  const openTab = useOpenTab();
+  const seq = useAuiState((s) => feedSeqOf(s.message.id));
+  const sourceKey = useFeedSelector(
+    (state) => viewSourceKeyOf(state.view),
+    null,
+  );
+  const open: OpenVisualization | null =
+    seq === null || sourceKey === null || openTab === null
+      ? null
+      : ({ start, end, name }, button) =>
+          openTab(
+            {
+              kind: 'visualization',
+              source: sourceOfKey(sourceKey),
+              seq,
+              start,
+              end,
+              name,
+            },
+            button,
+          );
+  return (
+    <VisualizationPlaceContext value={{ kind: 'answer', open }}>
+      <MarkdownText componentsByLanguage={visualizationLanguages} />
+    </VisualizationPlaceContext>
+  );
+};
+
 const AssistantMessage: FC = () => {
   const {
     ToolFallback: ToolFallbackComponent = ToolFallback,
@@ -1662,11 +1660,7 @@ const AssistantMessage: FC = () => {
                     );
                   }
                   case 'text':
-                    return (
-                      <MarkdownText
-                        componentsByLanguage={visualizationLanguages}
-                      />
-                    );
+                    return <AnswerText />;
                   case 'reasoning':
                     return <Reasoning {...part} />;
                   case 'tool-call':
@@ -1877,6 +1871,8 @@ const UserMessage: FC = () => {
   const sourceCaptionText = useSourceCaption();
   const caption = Brief ? t('caption.brief') : sourceCaptionText;
   const markProps = useMessageMarkProps();
+  const taskHidden = useContext(TaskHiddenContext);
+  if (isTask && taskHidden) return null;
   return (
     <MessagePrimitive.Root
       data-slot="aui_user-message-root"

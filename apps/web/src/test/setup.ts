@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
 import { toast } from 'sonner';
-import { afterAll, afterEach, beforeAll, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 import { server } from './msw-server';
 
 /** Media features the matchMedia polyfill answers from; tests change them with `setTestMedia`. */
@@ -172,6 +172,11 @@ configure({ asyncUtilTimeout: 3000 });
 
 beforeAll(() => {
   server.listen({ onUnhandledRequest: 'error' });
+});
+
+// Every test starts with empty storage: the panel's saved tabs of one test must not reach the next.
+beforeEach(() => {
+  window.localStorage.clear();
 });
 
 afterEach(() => {

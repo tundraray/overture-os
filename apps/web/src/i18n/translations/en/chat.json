@@ -236,6 +236,21 @@
     "failedAfter": "The visualization hit an error: {text}",
     "confirmTitle": "Open an address from the visualization?",
     "confirmText": "Check the whole address: the page may have added conversation data to it.",
-    "open": "Open"
+    "open": "Open",
+    "openInPanel": "Open in panel",
+    "openNamedInPanel": "Open “{title}” in panel",
+    "openUntitledInPanel": "Open visualization in panel"
+  },
+  "waitingStack": {
+    "region": "Waiting for your answer"
+  },
+  "compactCard": {
+    "open": "Open",
+    "openLabel": "Open “{name}” in panel",
+    "writing": "Writing",
+    "trainerPlan": "Trainer's plan",
+    "similarAgent": "Similar agent · {author}",
+    "similarAgentNoAuthor": "Similar agent",
+    "documentDeleted": "Document deleted"
   }
 }

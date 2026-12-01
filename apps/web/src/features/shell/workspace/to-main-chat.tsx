@@ -34,8 +34,9 @@ function useSendToMain(): {
   transfer: Transfer;
   send: (text: string) => Promise<boolean>;
 } {
-  const { workspace, feeds, announcer } = useShellServices();
-  const threadId = useStore(workspace, (state) => state.aside?.threadId);
+  const { panel, feeds, announcer } = useShellServices();
+  // The side chat stands in the panel of the conversation it was asked from.
+  const threadId = useStore(panel, (state) => state.threadId);
   const [transfer, setTransfer] = useState<Transfer>('idle');
 
   useEffect(() => {
@@ -45,7 +46,7 @@ function useSendToMain(): {
   }, [transfer]);
 
   const send = async (text: string): Promise<boolean> => {
-    if (threadId === undefined) return false;
+    if (threadId === null) return false;
     setTransfer('pending');
     try {
       await feeds.forThread(threadId).send(text, undefined, { quiet: true });

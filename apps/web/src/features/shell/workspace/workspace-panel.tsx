@@ -46,16 +46,12 @@ type WorkspacePanelProps = {
   onClose: () => void;
   /** The panel's width with its handle line while it is open, null once it closes: the sidebar yields to it (D-18). */
   onWidthChange: (width: number | null) => void;
-  /** The panel's content: its chrome row with the view pills and «×», and its body. */
+  /** The panel's content: its tab row with «+» and «×», and the selected tab's body. */
   children: ReactNode;
-  /** A test run's or a training's conversation: the panel is "Progress and outcome" (self-learning UXRD TR-01, MC-10). */
-  run: boolean;
-  /** The panel is on "Aside" (improvements UXRD IM-06). */
-  aside: boolean;
 };
 
 /**
- * WS-01…WS-03, named "Diagram" (deep-agents UXRD DA-12, KD-7): the resize handle and the collapsible panel;
+ * WS-01…WS-03, the panel of tabs (feed-widgets UXRD FW-01): the resize handle and the collapsible panel;
  * rendered as direct children of the shell's `ResizablePanelGroup`, and only while the panel is open from 1024 px.
  * Inside the content card it is in the sidebar's tone with its own border on the left and the card's top right
  * corner; its chrome row above the card holds the content's pills (chat-shell UXRD WS-01).
@@ -65,10 +61,8 @@ export function WorkspacePanel({
   onClose,
   onWidthChange,
   children,
-  run,
-  aside,
 }: WorkspacePanelProps) {
-  const t = useTranslations('shell.schema');
+  const t = useTranslations('shell.panel');
   const panelRef = usePanelRef();
   const asideRef = useRef<HTMLElement>(null);
 
@@ -115,7 +109,7 @@ export function WorkspacePanel({
     <>
       {/* The line is the panel's left border: it starts where the card does, below the chrome row. */}
       <ResizableHandle
-        aria-label={t(aside ? 'asideResize' : 'resize')}
+        aria-label={t('resize')}
         className="mt-(--chrome-height)"
         onKeyDownCapture={resizeByKeyboard}
       />
@@ -131,7 +125,7 @@ export function WorkspacePanel({
         <aside
           ref={asideRef}
           id={WORKSPACE_ID}
-          aria-label={t(workspaceNameKey(run, aside))}
+          aria-label={t('name')}
           className="relative isolate flex h-full min-w-0 flex-col before:pointer-events-none before:absolute before:inset-x-0 before:top-(--chrome-height) before:bottom-0 before:-z-10 before:rounded-tr-lg before:bg-sidebar"
         >
           {children}
@@ -147,25 +141,21 @@ type WorkspaceDrawerProps = {
   /** Where focus returns once the drawer closes. */
   returnFocus: () => HTMLElement | null;
   children: ReactNode;
-  run: boolean;
-  aside: boolean;
 };
 
 /**
  * The same panel below 1024 px: the shelf on the right (chat-shell UXRD WS-01, KD-8), under the page, which moves
- * left by the shelf's width; with the same pill row on top. "Ask aside" opens it on the side chat's field
- * (improvements UXRD Accessibility), otherwise focus goes to its first stop; Esc, «×» and a tap on the page close it
- * and focus returns to `returnFocus`.
+ * left by the shelf's width — below 768 px the whole screen (feed-widgets UXRD KD-5); with the same tab row on top.
+ * "Ask aside" opens it on the side chat's field (improvements UXRD Accessibility), otherwise focus goes to the
+ * selected pill; Esc, «×» and a tap on the page close it and focus returns to `returnFocus`.
  */
 export function WorkspaceDrawer({
   open,
   onClose,
   returnFocus,
   children,
-  run,
-  aside,
 }: WorkspaceDrawerProps) {
-  const t = useTranslations('shell.schema');
+  const t = useTranslations('shell.panel');
   return (
     <Drawer.Root
       open={open}
@@ -180,8 +170,12 @@ export function WorkspaceDrawer({
         <Drawer.Viewport className={cn(SHELF_VIEWPORT, 'justify-end')}>
           <Drawer.Popup
             id={WORKSPACE_ID}
-            aria-label={t(workspaceNameKey(run, aside))}
-            initialFocus={() => shellTargetElement('aside-composer') ?? true}
+            aria-label={t('name')}
+            initialFocus={() =>
+              shellTargetElement('aside-composer') ??
+              selectedPillElement() ??
+              true
+            }
             finalFocus={returnFocus}
             className={cn(
               SHELF_POPUP,
@@ -196,11 +190,14 @@ export function WorkspaceDrawer({
   );
 }
 
-/** The panel's name: "Progress and outcome" of a run, "Aside" while that tab is open, otherwise "Diagram". */
-export const workspaceNameKey = (run: boolean, aside: boolean) =>
-  aside ? 'asideTab' : run ? 'runTitle' : 'title';
+/** The selected pill of the tab row, where focus goes when a tab opens from the feed (feed-widgets UXRD KD-7). */
+export function selectedPillElement(): HTMLElement | null {
+  return document.querySelector<HTMLElement>(
+    '[data-panel-pill][aria-selected="true"]',
+  );
+}
 
-/** The header button "Diagram" (HD-04) or "Progress and outcome": where focus returns when the panel or the drawer closes. */
+/** The header's panel button (HD-04) or "Progress and outcome": where focus returns when the panel or the drawer closes. */
 export function toggleElement(): HTMLElement | null {
   return document.querySelector<HTMLElement>(
     '[data-shell-focus="workspace-toggle"]',
@@ -209,7 +206,8 @@ export function toggleElement(): HTMLElement | null {
 
 /**
  * "Progress and outcome" (self-learning UXRD TR-01, create-and-test UXRD CT-06) of the header and of every test run card:
- * opens the panel on the run's tab and leaves focus on the button (KD-6); a press on an open panel closes it, as "Diagram".
+ * opens the conversation's tab «Test» or «Training» and leaves focus on the button (KD-6); a press on an open panel
+ * hides it, as the panel button does.
  */
 export function RunButton({
   className,
@@ -217,8 +215,8 @@ export function RunButton({
   ...props
 }: ComponentProps<'button'> & { className: string }) {
   const t = useTranslations('shell.schema');
-  const { workspace } = useShellServices();
-  const open = useStore(workspace, (state) => state.open);
+  const { panel } = useShellServices();
+  const open = useStore(panel, (state) => state.open);
   return (
     <button
       {...props}
@@ -227,9 +225,11 @@ export function RunButton({
       aria-expanded={open}
       aria-controls={open ? WORKSPACE_ID : undefined}
       data-shell-focus="workspace-toggle"
-      onClick={() =>
-        open ? workspace.close() : workspace.show({ tab: 'run' })
-      }
+      onClick={(event) => {
+        const state = panel.getState();
+        if (state.open) panel.toggle();
+        else panel.open(state.threadId, { kind: 'run' }, event.currentTarget);
+      }}
     >
       {children ?? t('runTitle')}
     </button>

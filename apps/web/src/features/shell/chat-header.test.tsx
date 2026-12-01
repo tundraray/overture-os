@@ -75,14 +75,14 @@ describe('ChatHeaderView — HD-03 title by HeaderTitle (AC-07.2, AC-07.3, AC-12
   });
 
   it.each([
-    { workspaceOpen: false, expanded: 'false' },
-    { workspaceOpen: true, expanded: 'true' },
+    { workspaceOpen: false, name: 'Open panel', expanded: 'false' },
+    { workspaceOpen: true, name: 'Hide panel', expanded: 'true' },
   ])(
-    'HD-04 «Diagram» (deep-agents DA-12): workspaceOpen=$workspaceOpen → aria-expanded="$expanded"',
-    ({ workspaceOpen, expanded }) => {
+    'HD-04 panel button (feed-widgets MC-1): workspaceOpen=$workspaceOpen → «$name», aria-expanded="$expanded"',
+    ({ workspaceOpen, name, expanded }) => {
       renderHeaderView({ title: { kind: 'hidden' }, workspaceOpen });
 
-      expect(screen.getByRole('button', { name: 'Diagram' })).toHaveAttribute(
+      expect(screen.getByRole('button', { name })).toHaveAttribute(
         'aria-expanded',
         expanded,
       );

@@ -1,27 +1,31 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
+import { useEffect } from 'react';
 import { TextMessagePartProvider } from '@assistant-ui/react';
-import { ArrowLeft, CopyIcon, LoaderCircle } from 'lucide-react';
+import { CopyIcon, FileText, LoaderCircle } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useStore } from 'zustand';
 import type { Document, ThreadDocumentsView } from '@overture-os/contracts';
+import {
+  CompactCard,
+  type CompactCardState,
+  type OpenCard,
+} from '@/features/chat/cards/compact-card';
 import { useReloadOnChange } from '@/features/chat/cards/session-task-list';
+import { useFeedSelector } from '@/features/chat/feed/feed-context';
+import {
+  feedThreadIdOf,
+  type DocumentPartData,
+} from '@/features/chat/feed/to-feed';
+import { isNotFound } from '@/lib/admin-errors';
 import { visualizationLanguages } from '@/features/chat/inline-vis/inline-visualization';
 import { MarkdownText } from '@/features/chat/content/markdown-text';
 import { useShellServices } from '@/features/shell/shell-actions';
-import { TooltipIconButton } from '@/components/tooltip-icon-button';
+import { TabState } from '@/features/shell/workspace/tab-state';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
 import { useResource, type Resource } from '@/hooks/use-resource';
 import { formatListTime } from '@/i18n/formats';
-
-/** The lines of a collapsed document in the feed (agent-report.md, part 7). */
-const COLLAPSED_LINES = 24;
-
-/** The characters of a collapsed document in the feed: one Markdown line may be a whole paragraph. */
-const COLLAPSED_CHARS = 3_000;
 
 const NO_DOCUMENTS: ThreadDocumentsView = { documents: [] };
 
@@ -46,7 +50,7 @@ export function useThreadDocuments(
  * One document of the conversation; null when there is no conversation or no document to read, without a request.
  * Read again on live changes only while it can change: until it is read, and while its run is writing it.
  */
-export function useThreadDocument(
+function useThreadDocument(
   threadId: string | null,
   documentId: number | null,
 ): Resource<Document | null> {
@@ -59,7 +63,11 @@ export function useThreadDocument(
     `${threadId ?? ''}|${documentId ?? ''}`,
     'agents',
   );
-  const changing = documentId !== null && document.data?.writing !== false;
+  // A document that failed to read — deleted included — is read again only by "Try again".
+  const changing =
+    documentId !== null &&
+    document.status !== 'error' &&
+    document.data?.writing !== false;
   useReloadOnChange(changing ? threadId : null, document.reload);
   return document;
 }
@@ -98,15 +106,6 @@ function Markdown({ text }: { text: string }) {
   );
 }
 
-/** The first 24 lines and at most 3 000 characters, whichever is shorter, cut at a line break where there is one. */
-function collapsedText(text: string): string {
-  const lines = text.split('\n').slice(0, COLLAPSED_LINES).join('\n');
-  if (lines.length <= COLLAPSED_CHARS) return lines;
-  const cut = lines.slice(0, COLLAPSED_CHARS);
-  const lastBreak = cut.lastIndexOf('\n');
-  return lastBreak > 0 ? cut.slice(0, lastBreak) : cut;
-}
-
 /** "Writing" beside a document the run is still writing; not announced (agent-report.md, Accessibility). */
 function Writing() {
   const t = useTranslations('agents.documents');
@@ -119,75 +118,55 @@ function Writing() {
 }
 
 /**
- * Part 7 "Document" of a deep agent's report (agent-report.md; UXRD DC-01): title, description and the text cut to
- * 24 lines with "Show in full" / "Collapse"; "Open in panel" where the conversation has the panel.
+ * The document a report names, in the feed (compact-card.md, «Документ блокнота»): its title and description,
+ * "Writing" while the run writes it, "Document deleted" once it is gone; an inherited one stays in the source
+ * conversation — "In a branch", without «Открыть», and not read (feed-widgets KD-1).
  */
-export function ReportDocument({
-  title,
-  document,
-  onOpenInPanel,
+export function DocumentCompact({
+  data,
+  onOpen,
 }: {
-  /** The title the report names, shown before the document is read. */
-  title: string;
-  document: Resource<Document | null>;
-  onOpenInPanel: (() => void) | null;
+  data: DocumentPartData;
+  onOpen: OpenCard;
 }) {
-  const t = useTranslations('agents.documents');
-  const [expanded, setExpanded] = useState(false);
-  const textId = useId();
-  const data = document.data ?? null;
-  const text = data?.text ?? '';
-  const collapsed = collapsedText(text);
-  const collapsible = collapsed.length < text.length;
-  const shown = collapsible && !expanded ? collapsed : text;
-
+  const t = useTranslations('chat.compactCard');
+  const tAgents = useTranslations('agents');
+  const threadId = useFeedSelector((state) => feedThreadIdOf(state.view), null);
+  const document = useThreadDocument(
+    threadId,
+    data.inherited ? null : data.documentId,
+  );
+  const read = document.data ?? null;
+  const gone = document.status === 'error' && isNotFound(document.error);
+  const state: CompactCardState = data.inherited
+    ? 'inBranch'
+    : gone
+      ? 'gone'
+      : read?.writing === true
+        ? 'working'
+        : 'default';
+  const line =
+    state === 'inBranch'
+      ? tAgents('report.inBranch')
+      : state === 'gone'
+        ? t('documentDeleted')
+        : state === 'working'
+          ? t('writing')
+          : (read?.description ?? null);
   return (
-    <section
-      aria-label={title}
-      className="mt-3 flex flex-col gap-1 rounded-md border p-3"
-    >
-      <h3 className="text-base leading-6 font-semibold">{title}</h3>
-      {data !== null && (
-        <p className="text-muted-foreground text-xs leading-4 font-medium">
-          {data.description}
-        </p>
-      )}
-      <div id={textId} className="mt-2">
-        {document.status === 'loading' ? (
-          <TextSkeleton />
-        ) : data === null ? (
-          <DocumentError onRetry={document.reload} />
-        ) : (
-          <Markdown text={shown} />
-        )}
-      </div>
-      {data !== null && (collapsible || onOpenInPanel !== null) && (
-        <div className="mt-1 flex flex-wrap gap-1">
-          {collapsible && (
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-expanded={expanded}
-              aria-controls={textId}
-              onClick={() => setExpanded((current) => !current)}
-            >
-              {t(expanded ? 'collapse' : 'showAll')}
-            </Button>
-          )}
-          {onOpenInPanel !== null && (
-            <Button variant="ghost" size="sm" onClick={onOpenInPanel}>
-              {t('openInPanel')}
-            </Button>
-          )}
-        </div>
-      )}
-    </section>
+    <CompactCard
+      Icon={FileText}
+      name={read?.title ?? data.title}
+      line={line}
+      state={state}
+      onOpen={onOpen}
+    />
   );
 }
 
 /**
- * The tab "Documents" (UXRD DC-02): the conversation's documents, newest first, or the one the employee opened. A
- * document the list does not hold — one of another conversation — reads as the list.
+ * The tab "Documents" (UXRD DC-02, feed-widgets FW-01): the conversation's documents, newest first; a document opens as
+ * its own tab (feed-widgets KD-1).
  */
 export function DocumentsTab({
   threadId,
@@ -196,28 +175,22 @@ export function DocumentsTab({
   threadId: string | null;
   documents: Resource<ThreadDocumentsView>;
 }) {
-  const { workspace } = useShellServices();
-  const openId = useStore(workspace, (state) => state.document);
-  const listed =
-    documents.data?.documents.some((document) => document.id === openId) ??
-    false;
-  const open = useThreadDocument(threadId, listed ? openId : null);
-
-  if (documents.status === 'loading') return <TextSkeleton />;
+  const { panel } = useShellServices();
+  if (documents.status === 'loading' && documents.data === undefined)
+    return <TextSkeleton />;
   if (documents.data === undefined)
     return <DocumentError onRetry={documents.reload} />;
-  if (!listed) {
-    return (
-      <DocumentList
-        documents={documents.data}
-        onOpen={(id) => workspace.show({ document: id })}
-      />
-    );
-  }
   return (
-    <PanelDocument
-      document={open}
-      onBack={() => workspace.setTab('documents')}
+    <DocumentList
+      documents={documents.data}
+      onOpen={({ id, title }, button) => {
+        if (threadId !== null)
+          panel.open(
+            threadId,
+            { kind: 'document', threadId, documentId: id, name: title },
+            button,
+          );
+      }}
     />
   );
 }
@@ -227,7 +200,10 @@ function DocumentList({
   onOpen,
 }: {
   documents: ThreadDocumentsView;
-  onOpen: (id: number) => void;
+  onOpen: (
+    document: ThreadDocumentsView['documents'][number],
+    button: HTMLElement,
+  ) => void;
 }) {
   const t = useTranslations('agents.documents');
   const format = useFormatter();
@@ -240,7 +216,7 @@ function DocumentList({
         <li key={document.id}>
           <button
             type="button"
-            onClick={() => onOpen(document.id)}
+            onClick={(event) => onOpen(document, event.currentTarget)}
             className="hover:bg-state-hover flex w-full flex-col gap-0.5 px-1 py-1.5 text-left touch:min-h-10 focus-inset"
           >
             <span className="flex w-full min-w-0 items-center justify-between gap-2">
@@ -262,45 +238,40 @@ function DocumentList({
   );
 }
 
-/** The document-in-panel variant (agent-report.md): back arrow, title, description, the whole text and "Copy". */
-function PanelDocument({
-  document,
-  onBack,
+/**
+ * The document tab (agent-report.md, «Вкладка документа»; feed-widgets FW-05): title, "Writing", description, the
+ * whole text growing in place while the agent writes it, and "Copy"; FW-03 states around it.
+ */
+export function DocumentTab({
+  threadId,
+  documentId,
+  onClose,
 }: {
-  document: Resource<Document | null>;
-  onBack: () => void;
+  threadId: string;
+  documentId: number;
+  onClose: () => void;
 }) {
-  const t = useTranslations('agents.documents');
-  const data = document.data ?? null;
+  const document = useThreadDocument(threadId, documentId);
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex min-w-0 items-center gap-2">
-        <TooltipIconButton tooltip={t('back')} onClick={onBack}>
-          <ArrowLeft />
-        </TooltipIconButton>
-        {data !== null && (
-          <>
-            <h3 className="min-w-0 flex-1 truncate text-base leading-6 font-semibold">
+    <TabState resource={document} gone="document" onClose={onClose}>
+      {(data) => (
+        <article aria-label={data.title} className="flex flex-col gap-1">
+          <div className="flex min-w-0 items-center gap-2">
+            <h2 className="min-w-0 flex-1 text-base leading-6 font-semibold">
               {data.title}
-            </h3>
+            </h2>
             {data.writing && <Writing />}
-          </>
-        )}
-      </div>
-      {document.status === 'loading' ? (
-        <TextSkeleton />
-      ) : data === null ? (
-        <DocumentError onRetry={document.reload} />
-      ) : (
-        <>
+          </div>
           <p className="text-muted-foreground text-xs leading-4 font-medium">
             {data.description}
           </p>
-          <Markdown text={data.text} />
+          <div className="mt-2">
+            <Markdown text={data.text} />
+          </div>
           <PanelCopy text={data.text} />
-        </>
+        </article>
       )}
-    </div>
+    </TabState>
   );
 }
 

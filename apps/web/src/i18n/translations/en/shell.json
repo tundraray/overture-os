@@ -3,6 +3,7 @@
     "newChat": "New chat",
     "newChatTooltip": "New chat · {shortcut}",
     "panel": "Admin panel",
+    "chats": "Chats",
     "tasks": "Tasks",
     "agents": "Agents",
     "library": "Library",
@@ -140,20 +141,13 @@
     "hint": "Ask a question, request a text or a breakdown of a task."
   },
   "schema": {
-    "title": "Diagram",
-    "close": "Close diagram",
-    "resize": "Resize diagram",
     "openInLibrary": "Open in library",
     "emptyTitle": "The diagram appears here",
     "emptyHint": "Ask the chat to create or show an agent — its diagram appears here.",
     "gone": "{kind, select, agent {Agent} skill {Skill} other {Deep agent}} “{name}” was deleted or closed to you",
     "loadError": "Couldn't load the diagram",
     "retry": "Try again",
-    "runTitle": "Progress and outcome",
-    "runClose": "Close progress and outcome",
-    "asideTab": "Aside",
-    "asideClose": "Close side chat",
-    "asideResize": "Resize side chat"
+    "runTitle": "Progress and outcome"
   },
   "leaveGuard": {
     "title": "Leave without saving?",
@@ -224,5 +218,31 @@
     "toLibrary": "Go to library",
     "toSchedules": "Back to schedules",
     "toTasks": "Back to tasks"
+  },
+  "panel": {
+    "name": "Panel",
+    "open": "Open panel",
+    "hide": "Hide panel",
+    "resize": "Resize panel",
+    "tabList": "Panel tabs",
+    "tabHint": "Delete — close tab",
+    "addView": "Open conversation view",
+    "empty": "Cards from the conversation and views from “+” open here as tabs.",
+    "loading": "Loading…",
+    "gone": "{item, select, schedule {This schedule no longer exists} document {This document no longer exists} other {This no longer exists}}",
+    "closeTab": "Close tab",
+    "loadError": "Couldn't load.",
+    "retry": "Try again",
+    "views": {
+      "schema": "Diagram",
+      "tasks": "Plan",
+      "documents": "Documents",
+      "aside": "Aside",
+      "document": "Document",
+      "report": "Report",
+      "plan": "Plan",
+      "offer": "Similar agent",
+      "schedule": "Schedule"
+    }
   }
 }

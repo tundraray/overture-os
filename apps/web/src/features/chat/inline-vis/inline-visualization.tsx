@@ -6,9 +6,24 @@ import type {
   MarkdownTextPrimitiveProps,
   SyntaxHighlighterProps,
 } from '@assistant-ui/react-markdown';
-import { CircleXIcon, CodeXmlIcon, LoaderCircleIcon } from 'lucide-react';
+import {
+  CircleXIcon,
+  CodeXmlIcon,
+  LoaderCircleIcon,
+  PanelRightOpenIcon,
+} from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useRef, useState, type FC } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FC,
+  type RefObject,
+} from 'react';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { StatusGlyph } from '@/components/agent-status';
@@ -38,6 +53,56 @@ const INLINE_VIS_LANGUAGE = 'inline-vis';
 /** The frame's height limits in px (inline-visualization.md); 70 % of the window is the CSS limit. */
 const MIN_HEIGHT = 80;
 const MAX_HEIGHT = 640;
+
+/**
+ * The frame's height in the visualization tab: the body's inner height, which the tab sets as `--vis-tab-height`,
+ * less the caption row as it is laid out — its buttons are taller under a coarse pointer.
+ */
+const tabFrameHeight = (captionPx: number): string =>
+  `calc(var(--vis-tab-height, 100%) - ${captionPx}px)`;
+
+/** The caption row's height with its top margin, kept in step with its size while `measured` (in the tab, row shown). */
+function useCaptionHeight(
+  measured: boolean,
+): [RefObject<HTMLDivElement | null>, number] {
+  const ref = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(0);
+  useLayoutEffect(() => {
+    const row = ref.current;
+    if (!measured || row === null) return;
+    const measure = (): void =>
+      setHeight(
+        row.offsetHeight + Number.parseFloat(getComputedStyle(row).marginTop),
+      );
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [measured]);
+  return [ref, height];
+}
+
+/**
+ * Opens the block of the answer at these offsets of its text as a panel tab, under the name its caption shows; the
+ * button that pressed it gets focus back.
+ */
+export type OpenVisualization = (
+  block: { start: number; end: number; name: string },
+  button: HTMLElement,
+) => void;
+
+/**
+ * Where the block stands (inline-visualization.md): in an answer of the feed, which may offer "Open in panel" (FW-08),
+ * in the visualization tab, on the whole body, or in other text — a report or a document.
+ */
+export type VisualizationPlace =
+  | { kind: 'answer'; open: OpenVisualization | null }
+  | { kind: 'tab' }
+  | { kind: 'text' };
+
+export const VisualizationPlaceContext = createContext<VisualizationPlace>({
+  kind: 'text',
+});
 
 /**
  * The frame's lifetime for one code: the document failed to build, or it was written and the page reports in.
@@ -84,6 +149,7 @@ function openAddress(address: OfferedAddress): void {
 function applyMessage(
   frame: Frame,
   message: Exclude<FrameMessage, { type: 'link' }>,
+  maxHeight: number,
 ): Frame {
   if (!('srcdoc' in frame)) return frame;
   // An error before the first height replaces the frame; nothing it sends afterwards counts.
@@ -91,7 +157,7 @@ function applyMessage(
   if (message.type === 'height') {
     const height = Math.min(
       Math.max(Math.ceil(message.height), MIN_HEIGHT),
-      MAX_HEIGHT,
+      maxHeight,
     );
     return { ...frame, height, settled: frame.height !== null };
   }
@@ -140,9 +206,18 @@ function PlainCodeBlock({
 function VisualizationBlock({
   title,
   writing,
+  offsets,
   ...codeBlock
-}: CodeBlockProps & { title: string | null; writing: boolean }) {
+}: CodeBlockProps & {
+  title: string | null;
+  writing: boolean;
+  offsets: { start: number; end: number } | null;
+}) {
   const t = useTranslations('chat.inlineVis');
+  const place = useContext(VisualizationPlaceContext);
+  const inTab = place.kind === 'tab';
+  const openInPanel =
+    place.kind === 'answer' && offsets !== null ? place.open : null;
   const { announcer } = useShellServices();
   const { code } = codeBlock;
   const codeId = useId();
@@ -192,13 +267,17 @@ function VisualizationBlock({
       }
       setFrame((previous) =>
         previous !== null && 'srcdoc' in previous && previous.srcdoc === srcdoc
-          ? applyMessage(previous, message)
+          ? applyMessage(
+              previous,
+              message,
+              inTab ? Number.POSITIVE_INFINITY : MAX_HEIGHT,
+            )
           : previous,
       );
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [srcdoc]);
+  }, [srcdoc, inTab]);
 
   // New theme, mode or contrast values go to the page without restarting it (KD-5, Flow 2).
   useEffect(() => {
@@ -252,10 +331,11 @@ function VisualizationBlock({
 
   const height = shown !== null && 'srcdoc' in shown ? shown.height : null;
   const preparing = !failedBefore && height === null;
+  const [captionRef, captionHeight] = useCaptionHeight(inTab && !preparing);
   const name = title === null ? t('untitled') : t('named', { title });
 
   return (
-    <div className="aui-inline-vis my-3">
+    <div className={cn('aui-inline-vis group/vis', !inTab && 'my-3')}>
       {preparing && <StatusLine />}
       {failedBefore && (
         <div className="flex h-20 items-start gap-2 rounded-lg border p-3">
@@ -278,9 +358,19 @@ function VisualizationBlock({
           sandbox={FRAME_SANDBOX}
           srcDoc={srcdoc}
           onLoad={(event) => sendTokens(event.currentTarget)}
-          style={{ height: height ?? 0 }}
+          style={{
+            // In its tab the frame runs to the bottom of the body, less the caption row (FW-05); elsewhere the
+            // page's own height within 70 % of the window.
+            height:
+              height === null
+                ? 0
+                : inTab
+                  ? tabFrameHeight(captionHeight)
+                  : height,
+          }}
           className={cn(
-            'block max-h-[70vh] w-full border-0 bg-transparent',
+            'block w-full border-0 bg-transparent',
+            inTab ? 'min-h-20' : 'max-h-[70vh]',
             height === null && 'invisible',
             shown !== null &&
               'settled' in shown &&
@@ -302,13 +392,38 @@ function VisualizationBlock({
               </span>
             </p>
           )}
-          <div className="mt-1 flex min-w-0 items-center justify-between gap-2">
+          <div
+            ref={captionRef}
+            className="mt-1 flex min-w-0 items-center justify-between gap-2"
+          >
             <span
               title={title ?? undefined}
-              className="text-muted-foreground min-w-0 truncate text-xs leading-4"
+              className="text-muted-foreground min-w-0 flex-1 truncate text-xs leading-4"
             >
               {title ?? t('untitled')}
             </span>
+            {openInPanel !== null && offsets !== null && (
+              // In the Tab order always; shown under hover, focus inside the block and a coarse pointer, its room kept.
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={
+                  title === null
+                    ? t('openUntitledInPanel')
+                    : t('openNamedInPanel', { title })
+                }
+                className="shrink-0 opacity-0 group-focus-within/vis:opacity-100 group-hover/vis:opacity-100 touch:opacity-100"
+                onClick={(event) =>
+                  openInPanel(
+                    { ...offsets, name: title ?? t('untitled') },
+                    event.currentTarget,
+                  )
+                }
+              >
+                <PanelRightOpenIcon aria-hidden />
+                {t('openInPanel')}
+              </Button>
+            )}
             <Button
               variant="ghost"
               size="sm"
@@ -394,6 +509,7 @@ const InlineVisualization: FC<SyntaxHighlighterProps> = ({
       code={code}
       title={fenceTitle(node)}
       writing={writing}
+      offsets={start === undefined || end === undefined ? null : { start, end }}
     />
   );
 };

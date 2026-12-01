@@ -21,6 +21,7 @@ import {
   type ToolCallMessagePartComponent,
 } from '@assistant-ui/react';
 import {
+  ChipRecordSchema,
   IdSchema,
   LIST_RECORDS_TOOL,
   MEMORY_TOOLS,
@@ -34,6 +35,7 @@ import {
   ToolOutcomeSchema,
   ToolRefusalReasonSchema,
   type ChatRecordTool,
+  type ChipRecord,
   type RecordKind,
   type ToolOutcome,
   type ToolRefusalReason,
@@ -44,8 +46,11 @@ import {
   FadeSlot,
   StatusGlyph,
 } from '@/components/agent-status';
-import { useRecordNamed } from '@/features/chat/cards/run-card';
+import { useCardThread, useRecordNamed } from '@/features/chat/cards/run-card';
 import { useLiveRecord } from '@/features/library/record-label';
+import { canUseInChat } from '@/features/library/record-rules';
+import { useInChat } from '@/features/library/use-in-chat';
+import { Button } from '@/components/ui/button';
 import { ValueRows } from '@/features/chat/cards/value-rows';
 import { ShellLink } from '@/components/shell-link';
 import { refusalText } from '@/features/admin/access-texts';
@@ -351,6 +356,37 @@ function useRecordToolTitle(
   return name === null ? null : t(toolName, { name });
 }
 
+/**
+ * tool-call.md, «Запись библиотеки»: a record an approved card created or changed — "Use in chat" puts it as a chip into
+ * this conversation's field when the chat can start it, "Open" goes to its page (feed-widgets KD-5, AC-05.4).
+ */
+function SavedRecordActions({ record }: { record: ChipRecord }) {
+  const tLibrary = useTranslations('library');
+  const inChat = useInChat();
+  const thread = useCardThread();
+  const live = useLiveRecord(record.id);
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      {live != null && canUseInChat(live) && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => inChat({ record }, thread)}
+        >
+          {tLibrary('row.useInChat')}
+        </Button>
+      )}
+      <ShellLink
+        href={recordPath(record.id)}
+        className={cn(LINK_CLASS, 'rounded-sm text-sm leading-5')}
+      >
+        {tLibrary('open')}
+      </ShellLink>
+    </div>
+  );
+}
+
 /** A record tool's block: the library list is read only here, so other blocks never subscribe to it. */
 function RecordToolBlock(props: ToolBlockProps & { toolName: ChatRecordTool }) {
   const title = useRecordToolTitle(props.toolName, props.args, props.artifact);
@@ -425,7 +461,7 @@ function parsedResult(result: unknown): unknown {
  * description, outcome text and time; the refusal reason under it even when collapsed; when expanded, a
  * details block with the arguments as rows with their JSON disclosure
  * and, for a finished call with a result, the result — as rows when it is a flat object. Decisions are
- * not taken here — DecisionCard does that (KD-5).
+ * not taken here — the waiting stack does that (feed-widgets KD-5).
  */
 const ToolFallbackImpl: ToolCallMessagePartComponent = ({
   toolCallId,
@@ -570,6 +606,8 @@ function ToolBlock({
   /** MC-10: the tools a code run in a training tree recorded and did not send; no line when there were none. */
   const recorded =
     RecordedSchema.safeParse(field(artifact, 'recorded')).data ?? null;
+  const savedRecord =
+    ChipRecordSchema.safeParse(field(artifact, 'savedRecord')).data ?? null;
 
   return (
     <Collapsible
@@ -673,6 +711,9 @@ function ToolBlock({
                 <span className="font-mono">{recorded.join(', ')}</span>
               </span>
             </p>
+          ) : null}
+          {savedRecord !== null ? (
+            <SavedRecordActions record={savedRecord} />
           ) : null}
         </div>
       </CollapsibleContent>

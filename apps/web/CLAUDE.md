@@ -15,6 +15,7 @@ The web interface on Next.js: the chat shell with conversations and agents, the 
 - Follow the design system in `docs/design-system/` (foundations and component specs); use its tokens, no ad-hoc colours or sizes.
 - One density: control, row and text sizes come from the design system's foundations, with no local overrides; bounded contrast, no pure white and no pure black, in both themes.
 - Log through `src/lib/logger.ts`, never `console` or Sentry directly.
+- Chat feed widgets: a content card (plan, report, schedule, offer, visualization, document) is compact in the feed and its full view opens as a side-panel tab; a light row (tool call, tool group, reasoning, search, sub-agent run) is a collapsed row that expands inline; anything waiting for the employee's decision sits above the composer with its actions and leaves a compact record in the feed. A new widget kind picks one of these three, ships all its views and gets its entry in the `FEED_WIDGETS` registry ([feed-widget.md](../../docs/code-system/patterns/feed-widget.md)); never a full widget inline in the feed.
 
 ## Check your work
 
@@ -26,5 +27,5 @@ The web interface on Next.js: the chat shell with conversations and agents, the 
 ## More
 
 - [docs/code-system/packages/web.md](../../docs/code-system/packages/web.md)
-- [interface-text.md](../../docs/code-system/patterns/interface-text.md), [web-api-client.md](../../docs/code-system/patterns/web-api-client.md), [shell-route.md](../../docs/code-system/patterns/shell-route.md)
+- [interface-text.md](../../docs/code-system/patterns/interface-text.md), [web-api-client.md](../../docs/code-system/patterns/web-api-client.md), [shell-route.md](../../docs/code-system/patterns/shell-route.md), [feed-widget.md](../../docs/code-system/patterns/feed-widget.md)
 - [docs/design-system/README.md](../../docs/design-system/README.md)
