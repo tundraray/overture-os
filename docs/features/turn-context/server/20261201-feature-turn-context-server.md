@@ -187,10 +187,10 @@ temporary: true
 - DD KD-5, Flow 3, §Contract `POST .../retry`, `chat.retryable`, §Data Model `runtime_inbox.kind`, §Constraints «Только дописывание истории», Invariant 3 — implements; reproduce exactly: коды 202/404/409, исключённые причины сбоя
 
 #### Work Items
-- [ ] 1. Маршрут повтора в транзакции вставки, удерживая строку корня, принимает повтор, только если корень `failed` и причина не `quota_exhausted` и не `owner_disabled`, и ставит корню `retry` с флагом оживления; иначе 409 `RETRY_NOT_AVAILABLE`, чужая беседа — 404 — covers AC-04.3, AC-04.4, AC-04.6, AC-04.7
-- [ ] 2. `retry` будит корень тем же продолжением, что новое сообщение, и не пишет записи; упавший ответ и `failed` на месте, продолжение пишет `continued` и новый ответ после них; повторно упавший ход снова повторяем; неизвестный вид сообщения — по-прежнему сбой — covers AC-04.1, AC-04.2, AC-04.5
-- [ ] 3. Шаг, доставляющий `retry`, начинает ход: переносит выбор на следующий ход по правилу фазы 3 — covers DD §AC FR-02 (повтор на новом выборе), Invariant 2
-- [ ] 4. Вид беседы отдаёт `retryable` по тому же правилу, что маршрут — covers DD §Contract «Вид беседы `chat`»
+- [x] 1. Маршрут повтора в транзакции вставки, удерживая строку корня, принимает повтор, только если корень `failed` и причина не `quota_exhausted` и не `owner_disabled`, и ставит корню `retry` с флагом оживления; иначе 409 `RETRY_NOT_AVAILABLE`, чужая беседа — 404 — covers AC-04.3, AC-04.4, AC-04.6, AC-04.7
+- [x] 2. `retry` будит корень тем же продолжением, что новое сообщение, и не пишет записи; упавший ответ и `failed` на месте, продолжение пишет `continued` и новый ответ после них; повторно упавший ход снова повторяем; неизвестный вид сообщения — по-прежнему сбой — covers AC-04.1, AC-04.2, AC-04.5
+- [x] 3. Шаг, доставляющий `retry`, начинает ход: переносит выбор на следующий ход по правилу фазы 3 — covers DD §AC FR-02 (повтор на новом выборе), Invariant 2
+- [x] 4. Вид беседы отдаёт `retryable` по тому же правилу, что маршрут — covers DD §Contract «Вид беседы `chat`»
 
 #### Proof Obligations
 - AC-04.3, AC-04.6 (правило доступности) — `unit`, одна таблица правила, общего для маршрута и вида: `failed` со сбоем ответа, `quota_exhausted`, `owner_disabled`, не `failed` — красная, если отказ по квоте повторяем или вид и маршрут расходятся.
@@ -200,6 +200,15 @@ temporary: true
 - Оркестратор, API локально: повтор беседы, корень которой не `failed`, — 409 `RETRY_NOT_AVAILABLE`; чужой беседы — 404; `chat.retryable` — `false`. Путь «сбой → повтор» — в int-тесте на сценарной модели.
 
 #### Investigation Notes
+
+- Удержание строки корня: маршрут читает корень, проверяет `isRetryable` и вставляет `retry` через `Inbox.insertMessage` в своей транзакции (`withTxRetry`); вставка держит строку задачи (`Tasks.hold`) и будит корень. Принят только повтор, чья вставка разбудила корень (`woken`): второй параллельный запрос ждёт строку, видит `queued`, не будит и откатывает всю транзакцию с 409. Новый примитив runtime не понадобился.
+- Правило — `isRetryable` в `@overture-os/contracts` (`agents.ts`), его зовут `ControlOperations.retry` и вид беседы; unit-таблица — `packages/contracts/src/agents/agents.spec.ts`.
+- Обучающее дерево не повторяется, как и не принимает сообщение (`send`): маршрут — 404, вид — `retryable: false`.
+- `retry` начинает ход: общий `startsTurn` (`deliver.ts`) читают `chatTurns` и `turnChoiceOf`; строка «a chat resets on a retry» добавлена в таблицу `deliver.spec.ts`. Лента ожидающих (`toPending`) и `entriesOf` пропускают `retry`.
+- Для шага тестов: проверить, что повтор после сбоя с сохранённым частичным ответом модели не упирается в отказ провайдера (последнее сообщение — ответ модели); в unit это не видно.
+- Operational Verification (API локально, 409/404/`retryable`) — шаг оркестратора, не выполнялась.
+
+Files changed: `packages/contracts/src/agents/agents.ts`, `packages/contracts/src/agents/agents.spec.ts`, `packages/contracts/src/conversations/chat.ts`, `packages/contracts/src/conversations/threads.ts`, `packages/agents/src/errors.ts`, `packages/agents/src/operations/control-operations.ts`, `packages/agents/src/agent/step/deliver.ts`, `packages/agents/src/agent/step/deliver.spec.ts`, `packages/agents/src/agent/step/prelude.ts`, `apps/api/src/chat/chat.errors.ts`, `apps/api/src/chat/threads/threads.controller.ts`, `apps/api/src/chat/threads/conversations.service.ts`, `apps/api/src/chat/threads/conversation-view.ts`, web-фикстуры `retryable: false` (`apps/web/src/features/chat/feed/to-feed.test.ts`, `apps/web/src/test/int/{agent-platform,deep-agents,live-feed,model-providers,self-learning}-web.int.test.tsx`)
 
 ### Phase 6: Родитель узнаёт, что сабагент ждёт сотрудника
 **Purpose**: сабагент, открывший первую карточку, шлёт прямому родителю одно уведомление; родитель, ждущий детей, просыпается и видит его.

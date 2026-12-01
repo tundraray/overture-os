@@ -682,6 +682,8 @@ export const ConversationViewSchema = z.object({
     model: z.string().min(1),
     /** The reasoning level of the next turn, read like `model`. */
     reasoning: ReasoningLevelSchema,
+    /** The failed turn may be retried (`isRetryable`, turn-context KD-5). */
+    retryable: z.boolean(),
   }),
   entries: z.array(HistoryEntrySchema).max(HISTORY_PAGE_SIZE),
   nextAfterSeq: NextAfterSeqSchema,

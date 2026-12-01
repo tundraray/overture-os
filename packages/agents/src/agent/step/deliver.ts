@@ -51,6 +51,7 @@ const {
   user_message: userMessage,
   agent_message: agentMessage,
   interrupt,
+  retry,
 } = AgentMessageKindSchema.enum;
 
 /** The `resume` mark of a message, if it carries one; other kinds never do. */
@@ -98,10 +99,11 @@ async function childReport(
  * parent's `agentId`, and the runtime's `child_finished` as a `child_report` with the child's
  * description, tool call count, duration and the failure's text cut for the model (data-model
  * design-runtime.md). An `interrupt` writes nothing here: the step writes the
- * `interrupted` event (KD-3); nor does the `child_finished` of a child whose `task` call this step closes
+ * `interrupted` event (KD-3); nor does a `retry`, which only wakes a failed root to run its turn again (turn-context
+ * KD-5); nor does the `child_finished` of a child whose `task` call this step closes
  * (`closedChildren`): the call's result already carries it; nor that of a question (KD-3): the tool step
  * reads the answer, and a stopped question has none. A question has no session, so only a child without
- * one is read from the runtime. Any other kind throws: the queue of an agent holds only these four.
+ * one is read from the runtime. Any other kind throws: the queue of an agent holds only these five.
  */
 export async function entriesOf(
   agent: Pick<BaseAgent, 'sessions' | 'messageRows' | 'tasks'>,
@@ -158,7 +160,7 @@ export async function entriesOf(
       // An agent child has its session from its creation (KD-8) and a question, which has none, was
       // skipped above; a child without a session would still be reported, without a description.
       entries.push(await childReport(agent, notice, child?.description ?? ''));
-    } else if (message.kind !== interrupt) {
+    } else if (message.kind !== interrupt && message.kind !== retry) {
       throw new Error(
         `Unknown message kind "${message.kind}" in the queue of an agent`,
       );
@@ -186,12 +188,19 @@ export async function hasOtherMessages(
 }
 
 /**
- * The turn counter of a chat after the step's messages are delivered (DC-1): every message of the employee —
- * a `user_message` — starts a new turn.
+ * Whether the step's messages start a turn (DC-1, turn-context KD-2): a message of the employee — a `user_message` —
+ * or the employee's `retry` of a failed turn.
  */
+export function startsTurn(messages: readonly StepMessage[]): boolean {
+  return messages.some(
+    (message) => message.kind === userMessage || message.kind === retry,
+  );
+}
+
+/** The turn counter of a chat after the step's messages are delivered (DC-1): a turn's start resets it. */
 export function chatTurns(
   turns: number,
   messages: readonly StepMessage[],
 ): number {
-  return messages.some((message) => message.kind === userMessage) ? 0 : turns;
+  return startsTurn(messages) ? 0 : turns;
 }

@@ -179,6 +179,27 @@ export const AgentFailureReasonSchema = z.enum([
 ]);
 export type AgentFailureReason = z.infer<typeof AgentFailureReasonSchema>;
 
+/** Failures a retry of the same turn would hit again: the quota and the disabled account (turn-context KD-5, AC-04.6). */
+const UNRETRYABLE_REASONS: readonly string[] = [
+  AgentFailureReasonSchema.enum.quota_exhausted,
+  AgentFailureReasonSchema.enum.owner_disabled,
+];
+
+/**
+ * Whether a conversation's failed turn may be retried (turn-context KD-5): its root is `failed`, and not by the quota or a
+ * disabled account. One rule for the retry route and the view's `retryable`.
+ */
+export function isRetryable(root: {
+  readonly status: string;
+  readonly failureReason: string | null;
+}): boolean {
+  return (
+    root.status === 'failed' &&
+    (root.failureReason === null ||
+      !UNRETRYABLE_REASONS.includes(root.failureReason))
+  );
+}
+
 /** Built-in tool that runs a model-written script (design-code-execution.md, RunCodeArgs). */
 export const RUN_CODE_TOOL = 'run_code';
 /** The trainer's trial run of a draft script (self-learning design-training.md, trainer tools). */
@@ -305,5 +326,7 @@ export const AgentMessageKindSchema = z.enum([
   'user_message',
   'agent_message',
   'interrupt',
+  /** Wakes a failed root to run its turn again; writes no history entry (turn-context KD-5). */
+  'retry',
 ]);
 export type AgentMessageKind = z.infer<typeof AgentMessageKindSchema>;

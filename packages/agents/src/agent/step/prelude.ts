@@ -1,8 +1,4 @@
-import {
-  AgentMessageKindSchema,
-  HistoryEventSchema,
-  type ModelChoice,
-} from '@overture-os/contracts';
+import { HistoryEventSchema, type ModelChoice } from '@overture-os/contracts';
 import type { SessionPatch } from '@overture-os/db';
 import type {
   StepContext,
@@ -17,7 +13,7 @@ import type { NewHistoryEntry } from '../../session/history';
 import type { Session } from '../../session/sessions';
 import type { BaseAgent } from '../base-agent';
 import { logStep, type StepPrelude } from './step-common';
-import { resumeMarkOf } from './deliver';
+import { resumeMarkOf, startsTurn } from './deliver';
 
 /** The session fields a continuation sets (Flow 6): the turn counter from zero, `closed` cleared. */
 const CONTINUATION_PATCH: SessionPatch = { turns: 0, closed: false };
@@ -46,17 +42,15 @@ export interface StepPlan {
 }
 
 /**
- * The choice a step adopts (turn-context KD-2, Invariant 2): a root's step that delivers the employee's message starts
- * a turn, and it runs on the saved choice; every other step of the turn runs on the conversation's model and level.
+ * The choice a step adopts (turn-context KD-2, Invariant 2): a root's step that delivers the employee's message or
+ * retry starts a turn, and it runs on the saved choice; every other step of the turn runs on the conversation's model
+ * and level.
  */
 export function turnChoiceOf(
   session: Pick<Session, 'nextChoice'>,
   messages: readonly StepMessage[],
 ): ModelChoice | null {
-  const startsTurn = messages.some(
-    (message) => message.kind === AgentMessageKindSchema.enum.user_message,
-  );
-  return startsTurn ? session.nextChoice : null;
+  return startsTurn(messages) ? session.nextChoice : null;
 }
 
 /** A stop or an interrupt closes the open calls in the prelude: they are never run. */

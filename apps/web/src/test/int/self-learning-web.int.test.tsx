@@ -151,6 +151,7 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
               rootAgentId: TRAINING_ID,
               model: 'anthropic/claude-haiku-4-5',
               reasoning: 'off',
+              retryable: false,
             },
             training: {
               agentId: AGENT_ID,
@@ -269,6 +270,7 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
         rootAgentId: TEST_RUN_ID,
         model: 'anthropic/claude-haiku-4-5',
         reasoning: 'off',
+        retryable: false,
       },
       entries,
       training: {
@@ -1038,6 +1040,7 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
             rootAgentId: TRAINING_ID,
             model: 'anthropic/claude-haiku-4-5',
             reasoning: 'off',
+            retryable: false,
           },
           training: {
             agentId: AGENT_ID,

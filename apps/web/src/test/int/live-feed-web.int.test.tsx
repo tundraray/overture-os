@@ -80,6 +80,7 @@ describe('live-feed web (FR-06, FR-07, FR-10)', () => {
               rootAgentId: 'x',
               model: 'claude-haiku-4-5',
               reasoning: 'off',
+              retryable: false,
             },
             entries: entries.filter((entry) => entry.seq > afterSeq),
             seenThroughSeq: 2,

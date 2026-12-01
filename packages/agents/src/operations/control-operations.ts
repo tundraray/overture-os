@@ -5,6 +5,7 @@ import {
   AgentMessageKindSchema,
   AskUserArgsSchema,
   answersMismatch,
+  isRetryable,
   type QuestionAnswer,
   type DecisionResponse,
   SessionTaskStatusSchema,
@@ -63,7 +64,11 @@ import { FIX_TASK } from '../training/pool';
 import { inTrainingTree } from '../training/training-tree';
 
 const { waiting, stopped } = TaskStatusSchema.enum;
-const { user_message: userMessage, interrupt } = AgentMessageKindSchema.enum;
+const {
+  user_message: userMessage,
+  interrupt,
+  retry,
+} = AgentMessageKindSchema.enum;
 
 /** The card of a changing MCP tool: the plain tool confirmation with a server. */
 function isMcpCard(card: z.infer<typeof QuestionInputSchema>): boolean {
@@ -114,7 +119,8 @@ export class ControlOperations {
       TaskControl,
       'get' | 'interrupt' | 'stop' | 'deleteTree' | 'answer'
     >,
-    @Inject(Inbox) private readonly inbox: Pick<Inbox, 'enqueue'>,
+    @Inject(Inbox)
+    private readonly inbox: Pick<Inbox, 'enqueue' | 'insertMessage'>,
     /** The tool of a confirmation by its name, in any of the three groups: whether it allows editing its arguments. */
     @Inject(RuntimeTools)
     private readonly runtimeTools: Pick<RuntimeTools, 'toolOf'>,
@@ -248,6 +254,53 @@ export class ControlOperations {
     if ((await this.agentRows.findAny(row.agentId))?.deletedAt != null)
       return 'agent_deleted';
     return null;
+  }
+
+  /**
+   * Retries the failed turn of a conversation's root (turn-context KD-5, Flow 3): the `retry` message with `revive` wakes
+   * the root as a new message would, and writes no history entry. `RETRY_NOT_AVAILABLE` unless the root is retryable
+   * (`isRetryable`) at the moment its row is held by the message's insert: a second retry or a message that came first
+   * has woken the root already, so this one wakes nothing and the whole transaction rolls back (AC-04.3, AC-04.4).
+   * A training tree is not resumed, as on `send` (self-learning design-training.md KD-3).
+   */
+  retry({ agentId, ownerId }: AgentRef): Promise<void> {
+    const notAvailable = (): AgentsError =>
+      new AgentsError(
+        'RETRY_NOT_AVAILABLE',
+        `The turn of ${agentId} cannot be retried`,
+      );
+    return this.logged('retry', { agentId, ownerId }, () =>
+      asAgent(
+        withTxRetry(
+          {
+            db: this.db,
+            logger: this.logger,
+            operation: 'agents.retry',
+            taskId: agentId,
+          },
+          async () => {
+            const root = await agentTask(this.tasks, agentId, ownerId);
+            if (await inTrainingTree(this.tasks, root))
+              throw agentNotFound(agentId);
+            if (
+              !isRetryable({
+                status: root.status,
+                failureReason: root.failure?.reason ?? null,
+              })
+            )
+              throw notAvailable();
+            const { woken } = await this.inbox.insertMessage({
+              recipientId: agentId,
+              ownerId,
+              kind: retry,
+              payload: {},
+              revive: true,
+            });
+            if (!woken) throw notAvailable();
+          },
+        ),
+      ),
+    );
   }
 
   /** Marks the agent "interrupted": it closes its open calls and waits for a message (KD-3). */

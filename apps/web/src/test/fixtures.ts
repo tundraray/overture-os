@@ -372,6 +372,7 @@ export function conversationView(
       rootAgentId: 'root',
       model: FIXTURE_MODEL,
       reasoning: 'off',
+      retryable: false,
     },
     entries: [],
     nextAfterSeq: null,

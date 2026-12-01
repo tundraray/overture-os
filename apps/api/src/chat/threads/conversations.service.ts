@@ -22,6 +22,7 @@ import {
   type HistoryEntry,
   type HistoryQuery,
   type InterruptResponse,
+  isRetryable,
   type ModelChoice,
   type NotificationLevel,
   type ScheduleMark,
@@ -499,6 +500,15 @@ export class ConversationsService {
   }
 
   /**
+   * POST /threads/:threadId/retry (turn-context KD-5, Flow 3): retries the root's failed turn. A malformed, missing or
+   * foreign id is `THREAD_NOT_FOUND`; a root that is not retryable is 409 `RETRY_NOT_AVAILABLE`.
+   */
+  async retry(threadId: string, ownerId: string): Promise<void> {
+    await this.owned(threadId, ownerId);
+    await this.control.retry({ agentId: threadId, ownerId });
+  }
+
+  /**
    * Flow 6: the root's tree is stopped and marked deleted together with the root session, in one
    * transaction; the rows stay. A conversation deleted meanwhile is `AGENT_NOT_FOUND` of `agents`.
    */
@@ -572,6 +582,8 @@ export class ConversationsService {
         }),
         rootAgentId: threadId,
         ...nextTurnOf(conversation),
+        // A training tree is not resumed, and the retry route refuses it as missing (turn-context KD-5).
+        retryable: training === undefined && isRetryable(root),
       },
       ...toWindowFields(window, query),
       pending: toPending(messages, views, confirmations),

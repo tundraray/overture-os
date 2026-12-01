@@ -434,6 +434,7 @@ describe('Agent platform web: the conversation feed, live and after a re-read (U
           rootAgentId: 'root',
           model: 'claude-haiku-4-5',
           reasoning: 'off',
+          retryable: false,
         },
         entries: firstEntries,
         decisions: [brief],
@@ -556,6 +557,7 @@ describe('Agent platform web: the queue tray and "Interrupt" (UC-2)', () => {
           rootAgentId: 'root',
           model: 'claude-haiku-4-5',
           reasoning: 'off',
+          retryable: false,
         },
         entries: firstEntries,
       }),
@@ -752,6 +754,7 @@ describe('Agent platform web: the decision card (UC-3)', () => {
           rootAgentId: 'root',
           model: 'claude-haiku-4-5',
           reasoning: 'off',
+          retryable: false,
         },
         entries: [
           historyEntry({
@@ -968,6 +971,7 @@ describe('Agent platform web: the decision card (UC-3)', () => {
           rootAgentId: 'root',
           model: 'claude-haiku-4-5',
           reasoning: 'off',
+          retryable: false,
         },
         entries: [
           historyEntry({
@@ -1352,6 +1356,7 @@ describe('Agent platform web: the stream drops and comes back (UC-E1)', () => {
           rootAgentId: 'root',
           model: 'claude-haiku-4-5',
           reasoning: 'off',
+          retryable: false,
         },
         entries: firstEntries,
         pending: [

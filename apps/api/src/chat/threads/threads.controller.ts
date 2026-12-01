@@ -49,7 +49,7 @@ import { ConversationsService } from './conversations.service';
 /**
  * The conversation routes (design-chat.md, Contract Definitions): the former list, create, read, rename
  * and delete, plus the conversation view, its agent tree, the documents of its runs, send (with a record
- * chip), the model choice and interrupt. Every
+ * chip), the model choice, retry and interrupt. Every
  * command is logged once with its route, ids, outcome and duration; a malformed, missing or foreign
  * `threadId` answers the same 404 `THREAD_NOT_FOUND`. The employee is always the session's (ADR-0012).
  */
@@ -306,6 +306,21 @@ export class ThreadsController {
         reasoning: body.reasoning,
       },
       work: () => this.conversations.setModel(threadId, ownerId, body),
+    });
+  }
+
+  /** Retries the root's failed turn (turn-context KD-5, Flow 3); no body either way. */
+  @Post(':threadId/retry')
+  @HttpCode(202)
+  retry(
+    @Param('threadId') threadId: string,
+    @Req() req: AuthedRequest,
+  ): Promise<void> {
+    const ownerId = req.user.id;
+    return this.run({
+      route: 'POST /threads/:threadId/retry',
+      fields: { ownerId, threadId },
+      work: () => this.conversations.retry(threadId, ownerId),
     });
   }
 

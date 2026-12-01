@@ -1246,6 +1246,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
           rootAgentId: 'root',
           model: 'anthropic/claude-haiku-5-5',
           reasoning: 'off',
+          retryable: false,
         },
         entries,
       });

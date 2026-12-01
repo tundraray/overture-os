@@ -42,6 +42,7 @@ const ANSWERS: Record<ThreadsErrorCode, { status: number; message: string }> = {
   START_REFUSED: { status: 409, message: 'Start refused' },
   FORK_REFUSED: { status: 409, message: 'Fork refused' },
   MODEL_REFUSED: { status: 409, message: 'Model refused' },
+  RETRY_NOT_AVAILABLE: { status: 409, message: 'Retry not available' },
 };
 
 /** The HTTP answer of one API error code, body `ApiErrorSchema`. */
@@ -98,6 +99,7 @@ function codeOf(
       case 'NOT_FINISHED':
       case 'INVALID_ARGUMENTS':
       case 'RUN_NOT_FOUND':
+      case 'RETRY_NOT_AVAILABLE':
         return error.code;
       default:
         return undefined;

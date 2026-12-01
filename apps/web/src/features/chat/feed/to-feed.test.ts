@@ -397,6 +397,7 @@ describe('toFeed', () => {
           rootAgentId: 'root',
           model: 'claude-haiku-4-5',
           reasoning: 'off',
+          retryable: false,
         },
         entries: [task, answer(2)],
         pending: [
@@ -708,6 +709,7 @@ describe('toFeed', () => {
           rootAgentId: 'root',
           model: 'claude-haiku-4-5',
           reasoning: 'off',
+          retryable: false,
         },
         entries: [task, answer(2)],
       }),
@@ -796,6 +798,7 @@ describe('canFork', () => {
     rootAgentId: 'root',
     model: 'claude-haiku-4-5',
     reasoning: 'off' as const,
+    retryable: false,
   });
 
   // improvements KD-3, AC-14.2, AC-09.3: the branch buttons hide exactly when the server would refuse the fork.

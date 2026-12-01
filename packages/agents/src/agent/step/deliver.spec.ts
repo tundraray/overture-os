@@ -3,8 +3,8 @@ import type { StepMessage } from '@overture-os/runtime';
 import type { BaseAgent } from '../base-agent';
 import { chatTurns, entriesOf } from './deliver';
 
-// DC-1: in a chat every `user_message` of the employee starts a new turn; nothing else resets the counter
-// here. Only `ChatAgent` counts so: every other agent keeps its counter.
+// DC-1, turn-context KD-2: in a chat every `user_message` of the employee and every `retry` of a failed turn starts a
+// new turn; nothing else resets the counter here. Only `ChatAgent` counts so: every other agent keeps its counter.
 const message = (kind: string, payload: Record<string, unknown>): StepMessage =>
   ({ messageId: 'm1', kind, payload }) as StepMessage;
 
@@ -15,6 +15,7 @@ describe('the turn counter after delivery', () => {
       [message('user_message', { text: 'hi' })],
       0,
     ],
+    ['a chat resets on a retry', [message('retry', {})], 0],
     ['a chat keeps the counter on an interrupt', [message('interrupt', {})], 3],
     ['a chat keeps the counter without messages', [], 3],
   ])('%s', (_name, messages, expected) => {
