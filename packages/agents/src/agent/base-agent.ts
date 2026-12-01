@@ -1,6 +1,7 @@
 import {
   AgentMessageKindSchema,
   ASK_USER_TOOL,
+  type ModelChoice,
   READ_SKILL_TOOL,
   type RecordHeader,
   ToolCallStateSchema,
@@ -66,6 +67,7 @@ import {
   interruptWait,
   preludeOf,
   type StepPlan,
+  turnChoiceOf,
   withPrelude,
 } from './step/prelude';
 import { hasOtherMessages } from './step/deliver';
@@ -289,6 +291,26 @@ export abstract class BaseAgent {
     this.state = state;
   }
 
+  /**
+   * The step starts a turn on the saved choice (turn-context KD-2): the session and the run take its model and level,
+   * so the call and the children this step starts use them; the prelude writes them into the conversation.
+   */
+  private adopt(choice: ModelChoice): void {
+    const state = this.state;
+    if (state === undefined)
+      throw new Error(
+        `Agent ${this.task.taskId} adopts a choice before its start`,
+      );
+    this.state = {
+      ...state,
+      session: { ...state.session, ...choice },
+    };
+    this.launch = this.launchOf(
+      { ...this.run, model: choice.model },
+      this.caller.training,
+    );
+  }
+
   private launched(): Launch {
     if (this.launch === undefined)
       throw new Error(`Agent ${this.task.taskId} is used before its start`);
@@ -366,9 +388,11 @@ export abstract class BaseAgent {
    */
   async step(ctx: StepContext): Promise<StepResult> {
     const startedAt = Date.now();
-    const { state } = this;
-    if (state === undefined)
+    if (this.state === undefined)
       throw new Error(`Agent ${ctx.taskId} steps before its start`);
+    const choice = turnChoiceOf(this.state.session, ctx.messages);
+    if (choice !== null) this.adopt(choice);
+    const state = this.state;
     const { session } = state;
 
     const plan: StepPlan = {
@@ -376,6 +400,7 @@ export abstract class BaseAgent {
       interrupted: ctx.messages.some((message) => message.kind === interrupt),
       otherMessages: await hasOtherMessages(this, ctx),
       open: state.calls.filter((call) => call.state !== done),
+      choice,
     };
     const prelude = preludeOf(this, ctx, session, plan);
     // `prelude` is set: an interrupt always writes its event.

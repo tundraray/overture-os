@@ -55,7 +55,11 @@ const shellDefaults = [
     HttpResponse.json({ tasks: [], delegations: [] } satisfies AgentTasksView),
   ),
   http.get('/api/access/models', () =>
-    HttpResponse.json({ month: '2026-11', models: [] } satisfies MyModels),
+    HttpResponse.json({
+      month: '2026-11',
+      models: [],
+      startModel: null,
+    } satisfies MyModels),
   ),
   http.get('/api/library', () =>
     HttpResponse.json([] satisfies RecordSummary[]),

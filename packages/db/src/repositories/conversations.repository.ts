@@ -19,6 +19,7 @@ import {
   HistoryEventSchema,
   TaskStatusSchema,
   WaitReasonSchema,
+  type ModelChoice,
   type NotificationLevel,
   type ToolPair,
 } from '@overture-os/contracts';
@@ -57,6 +58,7 @@ export type NewConversationRow = Pick<
   | 'name'
   | 'description'
   | 'model'
+  | 'reasoning'
   | 'agentVersionId'
   | 'subagent'
   | 'firstRun'
@@ -119,6 +121,11 @@ export interface SessionPatch {
   readonly forkedFromId?: string;
   readonly forkedThroughSeq?: number;
   readonly seenThroughSeq?: number;
+  /**
+   * The choice a turn's first step runs on (turn-context KD-2): written into `model` and `reasoning`; the saved
+   * choice is cleared only while it is still this one, so a choice saved during the step waits for the next turn.
+   */
+  readonly adoptedChoice?: ModelChoice;
 }
 
 /** Seq of the `task` entry: the first own entry of every session. */
@@ -151,6 +158,20 @@ const ownedLiveRoot = (rootId: string, ownerId: string) =>
     ownedRoot(rootId, ownerId),
     sql`exists (select 1 from ${runtimeTasks} where ${runtimeTasks.taskId} = ${conversations.id} and ${runtimeTasks.deletedAt} is null)`,
   );
+
+/**
+ * The columns of an adopted choice: `SET` reads the row as it was, so both conditions compare the saved choice
+ * before the write.
+ */
+function adoptedColumns(choice: ModelChoice) {
+  const unchanged = sql`(${conversations.nextModel} = ${choice.model} and ${conversations.nextReasoning} = ${choice.reasoning})`;
+  return {
+    model: choice.model,
+    reasoning: choice.reasoning,
+    nextModel: sql`case when ${unchanged} then null else ${conversations.nextModel} end`,
+    nextReasoning: sql`case when ${unchanged} then null else ${conversations.nextReasoning} end`,
+  };
+}
 
 const CONVERSATION_COLUMNS = {
   ...getTableColumns(conversations),
@@ -295,10 +316,31 @@ export class ConversationsRepository {
   /** Writes the given fields of the session; an empty patch writes nothing. */
   async update(taskId: string, patch: SessionPatch): Promise<void> {
     if (Object.values(patch).every((value) => value === undefined)) return;
+    const { adoptedChoice, ...columns } = patch;
     await this.db.client
       .update(conversations)
-      .set(patch)
+      .set({
+        ...columns,
+        ...(adoptedChoice === undefined ? {} : adoptedColumns(adoptedChoice)),
+      })
       .where(eq(conversations.id, taskId));
+  }
+
+  /**
+   * Saves the owner's choice for the next turn of his live root (turn-context KD-2); `false` for a missing, deleted or
+   * another owner's root, and nothing is written then.
+   */
+  async setNextChoice(
+    rootId: string,
+    ownerId: string,
+    choice: ModelChoice,
+  ): Promise<boolean> {
+    const rows = await this.db.client
+      .update(conversations)
+      .set({ nextModel: choice.model, nextReasoning: choice.reasoning })
+      .where(ownedLiveRoot(rootId, ownerId))
+      .returning({ id: conversations.id });
+    return rows.length > 0;
   }
 
   /**

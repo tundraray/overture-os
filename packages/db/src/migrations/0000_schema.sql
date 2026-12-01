@@ -60,6 +60,9 @@ CREATE TABLE "app"."conversations" (
 	"name" text NOT NULL,
 	"description" text NOT NULL,
 	"model" text NOT NULL,
+	"reasoning" text DEFAULT 'off' NOT NULL,
+	"next_model" text,
+	"next_reasoning" text,
 	"subagent" text,
 	"first_run" boolean DEFAULT false NOT NULL,
 	"forked_through_seq" integer,
@@ -77,6 +80,9 @@ CREATE TABLE "app"."conversations" (
 	CONSTRAINT "conversations_start_call_check" CHECK (("app"."conversations"."start_call_id" is not null) = ("app"."conversations"."parent_id" is not null)),
 	CONSTRAINT "conversations_root_check" CHECK (("app"."conversations"."title" is not null) = ("app"."conversations"."parent_id" is null) and ("app"."conversations"."updated_at" is not null) = ("app"."conversations"."parent_id" is null)),
 	CONSTRAINT "conversations_fork_check" CHECK ("app"."conversations"."forked_from_id" is null or ("app"."conversations"."parent_id" is null and "app"."conversations"."forked_through_seq" is not null)),
+	CONSTRAINT "conversations_reasoning_check" CHECK ("app"."conversations"."reasoning" in ('off', 'low', 'medium', 'high')),
+	CONSTRAINT "conversations_next_reasoning_check" CHECK ("app"."conversations"."next_reasoning" in ('off', 'low', 'medium', 'high')),
+	CONSTRAINT "conversations_next_choice_check" CHECK (("app"."conversations"."next_model" is null) = ("app"."conversations"."next_reasoning" is null) and ("app"."conversations"."next_model" is null or "app"."conversations"."parent_id" is null)),
 	CONSTRAINT "conversations_notification_level_check" CHECK ("app"."conversations"."notification_level" in ('all', 'decisions_and_failures', 'off'))
 );
 --> statement-breakpoint
@@ -256,6 +262,7 @@ CREATE TABLE "app"."models" (
 	"long_context_cache_write_usd_per_mtok" numeric(18, 9),
 	"long_context_cache_read_usd_per_mtok" numeric(18, 9),
 	"purpose" text DEFAULT 'chat' NOT NULL,
+	"reasoning" boolean DEFAULT false NOT NULL,
 	"dimensions" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,

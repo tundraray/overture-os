@@ -1,5 +1,5 @@
 {
-  "id": "c9af3a36-95d3-468a-b90e-00268323b5f2",
+  "id": "8c06bd4a-54b3-4cb7-81b0-dcaa2c086132",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -607,6 +607,25 @@
           "primaryKey": false,
           "notNull": true
         },
+        "reasoning": {
+          "name": "reasoning",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'off'"
+        },
+        "next_model": {
+          "name": "next_model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "next_reasoning": {
+          "name": "next_reasoning",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "subagent": {
           "name": "subagent",
           "type": "text",
@@ -900,6 +919,18 @@
         "conversations_fork_check": {
           "name": "conversations_fork_check",
           "value": "\"app\".\"conversations\".\"forked_from_id\" is null or (\"app\".\"conversations\".\"parent_id\" is null and \"app\".\"conversations\".\"forked_through_seq\" is not null)"
+        },
+        "conversations_reasoning_check": {
+          "name": "conversations_reasoning_check",
+          "value": "\"app\".\"conversations\".\"reasoning\" in ('off', 'low', 'medium', 'high')"
+        },
+        "conversations_next_reasoning_check": {
+          "name": "conversations_next_reasoning_check",
+          "value": "\"app\".\"conversations\".\"next_reasoning\" in ('off', 'low', 'medium', 'high')"
+        },
+        "conversations_next_choice_check": {
+          "name": "conversations_next_choice_check",
+          "value": "(\"app\".\"conversations\".\"next_model\" is null) = (\"app\".\"conversations\".\"next_reasoning\" is null) and (\"app\".\"conversations\".\"next_model\" is null or \"app\".\"conversations\".\"parent_id\" is null)"
         },
         "conversations_notification_level_check": {
           "name": "conversations_notification_level_check",
@@ -2252,6 +2283,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'chat'"
+        },
+        "reasoning": {
+          "name": "reasoning",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "dimensions": {
           "name": "dimensions",

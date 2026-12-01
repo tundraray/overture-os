@@ -13,6 +13,7 @@ const CHAT: CatalogModel = {
     cacheReadUsdPerMTok: 0.1,
   },
   longContext: null,
+  reasoning: false,
 };
 const EMBEDDING: CatalogModel = {
   id: 'google/gemini-embedding-001',

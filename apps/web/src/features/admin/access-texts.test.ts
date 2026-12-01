@@ -20,6 +20,7 @@ const SONNET: MyModel = {
   quotaUsd: 100,
   remainingUsd: 0,
   exhausted: true,
+  reasoning: false,
 };
 
 describe('access texts (MC-10, MC-11, MC-14, QS-01)', () => {
@@ -196,6 +197,7 @@ describe('access texts (MC-10, MC-11, MC-14, QS-01)', () => {
     const models: MyModels = {
       month: '2026-11',
       models: row === null ? [] : [row],
+      startModel: null,
     };
     expect(quotaRowOf(models, 'anthropic/claude-sonnet-5-5', at)).toEqual(
       expected,

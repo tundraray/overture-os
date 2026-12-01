@@ -32,8 +32,15 @@ import type { RunStart } from './run-definition';
  * the deep agent's run (deep-agents/design-task.md KD-6).
  */
 export type StartSource =
-  /** The default agent with this key, such as `chat` for the root of a conversation. */
-  | { readonly kind: 'builtin'; readonly builtinKey: BuiltinKey }
+  /**
+   * The default agent with this key, such as `chat` for the root of a conversation. `model` — the model the
+   * employee chose for a new conversation (turn-context KD-2): it takes the place of the chain.
+   */
+  | {
+      readonly kind: 'builtin';
+      readonly builtinKey: BuiltinKey;
+      readonly model?: string;
+    }
   /**
    * An agent by its id: the restart of an agent or a root from scratch, and `start_test_deep_agent` of the
    * harness; an agent of another kind is unavailable. `name` — the name the run keeps, a restart's: the
@@ -243,7 +250,7 @@ async function startOf(
   switch (source.kind) {
     case 'builtin': {
       const record = await deps.library.resolveBuiltin(source.builtinKey);
-      return startOfRecord(record, callerModel, deps);
+      return startOfRecord(record, callerModel, deps, source.model);
     }
     case 'record': {
       const record = startable(
@@ -264,19 +271,38 @@ async function startOf(
 }
 
 /**
- * The start of an agent the library gave the starter: its active version under its name, and the model by
- * the chain of KD-3. The system model is read only when the version and the caller have none — at a root.
+ * The model of a start by the chain of KD-3 (data-model design-agents.md): the version's, else the caller's, else the
+ * default chat model, read only when both are missing — at a root; `null` — none is set. "My access" names the model
+ * a new conversation starts on by it (turn-context KD-2).
+ */
+export async function chainModel(chain: {
+  readonly versionModel: string | null;
+  readonly callerModel: string | null;
+  readonly defaultChatModel: () => Promise<string | null>;
+}): Promise<string | null> {
+  return (
+    chain.versionModel ?? chain.callerModel ?? (await chain.defaultChatModel())
+  );
+}
+
+/**
+ * The start of an agent the library gave the starter: its active version under its name, and the employee's chosen
+ * model or else the model by the chain of KD-3.
  */
 async function startOfRecord(
   record: ResolvedAgent | null,
   callerModel: string | null,
   deps: StartDeps,
+  chosenModel?: string,
 ): Promise<StartResolution> {
   if (record === null) return RECORD_UNAVAILABLE;
   const model =
-    record.content.model ??
-    callerModel ??
-    (await deps.access.defaultChatModel());
+    chosenModel ??
+    (await chainModel({
+      versionModel: record.content.model,
+      callerModel,
+      defaultChatModel: () => deps.access.defaultChatModel(),
+    }));
   if (model === null) return MODEL_NOT_CONFIGURED;
   const identity = {
     id: record.versionId,

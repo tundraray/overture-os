@@ -1,23 +1,26 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type {
-  AccessGate,
-  EmbeddingVerdict,
-  ModelVerdict,
-  ProviderReadiness,
-  ToolAccess,
+import {
+  chainModel,
+  type AccessGate,
+  type EmbeddingVerdict,
+  type ModelVerdict,
+  type ProviderReadiness,
+  type ToolAccess,
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
-import type {
-  CatalogModel,
-  CreateCatalogModelBody,
-  CreateGrantBody,
-  Grant,
-  ModelDefaults,
-  ModelProviderKind,
-  ModelUnavailableReason,
-  MyModels,
-  UpdateCatalogModelBody,
-  UpdateModelDefaultsBody,
+import {
+  modelProvider,
+  type CatalogModel,
+  type CreateCatalogModelBody,
+  type CreateGrantBody,
+  type Grant,
+  type ModelDefaults,
+  type ModelChoice,
+  type ModelProviderKind,
+  type ModelRefusedReason,
+  type MyModels,
+  type UpdateCatalogModelBody,
+  type UpdateModelDefaultsBody,
 } from '@overture-os/contracts';
 import {
   AccessGrantsRepository,
@@ -66,6 +69,7 @@ import {
   toCatalogModel,
   toCatalogModelOrUndefined,
 } from './rules/model-rows';
+import { modelChoiceRefusal, unavailableReasonOf } from './rules/model-choice';
 import { modelVerdict, quotaExhausted } from './rules/model-verdict';
 
 /** The readiness of the named providers; given by the controller from `AgentsProviders.readiness`. */
@@ -94,13 +98,6 @@ function withoutModel(
     embeddingModel:
       defaults.embeddingModel === model ? null : defaults.embeddingModel,
   };
-}
-
-/** `unavailableReason` of "My access": `null` for a ready provider. */
-function unavailableReasonOf(
-  readiness: ProviderReadiness,
-): ModelUnavailableReason | null {
-  return readiness === 'ready' ? null : `provider_${readiness}`;
 }
 
 function isChatModel(model: CatalogModel): model is ChatModel {
@@ -273,13 +270,19 @@ export class AccessService implements AccessGate {
   }
 
   /**
-   * "My access": the chat models allowed to the employee now, by name, with the month's spend (DC-9)
-   * and whether their provider is ready (`unavailableReason`). Embedding models are never listed (DC-5).
+   * "My access": the chat models allowed to the employee now, by name, with the month's spend (DC-9), whether their
+   * provider is ready (`unavailableReason`) and their reasoning mark; embedding models are never listed (DC-5).
+   * `startModel` — the model a new conversation starts on without a choice, by the chain of a start with the model
+   * of the `chat` agent's active version (`chatModel`, read by the controller) and no caller (turn-context KD-2).
    */
   async myModels(
     ownerId: string,
-    readinessOf: ProviderReadinessOf,
+    facts: {
+      readonly readinessOf: ProviderReadinessOf;
+      readonly chatModel: string | null;
+    },
   ): Promise<MyModels> {
+    const { readinessOf } = facts;
     const startedAt = Date.now();
     const month = monthOf(this.clock.now());
     const { access, catalogue } = await this.allowedOf(ownerId);
@@ -306,7 +309,13 @@ export class AccessService implements AccessGate {
         remainingUsd:
           quotaUsd === null ? null : Math.max(0, quotaUsd - spentUsd),
         exhausted: quotaUsd !== null && quotaExhausted(spentUsd, quotaUsd),
+        reasoning: model.reasoning,
       };
+    });
+    const startModel = await chainModel({
+      versionModel: facts.chatModel,
+      callerModel: null,
+      defaultChatModel: () => this.defaultChatModel(),
     });
     this.logger.info('my access read', {
       ownerId,
@@ -317,9 +326,41 @@ export class AccessService implements AccessGate {
           ? []
           : [{ model: model.model, reason: model.unavailableReason }],
       ),
+      startModel,
       durationMs: Date.now() - startedAt,
     });
-    return { month, models };
+    return { month, models, startModel };
+  }
+
+  /**
+   * Why the employee may not choose the model and level for a conversation, `null` when he may (turn-context KD-2,
+   * NFR-01): the gate's verdict with the quota, the readiness of the model's provider and the catalogue's reasoning
+   * mark, by `modelChoiceRefusal`. The readiness is given by the caller from `AgentsProviders.readiness`.
+   */
+  async modelChoice(
+    ownerId: string,
+    choice: ModelChoice,
+    readinessOf: ProviderReadinessOf,
+  ): Promise<ModelRefusedReason | null> {
+    const provider = modelProvider(choice.model);
+    const verdict = await this.model(ownerId, choice.model);
+    const catalogued = await this.findModel(choice.model);
+    const readiness = (await readinessOf([provider])).get(provider);
+    if (readiness === undefined)
+      throw new Error(`no readiness of provider ${provider}`);
+    const refusal = modelChoiceRefusal({
+      verdict,
+      readiness,
+      reasoningMark: catalogued?.purpose === 'chat' && catalogued.reasoning,
+      reasoning: choice.reasoning,
+    });
+    this.logger.info('model choice checked', {
+      ownerId,
+      model: choice.model,
+      reasoning: choice.reasoning,
+      refusal,
+    });
+    return refusal;
   }
 
   /**

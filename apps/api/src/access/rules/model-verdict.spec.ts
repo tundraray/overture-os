@@ -28,6 +28,7 @@ const MODEL_A = {
   provider: 'anthropic',
   prices: PRICES,
   longContext: null,
+  reasoning: false,
 } satisfies CatalogModel;
 /** An embedding model of the catalogue under an allow (model-providers design-core.md, `AccessGate.model`). */
 const EMBEDDING: CatalogModel = {

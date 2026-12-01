@@ -371,6 +371,7 @@ export function conversationView(
       failureReason: null,
       rootAgentId: 'root',
       model: FIXTURE_MODEL,
+      reasoning: 'off',
     },
     entries: [],
     nextAfterSeq: null,
@@ -666,6 +667,7 @@ export function catalogModel(
   return CatalogModelSchema.parse({
     name: 'Claude Sonnet 4.5',
     purpose: 'chat',
+    reasoning: false,
     provider: modelProvider(overrides.id),
     prices: {
       inputUsdPerMTok: 3,

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
+  AgentsProviders,
   inRootLaunchSet,
   type RootSession,
   signalConversation,
@@ -21,9 +22,10 @@ import {
   type HistoryEntry,
   type HistoryQuery,
   type InterruptResponse,
+  type ModelChoice,
   type NotificationLevel,
   type ScheduleMark,
-  type SendMessageRequest,
+  type SendThreadMessageRequest,
   type SendMessageResponse,
   type TestRunSummary,
   THREAD_PAGE_SIZE,
@@ -53,11 +55,17 @@ import {
   type Task,
   TaskControl,
 } from '@overture-os/runtime';
+import { AccessService } from '../../access/access.service';
 import { isUuid } from '../../common/is-uuid';
 import { libraryError } from '../../library/library.errors';
 import { LibraryService } from '../../library/library.service';
 import { chatStatus, conversationState } from './chat-status';
-import { forkRefused, httpError, threadNotFound } from '../chat.errors';
+import {
+  forkRefused,
+  httpError,
+  modelRefused,
+  threadNotFound,
+} from '../chat.errors';
 import {
   focusOf,
   focusTools,
@@ -67,6 +75,7 @@ import {
   toPending,
   toWindowFields,
   trainingOf,
+  nextTurnOf,
 } from './conversation-view';
 import { TEST_RUN_SUMMARY_TOOLS, testRunSummary } from './test-run-summary';
 import { encodeThreadCursor } from './thread-cursor';
@@ -121,6 +130,10 @@ export class ConversationsService {
     @Inject(TaskControl) private readonly tasks: TaskControl,
     @Inject(Inbox) private readonly inbox: Inbox,
     private readonly library: LibraryService,
+    /** The check of a conversation's model choice (turn-context KD-2). */
+    private readonly access: AccessService,
+    /** The readiness of a chosen model's provider. */
+    @Inject(AgentsProviders) private readonly providers: AgentsProviders,
     @Inject(DocumentsRepository)
     private readonly documentRows: DocumentsRepository,
     @Inject(TrainingsRepository)
@@ -263,21 +276,32 @@ export class ConversationsService {
    * The employee's send (runtime-fixes design-send.md, KD-1, KD-2, Flow 1, Flow 2): one transaction takes the send key
    * first, then checks the chip and delivers the message. A key this employee has already sent is a repeat:
    * `messageId` null and nothing is created. A refusal rolls the key back with the rest, so a send after it runs
-   * anew. The title starts after the commit, for a new send only (DC-2).
+   * anew. The title starts after the commit, for a new send only (DC-2). A first message may carry the model and level
+   * of the new conversation (turn-context KD-2): a refused choice is 409 `MODEL_REFUSED`, and nothing is created.
    */
   async send(
     threadId: string,
     ownerId: string,
-    { text, recordId, sendKey }: SendMessageRequest,
+    { text, recordId, sendKey, model, reasoning }: SendThreadMessageRequest,
   ): Promise<SendMessageResponse> {
     if (!isUuid(threadId)) throw threadNotFound();
+    const choice: ModelChoice | undefined =
+      model === undefined
+        ? undefined
+        : { model, reasoning: reasoning ?? 'off' };
     const sent = await this.db.transaction(async () => {
       if (!(await this.sendKeys.claim(ownerId, sendKey))) return undefined;
       const record =
         recordId === undefined
           ? undefined
           : await this.chipOf(ownerId, recordId);
-      return this.deliver(threadId, ownerId, text, record ? { record } : {});
+      return this.deliver(
+        threadId,
+        ownerId,
+        text,
+        record ? { record } : {},
+        choice === undefined ? {} : { choice },
+      );
     });
     this.logger.info('conversation send', {
       sendKey,
@@ -332,7 +356,8 @@ export class ConversationsService {
   /**
    * DC-1: the first message creates the root, with the conversation's id and the text as its task (`messageId` null);
    * any later one goes into the root's queue and moves the conversation up. `untitled` — the conversation's title is
-   * empty; `opening` — the title and the tracker mark of a new conversation. A root the start procedure refuses is `START_REFUSED` from `agents`, and
+   * empty; `opening` — the title, the tracker mark and the model choice of a new conversation: a running one refuses
+   * a choice with 400 `VALIDATION_FAILED`, a new one checks it first (turn-context KD-2). A root the start procedure refuses is `START_REFUSED` from `agents`, and
    * no conversation appears. The id of a deleted conversation is taken by its rows: `start` gets `TASK_EXISTS` and
    * `owned()` answers 404, for its owner and anyone else alike. A send to a conversation deleted meanwhile is
    * `AGENT_NOT_FOUND` of `agents`: the delete and the send take turns on the root task's lock.
@@ -342,13 +367,21 @@ export class ConversationsService {
     ownerId: string,
     text: string,
     chip: { readonly record?: ChipRecord; readonly schedule?: ScheduleMark },
-    opening: { readonly title?: string; readonly trackerTask?: true } = {},
+    opening: {
+      readonly title?: string;
+      readonly trackerTask?: true;
+      readonly choice?: ModelChoice;
+    } = {},
   ): Promise<{
     readonly messageId: string | null;
     readonly created: boolean;
     readonly untitled: boolean;
   }> {
     const existing = await this.views.root(threadId, ownerId);
+    if (opening.choice !== undefined) {
+      if (existing !== undefined) throw httpError('VALIDATION_FAILED');
+      await this.checkChoice(ownerId, opening.choice);
+    }
     if (
       existing === undefined &&
       (await this.start(threadId, ownerId, text, { ...chip, ...opening }))
@@ -365,6 +398,40 @@ export class ConversationsService {
     });
     await this.control.touchRoot(threadId, ownerId);
     return { messageId, created: false, untitled: root.title === '' };
+  }
+
+  /**
+   * PUT /threads/:threadId/model (turn-context KD-2, Flow 1): checks the model and level and saves them as the
+   * conversation's choice for its next turn. A malformed, missing or foreign id is `THREAD_NOT_FOUND`; a refused choice
+   * is 409 `MODEL_REFUSED`, and the earlier choice stays.
+   */
+  async setModel(
+    threadId: string,
+    ownerId: string,
+    choice: ModelChoice,
+  ): Promise<ModelChoice> {
+    await this.owned(threadId, ownerId);
+    await this.checkChoice(ownerId, choice);
+    if (!(await this.conversations.setNextChoice(threadId, ownerId, choice)))
+      throw threadNotFound();
+    this.logger.info('conversation model chosen', {
+      threadId,
+      ownerId,
+      model: choice.model,
+      reasoning: choice.reasoning,
+    });
+    return choice;
+  }
+
+  /** A choice the employee may not make is 409 `MODEL_REFUSED` with the reason (NFR-01). */
+  private async checkChoice(
+    ownerId: string,
+    choice: ModelChoice,
+  ): Promise<void> {
+    const refusal = await this.access.modelChoice(ownerId, choice, (names) =>
+      this.providers.readiness(names),
+    );
+    if (refusal !== null) throw modelRefused(refusal);
   }
 
   /**
@@ -453,23 +520,32 @@ export class ConversationsService {
   ): Promise<ConversationView> {
     const owned = await this.owned(threadId, ownerId);
     const thread = toThreadSummary(owned);
-    const [task, views, window, messages, confirmations, training, tracked] =
-      await Promise.all([
-        this.tasks.get(threadId, ownerId),
-        this.views.list(threadId, ownerId),
-        this.views.window({
-          agentId: threadId,
-          ownerId,
-          ...query,
-          limit: HISTORY_PAGE_SIZE,
-        }),
-        this.inbox.listPending(threadId, ownerId),
-        this.views.confirmations(threadId, ownerId),
-        this.trainings.find(threadId),
-        this.trackerTasks.findByConversation(threadId),
-      ]);
+    const [
+      task,
+      views,
+      window,
+      messages,
+      confirmations,
+      training,
+      tracked,
+      conversation,
+    ] = await Promise.all([
+      this.tasks.get(threadId, ownerId),
+      this.views.list(threadId, ownerId),
+      this.views.window({
+        agentId: threadId,
+        ownerId,
+        ...query,
+        limit: HISTORY_PAGE_SIZE,
+      }),
+      this.inbox.listPending(threadId, ownerId),
+      this.views.confirmations(threadId, ownerId),
+      this.trainings.find(threadId),
+      this.trackerTasks.findByConversation(threadId),
+      this.conversations.find(threadId),
+    ]);
     const root = views.find((view) => view.agentId === threadId);
-    if (root === undefined)
+    if (root === undefined || conversation === undefined)
       throw new Error(`Conversation ${threadId} has no view of its root`);
     const decisions = confirmations.map((confirmation) =>
       toConfirmation(confirmation, views),
@@ -495,7 +571,7 @@ export class ConversationsService {
           training: training !== undefined && run?.canSend !== true,
         }),
         rootAgentId: threadId,
-        model: root.model,
+        ...nextTurnOf(conversation),
       },
       ...toWindowFields(window, query),
       pending: toPending(messages, views, confirmations),
@@ -609,6 +685,7 @@ export class ConversationsService {
       readonly schedule?: ScheduleMark;
       readonly title?: string;
       readonly trackerTask?: true;
+      readonly choice?: ModelChoice;
     },
   ): Promise<boolean> {
     try {

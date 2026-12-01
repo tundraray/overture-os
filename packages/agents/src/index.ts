@@ -103,6 +103,7 @@ export { PROVIDER_KINDS } from './model/providers/provider-kinds';
 export type { ProviderReadiness } from './model/providers/provider-readiness';
 export type { RecordLibrary } from './start/record-library';
 export type { StartResolution } from './start/resolve-start';
+export { chainModel } from './start/resolve-start';
 export { WAITING_RULE } from './tools/agents/start-agent';
 export type { InCommitAgentTool, OutsideAgentTool } from './tools/tool';
 export { ToolRegistry } from './tools/tool-registry';

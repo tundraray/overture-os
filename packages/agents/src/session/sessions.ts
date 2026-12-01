@@ -1,9 +1,12 @@
 import {
   CHAT_TASK_TYPE,
   type ChipRecord,
+  type ModelChoice,
   type NotificationLevel,
   NotificationLevelSchema,
   type RunOrigin,
+  type ReasoningLevel,
+  ReasoningLevelSchema,
   type ScheduleMark,
   StartableKindSchema,
 } from '@overture-os/contracts';
@@ -73,6 +76,8 @@ export interface SessionStart {
   readonly startCallId?: string;
   /** A fork that keeps its source's first message: when that message was sent; otherwise the start's time. */
   readonly sentAt?: string;
+  /** At a conversation's root, the reasoning level of its model (turn-context KD-2); `off` when absent. */
+  readonly reasoning?: ReasoningLevel;
 }
 
 /** A `conversations` row: the run's name, parent, origin read through its version, and first-run mark. */
@@ -93,7 +98,11 @@ export interface Session {
   /** The owner had no earlier conversation with this agent; never set on a root session. */
   readonly firstRun: boolean;
   readonly description: string;
+  /** The model and reasoning level the turn runs on (turn-context KD-2). */
   readonly model: string;
+  readonly reasoning: ReasoningLevel;
+  /** A root's saved choice for its next turn; `null` — none, and always on any other session. */
+  readonly nextChoice: ModelChoice | null;
   /** The parent's tool call that started this session; `null` on a root. */
   readonly startCallId: string | null;
   /** Set on a fork: the parent's history up to this entry precedes this session's. */
@@ -194,6 +203,14 @@ function toSession(row: ConversationRow): Session {
     firstRun: row.firstRun,
     description: row.description,
     model: row.model,
+    reasoning: ReasoningLevelSchema.parse(row.reasoning),
+    nextChoice:
+      row.nextModel === null || row.nextReasoning === null
+        ? null
+        : {
+            model: row.nextModel,
+            reasoning: ReasoningLevelSchema.parse(row.nextReasoning),
+          },
     startCallId: row.startCallId,
     forkedThroughSeq: row.forkedThroughSeq,
     turns: row.turns,
@@ -222,7 +239,8 @@ export class Sessions {
   /**
    * Creates the session and its `task` entry with `seq` 1 unless the session exists (plan Notes 11): every
    * starter calls it in the transaction that creates the task (KD-8); `ON CONFLICT DO NOTHING` keeps a repeat
-   * of that transaction safe. The version, the name, the team member and the model come from the start, the
+   * of that transaction safe. The version, the name, the team member, the model and a root's reasoning level come
+   * from the start (any other session reasons `off`), the
    * parent and the root from the task; `first_run` is set when the owner had no earlier conversation with the
    * version's agent. A root session starts with an empty title and its list time. The root's `task` entry is sent
    * at the start's time; a subagent's has no send time (turn-context KD-1).
@@ -243,6 +261,7 @@ export class Sessions {
         name: run.name,
         description: start.description,
         model: run.model,
+        reasoning: start.reasoning ?? ReasoningLevelSchema.enum.off,
         agentVersionId: run.version.id,
         subagent: run.subagent,
         firstRun,

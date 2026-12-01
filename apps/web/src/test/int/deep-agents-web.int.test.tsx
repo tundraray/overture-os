@@ -203,6 +203,7 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
         failureReason: null,
         rootAgentId: 'root',
         model: 'claude-haiku-4-5',
+        reasoning: 'off',
       },
       entries: [
         historyEntry({
@@ -282,6 +283,7 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
         failureReason: null,
         rootAgentId: 'root',
         model: 'claude-haiku-4-5',
+        reasoning: 'off',
       },
       entries: [
         historyEntry({

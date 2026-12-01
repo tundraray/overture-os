@@ -2,6 +2,7 @@ import type {
   ChipRecord,
   ConfirmationStatus,
   ForkRefusalReason,
+  ModelChoice,
   QuestionAnswer,
   ScheduleMark,
   ToolCallState,
@@ -34,6 +35,11 @@ export interface StartRequest {
   readonly title?: string;
   /** A tracker delegation opens the conversation: the mark goes into the root's task input (task-tracker KD-4). */
   readonly trackerTask?: true;
+  /**
+   * The model and reasoning level the employee chose in the first message, checked by the caller (turn-context KD-2);
+   * absent — the model of the start chain and `off`.
+   */
+  readonly choice?: ModelChoice;
 }
 
 /**

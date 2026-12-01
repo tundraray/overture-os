@@ -18,8 +18,9 @@ import {
   ForkRequestSchema,
   HistoryQuerySchema,
   MarkSeenRequestSchema,
+  ModelChoiceSchema,
   RenameThreadRequestSchema,
-  SendMessageRequestSchema,
+  SendThreadMessageRequestSchema,
   ThreadListQuerySchema,
   ThreadNotificationLevelRequestSchema,
   type AgentNode,
@@ -29,9 +30,10 @@ import {
   type HistoryQuery,
   type InterruptResponse,
   type MarkSeenRequest,
+  type ModelChoice,
   type RenameThreadRequest,
-  type SendMessageRequest,
   type SendMessageResponse,
+  type SendThreadMessageRequest,
   type ThreadDocumentsView,
   type ThreadForksResponse,
   type ThreadListQuery,
@@ -47,7 +49,7 @@ import { ConversationsService } from './conversations.service';
 /**
  * The conversation routes (design-chat.md, Contract Definitions): the former list, create, read, rename
  * and delete, plus the conversation view, its agent tree, the documents of its runs, send (with a record
- * chip) and interrupt. Every
+ * chip), the model choice and interrupt. Every
  * command is logged once with its route, ids, outcome and duration; a malformed, missing or foreign
  * `threadId` answers the same 404 `THREAD_NOT_FOUND`. The employee is always the session's (ADR-0012).
  */
@@ -267,21 +269,43 @@ export class ThreadsController {
   @HttpCode(202)
   send(
     @Param('threadId') threadId: string,
-    @Body(new ZodValidationPipe(SendMessageRequestSchema))
-    body: SendMessageRequest,
+    @Body(new ZodValidationPipe(SendThreadMessageRequestSchema))
+    body: SendThreadMessageRequest,
     @Req() req: AuthedRequest,
   ): Promise<SendMessageResponse> {
     const ownerId = req.user.id;
-    const { recordId } = body;
+    const { recordId, model, reasoning } = body;
     return this.run({
       route: 'POST /threads/:threadId/messages',
       fields: {
         ownerId,
         threadId,
         ...(recordId === undefined ? {} : { recordId }),
+        ...(model === undefined ? {} : { model }),
+        ...(reasoning === undefined ? {} : { reasoning }),
       },
       work: () => this.conversations.send(threadId, ownerId, body),
       outcomeOf: (sent) => ({ messageId: sent.messageId }),
+    });
+  }
+
+  /** The model and reasoning level of the conversation's next turn (turn-context KD-2, Flow 1). */
+  @Put(':threadId/model')
+  setModel(
+    @Param('threadId') threadId: string,
+    @Body(new ZodValidationPipe(ModelChoiceSchema)) body: ModelChoice,
+    @Req() req: AuthedRequest,
+  ): Promise<ModelChoice> {
+    const ownerId = req.user.id;
+    return this.run({
+      route: 'PUT /threads/:threadId/model',
+      fields: {
+        ownerId,
+        threadId,
+        model: body.model,
+        reasoning: body.reasoning,
+      },
+      work: () => this.conversations.setModel(threadId, ownerId, body),
     });
   }
 

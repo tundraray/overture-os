@@ -131,6 +131,8 @@ const SESSION: Session = {
   firstRun: true,
   description: 'Look up',
   model: MODEL,
+  reasoning: 'off',
+  nextChoice: null,
   startCallId: null,
   forkedThroughSeq: null,
   turns: 0,

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AGENT_PAGE_SIZE } from '@overture-os/contracts';
+import { AccessModule } from '../access/access.module';
 import { AgentsModule } from '../agents/agents.module';
 import { LibraryModule } from '../library/library.module';
 import { AgentControlService } from './agent-control.service';
@@ -19,11 +20,11 @@ import { TitleService } from './threads/title.service';
  * The conversations of the agent platform (design-chat.md, C3 `api`). The root of a conversation starts
  * from the default agent with the key `chat`, a row of the built-in rows migration (data-model
  * design-agents.md, KD-4); `start_deep_agent`, a tool of the root, is a built-in tool of `agents`.
- * A message's record chip is checked through `LibraryModule`. `LiveHub` opens its `LISTEN` connection
+ * A message's record chip is checked through `LibraryModule`, a conversation's model choice through `AccessModule`. `LiveHub` opens its `LISTEN` connection
  * at application bootstrap and closes the streams and the connection before shutdown.
  */
 @Module({
-  imports: [AgentsModule, LibraryModule],
+  imports: [AccessModule, AgentsModule, LibraryModule],
   controllers: [
     ThreadsController,
     AgentsController,

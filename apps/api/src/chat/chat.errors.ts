@@ -3,6 +3,7 @@ import { HttpException, InternalServerErrorException } from '@nestjs/common';
 import { AgentsError, type StartRefusalDetail } from '@overture-os/agents';
 import type {
   ForkRefusalReason,
+  ModelRefusedReason,
   StartRefusedError,
   ThreadsErrorCode,
 } from '@overture-os/contracts';
@@ -40,6 +41,7 @@ const ANSWERS: Record<ThreadsErrorCode, { status: number; message: string }> = {
   PARENT_FINISHED: { status: 409, message: 'Parent agent is finished' },
   START_REFUSED: { status: 409, message: 'Start refused' },
   FORK_REFUSED: { status: 409, message: 'Fork refused' },
+  MODEL_REFUSED: { status: 409, message: 'Model refused' },
 };
 
 /** The HTTP answer of one API error code, body `ApiErrorSchema`. */
@@ -71,6 +73,12 @@ function startRefused(refusal: StartRefusalDetail): HttpException {
 export function forkRefused(reason: ForkRefusalReason): HttpException {
   const { status, message } = ANSWERS.FORK_REFUSED;
   return apiError(status, 'FORK_REFUSED', message, reason);
+}
+
+/** 409 MODEL_REFUSED (turn-context KD-2): the model or level the employee chose for a conversation, and why not. */
+export function modelRefused(reason: ModelRefusedReason): HttpException {
+  const { status, message } = ANSWERS.MODEL_REFUSED;
+  return apiError(status, 'MODEL_REFUSED', message, reason);
 }
 
 /** 404 THREAD_NOT_FOUND: missing, foreign and deleted threads stay indistinguishable to the client. */

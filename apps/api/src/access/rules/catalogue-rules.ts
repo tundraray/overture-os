@@ -13,7 +13,7 @@ import type {
 const FIELDS_OF: Readonly<
   Record<ModelPurpose, readonly (keyof UpdateCatalogModelBody)[]>
 > = {
-  chat: ['name', 'prices', 'longContext'],
+  chat: ['name', 'prices', 'longContext', 'reasoning'],
   embedding: ['name', 'inputUsdPerMTok'],
 };
 
@@ -22,6 +22,7 @@ const UPDATE_FIELDS: readonly (keyof UpdateCatalogModelBody)[] = [
   'prices',
   'longContext',
   'inputUsdPerMTok',
+  'reasoning',
 ];
 
 export type ModelAdditionResult =
@@ -94,7 +95,7 @@ export type ModelUpdateResult =
 
 /**
  * The catalogue row after an update (PATCH /api/admin/models/:id): the purpose and id never change, a chat
- * model takes `name`, `prices` and `longContext`, an embedding model `name` and `inputUsdPerMTok`; a field
+ * model takes `name`, `prices`, `longContext` and `reasoning`, an embedding model `name` and `inputUsdPerMTok`; a field
  * of the other purpose refuses the whole update.
  */
 export function modelUpdateRule(
@@ -125,6 +126,7 @@ export function modelUpdateRule(
         change.longContext === undefined
           ? before.longContext
           : change.longContext,
+      reasoning: change.reasoning ?? before.reasoning,
     },
   };
 }

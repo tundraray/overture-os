@@ -4,7 +4,14 @@ import {
   ModelPurposeSchema,
 } from '@overture-os/contracts';
 import { sql } from 'drizzle-orm';
-import { check, integer, numeric, text, timestamp } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  check,
+  integer,
+  numeric,
+  text,
+  timestamp,
+} from 'drizzle-orm/pg-core';
 import { app } from './app';
 import { createdAt, isOneOf, isWithin, literal } from './helpers';
 import { modelProviders } from './model-providers';
@@ -40,6 +47,8 @@ export const models = app.table(
     ),
     /** Never changes after the model is added. */
     purpose: text('purpose').notNull().default(ModelPurposeSchema.enum.chat),
+    /** The chat model can reason: an employee may choose a level above `off` for it (turn-context KD-2). */
+    reasoning: boolean('reasoning').notNull().default(false),
     /** Vector length of an embedding model; null for a chat model. */
     dimensions: integer('dimensions'),
     createdAt: createdAt(),

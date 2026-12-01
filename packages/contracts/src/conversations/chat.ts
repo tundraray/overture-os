@@ -26,6 +26,7 @@ import {
 } from './threads';
 import { ConversationTrackerTaskSchema } from './tracker';
 import { TestRunSummarySchema } from '../agents/training';
+import { ModelChoiceSchema, ReasoningLevelSchema } from '../access/access';
 
 /**
  * The chat API of the agent platform (design-chat.md, Contract Definitions): conversations, agents,
@@ -176,6 +177,23 @@ export const SendMessageRequestSchema = z.object({
   sendKey: z.uuid(),
 });
 export type SendMessageRequest = z.infer<typeof SendMessageRequestSchema>;
+
+/**
+ * Body of POST /threads/:threadId/messages: a send with the conversation's model and reasoning level (turn-context
+ * KD-2). Taken only by the first message: without `model` the start chooses the model as before, `reasoning` is
+ * `off` by default and needs `model`. A running conversation refuses both (400 VALIDATION_FAILED): its choice is
+ * saved by PUT /threads/:threadId/model.
+ */
+export const SendThreadMessageRequestSchema = SendMessageRequestSchema.extend({
+  model: ModelChoiceSchema.shape.model.optional(),
+  reasoning: ModelChoiceSchema.shape.reasoning.optional(),
+}).refine((body) => body.reasoning === undefined || body.model !== undefined, {
+  message: 'reasoning needs model',
+  path: ['reasoning'],
+});
+export type SendThreadMessageRequest = z.infer<
+  typeof SendThreadMessageRequestSchema
+>;
 
 /**
  * Body of POST /threads/:threadId/fork (improvements design-server.md, KD-6), optional: at most one of `throughSeq` —
@@ -655,8 +673,10 @@ export const ConversationViewSchema = z.object({
     failureReason: z.string().nullable(),
     /** The conversation's root: its id is the conversation's. */
     rootAgentId: z.string().min(1),
-    /** The root's model. */
+    /** The model of the next turn: the saved choice, else the conversation's model (turn-context KD-2). */
     model: z.string().min(1),
+    /** The reasoning level of the next turn, read like `model`. */
+    reasoning: ReasoningLevelSchema,
   }),
   entries: z.array(HistoryEntrySchema).max(HISTORY_PAGE_SIZE),
   nextAfterSeq: NextAfterSeqSchema,

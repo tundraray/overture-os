@@ -18,6 +18,7 @@ import {
   IdSchema,
   LIBRARY_RECORD_CONFIRMATION,
   READ_RECORD_TOOL,
+  ReasoningLevelSchema,
   type AgentNode,
   type AgentView,
   type Confirmation,
@@ -26,13 +27,14 @@ import {
   type DeepAgentRunView,
   type HistoryEntry,
   type HistoryQuery,
+  type ModelChoice,
   type PendingMessage,
   type RecordFocus,
   type RecordFocusAction,
   type RunOrigin,
   type TestRunSummary,
 } from '@overture-os/contracts';
-import type { TrainingRow } from '@overture-os/db';
+import type { ConversationRow, TrainingRow } from '@overture-os/db';
 import type { StepMessage } from '@overture-os/runtime';
 import { z } from 'zod';
 
@@ -89,6 +91,22 @@ export function trainingOf(
 }
 
 /** An agent with the run's name, the record it started from (`null` at a root) and its first-run mark. */
+/**
+ * The model and reasoning level of a conversation's next turn (turn-context «Вид беседы `chat`»): the saved choice, else
+ * the conversation's own.
+ */
+export function nextTurnOf(
+  row: Pick<
+    ConversationRow,
+    'model' | 'reasoning' | 'nextModel' | 'nextReasoning'
+  >,
+): ModelChoice {
+  return {
+    model: row.nextModel ?? row.model,
+    reasoning: ReasoningLevelSchema.parse(row.nextReasoning ?? row.reasoning),
+  };
+}
+
 export function toAgentView(view: AgentsAgentView): AgentView {
   return {
     agentId: view.agentId,

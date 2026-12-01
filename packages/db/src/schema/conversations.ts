@@ -1,4 +1,8 @@
-import { NotificationLevelSchema, type ToolPair } from '@overture-os/contracts';
+import {
+  NotificationLevelSchema,
+  ReasoningLevelSchema,
+  type ToolPair,
+} from '@overture-os/contracts';
 import { sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
@@ -59,8 +63,21 @@ export const conversations = app.table(
     /** Name of the run: the agent's, the team member's or the one a call gave a temporary agent. */
     name: text('name').notNull(),
     description: text('description').notNull(),
-    /** The model the start chose (KD-3); every call of the session uses it. */
+    /** The model the turn runs on: the start's choice (KD-3), then each choice a turn's first step adopted. */
     model: text('model').notNull(),
+    /**
+     * The reasoning level the turn runs on (turn-context KD-2): the root's start writes the chosen one, every other
+     * start `off`.
+     */
+    reasoning: text('reasoning')
+      .notNull()
+      .default(ReasoningLevelSchema.enum.off),
+    /**
+     * Set only on a root: the employee's choice for the next turn, empty while there is none (turn-context KD-2). The
+     * choice route writes both; the root's step that starts a turn moves them into `model` and `reasoning` and clears them.
+     */
+    nextModel: text('next_model'),
+    nextReasoning: text('next_reasoning'),
     /** The team member of a deep agent's version a subagent run is; null otherwise. */
     subagent: text('subagent'),
     /** The owner had no earlier conversation on a version of the same agent. */
@@ -133,6 +150,18 @@ export const conversations = app.table(
     check(
       'conversations_fork_check',
       sql`${t.forkedFromId} is null or (${t.parentId} is null and ${t.forkedThroughSeq} is not null)`,
+    ),
+    check(
+      'conversations_reasoning_check',
+      isOneOf(t.reasoning, ReasoningLevelSchema.options),
+    ),
+    check(
+      'conversations_next_reasoning_check',
+      isOneOf(t.nextReasoning, ReasoningLevelSchema.options),
+    ),
+    check(
+      'conversations_next_choice_check',
+      sql`(${t.nextModel} is null) = (${t.nextReasoning} is null) and (${t.nextModel} is null or ${t.parentId} is null)`,
     ),
     check(
       'conversations_notification_level_check',

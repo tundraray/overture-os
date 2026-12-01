@@ -166,6 +166,7 @@ export const ThreadsErrorCodeSchema = z.enum([
   'PARENT_FINISHED',
   'START_REFUSED',
   'FORK_REFUSED',
+  'MODEL_REFUSED',
 ]);
 export type ThreadsErrorCode = z.infer<typeof ThreadsErrorCodeSchema>;
 

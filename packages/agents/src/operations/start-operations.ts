@@ -143,7 +143,8 @@ export class StartOperations {
   }
 
   /**
-   * Starts a conversation's root — a chat. A schedule's start carries its mark, which goes to the root's `task`
+   * Starts a conversation's root — a chat, on the employee's choice of model and level when the first message
+   * carries one (turn-context KD-2). A schedule's start carries its mark, which goes to the root's `task`
    * entry, and the title, written in the transaction that creates the root (schedules KD-5, KD-6). A tracker
    * delegation's start puts its mark into the root's task input (task-tracker KD-4).
    */
@@ -156,6 +157,7 @@ export class StartOperations {
     schedule,
     title,
     trackerTask,
+    choice,
   }: StartRequest): Promise<{ agentId: string }> {
     return this.logged(
       'start',
@@ -165,11 +167,17 @@ export class StartOperations {
         recordId: record?.id ?? null,
         scheduleId: schedule?.scheduleId ?? null,
         trackerTask: trackerTask ?? false,
+        chosenModel: choice?.model ?? null,
+        reasoning: choice?.reasoning ?? null,
       },
       async () => {
         const started = await this.startRun(
           ownerId,
-          { kind: 'builtin', builtinKey: CHAT_BUILTIN_KEY },
+          {
+            kind: 'builtin',
+            builtinKey: CHAT_BUILTIN_KEY,
+            ...(choice === undefined ? {} : { model: choice.model }),
+          },
           { parentId: null, callerModel: null },
         );
         const created = await this.createRoot(
@@ -178,6 +186,7 @@ export class StartOperations {
             run: started.run,
             prompt,
             description,
+            ...(choice === undefined ? {} : { reasoning: choice.reasoning }),
             ...(record === undefined ? {} : { record }),
             ...(schedule === undefined ? {} : { schedule }),
           },
@@ -282,11 +291,16 @@ export class StartOperations {
         const source = await this.sessionRows.root(threadId, ownerId);
         if (session === undefined || source === undefined)
           throw new Error(`Conversation ${threadId} has no root session`);
+        // The fork runs where the source's next turn would: on its saved choice, else its own (turn-context AC-02.8).
+        const turn = session.nextChoice ?? {
+          model: session.model,
+          reasoning: session.reasoning,
+        };
         const run: RunStart = {
           version: await this.library.version(session.versionId),
           name: session.name,
           subagent: session.origin.subagent,
-          model: session.model,
+          model: turn.model,
         };
         const started = await this.startRun(
           ownerId,
@@ -312,6 +326,7 @@ export class StartOperations {
             run: started.run,
             prompt: firstEntry.text,
             description: session.description,
+            reasoning: turn.reasoning,
             ...(firstEntry.record === null
               ? {}
               : { record: firstEntry.record }),

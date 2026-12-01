@@ -909,6 +909,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
       quotaUsd: null,
       remainingUsd: null,
       exhausted: false,
+      reasoning: false,
     });
 
     /** The bodies of the `PUT` of the record since request number `from`. */
@@ -951,6 +952,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
               myModel(HAIKU, 'Claude Haiku 4.5', null),
               myModel(GEMINI, 'Gemini 2.5 Flash', 'provider_disabled'),
             ],
+            startModel: null,
           }),
         ),
         http.put(`${API}/api/library/:id`, () => putAnswer()),
@@ -1243,6 +1245,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
           failureReason,
           rootAgentId: 'root',
           model: 'anthropic/claude-haiku-5-5',
+          reasoning: 'off',
         },
         entries,
       });
