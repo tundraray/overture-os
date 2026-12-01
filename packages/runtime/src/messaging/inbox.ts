@@ -100,6 +100,8 @@ export interface FinishedChild {
 export interface InsertedMessage {
   messageId: string;
   seq: number;
+  /** The recipient as the message held it, before the wake-up. */
+  held: RuntimeTaskRow;
   /** The recipient after the message, woken or not. */
   recipient: RuntimeTaskRow;
   /** The message moved the recipient to `queued`. */
@@ -300,9 +302,10 @@ export class Inbox {
       wakesAwaiting: message.wakesAwaiting ?? false,
       finishedChild: message.finishedChild,
     });
-    if (wake === undefined) return { messageId, seq, recipient, woken: false };
+    if (wake === undefined)
+      return { messageId, seq, held: recipient, recipient, woken: false };
     const woken = await writeHeld(tasks, recipient, wake);
-    return { messageId, seq, recipient: woken, woken: true };
+    return { messageId, seq, held: recipient, recipient: woken, woken: true };
   }
 
   /**

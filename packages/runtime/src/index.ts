@@ -20,7 +20,7 @@ export {
   type StepResult,
   type TaskHandler,
 } from './steps/step-contract';
-export { isFinished } from './tasks/guarded-transition';
+export { isFinished, type TaskFailure } from './tasks/guarded-transition';
 export {
   type AnswerOutcome,
   type Task,

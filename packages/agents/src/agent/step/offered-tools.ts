@@ -99,16 +99,17 @@ function withoutCard(tool: SessionTool): SessionTool {
 
 /**
  * What a model call or a compaction call is offered: the step's tools (`stepToolsOf`) without what could not be
- * called now anyway (`toolOffer`) — the marks of the root's last message and the schedule's access level are read
- * once here, the training mark is the caller's. A hidden tool stays in the step's tools, so a call of it is still refused by its own rule.
+ * called now anyway (`toolOffer`) — by the marks of the root's last message the step read once (`messageMarksOf`) and
+ * the schedule's access level read here; the training mark is the caller's. A hidden tool stays in the step's tools,
+ * so a call of it is still refused by its own rule.
  */
 export async function offeredTools(
-  agent: Pick<BaseAgent, 'history' | 'scheduleRows' | 'caller'>,
+  agent: Pick<BaseAgent, 'scheduleRows' | 'caller'>,
   ctx: StepContext,
-  tools: readonly SessionTool[],
+  { tools, marks }: { tools: readonly SessionTool[]; marks: MessageMarks },
 ): Promise<SessionTool[]> {
   const { caller } = agent;
-  const { scheduleId, planMode } = await messageMarksOf(agent, ctx);
+  const { scheduleId, planMode } = marks;
   const scheduleAccess =
     scheduleId === null
       ? null

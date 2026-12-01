@@ -26,7 +26,7 @@ import { memoryBlock } from '../../tools/memory/memory-tools';
 import { callTargetOf } from '../../tools/tool-registry';
 import type { BaseAgent } from '../base-agent';
 import { entriesOf } from './deliver';
-import { offeredTools } from './offered-tools';
+import { messageMarksOf, offeredTools } from './offered-tools';
 import { stepToolsOf, type TurnTools } from './turn-tools';
 import {
   callUnlessAborted,
@@ -217,10 +217,15 @@ export async function runModelStep(
   // The two instructions are live data too (agent-guidance KD-4): a change reaches the next step.
   const instructions = await instructionBlocks(agent, ctx);
   // The date, zone and name of the turn, read for every call (turn-context KD-1); the send times follow its zone.
-  const context = await readTurnContext(agent, ctx);
-  // The model gets the step's tools without what this turn could not call anyway (`offeredTools`). The delivered
-  // message is written above, so the schedule mark read here is this turn's.
-  const shownTools = await offeredTools(agent, ctx, step.tools);
+  // The marks of the root's last message, read once for the turn context and the offer. The delivered message is
+  // written above, so the schedule mark read here is this turn's.
+  const marks = await messageMarksOf(agent, ctx);
+  const context = await readTurnContext(agent, ctx, marks.scheduleId);
+  // The model gets the step's tools without what this turn could not call anyway (`offeredTools`).
+  const shownTools = await offeredTools(agent, ctx, {
+    tools: step.tools,
+    marks,
+  });
   const result = await callUnlessAborted(ctx, () =>
     modelClient.call({
       ownerId: agentOwner(ctx),

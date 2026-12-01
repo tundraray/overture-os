@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { AgentFailureReasonSchema } from '../agents/agents';
 import { ModelProviderNameSchema } from './model-providers';
 import { ApiErrorSchema } from '../conversations/threads';
 
@@ -349,11 +350,13 @@ export type ModelChoice = z.infer<typeof ModelChoiceSchema>;
  * provider's `unavailableReason`, or a level above `off` for a model without the reasoning mark.
  */
 export const ModelRefusedReasonSchema = z.enum([
-  'model_not_allowed',
-  'no_models_allowed',
-  'model_not_connected',
-  'quota_exhausted',
-  'owner_disabled',
+  ...AgentFailureReasonSchema.extract([
+    'model_not_allowed',
+    'no_models_allowed',
+    'model_not_connected',
+    'quota_exhausted',
+    'owner_disabled',
+  ]).options,
   ...ModelUnavailableReasonSchema.options,
   'reasoning_not_supported',
 ]);

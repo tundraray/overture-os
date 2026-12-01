@@ -265,11 +265,13 @@ export class Dispatcher {
           // A repeat after a deadlock: the rolled-back claim runs no step.
           entered.handle?.release();
           entered.handle = undefined;
-          const taskId = await taskRows.findReady(
-            types,
-            await readRunningLimit(settingsRows),
-          );
-          if (!taskId) return undefined;
+          const perOwner = await readRunningLimit(settingsRows);
+          const taskId = await taskRows.findReady(types, perOwner);
+          if (!taskId) {
+            // Nothing ready, or every queued task's owner fills the limit (turn-context KD-7).
+            if (perOwner > 0) logger.debug('claim found no task', { perOwner });
+            return undefined;
+          }
           // The guard re-checks `queued`.
           const task = await tasks.transition(
             { taskId, from: [queued] },

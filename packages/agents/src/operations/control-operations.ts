@@ -28,6 +28,7 @@ import {
   Inbox,
   type Task,
   TaskControl,
+  type TaskFailure,
   withTxRetry,
 } from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
@@ -261,9 +262,9 @@ export class ControlOperations {
 
   /**
    * Retries the failed turn of a conversation's root (turn-context KD-5, Flow 3): the `retry` message with `revive` wakes
-   * the root as a new message would, and writes no history entry. `RETRY_NOT_AVAILABLE` unless the root is retryable
-   * (`isRetryable`) at the moment its row is held by the message's insert: a second retry or a message that came first
-   * has woken the root already, so this one wakes nothing and the whole transaction rolls back (AC-04.3, AC-04.4).
+   * the root as a new message would, and writes no history entry. `RETRY_NOT_AVAILABLE` unless the root was retryable
+   * (`isRetryable`) in the row the message's insert held, and the message woke it: a second retry or a message that came
+   * first has woken the root already, so the whole transaction rolls back (AC-04.3, AC-04.4).
    * A training tree is not resumed, as on `send` (self-learning design-training.md KD-3).
    */
   retry({ agentId, ownerId }: AgentRef): Promise<void> {
@@ -285,21 +286,22 @@ export class ControlOperations {
             const root = await agentTask(this.tasks, agentId, ownerId);
             if (await inTrainingTree(this.tasks, root))
               throw agentNotFound(agentId);
-            if (
-              !isRetryable({
-                status: root.status,
-                failureReason: root.failure?.reason ?? null,
-              })
-            )
-              throw notAvailable();
-            const { woken } = await this.inbox.insertMessage({
+            const { held, woken } = await this.inbox.insertMessage({
               recipientId: agentId,
               ownerId,
               kind: retry,
               payload: {},
               revive: true,
             });
-            if (!woken) throw notAvailable();
+            const failure = held.failure as TaskFailure | null;
+            if (
+              !woken ||
+              !isRetryable({
+                status: held.status,
+                failureReason: failure?.reason ?? null,
+              })
+            )
+              throw notAvailable();
           },
         ),
       ),

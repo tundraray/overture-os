@@ -90,7 +90,6 @@ export function trainingOf(
   };
 }
 
-/** An agent with the run's name, the record it started from (`null` at a root) and its first-run mark. */
 /**
  * The model and reasoning level of a conversation's next turn (turn-context «Вид беседы `chat`»): the saved choice, else
  * the conversation's own.
@@ -107,6 +106,7 @@ export function nextTurnOf(
   };
 }
 
+/** An agent with the run's name, the record it started from (`null` at a root) and its first-run mark. */
 export function toAgentView(view: AgentsAgentView): AgentView {
   return {
     agentId: view.agentId,
