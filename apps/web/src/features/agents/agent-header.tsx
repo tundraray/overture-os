@@ -16,7 +16,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { AgentStatus } from '@/components/agent-status';
+import { AgentStatus, agentStatusView } from '@/components/agent-status';
 import { runRecord } from '@/features/chat/cards/run-card';
 import { useLiveRecord } from '@/features/library/record-label';
 import { useLeaveThenGo } from '@/features/library/use-in-chat';
@@ -209,7 +209,7 @@ export function AgentHeader() {
       {agent !== null && (
         <AgentStatus
           variant="label"
-          status={agent.status}
+          status={agentStatusView(agent)}
           className="hidden md:inline-flex"
         />
       )}

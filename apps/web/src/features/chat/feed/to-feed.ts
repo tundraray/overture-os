@@ -20,6 +20,7 @@ import {
   type AgentPageView,
   type AgentStatus,
   type AgentView,
+  type AgentWaitReason,
   type AnswerToolCall,
   type ChatRecordTool,
   type ChatStatus,
@@ -207,6 +208,7 @@ export const FEED_PART = {
   plan: 'plan',
   testRunCard: 'test-run-card',
   scheduleCard: 'schedule-card',
+  queued: 'queued',
 } as const;
 
 /** The deep agent card also shows the question of the brief that started it (agent-run-card.md, part 4). */
@@ -305,6 +307,9 @@ export type AnswerRefusedPartData = {
   missingReport: string;
 };
 
+/** The queued row (turn-context KD-5) carries nothing: `toFeed` places it by `chat.waitReason`. */
+export type QueuedPartData = Record<string, never>;
+
 export type FeedPartName = (typeof FEED_PART)[keyof typeof FEED_PART];
 
 /** What each part of the feed carries; the registry and the parts built here are both checked against it. */
@@ -318,6 +323,7 @@ export type FeedPartData = {
   [FEED_PART.plan]: PlanPartData;
   [FEED_PART.testRunCard]: TestRunCardPartData;
   [FEED_PART.scheduleCard]: ScheduleCardPartData;
+  [FEED_PART.queued]: QueuedPartData;
 };
 
 /** `error` of the reply error block TH-08: the root's failure reason and model (MC-11). */
@@ -1048,6 +1054,21 @@ function draftMessage(draft: string): ThreadMessageLike {
   };
 }
 
+/**
+ * The root waiting for a place under the running-agents limit (turn-context KD-5): an assistant message with the one
+ * queued row, complete for assistant-ui like the draft, so "Send" and "Interrupt" stay open.
+ */
+function queuedMessage(): ThreadMessageLike {
+  const data: QueuedPartData = {};
+  return {
+    id: 'queued',
+    role: 'assistant',
+    content: [{ type: `data-${FEED_PART.queued}`, data }],
+    status: { type: 'complete', reason: 'unknown' },
+    metadata: meta({ kind: 'part' }),
+  };
+}
+
 /** Entries that end the trainer's turn: what the person or a parent says next. */
 const OPENS_TURN = new Set<HistoryEntry['kind']>([
   'task',
@@ -1157,6 +1178,8 @@ export function toFeed(
     if (entry.place === 'feed') messages.push(optimisticMessage(entry));
   }
   if (draft !== null && draft !== '') messages.push(draftMessage(draft));
+  else if (view.kind === 'thread' && view.chat.waitReason === 'agent_limit')
+    messages.push(queuedMessage());
   return messages;
 }
 
@@ -1311,6 +1334,8 @@ export type StripAgent = {
   name: string;
   builtinKey: string | null;
   status: 'working' | 'awaiting_confirmation';
+  /** The agent's own wait reason, not its subtree's: the strip shows «Queued» only when the agent itself waits (KD-5). */
+  waitReason: AgentWaitReason | null;
   /** The open decision of the agent or of an agent under it: the card a waiting agent leads to; null — its run card. */
   decisionId: string | null;
 };
@@ -1342,6 +1367,7 @@ export function stripAgents(view: FeedView | null): StripAgent[] {
         name: node.name,
         builtinKey: node.origin?.builtinKey ?? null,
         status: subtreeWaits(node) ? 'awaiting_confirmation' : 'working',
+        waitReason: node.waitReason,
         decisionId: open?.decisionId ?? null,
       };
     });

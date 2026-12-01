@@ -219,6 +219,27 @@ export function AnswerRefusedLine({ data }: { data: AnswerRefusedPartData }) {
   return <MarkLine Icon={FileTextIcon} text={text} at={data.createdAt} />;
 }
 
+/**
+ * The root waiting for a place under the running-agents limit (turn-context TC-05, MC-8): «Queued» and the note, in
+ * place of the reply that has not started. A row without expansion and without data; the store announces the queue.
+ */
+export function QueuedLine() {
+  const t = useTranslations('agents');
+  return (
+    <p
+      data-slot="queued-line"
+      className="text-muted-foreground flex min-h-5 min-w-0 items-start gap-1 text-xs leading-4"
+    >
+      <AgentStatus variant="label" status="queued" className="shrink-0" />
+      <span aria-hidden className="shrink-0 py-0.5">
+        ·
+      </span>
+      {/* A narrow feed wraps the note beside the label, never under it. */}
+      <span className="min-w-0 py-0.5">{t('queuedNote')}</span>
+    </p>
+  );
+}
+
 type QuotaRead =
   | { status: 'loading' }
   | { status: 'ready'; row: MyModel | null; month: string };

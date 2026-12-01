@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import type { AgentPageView, RunOrigin } from '@overture-os/contracts';
-import { AgentStatus } from '@/components/agent-status';
+import { AgentStatus, agentStatusView } from '@/components/agent-status';
 import { ChangedAfterRun, runRecord } from '@/features/chat/cards/run-card';
 import { RecordLabel, useLiveRecord } from '@/features/library/record-label';
 import { formatModel } from '@/lib/agent-format';
@@ -90,7 +90,7 @@ function AgentMetaLine({ agent }: { agent: AgentPageView['agent'] }) {
     >
       <AgentStatus
         variant="label"
-        status={agent.status}
+        status={agentStatusView(agent)}
         className="md:hidden"
       />
       <Separator className="md:hidden" />

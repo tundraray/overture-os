@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { AgentStatus } from '@/components/agent-status';
+import { AgentStatus, agentStatusView } from '@/components/agent-status';
 import {
   focusFeedCard,
   prefersReducedMotion,
@@ -83,6 +83,7 @@ export function AgentsStrip({ agents, onOpenDecision }: AgentsStripProps) {
       <ul className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
         {shown.map(({ agent, leaving }) => {
           const name = builtinName(agent, locale);
+          const status = agentStatusView(agent);
           return (
             <li
               key={agent.agentId}
@@ -95,7 +96,7 @@ export function AgentsStrip({ agents, onOpenDecision }: AgentsStripProps) {
                 size="sm"
                 aria-label={t('agent', {
                   name,
-                  status: tAgents(`status.${agent.status}`),
+                  status: tAgents(`status.${status}`),
                 })}
                 onClick={() =>
                   agent.decisionId === null
@@ -107,7 +108,7 @@ export function AgentsStrip({ agents, onOpenDecision }: AgentsStripProps) {
                 <span className="text-foreground text-sm leading-5">
                   {name}
                 </span>
-                <AgentStatus variant="label" status={agent.status} />
+                <AgentStatus variant="label" status={status} />
               </Button>
             </li>
           );

@@ -8,8 +8,10 @@
 // wiring of `threads-api-client` (typecheck against the contracts schema).
 
 import { describe, expect, it, vi } from 'vitest';
+import type { AgentWaitReason } from '@overture-os/contracts';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
 import { createAnnouncerStore } from '@/lib/live/announcer-store';
+import { conversationView } from '@/test/fixtures';
 import { createFeedStore, type FeedSource } from './feed-store';
 
 /** One send of a row: from the composer or quiet, accepted or not. */
@@ -113,4 +115,51 @@ describe('feed-store - send key (KD-3)', () => {
       expect(store.getState().sendFailure).toBeNull();
     },
   );
+});
+
+describe('feed-store - queue announcement (turn-context FR-11)', () => {
+  // AC: turn-context design-web §AC FR-11 "…the screen reader announces MC-8 once when the main agent is queued."
+  // Catches: an announcement on every re-read while the root stays queued (the reader repeats it every few seconds).
+  it('announces the queue once when the root moves from no wait reason to agent_limit, and not on the next re-read', async () => {
+    const reasons: (AgentWaitReason | null)[] = [
+      null,
+      'agent_limit',
+      'agent_limit',
+    ];
+    let read = 0;
+    const api = {
+      getConversation: vi.fn(async () => {
+        const waitReason = reasons[read];
+        read += 1;
+        return conversationView({
+          chat: {
+            status: 'working',
+            failureReason: null,
+            rootAgentId: 'root',
+            model: 'claude-haiku-4-5',
+            reasoning: 'off',
+            retryable: false,
+            waitReason,
+          },
+        });
+      }),
+    } as unknown as ThreadsApiClient;
+    const announcer = createAnnouncerStore();
+    const store = createFeedStore({
+      source: thread,
+      api,
+      announcer,
+      logger: { info: vi.fn(), warn: vi.fn() },
+    });
+
+    // The first load, then two re-reads that both find the root queued.
+    await store.load();
+    await store.load();
+    await store.load();
+
+    expect(read).toBe(3);
+    expect(
+      announcer.getState().queue.map((item) => item.announcement.key),
+    ).toEqual(['announce.agentQueued']);
+  });
 });

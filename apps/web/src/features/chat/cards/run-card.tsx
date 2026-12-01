@@ -29,7 +29,7 @@ import {
   FlaskConical,
 } from 'lucide-react';
 import { useStore } from 'zustand';
-import { AgentStatus } from '@/components/agent-status';
+import { AgentStatus, agentStatusView } from '@/components/agent-status';
 import { AgentFeedProvider } from '@/features/agents/agent-feed-provider';
 import { useInChat } from '@/features/library/use-in-chat';
 import { RecordLabel, useLiveRecord } from '@/features/library/record-label';
@@ -265,6 +265,7 @@ export function RunCard({ data }: RunCardProps) {
     origin === null ? null : { ...origin, name: builtinName(origin, locale) };
   const deepAgent = isDeepAgentRun(data) && record !== null;
   const name = deepAgent ? record.name : data.description;
+  const status = agentStatusView(data);
   const [open, setOpen] = useState(false);
   const depth = useContext(RunDepthContext);
 
@@ -293,18 +294,18 @@ export function RunCard({ data }: RunCardProps) {
           data-agent-id={data.agentId}
           aria-label={t('run.label', {
             name,
-            status: t(`status.${data.status}`),
+            status: t(`status.${status}`),
           })}
           className={TRIGGER_CLASS}
         >
           <AgentStatus
             variant="label"
-            status={data.status}
+            status={status}
             className="shrink-0 max-sm:hidden"
           />
           <AgentStatus
             variant="icon"
-            status={data.status}
+            status={status}
             className="shrink-0 sm:hidden"
           />
           <Dot className="max-sm:hidden" />

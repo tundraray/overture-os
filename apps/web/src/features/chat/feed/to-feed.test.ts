@@ -411,6 +411,46 @@ describe('toFeed', () => {
       feed: ['seq-1', 'seq-2', 'local-o1', 'draft'],
       tray: ['m2'],
     },
+    {
+      // turn-context KD-5, AC-11.1: the root waiting for a place shows the queued row at the end of the feed.
+      name: 'the root queued at the limit without a draft ends the feed with the queued row',
+      view: conversationView({
+        chat: {
+          status: 'working',
+          failureReason: null,
+          rootAgentId: 'root',
+          model: 'claude-haiku-4-5',
+          reasoning: 'off',
+          retryable: false,
+          waitReason: 'agent_limit',
+        },
+        entries: [task, answer(2)],
+      }),
+      draft: null,
+      optimistic: [],
+      feed: ['seq-1', 'seq-2', 'queued data-queued'],
+      tray: [],
+    },
+    {
+      // turn-context KD-5, AC-11.3: once the answer is being written the queued row is gone.
+      name: 'a draft replaces the queued row',
+      view: conversationView({
+        chat: {
+          status: 'working',
+          failureReason: null,
+          rootAgentId: 'root',
+          model: 'claude-haiku-4-5',
+          reasoning: 'off',
+          retryable: false,
+          waitReason: 'agent_limit',
+        },
+        entries: [task, answer(2)],
+      }),
+      draft: 'Writing the answer',
+      optimistic: [],
+      feed: ['seq-1', 'seq-2', 'draft'],
+      tray: [],
+    },
   ])(
     'toFeed places entries by seq and run rows after the last entry created not later than them: $name',
     ({ view, draft, optimistic, feed, tray, toolFree }) => {
@@ -895,7 +935,8 @@ describe('canFork', () => {
 describe('stripAgents', () => {
   const strip = (view: Parameters<typeof conversationView>[0]) =>
     stripAgents(feedViewOf(conversationView(view))).map(
-      (agent) => `${agent.agentId}:${agent.status}:${agent.decisionId}`,
+      (agent) =>
+        `${agent.agentId}:${agent.status}:${agent.decisionId}:${agent.waitReason}`,
     );
 
   // improvements AC-12.1, AC-12.2, IM-11: who stands in the strip, as what, in which order, and which card it leads to.
@@ -910,7 +951,7 @@ describe('stripAgents', () => {
         ],
         decisions: [confirmation({ decisionId: 'd2', agentId: 'a2' })],
       },
-      expected: ['a2:awaiting_confirmation:d2', 'a1:working:null'],
+      expected: ['a2:awaiting_confirmation:d2:null', 'a1:working:null:null'],
     },
     {
       name: 'a deep agent whose subagent waits stands as waiting, on the subagent decision',
@@ -938,7 +979,33 @@ describe('stripAgents', () => {
           confirmation({ decisionId: 'd-sub', agentId: 'sub' }),
         ],
       },
-      expected: ['deep:awaiting_confirmation:d-sub'],
+      expected: ['deep:awaiting_confirmation:d-sub:null'],
+    },
+    {
+      // turn-context KD-5, AC-11.2, Invariant 3: the strip takes the agent's own wait reason, never its subtree's.
+      name: 'an agent waiting for a place carries its reason; one whose subagent waits for a place does not',
+      view: {
+        agents: [
+          agentNode({
+            agentId: 'a1',
+            status: 'working',
+            waitReason: 'agent_limit',
+          }),
+          agentNode({
+            agentId: 'a2',
+            status: 'working',
+            children: [
+              agentNode({
+                agentId: 'sub',
+                parentId: 'a2',
+                status: 'working',
+                waitReason: 'agent_limit',
+              }),
+            ],
+          }),
+        ],
+      },
+      expected: ['a1:working:null:agent_limit', 'a2:working:null:null'],
     },
     {
       name: 'every agent has finished',

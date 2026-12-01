@@ -20,7 +20,11 @@ import {
   OfferCompact,
   PlanCompact,
 } from '@/features/chat/cards/decision-card';
-import { AnswerRefusedLine, EventLine } from '@/features/chat/cards/event-line';
+import {
+  AnswerRefusedLine,
+  EventLine,
+  QueuedLine,
+} from '@/features/chat/cards/event-line';
 import { InstructionsCard } from '@/features/chat/cards/instructions-card';
 import { DocumentCompact } from '@/features/chat/cards/notepad-document';
 import { QuestionCard } from '@/features/chat/cards/question-card';
@@ -54,6 +58,7 @@ export const FEED_WIDGETS = {
   [FEED_PART.runCard]: { class: 'row', Row: RunCard },
   [FEED_PART.event]: { class: 'row', Row: EventLine },
   [FEED_PART.answerRefused]: { class: 'row', Row: AnswerRefusedLine },
+  [FEED_PART.queued]: { class: 'row', Row: QueuedLine },
   [FEED_PART.report]: {
     class: 'card',
     Compact: ReportCompact,

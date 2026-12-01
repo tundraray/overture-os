@@ -5,8 +5,10 @@
     "interrupted": "Прерван",
     "completed": "Завершён",
     "failed": "Сбой",
-    "stopped": "Остановлен"
+    "stopped": "Остановлен",
+    "queued": "В очереди"
   },
+  "queuedNote": "начнёт, когда закончит один из ваших агентов",
   "composerPlaceholder": "{status, select, working {Сообщение агенту — получит после текущего шага} awaiting_confirmation {Сообщение агенту — получит после текущего шага} interrupted {Напишите, что делать дальше} other {Напишите, чтобы продолжить с прежней историей}}",
   "brief": {
     "question": "Вопрос",

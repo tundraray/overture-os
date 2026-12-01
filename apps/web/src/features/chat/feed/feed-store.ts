@@ -211,6 +211,14 @@ export function createFeedStore({
     added: readonly HistoryEntry[],
   ): void {
     if (announcer === undefined) return;
+    // turn-context MC-8: once, when the root starts to wait for a place; its return to work is not announced.
+    if (
+      previous.kind === 'thread' &&
+      next.kind === 'thread' &&
+      previous.chat.waitReason === null &&
+      next.chat.waitReason === 'agent_limit'
+    )
+      announcer.getState().announce('announce.agentQueued');
     // feed-widgets MC-7: each card new to the waiting stack, once, in the stack's order.
     const known = new Set(previous.decisions.map((d) => d.decisionId));
     for (const decision of waitingDecisions(next)) {
