@@ -119,6 +119,8 @@ export const CurrentUserSchema = z.object({
   organizationTheme: ThemeIdSchema,
   /** The browser's IANA time zone; null until the web reports it (turn-context KD-1). */
   timeZone: z.string().nullable(),
+  /** The largest conversation file, in megabytes (conversation-files KD-3). */
+  maxFileMb: z.number().int().positive(),
 });
 export type CurrentUser = z.infer<typeof CurrentUserSchema>;
 

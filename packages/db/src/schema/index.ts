@@ -76,6 +76,12 @@ export * from './memory-versions';
 export * from './documents';
 
 // ---------------------------------------------------------------------------------------------
+// Conversation files (conversation-files/design-server.md, KD-1): the bytes of an upload or of a file an agent
+// saved; owned by the employee, never changed or deleted. History entries refer to them by their summary.
+// ---------------------------------------------------------------------------------------------
+export * from './files';
+
+// ---------------------------------------------------------------------------------------------
 // Training of a deep agent (self-learning/design-training.md, KD-6): one row per training, its id is the
 // training's conversation; the comparison list lives in the row.
 // ---------------------------------------------------------------------------------------------

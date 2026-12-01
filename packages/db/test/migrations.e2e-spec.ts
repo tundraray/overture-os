@@ -23,6 +23,7 @@ import { join } from 'node:path';
 import {
   BuiltinKeySchema,
   BuiltinRoleKindSchema,
+  FileKindSchema,
   CALL_RECORD_KINDS,
   GrantEffectSchema,
   GrantTargetKindSchema,
@@ -70,6 +71,7 @@ const APP_TABLES = [
   'conversation_tasks',
   'conversations',
   'documents',
+  'files',
   'identity_login_requests',
   'identity_providers',
   'identity_role_members',
@@ -281,6 +283,7 @@ describe('E2E-2: migrating an empty database twice creates the app schema once w
           SessionTaskStatusSchema.options,
         ),
         settings_key_check: sorted(SettingsKeySchema.options),
+        files_kind_check: sorted(FileKindSchema.options),
         schedules_language_check: sorted(LanguageSchema.options),
         schedules_target_check: sorted(ScheduleTargetSchema.options),
         schedules_state_check: sorted(ScheduleStateSchema.options),

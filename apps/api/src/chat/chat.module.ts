@@ -10,6 +10,7 @@ import { ConversationSearchService } from './search/conversation-search.service'
 import { ConversationsService } from './threads/conversations.service';
 import { DecisionsController } from './decisions.controller';
 import { EventsController } from './live/events.controller';
+import { FilesController } from './files.controller';
 import { LiveHub } from './live/live-hub';
 import { SearchController } from './search/search.controller';
 import { SpendController } from './spend.controller';
@@ -32,6 +33,7 @@ import { TitleService } from './threads/title.service';
     SpendController,
     EventsController,
     SearchController,
+    FilesController,
   ],
   providers: [
     TitleService,

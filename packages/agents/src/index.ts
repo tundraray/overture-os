@@ -85,6 +85,8 @@ export {
   testRunPoolWrite,
 } from './training/pool';
 export { MemoryRecords } from './tools/memory/memory-records';
+export { ConversationFiles } from './files/conversation-files';
+export { fileLimitBytes } from './files/file-rules';
 export type { RootSession } from './session/sessions';
 export { ViewOperations } from './operations/view-operations';
 export type { DeepAgentRun } from './deep/deep-agent-run';

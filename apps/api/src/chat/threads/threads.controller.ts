@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   Inject,
   Param,
@@ -11,6 +12,7 @@ import {
   Put,
   Query,
   Req,
+  StreamableFile,
 } from '@nestjs/common';
 import { LOGGER, type Logger } from '@overture-os/common';
 import { loggedRoute } from '../../common/logged-route';
@@ -35,6 +37,7 @@ import {
   type SendMessageResponse,
   type SendThreadMessageRequest,
   type ThreadDocumentsView,
+  type ThreadFilesResponse,
   type ThreadForksResponse,
   type ThreadListQuery,
   type ThreadListResponse,
@@ -45,6 +48,19 @@ import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import type { AuthedRequest } from '../../identity/auth-user';
 import { chatRoute, type Command } from '../chat.errors';
 import { ConversationsService } from './conversations.service';
+
+/**
+ * `Content-Disposition` of a download: always an attachment, the name in UTF-8 (RFC 6266) with an ASCII fallback for
+ * old clients, so an uploaded HTML never opens as a page of the product's address (binary-route.md).
+ */
+function attachment(name: string): string {
+  const fallback = name.replace(/[^\x20-\x7e]|["\\%]/g, '_');
+  const encoded = encodeURIComponent(name).replace(
+    /['()*]/g,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  return `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`;
+}
 
 /**
  * The conversation routes (design-chat.md, Contract Definitions): the former list, create, read, rename
@@ -163,6 +179,43 @@ export class ThreadsController {
       fields: { ownerId, threadId, documentId },
       work: () => this.conversations.document(threadId, ownerId, documentId),
       outcomeOf: (document) => ({ chars: document.chars }),
+    });
+  }
+
+  /** The files of the conversation's tree (conversation-files Flow 3). */
+  @Get(':threadId/files')
+  fileList(
+    @Param('threadId') threadId: string,
+    @Req() req: AuthedRequest,
+  ): Promise<ThreadFilesResponse> {
+    const ownerId = req.user.id;
+    return this.run({
+      route: 'GET /threads/:threadId/files',
+      fields: { ownerId, threadId },
+      work: () => this.conversations.fileList(threadId, ownerId),
+      outcomeOf: (view) => ({ count: view.files.length }),
+    });
+  }
+
+  /** The bytes of a file of the conversation as an attachment; the log holds its id, name, kind and size (NFR-01). */
+  @Get(':threadId/files/:fileId')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async file(
+    @Param('threadId') threadId: string,
+    @Param('fileId') fileId: string,
+    @Req() req: AuthedRequest,
+  ): Promise<StreamableFile> {
+    const ownerId = req.user.id;
+    const file = await this.run({
+      route: 'GET /threads/:threadId/files/:fileId',
+      fields: { ownerId, threadId, fileId },
+      work: () => this.conversations.file(threadId, ownerId, fileId),
+      outcomeOf: ({ name, kind, size }) => ({ name, kind, size }),
+    });
+    return new StreamableFile(file.bytes, {
+      type: file.mediaType,
+      disposition: attachment(file.name),
+      length: file.size,
     });
   }
 

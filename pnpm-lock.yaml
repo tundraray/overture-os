@@ -78,6 +78,9 @@ importers:
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
+      multer:
+        specifier: ^2.5.0
+        version: 2.5.0
       openid-client:
         specifier: ^6.9.1
         version: 6.9.1
@@ -97,6 +100,21 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@modelcontextprotocol/server':
+        specifier: 2.4.0
+        version: 2.4.0
+      '@nestjs/cli':
+        specifier: ^12.0.15
+        version: 12.0.15(@rspack/core@2.3.3(@swc/helpers@0.5.23))(@swc/core@1.16.22(@swc/helpers@0.5.23))(@types/node@26.6.6)(prettier@3.10.1)(webpack-node-externals@3.0.0)
+      '@nestjs/mau':
+        specifier: ^0.2.9
+        version: 0.2.9(@types/node@26.6.6)
+      '@nestjs/schematics':
+        specifier: ^12.0.16
+        version: 12.0.16(chokidar@5.0.0)(prettier@3.10.1)(typescript@6.0.3)
+      '@nestjs/testing':
+        specifier: ^12.6.0
+        version: 12.6.0(@nestjs/common@12.6.0(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.0)(@nestjs/platform-express@12.6.0)
       '@overture-os/agents':
         specifier: workspace:*
         version: link:../../packages/agents
@@ -115,27 +133,15 @@ importers:
       '@overture-os/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime
-      '@modelcontextprotocol/server':
-        specifier: 2.4.0
-        version: 2.4.0
-      '@nestjs/cli':
-        specifier: ^12.0.15
-        version: 12.0.15(@rspack/core@2.3.3(@swc/helpers@0.5.23))(@swc/core@1.16.22(@swc/helpers@0.5.23))(@types/node@26.6.6)(prettier@3.10.1)(webpack-node-externals@3.0.0)
-      '@nestjs/mau':
-        specifier: ^0.2.9
-        version: 0.2.9(@types/node@26.6.6)
-      '@nestjs/schematics':
-        specifier: ^12.0.16
-        version: 12.0.16(chokidar@5.0.0)(prettier@3.10.1)(typescript@6.0.3)
-      '@nestjs/testing':
-        specifier: ^12.6.0
-        version: 12.6.0(@nestjs/common@12.6.0(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.0)(@nestjs/platform-express@12.6.0)
       '@rspack/core':
         specifier: ^2.3.3
         version: 2.3.3(@swc/helpers@0.5.23)
       '@types/express':
         specifier: ^5.0.6
         version: 5.0.6
+      '@types/multer':
+        specifier: ^2.3.0
+        version: 2.3.0
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -172,12 +178,6 @@ importers:
 
   apps/web:
     dependencies:
-      '@overture-os/common':
-        specifier: workspace:*
-        version: link:../../packages/common
-      '@overture-os/contracts':
-        specifier: workspace:*
-        version: link:../../packages/contracts
       '@assistant-ui/react':
         specifier: 0.15.37
         version: 0.15.37(@opentelemetry/api@1.10.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(ai@7.0.155(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
@@ -190,6 +190,12 @@ importers:
       '@base-ui/react':
         specifier: ^1.9.0
         version: 1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@overture-os/common':
+        specifier: workspace:*
+        version: link:../../packages/common
+      '@overture-os/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@sentry/nextjs':
         specifier: ^11.16.0
         version: 11.16.0(next@16.4.6(@babel/core@7.29.13)(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -299,21 +305,6 @@ importers:
 
   packages/agents:
     dependencies:
-      '@overture-os/code-runner':
-        specifier: workspace:*
-        version: link:../code-runner
-      '@overture-os/common':
-        specifier: workspace:*
-        version: link:../common
-      '@overture-os/contracts':
-        specifier: workspace:*
-        version: link:../contracts
-      '@overture-os/db':
-        specifier: workspace:*
-        version: link:../db
-      '@overture-os/runtime':
-        specifier: workspace:*
-        version: link:../runtime
       '@ai-sdk/anthropic':
         specifier: 4.0.107
         version: 4.0.107(zod@4.6.7)
@@ -335,6 +326,21 @@ importers:
       '@nestjs/core':
         specifier: ^12.6.0
         version: 12.6.0(@nestjs/common@12.6.0(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/platform-express@12.6.0)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@overture-os/code-runner':
+        specifier: workspace:*
+        version: link:../code-runner
+      '@overture-os/common':
+        specifier: workspace:*
+        version: link:../common
+      '@overture-os/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@overture-os/db':
+        specifier: workspace:*
+        version: link:../db
+      '@overture-os/runtime':
+        specifier: workspace:*
+        version: link:../runtime
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
@@ -345,12 +351,12 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@overture-os/mcp-fixture':
-        specifier: workspace:*
-        version: link:../mcp-fixture
       '@nestjs/testing':
         specifier: ^12.6.0
         version: 12.6.0(@nestjs/common@12.6.0(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.0)(@nestjs/platform-express@12.6.0)
+      '@overture-os/mcp-fixture':
+        specifier: workspace:*
+        version: link:../mcp-fixture
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -375,12 +381,12 @@ importers:
 
   packages/code-runner:
     dependencies:
-      '@overture-os/common':
-        specifier: workspace:*
-        version: link:../common
       '@jitl/quickjs-wasmfile-release-sync':
         specifier: 0.32.0
         version: 0.32.0
+      '@overture-os/common':
+        specifier: workspace:*
+        version: link:../common
       quickjs-emscripten-core:
         specifier: 0.32.0
         version: 0.32.0
@@ -437,15 +443,15 @@ importers:
 
   packages/db:
     dependencies:
+      '@nestjs/common':
+        specifier: ^12.6.0
+        version: 12.6.0(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@overture-os/common':
         specifier: workspace:*
         version: link:../common
       '@overture-os/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@nestjs/common':
-        specifier: ^12.6.0
-        version: 12.6.0(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
@@ -508,6 +514,12 @@ importers:
 
   packages/runtime:
     dependencies:
+      '@nestjs/common':
+        specifier: ^12.6.0
+        version: 12.6.0(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/core':
+        specifier: ^12.6.0
+        version: 12.6.0(@nestjs/common@12.6.0(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/platform-express@12.6.0)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@overture-os/common':
         specifier: workspace:*
         version: link:../common
@@ -517,12 +529,6 @@ importers:
       '@overture-os/db':
         specifier: workspace:*
         version: link:../db
-      '@nestjs/common':
-        specifier: ^12.6.0
-        version: 12.6.0(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      '@nestjs/core':
-        specifier: ^12.6.0
-        version: 12.6.0(@nestjs/common@12.6.0(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/platform-express@12.6.0)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
@@ -4323,6 +4329,9 @@ packages:
 
   '@types/ms@2.1.0':
     resolution: {integrity: sha512-GsCCIZDE/p3i96vtEqx+7dBUGXrc7zeSK3wwPHIaRThS+9OhWIXRqzs4d6k1SVU8g91DrNRWxWUGhp5KXQb2VA==}
+
+  '@types/multer@2.3.0':
+    resolution: {integrity: sha512-i7STIm9V4K2MPH4ZYMtrZAwNxs3kglk2LgleaTuB9pUXgADBcQYQuYMd7+6xgTIxfoggIkFA/DkkvycdZpIARA==}
 
   '@types/node@26.6.6':
     resolution: {integrity: sha512-MzQj+8Kx3XI40OmUAE6Qoh58ZMNstNNMwn2nfd3qWsfe7nDNSqJNzes4njhz6AHwrSHOffSLwXU6yb474Q4aog==}
@@ -11695,6 +11704,10 @@ snapshots:
   '@types/methods@1.1.4': {}
 
   '@types/ms@2.1.0': {}
+
+  '@types/multer@2.3.0':
+    dependencies:
+      '@types/express': 5.0.6
 
   '@types/node@26.6.6':
     dependencies:

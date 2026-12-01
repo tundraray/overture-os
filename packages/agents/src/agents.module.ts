@@ -36,6 +36,7 @@ import { ViewOperations } from './operations/view-operations';
 import { AgentsProviders } from './model/providers/provider-registry';
 import { CallRecords } from './session/call-records';
 import { History } from './session/history';
+import { ConversationFiles } from './files/conversation-files';
 import { MemoryRecords } from './tools/memory/memory-records';
 import { Sessions } from './session/sessions';
 import { RuntimeTools } from './tools/agents/runtime-tools';
@@ -77,6 +78,8 @@ const PUBLIC_SERVICES = [
   ModelClient,
   // The one rule of changing a memory record, for the tools and the memory screens (memory-hygiene KD-3).
   MemoryRecords,
+  // Conversation files: the write, its kind and limit, and the files of a tree (conversation-files KD-1, KD-3).
+  ConversationFiles,
 ];
 
 /**

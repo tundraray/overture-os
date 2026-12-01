@@ -2,6 +2,7 @@ import { STATUS_CODES } from 'node:http';
 import { HttpException, InternalServerErrorException } from '@nestjs/common';
 import { AgentsError, type StartRefusalDetail } from '@overture-os/agents';
 import type {
+  FileTooLargeError,
   ForkRefusalReason,
   ModelRefusedReason,
   StartRefusedError,
@@ -43,6 +44,8 @@ const ANSWERS: Record<ThreadsErrorCode, { status: number; message: string }> = {
   FORK_REFUSED: { status: 409, message: 'Fork refused' },
   MODEL_REFUSED: { status: 409, message: 'Model refused' },
   RETRY_NOT_AVAILABLE: { status: 409, message: 'Retry not available' },
+  FILE_NOT_FOUND: { status: 404, message: 'File not found' },
+  FILE_TOO_LARGE: { status: 413, message: 'File too large' },
 };
 
 /** The HTTP answer of one API error code, body `ApiErrorSchema`. */
@@ -80,6 +83,19 @@ export function forkRefused(reason: ForkRefusalReason): HttpException {
 export function modelRefused(reason: ModelRefusedReason): HttpException {
   const { status, message } = ANSWERS.MODEL_REFUSED;
   return apiError(status, 'MODEL_REFUSED', message, reason);
+}
+
+/** 413 FILE_TOO_LARGE (conversation-files KD-3): the file is larger than the limit `limitMb`, named in the body. */
+export function fileTooLarge(limitMb: number): HttpException {
+  const { status, message } = ANSWERS.FILE_TOO_LARGE;
+  const body = {
+    statusCode: status,
+    error: STATUS_CODES[status],
+    errorCode: 'FILE_TOO_LARGE',
+    message,
+    limitMb,
+  } satisfies FileTooLargeError;
+  return new HttpException(body, status);
 }
 
 /** 404 THREAD_NOT_FOUND: missing, foreign and deleted threads stay indistinguishable to the client. */
@@ -156,6 +172,8 @@ export type CommandFields = {
   readonly documentId?: string;
   /** The record chip of a message. */
   readonly recordId?: string;
+  /** The file of the path, as requested. */
+  readonly fileId?: string;
 };
 
 /** One API command: its route, ids, the work, and the outcome fields read from the result. */

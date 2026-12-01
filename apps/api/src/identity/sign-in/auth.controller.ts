@@ -183,6 +183,7 @@ export class AuthController {
     ).value;
     const organizationTheme = (await this.settings.read('appearance_settings'))
       .value.theme;
+    const { maxFileMb } = (await this.settings.read('file_settings')).value;
     setLocaleCookie(res, language);
     return {
       id,
@@ -198,6 +199,7 @@ export class AuthController {
       theme,
       organizationTheme,
       timeZone,
+      maxFileMb,
     };
   }
 

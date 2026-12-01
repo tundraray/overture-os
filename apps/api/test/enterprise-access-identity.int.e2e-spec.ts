@@ -1014,6 +1014,8 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
         notificationLevel: 'all',
         theme: null,
         organizationTheme: 'graphite',
+        timeZone: null,
+        maxFileMb: 20,
       });
       expect(me.id.startsWith('system:')).toBe(false);
 
@@ -1576,6 +1578,8 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
               notificationLevel: 'all',
               theme: null,
               organizationTheme: 'graphite',
+              timeZone: null,
+              maxFileMb: 20,
             });
             expect(await userDetail(newcomer.id)).toMatchObject({
               login: null,

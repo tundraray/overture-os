@@ -1,0 +1,105 @@
+import type { FileKind } from '@overture-os/contracts';
+
+/** Bytes in a megabyte of `file_settings.maxFileMb`. */
+const MEGABYTE = 1_048_576;
+
+/** The limit of `file_settings.maxFileMb` in bytes: the upload route cuts the body at it. */
+export const fileLimitBytes = (maxFileMb: number): number =>
+  maxFileMb * MEGABYTE;
+
+/** Whether a file is larger than the limit (Invariant 4); a text is measured in its UTF-8 bytes. */
+export function exceedsFileLimit(
+  content: Uint8Array | string,
+  maxFileMb: number,
+): boolean {
+  const size =
+    typeof content === 'string'
+      ? Buffer.byteLength(content, 'utf8')
+      : content.byteLength;
+  return size > fileLimitBytes(maxFileMb);
+}
+
+const startsWith = (bytes: Uint8Array, signature: string, at = 0): boolean =>
+  Array.from(signature).every(
+    (char, index) => bytes[at + index] === char.charCodeAt(0),
+  );
+
+/** The images and PDF a signature names, with the media type it gives. */
+const SIGNATURES: readonly {
+  readonly matches: (bytes: Uint8Array) => boolean;
+  readonly kind: FileKind;
+  readonly mediaType: string;
+}[] = [
+  {
+    matches: (bytes) => startsWith(bytes, '\x89PNG\r\n\x1a\n'),
+    kind: 'image',
+    mediaType: 'image/png',
+  },
+  {
+    matches: (bytes) => startsWith(bytes, '\xff\xd8\xff'),
+    kind: 'image',
+    mediaType: 'image/jpeg',
+  },
+  {
+    matches: (bytes) =>
+      startsWith(bytes, 'GIF87a') || startsWith(bytes, 'GIF89a'),
+    kind: 'image',
+    mediaType: 'image/gif',
+  },
+  {
+    matches: (bytes) =>
+      startsWith(bytes, 'RIFF') && startsWith(bytes, 'WEBP', 8),
+    kind: 'image',
+    mediaType: 'image/webp',
+  },
+  {
+    matches: (bytes) => startsWith(bytes, '%PDF-'),
+    kind: 'pdf',
+    mediaType: 'application/pdf',
+  },
+];
+
+const UTF8 = new TextDecoder('utf-8', { fatal: true });
+
+/** Bytes that read as UTF-8 and hold no zero byte. */
+function isText(bytes: Uint8Array): boolean {
+  if (bytes.includes(0)) return false;
+  try {
+    UTF8.decode(bytes);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The kind and media type of an uploaded file (KD-4, «Сводка файла»): an image or PDF by the signature of its bytes;
+ * otherwise `text` or `other`, with the type the browser declared, or `application/octet-stream` without one.
+ */
+export function uploadedFileType(
+  bytes: Uint8Array,
+  declaredType: string | undefined,
+): { kind: FileKind; mediaType: string } {
+  const signed = SIGNATURES.find((signature) => signature.matches(bytes));
+  if (signed !== undefined)
+    return { kind: signed.kind, mediaType: signed.mediaType };
+  return {
+    kind: isText(bytes) ? 'text' : 'other',
+    mediaType: declaredType || 'application/octet-stream',
+  };
+}
+
+const SAVED_MEDIA_TYPES: Readonly<Record<string, string>> = {
+  csv: 'text/csv',
+  md: 'text/markdown',
+  json: 'application/json',
+};
+
+/** The media type of a text file an agent saves, by the extension of its name (KD-4). */
+export function savedFileMediaType(name: string): string {
+  const extension = /\.([^.]+)$/.exec(name)?.[1]?.toLowerCase();
+  return (
+    (extension === undefined ? undefined : SAVED_MEDIA_TYPES[extension]) ??
+    'text/plain'
+  );
+}

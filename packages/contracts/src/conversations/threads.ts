@@ -168,6 +168,8 @@ export const ThreadsErrorCodeSchema = z.enum([
   'FORK_REFUSED',
   'MODEL_REFUSED',
   'RETRY_NOT_AVAILABLE',
+  'FILE_NOT_FOUND',
+  'FILE_TOO_LARGE',
 ]);
 export type ThreadsErrorCode = z.infer<typeof ThreadsErrorCodeSchema>;
 

@@ -79,6 +79,7 @@ export const SettingsKeySchema = z.enum([
   'organisation_instructions',
   'appearance_settings',
   'running_agents_settings',
+  'file_settings',
 ]);
 export type SettingsKey = z.infer<typeof SettingsKeySchema>;
 
@@ -138,6 +139,23 @@ export const RunningAgentsSettingsSchema =
   });
 export type RunningAgentsSettings = z.infer<typeof RunningAgentsSettingsSchema>;
 
+/**
+ * Body of PUT /api/admin/files and the value of `file_settings` (conversation-files KD-3): the largest conversation
+ * file in megabytes; the upload route and `save_file` read it on every write.
+ */
+export const UpdateFileSettingsBodySchema = z.strictObject({
+  maxFileMb: z.number().int().positive(),
+});
+export type UpdateFileSettingsBody = z.infer<
+  typeof UpdateFileSettingsBodySchema
+>;
+
+/** Response of GET/PUT /api/admin/files. `updatedAt: null` while the default row stands. */
+export const FileSettingsSchema = UpdateFileSettingsBodySchema.extend({
+  updatedAt: z.iso.datetime().nullable(),
+});
+export type FileSettings = z.infer<typeof FileSettingsSchema>;
+
 /** The schema of each key's value; a new key comes with its schema here and its default row in the migration. */
 export const SETTINGS_VALUE_SCHEMAS = {
   sign_in_settings: UpdateSignInSettingsBodySchema,
@@ -148,6 +166,7 @@ export const SETTINGS_VALUE_SCHEMAS = {
   organisation_instructions: UpdateOrganisationInstructionsBodySchema,
   appearance_settings: UpdateAppearanceSettingsBodySchema,
   running_agents_settings: UpdateRunningAgentsSettingsBodySchema,
+  file_settings: UpdateFileSettingsBodySchema,
 } satisfies Record<SettingsKey, z.ZodType>;
 
 /** The value of a key as its schema gives it. */

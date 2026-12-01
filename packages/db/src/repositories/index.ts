@@ -3,6 +3,7 @@ import { ModelsRepository } from './models.repository';
 import { CodeCallsRepository } from './code-calls.repository';
 import { MemoriesRepository } from './memories.repository';
 import { DocumentsRepository } from './documents.repository';
+import { FilesRepository } from './files.repository';
 import { McpAccountsRepository } from './mcp-accounts.repository';
 import { McpServersRepository } from './mcp-servers.repository';
 import { MessagesRepository } from './messages.repository';
@@ -31,6 +32,7 @@ export * from './models.repository';
 export * from './code-calls.repository';
 export * from './memories.repository';
 export * from './documents.repository';
+export * from './files.repository';
 export * from './mcp-accounts.repository';
 export * from './mcp-servers.repository';
 export * from './messages.repository';
@@ -61,6 +63,7 @@ export const REPOSITORIES = [
   CodeCallsRepository,
   MemoriesRepository,
   DocumentsRepository,
+  FilesRepository,
   McpAccountsRepository,
   McpServersRepository,
   MessagesRepository,

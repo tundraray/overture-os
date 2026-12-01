@@ -177,6 +177,7 @@ export function currentUser(overrides: Partial<CurrentUser> = {}): CurrentUser {
     theme: null,
     organizationTheme: 'graphite',
     timeZone: null,
+    maxFileMb: 20,
     ...overrides,
   });
 }

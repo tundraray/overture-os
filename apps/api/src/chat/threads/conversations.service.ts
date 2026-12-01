@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   AgentsProviders,
+  ConversationFiles,
   inRootLaunchSet,
   type RootSession,
   signalConversation,
@@ -31,6 +32,7 @@ import {
   type TestRunSummary,
   THREAD_PAGE_SIZE,
   type ThreadDocumentsView,
+  type ThreadFilesResponse,
   type ThreadForksResponse,
   type ThreadListResponse,
   type ThreadSummary,
@@ -41,6 +43,7 @@ import {
   ConversationTasksRepository,
   Db,
   DocumentsRepository,
+  type FileRow,
   RuntimeModelCallsRepository,
   RuntimeTasksRepository,
   SendKeysRepository,
@@ -137,6 +140,7 @@ export class ConversationsService {
     @Inject(AgentsProviders) private readonly providers: AgentsProviders,
     @Inject(DocumentsRepository)
     private readonly documentRows: DocumentsRepository,
+    @Inject(ConversationFiles) private readonly files: ConversationFiles,
     @Inject(TrainingsRepository)
     private readonly trainings: TrainingsRepository,
     @Inject(AgentsRepository)
@@ -698,6 +702,32 @@ export class ConversationsService {
         : undefined;
     if (row === undefined) throw httpError('DOCUMENT_NOT_FOUND');
     return { ...toDocumentSummary(row), text: row.text };
+  }
+
+  /** The files the entries of the conversation's tree refer to, newest first (conversation-files Flow 3). */
+  async fileList(
+    threadId: string,
+    ownerId: string,
+  ): Promise<ThreadFilesResponse> {
+    await this.owned(threadId, ownerId);
+    return { files: await this.files.listInTree(threadId) };
+  }
+
+  /**
+   * One file of the conversation with its bytes. An id that is not a UUID, another's, a missing file and one no entry
+   * of the tree refers to (an upload never sent included) are `FILE_NOT_FOUND` (DC-13, DC-14).
+   */
+  async file(
+    threadId: string,
+    ownerId: string,
+    fileId: string,
+  ): Promise<FileRow> {
+    await this.owned(threadId, ownerId);
+    const file = isUuid(fileId)
+      ? await this.files.findInTree(threadId, fileId, ownerId)
+      : undefined;
+    if (file === undefined) throw httpError('FILE_NOT_FOUND');
+    return file;
   }
 
   /**
