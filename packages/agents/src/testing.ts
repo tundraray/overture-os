@@ -342,6 +342,7 @@ async function streamAnswer(
         ? 'tool-calls'
         : 'stop',
     text: parts.join(''),
+    reasoning: [],
     toolCalls: calls,
     usage: { ...DEFAULT_USAGE, ...answer.usage },
   };
@@ -393,6 +394,7 @@ export function createScriptedModel(): ScriptedModel {
       return {
         finishReason: 'tool-calls',
         text: '',
+        reasoning: [],
         toolCalls: [
           {
             toolCallId,
@@ -415,6 +417,7 @@ export function createScriptedModel(): ScriptedModel {
       return {
         finishReason: 'stop',
         text,
+        reasoning: [],
         toolCalls: [],
         usage: DEFAULT_USAGE,
       };

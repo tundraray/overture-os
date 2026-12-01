@@ -77,6 +77,7 @@ function portDouble(
       return {
         finishReason: 'stop',
         text: attempt.parts.join(''),
+        reasoning: [],
         toolCalls: [],
         usage: LEDGER_USAGE,
       };
@@ -314,6 +315,7 @@ describe('ModelClient instructions', () => {
           return {
             finishReason: 'stop',
             text: 'ok',
+            reasoning: [],
             toolCalls: [],
             usage: LEDGER_USAGE,
           };
@@ -593,6 +595,7 @@ describe('ModelClient marks an answer cut off at the length limit', () => {
           return {
             finishReason,
             text: 'a text',
+            reasoning: [],
             toolCalls: [],
             usage: LEDGER_USAGE,
           };

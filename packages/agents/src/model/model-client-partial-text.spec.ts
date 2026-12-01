@@ -49,6 +49,7 @@ function heldPort(
       return {
         finishReason: held.toolCall ? 'tool-calls' : 'stop',
         text: held.parts.join(''),
+        reasoning: [],
         toolCalls: held.toolCall
           ? [{ toolCallId: 'call-1', toolName: 'get_trace', args: { id: 7 } }]
           : [],

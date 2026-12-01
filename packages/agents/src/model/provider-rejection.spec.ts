@@ -101,6 +101,7 @@ function seamDouble(
       return {
         finishReason: 'stop',
         text: 'ok',
+        reasoning: [],
         toolCalls: [],
         usage: attempt.usage,
       };

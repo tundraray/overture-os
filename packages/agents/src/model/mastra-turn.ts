@@ -50,13 +50,41 @@ export interface AgentToolResult {
   readonly output: JsonValue;
 }
 
-/** One message of an agent session: a text, a model answer with its tool calls, or the results of those calls. */
+/**
+ * How much the model reasons before it answers. `off` sends no reasoning setting, so the request is the
+ * provider's default (a model that thinks by default still thinks, with an empty text); the other levels
+ * go to the AI SDK's one `reasoning` setting, and the provider adapter turns it into its own form (KD-3).
+ */
+export type ReasoningLevel = 'off' | 'low' | 'medium' | 'high';
+
+/** Provider metadata as the AI SDK hands it: per provider, its JSON values (Anthropic's thinking signature). */
+export type ProviderMetadata = Readonly<
+  Record<string, Readonly<Record<string, JsonValue>>>
+>;
+
+/**
+ * One reasoning part of a model answer: its text, the provider metadata it must go back with, and the
+ * catalog id of the model that wrote it — a signature is valid only for that model (KD-3).
+ */
+export interface ReasoningPart {
+  readonly text: string;
+  /** null when the provider gave none. */
+  readonly providerMetadata: ProviderMetadata | null;
+  readonly model: string;
+}
+
+/**
+ * One message of an agent session: a text, a model answer with its tool calls, or the results of those
+ * calls. A model answer carries the reasoning parts that go back to the provider with it; which answers
+ * carry them is the caller's choice (KD-3).
+ */
 export type AgentTurnMessage =
   | { readonly role: 'user'; readonly content: string }
   | {
       readonly role: 'assistant';
       readonly content: string;
       readonly toolCalls: readonly AgentToolCall[];
+      readonly reasoning?: readonly ReasoningPart[];
     }
   | { readonly role: 'tool'; readonly results: readonly AgentToolResult[] };
 
@@ -81,12 +109,17 @@ export interface AgentTurnCall {
   readonly messages: readonly AgentTurnMessage[];
   readonly tools: readonly AgentToolDefinition[];
   readonly maxOutputTokens: number;
+  readonly reasoning: ReasoningLevel;
 }
 
-/** A resolved turn: its finish reason, text, the tool calls not yet run, and usage as the ledger takes it. */
+/**
+ * A resolved turn: its finish reason, text, reasoning parts (none when the model did not reason), the tool
+ * calls not yet run, and usage as the ledger takes it.
+ */
 export interface AgentTurnGeneration {
   readonly finishReason: string | undefined;
   readonly text: string;
+  readonly reasoning: readonly ReasoningPart[];
   readonly toolCalls: readonly AgentToolCall[];
   readonly usage: CallUsage;
 }
@@ -135,6 +168,13 @@ function turnMessage(message: AgentTurnMessage) {
       return {
         role: 'assistant' as const,
         content: [
+          ...(message.reasoning ?? []).map(({ text, providerMetadata }) => ({
+            type: 'reasoning' as const,
+            text,
+            ...(providerMetadata === null
+              ? {}
+              : { providerOptions: providerMetadata }),
+          })),
           ...(message.content === ''
             ? []
             : [{ type: 'text' as const, text: message.content }]),
@@ -260,23 +300,33 @@ export function createMastraTurnClient(): AgentTurnModelClient {
         turnMessages(call.messages, adapter.cacheMark),
         {
           maxSteps: 1,
-          modelSettings: { maxOutputTokens: call.maxOutputTokens },
+          modelSettings: {
+            maxOutputTokens: call.maxOutputTokens,
+            ...(call.reasoning === 'off' ? {} : { reasoning: call.reasoning }),
+          },
           abortSignal: signal,
         },
       );
       await readTextParts(output.textStream, onText);
       if (output.error !== undefined) throw output.error;
-      const [text, toolCalls, usage, finishReason] = await Promise.all([
-        output.text,
-        output.toolCalls,
-        output.usage,
-        output.finishReason,
-      ]);
+      const [text, reasoning, toolCalls, usage, finishReason] =
+        await Promise.all([
+          output.text,
+          output.reasoning,
+          output.toolCalls,
+          output.usage,
+          output.finishReason,
+        ]);
       // Mastra ends a cancelled stream as an answer without usage; it is not one, so the cancel is thrown.
       if (finishReason === 'aborted') signal.throwIfAborted();
       return {
         finishReason,
         text,
+        reasoning: reasoning.map(({ payload }) => ({
+          text: payload.text,
+          providerMetadata: payload.providerMetadata ?? null,
+          model: call.model,
+        })),
         toolCalls: toolCalls.map(({ payload }) => ({
           toolCallId: payload.toolCallId,
           toolName: payload.toolName,
