@@ -79,3 +79,4 @@ https://overture-os.corp/auth/oidc/7/callback  [⧉]  5 значение для 
 - [docs/features/chat-scheduling/uxrd.md](../../features/chat-scheduling/uxrd.md) — окно расписания с доступом и часовым поясом (SP-04).
 - [docs/features/live-feed/uxrd.md](../../features/live-feed/uxrd.md) — радиогруппа уровня уведомлений в «Мой доступ» (LF-04).
 - [docs/features/task-tracker/uxrd.md](../../features/task-tracker/uxrd.md) — диалог «Поручить агенту» (TT-09).
+- [docs/features/turn-context/uxrd.md](../../features/turn-context/uxrd.md) — предел работающих агентов (TC-07), отметка «Умеет рассуждать» в диалоге модели (TC-06).

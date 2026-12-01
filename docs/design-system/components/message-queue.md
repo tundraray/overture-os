@@ -129,3 +129,4 @@
 - [docs/features/improvements/uxrd.md](../../features/improvements/uxrd.md) — полоса агентов (IM-11).
 - [docs/features/agent-guidance/uxrd.md](../../features/agent-guidance/uxrd.md) — лоток, который держит открытая карточка вопроса (QC-02).
 - [docs/features/feed-widgets/uxrd.md](../../features/feed-widgets/uxrd.md) — стопка «Ждут ответа», порядок и высота области над композером (FW-07).
+- [docs/features/turn-context/uxrd.md](../../features/turn-context/uxrd.md) — карточка «Порядок действий» в стопке (TC-03); сабагент «В очереди» в полосе агентов (TC-05).
