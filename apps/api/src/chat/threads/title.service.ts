@@ -12,6 +12,7 @@ import {
   buildTitlePrompt,
   normalizeGeneratedTitle,
   TITLE_SYSTEM_PROMPT,
+  titleSource,
 } from './title-rules';
 
 /** Output budget of the title call: a title is at most 80 characters. */
@@ -23,7 +24,7 @@ export type EnsureTitleRequest = {
   /** The conversation: the id of its root session. */
   readonly threadId: string;
   readonly ownerId: string;
-  /** The text of the first message when this send created the root; otherwise the root's task is read. */
+  /** What the title follows when this send created the root (`titleSource`); otherwise the root's task is read. */
   readonly firstText?: string;
 };
 
@@ -136,7 +137,7 @@ export class TitleService {
     }
   }
 
-  /** The text of the root's first entry, its task (Notes 5): the title follows the first message. */
+  /** The text of the root's first entry, its task (Notes 5), or its files' names without one (conversation-files DC-4). */
   private async firstTask(
     rootId: string,
     ownerId: string,
@@ -146,6 +147,8 @@ export class TitleService {
       ownerId,
       limit: 1,
     });
-    return first?.kind === 'task' ? first.content.text : undefined;
+    return first?.kind === 'task'
+      ? titleSource(first.content.text, first.content.files)
+      : undefined;
   }
 }

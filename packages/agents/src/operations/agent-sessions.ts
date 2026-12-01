@@ -1,6 +1,7 @@
 import type {
   ChipRecord,
   ConfirmationStatus,
+  FileSummary,
   ForkRefusalReason,
   ModelChoice,
   QuestionAnswer,
@@ -33,6 +34,8 @@ export interface StartRequest {
   readonly schedule?: ScheduleMark;
   /** The first message is sent in plan mode: the mark goes to the root's `task` entry (turn-context KD-4). */
   readonly plan?: true;
+  /** The files of the first message, the sender's own, checked by the caller (conversation-files DC-1); none when absent. */
+  readonly files?: readonly FileSummary[];
   /** The conversation's title, written in the transaction that creates the root (schedules KD-6). */
   readonly title?: string;
   /** A tracker delegation opens the conversation: the mark goes into the root's task input (task-tracker KD-4). */
@@ -46,7 +49,7 @@ export interface StartRequest {
 
 /**
  * Where a fork ends (improvements design-server.md, KD-6): through the message `throughSeq`, or before the employee's
- * message `seq`, which the fork gets as `text` with its chip and answers.
+ * message `seq`, which the fork gets as `text` with its chip and the files of that message, and answers.
  */
 export type ForkBoundary =
   | { readonly kind: 'through'; readonly throughSeq: number }
@@ -65,13 +68,15 @@ export interface ForkRequest {
 }
 
 /**
- * A fork of the owner's conversation (create-and-test design-fork.md, Flow 1): the new one, why not now, or
- * `not_a_message` — the boundary names no entry it may end at, and nothing is made.
+ * A fork of the owner's conversation (create-and-test design-fork.md, Flow 1): the new one, why not now,
+ * `not_a_message` — the boundary names no entry it may end at — or `empty_edit` — an edit without text of a message
+ * without files (conversation-files DC-3); nothing is made but the first.
  */
 export type ForkResult =
   | { readonly kind: 'forked'; readonly threadId: string }
   | { readonly kind: 'refused'; readonly reason: ForkRefusalReason }
-  | { readonly kind: 'not_a_message' };
+  | { readonly kind: 'not_a_message' }
+  | { readonly kind: 'empty_edit' };
 
 export interface AgentRef {
   readonly agentId: string;
@@ -86,6 +91,8 @@ export interface SendRequest extends AgentRef {
   readonly schedule?: ScheduleMark;
   /** The message is sent in plan mode (turn-context KD-4). */
   readonly plan?: true;
+  /** The message's files, the sender's own, checked by the caller (conversation-files KD-2); none when absent. */
+  readonly files?: readonly FileSummary[];
 }
 
 /** A page of the owner's root sessions: strictly after `after`, at most `limit`; all without either. */

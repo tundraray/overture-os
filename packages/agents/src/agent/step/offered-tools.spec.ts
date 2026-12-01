@@ -19,6 +19,7 @@ function agentWith(
           record: null,
           schedule: null,
           sentAt: null,
+          files: [],
           ...(plan ? { plan: true } : {}),
         },
       }),

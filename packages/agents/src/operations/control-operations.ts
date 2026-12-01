@@ -165,6 +165,7 @@ export class ControlOperations {
     record,
     schedule,
     plan,
+    files = [],
   }: SendRequest): Promise<{ messageId: string }> {
     return this.logged(
       'send',
@@ -174,6 +175,7 @@ export class ControlOperations {
         recordId: record?.id ?? null,
         scheduleId: schedule?.scheduleId ?? null,
         plan: plan ?? false,
+        fileIds: files.map((file) => file.id),
       },
       async () => {
         const target = await agentTask(this.tasks, agentId, ownerId);
@@ -211,6 +213,7 @@ export class ControlOperations {
               ...(record === undefined ? {} : { record }),
               ...(schedule === undefined ? {} : { schedule }),
               ...(plan === undefined ? {} : { plan }),
+              files,
             },
             revive: true,
           }),

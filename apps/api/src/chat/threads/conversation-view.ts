@@ -14,6 +14,7 @@ import {
   CREATE_RECORD_TOOL,
   DELETE_RECORD_TOOL,
   EDIT_RECORD_TOOL,
+  FileSummarySchema,
   HISTORY_PAGE_SIZE,
   IdSchema,
   LIBRARY_RECORD_CONFIRMATION,
@@ -376,6 +377,9 @@ export function focusTools(confirmations: readonly Confirmation[]): string[] {
 
 /** Payloads of the queue messages of an agent (the agents package, `agent/step/deliver.ts`). */
 const TextPayloadSchema = z.object({ text: z.string() });
+const UserPayloadSchema = TextPayloadSchema.extend({
+  files: z.array(FileSummarySchema),
+});
 
 const {
   user_message: userMessage,
@@ -423,11 +427,14 @@ export function toPending(
         createdAt: iso(message.createdAt),
       };
       switch (message.kind) {
-        case userMessage:
+        case userMessage: {
+          const { text, files } = UserPayloadSchema.parse(message.payload);
+          return { ...base, source: 'user', text, files };
+        }
         case agentMessage:
           return {
             ...base,
-            source: message.kind === userMessage ? 'user' : 'parent',
+            source: 'parent',
             text: TextPayloadSchema.parse(message.payload).text,
           };
         case CHILD_FINISHED_KIND: {

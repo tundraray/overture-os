@@ -1,4 +1,7 @@
-import { GENERATED_THREAD_TITLE_MAX_LENGTH } from '@overture-os/contracts';
+import {
+  type FileSummary,
+  GENERATED_THREAD_TITLE_MAX_LENGTH,
+} from '@overture-os/contracts';
 
 /** The system instruction of the title call: the user's first message is data, the answer is the title only. */
 export const TITLE_SYSTEM_PROMPT = [
@@ -10,6 +13,17 @@ export const TITLE_SYSTEM_PROMPT = [
   '- No explanations, no preamble, no reasoning, no labels such as "Title:" or "Topic:", no notes about the language or about this task.',
   'Example of a whole reply to a Russian message: Анализ логов ошибок оплаты',
 ].join('\n');
+
+/**
+ * What the title follows: the first message's text, or the names of its files when it has none (conversation-files
+ * DC-4).
+ */
+export function titleSource(
+  text: string,
+  files: readonly Pick<FileSummary, 'name'>[],
+): string {
+  return text.trim() === '' ? files.map((file) => file.name).join(', ') : text;
+}
 
 /** At most this many characters of the first user message reach the title model. */
 const TITLE_SOURCE_MAX_LENGTH = 2_000;

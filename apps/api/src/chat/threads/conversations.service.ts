@@ -18,6 +18,7 @@ import {
   type Document,
   DocumentRefSchema,
   type DocumentSummary,
+  type FileSummary,
   type ForkRequest,
   HISTORY_PAGE_SIZE,
   type HistoryEntry,
@@ -84,6 +85,7 @@ import {
 import { TEST_RUN_SUMMARY_TOOLS, testRunSummary } from './test-run-summary';
 import { encodeThreadCursor } from './thread-cursor';
 import { decodeRowCursor, toThreadSummary } from './thread-summary';
+import { titleSource } from './title-rules';
 import { TitleService } from './title.service';
 
 const ROOT_DESCRIPTION_LENGTH = 80;
@@ -249,7 +251,8 @@ export class ConversationsService {
         ? { boundary: { kind: 'through', throughSeq } }
         : {}),
     });
-    if (forked.kind === 'not_a_message') throw httpError('VALIDATION_FAILED');
+    if (forked.kind === 'not_a_message' || forked.kind === 'empty_edit')
+      throw httpError('VALIDATION_FAILED');
     if (forked.kind === 'refused') throw forkRefused(forked.reason);
     return this.get(forked.threadId, ownerId);
   }
@@ -282,13 +285,16 @@ export class ConversationsService {
    * first, then checks the chip and delivers the message. A key this employee has already sent is a repeat:
    * `messageId` null and nothing is created. A refusal rolls the key back with the rest, so a send after it runs
    * anew. The title starts after the commit, for a new send only (DC-2). A first message may carry the model and level
-   * of the new conversation (turn-context KD-2): a refused choice is 409 `MODEL_REFUSED`, and nothing is created.
+   * of the new conversation (turn-context KD-2): a refused choice is 409 `MODEL_REFUSED`, and nothing is created. The
+   * files it names are the sender's own, found before any write but the key's: another's or a missing one is 404
+   * `FILE_NOT_FOUND`, and nothing is created (conversation-files DC-2).
    */
   async send(
     threadId: string,
     ownerId: string,
     {
       text,
+      files: fileIds = [],
       recordId,
       sendKey,
       model,
@@ -303,11 +309,13 @@ export class ConversationsService {
         : { model, reasoning: reasoning ?? 'off' };
     const sent = await this.db.transaction(async () => {
       if (!(await this.sendKeys.claim(ownerId, sendKey))) return undefined;
+      const files = await this.files.ownSummaries(ownerId, fileIds);
+      if (files === undefined) throw httpError('FILE_NOT_FOUND');
       const record =
         recordId === undefined
           ? undefined
           : await this.chipOf(ownerId, recordId);
-      return this.deliver(
+      const delivered = await this.deliver(
         threadId,
         ownerId,
         text,
@@ -315,22 +323,25 @@ export class ConversationsService {
           ...(record === undefined ? {} : { record }),
           // Plan mode (turn-context KD-4): the mark goes into the message or the root's `task` entry.
           ...(plan === true ? { plan } : {}),
+          ...(files.length === 0 ? {} : { files }),
         },
         choice === undefined ? {} : { choice },
       );
+      return { ...delivered, files };
     });
     this.logger.info('conversation send', {
       sendKey,
       ownerId,
       threadId,
       outcome: sent === undefined ? 'repeat' : 'new',
+      fileIds,
     });
     if (sent === undefined) return { messageId: null };
     if (sent.untitled)
       this.titles.ensure({
         threadId,
         ownerId,
-        ...(sent.created ? { firstText: text } : {}),
+        ...(sent.created ? { firstText: titleSource(text, sent.files) } : {}),
       });
     return { messageId: sent.messageId };
   }
@@ -386,6 +397,7 @@ export class ConversationsService {
       readonly record?: ChipRecord;
       readonly schedule?: ScheduleMark;
       readonly plan?: true;
+      readonly files?: readonly FileSummary[];
     },
     opening: {
       readonly title?: string;
@@ -742,6 +754,7 @@ export class ConversationsService {
       readonly record?: ChipRecord;
       readonly schedule?: ScheduleMark;
       readonly plan?: true;
+      readonly files?: readonly FileSummary[];
       readonly title?: string;
       readonly trackerTask?: true;
       readonly choice?: ModelChoice;

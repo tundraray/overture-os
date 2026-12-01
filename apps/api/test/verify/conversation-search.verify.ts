@@ -105,8 +105,10 @@ describe('UC-5: the search of an employee with 1 000 conversations stays in its 
             },
             {
               text: `Quarterly report on the client rare${n}x`,
+              sentAt: '2026-12-01T10:00:00.000Z',
               record: null,
               schedule: null,
+              files: [],
             },
           );
           await tasks.insert({
@@ -132,8 +134,10 @@ describe('UC-5: the search of an employee with 1 000 conversations stays in its 
             },
             {
               text: `Review the logs of client ${n}`,
+              sentAt: null,
               record: null,
               schedule: null,
+              files: [],
             },
           );
           await entries.insert([

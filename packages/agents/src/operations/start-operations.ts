@@ -3,6 +3,7 @@ import {
   AgentMessageKindSchema,
   CHAT_BUILTIN_KEY,
   CHAT_TASK_TYPE,
+  type FileSummary,
   THREAD_TITLE_MAX_LENGTH,
 } from '@overture-os/contracts';
 import {
@@ -156,6 +157,7 @@ export class StartOperations {
     record,
     schedule,
     plan,
+    files,
     title,
     trackerTask,
     choice,
@@ -171,6 +173,7 @@ export class StartOperations {
         chosenModel: choice?.model ?? null,
         reasoning: choice?.reasoning ?? null,
         plan: plan ?? false,
+        fileIds: files?.map((file) => file.id) ?? [],
       },
       async () => {
         const started = await this.startRun(
@@ -192,6 +195,7 @@ export class StartOperations {
             ...(record === undefined ? {} : { record }),
             ...(schedule === undefined ? {} : { schedule }),
             ...(plan === undefined ? {} : { plan }),
+            ...(files === undefined ? {} : { files }),
           },
           {
             ...(agentId === undefined ? {} : { agentId }),
@@ -250,11 +254,13 @@ export class StartOperations {
             callerModel: await this.parentModel(task.parentId),
           },
         );
-        // A restarted child keeps the call that started the agent it replaces.
+        // A restarted child keeps the call that started the agent it replaces; its task keeps its files (DC-12).
+        const assignment = await this.history.task(agentId);
         const restartStart: SessionStart = {
           run: started.run,
           description: session.description,
-          prompt: await this.history.taskText(agentId),
+          prompt: assignment.text,
+          files: assignment.files,
           ...(session.startCallId === null
             ? {}
             : { startCallId: session.startCallId }),
@@ -284,11 +290,17 @@ export class StartOperations {
       { threadId, ownerId, boundary: boundaryFields(boundary) },
       async (): Promise<ForkResult> => {
         const reason = await readForkRefusal(this.tasks, threadId, ownerId);
-        const throughSeq =
+        const inherited =
           boundary === undefined
             ? undefined
             : await this.inheritedThrough(threadId, boundary);
-        if (throughSeq === null) return { kind: 'not_a_message' };
+        if (inherited === null) return { kind: 'not_a_message' };
+        const throughSeq = inherited?.throughSeq;
+        const edit = boundary?.kind === 'edit' ? boundary : undefined;
+        // The edit takes the files of the message it replaces; without text it needs some (conversation-files DC-3).
+        const editedFiles = inherited?.files ?? [];
+        if (edit !== undefined && edit.text === '' && editedFiles.length === 0)
+          return { kind: 'empty_edit' };
         if (reason !== null) return { kind: 'refused', reason };
         const session = await this.sessions.get(threadId);
         const source = await this.sessionRows.root(threadId, ownerId);
@@ -313,11 +325,15 @@ export class StartOperations {
         const [first] = await this.history.through(threadId, 1);
         if (first?.kind !== 'task')
           throw new Error(`Conversation ${threadId} has no task entry first`);
-        const edit = boundary?.kind === 'edit' ? boundary : undefined;
         // An edit of the first message: the edited text is the fork's first entry, and the fork answers it.
         const firstEdited = edit !== undefined && throughSeq === 0;
         const firstEntry = firstEdited
-          ? { text: edit.text, record: edit.record ?? null, schedule: null }
+          ? {
+              text: edit.text,
+              record: edit.record ?? null,
+              schedule: null,
+              files: editedFiles,
+            }
           : first.content;
         const { agentId } = await createAgent(this.creation, {
           task: {
@@ -328,6 +344,7 @@ export class StartOperations {
           start: {
             run: started.run,
             prompt: firstEntry.text,
+            files: firstEntry.files,
             description: session.description,
             reasoning: turn.reasoning,
             ...(firstEntry.record === null
@@ -375,6 +392,7 @@ export class StartOperations {
                 payload: {
                   text: edit.text,
                   ...(edit.record === undefined ? {} : { record: edit.record }),
+                  files: editedFiles,
                 },
                 revive: true,
               });
@@ -392,14 +410,24 @@ export class StartOperations {
     );
   }
 
-  /** The last entry the fork inherits by its boundary, read from the source root's history; `null` when it names no message. */
+  /**
+   * The last entry the fork inherits by its boundary, read from the source root's history, and the files of the
+   * message at the boundary; `null` when it names no message.
+   */
   private async inheritedThrough(
     threadId: string,
     boundary: ForkBoundary,
-  ): Promise<number | null> {
+  ): Promise<{
+    readonly throughSeq: number;
+    readonly files: readonly FileSummary[];
+  } | null> {
     const seq = boundary.kind === 'edit' ? boundary.seq : boundary.throughSeq;
-    const entry = (await this.history.through(threadId, seq)).at(-1);
-    return inheritedThrough(entry?.seq === seq ? entry : undefined, boundary);
+    const last = (await this.history.through(threadId, seq)).at(-1);
+    const entry = last?.seq === seq ? last : undefined;
+    const throughSeq = inheritedThrough(entry, boundary);
+    if (throughSeq === null) return null;
+    const isMessage = entry?.kind === 'task' || entry?.kind === 'user_message';
+    return { throughSeq, files: isMessage ? entry.content.files : [] };
   }
 
   /** The model of the parent's conversation, the second link of the chain (KD-3); `null` for a root. */

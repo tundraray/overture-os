@@ -155,10 +155,15 @@ export class History {
    * KD-6). A session without one is broken.
    */
   async taskText(taskId: string): Promise<string> {
+    return (await this.task(taskId)).text;
+  }
+
+  /** The session's first entry, its task: the text and the files a restart repeats (conversation-files DC-12). */
+  async task(taskId: string): Promise<HistoryContent<'task'>> {
     const [first] = await this.through(taskId, 1);
     if (first?.kind !== 'task')
       throw new Error(`Session ${taskId} has no task entry first`);
-    return first.content.text;
+    return first.content;
   }
 
   /**

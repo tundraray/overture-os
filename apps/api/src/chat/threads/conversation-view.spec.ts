@@ -252,7 +252,7 @@ describe('conversation view maps confirmations, the agent tree and the pending q
         failure: { reason: 'model_error', message: 'overloaded' },
         durationMs: 10,
       }),
-      message(1, 'user_message', { text: 'hello' }),
+      message(1, 'user_message', { text: 'hello', files: [] }),
       message(3, 'interrupt', {}),
       message(6, 'child_waiting', { agentId: child, waitsFor: 'answer' }),
       message(2, 'agent_message', { text: 'from parent', fromAgentId: 'p' }),
@@ -265,6 +265,7 @@ describe('conversation view maps confirmations, the agent tree and the pending q
         messageId: 'm1',
         source: 'user',
         text: 'hello',
+        files: [],
         createdAt: '2026-11-14T10:00:00.000Z',
       },
       {
@@ -340,6 +341,7 @@ describe('conversation view maps confirmations, the agent tree and the pending q
           },
           schedule: null,
           sentAt: '2026-11-14T10:00:00.000Z',
+          files: [],
         },
       },
       expected: {
@@ -355,6 +357,7 @@ describe('conversation view maps confirmations, the agent tree and the pending q
           },
           schedule: null,
           sentAt: '2026-11-14T10:00:00.000Z',
+          files: [],
         },
       },
     },

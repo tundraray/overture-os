@@ -24,6 +24,7 @@ import {
   ThreadListQuerySchema,
   ThreadSummarySchema,
 } from './threads';
+import { FileSummarySchema } from './files';
 import { ConversationTrackerTaskSchema } from './tracker';
 import { TestRunSummarySchema } from '../agents/training';
 import { ModelChoiceSchema, ReasoningLevelSchema } from '../access/access';
@@ -179,6 +180,8 @@ export const ChatTextSchema = z
   .trim()
   .min(1)
   .max(CHAT_MESSAGE_MAX_LENGTH);
+/** The text of a message that may carry files instead (conversation-files DC-3): it may be empty. */
+const MessageTextSchema = z.string().trim().max(CHAT_MESSAGE_MAX_LENGTH);
 const SeqSchema = z.number().int().nonnegative();
 
 // ---------------------------------------------------------------------------------------------------
@@ -201,17 +204,25 @@ export type SendMessageRequest = z.infer<typeof SendMessageRequestSchema>;
  * Body of POST /threads/:threadId/messages: a send with the conversation's model and reasoning level (turn-context
  * KD-2). Taken only by the first message: without `model` the start chooses the model as before, `reasoning` is
  * `off` by default and needs `model`. A running conversation refuses both (400 VALIDATION_FAILED): its choice is
- * saved by PUT /threads/:threadId/model.
+ * saved by PUT /threads/:threadId/model. `files` — the sender's uploaded files in the order of their tiles
+ * (conversation-files KD-1); `text` may be empty only with files (DC-3).
  */
 export const SendThreadMessageRequestSchema = SendMessageRequestSchema.extend({
+  text: MessageTextSchema,
+  files: z.array(z.uuid()).optional(),
   model: ModelChoiceSchema.shape.model.optional(),
   reasoning: ModelChoiceSchema.shape.reasoning.optional(),
   /** The message is sent in plan mode: the agent only reads until the employee approves its steps (KD-4). */
   plan: z.boolean().optional(),
-}).refine((body) => body.reasoning === undefined || body.model !== undefined, {
-  message: 'reasoning needs model',
-  path: ['reasoning'],
-});
+})
+  .refine((body) => body.reasoning === undefined || body.model !== undefined, {
+    message: 'reasoning needs model',
+    path: ['reasoning'],
+  })
+  .refine((body) => body.text !== '' || (body.files?.length ?? 0) > 0, {
+    message: 'A message needs text or files',
+    path: ['text'],
+  });
 export type SendThreadMessageRequest = z.infer<
   typeof SendThreadMessageRequestSchema
 >;
@@ -219,13 +230,16 @@ export type SendThreadMessageRequest = z.infer<
 /**
  * Body of POST /threads/:threadId/fork (improvements design-server.md, KD-6), optional: at most one of `throughSeq` —
  * the message the fork inherits the history through — and `edit` — the employee's message `seq` replaced by `text`
- * (with its chip, as a send). Neither forks the whole conversation.
+ * (with its chip, as a send). Neither forks the whole conversation. The edit carries no files: the fork takes the
+ * edited message's, and its `text` may be empty only when that message has files (conversation-files KD-2), which
+ * the server checks.
  */
 export const ForkRequestSchema = z
   .object({
     throughSeq: z.number().int().min(1).optional(),
     edit: SendMessageRequestSchema.omit({ sendKey: true })
       .extend({
+        text: MessageTextSchema,
         seq: z.number().int().min(1),
       })
       .optional(),
@@ -460,7 +474,8 @@ export type ScheduleMark = z.infer<typeof ScheduleMarkSchema>;
  * a `model_answer` carries its tool calls. A `task` carries a chip only at a conversation's root: its
  * first message becomes the root's task. `schedule` marks a message a schedule sent; `null` for one typed
  * by hand. `sentAt` — when the employee sent a `task` or a `user_message`, ISO 8601 in UTC; `null` on a subagent's
- * `task` (turn-context KD-1). `plan` — `true` on a message sent in plan mode, absent otherwise (KD-4).
+ * `task` (turn-context KD-1). `plan` — `true` on a message sent in plan mode, absent otherwise (KD-4). `files` — the
+ * message's attachments, empty without any (conversation-files KD-2).
  */
 export const HistoryEntrySchema = z.discriminatedUnion('kind', [
   entry(
@@ -471,6 +486,7 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       schedule: ScheduleMarkSchema.nullable(),
       sentAt: z.iso.datetime().nullable(),
       plan: z.boolean().optional(),
+      files: z.array(FileSummarySchema),
     }),
   ),
   entry(
@@ -481,6 +497,7 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       schedule: ScheduleMarkSchema.nullable(),
       sentAt: z.iso.datetime().nullable(),
       plan: z.boolean().optional(),
+      files: z.array(FileSummarySchema),
     }),
   ),
   entry('agent_message', z.object({ text: z.string(), agentId: z.string() })),
@@ -542,11 +559,18 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
 ]);
 export type HistoryEntry = z.infer<typeof HistoryEntrySchema>;
 
-/** A message not yet delivered to the agent, in queue order. */
+/** A message not yet delivered to the agent, in queue order; the employee's carries its files (conversation-files DC-5). */
 export const PendingMessageSchema = z.discriminatedUnion('source', [
   z.object({
     messageId: z.string().min(1),
-    source: z.enum(['user', 'parent']),
+    source: z.literal('user'),
+    text: z.string(),
+    files: z.array(FileSummarySchema),
+    createdAt: z.iso.datetime(),
+  }),
+  z.object({
+    messageId: z.string().min(1),
+    source: z.literal('parent'),
     text: z.string(),
     createdAt: z.iso.datetime(),
   }),

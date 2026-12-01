@@ -1,6 +1,7 @@
 import {
   CHAT_TASK_TYPE,
   type ChipRecord,
+  type FileSummary,
   type ModelChoice,
   type NotificationLevel,
   NotificationLevelSchema,
@@ -80,6 +81,8 @@ export interface SessionStart {
   readonly sentAt?: string;
   /** At a conversation's root, the reasoning level of its model (turn-context KD-2); `off` when absent. */
   readonly reasoning?: ReasoningLevel;
+  /** The files of the first message (conversation-files KD-2); none when absent. */
+  readonly files?: readonly FileSummary[];
 }
 
 /** A `conversations` row: the run's name, parent, origin read through its version, and first-run mark. */
@@ -276,6 +279,7 @@ export class Sessions {
         schedule: start.schedule ?? null,
         sentAt: root ? (start.sentAt ?? this.clock.now().toISOString()) : null,
         ...(start.plan === undefined ? {} : { plan: start.plan }),
+        files: [...(start.files ?? [])],
       },
     );
   }

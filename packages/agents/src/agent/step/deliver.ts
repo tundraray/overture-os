@@ -6,6 +6,7 @@ import {
   ChildFinishedPayloadSchema,
   ChipRecordSchema,
   DocumentRefSchema,
+  FileSummarySchema,
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
   ScheduleMarkSchema,
 } from '@overture-os/contracts';
@@ -28,6 +29,8 @@ const MessagePayloadSchemas = {
     schedule: ScheduleMarkSchema.optional(),
     /** Sent in plan mode (turn-context KD-4). */
     plan: z.literal(true).optional(),
+    /** The message's attachments, carried into its entry as they are (conversation-files KD-2). */
+    files: z.array(FileSummarySchema),
     resume: ResumeMarkSchema.optional(),
   }),
   agent_message: z.object({
@@ -177,7 +180,7 @@ export async function entriesOf(
   const entries: NewHistoryEntry[] = [];
   for (const message of messages) {
     if (message.kind === userMessage) {
-      const { text, record, schedule, plan } =
+      const { text, record, schedule, plan, files } =
         MessagePayloadSchemas.user_message.parse(message.payload);
       entries.push({
         kind: 'user_message',
@@ -188,6 +191,7 @@ export async function entriesOf(
           // The time the message waited in the queue from (turn-context KD-1, AC-01.2).
           sentAt: message.createdAt.toISOString(),
           ...(plan === undefined ? {} : { plan }),
+          files,
         },
       });
     } else if (message.kind === agentMessage) {

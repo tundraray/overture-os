@@ -20,13 +20,13 @@ const task = (seq: number, text: string): HistoryEntry => ({
   seq,
   kind: 'task',
   createdAt: AT,
-  content: { text, record: null, schedule: null, sentAt: null },
+  content: { text, record: null, schedule: null, sentAt: null, files: [] },
 });
 const userMessage = (seq: number, text: string): HistoryEntry => ({
   seq,
   kind: 'user_message',
   createdAt: AT,
-  content: { text, record: null, schedule: null, sentAt: null },
+  content: { text, record: null, schedule: null, sentAt: null, files: [] },
 });
 const agentMessage = (seq: number, text: string): HistoryEntry => ({
   seq,

@@ -95,6 +95,27 @@ export class ConversationFiles {
     return { kind: 'written', file: summaryOf(row) };
   }
 
+  /**
+   * The summaries of the files a message names, in its order, when every one belongs to the sender; `undefined` when
+   * any is another's or missing, which read alike (conversation-files DC-2).
+   */
+  async ownSummaries(
+    ownerId: string,
+    ids: readonly string[],
+  ): Promise<FileSummary[] | undefined> {
+    if (ids.length === 0) return [];
+    const rows = new Map(
+      (await this.rows.findOwned(ids, ownerId)).map((row) => [row.id, row]),
+    );
+    const summaries: FileSummary[] = [];
+    for (const id of ids) {
+      const row = rows.get(id);
+      if (row === undefined) return undefined;
+      summaries.push(summaryOf(row));
+    }
+    return summaries;
+  }
+
   /** The files the entries of the tree `rootId` refer to, newest first, with who added each (Flow 3). */
   async listInTree(rootId: string): Promise<ThreadFile[]> {
     const rows = await this.rows.listInTree(rootId);

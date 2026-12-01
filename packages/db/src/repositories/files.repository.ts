@@ -51,6 +51,14 @@ export class FilesRepository {
     return row;
   }
 
+  /** The files among `ids` that belong to `ownerId`, without their bytes; another's and a missing id are absent. */
+  findOwned(ids: readonly string[], ownerId: string) {
+    return this.db.client
+      .select(withoutBytes)
+      .from(files)
+      .where(and(inArray(files.id, [...ids]), eq(files.ownerId, ownerId)));
+  }
+
   /**
    * The files the entries of the tree `rootId` refer to, newest first, each once, with the conversation that saved
    * one (its name and task type), null for an upload.
