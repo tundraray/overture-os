@@ -60,6 +60,7 @@ import {
 } from './workspace/schema-panel';
 import { useShellServices } from './shell-actions';
 import { ThemeSync } from './theme-sync';
+import { TimeZoneSync } from './time-zone-sync';
 import { useAttentionNotifications } from './notifications/use-attention-notifications';
 import { FEED_MIN_WIDTH, SIDEBAR_MIN_WIDTH } from './sidebar-settings';
 import {
@@ -114,6 +115,7 @@ export function ChatShell({
         <AdminRightWatch />
         <ShellLocaleSync />
         <ShellThemeSync />
+        <ShellTimeZoneSync />
         <ShellAnnouncer />
         <GlobalShortcuts />
         <LeaveGuard />
@@ -420,6 +422,12 @@ function ShellLocaleSync() {
 function ShellThemeSync() {
   const { currentUser } = useShellServices();
   return <ThemeSync currentUser={currentUser} />;
+}
+
+/** The browser's zone reaches the server when it differs from the employee's (turn-context KD-7). */
+function ShellTimeZoneSync() {
+  const { currentUser } = useShellServices();
+  return <TimeZoneSync currentUser={currentUser} />;
 }
 
 /** The shell's only polite live region (design-web.md). */
