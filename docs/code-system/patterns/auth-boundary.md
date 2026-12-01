@@ -39,3 +39,4 @@
 - [design-schedules.md](../../features/schedules-search-memory/design-schedules.md) — владелец расписания из `req.user`, чужое расписание отвечает 404 `SCHEDULE_NOT_FOUND`; беседа и агент тела проверяются от имени владельца
 - [design-conversation-search.md](../../features/schedules-search-memory/design-conversation-search.md) — сотрудник поиска только из сеанса; чужое и удалённое отбрасывает сам запрос, курсор несёт только позицию и режим запроса (KD-4)
 - [design-memory-hygiene.md](../../features/schedules-search-memory/design-memory-hygiene.md) — история, возврат и стирание записи проверяют право удаления: `LibraryService.memoryTarget` или сотрудник сеанса (KD-7)
+- [conversation-files/design-server.md](../../features/conversation-files/design-server.md) — загрузка пишет владельцем сотрудника сеанса; список и скачивание файлов идут через `owned()` беседы, чужой и неизвестный файл отвечают 404 `FILE_NOT_FOUND` (KD-1, KD-3)

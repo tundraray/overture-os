@@ -104,3 +104,4 @@ flowchart LR
 - [agent-guidance/design-server.md](../../features/agent-guidance/design-server.md) — `ask_user` у каждого вида агента, кроме тренера, `read_skill` у версии со скиллами и у чата, строки каталога в объявлении, как `startable` (KD-1, KD-6)
 - [turn-context/design-server.md](../../features/turn-context/design-server.md) — отметка `readOnly` встроенного инструмента и `propose_steps`, показ в режиме согласования (KD-4)
 - [design-memory-hygiene.md](../../features/schedules-search-memory/design-memory-hygiene.md) — номер версии в аргументах `remember` и `forget`, проверка записи в `execute` у `remember`, три причины отказа (KD-2, KD-4, KD-5)
+- [conversation-files/design-server.md](../../features/conversation-files/design-server.md) — `read_file` и `save_file` в собственных инструментах каждого агента рядом с `read_tool_result`; поле `files` у инструментов старта и `run_code` (KD-5, KD-6, KD-7)

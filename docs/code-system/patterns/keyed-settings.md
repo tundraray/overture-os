@@ -35,3 +35,4 @@
 - [design-memory.md](../../features/self-learning/design-memory.md) — размер оглавления памяти в ключе `self_learning_settings` (KD-6)
 - [agent-guidance/design-server.md](../../features/agent-guidance/design-server.md) — инструкция организации в ключе `organisation_instructions` (KD-4)
 - [turn-context/design-server.md](../../features/turn-context/design-server.md) — лимит запущенных агентов в ключе `running_agents_settings`, его читает транзакция захвата шага (KD-7)
+- [conversation-files/design-server.md](../../features/conversation-files/design-server.md) — предел размера файла в ключе `file_settings`; его читают маршрут загрузки и `save_file` на каждую запись, сотрудник видит его в `GET /api/auth/me` (KD-3)

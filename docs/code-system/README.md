@@ -116,6 +116,7 @@ flowchart TB
 | Модуль порта и модуль маршрутов | как модуль `apps/api` реализует порт для `AgentsModule` и при этом зовёт его сервисы из своих маршрутов | [port-module-split.md](./patterns/port-module-split.md) |
 | Граница аутентификации API | как маршрут узнаёт сотрудника и не открывается по забывчивости | [auth-boundary.md](./patterns/auth-boundary.md) |
 | Логирование через `common` | как любой код пишет лог в консоль и Sentry, не утекая секретами | [logging.md](./patterns/logging.md) |
+| Маршрут с файлом | как маршрут `apps/api` принимает файл с пределом из настроек и отдаёт его на скачивание | [binary-route.md](./patterns/binary-route.md) |
 
 **Данные**
 
@@ -145,6 +146,8 @@ flowchart TB
 | Блок промпта шага | как модель на каждом шаге видит живое состояние из таблиц, которое переживает сжатие истории | [step-prompt-block.md](./patterns/step-prompt-block.md) |
 | Метка сообщения | как сообщение сотрудника меняет правила инструментов на все шаги своего хода | [message-mark.md](./patterns/message-mark.md) |
 | Структурный ответ модели | как код получает от модели данные заданной формы и проверяет их сам | [tool-call-answer.md](./patterns/tool-call-answer.md) |
+| Отметка модели каталога | как способность модели, которую отметил администратор, доходит до вызова модели | [model-capability-flag.md](./patterns/model-capability-flag.md) |
+| Чтение текста страницами | как агент читает длинный сохранённый текст частями без потери строк | [paged-text-read.md](./patterns/paged-text-read.md) |
 
 **Веб**
 

@@ -34,3 +34,4 @@
 - [data-model design-runtime.md](../../features/data-model/design-runtime.md) — строка беседы в транзакции создания задачи на каждом пути старта (KD-8)
 - [design-task.md](../../features/deep-agents/design-task.md) — сабагенты `task` как ждущие дети с сессией в коммите шага
 - [design-training.md](../../features/self-learning/design-training.md) — повторы тренера в коммите его шага
+- [conversation-files/design-server.md](../../features/conversation-files/design-server.md) — сводки переданных файлов в первой записи `task` ребёнка; перезапуск переносит их с текстом (KD-6)
