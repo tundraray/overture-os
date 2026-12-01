@@ -34,3 +34,4 @@
 - [design-agents.md](../../features/data-model/design-agents.md) — системная модель беседы — поле `chatModel` ключа `model_defaults` (KD-3)
 - [design-memory.md](../../features/self-learning/design-memory.md) — размер оглавления памяти в ключе `self_learning_settings` (KD-6)
 - [agent-guidance/design-server.md](../../features/agent-guidance/design-server.md) — инструкция организации в ключе `organisation_instructions` (KD-4)
+- [turn-context/design-server.md](../../features/turn-context/design-server.md) — лимит запущенных агентов в ключе `running_agents_settings`, его читает транзакция захвата шага (KD-7)

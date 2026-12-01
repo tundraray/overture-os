@@ -28,3 +28,4 @@
 
 - [design-memory.md](../../features/self-learning/design-memory.md) — оглавление памяти глубокого агента (KD-3)
 - [agent-guidance/design-server.md](../../features/agent-guidance/design-server.md) — инструкции организации и сотрудника; порядок блоков (KD-3)
+- [turn-context/design-server.md](../../features/turn-context/design-server.md) — дата, пояс и имя сотрудника последним блоком, без часов, ради кэша промпта (KD-1)

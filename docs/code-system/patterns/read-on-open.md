@@ -33,3 +33,4 @@
 - [design-notepad.md](../../features/self-learning/design-notepad.md) — документ в карточке отчёта и вкладка «Документы» панели беседы; перечитываются по `live.onTree`, как список задач (KD-7)
 - [design-schedules.md](../../features/schedules-search-memory/design-schedules.md) — страницы расписаний перечитываются по заметке `tree` потока событий
 - [design-memory-hygiene.md](../../features/schedules-search-memory/design-memory-hygiene.md) — диалог истории записи; таблица памяти перечитывается после возврата
+- [turn-context/design-web.md](../../features/turn-context/design-web.md) — список моделей выбора модели перечитывается при открытии меню; форма предела работающих агентов (KD-1, KD-6)

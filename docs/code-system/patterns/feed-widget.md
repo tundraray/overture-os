@@ -36,3 +36,4 @@ view.decisions ──open──▶ стопка ──ConfirmationKind──▶ 
 ## Used In
 
 - [design-web.md](../../features/feed-widgets/design-web.md) — KD-1, KD-2, KD-4, KD-5: реестр видов, вкладки панели, тела вкладок, стопка ожидания
+- [turn-context/design-web.md](../../features/turn-context/design-web.md) — KD-3, KD-5: карточка ожидания `agents.action_plan`, строка `queued` без раскрытия

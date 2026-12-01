@@ -33,3 +33,4 @@
 - [design-web.md](../../features/custom-agents/design-web.md) — KD-2, KD-4, KD-5, KD-6: `libraryIndex`, `leaveGuard`, `composerSeed`, `createdHandoff`
 - [design-conversation-search.md](../../features/schedules-search-memory/design-conversation-search.md) — KD-7: стор поиска держит совпадения и цель открытого совпадения для ленты
 - [feed-widgets/design-web.md](../../features/feed-widgets/design-web.md) — KD-2, KD-3: стор панели с вкладками бесед в `localStorage`
+- [turn-context/design-web.md](../../features/turn-context/design-web.md) — KD-1, KD-2: `composerSeed` держит отметку согласования по цели и выбор модели новой беседы

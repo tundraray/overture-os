@@ -1,0 +1,666 @@
+# Контекст хода и управление ходом — дизайн части `server`
+
+**Status:** Draft · **Date:** 2026-12-01 · **PRD:** [prd.md](./prd.md) · **UXRD:** [uxrd.md](./uxrd.md) · **Depends on:** nothing
+
+## Snapshot
+
+**Overview.** Часть добавляет в шаг агента то, чего модель сегодня не знает и чем сотрудник не может управлять. Каждый шаг получает в системном промпте блок с датой, поясом и именем сотрудника, а каждое его сообщение — строку со временем отправки. Сотрудник сохраняет для беседы модель и уровень рассуждения, и они вступают в силу со следующего хода; сообщение может нести отметку «сначала согласовать», и тогда агент до одобрения только читает. Упавший ход повторяется особым сообщением очереди, которое будит корень и не пишет копии сообщения. Сабагент, открывший карточку, шлёт родителю одно уведомление, а захват шага из очереди пропускает сотрудников, у которых уже работает столько агентов, сколько разрешил администратор.
+
+- **Не меняется**: подтверждение изменяющих вызовов, бриф глубокого агента, выбор модели при старте (цепочка «модель версии, затем модель по умолчанию»), месячная квота, общий предел шагов процесса.
+- **Главный риск**: возврат блоков рассуждения провайдеру в цикле инструментов проверен только по типам установленных пакетов; работающий запрос подтверждает спайк ([Risks and Mitigation](#risks-and-mitigation)).
+- **Открытые вопросы**: нет.
+
+### Key Decisions
+
+#### KD-1: Дата, пояс и имя — блок системного промпта без часов; время отправки лежит в содержимом записи сообщения
+
+Модели нужна дата, иначе «вчера» она угадывает. Но кэш промпта у Anthropic держится на метке в конце системного текста: любое изменение этого текста сбрасывает весь закэшированный префикс. Поэтому блок контекста хода (новый блок по образцу [step-prompt-block.md](../../code-system/patterns/step-prompt-block.md)) несёт только дату, пояс и имя. Он меняется в полночь по поясу сотрудника или когда меняется пояс или имя, то есть не чаще раза в сутки (NFR-03).
+
+Точное время модель узнаёт из сообщений. Время отправки записывается в содержимое записи сообщения в момент, когда запись пишется: для сообщения в беседе это время вставки строки очереди, для первого сообщения беседы — время операции старта. При показе модели время стоит отдельной строкой перед текстом, в поясе блока. Время из колонки записи не годится: она хранит момент, когда агент взял сообщение (AC-01.2), а у ещё не записанной записи превью шага ставит время самого шага, и байты истории менялись бы от шага к шагу.
+
+Пояс выбирается так: ход расписания — пояс расписания (AC-01.5); иначе пояс сотрудника из профиля; иначе пояс системы, и блок прямо говорит, что пояс сотрудника неизвестен (AC-01.6). Пояс сотрудника — новая колонка профиля рядом с языком и темой; интерфейс пишет её отдельным маршрутом, как язык и тему, и тот же пояс берётся по умолчанию для нового расписания (AC-01.9). Пробовали пояс последнего расписания: у большинства сотрудников расписаний нет.
+
+#### KD-2: Выбор модели и уровня сохраняется сразу как выбор на следующий ход; шаг, который начинает ход, переносит его в модель беседы
+
+Интерфейс сохраняет выбор, как только сотрудник отметил пункт меню, и выбор переживает перезагрузку (`uxrd.md` KD-1, TC-01). Но каждый шаг перечитывает строку беседы: если бы выбор сразу менял модель беседы, следующий шаг идущего хода пошёл бы на новой модели, а текущий ход должен дойти на прежней (AC-02.2). Поэтому у беседы два значения с разным смыслом: модель и уровень, на которых идёт ход (колонка `model` и новая колонка уровня), и выбор на следующий ход (две новые колонки, пустые, пока выбора нет). Маршрут выбора проверяет модель и уровень и пишет только выбор на следующий ход (AC-02.4, NFR-01).
+
+Ход начинает шаг корня, который доставляет сообщение сотрудника или сообщение повтора. Такой шаг делает свой вызов на выбранных модели и уровне, а в своём коммите переносит выбор в модель и уровень беседы и очищает его. Поэтому повтор после смены модели идёт уже на новой модели (`uxrd.md` KD-5). Беседы до первого сообщения не существует, и выбор новой беседы едет в теле первого сообщения: старт пишет его сразу в модель и уровень (AC-02.10). Модель без отметки рассуждения в каталоге не принимает уровень выше «выключено», а выбор такой модели ставит уровень «выключено» (AC-02.5). Выбор в самом сообщении для идущей беседы отвергнут: выбор без отправки терялся бы при перезагрузке.
+
+#### KD-3: Рассуждение задаётся общей настройкой AI SDK, а блоки рассуждения хранятся в ответе и возвращаются той же модели
+
+Установленные пакеты дают одну настройку вызова на все виды провайдеров: `reasoning` в `MastraModelSettings` (`@mastra/core` 1.85.0) передаётся в `LanguageModelV4CallOptions.reasoning` (`@ai-sdk/provider` 4.0.39). Адаптеры `@ai-sdk/anthropic` 4.0.107, `@ai-sdk/google` 4.0.124 и `@ai-sdk/openai-compatible` 3.0.94 сами переводят её в бюджет мышления, адаптивное мышление или `reasoning_effort`. Так снимается предположение PRD о переводе уровней по видам провайдеров: перевод делает SDK. Уровень «выключено» не передаёт ничего, и запрос остаётся таким, как сегодня.
+
+Anthropic требует, чтобы в цикле инструментов ответ с вызовом вернулся провайдеру вместе со своим подписанным блоком мышления. Сегодня ответ собирается из истории как текст и вызовы, и блок теряется. Поэтому ответ модели хранит части рассуждения с метаданными провайдера и id модели, а шаг отправляет их обратно, когда у вызова включено рассуждение и ответ написан той же моделью. По типам `@ai-sdk/anthropic` такая часть превращается в блок `thinking` с подписью. Вариант «выключать рассуждение на продолжениях после инструментов» отвергнут: модели, которые думают всегда, его не выключают, и в цикле инструментов режим мышления менять нельзя. Тот же сохранённый текст рассуждения показывает лента (AC-02.6).
+
+#### KD-4: Согласование — метка на сообщении сотрудника, отметка «только читает» у встроенных инструментов и карточка нового вида от собственного инструмента
+
+Метка «сначала согласовать» лежит в содержимом сообщения, как метка расписания, и шаг читает её из последнего сообщения корня тем же чтением. Это вторая метка такого рода, поэтому способ записан паттерном [message-mark.md](../../code-system/patterns/message-mark.md). В отличие от метки расписания, которая действует на всё дерево, метку согласования применяют только шаги самого корня: сабагент, запущенный раньше, продолжает работать со своими инструментами (AC-03.7). Режим согласования действует, пока у последнего сообщения корня есть метка и после него нет одобренного порядка действий; одобрение — успешный результат инструмента `propose_steps` после этого сообщения, прочитанный из таблицы истории, а не из загруженной части, которую могло укрыть сжатие.
+
+В режиме согласования модели показаны только читающие инструменты (AC-03.1). У инструмента MCP признак чтения уже есть (`readOnly`); встроенный инструмент получает такую же отметку `readOnly`, а без неё считается изменяющим. Отметку ставят: чтение памяти и блокнота, `task_get`, `task_list`, `list_agents`, `read_skill`, `read_tool_result`, `search_tool_result`, `ask_user` и читающие инструменты `apps/api`. Инструмент, которому карточка нужна только для части вызовов (`run_code`), показывается в режиме без карточки, как в ходе расписания с доступом на чтение.
+
+Порядок действий агент предлагает своим инструментом `propose_steps`. Его вызов всегда открывает карточку нового вида `agents.action_plan` через существующий путь подтверждения (AC-03.2). Одобрение запускает инструмент, и его результат велит действовать; отклонение даёт результат `rejected`, и агент остаётся в режиме чтения (AC-03.4). Пробовали `propose_plan` тренера: это инструмент пробного запуска, его принимают сообщением.
+
+#### KD-5: Повтор — сообщение очереди `retry`, которое будит упавший корень и не пишет записи
+
+Продолжить беседу после сбоя сегодня может только сообщение сотрудника, а оно пишет запись. Повтор отправляет корню сообщение нового вида `retry` с флагом оживления: оно будит закрытый корень тем же продолжением, что и новое сообщение, но записи истории не даёт (AC-04.1). Перезапуск агента отвергнут: он создаёт новую беседу с пустой историей.
+
+Повтор принимается, только если корень, удержанный в транзакции вставки сообщения, стоит в статусе `failed` и причина сбоя — не отказ по квоте и не отключённая учётная запись (AC-04.6). После нового сообщения или первого повтора корень уже не `failed`, поэтому второй запрос отклоняется (AC-04.3, AC-04.4). Удержание строки задачи перед вставкой — существующий порядок записи очереди, и двух повторов одного сбоя он не пропускает.
+
+#### KD-6: Ожидание сабагента — сообщение `child_waiting` родителю в коммите, который открывает первую карточку сабагента
+
+Шаг инструментов сабагента открывает карточку в своём коммите. Если у сабагента в этот момент нет другой открытой карточки, тот же коммит ставит прямому родителю сообщение `child_waiting` с id сабагента и тем, чего он ждёт (AC-05.1, AC-05.2, AC-05.5). Пока карточка открыта, новых уведомлений нет; когда все карточки закрыты, следующая снова даст уведомление (AC-05.3). Отдельной отметки «уведомлён» не нужно: открытые карточки сабагента и есть его ожидание.
+
+Сегодня родитель, который ждёт детей, просыпается только от `child_finished`. Правило пробуждения runtime получает один случай: сообщение `child_waiting` будит родителя, который ждёт детей, если сам родитель не ждёт сотрудника. Иначе уведомление ждёт в очереди до его следующего шага. Шаг родителя пишет уведомление существующей записью `notice`. Пробовали счётчик решений сотрудника: его видит только интерфейс.
+
+#### KD-7: Лимит запущенных агентов — условие запроса захвата; причина ожидания выводится при чтении
+
+Захват шага берёт самую старую задачу в очереди. Теперь тот же запрос берёт самую старую задачу, у владельца которой работающих задач меньше лимита (AC-06.1, AC-06.2). Шаги захватывает один процесс, по одному за раз ([ADR-0023](../../adr/ADR-0023-live-task-objects-one-stepping-process.md)), поэтому счёт в запросе точен и лимит не превышается. Проверка после захвата пришлось бы откатывать захват, а в отдельном запросе счёт мог бы устареть. Лимит — новый ключ настроек ([keyed-settings.md](../../code-system/patterns/keyed-settings.md)), который захват читает в своей транзакции; 0 снимает лимит.
+
+Статус задачи в очереди не меняется. Причину «лимит запущенных агентов» вид беседы и агента выводит при чтении: задача стоит в очереди, а у её владельца работает не меньше задач, чем лимит (AC-06.4). Поле статуса «почему жду» в строке задачи отвергнуто: его пришлось бы держать в согласии с каждым захватом и концом шага.
+
+## Terms
+
+- **Шаг** — один вызов обработчика задачи runtime: для агента это вызов модели или исполнение вызовов инструментов.
+- **Захват** — транзакция, в которой процесс шагов берёт задачу из очереди и переводит её в `running`.
+- **Очередь сообщений** — таблица `runtime_inbox`: сообщения задаче, которые получит её следующий шаг. Сообщение может разбудить ждущую задачу или оживить законченную.
+- **Корень** — главный агент беседы; задача без родителя.
+- **Метка сообщения** — поле содержимого сообщения сотрудника, которое меняет правила шагов его хода: метка расписания и метка согласования.
+- **Блок промпта шага** — кусок системного промпта, который шаг собирает из таблиц перед каждым вызовом модели.
+- **Карточка** — вопрос сотруднику, на котором агент стоит: задача-вопрос runtime с записью `tool_confirmation` в истории агента.
+
+## Part
+
+- **Prerequisite ADRs**: [ADR-0001](../../adr/ADR-0001-durable-runtime-owner.md) (runtime — владелец задач), [ADR-0015](../../adr/ADR-0015-access-gate-and-model-catalogue.md) (порт прав и каталог моделей), [ADR-0023](../../adr/ADR-0023-live-task-objects-one-stepping-process.md) (один процесс шагов), [ADR-0025](../../adr/ADR-0025-settings-key-table.md) (таблица настроек по ключу)
+
+**Out of scope**
+
+- Экраны: выбор модели, переключатель согласования, карточка «Порядок действий», кнопка «Повторить», причина ожидания и поля администратора строит часть `web` по контракту ниже.
+- Модель и уровень расписания: запуск расписания идёт на модели агента с уровнем «выключено».
+- Сообщения сабагентам и глубоким агентам: у них нет выбора модели, метки согласования и повтора.
+- Живой поток рассуждения во время ответа: текст рассуждения появляется в истории вместе с ответом.
+- Подписи мышления Gemini на вызовах инструментов: шаг их не хранит, как сегодня.
+
+**Constraints**
+
+- **Кэш промпта (NFR-03).** Блок контекста меняется не чаще раза в сутки (KD-1), а время отправки лежит в содержимом записи, поэтому история между шагами байт в байт та же. Смена модели или уровня сбрасывает кэш один раз: у провайдера другой ключ кэша.
+- **Отказ на сервере (NFR-01).** Маршрут выбора и первое сообщение проверяют модель и уровень сами, независимо от интерфейса (KD-2).
+- **Изоляция (NFR-02).** Блок контекста строится только по владельцу задачи шага, а время сообщений — из истории его же дерева.
+- **Только дописывание истории.** Повтор не трогает упавший ответ и событие `failed`: продолжение пишет событие `continued` после них.
+- **Схема и база.** Миграция только меняет схему: базовая миграция пересоздаётся генератором, базы разработки и тестов пересоздаются, строка нового ключа настроек приходит миграцией встроенных строк.
+- **Настройки в базе.** Лимит — ключ настроек в панели администратора, а не переменная окружения.
+
+## Building-block Inventory
+
+Follows the [code system](../../code-system/README.md).
+
+| Building block | Pattern | Status | Note |
+|---|---|---|---|
+| Блок контекста хода | [step-prompt-block.md](../../code-system/patterns/step-prompt-block.md) | new | последний блок после памяти, в шаге модели и в шаге сжатия; блок промпта шага — единственный способ показать модели живое состояние на каждом шаге |
+| Метка согласования | [message-mark.md](../../code-system/patterns/message-mark.md) — новый паттерн, KD-4 | new | вторая метка после метки расписания; читается тем же чтением последнего сообщения корня |
+| Отметка `readOnly` встроенного инструмента | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended | поле объявления инструмента рядом с `attendedOnly`; правила показа и вызова читают её |
+| `propose_steps` и карточка `agents.action_plan` | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | new | собственный инструмент агента, как `ask_user`; пробовали `propose_plan` тренера — он только для пробного запуска |
+| Ключ `running_agents_settings` | [keyed-settings.md](../../code-system/patterns/keyed-settings.md) | new | группа из одного значения; другие ключи настраивают библиотеку, модели и вход, а не исполнение |
+| Пояс сотрудника | — | new | колонка профиля и маршрут, как `language` и `theme`; пояс расписания относится к расписанию |
+| Уровень рассуждения и выбор на следующий ход | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | new | колонки `conversations`; у адаптеров провайдеров и в беседе рассуждения нет, а одна колонка `model` не держит сразу ход и выбор (KD-2) |
+| Отметка рассуждения модели | — | extended | поле записи каталога моделей, правка через существующие операции каталога с аудитом |
+| Сообщения очереди `retry` и `child_waiting` | [step-handler.md](../../code-system/patterns/step-handler.md) | new | виды сообщений агента рядом с `user_message` и `agent_message`; `interrupt` не оживляет задачу, `child_finished` принадлежит runtime |
+| Условие лимита в захвате | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | условие запроса поиска готовой задачи и частичный индекс по владельцу работающих задач |
+| Время шага | `CLOCK` runtime | reused | тот же токен часов, что у `ModelClient`; тесты фиксируют дату |
+
+## Acceptance Criteria
+
+### FR-01: Контекст хода в каждом шаге
+
+- From the PRD: AC-01.1, AC-01.2, AC-01.3, AC-01.4, AC-01.5, AC-01.6, AC-01.7, AC-01.8, AC-01.9
+- Сообщение, которое ждало в очереди, показывает модели время вставки в очередь, а не время, когда агент его взял (AC-01.2).
+- Шаг сжатия видит тот же блок контекста, что и шаг модели.
+
+### FR-02: Модель и уровень рассуждения беседы
+
+- From the PRD: AC-02.1, AC-02.3, AC-02.4, AC-02.5, AC-02.6, AC-02.7, AC-02.8, AC-02.9, AC-02.10
+- Выбор, сохранённый, пока агент работает, действует с шага, который доставляет следующее сообщение сотрудника или повтор; шаги текущего хода идут на прежней модели (AC-02.2).
+- Повтор упавшего хода идёт на выборе, сохранённом после сбоя.
+- Первое сообщение с недопустимым выбором отклоняется целиком: беседа не создаётся.
+- Если администратор снял отметку рассуждения с модели, следующие шаги беседы идут без рассуждения, а уровень беседы не меняется.
+
+### FR-03: Сообщение в режиме согласования
+
+- From the PRD: AC-03.1, AC-03.2, AC-03.3, AC-03.4, AC-03.5, AC-03.6, AC-03.7
+- Вызов изменяющего инструмента до одобрения отклоняется с причиной `plan_not_approved`, даже если модель назвала инструмент, которого ей не показали.
+
+### FR-04: Повтор упавшего хода на месте
+
+- From the PRD: AC-04.1, AC-04.2, AC-04.3, AC-04.4, AC-04.5, AC-04.6, AC-04.7
+
+### FR-05: Родитель узнаёт, что сабагент ждёт сотрудника
+
+- From the PRD: AC-05.1, AC-05.2, AC-05.3, AC-05.4, AC-05.5, AC-05.6
+- Родитель, который сам ждёт ответа сотрудника на свою карточку, получает уведомление в следующем шаге после этого ответа, а не будится им.
+
+### FR-06: Лимит запущенных агентов на сотрудника
+
+- From the PRD: AC-06.1, AC-06.2, AC-06.3, AC-06.4, AC-06.5, AC-06.6, AC-06.7
+
+## Design
+
+### Architecture (C1–C4)
+
+#### C2 · Containers
+
+```mermaid
+---
+title: "C2 · Containers — сообщение с контекстом хода"
+config:
+  theme: base
+  look: classic
+  themeVariables:
+    primaryColor: "#eef1f5"
+    primaryBorderColor: "#4b5563"
+    primaryTextColor: "#1a1a1a"
+    lineColor: "#6b7280"
+  flowchart:
+    curve: step
+  themeCSS: |
+    @keyframes lit_tcs2{0%,18%{stroke:#991b1b;stroke-width:6px}20%,100%{stroke:#f4a5a5;stroke-width:2px}}
+---
+flowchart LR
+    entry(["▶ сотрудник пишет в беседе"])
+    subgraph os["Overture OS"]
+        web["1 · web<br/>беседа и панель"]
+        api["2 · api<br/>шаги агентов"]
+        pg[("Postgres<br/>очередь, история")]
+    end
+    llm(["провайдер модели"])
+    entry --> web
+    web e1@-->|"сообщение, выбор, метка"| api
+    api e2@-->|"очередь, захват"| pg
+    api e3@-->|"контекст, уровень"| llm
+    llm e4@-->|"ответ, рассуждение"| api
+    api e5@-->|"запись хода"| pg
+    classDef entry fill:#ffffff,stroke:#1f2937,stroke-width:1.5px,color:#1a1a1a
+    classDef changed fill:#fde8e8,stroke:#dc2626,stroke-width:2px,color:#1a1a1a
+    classDef new fill:#e6f4ea,stroke:#16a34a,stroke-width:2px,color:#1a1a1a
+    classDef unchanged fill:#eef1f5,stroke:#4b5563,stroke-width:1.5px,color:#1a1a1a
+    classDef w1 stroke:#f4a5a5,stroke-width:2px,animation:lit_tcs2 6s linear 0s infinite
+    classDef w2 stroke:#f4a5a5,stroke-width:2px,animation:lit_tcs2 6s linear 1.2s infinite
+    classDef w3 stroke:#f4a5a5,stroke-width:2px,animation:lit_tcs2 6s linear 2.4s infinite
+    classDef w4 stroke:#f4a5a5,stroke-width:2px,animation:lit_tcs2 6s linear 3.6s infinite
+    classDef w5 stroke:#f4a5a5,stroke-width:2px,animation:lit_tcs2 6s linear 4.8s infinite
+    class entry entry
+    class web,api,pg changed
+    class llm unchanged
+    class e1 w1
+    class e2 w2
+    class e3 w3
+    class e4 w4
+    class e5 w5
+    style os fill:none,stroke:#4b5563,stroke-dasharray:5 5
+```
+
+Контейнеры те же, что сегодня. В Postgres меняется схема: профиль сотрудника, беседа, каталог моделей, ключ настроек и индекс задач runtime ([Data Model](#data-model)). Новых внешних систем нет; к провайдеру модели вызов уходит с уровнем рассуждения и блоками рассуждения прошлых ответов.
+
+#### C3 · Components: api
+
+**api — от сообщения до вызова модели**
+
+```mermaid
+---
+title: "C3 · Components — api, сообщение до вызова модели"
+config:
+  theme: base
+  look: classic
+  themeVariables:
+    primaryColor: "#eef1f5"
+    primaryBorderColor: "#4b5563"
+    primaryTextColor: "#1a1a1a"
+    lineColor: "#6b7280"
+  flowchart:
+    curve: step
+  themeCSS: |
+    @keyframes lit_tcc3{0%,12.86%{stroke:#991b1b;stroke-width:6px}14.29%,100%{stroke:#f4a5a5;stroke-width:2px}}
+---
+flowchart TB
+    entry(["▶ POST сообщения беседы"])
+    subgraph apiBox["api"]
+        svc["1 · ConversationsService<br/>проверяет выбор"]
+        ops["2 · ControlOperations<br/>StartOperations"]
+        inbox["3 · Inbox<br/>сообщение и пробуждение"]
+        disp["4 · Dispatcher<br/>захват с лимитом"]
+        step["5 · шаг агента<br/>контекст, метки, выбор"]
+        client["6 · ModelClient<br/>уровень и рассуждение"]
+        gate["AccessGate<br/>модель разрешена"]
+    end
+    pg[("Postgres")]
+    llm(["провайдер модели"])
+    entry --> svc
+    svc e1@-->|"текст, выбор, метка"| ops
+    svc -->|"вердикт модели"| gate
+    ops e2@-->|"сообщение"| inbox
+    inbox e3@-->|"строка очереди"| pg
+    pg e4@-->|"готовая задача"| disp
+    disp e5@-->|"шаг с сообщениями"| step
+    step e6@-->|"промпт и история"| client
+    client e7@-->|"запрос"| llm
+    classDef entry fill:#ffffff,stroke:#1f2937,stroke-width:1.5px,color:#1a1a1a
+    classDef changed fill:#fde8e8,stroke:#dc2626,stroke-width:2px,color:#1a1a1a
+    classDef new fill:#e6f4ea,stroke:#16a34a,stroke-width:2px,color:#1a1a1a
+    classDef unchanged fill:#eef1f5,stroke:#4b5563,stroke-width:1.5px,color:#1a1a1a
+    classDef frame fill:none,stroke:#4b5563,stroke-width:1px,stroke-dasharray:5 5
+    classDef w1 stroke:#f4a5a5,stroke-width:2px,animation:lit_tcc3 8.4s linear 0s infinite
+    classDef w2 stroke:#f4a5a5,stroke-width:2px,animation:lit_tcc3 8.4s linear 1.2s infinite
+    classDef w3 stroke:#f4a5a5,stroke-width:2px,animation:lit_tcc3 8.4s linear 2.4s infinite
+    classDef w4 stroke:#f4a5a5,stroke-width:2px,animation:lit_tcc3 8.4s linear 3.6s infinite
+    classDef w5 stroke:#f4a5a5,stroke-width:2px,animation:lit_tcc3 8.4s linear 4.8s infinite
+    classDef w6 stroke:#f4a5a5,stroke-width:2px,animation:lit_tcc3 8.4s linear 6s infinite
+    classDef w7 stroke:#f4a5a5,stroke-width:2px,animation:lit_tcc3 8.4s linear 7.2s infinite
+    class entry entry
+    class svc,ops,inbox,disp,step,client changed
+    class gate,pg,llm unchanged
+    class apiBox frame
+    class e1 w1
+    class e2 w2
+    class e3 w3
+    class e4 w4
+    class e5 w5
+    class e6 w6
+    class e7 w7
+```
+
+- `ConversationsService` проверяет выбор модели и уровня — маршрутом выбора и первым сообщением: вердикт `AccessGate` по модели вместе с квотой, готовность провайдера и отметку рассуждения в каталоге. Тот же сервис добавляет маршрут повтора.
+- `ControlOperations` кладёт в сообщение очереди метку согласования и ставит сообщение `retry`; `StartOperations` пишет выбор в беседу, а метку и время отправки — в первую запись беседы.
+- `Inbox` по новому правилу будит родителя, ждущего детей, сообщением `child_waiting`.
+- `Dispatcher` читает лимит в транзакции захвата и передаёт его в запрос поиска готовой задачи.
+- Шаг агента собирает блок контекста хода, читает метки последнего сообщения корня, в начале хода корня переносит выбор на следующий ход в модель беседы и показывает модели инструменты по режиму согласования. Его шаг инструментов в коммите, открывающем первую карточку сабагента, ставит родителю `child_waiting`.
+- `ModelClient` передаёт уровень, если модель отмечена в каталоге, получает части рассуждения ответа и возвращает провайдеру прошлые части той же модели.
+
+### Runtime Flows
+
+#### Flow 1: Сообщение с выбором модели и время отправки
+
+**Starts when:** сотрудник выбирает модель и уровень, а затем отправляет сообщение, for AC-01.1, AC-01.2, AC-01.7, AC-02.1, AC-02.2, AC-02.4, AC-02.6
+
+```mermaid
+---
+title: "Сообщение с выбором модели"
+config:
+  theme: base
+  look: classic
+  themeVariables:
+    primaryColor: "#eef1f5"
+    primaryBorderColor: "#4b5563"
+    primaryTextColor: "#1a1a1a"
+    lineColor: "#6b7280"
+  themeCSS: |
+    @keyframes lit_tcf1{0%,9%{stroke:#991b1b;stroke-width:6px}10%,100%{stroke:#37474f;stroke-width:2px}}
+    .messageLine0[data-id='i0'],.messageLine1[data-id='i0']{animation:lit_tcf1 12s linear 0s infinite}
+    .messageLine0[data-id='i2'],.messageLine1[data-id='i2']{animation:lit_tcf1 12s linear 1.2s infinite}
+    .messageLine0[data-id='i4'],.messageLine1[data-id='i4']{animation:lit_tcf1 12s linear 2.4s infinite}
+    .messageLine0[data-id='i5'],.messageLine1[data-id='i5']{animation:lit_tcf1 12s linear 3.6s infinite}
+    .messageLine0[data-id='i6'],.messageLine1[data-id='i6']{animation:lit_tcf1 12s linear 4.8s infinite}
+    .messageLine0[data-id='i7'],.messageLine1[data-id='i7']{animation:lit_tcf1 12s linear 6s infinite}
+    .messageLine0[data-id='i9'],.messageLine1[data-id='i9']{animation:lit_tcf1 12s linear 7.2s infinite}
+    .messageLine0[data-id='i10'],.messageLine1[data-id='i10']{animation:lit_tcf1 12s linear 8.4s infinite}
+    .messageLine0[data-id='i11'],.messageLine1[data-id='i11']{animation:lit_tcf1 12s linear 9.6s infinite}
+    .messageLine0[data-id='i12'],.messageLine1[data-id='i12']{animation:lit_tcf1 12s linear 10.8s infinite}
+---
+sequenceDiagram
+    actor E as сотрудник в web
+    box Overture OS
+        participant API as api
+        participant DB@{ "type": "database" } as Postgres
+    end
+    participant LLM as провайдер модели
+    E->>API: PUT выбора модели и уровня
+    alt модель или уровень недоступны
+        API-->>E: 409 MODEL_REFUSED с причиной
+    else выбор допустим
+        API->>DB: выбор на следующий ход
+        API-->>E: 200 с выбором
+        E->>API: POST сообщения
+        API->>DB: строка очереди, время вставки
+        Note over API,DB: идущий ход дописывает ответ на прежней модели
+        API->>LLM: блок даты, история со временем отправки, выбранные модель и уровень
+        LLM-->>API: ответ и части рассуждения
+        API->>DB: сообщение с sentAt, ответ, выбор перенесён в модель беседы
+        API->>E: событие ленты
+    end
+```
+
+Отказ возвращается до записи, и выбор беседы остаётся прежним. Шаги идущего хода до доставки сообщения идут на модели беседы. Шаг, который доставляет сообщение, начинает новый ход: он берёт выбор на следующий ход и в своём коммите переносит его в модель и уровень беседы. Новая беседа не знает маршрута выбора: выбор едет в теле первого сообщения, а старт пишет задачу корня, беседу с выбранными моделью и уровнем и первую запись `task` со временем операции старта (AC-02.10).
+
+#### Flow 2: Согласование порядка действий
+
+**Starts when:** сотрудник отправляет сообщение с меткой согласования, for AC-03.1, AC-03.2, AC-03.3, AC-03.4
+
+```mermaid
+---
+title: "Согласование порядка действий"
+config:
+  theme: base
+  look: classic
+  themeVariables:
+    primaryColor: "#eef1f5"
+    primaryBorderColor: "#4b5563"
+    primaryTextColor: "#1a1a1a"
+    lineColor: "#6b7280"
+  themeCSS: |
+    @keyframes lit_tcf2{0%,6%{stroke:#991b1b;stroke-width:6px}6.67%,100%{stroke:#37474f;stroke-width:2px}}
+    .messageLine0[data-id='i0'],.messageLine1[data-id='i0']{animation:lit_tcf2 18s linear 0s infinite}
+    .messageLine0[data-id='i1'],.messageLine1[data-id='i1']{animation:lit_tcf2 18s linear 1.2s infinite}
+    .messageLine0[data-id='i2'],.messageLine1[data-id='i2']{animation:lit_tcf2 18s linear 2.4s infinite}
+    .messageLine0[data-id='i3'],.messageLine1[data-id='i3']{animation:lit_tcf2 18s linear 3.6s infinite}
+    .messageLine0[data-id='i4'],.messageLine1[data-id='i4']{animation:lit_tcf2 18s linear 4.8s infinite}
+    .messageLine0[data-id='i5'],.messageLine1[data-id='i5']{animation:lit_tcf2 18s linear 6s infinite}
+    .messageLine0[data-id='i6'],.messageLine1[data-id='i6']{animation:lit_tcf2 18s linear 7.2s infinite}
+    .messageLine0[data-id='i7'],.messageLine1[data-id='i7']{animation:lit_tcf2 18s linear 8.4s infinite}
+    .messageLine0[data-id='i8'],.messageLine1[data-id='i8']{animation:lit_tcf2 18s linear 9.6s infinite}
+    .messageLine0[data-id='i10'],.messageLine1[data-id='i10']{animation:lit_tcf2 18s linear 10.8s infinite}
+    .messageLine0[data-id='i11'],.messageLine1[data-id='i11']{animation:lit_tcf2 18s linear 12s infinite}
+    .messageLine0[data-id='i12'],.messageLine1[data-id='i12']{animation:lit_tcf2 18s linear 13.2s infinite}
+    .messageLine0[data-id='i14'],.messageLine1[data-id='i14']{animation:lit_tcf2 18s linear 14.4s infinite}
+    .messageLine0[data-id='i15'],.messageLine1[data-id='i15']{animation:lit_tcf2 18s linear 15.6s infinite}
+    .messageLine0[data-id='i16'],.messageLine1[data-id='i16']{animation:lit_tcf2 18s linear 16.8s infinite}
+---
+sequenceDiagram
+    actor E as сотрудник в web
+    box Overture OS
+        participant API as api
+        participant DB@{ "type": "database" } as Postgres
+    end
+    participant LLM as провайдер модели
+    E->>API: POST сообщения с plan
+    API->>DB: сообщение с меткой согласования
+    API-->>E: 202
+    API->>LLM: шаг с читающими инструментами и propose_steps
+    LLM-->>API: вызов propose_steps со шагами
+    API->>DB: карточка agents.action_plan, корень ждёт
+    API->>E: карточка «Порядок действий»
+    E->>API: POST решения карточки
+    API->>DB: решение, корень в очереди
+    alt одобрено
+        API->>LLM: результат propose_steps и все инструменты
+        LLM-->>API: изменяющие вызовы с подтверждением
+        API-->>E: карточки подтверждения и ответ
+    else отклонено
+        API->>LLM: результат rejected, только чтение
+        LLM-->>API: короткий ответ без действий
+        API-->>E: ответ в ленте
+    end
+```
+
+Одобрение — успешный результат `propose_steps` в истории корня после сообщения с меткой. Следующий шаг видит его и показывает модели все инструменты в том же ходе, а изменяющие вызовы идут через свои карточки, как без согласования (AC-03.3). Отказ оставляет корень в режиме чтения до следующего сообщения без метки (AC-03.6). Если вопрос не требует действий, модель отвечает текстом и `propose_steps` не зовёт (AC-03.5).
+
+#### Flow 3: Повтор упавшего хода
+
+**Starts when:** сотрудник жмёт «Повторить» у сбоя корня, for AC-04.1, AC-04.2, AC-04.3, AC-04.4, AC-04.5, AC-04.6
+
+```mermaid
+---
+title: "Повтор упавшего хода"
+config:
+  theme: base
+  look: classic
+  themeVariables:
+    primaryColor: "#eef1f5"
+    primaryBorderColor: "#4b5563"
+    primaryTextColor: "#1a1a1a"
+    lineColor: "#6b7280"
+  themeCSS: |
+    @keyframes lit_tcf3{0%,10%{stroke:#991b1b;stroke-width:6px}11.11%,100%{stroke:#37474f;stroke-width:2px}}
+    .messageLine0[data-id='i0'],.messageLine1[data-id='i0']{animation:lit_tcf3 10.8s linear 0s infinite}
+    .messageLine0[data-id='i3'],.messageLine1[data-id='i3']{animation:lit_tcf3 10.8s linear 1.2s infinite}
+    .messageLine0[data-id='i4'],.messageLine1[data-id='i4']{animation:lit_tcf3 10.8s linear 2.4s infinite}
+    .messageLine0[data-id='i5'],.messageLine1[data-id='i5']{animation:lit_tcf3 10.8s linear 3.6s infinite}
+    .messageLine0[data-id='i6'],.messageLine1[data-id='i6']{animation:lit_tcf3 10.8s linear 4.8s infinite}
+    .messageLine0[data-id='i7'],.messageLine1[data-id='i7']{animation:lit_tcf3 10.8s linear 6s infinite}
+    .messageLine0[data-id='i8'],.messageLine1[data-id='i8']{animation:lit_tcf3 10.8s linear 7.2s infinite}
+    .messageLine0[data-id='i9'],.messageLine1[data-id='i9']{animation:lit_tcf3 10.8s linear 8.4s infinite}
+    .messageLine0[data-id='i11'],.messageLine1[data-id='i11']{animation:lit_tcf3 10.8s linear 9.6s infinite}
+---
+sequenceDiagram
+    actor E as сотрудник в web
+    box Overture OS
+        participant API as api
+        participant DB@{ "type": "database" } as Postgres
+    end
+    participant LLM as провайдер модели
+    E->>API: POST повтора беседы
+    Note over API,DB: строка корня удержана в транзакции вставки
+    alt корень failed со сбоем ответа
+        API->>DB: сообщение retry, корень снова в очереди
+        API-->>E: 202
+        API->>DB: захват шага корня
+        API->>LLM: та же история после события continued
+        LLM-->>API: новый ответ
+        API->>DB: событие continued и ответ после упавшего
+        API->>E: событие ленты
+    else беседа продолжена, повтор идёт или отказ
+        API-->>E: 409 RETRY_NOT_AVAILABLE
+    end
+```
+
+Сообщение `retry` не пишет записи, поэтому сообщение сотрудника в истории одно. Упавший ответ и событие `failed` остаются на месте; продолжение пишет `continued`, а новый ответ встаёт после них (AC-04.2). Если повтор снова упал, корень опять `failed`, и его снова можно повторить (AC-04.5).
+
+#### Flow 4: Сабагент ждёт сотрудника
+
+**Starts when:** шаг инструментов сабагента открывает карточку, for AC-05.1, AC-05.2, AC-05.3, AC-05.4, AC-05.6
+
+```mermaid
+---
+title: "Уведомление родителю об ожидании сабагента"
+config:
+  theme: base
+  look: classic
+  themeVariables:
+    primaryColor: "#eef1f5"
+    primaryBorderColor: "#4b5563"
+    primaryTextColor: "#1a1a1a"
+    lineColor: "#6b7280"
+  themeCSS: |
+    @keyframes lit_tcf4{0%,12.86%{stroke:#991b1b;stroke-width:6px}14.29%,100%{stroke:#37474f;stroke-width:2px}}
+    .messageLine0[data-id='i0'],.messageLine1[data-id='i0']{animation:lit_tcf4 8.4s linear 0s infinite}
+    .messageLine0[data-id='i1'],.messageLine1[data-id='i1']{animation:lit_tcf4 8.4s linear 1.2s infinite}
+    .messageLine0[data-id='i2'],.messageLine1[data-id='i2']{animation:lit_tcf4 8.4s linear 2.4s infinite}
+    .messageLine0[data-id='i4'],.messageLine1[data-id='i4']{animation:lit_tcf4 8.4s linear 3.6s infinite}
+    .messageLine0[data-id='i5'],.messageLine1[data-id='i5']{animation:lit_tcf4 8.4s linear 4.8s infinite}
+    .messageLine0[data-id='i6'],.messageLine1[data-id='i6']{animation:lit_tcf4 8.4s linear 6s infinite}
+    .messageLine0[data-id='i7'],.messageLine1[data-id='i7']{animation:lit_tcf4 8.4s linear 7.2s infinite}
+---
+sequenceDiagram
+    actor E as сотрудник в web
+    box Overture OS
+        participant API as api
+        participant DB@{ "type": "database" } as Postgres
+    end
+    participant LLM as провайдер модели
+    API->>LLM: шаг сабагента
+    LLM-->>API: вызов инструмента с карточкой
+    API->>DB: карточка сабагента и child_waiting родителю
+    Note over API,DB: уведомление только при первой открытой карточке, родитель проснулся
+    API->>LLM: шаг родителя с записью notice
+    LLM-->>API: текст сотруднику о том, что сабагент ждёт
+    API->>DB: ответ родителя, родитель снова ждёт детей
+    API->>E: событие ленты
+```
+
+Уведомление называет сабагента и то, чего он ждёт: подтверждения, ответа на вопрос или инструкции (AC-05.1). Если родитель — главный агент беседы, его ответ виден сотруднику (AC-05.4). Глубокий агент, разбуженный раньше конца своих сабагентов, закрывает открытый вызов `task` как «ещё работает», как сегодня, и после шага снова ждёт детей; их отчёты приходят обычным `child_finished` (AC-05.6).
+
+#### Flow 5: Захват шага при лимите
+
+**Starts when:** процесс шагов ищет готовую задачу, а сотрудник читает беседу, for AC-06.1, AC-06.2, AC-06.3, AC-06.4, AC-06.6
+
+```mermaid
+---
+title: "Захват шага при лимите"
+config:
+  theme: base
+  look: classic
+  themeVariables:
+    primaryColor: "#eef1f5"
+    primaryBorderColor: "#4b5563"
+    primaryTextColor: "#1a1a1a"
+    lineColor: "#6b7280"
+  themeCSS: |
+    @keyframes lit_tcf5{0%,18%{stroke:#991b1b;stroke-width:6px}20%,100%{stroke:#37474f;stroke-width:2px}}
+    @keyframes litr_tcf5{0%,18%{stroke:#1d4ed8;stroke-width:6px}20%,100%{stroke:#37474f;stroke-width:2px}}
+    .messageLine0[data-id='i0'],.messageLine1[data-id='i0']{animation:lit_tcf5 6s linear 0s infinite}
+    .messageLine0[data-id='i2'],.messageLine1[data-id='i2']{animation:lit_tcf5 6s linear 1.2s infinite}
+    .messageLine0[data-id='i3'],.messageLine1[data-id='i3']{animation:litr_tcf5 6s linear 2.4s infinite}
+    .messageLine0[data-id='i4'],.messageLine1[data-id='i4']{animation:litr_tcf5 6s linear 3.6s infinite}
+    .messageLine0[data-id='i6'],.messageLine1[data-id='i6']{animation:litr_tcf5 6s linear 4.8s infinite}
+---
+sequenceDiagram
+    actor E as сотрудник в web
+    box Overture OS
+        participant API as api
+        participant DB@{ "type": "database" } as Postgres
+    end
+    participant LLM as провайдер модели
+    API->>DB: захват самой старой задачи владельца с местом
+    Note over API,DB: лимит прочитан в транзакции захвата, работающих у владельца меньше лимита
+    API->>LLM: шаг захваченной задачи
+    E->>API: GET беседы
+    API->>DB: задачи дерева, работающие задачи владельца
+    Note over API,DB: задача в очереди при полном лимите получает причину agent_limit
+    API-->>E: вид беседы с waitReason
+```
+
+Задача сотрудника, у которого все места заняты, остаётся в очереди и не падает; захват берёт следующую по возрасту задачу другого сотрудника (AC-06.2). Когда шаг его агента заканчивается, следующий захват видит свободное место. Агент в ожидании сообщения, детей или сотрудника стоит в статусе `waiting` и в счёт не идёт (AC-06.3); в счёт идут все задачи владельца в `running`, какого бы вида ни был агент (AC-06.7).
+
+### Contract Definitions
+
+Маршруты — `apps/api` под `/api`, под входом сотрудника ([auth-boundary.md](../../code-system/patterns/auth-boundary.md)); маршруты `/api/admin/...` — только для администратора.
+
+- **`POST /api/threads/:threadId/messages`** — отправляет сообщение беседе, первое сообщение создаёт её. К телу добавлены необязательные поля `model`, `reasoning` и `plan`. Возвращает 202, как сегодня. Отказ по выбору у первого сообщения — 409 `MODEL_REFUSED`, беседа при этом не создана.
+- **`PUT /api/threads/:threadId/model`** — сохраняет выбор модели и уровня беседы на следующий ход, тело `{ model, reasoning }`. Возвращает 200 с сохранённым `{ model, reasoning }`. 404 `THREAD_NOT_FOUND` — беседы нет или она чужая; 409 `MODEL_REFUSED` — выбор недопустим, прежний выбор остаётся.
+- **`POST /api/threads/:threadId/retry`** — повторяет упавший ход корня беседы; тела нет. Возвращает 202 без тела. 404 `THREAD_NOT_FOUND` — беседы нет или она чужая; 409 `RETRY_NOT_AVAILABLE` — корень не в статусе `failed` или упал отказом по квоте или отключённой учётной записи.
+- **`GET /api/threads/:threadId/history`** — вид беседы; в `chat` добавлены `reasoning`, `retryable` и `waitReason`, в записях истории — новые поля содержимого.
+- **Вид агента** (`AgentViewSchema`) — добавлено `waitReason`; его несёт каждый маршрут, который отдаёт агента: дерево беседы, список агентов, страница агента.
+- **`POST /api/decisions/:decisionId`** — существующий ответ на карточку. Карточку `agents.action_plan` одобряют `approve: true` и отклоняют `approve: false`; другие поля тела к ней не применяются.
+- **`GET /api/auth/me`** — в ответ добавлено `timeZone`.
+- **`PUT /api/auth/me/time-zone`** — сохраняет пояс браузера сотрудника, тело `{ timeZone }`. Возвращает 204. 400 `VALIDATION_FAILED` — пояс не из базы поясов IANA.
+- **`GET /api/access/models`** — модели, разрешённые сотруднику для чата; у каждой добавлено `reasoning`.
+- **`GET /api/admin/models`, `POST /api/admin/models`, `PATCH /api/admin/models/:id`** — у модели назначения `chat` добавлено поле `reasoning`; правка пишет аудит, как сегодня.
+- **`GET /api/admin/settings/running-agents`** — лимит запущенных агентов: `{ perEmployee, updatedAt }`.
+- **`PUT /api/admin/settings/running-agents`** — задаёт лимит, тело `{ perEmployee }`. Возвращает новое значение с `updatedAt` и пишет `admin_change` с ключом `running_agents_settings`. 400 `VALIDATION_FAILED` — число отрицательное или дробное.
+
+**Выбор модели и уровня: поля** (тело `PUT .../model` и поля первого сообщения)
+
+- `model` — id модели каталога, которую сотрудник выбрал для беседы. В первом сообщении необязательное: без него модель выбирается, как сегодня (AC-02.3). В сообщении идущей беседы поля `model` и `reasoning` не принимаются (400 `VALIDATION_FAILED`): выбор там сохраняет маршрут выбора.
+- `reasoning` — уровень рассуждения: `off`, `low`, `medium` или `high`. В первом сообщении необязательное, по умолчанию `off`. Для модели без отметки рассуждения допустим только `off`.
+- `plan` — поле сообщения: `true`, когда оно отправлено в режиме согласования; необязательное.
+
+**Ошибка `MODEL_REFUSED`** — статус 409; поле `reason` — причина отказа вердикта `AccessGate` по модели (`model_not_allowed`, `no_models_allowed`, `model_not_connected`, `quota_exhausted`, `owner_disabled`), причина неготовности провайдера из `unavailableReason` списка `GET /api/access/models`, или `reasoning_not_supported`, когда уровень выше `off` выбран для модели без отметки рассуждения. Первое сообщение с недопустимым выбором получает этот код, а не `START_REFUSED`.
+
+**Вид беседы `chat`: новые поля**
+
+- `model`, `reasoning` — модель и уровень, на которых пойдёт следующий ход: сохранённый выбор, а без него — модель и уровень беседы. Модель, на которой идёт текущий ход, — поле `model` вида корня в дереве агентов.
+- `retryable` — `true`, когда корень `failed` и причина сбоя — не `quota_exhausted` и не `owner_disabled`. После нового сообщения или принятого повтора — `false`.
+- `waitReason` — `agent_limit`, когда корень стоит в очереди, а у сотрудника работает не меньше агентов, чем лимит; иначе `null`.
+
+**Вид агента: новое поле**
+
+- `waitReason` — то же значение и то же правило для любого агента дерева.
+
+**Записи истории: новые поля содержимого**
+
+- `task.sentAt`, `user_message.sentAt` — время отправки, ISO 8601 с часовым поясом UTC; у записи `task` сабагента — `null`.
+- `task.plan`, `user_message.plan` — сообщение отправлено в режиме согласования.
+- `model_answer.reasoning` — текст рассуждения модели перед ответом; `null`, если модель не рассуждала. Метаданные провайдера в вид не попадают.
+
+**Карточка `agents.action_plan`**
+
+- Новое значение вида карточки в `ConfirmationKindSchema`. Поле `tool` — `propose_steps`, `content` — `{ steps }`: шаги порядка действий по порядку, от 1 до 20 строк. Итог карточки в ленте — существующее поле `resolution.approve`.
+
+**Профиль сотрудника**
+
+- `timeZone` — пояс браузера сотрудника, имя IANA; `null`, пока интерфейс его не сообщил.
+
+**Модель каталога**
+
+- `reasoning` — модель умеет рассуждать, и сотрудник может выбрать для неё уровень. По умолчанию `false`; у моделей эмбеддингов поля нет.
+
+**Runtime settings**
+
+- `running_agents_settings.perEmployee` — по умолчанию `4`; сколько агентов одного сотрудника работают одновременно; `0` — без лимита. Действует со следующего захвата.
+
+**Модель видит** (тексты для модели на английском; формулировки — у реализации)
+
+- Блок контекста хода: дата с днём недели, пояс и его смещение от UTC на начало этой даты, имя сотрудника, если оно не пустое. Пояс системы помечен как пояс системы.
+- Строка времени отправки перед текстом каждого сообщения сотрудника и первой записи корня, в поясе блока.
+- Строка режима согласования после текста сообщения с меткой: читать, предложить порядок действий через `propose_steps` или ответить текстом.
+- Запись `notice` у родителя: какой сабагент ждёт сотрудника и чего.
+
+### Data Model
+
+- **`identity_users.time_zone`** — пояс сотрудника, пустой, пока интерфейс его не сообщил. Пишет только маршрут сотрудника; значение проверено на запись, поэтому шаг не встречает неизвестный пояс.
+- **`conversations.reasoning`** — уровень рассуждения, на котором идёт ход, по умолчанию `off`; CHECK пускает четыре значения. Старт пишет выбранный уровень корня, сабагенту — `off` (AC-02.7).
+- **`conversations.next_model`, `conversations.next_reasoning`** — выбор на следующий ход; пустые, пока выбора нет. Пишет маршрут выбора, очищает шаг, который начинает ход корня. Ответвление берёт модель и уровень исходной беседы с учётом её выбора на следующий ход (AC-02.8).
+- **`models.reasoning`** — отметка рассуждения модели каталога, по умолчанию `false`.
+- **`settings`** — ключ `running_agents_settings` в реестре и строка по умолчанию со значением `4`; CHECK ключей пересоздаётся генератором.
+- **`runtime_tasks`** — частичный индекс по владельцу среди задач в `running`: счёт работающих задач владельца в запросе захвата и в виде беседы.
+- **`messages.content`** — у `task` и `user_message` добавлены `sentAt` и `plan`, у `model_answer` — части рассуждения с метаданными провайдера и id модели. Форма содержимого объявлена дважды — в `agents` и в `contracts`, и меняются обе; вид для интерфейса несёт только текст рассуждения.
+- **`runtime_inbox.kind`** — у агента два новых вида сообщения, `retry` и `child_waiting`. Шаг агента разбирает их вместе с прежними; неизвестный вид — по-прежнему сбой.
+
+Все изменения — только схема: базовая миграция генерируется заново, базы разработки и тестов пересоздаются, сохранять старые строки не нужно.
+
+### State Transitions and Invariants
+
+Режим согласования главного агента в пределах хода:
+
+```mermaid
+---
+title: "Режим согласования хода корня"
+config:
+  theme: base
+  look: classic
+  themeVariables:
+    primaryColor: "#eef1f5"
+    primaryBorderColor: "#4b5563"
+    primaryTextColor: "#1a1a1a"
+    lineColor: "#6b7280"
+---
+stateDiagram-v2
+    [*] --> normal
+    normal --> readOnly: сообщение с меткой plan
+    readOnly --> awaiting: вызов propose_steps
+    awaiting --> approved: одобрено
+    awaiting --> readOnly: отклонено
+    readOnly --> normal: сообщение без метки
+    approved --> normal: сообщение без метки
+    approved --> readOnly: сообщение с меткой plan
+    normal: обычный ход, все инструменты
+    readOnly: только читающие инструменты
+    awaiting: карточка «Порядок действий» открыта
+    approved: все инструменты, изменения с подтверждением
+```
+
+**Invariants**
+
+1. Пока у последнего сообщения корня есть метка согласования и после него нет успешного результата `propose_steps`, ни один изменяющий вызов самого корня не исполняется; шаги сабагентов метку не применяют.
+2. Все шаги одного хода корня идут на одних модели и уровне: выбор на следующий ход переходит в модель беседы только в шаге, который начинает ход. Выбор, сохранённый, пока этот шаг идёт, не теряется и ждёт следующего хода.
+3. Сообщение `retry` не пишет записи истории; у одного сбоя корня принимается не больше одного повтора.
+4. У сабагента на один период ожидания сотрудника приходится одно сообщение `child_waiting` его прямому родителю.
+5. После каждого захвата число задач владельца в `running` не превышает лимит, если лимит больше нуля.
+6. Блок контекста шага построен по владельцу задачи этого шага и меняется только с датой в поясе блока, поясом или именем.
+
+## Security Considerations
+
+- **Authentication & Authorization**: новые маршруты стоят под входом сотрудника. Повтор и отправка действуют только на беседу владельца: чужая беседа отвечает `THREAD_NOT_FOUND`. Маршруты лимита и отметка рассуждения — под `@AdminOnly()`. Модель и уровень сервер проверяет при каждом выборе и в первом сообщении тем же портом `AccessGate`, что и вызов модели; шаг перед вызовом проверяет модель ещё раз, как сегодня (NFR-01).
+- **Input Validation**: пояс проверяется по базе поясов на записи; уровень — по перечислению и по отметке модели; `perEmployee` — целое не меньше нуля; шаги порядка действий проверяет схема инструмента `propose_steps`.
+- **Sensitive Data Handling**: имя сотрудника и пояс попадают только в промпт шагов его собственных задач (NFR-02). Текст рассуждения хранится в истории беседы владельца и виден только ему. Лог пишет id сотрудника, модель, уровень, вид сообщения и причину отказа; текст сообщений и рассуждения в лог не идёт.
+
+## Risks and Mitigation
+
+- **Возврат блоков рассуждения провайдеру не проверен запросом** — если Mastra не передаёт части рассуждения входного ответа провайдеру или подпись приходит не в метаданных части, второй шаг цикла инструментов Anthropic с включённым рассуждением упадёт ошибкой провайдера. Вероятность средняя. План начинается со спайка на реальной модели Anthropic: ход с рассуждением и вызовом инструмента, затем следующий шаг. При провале уровень у моделей Anthropic держится выключенным до исправления; остальное не зависит от спайка.
+- **Gemini 3 требует подписи мышления на вызовах инструментов** — шаг их не хранит, поэтому ход Gemini с рассуждением и инструментами может упасть. Вероятность средняя для этих моделей. Администратор не отмечает рассуждение у таких моделей; спайк проверяет одну модель Gemini.
+- **Смещение пояса меняется при переходе на летнее время** — блок берёт смещение на начало даты, поэтому в день перехода он не меняется дважды; смещение позже в этот день расходится с реальным на час. Вероятность низкая; модель видит имя пояса.
+- **Изменяющий встроенный инструмент без отметки `readOnly` отмечен по ошибке** — тогда в режиме согласования он доступен. Вероятность низкая: отметку ставят только читающим инструментам, а без неё инструмент скрыт; список отметок проверяется ревью.
+- **Уведомление будит глубокого агента раньше конца сабагентов** — это один лишний шаг, а открытый вызов `task` закрывается как «ещё работает». Затраты ограничены одним уведомлением на ожидание (AC-05.2).
+- **Лимит 4 замедляет глубокого агента с десятками сабагентов** — они идут по четыре. Администратор поднимает лимит или снимает его нулём (AC-06.5).
+
+## Update History
+
+| Version | Date | Change |
+|---------|------|--------|
+| 1.0 | 2026-12-01 | Первая версия |

@@ -35,3 +35,4 @@
 - [design-schedules.md](../../features/schedules-search-memory/design-schedules.md) — `schedulesApi` и `describeSchedulesError`
 - [design-conversation-search.md](../../features/schedules-search-memory/design-conversation-search.md) — функция поиска в `threadsApiClient`
 - [design-memory-hygiene.md](../../features/schedules-search-memory/design-memory-hygiene.md) — история и возврат записи памяти в `libraryApi` и `accessApi`
+- [turn-context/design-web.md](../../features/turn-context/design-web.md) — выбор модели и повтор в `threadsApiClient`, пояс в `authApi`, предел в `adminApi`; текст отказа `MODEL_REFUSED` функцией области доступа
