@@ -261,6 +261,19 @@ export function librarySettingsRules({
   return valid ? {} : { defaultMaxTurns: 'defaultMaxTurns' };
 }
 
+// ---------- Running agents (turn-context TC-07, MC-10) ----------
+
+/** "Agents working at once per employee": a whole number, `0` — no limit. */
+export function runningAgentsSettingsRules({
+  perEmployee,
+}: {
+  perEmployee: string;
+}): FieldErrors<'perEmployee'> {
+  const limit = parseDecimal(perEmployee);
+  const valid = limit !== null && Number.isInteger(limit) && limit >= 0;
+  return valid ? {} : { perEmployee: 'runningAgentsPerEmployee' };
+}
+
 // ---------- Self-learning settings (self-learning AS-01, MC-8) ----------
 
 export type SelfLearningSettingsValues = {
@@ -478,6 +491,8 @@ export type ModelValues = {
   longContext: { aboveInputTokens: string; prices: PriceTexts } | null;
   /** Embeddings only. */
   dimensions: string;
+  /** Chat only: "Can reason" (turn-context TC-06); `false` for an embedding model. */
+  reasoning: boolean;
 };
 
 type ModelField =

@@ -20,7 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Field, FieldLabel } from '@/components/ui/field';
+import { Field, FieldDescription, FieldLabel } from '@/components/ui/field';
 import { adminApi } from '@/features/admin/admin-api';
 import {
   fieldErrorText,
@@ -87,6 +87,7 @@ function newModel(providers: readonly ModelProviderView[]): ModelValues {
     prices: NO_PRICES,
     longContext: null,
     dimensions: '',
+    reasoning: false,
   };
 }
 
@@ -107,6 +108,7 @@ function valuesOf(format: Formatter, model: CatalogModel): ModelValues {
       },
       longContext: null,
       dimensions: String(model.dimensions),
+      reasoning: false,
     };
   }
   return {
@@ -121,6 +123,7 @@ function valuesOf(format: Formatter, model: CatalogModel): ModelValues {
             prices: textsOf(format, model.longContext.prices),
           },
     dimensions: '',
+    reasoning: model.reasoning,
   };
 }
 
@@ -171,7 +174,13 @@ function createBodyOf(values: ModelValues): CreateCatalogModelBody {
       dimensions: numberOf(values.dimensions),
     };
   }
-  return { id, name, purpose: 'chat', ...chatPricesOf(values) };
+  return {
+    id,
+    name,
+    purpose: 'chat',
+    ...chatPricesOf(values),
+    reasoning: values.reasoning,
+  };
 }
 
 /** An edit changes the name and the prices of the model's own purpose. */
@@ -182,7 +191,7 @@ function updateBodyOf(
   const name = values.name.trim();
   if (model.purpose === 'embedding')
     return { name, inputUsdPerMTok: numberOf(values.prices.inputUsdPerMTok) };
-  return { name, ...chatPricesOf(values) };
+  return { name, ...chatPricesOf(values), reasoning: values.reasoning };
 }
 
 type PriceGroupProps = {
@@ -305,6 +314,38 @@ function ChatPrices({ form }: { form: AdminFormApi<ModelValues> }) {
   );
 }
 
+/** TC-06: "Can reason" with its MC-9 hint, a chat model only; employees then choose a reasoning level for it. */
+function ReasoningMark({ form }: { form: AdminFormApi<ModelValues> }) {
+  const t = useTranslations('admin.models.dialog');
+  const checkboxId = useId();
+  const hintId = useId();
+  return (
+    <Field orientation="horizontal" className="items-start gap-2">
+      <Checkbox
+        id={checkboxId}
+        checked={form.values.reasoning}
+        disabled={form.saving}
+        aria-describedby={hintId}
+        onCheckedChange={(checked) => form.set('reasoning', checked)}
+      />
+      <div className="flex flex-col gap-1">
+        <FieldLabel
+          htmlFor={checkboxId}
+          className="text-sm font-normal text-foreground"
+        >
+          {t('reasoning')}
+        </FieldLabel>
+        <FieldDescription
+          id={hintId}
+          className={cn(CAPTION, 'text-muted-foreground')}
+        >
+          {t('reasoningHint')}
+        </FieldDescription>
+      </div>
+    </Field>
+  );
+}
+
 function EmbeddingPrice({ form }: { form: AdminFormApi<ModelValues> }) {
   const t = useTranslations('admin.models.dialog');
   return (
@@ -343,6 +384,7 @@ function NewModelHead({
     form.set('prices', NO_PRICES);
     form.set('longContext', null);
     form.set('dimensions', '');
+    form.set('reasoning', false);
     PURPOSE_ERROR_KEYS.forEach(form.clearError);
   };
 
@@ -451,6 +493,7 @@ function ModelFields({ form, model, providers }: ModelFieldsProps) {
         value={values.name}
         onChange={(value) => form.set('name', value)}
       />
+      {values.purpose === 'chat' && <ReasoningMark form={form} />}
       {values.purpose === 'chat' ? (
         <ChatPrices form={form} />
       ) : (

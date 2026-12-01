@@ -34,6 +34,7 @@ import {
 } from '@/lib/shell-route';
 import { SelfLearningSettingsForm } from './self-learning-settings-form';
 import { LibrarySettingsForm } from './library-settings-form';
+import { RunningAgentsSettingsForm } from './running-agents-settings-form';
 import { useCreatedHandoff } from '@/features/library/record-editor';
 import { SystemRecordPage } from './system-record-page';
 
@@ -127,6 +128,7 @@ function LibraryTabs({ tab }: { tab: LibraryTab }) {
             <div className="flex flex-col gap-8">
               <SystemTab caption={t('tabs.system')} list={list} />
               <LibrarySettingsForm />
+              <RunningAgentsSettingsForm />
               <SelfLearningSettingsForm />
             </div>
           )}

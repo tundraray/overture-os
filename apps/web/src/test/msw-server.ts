@@ -16,6 +16,7 @@ import {
   currentUser,
   modelDefaults,
   modelProviderView,
+  runningAgentsSettings,
   selfLearningSettings,
   toolResultSettings,
 } from './fixtures';
@@ -29,7 +30,8 @@ import {
  * agent page and the agent list (custom-agents design-web.md, KD-2). The model providers and the model
  * defaults are read by the grant dialog, the company record editor and the «Models» section; a ready
  * `anthropic` keeps the models of today's tests selectable. The self-learning settings are read by the
- * «System» tab of «Agents and deep agents» (self-learning AS-01); the settings of large tool results by the
+ * «System» tab of «Agents and deep agents» (self-learning AS-01), and the running-agents limit by the same tab
+ * (turn-context TC-07); the settings of large tool results by the
  * «MCP servers» list (tool-result-reading R-5). A session's task list is read by a deep agent's page and, for
  * the conversation's root, by the shell for the diagram panel (deep-agents DA-05, DA-12); the conversation's documents by its panel (self-learning DC-02); every deep agent card reads its training state (self-learning KD-1). Every shown conversation raises its «seen through» mark (improvements KD-4). The shell saves the browser's zone, which in vitest (`Europe/Berlin`) differs from the fixture employee's (turn-context KD-7). A test that cares overrides them with
  * `server.use(...)`.
@@ -72,6 +74,9 @@ const shellDefaults = [
   ),
   http.get('/api/admin/self-learning/settings', () =>
     HttpResponse.json(selfLearningSettings()),
+  ),
+  http.get('/api/admin/settings/running-agents', () =>
+    HttpResponse.json(runningAgentsSettings()),
   ),
   http.get('/api/admin/tool-results/settings', () =>
     HttpResponse.json(toolResultSettings()),

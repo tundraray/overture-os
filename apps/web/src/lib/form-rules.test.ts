@@ -11,6 +11,7 @@ import {
   quotaRules,
   quotaUsdOf,
   roleNameRules,
+  runningAgentsSettingsRules,
   serverRules,
   signInSettingsRules,
   toolResultSettingsRules,
@@ -61,6 +62,7 @@ const model: ModelValues = {
   prices,
   longContext: null,
   dimensions: '',
+  reasoning: false,
 };
 const embedding: ModelValues = {
   ...model,
@@ -102,6 +104,7 @@ const tools = {
   readMaxTokens: '25000',
 };
 const STORE_FROM = 'Enter a whole number from 1000 to 1000000';
+const PER_EMPLOYEE = 'Enter a whole number: 0 or more';
 const PREVIEW = 'Enter a whole number from 200 to 20000';
 const PREVIEW_BELOW =
   'The preview must be shorter than the length at which a result is replaced with a link';
@@ -448,6 +451,32 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
           previewChars: '20000',
           readMaxTokens: '100000',
         }),
+      {},
+    ],
+    // turn-context AC-12.2, MC-10: a whole number from 0 (no limit) up
+    [
+      'running agents per employee «-1»',
+      () => runningAgentsSettingsRules({ perEmployee: '-1' }),
+      { perEmployee: PER_EMPLOYEE },
+    ],
+    [
+      'running agents per employee «1.5»',
+      () => runningAgentsSettingsRules({ perEmployee: '1.5' }),
+      { perEmployee: PER_EMPLOYEE },
+    ],
+    [
+      'running agents per employee «»',
+      () => runningAgentsSettingsRules({ perEmployee: '' }),
+      { perEmployee: PER_EMPLOYEE },
+    ],
+    [
+      'running agents per employee «0»',
+      () => runningAgentsSettingsRules({ perEmployee: '0' }),
+      {},
+    ],
+    [
+      'running agents per employee «6»',
+      () => runningAgentsSettingsRules({ perEmployee: '6' }),
       {},
     ],
     // MC-26, MC-27

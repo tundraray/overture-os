@@ -36,6 +36,7 @@ import {
   RecordSummarySchema,
   RoleDetailSchema,
   RoleSummarySchema,
+  RunningAgentsSettingsSchema,
   SelfLearningSettingsSchema,
   SignInSettingsSchema,
   TestRunSummarySchema,
@@ -87,6 +88,7 @@ import {
   SessionTaskViewSchema,
   type DelegationView,
   DelegationViewSchema,
+  type RunningAgentsSettings,
   type SelfLearningSettings,
   type SignInSettings,
   type TestRunSummary,
@@ -723,6 +725,11 @@ export function selfLearningSettings(): SelfLearningSettings {
     trainingCapUsd: TRAINING_CAP_USD_DEFAULT,
     updatedAt: null,
   });
+}
+
+/** GET /api/admin/settings/running-agents: the fresh install's four, never set (turn-context AC-06.5). */
+export function runningAgentsSettings(): RunningAgentsSettings {
+  return RunningAgentsSettingsSchema.parse({ perEmployee: 4, updatedAt: null });
 }
 
 /** GET /api/admin/appearance/settings: «Graphite», never set. */

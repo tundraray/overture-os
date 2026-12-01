@@ -258,6 +258,7 @@
       "absoluteBelowIdle": "The total limit can't be shorter than the inactivity limit",
       "defaultMaxTurns": "Enter a whole number from {maxTurnsMin} to {maxTurnsMax}",
       "memoryIndexTokens": "Enter a whole number from {memoryIndexMin} to {memoryIndexMax}",
+      "runningAgentsPerEmployee": "Enter a whole number: 0 or more",
       "trainingCapUsd": "Enter a sum from $0.1 to $100",
       "toolResultStoreFromChars": "Enter a whole number from {storeFromMin} to {storeFromMax}",
       "toolResultPreviewChars": "Enter a whole number from {previewMin} to {previewMax}",

@@ -726,6 +726,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
             cacheReadUsdPerMTok: 0.03,
           },
           longContext: null,
+          reasoning: false,
         },
       },
     ]);
@@ -735,6 +736,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
       'name',
       'prices',
       'purpose',
+      'reasoning',
     ]);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 

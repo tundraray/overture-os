@@ -258,6 +258,7 @@
       "absoluteBelowIdle": "Общий срок не может быть меньше срока без активности",
       "defaultMaxTurns": "Введите целое число от {maxTurnsMin} до {maxTurnsMax}",
       "memoryIndexTokens": "Нужно целое число от {memoryIndexMin} до {memoryIndexMax}",
+      "runningAgentsPerEmployee": "Введите целое число: 0 или больше",
       "trainingCapUsd": "Нужна сумма от 0,1 до 100 $",
       "toolResultStoreFromChars": "Нужно целое число от {storeFromMin} до {storeFromMax}",
       "toolResultPreviewChars": "Нужно целое число от {previewMin} до {previewMax}",
