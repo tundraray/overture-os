@@ -232,8 +232,9 @@ describe('conversation view maps confirmations, the agent tree and the pending q
     ]);
   });
 
-  // data-model design-runtime.md: an interrupt and a question's end are left out.
-  it('pending: messages in queue order with their sources, an interrupt and a question end left out', () => {
+  // data-model design-runtime.md: an interrupt and a question's end are left out; turn-context KD-6: so is a
+  // subagent's `child_waiting`, which would otherwise throw as an unknown kind.
+  it('pending: messages in queue order with their sources, an interrupt, a child_waiting and a question end left out', () => {
     const child = '00000000-0000-4000-8000-00000000000a';
     const question = '00000000-0000-4000-8000-00000000000b';
     const messages = [
@@ -251,6 +252,7 @@ describe('conversation view maps confirmations, the agent tree and the pending q
       }),
       message(1, 'user_message', { text: 'hello' }),
       message(3, 'interrupt', {}),
+      message(6, 'child_waiting', { agentId: child, waitsFor: 'answer' }),
       message(2, 'agent_message', { text: 'from parent', fromAgentId: 'p' }),
     ];
 

@@ -224,9 +224,9 @@ Files changed: `packages/contracts/src/agents/agents.ts`, `packages/contracts/sr
 - `docs/adr/ADR-0023-live-task-objects-one-stepping-process.md` — правило пробуждения в runtime
 
 #### Work Items
-- [ ] 1. Коммит шага инструментов сабагента, который открывает карточку, когда других открытых карточек у сабагента нет, ставит прямому родителю `child_waiting` с id сабагента и тем, чего он ждёт; пока карточка открыта, новых уведомлений нет — covers AC-05.1, AC-05.2, AC-05.3, AC-05.5
-- [ ] 2. `child_waiting` будит родителя, который ждёт детей, если сам он не ждёт сотрудника; иначе уведомление ждёт его следующего шага — covers AC-05.1, DD §AC FR-05
-- [ ] 3. Шаг родителя пишет уведомление записью `notice`; глубокий агент, разбуженный раньше конца сабагентов, закрывает открытый `task` как «ещё работает» и снова ждёт детей — covers AC-05.4, AC-05.6
+- [x] 1. Коммит шага инструментов сабагента, который открывает карточку, когда других открытых карточек у сабагента нет, ставит прямому родителю `child_waiting` с id сабагента и тем, чего он ждёт; пока карточка открыта, новых уведомлений нет — covers AC-05.1, AC-05.2, AC-05.3, AC-05.5
+- [x] 2. `child_waiting` будит родителя, который ждёт детей, если сам он не ждёт сотрудника; иначе уведомление ждёт его следующего шага — covers AC-05.1, DD §AC FR-05
+- [x] 3. Шаг родителя пишет уведомление записью `notice`; глубокий агент, разбуженный раньше конца сабагентов, закрывает открытый `task` как «ещё работает» и снова ждёт детей — covers AC-05.4, AC-05.6
 
 #### Proof Obligations
 - AC-05.1–AC-05.6, Invariant 4 — `integration`, шаг тестов (Notes). Unit-доказательства нет: правило пробуждения и «первая открытая карточка» видны только с таблицами.
@@ -235,6 +235,13 @@ Files changed: `packages/contracts/src/agents/agents.ts`, `packages/contracts/sr
 - Оркестратор, платно (< $0.05): главный агент запускает сабагента, который зовёт изменяющий инструмент с карточкой; в истории корня появляется `notice` о сабагенте, а второй вызов сабагента с карточкой до ответа второго `notice` не даёт.
 
 #### Investigation Notes
+
+- Правило пробуждения осталось общим: runtime не знает вида `child_waiting`. У `EnqueueMessage` (и `NewMessage`) необязательный флаг `wakesAwaiting`: такое сообщение будит получателя в `waiting(children)`, если среди его незаконченных ждущих детей текущего шага нет вопроса (`runtime.question`, т. е. он сам ждёт сотрудника); проверка — `RuntimeTasksRepository.hasUnfinishedAwaitedOfType`. Без флага всё как раньше: `waiting(messages)` будит любое сообщение, `waiting(children)` — только `child_finished` ждущего ребёнка. Флаг ставит только шаг инструментов агентов.
+- Отправка: `waitNoticeOf` в `tool-step.ts`, внутри коммита до `effects.ask` — у корня (`parentId` null) нет уведомления; при другом открытом вопросе агента (`hasOpenQuestion` по `listTree`) нет. Полезная нагрузка — `{ agentId, waitsFor }`, `waitsFor` по виду карточки: `agents.question` — `answer`, `identity.instructions` — `instructions`, остальные — `confirmation` (`waitsForOf` в `deliver.ts`). Порядок строк ADR-0023 соблюдён: получатель сообщения шага — родитель.
+- Родитель: `entriesOf` пишет `child_waiting` записью `notice` с описанием сабагента из его сессии; `startsTurn` его не считает. Глубокий агент с открытыми `task` идёт в шаг инструментов, который закрывает их «ещё работает» (как сегодня), а поздние `child_finished` приходят обычными сообщениями. Главный агент в `waiting(messages)` будится старым правилом.
+- `toPending` (`apps/api`, лента ожидающих) пропускает `child_waiting`, иначе вид беседы падал бы на неизвестном виде; строка добавлена в существующий тест `conversation-view.spec.ts`.
+- Проверено: typecheck contracts/db/runtime/agents/api/web, lint contracts/db/runtime/agents/api, unit `conversation-view.spec.ts`, `deliver.spec.ts`, `agents.spec.ts` (contracts), `prettier --check .`. Int/e2e не запускались; платная проверка — оркестратора. Схема не менялась.
+- Files changed: `packages/contracts/src/agents/agents.ts`; `packages/db/src/repositories/runtime-tasks.repository.ts`; `packages/runtime/src/messaging/inbox.ts`, `steps/step-contract.ts`, `steps/step-commit.ts`; `packages/agents/src/agent/step/{tool-step.ts,deliver.ts}`; `apps/api/src/chat/threads/{conversation-view.ts,conversation-view.spec.ts}`.
 
 ### Phase 7: Лимит запущенных агентов на сотрудника
 **Purpose**: захват шага пропускает сотрудников, у которых работает столько агентов, сколько разрешил администратор; вид показывает причину ожидания.

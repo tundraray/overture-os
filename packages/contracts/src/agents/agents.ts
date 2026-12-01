@@ -328,5 +328,10 @@ export const AgentMessageKindSchema = z.enum([
   'interrupt',
   /** Wakes a failed root to run its turn again; writes no history entry (turn-context KD-5). */
   'retry',
+  /**
+   * A subagent opened its first card: it waits for the employee. Sent to its direct parent, written there as a
+   * `notice` (turn-context KD-6).
+   */
+  'child_waiting',
 ]);
 export type AgentMessageKind = z.infer<typeof AgentMessageKindSchema>;

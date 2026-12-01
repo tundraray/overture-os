@@ -1,4 +1,5 @@
 import {
+  AgentMessageKindSchema,
   CHILD_FINISHED_KIND,
   ChildFinishedPayloadSchema,
   type QuestionAnswer,
@@ -42,7 +43,7 @@ import {
   isMcp,
   loggedArgsOf,
 } from '../../tools/tool-registry';
-import { isQuestion } from '../../session/task-tree';
+import { hasOpenQuestion, isQuestion } from '../../session/task-tree';
 import { agentOwner, type AgentState } from '../agent-state';
 import {
   ATTENDED_ONLY_REFUSAL,
@@ -55,7 +56,7 @@ import {
 } from '../rules/call-rule';
 import type { BaseAgent } from '../base-agent';
 import type { CallClosing, DelegatedCall } from './delegation';
-import { entriesOf } from './deliver';
+import { type ChildWaitingPayload, entriesOf, waitsForOf } from './deliver';
 import { scheduleAccessOf, scheduleMarkOf } from './offered-tools';
 import { logStep, refusedResult, signalAttention } from './step-common';
 import { stepToolsOf, type TurnTools } from './turn-tools';
@@ -239,6 +240,29 @@ function endingOf(
   };
 }
 
+/**
+ * The `child_waiting` of a subagent's first open card to its direct parent (turn-context KD-6, AC-05.2, AC-05.5),
+ * read in the commit before the card's question is asked: none for a root, and none while another question of
+ * the agent still waits — its open questions are its wait for the employee, so there is no mark to keep.
+ */
+async function waitNoticeOf(
+  agent: Pick<BaseAgent, 'tasks'>,
+  ctx: StepContext,
+  asked: AskedCall,
+): Promise<{ parentId: string; payload: ChildWaitingPayload } | undefined> {
+  const { parentId } = ctx;
+  if (parentId === null) return undefined;
+  const tree = await agent.tasks.listTree(ctx.rootId, agentOwner(ctx));
+  if (hasOpenQuestion(tree, ctx.taskId)) return undefined;
+  return {
+    parentId,
+    payload: {
+      agentId: ctx.taskId,
+      waitsFor: waitsForOf(asked.question.kind),
+    },
+  };
+}
+
 /** Runs the closings in call order, each appending its `tool_result`, and returns the appended entries. */
 async function closeAll(
   closings: readonly CallClosing[],
@@ -255,7 +279,8 @@ async function closeAll(
 /**
  * The commit of the step: the closings in call order, each with its `tool_result`, then the question of the
  * call the step asks about (`asked`: `effects.ask` and the call's `tool_confirmation` with the question's id) or
- * the start of the accepted delegated calls (`opening`), then the entries of the messages the step delivers
+ * the start of the accepted delegated calls (`opening`), with a subagent's first open question its `child_waiting` to
+ * the parent (KD-6), then the entries of the messages the step delivers
  * (KD-1: a message stands after the results of its answer), without the ends of the children whose `task` calls
  * this step closes and of the question it answers.
  */
@@ -273,8 +298,28 @@ function commitOf(
   return async (effects) => {
     await closeAll(closings, effects);
     await opening?.(effects);
+    const waitNotice =
+      asked === undefined ? undefined : await waitNoticeOf(agent, ctx, asked);
     const questionId =
       asked === undefined ? undefined : await effects.ask(asked.question);
+    if (waitNotice !== undefined) {
+      const { parentId, payload } = waitNotice;
+      const sent = await effects.enqueue({
+        recipientId: parentId,
+        kind: AgentMessageKindSchema.enum.child_waiting,
+        payload,
+        // A parent waiting for its children wakes to tell the employee, unless it waits for him itself.
+        wakesAwaiting: true,
+      });
+      ctx.logger.info('parent told the subagent waits for the employee', {
+        agentId: ctx.taskId,
+        parentId,
+        rootId: ctx.rootId,
+        questionId,
+        messageId: sent.messageId,
+        waitsFor: payload.waitsFor,
+      });
+    }
     await agent.history.append(ctx.taskId, [
       ...(asked === undefined || questionId === undefined
         ? []

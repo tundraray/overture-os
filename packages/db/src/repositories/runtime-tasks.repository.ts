@@ -122,6 +122,27 @@ export class RuntimeTasksRepository {
     return row?.count ?? 0;
   }
 
+  /** Whether an unfinished awaited child of `type` waits for the parent's step `stepNo`. */
+  async hasUnfinishedAwaitedOfType(
+    parentId: string,
+    stepNo: number,
+    type: string,
+  ): Promise<boolean> {
+    const [row] = await this.db.client
+      .select({ taskId: runtimeTasks.taskId })
+      .from(runtimeTasks)
+      .where(
+        and(
+          eq(runtimeTasks.parentId, parentId),
+          eq(runtimeTasks.awaitedStep, stepNo),
+          eq(runtimeTasks.type, type),
+          inArray(runtimeTasks.status, [queued, running, waiting]),
+        ),
+      )
+      .limit(1);
+    return row !== undefined;
+  }
+
   /**
    * The owner's task; another owner's or a deleted one answers as a missing one. A `null` owner finds only a task
    * of the platform's own work: the runtime passes it for a message between such tasks, an employee never has it.

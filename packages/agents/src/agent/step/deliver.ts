@@ -1,10 +1,12 @@
 import {
+  AGENTS_QUESTION_CONFIRMATION,
   AgentMessageKindSchema,
   CHILD_FINISHED_KIND,
   type ChildFinishedPayload,
   ChildFinishedPayloadSchema,
   ChipRecordSchema,
   DocumentRefSchema,
+  IDENTITY_INSTRUCTIONS_CONFIRMATION,
   ScheduleMarkSchema,
 } from '@overture-os/contracts';
 import type { StepContext, StepMessage } from '@overture-os/runtime';
@@ -31,7 +33,41 @@ const MessagePayloadSchemas = {
     fromAgentId: z.string(),
     resume: ResumeMarkSchema.optional(),
   }),
+  /** A subagent waits for the employee (turn-context KD-6): which one and what its first open card asks. */
+  child_waiting: z.object({
+    agentId: z.string(),
+    waitsFor: z.enum(['confirmation', 'answer', 'instructions']),
+  }),
 } as const;
+
+export type ChildWaitingPayload = z.infer<
+  typeof MessagePayloadSchemas.child_waiting
+>;
+
+/** What a subagent waits for by the kind of its card: a question card asks an answer, an instructions card a decision on them. */
+export function waitsForOf(cardKind: string): ChildWaitingPayload['waitsFor'] {
+  if (cardKind === AGENTS_QUESTION_CONFIRMATION) return 'answer';
+  if (cardKind === IDENTITY_INSTRUCTIONS_CONFIRMATION) return 'instructions';
+  return 'confirmation';
+}
+
+const WAITS_FOR_TEXT: Record<ChildWaitingPayload['waitsFor'], string> = {
+  confirmation: 'to confirm a call',
+  answer: 'to answer its question',
+  instructions: 'to decide on proposed instructions',
+};
+
+/** The text of the `notice` a parent gets when its subagent waits for the employee (turn-context KD-6). */
+function childWaitingText(
+  { agentId, waitsFor }: ChildWaitingPayload,
+  description: string,
+): string {
+  const name = description === '' ? '' : ` "${description}"`;
+  return (
+    `Your subagent${name} (agent ${agentId}) is waiting for the employee ${WAITS_FOR_TEXT[waitsFor]}. ` +
+    'It goes on once the employee answers its card; its report comes later.'
+  );
+}
 
 /**
  * The `complete` result of an agent: its last answer and, for a deep agent, its report document; `null` for
@@ -52,6 +88,7 @@ const {
   agent_message: agentMessage,
   interrupt,
   retry,
+  child_waiting: childWaiting,
 } = AgentMessageKindSchema.enum;
 
 /** The `resume` mark of a message, if it carries one; other kinds never do. */
@@ -102,8 +139,9 @@ async function childReport(
  * `interrupted` event (KD-3); nor does a `retry`, which only wakes a failed root to run its turn again (turn-context
  * KD-5); nor does the `child_finished` of a child whose `task` call this step closes
  * (`closedChildren`): the call's result already carries it; nor that of a question (KD-3): the tool step
- * reads the answer, and a stopped question has none. A question has no session, so only a child without
- * one is read from the runtime. Any other kind throws: the queue of an agent holds only these five.
+ * reads the answer, and a stopped question has none. A subagent's `child_waiting` is a `notice` naming it and what
+ * it waits for (turn-context KD-6). A question has no session, so only a child without
+ * one is read from the runtime. Any other kind throws: the queue of an agent holds only these six.
  */
 export async function entriesOf(
   agent: Pick<BaseAgent, 'sessions' | 'messageRows' | 'tasks'>,
@@ -120,9 +158,19 @@ export async function entriesOf(
       );
     }
   }
-  const children = await agent.sessions.getMany(
-    [...notices.values()].map((notice) => notice.taskId),
-  );
+  const waiting = new Map<string, ChildWaitingPayload>();
+  for (const message of messages) {
+    if (message.kind === childWaiting) {
+      waiting.set(
+        message.messageId,
+        MessagePayloadSchemas.child_waiting.parse(message.payload),
+      );
+    }
+  }
+  const children = await agent.sessions.getMany([
+    ...[...notices.values()].map((notice) => notice.taskId),
+    ...[...waiting.values()].map((notice) => notice.agentId),
+  ]);
 
   const entries: NewHistoryEntry[] = [];
   for (const message of messages) {
@@ -160,6 +208,15 @@ export async function entriesOf(
       // An agent child has its session from its creation (KD-8) and a question, which has none, was
       // skipped above; a child without a session would still be reported, without a description.
       entries.push(await childReport(agent, notice, child?.description ?? ''));
+    } else if (message.kind === childWaiting) {
+      const notice = waiting.get(message.messageId);
+      if (notice === undefined)
+        throw new Error(`Notice ${message.messageId} was not parsed`);
+      const description = children.get(notice.agentId)?.description ?? '';
+      entries.push({
+        kind: 'notice',
+        content: { text: childWaitingText(notice, description) },
+      });
     } else if (message.kind !== interrupt && message.kind !== retry) {
       throw new Error(
         `Unknown message kind "${message.kind}" in the queue of an agent`,

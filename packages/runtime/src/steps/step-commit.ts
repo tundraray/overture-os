@@ -522,6 +522,7 @@ export class StepCommitter {
           kind: message.kind,
           payload: message.payload,
           revive: message.revive ?? false,
+          wakesAwaiting: message.wakesAwaiting ?? false,
         });
         state.sent.push({
           messageId: inserted.messageId,

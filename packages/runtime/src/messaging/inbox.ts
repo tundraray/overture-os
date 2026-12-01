@@ -84,6 +84,8 @@ export interface NewMessage {
   payload: unknown;
   /** Queue a finished recipient again; a `child_finished` notice never has it. */
   revive?: boolean;
+  /** Also wake a recipient waiting for its children, unless it waits for a human ({@link EnqueueMessage}). */
+  wakesAwaiting?: boolean;
   /** Set by the end of a child on its `child_finished` only: what the wake-up rule reads (KD-2). */
   finishedChild?: FinishedChild;
 }
@@ -119,19 +121,32 @@ interface InboxDeps {
  * `queued` by the `child_finished` of an awaited child (`awaited_step` = the recipient's `step_no`)
  * that did not complete, or that completed while no awaited child is unfinished any more — counted
  * after the recipient's row was written, so two children that end at once count one after the
- * other; finished with `revive` → `queued` with its outcome cleared; otherwise (queued, running,
- * finished without `revive`, any other message to a task waiting for its children) nothing changes
- * and the message waits. A question task gets no message at all ({@link Inbox.insertMessage}).
+ * other; waiting for its children by a message with `wakesAwaiting`, unless an unfinished awaited child is
+ * a question (the recipient waits for a human, turn-context KD-6); finished with `revive` → `queued` with its
+ * outcome cleared; otherwise (queued, running, finished without `revive`, any other message to a task waiting
+ * for its children) nothing changes and the message waits. A question task gets no message at all ({@link Inbox.insertMessage}).
  */
 async function wakeChange(
   taskRows: RuntimeTasksRepository,
   recipient: RuntimeTaskRow,
-  message: { revive: boolean; finishedChild?: FinishedChild },
+  message: {
+    revive: boolean;
+    wakesAwaiting: boolean;
+    finishedChild?: FinishedChild;
+  },
 ): Promise<TaskChange | undefined> {
   const wake: TaskChange = { kind: 'set', status: queued };
   if (recipient.status === waiting) {
     if (recipient.waitReason === messages) return wake;
     if (recipient.waitReason !== children) return undefined;
+    if (message.wakesAwaiting) {
+      const asksHuman = await taskRows.hasUnfinishedAwaitedOfType(
+        recipient.taskId,
+        recipient.stepNo,
+        QUESTION_TASK_TYPE,
+      );
+      return asksHuman ? undefined : wake;
+    }
     const child = message.finishedChild;
     if (child === undefined || child.awaitedStep !== recipient.stepNo) {
       return undefined;
@@ -282,6 +297,7 @@ export class Inbox {
 
     const wake = await wakeChange(taskRows, recipient, {
       revive,
+      wakesAwaiting: message.wakesAwaiting ?? false,
       finishedChild: message.finishedChild,
     });
     if (wake === undefined) return { messageId, seq, recipient, woken: false };
