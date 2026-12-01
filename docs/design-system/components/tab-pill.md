@@ -61,3 +61,4 @@
 
 - [docs/features/chat-shell/uxrd.md](../../features/chat-shell/uxrd.md) — строка хрома над рабочей областью WS-01.
 - [docs/features/feed-widgets/uxrd.md](../../features/feed-widgets/uxrd.md) — ряд вкладок и меню «+» (FW-01).
+- [docs/features/conversation-files/uxrd.md](../../features/conversation-files/uxrd.md) — вид беседы «Файлы» в меню «+» (CF-08).
