@@ -74,12 +74,28 @@ export interface ReasoningPart {
 }
 
 /**
- * One message of an agent session: a text, a model answer with its tool calls, or the results of those
+ * One part of a user message: a text, or a file whose bytes the provider reads itself — an image or a
+ * PDF, told apart by the content type (KD-4). The name goes to the provider with the bytes.
+ */
+export type UserContentPart =
+  | { readonly type: 'text'; readonly text: string }
+  | {
+      readonly type: 'file';
+      readonly data: Uint8Array;
+      readonly mediaType: string;
+      readonly name: string;
+    };
+
+/**
+ * One message of an agent session: a text (or a user message of text and file parts), a model answer with its tool calls, or the results of those
  * calls. A model answer carries the reasoning parts that go back to the provider with it; which answers
  * carry them is the caller's choice (KD-3).
  */
 export type AgentTurnMessage =
-  | { readonly role: 'user'; readonly content: string }
+  | {
+      readonly role: 'user';
+      readonly content: string | readonly UserContentPart[];
+    }
   | {
       readonly role: 'assistant';
       readonly content: string;
@@ -159,11 +175,26 @@ function callUsage(usage: {
   };
 }
 
+/** A user message's content in the form `stream` sends it: a file part carries its bytes and name. */
+function userContent(content: string | readonly UserContentPart[]) {
+  if (typeof content === 'string') return content;
+  return content.map((part) =>
+    part.type === 'text'
+      ? part
+      : {
+          type: 'file' as const,
+          data: part.data,
+          mediaType: part.mediaType,
+          filename: part.name,
+        },
+  );
+}
+
 /** One session message in the form `stream` sends it. */
 function turnMessage(message: AgentTurnMessage) {
   switch (message.role) {
     case 'user':
-      return { role: 'user' as const, content: message.content };
+      return { role: 'user' as const, content: userContent(message.content) };
     case 'assistant':
       return {
         role: 'assistant' as const,

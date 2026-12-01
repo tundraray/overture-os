@@ -41,6 +41,7 @@ import {
   type ScriptedModel,
   type ScriptedReply,
   type ScriptedToolCall,
+  userText,
 } from '@overture-os/agents/testing';
 import {
   type AgentNode,
@@ -129,7 +130,8 @@ function recordingModel(): { model: ScriptedModel; calls: ModelCall[] } {
         .find((message) => message.role === 'user');
       calls.push({
         instructions: call.instructions,
-        lastUser: lastUser?.role === 'user' ? lastUser.content : undefined,
+        lastUser:
+          lastUser?.role === 'user' ? userText(lastUser.content) : undefined,
         tools: new Map(call.tools.map((tool) => [tool.name, tool.description])),
       });
       try {

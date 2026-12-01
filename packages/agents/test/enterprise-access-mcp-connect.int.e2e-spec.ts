@@ -47,6 +47,7 @@ import {
   type ScriptedToolCall,
   registerServer,
   removeServer,
+  userText,
 } from '@overture-os/agents/testing';
 import { mcpAccounts, conversations } from '@overture-os/db';
 import {
@@ -169,9 +170,10 @@ function byMessage(turns: Turns): ReplyFromInput {
   return (messages) => {
     const last = messages.at(-1);
     if (last?.role !== 'user') return TURN_DONE;
-    const answer = turns[last.content];
+    const text = userText(last.content);
+    const answer = turns[text];
     if (answer === undefined)
-      throw new Error(`No scripted answer to the message "${last.content}"`);
+      throw new Error(`No scripted answer to the message "${text}"`);
     return answer;
   };
 }

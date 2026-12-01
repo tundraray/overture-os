@@ -389,7 +389,7 @@ export function createScriptedModel(): ScriptedModel {
     const text = answer?.role === 'assistant' ? answer.content : '';
     if (
       last?.role === 'user' &&
-      last.content.includes(REPORT_DOCUMENT_NOTICE)
+      userText(last.content).includes(REPORT_DOCUMENT_NOTICE)
     ) {
       nextCallId += 1;
       const toolCallId = `call-${nextCallId}`;
@@ -440,7 +440,7 @@ export function createScriptedModel(): ScriptedModel {
     textCalls.push({
       model: call.model,
       system: call.instructions,
-      prompt: prompt?.role === 'user' ? prompt.content : '',
+      prompt: prompt?.role === 'user' ? userText(prompt.content) : '',
     });
     resolveWaiters(textWaiters, textCalls.length);
     if (textReply === undefined)
@@ -636,6 +636,16 @@ export function createScriptedEmbeddings(): ScriptedEmbeddings {
   return scripted;
 }
 
+/** The text of a user message: its content, or its text parts joined — what the scripted doubles match on. */
+export function userText(
+  content: Extract<AgentTurnMessage, { role: 'user' }>['content'],
+): string {
+  if (typeof content === 'string') return content;
+  return content
+    .flatMap((part) => (part.type === 'text' ? [part.text] : []))
+    .join('');
+}
+
 /**
  * A model input as short literal lines: `user: <text>`, `assistant: <text> [<tool>, …]`,
  * `tool: <tool>, …` — what the tests compare with expected literals.
@@ -644,7 +654,7 @@ export function inputLines(messages: readonly AgentTurnMessage[]): string[] {
   return messages.map((message) => {
     switch (message.role) {
       case 'user':
-        return `user: ${message.content}`;
+        return `user: ${userText(message.content)}`;
       case 'assistant':
         return `assistant: ${message.content} [${message.toolCalls.map((call) => call.toolName).join(', ')}]`;
       case 'tool':

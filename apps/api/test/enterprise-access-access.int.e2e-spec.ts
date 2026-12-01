@@ -74,6 +74,7 @@ import {
   type RecordedModelCall,
   type ScriptedToolCall,
   type TextScript,
+  userText,
 } from '@overture-os/agents/testing';
 import {
   AGENTS_BRIEF_CONFIRMATION,
@@ -1829,7 +1830,11 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       expect(continued.calls).toHaveLength(1);
       // The continued call carries the conversation so far, not only the new message
       const seen = (continued.calls[0]?.messages ?? []).flatMap((message) =>
-        message.role === 'tool' ? [] : [`${message.role}: ${message.content}`],
+        message.role === 'tool'
+          ? []
+          : [
+              `${message.role}: ${message.role === 'user' ? userText(message.content) : message.content}`,
+            ],
       );
       expect(seen).toEqual(
         expect.arrayContaining([

@@ -7,6 +7,7 @@ import {
   createLatch,
   createProviderRegistryDouble,
   type Latch,
+  userText,
 } from '../testing';
 import type { AgentTurnModelClient } from './mastra-turn';
 import { ModelClient, type ModelCallResult } from './model-client';
@@ -37,7 +38,9 @@ function heldPort(
     async streamTurn(call, { onText, signal }) {
       const task = call.messages[0];
       const held =
-        task?.role === 'user' ? callsByTask.get(task.content) : undefined;
+        task?.role === 'user'
+          ? callsByTask.get(userText(task.content))
+          : undefined;
       if (held === undefined) throw new Error('No held call for this task');
       for (const part of held.parts) onText(part);
       await held.held.pass(signal);

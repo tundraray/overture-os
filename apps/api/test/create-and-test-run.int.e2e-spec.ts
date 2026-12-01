@@ -22,6 +22,7 @@ import {
   type ScriptedAnswer,
   type ScriptedReply,
   type ScriptedToolCall,
+  userText,
 } from '@overture-os/agents/testing';
 import {
   AgentTasksViewSchema,
@@ -199,7 +200,7 @@ function scriptTest(
 
 function judgeText(recorded: RecordedModelCall): string {
   const [message] = recorded.messages;
-  return message?.role === 'user' ? message.content : '';
+  return message?.role === 'user' ? userText(message.content) : '';
 }
 
 function judgeAnswer(
@@ -1416,7 +1417,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       // The trainer answers from the round's note: its request carries the totals of round 2
       const userTexts = (one: RecordedModelCall) =>
         one.messages.flatMap((message) =>
-          message.role === 'user' ? [message.content] : [],
+          message.role === 'user' ? [userText(message.content)] : [],
         );
       const answering = trainer.calls.find((one) =>
         userTexts(one).some((text) => text.includes('Why did it fail?')),
@@ -1623,7 +1624,9 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       const carrying = firstCall!.messages.filter(
         (message) =>
           message.role === 'user' &&
-          examples.every((example) => message.content.includes(example)),
+          examples.every((example) =>
+            userText(message.content).includes(example),
+          ),
       );
       expect(carrying).toHaveLength(1);
       expect(carrying[0]?.role === 'user' && carrying[0].content).toMatch(
