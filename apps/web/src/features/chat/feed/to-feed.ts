@@ -648,6 +648,9 @@ function entryMessage(
     }
     case 'model_answer': {
       const parts: LikePart[] = [];
+      // turn-context AC-02.6: the model's reasoning stands before its answer, drawn by the reasoning row.
+      if (entry.content.reasoning !== null)
+        parts.push({ type: 'reasoning', text: entry.content.reasoning });
       if (entry.content.text !== '')
         parts.push({ type: 'text', text: entry.content.text });
       for (const call of entry.content.toolCalls) {

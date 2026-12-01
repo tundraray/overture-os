@@ -700,6 +700,37 @@ describe('toFeed', () => {
     },
   );
 
+  // turn-context AC-02.6: the answer's reasoning is its reasoning row, before its text; no reasoning, no row.
+  it.each<[string, string | null, string[]]>([
+    [
+      'with reasoning',
+      'Weighing the logs',
+      ['reasoning:Weighing the logs', 'text'],
+    ],
+    ['without reasoning', null, ['text']],
+  ])('an answer %s', (_, reasoning, parts) => {
+    const view = feedViewOf(
+      conversationView({
+        entries: [
+          task,
+          historyEntry({
+            kind: 'model_answer',
+            seq: 2,
+            content: { text: 'Reply', toolCalls: [], reasoning },
+          }),
+        ],
+      }),
+    );
+    const content = toFeed(view, null, []).at(-1)?.content;
+    expect(
+      typeof content === 'string'
+        ? []
+        : content?.map((part) =>
+            part.type === 'reasoning' ? `reasoning:${part.text}` : part.type,
+          ),
+    ).toEqual(parts);
+  });
+
   // KD-2: a `delta` that arrives after its stored answer was read leaves no draft behind the answer.
   it('a late delta after the stored answer is dropped by the next read that finds the chat idle', () => {
     const view = feedViewOf(

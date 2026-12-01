@@ -1,7 +1,9 @@
-import type {
-  MyModel,
-  MyModels,
-  ToolRefusalReason,
+import {
+  ModelRefusedReasonSchema,
+  type ModelRefusedReason,
+  type MyModel,
+  type MyModels,
+  type ToolRefusalReason,
 } from '@overture-os/contracts';
 import {
   failureReasonText,
@@ -16,6 +18,7 @@ import {
   type Formatter,
 } from '@/i18n/formats';
 import { CATALOGUE, hasMessage, type ErrorsTranslator } from '@/i18n/catalog';
+import { isApiRequestError } from '@/lib/api/api-request';
 
 /**
  * Texts of the access refusals and failures (enterprise-access UXRD, MC-10, MC-11, MC-14, MC-17): one
@@ -124,4 +127,46 @@ export function quotaFailureAnnouncement(
   return row === null
     ? t('quota.announcement')
     : t('quota.announcementNamed', { model: row.name });
+}
+
+/** The key of a `MODEL_REFUSED` reason's phrase (turn-context design-web.md, Error handling). */
+function modelRefusedKey(
+  reason: ModelRefusedReason,
+): keyof typeof CATALOGUE.errors.modelChoice.reason {
+  switch (reason) {
+    case 'model_not_allowed':
+    case 'no_models_allowed':
+    case 'owner_disabled':
+      return 'notAllowed';
+    case 'quota_exhausted':
+      return 'quota';
+    case 'reasoning_not_supported':
+      return 'reasoning';
+    default:
+      // `model_not_connected` and the provider's reasons.
+      return 'provider';
+  }
+}
+
+/** The phrase of a 409 `MODEL_REFUSED` (turn-context MC-2, MC-3); `null` — another error, or a reason without one. */
+export function modelRefusedReasonText(
+  t: ErrorsTranslator,
+  error: unknown,
+): string | null {
+  if (!isApiRequestError(error) || error.code !== 'MODEL_REFUSED') return null;
+  const reason = ModelRefusedReasonSchema.safeParse(error.reason);
+  return reason.success
+    ? t(`modelChoice.reason.${modelRefusedKey(reason.data)}`)
+    : null;
+}
+
+/** MC-2: the line under the model menu after a choice the server did not save. */
+export function modelChoiceFailureText(
+  t: ErrorsTranslator,
+  error: unknown,
+): string {
+  const reason = modelRefusedReasonText(t, error);
+  return reason === null
+    ? t('modelChoice.failed')
+    : t('modelChoice.refused', { reason });
 }

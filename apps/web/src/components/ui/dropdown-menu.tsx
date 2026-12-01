@@ -33,8 +33,11 @@ const POPUP = cn(
   'max-md:p-2',
 );
 
-/** One row of a menu: Caption 12 px with 5 px above and below; in the sheet under a finger 14 px and 8 px. */
-const ROW =
+/**
+ * One row of a menu: Caption 12 px with 5 px above and below; in the sheet under a finger 14 px and 8 px. Exported for a
+ * menu that builds its own row on the menu primitives (the model picker's radio row with its mark on the left).
+ */
+export const DROPDOWN_MENU_ROW =
   "relative flex cursor-default items-center gap-2 rounded-sm px-2 py-[0.3125rem] text-xs select-none focus-inset data-highlighted:bg-state-hover data-highlighted:text-foreground active:bg-state-active data-disabled:pointer-events-none data-disabled:opacity-50 touch:py-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
 
 function DropdownMenuContent({
@@ -101,7 +104,7 @@ function DropdownMenuItem({
       data-slot="dropdown-menu-item"
       data-variant={variant}
       className={cn(
-        ROW,
+        DROPDOWN_MENU_ROW,
         'data-[variant=destructive]:text-destructive data-[variant=destructive]:data-highlighted:text-destructive',
         className,
       )}
@@ -123,7 +126,7 @@ function DropdownMenuSubTrigger({
     <MenuPrimitive.SubmenuTrigger
       data-slot="dropdown-menu-sub-trigger"
       className={cn(
-        ROW,
+        DROPDOWN_MENU_ROW,
         'data-popup-open:bg-state-active data-popup-open:text-foreground',
         className,
       )}
@@ -184,7 +187,7 @@ function DropdownMenuRadioItem({
   return (
     <MenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
-      className={cn(ROW, 'pr-8', className)}
+      className={cn(DROPDOWN_MENU_ROW, 'pr-8', className)}
       {...props}
     >
       <span

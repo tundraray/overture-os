@@ -1,4 +1,4 @@
-import type { ChipRecord } from '@overture-os/contracts';
+import type { ChipRecord, ModelChoice } from '@overture-os/contracts';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
 /** The composer of a new conversation (`/`). */
@@ -19,6 +19,8 @@ export type ComposerSeedState = {
   chips: ReadonlyMap<SeedTarget, SeedChip>;
   /** Template text not yet taken by the target's composer. */
   texts: ReadonlyMap<SeedTarget, string>;
+  /** The model and level chosen before the first message (turn-context KD-1); it goes with that message. */
+  choices: ReadonlyMap<SeedTarget, ModelChoice>;
 };
 
 /**
@@ -35,6 +37,8 @@ export type ComposerSeed = StoreApi<ComposerSeedState> & {
    * only while the chip is still that one, since a chip put while the message was on its way is new.
    */
   clear: (target: SeedTarget, chip?: SeedChip) => void;
+  /** The target's model choice becomes `choice`; `null` drops it once the first message is accepted. */
+  choose: (target: SeedTarget, choice: ModelChoice | null) => void;
   /** The conversation `from` is gone: its chip and untaken text go to `to` (Flow 3). */
   move: (from: SeedTarget, to: SeedTarget) => void;
 };
@@ -69,6 +73,7 @@ export function createComposerSeed(): ComposerSeed {
   const store = createStore<ComposerSeedState>()(() => ({
     chips: new Map(),
     texts: new Map(),
+    choices: new Map(),
   }));
   const { getState: get, setState: set } = store;
 
@@ -97,6 +102,9 @@ export function createComposerSeed(): ComposerSeed {
       if (current === undefined || (chip !== undefined && current !== chip))
         return;
       set({ chips: without(chips, target) });
+    },
+    choose: (target: SeedTarget, choice: ModelChoice | null): void => {
+      set({ choices: withEntry(get().choices, target, choice ?? undefined) });
     },
     move: (from: SeedTarget, to: SeedTarget): void => {
       const { chips, texts } = get();

@@ -149,6 +149,27 @@
       "schedule": "Schedule",
       "scheduleHint": "The agent does the task by itself at the set time",
       "scheduleText": "Schedule: "
+    },
+    "model": {
+      "label": "Conversation model",
+      "name": "Conversation model: {model}{level, select, none {} other {, reasoning: {level}}}{down, select, yes {, not working} other {}}",
+      "reasoning": "Reasoning",
+      "levels": {
+        "off": "Off",
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High"
+      },
+      "levelWords": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high"
+      },
+      "hint": "The higher the level, the longer and costlier the answer.",
+      "running": "The agent finishes this answer on the previous model — your choice applies from the next answer.",
+      "off": "Off",
+      "quota": "quota used up",
+      "unavailableItem": "{name}, {reason}"
     }
   },
   "replying": "Assistant is replying…",

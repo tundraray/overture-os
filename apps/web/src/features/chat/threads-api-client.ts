@@ -12,6 +12,7 @@ import {
   DocumentSchema,
   InheritedHistorySchema,
   InterruptResponseSchema,
+  ModelChoiceSchema,
   RestartResponseSchema,
   SendMessageResponseSchema,
   SpendResponseSchema,
@@ -40,6 +41,8 @@ import {
   type RenameThreadRequest,
   type RestartResponse,
   type SendMessageRequest,
+  type SendThreadMessageRequest,
+  type ModelChoice,
   type SendMessageResponse,
   type SpendResponse,
   type StopResponse,
@@ -206,23 +209,41 @@ async function getThreadDocument(
   });
 }
 
+/** What a conversation's message carries besides its text: the chip's record (KD-5), and the first message's choice. */
+export type ThreadMessageFields = Omit<
+  SendThreadMessageRequest,
+  'text' | 'sendKey'
+>;
+
 /**
  * 202: the message is queued; `messageId` is null for the conversation's first message and for a repeat of
- * `sendKey`. `recordId` is the chip's record (KD-5), sent only when there is one.
+ * `sendKey`. Only the fields set in `fields` are sent (turn-context KD-1: without a choice the server picks the model).
  */
 async function sendThreadMessage(
   threadId: string,
   text: string,
   sendKey: string,
-  recordId?: string,
+  fields: ThreadMessageFields = {},
 ): Promise<SendMessageResponse> {
-  const body: SendMessageRequest =
-    recordId === undefined ? { text, sendKey } : { text, sendKey, recordId };
+  const body: SendThreadMessageRequest = { text, sendKey, ...fields };
   return apiRequest({
     path: `${threadRoute(threadId)}/messages`,
     method: 'POST',
     body,
     schema: SendMessageResponseSchema,
+  });
+}
+
+/** 200: the model and level of the conversation's next turn (turn-context Flow 1); 409 `MODEL_REFUSED` carries `reason`. */
+async function setThreadModel(
+  threadId: string,
+  choice: ModelChoice,
+): Promise<ModelChoice> {
+  return apiRequest({
+    path: `${threadRoute(threadId)}/model`,
+    method: 'PUT',
+    body: choice,
+    schema: ModelChoiceSchema,
   });
 }
 
@@ -357,6 +378,7 @@ export const threadsApiClient = {
   getThreadDocuments,
   getThreadDocument,
   sendThreadMessage,
+  setThreadModel,
   interruptThread,
   listAgents,
   getAwaitingCount,

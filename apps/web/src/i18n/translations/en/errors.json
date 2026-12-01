@@ -270,5 +270,16 @@
       "modelNameAtProviderRequired": "Enter the model name",
       "dimensionsRule": "Dimensions — a whole number greater than zero"
     }
+  },
+  "modelChoice": {
+    "reason": {
+      "notAllowed": "model not allowed for you",
+      "provider": "model's provider isn't ready",
+      "quota": "model quota used up",
+      "reasoning": "model can't reason"
+    },
+    "refused": "Couldn't choose: {reason}",
+    "failed": "Couldn't save your choice. Try again.",
+    "firstMessage": "Message not sent: {reason}. Choose another model or level."
   }
 }

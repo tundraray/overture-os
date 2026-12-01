@@ -19,7 +19,11 @@ import {
   useSyncExternalStore,
 } from '@assistant-ui/tap/react-shim';
 
-import { LibraryErrorCode, type ChipRecord } from '@overture-os/contracts';
+import {
+  LibraryErrorCode,
+  type ChipRecord,
+  type ModelChoice,
+} from '@overture-os/contracts';
 
 import { logger } from '@/lib/logger';
 import {
@@ -75,9 +79,10 @@ async function sendToFeed(
   feed: FeedStore,
   text: string,
   chip?: ComposerChip,
+  choice?: ModelChoice,
 ): Promise<void> {
   try {
-    await feed.send(text, chip?.record);
+    await feed.send(text, chip?.record, { choice });
   } catch (error) {
     // Handled by the store: logged once in its command wrapper and recorded as `sendFailure`.
     if (chip !== undefined && isRecordNotFound(error))
@@ -164,6 +169,8 @@ export function useThreadFeedRuntime(
       // The seam of the spike on a chip in a new conversation (custom-agents KD-5): the new conversation's chip is read
       // before `initialize()`, which gives the item its remoteId and so moves the composer to another target.
       const chip = chipOf(composerSeed, NEW_THREAD_TARGET);
+      // turn-context KD-1: the choice stays on the new conversation's composer until the first message is accepted.
+      const choice = composerSeed.getState().choices.get(NEW_THREAD_TARGET);
       const { setNewThreadSendFailure } = services.status.getState();
       setNewThreadSendFailure(null);
       let created: string;
@@ -186,9 +193,13 @@ export function useThreadFeedRuntime(
         createdFeed,
         text,
         chip === undefined ? undefined : { ...chip, target: created },
+        choice,
       );
       const failure = createdFeed.getState().sendFailure;
-      if (failure === null) return;
+      if (failure === null) {
+        composerSeed.choose(NEW_THREAD_TARGET, null);
+        return;
+      }
       // The first message was not accepted, so the conversation is empty: it is removed, and its failure
       // (text and notice) and chip go back to the new conversation's composer. A copy of the failure: the
       // composer returns the text of each failure object once.

@@ -11,7 +11,10 @@ import {
   type ToolRefusalReason,
 } from '@overture-os/contracts';
 import { failedText, type FailedAction } from '@/i18n/server-text';
-import { replyFailureText } from '@/features/admin/access-texts';
+import {
+  modelRefusedReasonText,
+  replyFailureText,
+} from '@/features/admin/access-texts';
 import { isNotFound } from '@/lib/admin-errors';
 import { formatModel } from '@/lib/agent-format';
 import { isApiRequestError, type ApiRequestError } from '@/lib/api/api-request';
@@ -112,6 +115,7 @@ export type LibraryErrorText = {
 };
 
 const START_REFUSED = 'START_REFUSED';
+const MODEL_REFUSED = 'MODEL_REFUSED';
 
 /** The general place of a context, for an error without a place of its own. */
 function placeOf(where: LibraryErrorWhere): LibraryErrorPlace {
@@ -458,6 +462,16 @@ export function describeLibraryError(
       return rejected(t, error, context);
     case START_REFUSED:
       return startRefused(t, error, context);
+    case MODEL_REFUSED: {
+      // turn-context MC-3: a new conversation's first message refused for its model choice; text and choice stay.
+      const reason = modelRefusedReasonText(t, error);
+      if (context.where === 'first_message' && reason !== null)
+        return at(
+          { at: 'composer' },
+          t('modelChoice.firstMessage', { reason }),
+        );
+      break;
+    }
     case TrainingErrorCode.TEST_RUN_NOT_ACCEPTING:
       if (context.where === 'message')
         return at({ at: 'composer' }, notAccepting(t, error, context));

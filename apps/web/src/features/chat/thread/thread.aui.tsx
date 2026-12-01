@@ -9,6 +9,7 @@ import {
   type AgentMention,
 } from '@/features/chat/thread/agent-mention';
 import { ComposerActions } from '@/features/chat/thread/composer-actions';
+import { ModelPicker } from '@/features/chat/thread/model-picker';
 import { TestRunFooter } from '@/features/chat/thread/test-run-footer';
 import {
   TEST_RUN_ICON,
@@ -1148,6 +1149,7 @@ const SeededComposer: FC<{
       newThreadFailure={newThreadFailure}
       textTarget={target}
       actions={<ComposerActions target={target} />}
+      picker={<ModelPicker target={target} />}
       mention={mention}
       chip={
         action !== null ? (
@@ -1275,6 +1277,8 @@ const Composer: FC<{
   chip: ReactNode;
   /** The start of the action row: «+» where a chip is supported. */
   actions?: ReactNode;
+  /** The start of the row's right group: the model picker of a conversation with the main agent (turn-context KD-2). */
+  picker?: ReactNode;
   /** The `@` list of agents (improvements IM-12): where «+» is; elsewhere `@` is a plain character. */
   mention?: AgentMention;
   newThreadFailure?: SendFailure | null;
@@ -1290,6 +1294,7 @@ const Composer: FC<{
   placeholder,
   chip,
   actions,
+  picker,
   mention,
   newThreadFailure = null,
   onRemoveChip,
@@ -1371,6 +1376,7 @@ const Composer: FC<{
         <ComposerAction
           sendBlocked={sendBlocked}
           actions={actions}
+          picker={picker}
           testRun={testRun}
         />
       </div>
@@ -1416,14 +1422,16 @@ const FeedInterrupt: FC = () => {
 const ComposerAction: FC<{
   sendBlocked: boolean;
   actions: ReactNode;
+  picker: ReactNode;
   testRun: TestRunStart | null;
-}> = ({ sendBlocked, actions, testRun }) => {
+}> = ({ sendBlocked, actions, picker, testRun }) => {
   const t = useTranslations('chat');
 
   return (
     <div className="relative flex items-center justify-between gap-3 pt-1.5 pr-[13px] pb-2 pl-3.5">
       <div className="flex min-w-8 items-center gap-1">{actions}</div>
-      <div className="flex items-center gap-1">
+      <div className="flex min-w-0 items-center gap-1">
+        {picker}
         <AuiIf condition={(s) => s.thread.capabilities.dictation}>
           <AuiIf condition={(s) => s.composer.dictation == null}>
             <ComposerPrimitive.Dictate

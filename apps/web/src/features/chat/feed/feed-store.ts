@@ -6,6 +6,7 @@ import {
   type HistoryEntry,
   type HistoryQuery,
   type InterruptResponse,
+  type ModelChoice,
   type RestartResponse,
   type SendMessageResponse,
 } from '@overture-os/contracts';
@@ -108,13 +109,19 @@ export type FeedStore = StoreApi<FeedState> & {
   /**
    * Rejects when the server did not accept the message. `record` — the composer's chip: the message
    * carries its id (KD-5, Invariant 4); an agent page has no chip. `quiet` — a card's button sent it: a refusal
-   * stays on the card and never returns the text to the composer (create-and-test KD-4).
+   * stays on the card and never returns the text to the composer (create-and-test KD-4). `choice` — the model and
+   * level a new conversation's first message starts on (turn-context KD-1).
    */
   send: (
     text: string,
     record?: ChipRecord,
-    options?: { quiet: boolean },
+    options?: { quiet?: boolean; choice?: ModelChoice },
   ) => Promise<void>;
+  /**
+   * Saves a conversation's model and level for its next turn, then re-reads the view, so the picker shows the saved
+   * choice (turn-context KD-1, Flow 1). Rejects on a refusal (409 `MODEL_REFUSED`); the earlier choice stays.
+   */
+  chooseModel: (choice: ModelChoice) => Promise<void>;
   /** Stops the agent's work; a message is never part of it. Rejects when the server did not take it. */
   interrupt: () => Promise<void>;
   /** `allowInConversation` — "Allow in this conversation" on an MCP tool's card (KD-6). */
@@ -465,9 +472,13 @@ export function createFeedStore({
     text: string,
     sendKey: string,
     record: ChipRecord | null,
+    choice: ModelChoice | undefined,
   ): Promise<SendMessageResponse> =>
     source.kind === 'thread'
-      ? api.sendThreadMessage(source.threadId, text, sendKey, record?.id)
+      ? api.sendThreadMessage(source.threadId, text, sendKey, {
+          ...(record !== null && { recordId: record.id }),
+          ...choice,
+        })
       : api.sendAgentMessage(source.agentId, text, sendKey);
 
   const interruptCall = (): Promise<InterruptResponse> =>
@@ -489,7 +500,11 @@ export function createFeedStore({
       const draft = applyDraftPart(get().draft, part);
       if (draft !== get().draft) set({ draft });
     },
-    send: (text: string, record?: ChipRecord, options?: { quiet: boolean }) => {
+    send: (
+      text: string,
+      record?: ChipRecord,
+      options?: { quiet?: boolean; choice?: ModelChoice },
+    ) => {
       // Only a conversation's message carries a chip (KD-5).
       const chip = source.kind === 'thread' ? (record ?? null) : null;
       return deliver(
@@ -500,7 +515,7 @@ export function createFeedStore({
             chip === null ? {} : { recordId: chip.id };
           const { messageId } = await command(
             'send',
-            () => sendCall(text, sendKey, chip),
+            () => sendCall(text, sendKey, chip, options?.choice),
             extra,
           );
           if (chip !== null)
@@ -516,6 +531,16 @@ export function createFeedStore({
         chip,
         options?.quiet ?? false,
       );
+    },
+    chooseModel: async (choice: ModelChoice) => {
+      const threadId = source.kind === 'thread' ? source.threadId : null;
+      if (threadId === null)
+        throw new Error('chooseModel is a conversation command');
+      await command('model', () => api.setThreadModel(threadId, choice), {
+        model: choice.model,
+        reasoning: choice.reasoning,
+      });
+      await reads.request();
     },
     interrupt: async () => {
       await command('interrupt', interruptCall);

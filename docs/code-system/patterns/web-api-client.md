@@ -10,13 +10,14 @@
 - **`ApiRequestError`** — вид (`not_found`, `http`, `invalid_response`, `network`), статус, `code` из `errorCode` тела, `reason` и `message` тела. Тело ошибки разбирается `ApiErrorSchema` из `@overture-os/contracts`.
 - **Общие обработчики** в ядре: ответ 401 — переход на вход ([design-identity.md](../../features/enterprise-access/design-identity.md), C3 · web); ответ 403 `ADMIN_REQUIRED` — сброс `isAdmin` в значении `CurrentUser`. Вызывающий их не повторяет.
 - **Модули области** — наборы функций поверх ядра, как `threadsApiClient` и `adminApi`. Функция — одна операция API: путь, метод, вход и схема ответа из `@overture-os/contracts`. Сегменты пути из данных (имя, id с `/`) кодируются `encodeURIComponent`.
-- **Не запрос к API** — байты картинки, которые компонент картинки копирует в буфер обмена, он читает обычным `fetch` по адресу картинки, без ядра.
+- **Байты файла** — две функции рядом с ядром в `lib/api`, для тела, которое не JSON. Загрузка шлёт `multipart/form-data` через `XMLHttpRequest`, потому что только он сообщает ход отправки тела, и принимает сигнал отмены. Скачивание читает ответ `fetch` в `Blob` и отдаёт браузеру файл под именем, которое знает вызывающий, чтобы сбой дошёл до экрана. Обе разбирают ошибку тем же разбором тела, бросают `ApiRequestError` и зовут общие обработчики; поле тела ошибки, нужное экрану (`limitMb` у 413), становится полем `ApiRequestError`, как `model`.
+- **Не запрос к API** — байты картинки, которые компонент картинки копирует в буфер обмена, он читает обычным `fetch` по адресу картинки, без ядра. Превью файла беседы — тег `<img>` с адресом скачивания, тоже без ядра.
 - **Переход вместо запроса** — операция, которая отвечает 302 к чужому серверу (подключение аккаунта OAuth), не вызывается `fetch`: модуль отдаёт адрес, и вкладка уходит на него.
 - **Лог** пишет то место, где ошибка окончательно обработана, через логгер веба и `describeApiError`: метод, путь, статус, код, причина. Тела запросов и ответов в лог не попадают ([logging.md](./logging.md)).
 
 ## Reference
 
-- `apiRequest` — ядро; `threadsApiClient` — модуль области
+- `apiRequest` — ядро; `threadsApiClient` — модуль области; загрузка и скачивание файла беседы — байты рядом с ядром
 
 ## Not For
 
@@ -36,3 +37,4 @@
 - [design-conversation-search.md](../../features/schedules-search-memory/design-conversation-search.md) — функция поиска в `threadsApiClient`
 - [design-memory-hygiene.md](../../features/schedules-search-memory/design-memory-hygiene.md) — история и возврат записи памяти в `libraryApi` и `accessApi`
 - [turn-context/design-web.md](../../features/turn-context/design-web.md) — выбор модели и повтор в `threadsApiClient`, пояс в `authApi`, предел в `adminApi`; текст отказа `MODEL_REFUSED` функцией области доступа
+- [conversation-files/design-web.md](../../features/conversation-files/design-web.md) — KD-4: загрузка с ходом отправки и скачивание байтов файла, `limitMb` у `ApiRequestError`
