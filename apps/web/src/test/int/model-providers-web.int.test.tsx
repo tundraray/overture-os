@@ -1182,7 +1182,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
   // Behavior: rows, one test with `resetRow()` between them:
   //   row A (running conversation, root agent on `anthropic/claude-haiku-5-5`): the root ends failed with `provider_disabled`, then in a second
   //     run with `provider_unavailable` -> the thread shows the reply error block «The Haiku model's provider is turned off. Contact your Overture OS
-  //     administrator.», then «The Haiku model's provider isn't responding. Try regenerating later.»; no event line is drawn for the failure.
+  //     administrator.», then «The Haiku model's provider isn't responding. Try again later or choose another model.»; no event line is drawn for the failure.
   //   row B (new conversation on a deployment without a default chat model): the employee types the first message and sends -> the
   //     conversation is created and watched, the server answers the message 409 START_REFUSED `model_not_configured` (the empty conversation
   //     is removed, the address goes back to `/`) -> the typed text stays in the field and under it stands MC-11 «No chat model is set
@@ -1203,7 +1203,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     const DISABLED =
       "The Haiku model's provider is turned off. Contact your Overture OS administrator.";
     const UNAVAILABLE =
-      "The Haiku model's provider isn't responding. Try regenerating later.";
+      "The Haiku model's provider isn't responding. Try again later or choose another model.";
     const NOT_CONFIGURED =
       'No chat model is set up. Contact your Overture OS administrator.';
 

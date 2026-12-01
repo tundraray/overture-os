@@ -1,5 +1,6 @@
 {
   "copied": "Copied",
+  "retrying": "Retrying the answer",
   "saved": "Saved",
   "copySaved": "Copy “{name}” saved",
   "tookNewVersion": "Took the new version of “{name}”",

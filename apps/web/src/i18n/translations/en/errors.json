@@ -134,7 +134,7 @@
         "provider_disabled": "The {model} model's provider is turned off. Contact your Overture OS administrator.",
         "provider_key_missing": "The {model} model's provider has no key. Contact your Overture OS administrator.",
         "provider_key_rejected": "The {model} model's provider rejected the key. Contact your Overture OS administrator.",
-        "provider_unavailable": "The {model} model's provider isn't responding. Try regenerating later.",
+        "provider_unavailable": "The {model} model's provider isn't responding. Try again later or choose another model.",
         "provider_tools_rejected": "The {model} model's provider didn't accept the tool descriptions. Contact your Overture OS administrator."
       },
       "unnamed": {
@@ -142,7 +142,7 @@
         "provider_disabled": "The model's provider is turned off. Contact your Overture OS administrator.",
         "provider_key_missing": "The model's provider has no key. Contact your Overture OS administrator.",
         "provider_key_rejected": "The model's provider rejected the key. Contact your Overture OS administrator.",
-        "provider_unavailable": "The model's provider isn't responding. Try regenerating later.",
+        "provider_unavailable": "The model's provider isn't responding. Try again later or choose another model.",
         "provider_tools_rejected": "The model's provider didn't accept the tool descriptions. Contact your Overture OS administrator."
       }
     }

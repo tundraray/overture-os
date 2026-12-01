@@ -27,6 +27,7 @@ import {
   type OpenVisualization,
 } from '@/features/chat/inline-vis/inline-visualization';
 import { MarkdownText } from '@/features/chat/content/markdown-text';
+import { ReplyErrorBlock } from '@/features/chat/thread/reply-error';
 import {
   Reasoning,
   ReasoningContent,
@@ -86,12 +87,11 @@ import {
   type OptimisticEntry,
 } from '@/features/chat/feed/to-feed';
 import { useTranslations } from 'next-intl';
-import { replyFailureText } from '@/features/admin/access-texts';
 import { describeLibraryError } from '@/features/library/library-errors';
 import { focusShellTarget, type FocusTarget } from '@/lib/focus';
 import { recordPath, schedulePath } from '@/lib/shell-route';
 import { ShellLink } from '@/components/shell-link';
-import type { ChatTranslator, ErrorsTranslator } from '@/i18n/catalog';
+import type { ChatTranslator } from '@/i18n/catalog';
 import {
   NEW_THREAD_TARGET,
   type SeedChip,
@@ -137,7 +137,6 @@ import {
   PlayIcon,
   ThumbsDownIcon,
   ThumbsUpIcon,
-  TriangleAlertIcon,
 } from 'lucide-react';
 import {
   createContext,
@@ -1513,51 +1512,12 @@ const ComposerAction: FC<{
   );
 };
 
-/**
- * TH-08 under a failed reply: a fixed text by the root's failure reason (MC-11) — never the server or
- * model error text, and no regeneration (the server owns the run).
- */
+/** TH-08 under a failed reply, with «Try again» where the server takes a retry (turn-context KD-4). */
 const MessageError: FC = () => (
   <MessagePrimitive.Error>
     <ReplyErrorBlock />
   </MessagePrimitive.Error>
 );
-
-/** The text of a reply error: by the `ReplyErrorData` toFeed puts on the message, or the generic one. */
-function replyErrorText(t: ErrorsTranslator, error: unknown): string {
-  if (typeof error !== 'object' || error === null)
-    return replyFailureText(t, null, null);
-  const reason: unknown = Reflect.get(error, 'reason');
-  const model: unknown = Reflect.get(error, 'model');
-  return replyFailureText(
-    t,
-    typeof reason === 'string' ? reason : null,
-    typeof model === 'string' ? model : null,
-  );
-}
-
-const ReplyErrorBlock: FC = () => {
-  const t = useTranslations('errors');
-  const error = useAuiState((s) =>
-    s.message.status?.type === 'incomplete'
-      ? s.message.status.error
-      : undefined,
-  );
-  return (
-    <div
-      data-slot="message-error"
-      className="border-destructive-border bg-destructive-subtle mt-2 flex items-start gap-2 rounded-md border p-3 text-sm"
-    >
-      <TriangleAlertIcon
-        aria-hidden
-        className="text-destructive mt-0.5 size-4 shrink-0"
-      />
-      <p role="alert" className="text-foreground line-clamp-2 min-w-0">
-        {replyErrorText(t, error)}
-      </p>
-    </div>
-  );
-};
 
 /**
  * An answer's text: its visualization blocks offer "Open in panel" (feed-widgets FW-08) where the feed can open a tab,

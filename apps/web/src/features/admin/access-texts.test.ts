@@ -141,7 +141,7 @@ describe('access texts (MC-10, MC-11, MC-14, QS-01)', () => {
         'anthropic/claude-haiku-5-5',
       ),
       expected:
-        "The Haiku model's provider isn't responding. Try regenerating later.",
+        "The Haiku model's provider isn't responding. Try again later or choose another model.",
     },
     {
       where: 'chat reply error',

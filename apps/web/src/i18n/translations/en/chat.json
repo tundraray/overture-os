@@ -173,6 +173,12 @@
     }
   },
   "replying": "Assistant is replying…",
+  "replyRetry": {
+    "action": "Try again",
+    "name": "Retry the answer",
+    "movedOn": "The conversation has moved on — this answer can't be retried.",
+    "failed": "Couldn't retry. Try again."
+  },
   "feedback": {
     "positive": "Helpful answer",
     "negative": "Unhelpful answer"

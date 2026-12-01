@@ -122,6 +122,11 @@ export type FeedStore = StoreApi<FeedState> & {
    * choice (turn-context KD-1, Flow 1). Rejects on a refusal (409 `MODEL_REFUSED`); the earlier choice stays.
    */
   chooseModel: (choice: ModelChoice) => Promise<void>;
+  /**
+   * Runs the conversation root's failed turn again, then re-reads the view, as `interrupt` does (turn-context KD-4,
+   * Flow 3). Rejects when the server did not take it: 409 `RETRY_NOT_AVAILABLE`, or another failure.
+   */
+  retry: () => Promise<void>;
   /** Stops the agent's work; a message is never part of it. Rejects when the server did not take it. */
   interrupt: () => Promise<void>;
   /** `allowInConversation` — "Allow in this conversation" on an MCP tool's card (KD-6). */
@@ -540,6 +545,13 @@ export function createFeedStore({
         model: choice.model,
         reasoning: choice.reasoning,
       });
+      await reads.request();
+    },
+    retry: async () => {
+      if (source.kind !== 'thread')
+        throw new Error('retry is a conversation command');
+      const { threadId } = source;
+      await command('retry', () => api.retryThread(threadId));
       await reads.request();
     },
     interrupt: async () => {

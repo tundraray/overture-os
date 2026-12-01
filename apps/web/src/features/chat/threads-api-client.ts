@@ -247,6 +247,11 @@ async function setThreadModel(
   });
 }
 
+/** 202 without a body: the root's failed turn runs again (turn-context Flow 3); 409 `RETRY_NOT_AVAILABLE`, 404 `THREAD_NOT_FOUND`. */
+async function retryThread(threadId: string): Promise<void> {
+  await apiRequest({ path: `${threadRoute(threadId)}/retry`, method: 'POST' });
+}
+
 async function interruptThread(threadId: string): Promise<InterruptResponse> {
   return apiRequest({
     path: `${threadRoute(threadId)}/interrupt`,
@@ -379,6 +384,7 @@ export const threadsApiClient = {
   getThreadDocument,
   sendThreadMessage,
   setThreadModel,
+  retryThread,
   interruptThread,
   listAgents,
   getAwaitingCount,
