@@ -264,7 +264,7 @@ const ENTRY_CONTENT: { [K in FixtureEntryKind]: EntryContent<K> } = {
     toolCalls: 0,
     durationMs: 1000,
   },
-  model_answer: { text: 'Reply', toolCalls: [] },
+  model_answer: { text: 'Reply', toolCalls: [], reasoning: null },
   tool_result: {
     callId: 'c1',
     tool: 'search',

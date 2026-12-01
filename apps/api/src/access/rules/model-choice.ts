@@ -6,12 +6,10 @@ import type {
 } from '@overture-os/contracts';
 
 export interface ModelChoiceInput {
-  /** `AccessGate.model` of the employee and the chosen model: rights, catalogue and quota. */
+  /** `AccessGate.model` of the employee and the chosen model: rights, catalogue with its reasoning mark, and quota. */
   readonly verdict: ModelVerdict;
   /** The readiness of the chosen model's provider. */
   readonly readiness: ProviderReadiness;
-  /** The catalogue's reasoning mark of the model; `false` for a model outside the catalogue. */
-  readonly reasoningMark: boolean;
   readonly reasoning: ReasoningLevel;
 }
 
@@ -33,7 +31,7 @@ export function modelChoiceRefusal(
   if (input.verdict.kind === 'refused') return input.verdict.reason;
   const unavailable = unavailableReasonOf(input.readiness);
   if (unavailable !== null) return unavailable;
-  if (input.reasoning !== 'off' && !input.reasoningMark)
+  if (input.reasoning !== 'off' && !input.verdict.reasoning)
     return 'reasoning_not_supported';
   return null;
 }

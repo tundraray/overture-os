@@ -34,7 +34,7 @@ function priceOf(
 /**
  * Whether the employee may call the model (design-access.md): enabled,
  * a chat model in the catalogue, allowed and not denied, spend below the quota — in this order. An
- * allowed call carries the catalogue price (KD-3). An embedding model is not connected for a call: it
+ * allowed call carries the catalogue price (KD-3) and the reasoning mark (turn-context KD-3). An embedding model is not connected for a call: it
  * goes through `AccessGate.embedding` (model-providers design-core.md).
  */
 export function modelVerdict(input: ModelVerdictInput): ModelVerdict {
@@ -61,7 +61,11 @@ export function modelVerdict(input: ModelVerdictInput): ModelVerdict {
       month: input.month,
     };
   }
-  return { kind: 'allowed', price: priceOf(input.catalogued) };
+  return {
+    kind: 'allowed',
+    price: priceOf(input.catalogued),
+    reasoning: input.catalogued.reasoning,
+  };
 }
 
 /** DC-8: the quota is used up when the month's spend is not below it; the check and "My access" share it (DC-9). */

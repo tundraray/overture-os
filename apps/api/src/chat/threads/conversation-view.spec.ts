@@ -283,7 +283,7 @@ describe('conversation view maps confirmations, the agent tree and the pending q
   // content and its date becomes ISO.
   it.each<{ name: string; entry: AgentHistoryEntry; expected: HistoryEntry }>([
     {
-      name: 'a model answer keeps its tool calls',
+      name: 'a model answer keeps its tool calls and its reasoning text',
       entry: {
         seq: 7,
         kind: 'model_answer',
@@ -299,6 +299,7 @@ describe('conversation view maps confirmations, the agent tree and the pending q
               state: 'done',
             },
           ],
+          reasoning: 'Search first.',
         },
       },
       expected: {
@@ -316,6 +317,7 @@ describe('conversation view maps confirmations, the agent tree and the pending q
               state: 'done',
             },
           ],
+          reasoning: 'Search first.',
         },
       },
     },

@@ -6,7 +6,22 @@ import type {
 } from '@overture-os/contracts';
 import type { Task } from '@overture-os/runtime';
 
+import type { HistoryContent } from './history-entries';
 import type { Session } from './sessions';
+
+/**
+ * The reasoning of a model answer as the employee reads it (turn-context KD-3, AC-02.6): the texts of its parts,
+ * without the provider metadata; `null` when the answer has no part with text — a model that thinks by default
+ * gives a signed part with an empty text even at `off`.
+ */
+export function reasoningText(
+  answer: Pick<HistoryContent<'model_answer'>, 'reasoning'>,
+): string | null {
+  const texts = (answer.reasoning ?? [])
+    .map((part) => part.text)
+    .filter((text) => text.trim() !== '');
+  return texts.length === 0 ? null : texts.join('\n\n');
+}
 
 export interface AgentStatusInput {
   readonly taskStatus: TaskStatus;

@@ -47,7 +47,11 @@ const allowEmbedding: GrantRow = {
   target: { kind: 'model', model: EMBEDDING.id },
   quotaUsd: null,
 };
-const ALLOWED: ModelVerdict = { kind: 'allowed', price: PRICES };
+const ALLOWED: ModelVerdict = {
+  kind: 'allowed',
+  price: PRICES,
+  reasoning: false,
+};
 
 const allowA20: GrantRow = {
   id: 'g1',
@@ -181,7 +185,17 @@ describe('the model verdict checks the employee, the catalogue, the rights and t
       expected: {
         kind: 'allowed',
         price: { ...PRICES, above: { ...LONG_PRICES, inputTokens: 200_000 } },
+        reasoning: false,
       },
+    },
+    {
+      // turn-context KD-3: without the mark in the verdict the call goes without reasoning.
+      name: 'an allowed call carries the reasoning mark of the catalogue',
+      active: true,
+      catalogued: { ...MODEL_A, reasoning: true },
+      grants: [allowANoQuota],
+      spentUsd: 0,
+      expected: { kind: 'allowed', price: PRICES, reasoning: true },
     },
   ])('$name', ({ active, catalogued, grants, spentUsd, expected }) => {
     const verdict = modelVerdict({

@@ -1,10 +1,15 @@
 import fc from 'fast-check';
 import type { AnswerCall, HistoryEntry } from '../session/history-entries';
-import type { AgentTurnMessage } from './mastra-turn';
+import type {
+  AgentTurnMessage,
+  ReasoningLevel,
+  ReasoningPart,
+} from './mastra-turn';
 import {
   buildProviderMessages,
   envelope,
   type ProviderMessagesInput,
+  withReasoningOf,
 } from './provider-messages';
 
 // Invariant 3, KD-1, KD-7, Security «Input Validation»; AC-07.1, AC-07.2, AC-25.1, AC-27.1 (the assembly half).
@@ -397,5 +402,57 @@ describe("history becomes provider messages with every message after its answer'
         },
       ),
     );
+  });
+});
+
+// turn-context KD-3: a signed reasoning part goes back only to the model that wrote it, and only when the call
+// reasons; it stays with its answer in the tool loop.
+describe('reasoning parts go back with their answer only to their own model and only when the call reasons', () => {
+  const HAIKU = 'anthropic/claude-haiku-5-5';
+  const SONNET = 'anthropic/claude-sonnet-5-5';
+  const signed = (model: string): ReasoningPart => ({
+    text: 'check the logs first',
+    providerMetadata: { anthropic: { signature: `sig-${model}` } },
+    model,
+  });
+  const reasoned: HistoryEntry = {
+    seq: 2,
+    kind: 'model_answer',
+    createdAt: AT,
+    content: {
+      text: '',
+      toolCalls: [call('c1')],
+      reasoning: [signed(HAIKU)],
+    },
+  };
+  const history: ProviderMessagesInput = {
+    entries: [task(1, 'find the incident'), reasoned, result(3, 'c1', 'found')],
+  };
+  const sentWith = (
+    parts: readonly ReasoningPart[] | null,
+  ): AgentTurnMessage[] => [
+    { role: 'user', content: 'find the incident' },
+    {
+      role: 'assistant',
+      content: '',
+      toolCalls: [toolCall('c1')],
+      ...(parts === null ? {} : { reasoning: parts }),
+    },
+    { role: 'tool', results: [resultMessage('c1', 'found')] },
+  ];
+
+  it.each<[string, string, ReasoningLevel, AgentTurnMessage[]]>([
+    [
+      'the same model with reasoning on',
+      HAIKU,
+      'high',
+      sentWith([signed(HAIKU)]),
+    ],
+    ['another model with reasoning on', SONNET, 'high', sentWith(null)],
+    ['the same model at off', HAIKU, 'off', sentWith(null)],
+  ])('%s', (_, model, reasoning, expected) => {
+    expect(
+      withReasoningOf(buildProviderMessages(history), { model, reasoning }),
+    ).toEqual(expected);
   });
 });

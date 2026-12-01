@@ -160,6 +160,8 @@ export type AgentHistoryEntry =
       readonly content: {
         readonly text: string;
         readonly toolCalls: readonly AnswerToolCall[];
+        /** The reasoning text only, never the provider metadata (turn-context KD-3); `null` without one. */
+        readonly reasoning: string | null;
       };
     };
 

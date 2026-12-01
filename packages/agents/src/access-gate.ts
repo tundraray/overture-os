@@ -26,9 +26,16 @@ export type ModelRefusalReason =
   | 'model_not_allowed'
   | 'no_models_allowed';
 
-/** Whether the employee may call the model now: an allowed call carries the catalogue price. */
+/**
+ * Whether the employee may call the model now: an allowed call carries the catalogue price and the catalogue's
+ * reasoning mark — without it the call goes without reasoning (turn-context KD-3).
+ */
 export type ModelVerdict =
-  | { readonly kind: 'allowed'; readonly price: ModelPrice }
+  | {
+      readonly kind: 'allowed';
+      readonly price: ModelPrice;
+      readonly reasoning: boolean;
+    }
   | {
       readonly kind: 'refused';
       readonly reason: ModelRefusalReason;

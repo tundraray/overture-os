@@ -25,9 +25,11 @@ import {
   systemClock,
 } from '@overture-os/runtime';
 import type { AgentVersion } from '@overture-os/contracts';
+import { z } from 'zod';
 
 import type {
   AccessDeniedEntry,
+  AccessGate,
   AuditRecord,
   ModelVerdict,
 } from './access-gate';
@@ -36,6 +38,7 @@ import { ModelClient } from './model/model-client';
 import { CallRecords } from './session/call-records';
 import { History } from './session/history';
 import type { RunStart } from './start/run-definition';
+import type { ReasoningLevel } from './model/mastra-turn';
 import {
   type AgentTaskInput,
   type Session,
@@ -172,7 +175,20 @@ function stepContext(logger: Logger): StepContext {
 type Refusal = Extract<ModelVerdict, { readonly kind: 'refused' }>;
 
 /** Every step of an agent over the gate double that answers `refusal`, with counting doubles. */
-async function refusedAgent(refusal: Refusal) {
+function refusedAgent(refusal: Refusal) {
+  return agentOver(
+    createAccessGateDouble({
+      prices: { [MODEL]: PRICE },
+      ...(refusal.reason === 'owner_disabled'
+        ? { refusedOwners: [OWNER] }
+        : { refusedModels: { [MODEL]: refusal } }),
+    }),
+    SESSION,
+  );
+}
+
+/** Every step of an agent of `session` over the gate `access`, with counting doubles. */
+async function agentOver(access: AccessGate, session: Session) {
   const logger = loggerDouble();
   const db = new Db(emptyDatabase());
   const model = createScriptedModel();
@@ -181,12 +197,6 @@ async function refusedAgent(refusal: Refusal) {
   });
   const audits: AuditRecord[] = [];
   let toolRuns = 0;
-  const access = createAccessGateDouble({
-    prices: { [MODEL]: PRICE },
-    ...(refusal.reason === 'owner_disabled'
-      ? { refusedOwners: [OWNER] }
-      : { refusedModels: { [MODEL]: refusal } }),
-  });
   const audit = async (entry: AuditRecord) => {
     audits.push(entry);
   };
@@ -262,14 +272,19 @@ async function refusedAgent(refusal: Refusal) {
   const notCalled = async (): Promise<never> => {
     throw new Error('not called by these specs');
   };
-  const notTool = {} as AgentTool;
+  // `run_code` and the scripts a step may offer: a name, a description and a schema are all the model call reads.
+  const notTool = {
+    name: 'run_code',
+    description: 'Run code.',
+    argsSchema: z.object({}),
+  } as unknown as AgentTool;
   // The specs run a conversation's root: the chat, which delegates no call and has no memory.
   const ctx = stepContext(logger);
   const agent = Object.assign(new ChatAgent(), {
     ...stores,
     // The start reads the session and its version.
     sessions: Object.assign(new Sessions(sessionRows, systemClock), {
-      get: async () => SESSION,
+      get: async () => session,
     }),
     // The specs hand the steps an empty turn: no group is read.
     runtimeTools: { tools: [], maxDepth: 3 },
@@ -298,6 +313,8 @@ async function refusedAgent(refusal: Refusal) {
     audits,
     /** Model calls and tool runs that started. */
     started: () => model.calls.length + toolRuns,
+    /** The model calls that started. */
+    calls: model.calls,
   };
 }
 
@@ -371,5 +388,63 @@ describe("an agent whose model call is refused by the gate ends `failed` with th
     });
     expect(agent.started()).toBe(0);
     expect(agent.audits).toEqual(audits);
+  });
+});
+
+// turn-context KD-2, KD-3, AC-02.6: the step that delivers the employee's message runs on the saved choice and sends its
+// level; a model without the catalogue's reasoning mark is called without reasoning, whatever the level.
+describe('the model call goes at the level of the turn, only on a model the catalogue marks as reasoning', () => {
+  const delivered = (ctx: StepContext): StepContext => ({
+    ...ctx,
+    messages: [
+      {
+        messageId: 'm1',
+        seq: 1,
+        kind: 'user_message',
+        payload: { text: 'what changed?' },
+        revive: false,
+        createdAt: new Date(0),
+      },
+    ],
+  });
+  it.each<[string, Session, readonly string[], boolean, ReasoningLevel]>([
+    [
+      'the turn starts on a saved level above the conversation level',
+      {
+        ...SESSION,
+        reasoning: 'off',
+        nextChoice: { model: MODEL, reasoning: 'high' },
+      },
+      [MODEL],
+      true,
+      'high',
+    ],
+    [
+      'a step within the turn keeps the conversation level',
+      {
+        ...SESSION,
+        reasoning: 'medium',
+        nextChoice: { model: MODEL, reasoning: 'high' },
+      },
+      [MODEL],
+      false,
+      'medium',
+    ],
+    [
+      'a model without the mark goes without reasoning',
+      { ...SESSION, reasoning: 'high' },
+      [],
+      false,
+      'off',
+    ],
+  ])('%s', async (_, session, reasoningModels, startsTurn, sent) => {
+    const agent = await agentOver(
+      createAccessGateDouble({ prices: { [MODEL]: PRICE }, reasoningModels }),
+      session,
+    );
+
+    await agent.agent.step(startsTurn ? delivered(agent.ctx) : agent.ctx);
+
+    expect(agent.calls.map((call) => call.reasoning)).toEqual([sent]);
   });
 });

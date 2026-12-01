@@ -40,8 +40,10 @@ import type {
   AgentTurnGeneration,
   AgentTurnMessage,
   AgentTurnModelClient,
+  ReasoningLevel,
+  ReasoningPart,
 } from './mastra-turn';
-import { DATA_PREAMBLE } from './provider-messages';
+import { DATA_PREAMBLE, withReasoningOf } from './provider-messages';
 import {
   classifyRejection,
   type ProviderError,
@@ -90,6 +92,11 @@ export interface ModelCallRequest {
   readonly agentName: string;
   /** The session's model (`anthropic/…`), an id of the model catalogue (Invariant 6). */
   readonly model: string;
+  /**
+   * The level the step runs on (turn-context KD-2); the call reasons at it only when the catalogue marks the model,
+   * and sends back the reasoning parts of the messages only then, and only those of this model (KD-3).
+   */
+  readonly reasoning: ReasoningLevel;
   /** The definition's prompt; the data preamble and the code rule are appended here. */
   readonly instructions: string;
   readonly messages: readonly AgentTurnMessage[];
@@ -119,6 +126,8 @@ export interface CompleteTextRequest {
 export interface ModelAnswer {
   readonly kind: 'answer';
   readonly text: string;
+  /** The reasoning parts of the answer, with the provider metadata and the model id they go back with (KD-3). */
+  readonly reasoning: readonly ReasoningPart[];
   readonly toolCalls: readonly AgentToolCall[];
   readonly usage: CallUsage;
   readonly modelCallId: string;
@@ -398,6 +407,8 @@ export class ModelClient {
     if (verdict.kind === 'refused') return { kind: 'not_started', verdict };
     const connected = await this.connectionOf(request.model, request.logger);
     if (connected.kind === 'model_error') return connected;
+    // Without the catalogue's mark the call goes without reasoning; the conversation's level stays (turn-context KD-3).
+    const reasoning = verdict.reasoning ? request.reasoning : 'off';
     const result = await this.holdingText(request, (onText) =>
       this.generate({
         call: {
@@ -406,10 +417,13 @@ export class ModelClient {
           model: request.model,
           connection: connected.connection,
           instructions: `${request.instructions}\n\n${DATA_PREAMBLE}\n\n${CODE_RULE}`,
-          messages: request.messages,
+          messages: withReasoningOf(request.messages, {
+            model: request.model,
+            reasoning,
+          }),
           tools: request.tools,
           maxOutputTokens: this.config.maxOutputTokens,
-          reasoning: 'off',
+          reasoning,
         },
         signal: request.signal,
         logger: request.logger,
@@ -428,9 +442,13 @@ export class ModelClient {
     const { generation, callId, durationMs } = result;
     const { usage } = generation;
     const cutOff = generation.finishReason === 'length';
+    // The level and the number of reasoning parts; never their text (turn-context Security).
     request.logger.info('model call answered', {
       model: request.model,
       provider: connected.connection.name,
+      reasoning,
+      requestedReasoning: request.reasoning,
+      reasoningParts: generation.reasoning.length,
       callId,
       ...usage,
       toolCalls: generation.toolCalls.length,
@@ -452,6 +470,7 @@ export class ModelClient {
     return {
       kind: 'answer',
       text: generation.text,
+      reasoning: generation.reasoning,
       toolCalls: generation.toolCalls,
       usage,
       modelCallId: callId,

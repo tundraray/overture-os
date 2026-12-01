@@ -18,6 +18,19 @@ const ChildEndSchema = AgentStatusSchema.extract([
 ]);
 
 /**
+ * One reasoning part of a model answer as stored (turn-context KD-3, Data Model `messages.content`): its text, the
+ * provider metadata it goes back with (Anthropic's signature) or `null`, and the catalogue id of the model that
+ * wrote it — the part goes back only to that model.
+ */
+const ReasoningPartSchema = z.object({
+  text: z.string(),
+  providerMetadata: z
+    .record(z.string(), z.record(z.string(), z.json()))
+    .nullable(),
+  model: z.string().min(1),
+});
+
+/**
  * The permission a call went by without a card, or with the third answer of one (improvements design-server.md,
  * Data Model): a schedule's, with its id, or the conversation's.
  */
@@ -90,10 +103,14 @@ export const HistoryContentSchemas = {
     toolCalls: z.number().int().nonnegative(),
     durationMs: z.number().int().nonnegative(),
   }),
-  /** A model answer: its text and the calls it requested, in order. */
+  /**
+   * A model answer: its text, the calls it requested, in order, and its reasoning parts — absent when the answer
+   * had none (turn-context KD-3).
+   */
   model_answer: z.object({
     text: z.string(),
     toolCalls: z.array(AnswerCallSchema),
+    reasoning: z.array(ReasoningPartSchema).optional(),
   }),
   /**
    * The call was put before the employee: written in the commit that asks the question (`effects.ask`, KD-3)

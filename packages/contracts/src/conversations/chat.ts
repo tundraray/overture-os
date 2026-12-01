@@ -467,7 +467,12 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
   ),
   entry(
     'model_answer',
-    z.object({ text: z.string(), toolCalls: z.array(AnswerToolCallSchema) }),
+    z.object({
+      text: z.string(),
+      toolCalls: z.array(AnswerToolCallSchema),
+      /** The model's reasoning text before the answer; `null` when it did not reason or the text is empty (turn-context KD-3). */
+      reasoning: z.string().nullable(),
+    }),
   ),
   entry(
     'tool_result',

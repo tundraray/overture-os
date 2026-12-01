@@ -164,6 +164,7 @@ export function toHistoryEntry(entry: AgentHistoryEntry): HistoryEntry {
         content: {
           text: entry.content.text,
           toolCalls: entry.content.toolCalls.map((call) => ({ ...call })),
+          reasoning: entry.content.reasoning,
         },
       };
     default:

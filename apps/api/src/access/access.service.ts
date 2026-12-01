@@ -334,8 +334,8 @@ export class AccessService implements AccessGate {
 
   /**
    * Why the employee may not choose the model and level for a conversation, `null` when he may (turn-context KD-2,
-   * NFR-01): the gate's verdict with the quota, the readiness of the model's provider and the catalogue's reasoning
-   * mark, by `modelChoiceRefusal`. The readiness is given by the caller from `AgentsProviders.readiness`.
+   * NFR-01): the gate's verdict with the quota and the catalogue's reasoning mark, and the readiness of the model's
+   * provider, by `modelChoiceRefusal`. The readiness is given by the caller from `AgentsProviders.readiness`.
    */
   async modelChoice(
     ownerId: string,
@@ -344,14 +344,12 @@ export class AccessService implements AccessGate {
   ): Promise<ModelRefusedReason | null> {
     const provider = modelProvider(choice.model);
     const verdict = await this.model(ownerId, choice.model);
-    const catalogued = await this.findModel(choice.model);
     const readiness = (await readinessOf([provider])).get(provider);
     if (readiness === undefined)
       throw new Error(`no readiness of provider ${provider}`);
     const refusal = modelChoiceRefusal({
       verdict,
       readiness,
-      reasoningMark: catalogued?.purpose === 'chat' && catalogued.reasoning,
       reasoning: choice.reasoning,
     });
     this.logger.info('model choice checked', {

@@ -113,6 +113,7 @@ export async function runCompactionStep(
       taskId: ctx.taskId,
       agentName: definition.name,
       model: session.model,
+      reasoning: session.reasoning,
       // The compaction does not work for the employee: no instruction block (agent-guidance KD-3) and no
       // preloaded skills (plugins design-skills.md, KD-4).
       instructions: withStepBlocks(definition.prompt, {

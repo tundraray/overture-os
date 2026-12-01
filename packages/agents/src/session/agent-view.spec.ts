@@ -1,5 +1,9 @@
 import type { AgentStatus } from '@overture-os/contracts';
-import { type AgentStatusInput, agentStatus } from './agent-view';
+import {
+  type AgentStatusInput,
+  agentStatus,
+  reasoningText,
+} from './agent-view';
 
 // State Transitions (MC-3 labels) and KD-3: "Interrupted" is visible right after the command, from the
 // pending `interrupt`, and after the step took it, from the session's mark. data-model design-runtime.md,
@@ -90,5 +94,26 @@ describe('agent status is derived from the task status and the session mark', ()
     ],
   ])('%s', (_, input, expected) => {
     expect(agentStatus(input)).toBe(expected);
+  });
+});
+
+// turn-context KD-3, AC-02.6: the employee reads only the reasoning text; a model that thinks by default answers
+// `off` with a signed part of empty text, which must not show as an empty reasoning.
+describe('the reasoning of an answer as the employee reads it', () => {
+  const part = (text: string) => ({
+    text,
+    providerMetadata: { anthropic: { signature: 'sig' } },
+    model: 'anthropic/claude-haiku-5-5',
+  });
+  it.each<[string, Parameters<typeof reasoningText>[0], string | null]>([
+    ['an answer without parts', {}, null],
+    ['a signed part with an empty text', { reasoning: [part('')] }, null],
+    [
+      'the texts of two parts, the empty one left out',
+      { reasoning: [part('First.'), part(' '), part('Then.')] },
+      'First.\n\nThen.',
+    ],
+  ])('%s', (_, answer, expected) => {
+    expect(reasoningText(answer)).toBe(expected);
   });
 });

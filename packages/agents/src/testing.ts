@@ -50,6 +50,7 @@ import type {
   AgentTurnGeneration,
   AgentTurnMessage,
   AgentTurnModelClient,
+  ReasoningLevel,
   StreamTurnOptions,
 } from './model/mastra-turn';
 
@@ -201,6 +202,8 @@ export type ScriptedReply =
 export interface RecordedModelCall {
   readonly agentName: string;
   readonly model: string;
+  /** The reasoning level the request goes with (turn-context KD-3). */
+  readonly reasoning: ReasoningLevel;
   /** The system text exactly as the provider would get it: the definition's prompt, the memory block, the standing rules. */
   readonly instructions: string;
   /** The session's messages exactly as the provider would get them. */
@@ -459,6 +462,7 @@ export function createScriptedModel(): ScriptedModel {
       const recorded: RecordedModelCall = {
         agentName: call.agentName,
         model: call.model,
+        reasoning: call.reasoning,
         instructions: call.instructions,
         messages: call.messages,
         toolNames: call.tools.map((tool) => tool.name),
@@ -669,6 +673,8 @@ export interface AccessGateDoubleOptions {
   readonly ownerModelRefusals?: Readonly<
     Record<string, Readonly<Record<string, ModelRefusal>>>
   >;
+  /** Models the catalogue marks as reasoning (turn-context KD-3); none by default. */
+  readonly reasoningModels?: readonly string[];
   /** The default chat model; `null` (no model chosen) by default. */
   readonly defaultChatModel?: string | null;
   /**
@@ -716,7 +722,11 @@ export function createAccessGateDouble(
       const price = options.prices[model];
       return price === undefined
         ? { kind: 'refused', reason: 'model_not_connected' }
-        : { kind: 'allowed', price };
+        : {
+            kind: 'allowed',
+            price,
+            reasoning: options.reasoningModels?.includes(model) === true,
+          };
     },
     async defaultChatModel() {
       return options.defaultChatModel ?? null;

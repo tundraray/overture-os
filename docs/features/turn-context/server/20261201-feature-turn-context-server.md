@@ -159,9 +159,9 @@ temporary: true
 - DD KD-3, §Contract «Записи истории» (`model_answer.reasoning`), §Data Model `messages.content`, §Security (лог без текста рассуждения) — implements; reproduce exactly: состав хранимой части, поле вида
 
 #### Work Items
-- [ ] 1. Шаг передаёт в вызов уровень, на котором он идёт: шаг начала хода — сохранённый выбор на следующий ход (фаза 3, пункт 4; DD KD-2), остальные — уровень беседы; только если модель отмечена в каталоге; без отметки (и после её снятия) вызов идёт без рассуждения, а уровень беседы не меняется — covers AC-02.6, DD §AC FR-02 (снятая отметка)
-- [ ] 2. Ответ модели хранит части рассуждения с метаданными провайдера и id модели; шаг возвращает их провайдеру, когда у вызова включено рассуждение и ответ написан той же моделью — covers KD-3
-- [ ] 3. Вид истории отдаёт у `model_answer` только текст рассуждения, `null` без него; лог пишет модель и уровень, но не текст — covers AC-02.6, DD §Security
+- [x] 1. Шаг передаёт в вызов уровень, на котором он идёт: шаг начала хода — сохранённый выбор на следующий ход (фаза 3, пункт 4; DD KD-2), остальные — уровень беседы; только если модель отмечена в каталоге; без отметки (и после её снятия) вызов идёт без рассуждения, а уровень беседы не меняется — covers AC-02.6, DD §AC FR-02 (снятая отметка)
+- [x] 2. Ответ модели хранит части рассуждения с метаданными провайдера и id модели; шаг возвращает их провайдеру, когда у вызова включено рассуждение и ответ написан той же моделью — covers KD-3
+- [x] 3. Вид истории отдаёт у `model_answer` только текст рассуждения, `null` без него; лог пишет модель и уровень, но не текст — covers AC-02.6, DD §Security
 
 #### Proof Obligations
 - KD-3 — `unit`, таблица сборки сообщений для провайдера: та же модель и рассуждение включено — части уходят; другая модель — не уходят; «выключено» — не уходят — красная, если подпись уходит чужой модели или теряется в цикле инструментов.
@@ -285,6 +285,14 @@ temporary: true
 - Оркестратор, платно (< $0.05): сообщение с `plan: true` «создай задачу в списке задач …» — открыта карточка `agents.action_plan` со шагами, изменяющего вызова нет; `POST /api/decisions/:id` с `approve: true` — агент создаёт задачу; повтор с `approve: false` — короткий ответ без действий; следующее сообщение без `plan` — обычный ход.
 
 #### Investigation Notes
+
+- Отметка каталога приходит в `ModelClient` вердиктом: у `ModelVerdict` `allowed` новое поле `reasoning` (отметка строки каталога, `modelVerdict` в `apps/api`). Вердикт читается на каждом вызове, поэтому снятая отметка действует со следующего шага, а `conversations.reasoning` не меняется. `ModelClient.call` шлёт `reasoning = verdict.reasoning ? request.reasoning : 'off'`; лог `model call answered` пишет `reasoning`, `requestedReasoning` и число частей, текста нет. Правило выбора фазы 3 (`modelChoiceRefusal`) берёт отметку из того же вердикта: второе чтение каталога в `AccessService.modelChoice` удалено, вход `reasoningMark` убран.
+- `ModelCallRequest.reasoning` обязательное: шаг модели и шаг сжатия передают `session.reasoning` (после `adopt` шага начала хода это сохранённый выбор); судейские вызовы тренера — `off`.
+- Хранение: `model_answer.content.reasoning` (agents) — необязательный массив частей `{ text, providerMetadata | null, model }`; пишется только когда ответ дал части, поэтому старые строки `messages` читаются без пересоздания базы. Схема БД не менялась (jsonb), миграции нет.
+- Возврат: `buildProviderMessages` кладёт части в сообщение ассистента всегда; `withReasoningOf` (`provider-messages.ts`) в `ModelClient` оставляет только части модели вызова и только при уровне выше `off`.
+- Вид: `reasoningText` (`session/agent-view.ts`) — тексты непустых частей через пустую строку, `null` без них (пустая подписанная часть Haiku 5.5 на `off` даёт `null`); `AgentHistoryEntry.model_answer.content.reasoning: string | null`, `HistoryEntrySchema` (contracts) — `reasoning: string | null`; фикстура `web` — `reasoning: null`.
+- Проверено: typecheck contracts/agents/api/web, lint contracts/agents/api, unit-тесты `access-gate.spec.ts`, `provider-messages*.spec.ts`, `agent-view.spec.ts`, `model-client*.spec.ts`, `provider-rejection.spec.ts`, `mastra-turn.spec.ts` (agents), `model-choice.spec.ts`, `model-verdict.spec.ts`, `conversation-view.spec.ts` (api), `to-feed*.test.ts` (web). Int/e2e не запускались; платная проверка — оркестратора.
+- Files changed: `packages/agents/src/{access-gate.ts,access-gate.spec.ts,testing.ts}`, `model/{model-client.ts,provider-messages.ts,provider-messages.spec.ts,model-client.spec.ts,model-client-partial-text.spec.ts,provider-rejection.spec.ts}`, `agent/step/{model-step.ts,compaction-step.ts}`, `session/{history-entries.ts,agent-view.ts,agent-view.spec.ts}`, `operations/{agent-sessions.ts,view-operations.ts}`, `training/{test-run-step.ts,trainer-step.ts}`; `packages/contracts/src/conversations/chat.ts`; `apps/api/src/access/{access.service.ts,rules/model-verdict.ts,rules/model-verdict.spec.ts,rules/model-choice.ts,rules/model-choice.spec.ts}`, `chat/threads/{conversation-view.ts,conversation-view.spec.ts}`; `apps/web/src/test/fixtures.ts`.
 
 ## Notes
 

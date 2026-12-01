@@ -23,7 +23,11 @@ import {
 import { Inbox, type Task, TaskControl } from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
 
-import { type AgentView, toAgentView } from '../session/agent-view';
+import {
+  type AgentView,
+  reasoningText,
+  toAgentView,
+} from '../session/agent-view';
 import { reportOf } from '../agent/step/deliver';
 import { ConfirmationResolutionSchema } from '../agent/step/tool-step';
 import { AGENTS_LOGGER, RECORD_LIBRARY } from '../agents.tokens';
@@ -361,6 +365,7 @@ export class ViewOperations {
             content: {
               text: entry.content.text,
               toolCalls: calls.get(entry.seq) ?? [],
+              reasoning: reasoningText(entry.content),
             },
           }
         : entry;

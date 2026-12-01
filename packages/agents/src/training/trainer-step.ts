@@ -399,6 +399,8 @@ async function judgeNext(
                 taskId: ctx.taskId,
                 agentName: trainer.definition.name,
                 model: trainer.caller.run.model,
+                // A judgement is a structured answer, not a turn of the conversation: it does not reason.
+                reasoning: 'off',
                 streamsText: false,
                 signal: ctx.signal,
                 logger: ctx.logger,

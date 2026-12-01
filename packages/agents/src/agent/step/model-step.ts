@@ -228,6 +228,7 @@ export async function runModelStep(
       taskId: ctx.taskId,
       agentName: definition.name,
       model: session.model,
+      reasoning: session.reasoning,
       instructions: withStepBlocks(definition.prompt, {
         ...instructions,
         skills,
@@ -307,6 +308,10 @@ export async function runModelStep(
         ...callTargetOf(step.tools, call.toolName),
         args: call.args,
       })),
+      // The parts go back to the same model on the next calls (turn-context KD-3); an answer without them keeps none.
+      ...(result.reasoning.length === 0
+        ? {}
+        : { reasoning: [...result.reasoning] }),
     },
   };
   const callPatch: SessionPatch = {
