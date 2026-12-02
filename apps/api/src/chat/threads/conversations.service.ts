@@ -5,6 +5,7 @@ import {
   type AgentHistoryEntry,
   AgentsProviders,
   ConversationFiles,
+  type ConversationExport,
   inRootLaunchSet,
   type RootSession,
   signalConversation,
@@ -76,6 +77,7 @@ import { libraryError } from '../../library/library.errors';
 import { LibraryService } from '../../library/library.service';
 import { chatStatus, conversationState } from './chat-status';
 import {
+  exportTooLarge,
   forkRefused,
   httpError,
   modelRefused,
@@ -411,6 +413,21 @@ export class ConversationsService {
         at: entry.createdAt.toISOString(),
       })),
     };
+  }
+
+  /**
+   * The export file of the owner's conversation, archived or not (history-organisation Flow 3); 422 EXPORT_TOO_LARGE
+   * when it would be larger than its limit.
+   */
+  async exportFile(
+    threadId: string,
+    ownerId: string,
+  ): Promise<Extract<ConversationExport, { kind: 'file' }>> {
+    const exported = await this.views.exportFile(
+      await this.owned(threadId, ownerId),
+    );
+    if (exported.kind === 'too_large') throw exportTooLarge(exported.limitMb);
+    return exported;
   }
 
   async get(threadId: string, ownerId: string): Promise<ThreadSummary> {

@@ -1,4 +1,4 @@
-import { and, eq, getTableColumns, inArray, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, inArray, lte, sql } from 'drizzle-orm';
 import type { Db } from '../db';
 import { conversations, messages, toolResults } from '../schema';
 
@@ -70,6 +70,19 @@ export class ToolResultsRepository {
         ),
     );
     return copied.rowCount ?? 0;
+  }
+
+  /** The full results of the calls of a session, oldest first: what an export file holds (history-organisation KD-5). */
+  ofSession(taskId: string) {
+    return this.db.client
+      .select({
+        callId: toolResults.callId,
+        value: toolResults.value,
+        text: toolResults.text,
+      })
+      .from(toolResults)
+      .where(eq(toolResults.conversationId, taskId))
+      .orderBy(asc(toolResults.createdAt), asc(toolResults.callId));
   }
 
   /**

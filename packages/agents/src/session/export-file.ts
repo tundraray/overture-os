@@ -1,0 +1,96 @@
+import {
+  FileSummarySchema,
+  type HistoryEntryKind,
+  HistoryEntryKindSchema,
+  MAX_FILE_MB_MAX,
+  MEGABYTE,
+} from '@overture-os/contracts';
+import { z } from 'zod';
+import { HistoryContentSchemas } from './history-entries';
+
+/** The mark of an export file; a file without it is not one (history-organisation DD «Файл выгрузки»). */
+export const EXPORT_FORMAT = 'overture-os.conversation';
+
+/** An entry of the root of one kind in its stored form: the content checked by the schema of its kind. */
+const entryOf = <K extends HistoryEntryKind>(kind: K) =>
+  z.strictObject({
+    seq: z.number().int().positive(),
+    kind: z.literal(kind),
+    content: HistoryContentSchemas[kind],
+    callId: z.string().nullable(),
+    createdAt: z.iso.datetime(),
+  });
+
+type EntrySchema = {
+  [K in HistoryEntryKind]: ReturnType<typeof entryOf<K>>;
+}[HistoryEntryKind];
+
+// One schema per kind, built from the kind's own content schema; TypeScript cannot keep the pairs through `map`.
+const ExportEntrySchema = z.discriminatedUnion(
+  'kind',
+  HistoryEntryKindSchema.options.map(entryOf) as [
+    EntrySchema,
+    ...EntrySchema[],
+  ],
+);
+
+/**
+ * The export file of a conversation (history-organisation KD-5, DD «Файл выгрузки»): the root's entries by `seq` in
+ * their stored form, the full results of its calls, the documents and the files of the tree with their bytes in
+ * base64. The export builds it and the import parses it; the field order is the order of the file.
+ */
+export const ExportFileSchema = z
+  .strictObject({
+    format: z.literal(EXPORT_FORMAT),
+    title: z.string().nullable(),
+    entries: z.array(ExportEntrySchema).min(1),
+    toolResults: z.array(
+      z.strictObject({ callId: z.string(), value: z.json(), text: z.string() }),
+    ),
+    documents: z.array(
+      z.strictObject({
+        id: z.number().int().positive(),
+        title: z.string(),
+        description: z.string(),
+        text: z.string(),
+        report: z.boolean(),
+        createdAt: z.iso.datetime(),
+        updatedAt: z.iso.datetime(),
+      }),
+    ),
+    files: z.array(
+      z.strictObject({
+        ...FileSummarySchema.shape,
+        savedByAgent: z.boolean(),
+        createdAt: z.iso.datetime(),
+        data: z.base64(),
+      }),
+    ),
+  })
+  .superRefine(({ entries }, ctx) => {
+    const [first] = entries;
+    if (first !== undefined && (first.kind !== 'task' || first.seq !== 1))
+      ctx.addIssue({
+        code: 'custom',
+        message: 'the first entry is not task 1',
+      });
+    if (
+      entries.some((entry, at) => at > 0 && entry.seq <= entries[at - 1]!.seq)
+    )
+      ctx.addIssue({ code: 'custom', message: 'entry numbers do not grow' });
+  });
+
+/** The limit of an export file in bytes: the largest body the web's rewrite passes to the API (KD-5). */
+const EXPORT_LIMIT_BYTES = MAX_FILE_MB_MAX * MEGABYTE;
+
+/** The length of `size` bytes in base64: four characters per started group of three. */
+const base64Length = (size: number): number => Math.ceil(size / 3) * 4;
+
+/**
+ * Whether files of these sizes, in base64, alone make the export file larger than its limit (DC-10): checked before
+ * any byte is read.
+ */
+export function filesExceedExportLimit(sizes: readonly number[]): boolean {
+  const total = sizes.reduce((sum, size) => sum + base64Length(size), 0);
+  return total > EXPORT_LIMIT_BYTES;
+}

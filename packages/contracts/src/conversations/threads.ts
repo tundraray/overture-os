@@ -310,6 +310,7 @@ export const ThreadsErrorCodeSchema = z.enum([
   'DELAYED_NOT_FOUND',
   'SEND_AT_PASSED',
   'SECTION_NOT_FOUND',
+  'EXPORT_TOO_LARGE',
 ]);
 export type ThreadsErrorCode = z.infer<typeof ThreadsErrorCodeSchema>;
 
@@ -334,6 +335,16 @@ export const ApiErrorSchema = z.object({
   reason: z.string().optional(),
 });
 export type ApiError = z.infer<typeof ApiErrorSchema>;
+
+/**
+ * 422 EXPORT_TOO_LARGE of GET /api/threads/:threadId/export: the export file would be larger than the limit
+ * `limitMb`, in megabytes.
+ */
+export const ExportTooLargeErrorSchema = ApiErrorSchema.extend({
+  errorCode: z.literal('EXPORT_TOO_LARGE'),
+  limitMb: z.number().int().positive(),
+});
+export type ExportTooLargeError = z.infer<typeof ExportTooLargeErrorSchema>;
 
 /**
  * 409 START_REFUSED of the first message and of a restart: the start procedure refused the record.

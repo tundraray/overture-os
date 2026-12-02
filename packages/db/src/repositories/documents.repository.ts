@@ -178,6 +178,27 @@ export class DocumentsRepository {
       .orderBy(...newestFirst);
   }
 
+  /** Documents of every run in the tree with their text, oldest first: what an export file holds (history-organisation KD-5). */
+  fullInTree(rootId: string) {
+    return this.db.client
+      .select({
+        id: documents.id,
+        title: documents.title,
+        description: documents.description,
+        text: documents.text,
+        report: documents.report,
+        createdAt: documents.createdAt,
+        updatedAt: documents.updatedAt,
+      })
+      .from(documents)
+      .innerJoin(
+        runtimeTasks,
+        eq(runtimeTasks.taskId, documents.conversationId),
+      )
+      .where(eq(runtimeTasks.rootId, rootId))
+      .orderBy(asc(documents.id));
+  }
+
   async findInTree(rootId: string, id: number) {
     const [row] = await this.inTree(
       this.db.client

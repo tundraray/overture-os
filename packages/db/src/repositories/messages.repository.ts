@@ -32,6 +32,11 @@ export interface MessageRow {
   readonly createdAt: Date;
 }
 
+/** An entry as the export file holds it: with its promoted column, the call it is about. */
+export interface StoredEntryRow extends MessageRow {
+  readonly callId: string | null;
+}
+
 /** An entry of the outline: a `task`, a `user_message` or a `model_answer`, with the names of its attachments. */
 export interface OutlineEntryRow {
   readonly seq: number;
@@ -246,6 +251,15 @@ export class MessagesRepository {
       .select(ENTRY_COLUMNS)
       .from(messages)
       .where(and(eq(messages.conversationId, taskId), gt(messages.seq, seq)))
+      .orderBy(asc(messages.seq));
+  }
+
+  /** Every entry of the session with the call it is about, in order: what an export file holds (history-organisation KD-5). */
+  stored(taskId: string): Promise<StoredEntryRow[]> {
+    return this.db.client
+      .select({ ...ENTRY_COLUMNS, callId: messages.callId })
+      .from(messages)
+      .where(eq(messages.conversationId, taskId))
       .orderBy(asc(messages.seq));
   }
 

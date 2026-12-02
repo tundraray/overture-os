@@ -2,6 +2,7 @@ import { STATUS_CODES } from 'node:http';
 import { HttpException, InternalServerErrorException } from '@nestjs/common';
 import { AgentsError, type StartRefusalDetail } from '@overture-os/agents';
 import type {
+  ExportTooLargeError,
   FileTooLargeError,
   ForkRefusalReason,
   ModelRefusedReason,
@@ -51,6 +52,7 @@ const ANSWERS: Record<ThreadsErrorCode, { status: number; message: string }> = {
   DELAYED_NOT_FOUND: { status: 404, message: 'Delayed message not found' },
   SEND_AT_PASSED: { status: 400, message: 'Send time has passed' },
   SECTION_NOT_FOUND: { status: 404, message: 'Section not found' },
+  EXPORT_TOO_LARGE: { status: 422, message: 'Export too large' },
 };
 
 /** The HTTP answer of one API error code, body `ApiErrorSchema`. */
@@ -100,6 +102,19 @@ export function fileTooLarge(limitMb: number): HttpException {
     message,
     limitMb,
   } satisfies FileTooLargeError;
+  return new HttpException(body, status);
+}
+
+/** 422 EXPORT_TOO_LARGE (history-organisation KD-5): the export file would be larger than the limit `limitMb`. */
+export function exportTooLarge(limitMb: number): HttpException {
+  const { status, message } = ANSWERS.EXPORT_TOO_LARGE;
+  const body = {
+    statusCode: status,
+    error: STATUS_CODES[status],
+    errorCode: 'EXPORT_TOO_LARGE',
+    message,
+    limitMb,
+  } satisfies ExportTooLargeError;
   return new HttpException(body, status);
 }
 

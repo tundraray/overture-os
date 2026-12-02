@@ -385,6 +385,36 @@ export class ThreadsController {
     });
   }
 
+  /**
+   * The export file of the conversation as an attachment without a name: the web names it (history-organisation
+   * Flow 3). The log holds its size and counts, never its text.
+   */
+  @Get(':threadId/export')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async exportFile(
+    @Param('threadId') threadId: string,
+    @Req() req: AuthedRequest,
+  ): Promise<StreamableFile> {
+    const ownerId = req.user.id;
+    const exported = await this.run({
+      route: 'GET /threads/:threadId/export',
+      fields: { ownerId, threadId },
+      work: () => this.conversations.exportFile(threadId, ownerId),
+      outcomeOf: ({ text, entries, documents, files }) => ({
+        bytes: Buffer.byteLength(text, 'utf8'),
+        entries,
+        documents,
+        files,
+      }),
+    });
+    const body = Buffer.from(exported.text, 'utf8');
+    return new StreamableFile(body, {
+      type: 'application/json; charset=utf-8',
+      disposition: 'attachment',
+      length: body.byteLength,
+    });
+  }
+
   @Post(':threadId/messages')
   @HttpCode(202)
   send(

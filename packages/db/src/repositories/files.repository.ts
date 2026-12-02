@@ -59,6 +59,14 @@ export class FilesRepository {
       .where(and(inArray(files.id, [...ids]), eq(files.ownerId, ownerId)));
   }
 
+  /** The bytes of the files among `ids` that belong to `ownerId`; another's and a missing id are absent. */
+  bytesOf(ids: readonly string[], ownerId: string) {
+    return this.db.client
+      .select({ id: files.id, bytes: files.bytes })
+      .from(files)
+      .where(and(inArray(files.id, [...ids]), eq(files.ownerId, ownerId)));
+  }
+
   /**
    * The files of `ownerId` the entries of the tree `rootId` refer to, newest first, each once, with the conversation
    * that saved one (its name and task type), null for an upload.

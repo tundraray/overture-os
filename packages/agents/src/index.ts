@@ -92,7 +92,10 @@ export {
   fileLimitBytes,
 } from './files/file-rules';
 export type { RootSession } from './session/sessions';
-export { ViewOperations } from './operations/view-operations';
+export {
+  type ConversationExport,
+  ViewOperations,
+} from './operations/view-operations';
 export type { DeepAgentRun } from './deep/deep-agent-run';
 export type { EmbeddingInputType } from './model/providers/adapters';
 export {
