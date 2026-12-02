@@ -56,6 +56,13 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  {
+    // The service worker runs outside the page and outside the build (service-worker.md): it is not typechecked,
+    // so lint is its only static check, and `self` — the worker's global scope — is its only global.
+    files: ['public/sw.js'],
+    languageOptions: { globals: { self: 'readonly' } },
+    rules: { 'no-undef': 'error' },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

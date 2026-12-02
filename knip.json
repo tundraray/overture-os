@@ -38,6 +38,9 @@
         "quickjs-emscripten-core"
       ]
     },
+    "apps/web": {
+      "entry": ["public/sw.js"]
+    },
     "packages/agents": {
       "entry": [
         "test/**/*.e2e-spec.ts",

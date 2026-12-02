@@ -39,6 +39,7 @@ import {
   createNotificationsStore,
   type NotificationsStore,
 } from '@/features/shell/notifications/notifications-store';
+import { pushApi } from '@/features/shell/notifications/push-api';
 import {
   createSearchStore,
   type SearchStore,
@@ -262,7 +263,7 @@ export function createShellServices({
   const status = createShellStatusStore();
   const announcer = createAnnouncerStore();
   const live = createLiveStore({ openEventSource, announcer, logger });
-  const notifications = createNotificationsStore({ logger });
+  const notifications = createNotificationsStore({ logger, push: pushApi });
   const feeds = createThreadFeeds({
     api: apiClient,
     status,

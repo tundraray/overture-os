@@ -62,6 +62,7 @@ import { useShellServices } from './shell-actions';
 import { ThemeSync } from './theme-sync';
 import { TimeZoneSync } from './time-zone-sync';
 import { useAttentionNotifications } from './notifications/use-attention-notifications';
+import { PushConnection } from './notifications/push-connection';
 import { FEED_MIN_WIDTH, SIDEBAR_MIN_WIDTH } from './sidebar-settings';
 import {
   WORKSPACE_DEFAULT_SIZE,
@@ -120,6 +121,7 @@ export function ChatShell({
         <GlobalShortcuts />
         <LeaveGuard />
         <AttentionNotifications />
+        <PushConnection />
         <SkipLink />
         <AppSidebar />
         <ShellMain>{children}</ShellMain>
