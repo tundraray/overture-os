@@ -769,7 +769,11 @@ export class ConversationsRepository {
               sql`(${time}, ${conversations.id}) < (${after.at.toISOString()}::timestamptz, ${after.rootId}::uuid)`,
             ),
       )
-      .orderBy(desc(time), desc(conversations.id));
+      // `nulls last` matches conversations_owner_page_idx, so the planner reads the page from the index.
+      .orderBy(
+        sql`${time} desc nulls last`,
+        sql`${conversations.id} desc nulls last`,
+      );
     return limit === undefined ? query : query.limit(limit);
   }
 
