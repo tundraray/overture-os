@@ -12,6 +12,7 @@ import { AccessModule } from './access/access.module';
 import { AccessAdminModule } from './access/access-admin.module';
 import { LibraryApiModule } from './library/library-api.module';
 import { MemoryApiModule } from './memory/memory-api.module';
+import { PushModule } from './push/push.module';
 import { SchedulesModule } from './schedules/schedules.module';
 import { TrackerModule } from './tracker/tracker.module';
 import { TrainingApiModule } from './training/training-api.module';
@@ -40,6 +41,7 @@ import { TrainingApiModule } from './training/training-api.module';
     ChatModule,
     SchedulesModule,
     TrackerModule,
+    PushModule,
   ],
 })
 export class AppModule {}

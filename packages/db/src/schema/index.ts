@@ -122,6 +122,13 @@ export * from './message-stars';
 export * from './delayed-messages';
 
 // ---------------------------------------------------------------------------------------------
+// Push subscriptions (attention-push/design-server.md, Data Model, KD-2): one row per browser with a unique
+// endpoint, going with the employee by cascade; deleted by sign-out on the device, disabling the account
+// and the push service's 404 or 410.
+// ---------------------------------------------------------------------------------------------
+export * from './push-subscriptions';
+
+// ---------------------------------------------------------------------------------------------
 // Settings (data-model/design-schema.md, KD-3): one row per key, the value checked by the key's schema
 // in `@overture-os/contracts`. Written only by the settings service of `apps/api`.
 // ---------------------------------------------------------------------------------------------

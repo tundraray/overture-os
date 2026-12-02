@@ -11,7 +11,8 @@ INSERT INTO "app"."settings" ("key", "value") VALUES
   ('organisation_instructions', '{"text": ""}'),
   ('appearance_settings', '{"theme": "graphite"}'),
   ('running_agents_settings', '{"perEmployee": 4}'),
-  ('file_settings', '{"maxFileMb": 20}');--> statement-breakpoint
+  ('file_settings', '{"maxFileMb": 20}'),
+  ('web_push_keys', '{"publicKey": "", "privateKey": ""}');--> statement-breakpoint
 INSERT INTO "app"."agents" ("id", "kind", "name", "description", "offer_in_chat", "builtin_key") VALUES
   ('6a74a70b-e4b9-4b01-9750-20fa789b3b6c', 'agent', 'Main chat', 'The employee''s main chat: answers the employee, starts agents and deep agents for them and manages their library records.', true, 'chat'),
   ('d8992d6d-6ff0-4dc6-9b33-df4f88f00b7d', 'agent', 'general-purpose', 'The default worker of Overture OS: takes on an assignment that no specialised agent covers, such as gathering facts, a job of several steps or an action in a connected system, and reports the result back.', true, 'agent'),

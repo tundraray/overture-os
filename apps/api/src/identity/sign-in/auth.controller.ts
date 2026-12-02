@@ -18,6 +18,7 @@ import {
   NotificationLevelBodySchema,
   PasswordChangeBodySchema,
   PasswordSignInBodySchema,
+  SignOutBodySchema,
   ThemeBodySchema,
   TimeZoneBodySchema,
   type CurrentUser,
@@ -27,6 +28,7 @@ import {
   type PasswordSignInBody,
   type ProviderButtonList,
   type SignInError,
+  type SignOutBody,
   type ThemeBody,
   type TimeZoneBody,
 } from '@overture-os/contracts';
@@ -284,14 +286,22 @@ export class AuthController {
     });
   }
 
-  /** 204 always, the session, language and theme cookies cleared; a live cookie's session row is deleted and `sign_out` written to the audit. */
+  /**
+   * 204 always, the session, language and theme cookies cleared; a live cookie's session row is deleted and `sign_out`
+   * written to the audit. With `pushEndpoint` this browser's push subscription goes first, with or without a session
+   * (attention-push KD-3); without a body no subscription is touched.
+   */
   @Public()
   @Post('sign-out')
   @HttpCode(204)
   async signOut(
+    @Body(new ZodValidationPipe(SignOutBodySchema.optional()))
+    body: SignOutBody | undefined,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<void> {
+    if (body?.pushEndpoint !== undefined)
+      await this.users.forgetPushDevice(body.pushEndpoint);
     const token = readSessionToken(req);
     clearSessionCookie(res);
     setLocaleCookie(res, null);

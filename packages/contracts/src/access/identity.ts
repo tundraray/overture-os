@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { AttentionEvent } from '../conversations/chat';
 
 /** Page size of GET /api/admin/users (design-identity, Runtime settings). */
 export const ADMIN_USER_PAGE_SIZE = 50;
@@ -96,6 +97,24 @@ export const NotificationLevelSchema = z.enum([
   'off',
 ]);
 export type NotificationLevel = z.infer<typeof NotificationLevelSchema>;
+
+/**
+ * Whether an attention event is shown (attention-push KD-5): the conversation's own level beats the employee's
+ * default; `off` stays silent, `decisions_and_failures` passes all but the answer. The tab and push call it.
+ */
+export function levelAllows({
+  threadLevel,
+  userLevel,
+  event,
+}: {
+  threadLevel: NotificationLevel | null;
+  userLevel: NotificationLevel;
+  event: AttentionEvent;
+}): boolean {
+  const level = threadLevel ?? userLevel;
+  if (level === 'off') return false;
+  return level === 'all' || event !== 'answer';
+}
 
 /**
  * Response of GET /api/auth/me. `name` is an empty string when there is no name; `language` is null

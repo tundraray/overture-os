@@ -524,12 +524,23 @@ CREATE TABLE "app"."delayed_messages" (
 	CONSTRAINT "delayed_messages_refusal_check" CHECK ("app"."delayed_messages"."refusal" in ('agent_unavailable', 'conversation_closed', 'not_accepted'))
 );
 --> statement-breakpoint
+CREATE TABLE "app"."push_subscriptions" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"user_id" uuid NOT NULL,
+	"endpoint" text NOT NULL,
+	"p256dh" text NOT NULL,
+	"auth" text NOT NULL,
+	"language" text NOT NULL,
+	"written_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "push_subscriptions_language_check" CHECK ("app"."push_subscriptions"."language" in ('en', 'ru'))
+);
+--> statement-breakpoint
 CREATE TABLE "app"."settings" (
 	"key" text PRIMARY KEY NOT NULL,
 	"value" jsonb NOT NULL,
 	"updated_at" timestamp with time zone,
 	"updated_by" uuid,
-	CONSTRAINT "settings_key_check" CHECK ("app"."settings"."key" in ('sign_in_settings', 'library_settings', 'tool_result_settings', 'model_defaults', 'self_learning_settings', 'organisation_instructions', 'appearance_settings', 'running_agents_settings', 'file_settings'))
+	CONSTRAINT "settings_key_check" CHECK ("app"."settings"."key" in ('sign_in_settings', 'library_settings', 'tool_result_settings', 'model_defaults', 'self_learning_settings', 'organisation_instructions', 'appearance_settings', 'running_agents_settings', 'file_settings', 'web_push_keys'))
 );
 --> statement-breakpoint
 CREATE TABLE "app"."audit_events" (
@@ -613,6 +624,7 @@ ALTER TABLE "app"."send_keys" ADD CONSTRAINT "send_keys_user_id_identity_users_i
 ALTER TABLE "app"."message_stars" ADD CONSTRAINT "message_stars_message_fk" FOREIGN KEY ("conversation_id","seq") REFERENCES "app"."messages"("conversation_id","seq") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."delayed_messages" ADD CONSTRAINT "delayed_messages_conversation_id_conversations_id_fk" FOREIGN KEY ("conversation_id") REFERENCES "app"."conversations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."delayed_messages" ADD CONSTRAINT "delayed_messages_owner_id_identity_users_id_fk" FOREIGN KEY ("owner_id") REFERENCES "app"."identity_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."push_subscriptions" ADD CONSTRAINT "push_subscriptions_user_id_identity_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "app"."identity_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."settings" ADD CONSTRAINT "settings_updated_by_identity_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "app"."identity_users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "runtime_tasks_ready_idx" ON "app"."runtime_tasks" USING btree ("created_at","task_id") WHERE "app"."runtime_tasks"."status" = 'queued';--> statement-breakpoint
 CREATE INDEX "runtime_tasks_owner_running_idx" ON "app"."runtime_tasks" USING btree ("owner_id") WHERE "app"."runtime_tasks"."status" = 'running';--> statement-breakpoint
@@ -675,4 +687,6 @@ CREATE INDEX "tracker_task_events_task_idx" ON "app"."tracker_task_events" USING
 CREATE INDEX "tracker_task_events_conversation_idx" ON "app"."tracker_task_events" USING btree ("conversation_id");--> statement-breakpoint
 CREATE INDEX "delayed_messages_conversation_idx" ON "app"."delayed_messages" USING btree ("conversation_id");--> statement-breakpoint
 CREATE INDEX "delayed_messages_owner_idx" ON "app"."delayed_messages" USING btree ("owner_id");--> statement-breakpoint
-CREATE INDEX "delayed_messages_due_idx" ON "app"."delayed_messages" USING btree ("send_at","created_at") WHERE "app"."delayed_messages"."refusal" is null;
+CREATE INDEX "delayed_messages_due_idx" ON "app"."delayed_messages" USING btree ("send_at","created_at") WHERE "app"."delayed_messages"."refusal" is null;--> statement-breakpoint
+CREATE UNIQUE INDEX "push_subscriptions_endpoint_key" ON "app"."push_subscriptions" USING btree ("endpoint");--> statement-breakpoint
+CREATE INDEX "push_subscriptions_user_idx" ON "app"."push_subscriptions" USING btree ("user_id");

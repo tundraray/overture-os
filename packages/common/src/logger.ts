@@ -61,6 +61,9 @@ const SECRET_FIELD_NAMES = new Set([
   'newpassword',
   'sharedtoken',
   'tokens',
+  'privatekey',
+  'p256dh',
+  'auth',
 ]);
 
 /** Whether a field of this name holds a secret (case-insensitive); the logger and the audit log redact it. */

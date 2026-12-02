@@ -89,6 +89,7 @@ const APP_TABLES = [
   'model_providers',
   'models',
   'plugin_enablements',
+  'push_subscriptions',
   'runtime_inbox',
   'runtime_model_calls',
   'runtime_tasks',

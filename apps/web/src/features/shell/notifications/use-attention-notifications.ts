@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import type { AttentionEvent, NotificationLevel } from '@overture-os/contracts';
+import { levelAllows, type AttentionEvent } from '@overture-os/contracts';
 import { describeApiError } from '@/lib/api/api-request';
 import { focusShellTarget } from '@/lib/focus';
 import type { LiveAttention } from '@/lib/live/live-store';
@@ -29,21 +29,6 @@ export function skipBeforeRead({
   if (permission !== 'granted') return 'no_permission';
   if (onView) return 'on_view';
   return null;
-}
-
-/** The level table of the same section; the conversation's own level beats the employee's default. */
-export function levelAllows({
-  threadLevel,
-  userLevel,
-  event,
-}: {
-  threadLevel: NotificationLevel | null;
-  userLevel: NotificationLevel;
-  event: AttentionEvent;
-}): boolean {
-  const level = threadLevel ?? userLevel;
-  if (level === 'off') return false;
-  return level === 'all' || event !== 'answer';
 }
 
 /**
