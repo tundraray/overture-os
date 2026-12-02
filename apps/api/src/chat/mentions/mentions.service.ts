@@ -9,9 +9,13 @@ import {
   type FileSummary,
   HISTORY_PAGE_SIZE,
   MEGABYTE,
+  MENTION_OPTIONS_MAX,
   type Mention,
+  type MentionOptionsQuery,
+  type MentionOptionsResponse,
   type MentionRef,
   sameMentionRef,
+  TrackerTaskStatusSchema,
 } from '@overture-os/contracts';
 import { DocumentsRepository, TrackerTasksRepository } from '@overture-os/db';
 
@@ -102,6 +106,56 @@ export class MentionsService {
       });
     }
     return { mentions, files };
+  }
+
+  /**
+   * The mention options of the owner (DC-6): his live conversations but `threadId`, the documents of their trees and
+   * his tasks of any status, whose title contains `q` (all of them without it), at most `MENTION_OPTIONS_MAX` a
+   * group, recently changed first.
+   */
+  async options(
+    ownerId: string,
+    query: MentionOptionsQuery,
+  ): Promise<MentionOptionsResponse> {
+    const titleFragment = query.q === '' ? undefined : query.q;
+    const filter = titleFragment === undefined ? {} : { titleFragment };
+    const [roots, documents, tasks] = await Promise.all([
+      // One more: the current conversation may be among them.
+      this.views.roots({ ownerId, limit: MENTION_OPTIONS_MAX + 1, ...filter }),
+      this.documents.listOwned({
+        ownerId,
+        limit: MENTION_OPTIONS_MAX,
+        ...filter,
+      }),
+      this.trackerTasks.listByTitle({
+        ownerId,
+        limit: MENTION_OPTIONS_MAX,
+        ...filter,
+      }),
+    ]);
+    return {
+      conversations: roots
+        .filter((root) => root.rootId !== query.threadId)
+        .slice(0, MENTION_OPTIONS_MAX)
+        .map((root) => ({
+          id: root.rootId,
+          title: root.title || null,
+          updatedAt: root.updatedAt.toISOString(),
+        })),
+      documents: documents.map((row) => ({
+        id: String(row.id),
+        threadId: row.rootId,
+        title: row.title,
+        threadTitle: row.rootTitle || null,
+        updatedAt: row.updatedAt.toISOString(),
+      })),
+      tasks: tasks.map((row) => ({
+        id: row.id,
+        title: row.title,
+        status: TrackerTaskStatusSchema.parse(row.status),
+        updatedAt: row.updatedAt.toISOString(),
+      })),
+    };
   }
 
   /** The references among these the owner cannot open now, each once (DC-5). */

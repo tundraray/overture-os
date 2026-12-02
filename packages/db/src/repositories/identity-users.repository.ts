@@ -8,6 +8,7 @@ import {
 import { and, asc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import type { Db } from '../db';
 import { identityUsers } from '../schema';
+import { containsPattern } from './contains-pattern';
 import { IS_ADMIN } from './identity-columns';
 
 /** A row of `identity_users`. */
@@ -35,10 +36,6 @@ export interface UserPageQuery {
   after?: UserListPosition;
   limit: number;
 }
-
-/** `%`, `_` and `\` of the search are literal characters, not `ilike` wildcards. */
-const escapeLikePattern = (text: string): string =>
-  text.replace(/[\\%_]/g, '\\$&');
 
 /**
  * Drizzle queries of `identity_users`. The id is always the database's `gen_random_uuid()`
@@ -154,7 +151,7 @@ export class IdentityUsersRepository {
   /** Up to `limit` employees by name, then id, strictly after `after` (keyset over the pair). */
   async page(query: UserPageQuery): Promise<IdentityUserRow[]> {
     const search = query.search?.trim();
-    const pattern = search ? `%${escapeLikePattern(search)}%` : undefined;
+    const pattern = search ? containsPattern(search) : undefined;
     return this.db.client
       .select()
       .from(identityUsers)

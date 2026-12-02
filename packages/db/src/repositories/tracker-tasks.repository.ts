@@ -1,5 +1,14 @@
 import type { TrackerTaskStatus } from '@overture-os/contracts';
-import { and, asc, desc, eq, inArray, notInArray, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  notInArray,
+  sql,
+} from 'drizzle-orm';
 import type { Db } from '../db';
 import {
   conversations,
@@ -8,6 +17,7 @@ import {
   trackerTaskEvents,
   trackerTasks,
 } from '../schema';
+import { containsPattern } from './contains-pattern';
 
 export type TrackerTaskRow = typeof trackerTasks.$inferSelect;
 export type TrackerTaskLinkRow = typeof trackerTaskConversations.$inferSelect;
@@ -93,6 +103,30 @@ export class TrackerTasksRepository {
         ),
       )
       .orderBy(desc(trackerTasks.updatedAt), desc(trackerTasks.id));
+  }
+
+  /**
+   * The owner's tasks of any status, recently changed first, at most `limit`; with `titleFragment`, only those whose
+   * title contains it, case aside.
+   */
+  listByTitle(query: {
+    readonly ownerId: string;
+    readonly titleFragment?: string;
+    readonly limit: number;
+  }): Promise<TrackerTaskRow[]> {
+    return this.db.client
+      .select()
+      .from(trackerTasks)
+      .where(
+        and(
+          eq(trackerTasks.ownerId, query.ownerId),
+          query.titleFragment === undefined
+            ? undefined
+            : ilike(trackerTasks.title, containsPattern(query.titleFragment)),
+        ),
+      )
+      .orderBy(desc(trackerTasks.updatedAt), desc(trackerTasks.id))
+      .limit(query.limit);
   }
 
   /** Changes the owner's task and raises `updated_at`; `undefined` for another owner's or a missing one. */

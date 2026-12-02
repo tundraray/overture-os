@@ -8,6 +8,7 @@ import { AgentsController } from './agents.controller';
 import { AGENT_LIST_PAGE_SIZE } from './chat.tokens';
 import { ConversationSearchService } from './search/conversation-search.service';
 import { ConversationsService } from './threads/conversations.service';
+import { MentionsController } from './mentions/mentions.controller';
 import { MentionsService } from './mentions/mentions.service';
 import { DecisionsController } from './decisions.controller';
 import { EventsController } from './live/events.controller';
@@ -35,6 +36,7 @@ import { TitleService } from './threads/title.service';
     EventsController,
     SearchController,
     FilesController,
+    MentionsController,
   ],
   providers: [
     TitleService,

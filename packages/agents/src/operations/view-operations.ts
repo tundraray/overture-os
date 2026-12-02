@@ -511,14 +511,26 @@ export class ViewOperations {
   }
 
   /** The owner's root sessions, last changed first (`updatedAt` DESC, then `rootId` DESC). */
-  roots({ ownerId, after, limit }: RootsRequest): Promise<RootSession[]> {
+  roots({
+    ownerId,
+    after,
+    limit,
+    titleFragment,
+  }: RootsRequest): Promise<RootSession[]> {
     return this.logged(
       'roots',
-      { ownerId, afterRootId: after?.rootId ?? null, limit: limit ?? null },
+      {
+        ownerId,
+        afterRootId: after?.rootId ?? null,
+        limit: limit ?? null,
+        // The fragment's text never goes to the log (composer-context, Security Considerations).
+        titleFragmentLength: titleFragment?.length ?? null,
+      },
       async () => {
         const rows = await this.sessionRows.roots(ownerId, {
           ...(after === undefined ? {} : { after }),
           ...(limit === undefined ? {} : { limit }),
+          ...(titleFragment === undefined ? {} : { titleFragment }),
         });
         return rows.map(toRootSession);
       },

@@ -25,7 +25,10 @@ import {
   ThreadSummarySchema,
 } from './threads';
 import { FileSummarySchema } from './files';
-import { ConversationTrackerTaskSchema } from './tracker';
+import {
+  ConversationTrackerTaskSchema,
+  TrackerTaskStatusSchema,
+} from './tracker';
 import { TestRunSummarySchema } from '../agents/training';
 import { ModelChoiceSchema, ReasoningLevelSchema } from '../access/access';
 
@@ -246,6 +249,60 @@ export const MentionSchema = z.discriminatedUnion('kind', [
   MentionRefSchema.options[2].extend(MentionSnapshotShape),
 ]);
 export type Mention = z.infer<typeof MentionSchema>;
+
+/** At most this many options in each group of GET /api/mentions (UXRD MN-01). */
+export const MENTION_OPTIONS_MAX = 5;
+
+/**
+ * Query of GET /api/mentions: `q` — a fragment of the title, case aside; without it (or blank) the last changed.
+ * `threadId` — the current conversation, never among the options.
+ */
+export const MentionOptionsQuerySchema = z.object({
+  q: z.string().trim().max(200).optional(),
+  threadId: IdSchema.optional(),
+});
+export type MentionOptionsQuery = z.infer<typeof MentionOptionsQuerySchema>;
+
+/**
+ * Response of GET /api/mentions (design-server.md, «Вариант упоминания»): the employee's own live conversations,
+ * documents of their trees and tasks of any status, each group recently changed first. A `null` title — not
+ * titled yet.
+ */
+export const MentionOptionsResponseSchema = z.object({
+  conversations: z
+    .array(
+      z.object({
+        id: IdSchema,
+        title: z.string().min(1).nullable(),
+        updatedAt: z.iso.datetime(),
+      }),
+    )
+    .max(MENTION_OPTIONS_MAX),
+  documents: z
+    .array(
+      z.object({
+        id: MentionRefSchema.options[1].shape.id,
+        threadId: IdSchema,
+        title: z.string(),
+        threadTitle: z.string().min(1).nullable(),
+        updatedAt: z.iso.datetime(),
+      }),
+    )
+    .max(MENTION_OPTIONS_MAX),
+  tasks: z
+    .array(
+      z.object({
+        id: IdSchema,
+        title: z.string(),
+        status: TrackerTaskStatusSchema,
+        updatedAt: z.iso.datetime(),
+      }),
+    )
+    .max(MENTION_OPTIONS_MAX),
+});
+export type MentionOptionsResponse = z.infer<
+  typeof MentionOptionsResponseSchema
+>;
 
 // ---------------------------------------------------------------------------------------------------
 // Requests

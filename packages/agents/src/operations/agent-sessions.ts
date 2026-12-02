@@ -104,11 +104,15 @@ export interface SendRequest extends AgentRef {
   readonly mentions?: readonly Mention[];
 }
 
-/** A page of the owner's root sessions: strictly after `after`, at most `limit`; all without either. */
+/**
+ * A page of the owner's root sessions: strictly after `after`, at most `limit`; all without either. With
+ * `titleFragment`, only those whose title contains it, case aside (composer-context, mention options).
+ */
 export interface RootsRequest {
   readonly ownerId: string;
   readonly after?: RootPosition;
   readonly limit?: number;
+  readonly titleFragment?: string;
 }
 
 export interface HistoryRequest extends AgentRef {

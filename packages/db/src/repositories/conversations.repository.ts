@@ -4,6 +4,7 @@ import {
   desc,
   eq,
   getTableColumns,
+  ilike,
   inArray,
   isNotNull,
   isNull,
@@ -33,6 +34,7 @@ import {
   messages,
   runtimeTasks,
 } from '../schema';
+import { containsPattern } from './contains-pattern';
 
 /**
  * A conversation with its origin read through its version (data-model design-agents.md): the agent of the version, its kind and current name, the version's number, the agent's owner with
@@ -383,14 +385,26 @@ export class ConversationsRepository {
 
   /**
    * The owner's root sessions, last changed first (`updated_at DESC, id DESC`, the order of
-   * `conversations_owner_page_idx`): strictly after `after`, at most `limit`; all of them without either. Each
-   * row finds its task by primary key and a deleted one is dropped.
+   * `conversations_owner_page_idx`): strictly after `after`, at most `limit`; all of them without either. With
+   * `titleFragment`, only those whose title contains it, case aside. Each row finds its task by primary key and a
+   * deleted one is dropped.
    */
   roots(
     ownerId: string,
-    page: { readonly after?: RootPosition; readonly limit?: number } = {},
+    page: {
+      readonly after?: RootPosition;
+      readonly limit?: number;
+      readonly titleFragment?: string;
+    } = {},
   ): Promise<RootConversationRow[]> {
-    const owned = and(eq(conversations.ownerId, ownerId), isRoot, isLive);
+    const owned = and(
+      eq(conversations.ownerId, ownerId),
+      isRoot,
+      isLive,
+      page.titleFragment === undefined
+        ? undefined
+        : ilike(conversations.title, containsPattern(page.titleFragment)),
+    );
     const { after } = page;
     const query = this.selectRoots()
       .where(

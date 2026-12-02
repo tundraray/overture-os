@@ -3,7 +3,18 @@ import {
   HistoryEntryKindSchema,
   HistoryEventSchema,
 } from '@overture-os/contracts';
-import { and, asc, desc, eq, gt, inArray, isNull, ne, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  ilike,
+  inArray,
+  isNull,
+  ne,
+  sql,
+} from 'drizzle-orm';
 import { alias, type PgSelect } from 'drizzle-orm/pg-core';
 import type { Db } from '../db';
 import {
@@ -14,6 +25,7 @@ import {
   messages,
   runtimeTasks,
 } from '../schema';
+import { containsPattern } from './contains-pattern';
 
 /** A row of `documents`. */
 export type DocumentRow = typeof documents.$inferSelect;
@@ -35,6 +47,8 @@ const newestFirst = [desc(documents.updatedAt), desc(documents.id)];
 const runConversation = alias(conversations, 'run_conversation');
 const runVersion = alias(agentVersions, 'run_version');
 const parentTask = alias(runtimeTasks, 'parent_task');
+const rootConversation = alias(conversations, 'root_conversation');
+const rootTask = alias(runtimeTasks, 'root_task');
 
 /**
  * Drizzle queries of `documents` (self-learning design-notepad.md KD-1, KD-4, KD-6): the notepad of a run is
@@ -176,6 +190,45 @@ export class DocumentsRepository {
         .$dynamic(),
     ).where(and(eq(runtimeTasks.rootId, rootId), eq(documents.id, id)));
     return row;
+  }
+
+  /**
+   * Documents of the trees of the owner's live conversations, most recently changed first, at most `limit`, each
+   * with its conversation (the tree's root) and the root's title; with `titleFragment`, only those whose title
+   * contains it, case aside.
+   */
+  listOwned(query: {
+    readonly ownerId: string;
+    readonly titleFragment?: string;
+    readonly limit: number;
+  }) {
+    return this.db.client
+      .select({
+        id: documents.id,
+        title: documents.title,
+        rootId: rootConversation.id,
+        rootTitle: rootConversation.title,
+        updatedAt: documents.updatedAt,
+      })
+      .from(documents)
+      .innerJoin(
+        runtimeTasks,
+        eq(runtimeTasks.taskId, documents.conversationId),
+      )
+      .innerJoin(rootConversation, eq(rootConversation.id, runtimeTasks.rootId))
+      .innerJoin(rootTask, eq(rootTask.taskId, rootConversation.id))
+      .where(
+        and(
+          eq(rootConversation.ownerId, query.ownerId),
+          isNull(rootConversation.parentId),
+          isNull(rootTask.deletedAt),
+          query.titleFragment === undefined
+            ? undefined
+            : ilike(documents.title, containsPattern(query.titleFragment)),
+        ),
+      )
+      .orderBy(...newestFirst)
+      .limit(query.limit);
   }
 
   /** Joins documents with their writer's conversation and their run's task. */

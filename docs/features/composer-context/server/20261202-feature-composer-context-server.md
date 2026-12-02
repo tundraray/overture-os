@@ -140,10 +140,10 @@ temporary: true
 - UXRD MN-01 — reproduce exactly: сколько строк в группе
 
 #### Work Items
-- [ ] 1. Беседы — живые корни сотрудника, в названии которых есть `q` без учёта регистра, недавно изменённые первыми, не больше числа MN-01. Беседы `threadId` среди них нет, беседы сабагентов и удалённые не попадают. Без `q` — последние изменённые — covers AC-02.1, AC-02.2, DC-6
-- [ ] 2. Документы блокнота из деревьев живых бесед сотрудника по фрагменту названия, с беседой и её названием — covers AC-02.1, DC-6
-- [ ] 3. Задачи сотрудника любого статуса по фрагменту названия — covers AC-02.1, DC-6
-- [ ] 4. Маршрут `GET /api/mentions` под входом сотрудника отдаёт три группы; чужого нет ни в одной — covers DD §Contract Definitions, AC-02.3, NFR-01
+- [x] 1. Беседы — живые корни сотрудника, в названии которых есть `q` без учёта регистра, недавно изменённые первыми, не больше числа MN-01. Беседы `threadId` среди них нет, беседы сабагентов и удалённые не попадают. Без `q` — последние изменённые — covers AC-02.1, AC-02.2, DC-6
+- [x] 2. Документы блокнота из деревьев живых бесед сотрудника по фрагменту названия, с беседой и её названием — covers AC-02.1, DC-6
+- [x] 3. Задачи сотрудника любого статуса по фрагменту названия — covers AC-02.1, DC-6
+- [x] 4. Маршрут `GET /api/mentions` под входом сотрудника отдаёт три группы; чужого нет ни в одной — covers DD §Contract Definitions, AC-02.3, NFR-01
 
 #### Proof Obligations
 - AC-02.1–AC-02.3, DC-6 — `integration`, шаг тестов: правило владельца и подстроки живёт в SQL, unit-уровень его не видит.
@@ -152,7 +152,15 @@ temporary: true
 - В проходе конца части: `q` из части названия своей беседы, документа и задачи — все три в группах; текущая беседа (`threadId`) отсутствует; второй сотрудник с тем же `q` их не видит; `q` с `%` и `_` ищет эти знаки буквально.
 
 #### Investigation Notes
--
+- Контракты: `MENTION_OPTIONS_MAX = 5` (MN-01), `MentionOptionsQuerySchema` (`q` — trim, до 200; пустой после trim — как без `q`; `threadId` — uuid), `MentionOptionsResponseSchema` (три группы, каждая `max(5)`; `title` беседы и `threadTitle` документа — `null`, пока беседа без названия, как в `ThreadSummary`; `id` документа — номер строкой; `status` задачи — `TrackerTaskStatusSchema`).
+- Подстрока: общий `containsPattern` в `packages/db/src/repositories/contains-pattern.ts` (экранирует `%`, `_`, `\`); прежний `escapeLikePattern` из `identity-users.repository.ts` заменён им.
+- Беседы: `ConversationsRepository.roots` и `ViewOperations.roots` получили `titleFragment`; служба просит `MENTION_OPTIONS_MAX + 1` и отбрасывает `threadId` в коде. Сабагенты не корни (`parent_id is not null`), поэтому не попадают.
+- Документы: `DocumentsRepository.listOwned` — документы запусков дерева, корень которого (`runtime_tasks.root_id`) принадлежит сотруднику, `parent_id is null`, а задача корня не удалена; `threadId` = id корня, как ждёт `MentionsService.document`.
+- Задачи: `TrackerTasksRepository.listByTitle` — любой статус.
+- Маршрут: `MentionsController` (`GET /api/mentions`, `src/chat/mentions/`), в журнале длина `q`, не текст; запросы трёх групп идут через `Promise.all` вне транзакции.
+- Web: только MSW-умолчание `/api/mentions` (пустые группы) в `apps/web/src/test/msw-server.ts`.
+- Unit-тестов фаза не добавляла (Proof Obligations — integration). Operational Verification — за оркестратором в проходе конца части.
+- Files changed: `packages/contracts/src/conversations/chat.ts`, `packages/db/src/repositories/contains-pattern.ts` (new), `packages/db/src/repositories/identity-users.repository.ts`, `packages/db/src/repositories/conversations.repository.ts`, `packages/db/src/repositories/documents.repository.ts`, `packages/db/src/repositories/tracker-tasks.repository.ts`, `packages/agents/src/operations/agent-sessions.ts`, `packages/agents/src/operations/view-operations.ts`, `apps/api/src/chat/mentions/mentions.service.ts`, `apps/api/src/chat/mentions/mentions.controller.ts` (new), `apps/api/src/chat/chat.module.ts`, `apps/web/src/test/msw-server.ts`
 
 ### Phase 4: Звёздочки и история отправленного
 **Purpose**: сотрудник ищет по своим отправленным текстам — одна строка на текст, избранные первыми — и ставит и снимает звёздочку.
