@@ -40,6 +40,7 @@ import {
   type ThreadForksResponse,
   type ThreadListItem,
   type ThreadListResponse,
+  type ArchiveResponse,
   type ThreadPlaceRequest,
   type ThreadSummary,
 } from '@overture-os/contracts';
@@ -51,6 +52,7 @@ import {
   Db,
   DelayedMessagesRepository,
   DocumentsRepository,
+  type RootPosition,
   type FileRow,
   RuntimeModelCallsRepository,
   RuntimeTasksRepository,
@@ -90,7 +92,7 @@ import {
   nextTurnOf,
 } from './conversation-view';
 import { TEST_RUN_SUMMARY_TOOLS, testRunSummary } from './test-run-summary';
-import { encodeThreadCursor } from './thread-cursor';
+import { encodeRowCursor } from './thread-cursor';
 import { decodeRowCursor, toThreadSummary } from './thread-summary';
 import { ownedRoot } from './owned-root';
 import { TitleService } from './title.service';
@@ -152,6 +154,40 @@ function toDocumentSummary({
     writing: !isFinished(status),
     updatedAt: updatedAt.toISOString(),
   };
+}
+
+/** The request of a page of roots after `cursor` (from the start without it), read one past the page. */
+function pageRequest(cursor: string | undefined): {
+  limit: number;
+  after?: RootPosition;
+} {
+  const limit = THREAD_PAGE_SIZE + 1;
+  if (cursor === undefined) return { limit };
+  const position = decodeRowCursor(cursor);
+  return { limit, after: { at: new Date(position.u), rootId: position.i } };
+}
+
+/** The page of roots read by {@link pageRequest} and the cursor of the next one over the time the page is ordered by. */
+function pageOf(
+  roots: readonly RootSession[],
+  timeOf: (root: RootSession) => Date,
+): { page: RootSession[]; nextCursor: string | null } {
+  const page = roots.slice(0, THREAD_PAGE_SIZE);
+  const last = page.at(-1);
+  return {
+    page,
+    nextCursor:
+      roots.length > THREAD_PAGE_SIZE && last
+        ? encodeRowCursor(timeOf(last), last.rootId)
+        : null,
+  };
+}
+
+/** The archive time of a root of the archive page: the page reads only archived roots. */
+function archivedAtOf(root: RootSession): Date {
+  if (root.archivedAt === null)
+    throw new Error(`Root ${root.rootId} on the archive page is not archived`);
+  return root.archivedAt;
 }
 
 /**
@@ -221,21 +257,11 @@ export class ConversationsService {
    * facts of all of them are read in one query.
    */
   async list(ownerId: string, cursor?: string): Promise<ThreadListResponse> {
-    const position = cursor === undefined ? undefined : decodeRowCursor(cursor);
-    const roots = await this.views.datePage({
-      ownerId,
-      limit: THREAD_PAGE_SIZE + 1,
-      ...(position === undefined
-        ? {}
-        : { after: { updatedAt: new Date(position.u), rootId: position.i } }),
-    });
-    const page = roots.slice(0, THREAD_PAGE_SIZE);
-    const last = page.at(-1);
-    const nextCursor =
-      roots.length > THREAD_PAGE_SIZE && last
-        ? encodeThreadCursor({ updatedAt: last.updatedAt, id: last.rootId })
-        : null;
-    if (position !== undefined) {
+    const { page, nextCursor } = pageOf(
+      await this.views.datePage({ ownerId, ...pageRequest(cursor) }),
+      (root) => root.updatedAt,
+    );
+    if (cursor !== undefined) {
       const item = await this.listItems(page);
       return {
         threads: page.map(item),
@@ -258,6 +284,18 @@ export class ConversationsService {
       })),
       nextCursor,
     };
+  }
+
+  /**
+   * GET /api/archive (history-organisation design-server.md, KD-3): a page of the employee's archived conversations,
+   * last archived first (`THREAD_PAGE_SIZE`, `nextCursor` over the archive time), without a state.
+   */
+  async archive(ownerId: string, cursor?: string): Promise<ArchiveResponse> {
+    const { page, nextCursor } = pageOf(
+      await this.views.archivePage({ ownerId, ...pageRequest(cursor) }),
+      archivedAtOf,
+    );
+    return { threads: page.map(toThreadSummary), nextCursor };
   }
 
   /** The list items of these conversations: their states' facts are read in one query. */

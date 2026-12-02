@@ -24,6 +24,7 @@ import { SearchController } from './search/search.controller';
 import { SectionsController } from './sections/sections.controller';
 import { SectionsService } from './sections/sections.service';
 import { SpendController } from './spend.controller';
+import { ArchiveController } from './threads/archive.controller';
 import { ThreadsController } from './threads/threads.controller';
 import { TitleService } from './threads/title.service';
 
@@ -52,6 +53,7 @@ import { TitleService } from './threads/title.service';
     SpendController,
     EventsController,
     SearchController,
+    ArchiveController,
     SectionsController,
     FilesController,
     MentionsController,

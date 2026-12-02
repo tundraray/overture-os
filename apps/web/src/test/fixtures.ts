@@ -156,6 +156,7 @@ export function conversationMatch(
       text: 'check payment-service',
       marks: [{ start: 6, end: 21 }],
     },
+    archivedAt: null,
     ...overrides,
   });
 }

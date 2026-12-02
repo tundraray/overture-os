@@ -1,4 +1,4 @@
-import { sql, type SQL } from 'drizzle-orm';
+import { and, sql, type SQL } from 'drizzle-orm';
 import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import {
   MatchPlaceSchema,
@@ -44,6 +44,8 @@ export interface ConversationSearchInput {
    * (a fleeting vowel: «зимородка» → `зимородк`, «зимородок» → `зимородок`, both start with `зимород`).
    */
   readonly loose: boolean;
+  /** Only the places of archived conversations (history-organisation KD-3). */
+  readonly archived: boolean;
   /** Places of the page; one more row is read to tell whether a next page exists. */
   readonly limit: number;
 }
@@ -61,6 +63,8 @@ export type ConversationSearchRow = {
   readonly rootId: string;
   /** The root's title; `''` until one is written. */
   readonly rootTitle: string;
+  /** When the root was archived, ISO with ms; `null` outside the archive. */
+  readonly rootArchivedAt: string | null;
   readonly conversationId: string;
   /** The conversation of the place has a parent: a sub-agent's. */
   readonly subagent: boolean;
@@ -194,9 +198,15 @@ export class ConversationSearchRepository {
     const notStartTool = (content: AnyPgColumn) =>
       sql`not ((${content} ->> 'server') is null and (${content} ->> 'tool') in (${sql.join(START_TOOLS.map(literal), sql`, `)}))`;
     const after = input.after
-      ? sql`where found.at < ${input.after.at.toISOString()}::timestamptz
-          or (found.at = ${input.after.at.toISOString()}::timestamptz and found.key collate "C" < ${input.after.key})`
-      : sql``;
+      ? sql`(found.at < ${input.after.at.toISOString()}::timestamptz
+          or (found.at = ${input.after.at.toISOString()}::timestamptz and found.key collate "C" < ${input.after.key}))`
+      : undefined;
+    /** One condition on the root of the found place: it holds for the three kinds of places. */
+    const archived = input.archived
+      ? sql`exists (select 1 from ${conversations} ${root}
+          where ${root.id} = found.root_id and ${root.archivedAt} is not null)`
+      : undefined;
+    const pageWhere = and(after, archived);
     return sql`
       with ${wordsOf(input.query, input.loose)},
       found as (
@@ -233,12 +243,13 @@ export class ConversationSearchRepository {
       ),
       page as (
         select found.*, row_number() over (order by found.at desc, found.key collate "C" desc) as n
-        from found ${after}
+        from found ${pageWhere === undefined ? sql`` : sql`where ${pageWhere}`}
         order by found.at desc, found.key collate "C" desc
         limit ${input.limit + 1}
       )
       select page.key, to_char(page.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as at,
         page.place, page.root_id as "rootId", ${root.title} as "rootTitle",
+        to_char(${root.archivedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "rootArchivedAt",
         page.conversation_id as "conversationId", ${place.parentId} is not null as subagent,
         coalesce(${place.subagent}, ${agents.name}) as name,
         page.seq, page.call_id as "callId", page.tool, fragment.headline,

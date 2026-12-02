@@ -98,9 +98,9 @@ temporary: true
 - DD FR-02 DC-5, DC-6, DC-7
 
 #### Work Items
-- [ ] 1. `GET /api/archive` своим контроллером отдаёт живые архивные корни сотрудника от новых по времени архивации, страницами `THREAD_PAGE_SIZE` с курсором по времени архивации и id; испорченный курсор — как у списка. Удалённая архивная беседа в архиве не стоит — covers KD-3, DC-5, AC-02.6, AC-07.1 (данные)
-- [ ] 2. Поиск принимает `archived=true` и тогда отдаёт совпадения только архивных бесед — одно условие на корень найденного места для совпадений в названии, в сообщении и в сохранённом результате, в строгом и в нестрогом проходе. Каждое совпадение любого поиска несёт `archivedAt` своей беседы — covers DC-7, AC-02.5, AC-07.2 (данные)
-- [ ] 3. Сообщение и ответ в архивной беседе двигают `updatedAt` и не трогают время архивации; она остаётся в архиве и вне страниц списка — covers DC-6, AC-02.2, AC-02.3
+- [x] 1. `GET /api/archive` своим контроллером отдаёт живые архивные корни сотрудника от новых по времени архивации, страницами `THREAD_PAGE_SIZE` с курсором по времени архивации и id; испорченный курсор — как у списка. Удалённая архивная беседа в архиве не стоит — covers KD-3, DC-5, AC-02.6, AC-07.1 (данные)
+- [x] 2. Поиск принимает `archived=true` и тогда отдаёт совпадения только архивных бесед — одно условие на корень найденного места для совпадений в названии, в сообщении и в сохранённом результате, в строгом и в нестрогом проходе. Каждое совпадение любого поиска несёт `archivedAt` своей беседы — covers DC-7, AC-02.5, AC-07.2 (данные)
+- [x] 3. Сообщение и ответ в архивной беседе двигают `updatedAt` и не трогают время архивации; она остаётся в архиве и вне страниц списка — covers DC-6, AC-02.2, AC-02.3
 
 #### Proof Obligations
 - DC-5, DC-7, AC-02.5, AC-02.6 — `integration`, шаг тестов (Notes): порядок, курсор и условие поиска живут в SQL.
@@ -110,7 +110,11 @@ temporary: true
 - В проходе конца части. (A) Архивировать беседы А, затем Б — `GET /api/archive` отдаёт Б выше А, `state` нет. (B) Слово из архивной и из обычной беседы: `GET /api/search?q=…&archived=true` — только архивная, у совпадения `archivedAt` не `null`; без `archived` — обе. (C) Сообщение в архивную беседу — 202, `updatedAt` вырос, `archivedAt` прежний, беседа не в `GET /api/threads`. (D) Удалить архивную — её нет ни в архиве, ни в поиске.
 
 #### Investigation Notes
--
+- Курсор архива — тот же `{ u, i }`, что у списка, только `u` — время архивации: `RootPosition` теперь `{ at, rootId }`, приватный `rootsPage` принимает колонку порядка (`updated_at` по умолчанию, `archived_at` у `archivePage`); в службе общие `pageRequest`/`pageOf`, курсор пишет `encodeRowCursor` (`thread-cursor.ts`). Испорченный курсор архива — 400 `INVALID_CURSOR`, как у списка (DD пишет `VALIDATION_FAILED`; код взят «как у списка»).
+- Страница архива идёт без индекса по `archived_at` (условие `archived_at is not null` поверх строк владельца) — для сотен бесед незаметно, как риск страницы по датам в DD.
+- Поиск: условие «только архив» стоит в CTE `page` (до `limit`), а не в итоговой выборке — иначе страница недобиралась бы и курсор пропускал совпадения; одно `exists` по корню `found.root_id` для трёх видов мест. Флаг идёт в `ConversationSearchInput.archived`, поэтому нестрогий повтор наследует его. `archivedAt` совпадения — `to_char` времени архивации корня в итоговой выборке.
+- Пункт 3 держится конструкцией: `archived_at` пишет только `setArchived`.
+- Files changed: `packages/contracts/src/conversations/threads.ts`; `packages/db/src/repositories/{conversations,conversation-search}.repository.ts`; `packages/agents/src/operations/view-operations.ts`; `apps/api/src/chat/chat.module.ts`, `apps/api/src/chat/threads/{archive.controller,conversations.service,thread-cursor}.ts`, `apps/api/src/chat/search/{conversation-search.service,search.controller}.ts`; `apps/web/src/test/fixtures.ts`.
 
 ### Phase 3: Список сообщений для оглавления
 **Purpose**: `GET /api/threads/:threadId/outline` отдаёт строку на каждое сообщение сотрудника и ответ главного агента одним лёгким запросом; скорость проверена на 1 000 сообщений.

@@ -43,6 +43,7 @@ export class SearchController {
           queryLength: query.q.length,
           wordCount: query.q.split(/\s+/).length,
           hasCursor: query.cursor !== undefined,
+          archived: query.archived === 'true',
         },
         work: () => this.conversationSearch.search(ownerId, query),
         outcomeOf: (page) => ({

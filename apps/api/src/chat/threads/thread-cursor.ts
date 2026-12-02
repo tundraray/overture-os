@@ -6,7 +6,10 @@ import {
 } from '../../common/opaque-cursor';
 import { httpError } from '../chat.errors';
 
-/** Position of the last thread of a page: `updatedAt` in ms and `id`. */
+/**
+ * Position of the last thread of a page: the time the page is ordered by in ms — `updatedAt` in the list, the archive
+ * time in the archive (history-organisation KD-3) — and `id`.
+ */
 export type ThreadCursor = { u: number; i: string };
 
 const ThreadCursorSchema = z.strictObject({
@@ -44,9 +47,13 @@ const compareIds = (a: string, b: string): number =>
 const isAfter = (t: ThreadCursor, c: ThreadCursor): boolean =>
   t.u < c.u || (t.u === c.u && t.i < c.i);
 
-/** Opaque cursor: base64url(`JSON.stringify({ u: updatedAt ms, i: id })`). */
+/** Opaque cursor of the row `id` of a page ordered by `at`: base64url(`JSON.stringify({ u: at ms, i: id })`). */
+export const encodeRowCursor = (at: Date, id: string): string =>
+  encodeCursor({ u: at.getTime(), i: id } satisfies ThreadCursor);
+
+/** Opaque cursor of a thread of the list: {@link encodeRowCursor} over its `updatedAt`. */
 export const encodeThreadCursor = (thread: ListedThread): string =>
-  encodeCursor(toPosition(thread));
+  encodeRowCursor(thread.updatedAt, thread.id);
 
 /** Parses a cursor of `encodeThreadCursor`; anything else → 400 `INVALID_CURSOR`. */
 export const decodeThreadCursor = (cursor: string): ThreadCursor =>

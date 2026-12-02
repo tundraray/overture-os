@@ -101,13 +101,27 @@ export const ThreadListResponseSchema = z.object({
 });
 export type ThreadListResponse = z.infer<typeof ThreadListResponseSchema>;
 
+/**
+ * Response of GET /api/archive (history-organisation design-server.md, KD-3): the employee's archived conversations,
+ * last archived first, at most THREAD_PAGE_SIZE, without a state; `nextCursor` as of GET /api/threads.
+ */
+export const ArchiveResponseSchema = z.object({
+  threads: z.array(ThreadSummarySchema).max(THREAD_PAGE_SIZE),
+  nextCursor: z.string().min(1).nullable(),
+});
+export type ArchiveResponse = z.infer<typeof ArchiveResponseSchema>;
+
 /** Page size of GET /api/search (conversation-search design). */
 export const SEARCH_PAGE_SIZE = 20;
 
-/** Query of GET /api/search: `q` is 2–200 characters after trimming; `cursor` is the previous page's `nextCursor`. */
+/**
+ * Query of GET /api/search: `q` is 2–200 characters after trimming; `cursor` is the previous page's `nextCursor`;
+ * `archived=true` — only the matches of archived conversations (history-organisation KD-3).
+ */
 export const ConversationSearchQuerySchema = z.object({
   q: z.string().trim().min(2).max(200),
   cursor: ThreadListQuerySchema.shape.cursor,
+  archived: z.literal('true').optional(),
 });
 export type ConversationSearchQuery = z.infer<
   typeof ConversationSearchQuerySchema
@@ -130,7 +144,8 @@ export type MatchPlace = z.infer<typeof MatchPlaceSchema>;
  * One found place. `threadId`/`title` — the employee's conversation (the tree root); `agent` — the
  * sub-agent it was found at, `null` in the employee's conversation or in the title; `tool` and `callId`
  * only for `tool_result`; `seq` — the history entry of a `message` or the `tool_result` entry of a result (live-feed
- * KD-5), `null` for `title`; `titleMarks` only for `title`, `snippet` for the rest.
+ * KD-5), `null` for `title`; `titleMarks` only for `title`, `snippet` for the rest; `archivedAt` — when the
+ * conversation was archived, `null` outside the archive (history-organisation KD-3).
  */
 export const ConversationMatchSchema = z.object({
   threadId: ThreadIdSchema,
@@ -143,6 +158,7 @@ export const ConversationMatchSchema = z.object({
   callId: z.string().min(1).nullable(),
   titleMarks: MarkedTextSchema.shape.marks,
   snippet: MarkedTextSchema.nullable(),
+  archivedAt: z.iso.datetime().nullable(),
 });
 export type ConversationMatch = z.infer<typeof ConversationMatchSchema>;
 

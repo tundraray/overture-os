@@ -13,7 +13,7 @@ import {
   sql,
   type SQL,
 } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
+import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import {
   CHAT_TASK_TYPE,
   DEEP_AGENT_TASK_TYPE,
@@ -123,9 +123,12 @@ export interface ConversationStateFactsRow {
   readonly seenThroughSeq: number;
 }
 
-/** The position of a root session in the owner's list: the cursor of the next page. */
+/**
+ * The position of a root session in a list of the owner: the cursor of the next page. `at` — the time the list is
+ * ordered by: the last change in the list, the archive time in the archive.
+ */
 export interface RootPosition {
-  readonly updatedAt: Date;
+  readonly at: Date;
   readonly rootId: string;
 }
 
@@ -459,6 +462,26 @@ export class ConversationsRepository {
   }
 
   /**
+   * A page of the owner's archive (history-organisation KD-3): the live archived roots, last archived first
+   * (`archived_at DESC, id DESC`), with the cursor of the list over the archive time.
+   */
+  archivePage(
+    ownerId: string,
+    page: RootsPage,
+  ): Promise<RootConversationRow[]> {
+    return this.rootsPage(
+      and(
+        eq(conversations.ownerId, ownerId),
+        isRoot,
+        isLive,
+        isNotNull(conversations.archivedAt),
+      ),
+      page,
+      conversations.archivedAt,
+    );
+  }
+
+  /**
    * Every live root of the owner outside the archive that is pinned or in a section: the pinned first, last pinned
    * first, then the sectioned, last changed first.
    */
@@ -723,12 +746,13 @@ export class ConversationsRepository {
   }
 
   /**
-   * Root rows meeting `where`, last changed first (`updated_at DESC, id DESC`, the order of
+   * Root rows meeting `where`, newest `time` first (`time DESC, id DESC`; by `updated_at` the order of
    * `conversations_owner_page_idx`): strictly after `after`, at most `limit`; all of them without either.
    */
   private rootsPage(
     where: SQL | undefined,
     { after, limit }: RootsPage,
+    time: AnyPgColumn = conversations.updatedAt,
   ): Promise<RootConversationRow[]> {
     const query = this.selectRoots()
       .where(
@@ -736,10 +760,10 @@ export class ConversationsRepository {
           ? where
           : and(
               where,
-              sql`(${conversations.updatedAt}, ${conversations.id}) < (${after.updatedAt.toISOString()}::timestamptz, ${after.rootId}::uuid)`,
+              sql`(${time}, ${conversations.id}) < (${after.at.toISOString()}::timestamptz, ${after.rootId}::uuid)`,
             ),
       )
-      .orderBy(desc(conversations.updatedAt), desc(conversations.id));
+      .orderBy(desc(time), desc(conversations.id));
     return limit === undefined ? query : query.limit(limit);
   }
 

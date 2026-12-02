@@ -561,6 +561,26 @@ export class ViewOperations {
     );
   }
 
+  /** A page of the owner's archive (history-organisation KD-3): the archived conversations, last archived first. */
+  archivePage({
+    ownerId,
+    after,
+    limit,
+  }: Omit<RootsRequest, 'titleFragment'>): Promise<RootSession[]> {
+    return this.logged(
+      'archivePage',
+      { ownerId, afterRootId: after?.rootId ?? null, limit: limit ?? null },
+      async () => {
+        const rows = await this.sessionRows.archivePage(ownerId, {
+          ...(after === undefined ? {} : { after }),
+          ...(limit === undefined ? {} : { limit }),
+        });
+        return rows.map(toRootSession);
+      },
+      (found) => ({ roots: found.length }),
+    );
+  }
+
   /**
    * The owner's pinned and sectioned conversations outside the archive: the pinned first, last pinned first, then the
    * sectioned, last changed first.
