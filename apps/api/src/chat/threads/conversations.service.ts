@@ -87,6 +87,20 @@ import { encodeThreadCursor } from './thread-cursor';
 import { decodeRowCursor, toThreadSummary } from './thread-summary';
 import { TitleService } from './title.service';
 
+/** A message as its sender composed it: the text, the chip, the files and the plan mark (composer-context KD-3). */
+export type OutgoingMessage = Pick<
+  SendThreadMessageRequest,
+  'text' | 'recordId' | 'files' | 'plan'
+>;
+
+/** A message sent: its id (`null` — it started the conversation), whether it did, the title's state and its files. */
+export interface SentMessage {
+  readonly messageId: string | null;
+  readonly created: boolean;
+  readonly untitled: boolean;
+  readonly files: readonly FileSummary[];
+}
+
 const ROOT_DESCRIPTION_LENGTH = 80;
 
 /** The root's description: the first characters of the first message (code points, never half a pair). */
@@ -280,103 +294,91 @@ export class ConversationsService {
   }
 
   /**
-   * The employee's send (runtime-fixes design-send.md, KD-1, KD-2, Flow 1, Flow 2): one transaction takes the send key
-   * first, then checks the chip and delivers the message. A key this employee has already sent is a repeat:
-   * `messageId` null and nothing is created. A refusal rolls the key back with the rest, so a send after it runs
-   * anew. The title starts after the commit, for a new send only (DC-2). A first message may carry the model and level
-   * of the new conversation (turn-context KD-2): a refused choice is 409 `MODEL_REFUSED`, and nothing is created. The
-   * files it names are the sender's own, found before any write but the key's: another's or a missing one is 404
-   * `FILE_NOT_FOUND`, and nothing is created (conversation-files DC-2).
+   * The employee's send (runtime-fixes design-send.md, KD-1, KD-2, Flow 1, Flow 2; composer-context KD-3): one
+   * transaction takes the send key first, then sends the message without a key. A key this employee has already sent
+   * is a repeat: `messageId` null and nothing is created. A refusal rolls the key back with the rest, so a send after
+   * it runs anew. The title starts after the commit, for a new send only (DC-2). A first message may carry the model
+   * and level of the new conversation (turn-context KD-2): a refused choice is 409 `MODEL_REFUSED`, and nothing is
+   * created.
    */
   async send(
     threadId: string,
     ownerId: string,
-    {
-      text,
-      files: fileIds = [],
-      recordId,
-      sendKey,
-      model,
-      reasoning,
-      plan,
-    }: SendThreadMessageRequest,
+    { sendKey, model, reasoning, ...message }: SendThreadMessageRequest,
   ): Promise<SendMessageResponse> {
-    if (!isUuid(threadId)) throw threadNotFound();
     const choice: ModelChoice | undefined =
       model === undefined
         ? undefined
         : { model, reasoning: reasoning ?? 'off' };
-    const sent = await this.db.transaction(async () => {
-      if (!(await this.sendKeys.claim(ownerId, sendKey))) return undefined;
-      const files = await this.files.ownSummaries(ownerId, fileIds);
-      if (files === undefined) throw httpError('FILE_NOT_FOUND');
-      const record =
-        recordId === undefined
-          ? undefined
-          : await this.chipOf(ownerId, recordId);
-      const delivered = await this.deliver(
-        threadId,
-        ownerId,
-        text,
-        {
-          ...(record === undefined ? {} : { record }),
-          // Plan mode (turn-context KD-4): the mark goes into the message or the root's `task` entry.
-          ...(plan === true ? { plan } : {}),
-          ...(files.length === 0 ? {} : { files }),
-        },
-        choice === undefined ? {} : { choice },
-      );
-      return { ...delivered, files };
-    });
+    const sent = await this.db.transaction(async () =>
+      (await this.sendKeys.claim(ownerId, sendKey))
+        ? this.sendWithoutKey(
+            threadId,
+            ownerId,
+            message,
+            choice === undefined ? {} : { choice },
+          )
+        : undefined,
+    );
     this.logger.info('conversation send', {
       sendKey,
       ownerId,
       threadId,
       outcome: sent === undefined ? 'repeat' : 'new',
-      fileIds,
+      fileIds: message.files ?? [],
     });
     if (sent === undefined) return { messageId: null };
     if (sent.untitled)
       this.titles.ensure({
         threadId,
         ownerId,
-        ...(sent.created ? { first: { text, files: sent.files } } : {}),
+        ...(sent.created
+          ? { first: { text: message.text, files: sent.files } }
+          : {}),
       });
     return { messageId: sent.messageId };
   }
 
   /**
-   * A send without a send key, of a schedule (schedules KD-2, KD-6) and of the tracker (task-tracker KD-3): a
-   * schedule's mark goes into the message or the root's `task` entry; `title` names a new conversation and
-   * `trackerTask` marks its root's input. No title generation starts. Inside the caller's transaction every write of
-   * the send joins it, so the caller commits the message or the new root with its own rows.
+   * The send of a whole message without a send key (composer-context KD-3): the employee's send after its key, a
+   * schedule's trigger (schedules KD-2, KD-6), the tracker's delegation and comment (task-tracker KD-3). The files it
+   * names are the sender's own and the chip one he may use, both checked before any write: another's or a missing
+   * file is 404 `FILE_NOT_FOUND`, a chip out of reach 404 `RECORD_NOT_FOUND` (conversation-files DC-2). A schedule's
+   * mark goes into the message or the root's `task` entry; `title` names a new conversation, `trackerTask` marks its
+   * root's input and `choice` is the model of a first message. No title generation starts. It opens no transaction:
+   * inside the caller's every write of the send joins it, so the caller commits the message with its own rows.
    */
   async sendWithoutKey(
     threadId: string,
     ownerId: string,
-    text: string,
-    recordId: string | undefined,
+    { text, files: fileIds = [], recordId, plan }: OutgoingMessage,
     options: {
       readonly schedule?: ScheduleMark;
       readonly title?: string;
       readonly trackerTask?: true;
+      readonly choice?: ModelChoice;
     } = {},
-  ): Promise<SendMessageResponse> {
+  ): Promise<SentMessage> {
     if (!isUuid(threadId)) throw threadNotFound();
-    const { schedule, ...opening } = options;
+    const files = await this.files.ownSummaries(ownerId, fileIds);
+    if (files === undefined) throw httpError('FILE_NOT_FOUND');
     const record =
       recordId === undefined ? undefined : await this.chipOf(ownerId, recordId);
-    const { messageId } = await this.deliver(
+    const { schedule, ...opening } = options;
+    const delivered = await this.deliver(
       threadId,
       ownerId,
       text,
       {
         ...(record === undefined ? {} : { record }),
         ...(schedule === undefined ? {} : { schedule }),
+        // Plan mode (turn-context KD-4): the mark goes into the message or the root's `task` entry.
+        ...(plan === true ? { plan } : {}),
+        ...(files.length === 0 ? {} : { files }),
       },
       opening,
     );
-    return { messageId };
+    return { ...delivered, files };
   }
 
   /**

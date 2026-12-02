@@ -232,8 +232,12 @@ export class ScheduleTriggersService {
         this.conversations.sendWithoutKey(
           target,
           ownerId,
-          schedule.instruction,
-          schedule.agentId ?? undefined,
+          {
+            text: schedule.instruction,
+            ...(schedule.agentId === null
+              ? {}
+              : { recordId: schedule.agentId }),
+          },
           {
             schedule: {
               scheduleId: schedule.id,

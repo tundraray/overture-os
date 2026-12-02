@@ -80,6 +80,7 @@ function startMessage(task: {
     `Title: ${task.title}`,
     'Description:',
     task.description,
+    'Status: in_progress',
     ...(task.comments.length === 0
       ? []
       : [

@@ -33,11 +33,8 @@ import { conversationState } from '../chat/threads/chat-status';
 import { ConversationsService } from '../chat/threads/conversations.service';
 import { apiError } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
-import {
-  START_MESSAGE_COMMENTS,
-  type StartMessageComment,
-  startMessage,
-} from './start-message';
+import { lastTaskComments } from '../chat/task-text';
+import { startMessage } from './start-message';
 
 /** The states of conversations in the order they need the employee (AC-10.2). */
 const ORDER: readonly ConversationState[] = [
@@ -111,32 +108,6 @@ const FEED_RANK: Record<TrackerFeedItem['kind'], number> = {
 
 const isLive = (row: TrackerTaskLinkListRow): boolean =>
   row.conversationDeletedAt === null;
-
-/**
- * The last comments of the feed for the start message, oldest first, each with its author: an agent's under the
- * name its conversation's link keeps; the delegation's note goes last.
- */
-function lastComments(
-  events: readonly TrackerTaskEventRow[],
-  links: readonly TrackerTaskLinkListRow[],
-  note: string | undefined,
-): StartMessageComment[] {
-  const nameOf = new Map(
-    links.map(({ link }) => [link.conversationId, link.agentName]),
-  );
-  const comments = events.flatMap((row): StartMessageComment[] => {
-    if (row.kind !== 'comment' || row.text === null) return [];
-    if (row.author === 'employee')
-      return [{ author: 'employee', text: row.text }];
-    const agentName =
-      row.conversationId === null
-        ? null
-        : (nameOf.get(row.conversationId) ?? null);
-    return [{ author: { agentName }, text: row.text }];
-  });
-  if (note !== undefined) comments.push({ author: 'employee', text: note });
-  return comments.slice(-START_MESSAGE_COMMENTS);
-}
 
 function toFeedItem(row: TrackerTaskEventRow): TrackerFeedItem {
   const at = row.createdAt.toISOString();
@@ -338,9 +309,9 @@ export class TrackerService {
   }
 
   /**
-   * Flow 1, KD-2: one transaction — the start message to a new conversation with the task's title and the tracker
-   * mark, then `in_progress` without a status entry, the note as the employee's comment and the link with the
-   * agent's name now. A refused send (404 `RECORD_NOT_FOUND`, 409 `START_REFUSED`) rolls everything back and leaves
+   * Flow 1, KD-2: one transaction — the start message, with the status the delegation sets, to a new conversation
+   * with the task's title and the tracker mark, then `in_progress` without a status entry, the note as the employee's
+   * comment and the link with the agent's name now. A refused send (404 `RECORD_NOT_FOUND`, 409 `START_REFUSED`) rolls everything back and leaves
    * as it came; a task deleted meanwhile is 404 `TRACKER_TASK_NOT_FOUND`. No quota is checked here (AC-04.5).
    */
   async delegate(
@@ -357,14 +328,17 @@ export class TrackerService {
         language: body.language,
         title: before.title,
         description: before.description,
-        comments: lastComments(events, links, body.note),
+        status: in_progress,
+        comments: lastTaskComments(events, links, body.note),
         withAgent: body.agentId !== null,
       });
       await this.chats.sendWithoutKey(
         conversationId,
         ownerId,
-        text,
-        body.agentId ?? undefined,
+        {
+          text,
+          ...(body.agentId === null ? {} : { recordId: body.agentId }),
+        },
         { title: before.title, trackerTask: true },
       );
       const delegated = await this.tasks.update(id, ownerId, {
@@ -453,7 +427,7 @@ export class TrackerService {
     if (target === undefined) throw trackerError('TRACKER_NO_CONVERSATION');
     const { conversationId } = target.link;
     try {
-      await this.chats.sendWithoutKey(conversationId, ownerId, text, undefined);
+      await this.chats.sendWithoutKey(conversationId, ownerId, { text });
     } catch (error) {
       if (conversationGone(error))
         throw trackerError('TRACKER_NO_CONVERSATION');
