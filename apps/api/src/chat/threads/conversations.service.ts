@@ -26,6 +26,7 @@ import {
   type InterruptResponse,
   type Mention,
   type MentionRef,
+  mentionRefOf,
   isRetryable,
   type ModelChoice,
   type NotificationLevel,
@@ -90,7 +91,7 @@ import { encodeThreadCursor } from './thread-cursor';
 import { decodeRowCursor, toThreadSummary } from './thread-summary';
 import { ownedRoot } from './owned-root';
 import { TitleService } from './title.service';
-import { documentNumber, mentionRef } from '../mentions/mention-rules';
+import { documentNumber } from '../mentions/mention-rules';
 import { MentionsService } from '../mentions/mentions.service';
 import { PromptsService } from '../prompts/prompts.service';
 import { toDelayedMessage } from '../delayed/delayed-message';
@@ -119,7 +120,7 @@ export interface SentMessage {
 function mentionRefsOf(entries: readonly AgentHistoryEntry[]): MentionRef[] {
   return entries.flatMap((entry) =>
     entry.kind === 'task' || entry.kind === 'user_message'
-      ? entry.content.mentions.map(mentionRef)
+      ? entry.content.mentions.map(mentionRefOf)
       : [],
   );
 }

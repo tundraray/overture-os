@@ -190,18 +190,21 @@ const EMPTY_FIELD: SavedField = { text: '', chip: null, pills: [], files: [] };
 const fieldStorageKey = (userId: string, target: SeedTarget): string =>
   `aos_composer:${userId}:${target}`;
 
-/** A value that does not parse reads as an empty field. */
-function parseSavedField(raw: string | null): SavedField {
-  if (raw === null) return EMPTY_FIELD;
+/** A saved value as a field, or why it does not parse: such a value reads as an empty field. */
+function parseSavedField(
+  raw: string | null,
+): { field: SavedField } | { invalid: string } {
+  if (raw === null) return { field: EMPTY_FIELD };
   let json: unknown;
   try {
     json = JSON.parse(raw);
-  } catch {
-    // Not JSON: the same as a value the schema refuses.
-    return EMPTY_FIELD;
+  } catch (error) {
+    return { invalid: `not JSON: ${String(error)}` };
   }
   const parsed = SavedFieldSchema.safeParse(json);
-  return parsed.success ? parsed.data : EMPTY_FIELD;
+  return parsed.success
+    ? { field: parsed.data }
+    : { invalid: parsed.error.message };
 }
 
 /** A tile of a saved field: uploaded before the page was left, so its summary is all there is. */
@@ -269,10 +272,9 @@ export function createComposerSeed({
   const userId = (): string | null => currentUser.getState().user?.id ?? null;
 
   const read = (user: string, target: SeedTarget): SavedField => {
+    let raw: string | null;
     try {
-      return parseSavedField(
-        window.localStorage.getItem(fieldStorageKey(user, target)),
-      );
+      raw = window.localStorage.getItem(fieldStorageKey(user, target));
     } catch (error) {
       logger.warn('[web-feed] saved composer unreadable', {
         target,
@@ -280,6 +282,14 @@ export function createComposerSeed({
       });
       return EMPTY_FIELD;
     }
+    const parsed = parseSavedField(raw);
+    if ('field' in parsed) return parsed.field;
+    // The saved text never goes to the log: only why it was dropped.
+    logger.warn('[web-feed] saved composer dropped', {
+      target,
+      reason: parsed.invalid,
+    });
+    return EMPTY_FIELD;
   };
 
   const write = (user: string, target: SeedTarget, field: SavedField): void => {

@@ -77,6 +77,7 @@ import { Chip, RecordLabel } from '@/features/library/record-label';
 import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { selectMainItem } from '@/features/shell/main-thread';
 import { useShellServices } from '@/features/shell/shell-actions';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
 import { useSeenMark } from '@/features/chat/feed/use-seen-mark';
@@ -557,6 +558,7 @@ const ThreadRoot: FC<{
                           placeholder={placeholder}
                           chip={null}
                           textTarget={textTarget}
+                          savedTarget={textTarget}
                           focusTarget={focusTarget}
                         />
                       ) : (
@@ -1197,6 +1199,11 @@ const SeededComposer: FC<{
   const testRun = useTestRunStart(target, action);
   const attach = useAttachFiles(target);
   const mention = useAgentMention(target);
+  // The target follows the URL at once, the runtime's field follows it later: on a reload or a switch the field still
+  // shown is the placeholder's or the previous conversation's. Only the target's own field is saved and restored.
+  const fieldOwner = useAuiState(
+    (s) => selectMainItem(s)?.remoteId ?? NEW_THREAD_TARGET,
+  );
   // turn-context KD-2: the action chip's message goes to the trainer, so plan mode does not apply to it.
   const plan = usePlanMode(target) && action === null;
   useEffect(() => {
@@ -1253,6 +1260,7 @@ const SeededComposer: FC<{
       }
       newThreadFailure={newThreadFailure}
       textTarget={target}
+      savedTarget={fieldOwner === target ? target : undefined}
       actions={
         <>
           <ComposerActions target={target} />
@@ -1477,6 +1485,11 @@ const Composer: FC<{
   onAttach?: AttachAction | null;
   /** The `composerSeed` target whose template text the field takes once. */
   textTarget?: SeedTarget | undefined;
+  /**
+   * The target whose field is saved and restored (composer-context KD-1); `undefined` while the field shown is not yet
+   * that target's own.
+   */
+  savedTarget?: SeedTarget | undefined;
   focusTarget?: ComposerFocusTarget;
 }> = ({
   sendBlocked,
@@ -1493,12 +1506,13 @@ const Composer: FC<{
   fileLines = null,
   onAttach = null,
   textTarget,
+  savedTarget,
   focusTarget = 'composer',
 }) => {
   const aui = useAui();
   const t = useTranslations('chat');
   // Before the seed text: a template text still waiting decides that the saved one is not taken.
-  useSavedField(textTarget);
+  useSavedField(savedTarget);
   useSeedText(textTarget);
   const trackerTask = useFeedSelector(
     (state) => state.view?.kind === 'thread' && state.view.trackerTask !== null,

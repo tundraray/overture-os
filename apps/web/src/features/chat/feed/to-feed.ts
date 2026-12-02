@@ -42,6 +42,7 @@ import {
   type ToolCallState,
   type ToolOutcome,
   type ToolRefusalReason,
+  mentionRefOf,
   sameMentionRef,
 } from '@overture-os/contracts';
 import type { ThreadMessageLike } from '@assistant-ui/react';
@@ -433,11 +434,6 @@ export type MessageMention = {
   unavailable: boolean;
 };
 
-const refOf = (mention: Mention): MentionRef =>
-  mention.kind === 'document'
-    ? { kind: 'document', id: mention.id, threadId: mention.threadId }
-    : { kind: mention.kind, id: mention.id };
-
 /**
  * A message's pills and the files left as its tiles: a snapshot written as a file is no tile (DC-5); a mention without
  * a title or among `unavailable` is shown unavailable (DC-6).
@@ -452,7 +448,7 @@ function mentionsAndTiles(
       (file) => !mentions.some((mention) => mention.fileId === file.id),
     ),
     mentions: mentions.map((mention) => {
-      const ref = refOf(mention);
+      const ref = mentionRefOf(mention);
       return {
         ref,
         title: mention.title,

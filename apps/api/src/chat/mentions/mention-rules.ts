@@ -2,16 +2,14 @@ import type { AgentHistoryEntry } from '@overture-os/agents';
 import {
   DocumentRefSchema,
   MENTION_INLINE_MAX_CHARS,
-  type Mention,
   type MentionKind,
-  type MentionRef,
 } from '@overture-os/contracts';
 
 /** The last line of a snapshot file cut at the file limit (composer-context DC-2). */
 export const SNAPSHOT_CUT_LINE =
   '[The text is cut here: it was longer than the file size limit]';
 
-/** The longest file name `FileNameSchema` takes. */
+/** The longest file name an upload takes (`FILE_NAME_MAX` of the agents' file rules). */
 const FILE_NAME_MAX_CHARS = 255;
 const SNAPSHOT_FILE_EXTENSION = '.txt';
 
@@ -82,11 +80,4 @@ export function documentNumber(documentId: string): number | undefined {
     DocumentRefSchema.shape.id.safeParse(id).success
     ? id
     : undefined;
-}
-
-/** The reference of a mention, without its snapshot. */
-export function mentionRef(mention: Mention): MentionRef {
-  return mention.kind === 'document'
-    ? { kind: mention.kind, id: mention.id, threadId: mention.threadId }
-    : { kind: mention.kind, id: mention.id };
 }

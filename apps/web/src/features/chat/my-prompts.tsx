@@ -78,7 +78,8 @@ export function MyPromptsDialog({
       <DialogContent
         initialFocus={searchRef}
         finalFocus={finalFocus}
-        className="flex max-h-[70dvh] flex-col sm:max-w-160"
+        // The spec's 70 % of the screen on a phone too: it replaces the sheet's own 92 %.
+        className="flex max-h-[70dvh] flex-col max-md:max-h-[70dvh]! sm:max-w-160"
       >
         <DialogHeader>
           <DialogTitle className="text-base leading-6 font-semibold">

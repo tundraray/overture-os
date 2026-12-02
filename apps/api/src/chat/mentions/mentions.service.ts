@@ -14,7 +14,7 @@ import {
   type MentionOptionsQuery,
   type MentionOptionsResponse,
   type MentionRef,
-  sameMentionRef,
+  distinctMentionRefs,
   TrackerTaskStatusSchema,
 } from '@overture-os/contracts';
 import { DocumentsRepository, TrackerTasksRepository } from '@overture-os/db';
@@ -163,16 +163,30 @@ export class MentionsService {
     ownerId: string,
     refs: readonly MentionRef[],
   ): Promise<MentionRef[]> {
-    const distinct = refs.filter(
-      (ref, index) =>
-        refs.findIndex((other) => sameMentionRef(other, ref)) === index,
-    );
+    const distinct = distinctMentionRefs(refs);
     const open = await Promise.all(
-      distinct.map(
-        async (ref) => (await this.read(ownerId, ref)) !== undefined,
-      ),
+      distinct.map((ref) => this.opens(ownerId, ref)),
     );
-    return distinct.filter((_, index) => open[index] !== true);
+    return distinct.filter((_, index) => !open[index]);
+  }
+
+  /**
+   * Whether the owner can open the mentioned now: the owner check alone, no snapshot built. Another's, a deleted and
+   * a missing one are alike: `false`.
+   */
+  private async opens(ownerId: string, ref: MentionRef): Promise<boolean> {
+    switch (ref.kind) {
+      case 'conversation':
+        return (await this.views.root(ref.id, ownerId)) !== undefined;
+      case 'document':
+        return (
+          (await this.documentRow(ownerId, ref.threadId, ref.id)) !== undefined
+        );
+      case 'task':
+        return (
+          (await this.trackerTasks.findOwned(ref.id, ownerId)) !== undefined
+        );
+    }
   }
 
   /** The mentioned and its text, or `undefined` when the owner cannot open it. */
@@ -215,15 +229,23 @@ export class MentionsService {
     threadId: string,
     documentId: string,
   ): Promise<Mentioned | undefined> {
+    const row = await this.documentRow(ownerId, threadId, documentId);
+    return row === undefined ? undefined : { title: row.title, text: row.text };
+  }
+
+  /** The document when it is in the tree of the owner's live root. */
+  private async documentRow(
+    ownerId: string,
+    threadId: string,
+    documentId: string,
+  ) {
     // The rows are bound to the tree only: the root is checked first, as the document route does.
     if ((await this.views.root(threadId, ownerId)) === undefined)
       return undefined;
     const id = documentNumber(documentId);
-    const row =
-      id === undefined
-        ? undefined
-        : await this.documents.findInTree(threadId, id);
-    return row === undefined ? undefined : { title: row.title, text: row.text };
+    return id === undefined
+      ? undefined
+      : this.documents.findInTree(threadId, id);
   }
 
   private async task(

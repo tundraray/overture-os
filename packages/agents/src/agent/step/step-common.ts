@@ -23,7 +23,12 @@ import {
   refusalFields,
 } from '../../model/model-client';
 import type { AgentTurnMessage } from '../../model/mastra-turn';
-import { buildProviderMessages } from '../../model/provider-messages';
+import {
+  buildProviderMessages,
+  envelope,
+  escapeData,
+  MODEL_AUTHOR,
+} from '../../model/provider-messages';
 import { sentLine } from './turn-context';
 import type { NewHistoryEntry } from '../../session/history';
 import type { Session } from '../../session/sessions';
@@ -83,17 +88,19 @@ const PLAN_MODE_LINE =
   '[Plan mode: changing actions are unavailable until the employee approves. First propose the order of steps with propose_steps; after approval all tools become available. Answer in text if no change is needed]';
 
 /**
- * What the model reads of a message's mention (composer-context DC-3): its kind and title, then its snapshot, the
- * name of the file holding it, or that it is unavailable.
+ * What the model reads of a message's mention (composer-context DC-3): its kind and title, then its snapshot in the
+ * data envelope, the name of the file holding it, or that it is unavailable. The title and the file name are
+ * escaped like envelope data: another person or a model may have written them.
  */
 function mentionText(mention: Mention, files: readonly FileSummary[]): string {
   if (mention.title === null)
     return `[The employee mentioned a ${mention.kind} that is unavailable to them: nothing of it is known]`;
-  const named = `The employee mentioned the ${mention.kind} "${mention.title}"`;
+  const title = escapeData(mention.title);
+  const named = `The employee mentioned the ${mention.kind} "${title}"`;
   if (mention.text !== null)
-    return `[${named}; its text when the message was sent:]\n${mention.text}\n[End of the mentioned ${mention.kind}]`;
+    return `[${named}; its text when the message was sent:]\n${envelope(`mentioned ${mention.kind} "${mention.title}"`, MODEL_AUTHOR, mention.text)}`;
   const file = files.find((candidate) => candidate.id === mention.fileId);
-  return `[${named}; its text when the message was sent is the file "${file?.name ?? ''}" (id ${mention.fileId ?? ''}): read it with read_file before answering]`;
+  return `[${named}; its text when the message was sent is the file "${escapeData(file?.name ?? '')}" (id ${mention.fileId ?? ''}): read it with read_file before answering]`;
 }
 
 /**

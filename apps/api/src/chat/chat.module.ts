@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AGENT_PAGE_SIZE } from '@overture-os/contracts';
 import { AccessModule } from '../access/access.module';
 import { AgentsModule } from '../agents/agents.module';
+import { IdentityModule } from '../identity/identity.module';
 import { LibraryModule } from '../library/library.module';
 import { AgentControlService } from './agent-control.service';
 import { AgentsController } from './agents.controller';
@@ -29,10 +30,11 @@ import { TitleService } from './threads/title.service';
  * design-agents.md, KD-4); `start_deep_agent`, a tool of the root, is a built-in tool of `agents`.
  * A message's record chip is checked through `LibraryModule`, a conversation's model choice through `AccessModule`. `LiveHub` opens its `LISTEN` connection
  * at application bootstrap and closes the streams and the connection before shutdown. `DelayedMessagesService` registers
- * the pass over delayed messages in the runtime's background passes (composer-context KD-6).
+ * the pass over delayed messages in the runtime's background passes (composer-context KD-6); a disabled owner's
+ * delayed message is refused, checked in `IdentityModule` as the schedules' triggers do.
  */
 @Module({
-  imports: [AccessModule, AgentsModule, LibraryModule],
+  imports: [AccessModule, AgentsModule, IdentityModule, LibraryModule],
   controllers: [
     ThreadsController,
     AgentsController,

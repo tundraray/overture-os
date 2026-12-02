@@ -222,16 +222,28 @@ export function sameMentionRef(a: MentionRef, b: MentionRef): boolean {
   );
 }
 
+/** The references in their order, each once. */
+export function distinctMentionRefs<Ref extends MentionRef>(
+  refs: readonly Ref[],
+): Ref[] {
+  return refs.filter(
+    (ref, index) =>
+      refs.findIndex((other) => sameMentionRef(other, ref)) === index,
+  );
+}
+
+/** The reference of a mention, without its snapshot. */
+export function mentionRefOf(mention: Mention): MentionRef {
+  return mention.kind === 'document'
+    ? { kind: mention.kind, id: mention.id, threadId: mention.threadId }
+    : { kind: mention.kind, id: mention.id };
+}
+
 /** The mentions of a request: at most `MENTIONS_MAX`, the same reference merged into one. */
 const MentionRefsSchema = z
   .array(MentionRefSchema)
   .max(MENTIONS_MAX)
-  .transform((refs) =>
-    refs.filter(
-      (ref, index) =>
-        refs.findIndex((other) => sameMentionRef(other, ref)) === index,
-    ),
-  );
+  .transform(distinctMentionRefs);
 
 /**
  * A mention as a message carries it: the reference and its snapshot at the time of sending. `title` — `null` when

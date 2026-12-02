@@ -20,6 +20,7 @@ import {
   inSavepoint,
 } from '@overture-os/runtime';
 import { isUuid } from '../../common/is-uuid';
+import { IdentityDirectory } from '../../identity/identity-directory';
 import { httpError } from '../chat.errors';
 import { SCHEDULE_PASS_BATCH, SCHEDULE_PASS_PERIOD_MS } from '../due-pass';
 import { ConversationsService } from '../threads/conversations.service';
@@ -55,6 +56,7 @@ export class DelayedMessagesService implements OnModuleInit {
     private readonly rows: DelayedMessagesRepository,
     private readonly conversations: ConversationsService,
     @Inject(ViewOperations) private readonly views: ViewOperations,
+    private readonly identity: IdentityDirectory,
     /** The sender of the conversation's own events (`signalConversation`). */
     @Inject(RuntimeTasksRepository)
     private readonly signals: RuntimeTasksRepository,
@@ -196,7 +198,8 @@ export class DelayedMessagesService implements OnModuleInit {
 
   /**
    * The claim of one row (due-row-pass.md): `hold` is the transaction's first write, then the rule decides on the row
-   * as it is now. The send goes from the employee in a savepoint; the same commit deletes the row or writes the
+   * as it is now. The send goes from the employee in a savepoint; a disabled employee's message is not sent and is
+   * refused `not_accepted`, as the schedules' triggers skip him. The same commit deletes the row or writes the
    * refusal. `undefined` — nothing was sent (the row is gone, another's, or refused and claimed by the pass);
    * otherwise the refusal, `null` when the message was accepted.
    */
@@ -222,16 +225,28 @@ export class DelayedMessagesService implements OnModuleInit {
         return undefined;
       }
       const { text, files, record, plan, mentions } = toDelayedMessage(held);
-      const sent = await inSavepoint(this.db, () =>
-        this.conversations.sendWithoutKey(held.conversationId, held.ownerId, {
-          text,
-          files: files.map((file) => file.id),
-          ...(record === null ? {} : { recordId: record.id }),
-          plan,
-          mentions,
-        }),
-      );
-      const refusal = sent.ok ? null : refusalOf(sent.error);
+      const active = await this.identity.isActive(held.ownerId);
+      const sent = active
+        ? await inSavepoint(this.db, () =>
+            this.conversations.sendWithoutKey(
+              held.conversationId,
+              held.ownerId,
+              {
+                text,
+                files: files.map((file) => file.id),
+                ...(record === null ? {} : { recordId: record.id }),
+                plan,
+                mentions,
+              },
+            ),
+          )
+        : undefined;
+      const refusal =
+        sent === undefined
+          ? 'not_accepted'
+          : sent.ok
+            ? null
+            : refusalOf(sent.error);
       if (refusal === null) await this.rows.delete(held.id);
       else await this.rows.refuse(held.id, refusal);
       await this.signal(held.conversationId, held.ownerId);
@@ -240,7 +255,12 @@ export class DelayedMessagesService implements OnModuleInit {
         source,
         durationMs: Date.now() - startedAt,
       };
-      if (sent.ok) this.logger.info('delayed message sent', fields);
+      if (sent === undefined)
+        this.logger.warn('delayed message refused: owner disabled', {
+          ...fields,
+          refusal,
+        });
+      else if (sent.ok) this.logger.info('delayed message sent', fields);
       else
         this.logger.warn('delayed message refused', {
           ...fields,
