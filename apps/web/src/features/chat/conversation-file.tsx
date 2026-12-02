@@ -178,7 +178,8 @@ export const ComposerFileTile: FC<{
   const t = useTranslations('chat.composer.files');
   const tFormats = useTranslations('formats');
   const infoId = useId();
-  const { name, size } = tile.file;
+  // A tile of a saved field has no bytes: its uploaded summary carries the size (composer-context KD-1).
+  const { name, size } = tile.status === 'uploaded' ? tile.summary : tile.file;
   const kind = fileKind(name);
   const [previewFailed, setPreviewFailed] = useState(false);
   const preview = useObjectUrl(tile.file, kind === 'image' && !previewFailed);

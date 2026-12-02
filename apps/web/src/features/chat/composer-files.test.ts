@@ -63,7 +63,10 @@ describe('attach checks each file against the limit', () => {
       undefined,
     ],
   ])('%s', (_case, maxFileMb, files, tiles, refusal) => {
-    const composerSeed = createComposerSeed();
+    const composerSeed = createComposerSeed({
+      currentUser: { getState: () => ({ user: null }) },
+      logger: { warn: () => {} },
+    });
     attachFiles({ composerSeed, target: NEW_THREAD_TARGET, files, maxFileMb });
     const state = composerSeed.getState();
     expect(

@@ -1,9 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type FC } from 'react';
+import { useMemo, useRef, useState, type FC } from 'react';
 import {
   AssistantRuntimeProvider,
-  useAui,
   useAuiState,
   type AssistantState,
 } from '@assistant-ui/react';
@@ -257,20 +256,8 @@ function AsideThread({
   branchId: string;
   feed: FeedStore;
 }) {
-  const aui = useAui();
-  const { composerSeed } = useShellServices();
   const loaded = useFeedSelector((state) => state.loaded, false);
   const loadError = useFeedSelector((state) => state.loadError, null);
-
-  // The tab moves between the panel and the drawer at 1024 px and mounts anew with a fresh runtime: the unsent
-  // text goes back to the seed, and the new field takes it.
-  useEffect(
-    () => () => {
-      const text = aui.composer.getState().text;
-      if (text !== '') composerSeed.put(branchId, { text });
-    },
-    [aui, composerSeed, branchId],
-  );
 
   const retry = async (): Promise<void> => {
     await feed.load();

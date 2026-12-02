@@ -120,7 +120,7 @@ export type ShellServices = {
   readonly libraryIndex: LibraryIndex;
   /** The conversation search (conversation-search KD-7); created on first read, outlives navigation and the drawer. */
   readonly search: SearchStore;
-  /** Chip and template text carried to a conversation's composer (KD-5). */
+  /** Chip and template text carried to a conversation's composer (KD-5), and each field saved (composer-context KD-1). */
   composerSeed: ComposerSeed;
   /** The editor page of a record just created (KD-6). */
   createdHandoff: CreatedHandoff;
@@ -300,7 +300,7 @@ export function createShellServices({
       search ??= createSearchStore({ api: apiClient, logger });
       return search;
     },
-    composerSeed: createComposerSeed(),
+    composerSeed: createComposerSeed({ currentUser, logger }),
     createdHandoff: createCreatedHandoff(),
     leaveGuard: createLeaveGuard(),
     panel: createPanelStore({ logger }),

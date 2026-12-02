@@ -24,6 +24,7 @@ import {
   canFork,
   draftAfterRead,
   feedViewOf,
+  isOwnTextMessage,
   newDividerSeq,
   stripAgents,
   toFeed,
@@ -1256,5 +1257,66 @@ describe('newDividerSeq', () => {
     },
   ])('$name', ({ entries, range, expected }) => {
     expect(dividerOf(entries, range)).toBe(expected);
+  });
+});
+
+describe('isOwnTextMessage', () => {
+  const own = { record: null, schedule: null, files: [] };
+  const schedule = { scheduleId: 's1', name: 'Summary', manual: false };
+
+  // composer-context KD-6: the arrow up and the star skip a schedule's message, a test run's description, a message
+  // without text and the start message of a tracker task's conversation.
+  it.each([
+    {
+      name: 'an own message with text',
+      custom: { kind: 'user', ...own },
+      text: 'Find the errors',
+      tracked: false,
+      expected: true,
+    },
+    {
+      name: "a schedule's message",
+      custom: { kind: 'user', ...own, schedule },
+      text: 'Summary',
+      tracked: false,
+      expected: false,
+    },
+    {
+      name: "a test run's description",
+      custom: { kind: 'user', ...own, testRun: true },
+      text: 'Check the agent',
+      tracked: false,
+      expected: false,
+    },
+    {
+      name: 'a message of files alone',
+      custom: { kind: 'user', ...own },
+      text: ' \n',
+      tracked: false,
+      expected: false,
+    },
+    {
+      name: "the task of a tracker task's conversation",
+      custom: { kind: 'task', ...own },
+      text: 'Fix the login page',
+      tracked: true,
+      expected: false,
+    },
+    {
+      name: 'the task of a conversation without a tracker task',
+      custom: { kind: 'task', ...own },
+      text: 'Fix the login page',
+      tracked: false,
+      expected: true,
+    },
+    {
+      name: "an own message in a tracker task's conversation",
+      custom: { kind: 'user', ...own },
+      text: 'And the sign-up page',
+      tracked: true,
+      expected: true,
+    },
+  ])('$name', ({ custom, text, tracked, expected }) => {
+    expect(isOwnTextMessage({ text, custom }, tracked)).toBe(expected);
   });
 });

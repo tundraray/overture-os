@@ -1,10 +1,23 @@
-import type { ChipRecord } from '@overture-os/contracts';
+import type { ChipRecord, FileSummary } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   createComposerSeed,
   NEW_THREAD_TARGET,
+  type ComposerFile,
+  type ComposerFileState,
   type ComposerSeed,
 } from './composer-seed';
+
+const quiet = { warn: () => {} };
+
+/** A store of a page signed in as `userId`; null — the employee is not read yet. */
+const seedAs = (userId: string | null): ComposerSeed =>
+  createComposerSeed({
+    currentUser: {
+      getState: () => ({ user: userId === null ? null : { id: userId } }),
+    },
+    logger: quiet,
+  });
 
 const LOGS: ChipRecord = {
   id: '7f3c1a52-4b8e-4c1d-9a0e-2d6b5f8e1c40',
@@ -84,7 +97,7 @@ const cases: Array<
 // Invariant 4 (one chip per composer), KD-5: the text is taken once, the chip waits for send or «✕».
 describe('composerSeed', () => {
   it.each(cases)('%s', (_title, run, expected) => {
-    const seed = createComposerSeed();
+    const seed = seedAs(null);
 
     run(seed);
 
@@ -95,5 +108,153 @@ describe('composerSeed', () => {
       ]),
     );
     expect(chips).toEqual(expected);
+  });
+});
+
+const summaryOf = (name: string): FileSummary => ({
+  id: '5d2f8a61-3c4e-4b7a-9e1d-8f0a6c2b4e37',
+  name,
+  mediaType: 'text/plain',
+  kind: 'text',
+  size: 12,
+});
+
+const tileOf = (name: string, state: ComposerFileState): ComposerFile => ({
+  key: name,
+  file: new File([], name),
+  upload: new AbortController(),
+  outcome: new Promise(() => {}),
+  ...state,
+});
+
+/** What the field of `t1` opens with on a new page: its text, chip and tiles. */
+const openField = (seed: ComposerSeed) => {
+  const text = seed.open('t1') ?? seed.takeText('t1') ?? '';
+  const { chips, files } = seed.getState();
+  const chip = chips.get('t1');
+  return {
+    text,
+    chip: chip === undefined || !('name' in chip) ? null : chip.name,
+    files: (files.get('t1') ?? []).map((tile) => tile.file.name),
+  };
+};
+
+type Field = ReturnType<typeof openField>;
+
+const EMPTY_FIELD: Field = { text: '', chip: null, files: [] };
+
+// composer-context KD-1, NFR-03, DC-11, DC-12, Invariants 1, 2: the field is saved whole under the employee and the
+// target and comes back on a new page; another employee, an unknown one and a broken value read an empty field.
+describe('composerSeed saves the field', () => {
+  it.each<[string, () => ComposerSeed, Field, number]>([
+    [
+      'the text, chip and uploaded tile come back to the same employee',
+      () => {
+        const before = seedAs('u-a');
+        before.open('t1');
+        before.type('t1', 'Find the errors');
+        before.put('t1', { record: LOGS });
+        before.addFiles('t1', [
+          tileOf('notes.txt', {
+            status: 'uploaded',
+            summary: summaryOf('notes.txt'),
+          }),
+        ]);
+        return seedAs('u-a');
+      },
+      { text: 'Find the errors', chip: 'Log review', files: ['notes.txt'] },
+      1,
+    ],
+    [
+      'another employee in the same browser reads an empty field',
+      () => {
+        const before = seedAs('u-a');
+        before.open('t1');
+        before.type('t1', 'Find the errors');
+        return seedAs('u-b');
+      },
+      EMPTY_FIELD,
+      1,
+    ],
+    [
+      'nothing is written while the employee is unknown',
+      () => {
+        const before = seedAs(null);
+        before.open('t1');
+        before.type('t1', 'Find the errors');
+        return seedAs('u-a');
+      },
+      EMPTY_FIELD,
+      0,
+    ],
+    [
+      'nothing is read while the employee is unknown',
+      () => {
+        const before = seedAs('u-a');
+        before.open('t1');
+        before.type('t1', 'Find the errors');
+        return seedAs(null);
+      },
+      EMPTY_FIELD,
+      1,
+    ],
+    [
+      'a value that does not parse reads as an empty field',
+      () => {
+        window.localStorage.setItem('aos_composer:u-a:t1', '{"text":');
+        return seedAs('u-a');
+      },
+      EMPTY_FIELD,
+      0,
+    ],
+    [
+      'an emptied field removes its key',
+      () => {
+        const before = seedAs('u-a');
+        before.open('t1');
+        before.type('t1', 'Find the errors');
+        before.type('t1', '');
+        return seedAs('u-a');
+      },
+      EMPTY_FIELD,
+      0,
+    ],
+    [
+      'a tile still uploading or failed is not saved',
+      () => {
+        const before = seedAs('u-a');
+        before.open('t1');
+        before.addFiles('t1', [
+          tileOf('draft.txt', { status: 'uploading', progress: 40 }),
+          tileOf('broken.txt', { status: 'failed', error: new Error('500') }),
+          tileOf('notes.txt', {
+            status: 'uploaded',
+            summary: summaryOf('notes.txt'),
+          }),
+        ]);
+        return seedAs('u-a');
+      },
+      { text: '', chip: null, files: ['notes.txt'] },
+      1,
+    ],
+    [
+      'a waiting template text replaces the saved text and a chip in memory stays',
+      () => {
+        const before = seedAs('u-a');
+        before.open('t1');
+        before.type('t1', 'Find the errors');
+        before.put('t1', { record: LOGS });
+        const after = seedAs('u-a');
+        after.put('t1', { record: REVIEW, text: 'Use the template' });
+        return after;
+      },
+      { text: 'Use the template', chip: 'Review', files: [] },
+      1,
+    ],
+  ])('%s', (_title, arrange, expected, keys) => {
+    const after = arrange();
+
+    expect(openField(after)).toEqual(expected);
+    expect(window.localStorage.length).toBe(keys);
   });
 });

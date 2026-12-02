@@ -84,6 +84,7 @@ import {
   canInterrupt,
   feedSeqOf,
   feedThreadIdOf,
+  isOwnTextMessage,
   newDividerSeq,
   stripAgents,
   trayEntries,
@@ -1183,7 +1184,12 @@ const SeededComposer: FC<{
   // turn-context KD-2: the action chip's message goes to the trainer, so plan mode does not apply to it.
   const plan = usePlanMode(target) && action === null;
   useEffect(() => {
-    if (chip === null || announcedChips.has(chip)) return;
+    if (
+      chip === null ||
+      announcedChips.has(chip) ||
+      composerSeed.isSavedChip(chip)
+    )
+      return;
     announcedChips.add(chip);
     const { announce } = announcer.getState();
     if ('action' in chip) announce('announce.testRunInComposer');
@@ -1192,7 +1198,7 @@ const SeededComposer: FC<{
         kind: chip.kind,
         name: chip.name,
       });
-  }, [announcer, chip]);
+  }, [announcer, chip, composerSeed]);
 
   const removeChip = (): void => {
     composerSeed.clear(target);
@@ -1269,6 +1275,57 @@ function useSeedText(target: SeedTarget | undefined): void {
     const text = composerSeed.takeText(target);
     if (text !== null) aui.composer.setText(text);
   }, [aui, composerSeed, target, textWaiting]);
+}
+
+/**
+ * composer-context KD-1: the field of `target` is saved after every change and, once the employee is read, opens with
+ * its saved content — the text only into an empty field; the caret lands after it as the value is set.
+ */
+function useSavedField(target: SeedTarget | undefined): void {
+  const aui = useAui();
+  const { composerSeed, currentUser } = useShellServices();
+  const known = useStore(currentUser, (state) => state.user !== null);
+  const text = useAuiState((s) => s.composer.text);
+  const openedRef = useRef<SeedTarget | null>(null);
+  useEffect(() => {
+    if (!known || target === undefined) return;
+    openedRef.current = target;
+    const saved = composerSeed.open(target);
+    if (saved !== null && aui.composer.getState().text === '')
+      aui.composer.setText(saved);
+  }, [aui, composerSeed, known, target]);
+  // Runs after the open above: it reads the field as the open left it, not the text this render saw.
+  useEffect(() => {
+    if (target === undefined || openedRef.current !== target) return;
+    composerSeed.type(target, aui.composer.getState().text);
+  }, [aui, composerSeed, target, text]);
+}
+
+type FieldMessage = {
+  readonly content: readonly {
+    readonly type: string;
+    readonly text?: string;
+  }[];
+  readonly metadata: { readonly custom: Record<string, unknown> };
+};
+
+/** The text of the last message the arrow up takes from the loaded window (composer-context KD-6); null — none. */
+function lastOwnText(
+  messages: readonly FieldMessage[],
+  trackerTask: boolean,
+): string | null {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message === undefined) continue;
+    const text = message.content
+      .map((part) => (part.type === 'text' ? (part.text ?? '') : ''))
+      .join('');
+    if (
+      isOwnTextMessage({ text, custom: message.metadata.custom }, trackerTask)
+    )
+      return text;
+  }
+  return null;
 }
 
 /**
@@ -1398,7 +1455,19 @@ const Composer: FC<{
 }) => {
   const aui = useAui();
   const t = useTranslations('chat');
+  // Before the seed text: a template text still waiting decides that the saved one is not taken.
+  useSavedField(textTarget);
   useSeedText(textTarget);
+  const trackerTask = useFeedSelector(
+    (state) => state.view?.kind === 'thread' && state.view.trackerTask !== null,
+    false,
+  );
+  // RP-01: only a conversation's field — the agent page's field and the edit field keep the arrow as it is.
+  const lastOwn = useAuiState((s) =>
+    textTarget === undefined
+      ? null
+      : lastOwnText(s.thread.messages, trackerTask),
+  );
   const sendFailure = useSendFailure(newThreadFailure, textTarget);
   const scrollToBottom = useThreadViewport((state) => state.scrollToBottom);
   const failure = testRun === null ? sendFailure : testRun.failure;
@@ -1500,12 +1569,18 @@ const Composer: FC<{
           onKeyDown={(event) => {
             // A key of the open `@` list is not the field's: Enter chooses instead of sending.
             if (mention?.onKeyDown(event) === true) return;
+            const empty = aui.composer.getState().text === '';
             if (
               event.key === 'Backspace' &&
               onRemoveChip !== undefined &&
-              aui.composer.getState().text === ''
+              empty
             )
               onRemoveChip();
+            // RP-01, AC-09.1: the empty field takes the last own message; the list is closed in an empty field.
+            if (event.key === 'ArrowUp' && empty && lastOwn !== null) {
+              event.preventDefault();
+              aui.composer.setText(lastOwn);
+            }
           }}
         />
         {chip !== null && <div className="order-1 flex px-3 pt-3">{chip}</div>}

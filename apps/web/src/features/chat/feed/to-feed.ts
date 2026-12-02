@@ -1376,6 +1376,23 @@ export function isComposerMessage(
   return (kind === 'task' || kind === 'user') && custom?.['schedule'] == null;
 }
 
+/**
+ * composer-context KD-6: a message the arrow up and the star take — the employee's own from the composer, not a test
+ * run's description, with visible text, and not the start message (`task`) of a conversation linked to a tracker task.
+ */
+export function isOwnTextMessage(
+  message: { text: string; custom: Record<string, unknown> | undefined },
+  trackerTask: boolean,
+): boolean {
+  const { text, custom } = message;
+  return (
+    isComposerMessage(custom) &&
+    custom?.['testRun'] !== true &&
+    text.trim() !== '' &&
+    !(trackerTask && custom?.['kind'] === 'task')
+  );
+}
+
 /** The unread range a conversation fixes when it opens (improvements KD-4): the entries after `afterSeq` through `throughSeq`. */
 export type UnreadRange = { afterSeq: number; throughSeq: number };
 

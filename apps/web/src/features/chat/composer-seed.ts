@@ -1,9 +1,14 @@
-import type {
-  ChipRecord,
-  FileSummary,
-  ModelChoice,
+import {
+  ChipRecordSchema,
+  FileSummarySchema,
+  type ChipRecord,
+  type CurrentUser,
+  type FileSummary,
+  type ModelChoice,
 } from '@overture-os/contracts';
+import { z } from 'zod';
 import { createStore, type StoreApi } from 'zustand/vanilla';
+import type { logger as appLogger } from '@/lib/logger';
 
 /** The composer of a new conversation (`/`). */
 export const NEW_THREAD_TARGET = 'new';
@@ -54,6 +59,8 @@ const joined = (
 export type FileRefusal = { names: readonly string[]; limitMb: number };
 
 export type ComposerSeedState = {
+  /** The text of each target's field as the employee left it (composer-context KD-1). */
+  typed: ReadonlyMap<SeedTarget, string>;
   /** The chip of each target's composer: one chip per conversation (Invariant 4). */
   chips: ReadonlyMap<SeedTarget, SeedChip>;
   /** Template text not yet taken by the target's composer. */
@@ -102,6 +109,16 @@ export type ComposerSeed = StoreApi<ComposerSeedState> & {
   refuse: (target: SeedTarget, refusal: FileRefusal | null) => void;
   /** The target's files, once: a send takes them, the field is left without tiles and the refusal line goes. */
   takeFiles: (target: SeedTarget) => readonly ComposerFile[];
+  /**
+   * The target's field opened (composer-context KD-1): its saved value fills only what the target lacks in memory, and
+   * from now on the target is saved after every change. Returns the text the empty field takes — the one in memory, or
+   * else the saved one — and `null` while a template text waits or the employee is not read yet.
+   */
+  open: (target: SeedTarget) => string | null;
+  /** The text of the target's field changed. */
+  type: (target: SeedTarget, text: string) => void;
+  /** Whether the chip came back from a saved field rather than being put: it is not announced again. */
+  isSavedChip: (chip: SeedChip) => boolean;
 };
 
 /** At most one of `record` and `action`; a seed without either drops the chip. */
@@ -130,8 +147,84 @@ function withEntry<V>(
   return next;
 }
 
-export function createComposerSeed(): ComposerSeed {
+const SavedFieldSchema = z.object({
+  text: z.string(),
+  chip: z
+    .union([ChipRecordSchema, z.object({ action: z.literal(TEST_RUN_ACTION) })])
+    .nullable(),
+  files: z.array(FileSummarySchema),
+});
+
+type SavedField = z.infer<typeof SavedFieldSchema>;
+
+const EMPTY_FIELD: SavedField = { text: '', chip: null, files: [] };
+
+/** The employee's own key per target (composer-context, Contract «Черновик в localStorage»). */
+const fieldStorageKey = (userId: string, target: SeedTarget): string =>
+  `aos_composer:${userId}:${target}`;
+
+/** A value that does not parse reads as an empty field. */
+function parseSavedField(raw: string | null): SavedField {
+  if (raw === null) return EMPTY_FIELD;
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    // Not JSON: the same as a value the schema refuses.
+    return EMPTY_FIELD;
+  }
+  const parsed = SavedFieldSchema.safeParse(json);
+  return parsed.success ? parsed.data : EMPTY_FIELD;
+}
+
+/** A tile of a saved field: uploaded before the page was left, so its summary is all there is. */
+const savedTile = (summary: FileSummary): ComposerFile => ({
+  key: crypto.randomUUID(),
+  file: new File([], summary.name, { type: summary.mediaType }),
+  upload: new AbortController(),
+  outcome: Promise.resolve(summary),
+  status: 'uploaded',
+  summary,
+});
+
+/** What a target's field holds to save: its text, chip and only the uploaded tiles (Invariant 1). */
+const fieldOf = (state: ComposerSeedState, target: SeedTarget): SavedField => ({
+  text: state.typed.get(target) ?? '',
+  chip: state.chips.get(target) ?? null,
+  files: (state.files.get(target) ?? []).flatMap((tile) =>
+    tile.status === 'uploaded' ? [tile.summary] : [],
+  ),
+});
+
+const isEmptyField = ({ text, chip, files }: SavedField): boolean =>
+  text === '' && chip === null && files.length === 0;
+
+const fieldChanged = (
+  next: ComposerSeedState,
+  prev: ComposerSeedState,
+  target: SeedTarget,
+): boolean =>
+  next.typed.get(target) !== prev.typed.get(target) ||
+  next.chips.get(target) !== prev.chips.get(target) ||
+  next.files.get(target) !== prev.files.get(target);
+
+type ComposerSeedDeps = {
+  /** The signed-in employee: the field is saved under their id, and neither read nor written until they are read. */
+  currentUser: { getState: () => { user: Pick<CurrentUser, 'id'> | null } };
+  logger: Pick<typeof appLogger, 'warn'>;
+};
+
+/**
+ * Besides the seed, the content of every opened field — text, chip and uploaded tiles — is written whole to the
+ * employee's `localStorage` key of its target after every change (composer-context KD-1; shell-store pattern,
+ * «Исключение»); an empty field removes the key.
+ */
+export function createComposerSeed({
+  currentUser,
+  logger,
+}: ComposerSeedDeps): ComposerSeed {
   const store = createStore<ComposerSeedState>()(() => ({
+    typed: new Map(),
     chips: new Map(),
     texts: new Map(),
     choices: new Map(),
@@ -140,6 +233,46 @@ export function createComposerSeed(): ComposerSeed {
     refusals: new Map(),
   }));
   const { getState: get, setState: set } = store;
+  /** Targets whose field opened: only they are saved, so a seed put before its field reads the key loses nothing. */
+  const opened = new Set<SeedTarget>();
+  const savedChips = new WeakSet<SeedChip>();
+  const userId = (): string | null => currentUser.getState().user?.id ?? null;
+
+  const read = (user: string, target: SeedTarget): SavedField => {
+    try {
+      return parseSavedField(
+        window.localStorage.getItem(fieldStorageKey(user, target)),
+      );
+    } catch (error) {
+      logger.warn('[web-feed] saved composer unreadable', {
+        target,
+        error: String(error),
+      });
+      return EMPTY_FIELD;
+    }
+  };
+
+  const write = (user: string, target: SeedTarget, field: SavedField): void => {
+    const key = fieldStorageKey(user, target);
+    try {
+      if (isEmptyField(field)) window.localStorage.removeItem(key);
+      else window.localStorage.setItem(key, JSON.stringify(field));
+    } catch (error) {
+      // A full or blocked storage: the field keeps working for this tab session.
+      logger.warn('[web-feed] composer not saved', {
+        target,
+        error: String(error),
+      });
+    }
+  };
+
+  store.subscribe((next, prev) => {
+    const user = userId();
+    if (user === null) return;
+    for (const target of opened)
+      if (fieldChanged(next, prev, target))
+        write(user, target, fieldOf(next, target));
+  });
 
   return Object.assign(store, {
     put: (target: SeedTarget, { record, action, text }: Seed): void => {
@@ -179,12 +312,19 @@ export function createComposerSeed(): ComposerSeed {
       set({ plans: next });
     },
     move: (from: SeedTarget, to: SeedTarget): void => {
-      const { chips, texts, plans, files } = get();
+      const { typed, chips, texts, plans, files } = get();
       const plan = plans.has(from) || plans.has(to);
       const nextPlans = new Set(plans);
       nextPlans.delete(from);
       if (plan) nextPlans.add(to);
+      // The field follows its conversation: its content is saved under `to`, and `from` is emptied.
+      if (opened.has(from)) opened.add(to);
       set({
+        typed: withEntry(
+          without(typed, from),
+          to,
+          typed.get(from) ?? typed.get(to),
+        ),
         chips: withEntry(
           without(chips, from),
           to,
@@ -255,5 +395,36 @@ export function createComposerSeed(): ComposerSeed {
         });
       return taken;
     },
+    open: (target: SeedTarget): string | null => {
+      const user = userId();
+      if (user === null) return null;
+      const saved = read(user, target);
+      const { typed, chips, files, texts } = get();
+      // A waiting template text replaces the saved one (DC-11); the field takes it through `takeText`.
+      const text = texts.has(target)
+        ? undefined
+        : typed.has(target)
+          ? typed.get(target)
+          : saved.text;
+      if (saved.chip !== null) savedChips.add(saved.chip);
+      opened.add(target);
+      set({
+        typed: text === undefined ? typed : withEntry(typed, target, text),
+        chips: chips.has(target)
+          ? chips
+          : withEntry(chips, target, saved.chip ?? undefined),
+        files:
+          files.has(target) || saved.files.length === 0
+            ? files
+            : withEntry(files, target, saved.files.map(savedTile)),
+      });
+      return text === undefined || text === '' ? null : text;
+    },
+    type: (target: SeedTarget, text: string): void => {
+      const { typed } = get();
+      if (typed.get(target) === text) return;
+      set({ typed: withEntry(typed, target, text) });
+    },
+    isSavedChip: (chip: SeedChip): boolean => savedChips.has(chip),
   });
 }
