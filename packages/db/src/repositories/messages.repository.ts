@@ -19,7 +19,7 @@ import {
 } from 'drizzle-orm';
 import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { Db } from '../db';
-import { messages } from '../schema';
+import { EMPLOYEE_MESSAGE_KINDS, messages, messageText } from '../schema';
 
 /** An entry as a read selects it; the kind and the content are checked by the reader. */
 export interface MessageRow {
@@ -256,12 +256,30 @@ export class MessagesRepository {
       .where(
         and(
           eq(messages.conversationId, taskId),
-          inArray(messages.kind, ['task', 'user_message']),
+          inArray(messages.kind, EMPLOYEE_MESSAGE_KINDS),
         ),
       )
       .orderBy(desc(messages.seq))
       .limit(1);
     return row;
+  }
+
+  /** The text of the employee's message at `seq` — a `task` or `user_message` entry; `undefined` for none. */
+  async messageTextAt(
+    conversationId: string,
+    seq: number,
+  ): Promise<string | undefined> {
+    const [row] = await this.db.client
+      .select({ text: sql<string>`${messageText(messages.content)}` })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.conversationId, conversationId),
+          eq(messages.seq, seq),
+          inArray(messages.kind, EMPLOYEE_MESSAGE_KINDS),
+        ),
+      );
+    return row?.text;
   }
 
   /**

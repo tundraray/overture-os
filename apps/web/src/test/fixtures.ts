@@ -412,6 +412,7 @@ export function conversationView(
     ),
     trackerTask: null,
     unavailableMentions: [],
+    starredSeqs: [],
     ...overrides,
   });
 }

@@ -3,6 +3,7 @@ import type {
   AwaitingCount,
   McpConnection,
   MentionOptionsResponse,
+  PromptHistoryResponse,
   MyModels,
   RecordSummary,
   AgentTasksView,
@@ -61,6 +62,12 @@ const shellDefaults = [
       documents: [],
       tasks: [],
     } satisfies MentionOptionsResponse),
+  ),
+  http.get('/api/prompts', () =>
+    HttpResponse.json({
+      prompts: [],
+      nextCursor: null,
+    } satisfies PromptHistoryResponse),
   ),
   http.get('/api/agents/:agentId/tasks', () =>
     HttpResponse.json({ tasks: [], delegations: [] } satisfies AgentTasksView),

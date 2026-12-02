@@ -1,6 +1,6 @@
 {
-  "id": "e380bf1d-d9f0-49fa-bb50-e4bf3f0f2371",
-  "prevId": "ba9b797a-8e90-4146-b9fd-05cf29252cd1",
+  "id": "ccccd7ae-3b1d-4454-a5ee-538b7edb9113",
+  "prevId": "156acbac-a18d-40de-8c4a-7fa75cc91276",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4819,6 +4819,63 @@
           "columns": [
             "user_id",
             "send_key"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "app.message_stars": {
+      "name": "message_stars",
+      "schema": "app",
+      "columns": {
+        "conversation_id": {
+          "name": "conversation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seq": {
+          "name": "seq",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "message_stars_message_fk": {
+          "name": "message_stars_message_fk",
+          "tableFrom": "message_stars",
+          "columnsFrom": [
+            "conversation_id",
+            "seq"
+          ],
+          "tableTo": "messages",
+          "schemaTo": "app",
+          "columnsTo": [
+            "conversation_id",
+            "seq"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "message_stars_conversation_id_seq_pk": {
+          "name": "message_stars_conversation_id_seq_pk",
+          "columns": [
+            "conversation_id",
+            "seq"
           ]
         }
       },

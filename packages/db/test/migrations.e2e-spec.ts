@@ -82,6 +82,7 @@ const APP_TABLES = [
   'mcp_servers',
   'memories',
   'memory_versions',
+  'message_stars',
   'messages',
   'model_providers',
   'models',

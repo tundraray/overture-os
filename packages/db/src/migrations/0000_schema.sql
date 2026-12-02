@@ -506,6 +506,13 @@ CREATE TABLE "app"."send_keys" (
 	CONSTRAINT "send_keys_user_id_send_key_pk" PRIMARY KEY("user_id","send_key")
 );
 --> statement-breakpoint
+CREATE TABLE "app"."message_stars" (
+	"conversation_id" uuid NOT NULL,
+	"seq" integer NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "message_stars_conversation_id_seq_pk" PRIMARY KEY("conversation_id","seq")
+);
+--> statement-breakpoint
 CREATE TABLE "app"."settings" (
 	"key" text PRIMARY KEY NOT NULL,
 	"value" jsonb NOT NULL,
@@ -592,6 +599,7 @@ ALTER TABLE "app"."tracker_task_conversations" ADD CONSTRAINT "tracker_task_conv
 ALTER TABLE "app"."tracker_task_events" ADD CONSTRAINT "tracker_task_events_task_id_tracker_tasks_id_fk" FOREIGN KEY ("task_id") REFERENCES "app"."tracker_tasks"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."tracker_task_events" ADD CONSTRAINT "tracker_task_events_conversation_id_conversations_id_fk" FOREIGN KEY ("conversation_id") REFERENCES "app"."conversations"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."send_keys" ADD CONSTRAINT "send_keys_user_id_identity_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "app"."identity_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."message_stars" ADD CONSTRAINT "message_stars_message_fk" FOREIGN KEY ("conversation_id","seq") REFERENCES "app"."messages"("conversation_id","seq") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."settings" ADD CONSTRAINT "settings_updated_by_identity_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "app"."identity_users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "runtime_tasks_ready_idx" ON "app"."runtime_tasks" USING btree ("created_at","task_id") WHERE "app"."runtime_tasks"."status" = 'queued';--> statement-breakpoint
 CREATE INDEX "runtime_tasks_owner_running_idx" ON "app"."runtime_tasks" USING btree ("owner_id") WHERE "app"."runtime_tasks"."status" = 'running';--> statement-breakpoint

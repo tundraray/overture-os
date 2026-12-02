@@ -110,6 +110,12 @@ export * from './tracker-task-events';
 export * from './send-keys';
 
 // ---------------------------------------------------------------------------------------------
+// Message stars (composer-context/design-server.md, Data Model, KD-4): one row per starred message of
+// an employee, going with the message by cascade; the starred thing is the text.
+// ---------------------------------------------------------------------------------------------
+export * from './message-stars';
+
+// ---------------------------------------------------------------------------------------------
 // Settings (data-model/design-schema.md, KD-3): one row per key, the value checked by the key's schema
 // in `@overture-os/contracts`. Written only by the settings service of `apps/api`.
 // ---------------------------------------------------------------------------------------------

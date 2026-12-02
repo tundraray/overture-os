@@ -129,6 +129,41 @@ export type ConversationSearchResponse = z.infer<
   typeof ConversationSearchResponseSchema
 >;
 
+/**
+ * Query of GET /api/prompts (composer-context design-server.md, Contract Definitions): `q` — the search words, up to
+ * 200 characters, blank after trimming — as without it; `threadId` — only this conversation; `cursor` — the previous
+ * page's `nextCursor`.
+ */
+export const PromptHistoryQuerySchema = z.object({
+  q: z.string().trim().max(200).optional(),
+  threadId: ThreadIdSchema.optional(),
+  cursor: ThreadListQuerySchema.shape.cursor,
+});
+export type PromptHistoryQuery = z.infer<typeof PromptHistoryQuerySchema>;
+
+/**
+ * One sent text («Строка истории»): `marks` — the found words of `q` in `text`, empty without `q`; `threadId` and
+ * `seq` — its last message, which a star is put on and taken off by; `threadTitle` — that conversation's title, `''`
+ * until one is written; `sentAt` — when that message was sent; `starred` — the text is starred.
+ */
+export const PromptHistoryRowSchema = z.object({
+  text: z.string().min(1),
+  marks: MarkedTextSchema.shape.marks,
+  threadId: ThreadIdSchema,
+  seq: z.number().int().nonnegative(),
+  threadTitle: z.string(),
+  sentAt: z.iso.datetime(),
+  starred: z.boolean(),
+});
+export type PromptHistoryRow = z.infer<typeof PromptHistoryRowSchema>;
+
+/** Response of GET /api/prompts: starred first, newest first within each group, at most SEARCH_PAGE_SIZE rows. */
+export const PromptHistoryResponseSchema = z.object({
+  prompts: z.array(PromptHistoryRowSchema).max(SEARCH_PAGE_SIZE),
+  nextCursor: z.string().min(1).nullable(),
+});
+export type PromptHistoryResponse = z.infer<typeof PromptHistoryResponseSchema>;
+
 /** Body of PATCH /api/threads/:threadId. Surrounding whitespace is trimmed before the length check. */
 export const RenameThreadRequestSchema = z.object({
   title: z.string().trim().min(1).max(THREAD_TITLE_MAX_LENGTH),
@@ -170,6 +205,7 @@ export const ThreadsErrorCodeSchema = z.enum([
   'RETRY_NOT_AVAILABLE',
   'FILE_NOT_FOUND',
   'FILE_TOO_LARGE',
+  'MESSAGE_NOT_FOUND',
 ]);
 export type ThreadsErrorCode = z.infer<typeof ThreadsErrorCodeSchema>;
 

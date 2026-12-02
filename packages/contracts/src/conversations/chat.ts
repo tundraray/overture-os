@@ -889,6 +889,8 @@ export const ConversationViewSchema = z.object({
   trackerTask: ConversationTrackerTaskSchema,
   /** The mention references of the window the employee cannot open now (composer-context DC-5). */
   unavailableMentions: z.array(MentionRefSchema),
+  /** The `seq` of the window's messages whose text is starred (composer-context KD-4). */
+  starredSeqs: z.array(SeqSchema),
 });
 export type ConversationView = z.infer<typeof ConversationViewSchema>;
 

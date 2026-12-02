@@ -46,6 +46,7 @@ const ANSWERS: Record<ThreadsErrorCode, { status: number; message: string }> = {
   RETRY_NOT_AVAILABLE: { status: 409, message: 'Retry not available' },
   FILE_NOT_FOUND: { status: 404, message: 'File not found' },
   FILE_TOO_LARGE: { status: 413, message: 'File too large' },
+  MESSAGE_NOT_FOUND: { status: 404, message: 'Message not found' },
 };
 
 /** The HTTP answer of one API error code, body `ApiErrorSchema`. */

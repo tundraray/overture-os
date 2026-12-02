@@ -10,6 +10,8 @@ import { ConversationSearchService } from './search/conversation-search.service'
 import { ConversationsService } from './threads/conversations.service';
 import { MentionsController } from './mentions/mentions.controller';
 import { MentionsService } from './mentions/mentions.service';
+import { PromptsController } from './prompts/prompts.controller';
+import { PromptsService } from './prompts/prompts.service';
 import { DecisionsController } from './decisions.controller';
 import { EventsController } from './live/events.controller';
 import { FilesController } from './files.controller';
@@ -37,11 +39,13 @@ import { TitleService } from './threads/title.service';
     SearchController,
     FilesController,
     MentionsController,
+    PromptsController,
   ],
   providers: [
     TitleService,
     ConversationsService,
     MentionsService,
+    PromptsService,
     ConversationSearchService,
     { provide: AGENT_LIST_PAGE_SIZE, useValue: AGENT_PAGE_SIZE },
     AgentControlService,

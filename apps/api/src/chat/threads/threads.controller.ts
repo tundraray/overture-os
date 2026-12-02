@@ -48,6 +48,7 @@ import {
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import type { AuthedRequest } from '../../identity/auth-user';
 import { chatRoute, type Command } from '../chat.errors';
+import { PromptsService } from '../prompts/prompts.service';
 import { ConversationsService } from './conversations.service';
 
 /**
@@ -66,7 +67,7 @@ function attachment(name: string): string {
 /**
  * The conversation routes (design-chat.md, Contract Definitions): the former list, create, read, rename
  * and delete, plus the conversation view, its agent tree, the documents of its runs, send (with a record
- * chip), the model choice, retry and interrupt. Every
+ * chip), the model choice, retry, interrupt and the star of a message. Every
  * command is logged once with its route, ids, outcome and duration; a malformed, missing or foreign
  * `threadId` answers the same 404 `THREAD_NOT_FOUND`. The employee is always the session's (ADR-0012).
  */
@@ -76,6 +77,7 @@ export class ThreadsController {
 
   constructor(
     private readonly conversations: ConversationsService,
+    private readonly prompts: PromptsService,
     @Inject(LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'chat.threads' });
@@ -376,6 +378,38 @@ export class ThreadsController {
       route: 'POST /threads/:threadId/retry',
       fields: { ownerId, threadId },
       work: () => this.conversations.retry(threadId, ownerId),
+    });
+  }
+
+  /** Stars the employee's message (composer-context KD-4, Flow 4); a repeat changes nothing. */
+  @Put(':threadId/messages/:seq/star')
+  @HttpCode(204)
+  star(
+    @Param('threadId') threadId: string,
+    @Param('seq') seq: string,
+    @Req() req: AuthedRequest,
+  ): Promise<void> {
+    const ownerId = req.user.id;
+    return this.run({
+      route: 'PUT /threads/:threadId/messages/:seq/star',
+      fields: { ownerId, threadId, seq },
+      work: () => this.prompts.star(threadId, ownerId, seq),
+    });
+  }
+
+  /** Takes the star off every message of the employee with this message's text (DC-12). */
+  @Delete(':threadId/messages/:seq/star')
+  @HttpCode(204)
+  unstar(
+    @Param('threadId') threadId: string,
+    @Param('seq') seq: string,
+    @Req() req: AuthedRequest,
+  ): Promise<void> {
+    const ownerId = req.user.id;
+    return this.run({
+      route: 'DELETE /threads/:threadId/messages/:seq/star',
+      fields: { ownerId, threadId, seq },
+      work: () => this.prompts.unstar(threadId, ownerId, seq),
     });
   }
 

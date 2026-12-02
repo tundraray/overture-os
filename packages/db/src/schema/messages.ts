@@ -32,6 +32,12 @@ export const SEARCHED_MESSAGE_KINDS = [
   'tool_result',
 ] as const satisfies readonly HistoryEntryKind[];
 
+/** The entries of the employee's messages: the first one and each later one (composer-context KD-4, KD-5). */
+export const EMPLOYEE_MESSAGE_KINDS = [
+  'task',
+  'user_message',
+] as const satisfies readonly HistoryEntryKind[];
+
 /** The searched text of an entry: `content ->> 'text'`. */
 export const messageText = (content: AnyPgColumn): SQL =>
   sql`(${content} ->> 'text')`;

@@ -87,9 +87,11 @@ import {
 import { TEST_RUN_SUMMARY_TOOLS, testRunSummary } from './test-run-summary';
 import { encodeThreadCursor } from './thread-cursor';
 import { decodeRowCursor, toThreadSummary } from './thread-summary';
+import { ownedRoot } from './owned-root';
 import { TitleService } from './title.service';
 import { documentNumber, mentionRef } from '../mentions/mention-rules';
 import { MentionsService } from '../mentions/mentions.service';
+import { PromptsService } from '../prompts/prompts.service';
 
 /**
  * A message as its sender composed it: the text, the chip, the files, the plan mark and the mentions' references
@@ -163,6 +165,8 @@ export class ConversationsService {
     private readonly db: Db,
     private readonly titles: TitleService,
     private readonly mentions: MentionsService,
+    /** The rule of the starred: which messages of the window are (composer-context KD-4). */
+    private readonly prompts: PromptsService,
     @Inject(ViewOperations) private readonly views: ViewOperations,
     @Inject(ControlOperations) private readonly control: ControlOperations,
     @Inject(StartOperations) private readonly starts: StartOperations,
@@ -636,15 +640,17 @@ export class ConversationsService {
     const rootDecisions = decisions.filter(
       (decision) => decision.agentId === threadId,
     );
-    const [focusEntries, run, unavailableMentions] = await Promise.all([
-      this.selection(threadId, ownerId, focusTools(rootDecisions)),
-      training?.description == null
-        ? null
-        : this.selection(threadId, ownerId, TEST_RUN_SUMMARY_TOOLS).then(
-            (entries) => this.runSummary(training, task, entries),
-          ),
-      this.mentions.unavailable(ownerId, mentionRefsOf(window.entries)),
-    ]);
+    const [focusEntries, run, unavailableMentions, starredSeqs] =
+      await Promise.all([
+        this.selection(threadId, ownerId, focusTools(rootDecisions)),
+        training?.description == null
+          ? null
+          : this.selection(threadId, ownerId, TEST_RUN_SUMMARY_TOOLS).then(
+              (entries) => this.runSummary(training, task, entries),
+            ),
+        this.mentions.unavailable(ownerId, mentionRefsOf(window.entries)),
+        this.prompts.starredSeqs(threadId, ownerId, window.entries),
+      ]);
     return {
       thread,
       chat: {
@@ -682,6 +688,7 @@ export class ConversationsService {
           ? null
           : { id: tracked.task.id, title: tracked.task.title },
       unavailableMentions,
+      starredSeqs,
     };
   }
 
@@ -836,11 +843,7 @@ export class ConversationsService {
   }
 
   /** The owner's conversation; a malformed, missing or foreign id is `THREAD_NOT_FOUND`. */
-  private async owned(threadId: string, ownerId: string): Promise<RootSession> {
-    const root = isUuid(threadId)
-      ? await this.views.root(threadId, ownerId)
-      : undefined;
-    if (root === undefined) throw threadNotFound();
-    return root;
+  private owned(threadId: string, ownerId: string): Promise<RootSession> {
+    return ownedRoot(this.views, threadId, ownerId);
   }
 }
