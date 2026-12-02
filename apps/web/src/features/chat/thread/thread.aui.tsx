@@ -170,12 +170,15 @@ import { PageFade, pageColumn, useScrolled } from '@/components/page-container';
 import { ShellWelcome } from '@/features/shell/shell-welcome';
 import { MESSAGE_ACTIONS_CLASS } from './message-action';
 import {
+  answerSeqProps,
   MESSAGE_TEXT_PROPS,
   QuoteInComposer,
   SELECTION_HOST_CLASS,
   SelectionActions,
   SelectionActionsPlace,
+  type SelectionAction,
 } from './selection-actions';
+import { quotePieces } from '@/features/chat/quote';
 import { COMPOSER_ICON_BUTTON, COMPOSER_SEND_BUTTON } from './composer-classes';
 
 export type ThreadGroupPart = MessagePrimitive.GroupedParts.GroupPart;
@@ -238,11 +241,14 @@ const reasoningDuration = (timing: ThreadGroupPart['timing']) =>
  * `UserActions` adds buttons before "Copy" in the action bar of a user message, `AssistantActions` — after it
  * in the action bar of an answer; `UserMessageBody` wraps a user message's bubble and its action bar and may put something in
  * their place (the conversation's "Edit", improvements IM-13). Without them a message has only "Copy".
+ * `SelectionAction` adds a button after "Quote in message" to the selection actions of the conversation's feed
+ * ("Ask aside", composer-context SQ-01); with it, the feed's answers a side chat can be cut after carry their `seq`.
  */
 export type ThreadComponents = {
   UserActions?: ComponentType | undefined;
   AssistantActions?: ComponentType | undefined;
   UserMessageBody?: ComponentType<{ children: ReactNode }> | undefined;
+  SelectionAction?: SelectionAction | undefined;
   AssistantMessage?: ComponentType | undefined;
   Welcome?: ComponentType | undefined;
   ToolFallback?: ToolCallMessagePartComponent | undefined;
@@ -564,12 +570,26 @@ const ThreadRoot: FC<{
             {seedTarget !== undefined &&
               !DeletedNotice &&
               training === null && (
-                <SelectionActions root={feedRef} Actions={QuoteInComposer} />
+                <SelectionActions
+                  root={feedRef}
+                  Actions={MainConversationActions}
+                />
               )}
           </ThreadPrimitive.Root>
         </FileDropZone>
       </NewDividerContext.Provider>
     </SearchMarkProvider>
+  );
+};
+
+/** The variant "Main conversation" (composer-context SQ-01): "Quote in message", then the screen's own button. */
+const MainConversationActions: SelectionAction = (props) => {
+  const { SelectionAction: Extra } = useContext(ThreadComponentsContext);
+  return (
+    <>
+      <QuoteInComposer {...props} />
+      {Extra !== undefined && <Extra {...props} />}
+    </>
   );
 };
 
@@ -1661,6 +1681,14 @@ const MessageError: FC = () => (
 const AnswerText: FC = () => {
   const openTab = useOpenTab();
   const seq = useAuiState((s) => feedSeqOf(s.message.id));
+  const { SelectionAction: selectionTakesAnswer } = useContext(
+    ThreadComponentsContext,
+  );
+  // DC-3: a side chat is cut only after an answer without tool calls (improvements KD-3); a nested feed's answers
+  // stand under no such action.
+  const toolFree = useAuiState(
+    (s) => s.message.metadata.custom['toolFree'] === true,
+  );
   const sourceKey = useFeedSelector(
     (state) => viewSourceKeyOf(state.view),
     null,
@@ -1682,7 +1710,13 @@ const AnswerText: FC = () => {
           );
   return (
     <>
-      <div {...MESSAGE_TEXT_PROPS} className="outline-none">
+      <div
+        {...MESSAGE_TEXT_PROPS}
+        {...answerSeqProps(
+          selectionTakesAnswer !== undefined && toolFree ? seq : null,
+        )}
+        className="outline-none"
+      >
         <VisualizationPlaceContext value={{ kind: 'answer', open }}>
           <MarkdownText componentsByLanguage={visualizationLanguages} />
         </VisualizationPlaceContext>
@@ -2027,7 +2061,11 @@ const UserMessage: FC = () => {
                 SEARCH_MARK_USER_BUBBLE_CLASS,
               )}
             >
-              {Brief ? <Brief /> : <MessagePrimitive.Parts />}
+              {Brief ? (
+                <Brief />
+              ) : (
+                <MessagePrimitive.Parts components={USER_PART_COMPONENTS} />
+              )}
             </div>
           )}
           {bubbleShown && Brief === undefined && <SelectionActionsPlace />}
@@ -2045,6 +2083,31 @@ const UserMessage: FC = () => {
     </MessagePrimitive.Root>
   );
 };
+
+/**
+ * An employee's text (composer-context KD-4, SQ-04): runs of «> » lines as a quote block styled as an answer's
+ * quote, without the marks; other lines as text with their line breaks. No Markdown: the text stays as typed.
+ */
+const UserText: TextMessagePartComponent = ({ text }) => (
+  <>
+    {quotePieces(text).map((piece, index) =>
+      piece.quote ? (
+        <blockquote
+          key={index}
+          className="text-muted-foreground my-1 border-s-2 ps-3 whitespace-pre-line first:mt-0 last:mb-0"
+        >
+          {piece.text}
+        </blockquote>
+      ) : (
+        <p key={index} className="m-0 whitespace-pre-line">
+          {piece.text}
+        </p>
+      ),
+    )}
+  </>
+);
+
+const USER_PART_COMPONENTS = { Text: UserText };
 
 const PlainUserMessageBody: FC<{ children: ReactNode }> = ({ children }) =>
   children;

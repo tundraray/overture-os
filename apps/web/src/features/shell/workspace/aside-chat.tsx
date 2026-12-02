@@ -33,7 +33,11 @@ import { useShellServices } from '../shell-actions';
 import { ShellLink } from '@/components/shell-link';
 import { ThreadNotice } from '@/components/thread-notice';
 import { appendQuote } from '@/features/chat/quote';
-import { SelectionActions } from '@/features/chat/thread/selection-actions';
+import {
+  SELECTION_ACTION_CLASS,
+  SelectionActions,
+  type SelectionAction,
+} from '@/features/chat/thread/selection-actions';
 import {
   messageTextOf,
   ToMainChatButton,
@@ -74,51 +78,118 @@ const toolFreeSeqOf = (s: AssistantState): number | null => {
 /** The side chat's tab: the branch and the answer it was cut after (improvements KD-1). */
 export type AsideTab = Extract<PanelTab, { kind: 'aside' }>;
 
-/** "Ask aside" (IM-05) after "Copy" of an answer without tool calls, while the conversation can be forked. */
-export const AskAsideButton: FC = () => {
-  const t = useTranslations('chat.aside');
+type AskAside = {
+  pending: boolean;
+  /** Opens the side chat cut after the answer `seq` with `quote` in its field; false when the fork was refused. */
+  ask: (
+    seq: number,
+    quote: string,
+    opener: HTMLElement | null,
+  ) => Promise<boolean>;
+};
+
+/**
+ * The one path of "Ask aside" (IM-05; composer-context SQ-03) for the feed's conversation; null while it cannot be
+ * forked (improvements KD-7).
+ */
+function useAskAside(): AskAside | null {
   const { panel, composerSeed, announcer } = useShellServices();
-  const seq = useAuiState(toolFreeSeqOf);
-  const text = useAuiState(messageTextOf);
   const threadId = useFeedSelector(threadIdOf, null);
   const forkable = useFeedSelector((state) => canFork(state.view), false);
   const fork = useForkThread();
   const feed = useFeed();
   const [pending, setPending] = useState(false);
 
-  if (seq === null || threadId === null || !forkable) return null;
+  if (threadId === null || !forkable) return null;
 
-  const ask = async (button: HTMLElement): Promise<void> => {
+  const ask = async (
+    seq: number,
+    quote: string,
+    opener: HTMLElement | null,
+  ): Promise<boolean> => {
     setPending(true);
     const branch = await fork(threadId, { throughSeq: seq });
     setPending(false);
     // A refusal is logged and noticed by the fork; the tab does not open (FR-09).
-    if (branch === null) return;
+    if (branch === null) return false;
     // The conversation stays on screen: its re-read brings the header's count of branches.
     void feed?.load();
-    composerSeed.put(branch.id, { text: appendQuote('', startOf(text)) });
+    composerSeed.put(branch.id, { text: quote });
     // A new side chat replaces the branch on the same tab (AC-07.3).
     panel.open(
       threadId,
       { kind: 'aside', branchId: branch.id, throughSeq: seq },
-      button,
+      opener,
     );
     focusShellTarget('aside-composer');
     announcer.getState().announce('announce.asideOpened');
+    return true;
   };
+
+  return { pending, ask };
+}
+
+const AskAsideIcon: FC<{ pending: boolean }> = ({ pending }) =>
+  pending ? (
+    <LoaderCircle className="animate-spin" aria-hidden />
+  ) : (
+    <MessageSquareQuote aria-hidden />
+  );
+
+/** "Ask aside" (IM-05) after "Copy" of an answer without tool calls: the quote is the answer's start. */
+export const AskAsideButton: FC = () => {
+  const t = useTranslations('chat.aside');
+  const seq = useAuiState(toolFreeSeqOf);
+  const text = useAuiState(messageTextOf);
+  const aside = useAskAside();
+
+  if (seq === null || aside === null) return null;
 
   return (
     <Button
       variant="ghost"
       size="sm"
-      disabled={pending}
-      onClick={(event) => void ask(event.currentTarget)}
+      disabled={aside.pending}
+      onClick={(event) =>
+        void aside.ask(seq, appendQuote('', startOf(text)), event.currentTarget)
+      }
     >
-      {pending ? (
-        <LoaderCircle className="animate-spin" aria-hidden />
-      ) : (
-        <MessageSquareQuote aria-hidden />
-      )}
+      <AskAsideIcon pending={aside.pending} />
+      {t('ask')}
+    </Button>
+  );
+};
+
+/**
+ * "Ask aside" of the selection actions (composer-context SQ-01, SQ-03): on a selection in an answer a side chat can be
+ * cut after (DC-3); the quote is the whole fragment.
+ */
+export const AskAsideSelectionAction: SelectionAction = ({
+  text,
+  answerSeq,
+  done,
+}) => {
+  const t = useTranslations('chat.aside');
+  const aside = useAskAside();
+
+  if (answerSeq === null || aside === null) return null;
+
+  const ask = async (): Promise<void> => {
+    // The panel leaves with the selection; Esc on the tab row has no opener to return to.
+    if (await aside.ask(answerSeq, appendQuote('', text), null)) done();
+  };
+
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      className={SELECTION_ACTION_CLASS}
+      disabled={aside.pending}
+      // The selection stays until the side chat opens.
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => void ask()}
+    >
+      <AskAsideIcon pending={aside.pending} />
       {t('ask')}
     </Button>
   );

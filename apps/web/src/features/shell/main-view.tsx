@@ -33,7 +33,10 @@ import {
   type MainView as MainViewKind,
 } from '@/features/shell/resolve-main-view';
 import { parseShellRoute } from '@/lib/shell-route';
-import { AskAsideButton } from './workspace/aside-chat';
+import {
+  AskAsideButton,
+  AskAsideSelectionAction,
+} from './workspace/aside-chat';
 import {
   useShellActions,
   useShellServices,
@@ -93,6 +96,7 @@ const THREAD_COMPONENTS: ThreadComponents = {
   UserActions: EditMessageButton,
   AssistantActions: AskAsideButton,
   UserMessageBody: EditableUserMessage,
+  SelectionAction: AskAsideSelectionAction,
 };
 /** E-8: the open thread was deleted elsewhere — the feed stays, the notice takes the composer's place. */
 const DELETED_THREAD_COMPONENTS: ThreadComponents = {

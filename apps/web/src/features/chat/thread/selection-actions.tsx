@@ -23,8 +23,16 @@ import { shellTargetElement } from '@/lib/focus';
  * from the shell.
  */
 
-/** A variant's buttons for the selected fragment; `done` hides the panel and clears the selection (state "Done"). */
-export type SelectionAction = ComponentType<{ text: string; done: () => void }>;
+/**
+ * A variant's buttons for the selected fragment; `done` hides the panel and clears the selection (state "Done").
+ * `answerSeq` is the history number of the answer the selection lies in when a side chat can be cut after it — an
+ * answer of the conversation's own agent without tool calls (DC-3) — otherwise null.
+ */
+export type SelectionAction = ComponentType<{
+  text: string;
+  answerSeq: number | null;
+  done: () => void;
+}>;
 
 /** The panel's buttons: `outline` `sm`, 40 px under a coarse pointer (DS selection-actions, "Variants & Sizes"). */
 export const SELECTION_ACTION_CLASS = 'pointer-coarse:h-10 [&_svg]:size-3.5';
@@ -34,6 +42,10 @@ export const MESSAGE_TEXT_PROPS = {
   'data-message-text': '',
   tabIndex: -1,
 } as const;
+
+/** Marks the text of an answer a side chat can be cut after (`answerSeq` of `SelectionAction`). */
+export const answerSeqProps = (seq: number | null) =>
+  seq === null ? {} : { 'data-answer-seq': String(seq) };
 
 /**
  * Where the panel of a selection in the text just before it is put (KD-3): right after the text in the message's
@@ -52,6 +64,7 @@ export const SELECTION_HOST_CLASS =
 
 type Picked = {
   text: string;
+  answerSeq: number | null;
   /** The selection's live range: the panel follows it while the feed scrolls. */
   range: Range;
   /** The message text the selection lies in. */
@@ -88,8 +101,10 @@ function pickedIn(root: HTMLElement): Picked | null {
     place.dataset['slot'] !== 'selection-actions-place'
   )
     return null;
+  const answerSeq = owner.dataset['answerSeq'];
   return {
     text,
+    answerSeq: answerSeq === undefined ? null : Number(answerSeq),
     range: selection.getRangeAt(0),
     owner,
     place,
@@ -160,7 +175,12 @@ export function SelectionActions({
               className="bg-popover text-popover-foreground flex items-start gap-1 rounded-md border p-1 shadow-md duration-(--duration-fast) ease-out data-open:animate-in data-open:fade-in-0 motion-reduce:animate-none"
             >
               {/* A new selection starts with fresh buttons and no error line. */}
-              <Actions key={picked.text} text={picked.text} done={done} />
+              <Actions
+                key={picked.text}
+                text={picked.text}
+                answerSeq={picked.answerSeq}
+                done={done}
+              />
             </PopoverPrimitive.Popup>
           </PopoverPrimitive.Positioner>
         </PopoverPrimitive.Portal>
