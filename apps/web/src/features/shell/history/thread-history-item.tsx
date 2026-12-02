@@ -110,6 +110,8 @@ export type ThreadHistoryItemProps = {
   /** The submenu "Notifications" (live-feed LF-05) and the mark ", notifications off" (LF-06). */
   notifications: RowNotifications;
   place: RowPlace;
+  /** The row is being dragged onto a section (HO-04): it fades to 50 %. */
+  dragged?: boolean;
 };
 
 /**
@@ -129,6 +131,7 @@ export function ThreadHistoryItem({
   onArchive,
   notifications,
   place,
+  dragged = false,
 }: ThreadHistoryItemProps) {
   const t = useTranslations('shell.thread');
   const { isMobile, setOpenMobile } = useSidebar();
@@ -207,7 +210,11 @@ export function ThreadHistoryItem({
   }
 
   return (
-    <SidebarMenuItem ref={rowRef} {...rowProps}>
+    <SidebarMenuItem
+      ref={rowRef}
+      {...rowProps}
+      className={cn(dragged && 'opacity-50')}
+    >
       <Tooltip
         open={tooltipOpen}
         onOpenChange={(open) => setTooltipOpen(open && isTruncated())}

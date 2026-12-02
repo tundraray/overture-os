@@ -26,8 +26,6 @@ export type PlacesState = ListPlaces & {
   nextPageLoaded: boolean;
 };
 
-export type SectionMove = 'up' | 'down';
-
 export type PlacesStore = StoreApi<PlacesState> & {
   /** Page 1 was read: its pinned ones and sections replace the store's, and no next page is loaded yet. */
   readFirstPage: (page: {
@@ -43,7 +41,8 @@ export type PlacesStore = StoreApi<PlacesState> & {
   /** Flow 1: creates the section, then puts the conversation in it; resolves with whether the conversation is in it. */
   createSectionWith: (threadId: string, name: string) => Promise<boolean>;
   renameSection: (sectionId: string, name: string) => Promise<boolean>;
-  moveSection: (sectionId: string, move: SectionMove) => Promise<boolean>;
+  /** Puts the section at index `to` of the new order: a step from its menu, or where a drag dropped it. */
+  moveSection: (sectionId: string, to: number) => Promise<boolean>;
   deleteSection: (sectionId: string) => Promise<boolean>;
 };
 
@@ -106,15 +105,15 @@ function placeFailure(
   return 'moveFailed';
 }
 
-/** The section order after moving one a step; `null` when it already stands at that end. */
+/** The section order with one put at index `to`; `null` when it already stands there or `to` is outside the list. */
 function movedOrder(
   sections: readonly PlacedSection[],
   sectionId: string,
-  move: SectionMove,
+  to: number,
 ): string[] | null {
   const index = sections.findIndex((section) => section.id === sectionId);
-  const to = move === 'up' ? index - 1 : index + 1;
-  if (index === -1 || to < 0 || to >= sections.length) return null;
+  if (index === -1 || index === to || to < 0 || to >= sections.length)
+    return null;
   const ids = sections
     .map((section) => section.id)
     .filter((id) => id !== sectionId);
@@ -236,11 +235,8 @@ export function createPlacesStore({
           ),
         }));
       }),
-    moveSection: async (
-      sectionId: string,
-      move: SectionMove,
-    ): Promise<boolean> => {
-      const order = movedOrder(store.getState().sections, sectionId, move);
+    moveSection: async (sectionId: string, to: number): Promise<boolean> => {
+      const order = movedOrder(store.getState().sections, sectionId, to);
       if (order === null) return false;
       return run(
         'section order',

@@ -34,6 +34,8 @@ import { useNow } from '@/features/shell/use-now';
 import { focusAfterNewChat, focusShellTarget } from '@/lib/focus';
 import { createCoalescedRunner } from '@/lib/live/coalesced-runner';
 import { asideTabOf } from '@/features/shell/workspace/panel-store';
+import { usePointerDrag, type PointerDragMove } from '@/hooks/use-pointer-drag';
+import { cn } from '@/lib/utils';
 import { logger } from '@/lib/logger';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import {
@@ -50,9 +52,11 @@ import {
   ThreadHistoryItem,
   type RowPlace,
 } from './thread-history-item';
-import type { PlacesStore, SectionMove } from './places-store';
+import type { PlacesStore } from './places-store';
 import {
   SECTION_ACTIONS_ATTRIBUTE,
+  SECTION_DROP_TARGET_ATTRIBUTE,
+  SECTION_HEADER_ATTRIBUTE,
   SectionHeader,
   type SectionHeaderProps,
 } from './section-header';
@@ -85,6 +89,8 @@ export type RowControls = {
   /** "Archive" (HO-05): the row leaves the list, focus moves on and the notice offers "Restore". */
   onArchive: () => void;
   place: RowPlace;
+  /** The row is being dragged onto a section (HO-04). */
+  dragged: boolean;
 };
 
 /**
@@ -101,9 +107,10 @@ export type ListPlaceActions = Pick<
   PlacesStore,
   'place' | 'createSectionWith' | 'renameSection' | 'deleteSection'
 > & {
+  /** Puts the section at index `to` of the new order: a step from its menu or a drop (HO-04). */
   moveSection: (
     section: { id: string; name: string },
-    move: SectionMove,
+    to: number,
   ) => Promise<boolean>;
 };
 
@@ -124,6 +131,25 @@ const THREAD_LINK_SELECTOR = `a[${THREAD_LINK_ATTRIBUTE}]`;
 
 /** The stops of the list in focus order that the section deletion's focus may land on. */
 const LIST_STOP_SELECTOR = `${THREAD_LINK_SELECTOR}, [${SECTION_ACTIONS_ATTRIBUTE}]`;
+
+/** Holds the section id on a section's group: the drop target of a drag (HO-04). */
+const SECTION_GROUP_ATTRIBUTE = 'data-section-group';
+
+/** history-group.md: a press becomes a drag after this move. */
+const DRAG_THRESHOLD_PX = 4;
+
+/**
+ * A drag in progress (HO-04): a conversation over a section it can go to, or a section over the gap it can be put in —
+ * `gap` i stands before the i-th section, the last one after them all. A `null` target: a drop changes nothing.
+ */
+type ListDrag =
+  | { kind: 'thread'; entryId: string; sectionId: string | null }
+  | { kind: 'section'; sectionId: string; gap: number | null };
+
+const sameDrag = (a: ListDrag | null, b: ListDrag | null): boolean =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+type SectionGroup = Extract<ThreadGroup, { kind: 'section' }>;
 
 /** SB-03 "New chat": the only control inside the sidebar with this shortcut. */
 const SIDEBAR_NEW_CHAT_SELECTOR =
@@ -482,9 +508,7 @@ export function ThreadHistoryListView({
     if (root !== null) actionsButtonOf(root, entry.id)?.focus();
   };
 
-  const requestSectionDelete = (
-    group: Extract<ThreadGroup, { kind: 'section' }>,
-  ): void => {
+  const requestSectionDelete = (group: SectionGroup): void => {
     const root = rootRef.current;
     const own = root === null ? null : sectionActionsOf(root, group.section.id);
     const stops =
@@ -526,8 +550,114 @@ export function ThreadHistoryListView({
     showArchivedNotice(entry.title, () => void restore(entry));
   };
 
+  const groups = state.kind === 'ready' ? state.groups : [];
+
+  // HO-04: a conversation dragged onto a section, a section dragged between the others — the menu's actions.
+  const [drag, setDrag] = useState<ListDrag | null>(null);
+  // The drag as of the last move: the drop reads it whether or not the list has redrawn since.
+  const dragRef = useRef<ListDrag | null>(null);
+  const showDrag = (next: ListDrag | null): void => {
+    dragRef.current = next;
+    setDrag((shown) => (sameDrag(shown, next) ? shown : next));
+  };
+
+  const dragOf = ({ source, target, y }: PointerDragMove): ListDrag | null => {
+    const targetId = target?.getAttribute(SECTION_GROUP_ATTRIBUTE) ?? null;
+    const entryId = source.getAttribute(THREAD_ROW_ATTRIBUTE);
+    if (entryId !== null) {
+      const from = groups.find((group) =>
+        group.entries.some((entry) => entry.id === entryId),
+      );
+      const own = from?.kind === 'section' ? from.section.id : null;
+      return {
+        kind: 'thread',
+        entryId,
+        sectionId: targetId === own ? null : targetId,
+      };
+    }
+    const sectionId = source.getAttribute(SECTION_HEADER_ATTRIBUTE);
+    if (sectionId === null) return null;
+    const from = sections.findIndex((section) => section.id === sectionId);
+    const over = sections.findIndex((section) => section.id === targetId);
+    if (target === null || over === -1)
+      return { kind: 'section', sectionId, gap: null };
+    const rect = target.getBoundingClientRect();
+    const gap = y < rect.top + rect.height / 2 ? over : over + 1;
+    // The gaps on either side of the dragged section leave it where it is: no line there.
+    return {
+      kind: 'section',
+      sectionId,
+      gap: gap === from || gap === from + 1 ? null : gap,
+    };
+  };
+
+  // The same store actions as the menu items: a pinned conversation put in a section is no longer pinned (AC-01.2).
+  const drop = (dropped: ListDrag): void => {
+    if (dropped.kind === 'thread') {
+      const entry = groups
+        .flatMap((group) => group.entries)
+        .find((candidate) => candidate.id === dropped.entryId);
+      if (entry?.remoteId === undefined || dropped.sectionId === null) return;
+      void places.place(entry.remoteId, {
+        place: 'section',
+        sectionId: dropped.sectionId,
+      });
+      return;
+    }
+    const from = sections.findIndex(
+      (section) => section.id === dropped.sectionId,
+    );
+    const section = sections[from];
+    if (section === undefined || dropped.gap === null) return;
+    void places.moveSection(
+      section,
+      dropped.gap > from ? dropped.gap - 1 : dropped.gap,
+    );
+  };
+
+  const onPointerDown = usePointerDrag({
+    sourceSelector: `[${THREAD_ROW_ATTRIBUTE}], [${SECTION_HEADER_ATTRIBUTE}]`,
+    targetSelector: `[${SECTION_GROUP_ATTRIBUTE}]`,
+    threshold: DRAG_THRESHOLD_PX,
+    onMove: (move) => showDrag(dragOf(move)),
+    onEnd: ({ target }) => {
+      const dropped = dragRef.current;
+      showDrag(null);
+      if (dropped !== null && target !== null) drop(dropped);
+    },
+  });
+
+  const sectionControls = (group: SectionGroup): SectionControls => {
+    const index = sections.findIndex(
+      (section) => section.id === group.section.id,
+    );
+    const insert =
+      drag?.kind === 'section' && drag.gap !== null ? drag.gap : null;
+    return {
+      first: index === 0,
+      last: index === sections.length - 1,
+      onRename: (name) => places.renameSection(group.section.id, name),
+      onMove: (move) =>
+        places.moveSection(
+          group.section,
+          move === 'up' ? index - 1 : index + 1,
+        ),
+      onRequestDelete: () => requestSectionDelete(group),
+      dragged: drag?.kind === 'section' && drag.sectionId === group.section.id,
+      dropTarget:
+        drag?.kind === 'thread' && drag.sectionId === group.section.id,
+      insertLine:
+        insert === index
+          ? 'before'
+          : insert === sections.length && index === sections.length - 1
+            ? 'after'
+            : null,
+    };
+  };
+
   const renderRow = (entry: ThreadListEntry, group: ThreadGroup): ReactNode =>
     renderItem(entry, {
+      dragged: drag?.kind === 'thread' && drag.entryId === entry.id,
       onRequestDelete: () => requestDelete(entry),
       onArchive: () => void archive(entry),
       place: {
@@ -539,7 +669,6 @@ export function ThreadHistoryListView({
       },
     });
 
-  const groups = state.kind === 'ready' ? state.groups : [];
   // The new section's field closes the block of sections, before the date groups.
   const fieldAt = groups.findIndex((group) => group.kind === 'date');
   const newSectionField =
@@ -561,6 +690,7 @@ export function ThreadHistoryListView({
       ref={rootRef}
       className="flex flex-col"
       onKeyDown={moveFocusBetweenLinks}
+      onPointerDown={onPointerDown}
     >
       {state.kind === 'loading' && <ListSkeleton />}
       {state.kind === 'error' && (
@@ -599,18 +729,7 @@ export function ThreadHistoryListView({
           group={group}
           before={index === fieldAt ? newSectionField : null}
           renderItem={(entry) => renderRow(entry, group)}
-          section={
-            group.kind === 'section'
-              ? {
-                  first: sections[0]?.id === group.section.id,
-                  last: sections.at(-1)?.id === group.section.id,
-                  onRename: (name) =>
-                    places.renameSection(group.section.id, name),
-                  onMove: (move) => places.moveSection(group.section, move),
-                  onRequestDelete: () => requestSectionDelete(group),
-                }
-              : null
-          }
+          section={group.kind === 'section' ? sectionControls(group) : null}
         />
       ))}
       {fieldAt === -1 && newSectionField}
@@ -658,7 +777,14 @@ export function ThreadHistoryListView({
 type SectionControls = Pick<
   SectionHeaderProps,
   'first' | 'last' | 'onRename' | 'onMove' | 'onRequestDelete'
->;
+> & {
+  /** The section is being dragged: its header and rows fade to 50 % (history-group.md, «Тащат раздел»). */
+  dragged: boolean;
+  /** A conversation dragged over the section would go in it (history-group.md, «Приёмник»). */
+  dropTarget: boolean;
+  /** Where the 2 px line of a dragged section's new place stands. */
+  insertLine: 'before' | 'after' | null;
+};
 
 /** One group of the list: a date group or the pinned ones under their label, a section under its header (HO-01, HO-02). */
 function ListGroup({
@@ -675,15 +801,35 @@ function ListGroup({
 }) {
   const t = useTranslations('shell');
   const headingId = useId();
+  const dragProps =
+    group.kind === 'section' && section !== null
+      ? {
+          [SECTION_GROUP_ATTRIBUTE]: group.section.id,
+          [SECTION_DROP_TARGET_ATTRIBUTE]: section.dropTarget ? '' : undefined,
+        }
+      : {};
   return (
     <>
       {before}
-      <SidebarGroup className="gap-1 pt-3 pb-0 first:pt-2">
+      <SidebarGroup
+        {...dragProps}
+        className={cn(
+          'group/section gap-1 pt-3 pb-0 first:pt-2',
+          section?.dragged === true && 'opacity-50',
+          section?.dropTarget === true && 'bg-state-hover',
+        )}
+      >
+        {section?.insertLine === 'before' && <InsertLine edge="top" />}
+        {section?.insertLine === 'after' && <InsertLine edge="bottom" />}
         {group.kind === 'section' && section !== null ? (
           <SectionHeader
             section={group.section}
             headingId={headingId}
-            {...section}
+            first={section.first}
+            last={section.last}
+            onRename={section.onRename}
+            onMove={section.onMove}
+            onRequestDelete={section.onRequestDelete}
           />
         ) : (
           <SidebarGroupLabel id={headingId} render={<h2 />}>
@@ -703,6 +849,22 @@ function ListGroup({
         )}
       </SidebarGroup>
     </>
+  );
+}
+
+/**
+ * history-group.md, «Тащат раздел»: the 2 px `--ring` line in the 12 px gap between two groups — above the group, or
+ * below the last section.
+ */
+function InsertLine({ edge }: { edge: 'top' | 'bottom' }) {
+  return (
+    <div
+      aria-hidden
+      className={cn(
+        'pointer-events-none absolute inset-x-2 h-0.5 bg-ring',
+        edge === 'top' ? 'top-[5px]' : '-bottom-[7px]',
+      )}
+    />
   );
 }
 
@@ -971,8 +1133,8 @@ export function ThreadHistoryList() {
       createSectionWith: services.places.createSectionWith,
       renameSection: services.places.renameSection,
       deleteSection: services.places.deleteSection,
-      moveSection: async (section, move) => {
-        const moved = await services.places.moveSection(section.id, move);
+      moveSection: async (section, to) => {
+        const moved = await services.places.moveSection(section.id, to);
         if (moved)
           services.announcer
             .getState()
@@ -1063,6 +1225,7 @@ export function ThreadHistoryList() {
             onEnable: () => void enableNotifications(),
           }}
           place={row.place}
+          dragged={row.dragged}
         />
       )}
     />

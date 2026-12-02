@@ -21,10 +21,17 @@ import { SidebarGroupLabel, SidebarMenuAction } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
 import { MENU_ROW } from '../notifications/thread-notifications-menu';
 import { ThreadTitleField } from '../thread-title-field';
-import type { SectionMove } from './places-store';
 
 /** Holds the section id on its «⋯»: the list finds the button by it. */
 export const SECTION_ACTIONS_ATTRIBUTE = 'data-section-actions';
+
+/** Holds the section id on its header: a drag of the section starts there (HO-04). */
+export const SECTION_HEADER_ATTRIBUTE = 'data-section-header';
+
+/** The drop-target section's name turns `--foreground`; the list sets the attribute on the section's group. */
+export const SECTION_DROP_TARGET_ATTRIBUTE = 'data-drop-target';
+
+export type SectionMove = 'up' | 'down';
 
 export type SectionHeaderProps = {
   section: { id: string; name: string };
@@ -61,6 +68,7 @@ export function SectionHeader({
   // Bumped when focus must go back to «⋯»: after the field closes and after a move redraws the order.
   const [focusActions, setFocusActions] = useState(0);
   const actionsProps = { [SECTION_ACTIONS_ATTRIBUTE]: section.id };
+  const headerProps = { [SECTION_HEADER_ATTRIBUTE]: section.id };
 
   useEffect(() => {
     if (focusActions > 0) actionsRef.current?.focus();
@@ -93,11 +101,11 @@ export function SectionHeader({
   }
 
   return (
-    <div className="group/menu-item relative">
+    <div {...headerProps} className="group/menu-item relative">
       <SidebarGroupLabel
         id={headingId}
         render={<h2 />}
-        className="pr-8 font-medium text-muted-foreground"
+        className="pr-8 font-medium text-muted-foreground group-data-[drop-target]/section:text-foreground"
       >
         <span className="truncate">{section.name}</span>
       </SidebarGroupLabel>
