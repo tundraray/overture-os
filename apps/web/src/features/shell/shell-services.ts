@@ -5,6 +5,10 @@ import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import {
+  createAwaitingCountStore,
+  type AwaitingCountStore,
+} from '@/features/agents/awaiting-count';
+import {
   createAgentListStore,
   type AgentListStore,
 } from '@/features/agents/agent-list-store';
@@ -118,6 +122,8 @@ export type ShellServices = {
   notifications: NotificationsStore;
   /** The "Agents" screen's store, one per shell; created on first read, so pages and expansion outlive a visit. */
   readonly agentList: AgentListStore;
+  /** Decisions waiting for the employee (attention-push KD-4); created on first read, followed by `AttentionIcon`. */
+  readonly awaitingCount: AwaitingCountStore;
   /** Live data of library records (KD-2); created on first read, so a visit without records reads nothing. */
   readonly libraryIndex: LibraryIndex;
   /** The conversation search (conversation-search KD-7); created on first read, outlives navigation and the drawer. */
@@ -298,6 +304,7 @@ export function createShellServices({
     feeds,
   });
   let agentList: AgentListStore | undefined;
+  let awaitingCount: AwaitingCountStore | undefined;
   let libraryIndex: LibraryIndex | undefined;
   let search: SearchStore | undefined;
 
@@ -312,6 +319,14 @@ export function createShellServices({
     get agentList() {
       agentList ??= createAgentListStore({ api: apiClient, live, logger });
       return agentList;
+    },
+    get awaitingCount() {
+      awaitingCount ??= createAwaitingCountStore({
+        api: apiClient,
+        live,
+        logger,
+      });
+      return awaitingCount;
     },
     get libraryIndex() {
       libraryIndex ??= createLibraryIndex({ read: libraryApi.list, logger });

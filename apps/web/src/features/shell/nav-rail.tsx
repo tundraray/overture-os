@@ -14,6 +14,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { useStore } from 'zustand';
 import { ShellLink } from '@/components/shell-link';
 import { Button } from '@/components/ui/button';
 import { useSidebar } from '@/components/ui/sidebar';
@@ -22,7 +23,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { useAwaitingCount } from '@/features/agents/awaiting-count';
+import { awaitingLabel } from '@/features/agents/awaiting-count';
 import { useShortcutLabel } from '@/features/shell/use-global-shortcuts';
 import { focusShellTarget } from '@/lib/focus';
 import {
@@ -33,6 +34,7 @@ import {
   schedulesPath,
   trackerPath,
 } from '@/lib/shell-route';
+import { useShellServices } from './shell-actions';
 import { useAdminRight } from './use-admin-right';
 import { UserMenu } from './user-menu';
 
@@ -65,7 +67,10 @@ export function NavRail({ onMobilePick }: NavRailProps) {
   const { isMobile } = useSidebar();
   const route = parseShellRoute(usePathname());
   const adminRight = useAdminRight();
-  const awaiting = useAwaitingCount();
+  const awaiting = useStore(
+    useShellServices().awaitingCount,
+    (state) => state.count,
+  );
 
   // As a thread link (UXRD 7.4): a pick from the drawer focuses the page h1; a fine pointer leaves focus be.
   const onPick = isMobile
@@ -248,7 +253,7 @@ function AwaitingBadge({ count }: { count: number }) {
       className="pointer-events-none absolute -top-1 -right-1 rounded-full bg-frame p-[1.5px]"
     >
       <span className="flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-approval px-1 text-2xs leading-none font-semibold text-background tabular-nums">
-        {count > 99 ? '99+' : count}
+        {awaitingLabel(count)}
       </span>
     </span>
   );
