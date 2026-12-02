@@ -41,6 +41,8 @@ import type { FocusTarget } from '@/lib/focus';
 import type { LiveStore, OpenEventSource } from '@/lib/live/live-store';
 import {
   isPageRoute,
+  MESSAGE_PARAM,
+  messageSeqOf,
   parseShellRoute,
   type ShellRoute,
 } from '@/lib/shell-route';
@@ -120,6 +122,7 @@ export function ChatShell({
         <ShellTimeZoneSync />
         <ShellAnnouncer />
         <GlobalShortcuts />
+        <MessageLinkTarget />
         <LeaveGuard />
         <AttentionNotifications />
         <PushConnection />
@@ -443,6 +446,40 @@ function ShellAnnouncer() {
 /** Ctrl/⌘+Shift+O → "New chat"; needs the shell actions, so it mounts inside the runtime provider. */
 function GlobalShortcuts() {
   useGlobalShortcuts();
+  return null;
+}
+
+/**
+ * history-organisation KD-3, Flow 3: a conversation opened by a message address reads `m` once and drops it from the
+ * address, so a reload does not repeat it; a valid `seq` becomes the conversation feed's target. A `seq` the
+ * conversation lacks opens it unmarked: the feed finds nothing to mark.
+ */
+function MessageLinkTarget() {
+  const route = parseShellRoute(usePathname());
+  const threadId = route.kind === 'chat' ? route.threadId : undefined;
+  const { feedTargets } = useShellServices();
+
+  useEffect(() => {
+    if (threadId === undefined) return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has(MESSAGE_PARAM)) return;
+    const seq = messageSeqOf(url.searchParams);
+    url.searchParams.delete(MESSAGE_PARAM);
+    // `null`, not the current state: Next's router takes an outside replace into its own address only without its marker.
+    window.history.replaceState(
+      null,
+      '',
+      `${url.pathname}${url.search}${url.hash}`,
+    );
+    if (seq === null) return;
+    feedTargets.open({
+      source: { kind: 'thread', threadId },
+      seq,
+      callId: null,
+      opener: { kind: 'link' },
+    });
+  }, [threadId, feedTargets]);
+
   return null;
 }
 

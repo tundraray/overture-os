@@ -16,6 +16,7 @@ import {
   EditMessageButton,
   MessageEditProvider,
 } from '@/features/chat/thread/message-edit';
+import { MessageLinkButton } from '@/features/chat/thread/message-link-button';
 import { MessageStar } from '@/features/chat/thread/message-star';
 import { MemoryPage } from '@/features/library/memory/memory-page';
 import { LibraryScreen } from '@/features/library/library-screen';
@@ -98,6 +99,7 @@ export function useConversationFeed(): FeedStore | null {
 const THREAD_COMPONENTS: ThreadComponents = {
   Welcome: ShellWelcome,
   UserActions: EditMessageButton,
+  MessageLink: MessageLinkButton,
   UserTrailingActions: MessageStar,
   AssistantActions: AskAsideButton,
   UserMessageBody: EditableUserMessage,

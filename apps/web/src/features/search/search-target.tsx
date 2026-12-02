@@ -13,10 +13,14 @@ import { useStore } from 'zustand';
 
 import { useShellServices } from '@/features/shell/shell-actions';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
-import type { FeedSource } from '@/features/chat/feed/feed-store';
+import {
+  sourceKeyOf,
+  viewSourceKeyOf,
+  type FeedSource,
+} from '@/features/chat/feed/feed-store';
 import { feedSeqOf, type FeedView } from '@/features/chat/feed/to-feed';
 import { logger } from '@/lib/logger';
-import { matchKey, type SearchTarget } from '@/features/search/search-store';
+import type { FeedTarget } from '@/features/search/feed-target-store';
 
 /**
  * The feed element an opened match marks (DD KD-7): a message by `seq`, or a tool-call block by `callId`. A new
@@ -94,16 +98,9 @@ const sourceOf = (view: FeedView): FeedSource =>
     ? { kind: 'thread', threadId: view.threadId }
     : { kind: 'agent', agentId: view.agent.agentId };
 
-const keyOf = (source: FeedSource): string =>
-  source.kind === 'thread'
-    ? `thread:${source.threadId}`
-    : `agent:${source.agentId}`;
-
-/** The element a match points at: the call block of a tool result, else the message of its `seq`. */
-const markOf = ({ match }: SearchTarget): SearchMark =>
-  match.callId !== null
-    ? { seq: null, callId: match.callId }
-    : { seq: match.seq, callId: null };
+/** The element a target points at: the call block of a tool result, else the message of its `seq`. */
+const markOf = ({ seq, callId }: FeedTarget): SearchMark =>
+  callId !== null ? { seq: null, callId } : { seq, callId: null };
 
 function selectorOf(mark: SearchMark): string | null {
   if (mark.callId !== null)
@@ -123,29 +120,29 @@ const firstDrawnSeq = (s: AssistantState): number | null => {
 
 type Applied = {
   mark: SearchMark;
-  target: SearchTarget;
-  /** `keyOf` the source whose feed took the target. */
+  target: FeedTarget;
+  /** `sourceKeyOf` the source whose feed took the target. */
   source: string;
-  /** `matchKey` of the opened match. */
-  key: string;
+  /** `openings` of the feed target store when the target was taken: a later opening drops the mark. */
+  opening: number;
 };
 
 /**
- * Takes the pending target of the feed's own source from the search store once the whole history is drawn, and
- * returns the mark the feed hands down (DD KD-7, Flow 2). The target is scrolled to the upper third, marked and
- * focused; each opening is logged with its place, position and whether the target was found. Without an element
+ * Takes the pending target of the feed's own source from the feed target store once the whole history is drawn, and
+ * returns the mark the feed hands down (DD KD-7, Flow 2; history-organisation KD-3). The target is scrolled to the upper
+ * third, marked and focused; each opening is logged with its opener and whether the target was found. Without an element
  * (a call drawn as a card) nothing is marked (DC-4). A match older than the feed's first entry first has the feed
- * opened around it (live-feed KD-4), and is marked once the feed draws an entry not newer than it. The mark goes when another match is opened, when the feed shows
+ * opened around it (live-feed KD-4), and is marked once the feed draws an entry not newer than it. The mark goes when another place is opened, when the feed shows
  * another source (the screens are not remounted between conversations or agents) and when the feed unmounts.
  */
 export function useFeedSearchMark(
   containerRef: RefObject<HTMLElement | null>,
   historyPending: boolean,
 ): SearchMark | null {
-  const { search } = useShellServices();
+  const { feedTargets } = useShellServices();
   const feedStore = useFeed();
   const drawnFrom = useAuiState(firstDrawnSeq);
-  const openedKey = useStore(search, (state) => state.openedKey);
+  const openings = useStore(feedTargets, (state) => state.openings);
   const view = useFeedSelector(
     (state): FeedView | null => (state.loaded ? state.view : null),
     null,
@@ -153,7 +150,7 @@ export function useFeedSearchMark(
   const drawn = useAuiState(
     (s) => !s.thread.isLoading && s.thread.messages.length > 0,
   );
-  const source = view === null ? null : keyOf(sourceOf(view));
+  const source = viewSourceKeyOf(view);
   const [applied, setApplied] = useState<Applied | null>(null);
   // A match whose entry the feed is being opened around; `settled` — the reads ended without its window.
   const [jump, setJump] = useState<{
@@ -163,19 +160,18 @@ export function useFeedSearchMark(
   } | null>(null);
 
   // Adjusted during render, so the old mark never shows on another source for a frame.
-  const [seen, setSeen] = useState({ source, openedKey });
+  const [seen, setSeen] = useState({ source, openings });
   let pending = jump;
-  if (seen.source !== source || seen.openedKey !== openedKey) {
-    setSeen({ source, openedKey });
+  if (seen.source !== source || seen.openings !== openings) {
+    setSeen({ source, openings });
     const replaced =
       applied !== null &&
-      (applied.source !== source ||
-        (openedKey !== null && openedKey !== applied.key));
+      (applied.source !== source || applied.opening !== openings);
     if (replaced) setApplied(null);
     if (
       pending !== null &&
       (pending.applied.source !== source ||
-        (openedKey !== null && openedKey !== pending.applied.key))
+        pending.applied.opening !== openings)
     ) {
       pending = null;
       setJump(null);
@@ -195,15 +191,15 @@ export function useFeedSearchMark(
     if (view === null || !drawn || historyPending) return;
     const feedSource = sourceOf(view);
     const take = (): void => {
-      const taken = search.takeTarget(feedSource);
+      const taken = feedTargets.take(feedSource);
       if (taken === null) return;
       const next: Applied = {
         mark: markOf(taken),
         target: taken,
-        source: keyOf(feedSource),
-        key: matchKey(taken.match),
+        source: sourceKeyOf(feedSource),
+        opening: feedTargets.getState().openings,
       };
-      const { seq } = taken.match;
+      const { seq } = taken;
       const first = view.entries[0]?.seq;
       if (
         feedStore === null ||
@@ -225,8 +221,8 @@ export function useFeedSearchMark(
       });
     };
     take();
-    return search.subscribe(take);
-  }, [search, feedStore, view, drawn, historyPending]);
+    return feedTargets.subscribe(take);
+  }, [feedTargets, feedStore, view, drawn, historyPending]);
 
   const logged = useRef<Applied | null>(null);
   useEffect(() => {
@@ -238,9 +234,10 @@ export function useFeedSearchMark(
         : (containerRef.current?.querySelector<HTMLElement>(selector) ?? null);
     if (logged.current !== applied) {
       logged.current = applied;
-      logger.info('conversation search match opened', {
-        place: applied.target.match.place,
-        position: applied.target.position,
+      const { kind, ...details } = applied.target.opener;
+      logger.info('feed target opened', {
+        opener: kind,
+        ...details,
         found: element !== null,
       });
     }

@@ -50,6 +50,10 @@ import {
   type SearchStore,
 } from '@/features/search/search-store';
 import {
+  createFeedTargetStore,
+  type FeedTargetStore,
+} from '@/features/search/feed-target-store';
+import {
   createPanelStore,
   type PanelStore,
 } from '@/features/shell/workspace/panel-store';
@@ -129,6 +133,8 @@ export type ShellServices = {
   readonly libraryIndex: LibraryIndex;
   /** The conversation search (conversation-search KD-7); created on first read, outlives navigation and the drawer. */
   readonly search: SearchStore;
+  /** The place a feed scrolls to and marks: search, a message link and the outline set it (history-organisation KD-3). */
+  feedTargets: FeedTargetStore;
   /** Chip and template text carried to a conversation's composer (KD-5), and each field saved (composer-context KD-1). */
   composerSeed: ComposerSeed;
   /** The editor page of a record just created (KD-6). */
@@ -331,6 +337,7 @@ export function createShellServices({
   let awaitingCount: AwaitingCountStore | undefined;
   let libraryIndex: LibraryIndex | undefined;
   let search: SearchStore | undefined;
+  const feedTargets = createFeedTargetStore();
 
   return {
     apiClient,
@@ -357,9 +364,10 @@ export function createShellServices({
       return libraryIndex;
     },
     get search() {
-      search ??= createSearchStore({ api: apiClient, logger });
+      search ??= createSearchStore({ api: apiClient, feedTargets, logger });
       return search;
     },
+    feedTargets,
     composerSeed: createComposerSeed({ currentUser, logger }),
     createdHandoff: createCreatedHandoff(),
     leaveGuard: createLeaveGuard(),

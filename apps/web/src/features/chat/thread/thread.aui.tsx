@@ -251,7 +251,8 @@ const reasoningDuration = (timing: ThreadGroupPart['timing']) =>
  * "Tasks", deep-agents DA-04).
  * `UserActions` adds buttons before "Copy" in the action bar of a user message, `UserTrailingActions` after it (the
  * conversation's star, composer-context KD-6), `AssistantActions` — after it
- * in the action bar of an answer; `UserMessageBody` wraps a user message's bubble and its action bar and may put something in
+ * in the action bar of an answer; `MessageLink` goes right after "Copy" in both action bars ("Link to message",
+ * history-organisation HO-14); `UserMessageBody` wraps a user message's bubble and its action bar and may put something in
  * their place (the conversation's "Edit", improvements IM-13). Without them a message has only "Copy".
  * `SelectionAction` adds a button after "Quote in message" to the selection actions of the conversation's feed
  * ("Ask aside", composer-context SQ-01); with it, the feed's answers a side chat can be cut after carry their `seq`.
@@ -260,6 +261,7 @@ export type ThreadComponents = {
   UserActions?: ComponentType | undefined;
   UserTrailingActions?: ComponentType | undefined;
   AssistantActions?: ComponentType | undefined;
+  MessageLink?: ComponentType | undefined;
   UserMessageBody?: ComponentType<{ children: ReactNode }> | undefined;
   SelectionAction?: SelectionAction | undefined;
   AssistantMessage?: ComponentType | undefined;
@@ -2054,7 +2056,7 @@ const CopiedStatus: FC = () => {
 
 const AssistantActionBar: FC = () => {
   const t = useTranslations('chat');
-  const { AssistantActions } = useContext(ThreadComponentsContext);
+  const { AssistantActions, MessageLink } = useContext(ThreadComponentsContext);
   const visibility = useActionBarVisibility();
   return (
     <AuiIf condition={(s) => !isGeneratingReply(s)}>
@@ -2062,6 +2064,7 @@ const AssistantActionBar: FC = () => {
         className={cn(MESSAGE_ACTIONS_CLASS, visibility)}
       >
         <MessageCopy />
+        {MessageLink !== undefined && <MessageLink />}
         {AssistantActions !== undefined && <AssistantActions />}
         <AuiIf condition={(s) => s.thread.capabilities.feedback}>
           <ActionBarPrimitive.FeedbackPositive
@@ -2252,7 +2255,7 @@ const PlainUserMessageBody: FC<{ children: ReactNode }> = ({ children }) =>
   children;
 
 const UserActionBar: FC = () => {
-  const { UserActions, UserTrailingActions } = useContext(
+  const { UserActions, MessageLink, UserTrailingActions } = useContext(
     ThreadComponentsContext,
   );
   const visibility = useActionBarVisibility();
@@ -2260,6 +2263,7 @@ const UserActionBar: FC = () => {
     <ActionBarPrimitive.Root className={cn(MESSAGE_ACTIONS_CLASS, visibility)}>
       {UserActions !== undefined && <UserActions />}
       <MessageCopy />
+      {MessageLink !== undefined && <MessageLink />}
       {UserTrailingActions !== undefined && <UserTrailingActions />}
     </ActionBarPrimitive.Root>
   );

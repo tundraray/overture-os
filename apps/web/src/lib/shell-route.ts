@@ -118,6 +118,21 @@ export const isPageRoute = (route: ShellRoute): boolean =>
 export const threadPath = (threadId: string): string =>
   `${CHAT_PATH_PREFIX}${encodeURIComponent(threadId)}`;
 
+/** The query parameter of a message address `/chat/{threadId}?m={seq}` (history-organisation KD-3). */
+export const MESSAGE_PARAM = 'm';
+
+/** The address of a message: its conversation's path and the `seq` of its history entry. */
+export const messagePath = (threadId: string, seq: number): string =>
+  `${threadPath(threadId)}?${MESSAGE_PARAM}=${seq}`;
+
+/** The `seq` a message address names: a positive whole number only (history-organisation §Security); else null. */
+export function messageSeqOf(params: URLSearchParams): number | null {
+  const value = params.get(MESSAGE_PARAM);
+  if (value === null || !/^[1-9]\d*$/.test(value)) return null;
+  const seq = Number(value);
+  return Number.isSafeInteger(seq) ? seq : null;
+}
+
 /** The only way an agent page path is built; `tab` — a deep agent's "Tasks". */
 export const agentPath = (agentId: string, tab?: AgentTab): string =>
   `${AGENT_PATH_PREFIX}${encodeURIComponent(agentId)}${tab === undefined ? '' : TASKS_SUFFIX}`;

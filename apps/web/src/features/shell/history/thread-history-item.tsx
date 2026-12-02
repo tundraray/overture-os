@@ -8,6 +8,7 @@ import {
   FolderMinusIcon,
   FolderPlusIcon,
   GitBranchIcon,
+  LinkIcon,
   MoreHorizontalIcon,
   PencilIcon,
   PinIcon,
@@ -15,6 +16,7 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { toast } from 'sonner';
 import type {
   ConversationState,
   ThreadPlaceRequest,
@@ -61,6 +63,7 @@ import {
   type RowNotifications,
 } from '../notifications/thread-notifications-menu';
 import { ThreadTitleField } from '../thread-title-field';
+import { copyLink } from '../copy-link';
 
 /** Marks a thread link: ↑/↓/Home/End of the list move focus between these elements. */
 export const THREAD_LINK_ATTRIBUTE = 'data-thread-link';
@@ -322,6 +325,9 @@ export function ThreadHistoryItem({
             level={entry.notificationLevel}
             notifications={notifications}
           />
+          {entry.remoteId !== undefined && (
+            <CopyThreadLinkItem threadId={entry.remoteId} />
+          )}
           <DropdownMenuSeparator />
           {/* The dialog opens from the click, like the field above: no wait for the menu's exit animation. */}
           <DropdownMenuItem
@@ -405,5 +411,20 @@ function MoveToSectionMenu({
         )}
       </DropdownMenuSubContent>
     </DropdownMenuSub>
+  );
+}
+
+/** HO-14 "Copy link": the conversation's full address on the clipboard and the notice MC-14. */
+function CopyThreadLinkItem({ threadId }: { threadId: string }) {
+  const t = useTranslations('shell.link');
+  const copy = async (): Promise<void> => {
+    if (await copyLink(threadPath(threadId))) toast(t('copied'));
+    else toast.error(t('copyFailed'));
+  };
+  return (
+    <DropdownMenuItem className={MENU_ROW} onClick={() => void copy()}>
+      <LinkIcon aria-hidden />
+      {t('copy')}
+    </DropdownMenuItem>
   );
 }

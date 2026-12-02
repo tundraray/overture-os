@@ -105,7 +105,14 @@ describe('ThreadHistoryItem — «⋯» menu (SB-07)', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
-    ).toEqual(['Rename', 'Pin', 'Move to section', 'Notifications', 'Delete']);
+    ).toEqual([
+      'Rename',
+      'Pin',
+      'Move to section',
+      'Notifications',
+      'Copy link',
+      'Delete',
+    ]);
   });
 });
 

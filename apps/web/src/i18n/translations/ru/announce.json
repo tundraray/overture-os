@@ -24,5 +24,6 @@
   "delayedScheduled": "Сообщение отправится {when}",
   "delayedDeleted": "Отложенное сообщение удалено",
   "delayedRefused": "Отложенное сообщение не отправлено: {reason}",
-  "sectionMoved": "Раздел «{name}» перемещён"
+  "sectionMoved": "Раздел «{name}» перемещён",
+  "linkCopied": "Ссылка скопирована"
 }

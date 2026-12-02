@@ -270,5 +270,11 @@
     "deleteTitle": "Delete section?",
     "deleteBody": "Section “{name}” will disappear from the list and its conversations will move to the date groups. The conversations themselves are not deleted.",
     "deleteConfirm": "Delete section"
+  },
+  "link": {
+    "copy": "Copy link",
+    "copied": "Link copied",
+    "copyFailed": "Couldn't copy the link",
+    "toMessage": "Link to message"
   }
 }

@@ -24,5 +24,6 @@
   "delayedScheduled": "The message will be sent {when}",
   "delayedDeleted": "Scheduled message deleted",
   "delayedRefused": "Scheduled message not sent: {reason}",
-  "sectionMoved": "Section “{name}” moved"
+  "sectionMoved": "Section “{name}” moved",
+  "linkCopied": "Link copied"
 }
