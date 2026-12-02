@@ -1,6 +1,6 @@
 {
-  "id": "ec122de2-93b4-42e9-aba4-d826aa2eef85",
-  "prevId": "85a9fdfc-77dd-4d04-b068-259857692ef2",
+  "id": "e836cd66-f659-4472-8aaf-d7c2ae18f8f7",
+  "prevId": "d8c42b51-13b6-45c3-b386-5157392510fc",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -728,6 +728,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "pinned_at": {
+          "name": "pinned_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "section_id": {
+          "name": "section_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -793,6 +811,21 @@
           "columns": [
             {
               "expression": "forked_from_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "conversations_section_idx": {
+          "name": "conversations_section_idx",
+          "columns": [
+            {
+              "expression": "section_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -918,6 +951,20 @@
           ],
           "onUpdate": "no action",
           "onDelete": "set null"
+        },
+        "conversations_section_id_conversation_sections_id_fk": {
+          "name": "conversations_section_id_conversation_sections_id_fk",
+          "tableFrom": "conversations",
+          "columnsFrom": [
+            "section_id"
+          ],
+          "tableTo": "conversation_sections",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {},
@@ -930,7 +977,11 @@
         },
         "conversations_root_check": {
           "name": "conversations_root_check",
-          "value": "(\"app\".\"conversations\".\"title\" is not null) = (\"app\".\"conversations\".\"parent_id\" is null) and (\"app\".\"conversations\".\"updated_at\" is not null) = (\"app\".\"conversations\".\"parent_id\" is null)"
+          "value": "(\"app\".\"conversations\".\"title\" is not null) = (\"app\".\"conversations\".\"parent_id\" is null) and (\"app\".\"conversations\".\"updated_at\" is not null) = (\"app\".\"conversations\".\"parent_id\" is null) and (\"app\".\"conversations\".\"parent_id\" is null or (\"app\".\"conversations\".\"pinned_at\" is null and \"app\".\"conversations\".\"section_id\" is null and \"app\".\"conversations\".\"archived_at\" is null))"
+        },
+        "conversations_place_check": {
+          "name": "conversations_place_check",
+          "value": "\"app\".\"conversations\".\"pinned_at\" is null or \"app\".\"conversations\".\"section_id\" is null"
         },
         "conversations_fork_check": {
           "name": "conversations_fork_check",
@@ -1383,6 +1434,94 @@
           "value": "\"app\".\"conversation_tasks\".\"status\" in ('pending', 'in_progress', 'completed')"
         }
       },
+      "isRLSEnabled": false
+    },
+    "app.conversation_sections": {
+      "name": "conversation_sections",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "conversation_sections_owner_idx": {
+          "name": "conversation_sections_owner_idx",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "position",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "conversation_sections_owner_id_identity_users_id_fk": {
+          "name": "conversation_sections_owner_id_identity_users_id_fk",
+          "tableFrom": "conversation_sections",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "tableTo": "identity_users",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "app.mcp_servers": {

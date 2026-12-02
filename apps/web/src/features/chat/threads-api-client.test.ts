@@ -125,9 +125,14 @@ describe('threadsApiClient: successful responses', () => {
           forkedFrom: null,
           forkCount: 0,
           notificationLevel: null,
+          pinned: false,
+          sectionId: null,
+          archivedAt: null,
           state: null,
         },
       ],
+      pinned: [],
+      sections: [],
       nextCursor: null,
     });
   });

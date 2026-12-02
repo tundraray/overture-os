@@ -38,11 +38,14 @@ import {
   type ThreadDocumentsView,
   type ThreadFilesResponse,
   type ThreadForksResponse,
+  type ThreadListItem,
   type ThreadListResponse,
+  type ThreadPlaceRequest,
   type ThreadSummary,
 } from '@overture-os/contracts';
 import {
   AgentsRepository,
+  ConversationSectionsRepository,
   ConversationsRepository,
   ConversationTasksRepository,
   Db,
@@ -193,6 +196,9 @@ export class ConversationsService {
     private readonly modelCalls: RuntimeModelCallsRepository,
     @Inject(ConversationsRepository)
     private readonly conversations: ConversationsRepository,
+    /** The employee's sections of the list (history-organisation KD-2). */
+    @Inject(ConversationSectionsRepository)
+    private readonly sectionRows: ConversationSectionsRepository,
     @Inject(SendKeysRepository) private readonly sendKeys: SendKeysRepository,
     @Inject(TrackerTasksRepository)
     private readonly trackerTasks: TrackerTasksRepository,
@@ -208,12 +214,15 @@ export class ConversationsService {
   }
 
   /**
-   * A page of the owner's conversations, last changed first (`THREAD_PAGE_SIZE`, `nextCursor`), each with its state
-   * (improvements design-server.md, Flow 4): the facts of the whole page are read in one query.
+   * GET /api/threads (history-organisation design-server.md, KD-3): a page of the dates groups, last changed first
+   * (`THREAD_PAGE_SIZE`, `nextCursor`), without the pinned, sectioned and archived conversations. Without a cursor it
+   * also carries every pinned conversation and every section of the employee with its conversations, all outside the
+   * archive; with one both are `null`. Each conversation has its state (improvements design-server.md, Flow 4): the
+   * facts of all of them are read in one query.
    */
   async list(ownerId: string, cursor?: string): Promise<ThreadListResponse> {
     const position = cursor === undefined ? undefined : decodeRowCursor(cursor);
-    const roots = await this.views.roots({
+    const roots = await this.views.datePage({
       ownerId,
       limit: THREAD_PAGE_SIZE + 1,
       ...(position === undefined
@@ -222,26 +231,53 @@ export class ConversationsService {
     });
     const page = roots.slice(0, THREAD_PAGE_SIZE);
     const last = page.at(-1);
+    const nextCursor =
+      roots.length > THREAD_PAGE_SIZE && last
+        ? encodeThreadCursor({ updatedAt: last.updatedAt, id: last.rootId })
+        : null;
+    if (position !== undefined) {
+      const item = await this.listItems(page);
+      return {
+        threads: page.map(item),
+        pinned: null,
+        sections: null,
+        nextCursor,
+      };
+    }
+    const placed = await this.views.placedRoots(ownerId);
+    const sections = await this.sectionRows.list(ownerId);
+    const item = await this.listItems([...page, ...placed]);
+    return {
+      threads: page.map(item),
+      pinned: placed.filter((root) => root.pinnedAt !== null).map(item),
+      sections: sections.map((section) => ({
+        ...section,
+        threads: placed
+          .filter((root) => root.sectionId === section.id)
+          .map(item),
+      })),
+      nextCursor,
+    };
+  }
+
+  /** The list items of these conversations: their states' facts are read in one query. */
+  private async listItems(
+    roots: readonly RootSession[],
+  ): Promise<(root: RootSession) => ThreadListItem> {
     const facts = new Map(
       (
         await this.conversations.stateFacts(
-          page.map((root) => root.rootId),
+          roots.map((root) => root.rootId),
           QUESTION_TASK_TYPE,
         )
       ).map((row) => [row.rootId, row]),
     );
-    return {
-      threads: page.map((root) => {
-        const rootFacts = facts.get(root.rootId);
-        return {
-          ...toThreadSummary(root),
-          state: rootFacts === undefined ? null : conversationState(rootFacts),
-        };
-      }),
-      nextCursor:
-        roots.length > THREAD_PAGE_SIZE && last
-          ? encodeThreadCursor({ updatedAt: last.updatedAt, id: last.rootId })
-          : null,
+    return (root) => {
+      const rootFacts = facts.get(root.rootId);
+      return {
+        ...toThreadSummary(root),
+        state: rootFacts === undefined ? null : conversationState(rootFacts),
+      };
     };
   }
 
@@ -257,6 +293,9 @@ export class ConversationsService {
       forkedFrom: null,
       forkCount: 0,
       notificationLevel: null,
+      pinned: false,
+      sectionId: null,
+      archivedAt: null,
     };
   }
 
@@ -566,13 +605,7 @@ export class ConversationsService {
           ))
         )
           return false;
-        await signalConversation(this.signals, {
-          ownerId,
-          event: {
-            type: 'change',
-            data: { threadId, kind: 'summary' },
-          },
-        });
+        await this.signalSummary(threadId, ownerId);
         return true;
       }));
     if (!written) throw threadNotFound();
@@ -580,6 +613,79 @@ export class ConversationsService {
       threadId,
       ownerId,
       level,
+    });
+  }
+
+  /**
+   * PUT /threads/:threadId/place (history-organisation KD-1, KD-4): pinned now and out of its section, in the
+   * employee's section and unpinned, or in the dates groups; the archive mark stays. Another's, missing or malformed
+   * section is 404 `SECTION_NOT_FOUND` and the place stays; the same commit sends `summary`.
+   */
+  async setPlace(
+    threadId: string,
+    ownerId: string,
+    place: ThreadPlaceRequest,
+  ): Promise<void> {
+    if (!isUuid(threadId)) throw threadNotFound();
+    const sectionId = place.place === 'section' ? place.sectionId : null;
+    const written = await this.db.transaction(async () => {
+      if (
+        sectionId !== null &&
+        (!isUuid(sectionId) ||
+          (await this.sectionRows.find(sectionId, ownerId)) === undefined)
+      )
+        throw httpError('SECTION_NOT_FOUND');
+      if (
+        !(await this.conversations.setPlace(threadId, ownerId, {
+          pinned: place.place === 'pinned',
+          sectionId,
+        }))
+      )
+        return false;
+      await this.signalSummary(threadId, ownerId);
+      return true;
+    });
+    if (!written) throw threadNotFound();
+    this.logger.info('conversation place set', {
+      threadId,
+      ownerId,
+      place: place.place,
+      sectionId,
+    });
+  }
+
+  /**
+   * PUT /threads/:threadId/archived (history-organisation KD-1, KD-4): archives the conversation now or takes it out;
+   * its place stays. The same commit sends `summary`.
+   */
+  async setArchived(
+    threadId: string,
+    ownerId: string,
+    archived: boolean,
+  ): Promise<void> {
+    const written =
+      isUuid(threadId) &&
+      (await this.db.transaction(async () => {
+        if (
+          !(await this.conversations.setArchived(threadId, ownerId, archived))
+        )
+          return false;
+        await this.signalSummary(threadId, ownerId);
+        return true;
+      }));
+    if (!written) throw threadNotFound();
+    this.logger.info('conversation archive set', {
+      threadId,
+      ownerId,
+      archived,
+    });
+  }
+
+  /** The owner's live `summary` of the conversation, delivered when the open transaction commits (live-feed). */
+  private signalSummary(threadId: string, ownerId: string): Promise<void> {
+    return signalConversation(this.signals, {
+      ownerId,
+      event: { type: 'change', data: { threadId, kind: 'summary' } },
     });
   }
 

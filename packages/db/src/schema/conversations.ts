@@ -17,6 +17,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { app } from './app';
 import { agentVersions } from './agent-versions';
+import { conversationSections } from './conversation-sections';
 import { createdAt, isOneOf, searchVector } from './helpers';
 import { identityUsers } from './identity-users';
 import { runtimeTasks } from './runtime-tasks';
@@ -120,6 +121,17 @@ export const conversations = app.table(
      * (live-feed design-server.md, KD-7). A fork starts without one.
      */
     notificationLevel: text('notification_level'),
+    /**
+     * Set only on a root (history-organisation design-server.md, KD-1): the conversation's place in the owner's list —
+     * pinned (the time, last pinned first) or in the owner's section; neither — in the dates groups. A deleted section
+     * sets its conversations' reference to null.
+     */
+    pinnedAt: timestamp('pinned_at', { withTimezone: true }),
+    sectionId: uuid('section_id').references(() => conversationSections.id, {
+      onDelete: 'set null',
+    }),
+    /** Set only on a root: when the owner archived it; the place stays, so a return puts it back. */
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [
@@ -131,6 +143,8 @@ export const conversations = app.table(
     index('conversations_parent_idx').on(t.parentId),
     /** The forks of a conversation. */
     index('conversations_forked_from_idx').on(t.forkedFromId),
+    /** The conversations of a section: the `set null` of a deleted section. */
+    index('conversations_section_idx').on(t.sectionId),
     /** The owner's conversations, last changed first; the condition is the repository's `isRoot`. */
     index('conversations_owner_page_idx')
       .on(t.ownerId, t.updatedAt.desc(), t.id.desc())
@@ -145,7 +159,12 @@ export const conversations = app.table(
     ),
     check(
       'conversations_root_check',
-      sql`(${t.title} is not null) = (${t.parentId} is null) and (${t.updatedAt} is not null) = (${t.parentId} is null)`,
+      sql`(${t.title} is not null) = (${t.parentId} is null) and (${t.updatedAt} is not null) = (${t.parentId} is null) and (${t.parentId} is null or (${t.pinnedAt} is null and ${t.sectionId} is null and ${t.archivedAt} is null))`,
+    ),
+    /** One place at a time: a pinned conversation is in no section (KD-1, Invariant 1). */
+    check(
+      'conversations_place_check',
+      sql`${t.pinnedAt} is null or ${t.sectionId} is null`,
     ),
     check(
       'conversations_fork_check',

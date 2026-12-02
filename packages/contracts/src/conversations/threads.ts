@@ -35,6 +35,12 @@ export const ThreadSummarySchema = z.object({
     .nullable(),
   forkCount: z.number().int().min(0),
   notificationLevel: NotificationLevelSchema.nullable(),
+  /** The conversation is pinned (history-organisation design-server.md, «Сводка беседы»). */
+  pinned: z.boolean(),
+  /** The employee's section of the conversation; on an archived one — the section it returns to. */
+  sectionId: z.string().min(1).nullable(),
+  /** When the conversation was archived; `null` — not in the archive. */
+  archivedAt: z.iso.datetime().nullable(),
 });
 export type ThreadSummary = z.infer<typeof ThreadSummarySchema>;
 
@@ -62,15 +68,35 @@ export const ConversationStateSchema = z.enum([
 ]);
 export type ConversationState = z.infer<typeof ConversationStateSchema>;
 
-/** Response of GET /api/threads: newest `updatedAt` first, at most THREAD_PAGE_SIZE items; `state: null` — read and idle. */
+/** A conversation of the list with what it is doing; `state: null` — read and idle. */
+export const ThreadListItemSchema = ThreadSummarySchema.extend({
+  state: ConversationStateSchema.nullable(),
+});
+export type ThreadListItem = z.infer<typeof ThreadListItemSchema>;
+
+/** An employee's section of the conversation list (POST /api/sections, PATCH /api/sections/:sectionId). */
+export const SectionSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+});
+export type Section = z.infer<typeof SectionSchema>;
+
+/** A section of the list: its conversations outside the archive, newest `updatedAt` first; empty for an empty one. */
+export const ThreadListSectionSchema = SectionSchema.extend({
+  threads: z.array(ThreadListItemSchema),
+});
+export type ThreadListSection = z.infer<typeof ThreadListSectionSchema>;
+
+/**
+ * Response of GET /api/threads (history-organisation design-server.md, KD-3): `threads` — a page of the dates groups,
+ * newest `updatedAt` first, at most THREAD_PAGE_SIZE, without pinned, sectioned and archived conversations. Without a
+ * cursor `pinned` holds every pinned conversation outside the archive, last pinned first, and `sections` every section
+ * of the employee in his order; with a cursor both are `null`.
+ */
 export const ThreadListResponseSchema = z.object({
-  threads: z
-    .array(
-      ThreadSummarySchema.extend({
-        state: ConversationStateSchema.nullable(),
-      }),
-    )
-    .max(THREAD_PAGE_SIZE),
+  threads: z.array(ThreadListItemSchema).max(THREAD_PAGE_SIZE),
+  pinned: z.array(ThreadListItemSchema).nullable(),
+  sections: z.array(ThreadListSectionSchema).nullable(),
   nextCursor: z.string().min(1).nullable(),
 });
 export type ThreadListResponse = z.infer<typeof ThreadListResponseSchema>;
@@ -187,6 +213,41 @@ export type ThreadNotificationLevelRequest = z.infer<
   typeof ThreadNotificationLevelRequestSchema
 >;
 
+/**
+ * Body of PUT /api/threads/:threadId/place: pinned (now, out of its section), in the employee's section (unpinned) or
+ * in the dates groups. The archive mark is not touched.
+ */
+export const ThreadPlaceRequestSchema = z.discriminatedUnion('place', [
+  z.object({ place: z.literal('pinned') }),
+  z.object({
+    place: z.literal('section'),
+    sectionId: z.string().min(1).max(255),
+  }),
+  z.object({ place: z.literal('dates') }),
+]);
+export type ThreadPlaceRequest = z.infer<typeof ThreadPlaceRequestSchema>;
+
+/** Body of PUT /api/threads/:threadId/archived: `true` archives now, `false` takes it out; the place stays. */
+export const ThreadArchivedRequestSchema = z.object({
+  archived: z.boolean(),
+});
+export type ThreadArchivedRequest = z.infer<typeof ThreadArchivedRequestSchema>;
+
+/** Body of POST /api/sections and PATCH /api/sections/:sectionId: the name after trimming, as a conversation title. */
+export const SectionNameRequestSchema = z.object({
+  name: z.string().trim().min(1).max(THREAD_TITLE_MAX_LENGTH),
+});
+export type SectionNameRequest = z.infer<typeof SectionNameRequestSchema>;
+
+/**
+ * Body of PUT /api/sections/order: section ids in the new order. The listed sections of the employee go first in this
+ * order, the rest after them in their former order; another's and unknown ids are skipped.
+ */
+export const SectionOrderRequestSchema = z.object({
+  sectionIds: z.array(z.string().min(1).max(255)),
+});
+export type SectionOrderRequest = z.infer<typeof SectionOrderRequestSchema>;
+
 /** Machine-readable error codes of the threads API. */
 export const ThreadsErrorCodeSchema = z.enum([
   'THREAD_NOT_FOUND',
@@ -208,6 +269,7 @@ export const ThreadsErrorCodeSchema = z.enum([
   'MESSAGE_NOT_FOUND',
   'DELAYED_NOT_FOUND',
   'SEND_AT_PASSED',
+  'SECTION_NOT_FOUND',
 ]);
 export type ThreadsErrorCode = z.infer<typeof ThreadsErrorCodeSchema>;
 

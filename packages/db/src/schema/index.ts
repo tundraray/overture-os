@@ -17,6 +17,7 @@ export * from './messages';
 export * from './tool-results';
 export * from './code-calls';
 export * from './conversation-tasks';
+export * from './conversation-sections';
 
 // ---------------------------------------------------------------------------------------------
 // MCP registry and employee accounts (enterprise-access/design-mcp-connect.md, Data Model, KD-1).

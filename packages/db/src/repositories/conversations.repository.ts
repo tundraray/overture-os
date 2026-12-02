@@ -9,6 +9,7 @@ import {
   isNotNull,
   isNull,
   ne,
+  or,
   sql,
   type SQL,
 } from 'drizzle-orm';
@@ -89,6 +90,21 @@ export interface RootConversationRow {
   readonly seenThroughSeq: number;
   /** The conversation's own notification level as stored; `null` — the owner's default. */
   readonly notificationLevel: string | null;
+  /** When the root was pinned; `null` — not pinned (history-organisation KD-1). */
+  readonly pinnedAt: Date | null;
+  /** The owner's section of the root; `null` — none. */
+  readonly sectionId: string | null;
+  /** When the root was archived; `null` — not in the archive. */
+  readonly archivedAt: Date | null;
+}
+
+/**
+ * The place of a root in its owner's list (history-organisation KD-1): pinned now, in the section `sectionId`, or
+ * neither — the dates groups.
+ */
+export interface RootPlace {
+  readonly pinned: boolean;
+  readonly sectionId: string | null;
 }
 
 /**
@@ -111,6 +127,12 @@ export interface ConversationStateFactsRow {
 export interface RootPosition {
   readonly updatedAt: Date;
   readonly rootId: string;
+}
+
+/** A page of a list of roots: strictly after `after`, at most `limit`; all of them without either. */
+export interface RootsPage {
+  readonly after?: RootPosition;
+  readonly limit?: number;
 }
 
 /** The fields of a session a step changes: the turn counter, the marks and the compaction driver. */
@@ -207,7 +229,26 @@ const ROOT_COLUMNS = {
     where fork.forked_from_id = ${conversations.id} and fork_task.deleted_at is null)`,
   seenThroughSeq: conversations.seenThroughSeq,
   notificationLevel: conversations.notificationLevel,
+  pinnedAt: conversations.pinnedAt,
+  sectionId: conversations.sectionId,
+  archivedAt: conversations.archivedAt,
 };
+
+/**
+ * A root in the dates groups of its owner's list: neither pinned, nor in a section, nor archived (history-organisation
+ * KD-3). Only the list's queries carry it, never the shared read of roots.
+ */
+const inDates = and(
+  isNull(conversations.pinnedAt),
+  isNull(conversations.sectionId),
+  isNull(conversations.archivedAt),
+);
+
+/** A root with a place outside the archive: pinned or in a section. */
+const placedOutsideArchive = and(
+  isNull(conversations.archivedAt),
+  or(isNotNull(conversations.pinnedAt), isNotNull(conversations.sectionId)),
+);
 
 const UNFINISHED = sql`(${sql.join(
   [queued, running, waiting].map((status) => sql`${status}`),
@@ -391,32 +432,51 @@ export class ConversationsRepository {
    */
   roots(
     ownerId: string,
-    page: {
-      readonly after?: RootPosition;
-      readonly limit?: number;
-      readonly titleFragment?: string;
-    } = {},
+    page: RootsPage & { readonly titleFragment?: string } = {},
   ): Promise<RootConversationRow[]> {
-    const owned = and(
-      eq(conversations.ownerId, ownerId),
-      isRoot,
-      isLive,
-      page.titleFragment === undefined
-        ? undefined
-        : ilike(conversations.title, containsPattern(page.titleFragment)),
+    return this.rootsPage(
+      and(
+        eq(conversations.ownerId, ownerId),
+        isRoot,
+        isLive,
+        page.titleFragment === undefined
+          ? undefined
+          : ilike(conversations.title, containsPattern(page.titleFragment)),
+      ),
+      page,
     );
-    const { after } = page;
-    const query = this.selectRoots()
+  }
+
+  /**
+   * A page of the dates groups of the owner's list (history-organisation KD-3): {@link roots} without the pinned,
+   * sectioned and archived roots, through the same index and cursor.
+   */
+  datePage(ownerId: string, page: RootsPage): Promise<RootConversationRow[]> {
+    return this.rootsPage(
+      and(eq(conversations.ownerId, ownerId), isRoot, isLive, inDates),
+      page,
+    );
+  }
+
+  /**
+   * Every live root of the owner outside the archive that is pinned or in a section: the pinned first, last pinned
+   * first, then the sectioned, last changed first.
+   */
+  placedRoots(ownerId: string): Promise<RootConversationRow[]> {
+    return this.selectRoots()
       .where(
-        after === undefined
-          ? owned
-          : and(
-              owned,
-              sql`(${conversations.updatedAt}, ${conversations.id}) < (${after.updatedAt.toISOString()}::timestamptz, ${after.rootId}::uuid)`,
-            ),
+        and(
+          eq(conversations.ownerId, ownerId),
+          isRoot,
+          isLive,
+          placedOutsideArchive,
+        ),
       )
-      .orderBy(desc(conversations.updatedAt), desc(conversations.id));
-    return page.limit === undefined ? query : query.limit(page.limit);
+      .orderBy(
+        sql`${conversations.pinnedAt} desc nulls last`,
+        desc(conversations.updatedAt),
+        desc(conversations.id),
+      );
   }
 
   /** The pairs allowed to the root's conversation (`granted_tools`); empty for a missing root. */
@@ -511,6 +571,43 @@ export class ConversationsRepository {
     const rows = await this.db.client
       .update(conversations)
       .set({ notificationLevel: level })
+      .where(ownedLiveRoot(rootId, ownerId))
+      .returning({ id: conversations.id });
+    return rows.length > 0;
+  }
+
+  /**
+   * Puts the owner's live root in its place (history-organisation KD-1): pinned now and out of its section, in the
+   * section, or in the dates groups; the archive mark stays. `false` for a missing, deleted or another owner's root.
+   */
+  async setPlace(
+    rootId: string,
+    ownerId: string,
+    place: RootPlace,
+  ): Promise<boolean> {
+    const rows = await this.db.client
+      .update(conversations)
+      .set({
+        pinnedAt: place.pinned ? NOW_MS : null,
+        sectionId: place.sectionId,
+      })
+      .where(ownedLiveRoot(rootId, ownerId))
+      .returning({ id: conversations.id });
+    return rows.length > 0;
+  }
+
+  /**
+   * Archives the owner's live root now or takes it out of the archive; the place stays. `false` for a missing,
+   * deleted or another owner's root.
+   */
+  async setArchived(
+    rootId: string,
+    ownerId: string,
+    archived: boolean,
+  ): Promise<boolean> {
+    const rows = await this.db.client
+      .update(conversations)
+      .set({ archivedAt: archived ? NOW_MS : null })
       .where(ownedLiveRoot(rootId, ownerId))
       .returning({ id: conversations.id });
     return rows.length > 0;
@@ -623,6 +720,27 @@ export class ConversationsRepository {
         where code_call.conversation_id = tree.task_id
       ) called on called.server is not null`);
     return result.rows;
+  }
+
+  /**
+   * Root rows meeting `where`, last changed first (`updated_at DESC, id DESC`, the order of
+   * `conversations_owner_page_idx`): strictly after `after`, at most `limit`; all of them without either.
+   */
+  private rootsPage(
+    where: SQL | undefined,
+    { after, limit }: RootsPage,
+  ): Promise<RootConversationRow[]> {
+    const query = this.selectRoots()
+      .where(
+        after === undefined
+          ? where
+          : and(
+              where,
+              sql`(${conversations.updatedAt}, ${conversations.id}) < (${after.updatedAt.toISOString()}::timestamptz, ${after.rootId}::uuid)`,
+            ),
+      )
+      .orderBy(desc(conversations.updatedAt), desc(conversations.id));
+    return limit === undefined ? query : query.limit(limit);
   }
 
   /** Root rows with their task and, for a fork, its live source. */

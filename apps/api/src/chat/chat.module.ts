@@ -21,6 +21,8 @@ import { EventsController } from './live/events.controller';
 import { FilesController } from './files.controller';
 import { LiveHub } from './live/live-hub';
 import { SearchController } from './search/search.controller';
+import { SectionsController } from './sections/sections.controller';
+import { SectionsService } from './sections/sections.service';
 import { SpendController } from './spend.controller';
 import { ThreadsController } from './threads/threads.controller';
 import { TitleService } from './threads/title.service';
@@ -50,6 +52,7 @@ import { TitleService } from './threads/title.service';
     SpendController,
     EventsController,
     SearchController,
+    SectionsController,
     FilesController,
     MentionsController,
     PromptsController,
@@ -62,6 +65,7 @@ import { TitleService } from './threads/title.service';
     PromptsService,
     DelayedMessagesService,
     ConversationSearchService,
+    SectionsService,
     { provide: AGENT_LIST_PAGE_SIZE, useValue: AGENT_PAGE_SIZE },
     AgentControlService,
     LiveHub,

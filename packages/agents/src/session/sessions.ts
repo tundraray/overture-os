@@ -147,6 +147,12 @@ export interface RootSession {
   readonly seenThroughSeq: number;
   /** The conversation's own notification level; `null` — the owner's default (live-feed KD-7). */
   readonly notificationLevel: NotificationLevel | null;
+  /** When it was pinned; `null` — not pinned (history-organisation KD-1). */
+  readonly pinnedAt: Date | null;
+  /** The owner's section of it; on an archived one — the section it returns to. */
+  readonly sectionId: string | null;
+  /** When it was archived; `null` — not in the archive. */
+  readonly archivedAt: Date | null;
 }
 
 /** Reads a root's row as a root session; a row without a title or a list time is not a root's. */
@@ -174,6 +180,9 @@ export function toRootSession(row: RootConversationRow): RootSession {
     notificationLevel: NotificationLevelSchema.nullable().parse(
       row.notificationLevel,
     ),
+    pinnedAt: row.pinnedAt,
+    sectionId: row.sectionId,
+    archivedAt: row.archivedAt,
   };
 }
 

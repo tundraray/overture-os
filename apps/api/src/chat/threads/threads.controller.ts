@@ -24,8 +24,10 @@ import {
   ModelChoiceSchema,
   RenameThreadRequestSchema,
   SendThreadMessageRequestSchema,
+  ThreadArchivedRequestSchema,
   ThreadListQuerySchema,
   ThreadNotificationLevelRequestSchema,
+  ThreadPlaceRequestSchema,
   type AgentNode,
   type ConversationView,
   type Document,
@@ -37,12 +39,14 @@ import {
   type RenameThreadRequest,
   type SendMessageResponse,
   type SendThreadMessageRequest,
+  type ThreadArchivedRequest,
   type ThreadDocumentsView,
   type ThreadFilesResponse,
   type ThreadForksResponse,
   type ThreadListQuery,
   type ThreadListResponse,
   type ThreadNotificationLevelRequest,
+  type ThreadPlaceRequest,
   type ThreadSummary,
 } from '@overture-os/contracts';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
@@ -93,7 +97,11 @@ export class ThreadsController {
       route: 'GET /threads',
       fields: { ownerId },
       work: () => this.conversations.list(ownerId, query.cursor),
-      outcomeOf: (page) => ({ count: page.threads.length }),
+      outcomeOf: (page) => ({
+        count: page.threads.length,
+        pinned: page.pinned?.length ?? null,
+        sections: page.sections?.length ?? null,
+      }),
     });
   }
 
@@ -283,6 +291,46 @@ export class ThreadsController {
       fields: { ownerId, threadId, level: body.level },
       work: () =>
         this.conversations.setNotificationLevel(threadId, ownerId, body.level),
+    });
+  }
+
+  /** The conversation's place in the list: pinned, in a section or in the dates groups (history-organisation KD-1). */
+  @Put(':threadId/place')
+  @HttpCode(204)
+  setPlace(
+    @Param('threadId') threadId: string,
+    @Body(new ZodValidationPipe(ThreadPlaceRequestSchema))
+    body: ThreadPlaceRequest,
+    @Req() req: AuthedRequest,
+  ): Promise<void> {
+    const ownerId = req.user.id;
+    return this.run({
+      route: 'PUT /threads/:threadId/place',
+      fields: {
+        ownerId,
+        threadId,
+        place: body.place,
+        ...(body.place === 'section' ? { sectionId: body.sectionId } : {}),
+      },
+      work: () => this.conversations.setPlace(threadId, ownerId, body),
+    });
+  }
+
+  /** Archives the conversation or takes it out of the archive; its place stays (history-organisation KD-1). */
+  @Put(':threadId/archived')
+  @HttpCode(204)
+  setArchived(
+    @Param('threadId') threadId: string,
+    @Body(new ZodValidationPipe(ThreadArchivedRequestSchema))
+    body: ThreadArchivedRequest,
+    @Req() req: AuthedRequest,
+  ): Promise<void> {
+    const ownerId = req.user.id;
+    return this.run({
+      route: 'PUT /threads/:threadId/archived',
+      fields: { ownerId, threadId, archived: body.archived },
+      work: () =>
+        this.conversations.setArchived(threadId, ownerId, body.archived),
     });
   }
 

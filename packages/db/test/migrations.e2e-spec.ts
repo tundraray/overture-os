@@ -69,6 +69,7 @@ const APP_TABLES = [
   'agents',
   'audit_events',
   'code_calls',
+  'conversation_sections',
   'conversation_tasks',
   'conversations',
   'delayed_messages',

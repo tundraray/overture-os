@@ -23,6 +23,7 @@ export type NotFoundCode = Extract<
   | 'AGENT_NOT_FOUND'
   | 'RUN_NOT_FOUND'
   | 'DECISION_NOT_FOUND'
+  | 'SECTION_NOT_FOUND'
 >;
 
 /**
@@ -49,6 +50,7 @@ const ANSWERS: Record<ThreadsErrorCode, { status: number; message: string }> = {
   MESSAGE_NOT_FOUND: { status: 404, message: 'Message not found' },
   DELAYED_NOT_FOUND: { status: 404, message: 'Delayed message not found' },
   SEND_AT_PASSED: { status: 400, message: 'Send time has passed' },
+  SECTION_NOT_FOUND: { status: 404, message: 'Section not found' },
 };
 
 /** The HTTP answer of one API error code, body `ApiErrorSchema`. */

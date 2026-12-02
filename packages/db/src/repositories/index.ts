@@ -11,6 +11,7 @@ import { MessageStarsRepository } from './message-stars.repository';
 import { MessagesRepository } from './messages.repository';
 import { ModelProvidersRepository } from './model-providers.repository';
 import { ConversationTasksRepository } from './conversation-tasks.repository';
+import { ConversationSectionsRepository } from './conversation-sections.repository';
 import { ConversationSearchRepository } from './conversation-search.repository';
 import { ConversationsRepository } from './conversations.repository';
 import { ToolResultsRepository } from './tool-results.repository';
@@ -43,6 +44,7 @@ export * from './message-stars.repository';
 export * from './messages.repository';
 export * from './model-providers.repository';
 export * from './conversation-tasks.repository';
+export * from './conversation-sections.repository';
 export * from './conversation-search.repository';
 export * from './conversations.repository';
 export * from './tool-results.repository';
@@ -77,6 +79,7 @@ export const REPOSITORIES = [
   MessagesRepository,
   ModelProvidersRepository,
   ConversationTasksRepository,
+  ConversationSectionsRepository,
   ConversationSearchRepository,
   ConversationsRepository,
   ToolResultsRepository,

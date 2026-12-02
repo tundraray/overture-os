@@ -538,6 +538,43 @@ export class ViewOperations {
     );
   }
 
+  /**
+   * A page of the dates groups of the owner's list (history-organisation KD-3): {@link roots} without the pinned,
+   * sectioned and archived conversations.
+   */
+  datePage({
+    ownerId,
+    after,
+    limit,
+  }: Omit<RootsRequest, 'titleFragment'>): Promise<RootSession[]> {
+    return this.logged(
+      'datePage',
+      { ownerId, afterRootId: after?.rootId ?? null, limit: limit ?? null },
+      async () => {
+        const rows = await this.sessionRows.datePage(ownerId, {
+          ...(after === undefined ? {} : { after }),
+          ...(limit === undefined ? {} : { limit }),
+        });
+        return rows.map(toRootSession);
+      },
+      (found) => ({ roots: found.length }),
+    );
+  }
+
+  /**
+   * The owner's pinned and sectioned conversations outside the archive: the pinned first, last pinned first, then the
+   * sectioned, last changed first.
+   */
+  placedRoots(ownerId: string): Promise<RootSession[]> {
+    return this.logged(
+      'placedRoots',
+      { ownerId },
+      async () =>
+        (await this.sessionRows.placedRoots(ownerId)).map(toRootSession),
+      (found) => ({ roots: found.length }),
+    );
+  }
+
   /** The owner's live forks of the conversation, newest first. */
   forks(rootId: string, ownerId: string): Promise<RootSession[]> {
     return this.logged(

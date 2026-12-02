@@ -114,6 +114,9 @@ export function threadSummary(
     forkedFrom: null,
     forkCount: 0,
     notificationLevel: null,
+    pinned: false,
+    sectionId: null,
+    archivedAt: null,
     ...overrides,
   });
 }
@@ -127,6 +130,8 @@ export function threadList(
 ): ThreadListResponse {
   return ThreadListResponseSchema.parse({
     threads: threads.map((thread) => ({ state: null, ...thread })),
+    pinned: [],
+    sections: [],
     nextCursor,
   });
 }
