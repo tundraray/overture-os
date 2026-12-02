@@ -135,6 +135,8 @@ export type ShellServices = {
   readonly search: SearchStore;
   /** The archive screen's search, only in the archive (history-organisation KD-5); created on first read. */
   readonly archiveSearch: SearchStore;
+  /** The command palette's search of conversations, archived ones included (KD-5); created on first read. */
+  readonly paletteSearch: SearchStore;
   /** The place a feed scrolls to and marks: search, a message link and the outline set it (history-organisation KD-3). */
   feedTargets: FeedTargetStore;
   /** Chip and template text carried to a conversation's composer (KD-5), and each field saved (composer-context KD-1). */
@@ -343,6 +345,7 @@ export function createShellServices({
   let libraryIndex: LibraryIndex | undefined;
   let search: SearchStore | undefined;
   let archiveSearch: SearchStore | undefined;
+  let paletteSearch: SearchStore | undefined;
   const feedTargets = createFeedTargetStore();
 
   return {
@@ -381,6 +384,14 @@ export function createShellServices({
         archived: true,
       });
       return archiveSearch;
+    },
+    get paletteSearch() {
+      paletteSearch ??= createSearchStore({
+        api: apiClient,
+        feedTargets,
+        logger,
+      });
+      return paletteSearch;
     },
     feedTargets,
     composerSeed: createComposerSeed({ currentUser, logger }),

@@ -13,12 +13,10 @@ import {
 } from 'react';
 import { usePathname } from 'next/navigation';
 import { useAui, useAuiState } from '@assistant-ui/react';
-import {
-  ConversationStateSchema,
-  NotificationLevelSchema,
-  type ConversationState,
-  type NotificationLevel,
-  type ThreadPlaceRequest,
+import type {
+  ConversationState,
+  NotificationLevel,
+  ThreadPlaceRequest,
 } from '@overture-os/contracts';
 import { useStore } from 'zustand';
 import { RotateCwIcon } from 'lucide-react';
@@ -39,12 +37,11 @@ import { asideTabOf } from '@/features/shell/workspace/panel-store';
 import { logger } from '@/lib/logger';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import {
-  entryActivityAt,
   groupThreads,
   type ThreadGroup,
   type ThreadListEntry,
 } from '@/features/shell/history/group-threads';
-import { rowLevel } from '@/features/shell/shell-status-store';
+import { listEntriesOf } from './list-entries';
 import { DeleteThreadDialog } from './delete-thread-dialog';
 import {
   THREAD_ACTIONS_ATTRIBUTE,
@@ -64,6 +61,7 @@ import { useShellServices, useShellStatus } from '../shell-actions';
 import { useEnableNotifications } from '../notifications/use-enable-notifications';
 import { useOpenBranch } from '../workspace/use-open-branch';
 import { useRestoreFromArchive } from './use-restore-from-archive';
+import { useArchivedNotice, useArchiveThread } from './use-archive-thread';
 
 export type ThreadHistoryListState =
   | { kind: 'loading' }
@@ -238,9 +236,6 @@ const MORE_SKELETON_ROW_WIDTHS = ['68%', '52%', '80%'] as const;
 /** SB-10 starts the next page this far before it scrolls into view (UXRD 6.8 Default). */
 const AUTO_LOAD_ROOT_MARGIN = '0px 0px 200px 0px';
 
-/** How long the archive notice with "Restore" stays (HO-05: as long as an error notice). */
-const ARCHIVE_NOTICE_MS = 6000;
-
 /** The shortest gap between two re-reads of page 1 by live changes (design-web.md, KD-2). */
 const TREE_RELOAD_INTERVAL_MS = 1000;
 
@@ -257,18 +252,6 @@ const entryIdsOf = (state: ThreadHistoryListState): ReadonlySet<string> =>
       ? state.groups.flatMap((group) => group.entries.map((entry) => entry.id))
       : [],
   );
-
-/** `custom` is the library's untyped bag: a value that is not a known state shows no mark. */
-function conversationStateOf(value: unknown): ConversationState | null {
-  const parsed = ConversationStateSchema.safeParse(value);
-  return parsed.success ? parsed.data : null;
-}
-
-/** The same bag's level; `null` is "Default", which `toRemoteMetadata` puts for every read row. */
-function listedLevelOf(value: unknown): NotificationLevel | null {
-  const parsed = NotificationLevelSchema.safeParse(value);
-  return parsed.success ? parsed.data : null;
-}
 
 /**
  * The mark a row shows (improvements KD-5): a conversation on screen — the open one or the side chat's branch —
@@ -321,6 +304,7 @@ export function ThreadHistoryListView({
   openThreadId,
   onDelete,
 }: ThreadHistoryListViewProps) {
+  const showArchivedNotice = useArchivedNotice();
   const t = useTranslations('shell');
   const rootRef = useRef<HTMLDivElement>(null);
   // The entry outlives `deleteOpen` so the dialog keeps its text through the exit animation.
@@ -539,16 +523,7 @@ export function ThreadHistoryListView({
           : neighbour?.focus(),
     };
     if (!(await archiving.archive(entry))) return;
-    toast(
-      t('thread.archived', { title: entry.title ?? t('thread.untitled') }),
-      {
-        duration: ARCHIVE_NOTICE_MS,
-        action: {
-          label: t('thread.restore'),
-          onClick: () => void restore(entry),
-        },
-      },
-    );
+    showArchivedNotice(entry.title, () => void restore(entry));
   };
 
   const renderRow = (entry: ThreadListEntry, group: ThreadGroup): ReactNode =>
@@ -875,47 +850,17 @@ export function ThreadHistoryList() {
   const enableNotifications = useEnableNotifications();
   const now = useNow();
 
-  // The level each row is listed with, by item id: a save from the menu remembers it (KD-7).
-  const { entries, listedLevels } = useMemo(() => {
-    const listed = new Map<string, NotificationLevel | null>();
-    const rows = threadItems.flatMap((item): ThreadListEntry[] => {
-      if (item.status !== 'regular') return [];
-      // `toRemoteMetadata` puts both flags in `custom`; a thread made in this tab has them from its create.
-      const custom =
-        item.custom ??
-        (item.remoteId === undefined
-          ? undefined
-          : services.listAdapter.createdCustom(item.remoteId));
-      // An archived conversation is not listed (KD-2), even while it is open.
-      if (typeof custom?.archivedAt === 'string') return [];
-      const listedLevel = listedLevelOf(custom?.notificationLevel);
-      listed.set(item.id, listedLevel);
-      return [
-        {
-          id: item.id,
-          remoteId: item.remoteId,
-          title: item.title,
-          activityAt: entryActivityAt(
-            {
-              lastMessageAt: item.lastMessageAt,
-              activityAt: activityAt[item.id],
-            },
-            now,
-          ),
-          forkable: custom?.forkable === true,
-          forked: custom?.forked === true,
-          state: conversationStateOf(custom?.state),
-          notificationLevel: rowLevel(
-            listedLevel,
-            item.remoteId === undefined
-              ? undefined
-              : savedLevels[item.remoteId],
-          ),
-        },
-      ];
-    });
-    return { entries: rows, listedLevels: listed };
-  }, [threadItems, activityAt, now, services, savedLevels]);
+  const { entries, listedLevels } = useMemo(
+    () =>
+      listEntriesOf({
+        items: threadItems,
+        activityAt,
+        savedLevels,
+        createdCustom: services.listAdapter.createdCustom,
+        now,
+      }),
+    [threadItems, activityAt, now, services, savedLevels],
+  );
   const pinned = useStore(services.places, (s) => s.pinned);
   const placedSections = useStore(services.places, (s) => s.sections);
   const groups = useMemo(
@@ -1039,44 +984,13 @@ export function ThreadHistoryList() {
   );
 
   const restoreFromArchive = useRestoreFromArchive();
+  const archiveThread = useArchiveThread();
   const archiving = useMemo(
     (): ListArchiving => ({
-      archive: async (entry) => {
-        // The library's item runtime: `updateCustom` resolves once the server has answered (KD-2).
-        const item = aui.threads
-          .item({ id: entry.id })
-          .__internal_getRuntime?.();
-        if (item === undefined) {
-          logger.error(
-            '[web-shell] thread archive unavailable: no item runtime',
-            { threadId: entry.id },
-          );
-          return false;
-        }
-        const custom =
-          item.getState().custom ??
-          (entry.remoteId === undefined
-            ? undefined
-            : services.listAdapter.createdCustom(entry.remoteId));
-        try {
-          await item.updateCustom({
-            ...custom,
-            archivedAt: new Date().toISOString(),
-          });
-          return true;
-        } catch (error) {
-          // A refused archive is already reported by the list adapter (MC-5, log); the library shows the row again.
-          if (!isApiRequestError(error))
-            logger.error('[web-shell] thread archive failed', {
-              threadId: entry.id,
-              ...describeApiError(error),
-            });
-          return false;
-        }
-      },
+      archive: archiveThread,
       restore: restoreFromArchive,
     }),
-    [aui, services, restoreFromArchive],
+    [archiveThread, restoreFromArchive],
   );
 
   const state: ThreadHistoryListState =

@@ -1,0 +1,178 @@
+import { describe, expect, it } from 'vitest';
+import enShell from '@/i18n/translations/en/shell.json';
+import ruShell from '@/i18n/translations/ru/shell.json';
+import {
+  commandKey,
+  filterGroups,
+  paletteGroups,
+  type PaletteCommand,
+  type PaletteContext,
+} from './palette-commands';
+
+/** The names a command shows: the catalogue's palette commands; views and pages by their key, enough to filter. */
+const namesFrom =
+  (catalogue: typeof enShell) =>
+  (command: PaletteCommand): string =>
+    command.kind === 'view' || command.kind === 'go'
+      ? commandKey(command)
+      : catalogue.palette.commands[command.kind];
+
+const shape = (groups: ReturnType<typeof paletteGroups>) =>
+  groups.map((group) => [group.id, group.commands.map(commandKey)]);
+
+const IN_CONVERSATION: PaletteContext = {
+  thread: { pinned: false, archived: false },
+  panel: { open: false, views: ['schema', 'files'] },
+  sidebarOpen: true,
+  admin: false,
+};
+
+const GO_TO = [
+  'go:chats',
+  'go:tasks',
+  'go:agents',
+  'go:library',
+  'go:schedules',
+  'go:account',
+];
+
+const GENERAL_IN_CONVERSATION = [
+  'new-chat',
+  'open-archive',
+  'collapse-list',
+  'open-panel',
+  'shortcuts',
+];
+
+// AC-10.5, AC-10.6: the palette's groups follow where it was opened. Red when an employee sees the admin sections,
+// the conversation's commands stand without a conversation, or an archived one offers pin and section.
+describe('paletteGroups — the commands of where the palette was opened', () => {
+  it.each<{
+    readonly name: string;
+    readonly context: PaletteContext;
+    readonly expected: Array<[string, string[]]>;
+  }>([
+    {
+      name: 'a conversation in the date groups',
+      context: IN_CONVERSATION,
+      expected: [
+        ['thread', ['pin', 'move', 'archive', 'rename', 'copy-link']],
+        ['general', GENERAL_IN_CONVERSATION],
+        ['views', ['view:schema', 'view:files']],
+        ['goTo', GO_TO],
+      ],
+    },
+    {
+      name: 'a pinned conversation, the panel open, the list collapsed',
+      context: {
+        ...IN_CONVERSATION,
+        thread: { pinned: true, archived: false },
+        panel: { open: true, views: ['schema'] },
+        sidebarOpen: false,
+      },
+      expected: [
+        ['thread', ['unpin', 'move', 'archive', 'rename', 'copy-link']],
+        [
+          'general',
+          [
+            'new-chat',
+            'open-archive',
+            'expand-list',
+            'hide-panel',
+            'shortcuts',
+          ],
+        ],
+        ['views', ['view:schema']],
+        ['goTo', GO_TO],
+      ],
+    },
+    {
+      name: 'an archived conversation: no pin and no section',
+      context: {
+        ...IN_CONVERSATION,
+        thread: { pinned: false, archived: true },
+      },
+      expected: [
+        ['thread', ['restore', 'rename', 'copy-link']],
+        ['general', GENERAL_IN_CONVERSATION],
+        ['views', ['view:schema', 'view:files']],
+        ['goTo', GO_TO],
+      ],
+    },
+    {
+      name: 'a screen without a conversation: no "This conversation", no views, no panel',
+      context: { thread: null, panel: null, sidebarOpen: true, admin: false },
+      expected: [
+        ['general', ['new-chat', 'open-archive', 'collapse-list', 'shortcuts']],
+        ['goTo', GO_TO],
+      ],
+    },
+    {
+      name: 'an administrator also gets the sections of the admin panel',
+      context: { thread: null, panel: null, sidebarOpen: true, admin: true },
+      expected: [
+        ['general', ['new-chat', 'open-archive', 'collapse-list', 'shortcuts']],
+        [
+          'goTo',
+          [
+            ...GO_TO,
+            'go:admin:users',
+            'go:admin:roles',
+            'go:admin:sign-in',
+            'go:admin:servers',
+            'go:admin:models',
+            'go:admin:library',
+            'go:admin:instructions',
+            'go:admin:appearance',
+          ],
+        ],
+      ],
+    },
+  ])('$name', ({ context, expected }) => {
+    expect(shape(paletteGroups(context))).toEqual(expected);
+  });
+});
+
+// command-palette.md, «Ввод»: the typed text is found in a name whatever its case, and yo matches ie. Red when the
+// filter is case-sensitive or tells the two letters apart.
+describe('filterGroups — the commands whose name holds the typed text', () => {
+  const groups = paletteGroups(IN_CONVERSATION);
+  const ruRename = ruShell.palette.commands.rename;
+  // The Russian name with its first ie (U+0435) typed as yo (U+0451), built from the catalogue rather than written here.
+  const withYo = ruRename
+    .replace(String.fromCodePoint(0x435), String.fromCodePoint(0x451))
+    .slice(0, 6);
+
+  it.each<{
+    readonly name: string;
+    readonly query: string;
+    readonly names: typeof enShell;
+    readonly expected: Array<[string, string[]]>;
+  }>([
+    {
+      name: 'upper case finds a lower-case name',
+      query: 'ARCHIVE',
+      names: enShell,
+      expected: [
+        ['thread', ['archive']],
+        ['general', ['open-archive']],
+      ],
+    },
+    {
+      name: 'yo typed for ie',
+      query: withYo,
+      names: ruShell,
+      expected: [['thread', ['rename']]],
+    },
+    {
+      name: 'nothing matches: no group',
+      query: 'zzz',
+      names: enShell,
+      expected: [],
+    },
+  ])('$name', ({ query, names, expected }) => {
+    expect(shape(filterGroups(groups, query, namesFrom(names)))).toEqual(
+      expected,
+    );
+  });
+});

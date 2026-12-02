@@ -25,5 +25,8 @@
   "delayedDeleted": "Scheduled message deleted",
   "delayedRefused": "Scheduled message not sent: {reason}",
   "sectionMoved": "Section “{name}” moved",
-  "linkCopied": "Link copied"
+  "linkCopied": "Link copied",
+  "conversationsFound": "Conversations found: {count}",
+  "noConversationsFound": "No conversations found",
+  "tabSelected": "Tab “{name}”"
 }

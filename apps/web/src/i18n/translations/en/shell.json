@@ -116,7 +116,8 @@
     "modeSystem": "System",
     "theme": "Theme: {theme}",
     "signOut": "Sign out",
-    "signOutFailed": "Couldn't sign out. Try again."
+    "signOutFailed": "Couldn't sign out. Try again.",
+    "shortcuts": "Keyboard shortcuts"
   },
   "notifications": {
     "offer": "Get notified when an agent finishes or needs you?",
@@ -303,5 +304,74 @@
     "loadFailed": "Couldn't load the archive",
     "retry": "Try again",
     "showMore": "Show more"
+  },
+  "palette": {
+    "title": "Command palette",
+    "placeholder": "Find a conversation or command…",
+    "back": "Back",
+    "groups": {
+      "thread": "This conversation",
+      "general": "General",
+      "views": "Open conversation view",
+      "goTo": "Go to",
+      "conversations": "Conversations"
+    },
+    "commands": {
+      "pin": "Pin conversation",
+      "unpin": "Unpin conversation",
+      "move": "Move to section…",
+      "archive": "Archive conversation",
+      "restore": "Restore from archive",
+      "rename": "Rename conversation…",
+      "copy-link": "Copy link to conversation",
+      "new-chat": "New chat",
+      "open-archive": "Open archive",
+      "collapse-list": "Collapse conversation list",
+      "expand-list": "Expand conversation list",
+      "open-panel": "Open panel",
+      "hide-panel": "Hide panel",
+      "shortcuts": "Keyboard shortcuts"
+    },
+    "steps": {
+      "findSection": "Find a section…",
+      "newSection": "New section…",
+      "removeFromSection": "Remove from section",
+      "sectionName": "Section name",
+      "createSection": "Create section",
+      "conversationName": "Conversation name",
+      "saveName": "Save name"
+    },
+    "searching": "Searching…",
+    "nothingFound": "Nothing found",
+    "searchFailed": "Couldn't find conversations",
+    "retry": "Try again",
+    "commandName": "{name}, {shortcut}"
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "action": "Action",
+    "shortcut": "Shortcut",
+    "groups": {
+      "everywhere": "Everywhere",
+      "conversation": "In a conversation"
+    },
+    "names": {
+      "palette": "Command palette",
+      "shortcuts": "Keyboard shortcuts",
+      "new-chat": "New chat",
+      "toggle-sidebar": "Collapse or expand conversation list",
+      "previous-thread": "Previous conversation",
+      "next-thread": "Next conversation",
+      "composer": "Put cursor in message field",
+      "previous-tab": "Previous panel tab",
+      "next-tab": "Next panel tab"
+    },
+    "keys": {
+      "ctrl": "Ctrl",
+      "alt": "Alt",
+      "shift": "Shift",
+      "command": "Command",
+      "option": "Option"
+    }
   }
 }

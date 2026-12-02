@@ -116,7 +116,8 @@
     "modeSystem": "Системный",
     "theme": "Тема: {theme}",
     "signOut": "Выйти",
-    "signOutFailed": "Не удалось выйти. Попробуйте ещё раз."
+    "signOutFailed": "Не удалось выйти. Попробуйте ещё раз.",
+    "shortcuts": "Горячие клавиши"
   },
   "notifications": {
     "offer": "Сообщать, когда агент закончит или будет ждать вас?",
@@ -303,5 +304,74 @@
     "loadFailed": "Не удалось загрузить архив",
     "retry": "Повторить",
     "showMore": "Показать ещё"
+  },
+  "palette": {
+    "title": "Палитра команд",
+    "placeholder": "Найти беседу или команду…",
+    "back": "Назад",
+    "groups": {
+      "thread": "Эта беседа",
+      "general": "Общие",
+      "views": "Открыть вид беседы",
+      "goTo": "Перейти",
+      "conversations": "Беседы"
+    },
+    "commands": {
+      "pin": "Закрепить беседу",
+      "unpin": "Открепить беседу",
+      "move": "Переложить в раздел…",
+      "archive": "Архивировать беседу",
+      "restore": "Вернуть из архива",
+      "rename": "Переименовать беседу…",
+      "copy-link": "Скопировать ссылку на беседу",
+      "new-chat": "Новый чат",
+      "open-archive": "Открыть архив",
+      "collapse-list": "Свернуть список бесед",
+      "expand-list": "Развернуть список бесед",
+      "open-panel": "Открыть панель",
+      "hide-panel": "Скрыть панель",
+      "shortcuts": "Горячие клавиши"
+    },
+    "steps": {
+      "findSection": "Найти раздел…",
+      "newSection": "Новый раздел…",
+      "removeFromSection": "Убрать из раздела",
+      "sectionName": "Название раздела",
+      "createSection": "Создать раздел",
+      "conversationName": "Название беседы",
+      "saveName": "Сохранить название"
+    },
+    "searching": "Ищем…",
+    "nothingFound": "Ничего не нашлось",
+    "searchFailed": "Не удалось найти беседы",
+    "retry": "Повторить",
+    "commandName": "{name}, {shortcut}"
+  },
+  "shortcuts": {
+    "title": "Горячие клавиши",
+    "action": "Действие",
+    "shortcut": "Сочетание",
+    "groups": {
+      "everywhere": "Везде",
+      "conversation": "В беседе"
+    },
+    "names": {
+      "palette": "Палитра команд",
+      "shortcuts": "Горячие клавиши",
+      "new-chat": "Новый чат",
+      "toggle-sidebar": "Свернуть или развернуть список бесед",
+      "previous-thread": "Предыдущая беседа",
+      "next-thread": "Следующая беседа",
+      "composer": "Поставить курсор в поле ввода",
+      "previous-tab": "Предыдущая вкладка панели",
+      "next-tab": "Следующая вкладка панели"
+    },
+    "keys": {
+      "ctrl": "Ctrl",
+      "alt": "Alt",
+      "shift": "Shift",
+      "command": "Command",
+      "option": "Option"
+    }
   }
 }

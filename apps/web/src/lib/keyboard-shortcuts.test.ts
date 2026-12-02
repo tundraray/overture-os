@@ -3,6 +3,7 @@ import {
   isApplePlatform,
   isShortcutBlocked,
   matchShortcut,
+  shortcutKeys,
   shortcutLabel,
 } from './keyboard-shortcuts';
 
@@ -18,6 +19,8 @@ const NEW_CHAT: Keys = {
   shiftKey: true,
 };
 const TOGGLE_SIDEBAR: Keys = { code: 'KeyB', key: 'b', ctrlKey: true };
+const PALETTE: Keys = { code: 'KeyK', key: 'k', ctrlKey: true };
+const NEXT_THREAD: Keys = { code: 'ArrowDown', key: 'ArrowDown', altKey: true };
 
 /** Dispatches a keydown on `target` and returns what `isShortcutBlocked` answers for it. */
 function blockedOn(target: Element, keys: Keys): boolean {
@@ -143,11 +146,14 @@ describe('isShortcutBlocked — where the global shortcuts do not fire (AC-22.1,
 
       expect(blockedOn(target, NEW_CHAT)).toBe(newChat);
       expect(blockedOn(target, TOGGLE_SIDEBAR)).toBe(toggleSidebar);
+      // history-organisation AC-10.2, AC-11.5: Ctrl/⌘+K and the Alt shortcuts follow the rule of Ctrl/⌘+Shift+O.
+      expect(blockedOn(target, PALETTE)).toBe(newChat);
+      expect(blockedOn(target, NEXT_THREAD)).toBe(newChat);
     },
   );
 });
 
-describe('matchShortcut — only the two listed combinations, by physical key', () => {
+describe('matchShortcut — only the listed combinations, by physical key', () => {
   it.each([
     { keys: NEW_CHAT, expected: 'new-chat' },
     {
@@ -183,6 +189,58 @@ describe('matchShortcut — only the two listed combinations, by physical key', 
       expected: null,
     },
     { keys: { code: 'KeyB', key: 'b' }, expected: null },
+    // history-organisation HO-12, AC-11.2, DC-11: the new combinations by `event.code`, Latin and Cyrillic layouts.
+    { keys: PALETTE, expected: 'palette' },
+    { keys: { code: 'KeyK', key: 'л', metaKey: true }, expected: 'palette' },
+    {
+      keys: { code: 'KeyK', key: 'K', ctrlKey: true, shiftKey: true },
+      expected: null,
+    },
+    { keys: { code: 'Slash', key: '/', ctrlKey: true }, expected: 'shortcuts' },
+    { keys: { code: 'Slash', key: '.', ctrlKey: true }, expected: 'shortcuts' },
+    {
+      keys: { code: 'ArrowUp', key: 'ArrowUp', altKey: true },
+      expected: 'previous-thread',
+    },
+    { keys: NEXT_THREAD, expected: 'next-thread' },
+    {
+      keys: { code: 'Enter', key: 'Enter', altKey: true },
+      expected: 'composer',
+    },
+    {
+      keys: { code: 'BracketLeft', key: '[', altKey: true },
+      expected: 'previous-tab',
+    },
+    {
+      keys: { code: 'BracketLeft', key: 'х', altKey: true },
+      expected: 'previous-tab',
+    },
+    {
+      keys: { code: 'BracketRight', key: 'ъ', altKey: true },
+      expected: 'next-tab',
+    },
+    // Alt with Ctrl is AltGr, a typing key; Alt with Shift is another combination.
+    {
+      keys: {
+        code: 'ArrowDown',
+        key: 'ArrowDown',
+        altKey: true,
+        ctrlKey: true,
+      },
+      expected: null,
+    },
+    {
+      keys: {
+        code: 'ArrowDown',
+        key: 'ArrowDown',
+        altKey: true,
+        shiftKey: true,
+      },
+      expected: null,
+    },
+    // The key is told by its position, not by the character it types.
+    { keys: { code: 'KeyL', key: 'k', ctrlKey: true }, expected: null },
+    { keys: { code: 'ArrowDown', key: 'ArrowDown' }, expected: null },
   ] satisfies ReadonlyArray<{ keys: Keys; expected: string | null }>)(
     '$keys → $expected',
     ({ keys, expected }) => {
@@ -214,10 +272,24 @@ describe('platform symbol in hints (UXRD 7.3: ⌘ on macOS, Ctrl elsewhere)', ()
     { shortcut: 'new-chat', apple: true, label: '⌘+Shift+O' },
     { shortcut: 'toggle-sidebar', apple: false, label: 'Ctrl+B' },
     { shortcut: 'toggle-sidebar', apple: true, label: '⌘+B' },
+    { shortcut: 'next-thread', apple: false, label: 'Alt+↓' },
+    { shortcut: 'next-thread', apple: true, label: '⌥+↓' },
   ] as const)(
     '$shortcut, apple: $apple → «$label»',
     ({ shortcut, apple, label }) => {
       expect(shortcutLabel(shortcut, apple)).toBe(label);
+    },
+  );
+
+  it.each([
+    { shortcut: 'new-chat', apple: false, keys: ['Ctrl', 'Shift', 'O'] },
+    { shortcut: 'new-chat', apple: true, keys: ['⌘', '⇧', 'O'] },
+    { shortcut: 'previous-tab', apple: false, keys: ['Alt', '['] },
+    { shortcut: 'previous-tab', apple: true, keys: ['⌥', '['] },
+  ] as const)(
+    '$shortcut plaques, apple: $apple',
+    ({ shortcut, apple, keys }) => {
+      expect(shortcutKeys(shortcut, apple)).toEqual(keys);
     },
   );
 });

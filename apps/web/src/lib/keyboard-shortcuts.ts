@@ -1,5 +1,83 @@
-/** The global shortcuts of the shell (UXRD 7.3, FR-22); no other combination is taken from the browser. */
-export type Shortcut = 'new-chat' | 'toggle-sidebar';
+/**
+ * The global shortcuts of the shell (chat-shell UXRD 7.3, FR-22; history-organisation HO-12); no other combination is
+ * taken from the browser.
+ */
+export type Shortcut =
+  | 'palette'
+  | 'shortcuts'
+  | 'new-chat'
+  | 'toggle-sidebar'
+  | 'previous-thread'
+  | 'next-thread'
+  | 'composer'
+  | 'previous-tab'
+  | 'next-tab';
+
+/** A combination: Ctrl/⌘ or Alt, maybe Shift, and the key by its position (`event.code`) with the label it shows. */
+type Combination = {
+  modifier: 'primary' | 'alt';
+  shift: boolean;
+  code: string;
+  key: string;
+};
+
+const COMBINATIONS: Readonly<Record<Shortcut, Combination>> = {
+  palette: { modifier: 'primary', shift: false, code: 'KeyK', key: 'K' },
+  shortcuts: { modifier: 'primary', shift: false, code: 'Slash', key: '/' },
+  'new-chat': { modifier: 'primary', shift: true, code: 'KeyO', key: 'O' },
+  'toggle-sidebar': {
+    modifier: 'primary',
+    shift: false,
+    code: 'KeyB',
+    key: 'B',
+  },
+  'previous-thread': {
+    modifier: 'alt',
+    shift: false,
+    code: 'ArrowUp',
+    key: '↑',
+  },
+  'next-thread': {
+    modifier: 'alt',
+    shift: false,
+    code: 'ArrowDown',
+    key: '↓',
+  },
+  composer: { modifier: 'alt', shift: false, code: 'Enter', key: 'Enter' },
+  'previous-tab': {
+    modifier: 'alt',
+    shift: false,
+    code: 'BracketLeft',
+    key: '[',
+  },
+  'next-tab': {
+    modifier: 'alt',
+    shift: false,
+    code: 'BracketRight',
+    key: ']',
+  },
+};
+
+/** The rows of the "Keyboard shortcuts" window by group (HO-13), in the order of HO-12. */
+export const SHORTCUT_GROUPS: ReadonlyArray<{
+  group: 'everywhere' | 'conversation';
+  shortcuts: readonly Shortcut[];
+}> = [
+  {
+    group: 'everywhere',
+    shortcuts: ['palette', 'shortcuts', 'new-chat', 'toggle-sidebar'],
+  },
+  {
+    group: 'conversation',
+    shortcuts: [
+      'previous-thread',
+      'next-thread',
+      'composer',
+      'previous-tab',
+      'next-tab',
+    ],
+  },
+];
 
 /** Layers that suspend the global shortcuts while open. */
 const MODAL_LAYER_SELECTOR =
@@ -11,15 +89,30 @@ const DRAWER_SELECTOR = '[data-slot="sidebar"][data-mobile="true"]';
 /** SB-08 and any other input that must keep every keystroke. */
 const BLOCKED_AREA_SELECTOR = '[data-shortcuts-blocked]';
 
+const ALL_SHORTCUTS: readonly Shortcut[] = SHORTCUT_GROUPS.flatMap(
+  (group) => group.shortcuts,
+);
+
+const modifierHeld = (event: KeyboardEvent, combination: Combination) =>
+  combination.modifier === 'primary'
+    ? (event.ctrlKey || event.metaKey) && !event.altKey
+    : event.altKey && !event.ctrlKey && !event.metaKey;
+
 /**
- * Ctrl/⌘+Shift+O → new chat, Ctrl/⌘+B → sidebar. Matched by `event.code`, so the physical key works in any
- * keyboard layout (Cyrillic included); extra modifiers make it a different combination left to the browser.
+ * The shortcut of a keydown, matched by `event.code`, so the physical key works in any keyboard layout (Cyrillic
+ * included); extra modifiers make it a different combination left to the browser — Alt with Ctrl is AltGr, a typing key.
  */
 export function matchShortcut(event: KeyboardEvent): Shortcut | null {
-  if (!(event.ctrlKey || event.metaKey) || event.altKey) return null;
-  if (event.code === 'KeyO' && event.shiftKey) return 'new-chat';
-  if (event.code === 'KeyB' && !event.shiftKey) return 'toggle-sidebar';
-  return null;
+  return (
+    ALL_SHORTCUTS.find((shortcut) => {
+      const combination = COMBINATIONS[shortcut];
+      return (
+        event.code === combination.code &&
+        event.shiftKey === combination.shift &&
+        modifierHeld(event, combination)
+      );
+    }) ?? null
+  );
 }
 
 /**
@@ -56,12 +149,22 @@ export function isApplePlatform(source: PlatformSource): boolean {
   return /mac|iphone|ipad|ipod/i.test(platform);
 }
 
-const SHORTCUT_KEYS: Readonly<Record<Shortcut, string>> = {
-  'new-chat': 'Shift+O',
-  'toggle-sidebar': 'B',
-};
+/** The keys of a shortcut as its plaques show them (shortcut-keys.md): ⌘ ⌥ ⇧ on macOS, words elsewhere. */
+export function shortcutKeys(shortcut: Shortcut, apple: boolean): string[] {
+  const { modifier, shift, key } = COMBINATIONS[shortcut];
+  const keys = [
+    modifier === 'primary' ? (apple ? '⌘' : 'Ctrl') : apple ? '⌥' : 'Alt',
+  ];
+  if (shift) keys.push(apple ? '⇧' : 'Shift');
+  keys.push(key);
+  return keys;
+}
 
-/** Hint text for tooltips: «Ctrl+Shift+O», «⌘+B». */
+/** Hint text for tooltips (chat-shell HD-01): «Ctrl+Shift+O», «⌘+B», «⌥+↓». */
 export function shortcutLabel(shortcut: Shortcut, apple: boolean): string {
-  return `${apple ? '⌘' : 'Ctrl'}+${SHORTCUT_KEYS[shortcut]}`;
+  const { shift } = COMBINATIONS[shortcut];
+  const keys = shortcutKeys(shortcut, apple);
+  // A tooltip keeps Shift as a word on every system.
+  if (shift) keys[1] = 'Shift';
+  return keys.join('+');
 }

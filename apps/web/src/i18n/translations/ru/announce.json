@@ -25,5 +25,8 @@
   "delayedDeleted": "Отложенное сообщение удалено",
   "delayedRefused": "Отложенное сообщение не отправлено: {reason}",
   "sectionMoved": "Раздел «{name}» перемещён",
-  "linkCopied": "Ссылка скопирована"
+  "linkCopied": "Ссылка скопирована",
+  "conversationsFound": "Найдено бесед: {count}",
+  "noConversationsFound": "Беседы не найдены",
+  "tabSelected": "Вкладка «{name}»"
 }

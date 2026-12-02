@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import {
+  KeyboardIcon,
   KeyRoundIcon,
   LogOutIcon,
   MonitorIcon,
@@ -39,7 +40,7 @@ import { ACCOUNT_PATH, ACCOUNT_THEME_PATH } from '@/lib/shell-route';
 import { useCurrentTheme } from '@/features/shell/use-current-theme';
 import { formatMonth, type Formatter } from '@/i18n/formats';
 import { useSpend, type SpendState } from '@/features/shell/spend';
-import { useShellServices } from './shell-actions';
+import { useShellActions, useShellServices } from './shell-actions';
 import { ShellLink } from '@/components/shell-link';
 
 type ShellTranslator = ReturnType<typeof useTranslations<'shell'>>;
@@ -157,6 +158,7 @@ export function UserMenu({
   const spendLine = spendText(spend, t, format);
   const needsAuth = useNeedsAuthCount();
   const { currentUser, leaveGuard } = useShellServices();
+  const { openShortcuts } = useShellActions();
   const user = useStore(currentUser, (current) => current.user);
   const name = user === null ? null : displayName(user);
 
@@ -278,6 +280,10 @@ export function UserMenu({
           })}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={openShortcuts}>
+          <KeyboardIcon aria-hidden />
+          {t('userMenu.shortcuts')}
+        </DropdownMenuItem>
         <DropdownMenuItem onClick={() => void signOut()}>
           <LogOutIcon aria-hidden />
           {t('userMenu.signOut')}

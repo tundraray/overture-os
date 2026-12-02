@@ -246,8 +246,12 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
 const viewOf = (tab: PanelTab): AnyTabView =>
   PANEL_TABS[tab.kind] as AnyTabView;
 
-/** The views of the conversation the menu «+» offers, in its order (UXRD FW-01). */
-function menuViews({ chatTasks, documents, run }: PanelData): PanelTab[] {
+/** The views of the conversation the menu «+» offers, in its order (UXRD FW-01); the palette lists the same ones. */
+export function menuViews({
+  chatTasks,
+  documents,
+  run,
+}: Pick<PanelData, 'chatTasks' | 'documents' | 'run'>): PanelTab[] {
   const views: PanelTab[] = [{ kind: 'schema' }];
   if (run === null && chatTasks.tabShown) views.push({ kind: 'tasks' });
   if ((documents.data?.documents.length ?? 0) > 0)

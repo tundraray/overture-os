@@ -209,6 +209,45 @@ describe('panel store', () => {
       },
       panel: { tabs: ['run'], selected: 'run', open: true },
     },
+    // history-organisation AC-11.4: Alt+[ / Alt+] go round the row. Red when the round is not closed.
+    {
+      name: 'the next tab after the last one is the first',
+      act: (store) => {
+        store.open(A, { kind: 'schema' });
+        store.open(A, DOC_1);
+        expect(store.selectAdjacent(1)).toBe(true);
+        return store;
+      },
+      panel: {
+        tabs: ['schema', 'document:thread-a:1'],
+        selected: 'schema',
+        open: true,
+      },
+    },
+    {
+      name: 'the previous tab before the first one is the last, and a hidden panel shows',
+      act: (store) => {
+        store.open(A, { kind: 'schema' });
+        store.open(A, DOC_1);
+        store.select('schema');
+        store.toggle();
+        store.selectAdjacent(-1);
+        return store;
+      },
+      panel: {
+        tabs: ['schema', 'document:thread-a:1'],
+        selected: 'document:thread-a:1',
+        open: true,
+      },
+    },
+    {
+      name: 'without tabs nothing happens',
+      act: (store) => {
+        expect(store.selectAdjacent(1)).toBe(false);
+        return store;
+      },
+      panel: { tabs: [], selected: null, open: false },
+    },
   ])('$name', ({ act, panel }) => {
     expect(panelOf(act(storeOnA()))).toEqual(panel);
   });

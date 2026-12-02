@@ -431,15 +431,21 @@ function MoveToSectionMenu({
   );
 }
 
-/** HO-14 "Copy link": the conversation's full address on the clipboard and the notice MC-14; the archive row's menu too. */
-export function CopyThreadLinkItem({ threadId }: { threadId: string }) {
+/** HO-14: the conversation's full address on the clipboard and the notice MC-14 — the menus and the palette. */
+export function useCopyThreadLink(): (threadId: string) => Promise<void> {
   const t = useTranslations('shell.link');
-  const copy = async (): Promise<void> => {
+  return async (threadId) => {
     if (await copyLink(threadPath(threadId))) toast(t('copied'));
     else toast.error(t('copyFailed'));
   };
+}
+
+/** HO-14 "Copy link" in the row's menu; the archive row's menu too. */
+export function CopyThreadLinkItem({ threadId }: { threadId: string }) {
+  const t = useTranslations('shell.link');
+  const copy = useCopyThreadLink();
   return (
-    <DropdownMenuItem className={MENU_ROW} onClick={() => void copy()}>
+    <DropdownMenuItem className={MENU_ROW} onClick={() => void copy(threadId)}>
       <LinkIcon aria-hidden />
       {t('copy')}
     </DropdownMenuItem>

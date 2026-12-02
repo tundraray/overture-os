@@ -6,6 +6,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   type ReactNode,
 } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
@@ -17,6 +18,13 @@ import {
   isFinePointer,
 } from '@/lib/focus';
 import type { LeaveGuard } from '@/features/shell/leave-guard';
+import {
+  adjacentThread,
+  groupThreads,
+} from '@/features/shell/history/group-threads';
+import { listEntriesOf } from '@/features/shell/history/list-entries';
+import { selectedPillElement } from '@/features/shell/workspace/workspace-panel';
+import { parseShellRoute, threadPath } from '@/lib/shell-route';
 import type { ShellServices } from '@/features/shell/shell-services';
 import type {
   ShellStatusState,
@@ -32,7 +40,25 @@ export type ShellActions = {
   retryHistory: (remoteId: string) => void;
   /** "Retry" for a failed switch to a thread opened by URL. */
   retrySwitch: (threadId: string) => void;
+  /** Ctrl/⌘+K: the command palette (history-organisation KD-5). */
+  openPalette: () => void;
+  /** Ctrl/⌘+/, the palette's command and the user menu: the "Keyboard shortcuts" window (HO-13). */
+  openShortcuts: () => void;
+  /** The palette or the shortcuts window closed itself. */
+  closeShellDialog: () => void;
+  /**
+   * Alt+↑ / Alt+↓ on the screens of "Chats" (AC-11.1): the neighbour in the list's order, reading the next page from
+   * its last loaded row; focus goes to the composer.
+   */
+  openAdjacentThread: (direction: 'previous' | 'next') => Promise<void>;
+  /** Alt+[ / Alt+] in a conversation (AC-11.4): the tab round the row, announced by its visible name (MC-16). */
+  selectAdjacentTab: (step: 1 | -1) => void;
 };
+
+/** The shell's window open over the screen: the command palette or "Keyboard shortcuts". */
+export type ShellDialog = 'palette' | 'shortcuts' | null;
+
+const ShellDialogContext = createContext<ShellDialog>(null);
 
 /** Exported for `ShellLink`, which also renders outside the shell (a link without a guard there). */
 export const ShellActionsContext = createContext<ShellActions | null>(null);
@@ -69,6 +95,7 @@ export function ShellActionsProvider({
   const initialPathname = useRef(pathname);
   // "New chat" away from `/` focuses once the route has reached `/` (UXRD 7.4).
   const focusOnRoot = useRef(false);
+  const [dialog, setDialog] = useState<ShellDialog>(null);
 
   // Cold load of `/`: the composer gets focus only with a fine pointer; `/chat/<id>` is left alone.
   useEffect(() => {
@@ -99,6 +126,58 @@ export function ShellActionsProvider({
       retryHistory: (remoteId) =>
         void services.feeds.forThread(remoteId).load(),
       retrySwitch: (threadId) => aui.threads.switchToThread(threadId),
+      openPalette: () => setDialog('palette'),
+      openShortcuts: () => setDialog('shortcuts'),
+      closeShellDialog: () => setDialog(null),
+      openAdjacentThread: async (direction) => {
+        const route = parseShellRoute(pathname);
+        if (route.kind !== 'chat' && route.kind !== 'archive') return;
+        const current = route.kind === 'chat' ? route.threadId : undefined;
+        // The list's own order, read at the key press: the list itself may be off screen in the closed drawer.
+        const neighbour = () => {
+          const threads = aui.threads.getState();
+          const { activityAt, savedLevels } = services.status.getState();
+          const now = new Date();
+          const { entries } = listEntriesOf({
+            items: threads.threadItems,
+            activityAt,
+            savedLevels,
+            createdCustom: services.listAdapter.createdCustom,
+            now,
+          });
+          const { pinned, sections } = services.places.getState();
+          return adjacentThread(
+            groupThreads(entries, { pinned, sections }, now),
+            current,
+            direction,
+            threads.hasMore,
+          );
+        };
+        let next = neighbour();
+        if (next?.kind === 'load-more') {
+          // A failed page is logged by the runtime and shown by the list (SB-10); the key then does nothing.
+          await aui.threads.loadMore();
+          next = neighbour();
+        }
+        if (next?.kind !== 'open') return;
+        const href = threadPath(next.remoteId);
+        leaveThenGo(services.leaveGuard, () => {
+          router.push(href);
+          focusShellTarget('composer');
+        });
+      },
+      selectAdjacentTab: (step) => {
+        if (parseShellRoute(pathname).kind !== 'chat') return;
+        if (!services.panel.selectAdjacent(step)) return;
+        // The pill's visible name, read once it is drawn — a hidden panel mounts first (MC-16).
+        requestAnimationFrame(() => {
+          const name = selectedPillElement()?.textContent?.trim();
+          if (name)
+            services.announcer
+              .getState()
+              .announce('announce.tabSelected', { name });
+        });
+      },
     }),
     [aui, pathname, router, services],
   );
@@ -106,7 +185,9 @@ export function ShellActionsProvider({
   return (
     <ShellServicesContext.Provider value={services}>
       <ShellActionsContext.Provider value={actions}>
-        {children}
+        <ShellDialogContext.Provider value={dialog}>
+          {children}
+        </ShellDialogContext.Provider>
       </ShellActionsContext.Provider>
     </ShellServicesContext.Provider>
   );
@@ -117,6 +198,11 @@ export function useShellActions(): ShellActions {
   if (actions === null)
     throw new Error('useShellActions must be used inside ShellActionsProvider');
   return actions;
+}
+
+/** The shell's window open now; a separate context, so opening it does not re-render every action's user. */
+export function useShellDialog(): ShellDialog {
+  return useContext(ShellDialogContext);
 }
 
 /** Subscribes to a slice of ShellStatus (statuses the runtime does not keep). */

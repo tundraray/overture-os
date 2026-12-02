@@ -54,6 +54,8 @@ import { DocumentTitle } from './document-title';
 import { LeaveGuardDialog } from './leave-guard-dialog';
 import { MainView, useConversationFeed, useMainViewState } from './main-view';
 import { PanelTabs } from './workspace/panel-tabs';
+import { CommandPalette } from './palette/command-palette';
+import { ShortcutsDialog } from './palette/shortcut-keys';
 import {
   selectFocus,
   selectRun,
@@ -314,6 +316,8 @@ function ShellMain({ children }: { children: ReactNode }) {
           <PanelContent feed={feed} chatTasks={chatTasks} onHide={hidePanel} />
         </WorkspaceDrawer>
       )}
+      <CommandPalette feed={feed} chatTasks={chatTasks} />
+      <ShortcutsDialog />
       {children}
     </SidebarInset>
   );
@@ -443,7 +447,7 @@ function ShellAnnouncer() {
   return <Announcer announcer={announcer} />;
 }
 
-/** Ctrl/⌘+Shift+O → "New chat"; needs the shell actions, so it mounts inside the runtime provider. */
+/** The shell's keyboard shortcuts (history-organisation KD-4); they need the shell actions, so they mount inside the runtime provider. */
 function GlobalShortcuts() {
   useGlobalShortcuts();
   return null;

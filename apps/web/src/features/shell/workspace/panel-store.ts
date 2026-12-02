@@ -140,6 +140,23 @@ function withoutTab(panel: SavedPanel, key: string): SavedPanel {
   return { tabs, selected: next === undefined ? null : tabKey(next), open };
 }
 
+/** The tab `step` places from the selected one, round the row; a hidden panel opens on it (history-organisation AC-11.4). */
+function withAdjacentTab(panel: SavedPanel, step: 1 | -1): SavedPanel {
+  const count = panel.tabs.length;
+  if (count === 0) return panel;
+  const index = panel.tabs.findIndex((tab) => tabKey(tab) === panel.selected);
+  const next =
+    index === -1
+      ? step === 1
+        ? 0
+        : count - 1
+      : (index + step + count) % count;
+  const tab = panel.tabs[next];
+  return tab === undefined
+    ? panel
+    : { tabs: panel.tabs, selected: tabKey(tab), open: true };
+}
+
 /** A value that does not parse reads as an empty panel; a selection the tabs do not hold falls to the first tab. */
 function parseSavedPanel(raw: string | null): SavedPanel {
   if (raw === null) return EMPTY;
@@ -184,6 +201,8 @@ export type PanelStore = StoreApi<PanelState> & {
     opener?: HTMLElement | null,
   ) => void;
   select: (key: string) => void;
+  /** Alt+[ / Alt+]: the previous or next tab round the row, shown even from a hidden panel; false without tabs. */
+  selectAdjacent: (step: 1 | -1) => boolean;
   close: (key: string) => void;
   /** Opens or hides the panel of the conversation on screen; the tabs stay. */
   toggle: () => void;
@@ -302,6 +321,11 @@ export function createPanelStore({
           ? { ...panel, selected: key }
           : panel,
       ),
+    selectAdjacent: (step: 1 | -1): boolean => {
+      if (store.getState().tabs.length === 0) return false;
+      change((panel) => withAdjacentTab(panel, step));
+      return true;
+    },
     close: (key: string): void => change((panel) => withoutTab(panel, key)),
     toggle: (): void => change((panel) => ({ ...panel, open: !panel.open })),
     openerOf: (key: string): HTMLElement | null => {

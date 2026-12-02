@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  adjacentThread,
   entryActivityAt,
   groupThreads,
   type DateGroupKey,
@@ -314,6 +315,107 @@ describe('groupThreads — pinned and sections', () => {
     },
   ])('$name', ({ entries, places, expected }) => {
     expect(shape(entries, now, places)).toEqual(expected);
+  });
+});
+
+// AC-11.1: Alt+↑ / Alt+↓ walk the list in the order it is drawn. Red when the walk leaves the group order, skips a
+// group boundary or loses the "read the next page" signal at the last loaded row.
+describe('adjacentThread — the order Alt+↑ / Alt+↓ walk', () => {
+  const now = local(2026, 10, 30, 15);
+  const at = (hours: number) => local(2026, 10, 30, hours);
+  // Drawn order: p (pinned), s (section), d1, d2 (today, by activity).
+  const groups = groupThreads(
+    [
+      entry('d2', at(9)),
+      entry('s', at(14)),
+      entry('p', at(8)),
+      entry('d1', at(10)),
+    ],
+    { pinned: ['p'], sections: [{ id: 'x', name: 'X', threadIds: ['s'] }] },
+    now,
+  );
+
+  it.each<{
+    readonly name: string;
+    readonly current: string | undefined;
+    readonly direction: 'previous' | 'next';
+    readonly hasMore: boolean;
+    readonly expected: ReturnType<typeof adjacentThread>;
+  }>([
+    {
+      name: 'the middle of a date group, down',
+      current: 'd1',
+      direction: 'next',
+      hasMore: false,
+      expected: { kind: 'open', remoteId: 'd2' },
+    },
+    {
+      name: 'the middle of a date group, up',
+      current: 'd2',
+      direction: 'previous',
+      hasMore: false,
+      expected: { kind: 'open', remoteId: 'd1' },
+    },
+    {
+      name: 'from the pinned one into the section',
+      current: 'p',
+      direction: 'next',
+      hasMore: false,
+      expected: { kind: 'open', remoteId: 's' },
+    },
+    {
+      name: 'from the section into the date groups',
+      current: 's',
+      direction: 'next',
+      hasMore: false,
+      expected: { kind: 'open', remoteId: 'd1' },
+    },
+    {
+      name: 'the first one, up: nothing',
+      current: 'p',
+      direction: 'previous',
+      hasMore: false,
+      expected: null,
+    },
+    {
+      name: 'the last loaded row with more pages, down: read the next page',
+      current: 'd2',
+      direction: 'next',
+      hasMore: true,
+      expected: { kind: 'load-more' },
+    },
+    {
+      name: 'the last conversation of the list, down: nothing',
+      current: 'd2',
+      direction: 'next',
+      hasMore: false,
+      expected: null,
+    },
+    {
+      name: 'a conversation outside the list, down: the first one',
+      current: 'archived',
+      direction: 'next',
+      hasMore: false,
+      expected: { kind: 'open', remoteId: 'p' },
+    },
+    {
+      name: 'the new chat, down: the first one',
+      current: undefined,
+      direction: 'next',
+      hasMore: true,
+      expected: { kind: 'open', remoteId: 'p' },
+    },
+    {
+      name: 'a conversation outside the list, up: nothing',
+      current: 'archived',
+      direction: 'previous',
+      hasMore: false,
+      expected: null,
+    },
+  ])('$name', ({ current, direction, hasMore, expected }) => {
+    expect(adjacentThread(groups, current, direction, hasMore)).toEqual(
+      expected,
+    );
   });
 });
 

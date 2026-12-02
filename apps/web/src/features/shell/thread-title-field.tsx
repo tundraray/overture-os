@@ -2,10 +2,8 @@
 
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'next-intl';
+import { THREAD_TITLE_MAX_LENGTH } from '@overture-os/contracts';
 import { Input } from '@/components/ui/input';
-
-/** Server limit for a thread title (FR-15): input past it is not accepted. */
-const MAX_TITLE_LENGTH = 200;
 
 export type ThreadTitleFieldProps = {
   /** The field's accessible name: what is being renamed. */
@@ -80,7 +78,7 @@ export function ThreadTitleField({
         aria-label={label}
         aria-invalid={invalid || undefined}
         aria-describedby={invalid ? errorId : undefined}
-        maxLength={MAX_TITLE_LENGTH}
+        maxLength={THREAD_TITLE_MAX_LENGTH}
         value={value}
         autoFocus
         onFocus={(event) => event.currentTarget.select()}
