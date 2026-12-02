@@ -153,6 +153,8 @@ export function NotificationsSection({
 
   function reconnect(): void {
     setAnnounce(true);
+    // The last test's result speaks of the old connection.
+    setTestResult(null);
     followConnect.current = true;
     // "Connect again" gives way to the connecting line: focus waits on the test button.
     testRef.current?.focus();

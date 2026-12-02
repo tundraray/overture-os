@@ -230,6 +230,8 @@ temporary: true
 - Растеризовал одноразовый скрипт в scratchpad (`sharp` из `node_modules/.pnpm`), в репозиторий не попал.
 - Отложено (build first, verify later): `docker build` и `curl` по образу, `link[rel=manifest]` и загрузка значков в chrome-devtools, установка владельцем.
 - Files changed: `apps/web/src/app/manifest.webmanifest`, `apps/web/src/app/apple-icon.png`, `apps/web/public/icon-192.png`, `apps/web/public/icon-512.png`, `apps/web/public/badge-96.png`, `apps/web/Dockerfile`.
+- **Fix round (post-verification).** Клик по уведомлению в `sw.js` берёт окно, чей `pathname` не `/login`; если такого нет, открывает новое окно на адрес беседы или `/account#notifications`, и вход возвращает на него через `next` (AC-05.2). «Подключить снова» сбрасывает результат прошлой тестовой отправки: строка «Не доставлено…» под строкой «подключено» больше не остаётся. Unit-строки нет: таблицы секции результат теста не покрывают. Проверено: lint, typecheck и тест секции web.
+- Files changed: `apps/web/public/sw.js`, `apps/web/src/features/account/notifications-section.tsx`.
 
 ## Notes
 

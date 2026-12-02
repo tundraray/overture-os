@@ -36,13 +36,18 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(openWindow(event.notification.data));
 });
 
-/** Brings a window of Overture OS forward and passes it the click, or opens a new one on the click's address. */
+/**
+ * Brings a window of Overture OS forward and passes it the click, or opens a new one on the click's address. The
+ * sign-in page cannot take the click: a new window opens on the address, and sign-in returns to it through `next`.
+ */
 async function openWindow({ kind, threadId }) {
   const windows = await self.clients.matchAll({
     type: 'window',
     includeUncontrolled: true,
   });
-  const existing = windows[0];
+  const existing = windows.find(
+    (client) => new URL(client.url).pathname !== '/login',
+  );
   if (existing) {
     await existing.focus();
     existing.postMessage({ kind, threadId });

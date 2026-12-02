@@ -13,11 +13,18 @@ export const PUSH_SERVICE_HOSTS = [
   '.notify.windows.com',
 ] as const;
 
-/** Whether the endpoint is an `https:` address on a host of `PUSH_SERVICE_HOSTS`. */
+/** Bounds of a subscription's fields: well above what browsers give, so a stored row stays small. */
+const PUSH_ENDPOINT_MAX = 2048;
+/** `p256dh` is a 65-byte key, 87 characters in URL-safe base64. */
+const PUSH_P256DH_MAX = 128;
+/** `auth` is a 16-byte secret, 22 characters in URL-safe base64. */
+const PUSH_AUTH_MAX = 64;
+
+/** Whether the endpoint is an `https:` address on the default port of a host of `PUSH_SERVICE_HOSTS`. */
 function isPushServiceEndpoint(endpoint: string): boolean {
   if (!URL.canParse(endpoint)) return false;
   const url = new URL(endpoint);
-  if (url.protocol !== 'https:') return false;
+  if (url.protocol !== 'https:' || url.port !== '') return false;
   return PUSH_SERVICE_HOSTS.some((host) =>
     host.startsWith('.') ? url.hostname.endsWith(host) : url.hostname === host,
   );
@@ -34,10 +41,11 @@ export type PushKey = z.infer<typeof PushKeySchema>;
 export const PushSubscriptionBodySchema = z.object({
   endpoint: z
     .string()
+    .max(PUSH_ENDPOINT_MAX)
     .refine(isPushServiceEndpoint, 'endpoint is not a push service address'),
   keys: z.object({
-    p256dh: z.string().min(1),
-    auth: z.string().min(1),
+    p256dh: z.string().min(1).max(PUSH_P256DH_MAX),
+    auth: z.string().min(1).max(PUSH_AUTH_MAX),
   }),
   language: LanguageSchema,
 });

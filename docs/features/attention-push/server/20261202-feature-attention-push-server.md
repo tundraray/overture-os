@@ -124,6 +124,8 @@ temporary: true
 - `PUSH_TEXTS` теперь несёт `untitled` и `event` (MC-10) рядом с `test`; значения сверены с `apps/web/src/i18n/translations/{en,ru}/shell.json` (`thread.untitled`, `notifications.event.*`).
 - Схема не менялась: миграция не пересоздавалась, backfill не нужен. Не проверено (проход конца части): Operational Verification A–C, сборка `pnpm --filter api build`.
 - Files changed: `packages/db/src/repositories/push-subscriptions.repository.ts`, `apps/api/src/push/push.service.ts`, `apps/api/src/push/push-texts.ts`, `apps/api/src/chat/live/live-hub.ts`, `apps/api/src/chat/chat.module.ts`
+- **Fix round (post-verification).** `PushSubscriptionBodySchema` ограничивает длины: `endpoint` ≤ 2048 (`PUSH_ENDPOINT_MAX`), `p256dh` ≤ 128 (`PUSH_P256DH_MAX`, ключ — 87 символов), `auth` ≤ 64 (`PUSH_AUTH_MAX`, секрет — 22 символа). `isPushServiceEndpoint` отклоняет явный порт (`url.port` должен быть пустым). Таблица `push.spec.ts` получила строки: порт 8443, длинный `endpoint`, длинные `p256dh` и `auth`. Проверено: тест, lint и typecheck contracts и api.
+- Files changed: `packages/contracts/src/access/push.ts`, `packages/contracts/src/access/push.spec.ts`.
 
 ## Notes
 
