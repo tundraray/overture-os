@@ -47,6 +47,14 @@ export class PushSubscriptionsRepository {
     return row;
   }
 
+  /** Every row of the employee: the devices an attention event goes to. */
+  async listByUser(userId: string): Promise<PushSubscriptionRow[]> {
+    return this.db.client
+      .select()
+      .from(pushSubscriptions)
+      .where(eq(pushSubscriptions.userId, userId));
+  }
+
   async deleteById(id: string): Promise<void> {
     await this.db.client
       .delete(pushSubscriptions)

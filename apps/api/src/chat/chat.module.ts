@@ -4,6 +4,7 @@ import { AccessModule } from '../access/access.module';
 import { AgentsModule } from '../agents/agents.module';
 import { IdentityModule } from '../identity/identity.module';
 import { LibraryModule } from '../library/library.module';
+import { PushModule } from '../push/push.module';
 import { AgentControlService } from './agent-control.service';
 import { AgentsController } from './agents.controller';
 import { AGENT_LIST_PAGE_SIZE } from './chat.tokens';
@@ -31,10 +32,17 @@ import { TitleService } from './threads/title.service';
  * A message's record chip is checked through `LibraryModule`, a conversation's model choice through `AccessModule`. `LiveHub` opens its `LISTEN` connection
  * at application bootstrap and closes the streams and the connection before shutdown. `DelayedMessagesService` registers
  * the pass over delayed messages in the runtime's background passes (composer-context KD-6); a disabled owner's
- * delayed message is refused, checked in `IdentityModule` as the schedules' triggers do.
+ * delayed message is refused, checked in `IdentityModule` as the schedules' triggers do. `LiveHub` hands an attention
+ * event of an owner without streams to `PushService` (attention-push KD-1).
  */
 @Module({
-  imports: [AccessModule, AgentsModule, IdentityModule, LibraryModule],
+  imports: [
+    AccessModule,
+    AgentsModule,
+    IdentityModule,
+    LibraryModule,
+    PushModule,
+  ],
   controllers: [
     ThreadsController,
     AgentsController,

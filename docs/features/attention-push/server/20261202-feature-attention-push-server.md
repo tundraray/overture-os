@@ -107,9 +107,9 @@ temporary: true
 - `docs/features/live-feed/design-server.md` §Contract Definitions — событие `attention`
 
 #### Work Items
-- [ ] 1. `PushService` рассылает событие в порядке DD C3 и останавливается на первом «нет». Подписок нет — ничего не читается. Беседа удалена или чужая — push нет. `levelAllows` по уровню беседы и сотрудника не пускает — push нет. Иначе payload `attention`: `threadId`; заголовок — название беседы или «Новая беседа»; текст события — на языке каждой подписки, без текста ответа. `PushSender` получает его для всех подписок сразу, `gone` удаляет строку, каждый исход идёт в лог. Ошибка рассылки пишется в лог целиком и наружу не выходит — covers KD-6, Flow 1, AC-01.1–AC-01.5, DC-1, DC-2, DC-3, NFR-01
-- [ ] 2. `LiveHub` разбирает сигнал `conversation_change` и без потоков. Событие `attention` владельца, у которого в этом процессе нет потоков, уходит в `PushService` без ожидания; при хотя бы одном потоке — как сегодня, push нет. Сигналы двух других каналов без потоков отбрасываются до разбора, как сегодня. `ChatModule` импортирует `PushModule` — covers KD-1, DC-5, DC-6, AC-02.1–AC-02.3
-- [ ] 3. Тексты трёх событий и «Новая беседа» в en и ru лежат в таблице текстов фазы 1 и совпадают с текстами вкладки — covers KD-6, DD §Risks «Тексты push и вкладки разойдутся»
+- [x] 1. `PushService` рассылает событие в порядке DD C3 и останавливается на первом «нет». Подписок нет — ничего не читается. Беседа удалена или чужая — push нет. `levelAllows` по уровню беседы и сотрудника не пускает — push нет. Иначе payload `attention`: `threadId`; заголовок — название беседы или «Новая беседа»; текст события — на языке каждой подписки, без текста ответа. `PushSender` получает его для всех подписок сразу, `gone` удаляет строку, каждый исход идёт в лог. Ошибка рассылки пишется в лог целиком и наружу не выходит — covers KD-6, Flow 1, AC-01.1–AC-01.5, DC-1, DC-2, DC-3, NFR-01
+- [x] 2. `LiveHub` разбирает сигнал `conversation_change` и без потоков. Событие `attention` владельца, у которого в этом процессе нет потоков, уходит в `PushService` без ожидания; при хотя бы одном потоке — как сегодня, push нет. Сигналы двух других каналов без потоков отбрасываются до разбора, как сегодня. `ChatModule` импортирует `PushModule` — covers KD-1, DC-5, DC-6, AC-02.1–AC-02.3
+- [x] 3. Тексты трёх событий и «Новая беседа» в en и ru лежат в таблице текстов фазы 1 и совпадают с текстами вкладки — covers KD-6, DD §Risks «Тексты push и вкладки разойдутся»
 
 #### Proof Obligations
 - AC-01.1–AC-01.5, AC-02.1–AC-02.3, DC-1, DC-2, DC-5, DC-6 — `integration`, шаг тестов: двойник провайдера `PushSender`; для DC-6 — двойник, который не отвечает. Нового unit-теста нет: порядок решения виден только через двойник отправки, и integration проверяет его один раз.
@@ -118,7 +118,12 @@ temporary: true
 - В проходе конца части (Notes), с подпиской на поддельный endpoint FCM из фазы 1. (A) `pg_notify` события `attention` для сотрудника без открытого потока — запись рассылки с исходом по каждой подписке, не позже 5 с (NFR-01). (B) Открыть поток `curl -N` на `/api/events` с cookie и повторить — записи рассылки нет; закрыть поток и повторить — есть (DC-5). (C) Уровень беседы `off` — отправки нет; событие удалённой беседы — отправки нет (DC-2).
 
 #### Investigation Notes
--
+- Рассылка — `PushService.sendAttention(ownerId, { threadId, event })`: возвращает `void`, запускает приватный `deliverAttention` и ловит его ошибку (`push attention failed`, лог `error` с ownerId, threadId, event и ошибкой). Порядок: `PushSubscriptionsRepository.listByUser` → `ViewOperations.root` → `IdentityUsersRepository.findById` → `levelAllows`; каждый отказ — `push attention not sent` с `reason` `no_subscription`, `no_conversation`, `no_user` или `level`. Уровень сотрудника — колонка `text`, поэтому `NotificationLevelSchema.parse`, как в `session.store.ts`.
+- Отправка и лог исхода общие с тестовой отправкой: приватный `deliver` (send → `gone` удаляет строку → лог с id подписки, хостом, кодом, `errorCode`, `durationMs`, `threadId` у `attention`). Сообщения лога: `push test sent` и `push attention sent`.
+- `LiveHub.handle`: `conversation_change` разбирается всегда; `attention` владельца без целей `noteTargets` уходит в push, а при `streams.size === 0` остальное отбрасывается, как раньше. `LiveHub` берёт `PushService` по классу; `ChatModule` импортирует `PushModule`, цикла модулей нет (`PushModule` → `SettingsModule`, `AgentsModule`).
+- `PUSH_TEXTS` теперь несёт `untitled` и `event` (MC-10) рядом с `test`; значения сверены с `apps/web/src/i18n/translations/{en,ru}/shell.json` (`thread.untitled`, `notifications.event.*`).
+- Схема не менялась: миграция не пересоздавалась, backfill не нужен. Не проверено (проход конца части): Operational Verification A–C, сборка `pnpm --filter api build`.
+- Files changed: `packages/db/src/repositories/push-subscriptions.repository.ts`, `apps/api/src/push/push.service.ts`, `apps/api/src/push/push-texts.ts`, `apps/api/src/chat/live/live-hub.ts`, `apps/api/src/chat/chat.module.ts`
 
 ## Notes
 

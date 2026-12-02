@@ -1,17 +1,32 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { LOGGER, type Logger, rememberSecret } from '@overture-os/common';
-import type {
-  PushKey,
-  PushOutcome,
-  PushSubscriptionBody,
-  WebPushKeys,
+import { ViewOperations } from '@overture-os/agents';
+import {
+  levelAllows,
+  NotificationLevelSchema,
+  type AttentionEvent,
+  type PushKey,
+  type PushOutcome,
+  type PushPayload,
+  type PushSubscriptionBody,
+  type WebPushKeys,
 } from '@overture-os/contracts';
-import { PushSubscriptionsRepository } from '@overture-os/db';
+import {
+  IdentityUsersRepository,
+  PushSubscriptionsRepository,
+  type PushSubscriptionRow,
+} from '@overture-os/db';
 import { SettingsService } from '../settings/settings.service';
 import { PushSender } from './push-sender';
 import { PUSH_TEXTS } from './push-texts';
 
 const WEB_PUSH_KEYS = 'web_push_keys';
+
+/** An attention event of a conversation, as the live signal carries it. */
+interface Attention {
+  readonly threadId: string;
+  readonly event: AttentionEvent;
+}
 
 /** The push service's address without the path: the path of an endpoint is the subscription's credential. */
 function pushServiceOf(endpoint: string): string {
@@ -31,6 +46,8 @@ export class PushService {
     private readonly settings: SettingsService,
     private readonly subscriptions: PushSubscriptionsRepository,
     private readonly sender: PushSender,
+    private readonly users: IdentityUsersRepository,
+    @Inject(ViewOperations) private readonly views: ViewOperations,
     @Inject(LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'push' });
@@ -76,16 +93,100 @@ export class PushService {
       });
       return 'gone';
     }
-    const startedAt = Date.now();
-    const sent = await this.sender.send({
+    return this.deliver({
       subscription,
       payload: { kind: 'test', ...PUSH_TEXTS[subscription.language].test },
       keys: await this.keys(),
+      log: { message: 'push test sent', userId },
     });
+  }
+
+  /**
+   * An attention event of an owner without streams (KD-1, Flow 1): started and not awaited, so a slow push service
+   * holds nothing of the live hub. A failure is logged here in full and goes no further.
+   */
+  sendAttention(ownerId: string, attention: Attention): void {
+    this.deliverAttention(ownerId, attention).catch((error: unknown) => {
+      this.logger.error('push attention failed', {
+        ownerId,
+        threadId: attention.threadId,
+        event: attention.event,
+        error,
+      });
+    });
+  }
+
+  /**
+   * The order of design-server.md C3, stopping at the first "no": the owner's subscriptions, the conversation
+   * (`root` finds no deleted or foreign one), `levelAllows` by the conversation's and the employee's level. Then the
+   * payload in each subscription's language goes to all devices at once.
+   */
+  private async deliverAttention(
+    ownerId: string,
+    { threadId, event }: Attention,
+  ): Promise<void> {
+    const skipped = (reason: string): void =>
+      this.logger.info('push attention not sent', {
+        ownerId,
+        threadId,
+        event,
+        reason,
+      });
+    const subscriptions = await this.subscriptions.listByUser(ownerId);
+    if (subscriptions.length === 0) return skipped('no_subscription');
+    const root = await this.views.root(threadId, ownerId);
+    if (root === undefined) return skipped('no_conversation');
+    const user = await this.users.findById(ownerId);
+    if (user === undefined) return skipped('no_user');
+    if (
+      !levelAllows({
+        threadLevel: root.notificationLevel,
+        userLevel: NotificationLevelSchema.parse(user.notificationLevel),
+        event,
+      })
+    )
+      return skipped('level');
+    const keys = await this.keys();
+    await Promise.all(
+      subscriptions.map((subscription) => {
+        const texts = PUSH_TEXTS[subscription.language];
+        return this.deliver({
+          subscription,
+          payload: {
+            kind: 'attention',
+            threadId,
+            title: root.title === '' ? texts.untitled : root.title,
+            body: texts.event[event],
+          },
+          keys,
+          log: { message: 'push attention sent', userId: ownerId, event },
+        });
+      }),
+    );
+  }
+
+  /**
+   * One push through `PushSender`: `gone` deletes the row, and the outcome is logged with the subscription's id and
+   * the push service's host, never the endpoint (outbound-call.md: the caller logs).
+   */
+  private async deliver({
+    subscription,
+    payload,
+    keys,
+    log: { message, ...fields },
+  }: {
+    subscription: PushSubscriptionRow;
+    payload: PushPayload;
+    keys: WebPushKeys;
+    log: { message: string; userId: string; event?: AttentionEvent };
+  }): Promise<PushOutcome> {
+    const startedAt = Date.now();
+    const sent = await this.sender.send({ subscription, payload, keys });
     if (sent.outcome === 'gone')
       await this.subscriptions.deleteById(subscription.id);
-    this.logger.info('push test sent', {
-      userId,
+    this.logger.info(message, {
+      ...fields,
+      threadId: payload.kind === 'attention' ? payload.threadId : null,
       subscriptionId: subscription.id,
       pushService: pushServiceOf(subscription.endpoint),
       outcome: sent.outcome,

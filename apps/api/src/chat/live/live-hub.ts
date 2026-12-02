@@ -26,6 +26,7 @@ import {
   ViewOperations,
 } from '@overture-os/agents';
 import { AGENT_TEXT_DELTA_CHANNEL } from '../../agents/delta-publisher';
+import { PushService } from '../../push/push.service';
 import {
   deltaTargets,
   noteTargets,
@@ -98,6 +99,7 @@ export class LiveHub
     private readonly config: ConfigService,
     @Inject(ViewOperations) private readonly views: ViewOperations,
     @Inject(CLOCK) private readonly clock: Clock,
+    private readonly push: PushService,
     @Inject(LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'chat.live' });
@@ -205,11 +207,16 @@ export class LiveHub
     channel: string,
     payload: string | undefined,
   ): Promise<void> {
-    // Nobody to tell: drop before parsing or looking anything up.
-    if (this.streams.size === 0 || payload === undefined) return;
-    if (channel === RUNTIME_TREE_CHANNEL) await this.runtimeSignal(payload);
-    else if (channel === CONVERSATION_CHANGE_CHANNEL)
+    if (payload === undefined) return;
+    // An attention event of an owner without streams goes push (attention-push KD-1), so this signal is parsed even
+    // when nobody listens.
+    if (channel === CONVERSATION_CHANGE_CHANNEL) {
       this.conversationSignal(payload);
+      return;
+    }
+    // Nobody to tell: drop before parsing or looking anything up.
+    if (this.streams.size === 0) return;
+    if (channel === RUNTIME_TREE_CHANNEL) await this.runtimeSignal(payload);
     else if (channel === AGENT_TEXT_DELTA_CHANNEL) this.delta(payload);
   }
 
@@ -223,11 +230,23 @@ export class LiveHub
     for (const event of events) this.send(RUNTIME_TREE_CHANNEL, ownerId, event);
   }
 
-  /** A ready event of a conversation's writer: to its owner's streams, without the rule or a read. */
+  /**
+   * A ready event of a conversation's writer: to its owner's streams, without the rule or a read. An attention event
+   * of an owner with no stream in this process goes to `PushService`, not awaited: a slow push service must not hold
+   * the signals behind it (attention-push KD-1, DC-6).
+   */
   private conversationSignal(payload: string): void {
     const { ownerId, event } = ConversationChangeSignalSchema.parse(
       JSON.parse(payload),
     );
+    if (
+      event.type === 'attention' &&
+      noteTargets(ownerId, this.streams).length === 0
+    ) {
+      this.push.sendAttention(ownerId, event.data);
+      return;
+    }
+    if (this.streams.size === 0) return;
     this.send(CONVERSATION_CHANGE_CHANNEL, ownerId, event);
   }
 
