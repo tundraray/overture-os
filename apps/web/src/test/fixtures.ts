@@ -257,13 +257,21 @@ type EntryContent<K extends FixtureEntryKind> = Extract<
 >['content'];
 
 const ENTRY_CONTENT: { [K in FixtureEntryKind]: EntryContent<K> } = {
-  task: { text: 'Task', record: null, schedule: null, sentAt: null, files: [] },
+  task: {
+    text: 'Task',
+    record: null,
+    schedule: null,
+    sentAt: null,
+    files: [],
+    mentions: [],
+  },
   user_message: {
     text: 'Message',
     record: null,
     schedule: null,
     sentAt: null,
     files: [],
+    mentions: [],
   },
   agent_message: { text: 'Agent message', agentId: 'a1' },
   child_report: {
@@ -319,6 +327,7 @@ export function pendingMessage(
     source: 'user',
     text: 'Queued message',
     files: [],
+    mentions: [],
     createdAt: FIXTURE_TIME,
     ...overrides,
   });
@@ -402,6 +411,7 @@ export function conversationView(
       ...(overrides.entries ?? []).map((entry) => entry.seq),
     ),
     trackerTask: null,
+    unavailableMentions: [],
     ...overrides,
   });
 }

@@ -2,6 +2,7 @@ import type {
   ChipRecord,
   ConfirmationStatus,
   FileSummary,
+  Mention,
   ForkRefusalReason,
   ModelChoice,
   QuestionAnswer,
@@ -36,6 +37,8 @@ export interface StartRequest {
   readonly plan?: true;
   /** The files of the first message, the sender's own, checked by the caller (conversation-files DC-1); none when absent. */
   readonly files?: readonly FileSummary[];
+  /** The mentions of the first message with their snapshots, made by the caller (composer-context KD-1). */
+  readonly mentions?: readonly Mention[];
   /** The conversation's title, written in the transaction that creates the root (schedules KD-6). */
   readonly title?: string;
   /** A tracker delegation opens the conversation: the mark goes into the root's task input (task-tracker KD-4). */
@@ -58,6 +61,10 @@ export type ForkBoundary =
       readonly seq: number;
       readonly text: string;
       readonly record?: ChipRecord;
+      /** The edited text's mentions with their snapshots, made anew by the caller (composer-context DC-4). */
+      readonly mentions: readonly Mention[];
+      /** The files of those snapshots: they join the files the edit keeps. */
+      readonly mentionFiles: readonly FileSummary[];
     };
 
 /** A fork of the owner's conversation; the whole one without a boundary. */
@@ -93,6 +100,8 @@ export interface SendRequest extends AgentRef {
   readonly plan?: true;
   /** The message's files, the sender's own, checked by the caller (conversation-files KD-2); none when absent. */
   readonly files?: readonly FileSummary[];
+  /** The message's mentions with their snapshots, made by the caller (composer-context KD-1); none when absent. */
+  readonly mentions?: readonly Mention[];
 }
 
 /** A page of the owner's root sessions: strictly after `after`, at most `limit`; all without either. */

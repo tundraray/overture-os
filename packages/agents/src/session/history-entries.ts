@@ -5,6 +5,7 @@ import {
   ChipRecordSchema,
   DocumentRefSchema,
   FileSummarySchema,
+  MentionSchema,
   ScheduleMarkSchema,
   ToolRefusalReasonSchema,
   type HistoryEntryKind,
@@ -79,6 +80,8 @@ export const HistoryContentSchemas = {
     plan: z.literal(true).optional(),
     /** The message's attachments, empty without any (conversation-files KD-2); the file tree query reads them. */
     files: z.array(FileSummarySchema),
+    /** The message's mentions with their snapshots, empty without any (composer-context KD-1). */
+    mentions: z.array(MentionSchema),
   }),
   /**
    * A message of the employee, with the record chip it carries, if any (design-runtime.md KD-4), and the mark
@@ -94,6 +97,8 @@ export const HistoryContentSchemas = {
     plan: z.literal(true).optional(),
     /** The message's attachments, empty without any (conversation-files KD-2); the file tree query reads them. */
     files: z.array(FileSummarySchema),
+    /** The message's mentions with their snapshots, empty without any (composer-context KD-1). */
+    mentions: z.array(MentionSchema),
   }),
   /** A message of the parent agent. */
   agent_message: z.object({ text: z.string(), agentId: z.string() }),

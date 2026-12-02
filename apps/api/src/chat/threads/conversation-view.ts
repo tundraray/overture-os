@@ -15,6 +15,7 @@ import {
   DELETE_RECORD_TOOL,
   EDIT_RECORD_TOOL,
   FileSummarySchema,
+  MentionSchema,
   HISTORY_PAGE_SIZE,
   IdSchema,
   LIBRARY_RECORD_CONFIRMATION,
@@ -379,6 +380,7 @@ export function focusTools(confirmations: readonly Confirmation[]): string[] {
 const TextPayloadSchema = z.object({ text: z.string() });
 const UserPayloadSchema = TextPayloadSchema.extend({
   files: z.array(FileSummarySchema),
+  mentions: z.array(MentionSchema),
 });
 
 const {
@@ -428,8 +430,10 @@ export function toPending(
       };
       switch (message.kind) {
         case userMessage: {
-          const { text, files } = UserPayloadSchema.parse(message.payload);
-          return { ...base, source: 'user', text, files };
+          const { text, files, mentions } = UserPayloadSchema.parse(
+            message.payload,
+          );
+          return { ...base, source: 'user', text, files, mentions };
         }
         case agentMessage:
           return {

@@ -8,6 +8,7 @@ import { AgentsController } from './agents.controller';
 import { AGENT_LIST_PAGE_SIZE } from './chat.tokens';
 import { ConversationSearchService } from './search/conversation-search.service';
 import { ConversationsService } from './threads/conversations.service';
+import { MentionsService } from './mentions/mentions.service';
 import { DecisionsController } from './decisions.controller';
 import { EventsController } from './live/events.controller';
 import { FilesController } from './files.controller';
@@ -38,6 +39,7 @@ import { TitleService } from './threads/title.service';
   providers: [
     TitleService,
     ConversationsService,
+    MentionsService,
     ConversationSearchService,
     { provide: AGENT_LIST_PAGE_SIZE, useValue: AGENT_PAGE_SIZE },
     AgentControlService,

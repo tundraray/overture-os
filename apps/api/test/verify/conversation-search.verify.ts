@@ -109,6 +109,7 @@ describe('UC-5: the search of an employee with 1 000 conversations stays in its 
               record: null,
               schedule: null,
               files: [],
+              mentions: [],
             },
           );
           await tasks.insert({
@@ -138,6 +139,7 @@ describe('UC-5: the search of an employee with 1 000 conversations stays in its 
               record: null,
               schedule: null,
               files: [],
+              mentions: [],
             },
           );
           await entries.insert([

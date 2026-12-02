@@ -92,6 +92,8 @@ function boundaryFields(boundary: ForkBoundary | undefined) {
     kind: boundary.kind,
     seq: boundary.seq,
     recordId: boundary.record?.id ?? null,
+    mentions: boundary.mentions.length,
+    mentionFileIds: boundary.mentionFiles.map((file) => file.id),
   };
 }
 
@@ -158,6 +160,7 @@ export class StartOperations {
     schedule,
     plan,
     files,
+    mentions,
     title,
     trackerTask,
     choice,
@@ -174,6 +177,7 @@ export class StartOperations {
         reasoning: choice?.reasoning ?? null,
         plan: plan ?? false,
         fileIds: files?.map((file) => file.id) ?? [],
+        mentions: mentions?.length ?? 0,
       },
       async () => {
         const started = await this.startRun(
@@ -196,6 +200,7 @@ export class StartOperations {
             ...(schedule === undefined ? {} : { schedule }),
             ...(plan === undefined ? {} : { plan }),
             ...(files === undefined ? {} : { files }),
+            ...(mentions === undefined ? {} : { mentions }),
           },
           {
             ...(agentId === undefined ? {} : { agentId }),
@@ -254,13 +259,15 @@ export class StartOperations {
             callerModel: await this.parentModel(task.parentId),
           },
         );
-        // A restarted child keeps the call that started the agent it replaces; its task keeps its files (DC-12).
+        // A restarted child keeps the call that started the agent it replaces; its task keeps its files (DC-12)
+        // and its mentions with their snapshots (composer-context Invariant 3).
         const assignment = await this.history.task(agentId);
         const restartStart: SessionStart = {
           run: started.run,
           description: session.description,
           prompt: assignment.text,
           files: assignment.files,
+          mentions: assignment.mentions,
           ...(session.startCallId === null
             ? {}
             : { startCallId: session.startCallId }),
@@ -298,9 +305,11 @@ export class StartOperations {
         const throughSeq = inherited?.throughSeq;
         const edit = boundary?.kind === 'edit' ? boundary : undefined;
         // The edit takes the files of the message it replaces; without text it needs some (conversation-files DC-3).
-        const editedFiles = inherited?.files ?? [];
-        if (edit !== undefined && edit.text === '' && editedFiles.length === 0)
+        // The snapshot files of its mentions are not among them: the edit brings its own (composer-context DC-4).
+        const keptFiles = inherited?.files ?? [];
+        if (edit !== undefined && edit.text === '' && keptFiles.length === 0)
           return { kind: 'empty_edit' };
+        const editedFiles = [...keptFiles, ...(edit?.mentionFiles ?? [])];
         if (reason !== null) return { kind: 'refused', reason };
         const session = await this.sessions.get(threadId);
         const source = await this.sessionRows.root(threadId, ownerId);
@@ -333,6 +342,7 @@ export class StartOperations {
               record: edit.record ?? null,
               schedule: null,
               files: editedFiles,
+              mentions: edit.mentions,
             }
           : first.content;
         const { agentId } = await createAgent(this.creation, {
@@ -345,6 +355,7 @@ export class StartOperations {
             run: started.run,
             prompt: firstEntry.text,
             files: firstEntry.files,
+            mentions: firstEntry.mentions,
             description: session.description,
             reasoning: turn.reasoning,
             ...(firstEntry.record === null
@@ -393,6 +404,7 @@ export class StartOperations {
                   text: edit.text,
                   ...(edit.record === undefined ? {} : { record: edit.record }),
                   files: editedFiles,
+                  mentions: edit.mentions,
                 },
                 revive: true,
               });
@@ -412,7 +424,8 @@ export class StartOperations {
 
   /**
    * The last entry the fork inherits by its boundary, read from the source root's history, and the files of the
-   * message at the boundary; `null` when it names no message.
+   * message at the boundary but those of its mentions' snapshots (composer-context DC-4); `null` when it names no
+   * message.
    */
   private async inheritedThrough(
     threadId: string,
@@ -427,7 +440,14 @@ export class StartOperations {
     const throughSeq = inheritedThrough(entry, boundary);
     if (throughSeq === null) return null;
     const isMessage = entry?.kind === 'task' || entry?.kind === 'user_message';
-    return { throughSeq, files: isMessage ? entry.content.files : [] };
+    if (!isMessage) return { throughSeq, files: [] };
+    const snapshotFiles = new Set(
+      entry.content.mentions.map((mention) => mention.fileId),
+    );
+    return {
+      throughSeq,
+      files: entry.content.files.filter((file) => !snapshotFiles.has(file.id)),
+    };
   }
 
   /** The model of the parent's conversation, the second link of the chain (KD-3); `null` for a root. */

@@ -24,7 +24,14 @@ const task = (seq: number, files: FileSummary[]): HistoryEntry => ({
   seq,
   kind: 'task',
   createdAt,
-  content: { text: 'go', record: null, schedule: null, sentAt: null, files },
+  content: {
+    text: 'go',
+    record: null,
+    schedule: null,
+    sentAt: null,
+    files,
+    mentions: [],
+  },
 });
 
 const message = (seq: number, files: FileSummary[]): HistoryEntry => ({
@@ -37,6 +44,7 @@ const message = (seq: number, files: FileSummary[]): HistoryEntry => ({
     schedule: null,
     sentAt: null,
     files,
+    mentions: [],
   },
 });
 

@@ -185,6 +185,69 @@ const MessageTextSchema = z.string().trim().max(CHAT_MESSAGE_MAX_LENGTH);
 const SeqSchema = z.number().int().nonnegative();
 
 // ---------------------------------------------------------------------------------------------------
+// Mentions (composer-context design-server.md, «Ссылка упоминания», «Упоминание», «Пределы»)
+
+/** At most this many mentions in one message. */
+export const MENTIONS_MAX = 10;
+/** A snapshot longer than this many characters is written as a conversation file (KD-1). */
+export const MENTION_INLINE_MAX_CHARS = 8000;
+
+/**
+ * A mention's reference: the owner's conversation, a document of a conversation's runs (its number as a string and
+ * the conversation it is written in) or the owner's tracker task.
+ */
+export const MentionRefSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('conversation'), id: IdSchema }),
+  z.object({
+    kind: z.literal('document'),
+    id: z.string().min(1).max(20),
+    threadId: IdSchema,
+  }),
+  z.object({ kind: z.literal('task'), id: IdSchema }),
+]);
+export type MentionRef = z.infer<typeof MentionRefSchema>;
+export type MentionKind = MentionRef['kind'];
+
+/** Whether two references name the same thing. */
+export function sameMentionRef(a: MentionRef, b: MentionRef): boolean {
+  return (
+    a.kind === b.kind &&
+    a.id === b.id &&
+    (a.kind !== 'document' ||
+      b.kind !== 'document' ||
+      a.threadId === b.threadId)
+  );
+}
+
+/** The mentions of a request: at most `MENTIONS_MAX`, the same reference merged into one. */
+const MentionRefsSchema = z
+  .array(MentionRefSchema)
+  .max(MENTIONS_MAX)
+  .transform((refs) =>
+    refs.filter(
+      (ref, index) =>
+        refs.findIndex((other) => sameMentionRef(other, ref)) === index,
+    ),
+  );
+
+/**
+ * A mention as a message carries it: the reference and its snapshot at the time of sending. `title` — `null` when
+ * the mentioned was unavailable and has no snapshot; `text` — the snapshot in the entry, `null` when it is a file or
+ * there is none; `fileId` — the conversation file holding the snapshot, also in the message's `files`.
+ */
+const MentionSnapshotShape = {
+  title: z.string().nullable(),
+  text: z.string().nullable(),
+  fileId: IdSchema.nullable(),
+};
+export const MentionSchema = z.discriminatedUnion('kind', [
+  MentionRefSchema.options[0].extend(MentionSnapshotShape),
+  MentionRefSchema.options[1].extend(MentionSnapshotShape),
+  MentionRefSchema.options[2].extend(MentionSnapshotShape),
+]);
+export type Mention = z.infer<typeof MentionSchema>;
+
+// ---------------------------------------------------------------------------------------------------
 // Requests
 
 /**
@@ -214,6 +277,8 @@ export const SendThreadMessageRequestSchema = SendMessageRequestSchema.extend({
   reasoning: ModelChoiceSchema.shape.reasoning.optional(),
   /** The message is sent in plan mode: the agent only reads until the employee approves its steps (KD-4). */
   plan: z.boolean().optional(),
+  /** The message's mentions (composer-context KD-1): references, snapshotted by the send. */
+  mentions: MentionRefsSchema.optional(),
 })
   .refine((body) => body.reasoning === undefined || body.model !== undefined, {
     message: 'reasoning needs model',
@@ -241,6 +306,8 @@ export const ForkRequestSchema = z
       .extend({
         text: MessageTextSchema,
         seq: z.number().int().min(1),
+        /** The mentions of the edited text (composer-context DC-4); without them the edit carries none. */
+        mentions: MentionRefsSchema.optional(),
       })
       .optional(),
   })
@@ -475,7 +542,8 @@ export type ScheduleMark = z.infer<typeof ScheduleMarkSchema>;
  * first message becomes the root's task. `schedule` marks a message a schedule sent; `null` for one typed
  * by hand. `sentAt` — when the employee sent a `task` or a `user_message`, ISO 8601 in UTC; `null` on a subagent's
  * `task` (turn-context KD-1). `plan` — `true` on a message sent in plan mode, absent otherwise (KD-4). `files` — the
- * message's attachments, empty without any (conversation-files KD-2).
+ * message's attachments, empty without any (conversation-files KD-2). `mentions` — its mentions with their snapshots,
+ * empty without any (composer-context KD-1).
  */
 export const HistoryEntrySchema = z.discriminatedUnion('kind', [
   entry(
@@ -487,6 +555,7 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       sentAt: z.iso.datetime().nullable(),
       plan: z.boolean().optional(),
       files: z.array(FileSummarySchema),
+      mentions: z.array(MentionSchema),
     }),
   ),
   entry(
@@ -498,6 +567,7 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       sentAt: z.iso.datetime().nullable(),
       plan: z.boolean().optional(),
       files: z.array(FileSummarySchema),
+      mentions: z.array(MentionSchema),
     }),
   ),
   entry('agent_message', z.object({ text: z.string(), agentId: z.string() })),
@@ -568,6 +638,7 @@ export const PendingMessageSchema = z.discriminatedUnion('source', [
     source: z.literal('user'),
     text: z.string(),
     files: z.array(FileSummarySchema),
+    mentions: z.array(MentionSchema),
     createdAt: z.iso.datetime(),
   }),
   z.object({
@@ -759,6 +830,8 @@ export const ConversationViewSchema = z.object({
   seenThroughSeq: SeqSchema,
   /** The tracker task the conversation is linked to, with its current title; `null` — none (task-tracker DC-7). */
   trackerTask: ConversationTrackerTaskSchema,
+  /** The mention references of the window the employee cannot open now (composer-context DC-5). */
+  unavailableMentions: z.array(MentionRefSchema),
 });
 export type ConversationView = z.infer<typeof ConversationViewSchema>;
 

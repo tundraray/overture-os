@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
+  type AgentHistoryEntry,
   AgentsProviders,
   ConversationFiles,
   inRootLaunchSet,
@@ -16,7 +17,6 @@ import {
   type ChipRecord,
   type ConversationView,
   type Document,
-  DocumentRefSchema,
   type DocumentSummary,
   type FileSummary,
   type ForkRequest,
@@ -24,6 +24,8 @@ import {
   type HistoryEntry,
   type HistoryQuery,
   type InterruptResponse,
+  type Mention,
+  type MentionRef,
   isRetryable,
   type ModelChoice,
   type NotificationLevel,
@@ -86,19 +88,36 @@ import { TEST_RUN_SUMMARY_TOOLS, testRunSummary } from './test-run-summary';
 import { encodeThreadCursor } from './thread-cursor';
 import { decodeRowCursor, toThreadSummary } from './thread-summary';
 import { TitleService } from './title.service';
+import { documentNumber, mentionRef } from '../mentions/mention-rules';
+import { MentionsService } from '../mentions/mentions.service';
 
-/** A message as its sender composed it: the text, the chip, the files and the plan mark (composer-context KD-3). */
+/**
+ * A message as its sender composed it: the text, the chip, the files, the plan mark and the mentions' references
+ * (composer-context KD-3).
+ */
 export type OutgoingMessage = Pick<
   SendThreadMessageRequest,
-  'text' | 'recordId' | 'files' | 'plan'
+  'text' | 'recordId' | 'files' | 'plan' | 'mentions'
 >;
 
-/** A message sent: its id (`null` — it started the conversation), whether it did, the title's state and its files. */
+/**
+ * A message sent: its id (`null` — it started the conversation), whether it did, the title's state and its files —
+ * the attached ones and those of its mentions' snapshots.
+ */
 export interface SentMessage {
   readonly messageId: string | null;
   readonly created: boolean;
   readonly untitled: boolean;
   readonly files: readonly FileSummary[];
+}
+
+/** The references of the messages' mentions in these entries (composer-context DC-5). */
+function mentionRefsOf(entries: readonly AgentHistoryEntry[]): MentionRef[] {
+  return entries.flatMap((entry) =>
+    entry.kind === 'task' || entry.kind === 'user_message'
+      ? entry.content.mentions.map(mentionRef)
+      : [],
+  );
 }
 
 const ROOT_DESCRIPTION_LENGTH = 80;
@@ -143,6 +162,7 @@ export class ConversationsService {
   constructor(
     private readonly db: Db,
     private readonly titles: TitleService,
+    private readonly mentions: MentionsService,
     @Inject(ViewOperations) private readonly views: ViewOperations,
     @Inject(ControlOperations) private readonly control: ControlOperations,
     @Inject(StartOperations) private readonly starts: StartOperations,
@@ -247,6 +267,11 @@ export class ConversationsService {
       edit?.recordId === undefined
         ? undefined
         : await this.chipOf(ownerId, edit.recordId);
+    // The edit's snapshots are made anew, in new files (DC-4); a refused fork leaves those files unsent (DD Risks).
+    const snapshots =
+      edit === undefined
+        ? undefined
+        : await this.mentions.snapshots(ownerId, edit.mentions ?? []);
     const forked = await this.starts.fork({
       threadId,
       ownerId,
@@ -257,6 +282,8 @@ export class ConversationsService {
               seq: edit.seq,
               text: edit.text,
               ...(record === undefined ? {} : { record }),
+              mentions: snapshots?.mentions ?? [],
+              mentionFiles: snapshots?.files ?? [],
             },
           }
         : {}),
@@ -326,6 +353,7 @@ export class ConversationsService {
       threadId,
       outcome: sent === undefined ? 'repeat' : 'new',
       fileIds: message.files ?? [],
+      mentions: message.mentions ?? [],
     });
     if (sent === undefined) return { messageId: null };
     if (sent.untitled)
@@ -345,13 +373,21 @@ export class ConversationsService {
    * names are the sender's own and the chip one he may use, both checked before any write: another's or a missing
    * file is 404 `FILE_NOT_FOUND`, a chip out of reach 404 `RECORD_NOT_FOUND` (conversation-files DC-2). A schedule's
    * mark goes into the message or the root's `task` entry; `title` names a new conversation, `trackerTask` marks its
-   * root's input and `choice` is the model of a first message. No title generation starts. It opens no transaction:
-   * inside the caller's every write of the send joins it, so the caller commits the message with its own rows.
+   * root's input and `choice` is the model of a first message. The mentions' snapshots are made after those checks,
+   * each after its owner check; an unavailable one is no error (AC-01.7). No title generation starts. It opens no
+   * transaction: inside the caller's every write of the send — the snapshot files too — joins it, so the caller
+   * commits the message with its own rows (Flow 1).
    */
   async sendWithoutKey(
     threadId: string,
     ownerId: string,
-    { text, files: fileIds = [], recordId, plan }: OutgoingMessage,
+    {
+      text,
+      files: fileIds = [],
+      recordId,
+      plan,
+      mentions = [],
+    }: OutgoingMessage,
     options: {
       readonly schedule?: ScheduleMark;
       readonly title?: string;
@@ -364,6 +400,8 @@ export class ConversationsService {
     if (files === undefined) throw httpError('FILE_NOT_FOUND');
     const record =
       recordId === undefined ? undefined : await this.chipOf(ownerId, recordId);
+    const snapshots = await this.mentions.snapshots(ownerId, mentions);
+    const messageFiles = [...files, ...snapshots.files];
     const { schedule, ...opening } = options;
     const delivered = await this.deliver(
       threadId,
@@ -374,11 +412,13 @@ export class ConversationsService {
         ...(schedule === undefined ? {} : { schedule }),
         // Plan mode (turn-context KD-4): the mark goes into the message or the root's `task` entry.
         ...(plan === true ? { plan } : {}),
-        ...(files.length === 0 ? {} : { files }),
+        ...(messageFiles.length === 0 ? {} : { files: messageFiles }),
+        // A task mention is a snapshot only: no tracker mark, no task link (AC-01.8).
+        mentions: snapshots.mentions,
       },
       opening,
     );
-    return { ...delivered, files };
+    return { ...delivered, files: messageFiles };
   }
 
   /**
@@ -399,6 +439,7 @@ export class ConversationsService {
       readonly schedule?: ScheduleMark;
       readonly plan?: true;
       readonly files?: readonly FileSummary[];
+      readonly mentions?: readonly Mention[];
     },
     opening: {
       readonly title?: string;
@@ -595,13 +636,14 @@ export class ConversationsService {
     const rootDecisions = decisions.filter(
       (decision) => decision.agentId === threadId,
     );
-    const [focusEntries, run] = await Promise.all([
+    const [focusEntries, run, unavailableMentions] = await Promise.all([
       this.selection(threadId, ownerId, focusTools(rootDecisions)),
       training?.description == null
         ? null
         : this.selection(threadId, ownerId, TEST_RUN_SUMMARY_TOOLS).then(
             (entries) => this.runSummary(training, task, entries),
           ),
+      this.mentions.unavailable(ownerId, mentionRefsOf(window.entries)),
     ]);
     return {
       thread,
@@ -639,6 +681,7 @@ export class ConversationsService {
         tracked === undefined
           ? null
           : { id: tracked.task.id, title: tracked.task.title },
+      unavailableMentions,
     };
   }
 
@@ -706,13 +749,11 @@ export class ConversationsService {
     documentId: string,
   ): Promise<Document> {
     await this.owned(threadId, ownerId);
-    // The round trip rejects forms Number() accepts (" 12", "1e3", "012"), so a bad one never reaches Postgres.
-    const id = Number(documentId);
+    const id = documentNumber(documentId);
     const row =
-      String(id) === documentId &&
-      DocumentRefSchema.shape.id.safeParse(id).success
-        ? await this.documentRows.findInTree(threadId, id)
-        : undefined;
+      id === undefined
+        ? undefined
+        : await this.documentRows.findInTree(threadId, id);
     if (row === undefined) throw httpError('DOCUMENT_NOT_FOUND');
     return { ...toDocumentSummary(row), text: row.text };
   }
@@ -756,6 +797,7 @@ export class ConversationsService {
       readonly schedule?: ScheduleMark;
       readonly plan?: true;
       readonly files?: readonly FileSummary[];
+      readonly mentions?: readonly Mention[];
       readonly title?: string;
       readonly trackerTask?: true;
       readonly choice?: ModelChoice;

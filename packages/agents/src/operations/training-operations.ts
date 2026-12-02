@@ -320,6 +320,7 @@ export class TrainingOperations {
                       schedule: null,
                       sentAt: this.clock.now().toISOString(),
                       files: [],
+                      mentions: [],
                     },
                   },
                 ]);

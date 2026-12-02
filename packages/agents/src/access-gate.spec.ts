@@ -403,7 +403,7 @@ describe('the model call goes at the level of the turn, only on a model the cata
         messageId: 'm1',
         seq: 1,
         kind: 'user_message',
-        payload: { text: 'what changed?', files: [] },
+        payload: { text: 'what changed?', files: [], mentions: [] },
         revive: false,
         createdAt: new Date(0),
       },

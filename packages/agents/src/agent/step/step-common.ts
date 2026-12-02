@@ -2,7 +2,9 @@ import {
   AgentFailureReasonSchema,
   type AttentionEvent,
   type ChipRecord,
+  type FileSummary,
   HistoryEventSchema,
+  type Mention,
 } from '@overture-os/contracts';
 import type { SessionPatch } from '@overture-os/db';
 import type {
@@ -81,9 +83,23 @@ const PLAN_MODE_LINE =
   '[Plan mode: changing actions are unavailable until the employee approves. First propose the order of steps with propose_steps; after approval all tools become available. Answer in text if no change is needed]';
 
 /**
+ * What the model reads of a message's mention (composer-context DC-3): its kind and title, then its snapshot, the
+ * name of the file holding it, or that it is unavailable.
+ */
+function mentionText(mention: Mention, files: readonly FileSummary[]): string {
+  if (mention.title === null)
+    return `[The employee mentioned a ${mention.kind} that is unavailable to them: nothing of it is known]`;
+  const named = `The employee mentioned the ${mention.kind} "${mention.title}"`;
+  if (mention.text !== null)
+    return `[${named}; its text when the message was sent:]\n${mention.text}\n[End of the mentioned ${mention.kind}]`;
+  const file = files.find((candidate) => candidate.id === mention.fileId);
+  return `[${named}; its text when the message was sent is the file "${file?.name ?? ''}" (id ${mention.fileId ?? ''}): read it with read_file before answering]`;
+}
+
+/**
  * The entries as the model reads them: a task or a message carries the time it was sent before its text, in the
- * turn's zone (turn-context KD-1), its chip as a line after it, and the plan mode line after that when it was sent
- * in plan mode (KD-4).
+ * turn's zone (turn-context KD-1), its chip as a line after it, a line per mention after that (composer-context
+ * DC-3) and the plan mode line last when it was sent in plan mode (KD-4).
  */
 function asModelReads(
   entries: readonly HistoryEntry[],
@@ -92,7 +108,12 @@ function asModelReads(
   return entries.map((entry) => {
     if (entry.kind === 'task' || entry.kind === 'user_message') {
       const { sentAt } = entry.content;
-      const chipped = withChip(entry.content.text, entry.content.record);
+      const chipped = [
+        withChip(entry.content.text, entry.content.record),
+        ...entry.content.mentions.map((mention) =>
+          mentionText(mention, entry.content.files),
+        ),
+      ].join('\n\n');
       const marked =
         entry.content.plan === true
           ? `${chipped}\n\n${PLAN_MODE_LINE}`
