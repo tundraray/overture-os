@@ -599,6 +599,83 @@ describe('toFeed', () => {
     expect(carried?.map((file) => file.name)).toEqual(files);
   });
 
+  // composer-context DC-5, DC-6, UXRD MN-03: a message's mentions as its pills show them and the tiles beside them.
+  // Catches an unavailable mention that still leads to its thing, and a large snapshot's file shown as a tile.
+  const outage = { kind: 'conversation' as const, id: fixtureId(7) };
+  const snapshot = {
+    title: 'Payment outage',
+    text: null,
+    fileId: fixtureId(9),
+  };
+  it.each([
+    {
+      name: 'a mention with its title leads to its thing',
+      mention: {
+        ...outage,
+        title: 'Payment outage',
+        text: 'log',
+        fileId: null,
+      },
+      unavailable: [],
+      files: [],
+      pill: { ref: outage, title: 'Payment outage', unavailable: false },
+      tiles: [],
+    },
+    {
+      name: 'a mention unavailable at the send has no title',
+      mention: { ...outage, title: null, text: null, fileId: null },
+      unavailable: [],
+      files: [],
+      pill: { ref: outage, title: null, unavailable: true },
+      tiles: [],
+    },
+    {
+      name: 'a mention the employee cannot open now keeps its title',
+      mention: {
+        ...outage,
+        title: 'Payment outage',
+        text: 'log',
+        fileId: null,
+      },
+      unavailable: [{ kind: 'conversation' as const, id: fixtureId(7) }],
+      files: [],
+      pill: { ref: outage, title: 'Payment outage', unavailable: true },
+      tiles: [],
+    },
+    {
+      name: "a snapshot's file is no tile, an attachment is",
+      mention: { ...outage, ...snapshot },
+      unavailable: [],
+      files: [fileSummary(9, 'snapshot.md'), fileSummary(2, 'b.png')],
+      pill: { ref: outage, title: 'Payment outage', unavailable: false },
+      tiles: ['b.png'],
+    },
+  ])(
+    'toFeed shows the mentions of a message: $name',
+    ({ mention, unavailable, files, pill, tiles }) => {
+      const view = feedViewOf(
+        conversationView({
+          entries: [
+            task,
+            historyEntry({
+              kind: 'user_message',
+              seq: 2,
+              content: { files, mentions: [mention] },
+            }),
+          ],
+          unavailableMentions: unavailable,
+        }),
+      );
+      const custom = toFeed(view, null, []).find(
+        (message) => message.id === 'seq-2',
+      )?.metadata?.custom;
+      expect(custom?.['mentions']).toEqual([pill]);
+      expect(
+        (custom?.['files'] as FileSummary[]).map((file) => file.name),
+      ).toEqual(tiles);
+    },
+  );
+
   // feed-widgets AC-05.1: a call read before its decision opened keeps its read state in the entry; while the feed's
   // own agent waits on an open decision for that tool the row reads «awaiting confirmation», as a full read gives it.
   // Catches a live row that spins as «running» for as long as the card waits.

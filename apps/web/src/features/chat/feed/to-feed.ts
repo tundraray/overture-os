@@ -33,6 +33,8 @@ import {
   type FileSummary,
   type HistoryEntry,
   type LibraryRecordCard,
+  type Mention,
+  type MentionRef,
   type PendingMessage,
   type ScheduleMark,
   type ScheduleToolAction,
@@ -40,8 +42,10 @@ import {
   type ToolCallState,
   type ToolOutcome,
   type ToolRefusalReason,
+  sameMentionRef,
 } from '@overture-os/contracts';
 import type { ThreadMessageLike } from '@assistant-ui/react';
+import type { Pill } from '@/features/chat/composer-seed';
 import {
   isChatFailureReason,
   type ChatFailureReason,
@@ -83,6 +87,8 @@ export type FeedView = { hasOlder: boolean } & (
       seenThroughSeq: number;
       /** The tracker task the conversation is linked to, its title as of the latest read (task-tracker KD-5). */
       trackerTask: ConversationView['trackerTask'];
+      /** The mention references the employee cannot open now, as of the latest read (composer-context DC-5). */
+      unavailableMentions: ConversationView['unavailableMentions'];
     }
   | {
       kind: 'agent';
@@ -117,6 +123,7 @@ export function feedViewOf(page: ConversationView | AgentPageView): FeedView {
       training: page.training,
       seenThroughSeq: page.seenThroughSeq,
       trackerTask: page.trackerTask,
+      unavailableMentions: page.unavailableMentions,
     };
   }
   return {
@@ -165,6 +172,8 @@ export type OptimisticEntry = {
   first: boolean;
   /** The record chip the message was sent with (KD-5); absent for a message without one. */
   record?: ChipRecord | null;
+  /** The field's pills the message was sent with, shown on it until the re-read (composer-context Flow 1); absent — none. */
+  pills?: readonly Pill[];
   createdAt: string;
 };
 
@@ -384,6 +393,47 @@ export type ToolCallArtifact = {
 };
 
 /**
+ * A pill on a sent message (composer-context UXRD MN-03, DC-6): `unavailable` — no link, the thing is gone or closed to
+ * the employee; `title` — `null` when it was unavailable already at the send, its kind's word stands in its place.
+ */
+export type MessageMention = {
+  ref: MentionRef;
+  title: string | null;
+  unavailable: boolean;
+};
+
+const refOf = (mention: Mention): MentionRef =>
+  mention.kind === 'document'
+    ? { kind: 'document', id: mention.id, threadId: mention.threadId }
+    : { kind: mention.kind, id: mention.id };
+
+/**
+ * A message's pills and the files left as its tiles: a snapshot written as a file is no tile (DC-5); a mention without
+ * a title or among `unavailable` is shown unavailable (DC-6).
+ */
+function mentionsAndTiles(
+  content: { files: readonly FileSummary[]; mentions: readonly Mention[] },
+  unavailable: readonly MentionRef[],
+): Pick<Extract<FeedMessageMeta, { kind: 'user' }>, 'files' | 'mentions'> {
+  const { files, mentions } = content;
+  return {
+    files: files.filter(
+      (file) => !mentions.some((mention) => mention.fileId === file.id),
+    ),
+    mentions: mentions.map((mention) => {
+      const ref = refOf(mention);
+      return {
+        ref,
+        title: mention.title,
+        unavailable:
+          mention.title === null ||
+          unavailable.some((other) => sameMentionRef(other, ref)),
+      };
+    }),
+  };
+}
+
+/**
  * `metadata.custom` of a feed message: the source label (MC-9, MC-10, AV-04), the draft mark, the
  * record chip an employee's message was sent with (KD-5) and the schedule that sent it (schedules SH-07).
  * `toolFree` marks an answer without tool calls, the only boundary `throughSeq` takes (improvements KD-3); the
@@ -394,8 +444,10 @@ export type FeedMessageMeta =
       kind: 'task';
       record: ChipRecord | null;
       schedule: ScheduleMark | null;
-      /** The files of the message, in their order (conversation-files AC-09.1, DC-9). */
+      /** The files of the message, in their order (conversation-files AC-09.1, DC-9), without its snapshots' (DC-5). */
       files: readonly FileSummary[];
+      /** The pills of the message (composer-context MN-03). */
+      mentions: readonly MessageMention[];
       testRun?: true;
     }
   | {
@@ -403,6 +455,7 @@ export type FeedMessageMeta =
       record: ChipRecord | null;
       schedule: ScheduleMark | null;
       files: readonly FileSummary[];
+      mentions: readonly MessageMention[];
       testRun?: true;
     }
   | {
@@ -631,6 +684,7 @@ function entryMessage(
   const testRun =
     entry.seq === descriptionSeq ? { testRun: true as const } : {};
   const createdAt = new Date(entry.createdAt);
+  const unavailable = view.kind === 'thread' ? view.unavailableMentions : [];
   switch (entry.kind) {
     case 'task': {
       // A task carries a chip only at the conversation's root, whose task is the conversation's first message.
@@ -647,13 +701,13 @@ function entryMessage(
           kind: 'task',
           record,
           schedule,
-          files: entry.content.files,
+          ...mentionsAndTiles(entry.content, unavailable),
           ...testRun,
         }),
       };
     }
     case 'user_message': {
-      const { record, schedule, files } = entry.content;
+      const { record, schedule } = entry.content;
       return {
         id,
         role: 'user',
@@ -663,7 +717,7 @@ function entryMessage(
           kind: 'user',
           record,
           schedule,
-          files,
+          ...mentionsAndTiles(entry.content, unavailable),
           ...testRun,
         }),
       };
@@ -1124,6 +1178,10 @@ function optimisticMessage(entry: OptimisticEntry): ThreadMessageLike {
       record: entry.record ?? null,
       schedule: null,
       files: entry.attached,
+      mentions: (entry.pills ?? []).map((pill) => ({
+        ...pill,
+        unavailable: false,
+      })),
     }),
   };
 }
@@ -1258,6 +1316,7 @@ export function toFeed(
           record: null,
           schedule: null,
           files: [],
+          mentions: [],
           testRun: true,
         }),
       });

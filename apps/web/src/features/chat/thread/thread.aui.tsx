@@ -106,7 +106,12 @@ import {
   type SeedChip,
   type SeedTarget,
 } from '@/features/chat/composer-seed';
-import { FieldPill, mentionKey } from '@/features/chat/thread/mention-pill';
+import {
+  FieldPill,
+  MessagePills,
+  mentionKey,
+  useMessageMentions,
+} from '@/features/chat/thread/mention-pill';
 import type { SendFailure } from '@/features/shell/shell-status-store';
 import { followUpload } from '@/features/chat/composer-files';
 import { cn } from '@/lib/utils';
@@ -2121,6 +2126,7 @@ const UserMessage: FC = () => {
   const markProps = useMessageMarkProps();
   const taskHidden = useContext(TaskHiddenContext);
   const files = useMessageFiles();
+  const mentions = useMessageMentions();
   // CF-06: a message of files only has no bubble — the library draws its empty text part, which `:empty` misses.
   const textShown = useAuiState(hasVisibleText);
   const bubbleShown = textShown || Brief !== undefined || files.length === 0;
@@ -2157,6 +2163,8 @@ const UserMessage: FC = () => {
       {testRun && (
         <Chip icon={TEST_RUN_ICON} name={t('composer.testRun.name')} />
       )}
+      {/* MN-03: the message's pills over the bubble, before its tiles. */}
+      <MessagePills mentions={mentions} />
       <UserMessageFiles files={files} />
 
       {/* TH-01: the bubble on the right, at most 70 % of the column; TH-10: its actions under it at its right edge. */}

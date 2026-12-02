@@ -78,7 +78,7 @@ type SeatExtras = {
  * because an error there would not return the text and would mark nothing the UXRD asks for.
  * The chip, pills and plan mode are taken at the press, as the tiles are, so a message sent while this one waits does
  * not carry them again (conversation-files KD-3); the pills go as references, without their titles (composer-context
- * KD-2). A failure puts them back for the next try (KD-5, turn-context AC-09.1, composer-context Invariant 4): the
+ * KD-2), and the optimistic entry shows them until the re-read. A failure puts them back for the next try (KD-5, turn-context AC-09.1, composer-context Invariant 4): the
  * pills always, the chip unless the server cannot start its record (404 `RECORD_NOT_FOUND`, DC-10) or another chip
  * was put meanwhile. The message's tiles go back with its text through `sendFailure` (conversation-files KD-1, Invariant 1).
  */
@@ -100,7 +100,7 @@ async function sendToFeed(
       choice,
       plan,
       files,
-      mentions: pills.map((pill) => pill.ref),
+      pills,
     });
   } catch (error) {
     // Handled by the store: logged once in its command wrapper and recorded as `sendFailure`.

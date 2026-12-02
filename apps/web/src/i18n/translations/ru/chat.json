@@ -43,7 +43,10 @@
     "kind": "{kind, select, conversation {беседа} document {документ} other {задача}}",
     "option": "{name}, {kind}",
     "pill": "Упоминание: {kind} «{name}»",
-    "remove": "Убрать упоминание «{name}»"
+    "remove": "Убрать упоминание «{name}»",
+    "link": "{kind} «{name}»",
+    "unavailable": "Недоступно",
+    "unavailableLink": "{kind} «{name}», недоступно"
   },
   "edit": {
     "action": "Изменить",

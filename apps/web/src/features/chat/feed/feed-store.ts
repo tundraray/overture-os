@@ -7,7 +7,6 @@ import {
   type HistoryEntry,
   type HistoryQuery,
   type InterruptResponse,
-  type MentionRef,
   type ModelChoice,
   type RestartResponse,
   type SendMessageResponse,
@@ -24,7 +23,7 @@ import type {
 } from '@/features/shell/shell-status-store';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
-import type { ComposerFile } from '@/features/chat/composer-seed';
+import type { ComposerFile, Pill } from '@/features/chat/composer-seed';
 import { tilesAsUploaded } from '@/features/chat/composer-files';
 
 import {
@@ -100,8 +99,11 @@ type SendOptions = {
   plan?: boolean;
   /** The composer's tiles, in their order; the message goes once each is uploaded (conversation-files KD-1, KD-3). */
   files?: readonly ComposerFile[];
-  /** The references of the field's pills (composer-context KD-2); a message without them sends no `mentions` field. */
-  mentions?: readonly MentionRef[];
+  /**
+   * The field's pills (composer-context KD-2): their references go as `mentions` — a message without them sends no such
+   * field — and the optimistic entry shows them until the re-read (Flow 1).
+   */
+  pills?: readonly Pill[];
 };
 
 export type FeedStore = StoreApi<FeedState> & {
@@ -127,7 +129,7 @@ export type FeedStore = StoreApi<FeedState> & {
    * stays on the card and never returns the text to the composer (create-and-test KD-4). `choice` — the model and
    * level a new conversation's first message starts on (turn-context KD-1). `plan` — the message goes in plan mode,
    * «Agree on steps first» (turn-context KD-2). `files` — the message's tiles; a message without files sends no `files`
-   * field. `mentions` — the references of the field's pills (composer-context KD-2). A composer's messages go in the order they were sent (conversation-files KD-3, Invariant 2): one whose files
+   * field. `pills` — the field's pills (composer-context KD-2). A composer's messages go in the order they were sent (conversation-files KD-3, Invariant 2): one whose files
    * still upload, or that follows such a one, waits in the tray and goes once its files and the messages before it are
    * done; it resolves or rejects when it went or did not. A message that did not go leaves its text and tiles in
    * `sendFailure`, and the ones after it go on without it.
@@ -491,6 +493,7 @@ export function createFeedStore({
     quiet: boolean;
     /** The message's waiting tray entry, which its accepted entry replaces. */
     waitingId: string | null;
+    pills: readonly Pill[];
   };
 
   /**
@@ -501,7 +504,7 @@ export function createFeedStore({
    */
   async function post(
     text: string,
-    { sendKey, call, record, files, quiet, waitingId }: Delivery,
+    { sendKey, call, record, files, quiet, waitingId, pills }: Delivery,
   ): Promise<void> {
     const where = firstMessage() ? 'first_message' : 'message';
     const place = isBusy(get().view) ? 'tray' : 'feed';
@@ -521,6 +524,7 @@ export function createFeedStore({
         waiting: false,
         place,
         record,
+        pills,
         ...accepted,
       },
       waitingId,
@@ -565,8 +569,15 @@ export function createFeedStore({
   function inOrder(
     text: string,
     call: Send,
-    record: ChipRecord | null,
-    tiles: readonly ComposerFile[],
+    {
+      record,
+      tiles,
+      pills,
+    }: {
+      record: ChipRecord | null;
+      tiles: readonly ComposerFile[];
+      pills: readonly Pill[];
+    },
   ): Promise<void> {
     const sendKey = get().sendFailure?.sendKey ?? crypto.randomUUID();
     set({ sendFailure: null });
@@ -617,6 +628,7 @@ export function createFeedStore({
         files: asUploaded(),
         quiet: false,
         waitingId,
+        pills,
       });
     })();
     // A message that failed early still holds the ones after it until the ones before it are done (Invariant 2).
@@ -629,7 +641,7 @@ export function createFeedStore({
     sendKey: string,
     record: ChipRecord | null,
     files: readonly ComposerFile[],
-    { choice, plan, mentions = [] }: SendOptions,
+    { choice, plan, pills = [] }: SendOptions,
   ): Promise<SendMessageResponse> =>
     source.kind === 'thread'
       ? api.sendThreadMessage(source.threadId, text, sendKey, {
@@ -640,7 +652,7 @@ export function createFeedStore({
           ...(files.length > 0 && {
             files: summariesOf(files).map((summary) => summary.id),
           }),
-          ...(mentions.length > 0 && { mentions: [...mentions] }),
+          ...(pills.length > 0 && { mentions: pills.map((pill) => pill.ref) }),
         })
       : api.sendAgentMessage(source.agentId, text, sendKey);
 
@@ -693,8 +705,13 @@ export function createFeedStore({
           files: [],
           quiet: true,
           waitingId: null,
+          pills: [],
         }).then(() => reads.request());
-      return inOrder(text, call, chip, options.files ?? []);
+      return inOrder(text, call, {
+        record: chip,
+        tiles: options.files ?? [],
+        pills: options.pills ?? [],
+      });
     },
     chooseModel: async (choice: ModelChoice) => {
       const threadId = source.kind === 'thread' ? source.threadId : null;

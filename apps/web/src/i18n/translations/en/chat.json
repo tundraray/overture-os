@@ -43,7 +43,10 @@
     "kind": "{kind, select, conversation {conversation} document {document} other {task}}",
     "option": "{name}, {kind}",
     "pill": "Mention: {kind} “{name}”",
-    "remove": "Remove mention “{name}”"
+    "remove": "Remove mention “{name}”",
+    "link": "{kind} “{name}”",
+    "unavailable": "Unavailable",
+    "unavailableLink": "{kind} “{name}”, unavailable"
   },
   "edit": {
     "action": "Edit",
