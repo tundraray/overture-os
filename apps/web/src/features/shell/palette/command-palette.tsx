@@ -285,6 +285,7 @@ function PaletteBody({ chatTasks, step, onStep, onRun }: PaletteBodyProps) {
       case 'view':
         switch (command.view) {
           case 'schema':
+          case 'outline':
           case 'tasks':
           case 'documents':
           case 'files':

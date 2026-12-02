@@ -16,6 +16,8 @@ const SourceSchema = z.discriminatedUnion('kind', [
  */
 const TabSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('schema') }),
+  /** The conversation's outline (history-organisation FR-13): the panel's conversation is its only param. */
+  z.object({ kind: z.literal('outline') }),
   z.object({ kind: z.literal('tasks') }),
   z.object({ kind: z.literal('documents') }),
   /** The conversation's files (conversation-files KD-6): the panel's conversation is its only param. */
@@ -76,6 +78,7 @@ export type PanelTabKind = PanelTab['kind'];
 /** The views of the conversation: one tab each, a new open changes its params in place (AC-07.2, AC-07.3). */
 const CONVERSATION_VIEWS: ReadonlySet<PanelTabKind> = new Set([
   'schema',
+  'outline',
   'tasks',
   'documents',
   'files',

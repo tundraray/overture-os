@@ -19,6 +19,7 @@ import {
   type FeedSource,
 } from '@/features/chat/feed/feed-store';
 import { feedSeqOf, type FeedView } from '@/features/chat/feed/to-feed';
+import { isMobileViewport } from '@/hooks/use-mobile';
 import { logger } from '@/lib/logger';
 import type { FeedTarget } from '@/features/search/feed-target-store';
 
@@ -247,7 +248,9 @@ export function useFeedSearchMark(
     }
     const feed = containerRef.current;
     if (feed === null) return;
-    element.focus({ preventScroll: true });
+    // An outline row keeps focus while the panel stays beside the feed; below 768 px the panel closed (DC-13).
+    if (applied.target.opener.kind !== 'outline' || isMobileViewport())
+      element.focus({ preventScroll: true });
     return alignInUpperThird(element, feed);
   }, [applied, containerRef]);
 

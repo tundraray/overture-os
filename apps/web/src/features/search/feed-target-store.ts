@@ -6,7 +6,8 @@ import { sourceKeyOf, type FeedSource } from '@/features/chat/feed/feed-store';
 /** Where a feed target was opened from, written to the open log (history-organisation KD-3). */
 export type FeedTargetOpener =
   | { kind: 'search'; place: ConversationMatch['place']; position: number }
-  | { kind: 'link' };
+  | { kind: 'link' }
+  | { kind: 'outline' };
 
 /**
  * A place the feed of `source` scrolls to, marks and focuses: the call block of `callId` when set, else the message of

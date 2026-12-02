@@ -70,6 +70,7 @@ import { PushConnection } from './notifications/push-connection';
 import { AttentionIcon } from './attention-icon';
 import { FEED_MIN_WIDTH, SIDEBAR_MIN_WIDTH } from './sidebar-settings';
 import {
+  WORKSPACE_ID,
   WORKSPACE_DEFAULT_SIZE,
   WORKSPACE_HANDLE_PX,
   WORKSPACE_MIN_WIDTH_PX,
@@ -226,7 +227,17 @@ function ShellMain({ children }: { children: ReactNode }) {
   const workspaceShelfOpen = workspaceOpen && workspaceAllowed && !desktop;
 
   // Esc on the shelf: back to the button that opened the selected tab while it is on screen, else the panel button.
-  const returnFocusElement = (): HTMLElement | null => {
+  const returnFocusElement = (): HTMLElement | false | null => {
+    // An outline row closed the shelf and put focus on its message in the feed: it stays there (DC-13).
+    const active = document.activeElement;
+    const shelf = document.getElementById(WORKSPACE_ID);
+    if (
+      active !== null &&
+      active !== document.body &&
+      shelf !== null &&
+      !shelf.contains(active)
+    )
+      return false;
     const key = panel.getState().selected;
     return (key === null ? null : panel.openerOf(key)) ?? toggleElement();
   };

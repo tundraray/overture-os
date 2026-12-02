@@ -27,6 +27,7 @@ import {
   ThreadFilesResponseSchema,
   ThreadForksResponseSchema,
   ThreadListResponseSchema,
+  ThreadOutlineResponseSchema,
   ThreadSummarySchema,
   type AgentListPage,
   type ArchiveResponse,
@@ -69,6 +70,7 @@ import {
   type ThreadFilesResponse,
   type ThreadForksResponse,
   type ThreadListResponse,
+  type ThreadOutlineResponse,
   type ThreadArchivedRequest,
   type ThreadNotificationLevelRequest,
   type ThreadPlaceRequest,
@@ -580,6 +582,16 @@ async function listThreadFiles(threadId: string): Promise<ThreadFilesResponse> {
   });
 }
 
+/** The conversation's outline (history-organisation FR-13): every employee message and main-agent answer, by `seq`. */
+async function getThreadOutline(
+  threadId: string,
+): Promise<ThreadOutlineResponse> {
+  return apiRequest({
+    path: `${threadRoute(threadId)}/outline`,
+    schema: ThreadOutlineResponseSchema,
+  });
+}
+
 /** The file's bytes, saved by the browser under the file's name; 404 `THREAD_NOT_FOUND` or `FILE_NOT_FOUND` when gone. */
 function downloadThreadFile(
   threadId: string,
@@ -621,6 +633,7 @@ export const threadsApiClient = {
   getThreadAgents,
   getThreadDocuments,
   listThreadFiles,
+  getThreadOutline,
   getThreadDocument,
   sendThreadMessage,
   delayMessage,

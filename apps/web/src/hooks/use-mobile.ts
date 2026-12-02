@@ -9,9 +9,12 @@ function subscribe(onChange: () => void) {
   return () => mql.removeEventListener('change', onChange);
 }
 
-function getSnapshot() {
+/** The viewport is narrower than 768 px now; for code outside render, which `useIsMobile` serves. */
+export function isMobileViewport(): boolean {
   return window.innerWidth < MOBILE_BREAKPOINT;
 }
+
+const getSnapshot = isMobileViewport;
 
 // The server cannot know the viewport width; it renders the desktop branch, as before hydration.
 function getServerSnapshot() {

@@ -25,6 +25,7 @@ import {
   ListTodo,
   MessageSquareQuote,
   PlusIcon,
+  TableOfContents,
   UserSearch,
   Workflow,
   XIcon,
@@ -65,6 +66,7 @@ import type { Resource } from '@/hooks/use-resource';
 import { cn } from '@/lib/utils';
 import { useShellServices } from '../shell-actions';
 import { AsideChatTab } from './aside-chat';
+import { OutlineTab } from './outline-tab';
 import {
   selectedTabOf,
   tabKey,
@@ -114,7 +116,7 @@ type AnyTabView = {
 function ViewName({
   view,
 }: {
-  view: 'schema' | 'tasks' | 'documents' | 'files' | 'aside';
+  view: 'schema' | 'outline' | 'tasks' | 'documents' | 'files' | 'aside';
 }) {
   const t = useTranslations('shell.panel.views');
   return t(view);
@@ -141,6 +143,13 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
     Label: () => <ViewName view="schema" />,
     Body: function SchemaBody() {
       return <FocusSchema focus={usePanelData().focus} />;
+    },
+  },
+  outline: {
+    Icon: TableOfContents,
+    Label: () => <ViewName view="outline" />,
+    Body: function OutlineBody() {
+      return <OutlineTab threadId={usePanelData().threadId} />;
     },
   },
   tasks: {
@@ -252,7 +261,7 @@ export function menuViews({
   documents,
   run,
 }: Pick<PanelData, 'chatTasks' | 'documents' | 'run'>): PanelTab[] {
-  const views: PanelTab[] = [{ kind: 'schema' }];
+  const views: PanelTab[] = [{ kind: 'schema' }, { kind: 'outline' }];
   if (run === null && chatTasks.tabShown) views.push({ kind: 'tasks' });
   if ((documents.data?.documents.length ?? 0) > 0)
     views.push({ kind: 'documents' });

@@ -9,7 +9,7 @@ import type { Resource } from '@/hooks/use-resource';
 import { isNotFound } from '@/lib/admin-errors';
 
 /** The skeleton waits this long, so a quick read does not flash (UXRD FW-03). */
-const SKELETON_DELAY_MS = 150;
+export const SKELETON_DELAY_MS = 150;
 
 const SKELETON_ROWS = ['w-11/12', 'w-2/3', 'w-5/6', 'w-1/2', 'w-3/4', 'w-2/5'];
 

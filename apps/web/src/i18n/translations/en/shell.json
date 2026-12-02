@@ -255,8 +255,29 @@
     "closeTab": "Close tab",
     "loadError": "Couldn't load.",
     "retry": "Try again",
+    "outline": {
+      "filter": "Whose messages",
+      "filters": {
+        "all": "All",
+        "mine": "Mine",
+        "agent": "Agent's"
+      },
+      "list": "Conversation outline",
+      "you": "You",
+      "chat": "Chat",
+      "row": "{author}, {time}: {text}{attachment, select, true {, has attachment} other {}}",
+      "noText": "Answer without text",
+      "empty": {
+        "all": "No messages in this conversation yet",
+        "mine": "You have no messages here yet",
+        "agent": "No agent answers yet"
+      },
+      "loading": "Loading outline…",
+      "loadError": "Couldn't load the outline"
+    },
     "views": {
       "schema": "Diagram",
+      "outline": "Outline",
       "tasks": "Plan",
       "documents": "Documents",
       "files": "Files",

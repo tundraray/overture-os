@@ -138,8 +138,8 @@ export function WorkspacePanel({
 type WorkspaceDrawerProps = {
   open: boolean;
   onClose: () => void;
-  /** Where focus returns once the drawer closes. */
-  returnFocus: () => HTMLElement | null;
+  /** Where focus returns once the drawer closes; false leaves it where it is. */
+  returnFocus: () => HTMLElement | false | null;
   children: ReactNode;
 };
 
