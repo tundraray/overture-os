@@ -5,7 +5,11 @@ import { logger } from '@/lib/logger';
  * for 'composer' returns the first field of the document, the main one (improvements design-web.md, C3).
  */
 export type FocusTarget =
-  'composer' | 'aside-composer' | 'page-title' | 'theme-picker';
+  | 'composer'
+  | 'aside-composer'
+  | 'page-title'
+  | 'theme-picker'
+  | 'notifications-heading';
 
 /** Frames to wait for the target of the new view to render before giving up (about half a second). */
 const MAX_FRAMES = 30;
@@ -17,7 +21,7 @@ const SETTLE_FRAMES = 300;
 export const isFinePointer = (): boolean =>
   window.matchMedia('(pointer: fine)').matches;
 
-/** 'composer' → [data-shell-focus="composer"] (ComposerPrimitive.Input), the same for 'aside-composer', 'page-title' → [data-shell-focus="page-title"] (h1, tabIndex -1), 'theme-picker' → the checked theme card on "My access". */
+/** 'composer' → [data-shell-focus="composer"] (ComposerPrimitive.Input), the same for 'aside-composer', 'page-title' → [data-shell-focus="page-title"] (h1, tabIndex -1), 'theme-picker' → the checked theme card on "My access", 'notifications-heading' → the heading of its "Notifications" section (tabIndex -1). */
 export const shellTargetElement = (target: FocusTarget): HTMLElement | null =>
   document.querySelector<HTMLElement>(`[data-shell-focus="${target}"]`);
 

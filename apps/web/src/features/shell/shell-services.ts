@@ -1,5 +1,6 @@
 import { createElement } from 'react';
 import { AuiConfig } from '@assistant-ui/react';
+import type { SignOutBody } from '@overture-os/contracts';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { createStore, type StoreApi } from 'zustand/vanilla';
@@ -248,22 +249,41 @@ function createThreadFeeds({
   };
 }
 
+/**
+ * The sign-out body with this browser's push endpoint, so the server deletes its subscription (attention-push KD-7);
+ * none without a subscription. Signing out matters more than the subscription: a browser error goes to the log and
+ * the sign-out goes on without a body.
+ */
+async function signOutBody(
+  notifications: NotificationsStore,
+): Promise<SignOutBody | undefined> {
+  try {
+    const pushEndpoint = await notifications.endpoint();
+    return pushEndpoint === null ? undefined : { pushEndpoint };
+  } catch (error) {
+    logger.error('sign-out: reading the push endpoint failed', {
+      error: error instanceof Error ? error.name : 'unknown',
+    });
+    return undefined;
+  }
+}
+
 /** Builds the shell's dependencies once per provider mount: wiring, no React state. */
 export function createShellServices({
   openEventSource,
   location,
 }: CreateShellServicesOptions = {}): ShellServices {
   const apiClient = threadsApiClient;
+  const notifications = createNotificationsStore({ logger, push: pushApi });
   const currentUser = createCurrentUserStore({
     read: authApi.me,
-    endSession: authApi.signOut,
+    endSession: async () => authApi.signOut(await signOutBody(notifications)),
     location,
     logger,
   });
   const status = createShellStatusStore();
   const announcer = createAnnouncerStore();
   const live = createLiveStore({ openEventSource, announcer, logger });
-  const notifications = createNotificationsStore({ logger, push: pushApi });
   const feeds = createThreadFeeds({
     api: apiClient,
     status,

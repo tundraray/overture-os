@@ -7,15 +7,24 @@ import type { CurrentUserStore } from '@/features/auth/current-user';
 import { accessApi } from '@/features/admin/access-api';
 import { MemoryTable } from '@/features/library/memory/memory-table';
 import { useResource } from '@/hooks/use-resource';
-import { focusShellTarget } from '@/lib/focus';
+import { focusShellTarget, type FocusTarget } from '@/lib/focus';
 import { THEME_SECTION_ID } from '@/lib/shell-route';
 import { ConnectionsSection } from './connections-section';
 import { LanguageSection } from './language-section';
 import { ModelsSection } from './models-section';
-import { NotificationsSection } from './notifications-section';
+import {
+  NOTIFICATIONS_SECTION_ID,
+  NotificationsSection,
+} from './notifications-section';
 import { PasswordSection } from './password-section';
 import { ThemeSection } from './theme-section';
 import { PageContainer } from '@/components/page-container';
+
+/** The anchors of "My access" that lead focus past the page title. */
+const HASH_TARGET: Partial<Record<string, FocusTarget>> = {
+  [`#${THEME_SECTION_ID}`]: 'theme-picker',
+  [`#${NOTIFICATIONS_SECTION_ID}`]: 'notifications-heading',
+};
 
 /**
  * Screen 3 "My access" (UXRD): sections one under another in the feed column (chat-shell UXRD, D-01);
@@ -35,13 +44,10 @@ export function AccountScreen({
   }, [currentUser]);
 
   // UXRD, focus order: after the move to the page, focus lands on its title; the menu's "Theme: …" leads
-  // to the checked theme card instead (theming UXRD, TP-02), and the focus scrolls the page to it.
+  // to the checked theme card instead (theming UXRD, TP-02), a click on the test notification to the heading of
+  // "Notifications" (attention-push DC-8), and the focus scrolls the page to it.
   useEffect(() => {
-    focusShellTarget(
-      window.location.hash === `#${THEME_SECTION_ID}`
-        ? 'theme-picker'
-        : 'page-title',
-    );
+    focusShellTarget(HASH_TARGET[window.location.hash] ?? 'page-title');
   }, []);
 
   return (

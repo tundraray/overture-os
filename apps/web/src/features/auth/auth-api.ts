@@ -9,6 +9,7 @@ import {
   type PasswordChangeBody,
   type PasswordSignInBody,
   type ProviderButtonList,
+  type SignOutBody,
   type ThemeBody,
   type ThemeId,
   type TimeZoneBody,
@@ -19,9 +20,9 @@ async function me(): Promise<CurrentUser> {
   return apiRequest({ path: '/api/auth/me', schema: CurrentUserSchema });
 }
 
-/** 204 also without a session. */
-async function signOut(): Promise<void> {
-  await apiRequest({ path: '/api/auth/sign-out', method: 'POST' });
+/** 204 also without a session; with `pushEndpoint` the server deletes this browser's subscription (attention-push KD-7). */
+async function signOut(body?: SignOutBody): Promise<void> {
+  await apiRequest({ path: '/api/auth/sign-out', method: 'POST', body });
 }
 
 async function providers(): Promise<ProviderButtonList> {

@@ -1,4 +1,8 @@
-import type { Language, NotificationLevel } from '@overture-os/contracts';
+import type {
+  Language,
+  NotificationLevel,
+  PushOutcome,
+} from '@overture-os/contracts';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { describeApiError } from '@/lib/api/api-request';
 import type { logger as appLogger } from '@/lib/logger';
@@ -40,6 +44,16 @@ export type NotificationsStore = StoreApi<NotificationsState> & {
    * subscription with `language`. Does nothing without push support or permission.
    */
   connect: (language: Language) => Promise<void>;
+  /**
+   * Sends the test notification to this browser's subscription (Flow 2). `gone` unsubscribes the browser and leaves
+   * the device not connected; a request that failed is logged and answers `unreachable` (DD DC-7).
+   */
+  sendTest: () => Promise<PushOutcome>;
+  /**
+   * The endpoint of the browser's subscription, read from the browser now (DD Invariant 4); null without push support
+   * or a subscription. A browser error is thrown to the caller.
+   */
+  endpoint: () => Promise<string | null>;
   /** Asks the browser; call it only from the employee's click (UXRD KD-3). Resolves with the new state. */
   ask: () => Promise<NotificationPermissionState>;
   dismissOffer: () => void;
@@ -215,6 +229,36 @@ export function createNotificationsStore({
     }
   };
 
+  const sendTest = async (): Promise<PushOutcome> => {
+    let held: PushSubscription | null;
+    let outcome: PushOutcome;
+    try {
+      held = await browserSubscription();
+      if (held === null) {
+        logger.info('push: test without a subscription in the browser');
+        state.setState({ device: 'failed' });
+        return 'gone';
+      }
+      outcome = await push.sendTest(held.endpoint);
+    } catch (error) {
+      logger.error('push: test send failed', describeFailure(error));
+      return 'unreachable';
+    }
+    logger.info('push: test sent', { outcome });
+    if (outcome !== 'gone') return outcome;
+    // Other tabs of this browser see the disconnection on return through the subscription check (DD DC-6).
+    state.setState({ device: 'failed' });
+    try {
+      await held.unsubscribe();
+    } catch (error) {
+      logger.error(
+        'push: unsubscribing after gone failed',
+        describeFailure(error),
+      );
+    }
+    return outcome;
+  };
+
   const refresh = async (): Promise<void> => {
     const permission = readPermission();
     if (permission !== state.getState().permission)
@@ -241,6 +285,11 @@ export function createNotificationsStore({
   return Object.assign(state, {
     refresh,
     connect,
+    sendTest,
+    endpoint: async (): Promise<string | null> => {
+      if (!readPushSupported()) return null;
+      return (await browserSubscription())?.endpoint ?? null;
+    },
     ask: async (): Promise<NotificationPermissionState> => {
       const answer = await Notification.requestPermission();
       logger.info('notifications: browser answered', { answer });

@@ -25,12 +25,31 @@
     "heading": "Notifications",
     "browser": {
       "default": "The browser doesn't show Overture OS notifications yet.",
-      "granted": "The browser shows notifications while at least one Overture OS tab is open.",
       "denied": "The browser blocked notifications for Overture OS. Allow them in the site settings — the icon left of the address.",
       "insecure": "Notifications are unavailable: the browser shows them only on a secure (https) address. Ask your administrator to open Overture OS over https.",
       "unsupported": "This browser doesn't show notifications."
     },
     "enable": "Turn on notifications",
+    "device": {
+      "connected": "This device gets notifications even when Overture OS tabs are closed.",
+      "connecting": "Connecting this device…",
+      "failed": "This device gets notifications only while an Overture OS tab is open.",
+      "tabOnly": "This browser shows notifications only while an Overture OS tab is open: it can't show them when the tab is closed."
+    },
+    "reconnect": "Connect again",
+    "test": {
+      "send": "Send test notification",
+      "sending": "Sending…",
+      "sent": "Sent to this device. If the notification didn't appear, check that browser notifications are allowed in your system settings.",
+      "gone": "Not delivered: this device no longer gets notifications when tabs are closed. Connect it again.",
+      "unreachable": "Not delivered: the Overture OS server can't reach the browser's notification service. Tell your administrator."
+    },
+    "appleHint": {
+      "lead": "On iPhone and iPad, notifications arrive only in the Overture OS app on the Home Screen.",
+      "share": "Tap Share <icon></icon> in the browser.",
+      "addToHome": "Choose Add to Home Screen.",
+      "open": "Open Overture OS from the Home Screen and turn on notifications here."
+    },
     "defaultLevel": "Default for all chats",
     "level": {
       "all": "All events",

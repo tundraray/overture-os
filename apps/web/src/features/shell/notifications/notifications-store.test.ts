@@ -1,9 +1,10 @@
 // attention-push / web - the device's connection to push in the `notifications` store (DD KD-2, Flow 1, State Transitions).
-// Unit: the browser's `navigator.serviceWorker` and `PushManager` are fakes set by the test; MSW answers /api/push/key and
-// PUT /api/push/subscription. The service worker script itself is checked in the browser.
+// Unit: the browser's `navigator.serviceWorker` and `PushManager` are fakes set by the test; MSW answers /api/push/key,
+// PUT /api/push/subscription and POST /api/push/test. The service worker script itself is checked in the browser.
 
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { PushOutcome } from '@overture-os/contracts';
 import { server } from '@/test/msw-server';
 import { pushApi } from './push-api';
 import {
@@ -83,11 +84,25 @@ function fakeBrowser(existingKey: string | null) {
   };
 }
 
-/** The server: the key it hands out and every subscription body written, answering `status` to writes. */
+/**
+ * The server: the key it hands out and every subscription body written, answering `status` to writes; the test send
+ * answers `test` (an outcome, or 500).
+ */
 function fakeServer() {
   const written: { endpoint: string; language: string }[] = [];
-  const answer = { status: 204 };
+  const answer: { status: number; test: PushOutcome | 500 } = {
+    status: 204,
+    test: 'sent',
+  };
   server.use(
+    http.post(`${API}/api/push/test`, () =>
+      answer.test === 500
+        ? HttpResponse.json(
+            { statusCode: 500, errorCode: 'INTERNAL' },
+            { status: 500 },
+          )
+        : HttpResponse.json({ outcome: answer.test }),
+    ),
     http.get(`${API}/api/push/key`, () =>
       HttpResponse.json({ publicKey: SERVER_KEY }),
     ),
@@ -118,8 +133,12 @@ const ROWS: readonly {
   name: string;
   /** The key of the subscription the browser already holds; null — none. */
   browserKey: string | null;
-  run: (context: Context) => Promise<void>;
+  /** What the action resolves with: the test send's outcome, nothing for the others. */
+  run: (context: Context) => Promise<unknown>;
+  result?: PushOutcome;
   device: 'connected' | 'failed';
+  /** The browser still holds a subscription. */
+  subscribed: boolean;
   /** Endpoint and language of each subscription written, in order. */
   written: { endpoint: string; language: string }[];
 }[] = [
@@ -128,6 +147,7 @@ const ROWS: readonly {
     browserKey: null,
     run: ({ store }) => store.connect('ru'),
     device: 'connected',
+    subscribed: true,
     written: [
       {
         endpoint: 'https://fcm.googleapis.com/fcm/send/device-1',
@@ -143,6 +163,7 @@ const ROWS: readonly {
       await store.connect('en');
     },
     device: 'failed',
+    subscribed: true,
     written: [
       {
         endpoint: 'https://fcm.googleapis.com/fcm/send/device-1',
@@ -155,6 +176,7 @@ const ROWS: readonly {
     browserKey: OLD_KEY,
     run: ({ store }) => store.connect('en'),
     device: 'connected',
+    subscribed: true,
     written: [
       {
         endpoint: 'https://fcm.googleapis.com/fcm/send/device-2',
@@ -167,6 +189,7 @@ const ROWS: readonly {
     browserKey: SERVER_KEY,
     run: ({ store }) => store.connect('en'),
     device: 'connected',
+    subscribed: true,
     written: [
       {
         endpoint: 'https://fcm.googleapis.com/fcm/send/device-1',
@@ -183,6 +206,7 @@ const ROWS: readonly {
       await store.refresh();
     },
     device: 'failed',
+    subscribed: false,
     written: [
       {
         endpoint: 'https://fcm.googleapis.com/fcm/send/device-1',
@@ -200,6 +224,7 @@ const ROWS: readonly {
       await store.refresh();
     },
     device: 'connected',
+    subscribed: true,
     written: [
       {
         endpoint: 'https://fcm.googleapis.com/fcm/send/device-1',
@@ -219,6 +244,7 @@ const ROWS: readonly {
       await store.connect('ru');
     },
     device: 'connected',
+    subscribed: true,
     written: [
       {
         endpoint: 'https://fcm.googleapis.com/fcm/send/device-1',
@@ -227,6 +253,60 @@ const ROWS: readonly {
       {
         endpoint: 'https://fcm.googleapis.com/fcm/send/device-1',
         language: 'ru',
+      },
+    ],
+  },
+  {
+    name: 'test answers gone -> not connected, the browser unsubscribed',
+    browserKey: null,
+    run: async ({ store, api }) => {
+      await store.connect('en');
+      api.answer.test = 'gone';
+      return store.sendTest();
+    },
+    result: 'gone',
+    device: 'failed',
+    subscribed: false,
+    written: [
+      {
+        endpoint: 'https://fcm.googleapis.com/fcm/send/device-1',
+        language: 'en',
+      },
+    ],
+  },
+  {
+    name: 'test answers unreachable -> still connected',
+    browserKey: null,
+    run: async ({ store, api }) => {
+      await store.connect('en');
+      api.answer.test = 'unreachable';
+      return store.sendTest();
+    },
+    result: 'unreachable',
+    device: 'connected',
+    subscribed: true,
+    written: [
+      {
+        endpoint: 'https://fcm.googleapis.com/fcm/send/device-1',
+        language: 'en',
+      },
+    ],
+  },
+  {
+    name: 'the test request fails -> unreachable, still connected',
+    browserKey: null,
+    run: async ({ store, api }) => {
+      await store.connect('en');
+      api.answer.test = 500;
+      return store.sendTest();
+    },
+    result: 'unreachable',
+    device: 'connected',
+    subscribed: true,
+    written: [
+      {
+        endpoint: 'https://fcm.googleapis.com/fcm/send/device-1',
+        language: 'en',
       },
     ],
   },
@@ -239,20 +319,27 @@ afterEach(() => {
 });
 
 describe('notifications store: device connection (attention-push KD-2)', () => {
-  // AC: AC-03.1, AC-03.3; DC-1 (language), DC-2 (another key), DC-3 (a failed step); DD State Transitions.
+  // AC: AC-03.1, AC-03.3, AC-04.3, AC-04.4; DC-1 (language), DC-2 (another key), DC-3 (a failed step), DC-6 (gone),
+  //   DC-7 (unreachable, a failed request); DD State Transitions.
   // Catches: a refused write left as "connected"; an old subscription written under the new key; a language change
-  //   that does not rewrite the subscription; a tab that keeps "connected" after another tab dropped the subscription.
-  it.each(ROWS)('$name', async ({ browserKey, run, device, written }) => {
-    const browser = fakeBrowser(browserKey);
-    const api = fakeServer();
-    const store = createNotificationsStore({
-      logger: { info: vi.fn(), error: vi.fn() },
-      push: pushApi,
-    });
+  //   that does not rewrite the subscription; a tab that keeps "connected" after another tab dropped the subscription;
+  //   `gone` that leaves "connected" or the browser subscribed; `unreachable` or a failed request that disconnects.
+  it.each(ROWS)(
+    '$name',
+    async ({ browserKey, run, result, device, subscribed, written }) => {
+      const browser = fakeBrowser(browserKey);
+      const api = fakeServer();
+      const store = createNotificationsStore({
+        logger: { info: vi.fn(), error: vi.fn() },
+        push: pushApi,
+      });
 
-    await run({ store, browser, api });
+      const resolved = await run({ store, browser, api });
 
-    expect(store.getState().device).toBe(device);
-    expect(api.written).toEqual(written);
-  });
+      expect(resolved).toBe(result);
+      expect(store.getState().device).toBe(device);
+      expect(browser.subscription() !== null).toBe(subscribed);
+      expect(api.written).toEqual(written);
+    },
+  );
 });

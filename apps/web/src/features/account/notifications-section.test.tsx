@@ -81,10 +81,11 @@ describe('NotificationsSection (LF-04)', () => {
       button: true,
     },
     {
-      name: 'granted',
+      // attention-push DC-4: jsdom has no push, so a grant shows MC-4.
+      name: 'granted in a browser without push',
       secure: true,
       permission: 'granted',
-      line: /shows notifications while at least one/,
+      line: /can't show them when the tab is closed/,
       button: false,
     },
     {
