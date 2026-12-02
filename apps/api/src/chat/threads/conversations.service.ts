@@ -45,6 +45,7 @@ import {
   ConversationsRepository,
   ConversationTasksRepository,
   Db,
+  DelayedMessagesRepository,
   DocumentsRepository,
   type FileRow,
   RuntimeModelCallsRepository,
@@ -92,6 +93,7 @@ import { TitleService } from './title.service';
 import { documentNumber, mentionRef } from '../mentions/mention-rules';
 import { MentionsService } from '../mentions/mentions.service';
 import { PromptsService } from '../prompts/prompts.service';
+import { toDelayedMessage } from '../delayed/delayed-message';
 
 /**
  * A message as its sender composed it: the text, the chip, the files, the plan mark and the mentions' references
@@ -193,6 +195,9 @@ export class ConversationsService {
     @Inject(SendKeysRepository) private readonly sendKeys: SendKeysRepository,
     @Inject(TrackerTasksRepository)
     private readonly trackerTasks: TrackerTasksRepository,
+    /** The conversation's delayed messages for its view (composer-context KD-6). */
+    @Inject(DelayedMessagesRepository)
+    private readonly delayedRows: DelayedMessagesRepository,
     /** The sender of the conversation's own events (`signalConversation`). */
     @Inject(RuntimeTasksRepository)
     private readonly signals: RuntimeTasksRepository,
@@ -385,13 +390,7 @@ export class ConversationsService {
   async sendWithoutKey(
     threadId: string,
     ownerId: string,
-    {
-      text,
-      files: fileIds = [],
-      recordId,
-      plan,
-      mentions = [],
-    }: OutgoingMessage,
+    { text, files: fileIds, recordId, plan, mentions = [] }: OutgoingMessage,
     options: {
       readonly schedule?: ScheduleMark;
       readonly title?: string;
@@ -400,10 +399,10 @@ export class ConversationsService {
     } = {},
   ): Promise<SentMessage> {
     if (!isUuid(threadId)) throw threadNotFound();
-    const files = await this.files.ownSummaries(ownerId, fileIds);
-    if (files === undefined) throw httpError('FILE_NOT_FOUND');
-    const record =
-      recordId === undefined ? undefined : await this.chipOf(ownerId, recordId);
+    const { files, record } = await this.checkedParts(ownerId, {
+      files: fileIds,
+      recordId,
+    });
     const snapshots = await this.mentions.snapshots(ownerId, mentions);
     const messageFiles = [...files, ...snapshots.files];
     const { schedule, ...opening } = options;
@@ -423,6 +422,24 @@ export class ConversationsService {
       opening,
     );
     return { ...delivered, files: messageFiles };
+  }
+
+  /**
+   * The files and chip of a message, checked before any write (conversation-files DC-2): the sender's own files, else
+   * 404 `FILE_NOT_FOUND`, and a chip he may use, else 404 `RECORD_NOT_FOUND`. A send and a delayed message's creation
+   * check them alike.
+   */
+  async checkedParts(
+    ownerId: string,
+    {
+      files: fileIds = [],
+      recordId,
+    }: Pick<OutgoingMessage, 'files' | 'recordId'>,
+  ): Promise<{ readonly files: FileSummary[]; readonly record?: ChipRecord }> {
+    const files = await this.files.ownSummaries(ownerId, fileIds);
+    if (files === undefined) throw httpError('FILE_NOT_FOUND');
+    if (recordId === undefined) return { files };
+    return { files, record: await this.chipOf(ownerId, recordId) };
   }
 
   /**
@@ -598,7 +615,8 @@ export class ConversationsService {
    * The conversation as the web reads it (design-chat.md, ConversationView): the chat status, a window of
    * the root's history (live-feed KD-5), its queue, the decisions of the whole tree in every status, the
    * agents under the root and the record in focus (deep-agents KD-6), read from a selection of the root's
-   * history (live-feed KD-6), and the tracker task linked to it, read after the owner check (task-tracker KD-1).
+   * history (live-feed KD-6), the tracker task linked to it, read after the owner check (task-tracker KD-1), and its
+   * delayed messages by term (composer-context KD-6): a deleted conversation is missing, so its rows show nowhere.
    */
   async view(
     threadId: string,
@@ -616,6 +634,7 @@ export class ConversationsService {
       training,
       tracked,
       conversation,
+      delayed,
     ] = await Promise.all([
       this.tasks.get(threadId, ownerId),
       this.views.list(threadId, ownerId),
@@ -630,6 +649,7 @@ export class ConversationsService {
       this.trainings.find(threadId),
       this.trackerTasks.findByConversation(threadId),
       this.conversations.find(threadId),
+      this.delayedRows.listOfConversation(threadId, ownerId),
     ]);
     const root = views.find((view) => view.agentId === threadId);
     if (root === undefined || conversation === undefined)
@@ -689,6 +709,7 @@ export class ConversationsService {
           : { id: tracked.task.id, title: tracked.task.title },
       unavailableMentions,
       starredSeqs,
+      delayed: delayed.map(toDelayedMessage),
     };
   }
 

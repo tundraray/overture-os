@@ -23,6 +23,7 @@ import { join } from 'node:path';
 import {
   BuiltinKeySchema,
   BuiltinRoleKindSchema,
+  DelayedRefusalSchema,
   FileKindSchema,
   CALL_RECORD_KINDS,
   GrantEffectSchema,
@@ -70,6 +71,7 @@ const APP_TABLES = [
   'code_calls',
   'conversation_tasks',
   'conversations',
+  'delayed_messages',
   'documents',
   'files',
   'identity_login_requests',
@@ -295,6 +297,7 @@ describe('E2E-2: migrating an empty database twice creates the app schema once w
         tracker_task_events_status_check: sorted(
           TrackerTaskStatusSchema.options,
         ),
+        delayed_messages_refusal_check: sorted(DelayedRefusalSchema.options),
       });
     });
   });

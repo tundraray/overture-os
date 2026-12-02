@@ -413,6 +413,7 @@ export function conversationView(
     trackerTask: null,
     unavailableMentions: [],
     starredSeqs: [],
+    delayed: [],
     ...overrides,
   });
 }

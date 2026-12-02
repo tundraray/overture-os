@@ -6,6 +6,7 @@ import { DocumentsRepository } from './documents.repository';
 import { FilesRepository } from './files.repository';
 import { McpAccountsRepository } from './mcp-accounts.repository';
 import { McpServersRepository } from './mcp-servers.repository';
+import { DelayedMessagesRepository } from './delayed-messages.repository';
 import { MessageStarsRepository } from './message-stars.repository';
 import { MessagesRepository } from './messages.repository';
 import { ModelProvidersRepository } from './model-providers.repository';
@@ -36,6 +37,7 @@ export * from './documents.repository';
 export * from './files.repository';
 export * from './mcp-accounts.repository';
 export * from './mcp-servers.repository';
+export * from './delayed-messages.repository';
 export * from './message-stars.repository';
 export * from './messages.repository';
 export * from './model-providers.repository';
@@ -68,6 +70,7 @@ export const REPOSITORIES = [
   FilesRepository,
   McpAccountsRepository,
   McpServersRepository,
+  DelayedMessagesRepository,
   MessageStarsRepository,
   MessagesRepository,
   ModelProvidersRepository,

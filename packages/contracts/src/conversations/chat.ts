@@ -327,7 +327,7 @@ export type SendMessageRequest = z.infer<typeof SendMessageRequestSchema>;
  * saved by PUT /threads/:threadId/model. `files` — the sender's uploaded files in the order of their tiles
  * (conversation-files KD-1); `text` may be empty only with files (DC-3).
  */
-export const SendThreadMessageRequestSchema = SendMessageRequestSchema.extend({
+const ThreadMessageBodySchema = SendMessageRequestSchema.extend({
   text: MessageTextSchema,
   files: z.array(z.uuid()).optional(),
   model: ModelChoiceSchema.shape.model.optional(),
@@ -336,18 +336,85 @@ export const SendThreadMessageRequestSchema = SendMessageRequestSchema.extend({
   plan: z.boolean().optional(),
   /** The message's mentions (composer-context KD-1): references, snapshotted by the send. */
   mentions: MentionRefsSchema.optional(),
-})
-  .refine((body) => body.reasoning === undefined || body.model !== undefined, {
-    message: 'reasoning needs model',
-    path: ['reasoning'],
-  })
-  .refine((body) => body.text !== '' || (body.files?.length ?? 0) > 0, {
-    message: 'A message needs text or files',
-    path: ['text'],
-  });
+});
+
+/** A message's text may be empty only with files (conversation-files DC-3). */
+const hasTextOrFiles = (body: {
+  text: string;
+  files?: readonly string[] | undefined;
+}): boolean => body.text !== '' || (body.files?.length ?? 0) > 0;
+const NEEDS_TEXT_OR_FILES = {
+  message: 'A message needs text or files',
+  path: ['text'],
+};
+
+export const SendThreadMessageRequestSchema = ThreadMessageBodySchema.refine(
+  (body) => body.reasoning === undefined || body.model !== undefined,
+  { message: 'reasoning needs model', path: ['reasoning'] },
+).refine(hasTextOrFiles, NEEDS_TEXT_OR_FILES);
 export type SendThreadMessageRequest = z.infer<
   typeof SendThreadMessageRequestSchema
 >;
+
+/**
+ * Why a delayed message was not sent (composer-context KD-7): the chip is no longer available to the employee, the
+ * conversation does not accept messages, or any other refusal of the send. A model or quota refusal is the turn's.
+ */
+export const DelayedRefusalSchema = z.enum([
+  'agent_unavailable',
+  'conversation_closed',
+  'not_accepted',
+]);
+export type DelayedRefusal = z.infer<typeof DelayedRefusalSchema>;
+
+/**
+ * Body of POST /threads/:threadId/delayed (composer-context Contract Definitions): the message as a send composes it
+ * and `sendAt` — its term, ISO 8601 with an offset.
+ */
+export const DelayMessageRequestSchema = ThreadMessageBodySchema.pick({
+  text: true,
+  files: true,
+  recordId: true,
+  plan: true,
+  mentions: true,
+})
+  .extend({ sendAt: z.iso.datetime({ offset: true }) })
+  .refine(hasTextOrFiles, NEEDS_TEXT_OR_FILES);
+export type DelayMessageRequest = z.infer<typeof DelayMessageRequestSchema>;
+
+/**
+ * A delayed message as the employee composed it, the `message` of its row: the text, the files' summaries, the chip,
+ * the plan mark and the mentions' references — no snapshots, the send at its term takes them (AC-03.4).
+ */
+export const DelayedMessageContentSchema = z.object({
+  text: MessageTextSchema,
+  files: z.array(FileSummarySchema),
+  record: ChipRecordSchema.nullable(),
+  plan: z.boolean(),
+  mentions: z.array(MentionRefSchema),
+});
+export type DelayedMessageContent = z.infer<typeof DelayedMessageContentSchema>;
+
+/**
+ * A delayed message of a conversation (composer-context «Отложенное сообщение»): `sendAt` — its term in UTC;
+ * `refusal` — `null` while it waits, otherwise why its send was refused.
+ */
+export const DelayedMessageSchema = DelayedMessageContentSchema.extend({
+  id: IdSchema,
+  sendAt: z.iso.datetime(),
+  createdAt: z.iso.datetime(),
+  refusal: DelayedRefusalSchema.nullable(),
+});
+export type DelayedMessage = z.infer<typeof DelayedMessageSchema>;
+
+/**
+ * Response of POST /threads/:threadId/delayed/:delayedId/send: `null` — the message was accepted and its row is gone;
+ * a reason — refused, and the row keeps it.
+ */
+export const SendDelayedResponseSchema = z.object({
+  refusal: DelayedRefusalSchema.nullable(),
+});
+export type SendDelayedResponse = z.infer<typeof SendDelayedResponseSchema>;
 
 /**
  * Body of POST /threads/:threadId/fork (improvements design-server.md, KD-6), optional: at most one of `throughSeq` —
@@ -891,6 +958,8 @@ export const ConversationViewSchema = z.object({
   unavailableMentions: z.array(MentionRefSchema),
   /** The `seq` of the window's messages whose text is starred (composer-context KD-4). */
   starredSeqs: z.array(SeqSchema),
+  /** The conversation's delayed messages by term, one term by creation (composer-context KD-6). */
+  delayed: z.array(DelayedMessageSchema),
 });
 export type ConversationView = z.infer<typeof ConversationViewSchema>;
 

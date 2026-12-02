@@ -513,6 +513,17 @@ CREATE TABLE "app"."message_stars" (
 	CONSTRAINT "message_stars_conversation_id_seq_pk" PRIMARY KEY("conversation_id","seq")
 );
 --> statement-breakpoint
+CREATE TABLE "app"."delayed_messages" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"conversation_id" uuid NOT NULL,
+	"owner_id" uuid NOT NULL,
+	"send_at" timestamp with time zone NOT NULL,
+	"message" jsonb NOT NULL,
+	"refusal" text,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "delayed_messages_refusal_check" CHECK ("app"."delayed_messages"."refusal" in ('agent_unavailable', 'conversation_closed', 'not_accepted'))
+);
+--> statement-breakpoint
 CREATE TABLE "app"."settings" (
 	"key" text PRIMARY KEY NOT NULL,
 	"value" jsonb NOT NULL,
@@ -600,6 +611,8 @@ ALTER TABLE "app"."tracker_task_events" ADD CONSTRAINT "tracker_task_events_task
 ALTER TABLE "app"."tracker_task_events" ADD CONSTRAINT "tracker_task_events_conversation_id_conversations_id_fk" FOREIGN KEY ("conversation_id") REFERENCES "app"."conversations"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."send_keys" ADD CONSTRAINT "send_keys_user_id_identity_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "app"."identity_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."message_stars" ADD CONSTRAINT "message_stars_message_fk" FOREIGN KEY ("conversation_id","seq") REFERENCES "app"."messages"("conversation_id","seq") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."delayed_messages" ADD CONSTRAINT "delayed_messages_conversation_id_conversations_id_fk" FOREIGN KEY ("conversation_id") REFERENCES "app"."conversations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."delayed_messages" ADD CONSTRAINT "delayed_messages_owner_id_identity_users_id_fk" FOREIGN KEY ("owner_id") REFERENCES "app"."identity_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."settings" ADD CONSTRAINT "settings_updated_by_identity_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "app"."identity_users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "runtime_tasks_ready_idx" ON "app"."runtime_tasks" USING btree ("created_at","task_id") WHERE "app"."runtime_tasks"."status" = 'queued';--> statement-breakpoint
 CREATE INDEX "runtime_tasks_owner_running_idx" ON "app"."runtime_tasks" USING btree ("owner_id") WHERE "app"."runtime_tasks"."status" = 'running';--> statement-breakpoint
@@ -659,4 +672,7 @@ CREATE INDEX "tracker_tasks_owner_updated_idx" ON "app"."tracker_tasks" USING bt
 CREATE INDEX "tracker_task_conversations_task_idx" ON "app"."tracker_task_conversations" USING btree ("task_id","delegated_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "tracker_task_conversations_agent_idx" ON "app"."tracker_task_conversations" USING btree ("agent_id");--> statement-breakpoint
 CREATE INDEX "tracker_task_events_task_idx" ON "app"."tracker_task_events" USING btree ("task_id","created_at");--> statement-breakpoint
-CREATE INDEX "tracker_task_events_conversation_idx" ON "app"."tracker_task_events" USING btree ("conversation_id");
+CREATE INDEX "tracker_task_events_conversation_idx" ON "app"."tracker_task_events" USING btree ("conversation_id");--> statement-breakpoint
+CREATE INDEX "delayed_messages_conversation_idx" ON "app"."delayed_messages" USING btree ("conversation_id");--> statement-breakpoint
+CREATE INDEX "delayed_messages_owner_idx" ON "app"."delayed_messages" USING btree ("owner_id");--> statement-breakpoint
+CREATE INDEX "delayed_messages_due_idx" ON "app"."delayed_messages" USING btree ("send_at","created_at") WHERE "app"."delayed_messages"."refusal" is null;

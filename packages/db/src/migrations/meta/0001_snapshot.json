@@ -1,6 +1,6 @@
 {
-  "id": "ccccd7ae-3b1d-4454-a5ee-538b7edb9113",
-  "prevId": "156acbac-a18d-40de-8c4a-7fa75cc91276",
+  "id": "34e25991-b017-4b73-b8b0-8ce7d85310ae",
+  "prevId": "55aa8c4f-d930-4ae1-8a7a-13e121b1f718",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4882,6 +4882,150 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "app.delayed_messages": {
+      "name": "delayed_messages",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "conversation_id": {
+          "name": "conversation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "send_at": {
+          "name": "send_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "message": {
+          "name": "message",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "refusal": {
+          "name": "refusal",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "delayed_messages_conversation_idx": {
+          "name": "delayed_messages_conversation_idx",
+          "columns": [
+            {
+              "expression": "conversation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "delayed_messages_owner_idx": {
+          "name": "delayed_messages_owner_idx",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "delayed_messages_due_idx": {
+          "name": "delayed_messages_due_idx",
+          "columns": [
+            {
+              "expression": "send_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"app\".\"delayed_messages\".\"refusal\" is null",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "delayed_messages_conversation_id_conversations_id_fk": {
+          "name": "delayed_messages_conversation_id_conversations_id_fk",
+          "tableFrom": "delayed_messages",
+          "columnsFrom": [
+            "conversation_id"
+          ],
+          "tableTo": "conversations",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "delayed_messages_owner_id_identity_users_id_fk": {
+          "name": "delayed_messages_owner_id_identity_users_id_fk",
+          "tableFrom": "delayed_messages",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "tableTo": "identity_users",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "delayed_messages_refusal_check": {
+          "name": "delayed_messages_refusal_check",
+          "value": "\"app\".\"delayed_messages\".\"refusal\" in ('agent_unavailable', 'conversation_closed', 'not_accepted')"
+        }
+      },
       "isRLSEnabled": false
     },
     "app.settings": {

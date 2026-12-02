@@ -13,6 +13,8 @@ import { MentionsService } from './mentions/mentions.service';
 import { PromptsController } from './prompts/prompts.controller';
 import { PromptsService } from './prompts/prompts.service';
 import { DecisionsController } from './decisions.controller';
+import { DelayedMessagesController } from './delayed/delayed-messages.controller';
+import { DelayedMessagesService } from './delayed/delayed-messages.service';
 import { EventsController } from './live/events.controller';
 import { FilesController } from './files.controller';
 import { LiveHub } from './live/live-hub';
@@ -26,7 +28,8 @@ import { TitleService } from './threads/title.service';
  * from the default agent with the key `chat`, a row of the built-in rows migration (data-model
  * design-agents.md, KD-4); `start_deep_agent`, a tool of the root, is a built-in tool of `agents`.
  * A message's record chip is checked through `LibraryModule`, a conversation's model choice through `AccessModule`. `LiveHub` opens its `LISTEN` connection
- * at application bootstrap and closes the streams and the connection before shutdown.
+ * at application bootstrap and closes the streams and the connection before shutdown. `DelayedMessagesService` registers
+ * the pass over delayed messages in the runtime's background passes (composer-context KD-6).
  */
 @Module({
   imports: [AccessModule, AgentsModule, LibraryModule],
@@ -40,12 +43,14 @@ import { TitleService } from './threads/title.service';
     FilesController,
     MentionsController,
     PromptsController,
+    DelayedMessagesController,
   ],
   providers: [
     TitleService,
     ConversationsService,
     MentionsService,
     PromptsService,
+    DelayedMessagesService,
     ConversationSearchService,
     { provide: AGENT_LIST_PAGE_SIZE, useValue: AGENT_PAGE_SIZE },
     AgentControlService,

@@ -206,6 +206,8 @@ export const ThreadsErrorCodeSchema = z.enum([
   'FILE_NOT_FOUND',
   'FILE_TOO_LARGE',
   'MESSAGE_NOT_FOUND',
+  'DELAYED_NOT_FOUND',
+  'SEND_AT_PASSED',
 ]);
 export type ThreadsErrorCode = z.infer<typeof ThreadsErrorCodeSchema>;
 

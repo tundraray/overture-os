@@ -116,6 +116,12 @@ export * from './send-keys';
 export * from './message-stars';
 
 // ---------------------------------------------------------------------------------------------
+// Delayed messages (composer-context/design-server.md, Data Model, KD-6): one row per message an employee
+// delayed to a term, until it is sent or deleted; goes with the conversation and the employee by cascade.
+// ---------------------------------------------------------------------------------------------
+export * from './delayed-messages';
+
+// ---------------------------------------------------------------------------------------------
 // Settings (data-model/design-schema.md, KD-3): one row per key, the value checked by the key's schema
 // in `@overture-os/contracts`. Written only by the settings service of `apps/api`.
 // ---------------------------------------------------------------------------------------------
