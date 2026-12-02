@@ -541,6 +541,8 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       recorded: z.array(z.string()).optional(),
       startedAt: z.iso.datetime().nullable(),
       finishedAt: z.iso.datetime().nullable(),
+      /** The file a `save_file` call saved (conversation-files DC-10); `null` for every other call. */
+      file: FileSummarySchema.nullable(),
     }),
   ),
   entry(

@@ -181,6 +181,8 @@ export const HistoryContentSchemas = {
      * of the skill are offered by it, never by its name again; absent for other calls. Not shown to the web.
      */
     skill: SkillReadSchema.optional(),
+    /** The file a `save_file` call saved (conversation-files KD-2, DC-10); `null` for every other call. */
+    file: FileSummarySchema.nullable(),
   }),
   /** A message of the package's code to the model, such as a refusal to finish. */
   notice: z.object({

@@ -286,6 +286,7 @@ const ENTRY_CONTENT: { [K in FixtureEntryKind]: EntryContent<K> } = {
     text: 'Result',
     startedAt: FIXTURE_TIME,
     finishedAt: fixtureTime(1),
+    file: null,
   },
   event: { event: 'interrupted', reason: null },
 };

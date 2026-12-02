@@ -65,6 +65,7 @@ const result = (seq: number, callId: string, text: string): HistoryEntry => ({
     text,
     startedAt: null,
     finishedAt: null,
+    file: null,
   },
 });
 const compaction = (

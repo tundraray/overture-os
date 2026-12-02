@@ -298,6 +298,7 @@ async function agentOver(access: AccessGate, session: Session) {
     runner,
     audit,
     modelClient,
+    files: { listOfAgent: async () => [] },
     tasks: { get: notCalled, listTree: async () => [] },
     inbox: { listPending: async () => [] },
     signals: { notify: async () => undefined },

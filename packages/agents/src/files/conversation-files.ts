@@ -11,7 +11,14 @@ import {
   FilesRepository,
   SettingsRepository,
 } from '@overture-os/db';
-import { exceedsFileLimit, uploadedFileType } from './file-rules';
+import { History } from '../session/history';
+import { Sessions } from '../session/sessions';
+import { agentFiles } from './agent-files';
+import {
+  exceedsFileLimit,
+  savedFileMediaType,
+  uploadedFileType,
+} from './file-rules';
 
 /** An employee's upload as the route received it. */
 export interface FileUpload {
@@ -21,6 +28,20 @@ export interface FileUpload {
   /** The type the browser declared for the part; absent or empty when it declared none. */
   readonly declaredType: string | undefined;
 }
+
+/** A text file an agent saves (`save_file`): its owner is the task's owner, the agent added it. */
+export interface FileSave {
+  readonly ownerId: string;
+  readonly agentId: string;
+  readonly name: string;
+  readonly content: string;
+}
+
+/** The text of one of the agent's files, or why there is none: not among its files, or not a text. */
+export type AgentText =
+  | { readonly kind: 'text'; readonly file: FileSummary; readonly text: string }
+  | { readonly kind: 'not_found' }
+  | { readonly kind: 'not_text'; readonly file: FileSummary };
 
 /** The outcome of a write: the file, or it is larger than the limit read for this write. */
 export type FileWrite =
@@ -67,6 +88,8 @@ export class ConversationFiles {
   constructor(
     @Inject(FilesRepository) private readonly rows: FilesRepository,
     @Inject(SettingsRepository) private readonly settings: SettingsRepository,
+    @Inject(History) private readonly history: History,
+    @Inject(Sessions) private readonly sessions: Sessions,
   ) {}
 
   /** The limit of one file now, in megabytes. */
@@ -93,6 +116,81 @@ export class ConversationFiles {
       bytes,
     });
     return { kind: 'written', file: summaryOf(row) };
+  }
+
+  /**
+   * Writes a text an agent saves (KD-5, AC-04.1–AC-04.4): its UTF-8 bytes against the limit read now, kind `text`,
+   * media type by the name's extension; a second save under the same name is a second file.
+   */
+  async save({
+    ownerId,
+    agentId,
+    name,
+    content,
+  }: FileSave): Promise<FileWrite> {
+    const limitMb = await this.maxFileMb();
+    if (exceedsFileLimit(content, limitMb))
+      return { kind: 'too_large', limitMb };
+    const bytes = Buffer.from(content, 'utf8');
+    const row = await this.rows.insert({
+      ownerId,
+      addedBy: agentId,
+      name,
+      mediaType: savedFileMediaType(name),
+      kind: 'text',
+      size: bytes.byteLength,
+      bytes,
+    });
+    return { kind: 'written', file: summaryOf(row) };
+  }
+
+  /**
+   * The agent's files (KD-2): those its whole history refers to and, for a fork subagent, those of its parent's
+   * entries through the fork point; read now, so a file saved by an earlier step is among them.
+   */
+  async ofAgent(agentId: string): Promise<FileSummary[]> {
+    const session = await this.sessions.get(agentId);
+    if (session === undefined)
+      throw new Error(`Agent ${agentId} has no session`);
+    const { parentId, forkedThroughSeq } = session;
+    const parent =
+      parentId === null || forkedThroughSeq === null
+        ? null
+        : {
+            entries: await this.history.through(parentId, forkedThroughSeq),
+            throughSeq: forkedThroughSeq,
+          };
+    return agentFiles({ own: await this.history.after(agentId, 0), parent });
+  }
+
+  /**
+   * The agent's files as lines of the tree `rootId`'s list, with who added each, newest first: what the compaction
+   * appends to its summary (KD-5, AC-03.3).
+   */
+  async listOfAgent(agentId: string, rootId: string): Promise<ThreadFile[]> {
+    const ids = new Set((await this.ofAgent(agentId)).map((file) => file.id));
+    if (ids.size === 0) return [];
+    return (await this.listInTree(rootId)).filter((file) => ids.has(file.id));
+  }
+
+  /**
+   * The text of a file of the agent whose task belongs to `ownerId` (Invariant 2): another's, a missing and an
+   * unreferenced id read alike, as `not_found` (AC-03.4).
+   */
+  async agentText(
+    agentId: string,
+    ownerId: string,
+    fileId: string,
+  ): Promise<AgentText> {
+    const known = (await this.ofAgent(agentId)).some(
+      (file) => file.id === fileId,
+    );
+    const row = known ? await this.rows.find(fileId, ownerId) : undefined;
+    if (row === undefined) return { kind: 'not_found' };
+    const file = summaryOf(row);
+    return file.kind === 'text'
+      ? { kind: 'text', file, text: row.bytes.toString('utf8') }
+      : { kind: 'not_text', file };
   }
 
   /**

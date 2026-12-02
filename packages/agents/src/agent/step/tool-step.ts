@@ -236,6 +236,7 @@ function endingOf(
       ? {}
       : { childTaskId: execution.childAgentId }),
     ...(execution.skill === undefined ? {} : { skill: execution.skill }),
+    ...(execution.file === undefined ? {} : { file: execution.file }),
     startedAt,
     finishedAt,
   };

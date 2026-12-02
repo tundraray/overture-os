@@ -52,3 +52,8 @@ export const FileTooLargeErrorSchema = ApiErrorSchema.extend({
   limitMb: z.number().int().positive(),
 });
 export type FileTooLargeError = z.infer<typeof FileTooLargeErrorSchema>;
+
+/** The agent's tool that reads a page of a text file of its own (conversation-files KD-5). */
+export const READ_FILE_TOOL = 'read_file';
+/** The agent's tool that saves a text file; its `tool_result` carries the file in `file` (KD-5, DC-10). */
+export const SAVE_FILE_TOOL = 'save_file';

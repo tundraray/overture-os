@@ -2,6 +2,7 @@ import { HistoryEventSchema } from '@overture-os/contracts';
 import type { SessionPatch } from '@overture-os/db';
 import type { StepContext, StepResult } from '@overture-os/runtime';
 
+import { summaryFileList } from '../../files/agent-files';
 import { modelErrorMessage } from '../../model/model-client';
 import type { NewHistoryEntry } from '../../session/history';
 import type { Session } from '../../session/sessions';
@@ -96,6 +97,10 @@ export async function runCompactionStep(
   // The task list goes after the summary (design-task-list.md KD-4): the tool results that showed it are
   // compacted away. Only this session's steps write it, so the list read now is the one at the compaction.
   const tasks = summaryTaskList(await agent.sessionTaskRows.list(ctx.taskId));
+  // The agent's files go after it (conversation-files KD-5, AC-03.3): the entries that named them are compacted away.
+  const files = summaryFileList(
+    await agent.files.listOfAgent(ctx.taskId, ctx.rootId),
+  );
   // After an overflow the model sees long tool results by their start (runtime-fixes KD-5); the history stays whole.
   const previewChars = session.overflowed
     ? (await readToolResultSettings(agent.settingsRows)).previewChars
@@ -238,10 +243,13 @@ export async function runCompactionStep(
     });
   }
 
-  // The code appends the list, so the model cannot distort it (design-task-list.md Flow 2).
-  const summary = tasks === null ? answer : `${answer}\n\n${tasks}`;
+  // The code appends the lists, so the model cannot distort them (design-task-list.md Flow 2).
+  const summary = [answer, tasks, files]
+    .filter((part) => part !== null)
+    .join('\n\n');
   logStep(ctx, STEP_KIND, startedAt, 'continue', {
     tasks: tasks !== null,
+    files: files !== null,
     compactedInputTokens: session.lastInputTokens,
     turns,
     afterOverflow: session.overflowed,

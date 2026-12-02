@@ -40,6 +40,7 @@ const result = (seq: number, made: AnswerCall, text: string): HistoryEntry => ({
     text,
     startedAt: null,
     finishedAt: null,
+    file: null,
   },
 });
 const userMessage = (seq: number, text: string): HistoryEntry => ({

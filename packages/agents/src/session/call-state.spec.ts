@@ -55,6 +55,7 @@ const RESULT: Content<'tool_result'> = {
   text: 'purged',
   startedAt: SENT_AT,
   finishedAt: '2026-11-20T10:00:06.000Z',
+  file: null,
 };
 
 /** What the table compares: `<callId> <answer seq>/<position> <state> <args> sent=<…> attempts=<n>`. */

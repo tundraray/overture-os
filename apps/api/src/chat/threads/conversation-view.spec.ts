@@ -378,6 +378,7 @@ describe('conversation view maps confirmations, the agent tree and the pending q
           text: null,
           startedAt: null,
           finishedAt: null,
+          file: null,
         },
       },
       expected: {
@@ -395,6 +396,7 @@ describe('conversation view maps confirmations, the agent tree and the pending q
           text: null,
           startedAt: null,
           finishedAt: null,
+          file: null,
         },
       },
     },

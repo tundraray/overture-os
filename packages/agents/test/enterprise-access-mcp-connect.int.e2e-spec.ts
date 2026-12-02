@@ -101,6 +101,8 @@ const SESSION_TOOLS = [
   'ask_user',
   'read_tool_result',
   'search_tool_result',
+  'read_file',
+  'save_file',
   'run_code',
 ];
 /** The run's tools as the model names them; the registry keeps a server's tools sorted by name. */

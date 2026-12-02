@@ -1737,6 +1737,8 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
           ...ROOT_TOOLS,
           'read_tool_result',
           'search_tool_result',
+          'read_file',
+          'save_file',
           'run_code',
           `mcp__${LOGS_SERVER}__aggregate_logs`,
           `mcp__${LOGS_SERVER}__get_trace`,
@@ -1766,6 +1768,8 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
           ...ROOT_TOOLS,
           'read_tool_result',
           'search_tool_result',
+          'read_file',
+          'save_file',
           'run_code',
         ]);
         expect(

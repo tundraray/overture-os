@@ -1,6 +1,7 @@
 import type { Logger } from '@overture-os/common';
 import type {
   DeepAgentContent,
+  FileSummary,
   QuestionAnswer,
   RecordHeader,
   ToolOutcome,
@@ -109,6 +110,8 @@ export type ToolRunResult =
       readonly childAgentId?: string;
       /** The skill and the version a successful `read_skill` call read, kept in its result (KD-5). */
       readonly skill?: SkillRead;
+      /** The file a `save_file` call saved, kept in its result (conversation-files DC-10). */
+      readonly file?: FileSummary;
     }
   | {
       readonly kind: 'refused';
