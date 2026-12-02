@@ -28,6 +28,23 @@
     "label": "Selection actions",
     "toComposer": "Quote in message"
   },
+  "mention": {
+    "groups": {
+      "conversations": "Conversations",
+      "documents": "Documents",
+      "tasks": "Tasks"
+    },
+    "conversationNote": "Conversation · {time}",
+    "documentNote": "Document · {conversation}",
+    "taskNote": "Task · {status}",
+    "searching": "Searching…",
+    "nothingFound": "Nothing found",
+    "loadFailed": "Couldn't load conversations, documents and tasks",
+    "kind": "{kind, select, conversation {conversation} document {document} other {task}}",
+    "option": "{name}, {kind}",
+    "pill": "Mention: {kind} “{name}”",
+    "remove": "Remove mention “{name}”"
+  },
   "edit": {
     "action": "Edit",
     "hint": "The reply will come in a new branch — this conversation stays as it is.",
@@ -136,7 +153,6 @@
     "skills": "Skills",
     "noSkills": "No skills available",
     "manual": "by hand",
-    "noAgentsMatch": "No matching agents",
     "createAgent": "Create an agent in chat",
     "createAgentHint": "Describe the agent, the chat will build it",
     "connections": "Connections",

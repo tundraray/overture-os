@@ -28,6 +28,23 @@
     "label": "Действия с выделением",
     "toComposer": "В поле сообщения"
   },
+  "mention": {
+    "groups": {
+      "conversations": "Беседы",
+      "documents": "Документы",
+      "tasks": "Задачи"
+    },
+    "conversationNote": "Беседа · {time}",
+    "documentNote": "Документ · {conversation}",
+    "taskNote": "Задача · {status}",
+    "searching": "Ищем…",
+    "nothingFound": "Ничего не нашлось",
+    "loadFailed": "Не удалось загрузить беседы, документы и задачи",
+    "kind": "{kind, select, conversation {беседа} document {документ} other {задача}}",
+    "option": "{name}, {kind}",
+    "pill": "Упоминание: {kind} «{name}»",
+    "remove": "Убрать упоминание «{name}»"
+  },
   "edit": {
     "action": "Изменить",
     "hint": "Ответ придёт в новой ветке — эта беседа не изменится.",
@@ -136,7 +153,6 @@
     "skills": "Скиллы",
     "noSkills": "Нет доступных скиллов",
     "manual": "вручную",
-    "noAgentsMatch": "Агентов не нашлось",
     "createAgent": "Создать агента в чате",
     "createAgentHint": "Опишите агента — чат соберёт его",
     "connections": "Подключения",

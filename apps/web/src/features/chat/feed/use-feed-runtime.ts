@@ -30,6 +30,7 @@ import {
   NEW_THREAD_TARGET,
   type ComposerFile,
   type ComposerSeed,
+  type Pill,
   type SeedTarget,
 } from '@/features/chat/composer-seed';
 import type { ShellServices } from '@/features/shell/shell-services';
@@ -48,7 +49,7 @@ function textOf(message: AppendMessage): string {
     .join('');
 }
 
-/** Where a composer stands: its message carries this target's chip and plan mode (Invariant 4, turn-context KD-2). */
+/** Where a composer stands: its message carries this target's chip, pills and plan mode (Invariant 4, turn-context KD-2). */
 type ComposerSeat = { composerSeed: ComposerSeed; target: SeedTarget };
 
 /** The record chip of the seat; the action chip never travels with a message: its composer starts a test run instead. */
@@ -75,10 +76,11 @@ type SeatExtras = {
  * Sends through the store. A refused or lost message is already logged by the store and kept in
  * `sendFailure`, which the composer shows with its text (KD-4, MC-27); assistant-ui gets no error,
  * because an error there would not return the text and would mark nothing the UXRD asks for.
- * The chip and plan mode are taken at the press, as the tiles are, so a message sent while this one waits does not
- * carry them again (conversation-files KD-3). A failure puts them back for the next try (KD-5, turn-context AC-09.1):
- * the chip unless the server cannot start its record (404 `RECORD_NOT_FOUND`, DC-10) or another chip was put
- * meanwhile. The message's tiles go back with its text through `sendFailure` (conversation-files KD-1, Invariant 1).
+ * The chip, pills and plan mode are taken at the press, as the tiles are, so a message sent while this one waits does
+ * not carry them again (conversation-files KD-3); the pills go as references, without their titles (composer-context
+ * KD-2). A failure puts them back for the next try (KD-5, turn-context AC-09.1, composer-context Invariant 4): the
+ * pills always, the chip unless the server cannot start its record (404 `RECORD_NOT_FOUND`, DC-10) or another chip
+ * was put meanwhile. The message's tiles go back with its text through `sendFailure` (conversation-files KD-1, Invariant 1).
  */
 async function sendToFeed(
   feed: FeedStore,
@@ -88,28 +90,41 @@ async function sendToFeed(
 ): Promise<void> {
   const chip = seat === undefined ? undefined : recordChipOf(seat);
   const plan = seat?.composerSeed.getState().plans.has(seat.target) ?? false;
+  const pills = seat?.composerSeed.takePills(seat.target) ?? [];
   if (seat !== undefined) {
     if (chip !== undefined) seat.composerSeed.clear(seat.target, chip);
     if (plan) seat.composerSeed.setPlan(seat.target, false);
   }
   try {
-    await feed.send(text, chip, { choice, plan, files });
+    await feed.send(text, chip, {
+      choice,
+      plan,
+      files,
+      mentions: pills.map((pill) => pill.ref),
+    });
   } catch (error) {
     // Handled by the store: logged once in its command wrapper and recorded as `sendFailure`.
-    if (seat !== undefined) putBack(seat, { chip, plan, error });
+    if (seat !== undefined) putBack(seat, { chip, pills, plan, error });
   }
 }
 
-/** A message that did not go gives the seat back its chip and plan mode (see `sendToFeed`). */
+/** A message that did not go gives the seat back its chip, pills and plan mode (see `sendToFeed`). */
 function putBack(
   { composerSeed, target }: ComposerSeat,
   {
     chip,
+    pills,
     plan,
     error,
-  }: { chip: ChipRecord | undefined; plan: boolean; error: unknown },
+  }: {
+    chip: ChipRecord | undefined;
+    pills: readonly Pill[];
+    plan: boolean;
+    error: unknown;
+  },
 ): void {
   if (plan) composerSeed.setPlan(target, true);
+  composerSeed.addPills(target, pills);
   const { chips, texts } = composerSeed.getState();
   if (chip === undefined || isRecordNotFound(error) || chips.has(target))
     return;
@@ -199,12 +214,13 @@ export function useThreadFeedRuntime(
           { composerSeed, target: remoteId },
           { files },
         );
-      // The seam of the spike on a chip in a new conversation (custom-agents KD-5): the new conversation's chip and
-      // plan mode are read before `initialize()`, which gives the item its remoteId and so moves the composer to
+      // The seam of the spike on a chip in a new conversation (custom-agents KD-5): the new conversation's chip, pills
+      // and plan mode are read before `initialize()`, which gives the item its remoteId and so moves the composer to
       // another target.
       const fresh = { composerSeed, target: NEW_THREAD_TARGET };
       const carried =
         recordChipOf(fresh) !== undefined ||
+        composerSeed.getState().pills.has(NEW_THREAD_TARGET) ||
         composerSeed.getState().plans.has(NEW_THREAD_TARGET);
       // turn-context KD-1: the choice stays on the new conversation's composer until the first message is accepted.
       const choice = composerSeed.getState().choices.get(NEW_THREAD_TARGET);
@@ -233,7 +249,8 @@ export function useThreadFeedRuntime(
         return;
       }
       setCreatedId(created);
-      // The chip and plan mode follow their conversation: the created one's field holds them until the send is accepted.
+      // The chip, pills and plan mode follow their conversation: the created one's field holds them until the send is
+      // accepted.
       if (carried) composerSeed.move(NEW_THREAD_TARGET, created);
       await services.live.watch(`thread:${created}`);
       const createdFeed = services.feeds.forThread(created, itemId);
@@ -252,7 +269,7 @@ export function useThreadFeedRuntime(
       // composer returns the first message's failure.
       if (optimistic.some((entry) => entry.waiting)) return;
       // The first message did not go — refused, or a file failed to upload — so the conversation is empty: it is
-      // removed, and its failure (text, tiles and notice), chip and plan mode go back to the new conversation's
+      // removed, and its failure (text, tiles and notice), chip, pills and plan mode go back to the new conversation's
       // composer. A copy of the failure: the composer returns each failure object once; a tile returned twice stands once.
       setNewThreadSendFailure({ ...failure });
       composerSeed.move(created, NEW_THREAD_TARGET);

@@ -102,9 +102,11 @@ import type { ChatTranslator } from '@/i18n/catalog';
 import {
   NEW_THREAD_TARGET,
   type ComposerFile,
+  type Pill,
   type SeedChip,
   type SeedTarget,
 } from '@/features/chat/composer-seed';
+import { FieldPill, mentionKey } from '@/features/chat/thread/mention-pill';
 import type { SendFailure } from '@/features/shell/shell-status-store';
 import { followUpload } from '@/features/chat/composer-files';
 import { cn } from '@/lib/utils';
@@ -1148,6 +1150,7 @@ const useSendFailure = (
 };
 
 const NO_FILES: readonly ComposerFile[] = [];
+const NO_PILLS: readonly Pill[] = [];
 
 /** Chips already announced (MC-19): a remounted composer, or the chip following a new conversation, stays quiet. */
 const announcedChips = new WeakSet<SeedChip>();
@@ -1175,6 +1178,10 @@ const SeededComposer: FC<{
   const files = useStore(
     composerSeed,
     (state) => state.files.get(target) ?? NO_FILES,
+  );
+  const pills = useStore(
+    composerSeed,
+    (state) => state.pills.get(target) ?? NO_PILLS,
   );
   const action = chip !== null && 'action' in chip ? chip : null;
   const record = chip === null || 'action' in chip ? null : chip;
@@ -1206,6 +1213,18 @@ const SeededComposer: FC<{
     announcer.setState({ queue: [] });
     focusShellTarget('composer');
   };
+  const removePill = (pill: Pill): void => {
+    composerSeed.removePill(target, pill.ref);
+    focusShellTarget('composer');
+  };
+  // MN-02: Backspace in the empty field removes the last pill, and the chip once no pill is left.
+  const lastPill = pills.at(-1);
+  const removeLast =
+    lastPill !== undefined
+      ? () => removePill(lastPill)
+      : chip === null
+        ? undefined
+        : removeChip;
 
   return (
     <Composer
@@ -1234,23 +1253,34 @@ const SeededComposer: FC<{
       picker={<ModelPicker target={target} />}
       mention={mention}
       chip={
-        action !== null ? (
-          <Chip
-            icon={TEST_RUN_ICON}
-            name={t('composer.testRun.name')}
-            onRemove={removeChip}
-            className="self-start"
-          />
-        ) : record === null ? null : (
-          <RecordLabel
-            chip={record}
-            variant="chip"
-            onRemove={removeChip}
-            className="self-start"
-          />
+        chip === null && pills.length === 0 ? null : (
+          <>
+            {action !== null ? (
+              <Chip
+                icon={TEST_RUN_ICON}
+                name={t('composer.testRun.name')}
+                onRemove={removeChip}
+              />
+            ) : (
+              record !== null && (
+                <RecordLabel
+                  chip={record}
+                  variant="chip"
+                  onRemove={removeChip}
+                />
+              )
+            )}
+            {pills.map((pill) => (
+              <FieldPill
+                key={mentionKey(pill.ref)}
+                pill={pill}
+                onRemove={() => removePill(pill)}
+              />
+            ))}
+          </>
         )
       }
-      onRemoveChip={chip === null ? undefined : removeChip}
+      onEmptyBackspace={removeLast}
       testRun={action === null ? null : testRun}
       files={files}
       fileRow={
@@ -1421,8 +1451,8 @@ const Composer: FC<{
   /** The `@` list of agents (improvements IM-12): where «+» is; elsewhere `@` is a plain character. */
   mention?: AgentMention;
   newThreadFailure?: SendFailure | null;
-  /** Backspace in the empty field removes the chip (UXRD KD-2); without a chip — none. */
-  onRemoveChip?: () => void;
+  /** Backspace in the empty field removes the last pill, else the chip (UXRD KD-2, composer-context MN-02); none without either. */
+  onEmptyBackspace?: () => void;
   /** The action chip stands: the form starts a test run instead of sending a message. */
   testRun?: TestRunStart | null;
   /** The composer's tiles (conversation-files KD-1): only the seeded composer takes files. */
@@ -1444,7 +1474,7 @@ const Composer: FC<{
   picker,
   mention,
   newThreadFailure = null,
-  onRemoveChip,
+  onEmptyBackspace,
   testRun = null,
   files = NO_FILES,
   fileRow = null,
@@ -1572,10 +1602,10 @@ const Composer: FC<{
             const empty = aui.composer.getState().text === '';
             if (
               event.key === 'Backspace' &&
-              onRemoveChip !== undefined &&
+              onEmptyBackspace !== undefined &&
               empty
             )
-              onRemoveChip();
+              onEmptyBackspace();
             // RP-01, AC-09.1: the empty field takes the last own message; the list is closed in an empty field.
             if (event.key === 'ArrowUp' && empty && lastOwn !== null) {
               event.preventDefault();
@@ -1583,7 +1613,12 @@ const Composer: FC<{
             }
           }}
         />
-        {chip !== null && <div className="order-1 flex px-3 pt-3">{chip}</div>}
+        {/* MN-02: the chip, then the pills, in one row that wraps. */}
+        {chip !== null && (
+          <div className="order-1 flex flex-wrap items-start gap-1.5 px-3 pt-3">
+            {chip}
+          </div>
+        )}
         {fileRow}
         <ComposerAction
           sendDisabled={sendDisabled}

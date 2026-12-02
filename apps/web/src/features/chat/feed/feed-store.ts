@@ -7,6 +7,7 @@ import {
   type HistoryEntry,
   type HistoryQuery,
   type InterruptResponse,
+  type MentionRef,
   type ModelChoice,
   type RestartResponse,
   type SendMessageResponse,
@@ -99,6 +100,8 @@ type SendOptions = {
   plan?: boolean;
   /** The composer's tiles, in their order; the message goes once each is uploaded (conversation-files KD-1, KD-3). */
   files?: readonly ComposerFile[];
+  /** The references of the field's pills (composer-context KD-2); a message without them sends no `mentions` field. */
+  mentions?: readonly MentionRef[];
 };
 
 export type FeedStore = StoreApi<FeedState> & {
@@ -124,7 +127,7 @@ export type FeedStore = StoreApi<FeedState> & {
    * stays on the card and never returns the text to the composer (create-and-test KD-4). `choice` — the model and
    * level a new conversation's first message starts on (turn-context KD-1). `plan` — the message goes in plan mode,
    * «Agree on steps first» (turn-context KD-2). `files` — the message's tiles; a message without files sends no `files`
-   * field. A composer's messages go in the order they were sent (conversation-files KD-3, Invariant 2): one whose files
+   * field. `mentions` — the references of the field's pills (composer-context KD-2). A composer's messages go in the order they were sent (conversation-files KD-3, Invariant 2): one whose files
    * still upload, or that follows such a one, waits in the tray and goes once its files and the messages before it are
    * done; it resolves or rejects when it went or did not. A message that did not go leaves its text and tiles in
    * `sendFailure`, and the ones after it go on without it.
@@ -626,7 +629,7 @@ export function createFeedStore({
     sendKey: string,
     record: ChipRecord | null,
     files: readonly ComposerFile[],
-    { choice, plan }: SendOptions,
+    { choice, plan, mentions = [] }: SendOptions,
   ): Promise<SendMessageResponse> =>
     source.kind === 'thread'
       ? api.sendThreadMessage(source.threadId, text, sendKey, {
@@ -637,6 +640,7 @@ export function createFeedStore({
           ...(files.length > 0 && {
             files: summariesOf(files).map((summary) => summary.id),
           }),
+          ...(mentions.length > 0 && { mentions: [...mentions] }),
         })
       : api.sendAgentMessage(source.agentId, text, sendKey);
 

@@ -12,6 +12,7 @@ import {
   DocumentSchema,
   InheritedHistorySchema,
   InterruptResponseSchema,
+  MentionOptionsResponseSchema,
   ModelChoiceSchema,
   RestartResponseSchema,
   SendMessageResponseSchema,
@@ -38,6 +39,8 @@ import {
   type InheritedHistory,
   type InterruptResponse,
   type MarkSeenRequest,
+  type MentionOptionsQuery,
+  type MentionOptionsResponse,
   type NotificationLevel,
   type RenameThreadRequest,
   type RestartResponse,
@@ -79,6 +82,21 @@ async function searchConversations(
   return apiRequest({
     path: `/api/search?${params.toString()}`,
     schema: ConversationSearchResponseSchema,
+  });
+}
+
+/** GET /api/mentions: the conversations, documents and tasks a message may mention (composer-context KD-2). */
+async function mentionOptions({
+  q,
+  threadId,
+}: MentionOptionsQuery): Promise<MentionOptionsResponse> {
+  const params = new URLSearchParams();
+  if (q !== undefined && q !== '') params.set('q', q);
+  if (threadId !== undefined) params.set('threadId', threadId);
+  const query = params.toString();
+  return apiRequest({
+    path: `/api/mentions${query === '' ? '' : `?${query}`}`,
+    schema: MentionOptionsResponseSchema,
   });
 }
 
@@ -393,6 +411,7 @@ async function getSpend(): Promise<SpendResponse> {
 export const threadsApiClient = {
   listThreads,
   searchConversations,
+  mentionOptions,
   getThread,
   createThread,
   renameThread,

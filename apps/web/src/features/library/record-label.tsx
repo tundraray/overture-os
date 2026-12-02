@@ -183,12 +183,18 @@ function RecordChip({
   );
 }
 
-/** The chip variant, and the action chip with the action's icon and name and no hint; sent — without "✕" (record-label.md). */
+/**
+ * The chip variant, and the action chip with the action's icon and name and no hint; sent — without "✕" (record-label.md).
+ * A mention's pill in the field is the same chip with its own names and a narrower name (mention.md, «В поле»).
+ */
 export function Chip({
   icon: Icon,
   name,
   plugin,
   title,
+  label = name,
+  removeLabel,
+  nameClassName,
   onRemove,
   className,
 }: {
@@ -197,6 +203,11 @@ export function Chip({
   /** A plugin's record names its plugin after the name (record-label.md, the chip variant). */
   plugin?: string;
   title?: string;
+  /** The group's accessible name; the name by default. */
+  label?: string;
+  /** The accessible name of "✕"; record-label's «Remove: {name}» by default. */
+  removeLabel?: string;
+  nameClassName?: string;
   onRemove?: () => void;
   className?: string;
 }) {
@@ -204,7 +215,7 @@ export function Chip({
   return (
     <span
       role="group"
-      aria-label={name}
+      aria-label={label}
       title={title}
       className={cn(
         'bg-muted animate-in fade-in-0 inline-flex h-7 max-w-full items-center gap-1.5 rounded-md py-1 pl-2.5 duration-150',
@@ -213,7 +224,12 @@ export function Chip({
       )}
     >
       <Icon aria-hidden className="text-muted-foreground size-3.5 shrink-0" />
-      <span className="text-foreground min-w-0 truncate text-sm leading-5 font-medium">
+      <span
+        className={cn(
+          'text-foreground min-w-0 truncate text-sm leading-5 font-medium',
+          nameClassName,
+        )}
+      >
         {name}
       </span>
       {plugin !== undefined && (
@@ -224,7 +240,7 @@ export function Chip({
       {onRemove !== undefined && (
         <button
           type="button"
-          aria-label={t('label.remove', { name })}
+          aria-label={removeLabel ?? t('label.remove', { name })}
           onClick={onRemove}
           className="text-muted-foreground hover:bg-state-hover focus-visible:bg-accent inline-flex size-5 shrink-0 items-center justify-center rounded-sm"
         >

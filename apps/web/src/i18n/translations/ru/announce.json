@@ -12,6 +12,7 @@
   "asideOpened": "Боковой чат открыт справа",
   "sentToMain": "Отправлено в основной чат",
   "quoteInComposer": "Цитата в поле сообщения",
+  "mentionAdded": "Упоминание добавлено: {name}",
   "connectionLost": "Связь с сервером потеряна",
   "connectionRestored": "Связь с сервером восстановлена",
   "waitingForAnswer": "Ждёт вашего ответа: {title}",

@@ -6,6 +6,7 @@ import {
   type ComposerFile,
   type ComposerFileState,
   type ComposerSeed,
+  type Pill,
 } from './composer-seed';
 
 const quiet = { warn: () => {} };
@@ -34,6 +35,19 @@ const RESEARCH: ChipRecord = {
   kind: 'deep_agent',
   name: 'Research',
 };
+
+const OUTAGE: Pill = {
+  ref: { kind: 'conversation', id: '9c1e7b40-2f5a-4d8e-a3b6-1e0f4c7d2a95' },
+  title: 'Payment outage',
+};
+const REPORT: Pill = {
+  ref: { kind: 'task', id: '4e8b2d71-6a0c-4f39-b5e2-7d1c9a3f0b68' },
+  title: 'Q4 report',
+};
+
+/** The titles of the target's pills. */
+const pillTitles = (seed: ComposerSeed, target: string): string[] =>
+  (seed.getState().pills.get(target) ?? []).map((pill) => pill.title);
 
 type Chips = Record<string, string>;
 
@@ -92,6 +106,19 @@ const cases: Array<
     },
     { t1: 'Log review' },
   ],
+  // composer-context DC-4, Invariant 4: the first message of a new conversation carries its pills to the created one.
+  [
+    'the pills move with the chip to the created conversation, a thing mentioned on both standing once',
+    (seed) => {
+      seed.put(NEW_THREAD_TARGET, { record: LOGS });
+      seed.addPills(NEW_THREAD_TARGET, [OUTAGE, REPORT]);
+      seed.addPills('t1', [REPORT]);
+      seed.move(NEW_THREAD_TARGET, 't1');
+      expect(pillTitles(seed, NEW_THREAD_TARGET)).toEqual([]);
+      expect(pillTitles(seed, 't1')).toEqual(['Q4 report', 'Payment outage']);
+    },
+    { t1: 'Log review' },
+  ],
 ];
 
 // Invariant 4 (one chip per composer), KD-5: the text is taken once, the chip waits for send or «✕».
@@ -135,13 +162,14 @@ const openField = (seed: ComposerSeed) => {
   return {
     text,
     chip: chip === undefined || !('name' in chip) ? null : chip.name,
+    pills: pillTitles(seed, 't1'),
     files: (files.get('t1') ?? []).map((tile) => tile.file.name),
   };
 };
 
 type Field = ReturnType<typeof openField>;
 
-const EMPTY_FIELD: Field = { text: '', chip: null, files: [] };
+const EMPTY_FIELD: Field = { text: '', chip: null, pills: [], files: [] };
 
 // composer-context KD-1, NFR-03, DC-11, DC-12, Invariants 1, 2: the field is saved whole under the employee and the
 // target and comes back on a new page; another employee, an unknown one and a broken value read an empty field.
@@ -162,7 +190,24 @@ describe('composerSeed saves the field', () => {
         ]);
         return seedAs('u-a');
       },
-      { text: 'Find the errors', chip: 'Log review', files: ['notes.txt'] },
+      {
+        text: 'Find the errors',
+        chip: 'Log review',
+        pills: [],
+        files: ['notes.txt'],
+      },
+      1,
+    ],
+    // AC-10.1: a pill comes back with its title.
+    [
+      'a pill comes back with its title',
+      () => {
+        const before = seedAs('u-a');
+        before.open('t1');
+        before.addPills('t1', [OUTAGE]);
+        return seedAs('u-a');
+      },
+      { ...EMPTY_FIELD, pills: ['Payment outage'] },
       1,
     ],
     [
@@ -234,7 +279,7 @@ describe('composerSeed saves the field', () => {
         ]);
         return seedAs('u-a');
       },
-      { text: '', chip: null, files: ['notes.txt'] },
+      { ...EMPTY_FIELD, files: ['notes.txt'] },
       1,
     ],
     [
@@ -248,7 +293,7 @@ describe('composerSeed saves the field', () => {
         after.put('t1', { record: REVIEW, text: 'Use the template' });
         return after;
       },
-      { text: 'Use the template', chip: 'Review', files: [] },
+      { ...EMPTY_FIELD, text: 'Use the template', chip: 'Review' },
       1,
     ],
   ])('%s', (_title, arrange, expected, keys) => {
