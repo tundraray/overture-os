@@ -23,10 +23,12 @@ ENV HOSTNAME=0.0.0.0
 ENV PORT=3000
 WORKDIR /app
 # The standalone output is the whole application: `server.js` and the traced dependencies, laid out
-# from the repository root. It does not carry the static files, which are served next to it. Owned
-# by `node` because Next writes its cache into `.next/cache`.
+# from the repository root. It does not carry the static files or `public/` (the service worker,
+# app icons), which are served next to it. Owned by `node` because Next writes its cache into
+# `.next/cache`.
 COPY --from=build --chown=node:node /app/apps/web/.next/standalone ./
 COPY --from=build --chown=node:node /app/apps/web/.next/static ./apps/web/.next/static
+COPY --from=build --chown=node:node /app/apps/web/public ./apps/web/public
 USER node
 EXPOSE 3000
 ENTRYPOINT ["tini", "--"]

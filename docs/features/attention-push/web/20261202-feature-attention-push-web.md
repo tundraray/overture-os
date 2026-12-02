@@ -212,9 +212,9 @@ temporary: true
 - соглашения Next 16: `apps/web/node_modules/next/dist/docs` (`app-icons.md`, `manifest.md`, `public-folder.md`, `output.md`)
 
 #### Work Items
-- [ ] 1. Манифест задаёт название MC-9, окно `standalone`, запуск и область `/`, фон заставки — значение `--background` темы «Графит», светлый режим, и значки 192 и 512 — covers KD-6, AC-08.1, DC-12
-- [ ] 2. PNG по геометрии app-icon.md: 180 для iPhone и iPad, 192 и 512 для приложения и уведомлений, 96 для строки состояния. Их растеризует одноразовый скрипт вне репозитория (`sharp` лежит в `node_modules/.pnpm`), сам скрипт не коммитится. Пути в `/sw.js` указывают на эти файлы — covers KD-6, AP-04 (значки)
-- [ ] 3. Образ из `apps/web/Dockerfile` отдаёт `/sw.js`, манифест и все значки; установленное приложение открывается на «Новом чате» — covers KD-1, DC-12
+- [x] 1. Манифест задаёт название MC-9, окно `standalone`, запуск и область `/`, фон заставки — значение `--background` темы «Графит», светлый режим, и значки 192 и 512 — covers KD-6, AC-08.1, DC-12
+- [x] 2. PNG по геометрии app-icon.md: 180 для iPhone и iPad, 192 и 512 для приложения и уведомлений, 96 для строки состояния. Их растеризует одноразовый скрипт вне репозитория (`sharp` лежит в `node_modules/.pnpm`), сам скрипт не коммитится. Пути в `/sw.js` указывают на эти файлы — covers KD-6, AP-04 (значки)
+- [x] 3. Образ из `apps/web/Dockerfile` отдаёт `/sw.js`, манифест и все значки; установленное приложение открывается на «Новом чате» — covers KD-1, DC-12
 
 #### Proof Obligations
 - DC-12, AC-08.1 — проверка образа и установки (ниже); тестов нет.
@@ -225,7 +225,11 @@ temporary: true
 - Владелец, Chrome на компьютере: «Установить» — своё окно без адресной строки, название и значок Overture OS, открывается «Новый чат».
 
 #### Investigation Notes
--
+- Фон заставки в манифесте — `#f6f6f6`: это `oklch(0.972 0 0)` (`--background` «Графит», светлый) в sRGB; плитка PNG — `#262626` (`oklch(0.27 0 0)`). Hex, потому что манифест и растеризатор `sharp` не гарантируют разбор `oklch`.
+- PNG «Приложение» (180, 192, 512) — та же геометрия, что `app/icon.svg`, но квадрат без скругления; кольцо (56 % S) внутри безопасной зоны maskable (80 %), поэтому значки в манифесте с `purpose: "any maskable"`. Значок строки состояния `badge-96.png` — одно кольцо, белое на прозрачном: Android берёт только альфу. Имена совпадают с путями в `/sw.js`, его не меняли.
+- Растеризовал одноразовый скрипт в scratchpad (`sharp` из `node_modules/.pnpm`), в репозиторий не попал.
+- Отложено (build first, verify later): `docker build` и `curl` по образу, `link[rel=manifest]` и загрузка значков в chrome-devtools, установка владельцем.
+- Files changed: `apps/web/src/app/manifest.webmanifest`, `apps/web/src/app/apple-icon.png`, `apps/web/public/icon-192.png`, `apps/web/public/icon-512.png`, `apps/web/public/badge-96.png`, `apps/web/Dockerfile`.
 
 ## Notes
 
