@@ -45,6 +45,7 @@ import {
   confirmation,
   conversationView,
   deferred,
+  fixtureId,
   fixtureTime,
   historyEntry,
   pendingMessage,
@@ -723,6 +724,7 @@ describe('Agent platform web: the decision card (UC-3)', () => {
       boundaries: 'Only logs for the week',
       result: 'Short report',
     };
+    // The call hands the deep agent a file the card does not show: an edited brief sends it back (conversation-files).
     const brief = confirmation({
       decisionId: 'd-brief',
       agentId: 'root',
@@ -730,7 +732,7 @@ describe('Agent platform web: the decision card (UC-3)', () => {
       kind: AGENTS_BRIEF_CONFIRMATION,
       tool: 'start_deep_agent',
       server: null,
-      args: briefArgs,
+      args: { ...briefArgs, files: [fixtureId(9)] },
       content: briefArgs,
       createdAt: fixtureTime(3),
     });
@@ -851,6 +853,7 @@ describe('Agent platform web: the decision card (UC-3)', () => {
           approve: true,
           args: {
             deepAgent: DEEP_AGENT_NAME,
+            files: [fixtureId(9)],
             question: 'Why does the nightly export fail?',
             boundaries: 'Only logs for the week',
             result: 'Short report',

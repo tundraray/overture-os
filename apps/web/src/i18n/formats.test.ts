@@ -6,6 +6,7 @@ import type { Locale } from './pick-locale';
 import {
   formatDay,
   formatDuration,
+  formatFileSize,
   formatListTime,
   formatMonth,
   formatQuota,
@@ -145,6 +146,13 @@ describe('formats counts and durations by the interface language', () => {
       (t) => formatDuration(t, 8_040_000),
       '2 ч 14 мин',
     ],
+    // conversation-file.md, Content Rules: kilobytes whole, megabytes with one decimal, in the limit's megabytes.
+    ['bytes', 'en', (t) => formatFileSize(t, 512), '512 B'],
+    ['kilobytes', 'en', (t) => formatFileSize(t, 49_152), '48 KB'],
+    ['megabytes', 'en', (t) => formatFileSize(t, 8_808_038), '8.4 MB'],
+    ['bytes', 'ru', (t) => formatFileSize(t, 512), '512 Б'],
+    ['kilobytes', 'ru', (t) => formatFileSize(t, 49_152), '48 КБ'],
+    ['megabytes', 'ru', (t) => formatFileSize(t, 8_808_038), '8,4 МБ'],
     // «до N раз» and «до N шагов» of the deep agent and its subagents agree with the number too.
     [
       'up to 1 run',

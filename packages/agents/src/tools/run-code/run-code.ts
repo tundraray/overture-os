@@ -22,6 +22,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
 import { OwnerDisabledError } from '../../access-gate';
+import { FILE_NOT_FOUND, FILE_NOT_TEXT } from '../../files/agent-files';
+import { ConversationFiles } from '../../files/conversation-files';
 import { AGENTS_CONFIG, CODE_RUNNER, MASK_SECRETS } from '../../agents.tokens';
 import type { AgentsConfig, CodeRunConfig } from '../../config';
 import { CallRecords } from '../../session/call-records';
@@ -185,6 +187,8 @@ const SCRIPT_API = [
   '  as a stored result, by the `callId` the stored result names.',
   '- `console.log`, `console.info`, `console.warn`, `console.error` write to the script output, which the',
   '  employee sees and you do not.',
+  'The global `input` is `null`, or, when you name text files of yours in `files` by id, an object with the whole',
+  'text of each such file under its id.',
 ];
 
 const DESCRIPTION = [
@@ -243,7 +247,7 @@ function sha256(text: string): string {
 export interface CodeRunRequest {
   readonly code: string;
   readonly runClass: RunCodeArgs['class'];
-  /** The script's global `input`: `null` for `run_code`. */
+  /** The script's global `input`: for `run_code` the texts of its `files` by id, `null` without them. */
   readonly input: unknown;
   readonly description: string;
   /** The saved script's name; `null` for `run_code`. */
@@ -550,8 +554,53 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
   };
 }
 
-/** `run_code`: the model's own script, a thin entry into the code run. */
-function createRunCodeTool(codeRun: CodeRun): OutsideAgentTool<RunCodeArgs> {
+/** The script's `input` a call gives, apart from a failed call. */
+interface ScriptInput {
+  readonly kind: 'input';
+  readonly input: Record<string, string> | null;
+}
+
+/**
+ * The script's `input` of a `run_code` call (conversation-files KD-7): the text of each named file by id, read as
+ * `read_file` reads it; `null` without files; a file the agent does not see or not a text fails the call, and the
+ * script does not run. The log names the files by id, name and size, never their texts (NFR-01).
+ */
+async function inputOfFiles(
+  files: Pick<ConversationFiles, 'ofAgent' | 'agentText'>,
+  { args, caller, callId, logger }: OutsideToolInput<RunCodeArgs>,
+): Promise<ScriptInput | DoneResult> {
+  const ids = [...new Set(args.files ?? [])];
+  if (ids.length === 0) return { kind: 'input', input: null };
+  const visible = await files.ofAgent(caller.agentId);
+  const input: Record<string, string> = {};
+  for (const id of ids) {
+    const found = await files.agentText(visible, caller.ownerId, id);
+    if (found.kind !== 'text') {
+      logger.info('code run not started: a file cannot be read', {
+        callId,
+        fileId: id,
+        found: found.kind !== 'not_found',
+      });
+      return failure(
+        found.kind === 'not_found' ? FILE_NOT_FOUND : FILE_NOT_TEXT,
+      );
+    }
+    input[id] = found.text;
+    logger.info('code run file given', {
+      callId,
+      fileId: id,
+      name: found.file.name,
+      size: found.file.size,
+    });
+  }
+  return { kind: 'input', input };
+}
+
+/** `run_code`: the model's own script, a thin entry into the code run; its `files` become the script's `input`. */
+function createRunCodeTool(
+  codeRun: CodeRun,
+  files: Pick<ConversationFiles, 'ofAgent' | 'agentText'>,
+): OutsideAgentTool<RunCodeArgs> {
   return {
     name: RUN_CODE_TOOL,
     mode: 'outside',
@@ -568,13 +617,15 @@ function createRunCodeTool(codeRun: CodeRun): OutsideAgentTool<RunCodeArgs> {
       content: (args, tools) => ({ canCall: canCallOf(args.script, tools) }),
     },
 
-    execute(input) {
+    async execute(input) {
       const { args } = input;
+      const scriptInput = await inputOfFiles(files, input);
+      if (scriptInput.kind === 'done') return scriptInput;
       return codeRun(
         {
           code: args.script,
           runClass: args.class,
-          input: null,
+          input: scriptInput.input,
           description: args.description,
           scriptName: null,
         },
@@ -603,6 +654,7 @@ export class RunCodeTool {
     @Inject(ToolRunner) runner: ToolRunner,
     @Inject(AGENTS_CONFIG) config: Pick<AgentsConfig, 'codeRun'>,
     @Inject(MASK_SECRETS) maskSecrets: (text: string) => string,
+    @Inject(ConversationFiles) files: ConversationFiles,
   ) {
     this.codeRun = createCodeRun({
       codeRunner,
@@ -614,7 +666,7 @@ export class RunCodeTool {
       codeRun: config.codeRun,
       maskSecrets,
     });
-    this.runCodeTool = createRunCodeTool(this.codeRun);
+    this.runCodeTool = createRunCodeTool(this.codeRun, files);
   }
 
   /** The tool of a saved script or a skill's script under `name`. */

@@ -13,7 +13,8 @@ import {
   DownloadIcon,
 } from 'lucide-react';
 import type { FileMessagePartComponent } from '@assistant-ui/react';
-import type { ChatTranslator, FormatsTranslator } from '@/i18n/catalog';
+import type { ChatTranslator } from '@/i18n/catalog';
+import { formatFileSize } from '@/i18n/formats';
 import { cn } from '@/lib/utils';
 import { AudioPlayer, VideoPlayer } from './media-player';
 
@@ -146,13 +147,6 @@ function getFileLabel(t: ChatTranslator, mimeType: string): string {
   if (!subtype || subtype === 'octet-stream') return t('file.generic');
   if (subtype === 'plain') return t('file.text');
   return t('file.typed', { type: subtype.toUpperCase() });
-}
-
-function formatFileSize(t: FormatsTranslator, bytes: number): string {
-  if (bytes < 1024) return t('fileSize.bytes', { size: bytes });
-  if (bytes < 1024 * 1024)
-    return t('fileSize.kilobytes', { size: bytes / 1024 });
-  return t('fileSize.megabytes', { size: bytes / (1024 * 1024) });
 }
 
 export type FileRootProps = React.ComponentProps<'div'> &

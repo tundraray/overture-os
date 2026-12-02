@@ -167,6 +167,7 @@
     "region": "Waiting for delivery",
     "heading": "Waiting for delivery · {count}",
     "more": "and {count} more",
+    "files": "{count, plural, one {# file} other {# files}}",
     "blocked": "Waiting for your answer to the request below — messages go out after it.",
     "toDecision": "To the request",
     "source": {

@@ -1,11 +1,13 @@
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { z } from 'zod';
 import { afterEach, describe, expect, it } from 'vitest';
 import { server } from '@/test/msw-server';
 import {
   apiRequest,
+  isAbortError,
   setAdminRequiredHandler,
   setUnauthorizedHandler,
+  uploadFile,
 } from './api-request';
 
 const API = 'http://api.test';
@@ -165,4 +167,88 @@ describe('apiRequest: error answers', () => {
       });
     },
   );
+});
+
+type UploadCase = {
+  name: string;
+  /** The answer of POST /api/files; `null` never answers, and the upload is cancelled meanwhile. */
+  answer: { status: number; body: Record<string, unknown> } | null;
+  expected: { events: string[]; error: Record<string, unknown> };
+};
+
+const uploadCases: UploadCase[] = [
+  {
+    name: 'a 413 FILE_TOO_LARGE carries the limit from the body',
+    answer: {
+      status: 413,
+      body: {
+        statusCode: 413,
+        message: 'File too large',
+        errorCode: 'FILE_TOO_LARGE',
+        limitMb: 20,
+      },
+    },
+    expected: {
+      events: ['caller'],
+      error: {
+        name: 'ApiRequestError',
+        status: 413,
+        code: 'FILE_TOO_LARGE',
+        limitMb: 20,
+      },
+    },
+  },
+  {
+    name: 'a 401 reaches the shared sign-in handler before the caller',
+    answer: {
+      status: 401,
+      body: {
+        statusCode: 401,
+        message: 'Sign in required',
+        errorCode: 'AUTH_REQUIRED',
+      },
+    },
+    expected: {
+      events: ['handler:AUTH_REQUIRED', 'caller'],
+      error: { name: 'ApiRequestError', status: 401, code: 'AUTH_REQUIRED' },
+    },
+  },
+  {
+    name: 'a cancelled upload rejects with an AbortError, not a failure',
+    answer: null,
+    expected: { events: ['caller'], error: { name: 'AbortError' } },
+  },
+];
+
+// conversation-files KD-4, DC-4: the refusal line needs the limit, and an upload never bypasses the 401 handler
+describe('uploadFile: error answers', () => {
+  it.each(uploadCases)('$name', async ({ answer, expected }) => {
+    const events: string[] = [];
+    setUnauthorizedHandler((code) => events.push(`handler:${code}`));
+    server.use(
+      http.post(`${API}/api/files`, async () => {
+        if (answer === null) await delay('infinite');
+        return HttpResponse.json(answer?.body, { status: answer?.status });
+      }),
+    );
+    const controller = new AbortController();
+
+    const upload = uploadFile({
+      file: new File(['fruit'], 'fruit.txt', { type: 'text/plain' }),
+      signal: controller.signal,
+      onProgress: () => {},
+    });
+    if (answer === null) setTimeout(() => controller.abort(), 10);
+    const error = await upload.then(
+      () => undefined,
+      (reason: unknown) => {
+        events.push('caller');
+        return reason;
+      },
+    );
+
+    expect(events).toEqual(expected.events);
+    expect(error).toMatchObject(expected.error);
+    expect(isAbortError(error)).toBe(answer === null);
+  });
 });

@@ -1,17 +1,22 @@
 import type { NotificationLevel } from '@overture-os/contracts';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { LibraryErrorContext } from '@/features/library/library-errors';
+import type { ComposerFile } from '@/features/chat/composer-seed';
 
 export type HistoryStatus =
   'loading' | 'ready' | 'not_found' | 'load_failed' | 'deleted';
 
 /**
- * A message the server did not accept: its text, its send key — the next send from the composer repeats it
+ * A message that did not go: its text and tiles, its send key — the next send from the composer repeats it
  * (runtime-fixes design-send.md, KD-3) — and the refusal with what the sender knew of it; the composer words the
- * notice under the field in the interface language (`describeLibraryError`).
+ * notice under the field in the interface language (`describeLibraryError`). A failed upload of a waiting message
+ * has no notice of its own: the failed tile's line stands under the field (conversation-files KD-3).
  */
 export type SendFailure = {
   text: string;
+  /** The message's tiles as their uploads left them; the field gets them back with the text (conversation-files KD-1). */
+  files: readonly ComposerFile[];
+  uploadFailed: boolean;
   sendKey: string;
   cause: unknown;
   context: LibraryErrorContext;

@@ -99,7 +99,7 @@ export async function runCompactionStep(
   const tasks = summaryTaskList(await agent.sessionTaskRows.list(ctx.taskId));
   // The agent's files go after it (conversation-files KD-5, AC-03.3): the entries that named them are compacted away.
   const files = summaryFileList(
-    await agent.files.listOfAgent(ctx.taskId, ctx.rootId),
+    await agent.files.listOfAgent(ctx.taskId, ctx.rootId, agentOwner(ctx)),
   );
   // After an overflow the model sees long tool results by their start (runtime-fixes KD-5); the history stays whole.
   const previewChars = session.overflowed

@@ -53,24 +53,35 @@ export function TabState<T>({
       </div>
     );
   }
-  if (data === undefined || data === null) {
-    return (
-      <div
-        role="status"
-        className="flex flex-1 flex-col items-center justify-center gap-3 py-10 text-center"
-      >
-        <p className="text-foreground text-sm leading-5">{t('loadError')}</p>
-        <Button variant="outline" size="sm" onClick={reload}>
-          {t('retry')}
-        </Button>
-      </div>
-    );
-  }
+  if (data === undefined || data === null)
+    return <TabError text={t('loadError')} onRetry={reload} />;
   return children(data);
 }
 
-/** The heading and six rows after 150 ms; a screen reader hears MC-5 at once. */
-function TabLoading() {
+/** A tab's read failed: `text` and "Try again", which reads it again. */
+export function TabError({
+  text,
+  onRetry,
+}: {
+  text: string;
+  onRetry: () => void;
+}) {
+  const t = useTranslations('shell.panel');
+  return (
+    <div
+      role="status"
+      className="flex flex-1 flex-col items-center justify-center gap-3 py-10 text-center"
+    >
+      <p className="text-foreground text-sm leading-5">{text}</p>
+      <Button variant="outline" size="sm" onClick={onRetry}>
+        {t('retry')}
+      </Button>
+    </div>
+  );
+}
+
+/** The heading and six rows after 150 ms; a screen reader hears `label` (MC-5 by default) at once. */
+export function TabLoading({ label }: { label?: string }) {
   const t = useTranslations('shell.panel');
   const [late, setLate] = useState(false);
   useEffect(() => {
@@ -79,7 +90,7 @@ function TabLoading() {
   }, []);
   return (
     <div role="status" aria-busy className="flex flex-col gap-3">
-      <span className="sr-only">{t('loading')}</span>
+      <span className="sr-only">{label ?? t('loading')}</span>
       {late && (
         <>
           <Skeleton aria-hidden className="h-5 w-1/2" />

@@ -15,5 +15,7 @@
   "connectionRestored": "Связь с сервером восстановлена",
   "waitingForAnswer": "Ждёт вашего ответа: {title}",
   "reportArrived": "Пришёл отчёт: {description}",
-  "agentQueued": "Агент в очереди: у вас уже работает столько агентов, сколько разрешено"
+  "agentQueued": "Агент в очереди: у вас уже работает столько агентов, сколько разрешено",
+  "fileAttached": "Приложен файл «{name}»",
+  "filesAttached": "Приложено файлов: {count}"
 }

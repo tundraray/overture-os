@@ -26,6 +26,8 @@ import { server } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
+/** The full suite loads the machine: the slow waits of this file get more than the default second. */
+const SLOW = { timeout: 5_000 };
 
 describe('Shell: sending into a thread deleted elsewhere (AC-08.5e, UXRD E-8 / TH-07 "Deleted while open")', () => {
   // AC-08.5e: "If a send got 404 THREAD_NOT_FOUND (the conversation was deleted in another tab), then the system shall
@@ -84,14 +86,14 @@ describe('Shell: sending into a thread deleted elsewhere (AC-08.5e, UXRD E-8 / T
       pathname: '/chat/a',
       pointer: 'fine',
     });
-    await screen.findByText('First answer');
+    await screen.findByText('First answer', {}, SLOW);
 
     // Act
     await user.type(
       screen.getByRole('textbox', { name: 'Message' }),
       'One more question{Enter}',
     );
-    const title = await screen.findByText('Chat deleted');
+    const title = await screen.findByText('Chat deleted', {}, SLOW);
 
     // Assert (notice, in place of the TH-08 block)
     const reason = screen.getByText('It was deleted in another tab or window.');
@@ -138,7 +140,9 @@ describe('Shell: sending into a thread deleted elsewhere (AC-08.5e, UXRD E-8 / T
     // Assert 2
     expect(router.push).toHaveBeenCalledWith('/');
     setPathname('/');
-    expect(await screen.findByText('How can I help?')).toBeInTheDocument();
+    expect(
+      await screen.findByText('How can I help?', {}, SLOW),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole('textbox', { name: 'Message' }),
     ).toBeInTheDocument();

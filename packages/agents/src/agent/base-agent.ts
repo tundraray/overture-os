@@ -204,9 +204,9 @@ export abstract class BaseAgent {
    */
   @Inject(RECORD_LIBRARY) readonly library!: RecordLibrary;
   @Inject(ModelClient) readonly modelClient!: Pick<ModelClient, 'call'>;
-  /** The agent's files: the compaction appends their list to its summary (conversation-files KD-5). */
+  /** The agent's files: the compaction appends their list to its summary (KD-5), `task` checks the files it hands (DC-11). */
   @Inject(ConversationFiles)
-  readonly files!: Pick<ConversationFiles, 'listOfAgent'>;
+  readonly files!: Pick<ConversationFiles, 'listOfAgent' | 'ofAgent'>;
   /** Children of the agent: the end of a turn waits for the unfinished ones (DC-3); the root's type marks a training tree. */
   @Inject(TaskControl) readonly tasks!: Pick<TaskControl, 'get' | 'listTree'>;
   /** `child_finished` notices still pending in the agent's queue (plan Notes 6). */

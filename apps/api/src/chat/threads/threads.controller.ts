@@ -14,6 +14,7 @@ import {
   Req,
   StreamableFile,
 } from '@nestjs/common';
+import { downloadMediaType } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import { loggedRoute } from '../../common/logged-route';
 import {
@@ -213,7 +214,7 @@ export class ThreadsController {
       outcomeOf: ({ name, kind, size }) => ({ name, kind, size }),
     });
     return new StreamableFile(file.bytes, {
-      type: file.mediaType,
+      type: downloadMediaType(file),
       disposition: attachment(file.name),
       length: file.size,
     });

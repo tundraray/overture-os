@@ -75,6 +75,7 @@ export class DeepAgent extends BaseAgent {
       toolResultRows: this.toolResultRows,
       resultSettings: () => readToolResultSettings(this.settingsRows),
       maxDepth: this.config.maxDepth,
+      files: this.files,
     });
     const { version, subagent } = this.run;
     if (version.kind !== 'deep_agent' || subagent !== null) {

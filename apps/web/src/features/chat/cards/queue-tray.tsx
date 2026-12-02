@@ -35,6 +35,13 @@ export function focusFeedCard(agentId: string): void {
   card.focus({ preventScroll: true });
 }
 
+/**
+ * message-queue.md, Content Rules: a message with files ends with their count after « · », a message without text is
+ * the count only (conversation-files MC-6).
+ */
+const entryText = ({ text, files }: TrayEntry, count: string): string =>
+  files === 0 ? text : text === '' ? count : `${text} · ${count}`;
+
 const countUser = (entries: readonly TrayEntry[]): number =>
   entries.filter((e) => e.source === 'user').length;
 
@@ -131,7 +138,7 @@ export function QueueTray({ tray, onToRequest, folded }: QueueTrayProps) {
                     {t(`source.${entry.source}`)}
                   </span>
                   <span className="text-foreground line-clamp-2 min-w-0 flex-1 text-sm leading-5 break-words">
-                    {entry.text}
+                    {entryText(entry, t('files', { count: entry.files }))}
                   </span>
                 </div>
               </li>

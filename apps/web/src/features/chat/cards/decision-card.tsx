@@ -163,7 +163,16 @@ const BriefSchema = z.object({
   result: z.string(),
 });
 
-type Brief = { deepAgent: string; text: BriefText };
+/** The call's files (conversation-files KD-6): an edited brief sends them back unchanged, the card does not show them. */
+const BriefArgsSchema = BriefSchema.extend({
+  files: z.array(z.string()).optional(),
+});
+
+type Brief = {
+  deepAgent: string;
+  files: readonly string[] | undefined;
+  text: BriefText;
+};
 
 const pickText = (value: BriefText): BriefText => ({
   question: value.question,
@@ -177,7 +186,7 @@ const pickText = (value: BriefText): BriefText => ({
  */
 function briefOf(confirmation: Confirmation): Brief | null {
   if (confirmation.kind !== AGENTS_BRIEF_CONFIRMATION) return null;
-  const args = BriefSchema.safeParse(confirmation.args);
+  const args = BriefArgsSchema.safeParse(confirmation.args);
   const content = BriefSchema.safeParse(confirmation.content);
   if (!args.success || !content.success) {
     logger.warn('[web-feed] brief confirmation outside the contract', {
@@ -187,7 +196,11 @@ function briefOf(confirmation: Confirmation): Brief | null {
     });
     return null;
   }
-  return { deepAgent: args.data.deepAgent, text: pickText(content.data) };
+  return {
+    deepAgent: args.data.deepAgent,
+    files: args.data.files,
+    text: pickText(content.data),
+  };
 }
 
 /**
@@ -482,7 +495,11 @@ export function DecisionCard({
       ? APPROVE
       : {
           approve: true,
-          args: { deepAgent: brief.deepAgent, ...pickText(text) },
+          args: {
+            deepAgent: brief.deepAgent,
+            ...(brief.files !== undefined && { files: brief.files }),
+            ...pickText(text),
+          },
         };
 
   const startEdit = (): void => {

@@ -5,13 +5,15 @@ import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
 import { useAdminTitles } from '@/components/admin-header';
 import { CatalogSection } from './catalog-section';
+import { FileSettingsForm } from './file-settings-form';
 import { ModelDefaultsForm } from './model-defaults-form';
 import { ModelProvidersTable } from './model-providers-table';
 
 /**
- * model-providers design-web.md, KD-1: "Models" — blocks one under another. The blocks depend on each other
- * (models per provider, "No provider", the defaults' warnings), so the screen holds the three reads and any
- * change of any block re-reads all three through `reloadAll`; no block reads on its own.
+ * model-providers design-web.md, KD-1: "Models" — blocks one under another. The first three depend on each other
+ * (models per provider, "No provider", the defaults' warnings), so the screen holds their three reads and any
+ * change of any of them re-reads all three through `reloadAll`. The last block, "Files in conversations"
+ * (conversation-files KD-7), depends on none of them and reads on its own.
  */
 export function ModelsScreen() {
   const titles = useAdminTitles();
@@ -50,6 +52,7 @@ export function ModelsScreen() {
           defaults={defaults.data}
           reloadAll={reloadAll}
         />
+        <FileSettingsForm />
       </div>
     </>
   );

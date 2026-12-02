@@ -1,5 +1,9 @@
 import type { Logger } from '@overture-os/common';
-import { AGENT_TASK_TYPE, DEEP_AGENT_TASK_TYPE } from '@overture-os/contracts';
+import {
+  AGENT_TASK_TYPE,
+  DEEP_AGENT_TASK_TYPE,
+  type FileSummary,
+} from '@overture-os/contracts';
 import type { StepEffects } from '@overture-os/runtime';
 
 import { AgentsError } from '../../errors';
@@ -38,6 +42,8 @@ export interface StartChildRequest {
   readonly run: RunStart;
   readonly prompt: string;
   readonly description: string;
+  /** The files the parent hands the child, checked against its own (conversation-files KD-6); none when absent. */
+  readonly files?: readonly FileSummary[];
   /** Set only by `start_agent` with `fork`: the caller's history up to `throughSeq` precedes the child's. */
   readonly forkedFrom?: {
     readonly throughSeq: number;
@@ -54,7 +60,7 @@ export interface StartChildRequest {
 export async function startChild(
   deps: StartChildDeps,
   { effects, caller, callId }: StartChildScope,
-  { run, prompt, description, forkedFrom }: StartChildRequest,
+  { run, prompt, description, files, forkedFrom }: StartChildRequest,
 ): Promise<string> {
   if (caller.depth + 1 > deps.maxDepth) {
     throw new AgentsError(
@@ -70,6 +76,7 @@ export async function startChild(
       run,
       prompt,
       description,
+      ...(files === undefined ? {} : { files }),
       ...(forkedFrom === undefined
         ? {}
         : { forkedThroughSeq: forkedFrom.throughSeq }),

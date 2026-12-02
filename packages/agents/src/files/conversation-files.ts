@@ -13,7 +13,7 @@ import {
 } from '@overture-os/db';
 import { History } from '../session/history';
 import { Sessions } from '../session/sessions';
-import { agentFiles } from './agent-files';
+import { agentFiles, givenFiles } from './agent-files';
 import {
   exceedsFileLimit,
   savedFileMediaType,
@@ -98,15 +98,16 @@ export class ConversationFiles {
     return parseSettingsValue('file_settings', row.value).maxFileMb;
   }
 
-  /** Writes an employee's upload: its kind by the bytes, its owner the employee, nobody's agent added it. */
+  /**
+   * Writes an employee's upload: its kind by the bytes, its owner the employee, nobody's agent added it. The route
+   * has cut the body at the limit read for this request.
+   */
   async upload({
     ownerId,
     name,
     bytes,
     declaredType,
-  }: FileUpload): Promise<FileWrite> {
-    const limitMb = await this.maxFileMb();
-    if (exceedsFileLimit(bytes, limitMb)) return { kind: 'too_large', limitMb };
+  }: FileUpload): Promise<FileSummary> {
     const row = await this.rows.insert({
       ownerId,
       addedBy: null,
@@ -115,7 +116,7 @@ export class ConversationFiles {
       size: bytes.byteLength,
       bytes,
     });
-    return { kind: 'written', file: summaryOf(row) };
+    return summaryOf(row);
   }
 
   /**
@@ -153,38 +154,51 @@ export class ConversationFiles {
     if (session === undefined)
       throw new Error(`Agent ${agentId} has no session`);
     const { parentId, forkedThroughSeq } = session;
-    const parent =
+    const inherited =
       parentId === null || forkedThroughSeq === null
-        ? null
-        : {
-            entries: await this.history.through(parentId, forkedThroughSeq),
-            throughSeq: forkedThroughSeq,
-          };
-    return agentFiles({ own: await this.history.after(agentId, 0), parent });
+        ? []
+        : await this.history.through(parentId, forkedThroughSeq);
+    return agentFiles({ own: await this.history.after(agentId, 0), inherited });
   }
 
   /**
-   * The agent's files as lines of the tree `rootId`'s list, with who added each, newest first: what the compaction
-   * appends to its summary (KD-5, AC-03.3).
+   * The summaries of the files a start hands a child (KD-6, DC-11), checked against the caller's files;
+   * `undefined` when any is not among them. No history is read for a call without files.
    */
-  async listOfAgent(agentId: string, rootId: string): Promise<ThreadFile[]> {
+  async givenBy(
+    agentId: string,
+    ids: readonly string[],
+  ): Promise<FileSummary[] | undefined> {
+    if (ids.length === 0) return [];
+    return givenFiles(await this.ofAgent(agentId), ids);
+  }
+
+  /**
+   * The agent's files as lines of the tree `rootId`'s list of `ownerId`, with who added each, newest first: what the
+   * compaction appends to its summary (KD-5, AC-03.3).
+   */
+  async listOfAgent(
+    agentId: string,
+    rootId: string,
+    ownerId: string,
+  ): Promise<ThreadFile[]> {
     const ids = new Set((await this.ofAgent(agentId)).map((file) => file.id));
     if (ids.size === 0) return [];
-    return (await this.listInTree(rootId)).filter((file) => ids.has(file.id));
+    return (await this.listInTree(rootId, ownerId)).filter((file) =>
+      ids.has(file.id),
+    );
   }
 
   /**
-   * The text of a file of the agent whose task belongs to `ownerId` (Invariant 2): another's, a missing and an
-   * unreferenced id read alike, as `not_found` (AC-03.4).
+   * The text of a file among `visible`, the agent's files (`ofAgent`), whose task belongs to `ownerId` (Invariant 2):
+   * another's, a missing and an unreferenced id read alike, as `not_found` (AC-03.4).
    */
   async agentText(
-    agentId: string,
+    visible: readonly FileSummary[],
     ownerId: string,
     fileId: string,
   ): Promise<AgentText> {
-    const known = (await this.ofAgent(agentId)).some(
-      (file) => file.id === fileId,
-    );
+    const known = visible.some((file) => file.id === fileId);
     const row = known ? await this.rows.find(fileId, ownerId) : undefined;
     if (row === undefined) return { kind: 'not_found' };
     const file = summaryOf(row);
@@ -194,24 +208,18 @@ export class ConversationFiles {
   }
 
   /**
-   * The summaries of the files a message names, in its order, when every one belongs to the sender; `undefined` when
-   * any is another's or missing, which read alike (conversation-files DC-2).
+   * The summaries of the files a message names, in its order and each once, when every one belongs to the sender;
+   * `undefined` when any is another's or missing, which read alike (conversation-files DC-2).
    */
   async ownSummaries(
     ownerId: string,
     ids: readonly string[],
   ): Promise<FileSummary[] | undefined> {
     if (ids.length === 0) return [];
-    const rows = new Map(
-      (await this.rows.findOwned(ids, ownerId)).map((row) => [row.id, row]),
+    return givenFiles(
+      (await this.rows.findOwned(ids, ownerId)).map(summaryOf),
+      ids,
     );
-    const summaries: FileSummary[] = [];
-    for (const id of ids) {
-      const row = rows.get(id);
-      if (row === undefined) return undefined;
-      summaries.push(summaryOf(row));
-    }
-    return summaries;
   }
 
   /** The bytes of the owner's file for a model call (KD-4); `undefined` when it is missing or another's. */
@@ -219,9 +227,9 @@ export class ConversationFiles {
     return (await this.rows.find(fileId, ownerId))?.bytes;
   }
 
-  /** The files the entries of the tree `rootId` refer to, newest first, with who added each (Flow 3). */
-  async listInTree(rootId: string): Promise<ThreadFile[]> {
-    const rows = await this.rows.listInTree(rootId);
+  /** The files of `ownerId` the entries of the tree `rootId` refer to, newest first, with who added each (Flow 3). */
+  async listInTree(rootId: string, ownerId: string): Promise<ThreadFile[]> {
+    const rows = await this.rows.listInTree(rootId, ownerId);
     return rows.map((row) => ({
       ...summaryOf(row),
       createdAt: row.createdAt.toISOString(),

@@ -13,6 +13,7 @@ import {
   MODEL_PROVIDER_API_KEY_MIN_LENGTH,
   MODEL_PROVIDER_NAME_MAX_LENGTH,
   ModelIdSchema,
+  MAX_FILE_MB_MAX,
   ModelProviderNameSchema,
   PROVIDER_NAME_MAX_LENGTH,
   RECORD_MAX_TURNS_MAX,
@@ -65,6 +66,7 @@ const FIELD_RULE_VALUES = {
   providerNameMax: String(MODEL_PROVIDER_NAME_MAX_LENGTH),
   apiKeyMin: String(MODEL_PROVIDER_API_KEY_MIN_LENGTH),
   apiKeyMax: String(MODEL_PROVIDER_API_KEY_MAX_LENGTH),
+  maxFileMbMax: String(MAX_FILE_MB_MAX),
 } as const;
 
 /** The text of a field error in the page's language. */
@@ -272,6 +274,25 @@ export function runningAgentsSettingsRules({
   const limit = parseDecimal(perEmployee);
   const valid = limit !== null && Number.isInteger(limit) && limit >= 0;
   return valid ? {} : { perEmployee: 'runningAgentsPerEmployee' };
+}
+
+// ---------- Conversation files (conversation-files CF-10, MC-11) ----------
+
+/** "Largest file size, MB": a whole number from 1 to `MAX_FILE_MB_MAX`; the parsed limit when it holds. */
+export function fileSettingsRules({
+  maxFileMb,
+}: {
+  maxFileMb: string;
+}):
+  | { ok: true; maxFileMb: number }
+  | { ok: false; errors: FieldErrors<'maxFileMb'> } {
+  const limit = parseDecimal(maxFileMb);
+  return limit !== null &&
+    Number.isInteger(limit) &&
+    limit >= 1 &&
+    limit <= MAX_FILE_MB_MAX
+    ? { ok: true, maxFileMb: limit }
+    : { ok: false, errors: { maxFileMb: 'maxFileMb' } };
 }
 
 // ---------- Self-learning settings (self-learning AS-01, MC-8) ----------
@@ -493,6 +514,8 @@ export type ModelValues = {
   dimensions: string;
   /** Chat only: "Can reason" (turn-context TC-06); `false` for an embedding model. */
   reasoning: boolean;
+  /** Chat only: "Sees images" (conversation-files CF-09); `false` for an embedding model. */
+  vision: boolean;
 };
 
 type ModelField =

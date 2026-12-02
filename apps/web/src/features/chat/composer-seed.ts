@@ -1,4 +1,8 @@
-import type { ChipRecord, ModelChoice } from '@overture-os/contracts';
+import type {
+  ChipRecord,
+  FileSummary,
+  ModelChoice,
+} from '@overture-os/contracts';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
 /** The composer of a new conversation (`/`). */
@@ -14,6 +18,41 @@ export type ActionChip = { action: typeof TEST_RUN_ACTION };
 /** One chip per composer: a library record or the action. */
 export type SeedChip = ChipRecord | ActionChip;
 
+/** Where a composer file's upload stands (conversation-files, State Transitions). */
+export type ComposerFileState =
+  | { status: 'uploading'; progress: number }
+  | { status: 'uploaded'; summary: FileSummary }
+  | { status: 'failed'; error: unknown };
+
+/** A file of a composer before its message goes (conversation-files KD-1): a tile with its upload. */
+export type ComposerFile = ComposerFileState & {
+  /** The tile's own key: the file has no server id until it is uploaded. */
+  key: string;
+  file: File;
+  /** Cancels the upload. */
+  upload: AbortController;
+  /** The upload's end: the server's summary, or its failure; a message waiting for the file awaits it (KD-3). */
+  outcome: Promise<FileSummary>;
+};
+
+/** The tile with its upload moved on to `state`. */
+export const withState = (
+  { key, file, upload, outcome }: ComposerFile,
+  state: ComposerFileState,
+): ComposerFile => ({ key, file, upload, outcome, ...state });
+
+/** `added` after `files`; a tile already there stays once — a returned message's tiles may come back by two paths. */
+const joined = (
+  files: readonly ComposerFile[],
+  added: readonly ComposerFile[],
+): ComposerFile[] => [
+  ...files,
+  ...added.filter((tile) => !files.some((file) => file.key === tile.key)),
+];
+
+/** Files an «attach» did not take for being larger than the limit (conversation-files CF-05): one line names them all. */
+export type FileRefusal = { names: readonly string[]; limitMb: number };
+
 export type ComposerSeedState = {
   /** The chip of each target's composer: one chip per conversation (Invariant 4). */
   chips: ReadonlyMap<SeedTarget, SeedChip>;
@@ -23,6 +62,10 @@ export type ComposerSeedState = {
   choices: ReadonlyMap<SeedTarget, ModelChoice>;
   /** Targets whose next message goes in plan mode, «Agree on steps first» (turn-context KD-2). */
   plans: ReadonlySet<SeedTarget>;
+  /** The files of each target's composer, in the order they were attached (conversation-files KD-1). */
+  files: ReadonlyMap<SeedTarget, readonly ComposerFile[]>;
+  /** The refusal line under each target's composer, until the next «attach» or send (CF-05). */
+  refusals: ReadonlyMap<SeedTarget, FileRefusal>;
 };
 
 /**
@@ -43,8 +86,22 @@ export type ComposerSeed = StoreApi<ComposerSeedState> & {
   choose: (target: SeedTarget, choice: ModelChoice | null) => void;
   /** Turns plan mode of the target's next message on or off; an accepted send turns it off (AC-09.1). */
   setPlan: (target: SeedTarget, on: boolean) => void;
-  /** The conversation `from` is gone: its chip, untaken text and plan mode go to `to` (Flow 3, turn-context Flow 2). */
+  /** The conversation `from` is gone: its chip, untaken text, plan mode and files go to `to` (Flow 3, turn-context Flow 2). */
   move: (from: SeedTarget, to: SeedTarget) => void;
+  /** Puts files after the target's own: new tiles, or the tiles of a message that did not go; a tile already there stays once. */
+  addFiles: (target: SeedTarget, files: readonly ComposerFile[]) => void;
+  /** The upload of the tile `key` moved on; a tile already taken or removed stays gone. */
+  updateFile: (
+    target: SeedTarget,
+    key: string,
+    state: ComposerFileState,
+  ) => void;
+  /** The tile `key` goes: its upload stops (×, or the server refused the file). */
+  removeFile: (target: SeedTarget, key: string) => void;
+  /** The target's refusal line becomes `refusal`; `null` drops it. */
+  refuse: (target: SeedTarget, refusal: FileRefusal | null) => void;
+  /** The target's files, once: a send takes them, the field is left without tiles and the refusal line goes. */
+  takeFiles: (target: SeedTarget) => readonly ComposerFile[];
 };
 
 /** At most one of `record` and `action`; a seed without either drops the chip. */
@@ -79,6 +136,8 @@ export function createComposerSeed(): ComposerSeed {
     texts: new Map(),
     choices: new Map(),
     plans: new Set(),
+    files: new Map(),
+    refusals: new Map(),
   }));
   const { getState: get, setState: set } = store;
 
@@ -120,7 +179,7 @@ export function createComposerSeed(): ComposerSeed {
       set({ plans: next });
     },
     move: (from: SeedTarget, to: SeedTarget): void => {
-      const { chips, texts, plans } = get();
+      const { chips, texts, plans, files } = get();
       const plan = plans.has(from) || plans.has(to);
       const nextPlans = new Set(plans);
       nextPlans.delete(from);
@@ -137,7 +196,64 @@ export function createComposerSeed(): ComposerSeed {
           texts.get(from) ?? texts.get(to),
         ),
         plans: nextPlans,
+        files: withEntry(
+          without(files, from),
+          to,
+          files.has(from)
+            ? joined(files.get(to) ?? [], files.get(from) ?? [])
+            : files.get(to),
+        ),
       });
+    },
+    addFiles: (target: SeedTarget, added: readonly ComposerFile[]): void => {
+      const { files } = get();
+      set({
+        files: withEntry(files, target, joined(files.get(target) ?? [], added)),
+      });
+    },
+    updateFile: (
+      target: SeedTarget,
+      key: string,
+      state: ComposerFileState,
+    ): void => {
+      const { files } = get();
+      const current = files.get(target);
+      if (current?.some((file) => file.key === key) !== true) return;
+      set({
+        files: withEntry(
+          files,
+          target,
+          current.map((file) =>
+            file.key === key ? withState(file, state) : file,
+          ),
+        ),
+      });
+    },
+    removeFile: (target: SeedTarget, key: string): void => {
+      const { files } = get();
+      const current = files.get(target) ?? [];
+      const removed = current.find((file) => file.key === key);
+      if (removed === undefined) return;
+      removed.upload.abort();
+      const rest = current.filter((file) => file !== removed);
+      set({
+        files: withEntry(files, target, rest.length === 0 ? undefined : rest),
+      });
+    },
+    refuse: (target: SeedTarget, refusal: FileRefusal | null): void => {
+      const { refusals } = get();
+      if (refusal === null && !refusals.has(target)) return;
+      set({ refusals: withEntry(refusals, target, refusal ?? undefined) });
+    },
+    takeFiles: (target: SeedTarget): readonly ComposerFile[] => {
+      const { files, refusals } = get();
+      const taken = files.get(target) ?? [];
+      if (taken.length > 0 || refusals.has(target))
+        set({
+          files: without(files, target),
+          refusals: without(refusals, target),
+        });
+      return taken;
     },
   });
 }

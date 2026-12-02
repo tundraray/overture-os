@@ -3,7 +3,9 @@ import { READ_FILE_TOOL, SAVE_FILE_TOOL } from '@overture-os/contracts';
 import type { SettingsRepository } from '@overture-os/db';
 import { z } from 'zod';
 
+import { FILE_NOT_FOUND, FILE_NOT_TEXT } from '../../files/agent-files';
 import type { ConversationFiles } from '../../files/conversation-files';
+import { FileNameSchema } from '../../files/file-rules';
 import { pageOf, readToolResultSettings } from '../results/large-result';
 import type {
   InCommitAgentTool,
@@ -36,13 +38,9 @@ const ReadFileArgsSchema = z.object({
 type ReadFileArgs = z.infer<typeof ReadFileArgsSchema>;
 
 const SaveFileArgsSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1)
-    .describe(
-      'The file name with its extension, such as incidents.csv: .csv, .md and .json get their own type, any other is plain text.',
-    ),
+  name: FileNameSchema.describe(
+    'The file name with its extension, such as incidents.csv: .csv, .md and .json get their own type, any other is plain text.',
+  ),
   content: z.string().describe('The whole text of the file.'),
 });
 type SaveFileArgs = z.infer<typeof SaveFileArgsSchema>;
@@ -57,9 +55,6 @@ const SAVE_DESCRIPTION =
   'Saves a text as a file of this conversation that the employee can download, such as a table as CSV or a report ' +
   'as Markdown. Each call saves a new file, even under a name already used. The answer names the id of the file.';
 
-const FILE_NOT_FOUND = 'file not found';
-const FILE_NOT_TEXT = 'file is not text';
-
 const toolError = (text: string): ToolRunResult => ({
   kind: 'done',
   outcome: 'tool_error',
@@ -67,7 +62,7 @@ const toolError = (text: string): ToolRunResult => ({
 });
 
 export interface FileToolsDeps {
-  readonly files: Pick<ConversationFiles, 'agentText' | 'save'>;
+  readonly files: Pick<ConversationFiles, 'ofAgent' | 'agentText' | 'save'>;
   /** The key `tool_result_settings`, read on every call: one page limit for every reading tool. */
   readonly settingsRows: Pick<SettingsRepository, 'read'>;
   readonly logger: Logger;
@@ -92,7 +87,7 @@ export function createFileTools(
     async execute({ args, caller, callId }) {
       const startedAt = Date.now();
       const found = await files.agentText(
-        caller.agentId,
+        await files.ofAgent(caller.agentId),
         caller.ownerId,
         args.fileId,
       );
@@ -125,6 +120,7 @@ export function createFileTools(
         ...logged,
         found: true,
         name: found.file.name,
+        kind: found.file.kind,
         size: found.file.size,
         lastLine: page.kind === 'page' ? page.lastLine : null,
         totalLines: page.kind === 'page' ? page.totalLines : page.total,

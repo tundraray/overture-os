@@ -11,6 +11,7 @@ import {
   quotaRules,
   quotaUsdOf,
   roleNameRules,
+  fileSettingsRules,
   runningAgentsSettingsRules,
   serverRules,
   signInSettingsRules,
@@ -63,6 +64,7 @@ const model: ModelValues = {
   longContext: null,
   dimensions: '',
   reasoning: false,
+  vision: false,
 };
 const embedding: ModelValues = {
   ...model,
@@ -105,6 +107,13 @@ const tools = {
 };
 const STORE_FROM = 'Enter a whole number from 1000 to 1000000';
 const PER_EMPLOYEE = 'Enter a whole number: 0 or more';
+const MAX_FILE_MB = 'Enter a whole number from 1 to 25';
+
+/** The file limit rule's outcome as one value: the parsed limit, or the field errors. */
+const fileLimit = (maxFileMb: string): unknown => {
+  const result = fileSettingsRules({ maxFileMb });
+  return result.ok ? result.maxFileMb : result.errors;
+};
 const PREVIEW = 'Enter a whole number from 200 to 20000';
 const PREVIEW_BELOW =
   'The preview must be shorter than the length at which a result is replaced with a link';
@@ -479,6 +488,16 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
       () => runningAgentsSettingsRules({ perEmployee: '6' }),
       {},
     ],
+    // conversation-files DC-14, MC-11: a whole number from 1 to 25 (the web proxy's body limit is 30 MB)
+    ...['0', '-1', '1.5', '', '26'].map(
+      (maxFileMb): [string, () => unknown, unknown] => [
+        `largest file size «${maxFileMb}»`,
+        () => fileLimit(maxFileMb),
+        { maxFileMb: MAX_FILE_MB },
+      ],
+    ),
+    ['largest file size «1»', () => fileLimit('1'), 1],
+    ['largest file size «25»', () => fileLimit('25'), 25],
     // MC-26, MC-27
     [
       'an empty role name',

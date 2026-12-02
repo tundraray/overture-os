@@ -83,6 +83,7 @@ function toolOver(resolution: NamedStartResolution) {
         started.push(start);
       },
     },
+    files: { givenBy: async () => [] },
     maxDepth: 3,
     logger: SILENT,
   });
@@ -151,6 +152,7 @@ describe('start_deep_agent on the confirmed brief', () => {
           run,
           prompt: confirmedBrief,
           description: 'Why did checkout errors rise on Monday?',
+          files: [],
           startCallId: 'call-1',
         },
       ],

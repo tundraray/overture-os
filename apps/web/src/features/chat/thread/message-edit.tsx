@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { messageTextOf } from '@/features/shell/workspace/to-main-chat';
 import { useOpenBranch } from '@/features/shell/workspace/use-open-branch';
+import { useMessageFiles } from '@/features/chat/conversation-file';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import type { FeedState } from '@/features/chat/feed/feed-store';
 import {
@@ -141,6 +142,8 @@ const MessageEditField: FC<{ seq: number }> = ({ seq }) => {
   const { close } = useEditState();
   const initialText = useAuiState(messageTextOf);
   const recordId = useAuiState(recordIdOf);
+  // A message with files may be edited to an empty text (conversation-files CF-11).
+  const hasFiles = useMessageFiles().length > 0;
   const threadId = useFeedSelector(threadIdOf, null);
   const openBranch = useOpenBranch();
   const [text, setText] = useState(initialText);
@@ -156,8 +159,10 @@ const MessageEditField: FC<{ seq: number }> = ({ seq }) => {
   }, []);
 
   const trimmed = text.trim();
+  // The branch takes the message's files itself: the edit sends only the text, empty when the message has files.
+  const empty = trimmed === '' && !hasFiles;
   const submit = async (): Promise<void> => {
-    if (trimmed === '' || sending || threadId === null) return;
+    if (empty || sending || threadId === null) return;
     setSending(true);
     const edit: NonNullable<ForkRequest['edit']> =
       recordId === null
@@ -217,7 +222,7 @@ const MessageEditField: FC<{ seq: number }> = ({ seq }) => {
         </Button>
         <Button
           type="button"
-          disabled={sending || trimmed === ''}
+          disabled={sending || empty}
           onClick={() => void submit()}
         >
           {sending && <LoaderCircle className="animate-spin" aria-hidden />}

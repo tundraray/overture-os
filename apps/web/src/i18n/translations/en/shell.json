@@ -237,6 +237,7 @@
       "schema": "Diagram",
       "tasks": "Plan",
       "documents": "Documents",
+      "files": "Files",
       "aside": "Aside",
       "document": "Document",
       "report": "Report",

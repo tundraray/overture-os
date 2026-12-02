@@ -3,6 +3,7 @@ import {
   type ConversationView,
   type AgentPageView,
   type DecisionRequest,
+  type FileSummary,
   type HistoryEntry,
   type HistoryQuery,
   type InterruptResponse,
@@ -22,6 +23,8 @@ import type {
 } from '@/features/shell/shell-status-store';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
+import type { ComposerFile } from '@/features/chat/composer-seed';
+import { tilesAsUploaded } from '@/features/chat/composer-files';
 
 import {
   applyDraftPart,
@@ -84,7 +87,7 @@ export type FeedState = {
   /**
    * The last message the server did not accept: the composer returns its text with the refusal's notice
    * under the field — MC-16 for a library refusal (an unavailable chip, a refused first message), else MC-27.
-   * The chip itself never leaves `composerSeed` until the send is accepted (KD-5).
+   * The chip goes back to `composerSeed` through the composer's send (KD-5).
    */
   sendFailure: SendFailure | null;
 };
@@ -94,6 +97,8 @@ type SendOptions = {
   quiet?: boolean;
   choice?: ModelChoice;
   plan?: boolean;
+  /** The composer's tiles, in their order; the message goes once each is uploaded (conversation-files KD-1, KD-3). */
+  files?: readonly ComposerFile[];
 };
 
 export type FeedStore = StoreApi<FeedState> & {
@@ -118,7 +123,11 @@ export type FeedStore = StoreApi<FeedState> & {
    * carries its id (KD-5, Invariant 4); an agent page has no chip. `quiet` — a card's button sent it: a refusal
    * stays on the card and never returns the text to the composer (create-and-test KD-4). `choice` — the model and
    * level a new conversation's first message starts on (turn-context KD-1). `plan` — the message goes in plan mode,
-   * «Agree on steps first» (turn-context KD-2).
+   * «Agree on steps first» (turn-context KD-2). `files` — the message's tiles; a message without files sends no `files`
+   * field. A composer's messages go in the order they were sent (conversation-files KD-3, Invariant 2): one whose files
+   * still upload, or that follows such a one, waits in the tray and goes once its files and the messages before it are
+   * done; it resolves or rejects when it went or did not. A message that did not go leaves its text and tiles in
+   * `sendFailure`, and the ones after it go on without it.
    */
   send: (
     text: string,
@@ -251,6 +260,7 @@ export function createFeedStore({
     view: FeedView,
   ): readonly OptimisticEntry[] {
     return optimistic.filter((entry) => {
+      if (entry.waiting) return true;
       if (entry.first) return lacksTask(view);
       if (!eligible.has(entry.localId)) return true;
       if (entry.place === 'tray') return false;
@@ -397,18 +407,31 @@ export function createFeedStore({
     if (newer.nextAfterSeq !== null) void reads.request();
   }
 
+  /** Adds an entry at the end, or in place of the waiting entry `replaces`, so the tray keeps the order of sends. */
   function addOptimistic(
     entry: Omit<OptimisticEntry, 'localId' | 'createdAt'>,
-  ): void {
+    replaces: string | null = null,
+  ): string {
     localSeq += 1;
-    const localId = `${localSeq}`;
-    set((state) => ({
-      optimistic: [
-        ...state.optimistic,
-        { ...entry, localId, createdAt: new Date().toISOString() },
-      ],
+    const added: OptimisticEntry = {
+      ...entry,
+      localId: `${localSeq}`,
+      createdAt: new Date().toISOString(),
+    };
+    set(({ optimistic }) => ({
+      optimistic: optimistic.some((e) => e.localId === replaces)
+        ? optimistic.map((e) => (e.localId === replaces ? added : e))
+        : [...optimistic, added],
     }));
+    return added.localId;
   }
+
+  const dropOptimistic = (localId: string | null): void => {
+    if (localId === null) return;
+    set(({ optimistic }) => ({
+      optimistic: optimistic.filter((e) => e.localId !== localId),
+    }));
+  };
 
   /** Logs a failed command once, applies what a 404 means for the screen, and rethrows. */
   async function command<T>(
@@ -445,54 +468,164 @@ export function createFeedStore({
     return noTask && !optimistic.some((entry) => entry.first);
   }
 
+  /** The summaries of the uploaded tiles, in their order. */
+  const summariesOf = (tiles: readonly ComposerFile[]): FileSummary[] =>
+    tiles.flatMap((tile) => (tile.status === 'uploaded' ? [tile.summary] : []));
+
+  /** One request of a message: under `sendKey`, with the uploaded `files` in their order. */
+  type Send = (
+    sendKey: string,
+    files: readonly ComposerFile[],
+  ) => Promise<Accepted>;
+
+  /** What `post` sends besides the text. */
+  type Delivery = {
+    sendKey: string;
+    call: Send;
+    record: ChipRecord | null;
+    /** The message's tiles, all uploaded; on a refusal they go back to the composer with the text. */
+    files: readonly ComposerFile[];
+    quiet: boolean;
+    /** The message's waiting tray entry, which its accepted entry replaces. */
+    waitingId: string | null;
+  };
+
   /**
-   * Sends text; once the server accepted it, puts the optimistic entry where KD-4 says and re-reads.
-   * A refused or lost request leaves no entry and keeps the text and its send key for the composer: the
-   * composer's next send repeats that key (runtime-fixes design-send.md, KD-3). A quiet send takes a new key
-   * and leaves the composer's failure alone.
+   * Sends text; once the server accepted it, puts the optimistic entry where KD-4 says — the tray or the feed, as the
+   * conversation stood when the request went. The caller re-reads. A refused or lost request leaves no entry and keeps
+   * the text, tiles and send key for the composer: the composer's next send repeats that key (runtime-fixes
+   * design-send.md, KD-3). A quiet send leaves the composer's failure alone.
    */
-  async function deliver(
+  async function post(
     text: string,
-    call: (sendKey: string) => Promise<Accepted>,
-    place: OptimisticEntry['place'],
-    record: ChipRecord | null,
-    quiet: boolean,
+    { sendKey, call, record, files, quiet, waitingId }: Delivery,
   ): Promise<void> {
     const where = firstMessage() ? 'first_message' : 'message';
-    const sendKey =
-      (quiet ? undefined : get().sendFailure?.sendKey) ?? crypto.randomUUID();
-    if (!quiet) set({ sendFailure: null });
+    const place = isBusy(get().view) ? 'tray' : 'feed';
     let accepted: Accepted;
     try {
-      accepted = await call(sendKey);
+      accepted = await call(sendKey, files);
     } catch (error) {
-      // A test run's refusal names the agent being trained (MC-17).
-      const name = get().view?.training?.run?.agent?.name;
-      if (!quiet)
-        set({
-          sendFailure: {
-            text,
-            sendKey,
-            cause: error,
-            context: {
-              where,
-              // A refused skill chip names its skill (plugins MC-8).
-              ...(record !== null && { kind: record.kind, name: record.name }),
-              ...(name !== undefined && { name }),
-            },
-          },
-        });
+      dropOptimistic(waitingId);
+      if (!quiet) fail({ text, files, sendKey, cause: error, where, record });
       throw error;
     }
-    addOptimistic({ text, place, record, ...accepted });
+    addOptimistic(
+      {
+        text,
+        files: files.length,
+        attached: summariesOf(files),
+        waiting: false,
+        place,
+        record,
+        ...accepted,
+      },
+      waitingId,
+    );
     onActivity?.();
-    await reads.request();
+  }
+
+  /** The composer's message did not go: `sendFailure` keeps what the composer gets back. */
+  function fail({
+    record,
+    where,
+    ...failure
+  }: Pick<SendFailure, 'text' | 'files' | 'sendKey' | 'cause'> & {
+    where: 'first_message' | 'message';
+    record: ChipRecord | null;
+    uploadFailed?: boolean;
+  }): void {
+    // A test run's refusal names the agent being trained (MC-17).
+    const name = get().view?.training?.run?.agent?.name;
+    set({
+      sendFailure: {
+        uploadFailed: false,
+        ...failure,
+        context: {
+          where,
+          // A refused skill chip names its skill (plugins MC-8).
+          ...(record !== null && { kind: record.kind, name: record.name }),
+          ...(name !== undefined && { name }),
+        },
+      },
+    });
+  }
+
+  // The composer's sends in the order they were made (conversation-files KD-3): each goes once the server accepted or
+  // refused the ones before it, without waiting for their re-read; never rejects.
+  let outbox: Promise<unknown> = Promise.resolve();
+
+  /**
+   * A composer's message waits for its files and for the messages sent before it, then goes; while it waits it stands
+   * in the tray (KD-3). The send key is taken at the press: the retry of the failure the composer returned, else new.
+   */
+  function inOrder(
+    text: string,
+    call: Send,
+    record: ChipRecord | null,
+    tiles: readonly ComposerFile[],
+  ): Promise<void> {
+    const sendKey = get().sendFailure?.sendKey ?? crypto.randomUUID();
+    set({ sendFailure: null });
+    const ahead = outbox;
+    const waits =
+      tiles.some((tile) => tile.status !== 'uploaded') ||
+      get().optimistic.some((entry) => entry.waiting);
+    const waitingId = waits
+      ? addOptimistic({
+          text,
+          files: tiles.length,
+          attached: [],
+          waiting: true,
+          place: 'tray',
+          record,
+          messageId: null,
+          first: false,
+        })
+      : null;
+    if (waits)
+      logger.info('feed message waits', { ...ids, files: tiles.length });
+    const asUploaded = tilesAsUploaded(tiles);
+    const posted = (async () => {
+      try {
+        await Promise.all([ahead, ...tiles.map((tile) => tile.outcome)]);
+      } catch (error) {
+        // The upload's own failure is logged where it ended (composer-files); here the message is dropped.
+        logger.warn('feed message not sent: upload failed', {
+          ...ids,
+          files: tiles.length,
+        });
+        dropOptimistic(waitingId);
+        fail({
+          text,
+          files: asUploaded(),
+          sendKey,
+          cause: error,
+          where: firstMessage() ? 'first_message' : 'message',
+          record,
+          uploadFailed: true,
+        });
+        throw error;
+      }
+      await post(text, {
+        sendKey,
+        call,
+        record,
+        files: asUploaded(),
+        quiet: false,
+        waitingId,
+      });
+    })();
+    // A message that failed early still holds the ones after it until the ones before it are done (Invariant 2).
+    outbox = Promise.allSettled([ahead, posted]);
+    return posted.then(() => reads.request());
   }
 
   const sendCall = (
     text: string,
     sendKey: string,
     record: ChipRecord | null,
+    files: readonly ComposerFile[],
     { choice, plan }: SendOptions,
   ): Promise<SendMessageResponse> =>
     source.kind === 'thread'
@@ -500,6 +633,10 @@ export function createFeedStore({
           ...(record !== null && { recordId: record.id }),
           ...choice,
           ...(plan === true && { plan: true }),
+          // Each tile is uploaded by now: the message waited for its files.
+          ...(files.length > 0 && {
+            files: summariesOf(files).map((summary) => summary.id),
+          }),
         })
       : api.sendAgentMessage(source.agentId, text, sendKey);
 
@@ -525,30 +662,35 @@ export function createFeedStore({
     send: (text: string, record?: ChipRecord, options: SendOptions = {}) => {
       // Only a conversation's message carries a chip (KD-5).
       const chip = source.kind === 'thread' ? (record ?? null) : null;
-      return deliver(
-        text,
-        async (sendKey) => {
-          // A refusal of a message with a chip is logged by `command` with `recordId` and its code.
-          const extra: Record<string, string> =
-            chip === null ? {} : { recordId: chip.id };
-          const { messageId } = await command(
-            'send',
-            () => sendCall(text, sendKey, chip, options),
-            extra,
-          );
-          if (chip !== null)
-            logger.info('feed command send done', {
-              ...ids,
-              recordId: chip.id,
-              outcome: 'accepted',
-            });
-          // A null `messageId` is the conversation's first message: it becomes the task.
-          return { messageId, first: messageId === null };
-        },
-        isBusy(get().view) ? 'tray' : 'feed',
-        chip,
-        options.quiet ?? false,
-      );
+      const call: Send = async (sendKey, files) => {
+        // A refusal of a message with a chip is logged by `command` with `recordId` and its code.
+        const extra: Record<string, string> =
+          chip === null ? {} : { recordId: chip.id };
+        const { messageId } = await command(
+          'send',
+          () => sendCall(text, sendKey, chip, files, options),
+          extra,
+        );
+        if (chip !== null)
+          logger.info('feed command send done', {
+            ...ids,
+            recordId: chip.id,
+            outcome: 'accepted',
+          });
+        // A null `messageId` is the conversation's first message: it becomes the task.
+        return { messageId, first: messageId === null };
+      };
+      // A card's button sends at once, out of the composer's order, under a key of its own (create-and-test KD-4).
+      if (options.quiet === true)
+        return post(text, {
+          sendKey: crypto.randomUUID(),
+          call,
+          record: chip,
+          files: [],
+          quiet: true,
+          waitingId: null,
+        }).then(() => reads.request());
+      return inOrder(text, call, chip, options.files ?? []);
     },
     chooseModel: async (choice: ModelChoice) => {
       const threadId = source.kind === 'thread' ? source.threadId : null;

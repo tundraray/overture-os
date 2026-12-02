@@ -1,30 +1,38 @@
-import type { FileKind, ModelProviderKind } from '@overture-os/contracts';
+import {
+  type FileKind,
+  MEGABYTE,
+  type ModelProviderKind,
+} from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
 
 import { type FileDelivery, fileDeliveries } from './file-parts';
 import { providerAdapter } from './providers/adapters';
 
-const MB = 1024 * 1024;
-
 function file(kind: FileKind, mediaType: string, size: number) {
   return { id: `${kind}-${size}`, name: 'f', mediaType, kind, size };
 }
 
-const PNG_1MB = file('image', 'image/png', MB);
-const GIF_1MB = file('image', 'image/gif', MB);
-/** 4 MB raw is 5.33 MB in base64: past Anthropic's 5 MB image, within Gemini's 20 MB. */
-const PNG_4MB = file('image', 'image/png', 4 * MB);
-/** 20 MB in base64: were it counted, a 13 MB PDF would no longer fit Anthropic's 32 MB call. */
-const PNG_15MB = file('image', 'image/png', 15 * MB);
-const PDF_1MB = file('pdf', 'application/pdf', MB);
-/** Each is 17.3 MB in base64: one fits Anthropic's 32 MB call, both do not. */
-const PDF_13MB_OLD = { ...file('pdf', 'application/pdf', 13 * MB), id: 'old' };
-const PDF_13MB_NEW = { ...file('pdf', 'application/pdf', 13 * MB), id: 'new' };
-const CSV = file('text', 'text/csv', 8 * MB);
+const PNG_1MB = file('image', 'image/png', MEGABYTE);
+const GIF_1MB = file('image', 'image/gif', MEGABYTE);
+/** 4 MEGABYTE raw is 5.33 MEGABYTE in base64: past Anthropic's 5 MEGABYTE image, within Gemini's 20 MEGABYTE. */
+const PNG_4MB = file('image', 'image/png', 4 * MEGABYTE);
+/** 20 MEGABYTE in base64: were it counted, a 13 MEGABYTE PDF would no longer fit Anthropic's 32 MEGABYTE call. */
+const PNG_15MB = file('image', 'image/png', 15 * MEGABYTE);
+const PDF_1MB = file('pdf', 'application/pdf', MEGABYTE);
+/** Each is 17.3 MEGABYTE in base64: one fits Anthropic's 32 MEGABYTE call, both do not. */
+const PDF_13MB_OLD = {
+  ...file('pdf', 'application/pdf', 13 * MEGABYTE),
+  id: 'old',
+};
+const PDF_13MB_NEW = {
+  ...file('pdf', 'application/pdf', 13 * MEGABYTE),
+  id: 'new',
+};
+const CSV = file('text', 'text/csv', 8 * MEGABYTE);
 const DOCX = file(
   'other',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  MB,
+  MEGABYTE,
 );
 
 const BYTES: FileDelivery = { kind: 'bytes' };

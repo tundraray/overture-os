@@ -175,6 +175,23 @@
       "off": "Выключено",
       "quota": "квота исчерпана",
       "unavailableItem": "{name}, {reason}"
+    },
+    "attach": {
+      "name": "Приложить файлы",
+      "hint": "До {max} МБ каждый",
+      "hintUnknown": "Картинки, PDF, текст и другие"
+    },
+    "files": {
+      "tile": "{name}, {size}",
+      "uploading": "Загружается · {progress} %",
+      "failed": "Не загрузился",
+      "remove": "Убрать «{name}»",
+      "tooLarge": "Файл «{name}» больше {max} МБ — его не приложить.",
+      "tooLargeMany": "Не приложены — больше {max} МБ: {names}.",
+      "uploadFailed": "Файл «{name}» не загрузился. Уберите его и приложите снова.",
+      "sendBlocked": "Уберите файл, который не загрузился",
+      "drop": "Отпустите, чтобы приложить",
+      "dropHint": "До {max} МБ каждый файл"
     }
   },
   "replying": "Ассистент отвечает…",
@@ -214,12 +231,26 @@
     "savedScript": "скрипт агента · {description}",
     "recordedLine": "Не выполнено, только записано:"
   },
-  "attachment": {
-    "preview": "Просмотр: {name}",
-    "tile": "{preview, select, yes {Просмотр: {name}} other {Вложение: {name}}}{state, select, error {, не удалось загрузить} uploading {, загружается} other {}}",
-    "remove": "Удалить: {name}",
-    "add": "Добавить вложение",
-    "uploadFailed": "Не удалось загрузить файл"
+  "files": {
+    "download": "Скачать «{name}», {size}",
+    "tooltip": "{name} · {size}",
+    "downloadFailed": "Не удалось скачать «{name}». Попробуйте ещё раз.",
+    "card": {
+      "download": "Скачать",
+      "downloadLabel": "Скачать «{name}»",
+      "line": "{size} · {extension}",
+      "lineNoExtension": "{size} · файл"
+    },
+    "list": {
+      "name": "Файлы беседы",
+      "row": "{size} · {who} · {time}",
+      "you": "Вы",
+      "chat": "Чат",
+      "empty": "В беседе пока нет файлов",
+      "emptyHint": "Приложите файл через «+» в поле ввода, вставкой или перетаскиванием. Здесь же появятся файлы, которые сохранят агенты.",
+      "loading": "Загружаем файлы…",
+      "loadError": "Не удалось загрузить файлы"
+    }
   },
   "newTab": "(откроется в новой вкладке)",
   "markdownImage": {

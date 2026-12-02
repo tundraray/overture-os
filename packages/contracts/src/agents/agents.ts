@@ -250,11 +250,19 @@ export const ScriptCodeSchema = z
     }
   });
 
+/**
+ * The `files` of a tool call (conversation-files KD-6, KD-7): ids of the caller's files, at most 20. Any string is
+ * taken, so an id the caller does not see answers "file not found", not an argument error.
+ */
+export const ToolFileIdsSchema = z.array(z.string().min(1)).max(20);
+
 /** Arguments of `run_code`; a violation is refused as `invalid_arguments`, like any tool's arguments. */
 export const RunCodeArgsSchema = z.object({
   description: z.string().min(1).max(300),
   class: z.enum(['read', 'write']),
   script: ScriptCodeSchema,
+  /** Text files whose texts the script reads from `input`, by id (conversation-files KD-7). */
+  files: ToolFileIdsSchema.optional(),
 });
 export type RunCodeArgs = z.infer<typeof RunCodeArgsSchema>;
 

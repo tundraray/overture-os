@@ -1,6 +1,5 @@
-import type { ModelProviderKind } from '@overture-os/contracts';
-
-import { type FileThresholds, MB } from '../file-parts';
+import { MEGABYTE, type ModelProviderKind } from '@overture-os/contracts';
+import type { FileThresholds } from '../file-parts';
 import type { JsonValue, TurnModel } from '../mastra-turn';
 import type { ProviderConnection } from './provider-registry';
 import { createAnthropic } from '@ai-sdk/anthropic';
@@ -196,8 +195,8 @@ const anthropicAdapter: ProviderAdapter = {
   },
   files: {
     imageTypes: IMAGE_TYPES,
-    maxImageBytes: 5 * MB,
-    maxCallBytes: 32 * MB,
+    maxImageBytes: 5 * MEGABYTE,
+    maxCallBytes: 32 * MEGABYTE,
     pdf: true,
   },
 };
@@ -259,8 +258,8 @@ const geminiAdapter: ProviderAdapter = {
   // GIF is not among Gemini's documented formats and was not checked on a request.
   files: {
     imageTypes: IMAGE_TYPES.filter((type) => type !== 'image/gif'),
-    maxImageBytes: 20 * MB,
-    maxCallBytes: 20 * MB,
+    maxImageBytes: 20 * MEGABYTE,
+    maxCallBytes: 20 * MEGABYTE,
     pdf: true,
   },
 };
@@ -324,8 +323,8 @@ const openAICompatibleAdapter: ProviderAdapter = {
   },
   files: {
     imageTypes: IMAGE_TYPES,
-    maxImageBytes: 20 * MB,
-    maxCallBytes: 20 * MB,
+    maxImageBytes: 20 * MEGABYTE,
+    maxCallBytes: 20 * MEGABYTE,
     pdf: false,
   },
 };

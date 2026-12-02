@@ -1,10 +1,12 @@
 import {
   type ChildFinishedPayload,
+  type FileSummary,
   GENERAL_PURPOSE_SUBAGENT,
 } from '@overture-os/contracts';
 import { AWAITED_CHILDREN_MAX } from '@overture-os/runtime';
 
 import { reportOf } from '../agent/step/deliver';
+import { FILE_NOT_FOUND, givenFiles } from '../files/agent-files';
 import { failureTextOf } from '../tools/tool-runner';
 import { descriptionLine } from '../start/chat-listing';
 
@@ -20,13 +22,24 @@ export interface AnswerField {
   readonly description: string;
 }
 
+/** An item of a list call: its text, or its text with the files only its subagent gets (conversation-files KD-6). */
+export type TaskItem =
+  string | { readonly item: string; readonly files: readonly string[] };
+
+/** The text of an item. */
+export function itemText(item: TaskItem): string {
+  return typeof item === 'string' ? item : item.item;
+}
+
 /** The arguments of a `task` call, as its schema checked them. */
 export interface TaskArgs {
   readonly subagentType: string;
   readonly description?: string | undefined;
   readonly instruction?: string | undefined;
-  readonly items?: readonly string[] | undefined;
+  readonly items?: readonly TaskItem[] | undefined;
   readonly answerFields?: readonly AnswerField[] | undefined;
+  /** Ids of the caller's files every subagent of the call gets. */
+  readonly files?: readonly string[] | undefined;
 }
 
 /** A `task` call of the model's answer. */
@@ -35,13 +48,35 @@ export interface DelegationCall {
   readonly args: TaskArgs;
 }
 
-/** What one `task` call hands its subagents: one assignment, or one instruction with an item per subagent. */
+/** An item of an accepted list: its text and the files its subagent gets — the call's, then its own. */
+export interface DelegationItem {
+  readonly text: string;
+  readonly files: readonly FileSummary[];
+}
+
+/**
+ * What one `task` call hands its subagents: one assignment with its files, or one instruction with an item per
+ * subagent.
+ */
 export type DelegationForm =
+  | {
+      readonly kind: 'single';
+      readonly description: string;
+      readonly files: readonly FileSummary[];
+    }
+  | {
+      readonly kind: 'list';
+      readonly instruction: string;
+      readonly items: readonly DelegationItem[];
+    };
+
+/** The form the arguments give, before their files are checked. */
+type CallForm =
   | { readonly kind: 'single'; readonly description: string }
   | {
       readonly kind: 'list';
       readonly instruction: string;
-      readonly items: readonly string[];
+      readonly items: readonly TaskItem[];
     };
 
 /** A subagent the deep agent may call, with the most single assignments it may get. */
@@ -62,6 +97,8 @@ export interface DelegationInput {
   readonly singleRuns: ReadonlyMap<string, number>;
   /** A subagent would be deeper than `AGENT_MAX_DEPTH`. */
   readonly childTooDeep: boolean;
+  /** The caller's files (conversation-files KD-2): a call may hand only these to its subagents (DC-11). */
+  readonly visibleFiles: readonly FileSummary[];
 }
 
 /** An accepted call: whom it starts and with what. */
@@ -103,7 +140,7 @@ function refusal(
 }
 
 /** The form the arguments give, or the refusal of forms mixed, missing or half given. */
-function formOf(call: DelegationCall): DelegationForm | RefusedDelegation {
+function formOf(call: DelegationCall): CallForm | RefusedDelegation {
   const { description, instruction, items } = call.args;
   if (
     description !== undefined &&
@@ -146,6 +183,36 @@ function formOf(call: DelegationCall): DelegationForm | RefusedDelegation {
   return { kind: 'list', instruction, items };
 }
 
+/**
+ * The form with the files of each subagent — the call's `files`, then an item's own — when the caller sees every
+ * one; else the refusal of the whole call, so no subagent of it starts (DC-11).
+ */
+function filedForm(
+  call: DelegationCall,
+  form: CallForm,
+  visible: readonly FileSummary[],
+): DelegationForm | RefusedDelegation {
+  const callFiles = call.args.files ?? [];
+  const notFound = refusal(
+    call.callId,
+    'invalid_arguments',
+    'file_not_found',
+    FILE_NOT_FOUND,
+  );
+  if (form.kind === 'single') {
+    const files = givenFiles(visible, callFiles);
+    return files === undefined ? notFound : { ...form, files };
+  }
+  const items: DelegationItem[] = [];
+  for (const item of form.items) {
+    const own = typeof item === 'string' ? [] : item.files;
+    const files = givenFiles(visible, [...callFiles, ...own]);
+    if (files === undefined) return notFound;
+    items.push({ text: itemText(item), files });
+  }
+  return { kind: 'list', instruction: form.instruction, items };
+}
+
 /** A field name given twice, if any. */
 function repeatedField(fields: readonly AnswerField[]): string | undefined {
   const names = fields.map((field) => field.name);
@@ -157,8 +224,8 @@ function repeatedField(fields: readonly AnswerField[]): string | undefined {
  * the `task` tool contract; pure-decision.md). A name outside the team starts a temporary subagent: `general-purpose`
  * under that name, its runs counted in the limit of `general-purpose` (data-model design-agents.md, KD-5, rule
  * 2). Each call is refused with a text that names the field and the rule — the member's `maxRuns` of single
- * assignments spent (`run_limit`; list items never count), forms mixed or missing, a list empty or longer than `AWAITED_CHILDREN_MAX`, a repeated
- * answer field, the calls of the answer together over `AWAITED_CHILDREN_MAX`, a subagent past `AGENT_MAX_DEPTH`
+ * assignments spent (`run_limit`; list items never count), forms mixed or missing, a list empty or longer than `AWAITED_CHILDREN_MAX`, a file
+ * the caller does not see ("file not found", conversation-files DC-11), a repeated answer field, the calls of the answer together over `AWAITED_CHILDREN_MAX`, a subagent past `AGENT_MAX_DEPTH`
  * (`depth_limit`) — or accepted with what it starts. A refused call starts nothing.
  */
 export function decideDelegations(input: DelegationInput): DelegationDecision {
@@ -211,7 +278,9 @@ export function decideDelegations(input: DelegationInput): DelegationDecision {
     }
     const member = memberOf(name);
     const subagent = member.name;
-    const form = formOf(call);
+    const given = formOf(call);
+    if ('reason' in given) return given;
+    const form = filedForm(call, given, input.visibleFiles);
     if ('reason' in form) return form;
     const runs = singleRuns.get(subagent) ?? 0;
     if (form.kind === 'single' && runs >= member.maxRuns) {

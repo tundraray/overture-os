@@ -60,10 +60,10 @@ export class FilesRepository {
   }
 
   /**
-   * The files the entries of the tree `rootId` refer to, newest first, each once, with the conversation that saved
-   * one (its name and task type), null for an upload.
+   * The files of `ownerId` the entries of the tree `rootId` refer to, newest first, each once, with the conversation
+   * that saved one (its name and task type), null for an upload.
    */
-  listInTree(rootId: string) {
+  listInTree(rootId: string, ownerId: string) {
     return this.db.client
       .select({
         ...withoutBytes,
@@ -73,7 +73,12 @@ export class FilesRepository {
       .from(files)
       .leftJoin(conversations, eq(conversations.id, files.addedBy))
       .leftJoin(runtimeTasks, eq(runtimeTasks.taskId, files.addedBy))
-      .where(inArray(files.id, this.treeFileIds(rootId)))
+      .where(
+        and(
+          eq(files.ownerId, ownerId),
+          inArray(files.id, this.treeFileIds(rootId)),
+        ),
+      )
       .orderBy(desc(files.createdAt), desc(files.id));
   }
 

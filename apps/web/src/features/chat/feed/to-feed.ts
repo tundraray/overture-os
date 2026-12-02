@@ -13,6 +13,8 @@ import {
   LibraryRecordCardSchema,
   MANAGE_SCHEDULE_TOOL,
   PROPOSE_STEPS_TOOL,
+  READ_FILE_TOOL,
+  SAVE_FILE_TOOL,
   SCHEDULE_ACCESS_DROPPED_LINE,
   ScheduleToolActionSchema,
   START_AGENT_TOOL,
@@ -28,6 +30,7 @@ import {
   type ChipRecord,
   type Confirmation,
   type ConversationView,
+  type FileSummary,
   type HistoryEntry,
   type LibraryRecordCard,
   type PendingMessage,
@@ -141,10 +144,19 @@ export function windowStartOf(view: FeedView): number | null {
   return view.hasOlder ? (view.entries[0]?.seq ?? null) : null;
 }
 
-/** A message the server accepted (202) and the next re-read has not shown yet (KD-4). */
+/**
+ * A message the server accepted (202) and the next re-read has not shown yet (KD-4), or a message waiting in the tray
+ * for its files before it goes (conversation-files KD-3).
+ */
 export type OptimisticEntry = {
   localId: string;
   text: string;
+  /** How many files the message carries (conversation-files MC-6). */
+  files: number;
+  /** The accepted message's files in their order, shown on it until the re-read (conversation-files DD §C3); none while it waits. */
+  attached: readonly FileSummary[];
+  /** Not sent yet: it waits for its files or for a message before it; a re-read never retires it. */
+  waiting: boolean;
   /** The tray for a busy agent; the end of the feed for an idle one. */
   place: 'tray' | 'feed';
   /** From the 202; null for a conversation's first message. */
@@ -210,6 +222,7 @@ export const FEED_PART = {
   testRunCard: 'test-run-card',
   scheduleCard: 'schedule-card',
   queued: 'queued',
+  file: 'file',
 } as const;
 
 /** The deep agent card also shows the question of the brief that started it (agent-run-card.md, part 4). */
@@ -311,6 +324,9 @@ export type AnswerRefusedPartData = {
 /** The queued row (turn-context KD-5) carries nothing: `toFeed` places it by `chat.waitReason`. */
 export type QueuedPartData = Record<string, never>;
 
+/** The file a `save_file` call saved (conversation-files KD-5): its card downloads it from the feed's conversation. */
+export type FilePartData = { file: FileSummary };
+
 export type FeedPartName = (typeof FEED_PART)[keyof typeof FEED_PART];
 
 /** What each part of the feed carries; the registry and the parts built here are both checked against it. */
@@ -325,6 +341,7 @@ export type FeedPartData = {
   [FEED_PART.testRunCard]: TestRunCardPartData;
   [FEED_PART.scheduleCard]: ScheduleCardPartData;
   [FEED_PART.queued]: QueuedPartData;
+  [FEED_PART.file]: FilePartData;
 };
 
 /**
@@ -357,6 +374,11 @@ export type ToolCallArtifact = {
    * chat" and "Open"; absent or null for any other call.
    */
   savedRecord?: ChipRecord | null;
+  /**
+   * The file a file tool's call names (conversation-files design-web.md, §C3): `save_file`'s `name`, `read_file`'s file among the
+   * summaries the feed holds; absent or null for other tools and when the feed does not know the file.
+   */
+  fileName?: string | null;
   startedAt: string | null;
   finishedAt: string | null;
 };
@@ -372,12 +394,15 @@ export type FeedMessageMeta =
       kind: 'task';
       record: ChipRecord | null;
       schedule: ScheduleMark | null;
+      /** The files of the message, in their order (conversation-files AC-09.1, DC-9). */
+      files: readonly FileSummary[];
       testRun?: true;
     }
   | {
       kind: 'user';
       record: ChipRecord | null;
       schedule: ScheduleMark | null;
+      files: readonly FileSummary[];
       testRun?: true;
     }
   | {
@@ -446,8 +471,9 @@ function toolCallPart(
   {
     recordName,
     savedRecord,
+    fileName,
     awaiting,
-  }: Pick<ToolCallArtifact, 'recordName' | 'savedRecord'> & {
+  }: Pick<ToolCallArtifact, 'recordName' | 'savedRecord' | 'fileName'> & {
     awaiting: boolean;
   },
 ): ToolCallLikePart {
@@ -470,6 +496,7 @@ function toolCallPart(
     recorded: result?.recorded,
     recordName,
     savedRecord,
+    fileName,
     startedAt: result?.startedAt ?? null,
     finishedAt: result?.finishedAt ?? null,
   };
@@ -578,6 +605,8 @@ type EntryContext = {
   savedRecords: ReadonlyMap<string, ChipRecord>;
   /** The tools the feed's agent waits on an open decision for (`toolKey`). */
   awaitedTools: ReadonlySet<string>;
+  /** The names of the files the feed's entries carry, by id: what a `read_file` row names. */
+  fileNames: ReadonlyMap<string, string>;
   /** Entries up to this `seq` are a fork's copy; 0 — none. */
   inheritedThrough: number;
   /** The test run's description: its message carries the action chip; null — none. */
@@ -594,6 +623,7 @@ function entryMessage(
     cards,
     savedRecords,
     awaitedTools,
+    fileNames,
     inheritedThrough,
     descriptionSeq,
   } = context;
@@ -617,12 +647,13 @@ function entryMessage(
           kind: 'task',
           record,
           schedule,
+          files: entry.content.files,
           ...testRun,
         }),
       };
     }
     case 'user_message': {
-      const { record, schedule } = entry.content;
+      const { record, schedule, files } = entry.content;
       return {
         id,
         role: 'user',
@@ -632,6 +663,7 @@ function entryMessage(
           kind: 'user',
           record,
           schedule,
+          files,
           ...testRun,
         }),
       };
@@ -670,6 +702,7 @@ function entryMessage(
             toolCallPart(call, result, {
               recordName: recordNameOf(call, cards),
               savedRecord: savedRecords.get(call.callId) ?? null,
+              fileName: fileNameOf(call, fileNames),
               awaiting: awaitedTools.has(toolKey(call)),
             }),
           );
@@ -892,6 +925,56 @@ function runParts(
   return parts;
 }
 
+/** The file a file tool's call names: `save_file` writes `name`, `read_file` reads `fileId`; null for other calls. */
+function fileNameOf(
+  call: AnswerToolCall,
+  fileNames: ReadonlyMap<string, string>,
+): string | null {
+  if (call.server !== null) return null;
+  if (call.tool === SAVE_FILE_TOOL)
+    return stringField(call.args, 'name') ?? null;
+  if (call.tool !== READ_FILE_TOOL) return null;
+  const fileId = stringField(call.args, 'fileId');
+  return fileId === undefined ? null : (fileNames.get(fileId) ?? null);
+}
+
+/** The names of the files the entries carry, by id: message and task files and the files agents saved. */
+function fileNamesOf(entries: readonly HistoryEntry[]): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const entry of entries) {
+    const files =
+      entry.kind === 'task' || entry.kind === 'user_message'
+        ? entry.content.files
+        : entry.kind === 'tool_result' && entry.content.file !== null
+          ? [entry.content.file]
+          : [];
+    for (const file of files) names.set(file.id, file.name);
+  }
+  return names;
+}
+
+/**
+ * The file cards of one answer's `save_file` calls (conversation-files KD-5), in call order: each stands right under
+ * the answer, so under its last call row, not at the end of the turn. A save that wrote no file has none.
+ */
+function fileCards(
+  entry: HistoryEntry,
+  results: ReadonlyMap<string, ToolResult>,
+): ThreadMessageLike[] {
+  if (entry.kind !== 'model_answer') return [];
+  return entry.content.toolCalls.flatMap((call) => {
+    const file =
+      call.tool === SAVE_FILE_TOOL && call.server === null
+        ? (results.get(call.callId)?.file ?? null)
+        : null;
+    return file === null
+      ? []
+      : dataMessage(`file-${call.callId}`, entry.createdAt, FEED_PART.file, {
+          file,
+        });
+  });
+}
+
 /** The schedule cards of the calls in one answer, in call order (chat-scheduling KD-1): each call has its own card. */
 function scheduleCards(
   entry: HistoryEntry,
@@ -1040,6 +1123,7 @@ function optimisticMessage(entry: OptimisticEntry): ThreadMessageLike {
       kind: 'user',
       record: entry.record ?? null,
       schedule: null,
+      files: entry.attached,
     }),
   };
 }
@@ -1083,7 +1167,8 @@ const OPENS_TURN = new Set<HistoryEntry['kind']>([
 /**
  * Feed messages with stable ids (`seq-*`, `agent-*`, `local-*`, `draft`): entries
  * by `seq`; each direct child after the last entry created not later than it (KD-3); a test run's
- * cards and the schedule cards at the end of the turn that made their calls; optimistic feed entries, then the draft, last.
+ * cards and the schedule cards at the end of the turn that made their calls, a file card right after the answer that
+ * saved it; optimistic feed entries, then the draft, last.
  */
 export function toFeed(
   view: FeedView,
@@ -1128,6 +1213,7 @@ export function toFeed(
     ),
     savedRecords: savedRecordsOf(view, calls),
     awaitedTools: awaitedToolsOf(view),
+    fileNames: fileNamesOf(entries),
     inheritedThrough:
       view.kind === 'thread' ? (view.thread.forkedFrom?.throughSeq ?? 0) : 0,
     descriptionSeq:
@@ -1156,6 +1242,7 @@ export function toFeed(
     }
     const message = entryMessage(view, entry, context);
     if (message !== null) messages.push(message);
+    messages.push(...fileCards(entry, results));
     if (
       description !== null &&
       'emptyAfter' in description &&
@@ -1170,6 +1257,7 @@ export function toFeed(
           kind: 'user',
           record: null,
           schedule: null,
+          files: [],
           testRun: true,
         }),
       });
@@ -1493,6 +1581,8 @@ export type TrayEntry = {
   source: 'user' | 'parent' | 'report';
   /** The message text; for a report — the description of the agent that reported. */
   text: string;
+  /** The files of the employee's message (conversation-files MC-6); 0 for any other entry. */
+  files: number;
 };
 
 export type Tray = {
@@ -1511,6 +1601,7 @@ export function trayEntries(
     id: `local-${entry.localId}`,
     source: 'user',
     text: entry.text,
+    files: entry.files,
   }));
   if (view === null) return { entries: local, blocked: false };
 
@@ -1524,8 +1615,18 @@ export function trayEntries(
     )
     .map((p) =>
       p.source === 'report'
-        ? { id: p.messageId, source: 'report', text: p.agentDescription }
-        : { id: p.messageId, source: p.source, text: p.text },
+        ? {
+            id: p.messageId,
+            source: 'report',
+            text: p.agentDescription,
+            files: 0,
+          }
+        : {
+            id: p.messageId,
+            source: p.source,
+            text: p.text,
+            files: p.source === 'user' ? p.files.length : 0,
+          },
     );
   return { entries: [...queued, ...local], blocked: awaitsDecision(view) };
 }

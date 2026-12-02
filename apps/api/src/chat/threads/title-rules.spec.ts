@@ -1,4 +1,33 @@
-import { buildTitlePrompt, normalizeGeneratedTitle } from './title-rules';
+import {
+  buildTitlePrompt,
+  fileNamesTitle,
+  normalizeGeneratedTitle,
+} from './title-rules';
+
+// conversation-files DC-4: a first message with files and no text is titled by the files' names, without the model.
+describe('the title of a first message with files', () => {
+  const files = (...names: string[]) => names.map((name) => ({ name }));
+  it.each([
+    [
+      'no text: the names joined with ", "',
+      { text: '  ', files: files('report.pdf', 'chart.png') },
+      'report.pdf, chart.png',
+    ],
+    [
+      'no text: cut to 80 code points',
+      { text: '', files: files(`${'a'.repeat(78)}.pdf`, 'b.png') },
+      `${'a'.repeat(78)}.p`,
+    ],
+    [
+      'with text: the model decides',
+      { text: 'Summarize', files: files('report.pdf') },
+      null,
+    ],
+    ['no text, no files: the model decides', { text: '', files: [] }, null],
+  ])('%s', (_case, source, expected) => {
+    expect(fileNamesTitle(source)).toBe(expected);
+  });
+});
 
 // AC-14.3 (title rules, as chat-shell FR-17): any model answer becomes a 1…80-char title or '' (no title).
 describe("generated title rules trim, unquote and cap the model's text", () => {

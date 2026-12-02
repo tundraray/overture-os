@@ -20,6 +20,7 @@ import {
   FileText,
   Files,
   FlaskConical,
+  FolderOpen,
   ListChecks,
   ListTodo,
   MessageSquareQuote,
@@ -40,6 +41,7 @@ import {
   DocumentsTab,
 } from '@/features/chat/cards/notepad-document';
 import { SessionTaskList } from '@/features/chat/cards/session-task-list';
+import { FilesTab } from '@/features/chat/files-tab';
 import { ReportTab } from '@/features/chat/cards/agent-report';
 import { OfferTab, PlanTab } from '@/features/chat/cards/decision-card';
 import { ScheduleTab } from '@/features/schedules/schedule-card';
@@ -112,7 +114,7 @@ type AnyTabView = {
 function ViewName({
   view,
 }: {
-  view: 'schema' | 'tasks' | 'documents' | 'aside';
+  view: 'schema' | 'tasks' | 'documents' | 'files' | 'aside';
 }) {
   const t = useTranslations('shell.panel.views');
   return t(view);
@@ -159,6 +161,13 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
     Body: function DocumentsBody() {
       const { threadId, documents } = usePanelData();
       return <DocumentsTab threadId={threadId} documents={documents} />;
+    },
+  },
+  files: {
+    Icon: FolderOpen,
+    Label: () => <ViewName view="files" />,
+    Body: function FilesBody() {
+      return <FilesTab threadId={usePanelData().threadId} />;
     },
   },
   run: {
@@ -244,6 +253,8 @@ function menuViews({ chatTasks, documents, run }: PanelData): PanelTab[] {
   if ((documents.data?.documents.length ?? 0) > 0)
     views.push({ kind: 'documents' });
   if (run !== null) views.push({ kind: 'run' });
+  // Every conversation has its files view, always last (conversation-files DC-11).
+  views.push({ kind: 'files' });
   return views;
 }
 

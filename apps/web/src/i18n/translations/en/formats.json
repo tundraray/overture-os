@@ -11,7 +11,7 @@
   "playbackPosition": "{position} of {duration}",
   "fileSize": {
     "bytes": "{size} B",
-    "kilobytes": "{size, number, ::.0} KB",
+    "kilobytes": "{size} KB",
     "megabytes": "{size, number, ::.0} MB"
   },
   "toolCallCount": "{count, plural, one {# tool call} other {# tool calls}}",

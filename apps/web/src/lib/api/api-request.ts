@@ -1,8 +1,11 @@
 import { z, type ZodType } from 'zod';
 import {
   ApiErrorSchema,
+  FileSummarySchema,
+  FileTooLargeErrorSchema,
   IdentityErrorCode,
   TestRunRunningErrorSchema,
+  type FileSummary,
 } from '@overture-os/contracts';
 
 export type ApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -24,6 +27,8 @@ type ApiRequestErrorInit = {
   model?: string | null;
   /** The running test run of a 409 `TEST_RUN_RUNNING`. */
   testRun?: { id: string; title: string };
+  /** The file size limit, in megabytes, of a 413 `FILE_TOO_LARGE`. */
+  limitMb?: number;
 };
 
 export class ApiRequestError extends Error {
@@ -36,6 +41,7 @@ export class ApiRequestError extends Error {
   readonly reason?: string;
   readonly model?: string | null;
   readonly testRun?: { id: string; title: string };
+  readonly limitMb?: number;
 
   constructor({
     kind,
@@ -47,6 +53,7 @@ export class ApiRequestError extends Error {
     bodyMessage,
     model,
     testRun,
+    limitMb,
   }: ApiRequestErrorInit) {
     super(
       bodyMessage ??
@@ -61,6 +68,7 @@ export class ApiRequestError extends Error {
     this.reason = reason;
     this.model = model;
     this.testRun = testRun;
+    this.limitMb = limitMb;
   }
 }
 
@@ -116,13 +124,6 @@ export function setAdminRequiredHandler(
   adminRequiredHandler = handler;
 }
 
-/** One handler per web for the answers every caller shares: 401 and 403 `ADMIN_REQUIRED`. */
-function notifySharedHandlers(status: number, code: string | undefined): void {
-  if (status === 401) unauthorizedHandler?.(code);
-  else if (status === 403 && code === IdentityErrorCode.ADMIN_REQUIRED)
-    adminRequiredHandler?.();
-}
-
 type ApiRequestInput<T> = {
   path: string;
   method?: ApiMethod;
@@ -131,7 +132,10 @@ type ApiRequestInput<T> = {
   schema?: ZodType<T>;
 };
 
-/** The web's only `fetch` to the API: session cookie, JSON body, schema-checked answer. */
+/**
+ * The web's JSON client of the API: session cookie, JSON body, schema-checked answer. A file's bytes go through
+ * `uploadFile` and `downloadFile` below, which share its error building.
+ */
 export function apiRequest<T>(
   input: ApiRequestInput<T> & { schema: ZodType<T> },
 ): Promise<T>;
@@ -157,16 +161,8 @@ export async function apiRequest<T>({
   } catch {
     throw new ApiRequestError({ kind: 'network', ...where });
   }
-  if (!response.ok) {
-    const details = await errorDetailsOf(response);
-    notifySharedHandlers(response.status, details.code);
-    throw new ApiRequestError({
-      kind: response.status === 404 ? 'not_found' : 'http',
-      ...where,
-      status: response.status,
-      ...details,
-    });
-  }
+  if (!response.ok)
+    throw failureOf(response.status, await bodyOf(response), where);
   if (schema === undefined) return;
   let data: unknown;
   try {
@@ -189,27 +185,52 @@ export async function apiRequest<T>({
   return result.data;
 }
 
+/**
+ * The error of a failed answer from its status and parsed body. The answers every caller shares — 401 and 403
+ * `ADMIN_REQUIRED` — go to their one handler per web first.
+ */
+function failureOf(
+  status: number,
+  data: unknown,
+  where: { method: ApiMethod; path: string },
+): ApiRequestError {
+  const details = errorDetailsOf(data);
+  if (status === 401) unauthorizedHandler?.(details.code);
+  else if (status === 403 && details.code === IdentityErrorCode.ADMIN_REQUIRED)
+    adminRequiredHandler?.();
+  return new ApiRequestError({
+    kind: status === 404 ? 'not_found' : 'http',
+    ...where,
+    status,
+    ...details,
+  });
+}
+
 /** `model` of an error body: START_REFUSED (`null` when not by model) and MODEL_DEFAULT_INVALID carry it. */
 const ErrorModelSchema = z.object({ model: z.string().nullable() });
 
-/**
- * Code, reason and message of an ApiError body, its `model` and running test run when the body has them;
- * a body that is not JSON or not an ApiError has none.
- */
-async function errorDetailsOf(
-  response: Response,
-): Promise<Omit<ApiRequestErrorInit, 'kind' | 'method' | 'path' | 'status'>> {
-  let data: unknown;
+/** The parsed JSON body of an error answer; `undefined` when it is not JSON, and the status alone classifies it. */
+async function bodyOf(response: Response): Promise<unknown> {
   try {
-    data = await response.json();
+    return await response.json();
   } catch {
-    return {}; // the status alone classifies the failure
+    return undefined;
   }
+}
+
+/**
+ * Code, reason and message of an ApiError body, its `model`, running test run and file size limit when the body has
+ * them; a body that is not an ApiError has none.
+ */
+function errorDetailsOf(
+  data: unknown,
+): Omit<ApiRequestErrorInit, 'kind' | 'method' | 'path' | 'status'> {
   const result = ApiErrorSchema.safeParse(data);
   if (!result.success) return {};
   const { errorCode, reason, message } = result.data;
   const model = ErrorModelSchema.safeParse(data);
   const running = TestRunRunningErrorSchema.safeParse(data);
+  const tooLarge = FileTooLargeErrorSchema.safeParse(data);
   return {
     code: errorCode,
     reason,
@@ -223,5 +244,120 @@ async function errorDetailsOf(
           },
         }
       : {}),
+    ...(tooLarge.success ? { limitMb: tooLarge.data.limitMb } : {}),
   };
+}
+
+const FILES_PATH = '/api/files';
+
+type UploadFileInput = {
+  file: File;
+  /** Aborting it cancels the upload: the promise rejects with an `AbortError`, which is not a failure. */
+  signal: AbortSignal;
+  /** The share of the body sent, 0–100. */
+  onProgress: (percent: number) => void;
+};
+
+const isOk = (status: number): boolean => status >= 200 && status < 300;
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * POST /api/files with the file as the `multipart/form-data` part `file` (conversation-files KD-4). An
+ * `XMLHttpRequest`, not `fetch`: only it reports how much of the body went. Errors are `ApiRequestError`s from the
+ * same body parsing and shared 401 and 403 handlers as `apiRequest`; a 413 `FILE_TOO_LARGE` carries `limitMb`.
+ */
+export function uploadFile({
+  file,
+  signal,
+  onProgress,
+}: UploadFileInput): Promise<FileSummary> {
+  const where = { method: 'POST' as const, path: FILES_PATH };
+  return new Promise((resolve, reject) => {
+    const cancelled = () =>
+      reject(new DOMException('The upload was cancelled', 'AbortError'));
+    if (signal.aborted) {
+      cancelled();
+      return;
+    }
+    const request = new XMLHttpRequest();
+    request.open('POST', FILES_PATH);
+    request.withCredentials = true;
+    request.upload.addEventListener('progress', (event) => {
+      if (event.lengthComputable && event.total > 0)
+        onProgress(Math.round((event.loaded / event.total) * 100));
+    });
+    request.addEventListener('error', () =>
+      reject(new ApiRequestError({ kind: 'network', ...where })),
+    );
+    request.addEventListener('load', () => {
+      const { status } = request;
+      const data = parseJson(request.responseText);
+      if (!isOk(status)) {
+        reject(failureOf(status, data, where));
+        return;
+      }
+      const result = FileSummarySchema.safeParse(data);
+      if (result.success) resolve(result.data);
+      else
+        reject(
+          new ApiRequestError({ kind: 'invalid_response', ...where, status }),
+        );
+    });
+    signal.addEventListener(
+      'abort',
+      () => {
+        request.abort();
+        cancelled();
+      },
+      { once: true },
+    );
+    const body = new FormData();
+    body.append('file', file);
+    request.send(body);
+  });
+}
+
+/** The rejection of a cancelled `uploadFile`: the employee took the file back, nothing failed. */
+export const isAbortError = (error: unknown): boolean =>
+  error instanceof DOMException && error.name === 'AbortError';
+
+/** How long a downloaded file's object URL lives. */
+const OBJECT_URL_LIFETIME_MS = 5_000;
+
+/**
+ * GET of a file's bytes, saved by the browser under `name` (conversation-files KD-4): a `fetch` into a `Blob` rather
+ * than a link with `download`, so a failure reaches the screen. Errors are `ApiRequestError`s, as `apiRequest` gives.
+ */
+export async function downloadFile({
+  path,
+  name,
+}: {
+  path: string;
+  name: string;
+}): Promise<void> {
+  const where = { method: 'GET' as const, path };
+  let blob: Blob;
+  try {
+    const response = await fetch(path, { credentials: 'include' });
+    if (!response.ok)
+      throw failureOf(response.status, await bodyOf(response), where);
+    blob = await response.blob();
+  } catch (error) {
+    if (isApiRequestError(error)) throw error;
+    throw new ApiRequestError({ kind: 'network', ...where });
+  }
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  // Some browsers read the object URL after the click returns: it is revoked once the download has surely started.
+  setTimeout(() => URL.revokeObjectURL(url), OBJECT_URL_LIFETIME_MS);
 }

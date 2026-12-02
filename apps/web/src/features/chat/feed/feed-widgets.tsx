@@ -15,6 +15,7 @@ import {
 import { ReportCompact } from '@/features/chat/cards/agent-report';
 import type { WaitingCardProps } from '@/features/chat/cards/card-parts';
 import type { OpenCard } from '@/features/chat/cards/compact-card';
+import { FileCompact } from '@/features/chat/file-compact';
 import {
   DecisionCard,
   OfferCompact,
@@ -113,6 +114,8 @@ export const FEED_WIDGETS = {
       name,
     }),
   },
+  // A file has no full view in the product: its card downloads it, no tab (conversation-files KD-5).
+  [FEED_PART.file]: { class: 'card', Compact: FileCompact, tab: () => null },
   [AGENTS_TOOL_CONFIRMATION]: { waiting: DecisionCard },
   [AGENTS_BRIEF_CONFIRMATION]: { waiting: DecisionCard },
   [LIBRARY_RECORD_CONFIRMATION]: { waiting: DecisionCard },

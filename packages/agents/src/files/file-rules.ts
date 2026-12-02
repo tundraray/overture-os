@@ -1,7 +1,5 @@
-import type { FileKind } from '@overture-os/contracts';
-
-/** Bytes in a megabyte of `file_settings.maxFileMb`. */
-const MEGABYTE = 1_048_576;
+import { type FileKind, MEGABYTE } from '@overture-os/contracts';
+import { z } from 'zod';
 
 /** The limit of `file_settings.maxFileMb` in bytes: the upload route cuts the body at it. */
 export const fileLimitBytes = (maxFileMb: number): number =>
@@ -18,6 +16,22 @@ export function exceedsFileLimit(
       : content.byteLength;
   return size > fileLimitBytes(maxFileMb);
 }
+
+/** The longest file name kept, in characters. */
+const FILE_NAME_MAX = 255;
+
+/**
+ * A file name an upload or `save_file` takes: trimmed, 1 to 255 characters, no control character (U+0000 included),
+ * so a name cannot break a line the model reads or the header of a download.
+ */
+export const FileNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(FILE_NAME_MAX)
+  .refine((name) => !/\p{Cc}/u.test(name), {
+    message: 'file name holds a control character',
+  });
 
 const startsWith = (bytes: Uint8Array, signature: string, at = 0): boolean =>
   Array.from(signature).every(
@@ -102,4 +116,26 @@ export function savedFileMediaType(name: string): string {
     (extension === undefined ? undefined : SAVED_MEDIA_TYPES[extension]) ??
     'text/plain'
   );
+}
+
+/**
+ * The type a download is served with (design-server.md, the download route): the type of an image or PDF, decided by its signature; plain UTF-8
+ * text for a text file and `application/octet-stream` for any other, never a type the browser declared.
+ */
+export function downloadMediaType({
+  kind,
+  mediaType,
+}: {
+  readonly kind: string;
+  readonly mediaType: string;
+}): string {
+  switch (kind) {
+    case 'image':
+    case 'pdf':
+      return mediaType;
+    case 'text':
+      return 'text/plain; charset=utf-8';
+    default:
+      return 'application/octet-stream';
+  }
 }

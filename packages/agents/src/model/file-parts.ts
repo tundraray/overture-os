@@ -1,8 +1,5 @@
 import type { FileSummary } from '@overture-os/contracts';
 
-/** A megabyte of the provider limits, in bytes. */
-export const MB = 1024 * 1024;
-
 /**
  * What a provider kind takes in one call (conversation-files design-server.md, «Как модель получает вложение»):
  * the image formats, the largest image, the bytes of all images and PDFs together, and whether it reads PDF. Sizes

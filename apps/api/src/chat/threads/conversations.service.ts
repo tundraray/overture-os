@@ -85,7 +85,6 @@ import {
 import { TEST_RUN_SUMMARY_TOOLS, testRunSummary } from './test-run-summary';
 import { encodeThreadCursor } from './thread-cursor';
 import { decodeRowCursor, toThreadSummary } from './thread-summary';
-import { titleSource } from './title-rules';
 import { TitleService } from './title.service';
 
 const ROOT_DESCRIPTION_LENGTH = 80;
@@ -341,7 +340,7 @@ export class ConversationsService {
       this.titles.ensure({
         threadId,
         ownerId,
-        ...(sent.created ? { firstText: titleSource(text, sent.files) } : {}),
+        ...(sent.created ? { first: { text, files: sent.files } } : {}),
       });
     return { messageId: sent.messageId };
   }
@@ -722,7 +721,7 @@ export class ConversationsService {
     ownerId: string,
   ): Promise<ThreadFilesResponse> {
     await this.owned(threadId, ownerId);
-    return { files: await this.files.listInTree(threadId) };
+    return { files: await this.files.listInTree(threadId, ownerId) };
   }
 
   /**

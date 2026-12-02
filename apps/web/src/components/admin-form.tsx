@@ -138,6 +138,8 @@ export type AdminTextFieldProps = {
   maxLength?: number;
   /** The unit after the input, e.g. "hours". */
   suffix?: string;
+  /** A button in the input's row: settings-form, "Save in place" with one field. */
+  action?: ReactNode;
   /** The input's own width, e.g. `w-24` for a short number. */
   inputClassName?: string;
   /** "(optional)" after the label. */
@@ -159,6 +161,7 @@ export function AdminTextField({
   inputMode,
   maxLength,
   suffix,
+  action,
   inputClassName,
   optional,
   multiline = false,
@@ -203,12 +206,15 @@ export function AdminTextField({
           <span className="font-normal text-muted-foreground"> {optional}</span>
         )}
       </FieldLabel>
-      {suffix === undefined ? (
+      {suffix === undefined && action === undefined ? (
         input
       ) : (
         <div className="flex items-center gap-2">
           {input}
-          <span className="text-sm text-muted-foreground">{suffix}</span>
+          {suffix !== undefined && (
+            <span className="text-sm text-muted-foreground">{suffix}</span>
+          )}
+          {action}
         </div>
       )}
       {hint !== undefined && (

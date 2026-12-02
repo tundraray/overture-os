@@ -1,9 +1,13 @@
 'use client';
 
 import {
-  ComposerAttachments,
-  UserMessageAttachments,
-} from '@/features/chat/thread/attachment.aui';
+  ComposerFileLines,
+  ComposerFileRow,
+  FILE_LINE_CLASS,
+  useAttachFiles,
+  type AttachAction,
+} from '@/features/chat/thread/composer-file-row';
+import { FileDropZone } from '@/features/chat/thread/file-drop-zone';
 import {
   useAgentMention,
   type AgentMention,
@@ -79,6 +83,7 @@ import { useFeedRuntime } from '@/features/chat/feed/use-feed-runtime';
 import {
   canInterrupt,
   feedSeqOf,
+  feedThreadIdOf,
   newDividerSeq,
   stripAgents,
   trayEntries,
@@ -95,17 +100,24 @@ import { ShellLink } from '@/components/shell-link';
 import type { ChatTranslator } from '@/i18n/catalog';
 import {
   NEW_THREAD_TARGET,
+  type ComposerFile,
   type SeedChip,
   type SeedTarget,
 } from '@/features/chat/composer-seed';
 import type { SendFailure } from '@/features/shell/shell-status-store';
+import { followUpload } from '@/features/chat/composer-files';
 import { cn } from '@/lib/utils';
 import {
   ChipRecordSchema,
   ScheduleMarkSchema,
   type ChipRecord,
+  type FileSummary,
   type ScheduleMark,
 } from '@overture-os/contracts';
+import {
+  MessageFiles,
+  useMessageFiles,
+} from '@/features/chat/conversation-file';
 import { useStore } from 'zustand';
 import {
   ActionBarPrimitive,
@@ -118,7 +130,6 @@ import {
   SuggestionPrimitive,
   ThreadPrimitive,
   type FileMessagePartComponent,
-  type ImageMessagePartComponent,
   type TextMessagePartComponent,
   type ToolCallMessagePartComponent,
   useAui,
@@ -393,6 +404,8 @@ const ThreadRoot: FC<{
   const mark = useFeedSearchMark(feedRef, historyPending);
   const { apiClient } = useShellServices();
   const unread = useSeenMark(useFeed(), apiClient);
+  // conversation-files CF-03: the column takes files only where the seeded composer stands.
+  const attach = useAttachFiles(seedTarget);
   const windowStart = useFeedSelector(
     (state) => (state.view === null ? null : windowStartOf(state.view)),
     null,
@@ -412,132 +425,136 @@ const ThreadRoot: FC<{
   return (
     <SearchMarkProvider value={mark}>
       <NewDividerContext.Provider value={dividerSeq}>
-        <ThreadPrimitive.Root className="bg-background @container relative flex h-full flex-col">
-          {/* KD-5: the viewport owns the feed's scrolling, so the feed takes the page column's fade and class. */}
-          <PageFade visible={scrolled} />
-          <ThreadPrimitive.Viewport
-            onScroll={onScroll}
-            turnAnchor="top"
-            // Off by default with a top anchor: a card appended after the turn (a plan, a decision) is scrolled into view
-            // unless the person has scrolled up; during a run the anchor still holds.
-            autoScroll
-            data-slot="aui_thread-viewport"
-            // Below 768 px the header lies over the feed (HD-01): the feed starts and anchors its turns under it.
-            className="relative flex flex-1 flex-col overflow-x-auto overflow-y-scroll scroll-smooth motion-reduce:scroll-auto max-md:pt-(--page-top,0px) max-md:scroll-pt-(--page-top,0px)"
-          >
-            <div
-              ref={feedRef}
-              className={cn(
-                pageColumn('narrow'),
-                'flex flex-1 flex-col pt-2',
-                isEmpty && 'md:justify-center',
-              )}
+        <FileDropZone
+          attach={DeletedNotice || training !== null ? null : attach}
+        >
+          <ThreadPrimitive.Root className="bg-background @container relative flex h-full flex-col">
+            {/* KD-5: the viewport owns the feed's scrolling, so the feed takes the page column's fade and class. */}
+            <PageFade visible={scrolled} />
+            <ThreadPrimitive.Viewport
+              onScroll={onScroll}
+              turnAnchor="top"
+              // Off by default with a top anchor: a card appended after the turn (a plan, a decision) is scrolled into view
+              // unless the person has scrolled up; during a run the anchor still holds.
+              autoScroll
+              data-slot="aui_thread-viewport"
+              // Below 768 px the header lies over the feed (HD-01): the feed starts and anchors its turns under it.
+              className="relative flex flex-1 flex-col overflow-x-auto overflow-y-scroll scroll-smooth motion-reduce:scroll-auto max-md:pt-(--page-top,0px) max-md:scroll-pt-(--page-top,0px)"
             >
-              {Feed ? (
-                <div data-slot="aui_feed-replacement" className="mb-6 px-2">
-                  <Feed />
-                </div>
-              ) : historyPending ? (
-                <ThreadHistorySkeleton />
-              ) : (
-                <>
-                  <AuiIf condition={isNewChatView}>
-                    <Welcome />
-                  </AuiIf>
-                  <AuiIf condition={isHistoryLoadingView}>
-                    <ThreadHistorySkeleton />
-                  </AuiIf>
-
-                  {FeedHeader && (
-                    <div
-                      data-slot="aui_feed-header"
-                      className="mb-6 flex flex-col gap-y-3 px-2"
-                    >
-                      <FeedHeader />
-                    </div>
-                  )}
-
-                  <ThreadLoadEarlier />
-
-                  <div
-                    data-slot="aui_message-group"
-                    className="mb-4 flex flex-col gap-y-2 empty:hidden"
-                  >
-                    <FeedMessages />
-                  </div>
-                </>
-              )}
-
-              <ThreadPrimitive.ViewportFooter
+              <div
+                ref={feedRef}
                 className={cn(
-                  // TH-04: 16 px under the composer to the card's edge plus the safe area; a docked composer has a
-                  // 24 px fade above it into the feed.
-                  'bg-background flex flex-col gap-2 overflow-visible pb-[max(1rem,env(safe-area-inset-bottom))]',
-                  'before:from-background before:pointer-events-none before:absolute before:inset-x-0 before:-top-6 before:h-6 before:bg-linear-to-t before:to-transparent',
-                  // Below 768 px the composer stays at the bottom even in an empty thread (D-10).
-                  isEmpty
-                    ? 'max-md:sticky max-md:bottom-0 max-md:mt-auto md:before:hidden'
-                    : 'sticky bottom-0 mt-auto',
+                  pageColumn('narrow'),
+                  'flex flex-1 flex-col pt-2',
+                  isEmpty && 'md:justify-center',
                 )}
               >
-                <ThreadScrollToBottom />
-                {!historyPending && <ThreadFollowupSuggestions />}
-                {DeletedNotice ? (
-                  <DeletedNotice />
-                ) : training?.run != null ? (
-                  <TestRunFooter
-                    run={training.run}
-                    composer={
-                      <>
-                        <FeedTray />
-                        <Composer
-                          sendBlocked={historyPending}
-                          placeholder={t(
-                            training.run.phase === 'result'
-                              ? 'placeholderResult'
-                              : 'placeholderDialog',
-                          )}
-                          chip={null}
-                        />
-                      </>
-                    }
-                  />
-                ) : training !== null ? (
-                  <TrainingLine
-                    root={training.isRoot}
-                    testRun={training.testRun}
-                  />
+                {Feed ? (
+                  <div data-slot="aui_feed-replacement" className="mb-6 px-2">
+                    <Feed />
+                  </div>
+                ) : historyPending ? (
+                  <ThreadHistorySkeleton />
                 ) : (
                   <>
-                    <FeedTray />
-                    {seedTarget === undefined ? (
-                      <Composer
-                        sendBlocked={historyPending}
-                        placeholder={placeholder}
-                        chip={null}
-                        textTarget={textTarget}
-                        focusTarget={focusTarget}
-                      />
-                    ) : (
-                      <SeededComposer
-                        sendBlocked={historyPending}
-                        placeholder={placeholder}
-                        target={seedTarget}
-                      />
+                    <AuiIf condition={isNewChatView}>
+                      <Welcome />
+                    </AuiIf>
+                    <AuiIf condition={isHistoryLoadingView}>
+                      <ThreadHistorySkeleton />
+                    </AuiIf>
+
+                    {FeedHeader && (
+                      <div
+                        data-slot="aui_feed-header"
+                        className="mb-6 flex flex-col gap-y-3 px-2"
+                      >
+                        <FeedHeader />
+                      </div>
                     )}
+
+                    <ThreadLoadEarlier />
+
+                    <div
+                      data-slot="aui_message-group"
+                      className="mb-4 flex flex-col gap-y-2 empty:hidden"
+                    >
+                      <FeedMessages />
+                    </div>
                   </>
                 )}
-                {!historyPending && (
-                  <AuiIf
-                    condition={(s) => isNewChatView(s) && s.composer.isEmpty}
-                  >
-                    <ThreadSuggestions />
-                  </AuiIf>
-                )}
-              </ThreadPrimitive.ViewportFooter>
-            </div>
-          </ThreadPrimitive.Viewport>
-        </ThreadPrimitive.Root>
+
+                <ThreadPrimitive.ViewportFooter
+                  className={cn(
+                    // TH-04: 16 px under the composer to the card's edge plus the safe area; a docked composer has a
+                    // 24 px fade above it into the feed.
+                    'bg-background flex flex-col gap-2 overflow-visible pb-[max(1rem,env(safe-area-inset-bottom))]',
+                    'before:from-background before:pointer-events-none before:absolute before:inset-x-0 before:-top-6 before:h-6 before:bg-linear-to-t before:to-transparent',
+                    // Below 768 px the composer stays at the bottom even in an empty thread (D-10).
+                    isEmpty
+                      ? 'max-md:sticky max-md:bottom-0 max-md:mt-auto md:before:hidden'
+                      : 'sticky bottom-0 mt-auto',
+                  )}
+                >
+                  <ThreadScrollToBottom />
+                  {!historyPending && <ThreadFollowupSuggestions />}
+                  {DeletedNotice ? (
+                    <DeletedNotice />
+                  ) : training?.run != null ? (
+                    <TestRunFooter
+                      run={training.run}
+                      composer={
+                        <>
+                          <FeedTray />
+                          <Composer
+                            sendBlocked={historyPending}
+                            placeholder={t(
+                              training.run.phase === 'result'
+                                ? 'placeholderResult'
+                                : 'placeholderDialog',
+                            )}
+                            chip={null}
+                          />
+                        </>
+                      }
+                    />
+                  ) : training !== null ? (
+                    <TrainingLine
+                      root={training.isRoot}
+                      testRun={training.testRun}
+                    />
+                  ) : (
+                    <>
+                      <FeedTray />
+                      {seedTarget === undefined ? (
+                        <Composer
+                          sendBlocked={historyPending}
+                          placeholder={placeholder}
+                          chip={null}
+                          textTarget={textTarget}
+                          focusTarget={focusTarget}
+                        />
+                      ) : (
+                        <SeededComposer
+                          sendBlocked={historyPending}
+                          placeholder={placeholder}
+                          target={seedTarget}
+                        />
+                      )}
+                    </>
+                  )}
+                  {!historyPending && (
+                    <AuiIf
+                      condition={(s) => isNewChatView(s) && s.composer.isEmpty}
+                    >
+                      <ThreadSuggestions />
+                    </AuiIf>
+                  )}
+                </ThreadPrimitive.ViewportFooter>
+              </div>
+            </ThreadPrimitive.Viewport>
+          </ThreadPrimitive.Root>
+        </FileDropZone>
       </NewDividerContext.Provider>
     </SearchMarkProvider>
   );
@@ -1054,14 +1071,19 @@ const ThreadSuggestionItem: FC = () => {
 const returnedFailures = new WeakSet<object>();
 
 /**
- * KD-4: the server did not take the message — the field gets its text back (the library cleared it
- * before sending) and the failure line stands under it until the next send: MC-16 for a library
- * refusal (custom-agents Flow 2), MC-27 otherwise. Text typed meanwhile stays after it.
+ * KD-4: the message did not go — the field gets its text back (the library cleared it before sending) and its tiles
+ * as their uploads left them, still following them (conversation-files KD-1, KD-3); the failure line stands under it
+ * until the next send: MC-16 for a library refusal (custom-agents Flow 2), MC-27 otherwise. A failed upload has no
+ * line of its own: the failed tile's MC-4 line stands under the field. Text typed meanwhile stays after it.
  * `newThreadFailure` — the failure of a new conversation's first message: that conversation was removed,
  * so the composer without a feed shows it.
  */
-const useSendFailure = (newThreadFailure: SendFailure | null): ReactNode => {
+const useSendFailure = (
+  newThreadFailure: SendFailure | null,
+  target: SeedTarget | undefined,
+): ReactNode => {
   const aui = useAui();
+  const { composerSeed } = useShellServices();
   const t = useTranslations('errors');
   const tChat = useTranslations('chat');
   const failure = useFeedSelector(
@@ -1073,18 +1095,25 @@ const useSendFailure = (newThreadFailure: SendFailure | null): ReactNode => {
     if (failure === null || returnedFailures.has(failure)) return;
     returnedFailures.add(failure);
     const typed = aui.composer.getState().text;
+    // A message of files alone had no text: the field gets no empty line before what was typed.
     aui.composer.setText(
-      typed === '' ? failure.text : `${failure.text}\n${typed}`,
+      [failure.text, typed].filter((part) => part !== '').join('\n'),
     );
-  }, [aui, failure]);
+    if (target === undefined || failure.files.length === 0) return;
+    composerSeed.addFiles(target, failure.files);
+    for (const tile of failure.files)
+      if (tile.status === 'uploading') followUpload(composerSeed, target, tile);
+  }, [aui, composerSeed, failure, target]);
 
-  if (failure === null) return null;
+  if (failure === null || failure.uploadFailed) return null;
   // UXRD MC-27 when the library has no text for the cause.
   return (
     describeLibraryError(t, failure.cause, failure.context)?.text ??
     tChat('sendFailed')
   );
 };
+
+const NO_FILES: readonly ComposerFile[] = [];
 
 /** Chips already announced (MC-19): a remounted composer, or the chip following a new conversation, stays quiet. */
 const announcedChips = new WeakSet<SeedChip>();
@@ -1109,9 +1138,14 @@ const SeededComposer: FC<{
     composerSeed,
     (state) => state.chips.get(target) ?? null,
   );
+  const files = useStore(
+    composerSeed,
+    (state) => state.files.get(target) ?? NO_FILES,
+  );
   const action = chip !== null && 'action' in chip ? chip : null;
   const record = chip === null || 'action' in chip ? null : chip;
   const testRun = useTestRunStart(target, action);
+  const attach = useAttachFiles(target);
   const mention = useAgentMention(target);
   // turn-context KD-2: the action chip's message goes to the trainer, so plan mode does not apply to it.
   const plan = usePlanMode(target) && action === null;
@@ -1179,6 +1213,12 @@ const SeededComposer: FC<{
       }
       onRemoveChip={chip === null ? undefined : removeChip}
       testRun={action === null ? null : testRun}
+      files={files}
+      fileRow={
+        <ComposerFileRow target={target} files={files} className="order-2" />
+      }
+      fileLines={<ComposerFileLines target={target} files={files} />}
+      onAttach={attach}
     />
   );
 };
@@ -1295,6 +1335,14 @@ const Composer: FC<{
   onRemoveChip?: () => void;
   /** The action chip stands: the form starts a test run instead of sending a message. */
   testRun?: TestRunStart | null;
+  /** The composer's tiles (conversation-files KD-1): only the seeded composer takes files. */
+  files?: readonly ComposerFile[];
+  /** The row of tiles, under the chip and above the text (CF-04). */
+  fileRow?: ReactNode;
+  /** The refusal and failed-upload lines under the field (CF-05). */
+  fileLines?: ReactNode;
+  /** «Attach» for a paste without text (CF-02); without it a pasted file adds nothing. */
+  onAttach?: AttachAction | null;
   /** The `composerSeed` target whose template text the field takes once. */
   textTarget?: SeedTarget | undefined;
   focusTarget?: ComposerFocusTarget;
@@ -1308,13 +1356,17 @@ const Composer: FC<{
   newThreadFailure = null,
   onRemoveChip,
   testRun = null,
+  files = NO_FILES,
+  fileRow = null,
+  fileLines = null,
+  onAttach = null,
   textTarget,
   focusTarget = 'composer',
 }) => {
   const aui = useAui();
   const t = useTranslations('chat');
   useSeedText(textTarget);
-  const sendFailure = useSendFailure(newThreadFailure);
+  const sendFailure = useSendFailure(newThreadFailure, textTarget);
   const scrollToBottom = useThreadViewport((state) => state.scrollToBottom);
   const failure = testRun === null ? sendFailure : testRun.failure;
   const sendFailed = failure !== null;
@@ -1323,14 +1375,34 @@ const Composer: FC<{
   const describedBy = [sendFailed && failureId, testRun !== null && noteId]
     .filter(Boolean)
     .join(' ');
+  // What disables today's library "Send" by the conversation's state; the text itself is checked by `canSend`.
+  const threadBlocked = useAuiState(
+    (s) =>
+      s.thread.isDisabled ||
+      (s.thread.isRunning &&
+        !s.thread.capabilities.queue &&
+        s.thread.voice === undefined),
+  );
+  const textSendable = useAuiState((s) => s.composer.canSend);
+  // conversation-files KD-3: a message may go while its files upload — it waits in the tray; Invariant 3 — not with a
+  // failed tile.
+  const uploadFailed = files.some((file) => file.status === 'failed');
+  const sendDisabled =
+    sendBlocked ||
+    threadBlocked ||
+    uploadFailed ||
+    (!textSendable && files.length === 0);
 
   /**
    * Every submit of this form comes here: Enter (ComposerPrimitive.Input calls `form.requestSubmit()`) and the
    * send button alike. assistant-ui's own send runs after this handler only when the submit is not prevented, so
-   * with the action chip the field starts a test run and never posts a message (KD-2, Invariant 2).
+   * with the action chip the field starts a test run and never posts a message (KD-2, Invariant 2). With tiles the
+   * form sends by itself through `thread.append` (conversation-files KD-2): the library's send refuses a message
+   * without text, since it counts only its own attachments; the runtime's send takes the tiles.
    */
   const submit = (event: FormEvent<HTMLFormElement>) => {
-    if (sendBlocked && testRun === null) {
+    const withFiles = testRun === null && files.length > 0;
+    if ((sendBlocked && testRun === null) || (withFiles && sendDisabled)) {
       event.preventDefault();
       return;
     }
@@ -1340,6 +1412,11 @@ const Composer: FC<{
     if (testRun !== null) {
       event.preventDefault();
       testRun.submit(aui.composer.getState().text);
+    } else if (withFiles) {
+      event.preventDefault();
+      const { text } = aui.composer.getState();
+      aui.composer.setText('');
+      aui.thread.append(text);
     }
   };
 
@@ -1349,18 +1426,18 @@ const Composer: FC<{
       onSubmit={submit}
     >
       {mention?.list}
-      {/* TH-04: one solid box, radius xl, its shadow upward onto the feed. Attachments are hidden (D-04): no dropzone, pasting a file adds nothing.
+      {/* TH-04: one solid box, radius xl, its shadow upward onto the feed. Only the seeded composer takes files (conversation-files KD-2).
           AC-11.1: the field's focus draws the one focus ring (2 px `--ring`, 1 px outside) around the whole box. */}
       <div
         data-slot="aui_composer-shell"
         className="bg-background shadow-lift focus-within:border-input has-[textarea:focus-visible]:outline-ring flex w-full cursor-text flex-col rounded-xl border has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-1"
       >
-        <ComposerAttachments />
-        {chip !== null && <div className="flex px-3 pt-3">{chip}</div>}
-        {/* The field draws no ring of its own: the box shows the focus. */}
+        {/* The field comes first in the DOM, so Tab goes field → chip → tiles' × → the row (conversation-files,
+            Accessibility); `order` keeps the chip and the tiles above it. The field draws no ring of its own: the box
+            shows the focus. */}
         <ComposerPrimitive.Input
           placeholder={placeholder}
-          className="caret-primary placeholder:text-subtle-foreground max-h-[50dvh] min-h-9 w-full resize-none bg-transparent px-4 pt-3 pb-1 text-sm leading-[1.7] outline-none"
+          className="order-3 caret-primary placeholder:text-subtle-foreground max-h-[50dvh] min-h-9 w-full resize-none bg-transparent px-4 pt-3 pb-1 text-sm leading-[1.7] outline-none"
           rows={1}
           autoFocus={false}
           enterKeyHint="send"
@@ -1368,6 +1445,22 @@ const Composer: FC<{
           aria-describedby={describedBy === '' ? undefined : describedBy}
           name="message"
           addAttachmentOnPaste={false}
+          onPaste={
+            onAttach === null
+              ? undefined
+              : (event) => {
+                  // CF-02: text in the clipboard wins; only a clipboard without text attaches its files.
+                  const { clipboardData } = event;
+                  const pasted = Array.from(clipboardData.files);
+                  if (
+                    clipboardData.getData('text/plain') !== '' ||
+                    pasted.length === 0
+                  )
+                    return;
+                  event.preventDefault();
+                  onAttach(pasted);
+                }
+          }
           data-shell-focus={focusTarget}
           disabled={testRun?.pending}
           {...mention?.fieldProps}
@@ -1382,19 +1475,26 @@ const Composer: FC<{
               onRemoveChip();
           }}
         />
+        {chip !== null && <div className="order-1 flex px-3 pt-3">{chip}</div>}
+        {fileRow}
         <ComposerAction
-          sendBlocked={sendBlocked}
+          sendDisabled={sendDisabled}
+          sendHint={t(
+            uploadFailed ? 'composer.files.sendBlocked' : 'composer.send',
+          )}
+          sendBlockedHint={uploadFailed}
           actions={actions}
           picker={picker}
           testRun={testRun}
         />
       </div>
+      {fileLines}
       {sendFailed && (
         <p
           id={failureId}
           role="alert"
           data-slot="aui_composer-send-failure"
-          className="text-destructive mt-1 px-2.5 text-xs leading-4 font-medium"
+          className={FILE_LINE_CLASS}
         >
           {failure}
         </p>
@@ -1429,15 +1529,26 @@ const FeedInterrupt: FC = () => {
  * chip a submit button "Create and test" stands in its place.
  */
 const ComposerAction: FC<{
-  sendBlocked: boolean;
+  sendDisabled: boolean;
+  /** The send button's tooltip: MC-4 while a tile failed to upload. */
+  sendHint: string;
+  /** The tooltip explains why the button is unavailable, so it shows on the disabled button too. */
+  sendBlockedHint: boolean;
   actions: ReactNode;
   picker: ReactNode;
   testRun: TestRunStart | null;
-}> = ({ sendBlocked, actions, picker, testRun }) => {
+}> = ({
+  sendDisabled,
+  sendHint,
+  sendBlockedHint,
+  actions,
+  picker,
+  testRun,
+}) => {
   const t = useTranslations('chat');
 
   return (
-    <div className="relative flex items-center justify-between gap-3 pt-1.5 pr-[13px] pb-2 pl-3.5">
+    <div className="relative order-4 flex items-center justify-between gap-3 pt-1.5 pr-[13px] pb-2 pl-3.5">
       <div className="flex min-w-8 items-center gap-1">{actions}</div>
       <div className="flex min-w-0 items-center gap-1">
         {picker}
@@ -1482,22 +1593,23 @@ const ComposerAction: FC<{
           {testRun !== null ? (
             <TestRunSubmit target={testRun.target} pending={testRun.pending} />
           ) : (
-            <ComposerPrimitive.Send
-              disabled={sendBlocked}
-              render={
-                <TooltipIconButton
-                  tooltip={t('composer.send')}
-                  side="bottom"
-                  type="button"
-                  variant="default"
-                  size="icon"
-                  className={COMPOSER_SEND_BUTTON}
-                  aria-label={t('composer.send')}
-                />
-              }
+            // The form's own submit button (conversation-files KD-2): the library's "Send" stays disabled without
+            // text, so a message with only files could not go.
+            <TooltipIconButton
+              tooltip={sendHint}
+              side="bottom"
+              type="submit"
+              variant="default"
+              size="icon"
+              // Focusable while disabled it carries `aria-disabled`, not `disabled`: it must look unavailable all the same.
+              className={cn(COMPOSER_SEND_BUTTON, 'aria-disabled:opacity-50')}
+              aria-label={t('composer.send')}
+              disabled={sendDisabled}
+              // A native disabled button gets no hover: the MC-4 hint of a failed tile must still show.
+              focusableWhenDisabled={sendBlockedHint}
             >
               <CornerDownLeftIcon className="size-4" />
-            </ComposerPrimitive.Send>
+            </TooltipIconButton>
           )}
         </AuiIf>
         <AuiIf condition={shouldShowComposerResume}>
@@ -1804,18 +1916,6 @@ const MessageFile: FileMessagePartComponent = (part) => {
   );
 };
 
-const UserFilePart: FileMessagePartComponent = (part) => (
-  <div data-slot="aui_user-message-file" className="py-1">
-    <MessageFile {...part} />
-  </div>
-);
-
-const UserImagePart: ImageMessagePartComponent = (part) => (
-  <div data-slot="aui_user-message-image" className="py-1">
-    <MessageImage {...part} />
-  </div>
-);
-
 function isChipRecord(value: unknown): value is ChipRecord {
   return ChipRecordSchema.safeParse(value).success;
 }
@@ -1823,6 +1923,13 @@ function isChipRecord(value: unknown): value is ChipRecord {
 function isScheduleMark(value: unknown): value is ScheduleMark {
   return ScheduleMarkSchema.safeParse(value).success;
 }
+
+/** conversation-files CF-06: the message's files over its bubble, addressed by the conversation the feed stands in. */
+const UserMessageFiles: FC<{ files: readonly FileSummary[] }> = ({ files }) => {
+  const threadId = useFeedSelector((state) => feedThreadIdOf(state.view), null);
+  if (files.length === 0 || threadId === null) return null;
+  return <MessageFiles files={files} threadId={threadId} />;
+};
 
 const UserMessage: FC = () => {
   const { TaskBrief, UserMessageBody = PlainUserMessageBody } = useContext(
@@ -1850,7 +1957,17 @@ const UserMessage: FC = () => {
   const caption = Brief ? t('caption.brief') : sourceCaptionText;
   const markProps = useMessageMarkProps();
   const taskHidden = useContext(TaskHiddenContext);
-  if (isTask && taskHidden) return null;
+  const files = useMessageFiles();
+  // CF-06: a message of files only has no bubble — the library draws its empty text part, which `:empty` misses.
+  const textShown = useAuiState(hasVisibleText);
+  const bubbleShown = textShown || Brief !== undefined || files.length === 0;
+  // A deep agent's run shows its task above the feed: only the task's files stay, first in the feed (CF-06).
+  if (isTask && taskHidden)
+    return files.length === 0 ? null : (
+      <MessagePrimitive.Root className="flex flex-col items-end">
+        <UserMessageFiles files={files} />
+      </MessagePrimitive.Root>
+    );
   return (
     <MessagePrimitive.Root
       data-slot="aui_user-message-root"
@@ -1876,26 +1993,28 @@ const UserMessage: FC = () => {
       {testRun && (
         <Chip icon={TEST_RUN_ICON} name={t('composer.testRun.name')} />
       )}
-      <UserMessageAttachments />
+      <UserMessageFiles files={files} />
 
       {/* TH-01: the bubble on the right, at most 70 % of the column; TH-10: its actions under it at its right edge. */}
       <UserMessageBody>
         <div className="flex w-full min-w-0 flex-col items-end">
+          {bubbleShown && (
+            <div
+              className={cn(
+                'aui-user-message-content peer border-border-seam bg-surface-recessed text-foreground max-w-[70%] rounded-xl border px-4 py-2.5 text-sm leading-relaxed wrap-break-word empty:hidden',
+                SEARCH_MARK_USER_BUBBLE_CLASS,
+              )}
+            >
+              {Brief ? <Brief /> : <MessagePrimitive.Parts />}
+            </div>
+          )}
+          {/* A message of files only keeps its actions: it can be edited (CF-11). */}
           <div
             className={cn(
-              'aui-user-message-content peer border-border-seam bg-surface-recessed text-foreground max-w-[70%] rounded-xl border px-4 py-2.5 text-sm leading-relaxed wrap-break-word empty:hidden',
-              SEARCH_MARK_USER_BUBBLE_CLASS,
+              'pt-1 pe-3',
+              files.length === 0 && 'peer-empty:hidden',
             )}
           >
-            {Brief ? (
-              <Brief />
-            ) : (
-              <MessagePrimitive.Parts
-                components={{ File: UserFilePart, Image: UserImagePart }}
-              />
-            )}
-          </div>
-          <div className="pt-1 pe-3 peer-empty:hidden">
             <UserActionBar />
           </div>
         </div>

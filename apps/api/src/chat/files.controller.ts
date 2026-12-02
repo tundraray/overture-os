@@ -1,5 +1,9 @@
 import { Controller, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
-import { ConversationFiles, fileLimitBytes } from '@overture-os/agents';
+import {
+  ConversationFiles,
+  FileNameSchema,
+  fileLimitBytes,
+} from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import type { FileSummary } from '@overture-os/contracts';
 import type { Response } from 'express';
@@ -13,17 +17,26 @@ const FILE_PART = 'file';
 
 /**
  * Reads the one part `file` of a `multipart/form-data` body into memory, its name as UTF-8, and stops keeping bytes
- * once the file is larger than `maxFileMb` (binary-route.md): 413 FILE_TOO_LARGE; another part of the form layout, a
- * second file or no file — 400 VALIDATION_FAILED.
+ * once the file is larger than `maxFileMb` (binary-route.md): 413 FILE_TOO_LARGE; any other part, a second file, no
+ * file or a name `FileNameSchema` refuses — 400 VALIDATION_FAILED. A body the parser cannot read (a malformed part
+ * header, a control character in the file name, a cut-off form) is also 400 VALIDATION_FAILED: with memory storage
+ * the parser reports nothing but the request's own faults; the server's failures come after it, in the upload.
+ * Resolves with the file and its checked name.
  */
 function receiveFile(
   req: AuthedRequest,
   res: Response,
   maxFileMb: number,
-): Promise<Express.Multer.File> {
+  logger: Logger,
+): Promise<{ file: Express.Multer.File; name: string }> {
   const accept = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: fileLimitBytes(maxFileMb), files: 1 },
+    limits: {
+      fileSize: fileLimitBytes(maxFileMb),
+      files: 1,
+      fields: 0,
+      parts: 1,
+    },
     defParamCharset: 'utf8',
   }).single(FILE_PART);
   return new Promise((resolve, reject) => {
@@ -34,10 +47,18 @@ function receiveFile(
             ? fileTooLarge(maxFileMb)
             : httpError('VALIDATION_FAILED'),
         );
-      else if (error !== undefined) reject(error);
-      else if (req.file === undefined || req.file.originalname === '')
+      else if (error !== undefined) {
+        logger.warn('file upload body not readable', {
+          ownerId: req.user.id,
+          error,
+        });
         reject(httpError('VALIDATION_FAILED'));
-      else resolve(req.file);
+      } else {
+        const name = FileNameSchema.safeParse(req.file?.originalname);
+        if (req.file === undefined || !name.success)
+          reject(httpError('VALIDATION_FAILED'));
+        else resolve({ file: req.file, name: name.data });
+      }
     });
   });
 }
@@ -72,19 +93,18 @@ export class FilesController {
         route: 'POST /files',
         fields: { ownerId },
         work: async () => {
-          const part = await receiveFile(
+          const { file, name } = await receiveFile(
             req,
             res,
             await this.files.maxFileMb(),
+            this.logger,
           );
-          const written = await this.files.upload({
+          return this.files.upload({
             ownerId,
-            name: part.originalname,
-            bytes: part.buffer,
-            declaredType: part.mimetype,
+            name,
+            bytes: file.buffer,
+            declaredType: file.mimetype,
           });
-          if (written.kind === 'too_large') throw fileTooLarge(written.limitMb);
-          return written.file;
         },
         outcomeOf: ({ id, name, kind, size }) => ({
           fileId: id,

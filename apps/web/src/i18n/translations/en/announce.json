@@ -15,5 +15,7 @@
   "connectionRestored": "Connection to the server restored",
   "waitingForAnswer": "Waiting for your answer: {title}",
   "reportArrived": "Report arrived: {description}",
-  "agentQueued": "The agent is queued: you already have as many agents working as allowed"
+  "agentQueued": "The agent is queued: you already have as many agents working as allowed",
+  "fileAttached": "Attached “{name}”",
+  "filesAttached": "Files attached: {count}"
 }

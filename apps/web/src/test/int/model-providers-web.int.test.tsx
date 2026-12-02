@@ -727,6 +727,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
           },
           longContext: null,
           reasoning: false,
+          vision: false,
         },
       },
     ]);
@@ -737,6 +738,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
       'prices',
       'purpose',
       'reasoning',
+      'vision',
     ]);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 

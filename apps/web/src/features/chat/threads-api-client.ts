@@ -18,6 +18,7 @@ import {
   SpendResponseSchema,
   StopResponseSchema,
   ThreadDocumentsViewSchema,
+  ThreadFilesResponseSchema,
   ThreadForksResponseSchema,
   ThreadListResponseSchema,
   ThreadSummarySchema,
@@ -47,12 +48,14 @@ import {
   type SpendResponse,
   type StopResponse,
   type ThreadDocumentsView,
+  type ThreadFilesResponse,
   type ThreadForksResponse,
   type ThreadListResponse,
   type ThreadNotificationLevelRequest,
   type ThreadSummary,
+  type FileSummary,
 } from '@overture-os/contracts';
-import { apiRequest } from '@/lib/api/api-request';
+import { apiRequest, downloadFile } from '@/lib/api/api-request';
 
 const threadRoute = (threadId: string): string =>
   `/api/threads/${encodeURIComponent(threadId)}`;
@@ -360,6 +363,29 @@ async function decide(
   });
 }
 
+/** The address of a conversation file: its download, and the `<img>` preview of an image (conversation-files KD-4). */
+export const threadFileUrl = (threadId: string, fileId: string): string =>
+  `${threadRoute(threadId)}/files/${encodeURIComponent(fileId)}`;
+
+/** The conversation's files, newest first (conversation-files KD-6): attachments and the files its agents saved. */
+async function listThreadFiles(threadId: string): Promise<ThreadFilesResponse> {
+  return apiRequest({
+    path: `${threadRoute(threadId)}/files`,
+    schema: ThreadFilesResponseSchema,
+  });
+}
+
+/** The file's bytes, saved by the browser under the file's name; 404 `THREAD_NOT_FOUND` or `FILE_NOT_FOUND` when gone. */
+function downloadThreadFile(
+  threadId: string,
+  file: FileSummary,
+): Promise<void> {
+  return downloadFile({
+    path: threadFileUrl(threadId, file.id),
+    name: file.name,
+  });
+}
+
 async function getSpend(): Promise<SpendResponse> {
   return apiRequest({ path: '/api/spend', schema: SpendResponseSchema });
 }
@@ -378,6 +404,7 @@ export const threadsApiClient = {
   getConversation,
   getThreadAgents,
   getThreadDocuments,
+  listThreadFiles,
   getThreadDocument,
   sendThreadMessage,
   setThreadModel,
@@ -394,6 +421,7 @@ export const threadsApiClient = {
   stopAgent,
   restartAgent,
   decide,
+  downloadThreadFile,
   getSpend,
 };
 

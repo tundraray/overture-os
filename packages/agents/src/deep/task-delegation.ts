@@ -6,6 +6,8 @@ import {
   ToolOutcomeSchema,
   type SettingsValue,
   TASK_TOOL,
+  ToolFileIdsSchema,
+  type FileSummary,
 } from '@overture-os/contracts';
 import type {
   MessagesRepository,
@@ -15,6 +17,7 @@ import type {
 import type { StepEffects } from '@overture-os/runtime';
 import { z } from 'zod';
 
+import type { ConversationFiles } from '../files/conversation-files';
 import { descriptionLine } from '../start/chat-listing';
 import type { CallState } from '../session/call-state';
 import type { HistoryEntry } from '../session/history-entries';
@@ -45,6 +48,7 @@ import {
   type DelegationCall,
   type DelegationDecision,
   decideDelegations,
+  itemText,
   resultTable,
   type SubagentEnd,
   subagentEnd,
@@ -56,6 +60,17 @@ import {
 const ASSIGNMENT_MAX_LENGTH = 8_000;
 const ITEM_MAX_LENGTH = 2_000;
 const ANSWER_FIELDS_MAX = 10;
+
+/** An item: its text, or its text with the files only its subagent gets (conversation-files KD-6). */
+const TaskItemSchema = z.union([
+  z.string().trim().min(1).max(ITEM_MAX_LENGTH),
+  z.strictObject({
+    item: z.string().trim().min(1).max(ITEM_MAX_LENGTH),
+    files: ToolFileIdsSchema.describe(
+      'Ids of your files only this item’s subagent gets',
+    ),
+  }),
+]);
 
 /** The arguments of `task` with every field; a session gets the fields its flags allow (`taskArgsSchema`). */
 const TaskArgsSchema = z.strictObject({
@@ -79,10 +94,10 @@ const TaskArgsSchema = z.strictObject({
       'What to do for each item of items; give it with items instead of description',
     ),
   items: z
-    .array(z.string().trim().min(1).max(ITEM_MAX_LENGTH))
+    .array(TaskItemSchema)
     .optional()
     .describe(
-      'The items, one subagent each; the result is a table with a row per item',
+      'The items, one subagent each; the result is a table with a row per item. An item is its text, or { item, files } to give only its subagent those files',
     ),
   answerFields: z
     .array(AnswerFieldSchema)
@@ -91,6 +106,9 @@ const TaskArgsSchema = z.strictObject({
     .describe(
       'The fields of the answer: the subagent then answers with one JSON object of them',
     ),
+  files: ToolFileIdsSchema.optional().describe(
+    'Ids of your files every subagent of the call gets with its assignment, as the lines about the files name them; a subagent sees no other file of yours',
+  ),
 }) satisfies z.ZodType<TaskArgs>;
 
 /**
@@ -125,7 +143,7 @@ function describeTask(
 function loggedTaskArgs(
   args: Partial<Record<keyof TaskArgs, unknown>>,
 ): Record<string, unknown> {
-  const { subagentType, description, items, answerFields } = args;
+  const { subagentType, description, items, answerFields, files } = args;
   return {
     subagentType:
       typeof subagentType === 'string'
@@ -139,6 +157,7 @@ function loggedTaskArgs(
           : null,
     items: Array.isArray(items) ? items.length : null,
     answerFields: Array.isArray(answerFields) ? answerFields.length : null,
+    files: Array.isArray(files) ? files : null,
   };
 }
 
@@ -233,6 +252,8 @@ export interface DelegationsDeps {
   readonly resultSettings: () => Promise<SettingsValue<'tool_result_settings'>>;
   /** `AGENT_MAX_DEPTH`. */
   readonly maxDepth: number;
+  /** The caller's files, read only for an answer whose calls name files (conversation-files DC-11). */
+  readonly files: Pick<ConversationFiles, 'ofAgent'>;
 }
 
 /** The deep agent's run of the caller: `task` is a deep agent's tool. */
@@ -296,16 +317,25 @@ function assignmentOf(
   ].join('\n\n');
 }
 
-/** The subagents of an accepted call: the session description and the assignment body of each. */
-function partsOf(
-  accepted: AcceptedDelegation,
-): { description: string; body: string }[] {
+/** The subagents of an accepted call: the session description, the assignment body and the files of each. */
+function partsOf(accepted: AcceptedDelegation): {
+  description: string;
+  body: string;
+  files: readonly FileSummary[];
+}[] {
   const { form } = accepted;
   if (form.kind === 'single')
-    return [{ description: form.description, body: form.description }];
+    return [
+      {
+        description: form.description,
+        body: form.description,
+        files: form.files,
+      },
+    ];
   return form.items.map((item) => ({
-    description: item,
-    body: `${form.instruction}\n\nItem: ${item}`,
+    description: item.text,
+    body: `${form.instruction}\n\nItem: ${item.text}`,
+    files: item.files,
   }));
 }
 
@@ -362,7 +392,7 @@ export function createDelegations(deps: DelegationsDeps): Delegations {
     args: TaskArgs,
     ends: readonly SubagentEnd[],
   ): Pick<DelegationClosing, 'ending' | 'stored'> {
-    const items = args.items ?? [];
+    const items = (args.items ?? []).map(itemText);
     const table = resultTable({
       rows: ends.map((end, index) => ({ ...end, item: items[index] ?? '' })),
       answerFields: (args.answerFields ?? []).map((field) => field.name),
@@ -382,6 +412,14 @@ export function createDelegations(deps: DelegationsDeps): Delegations {
     async decide(caller, calls) {
       const deepAgent = deepAgentOf(caller);
       const runs = await messageRows.singleTaskRuns(caller.agentId, TASK_TOOL);
+      const namesFiles = calls.some(
+        ({ args }) =>
+          (args.files ?? []).length > 0 ||
+          (args.items ?? []).some((item) => typeof item !== 'string'),
+      );
+      const visibleFiles = namesFiles
+        ? await deps.files.ofAgent(caller.agentId)
+        : [];
       const delegationCalls: DelegationCall[] = calls.map(({ call, args }) => ({
         callId: call.callId,
         args,
@@ -391,6 +429,7 @@ export function createDelegations(deps: DelegationsDeps): Delegations {
         team: delegationTeam(deepAgent.version.content),
         singleRuns: new Map(runs.map((row) => [row.subagent, row.runs])),
         childTooDeep: caller.depth + 1 > maxDepth,
+        visibleFiles,
       });
     },
 
@@ -398,7 +437,7 @@ export function createDelegations(deps: DelegationsDeps): Delegations {
       const deepAgent = deepAgentOf(caller);
       const brief = await briefOf(history, caller.agentId);
       const children = accepted.flatMap((delegation) =>
-        partsOf(delegation).map(({ description, body }) => {
+        partsOf(delegation).map(({ description, body, files }) => {
           const run = subagentStart(deepAgent.run, delegation);
           if (run === null)
             throw new Error(
@@ -412,6 +451,7 @@ export function createDelegations(deps: DelegationsDeps): Delegations {
             run,
             prompt: assignmentOf(brief, body, delegation.answerFields),
             description,
+            files,
             startCallId: delegation.callId,
           };
           return { delegation, input, start };
@@ -445,6 +485,7 @@ export function createDelegations(deps: DelegationsDeps): Delegations {
           versionId: start.run.version.id,
           version: deepAgent.version.number,
           model: start.run.model,
+          files: start.files?.map((file) => file.id) ?? [],
         });
       }
 

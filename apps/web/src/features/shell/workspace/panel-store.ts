@@ -18,6 +18,8 @@ const TabSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('schema') }),
   z.object({ kind: z.literal('tasks') }),
   z.object({ kind: z.literal('documents') }),
+  /** The conversation's files (conversation-files KD-6): the panel's conversation is its only param. */
+  z.object({ kind: z.literal('files') }),
   z.object({ kind: z.literal('run') }),
   /** The side chat: the branch and the answer it was cut after (improvements KD-1). */
   z.object({
@@ -76,6 +78,7 @@ const CONVERSATION_VIEWS: ReadonlySet<PanelTabKind> = new Set([
   'schema',
   'tasks',
   'documents',
+  'files',
   'run',
   'aside',
 ]);

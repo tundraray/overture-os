@@ -139,12 +139,18 @@ export const RunningAgentsSettingsSchema =
   });
 export type RunningAgentsSettings = z.infer<typeof RunningAgentsSettingsSchema>;
 
+/** Bytes in a megabyte of `file_settings.maxFileMb`: the unit the limit is set, checked and shown in. */
+export const MEGABYTE = 1_048_576;
+
+/** The largest file limit the admin may set: an upload goes through the web's `/api` proxy, whose body limit is 30 MB. */
+export const MAX_FILE_MB_MAX = 25;
+
 /**
  * Body of PUT /api/admin/files and the value of `file_settings` (conversation-files KD-3): the largest conversation
  * file in megabytes; the upload route and `save_file` read it on every write.
  */
 export const UpdateFileSettingsBodySchema = z.strictObject({
-  maxFileMb: z.number().int().positive(),
+  maxFileMb: z.number().int().min(1).max(MAX_FILE_MB_MAX),
 });
 export type UpdateFileSettingsBody = z.infer<
   typeof UpdateFileSettingsBodySchema

@@ -175,6 +175,23 @@
       "off": "Off",
       "quota": "quota used up",
       "unavailableItem": "{name}, {reason}"
+    },
+    "attach": {
+      "name": "Attach files",
+      "hint": "Up to {max} MB each",
+      "hintUnknown": "Images, PDF, text and more"
+    },
+    "files": {
+      "tile": "{name}, {size}",
+      "uploading": "Uploading · {progress}%",
+      "failed": "Upload failed",
+      "remove": "Remove “{name}”",
+      "tooLarge": "File “{name}” is larger than {max} MB and can't be attached.",
+      "tooLargeMany": "Not attached — larger than {max} MB: {names}.",
+      "uploadFailed": "File “{name}” failed to upload. Remove it and attach it again.",
+      "sendBlocked": "Remove the file that failed to upload",
+      "drop": "Drop to attach",
+      "dropHint": "Up to {max} MB per file"
     }
   },
   "replying": "Assistant is replying…",
@@ -214,12 +231,26 @@
     "savedScript": "agent script · {description}",
     "recordedLine": "Not executed, only recorded:"
   },
-  "attachment": {
-    "preview": "Preview: {name}",
-    "tile": "{preview, select, yes {Preview: {name}} other {Attachment: {name}}}{state, select, error {, couldn't upload} uploading {, uploading} other {}}",
-    "remove": "Remove: {name}",
-    "add": "Add attachment",
-    "uploadFailed": "Couldn't upload the file"
+  "files": {
+    "download": "Download “{name}”, {size}",
+    "tooltip": "{name} · {size}",
+    "downloadFailed": "Couldn't download “{name}”. Try again.",
+    "card": {
+      "download": "Download",
+      "downloadLabel": "Download “{name}”",
+      "line": "{size} · {extension}",
+      "lineNoExtension": "{size} · file"
+    },
+    "list": {
+      "name": "Conversation files",
+      "row": "{size} · {who} · {time}",
+      "you": "You",
+      "chat": "Chat",
+      "empty": "No files in this conversation yet",
+      "emptyHint": "Attach a file with “+” in the message field, by pasting or dragging. Files the agents save appear here too.",
+      "loading": "Loading files…",
+      "loadError": "Couldn't load files"
+    }
   },
   "newTab": "(opens in a new tab)",
   "markdownImage": {

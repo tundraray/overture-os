@@ -1,4 +1,5 @@
 import type { createFormatter, Formats } from 'next-intl';
+import { MEGABYTE } from '@overture-os/contracts';
 import type { FormatsTranslator } from './catalog';
 
 /**
@@ -100,6 +101,19 @@ export function utcMonthOf(at: Date): string {
 /** `2026-11` → “November”, for a “… for {month}” phrase. */
 export function formatMonth(format: Formatter, month: string): string {
   return format.dateTime(new Date(`${month}-01T00:00:00Z`), 'month');
+}
+
+const KILOBYTE = 1024;
+
+/**
+ * A file's size in the megabytes the administrator sets the limit in (conversation-file.md, Content Rules): bytes
+ * and kilobytes whole, megabytes with one decimal — “512 B”, “48 KB”, “8.4 MB”.
+ */
+export function formatFileSize(t: FormatsTranslator, bytes: number): string {
+  if (bytes < KILOBYTE) return t('fileSize.bytes', { size: bytes });
+  if (bytes < MEGABYTE)
+    return t('fileSize.kilobytes', { size: Math.round(bytes / KILOBYTE) });
+  return t('fileSize.megabytes', { size: bytes / MEGABYTE });
 }
 
 /** A duration by the foundations steps: "<1 s", "42 s", "3 min 5 s", "2 h 14 min". */

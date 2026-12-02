@@ -36,6 +36,7 @@ import {
   RecordSummarySchema,
   RoleDetailSchema,
   RoleSummarySchema,
+  FileSettingsSchema,
   RunningAgentsSettingsSchema,
   SelfLearningSettingsSchema,
   SignInSettingsSchema,
@@ -88,6 +89,7 @@ import {
   SessionTaskViewSchema,
   type DelegationView,
   DelegationViewSchema,
+  type FileSettings,
   type RunningAgentsSettings,
   type SelfLearningSettings,
   type SignInSettings,
@@ -740,6 +742,11 @@ export function selfLearningSettings(): SelfLearningSettings {
 /** GET /api/admin/settings/running-agents: the fresh install's four, never set (turn-context AC-06.5). */
 export function runningAgentsSettings(): RunningAgentsSettings {
   return RunningAgentsSettingsSchema.parse({ perEmployee: 4, updatedAt: null });
+}
+
+/** GET /api/admin/files: the fresh install's 20 MB, never set (conversation-files AC-07.3). */
+export function fileSettings(): FileSettings {
+  return FileSettingsSchema.parse({ maxFileMb: 20, updatedAt: null });
 }
 
 /** GET /api/admin/appearance/settings: «Graphite», never set. */

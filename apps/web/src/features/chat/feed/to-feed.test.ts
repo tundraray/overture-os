@@ -1,9 +1,10 @@
-import type { HistoryEntry } from '@overture-os/contracts';
+import type { FileSummary, HistoryEntry } from '@overture-os/contracts';
 import type { ThreadMessageLike } from '@assistant-ui/react';
 import { describe, expect, it } from 'vitest';
 
 import {
   agentContent,
+  agentPageView,
   agentNode,
   confirmation,
   conversationView,
@@ -156,9 +157,20 @@ const compaction: HistoryEntry = {
   content: { summary: 'Summary', throughSeq: 2 },
 };
 
+const fileSummary = (n: number, name: string): FileSummary => ({
+  id: fixtureId(n),
+  name,
+  mediaType: 'application/octet-stream',
+  kind: 'other',
+  size: 1024,
+});
+
 const sentLocally: OptimisticEntry = {
   localId: 'o1',
   text: 'And attach the links',
+  files: 0,
+  attached: [],
+  waiting: false,
   place: 'feed',
   messageId: 'm1',
   first: false,
@@ -472,6 +484,120 @@ describe('toFeed', () => {
     },
   );
 
+  // conversation-files DC-10, CF-06, AC-01.4: a tray entry of the employee's message with files names their count, and a
+  // message without text is the count only. Catches a tray line that drops the files and leaves an empty entry.
+  it.each([
+    {
+      name: 'a message waiting in the tab for its files',
+      pending: [],
+      optimistic: [
+        {
+          ...sentLocally,
+          text: 'Check the logs',
+          files: 2,
+          waiting: true,
+          place: 'tray' as const,
+          messageId: null,
+        },
+      ],
+      tray: [{ text: 'Check the logs', files: 2 }],
+    },
+    {
+      name: 'a message queued on the server with files and no text',
+      pending: [
+        pendingMessage({
+          messageId: 'm2',
+          text: '',
+          files: [fileSummary(1, 'a.csv'), fileSummary(2, 'b.png')],
+        }),
+      ],
+      optimistic: [],
+      tray: [{ text: '', files: 2 }],
+    },
+    {
+      name: 'a message queued on the server without files',
+      pending: [pendingMessage({ messageId: 'm3', text: 'One more' })],
+      optimistic: [],
+      tray: [{ text: 'One more', files: 0 }],
+    },
+  ])(
+    'trayEntries counts the files of a message: $name',
+    ({ pending, optimistic, tray }) => {
+      const view = feedViewOf(conversationView({ entries: [], pending }));
+      expect(
+        trayEntries(view, optimistic).entries.map(({ text, files }) => ({
+          text,
+          files,
+        })),
+      ).toEqual(tray);
+    },
+  );
+
+  // conversation-files AC-09.1, DC-9: the files of a message ride in its metadata in their order — an employee's message,
+  // a subagent's task and a message the server accepted that the feed has not read yet. Catches lost or reordered files
+  // and a message without text that drops out of the feed.
+  it.each([
+    {
+      name: "an employee's message without text",
+      view: feedViewOf(
+        conversationView({
+          entries: [
+            task,
+            historyEntry({
+              kind: 'user_message',
+              seq: 2,
+              content: {
+                text: '',
+                files: [fileSummary(1, 'a.csv'), fileSummary(2, 'b.png')],
+              },
+            }),
+          ],
+        }),
+      ),
+      optimistic: [],
+      id: 'seq-2',
+      files: ['a.csv', 'b.png'],
+    },
+    {
+      name: "a subagent's task",
+      view: feedViewOf(
+        agentPageView({
+          entries: [
+            historyEntry({
+              kind: 'task',
+              seq: 1,
+              content: { files: [fileSummary(3, 'logs.txt')] },
+            }),
+          ],
+        }),
+      ),
+      optimistic: [],
+      id: 'seq-1',
+      files: ['logs.txt'],
+    },
+    {
+      name: 'a message accepted but not read yet',
+      view: feedViewOf(conversationView({ entries: [task] })),
+      optimistic: [
+        {
+          ...sentLocally,
+          text: '',
+          files: 1,
+          attached: [fileSummary(4, 'c.pdf')],
+        },
+      ],
+      id: 'local-o1',
+      files: ['c.pdf'],
+    },
+  ])('toFeed carries the files of $name', ({ view, optimistic, id, files }) => {
+    const message = toFeed(view, null, optimistic).find(
+      (feedMessage) => feedMessage.id === id,
+    );
+    const carried = message?.metadata?.custom?.['files'] as
+      FileSummary[] | undefined;
+    expect(carried?.map((file) => file.name)).toEqual(files);
+  });
+
   // feed-widgets AC-05.1: a call read before its decision opened keeps its read state in the entry; while the feed's
   // own agent waits on an open decision for that tool the row reads «awaiting confirmation», as a full read gives it.
   // Catches a live row that spins as «running» for as long as the card waits.
@@ -769,6 +895,65 @@ describe('toFeed', () => {
             part.type === 'reasoning' ? `reasoning:${part.text}` : part.type,
           ),
     ).toEqual(parts);
+  });
+
+  // conversation-files KD-5, AC-09.2: the agent's file card stands right under the answer that saved it, not at the
+  // end of the turn; a save that wrote no file has no card.
+  it.each<{
+    name: string;
+    calls: ReadonlyArray<[callId: string, tool: string]>;
+    file: FileSummary | null;
+    feed: string[];
+  }>([
+    {
+      name: 'a saved file is its card right after the answer, before the next answer',
+      calls: [['c1', 'save_file']],
+      file: fileSummary(1, 'errors-by-hour.csv'),
+      feed: ['seq-1', 'seq-2 tool:save_file#c1', 'file-c1 data-file', 'seq-4'],
+    },
+    {
+      name: 'with two calls in the answer the card stands under the last call row',
+      calls: [
+        ['c1', 'save_file'],
+        ['c2', 'create_ticket'],
+      ],
+      file: fileSummary(1, 'errors-by-hour.csv'),
+      feed: [
+        'seq-1',
+        'seq-2 tool:save_file#c1 tool:create_ticket#c2',
+        'file-c1 data-file',
+        'seq-4',
+      ],
+    },
+    {
+      name: 'a save without a file has no card',
+      calls: [['c1', 'save_file']],
+      file: null,
+      feed: ['seq-1', 'seq-2 tool:save_file#c1', 'seq-4'],
+    },
+  ])('$name', ({ calls, file, feed }) => {
+    const view = feedViewOf(
+      conversationView({
+        entries: [
+          task,
+          answer(2, calls),
+          historyEntry({
+            kind: 'tool_result',
+            seq: 3,
+            content: {
+              callId: 'c1',
+              tool: 'save_file',
+              server: null,
+              outcome: file === null ? 'tool_error' : 'success',
+              file,
+            },
+          }),
+          answer(4),
+        ],
+      }),
+    );
+
+    expect(summary(toFeed(view, null, []))).toEqual(feed);
   });
 
   // KD-2: a `delta` that arrives after its stored answer was read leaves no draft behind the answer.

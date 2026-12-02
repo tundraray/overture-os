@@ -78,7 +78,7 @@ function withChip(text: string, record: ChipRecord | null): string {
 
 /** The line after the text of a message sent in plan mode (turn-context KD-4). */
 const PLAN_MODE_LINE =
-  '[Plan mode: the employee wants to agree on the steps first. Only read; then propose the order of steps with propose_steps, or answer in text if no change is needed]';
+  '[Plan mode: changing actions are unavailable until the employee approves. First propose the order of steps with propose_steps; after approval all tools become available. Answer in text if no change is needed]';
 
 /**
  * The entries as the model reads them: a task or a message carries the time it was sent before its text, in the

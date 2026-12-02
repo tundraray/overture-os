@@ -4,6 +4,7 @@ import {
   AdminUserPageSchema,
   AdminUserSummarySchema,
   CatalogModelSchema,
+  FileSettingsSchema,
   GrantSchema,
   LibrarySettingsSchema,
   McpCallbackUrlSchema,
@@ -41,6 +42,7 @@ import {
   type CreateProviderBody,
   type CreateRoleBody,
   type Grant,
+  type FileSettings,
   type LibrarySettings,
   type McpCallbackUrl,
   type McpServerSummary,
@@ -81,6 +83,7 @@ import {
   type UpdateProviderBody,
   type UpdateRecordBody,
   type UpdateRoleBody,
+  type UpdateFileSettingsBody,
   type UpdateRunningAgentsSettingsBody,
   type UpdateSelfLearningSettingsBody,
   type UpdateSignInSettingsBody,
@@ -504,6 +507,19 @@ const runningAgents = {
     }),
 };
 
+/** "Files in conversations" on the "Models" screen (conversation-files CF-10): the largest conversation file. */
+const files = {
+  settings: (): Promise<FileSettings> =>
+    apiRequest({ path: apiPath('files'), schema: FileSettingsSchema }),
+  saveSettings: (body: UpdateFileSettingsBody): Promise<FileSettings> =>
+    apiRequest({
+      path: apiPath('files'),
+      method: 'PUT',
+      body,
+      schema: FileSettingsSchema,
+    }),
+};
+
 /** "Large tool results" under "MCP servers" (tool-result-reading R-5). */
 const toolResults = {
   settings: (): Promise<ToolResultSettings> =>
@@ -568,6 +584,7 @@ export const adminApi = {
   library,
   selfLearning,
   runningAgents,
+  files,
   toolResults,
   instructions,
   appearance,

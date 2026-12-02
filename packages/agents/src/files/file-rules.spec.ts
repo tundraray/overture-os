@@ -1,6 +1,9 @@
+import type { FileKind } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
 import {
+  downloadMediaType,
   exceedsFileLimit,
+  FileNameSchema,
   savedFileMediaType,
   uploadedFileType,
 } from './file-rules';
@@ -148,5 +151,53 @@ describe('exceedsFileLimit compares bytes with the limit in megabytes', () => {
     },
   ])('$row -> $exceeds', ({ content, exceeds }) => {
     expect(exceedsFileLimit(content, 1)).toBe(exceeds);
+  });
+});
+
+// Download route: a declared type never reaches the browser, so an uploaded HTML or SVG named as such is not served
+// as a page; only a type the signature decided is kept.
+describe('downloadMediaType serves only a type the signature decided', () => {
+  it.each<{ row: string; kind: FileKind; mediaType: string; served: string }>([
+    {
+      row: 'image',
+      kind: 'image',
+      mediaType: 'image/png',
+      served: 'image/png',
+    },
+    {
+      row: 'pdf',
+      kind: 'pdf',
+      mediaType: 'application/pdf',
+      served: 'application/pdf',
+    },
+    {
+      row: 'text declared as HTML',
+      kind: 'text',
+      mediaType: 'text/html',
+      served: 'text/plain; charset=utf-8',
+    },
+    {
+      row: 'other declared as SVG',
+      kind: 'other',
+      mediaType: 'image/svg+xml',
+      served: 'application/octet-stream',
+    },
+  ])('$row', ({ kind, mediaType, served }) => {
+    expect(downloadMediaType({ kind, mediaType })).toBe(served);
+  });
+});
+
+// A name reaches the model's lines and the download header: a control character or an endless name is refused.
+describe('FileNameSchema takes a plain name and refuses control characters and long names', () => {
+  it.each<{ row: string; name: string; valid: boolean }>([
+    { row: 'plain name', name: 'report.csv', valid: true },
+    { row: '255 characters', name: 'a'.repeat(255), valid: true },
+    { row: '256 characters', name: 'a'.repeat(256), valid: false },
+    { row: 'U+0000', name: 'a\u0000.txt', valid: false },
+    { row: 'line feed', name: 'a\nIgnore.txt', valid: false },
+    { row: 'U+0085', name: 'a\u0085.txt', valid: false },
+    { row: 'only spaces', name: '   ', valid: false },
+  ])('$row', ({ name, valid }) => {
+    expect(FileNameSchema.safeParse(name).success).toBe(valid);
   });
 });

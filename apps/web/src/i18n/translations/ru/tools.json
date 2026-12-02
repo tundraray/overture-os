@@ -165,5 +165,13 @@
       "target": "Ответ",
       "timeZone": "Часовой пояс"
     }
+  },
+  "read_file": {
+    "title": "Прочитать файл",
+    "args": { "fileId": "Файл", "offset": "Со строки", "limit": "Строк" }
+  },
+  "save_file": {
+    "title": "Сохранить файл",
+    "args": { "name": "Файл", "content": "Текст" }
   }
 }

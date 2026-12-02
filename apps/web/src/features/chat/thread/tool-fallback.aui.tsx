@@ -577,8 +577,8 @@ function ToolBlock({
   /**
    * The part after the tool in the row: a code run's description (code-execution UXRD, KD-4) or draft name, a
    * saved script's "agent script · {description}" (self-learning KD-4), a memory call's record description or a
-   * notepad call's document title (self-learning MC-13), or «name · server» of a titled MCP tool; without a
-   * title the server alone.
+   * notepad call's document title (self-learning MC-13), a file tool's file name (conversation-files CF-07), or
+   * «name · server» of a titled MCP tool; without a title the server alone.
    */
   const detail =
     (scriptName !== null && toolTitle !== null
@@ -587,6 +587,7 @@ function ToolBlock({
     runCode?.description ??
     memoryDescription ??
     documentTitle ??
+    textField(artifact, 'fileName') ??
     technicalName;
   const at =
     textField(artifact, 'startedAt') ??

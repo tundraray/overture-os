@@ -59,8 +59,8 @@ const result = (seq: number, saved: FileSummary | null): HistoryEntry => ({
   },
 });
 
-// KD-2, Invariant 2: an agent reads only the files its history refers to. A fork subagent also sees its parent's
-// entries through its start (DC-9), never what the parent added after it; a file a child saved stays out of the
+// KD-2, Invariant 2: an agent reads only the files its history refers to. A fork subagent also sees the parent's
+// entries it inherited (DC-9; the history read stops at the fork point); a file a child saved stays out of the
 // parent's list (AC-05.4); a file the agent saved itself stays in it (AC-04.4).
 describe('agentFiles is the files the agent history refers to', () => {
   const parent = [task(1, [REPORT]), result(2, null), message(3, [LATER])];
@@ -68,7 +68,7 @@ describe('agentFiles is the files the agent history refers to', () => {
   it.each<{
     row: string;
     own: HistoryEntry[];
-    parent: { entries: HistoryEntry[]; throughSeq: number } | null;
+    inherited: HistoryEntry[];
     expected: FileSummary[];
   }>([
     {
@@ -79,28 +79,28 @@ describe('agentFiles is the files the agent history refers to', () => {
         result(3, SAVED),
         result(4, null),
       ],
-      parent: null,
+      inherited: [],
       expected: [REPORT, SCREEN, SAVED],
     },
     {
-      row: 'fork subagent sees the parent files through its start, not the ones added after it',
+      row: 'fork subagent sees the parent files it inherited, then its own',
       own: [task(1, []), result(2, CHILD_SAVED)],
-      parent: { entries: parent, throughSeq: 2 },
+      inherited: parent.slice(0, 2),
       expected: [REPORT, CHILD_SAVED],
     },
     {
       row: 'subagent that is not a fork sees no file of its parent',
       own: [task(1, [SCREEN])],
-      parent: null,
+      inherited: [],
       expected: [SCREEN],
     },
     {
       row: 'parent does not see the file its child saved',
       own: parent,
-      parent: null,
+      inherited: [],
       expected: [REPORT, LATER],
     },
-  ])('$row', ({ own, parent: inherited, expected }) => {
-    expect(agentFiles({ own, parent: inherited })).toEqual(expected);
+  ])('$row', ({ own, inherited, expected }) => {
+    expect(agentFiles({ own, inherited })).toEqual(expected);
   });
 });
