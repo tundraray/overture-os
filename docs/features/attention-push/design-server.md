@@ -46,9 +46,9 @@
 
 #### KD-7: Отправку делает библиотека `web-push` за службой `PushSender` с таймаутом 5 секунд и исходом `sent`, `gone` или `unreachable`
 
-`web-push` 4.0.0 шифрует содержимое для устройства (NFR-03), подписывает запрос ключами VAPID и создаёт пару ключей. Библиотека шлёт запрос через `node:https`, а не через `fetch`, поэтому тесты не подменят её функцией `fetch`, как другие внешние вызовы. `PushSender` — единственное место, которое зовёт библиотеку: он отправляет одно уведомление с таймаутом 5 секунд и возвращает исход, не бросая и не логируя запрос. Тесты подменяют его провайдер. Это новый паттерн [outbound-call.md](../../code-system/patterns/outbound-call.md), по образцу `checkProvider` ([web-push](https://www.npmjs.com/package/web-push)).
+`web-push` 4.0.0 шифрует содержимое для устройства (NFR-03), подписывает запрос ключами VAPID и создаёт пару ключей. Библиотека шлёт запрос через `node:https`, а не через `fetch`, поэтому тесты не подменят её функцией `fetch`, как другие внешние вызовы. `PushSender` — единственное место, которое зовёт библиотеку: он отправляет одно уведомление с таймаутом 5 секунд и возвращает исход, не бросая и не логируя запрос. Ответ или ошибку библиотеки раскладывает в исход чистая функция `settledOutcome`; к исходу `PushSender` добавляет код ответа сервиса push и код сетевой ошибки, которые пишет в лог `PushService`. Тесты подменяют провайдер `PushSender`. Это новый паттерн [outbound-call.md](../../code-system/patterns/outbound-call.md), по образцу `checkProvider` ([web-push](https://www.npmjs.com/package/web-push)).
 
-Подпись VAPID требует `subject` — адрес `mailto:` или `https:` для связи с отправителем ([RFC 8292](https://www.rfc-editor.org/rfc/rfc8292)). Публичный адрес платформы при разработке — `http://localhost`, и библиотека его отвергает, поэтому `subject` — постоянный `mailto:push@overture-os.invalid` на домене, зарезервированном для примеров. Заголовок `topic` не ставится: одно уведомление на беседу даёт `threadId` в payload, по которому устройство заменяет прежнее уведомление (AC-01.5). Пакет — ESM без своих типов, и сборка API тоже ESM, поэтому импорт работает; типы берутся из `@types/web-push`. Лицензия пакета — MPL-2.0, он ставится как объявленная зависимость `apps/api`.
+Подпись VAPID требует `subject` — адрес `mailto:` или `https:` для связи с отправителем ([RFC 8292](https://www.rfc-editor.org/rfc/rfc8292)). Публичный адрес платформы при разработке — `http://localhost`, и библиотека его отвергает, поэтому `subject` — постоянный `mailto:push@overture-os.invalid` на домене, зарезервированном для примеров. Заголовок `topic` не ставится: одно уведомление на беседу даёт `threadId` в payload, по которому устройство заменяет прежнее уведомление (AC-01.5). Пакет — ESM без своих типов, и сборка API тоже ESM, поэтому импорт работает; типы берутся из `@types/web-push` 3.6.4, который совпадает с 4.0.0 во всём, что зовёт `PushSender`. Лицензия пакета — MPL-2.0, он ставится как объявленная зависимость `apps/api`.
 
 ## Terms
 
@@ -85,13 +85,13 @@ Follows the [code system](../../code-system/README.md).
 |---|---|---|---|
 | `LiveHub` | — | extended | событие внимания владельца без потоков уходит в `PushService` (KD-1) |
 | `PushModule`: `PushController`, `PushService` | [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | new | в каталоге и коде нет отправки за пределы платформы по событию; `platform-send` пишет в беседу, `due-row-pass` ждёт срока, а событие приходит сигналом |
-| `PushSender` | [outbound-call.md](../../code-system/patterns/outbound-call.md) | new | новый паттерн: библиотека без `fetch`, поэтому шов — провайдер (KD-7) |
+| `PushSender`, `settledOutcome` | [outbound-call.md](../../code-system/patterns/outbound-call.md) | new | новый паттерн: библиотека без `fetch`, поэтому шов — провайдер (KD-7) |
 | таблица `push_subscriptions`, `PushSubscriptionsRepository` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | new | `identity_sessions` и `identity_users` не подходят (KD-2) |
 | ключ `web_push_keys` | [keyed-settings.md](../../code-system/patterns/keyed-settings.md) | extended | секрет, который создаёт платформа, в поле с секретным именем (KD-4) |
 | `levelAllows` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | переезжает в `contracts` (KD-5) |
 | тексты уведомлений | [interface-text.md](../../code-system/patterns/interface-text.md) | extended | таблица по языку, как `startMessage` трекера; язык из тела записи подписки (KD-6) |
 | выход `POST /api/auth/sign-out` | [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | extended | необязательное поле `pushEndpoint` (KD-3) |
-| `UsersService` (отключение) | — | extended | удаляет подписки сотрудника в своей транзакции (KD-3) |
+| `UsersService` (выход и отключение) | — | extended | `forgetPushDevice` удаляет подписку endpoint при выходе; отключение удаляет подписки сотрудника в своей транзакции (KD-3) |
 | список секретных имён логгера | [logging.md](../../code-system/patterns/logging.md) | extended | `privateKey`, `p256dh`, `auth` |
 
 ## Acceptance Criteria
@@ -280,9 +280,9 @@ flowchart TB
     class views,users,keys unchanged
 ```
 
-`PushService` решает в таком порядке и останавливается на первом «нет»: есть ли у владельца подписки; есть ли беседа — `ViewOperations.root` не находит удалённую и чужую; пускает ли событие `levelAllows` по уровню беседы и уровню сотрудника. Затем он собирает payload и отдаёт его `PushSender` для каждой подписки сразу, не по очереди. Исход `gone` удаляет подписку, каждый исход пишется в лог. `ViewOperations` и `IdentityUsersRepository` отдают те же строки, что читают другие места; новых запросов к беседе нет.
+`PushService` решает в таком порядке и останавливается на первом «нет»: есть ли у владельца подписки; есть ли беседа — `ViewOperations.root` не находит удалённую и чужую; есть ли строка сотрудника; пускает ли событие `levelAllows` по уровню беседы и уровню сотрудника. Затем он собирает payload и отдаёт его `PushSender` для каждой подписки сразу, не по очереди. Исход `gone` удаляет подписку, каждый исход и каждый отказ пишутся в лог: отказ — с причиной `no_subscription`, `no_conversation`, `no_user` или `level`. `ViewOperations` и `IdentityUsersRepository` отдают те же строки, что читают другие места; новых запросов к беседе нет.
 
-Маршруты `PushController` — ключ, запись подписки и тестовая отправка — зовут тот же `PushService`; их путь показывают Flow 2 и Flow 3. `PushModule` импортирует `SettingsModule` и `AgentsModule`, а `ChatModule` импортирует `PushModule`, чтобы `LiveHub` получил `PushService`. Выход и отключение в модуле `identity` удаляют строки через `PushSubscriptionsRepository` и `PushModule` не импортируют.
+Маршруты `PushController` — ключ, запись подписки и тестовая отправка — зовут тот же `PushService`; их путь показывают Flow 2 и Flow 3. `PushModule` импортирует `SettingsModule` и `AgentsModule`, а `ChatModule` импортирует `PushModule`, чтобы `LiveHub` получил `PushService`. Выход и отключение в модуле `identity` удаляют строки через `UsersService` и `PushSubscriptionsRepository` и `PushModule` не импортируют.
 
 ### Runtime Flows
 
@@ -326,7 +326,7 @@ sequenceDiagram
     Note over Step,DB: NOTIFY доходит до LiveHub после коммита
     Hub->>Push: событие владельца без потоков, без ожидания
     Push->>DB: подписки с языком, беседа, уровни
-    Note over Push,DB: подписок нет или уровень не пускает - push нет
+    Note over Push,DB: нет подписок, беседы или сотрудника, или уровень не пускает - push нет
     Push->>Svc: зашифрованный push на каждое устройство
     alt принято
         Svc-->>Push: 201
@@ -484,7 +484,7 @@ sequenceDiagram
 ### Contract Definitions
 
 - **`GET /api/push/key`** — открытый ключ VAPID платформы для подписки браузера; при первом вызове сервер создаёт пару. Отвечает 200 `{ publicKey }`, где `publicKey` — строка URL-safe base64. Ключ не меняется, пока жива база; после пересоздания базы он новый, и подписка браузера на старый ключ перестаёт работать, поэтому вкладка сравнивает ключ своей подписки с этим. Без сеанса — 401 `AUTH_REQUIRED`.
-- **`PUT /api/push/subscription`** — записывает подписку этого браузера за сотрудником сеанса. Тело — форма `PushSubscription.toJSON()` браузера: `endpoint` и `keys` с `p256dh` и `auth`; другие поля формы не читаются. Рядом тело несёт `language` — `en` или `ru`, текущий язык интерфейса вкладки; на нём устройство получает тексты push. Endpoint, записанный за другим сотрудником, переходит к этому. Отвечает 204. Сервер принимает только endpoint `https:`, чей хост — сервис push браузера из постоянной `PUSH_SERVICE_HOSTS` в `contracts`: `fcm.googleapis.com`, `updates.push.services.mozilla.com`, любой хост на `.push.apple.com` и на `.notify.windows.com`. Тело вне схемы или endpoint с другим хостом — 400 `VALIDATION_FAILED`.
+- **`PUT /api/push/subscription`** — записывает подписку этого браузера за сотрудником сеанса. Тело — форма `PushSubscription.toJSON()` браузера: `endpoint` и `keys` с `p256dh` и `auth`; другие поля формы не читаются. Рядом тело несёт `language` — `en` или `ru`, текущий язык интерфейса вкладки; на нём устройство получает тексты push. Endpoint, записанный за другим сотрудником, переходит к этому. Отвечает 204. Сервер принимает только endpoint `https:` на порту по умолчанию, чей хост — сервис push браузера из постоянной `PUSH_SERVICE_HOSTS` в `contracts`: `fcm.googleapis.com`, `updates.push.services.mozilla.com`, любой хост на `.push.apple.com` и на `.notify.windows.com`. Длина ограничена с запасом над тем, что выдают браузеры: endpoint — 2048 символов, `p256dh` — 128, `auth` — 64. Тело вне схемы или endpoint с другим хостом или портом — 400 `VALIDATION_FAILED`.
 - **`POST /api/push/test`** — шлёт тестовое уведомление на устройство с `endpoint` из тела, мимо потоков и уровней. Отвечает 200 `{ outcome }`:
   - `sent` — сервис push принял уведомление (AC-04.1);
   - `gone` — у сотрудника нет подписки с этим endpoint, или сервис push ответил 404 или 410; подписки на сервере больше нет (AC-04.3);
@@ -512,7 +512,7 @@ sequenceDiagram
 ## Security Considerations
 
 - **Authentication & Authorization**: три маршрута `/api/push/...` закрыты `SessionGuard`; сотрудник берётся из `req.user`. Тестовая отправка ищет подписку вместе с сотрудником, и чужой endpoint отвечает `gone`, как отсутствующий. Выход остаётся `@Public()`: он удаляет подписку по endpoint без проверки владельца, потому что endpoint знает только сам браузер, а ответ одинаков при любом исходе.
-- **Input Validation**: тела проверяют zod-схемы из `contracts`. Сервер шлёт запрос по адресу, который дал браузер, поэтому запись подписки принимает только endpoint `https:` на хосте сервиса push из `PUSH_SERVICE_HOSTS`. Адрес внутри сети организации записать нельзя, и тестовая отправка не скажет, отвечает ли он.
+- **Input Validation**: тела проверяют zod-схемы из `contracts`. Сервер шлёт запрос по адресу, который дал браузер, поэтому запись подписки принимает только endpoint `https:` на порту по умолчанию на хосте сервиса push из `PUSH_SERVICE_HOSTS`, а длину каждого поля ограничивает схема. Адрес внутри сети организации записать нельзя, и тестовая отправка не скажет, отвечает ли он.
 - **Sensitive Data Handling**: закрытый ключ VAPID не уходит ни в один ответ, в аудит не пишется (`replaceIf` аудита не пишет), а в логе скрыт по имени поля `privateKey` и по значению после `rememberSecret` (NFR-02). Ключи браузера `p256dh` и `auth` скрыты по имени поля (NFR-04). Endpoint в лог не пишется: запись отправки несёт id подписки и адрес сервиса push без пути. Содержимое уведомления шифрует `web-push`, и сервис push его не читает (NFR-03).
 
 ## Risks and Mitigation
@@ -520,7 +520,6 @@ sequenceDiagram
 - **Сеть организации не пускает сервер к сервисам push** — push не доходит, и сотрудник об этом не знает. Тестовая отправка отвечает `unreachable`, лог пишет каждый отказ с адресом сервиса push.
 - **Соединение вкладки умерло, но сокет ещё не закрыт** — `LiveHub` считает вкладку открытой, и push не уходит, пока сокет не закроется. Риск низкий: `ping` каждые 20 секунд обнаруживает разрыв при записи.
 - **Apple может не принять `subject` на домене `.invalid`** — тогда push на iPhone и в Safari не доходит. Проверка части `web` в Safari это покажет; замена — публичный адрес платформы, когда он `https:`.
-- **Типы `@types/web-push` описывают версию 3.6** — сигнатуры 4.0.0 могут разойтись. Первая фаза плана проверяет отправку и создание ключей на установленном пакете.
 - **Два события одной беседы уходят почти одновременно** — отправки не ждут друг друга, и устройство может показать первое событие последним. Риск низкий: события одной беседы обычно разделены секундами.
 - **Тексты push и вкладки разойдутся** — их две копии (KD-6). Правка текста события в UXRD меняет обе.
 
@@ -530,3 +529,4 @@ sequenceDiagram
 |---------|------|--------|
 | 1.0 | 2026-12-02 | Initial version |
 | 1.1 | 2026-12-02 | Endpoint подписки — только хосты сервисов push из `PUSH_SERVICE_HOSTS` |
+| 1.2 | 2026-12-02 | По построенному коду: endpoint только на порту по умолчанию, длина полей подписки ограничена; отказ `no_user`; `settledOutcome`; выход удаляет подписку через `UsersService`; типы `web-push` совпали, риск снят |
