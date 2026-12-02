@@ -169,6 +169,13 @@ import {
 import { PageFade, pageColumn, useScrolled } from '@/components/page-container';
 import { ShellWelcome } from '@/features/shell/shell-welcome';
 import { MESSAGE_ACTIONS_CLASS } from './message-action';
+import {
+  MESSAGE_TEXT_PROPS,
+  QuoteInComposer,
+  SELECTION_HOST_CLASS,
+  SelectionActions,
+  SelectionActionsPlace,
+} from './selection-actions';
 import { COMPOSER_ICON_BUTTON, COMPOSER_SEND_BUTTON } from './composer-classes';
 
 export type ThreadGroupPart = MessagePrimitive.GroupedParts.GroupPart;
@@ -553,6 +560,12 @@ const ThreadRoot: FC<{
                 </ThreadPrimitive.ViewportFooter>
               </div>
             </ThreadPrimitive.Viewport>
+            {/* KD-3: the variant "Main conversation" stands only where the seeded composer takes the quote. */}
+            {seedTarget !== undefined &&
+              !DeletedNotice &&
+              training === null && (
+                <SelectionActions root={feedRef} Actions={QuoteInComposer} />
+              )}
           </ThreadPrimitive.Root>
         </FileDropZone>
       </NewDividerContext.Provider>
@@ -1668,9 +1681,14 @@ const AnswerText: FC = () => {
             button,
           );
   return (
-    <VisualizationPlaceContext value={{ kind: 'answer', open }}>
-      <MarkdownText componentsByLanguage={visualizationLanguages} />
-    </VisualizationPlaceContext>
+    <>
+      <div {...MESSAGE_TEXT_PROPS} className="outline-none">
+        <VisualizationPlaceContext value={{ kind: 'answer', open }}>
+          <MarkdownText componentsByLanguage={visualizationLanguages} />
+        </VisualizationPlaceContext>
+      </div>
+      <SelectionActionsPlace />
+    </>
   );
 };
 
@@ -1694,6 +1712,7 @@ const AssistantMessage: FC = () => {
       {...markProps}
       className={cn(
         'group/message relative [contain-intrinsic-size:auto_200px] [content-visibility:auto]',
+        SELECTION_HOST_CLASS,
         SEARCH_MARK_CLASS,
         // The band reaches 4 px past the message on each side, half the feed's 8 px gap; the margin keeps the layout.
         'data-search-target:-my-1 data-search-target:py-1',
@@ -1973,6 +1992,7 @@ const UserMessage: FC = () => {
       data-slot="aui_user-message-root"
       className={cn(
         'group/message flex flex-col items-end gap-1 [contain-intrinsic-size:auto_120px] [content-visibility:auto]',
+        SELECTION_HOST_CLASS,
         UPPER_THIRD_CLASS,
       )}
       data-role="user"
@@ -2000,14 +2020,17 @@ const UserMessage: FC = () => {
         <div className="flex w-full min-w-0 flex-col items-end">
           {bubbleShown && (
             <div
+              // A task's brief is not the message's text: no selection actions over it (DC-1).
+              {...(Brief ? {} : MESSAGE_TEXT_PROPS)}
               className={cn(
-                'aui-user-message-content peer border-border-seam bg-surface-recessed text-foreground max-w-[70%] rounded-xl border px-4 py-2.5 text-sm leading-relaxed wrap-break-word empty:hidden',
+                'aui-user-message-content peer border-border-seam bg-surface-recessed text-foreground max-w-[70%] rounded-xl border px-4 py-2.5 text-sm leading-relaxed wrap-break-word outline-none empty:hidden',
                 SEARCH_MARK_USER_BUBBLE_CLASS,
               )}
             >
               {Brief ? <Brief /> : <MessagePrimitive.Parts />}
             </div>
           )}
+          {bubbleShown && Brief === undefined && <SelectionActionsPlace />}
           {/* A message of files only keeps its actions: it can be edited (CF-11). */}
           <div
             className={cn(

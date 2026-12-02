@@ -32,10 +32,12 @@ import { threadPath } from '@/lib/shell-route';
 import { useShellServices } from '../shell-actions';
 import { ShellLink } from '@/components/shell-link';
 import { ThreadNotice } from '@/components/thread-notice';
+import { appendQuote } from '@/features/chat/quote';
+import { SelectionActions } from '@/features/chat/thread/selection-actions';
 import {
   messageTextOf,
   ToMainChatButton,
-  ToMainChatPopover,
+  ToMainSelectionAction,
 } from './to-main-chat';
 import { useForkThread } from './use-open-branch';
 
@@ -49,17 +51,13 @@ import { useForkThread } from './use-open-branch';
 /** The longest quote put in the branch's field (IM-05). */
 const QUOTE_MAX_LENGTH = 200;
 
-/**
- * The start of the answer as one Markdown quote line, at most 200 characters with «…» cut at a word boundary, and an
- * empty line under it for the question (IM-05).
- */
-function quoteOf(text: string): string {
+/** The start of the answer on one line, at most 200 characters with «…» cut at a word boundary (IM-05). */
+function startOf(text: string): string {
   const line = text.replace(/\s+/g, ' ').trim();
-  if (line.length <= QUOTE_MAX_LENGTH) return `> ${line}\n\n`;
+  if (line.length <= QUOTE_MAX_LENGTH) return line;
   const head = line.slice(0, QUOTE_MAX_LENGTH - 1);
   const boundary = head.lastIndexOf(' ');
-  const cut = (boundary > 0 ? head.slice(0, boundary) : head).trimEnd();
-  return `> ${cut}…\n\n`;
+  return `${(boundary > 0 ? head.slice(0, boundary) : head).trimEnd()}…`;
 }
 
 const threadIdOf = (state: FeedState): string | null =>
@@ -98,7 +96,7 @@ export const AskAsideButton: FC = () => {
     if (branch === null) return;
     // The conversation stays on screen: its re-read brings the header's count of branches.
     void feed?.load();
-    composerSeed.put(branch.id, { text: quoteOf(text) });
+    composerSeed.put(branch.id, { text: appendQuote('', startOf(text)) });
     // A new side chat replaces the branch on the same tab (AC-07.3).
     panel.open(
       threadId,
@@ -135,8 +133,8 @@ const ASIDE_COMPONENTS: ThreadComponents = {
 };
 
 /**
- * The tab "Aside" (IM-06): the branch's title as a link to its page, its feed and composer, and the popover over a
- * selection in its messages (IM-07). The field takes the quote once and is its own focus target. A history that does
+ * The tab "Aside" (IM-06): the branch's title as a link to its page, its feed and composer, and the selection actions
+ * over a selection in its messages (IM-07). The field takes the quote once and is its own focus target. A history that does
  * not load shows the main feed's notice. Keyed by the branch at its use, so a new side chat starts with a fresh runtime.
  */
 export function AsideChatTab({ aside }: { aside: AsideTab }) {
@@ -161,7 +159,7 @@ export function AsideChatTab({ aside }: { aside: AsideTab }) {
             <AsideThread branchId={aside.branchId} feed={feed} />
           </AssistantRuntimeProvider>
         </div>
-        <ToMainChatPopover root={rootRef} />
+        <SelectionActions root={rootRef} Actions={ToMainSelectionAction} />
       </div>
     </FeedProvider>
   );

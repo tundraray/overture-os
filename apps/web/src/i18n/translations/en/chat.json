@@ -24,6 +24,10 @@
     "sent": "Sent",
     "toMainFailed": "Couldn't send. Try again."
   },
+  "selection": {
+    "label": "Selection actions",
+    "toComposer": "Quote in message"
+  },
   "edit": {
     "action": "Edit",
     "hint": "The reply will come in a new branch — this conversation stays as it is.",

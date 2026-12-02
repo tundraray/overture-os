@@ -11,6 +11,7 @@
   "forkOpened": "Opened fork “{title}”",
   "asideOpened": "Side chat opened on the right",
   "sentToMain": "Sent to the main chat",
+  "quoteInComposer": "Quote added to the message",
   "connectionLost": "Connection to the server lost",
   "connectionRestored": "Connection to the server restored",
   "waitingForAnswer": "Waiting for your answer: {title}",
