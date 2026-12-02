@@ -17,7 +17,7 @@ const entry = (title: string | undefined): ThreadListEntry => ({
   title,
   activityAt: 0,
   forkable: false,
-  forked: false,
+  origin: null,
   state: null,
   notificationLevel: null,
 });
@@ -112,6 +112,7 @@ describe('ThreadHistoryItem — «⋯» menu (SB-07)', () => {
       'Move to section',
       'Notifications',
       'Copy link',
+      'Export to file',
       'Archive',
       'Delete',
     ]);

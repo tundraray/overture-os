@@ -25,6 +25,8 @@ type Case = {
       code?: string;
       reason?: string;
       message: string;
+      limitMb?: number;
+      fileName?: string;
     };
   };
 };
@@ -121,6 +123,30 @@ const cases: Case[] = [
         status: 403,
         code: 'TOOL_DENIED',
         message: 'Tool denied',
+      },
+    },
+  },
+  // history-organisation MC-11: the refusal names the file inside the export and the limit
+  {
+    name: 'a 413 IMPORT_FILE_TOO_LARGE carries the file name and the limit from the body',
+    registerHandler: true,
+    status: 413,
+    body: {
+      statusCode: 413,
+      message: 'File in export too large',
+      errorCode: 'IMPORT_FILE_TOO_LARGE',
+      fileName: 'report.pdf',
+      limitMb: 10,
+    },
+    expected: {
+      events: ['caller'],
+      error: {
+        kind: 'http',
+        status: 413,
+        code: 'IMPORT_FILE_TOO_LARGE',
+        message: 'File in export too large',
+        limitMb: 10,
+        fileName: 'report.pdf',
       },
     },
   },
@@ -250,5 +276,38 @@ describe('uploadFile: error answers', () => {
     expect(events).toEqual(expected.events);
     expect(error).toMatchObject(expected.error);
     expect(isAbortError(error)).toBe(answer === null);
+  });
+});
+
+// history-organisation KD-7: the import sends its file and mark as parts. Red when `apiRequest` sets the JSON header
+// or turns the body into a string — the server then sees no parts.
+describe('apiRequest: a FormData body', () => {
+  it('goes as multipart with its parts, not as JSON', async () => {
+    let received: Record<string, unknown> | undefined;
+    server.use(
+      http.post(`${API}/api/import`, async ({ request }) => {
+        // The raw body, and a text part only: undici's form parser rejects jsdom's `File` and loses its bytes.
+        const text = await request.text();
+        received = {
+          type: request.headers.get('content-type'),
+          titleSuffix: /name="titleSuffix"\r\n\r\n([^\r]*)/.exec(text)?.[1],
+        };
+        return HttpResponse.json({});
+      }),
+    );
+    const body = new FormData();
+    body.append('titleSuffix', '(import)');
+
+    await apiRequest({
+      path: '/api/import',
+      method: 'POST',
+      body,
+      schema: z.object({}),
+    });
+
+    expect(received).toEqual({
+      type: expect.stringMatching(/^multipart\/form-data; boundary=/),
+      titleSuffix: '(import)',
+    });
   });
 });

@@ -10,6 +10,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import {
   ArchiveIcon,
   FileTextIcon,
+  FileUpIcon,
   GitBranchIcon,
   HistoryIcon,
   type LucideIcon,
@@ -117,8 +118,9 @@ const DIVIDER_LINE = 'bg-border-seam h-px min-w-4 flex-1 max-sm:hidden';
 
 /**
  * FK-03 (feed-divider.md, MC-19): "Forked from “{title}” · {time}" with the source as a link, or the deleted
- * source without one — an imported history (`threadId: null`) too, until the web part draws it; the lines at the
- * sides are decorative and give way when the text wraps.
+ * source without one; the lines at the sides are decorative and give way when the text wraps. A history from an
+ * export file (`threadId: null`) reads "Imported from file" with the import icon of its list row, without a link
+ * (history-organisation MC-17).
  */
 function ForkDivider({ at }: { at: string }) {
   const t = useTranslations('agents.fork');
@@ -128,29 +130,30 @@ function ForkDivider({ at }: { at: string }) {
       state.view?.kind === 'thread' ? state.view.thread.forkedFrom : null,
     null,
   );
+  const imported = forkedFrom !== null && forkedFrom.threadId === null;
   const sourceId = forkedFrom?.threadId ?? null;
   const sourceTitle = forkedFrom?.title ?? null;
+  const Icon = imported ? FileUpIcon : GitBranchIcon;
   return (
     <div data-slot="feed-divider" className={DIVIDER_CLASS}>
       <span aria-hidden className={DIVIDER_LINE} />
       <p className="text-muted-foreground max-w-full text-center text-xs leading-4 font-medium">
-        <GitBranchIcon
-          aria-hidden
-          className="me-1 inline size-3.5 align-[-2px]"
-        />
-        {sourceId === null || sourceTitle === null
-          ? t('fromDeleted')
-          : t.rich('from', {
-              title: sourceTitle,
-              link: (chunks) => (
-                <ShellLink
-                  href={threadPath(sourceId)}
-                  className="rounded-sm underline-offset-2 hover:underline"
-                >
-                  {chunks}
-                </ShellLink>
-              ),
-            })}
+        <Icon aria-hidden className="me-1 inline size-3.5 align-[-2px]" />
+        {imported
+          ? t('imported')
+          : sourceId === null || sourceTitle === null
+            ? t('fromDeleted')
+            : t.rich('from', {
+                title: sourceTitle,
+                link: (chunks) => (
+                  <ShellLink
+                    href={threadPath(sourceId)}
+                    className="rounded-sm underline-offset-2 hover:underline"
+                  >
+                    {chunks}
+                  </ShellLink>
+                ),
+              })}
         {' · '}
         <time dateTime={at} className="tabular-nums">
           {formatListTime(format, at)}

@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, type MouseEvent } from 'react';
 import { usePathname } from 'next/navigation';
-import { ArchiveIcon, SquarePenIcon, XIcon } from 'lucide-react';
+import { ArchiveIcon, FileUpIcon, SquarePenIcon, XIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
 import { Button } from '@/components/ui/button';
@@ -11,10 +11,16 @@ import {
   SidebarContent,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
 } from '@/components/ui/sidebar';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { useAdminRight } from './use-admin-right';
 import { AdminSidebarNav } from '@/features/admin/admin-sidebar-nav';
 import { useShortcutLabel } from '@/features/shell/use-global-shortcuts';
@@ -52,7 +58,8 @@ const focusMenuButton = (): HTMLElement | null =>
 export function AppSidebar() {
   const t = useTranslations('shell.sidebar');
   const tCommon = useTranslations('common');
-  const { newChat } = useShellActions();
+  const tImport = useTranslations('shell.import');
+  const { newChat, importFromFile } = useShellActions();
   const { isMobile, setOpenMobile } = useSidebar();
   const searchActive = useStore(useShellServices().search, isSearchActive);
   const route = parseShellRoute(usePathname());
@@ -141,6 +148,23 @@ export function AppSidebar() {
                   </span>
                 )}
               </SidebarMenuButton>
+              {/* HO-10: the import button at the row's right; the new conversation opens in the main area. */}
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <SidebarMenuAction
+                      aria-label={tImport('action')}
+                      onClick={() => {
+                        if (isMobile) onMobilePick();
+                        importFromFile();
+                      }}
+                    />
+                  }
+                >
+                  <FileUpIcon aria-hidden />
+                </TooltipTrigger>
+                <TooltipContent>{tImport('action')}</TooltipContent>
+              </Tooltip>
             </SidebarMenuItem>
             {/* HO-06: the archive screen of "Chats", selected while it is open. */}
             <SidebarMenuItem>

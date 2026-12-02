@@ -5,7 +5,11 @@ import {
   type NotificationLevel,
 } from '@overture-os/contracts';
 import { rowLevel, type SavedLevel } from '@/features/shell/shell-status-store';
-import { entryActivityAt, type ThreadListEntry } from './group-threads';
+import {
+  entryActivityAt,
+  type ThreadListEntry,
+  type ThreadOrigin,
+} from './group-threads';
 
 /** The fields of a library row the list reads. */
 export type ListItem = {
@@ -38,6 +42,10 @@ function listedLevelOf(value: unknown): NotificationLevel | null {
   const parsed = NotificationLevelSchema.safeParse(value);
   return parsed.success ? parsed.data : null;
 }
+
+/** The same bag's origin of the history; any other value is a conversation of its own. */
+const originOf = (value: unknown): ThreadOrigin | null =>
+  value === 'fork' || value === 'import' ? value : null;
 
 /**
  * The rows the conversation list shows, for the list and for Alt+↑ / Alt+↓ (history-organisation KD-4), and the level
@@ -77,7 +85,7 @@ export function listEntriesOf({
           now,
         ),
         forkable: custom?.forkable === true,
-        forked: custom?.forked === true,
+        origin: originOf(custom?.origin),
         state: conversationStateOf(custom?.state),
         notificationLevel: rowLevel(
           listedLevel,

@@ -229,7 +229,8 @@
   },
   "fork": {
     "from": "Forked from “<link>{title}</link>”",
-    "fromDeleted": "Forked from a deleted conversation"
+    "fromDeleted": "Forked from a deleted conversation",
+    "imported": "Imported from file"
   },
   "instructions": {
     "title": "How to work with me",

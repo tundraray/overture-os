@@ -65,7 +65,7 @@ describe('thread list adapter', () => {
             lastMessageAt: FIXTURE_DATE,
             custom: {
               forkable: true,
-              forked: false,
+              origin: null,
               state: 'new_answer',
               notificationLevel: null,
               archivedAt: null,
@@ -78,7 +78,7 @@ describe('thread list adapter', () => {
             lastMessageAt: FIXTURE_DATE,
             custom: {
               forkable: true,
-              forked: false,
+              origin: null,
               state: null,
               notificationLevel: null,
               archivedAt: null,
@@ -162,7 +162,7 @@ describe('thread list adapter', () => {
     // The row's «⋯» menu reads the flags of the created thread before the list re-reads.
     expect(adapter.createdCustom('n1')).toEqual({
       forkable: true,
-      forked: false,
+      origin: null,
       state: null,
       notificationLevel: null,
       archivedAt: null,
@@ -184,7 +184,7 @@ describe('thread list adapter', () => {
       lastMessageAt: FIXTURE_DATE,
       custom: {
         forkable: true,
-        forked: false,
+        origin: null,
         state: null,
         notificationLevel: null,
         archivedAt: null,

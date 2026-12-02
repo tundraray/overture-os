@@ -1,9 +1,11 @@
 import { z, type ZodType } from 'zod';
 import {
   ApiErrorSchema,
+  ExportTooLargeErrorSchema,
   FileSummarySchema,
   FileTooLargeErrorSchema,
   IdentityErrorCode,
+  ImportFileTooLargeErrorSchema,
   TestRunRunningErrorSchema,
   type FileSummary,
 } from '@overture-os/contracts';
@@ -27,8 +29,10 @@ type ApiRequestErrorInit = {
   model?: string | null;
   /** The running test run of a 409 `TEST_RUN_RUNNING`. */
   testRun?: { id: string; title: string };
-  /** The file size limit, in megabytes, of a 413 `FILE_TOO_LARGE`. */
+  /** The size limit, in megabytes, of a 413 `FILE_TOO_LARGE` or `IMPORT_FILE_TOO_LARGE` and a 422 `EXPORT_TOO_LARGE`. */
   limitMb?: number;
+  /** The file inside an export file that is over the limit, of a 413 `IMPORT_FILE_TOO_LARGE`. */
+  fileName?: string;
 };
 
 export class ApiRequestError extends Error {
@@ -42,6 +46,7 @@ export class ApiRequestError extends Error {
   readonly model?: string | null;
   readonly testRun?: { id: string; title: string };
   readonly limitMb?: number;
+  readonly fileName?: string;
 
   constructor({
     kind,
@@ -54,6 +59,7 @@ export class ApiRequestError extends Error {
     model,
     testRun,
     limitMb,
+    fileName,
   }: ApiRequestErrorInit) {
     super(
       bodyMessage ??
@@ -69,6 +75,7 @@ export class ApiRequestError extends Error {
     this.model = model;
     this.testRun = testRun;
     this.limitMb = limitMb;
+    this.fileName = fileName;
   }
 }
 
@@ -133,8 +140,9 @@ type ApiRequestInput<T> = {
 };
 
 /**
- * The web's JSON client of the API: session cookie, JSON body, schema-checked answer. A file's bytes go through
- * `uploadFile` and `downloadFile` below, which share its error building.
+ * The web's client of the API: session cookie, JSON body, schema-checked answer. A `FormData` body goes as it is, with
+ * the part boundary from the browser (history-organisation KD-7). A conversation file's bytes go through `uploadFile`
+ * and `downloadFile` below, which share its error building.
  */
 export function apiRequest<T>(
   input: ApiRequestInput<T> & { schema: ZodType<T> },
@@ -155,8 +163,13 @@ export async function apiRequest<T>({
       method,
       credentials: 'include',
       headers:
-        body === undefined ? undefined : { 'content-type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+        body === undefined || body instanceof FormData
+          ? undefined
+          : { 'content-type': 'application/json' },
+      body:
+        body === undefined || body instanceof FormData
+          ? body
+          : JSON.stringify(body),
     });
   } catch {
     throw new ApiRequestError({ kind: 'network', ...where });
@@ -219,8 +232,8 @@ async function bodyOf(response: Response): Promise<unknown> {
 }
 
 /**
- * Code, reason and message of an ApiError body, its `model`, running test run and file size limit when the body has
- * them; a body that is not an ApiError has none.
+ * Code, reason and message of an ApiError body, its `model`, running test run, size limit and the file over it when
+ * the body has them; a body that is not an ApiError has none.
  */
 function errorDetailsOf(
   data: unknown,
@@ -230,7 +243,13 @@ function errorDetailsOf(
   const { errorCode, reason, message } = result.data;
   const model = ErrorModelSchema.safeParse(data);
   const running = TestRunRunningErrorSchema.safeParse(data);
-  const tooLarge = FileTooLargeErrorSchema.safeParse(data);
+  const tooLarge = z
+    .union([
+      FileTooLargeErrorSchema,
+      ExportTooLargeErrorSchema,
+      ImportFileTooLargeErrorSchema,
+    ])
+    .safeParse(data);
   return {
     code: errorCode,
     reason,
@@ -245,6 +264,9 @@ function errorDetailsOf(
         }
       : {}),
     ...(tooLarge.success ? { limitMb: tooLarge.data.limitMb } : {}),
+    ...(tooLarge.success && 'fileName' in tooLarge.data
+      ? { fileName: tooLarge.data.fileName }
+      : {}),
   };
 }
 

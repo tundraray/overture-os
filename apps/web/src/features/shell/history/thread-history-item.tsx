@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom';
 import {
   ArchiveIcon,
   BellOffIcon,
+  FileUpIcon,
   FolderInputIcon,
   FolderMinusIcon,
   FolderPlusIcon,
@@ -65,6 +66,7 @@ import {
 } from '../notifications/thread-notifications-menu';
 import { ThreadTitleField } from '../thread-title-field';
 import { copyLink } from '../copy-link';
+import { ExportThreadItem } from './export-thread';
 
 /** Marks a thread link: ↑/↓/Home/End of the list move focus between these elements. */
 export const THREAD_LINK_ATTRIBUTE = 'data-thread-link';
@@ -223,8 +225,11 @@ export function ThreadHistoryItem({
           isActive={isActive}
           render={<TooltipTrigger delay={TOOLTIP_DELAY_MS} render={target} />}
         >
-          {entry.forked && (
+          {entry.origin === 'fork' && (
             <GitBranchIcon aria-hidden className="text-muted-foreground" />
+          )}
+          {entry.origin === 'import' && (
+            <FileUpIcon aria-hidden className="text-muted-foreground" />
           )}
           {/* Fills the row so the state mark sits at its end, just before «⋯» (IM-09); the mark ", notifications
               off" follows the title, which is cut earlier by its width (live-feed LF-06). */}
@@ -243,7 +248,11 @@ export function ThreadHistoryItem({
               />
             )}
           </span>
-          {entry.forked && <span className="sr-only">{t('forkMark')}</span>}
+          {entry.origin !== null && (
+            <span className="sr-only">
+              {t(entry.origin === 'fork' ? 'forkMark' : 'importedMark')}
+            </span>
+          )}
           {silent && <span className="sr-only">{t('silentMark')}</span>}
           {state !== null && (
             <>
@@ -337,7 +346,10 @@ export function ThreadHistoryItem({
             notifications={notifications}
           />
           {entry.remoteId !== undefined && (
-            <CopyThreadLinkItem threadId={entry.remoteId} />
+            <>
+              <CopyThreadLinkItem threadId={entry.remoteId} />
+              <ExportThreadItem threadId={entry.remoteId} title={entry.title} />
+            </>
           )}
           <DropdownMenuSeparator />
           {/* The row leaves the list at once and takes the menu with it: the list moves focus (HO-05). */}

@@ -23,6 +23,7 @@ import {
   groupThreads,
 } from '@/features/shell/history/group-threads';
 import { listEntriesOf } from '@/features/shell/history/list-entries';
+import { ThreadImportInput } from '@/features/shell/history/import-thread';
 import { selectedPillElement } from '@/features/shell/workspace/workspace-panel';
 import { parseShellRoute, threadPath } from '@/lib/shell-route';
 import type { ShellServices } from '@/features/shell/shell-services';
@@ -53,6 +54,8 @@ export type ShellActions = {
   openAdjacentThread: (direction: 'previous' | 'next') => Promise<void>;
   /** Alt+[ / Alt+] in a conversation (AC-11.4): the tab round the row, announced by its visible name (MC-16). */
   selectAdjacentTab: (step: 1 | -1) => void;
+  /** The button by "New chat" and the palette (HO-10): the file choice; the imported conversation then opens. */
+  importFromFile: () => void;
 };
 
 /** The shell's window open over the screen: the command palette or "Keyboard shortcuts". */
@@ -96,6 +99,8 @@ export function ShellActionsProvider({
   // "New chat" away from `/` focuses once the route has reached `/` (UXRD 7.4).
   const focusOnRoot = useRef(false);
   const [dialog, setDialog] = useState<ShellDialog>(null);
+  // Mounted with the shell, not in the sidebar: the drawer below 768 px is unmounted while closed.
+  const importInput = useRef<HTMLInputElement>(null);
 
   // Cold load of `/`: the composer gets focus only with a fine pointer; `/chat/<id>` is left alone.
   useEffect(() => {
@@ -178,6 +183,7 @@ export function ShellActionsProvider({
               .announce('announce.tabSelected', { name });
         });
       },
+      importFromFile: () => importInput.current?.click(),
     }),
     [aui, pathname, router, services],
   );
@@ -186,6 +192,14 @@ export function ShellActionsProvider({
     <ShellServicesContext.Provider value={services}>
       <ShellActionsContext.Provider value={actions}>
         <ShellDialogContext.Provider value={dialog}>
+          <ThreadImportInput
+            ref={importInput}
+            onImported={(threadId) =>
+              leaveThenGo(services.leaveGuard, () =>
+                router.push(threadPath(threadId)),
+              )
+            }
+          />
           {children}
         </ShellDialogContext.Provider>
       </ShellActionsContext.Provider>

@@ -65,6 +65,7 @@
     "deleteFailed": "Couldn't delete the chat. Try again.",
     "fork": "Fork chat",
     "forkMark": ", fork",
+    "importedMark": ", imported from file",
     "notifications": "Notifications",
     "levelDefault": "Default · {level}",
     "enableInBrowser": "Turn on in browser",
@@ -309,6 +310,21 @@
     "copyFailed": "Couldn't copy the link",
     "toMessage": "Link to message"
   },
+  "export": {
+    "action": "Export to file",
+    "untitled": "New conversation",
+    "tooLarge": "The conversation is too large to export: the file would be larger than {limit} MB.",
+    "failed": "Couldn't export the conversation. Try again."
+  },
+  "import": {
+    "action": "Import conversation from file",
+    "titleSuffix": "(import)",
+    "status": "Importing conversation…",
+    "invalid": "This is not an Overture OS export file, or it is damaged. No conversation was created.",
+    "tooLarge": "The file is larger than {limit} MB. No conversation was created.",
+    "fileTooLarge": "File “{name}” in the export is larger than {limit} MB. No conversation was created.",
+    "failed": "Couldn't import the conversation. Try again."
+  },
   "archive": {
     "searchLabel": "Search archive",
     "list": "Archived conversations",
@@ -344,8 +360,10 @@
       "archive": "Archive conversation",
       "restore": "Restore from archive",
       "rename": "Rename conversation…",
+      "export": "Export to file",
       "copy-link": "Copy link to conversation",
       "new-chat": "New chat",
+      "import": "Import conversation from file",
       "open-archive": "Open archive",
       "collapse-list": "Collapse conversation list",
       "expand-list": "Expand conversation list",

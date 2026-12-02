@@ -32,8 +32,10 @@ export type PaletteCommand =
   | { kind: 'archive' }
   | { kind: 'restore' }
   | { kind: 'rename' }
+  | { kind: 'export' }
   | { kind: 'copy-link' }
   | { kind: 'new-chat' }
+  | { kind: 'import' }
   | { kind: 'open-archive' }
   | { kind: 'collapse-list' }
   | { kind: 'expand-list' }
@@ -131,10 +133,12 @@ export function paletteGroups({
               ]),
           { kind: thread.archived ? 'restore' : 'archive' },
           { kind: 'rename' },
+          { kind: 'export' },
           { kind: 'copy-link' },
         ];
   const general: PaletteCommand[] = [
     { kind: 'new-chat' },
+    { kind: 'import' },
     { kind: 'open-archive' },
     { kind: sidebarOpen ? 'collapse-list' : 'expand-list' },
     ...(panel === null

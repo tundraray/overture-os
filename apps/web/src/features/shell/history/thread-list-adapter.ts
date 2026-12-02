@@ -37,7 +37,13 @@ type ReadThread = ThreadSummary | ThreadListResponse['threads'][number];
 
 const customOf = (thread: ReadThread) => ({
   forkable: thread.forkable,
-  forked: thread.forkedFrom !== null,
+  /** `forkedFrom` without a source conversation: the history came from an export file (KD-7). */
+  origin:
+    thread.forkedFrom === null
+      ? null
+      : thread.forkedFrom.threadId === null
+        ? 'import'
+        : 'fork',
   state: 'state' in thread ? thread.state : null,
   notificationLevel: thread.notificationLevel,
   /** The archive mark (KD-2): the list hides a row that carries it. */

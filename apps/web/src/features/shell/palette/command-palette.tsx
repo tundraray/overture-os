@@ -18,6 +18,8 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   CheckIcon,
+  FileDownIcon,
+  FileUpIcon,
   FolderInputIcon,
   FolderMinusIcon,
   FolderPlusIcon,
@@ -48,6 +50,7 @@ import { useThreadDocuments } from '@/features/chat/cards/notepad-document';
 import { isSearchActive } from '@/features/search/search-store';
 import { matchHref, useMatchText } from '@/features/search/search-result';
 import { useCopyThreadLink } from '@/features/shell/history/thread-history-item';
+import { useExportThread } from '@/features/shell/history/export-thread';
 import {
   useArchivedNotice,
   useArchiveThread,
@@ -114,8 +117,10 @@ const COMMAND_ICONS: Readonly<
   archive: ArchiveIcon,
   restore: ArchiveRestoreIcon,
   rename: PencilIcon,
+  export: FileDownIcon,
   'copy-link': LinkIcon,
   'new-chat': SquarePenIcon,
+  import: FileUpIcon,
   'open-archive': ArchiveIcon,
   'collapse-list': PanelLeftIcon,
   'expand-list': PanelLeftOpenIcon,
@@ -247,6 +252,7 @@ function PaletteBody({ chatTasks, step, onStep, onRun }: PaletteBodyProps) {
   const showArchivedNotice = useArchivedNotice();
   const restore = useRestoreFromArchive();
   const copyThreadLink = useCopyThreadLink();
+  const exportThread = useExportThread();
   const search = useStore(services.paletteSearch);
   const now = useNow();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -381,11 +387,17 @@ function PaletteBody({ chatTasks, step, onStep, onRun }: PaletteBodyProps) {
         case 'restore':
           if (thread !== undefined) void restore(thread);
           return;
+        case 'export':
+          if (thread !== undefined) void exportThread(thread, title);
+          return;
         case 'copy-link':
           if (thread !== undefined) void copyThreadLink(thread);
           return;
         case 'new-chat':
           actions.newChat();
+          return;
+        case 'import':
+          actions.importFromFile();
           return;
         case 'open-archive':
           actions.leaveTo(archivePath());

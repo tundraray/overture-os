@@ -603,6 +603,33 @@ function downloadThreadFile(
   });
 }
 
+/**
+ * The conversation's export file, saved by the browser under `name` (history-organisation KD-7): the API sends it
+ * without a name. 422 `EXPORT_TOO_LARGE` carries the limit.
+ */
+function exportThread(threadId: string, name: string): Promise<void> {
+  return downloadFile({ path: `${threadRoute(threadId)}/export`, name });
+}
+
+/**
+ * A new conversation from an export file (history-organisation Flow 4): the file and the title mark `titleSuffix` as
+ * `multipart/form-data` parts. 400 `IMPORT_INVALID`, 413 `FILE_TOO_LARGE` or `IMPORT_FILE_TOO_LARGE` refuse it.
+ */
+async function importThread(
+  file: File,
+  titleSuffix: string,
+): Promise<ThreadSummary> {
+  const body = new FormData();
+  body.append('titleSuffix', titleSuffix);
+  body.append('file', file);
+  return apiRequest({
+    path: '/api/threads/import',
+    method: 'POST',
+    body,
+    schema: ThreadSummarySchema,
+  });
+}
+
 async function getSpend(): Promise<SpendResponse> {
   return apiRequest({ path: '/api/spend', schema: SpendResponseSchema });
 }
@@ -619,6 +646,8 @@ export const threadsApiClient = {
   renameThread,
   deleteThread,
   forkThread,
+  exportThread,
+  importThread,
   markSeen,
   setNotificationLevel,
   placeThread,

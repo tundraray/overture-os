@@ -38,6 +38,7 @@ const GO_TO = [
 
 const GENERAL_IN_CONVERSATION = [
   'new-chat',
+  'import',
   'open-archive',
   'collapse-list',
   'open-panel',
@@ -56,7 +57,7 @@ describe('paletteGroups — the commands of where the palette was opened', () =>
       name: 'a conversation in the date groups',
       context: IN_CONVERSATION,
       expected: [
-        ['thread', ['pin', 'move', 'archive', 'rename', 'copy-link']],
+        ['thread', ['pin', 'move', 'archive', 'rename', 'export', 'copy-link']],
         ['general', GENERAL_IN_CONVERSATION],
         ['views', ['view:schema', 'view:files']],
         ['goTo', GO_TO],
@@ -71,11 +72,15 @@ describe('paletteGroups — the commands of where the palette was opened', () =>
         sidebarOpen: false,
       },
       expected: [
-        ['thread', ['unpin', 'move', 'archive', 'rename', 'copy-link']],
+        [
+          'thread',
+          ['unpin', 'move', 'archive', 'rename', 'export', 'copy-link'],
+        ],
         [
           'general',
           [
             'new-chat',
+            'import',
             'open-archive',
             'expand-list',
             'hide-panel',
@@ -93,7 +98,7 @@ describe('paletteGroups — the commands of where the palette was opened', () =>
         thread: { pinned: false, archived: true },
       },
       expected: [
-        ['thread', ['restore', 'rename', 'copy-link']],
+        ['thread', ['restore', 'rename', 'export', 'copy-link']],
         ['general', GENERAL_IN_CONVERSATION],
         ['views', ['view:schema', 'view:files']],
         ['goTo', GO_TO],
@@ -103,7 +108,10 @@ describe('paletteGroups — the commands of where the palette was opened', () =>
       name: 'a screen without a conversation: no "This conversation", no views, no panel',
       context: { thread: null, panel: null, sidebarOpen: true, admin: false },
       expected: [
-        ['general', ['new-chat', 'open-archive', 'collapse-list', 'shortcuts']],
+        [
+          'general',
+          ['new-chat', 'import', 'open-archive', 'collapse-list', 'shortcuts'],
+        ],
         ['goTo', GO_TO],
       ],
     },
@@ -111,7 +119,10 @@ describe('paletteGroups — the commands of where the palette was opened', () =>
       name: 'an administrator also gets the sections of the admin panel',
       context: { thread: null, panel: null, sidebarOpen: true, admin: true },
       expected: [
-        ['general', ['new-chat', 'open-archive', 'collapse-list', 'shortcuts']],
+        [
+          'general',
+          ['new-chat', 'import', 'open-archive', 'collapse-list', 'shortcuts'],
+        ],
         [
           'goTo',
           [

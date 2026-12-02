@@ -26,7 +26,7 @@ const entry = (
   title,
   activityAt: 0,
   forkable: true,
-  forked: false,
+  origin: null,
   state: null,
   notificationLevel: null,
   ...overrides,

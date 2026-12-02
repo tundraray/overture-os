@@ -17,6 +17,7 @@ import { formatListTime } from '@/i18n/formats';
 import { threadPath } from '@/lib/shell-route';
 import { cn } from '@/lib/utils';
 import { MarkedTextView } from '@/features/search/search-result';
+import { ExportThreadItem } from '@/features/shell/history/export-thread';
 import { CopyThreadLinkItem } from '@/features/shell/history/thread-history-item';
 import { MENU_ROW } from '@/features/shell/notifications/thread-notifications-menu';
 
@@ -136,6 +137,7 @@ export function ArchiveRow({
               <MoreHorizontalIcon aria-hidden />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-auto min-w-45">
+              <ExportThreadItem threadId={threadId} title={title} />
               <CopyThreadLinkItem threadId={threadId} />
               <DropdownMenuSeparator />
               <DropdownMenuItem
