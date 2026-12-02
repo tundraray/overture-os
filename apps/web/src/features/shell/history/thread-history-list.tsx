@@ -16,14 +16,15 @@ import { useAui, useAuiState } from '@assistant-ui/react';
 import {
   ConversationStateSchema,
   NotificationLevelSchema,
-  THREAD_PAGE_SIZE,
   type ConversationState,
   type NotificationLevel,
+  type ThreadPlaceRequest,
 } from '@overture-os/contracts';
 import { useStore } from 'zustand';
 import { RotateCwIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import {
   SidebarGroup,
@@ -39,10 +40,10 @@ import { logger } from '@/lib/logger';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import {
   entryActivityAt,
-  groupThreadsByDate,
+  groupThreads,
   type ThreadGroup,
   type ThreadListEntry,
-} from '@/features/shell/history/group-threads-by-date';
+} from '@/features/shell/history/group-threads';
 import { rowLevel } from '@/features/shell/shell-status-store';
 import { DeleteThreadDialog } from './delete-thread-dialog';
 import {
@@ -50,7 +51,15 @@ import {
   THREAD_LINK_ATTRIBUTE,
   THREAD_ROW_ATTRIBUTE,
   ThreadHistoryItem,
+  type RowPlace,
 } from './thread-history-item';
+import type { PlacesStore, SectionMove } from './places-store';
+import {
+  SECTION_ACTIONS_ATTRIBUTE,
+  SectionHeader,
+  type SectionHeaderProps,
+} from './section-header';
+import { ThreadTitleField } from '../thread-title-field';
 import { useShellServices, useShellStatus } from '../shell-actions';
 import { useEnableNotifications } from '../notifications/use-enable-notifications';
 import { useOpenBranch } from '../workspace/use-open-branch';
@@ -71,14 +80,29 @@ export type ThreadListPagination = {
   onLoadMore: (source: LoadMoreSource) => void;
 };
 
+/** What the view hands each row: `onRequestDelete` opens DLG-01 for it, `place` drives its HO-03 items. */
+export type RowControls = {
+  onRequestDelete: () => void;
+  place: RowPlace;
+};
+
+/** The places store's actions as the list calls them; moving a section also announces MC-3. */
+export type ListPlaceActions = Pick<
+  PlacesStore,
+  'place' | 'createSectionWith' | 'renameSection' | 'deleteSection'
+> & {
+  moveSection: (
+    section: { id: string; name: string },
+    move: SectionMove,
+  ) => Promise<boolean>;
+};
+
 export type ThreadHistoryListViewProps = {
   state: ThreadHistoryListState;
   pagination: ThreadListPagination;
-  /** Renders one SB-06 row; the container decides which row is active. `onRequestDelete` opens DLG-01 for the row. */
-  renderItem: (
-    entry: ThreadListEntry,
-    onRequestDelete: () => void,
-  ) => ReactNode;
+  /** Renders one SB-06 row; the container decides which row is active. */
+  renderItem: (entry: ThreadListEntry, row: RowControls) => ReactNode;
+  places: ListPlaceActions;
   /** The thread open in the main area: after its deletion focus follows the route change, not the list. */
   openThreadId: string | undefined;
   /** A deletion confirmed in DLG-01. */
@@ -86,6 +110,9 @@ export type ThreadHistoryListViewProps = {
 };
 
 const THREAD_LINK_SELECTOR = `a[${THREAD_LINK_ATTRIBUTE}]`;
+
+/** The stops of the list in focus order that the section deletion's focus may land on. */
+const LIST_STOP_SELECTOR = `${THREAD_LINK_SELECTOR}, [${SECTION_ACTIONS_ATTRIBUTE}]`;
 
 /** SB-03 "New chat": the only control inside the sidebar with this shortcut. */
 const SIDEBAR_NEW_CHAT_SELECTOR =
@@ -122,6 +149,52 @@ function focusTargetAfterRemoval(
     SIDEBAR_NEW_CHAT_SELECTOR,
   );
 }
+
+function linkOfRow(root: HTMLElement, entryId: string): HTMLElement | null {
+  return (
+    rowsOf(root)
+      .find(isRowOf(entryId))
+      ?.querySelector<HTMLElement>(THREAD_LINK_SELECTOR) ?? null
+  );
+}
+
+function sectionActionsOf(
+  root: HTMLElement,
+  sectionId: string,
+): HTMLElement | null {
+  return (
+    Array.from(
+      root.querySelectorAll<HTMLElement>(`[${SECTION_ACTIONS_ATTRIBUTE}]`),
+    ).find(
+      (button) => button.getAttribute(SECTION_ACTIONS_ATTRIBUTE) === sectionId,
+    ) ?? null
+  );
+}
+
+/** Whether a group is where a place request puts the conversation. */
+const isPlaceOf =
+  (request: ThreadPlaceRequest) =>
+  (group: ThreadGroup): boolean => {
+    if (request.place === 'pinned') return group.kind === 'pinned';
+    if (request.place === 'dates') return group.kind === 'date';
+    return group.kind === 'section' && group.section.id === request.sectionId;
+  };
+
+/** A conversation whose link takes focus once it is drawn in a group `into` accepts (UXRD, «Фокус после действий»). */
+type FocusWhenPlaced = {
+  entryId: string;
+  into: (group: ThreadGroup) => boolean;
+};
+
+/** A section asked to be deleted, and where focus goes once the MC-4 dialog closes. */
+type SectionDeletion = {
+  section: { id: string; name: string };
+  /** The conversation first in the section: its link in the date groups takes focus after the deletion. */
+  firstEntryId: string | null;
+  /** The list's next stop after an empty section. */
+  next: HTMLElement | null;
+  deleted: boolean;
+};
 
 /** The SB-07 «⋯» of a row: DLG-01 returns focus there when cancelled. */
 function actionsButtonOf(
@@ -219,11 +292,15 @@ function moveFocusBetweenLinks(event: KeyboardEvent<HTMLElement>): void {
   links[nextIndex]?.focus();
 }
 
-/** SB-04/05/09/10: the thread list by date groups, its loading skeleton, empty text, load error and next page; DLG-01 for its rows. */
+/**
+ * SB-04/05/09/10, HO-01, HO-02: the thread list — the pinned ones, the sections and the date groups — its loading
+ * skeleton, empty text, load error and next page; DLG-01 for its rows, MC-4 for its sections, the new section's field.
+ */
 export function ThreadHistoryListView({
   state,
   pagination,
   renderItem,
+  places,
   openThreadId,
   onDelete,
 }: ThreadHistoryListViewProps) {
@@ -240,6 +317,46 @@ export function ThreadHistoryListView({
   // Threads on screen when a keyboard-started next-page load began; null for pointer and viewport starts.
   const idsBeforeKeyboardLoad = useRef<ReadonlySet<string> | null>(null);
   const { isLoadingMore, loadMoreFailed } = pagination;
+  // HO-02 "New section": the conversation the field's section is made for.
+  const [newSectionFor, setNewSectionFor] = useState<ThreadListEntry | null>(
+    null,
+  );
+  const focusWhenPlaced = useRef<FocusWhenPlaced | null>(null);
+  // The deletion outlives `sectionDeleteOpen` so the dialog keeps its text through the exit animation.
+  const [sectionDeletion, setSectionDeletion] =
+    useState<SectionDeletion | null>(null);
+  const [sectionDeleteOpen, setSectionDeleteOpen] = useState(false);
+  // Read by the dialog as it closes, when the list is already redrawn: the deleted section's first conversation,
+  // the next stop after an empty one, or «⋯» of the section when it stays.
+  const sectionDeletionRef = useRef<SectionDeletion | null>(null);
+  const sectionDeleteFocus = useMemo(
+    () => ({
+      get current(): HTMLElement | null {
+        const deletion = sectionDeletionRef.current;
+        const root = rootRef.current;
+        if (deletion === null || root === null) return null;
+        if (!deletion.deleted)
+          return sectionActionsOf(root, deletion.section.id);
+        return deletion.firstEntryId === null
+          ? deletion.next
+          : linkOfRow(root, deletion.firstEntryId);
+      },
+    }),
+    [],
+  );
+
+  // A conversation placed from its menu: its link takes focus once it is drawn at its new place.
+  useEffect(() => {
+    const pending = focusWhenPlaced.current;
+    const root = rootRef.current;
+    if (pending === null || state.kind !== 'ready' || root === null) return;
+    const group = state.groups.find((candidate) =>
+      candidate.entries.some((entry) => entry.id === pending.entryId),
+    );
+    if (group === undefined || !pending.into(group)) return;
+    focusWhenPlaced.current = null;
+    linkOfRow(root, pending.entryId)?.focus();
+  }, [state]);
 
   useEffect(() => {
     if (!retryHadFocus.current || state.kind === 'loading') return;
@@ -298,8 +415,93 @@ export function ThreadHistoryListView({
           .flatMap((group) => group.entries)
           .find((entry) => entry.id === pendingDelete.id) ?? pendingDelete)
       : pendingDelete;
-  const renderRow = (entry: ThreadListEntry): ReactNode =>
-    renderItem(entry, () => requestDelete(entry));
+  const sections =
+    state.kind === 'ready'
+      ? state.groups.flatMap((group) =>
+          group.kind === 'section' ? [group.section] : [],
+        )
+      : [];
+
+  const placeWithFocus = async (
+    entry: ThreadListEntry,
+    request: ThreadPlaceRequest,
+  ): Promise<void> => {
+    if (entry.remoteId === undefined) return;
+    focusWhenPlaced.current = { entryId: entry.id, into: isPlaceOf(request) };
+    if (!(await places.place(entry.remoteId, request)))
+      focusWhenPlaced.current = null;
+  };
+
+  const createSectionWith = async (
+    entry: ThreadListEntry,
+    name: string,
+  ): Promise<void> => {
+    setNewSectionFor(null);
+    if (entry.remoteId === undefined) return;
+    const before = new Set(sections.map((section) => section.id));
+    focusWhenPlaced.current = {
+      entryId: entry.id,
+      into: (group) =>
+        group.kind === 'section' && !before.has(group.section.id),
+    };
+    if (!(await places.createSectionWith(entry.remoteId, name)))
+      focusWhenPlaced.current = null;
+  };
+
+  const cancelNewSection = (entry: ThreadListEntry): void => {
+    setNewSectionFor(null);
+    const root = rootRef.current;
+    if (root !== null) actionsButtonOf(root, entry.id)?.focus();
+  };
+
+  const requestSectionDelete = (
+    group: Extract<ThreadGroup, { kind: 'section' }>,
+  ): void => {
+    const root = rootRef.current;
+    const own = root === null ? null : sectionActionsOf(root, group.section.id);
+    const stops =
+      root === null
+        ? []
+        : Array.from(root.querySelectorAll<HTMLElement>(LIST_STOP_SELECTOR));
+    const deletion: SectionDeletion = {
+      section: group.section,
+      firstEntryId: group.entries[0]?.id ?? null,
+      next: own === null ? null : (stops[stops.indexOf(own) + 1] ?? null),
+      deleted: false,
+    };
+    sectionDeletionRef.current = deletion;
+    setSectionDeletion(deletion);
+    setSectionDeleteOpen(true);
+  };
+
+  const renderRow = (entry: ThreadListEntry, group: ThreadGroup): ReactNode =>
+    renderItem(entry, {
+      onRequestDelete: () => requestDelete(entry),
+      place: {
+        pinned: group.kind === 'pinned',
+        sectionId: group.kind === 'section' ? group.section.id : null,
+        sections,
+        onPlace: (request) => void placeWithFocus(entry, request),
+        onNewSection: () => setNewSectionFor(entry),
+      },
+    });
+
+  const groups = state.kind === 'ready' ? state.groups : [];
+  // The new section's field closes the block of sections, before the date groups.
+  const fieldAt = groups.findIndex((group) => group.kind === 'date');
+  const newSectionField =
+    newSectionFor === null ? null : (
+      <div className="px-2 pt-3">
+        <ThreadTitleField
+          label={t('section.nameLabel')}
+          initialTitle={t('section.newName')}
+          requiredText={t('section.nameRequired')}
+          creating
+          onSave={(name) => void createSectionWith(newSectionFor, name)}
+          onCancel={() => cancelNewSection(newSectionFor)}
+        />
+      </div>
+    );
 
   return (
     <div
@@ -332,14 +534,33 @@ export function ThreadHistoryListView({
           <p className="text-muted-foreground">{t('list.emptyHint')}</p>
         </div>
       )}
-      {state.kind === 'ready' &&
-        state.groups.map((group) => (
-          <ThreadGroupSection
-            key={group.key}
-            group={group}
-            renderItem={renderRow}
-          />
-        ))}
+      {groups.map((group, index) => (
+        <ListGroup
+          key={
+            group.kind === 'section'
+              ? `section:${group.section.id}`
+              : group.kind === 'date'
+                ? `date:${group.key}`
+                : 'pinned'
+          }
+          group={group}
+          before={index === fieldAt ? newSectionField : null}
+          renderItem={(entry) => renderRow(entry, group)}
+          section={
+            group.kind === 'section'
+              ? {
+                  first: sections[0]?.id === group.section.id,
+                  last: sections.at(-1)?.id === group.section.id,
+                  onRename: (name) =>
+                    places.renameSection(group.section.id, name),
+                  onMove: (move) => places.moveSection(group.section, move),
+                  onRequestDelete: () => requestSectionDelete(group),
+                }
+              : null
+          }
+        />
+      ))}
+      {fieldAt === -1 && newSectionField}
       {state.kind === 'ready' && pagination.hasMore && (
         <NextPage
           isLoadingMore={isLoadingMore}
@@ -357,28 +578,78 @@ export function ThreadHistoryListView({
           finalFocus={deleteFinalFocus}
         />
       )}
+      {sectionDeletion !== null && (
+        <ConfirmDialog
+          open={sectionDeleteOpen}
+          onOpenChange={setSectionDeleteOpen}
+          title={t('section.deleteTitle')}
+          body={t('section.deleteBody', {
+            name: sectionDeletion.section.name,
+          })}
+          confirmLabel={t('section.deleteConfirm')}
+          // The store reports a refusal itself (MC-6) and never rejects: the dialog closes either way.
+          onConfirm={async () => {
+            const deleted = await places.deleteSection(
+              sectionDeletion.section.id,
+            );
+            sectionDeletionRef.current = { ...sectionDeletion, deleted };
+          }}
+          logEvent="history: section delete"
+          returnFocus={sectionDeleteFocus}
+        />
+      )}
     </div>
   );
 }
 
-function ThreadGroupSection({
+type SectionControls = Pick<
+  SectionHeaderProps,
+  'first' | 'last' | 'onRename' | 'onMove' | 'onRequestDelete'
+>;
+
+/** One group of the list: a date group or the pinned ones under their label, a section under its header (HO-01, HO-02). */
+function ListGroup({
   group,
+  before,
   renderItem,
+  section,
 }: {
   group: ThreadGroup;
+  /** The new section's field, standing just before this group. */
+  before: ReactNode;
   renderItem: (entry: ThreadListEntry) => ReactNode;
+  section: SectionControls | null;
 }) {
-  const t = useTranslations('shell.dateGroup');
+  const t = useTranslations('shell');
   const headingId = useId();
   return (
-    <SidebarGroup className="gap-1 pt-3 pb-0 first:pt-2">
-      <SidebarGroupLabel id={headingId} render={<h2 />}>
-        {t(group.key)}
-      </SidebarGroupLabel>
-      <SidebarMenu aria-labelledby={headingId}>
-        {group.entries.map(renderItem)}
-      </SidebarMenu>
-    </SidebarGroup>
+    <>
+      {before}
+      <SidebarGroup className="gap-1 pt-3 pb-0 first:pt-2">
+        {group.kind === 'section' && section !== null ? (
+          <SectionHeader
+            section={group.section}
+            headingId={headingId}
+            {...section}
+          />
+        ) : (
+          <SidebarGroupLabel id={headingId} render={<h2 />}>
+            {group.kind === 'date'
+              ? t(`dateGroup.${group.key}`)
+              : t('list.pinned')}
+          </SidebarGroupLabel>
+        )}
+        {group.entries.length === 0 ? (
+          <p className="flex h-(--sidebar-row) items-center px-2 text-xs text-subtle-foreground">
+            {t('section.empty')}
+          </p>
+        ) : (
+          <SidebarMenu aria-labelledby={headingId}>
+            {group.entries.map(renderItem)}
+          </SidebarMenu>
+        )}
+      </SidebarGroup>
+    </>
   );
 }
 
@@ -564,9 +835,11 @@ export function ThreadHistoryList() {
       });
     return { entries: rows, listedLevels: listed };
   }, [threadItems, activityAt, now, services, savedLevels]);
+  const pinned = useStore(services.places, (s) => s.pinned);
+  const placedSections = useStore(services.places, (s) => s.sections);
   const groups = useMemo(
-    () => groupThreadsByDate(entries, now),
-    [entries, now],
+    () => groupThreads(entries, { pinned, sections: placedSections }, now),
+    [entries, pinned, placedSections, now],
   );
   // The skeleton covers the first load and a retry after an error; a later reload keeps the list on screen.
   const hasError = loadError !== undefined && loadError !== null;
@@ -574,13 +847,8 @@ export function ThreadHistoryList() {
   if (!isLoading && !hasError && !listShown) setListShown(true);
   if (hasError && listShown) setListShown(false);
 
-  // Coming back to the tab re-reads page 1 only while one page is loaded: reload() drops pages 2+ (DD Open Questions 2).
-  // Only rows read from the list count: a conversation created in this tab has no `custom` until the list reads it,
-  // and it must not close the re-reads that would read it — its row sits on top of a full page 1.
-  const onePageLoaded =
-    threadItems.filter(
-      (item) => item.status === 'regular' && item.custom !== undefined,
-    ).length <= THREAD_PAGE_SIZE;
+  // Page 1 is re-read only while no later page was loaded after it: reload() drops pages 2+ (history-organisation KD-1).
+  const onePageLoaded = !useStore(services.places, (s) => s.nextPageLoaded);
   useEffect(() => {
     if (!onePageLoaded) return;
     const onVisibilityChange = () => {
@@ -671,6 +939,24 @@ export function ThreadHistoryList() {
     }
   };
 
+  const places = useMemo(
+    (): ListPlaceActions => ({
+      place: services.places.place,
+      createSectionWith: services.places.createSectionWith,
+      renameSection: services.places.renameSection,
+      deleteSection: services.places.deleteSection,
+      moveSection: async (section, move) => {
+        const moved = await services.places.moveSection(section.id, move);
+        if (moved)
+          services.announcer
+            .getState()
+            .announce('announce.sectionMoved', { name: section.name });
+        return moved;
+      },
+    }),
+    [services],
+  );
+
   const state: ThreadHistoryListState =
     isLoading && !listShown
       ? { kind: 'loading' }
@@ -688,6 +974,7 @@ export function ThreadHistoryList() {
         // A failed page: the runtime logs it, the list adapter sets loadMoreFailed for SB-10 Error.
         onLoadMore: () => void aui.threads.loadMore(),
       }}
+      places={places}
       openThreadId={mainThreadId}
       onDelete={(entry) => {
         if (entry.id === mainThreadId) focusOnRoot.current = true;
@@ -712,7 +999,7 @@ export function ThreadHistoryList() {
           }
         });
       }}
-      renderItem={(entry, onRequestDelete) => (
+      renderItem={(entry, row) => (
         <ThreadHistoryItem
           key={entry.id}
           entry={entry}
@@ -729,7 +1016,7 @@ export function ThreadHistoryList() {
           }
           // A failed PATCH: the list adapter shows the toast, the runtime rolls the title back and logs the rejection.
           onRename={(title) => aui.threads.item({ id: entry.id }).rename(title)}
-          onRequestDelete={onRequestDelete}
+          onRequestDelete={row.onRequestDelete}
           onFork={() => fork(entry)}
           notifications={{
             defaultLevel,
@@ -737,6 +1024,7 @@ export function ThreadHistoryList() {
             onChoose: (level) => void chooseLevel(entry, level),
             onEnable: () => void enableNotifications(),
           }}
+          place={row.place}
         />
       )}
     />

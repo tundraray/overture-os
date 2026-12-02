@@ -5,6 +5,7 @@ import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import type { ShellStatusStore } from '../shell-status-store';
 import { createTitlePollStream } from './title-poller';
+import type { PlaceFailure, PlacesStore } from './places-store';
 
 // @assistant-ui/react re-exports the adapter type only; the metadata type is derived from it
 // (@assistant-ui/core is a transitive dependency and is not imported directly).
@@ -12,16 +13,18 @@ type RemoteThreadMetadata = Awaited<
   ReturnType<RemoteThreadListAdapter['fetch']>
 >;
 
-export type OperationNotifier = {
-  renameFailed: () => void;
-  deleted: () => void;
-  deleteFailed: () => void;
-};
+/** The thread operations' notices, the MC-6 failures of a place and a section among them. */
+export type OperationNotifier = Record<
+  'renameFailed' | 'deleted' | 'deleteFailed' | PlaceFailure,
+  () => void
+>;
 
 export type ThreadListAdapterDeps = {
   api: ThreadsApiClient;
   status: ShellStatusStore;
-  notify: OperationNotifier;
+  notify: Pick<OperationNotifier, 'renameFailed' | 'deleted' | 'deleteFailed'>;
+  /** Page 1's pinned ones and sections go there, and the mark that a later page was loaded (KD-1). */
+  places: Pick<PlacesStore, 'readFirstPage' | 'markNextPage'>;
   /** The conversations' feed stores: a deleted conversation's store is dropped. */
   feeds: { forget: (remoteId: string) => void };
 };
@@ -58,6 +61,7 @@ export function createThreadListAdapter({
   api,
   status,
   notify,
+  places,
   feeds,
 }: ThreadListAdapterDeps): ThreadListAdapter {
   const empty = new Set<string>();
@@ -70,9 +74,24 @@ export function createThreadListAdapter({
       const isNextPage = params?.after !== undefined;
       try {
         const page = await api.listThreads(params?.after);
-        if (isNextPage) status.getState().setLoadMoreFailed(false);
+        if (isNextPage) {
+          status.getState().setLoadMoreFailed(false);
+          places.markNextPage();
+          return {
+            threads: page.threads.map(toRemoteMetadata),
+            nextCursor: page.nextCursor ?? undefined,
+          };
+        }
+        // The library holds the rows of all three groups; their order and the section names live in the places store.
+        const pinned = page.pinned ?? [];
+        const sections = page.sections ?? [];
+        places.readFirstPage({ pinned, sections });
         return {
-          threads: page.threads.map(toRemoteMetadata),
+          threads: [
+            ...pinned,
+            ...sections.flatMap((section) => section.threads),
+            ...page.threads,
+          ].map(toRemoteMetadata),
           nextCursor: page.nextCursor ?? undefined,
         };
       } catch (error) {

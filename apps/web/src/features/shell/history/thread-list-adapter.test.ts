@@ -24,6 +24,7 @@ function setup() {
     api: threadsApiClient,
     status,
     notify,
+    places: { readFirstPage: vi.fn(), markNextPage: vi.fn() },
     feeds: { forget: vi.fn() },
   });
   return { adapter, status, notify };

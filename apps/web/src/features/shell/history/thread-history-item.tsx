@@ -4,19 +4,33 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
 import {
   BellOffIcon,
+  FolderInputIcon,
+  FolderMinusIcon,
+  FolderPlusIcon,
   GitBranchIcon,
   MoreHorizontalIcon,
   PencilIcon,
+  PinIcon,
+  PinOffIcon,
   Trash2Icon,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import type { ConversationState } from '@overture-os/contracts';
+import type {
+  ConversationState,
+  ThreadPlaceRequest,
+} from '@overture-os/contracts';
 import { ConversationStateGlyph } from '@/components/agent-status';
 import { ShimmerLabel } from '@/components/surfaces';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
@@ -36,7 +50,8 @@ import {
   shellTargetElement,
 } from '@/lib/focus';
 import { threadPath } from '@/lib/shell-route';
-import type { ThreadListEntry } from '@/features/shell/history/group-threads-by-date';
+import type { ThreadListEntry } from '@/features/shell/history/group-threads';
+import { useMediaQuery } from '@/features/shell/use-media-query';
 import { cn } from '@/lib/utils';
 import { ShellLink } from '@/components/shell-link';
 import {
@@ -55,6 +70,19 @@ export const THREAD_ROW_ATTRIBUTE = 'data-thread-row';
 
 /** Marks the SB-07 «⋯» button of a row. */
 export const THREAD_ACTIONS_ATTRIBUTE = 'data-thread-actions';
+
+/** The row's place in the list and what its menu does with it (history-organisation HO-03). */
+export type RowPlace = {
+  pinned: boolean;
+  /** The section the conversation lies in; `null` — pinned or in the date groups. */
+  sectionId: string | null;
+  /** The employee's sections in his order: the choices of "Move to section". */
+  sections: readonly { id: string; name: string }[];
+  /** "Pin", "Unpin", a section, "Remove from section": the list saves the place. */
+  onPlace: (request: ThreadPlaceRequest) => void;
+  /** "New section": the list opens the new section's field for this conversation. */
+  onNewSection: () => void;
+};
 
 /** Hover time before the full-title tooltip opens (UXRD 6.5 Truncated). */
 const TOOLTIP_DELAY_MS = 500;
@@ -75,6 +103,7 @@ export type ThreadHistoryItemProps = {
   onFork: () => void;
   /** The submenu "Notifications" (live-feed LF-05) and the mark ", notifications off" (LF-06). */
   notifications: RowNotifications;
+  place: RowPlace;
 };
 
 /**
@@ -92,6 +121,7 @@ export function ThreadHistoryItem({
   onRequestDelete,
   onFork,
   notifications,
+  place,
 }: ThreadHistoryItemProps) {
   const t = useTranslations('shell.thread');
   const { isMobile, setOpenMobile } = useSidebar();
@@ -100,7 +130,9 @@ export function ThreadHistoryItem({
   const [tooltipOpen, setTooltipOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   // The menu item that takes focus away from «⋯»: the menu reads it when it closes.
-  const [picked, setPicked] = useState<'rename' | 'fork' | null>(null);
+  const [picked, setPicked] = useState<'rename' | 'fork' | 'newSection' | null>(
+    null,
+  );
   const focusLinkAfterEdit = useRef(false);
   const label = entry.title ?? t('untitled');
   const silent = isSilent(entry.notificationLevel, notifications.defaultLevel);
@@ -253,6 +285,27 @@ export function ThreadHistoryItem({
             <PencilIcon aria-hidden />
             {t('rename')}
           </DropdownMenuItem>
+          <DropdownMenuItem
+            className={MENU_ROW}
+            onClick={() =>
+              place.onPlace({ place: place.pinned ? 'dates' : 'pinned' })
+            }
+          >
+            {place.pinned ? (
+              <PinOffIcon aria-hidden />
+            ) : (
+              <PinIcon aria-hidden />
+            )}
+            {place.pinned ? t('unpin') : t('pin')}
+          </DropdownMenuItem>
+          <MoveToSectionMenu
+            place={place}
+            onNewSection={() => {
+              // The list's field takes focus: the closing menu must not hand it back to «⋯».
+              flushSync(() => setPicked('newSection'));
+              place.onNewSection();
+            }}
+          />
           {entry.forkable && (
             <DropdownMenuItem
               className={MENU_ROW}
@@ -269,6 +322,7 @@ export function ThreadHistoryItem({
             level={entry.notificationLevel}
             notifications={notifications}
           />
+          <DropdownMenuSeparator />
           {/* The dialog opens from the click, like the field above: no wait for the menu's exit animation. */}
           <DropdownMenuItem
             variant="destructive"
@@ -284,5 +338,72 @@ export function ThreadHistoryItem({
         </DropdownMenuContent>
       </DropdownMenu>
     </SidebarMenuItem>
+  );
+}
+
+/**
+ * HO-03 "Move to section": the sections in their order with the current one checked, then under a line "New section"
+ * and, for a conversation in a section, "Remove from section". Opens like "Notifications" beside the menu from 640 px.
+ */
+function MoveToSectionMenu({
+  place,
+  onNewSection,
+}: {
+  place: RowPlace;
+  onNewSection: () => void;
+}) {
+  const t = useTranslations('shell.thread');
+  const wide = useMediaQuery('(min-width: 640px)');
+  const { sections, sectionId, onPlace } = place;
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger className={MENU_ROW}>
+        <FolderInputIcon aria-hidden />
+        {t('moveToSection')}
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent
+        side={wide ? 'right' : 'top'}
+        align={wide ? 'start' : 'end'}
+        className="max-w-72 min-w-48"
+      >
+        {sections.length > 0 && (
+          <>
+            <DropdownMenuRadioGroup
+              value={sectionId ?? ''}
+              onValueChange={(value: unknown) => {
+                const chosen = sections.find((section) => section.id === value);
+                if (chosen !== undefined)
+                  onPlace({ place: 'section', sectionId: chosen.id });
+              }}
+            >
+              {sections.map((section) => (
+                <DropdownMenuRadioItem
+                  key={section.id}
+                  value={section.id}
+                  closeOnClick
+                  className={MENU_ROW}
+                >
+                  <span className="truncate">{section.name}</span>
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+            <DropdownMenuSeparator />
+          </>
+        )}
+        <DropdownMenuItem className={MENU_ROW} onClick={onNewSection}>
+          <FolderPlusIcon aria-hidden />
+          {t('newSection')}
+        </DropdownMenuItem>
+        {sectionId !== null && (
+          <DropdownMenuItem
+            className={MENU_ROW}
+            onClick={() => onPlace({ place: 'dates' })}
+          >
+            <FolderMinusIcon aria-hidden />
+            {t('removeFromSection')}
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
   );
 }

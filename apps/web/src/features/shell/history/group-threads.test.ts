@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   entryActivityAt,
-  groupThreadsByDate,
+  groupThreads,
   type DateGroupKey,
+  type ListPlaces,
+  type ThreadGroup,
   type ThreadListEntry,
-} from './group-threads-by-date';
+} from './group-threads';
 
 /** Local wall-clock time in the test zone (Europe/Berlin, set in vitest.config.ts). */
 function local(
@@ -31,21 +33,32 @@ function entry(id: string, activityAt: Date | number): ThreadListEntry {
   };
 }
 
+const NO_PLACES: ListPlaces = { pinned: [], sections: [] };
+
+const titleOf = (group: ThreadGroup): string =>
+  group.kind === 'date'
+    ? group.key
+    : group.kind === 'section'
+      ? `section ${group.section.name}`
+      : 'pinned';
+
 function keyOf(activityAt: Date, now: Date): DateGroupKey | undefined {
-  return groupThreadsByDate([entry('x', activityAt)], now)[0]?.key;
+  const group = groupThreads([entry('x', activityAt)], NO_PLACES, now)[0];
+  return group?.kind === 'date' ? group.key : undefined;
 }
 
 function shape(
   entries: readonly ThreadListEntry[],
   now: Date,
+  places: ListPlaces = NO_PLACES,
 ): Array<[string, string[]]> {
-  return groupThreadsByDate(entries, now).map((group) => [
-    group.key,
+  return groupThreads(entries, places, now).map((group) => [
+    titleOf(group),
     group.entries.map((e) => e.id),
   ]);
 }
 
-describe('groupThreadsByDate', () => {
+describe('groupThreads', () => {
   it('runs in Europe/Berlin, whose clocks change on 2026-03-29', () => {
     expect(new Date(2026, 2, 28).getTimezoneOffset()).not.toBe(
       new Date(2026, 2, 30).getTimezoneOffset(),
@@ -220,6 +233,87 @@ describe('groupThreadsByDate', () => {
     ])('$name', ({ entries, expected }) => {
       expect(shape(entries, now)).toEqual(expected);
     });
+  });
+});
+
+// KD-1, AC-05.1–AC-05.4: the order of the pinned ones and the sections comes from the places store, not activity.
+describe('groupThreads — pinned and sections', () => {
+  const now = local(2026, 10, 30, 15);
+  const at = (hours: number) => local(2026, 10, 30, hours);
+
+  it.each<{
+    readonly name: string;
+    readonly entries: readonly ThreadListEntry[];
+    readonly places: ListPlaces;
+    readonly expected: Array<[string, string[]]>;
+  }>([
+    {
+      name: 'two pinned follow the store order, not activity, and leave the date groups',
+      entries: [entry('a', at(9)), entry('b', at(8)), entry('c', at(10))],
+      places: { pinned: ['b', 'a'], sections: [] },
+      expected: [
+        ['pinned', ['b', 'a']],
+        ['today', ['c']],
+      ],
+    },
+    {
+      name: 'a new answer in a pinned one keeps the pinned order',
+      entries: [entry('a', at(14)), entry('b', at(8))],
+      places: { pinned: ['b', 'a'], sections: [] },
+      expected: [['pinned', ['b', 'a']]],
+    },
+    {
+      name: 'an unpinned one goes back to its date group',
+      entries: [entry('a', at(9)), entry('b', local(2026, 10, 29, 9))],
+      places: { pinned: ['a'], sections: [] },
+      expected: [
+        ['pinned', ['a']],
+        ['yesterday', ['b']],
+      ],
+    },
+    {
+      name: 'sections follow the store order, conversations inside by activity; an empty one is a group without rows',
+      entries: [
+        entry('s1', at(8)),
+        entry('s2', at(11)),
+        entry('r1', at(9)),
+        entry('d', at(7)),
+      ],
+      places: {
+        pinned: [],
+        sections: [
+          { id: 'x', name: 'Reports', threadIds: ['r1'] },
+          { id: 'y', name: 'Empty', threadIds: [] },
+          { id: 'z', name: 'Client', threadIds: ['s1', 's2'] },
+        ],
+      },
+      expected: [
+        ['section Reports', ['r1']],
+        ['section Empty', []],
+        ['section Client', ['s2', 's1']],
+        ['today', ['d']],
+      ],
+    },
+    {
+      name: 'an id of the store without a library row is skipped; a row stands in one group only',
+      entries: [entry('a', at(9)), entry('b', at(8))],
+      places: {
+        pinned: ['gone', 'a'],
+        sections: [{ id: 'x', name: 'Client', threadIds: ['a', 'b', 'gone'] }],
+      },
+      expected: [
+        ['pinned', ['a']],
+        ['section Client', ['b']],
+      ],
+    },
+    {
+      name: 'a row without a server id stays in the date groups',
+      entries: [{ ...entry('new', at(12)), remoteId: undefined }],
+      places: { pinned: ['new'], sections: [] },
+      expected: [['today', ['new']]],
+    },
+  ])('$name', ({ entries, places, expected }) => {
+    expect(shape(entries, now, places)).toEqual(expected);
   });
 });
 

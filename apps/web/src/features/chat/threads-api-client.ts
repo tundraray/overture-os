@@ -17,6 +17,7 @@ import {
   ModelChoiceSchema,
   PromptHistoryResponseSchema,
   RestartResponseSchema,
+  SectionSchema,
   SendDelayedResponseSchema,
   SendMessageResponseSchema,
   SpendResponseSchema,
@@ -52,6 +53,9 @@ import {
   type PromptHistoryResponse,
   type RenameThreadRequest,
   type RestartResponse,
+  type Section,
+  type SectionNameRequest,
+  type SectionOrderRequest,
   type SendDelayedResponse,
   type SendMessageRequest,
   type SendThreadMessageRequest,
@@ -64,6 +68,7 @@ import {
   type ThreadForksResponse,
   type ThreadListResponse,
   type ThreadNotificationLevelRequest,
+  type ThreadPlaceRequest,
   type ThreadSummary,
   type FileSummary,
 } from '@overture-os/contracts';
@@ -215,6 +220,56 @@ async function setNotificationLevel(
     method: 'PUT',
     body,
   });
+}
+
+/** 204: the conversation is pinned, in a section of the employee's or in the dates groups (history-organisation KD-1). */
+async function placeThread(
+  threadId: string,
+  body: ThreadPlaceRequest,
+): Promise<void> {
+  await apiRequest({
+    path: `${threadRoute(threadId)}/place`,
+    method: 'PUT',
+    body,
+  });
+}
+
+const sectionRoute = (sectionId: string): string =>
+  `/api/sections/${encodeURIComponent(sectionId)}`;
+
+/** 201: a section of the employee's, last in his order. */
+async function createSection(name: string): Promise<Section> {
+  const body: SectionNameRequest = { name };
+  return apiRequest({
+    path: '/api/sections',
+    method: 'POST',
+    body,
+    schema: SectionSchema,
+  });
+}
+
+async function renameSection(
+  sectionId: string,
+  name: string,
+): Promise<Section> {
+  const body: SectionNameRequest = { name };
+  return apiRequest({
+    path: sectionRoute(sectionId),
+    method: 'PATCH',
+    body,
+    schema: SectionSchema,
+  });
+}
+
+/** 204: the section is gone and its conversations stand in the dates groups. */
+async function deleteSection(sectionId: string): Promise<void> {
+  await apiRequest({ path: sectionRoute(sectionId), method: 'DELETE' });
+}
+
+/** 204: the employee's sections stand in this order; the whole list goes in one request (owner-ordered-list.md). */
+async function orderSections(sectionIds: readonly string[]): Promise<void> {
+  const body: SectionOrderRequest = { sectionIds: [...sectionIds] };
+  await apiRequest({ path: '/api/sections/order', method: 'PUT', body });
 }
 
 async function getThreadForks(threadId: string): Promise<ThreadForksResponse> {
@@ -524,6 +579,11 @@ export const threadsApiClient = {
   forkThread,
   markSeen,
   setNotificationLevel,
+  placeThread,
+  createSection,
+  renameSection,
+  deleteSection,
+  orderSections,
   getThreadForks,
   getConversation,
   getThreadAgents,

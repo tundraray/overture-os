@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { SIDEBAR_DEFAULT_WIDTH } from '@/features/shell/sidebar-settings';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import type { ThreadListEntry } from '@/features/shell/history/group-threads-by-date';
-import { ThreadHistoryItem } from './thread-history-item';
+import type { ThreadListEntry } from '@/features/shell/history/group-threads';
+import { ThreadHistoryItem, type RowPlace } from './thread-history-item';
 import type { RowNotifications } from '../notifications/thread-notifications-menu';
 
 type User = ReturnType<typeof userEvent.setup>;
@@ -27,6 +27,14 @@ const NOTIFICATIONS: RowNotifications = {
   permission: 'granted',
   onChoose: vi.fn(),
   onEnable: vi.fn(),
+};
+
+const PLACE: RowPlace = {
+  pinned: false,
+  sectionId: null,
+  sections: [],
+  onPlace: vi.fn(),
+  onNewSection: vi.fn(),
 };
 
 function Wrapper({ children }: { children: ReactNode }) {
@@ -51,6 +59,7 @@ function renderItem(title: string | undefined) {
       onRequestDelete={vi.fn()}
       onFork={vi.fn()}
       notifications={NOTIFICATIONS}
+      place={PLACE}
     />,
     { wrapper: Wrapper },
   );
@@ -96,7 +105,7 @@ describe('ThreadHistoryItem — «⋯» menu (SB-07)', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
-    ).toEqual(['Rename', 'Notifications', 'Delete']);
+    ).toEqual(['Rename', 'Pin', 'Move to section', 'Notifications', 'Delete']);
   });
 });
 
@@ -174,6 +183,7 @@ describe('ThreadHistoryItem — rename field (SB-08, AC-05.1–05.3, FR-15)', ()
         onRequestDelete={vi.fn()}
         onFork={vi.fn()}
         notifications={NOTIFICATIONS}
+        place={PLACE}
       />
     );
     render(

@@ -23,5 +23,6 @@
   "promptInserted": "Текст вставлен в поле сообщения",
   "delayedScheduled": "Сообщение отправится {when}",
   "delayedDeleted": "Отложенное сообщение удалено",
-  "delayedRefused": "Отложенное сообщение не отправлено: {reason}"
+  "delayedRefused": "Отложенное сообщение не отправлено: {reason}",
+  "sectionMoved": "Раздел «{name}» перемещён"
 }

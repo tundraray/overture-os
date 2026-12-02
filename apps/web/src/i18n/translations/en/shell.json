@@ -47,7 +47,8 @@
     "emptyHint": "Start a new chat — it will appear here.",
     "loadingMore": "Loading more chats…",
     "loadMoreFailed": "Couldn't load more chats",
-    "showMore": "Show more<hidden> chats</hidden>"
+    "showMore": "Show more<hidden> chats</hidden>",
+    "pinned": "Pinned"
   },
   "thread": {
     "untitled": "New chat",
@@ -78,7 +79,17 @@
       "waiting_for_you": ", waiting for you",
       "new_answer": ", new answer",
       "failed": ", failed"
-    }
+    },
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "moveToSection": "Move to section",
+    "newSection": "New section",
+    "removeFromSection": "Remove from section",
+    "pinFailed": "Couldn't pin the conversation. Try again.",
+    "unpinFailed": "Couldn't unpin the conversation. Try again.",
+    "moveFailed": "Couldn't move the conversation. Try again.",
+    "sectionSaveFailed": "Couldn't save the section. Try again.",
+    "sectionDeleteFailed": "Couldn't delete the section. Try again."
   },
   "deleteDialog": {
     "title": "Delete chat?",
@@ -245,5 +256,19 @@
       "offer": "Similar agent",
       "schedule": "Schedule"
     }
+  },
+  "section": {
+    "actions": "Actions for section “{name}”",
+    "rename": "Rename",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "delete": "Delete section",
+    "nameLabel": "Section name",
+    "newName": "New section",
+    "nameRequired": "Enter a name",
+    "empty": "No conversations in this section",
+    "deleteTitle": "Delete section?",
+    "deleteBody": "Section “{name}” will disappear from the list and its conversations will move to the date groups. The conversations themselves are not deleted.",
+    "deleteConfirm": "Delete section"
   }
 }

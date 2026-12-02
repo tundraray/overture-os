@@ -65,6 +65,7 @@ import {
   createThreadListAdapter,
   type OperationNotifier,
 } from './history/thread-list-adapter';
+import { createPlacesStore, type PlacesStore } from './history/places-store';
 import {
   threadsApiClient,
   type ThreadsApiClient,
@@ -136,6 +137,8 @@ export type ShellServices = {
   leaveGuard: LeaveGuard;
   /** The panel's tabs of the conversation on screen, saved per conversation (feed-widgets KD-2, KD-3). */
   panel: PanelStore;
+  /** The pinned ones and the sections of the conversation list, and their actions (history-organisation KD-1). */
+  places: PlacesStore;
   listAdapter: ReturnType<typeof createThreadListAdapter>;
   auiConfig: AuiConfig;
   /** Loads `url` in the whole tab (a page outside the shell, an OAuth connect redirect). */
@@ -168,6 +171,21 @@ const notify: OperationNotifier = {
   },
   deleteFailed: () => {
     toast.error(noticeOf('deleteFailed'));
+  },
+  pinFailed: () => {
+    toast.error(noticeOf('pinFailed'));
+  },
+  unpinFailed: () => {
+    toast.error(noticeOf('unpinFailed'));
+  },
+  moveFailed: () => {
+    toast.error(noticeOf('moveFailed'));
+  },
+  sectionSaveFailed: () => {
+    toast.error(noticeOf('sectionSaveFailed'));
+  },
+  sectionDeleteFailed: () => {
+    toast.error(noticeOf('sectionDeleteFailed'));
   },
 };
 
@@ -297,10 +315,16 @@ export function createShellServices({
     announcer,
     notifications,
   });
+  const places = createPlacesStore({
+    api: apiClient,
+    notify: (failure) => notify[failure](),
+    logger,
+  });
   const listAdapter = createThreadListAdapter({
     api: apiClient,
     status,
     notify,
+    places,
     feeds,
   });
   let agentList: AgentListStore | undefined;
@@ -340,6 +364,7 @@ export function createShellServices({
     createdHandoff: createCreatedHandoff(),
     leaveGuard: createLeaveGuard(),
     panel: createPanelStore({ logger }),
+    places,
     listAdapter,
     auiConfig: AuiConfig({}),
     // `window` is read at the call: the services are also built during server rendering.

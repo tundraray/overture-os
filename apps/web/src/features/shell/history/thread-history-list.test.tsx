@@ -8,7 +8,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import type {
   ThreadGroup,
   ThreadListEntry,
-} from '@/features/shell/history/group-threads-by-date';
+} from '@/features/shell/history/group-threads';
 import { ThreadHistoryItem } from './thread-history-item';
 import type { RowNotifications } from '../notifications/thread-notifications-menu';
 import {
@@ -40,9 +40,13 @@ const NOTIFICATIONS: RowNotifications = {
 };
 
 const GROUPS: readonly ThreadGroup[] = [
-  { key: 'today', entries: [entry('a', 'Release plan'), entry('b', 'Report')] },
-  { key: 'yesterday', entries: [entry('c', 'Notes')] },
-  { key: 'older', entries: [entry('d', 'Archive')] },
+  {
+    kind: 'date',
+    key: 'today',
+    entries: [entry('a', 'Release plan'), entry('b', 'Report')],
+  },
+  { kind: 'date', key: 'yesterday', entries: [entry('c', 'Notes')] },
+  { kind: 'date', key: 'older', entries: [entry('d', 'Archive')] },
 ];
 
 function Wrapper({ children }: { children: ReactNode }) {
@@ -55,10 +59,16 @@ function Wrapper({ children }: { children: ReactNode }) {
   );
 }
 
-const renderItem: ThreadHistoryListViewProps['renderItem'] = (
-  item,
-  onRequestDelete,
-) => (
+/** No place change is exercised here: the store's actions are inert. */
+const PLACES: ThreadHistoryListViewProps['places'] = {
+  place: vi.fn(),
+  createSectionWith: vi.fn(),
+  renameSection: vi.fn(),
+  moveSection: vi.fn(),
+  deleteSection: vi.fn(),
+};
+
+const renderItem: ThreadHistoryListViewProps['renderItem'] = (item, row) => (
   <ThreadHistoryItem
     key={item.id}
     entry={item}
@@ -66,9 +76,10 @@ const renderItem: ThreadHistoryListViewProps['renderItem'] = (
     isActive={false}
     titlePending={false}
     onRename={vi.fn()}
-    onRequestDelete={onRequestDelete}
+    onRequestDelete={row.onRequestDelete}
     onFork={vi.fn()}
     notifications={NOTIFICATIONS}
+    place={row.place}
   />
 );
 
@@ -88,7 +99,7 @@ function renderView(
 ): void {
   const renderActiveItem: ThreadHistoryListViewProps['renderItem'] = (
     item,
-    onRequestDelete,
+    row,
   ) => (
     <ThreadHistoryItem
       key={item.id}
@@ -97,9 +108,10 @@ function renderView(
       isActive={item.id === props.activeThreadId}
       titlePending={false}
       onRename={vi.fn()}
-      onRequestDelete={onRequestDelete}
+      onRequestDelete={row.onRequestDelete}
       onFork={vi.fn()}
       notifications={NOTIFICATIONS}
+      place={row.place}
     />
   );
   render(
@@ -107,6 +119,7 @@ function renderView(
       state={props.state}
       pagination={props.pagination ?? NO_MORE_PAGES}
       renderItem={renderActiveItem}
+      places={PLACES}
       openThreadId={props.activeThreadId}
       onDelete={vi.fn()}
     />,
@@ -126,6 +139,7 @@ function DeletableList({
       state={{ kind: 'ready', groups }}
       pagination={NO_MORE_PAGES}
       renderItem={renderItem}
+      places={PLACES}
       openThreadId={undefined}
       onDelete={(deleted) => {
         onDelete(deleted);

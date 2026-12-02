@@ -16,6 +16,13 @@ export type ThreadTitleFieldProps = {
   onSave: (title: string) => void;
   /** Esc, or leaving the field with nothing to save. */
   onCancel: () => void;
+  /** The error of an empty value; a conversation title's by default. */
+  requiredText?: string;
+  /**
+   * The field names something not created yet (a new section, history-group.md): Enter saves `initialTitle` as is,
+   * and leaving the field creates nothing.
+   */
+  creating?: boolean;
 };
 
 /**
@@ -27,6 +34,8 @@ export function ThreadTitleField({
   initialTitle,
   onSave,
   onCancel,
+  requiredText,
+  creating = false,
 }: ThreadTitleFieldProps) {
   const t = useTranslations('shell.thread');
   const errorId = useId();
@@ -38,7 +47,7 @@ export function ThreadTitleField({
   const finish = (title: string | null): void => {
     if (finished.current) return;
     finished.current = true;
-    if (title === null || title === initialTitle) onCancel();
+    if (title === null || (title === initialTitle && !creating)) onCancel();
     else onSave(title);
   };
 
@@ -62,7 +71,7 @@ export function ThreadTitleField({
 
   const onBlur = (): void => {
     const title = value.trim();
-    finish(title === '' ? null : title);
+    finish(title === '' || creating ? null : title);
   };
 
   return (
@@ -85,7 +94,7 @@ export function ThreadTitleField({
       />
       {invalid && (
         <p id={errorId} className="text-destructive px-0.5 text-xs">
-          {t('titleRequired')}
+          {requiredText ?? t('titleRequired')}
         </p>
       )}
     </div>
