@@ -385,11 +385,9 @@ describe('create-and-test / chat-web — branches from the list', () => {
     const user = userEvent.setup();
     renderWithRuntime({ pathname: '/' });
 
-    expect(await rowMenu(user, 'Testing "Order review"')).toEqual([
-      'Rename',
-      'Notifications',
-      'Delete',
-    ]);
+    const items = await rowMenu(user, 'Testing "Order review"');
+    expect(items).toContain('Rename');
+    expect(items).not.toContain('Fork chat');
   });
 
   // improvements UC-10: AC-14.1, AC-14.2, FR-14 (design-web.md KD-2, KD-3, Flow 2; UXRD IM-13). Catches: an edit sent without

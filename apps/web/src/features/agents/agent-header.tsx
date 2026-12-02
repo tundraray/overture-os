@@ -34,6 +34,7 @@ import type { FeedStore } from '@/features/chat/feed/feed-store';
 import { selectAgent } from '@/features/chat/feed/to-feed';
 import { focusAfterNewChat, focusShellTarget } from '@/lib/focus';
 import { describeLibraryError } from '@/features/library/library-errors';
+import { useShellServices } from '@/features/shell/shell-actions';
 import { agentPath, recordPath } from '@/lib/shell-route';
 import type { AgentsTranslator } from '@/i18n/catalog';
 
@@ -118,6 +119,7 @@ export function AgentHeader() {
   const router = useRouter();
   const t = useTranslations('errors');
   const tAgents = useTranslations('agents');
+  const { feedTargets } = useShellServices();
   const agent = useFeedSelector((state) => selectAgent(state.view), null);
   const loadError = useFeedSelector((state) => state.loadError, null);
   // A training tree's agent has no control: a replay has no "Stop", and the server refuses its restart (KD-3).
@@ -138,8 +140,10 @@ export function AgentHeader() {
       focusShellTarget('page-title');
       return;
     }
+    // An opened search match or link takes focus itself, on its message in the feed.
+    if (feedTargets.getState().target !== null) return;
     focusAfterNewChat();
-  }, [agentId]);
+  }, [agentId, feedTargets]);
 
   const control =
     agent === null || inTraining ? null : CONTROL_BY_STATUS[agent.status];
