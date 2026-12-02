@@ -50,10 +50,10 @@ function textOf(message: AppendMessage): string {
 }
 
 /** Where a composer stands: its message carries this target's chip, pills and plan mode (Invariant 4, turn-context KD-2). */
-type ComposerSeat = { composerSeed: ComposerSeed; target: SeedTarget };
+export type ComposerSeat = { composerSeed: ComposerSeed; target: SeedTarget };
 
 /** The record chip of the seat; the action chip never travels with a message: its composer starts a test run instead. */
-function recordChipOf({
+export function recordChipOf({
   composerSeed,
   target,
 }: ComposerSeat): ChipRecord | undefined {
@@ -88,13 +88,10 @@ async function sendToFeed(
   seat?: ComposerSeat,
   { choice, files = [] }: SeatExtras = {},
 ): Promise<void> {
-  const chip = seat === undefined ? undefined : recordChipOf(seat);
-  const plan = seat?.composerSeed.getState().plans.has(seat.target) ?? false;
-  const pills = seat?.composerSeed.takePills(seat.target) ?? [];
-  if (seat !== undefined) {
-    if (chip !== undefined) seat.composerSeed.clear(seat.target, chip);
-    if (plan) seat.composerSeed.setPlan(seat.target, false);
-  }
+  const { chip, plan, pills } =
+    seat === undefined
+      ? { chip: undefined, plan: false, pills: [] }
+      : takeSeat(seat);
   try {
     await feed.send(text, chip, {
       choice,
@@ -106,6 +103,24 @@ async function sendToFeed(
     // Handled by the store: logged once in its command wrapper and recorded as `sendFailure`.
     if (seat !== undefined) putBack(seat, { chip, pills, plan, error });
   }
+}
+
+/**
+ * Takes what a message carries from its seat besides the text and tiles: the record chip, plan mode and the pills. The
+ * send takes them at the press, and «Send later» once its message was accepted (composer-context KD-5).
+ */
+export function takeSeat(seat: ComposerSeat): {
+  chip: ChipRecord | undefined;
+  plan: boolean;
+  pills: readonly Pill[];
+} {
+  const { composerSeed, target } = seat;
+  const chip = recordChipOf(seat);
+  const plan = composerSeed.getState().plans.has(target);
+  const pills = composerSeed.takePills(target);
+  if (chip !== undefined) composerSeed.clear(target, chip);
+  if (plan) composerSeed.setPlan(target, false);
+  return { chip, plan, pills };
 }
 
 /** A message that did not go gives the seat back its chip, pills and plan mode (see `sendToFeed`). */

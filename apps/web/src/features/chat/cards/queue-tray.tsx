@@ -39,8 +39,10 @@ export function focusFeedCard(agentId: string): void {
  * message-queue.md, Content Rules: a message with files ends with their count after « · », a message without text is
  * the count only (conversation-files MC-6).
  */
-const entryText = ({ text, files }: TrayEntry, count: string): string =>
-  files === 0 ? text : text === '' ? count : `${text} · ${count}`;
+export const entryText = (
+  { text, files }: Pick<TrayEntry, 'text' | 'files'>,
+  count: string,
+): string => (files === 0 ? text : text === '' ? count : `${text} · ${count}`);
 
 const countUser = (entries: readonly TrayEntry[]): number =>
   entries.filter((e) => e.source === 'user').length;

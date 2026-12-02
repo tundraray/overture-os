@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import {
+  ClockIcon,
   PaperclipIcon,
   PlugIcon,
   PlusIcon,
@@ -10,7 +11,7 @@ import {
   WandSparklesIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { useAui } from '@assistant-ui/react';
+import { useAui, useAuiState } from '@assistant-ui/react';
 import { isStartableKind, type ChipRecord } from '@overture-os/contracts';
 import { useStore } from 'zustand';
 import { TEST_RUN_ICON } from '@/features/chat/thread/test-run-start';
@@ -41,6 +42,7 @@ import {
 import { useAttachFiles } from '@/features/chat/thread/composer-file-row';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import { MyPromptsDialog } from '@/features/chat/my-prompts';
+import { SendLaterDialog } from '@/features/chat/send-later-dialog';
 
 /**
  * «+» of a conversation's composer: «Attach files» first (conversation-files CF-01) opens the system file picker, and
@@ -48,7 +50,7 @@ import { MyPromptsDialog } from '@/features/chat/my-prompts';
  * becomes the composer's chip, and the agent
  * commands it shares with `/` put the library's template text or the test-run chip — all stay on this conversation,
  * like "Use in chat" without the move. «My prompts» (composer-context PM-01) opens its dialog, which puts a sent text
- * where the field's selection was.
+ * where the field's selection was; «Send later» opens its dialog, which delays the field's message.
  */
 export function ComposerActions({ target }: { target: SeedTarget }) {
   const t = useTranslations('chat.composer');
@@ -66,12 +68,14 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
   const [chose, setChose] = useState(false);
   // An item that opens a dialog leaves focus to it: the dialog lives here, outside the menu that closes.
   const [promptsOpen, setPromptsOpen] = useState(false);
+  const [laterOpen, setLaterOpen] = useState(false);
   const insertPrompt = useInsertAtSelection();
   // «This conversation» needs a conversation with messages (PH-01).
   const withMessages = useFeedSelector(
     (state) => state.view?.kind === 'thread' && state.view.entries.length > 0,
     false,
   );
+  const later = useSendLaterState(target, withMessages);
 
   return (
     <>
@@ -112,7 +116,7 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
         <DropdownMenuContent
           align="start"
           finalFocus={
-            promptsOpen
+            promptsOpen || laterOpen
               ? false
               : chose
                 ? () => shellTargetElement('composer')
@@ -137,6 +141,15 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
             hint={t('prompts.hint')}
             onClick={() => setPromptsOpen(true)}
           />
+          {later !== null && (
+            <ActionRow
+              icon={ClockIcon}
+              name={t('later.name')}
+              hint={t(`later.${later}`)}
+              disabled={later !== 'hint'}
+              onClick={() => setLaterOpen(true)}
+            />
+          )}
           <DropdownMenuSeparator />
           <DropdownMenuGroup>
             <DropdownMenuLabel>{t('agents')}</DropdownMenuLabel>
@@ -203,8 +216,41 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
         onChoose={insertPrompt}
         finalFocus={() => shellTargetElement('composer')}
       />
+      {later !== null && (
+        <SendLaterDialog
+          open={laterOpen}
+          onOpenChange={setLaterOpen}
+          target={target}
+          finalFocus={() => shellTargetElement('composer')}
+        />
+      )}
     </>
   );
+}
+
+/**
+ * «Send later» of «+» (composer-context PM-01, AC-11.5): its hint, or the MC-2 reason it is unavailable — a conversation
+ * without messages, a failed or uploading tile, a field without text or tiles. Null — no item: the chip «Create and test
+ * an agent» starts a test run instead of sending.
+ */
+function useSendLaterState(
+  target: SeedTarget,
+  withMessages: boolean,
+): 'hint' | 'noMessages' | 'failed' | 'uploading' | 'noText' | null {
+  const { composerSeed } = useShellServices();
+  const testRun = useStore(composerSeed, (state) => {
+    const chip = state.chips.get(target);
+    return chip !== undefined && 'action' in chip;
+  });
+  const tiles = useStore(composerSeed, (state) => state.files.get(target));
+  const empty = useAuiState((s) => s.composer.text.trim() === '');
+  if (testRun) return null;
+  if (target === NEW_THREAD_TARGET || !withMessages) return 'noMessages';
+  if (tiles?.some((tile) => tile.status === 'failed') === true) return 'failed';
+  if (tiles?.some((tile) => tile.status !== 'uploaded') === true)
+    return 'uploading';
+  if (empty && (tiles?.length ?? 0) === 0) return 'noText';
+  return 'hint';
 }
 
 /**

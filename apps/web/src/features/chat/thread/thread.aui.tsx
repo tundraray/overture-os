@@ -62,6 +62,7 @@ import { InterruptButton } from '@/features/chat/cards/interrupt-button';
 import { AgentsStrip } from '@/features/chat/cards/agents-strip';
 import { NestedFeedContext } from '@/features/chat/cards/run-card';
 import { QueueTray } from '@/features/chat/cards/queue-tray';
+import { DelayedTray } from '@/features/chat/cards/delayed-tray';
 import {
   useWaitingStack,
   WaitingStack,
@@ -119,6 +120,7 @@ import {
   ChipRecordSchema,
   ScheduleMarkSchema,
   type ChipRecord,
+  type DelayedMessage,
   type FileSummary,
   type ScheduleMark,
 } from '@overture-os/contracts';
@@ -1366,13 +1368,14 @@ function lastOwnText(
 }
 
 /**
- * The area above the composer (message-queue.md, «Область над композером»; feed-widgets FW-07): a conversation's strip
- * "Conversation agents" (improvements IM-11), the queue tray (CV-04) and the waiting stack, 8 px apart and together
- * within the height rule — half of the main area from 768 px, 40 % of the visible height below; nothing without a feed.
+ * The area above the composer (message-queue.md, «Область над композером»; feed-widgets FW-07): a conversation's block
+ * «Scheduled» (composer-context LT-02), its strip "Conversation agents" (improvements IM-11), the queue tray (CV-04)
+ * and the waiting stack, 8 px apart and together within the height rule — half of the main area from 768 px, 40 % of the visible height below; nothing without a feed.
  */
 const FeedTray: FC = () => (useFeed() === null ? null : <FeedTrayArea />);
 
 const NO_OPTIMISTIC: readonly OptimisticEntry[] = [];
+const NO_DELAYED: readonly DelayedMessage[] = [];
 
 const FeedTrayArea: FC = () => {
   const area = useRef<HTMLDivElement>(null);
@@ -1387,11 +1390,13 @@ const FeedTrayArea: FC = () => {
   const stack = useWaitingStack(decisions, area);
   const mobile = useIsMobile();
   const earliest = decisions[0]?.decisionId;
+  const delayed = view?.kind === 'thread' ? view.delayed : NO_DELAYED;
   return (
     <div
       ref={area}
       className="flex max-h-[40dvh] min-h-0 flex-col gap-2 empty:hidden md:max-h-[50dvh]"
     >
+      <DelayedTray delayed={delayed} folded={mobile && decisions.length > 0} />
       <AgentsStrip agents={agents} onOpenDecision={stack.reveal} />
       <QueueTray
         tray={tray}

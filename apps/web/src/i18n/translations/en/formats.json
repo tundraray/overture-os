@@ -19,5 +19,7 @@
   "inheritedHistoryCount": "History before the fork · {count, plural, one {# message} other {# messages}}",
   "defaultModel": "Default model",
   "defaultModelUnset": "Default model — not chosen",
-  "defaultModelNamed": "Default model · {model}"
+  "defaultModelNamed": "Default model · {model}",
+  "todayAt": "today, {time}",
+  "tomorrowAt": "tomorrow, {time}"
 }

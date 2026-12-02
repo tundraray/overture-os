@@ -82,6 +82,22 @@ export function formatListTime(
   return format.dateTime(date, sameDay(format, date, now) ? 'time' : 'dayTime');
 }
 
+/** A coming moment by its day: “today, 18:00”, “tomorrow, 09:00”, otherwise “Dec 3, 09:00” (message-queue.md). */
+export function formatComingTime(
+  format: Formatter,
+  t: FormatsTranslator,
+  at: Moment,
+  now: Date = new Date(),
+): string {
+  const date = toDate(at);
+  const time = format.dateTime(date, 'time');
+  if (sameDay(format, date, now)) return t('todayAt', { time });
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  if (sameDay(format, date, tomorrow)) return t('tomorrowAt', { time });
+  return format.dateTime(date, 'dayTime');
+}
+
 /**
  * A quota: a whole amount without cents — «100 $», “$100”; any other with cents, as spend reads beside it —
  * «1 250,50 $», “$1,250.50”. Intl has no “0 or 2 decimals”, so the amount in cents decides.

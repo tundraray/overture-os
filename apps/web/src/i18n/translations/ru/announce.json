@@ -20,5 +20,8 @@
   "agentQueued": "Агент в очереди: у вас уже работает столько агентов, сколько разрешено",
   "fileAttached": "Приложен файл «{name}»",
   "filesAttached": "Приложено файлов: {count}",
-  "promptInserted": "Текст вставлен в поле сообщения"
+  "promptInserted": "Текст вставлен в поле сообщения",
+  "delayedScheduled": "Сообщение отправится {when}",
+  "delayedDeleted": "Отложенное сообщение удалено",
+  "delayedRefused": "Отложенное сообщение не отправлено: {reason}"
 }

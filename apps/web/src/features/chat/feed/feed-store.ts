@@ -3,6 +3,7 @@ import {
   type ConversationView,
   type AgentPageView,
   type DecisionRequest,
+  type DelayedRefusal,
   type FileSummary,
   type HistoryEntry,
   type HistoryQuery,
@@ -169,6 +170,19 @@ export type FeedStore = StoreApi<FeedState> & {
    */
   setStar: (seq: number, starred: boolean) => Promise<void>;
   /**
+   * Delays the field's message to `sendAt` (composer-context KD-5, Flow 3): past the send queue and without an optimistic
+   * entry (Invariant 3). Re-reads the conversation after the answer, so the block «Scheduled» shows the row; rejects
+   * when the server did not take it.
+   */
+  delay: (message: DelayedFieldMessage) => Promise<void>;
+  /**
+   * Sends the delayed message now and re-reads the conversation after the answer. Resolves with the refusal the row
+   * keeps, or null — the message went; rejects when the request failed, 404 `DELAYED_NOT_FOUND` included.
+   */
+  sendDelayedNow: (delayedId: string) => Promise<DelayedRefusal | null>;
+  /** Deletes the delayed message and re-reads the conversation after the answer; rejects as `sendDelayedNow` does. */
+  deleteDelayed: (delayedId: string) => Promise<void>;
+  /**
    * Runs the conversation root's failed turn again, then re-reads the view, as `interrupt` does (turn-context KD-4,
    * Flow 3). Rejects when the server did not take it: 409 `RETRY_NOT_AVAILABLE`, or another failure.
    */
@@ -183,6 +197,17 @@ export type FeedStore = StoreApi<FeedState> & {
   restart: () => Promise<RestartResponse>;
   /** Drops a queued read; the screen closed. */
   dispose: () => void;
+};
+
+/** What a delayed message carries: the field's content as a send takes it, and its term (ISO 8601 with an offset). */
+export type DelayedFieldMessage = {
+  text: string;
+  sendAt: string;
+  record: ChipRecord | null;
+  plan: boolean;
+  /** The field's tiles, all uploaded: «Send later» is unavailable while one uploads or failed (AC-11.5). */
+  files: readonly FileSummary[];
+  pills: readonly Pill[];
 };
 
 type FeedLogger = Pick<typeof appLogger, 'info' | 'warn'>;
@@ -720,6 +745,27 @@ export function createFeedStore({
       ? api.interruptThread(source.threadId)
       : api.interruptAgent(source.agentId);
 
+  function threadOnly(name: string): string {
+    if (source.kind !== 'thread')
+      throw new Error(`${name} is a conversation command`);
+    return source.threadId;
+  }
+
+  /** A delayed message's operation: the conversation is re-read after its answer, whatever the answer (KD-5). */
+  async function delayedCommand<T>(
+    name: string,
+    run: () => Promise<T>,
+    extra: Record<string, string> = {},
+  ): Promise<T> {
+    try {
+      const result = await command(name, run, extra);
+      logger.info(`feed command ${name} done`, { ...ids, ...extra });
+      return result;
+    } finally {
+      await reads.request();
+    }
+  }
+
   function agentOnly(name: string): string {
     if (source.kind !== 'agent')
       throw new Error(`${name} is an agent page command`);
@@ -805,6 +851,42 @@ export function createFeedStore({
           },
         });
       await inQueue(rereadStars);
+    },
+    delay: async ({
+      record,
+      files,
+      pills,
+      ...message
+    }: DelayedFieldMessage) => {
+      const threadId = threadOnly('delay');
+      await delayedCommand(
+        'delay',
+        () =>
+          api.delayMessage(threadId, {
+            ...message,
+            ...(record !== null && { recordId: record.id }),
+            files: files.map((file) => file.id),
+            mentions: pills.map((pill) => pill.ref),
+          }),
+        record === null ? {} : { recordId: record.id },
+      );
+    },
+    sendDelayedNow: async (delayedId: string) => {
+      const threadId = threadOnly('sendDelayedNow');
+      const { refusal } = await delayedCommand(
+        'send delayed',
+        () => api.sendDelayed(threadId, delayedId),
+        { delayedId },
+      );
+      return refusal;
+    },
+    deleteDelayed: async (delayedId: string) => {
+      const threadId = threadOnly('deleteDelayed');
+      await delayedCommand(
+        'delete delayed',
+        () => api.deleteDelayed(threadId, delayedId),
+        { delayedId },
+      );
     },
     retry: async () => {
       if (source.kind !== 'thread')

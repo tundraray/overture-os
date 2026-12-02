@@ -208,6 +208,14 @@
       "name": "My prompts",
       "hint": "Find what you sent and insert it again"
     },
+    "later": {
+      "name": "Send later",
+      "hint": "Pick a time — the message goes to this conversation",
+      "noMessages": "Available once the conversation has messages",
+      "noText": "Write a message first",
+      "uploading": "Wait for the files to upload",
+      "failed": "Remove the file that failed to upload"
+    },
     "files": {
       "tile": "{name}, {size}",
       "uploading": "Uploading · {progress}%",
@@ -368,5 +376,37 @@
     "retry": "Try again",
     "where": "{title} · {time}",
     "rowName": "{text}, {title}, {time}"
+  },
+  "sendLater": {
+    "title": "Send later",
+    "presets": {
+      "inHour": "In an hour",
+      "tomorrowMorning": "Tomorrow morning",
+      "mondayMorning": "Monday morning"
+    },
+    "custom": "Or pick a time",
+    "zone": "Time zone {zone} (UTC{offset})",
+    "submit": "Send at this time",
+    "cancel": "Cancel",
+    "past": "This time has passed. Pick a later time.",
+    "refused": "Couldn't schedule: {reason}"
+  },
+  "delayed": {
+    "heading": "Scheduled · {count}",
+    "region": "Scheduled messages",
+    "sendNow": "Send now",
+    "delete": "Delete",
+    "more": "{count} more",
+    "collapse": "Collapse",
+    "notSent": "Not sent: {reason}",
+    "reasons": {
+      "agent_unavailable": "agent “{name}” is no longer available to you",
+      "conversation_closed": "the conversation no longer accepts messages",
+      "not_accepted": "the platform didn't accept the message"
+    },
+    "sendFailed": "Couldn't send. Try again.",
+    "deleteFailed": "Couldn't delete. Try again.",
+    "rowName": "{time}, {text}",
+    "rowNameRefused": "{time}, {text}, not sent: {reason}"
   }
 }

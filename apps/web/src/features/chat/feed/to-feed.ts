@@ -91,6 +91,8 @@ export type FeedView = { hasOlder: boolean } & (
       unavailableMentions: ConversationView['unavailableMentions'];
       /** The `seq` of the read entries whose text is starred (composer-context KD-6). */
       starredSeqs: ConversationView['starredSeqs'];
+      /** The conversation's delayed messages by term, as of the latest read (composer-context KD-5). */
+      delayed: ConversationView['delayed'];
     }
   | {
       kind: 'agent';
@@ -152,6 +154,7 @@ export function feedViewOf(page: ConversationView | AgentPageView): FeedView {
       trackerTask: page.trackerTask,
       unavailableMentions: page.unavailableMentions,
       starredSeqs: page.starredSeqs,
+      delayed: page.delayed,
     };
   }
   return {

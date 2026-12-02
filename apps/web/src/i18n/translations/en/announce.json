@@ -20,5 +20,8 @@
   "agentQueued": "The agent is queued: you already have as many agents working as allowed",
   "fileAttached": "Attached “{name}”",
   "filesAttached": "Files attached: {count}",
-  "promptInserted": "Text inserted into the message"
+  "promptInserted": "Text inserted into the message",
+  "delayedScheduled": "The message will be sent {when}",
+  "delayedDeleted": "Scheduled message deleted",
+  "delayedRefused": "Scheduled message not sent: {reason}"
 }
