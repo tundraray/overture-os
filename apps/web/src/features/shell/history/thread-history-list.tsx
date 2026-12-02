@@ -33,7 +33,7 @@ import {
 } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useNow } from '@/features/shell/use-now';
-import { focusAfterNewChat } from '@/lib/focus';
+import { focusAfterNewChat, focusShellTarget } from '@/lib/focus';
 import { createCoalescedRunner } from '@/lib/live/coalesced-runner';
 import { asideTabOf } from '@/features/shell/workspace/panel-store';
 import { logger } from '@/lib/logger';
@@ -63,6 +63,7 @@ import { ThreadTitleField } from '../thread-title-field';
 import { useShellServices, useShellStatus } from '../shell-actions';
 import { useEnableNotifications } from '../notifications/use-enable-notifications';
 import { useOpenBranch } from '../workspace/use-open-branch';
+import { useRestoreFromArchive } from './use-restore-from-archive';
 
 export type ThreadHistoryListState =
   | { kind: 'loading' }
@@ -83,7 +84,18 @@ export type ThreadListPagination = {
 /** What the view hands each row: `onRequestDelete` opens DLG-01 for it, `place` drives its HO-03 items. */
 export type RowControls = {
   onRequestDelete: () => void;
+  /** "Archive" (HO-05): the row leaves the list, focus moves on and the notice offers "Restore". */
+  onArchive: () => void;
   place: RowPlace;
+};
+
+/**
+ * The archive of a row and the return from it (KD-2): `archive` resolves false when the server refused (the library
+ * shows the row again and the adapter reports MC-5); `restore` re-reads page 1 and resolves false on a refusal.
+ */
+export type ListArchiving = {
+  archive: (entry: ThreadListEntry) => Promise<boolean>;
+  restore: (remoteId: string) => Promise<boolean>;
 };
 
 /** The places store's actions as the list calls them; moving a section also announces MC-3. */
@@ -103,6 +115,7 @@ export type ThreadHistoryListViewProps = {
   /** Renders one SB-06 row; the container decides which row is active. */
   renderItem: (entry: ThreadListEntry, row: RowControls) => ReactNode;
   places: ListPlaceActions;
+  archiving: ListArchiving;
   /** The thread open in the main area: after its deletion focus follows the route change, not the list. */
   openThreadId: string | undefined;
   /** A deletion confirmed in DLG-01. */
@@ -225,6 +238,9 @@ const MORE_SKELETON_ROW_WIDTHS = ['68%', '52%', '80%'] as const;
 /** SB-10 starts the next page this far before it scrolls into view (UXRD 6.8 Default). */
 const AUTO_LOAD_ROOT_MARGIN = '0px 0px 200px 0px';
 
+/** How long the archive notice with "Restore" stays (HO-05: as long as an error notice). */
+const ARCHIVE_NOTICE_MS = 6000;
+
 /** The shortest gap between two re-reads of page 1 by live changes (design-web.md, KD-2). */
 const TREE_RELOAD_INTERVAL_MS = 1000;
 
@@ -301,6 +317,7 @@ export function ThreadHistoryListView({
   pagination,
   renderItem,
   places,
+  archiving,
   openThreadId,
   onDelete,
 }: ThreadHistoryListViewProps) {
@@ -344,6 +361,33 @@ export function ThreadHistoryListView({
     }),
     [],
   );
+
+  // An archived conversation's neighbour (or the composer) takes focus once its row has left the list (HO-05).
+  const focusWhenArchived = useRef<{
+    entryId: string;
+    focus: () => void;
+  } | null>(null);
+  // "Restore" in the notice: the returned row's link takes focus once page 1 is drawn again, else the first link.
+  const [restoredEntry, setRestoredEntry] = useState<string | null>(null);
+
+  useEffect(() => {
+    const pending = focusWhenArchived.current;
+    if (pending === null || state.kind !== 'ready') return;
+    if (entryIdsOf(state).has(pending.entryId)) return;
+    focusWhenArchived.current = null;
+    pending.focus();
+  }, [state]);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (restoredEntry === null || state.kind !== 'ready' || root === null)
+      return;
+    setRestoredEntry(null);
+    (
+      linkOfRow(root, restoredEntry) ??
+      root.querySelector<HTMLElement>(THREAD_LINK_SELECTOR)
+    )?.focus();
+  }, [restoredEntry, state]);
 
   // A conversation placed from its menu: its link takes focus once it is drawn at its new place.
   useEffect(() => {
@@ -474,9 +518,43 @@ export function ThreadHistoryListView({
     setSectionDeleteOpen(true);
   };
 
+  const restore = async (entry: ThreadListEntry): Promise<void> => {
+    if (entry.remoteId === undefined) return;
+    if (await archiving.restore(entry.remoteId)) setRestoredEntry(entry.id);
+  };
+
+  // UXRD, «Фокус после действий»: the open conversation keeps the screen, so focus goes to its composer; any other
+  // hands it to a neighbour picked before its row leaves.
+  const archive = async (entry: ThreadListEntry): Promise<void> => {
+    const root = rootRef.current;
+    const neighbour =
+      entry.id === openThreadId || root === null
+        ? null
+        : focusTargetAfterRemoval(root, entry.id);
+    focusWhenArchived.current = {
+      entryId: entry.id,
+      focus: () =>
+        entry.id === openThreadId
+          ? focusShellTarget('composer')
+          : neighbour?.focus(),
+    };
+    if (!(await archiving.archive(entry))) return;
+    toast(
+      t('thread.archived', { title: entry.title ?? t('thread.untitled') }),
+      {
+        duration: ARCHIVE_NOTICE_MS,
+        action: {
+          label: t('thread.restore'),
+          onClick: () => void restore(entry),
+        },
+      },
+    );
+  };
+
   const renderRow = (entry: ThreadListEntry, group: ThreadGroup): ReactNode =>
     renderItem(entry, {
       onRequestDelete: () => requestDelete(entry),
+      onArchive: () => void archive(entry),
       place: {
         pinned: group.kind === 'pinned',
         sectionId: group.kind === 'section' ? group.section.id : null,
@@ -800,18 +878,20 @@ export function ThreadHistoryList() {
   // The level each row is listed with, by item id: a save from the menu remembers it (KD-7).
   const { entries, listedLevels } = useMemo(() => {
     const listed = new Map<string, NotificationLevel | null>();
-    const rows = threadItems
-      .filter((item) => item.status === 'regular')
-      .map((item): ThreadListEntry => {
-        // `toRemoteMetadata` puts both flags in `custom`; a thread made in this tab has them from its create.
-        const custom =
-          item.custom ??
-          (item.remoteId === undefined
-            ? undefined
-            : services.listAdapter.createdCustom(item.remoteId));
-        const listedLevel = listedLevelOf(custom?.notificationLevel);
-        listed.set(item.id, listedLevel);
-        return {
+    const rows = threadItems.flatMap((item): ThreadListEntry[] => {
+      if (item.status !== 'regular') return [];
+      // `toRemoteMetadata` puts both flags in `custom`; a thread made in this tab has them from its create.
+      const custom =
+        item.custom ??
+        (item.remoteId === undefined
+          ? undefined
+          : services.listAdapter.createdCustom(item.remoteId));
+      // An archived conversation is not listed (KD-2), even while it is open.
+      if (typeof custom?.archivedAt === 'string') return [];
+      const listedLevel = listedLevelOf(custom?.notificationLevel);
+      listed.set(item.id, listedLevel);
+      return [
+        {
           id: item.id,
           remoteId: item.remoteId,
           title: item.title,
@@ -831,8 +911,9 @@ export function ThreadHistoryList() {
               ? undefined
               : savedLevels[item.remoteId],
           ),
-        };
-      });
+        },
+      ];
+    });
     return { entries: rows, listedLevels: listed };
   }, [threadItems, activityAt, now, services, savedLevels]);
   const pinned = useStore(services.places, (s) => s.pinned);
@@ -957,6 +1038,47 @@ export function ThreadHistoryList() {
     [services],
   );
 
+  const restoreFromArchive = useRestoreFromArchive();
+  const archiving = useMemo(
+    (): ListArchiving => ({
+      archive: async (entry) => {
+        // The library's item runtime: `updateCustom` resolves once the server has answered (KD-2).
+        const item = aui.threads
+          .item({ id: entry.id })
+          .__internal_getRuntime?.();
+        if (item === undefined) {
+          logger.error(
+            '[web-shell] thread archive unavailable: no item runtime',
+            { threadId: entry.id },
+          );
+          return false;
+        }
+        const custom =
+          item.getState().custom ??
+          (entry.remoteId === undefined
+            ? undefined
+            : services.listAdapter.createdCustom(entry.remoteId));
+        try {
+          await item.updateCustom({
+            ...custom,
+            archivedAt: new Date().toISOString(),
+          });
+          return true;
+        } catch (error) {
+          // A refused archive is already reported by the list adapter (MC-5, log); the library shows the row again.
+          if (!isApiRequestError(error))
+            logger.error('[web-shell] thread archive failed', {
+              threadId: entry.id,
+              ...describeApiError(error),
+            });
+          return false;
+        }
+      },
+      restore: restoreFromArchive,
+    }),
+    [aui, services, restoreFromArchive],
+  );
+
   const state: ThreadHistoryListState =
     isLoading && !listShown
       ? { kind: 'loading' }
@@ -975,6 +1097,7 @@ export function ThreadHistoryList() {
         onLoadMore: () => void aui.threads.loadMore(),
       }}
       places={places}
+      archiving={archiving}
       openThreadId={mainThreadId}
       onDelete={(entry) => {
         if (entry.id === mainThreadId) focusOnRoot.current = true;
@@ -1018,6 +1141,7 @@ export function ThreadHistoryList() {
           onRename={(title) => aui.threads.item({ id: entry.id }).rename(title)}
           onRequestDelete={row.onRequestDelete}
           onFork={() => fork(entry)}
+          onArchive={row.onArchive}
           notifications={{
             defaultLevel,
             permission,

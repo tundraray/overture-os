@@ -8,7 +8,8 @@
     "agents": "Agents",
     "library": "Library",
     "schedules": "Schedules",
-    "awaiting": "{section}, decisions waiting: {count}"
+    "awaiting": "{section}, decisions waiting: {count}",
+    "archive": "Archive"
   },
   "rail": {
     "label": "Sections",
@@ -30,7 +31,9 @@
     "atAgent": "At agent “{name}”",
     "atAgentToolResult": "At agent “{name}” · in the {tool} result",
     "matchName": "{title}, {where}, {date}: {snippet}",
-    "titleMatchName": "{title}, {date}"
+    "titleMatchName": "{title}, {date}",
+    "archivedDate": "Archived · {date}",
+    "archivedTitle": "{title}, archived"
   },
   "dateGroup": {
     "today": "Today",
@@ -89,7 +92,13 @@
     "unpinFailed": "Couldn't unpin the conversation. Try again.",
     "moveFailed": "Couldn't move the conversation. Try again.",
     "sectionSaveFailed": "Couldn't save the section. Try again.",
-    "sectionDeleteFailed": "Couldn't delete the section. Try again."
+    "sectionDeleteFailed": "Couldn't delete the section. Try again.",
+    "archive": "Archive",
+    "archived": "Conversation “{title}” archived",
+    "restore": "Restore",
+    "restored": "Conversation “{title}” is back in the list",
+    "archiveFailed": "Couldn't archive the conversation. Try again.",
+    "restoreFailed": "Couldn't restore the conversation. Try again."
   },
   "deleteDialog": {
     "title": "Delete chat?",
@@ -140,7 +149,8 @@
   },
   "page": {
     "agents": "Agents",
-    "account": "My access"
+    "account": "My access",
+    "archive": "Archive"
   },
   "skipLink": {
     "content": "Skip to content",
@@ -276,5 +286,22 @@
     "copied": "Link copied",
     "copyFailed": "Couldn't copy the link",
     "toMessage": "Link to message"
+  },
+  "archive": {
+    "searchLabel": "Search archive",
+    "list": "Archived conversations",
+    "restore": "Restore",
+    "restoreName": "Restore “{title}” from archive",
+    "actions": "Actions for conversation “{title}”",
+    "delete": "Delete",
+    "rowName": "{title}, archived on {date}",
+    "foundRowName": "{title}, archived on {date}, {where}: {snippet}",
+    "empty": "The archive is empty",
+    "emptyHint": "Conversations you remove from the list with “Archive” end up here. You can restore them from here.",
+    "nothingFound": "Nothing found",
+    "loading": "Loading archive…",
+    "loadFailed": "Couldn't load the archive",
+    "retry": "Try again",
+    "showMore": "Show more"
   }
 }

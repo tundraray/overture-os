@@ -407,12 +407,14 @@ function routeHeading(route: ShellRoute): ReactNode {
   return undefined;
 }
 
-/** Fixed page headings: "Agents" (agent-platform MC-4), "My access" (enterprise-access MC-7). */
-const ROUTE_TITLES: Partial<Record<ShellRoute['kind'], 'agents' | 'account'>> =
-  {
-    agents: 'agents',
-    account: 'account',
-  };
+/** Fixed page headings: "Agents" (agent-platform MC-4), "My access" (enterprise-access MC-7), "Archive" (HO-07). */
+const ROUTE_TITLES: Partial<
+  Record<ShellRoute['kind'], 'agents' | 'account' | 'archive'>
+> = {
+  agents: 'agents',
+  account: 'account',
+  archive: 'archive',
+};
 
 /**
  * `/` → hidden. `/chat/<id>` → empty on TH-06 / TH-07; loading while the main view is switching or until

@@ -133,6 +133,8 @@ export type ShellServices = {
   readonly libraryIndex: LibraryIndex;
   /** The conversation search (conversation-search KD-7); created on first read, outlives navigation and the drawer. */
   readonly search: SearchStore;
+  /** The archive screen's search, only in the archive (history-organisation KD-5); created on first read. */
+  readonly archiveSearch: SearchStore;
   /** The place a feed scrolls to and marks: search, a message link and the outline set it (history-organisation KD-3). */
   feedTargets: FeedTargetStore;
   /** Chip and template text carried to a conversation's composer (KD-5), and each field saved (composer-context KD-1). */
@@ -192,6 +194,9 @@ const notify: OperationNotifier = {
   },
   sectionDeleteFailed: () => {
     toast.error(noticeOf('sectionDeleteFailed'));
+  },
+  archiveFailed: () => {
+    toast.error(noticeOf('archiveFailed'));
   },
 };
 
@@ -337,6 +342,7 @@ export function createShellServices({
   let awaitingCount: AwaitingCountStore | undefined;
   let libraryIndex: LibraryIndex | undefined;
   let search: SearchStore | undefined;
+  let archiveSearch: SearchStore | undefined;
   const feedTargets = createFeedTargetStore();
 
   return {
@@ -366,6 +372,15 @@ export function createShellServices({
     get search() {
       search ??= createSearchStore({ api: apiClient, feedTargets, logger });
       return search;
+    },
+    get archiveSearch() {
+      archiveSearch ??= createSearchStore({
+        api: apiClient,
+        feedTargets,
+        logger,
+        archived: true,
+      });
+      return archiveSearch;
     },
     feedTargets,
     composerSeed: createComposerSeed({ currentUser, logger }),

@@ -5,6 +5,8 @@ import { usePathname } from 'next/navigation';
 import { useAuiState } from '@assistant-ui/react';
 import { AccountScreen } from '@/features/account/account-screen';
 import { AdminGate } from '@/features/admin/admin-gate';
+import { ArchiveScreen } from '@/features/archive/archive-screen';
+import { ArchivedStrip } from '@/features/archive/archived-strip';
 import { AgentScreen } from '@/features/agents/agent-screen';
 import { AgentsScreen } from '@/features/agents/agents-screen';
 import {
@@ -100,6 +102,7 @@ const THREAD_COMPONENTS: ThreadComponents = {
   Welcome: ShellWelcome,
   UserActions: EditMessageButton,
   MessageLink: MessageLinkButton,
+  ArchivedNotice: ArchivedStrip,
   UserTrailingActions: MessageStar,
   AssistantActions: AskAsideButton,
   UserMessageBody: EditableUserMessage,
@@ -115,7 +118,7 @@ const DELETED_THREAD_COMPONENTS: ThreadComponents = {
  * The main area by route: `/agents` — the agent tree (Screen 2); `/agents/<id>` — the agent page (Screen 3)
  * under the shell's `AgentFeedProvider`; `/account` — "My access"; a conversation — the feed (its skeleton
  * with a send-blocked composer while the URL thread resolves; E-8 notice once deleted), or TH-06 / TH-07;
- * `/admin/…` — the panel behind `AdminGate`; `/library` — the library list; `/library/<id>` — the record page;
+ * `/admin/…` — the panel behind `AdminGate`; `/chat/archive` — the archive (history-organisation HO-07); `/library` — the library list; `/library/<id>` — the record page;
  * `/schedules` — the schedules list; `/schedules/<id>` — a schedule's page; `/tasks` — the tracker's list; `/tasks/<id>` — a task's screen.
  */
 export function MainView() {
@@ -128,6 +131,7 @@ export function MainView() {
   if (route.kind === 'account')
     return <AccountScreen currentUser={services.currentUser} />;
   if (route.kind === 'admin') return <AdminGate route={route} />;
+  if (route.kind === 'archive') return <ArchiveScreen />;
   if (route.kind === 'library' && route.page.kind === 'list')
     return <LibraryScreen />;
   // Self-learning ME-01: a deep agent's memory; a new key per deep agent, so nothing of one carries over to the next.

@@ -15,14 +15,17 @@ type RemoteThreadMetadata = Awaited<
 
 /** The thread operations' notices, the MC-6 failures of a place and a section among them. */
 export type OperationNotifier = Record<
-  'renameFailed' | 'deleted' | 'deleteFailed' | PlaceFailure,
+  'renameFailed' | 'deleted' | 'deleteFailed' | 'archiveFailed' | PlaceFailure,
   () => void
 >;
 
 export type ThreadListAdapterDeps = {
   api: ThreadsApiClient;
   status: ShellStatusStore;
-  notify: Pick<OperationNotifier, 'renameFailed' | 'deleted' | 'deleteFailed'>;
+  notify: Pick<
+    OperationNotifier,
+    'renameFailed' | 'deleted' | 'deleteFailed' | 'archiveFailed'
+  >;
   /** Page 1's pinned ones and sections go there, and the mark that a later page was loaded (KD-1). */
   places: Pick<PlacesStore, 'readFirstPage' | 'markNextPage'>;
   /** The conversations' feed stores: a deleted conversation's store is dropped. */
@@ -37,6 +40,8 @@ const customOf = (thread: ReadThread) => ({
   forked: thread.forkedFrom !== null,
   state: 'state' in thread ? thread.state : null,
   notificationLevel: thread.notificationLevel,
+  /** The archive mark (KD-2): the list hides a row that carries it. */
+  archivedAt: thread.archivedAt,
 });
 
 const toRemoteMetadata = (thread: ReadThread): RemoteThreadMetadata => ({
@@ -158,7 +163,27 @@ export function createThreadListAdapter({
         });
       else notify.deleted();
     },
+    // KD-2: the library's own archive leaves the open conversation (AC-06.2), so "Archive" updates the row's `custom`
+    // with `archivedAt` and only that mark goes to the server; a refusal rejects and the library shows the row again.
     archive: () => Promise.reject(new Error('Archive is not supported')),
+    async updateCustom(remoteId, custom) {
+      const archived = typeof custom?.['archivedAt'] === 'string';
+      try {
+        await api.setThreadArchived(remoteId, archived);
+        logger.info('[web-shell] thread archive saved', {
+          threadId: remoteId,
+          archived,
+        });
+      } catch (error) {
+        logger.error('[web-shell] thread archive failed', {
+          threadId: remoteId,
+          archived,
+          ...describeApiError(error),
+        });
+        notify.archiveFailed();
+        throw error;
+      }
+    },
     // The library asks once, right after `initialize()` and before any answer, which the poll closes at
     // once; the conversation's runtime asks again after the first model answer (spike S-1, c).
     async generateTitle(remoteId, messages) {

@@ -252,7 +252,7 @@ const reasoningDuration = (timing: ThreadGroupPart['timing']) =>
  * `UserActions` adds buttons before "Copy" in the action bar of a user message, `UserTrailingActions` after it (the
  * conversation's star, composer-context KD-6), `AssistantActions` — after it
  * in the action bar of an answer; `MessageLink` goes right after "Copy" in both action bars ("Link to message",
- * history-organisation HO-14); `UserMessageBody` wraps a user message's bubble and its action bar and may put something in
+ * history-organisation HO-14); `ArchivedNotice` stands above the area over the composer (the row «Archived», HO-08); `UserMessageBody` wraps a user message's bubble and its action bar and may put something in
  * their place (the conversation's "Edit", improvements IM-13). Without them a message has only "Copy".
  * `SelectionAction` adds a button after "Quote in message" to the selection actions of the conversation's feed
  * ("Ask aside", composer-context SQ-01); with it, the feed's answers a side chat can be cut after carry their `seq`.
@@ -262,6 +262,7 @@ export type ThreadComponents = {
   UserTrailingActions?: ComponentType | undefined;
   AssistantActions?: ComponentType | undefined;
   MessageLink?: ComponentType | undefined;
+  ArchivedNotice?: ComponentType | undefined;
   UserMessageBody?: ComponentType<{ children: ReactNode }> | undefined;
   SelectionAction?: SelectionAction | undefined;
   AssistantMessage?: ComponentType | undefined;
@@ -419,6 +420,7 @@ const ThreadRoot: FC<{
   const {
     Welcome = ShellWelcome,
     DeletedNotice,
+    ArchivedNotice,
     FeedHeader,
     Feed,
   } = useContext(ThreadComponentsContext);
@@ -553,6 +555,7 @@ const ThreadRoot: FC<{
                     />
                   ) : (
                     <>
+                      {ArchivedNotice && <ArchivedNotice />}
                       <FeedTray />
                       {seedTarget === undefined ? (
                         <Composer

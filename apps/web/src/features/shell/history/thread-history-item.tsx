@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
 import {
+  ArchiveIcon,
   BellOffIcon,
   FolderInputIcon,
   FolderMinusIcon,
@@ -104,6 +105,8 @@ export type ThreadHistoryItemProps = {
   onRequestDelete: () => void;
   /** "Fork chat" in the «⋯» menu (create-and-test FK-01): the list forks the thread and opens the fork. */
   onFork: () => void;
+  /** "Archive" in the «⋯» menu (HO-05): the list hides the row, moves focus and offers "Restore". */
+  onArchive: () => void;
   /** The submenu "Notifications" (live-feed LF-05) and the mark ", notifications off" (LF-06). */
   notifications: RowNotifications;
   place: RowPlace;
@@ -123,6 +126,7 @@ export function ThreadHistoryItem({
   onRename,
   onRequestDelete,
   onFork,
+  onArchive,
   notifications,
   place,
 }: ThreadHistoryItemProps) {
@@ -133,9 +137,9 @@ export function ThreadHistoryItem({
   const [tooltipOpen, setTooltipOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   // The menu item that takes focus away from «⋯»: the menu reads it when it closes.
-  const [picked, setPicked] = useState<'rename' | 'fork' | 'newSection' | null>(
-    null,
-  );
+  const [picked, setPicked] = useState<
+    'rename' | 'fork' | 'newSection' | 'archive' | null
+  >(null);
   const focusLinkAfterEdit = useRef(false);
   const label = entry.title ?? t('untitled');
   const silent = isSilent(entry.notificationLevel, notifications.defaultLevel);
@@ -329,6 +333,19 @@ export function ThreadHistoryItem({
             <CopyThreadLinkItem threadId={entry.remoteId} />
           )}
           <DropdownMenuSeparator />
+          {/* The row leaves the list at once and takes the menu with it: the list moves focus (HO-05). */}
+          {entry.remoteId !== undefined && (
+            <DropdownMenuItem
+              className={MENU_ROW}
+              onClick={() => {
+                flushSync(() => setPicked('archive'));
+                onArchive();
+              }}
+            >
+              <ArchiveIcon aria-hidden />
+              {t('archive')}
+            </DropdownMenuItem>
+          )}
           {/* The dialog opens from the click, like the field above: no wait for the menu's exit animation. */}
           <DropdownMenuItem
             variant="destructive"
@@ -414,8 +431,8 @@ function MoveToSectionMenu({
   );
 }
 
-/** HO-14 "Copy link": the conversation's full address on the clipboard and the notice MC-14. */
-function CopyThreadLinkItem({ threadId }: { threadId: string }) {
+/** HO-14 "Copy link": the conversation's full address on the clipboard and the notice MC-14; the archive row's menu too. */
+export function CopyThreadLinkItem({ threadId }: { threadId: string }) {
   const t = useTranslations('shell.link');
   const copy = async (): Promise<void> => {
     if (await copyLink(threadPath(threadId))) toast(t('copied'));

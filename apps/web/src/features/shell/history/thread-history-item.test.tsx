@@ -58,6 +58,7 @@ function renderItem(title: string | undefined) {
       onRename={onRename}
       onRequestDelete={vi.fn()}
       onFork={vi.fn()}
+      onArchive={vi.fn()}
       notifications={NOTIFICATIONS}
       place={PLACE}
     />,
@@ -111,6 +112,7 @@ describe('ThreadHistoryItem — «⋯» menu (SB-07)', () => {
       'Move to section',
       'Notifications',
       'Copy link',
+      'Archive',
       'Delete',
     ]);
   });
@@ -189,6 +191,7 @@ describe('ThreadHistoryItem — rename field (SB-08, AC-05.1–05.3, FR-15)', ()
         onRename={vi.fn()}
         onRequestDelete={vi.fn()}
         onFork={vi.fn()}
+        onArchive={vi.fn()}
         notifications={NOTIFICATIONS}
         place={PLACE}
       />

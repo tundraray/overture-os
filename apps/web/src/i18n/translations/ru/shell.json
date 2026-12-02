@@ -8,7 +8,8 @@
     "agents": "Агенты",
     "library": "Библиотека",
     "schedules": "Расписания",
-    "awaiting": "{section}, ждут решения: {count}"
+    "awaiting": "{section}, ждут решения: {count}",
+    "archive": "Архив"
   },
   "rail": {
     "label": "Разделы",
@@ -30,7 +31,9 @@
     "atAgent": "У агента «{name}»",
     "atAgentToolResult": "У агента «{name}» · в результате {tool}",
     "matchName": "{title}, {where}, {date}: {snippet}",
-    "titleMatchName": "{title}, {date}"
+    "titleMatchName": "{title}, {date}",
+    "archivedDate": "В архиве · {date}",
+    "archivedTitle": "{title}, в архиве"
   },
   "dateGroup": {
     "today": "Сегодня",
@@ -89,7 +92,13 @@
     "unpinFailed": "Не удалось открепить беседу. Попробуйте ещё раз.",
     "moveFailed": "Не удалось переложить беседу. Попробуйте ещё раз.",
     "sectionSaveFailed": "Не удалось сохранить раздел. Попробуйте ещё раз.",
-    "sectionDeleteFailed": "Не удалось удалить раздел. Попробуйте ещё раз."
+    "sectionDeleteFailed": "Не удалось удалить раздел. Попробуйте ещё раз.",
+    "archive": "Архивировать",
+    "archived": "Беседа «{title}» в архиве",
+    "restore": "Вернуть",
+    "restored": "Беседа «{title}» снова в списке",
+    "archiveFailed": "Не удалось убрать беседу в архив. Попробуйте ещё раз.",
+    "restoreFailed": "Не удалось вернуть беседу. Попробуйте ещё раз."
   },
   "deleteDialog": {
     "title": "Удалить беседу?",
@@ -140,7 +149,8 @@
   },
   "page": {
     "agents": "Агенты",
-    "account": "Мой доступ"
+    "account": "Мой доступ",
+    "archive": "Архив"
   },
   "skipLink": {
     "content": "Перейти к содержимому",
@@ -276,5 +286,22 @@
     "copied": "Ссылка скопирована",
     "copyFailed": "Не удалось скопировать ссылку",
     "toMessage": "Ссылка на сообщение"
+  },
+  "archive": {
+    "searchLabel": "Найти в архиве",
+    "list": "Беседы в архиве",
+    "restore": "Вернуть",
+    "restoreName": "Вернуть «{title}» из архива",
+    "actions": "Действия с беседой «{title}»",
+    "delete": "Удалить",
+    "rowName": "{title}, в архиве с {date}",
+    "foundRowName": "{title}, в архиве с {date}, {where}: {snippet}",
+    "empty": "В архиве пока пусто",
+    "emptyHint": "Сюда попадают беседы, которые вы убрали из списка пунктом «Архивировать». Отсюда их можно вернуть.",
+    "nothingFound": "Ничего не нашлось",
+    "loading": "Загружаем архив…",
+    "loadFailed": "Не удалось загрузить архив",
+    "retry": "Повторить",
+    "showMore": "Показать ещё"
   }
 }

@@ -70,8 +70,8 @@ export function titleAroundMark({ text, marks }: MarkedText): MarkedText {
   };
 }
 
-/** The where-found line (MC-15); null for a title match, which has no such line. */
-function useWhere(match: ConversationMatch): string | null {
+/** The where-found line (MC-15); null for a title match, which has no such line. The archive's found rows read it too. */
+export function useWhere(match: ConversationMatch): string | null {
   const t = useTranslations('shell.search');
   if (match.place === 'title') return null;
   const tool = match.tool ?? '';
@@ -108,18 +108,24 @@ export function SearchResult({
   const format = useFormatter();
   const where = useWhere(match);
   const title = match.title ?? t('thread.untitled');
-  const date = formatListTime(format, match.at, now);
+  const listTime = formatListTime(format, match.at, now);
+  // A match of an archived conversation says so before its date and after its title (AC-02.5).
+  const archived = match.archivedAt !== null;
+  const date = archived
+    ? t('search.archivedDate', { date: listTime })
+    : listTime;
+  const nameTitle = archived ? t('search.archivedTitle', { title }) : title;
   const href =
     match.agent === null
       ? threadPath(match.threadId)
       : agentPath(match.agent.agentId);
   const name =
     where === null || match.snippet === null
-      ? t('search.titleMatchName', { title, date })
+      ? t('search.titleMatchName', { title: nameTitle, date: listTime })
       : t('search.matchName', {
-          title,
+          title: nameTitle,
           where,
-          date,
+          date: listTime,
           snippet: match.snippet.text,
         });
   const linkProps = {

@@ -19,6 +19,7 @@ function setup() {
     renameFailed: vi.fn<OperationNotifier['renameFailed']>(),
     deleted: vi.fn<OperationNotifier['deleted']>(),
     deleteFailed: vi.fn<OperationNotifier['deleteFailed']>(),
+    archiveFailed: vi.fn<OperationNotifier['archiveFailed']>(),
   };
   const adapter = createThreadListAdapter({
     api: threadsApiClient,
@@ -67,6 +68,7 @@ describe('thread list adapter', () => {
               forked: false,
               state: 'new_answer',
               notificationLevel: null,
+              archivedAt: null,
             },
           },
           {
@@ -79,6 +81,7 @@ describe('thread list adapter', () => {
               forked: false,
               state: null,
               notificationLevel: null,
+              archivedAt: null,
             },
           },
         ],
@@ -162,6 +165,7 @@ describe('thread list adapter', () => {
       forked: false,
       state: null,
       notificationLevel: null,
+      archivedAt: null,
     });
   });
 
@@ -183,6 +187,7 @@ describe('thread list adapter', () => {
         forked: false,
         state: null,
         notificationLevel: null,
+        archivedAt: null,
       },
     });
   });

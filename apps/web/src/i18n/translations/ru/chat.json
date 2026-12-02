@@ -408,5 +408,11 @@
     "deleteFailed": "Не удалось удалить. Попробуйте ещё раз.",
     "rowName": "{time}, {text}",
     "rowNameRefused": "{time}, {text}, не отправлено: {reason}"
+  },
+  "archived": {
+    "label": "В архиве",
+    "restore": "Вернуть",
+    "region": "Беседа в архиве",
+    "restoreName": "Вернуть беседу из архива"
   }
 }

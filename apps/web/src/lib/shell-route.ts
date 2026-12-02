@@ -1,4 +1,6 @@
-export const CHAT_PATH_PREFIX = '/chat/';
+const CHAT_PATH_PREFIX = '/chat/';
+/** The archive screen of the section "Chats" (history-organisation HO-07); no conversation has this id (uuids). */
+const ARCHIVE_PATH = `${CHAT_PATH_PREFIX}archive`;
 export const AGENTS_PATH = '/agents';
 /** "My access" (UXRD Screen 3). */
 export const ACCOUNT_PATH = '/account';
@@ -92,6 +94,7 @@ export type AgentTab = 'tasks';
 /** The screen a shell path opens; `/` and any unknown path open a new chat. */
 export type ShellRoute =
   | { kind: 'chat'; threadId?: string }
+  | { kind: 'archive' }
   | { kind: 'agents' }
   | { kind: 'agent'; agentId: string; tab?: AgentTab }
   | { kind: 'account' }
@@ -117,6 +120,9 @@ export const isPageRoute = (route: ShellRoute): boolean =>
 /** The only way a thread path is built: Link href, replaceState, pathname comparison. */
 export const threadPath = (threadId: string): string =>
   `${CHAT_PATH_PREFIX}${encodeURIComponent(threadId)}`;
+
+/** The only way the archive screen's path is built. */
+export const archivePath = (): string => ARCHIVE_PATH;
 
 /** The query parameter of a message address `/chat/{threadId}?m={seq}` (history-organisation KD-3). */
 export const MESSAGE_PARAM = 'm';
@@ -282,6 +288,8 @@ export function parseShellRoute(pathname: string | null): ShellRoute {
   if (pathname === null) return { kind: 'chat' };
   if (pathname === AGENTS_PATH) return { kind: 'agents' };
   if (pathname === ACCOUNT_PATH) return { kind: 'account' };
+  // Before the conversation segment, which would take `archive` for a conversation id.
+  if (pathname === ARCHIVE_PATH) return { kind: 'archive' };
   if (pathname === LIBRARY_PATH || pathname.startsWith(LIBRARY_PATH_PREFIX)) {
     return { kind: 'library', page: parseLibraryPage(pathname) };
   }

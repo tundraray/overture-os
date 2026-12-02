@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   AgentListPageSchema,
+  ArchiveResponseSchema,
   AgentNodeSchema,
   AgentPageViewSchema,
   AgentTasksViewSchema,
@@ -28,6 +29,7 @@ import {
   ThreadListResponseSchema,
   ThreadSummarySchema,
   type AgentListPage,
+  type ArchiveResponse,
   type AgentNode,
   type AgentPageView,
   type AgentTasksView,
@@ -67,6 +69,7 @@ import {
   type ThreadFilesResponse,
   type ThreadForksResponse,
   type ThreadListResponse,
+  type ThreadArchivedRequest,
   type ThreadNotificationLevelRequest,
   type ThreadPlaceRequest,
   type ThreadSummary,
@@ -86,13 +89,17 @@ async function listThreads(cursor?: string): Promise<ThreadListResponse> {
   });
 }
 
-/** GET /api/search: one page of matches for `q`; `cursor` is the previous page's `nextCursor`. */
+/**
+ * GET /api/search: one page of matches for `q`; `cursor` is the previous page's `nextCursor`, `archived` — only the
+ * archived conversations (history-organisation KD-5).
+ */
 async function searchConversations(
   q: string,
-  cursor?: string,
+  { cursor, archived = false }: { cursor?: string; archived?: boolean } = {},
 ): Promise<ConversationSearchResponse> {
   const params = new URLSearchParams({ q });
   if (cursor !== undefined) params.set('cursor', cursor);
+  if (archived) params.set('archived', 'true');
   return apiRequest({
     path: `/api/search?${params.toString()}`,
     schema: ConversationSearchResponseSchema,
@@ -231,6 +238,29 @@ async function placeThread(
     path: `${threadRoute(threadId)}/place`,
     method: 'PUT',
     body,
+  });
+}
+
+/** 204: `true` archives the conversation now, `false` takes it out of the archive; its place stays (KD-2). */
+async function setThreadArchived(
+  threadId: string,
+  archived: boolean,
+): Promise<void> {
+  const body: ThreadArchivedRequest = { archived };
+  await apiRequest({
+    path: `${threadRoute(threadId)}/archived`,
+    method: 'PUT',
+    body,
+  });
+}
+
+/** GET /api/archive: a page of the employee's archived conversations, last archived first. */
+async function listArchive(cursor?: string): Promise<ArchiveResponse> {
+  const query =
+    cursor === undefined ? '' : `?cursor=${encodeURIComponent(cursor)}`;
+  return apiRequest({
+    path: `/api/archive${query}`,
+    schema: ArchiveResponseSchema,
   });
 }
 
@@ -580,6 +610,8 @@ export const threadsApiClient = {
   markSeen,
   setNotificationLevel,
   placeThread,
+  setThreadArchived,
+  listArchive,
   createSection,
   renameSection,
   deleteSection,

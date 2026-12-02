@@ -78,10 +78,17 @@ const renderItem: ThreadHistoryListViewProps['renderItem'] = (item, row) => (
     onRename={vi.fn()}
     onRequestDelete={row.onRequestDelete}
     onFork={vi.fn()}
+    onArchive={row.onArchive}
     notifications={NOTIFICATIONS}
     place={row.place}
   />
 );
+
+/** No archive is exercised here: the actions are inert. */
+const ARCHIVING: ThreadHistoryListViewProps['archiving'] = {
+  archive: vi.fn(),
+  restore: vi.fn(),
+};
 
 /** All pages loaded: SB-10 is not rendered. */
 const NO_MORE_PAGES: ThreadHistoryListViewProps['pagination'] = {
@@ -110,6 +117,7 @@ function renderView(
       onRename={vi.fn()}
       onRequestDelete={row.onRequestDelete}
       onFork={vi.fn()}
+      onArchive={row.onArchive}
       notifications={NOTIFICATIONS}
       place={row.place}
     />
@@ -120,6 +128,7 @@ function renderView(
       pagination={props.pagination ?? NO_MORE_PAGES}
       renderItem={renderActiveItem}
       places={PLACES}
+      archiving={ARCHIVING}
       openThreadId={props.activeThreadId}
       onDelete={vi.fn()}
     />,
@@ -140,6 +149,7 @@ function DeletableList({
       pagination={NO_MORE_PAGES}
       renderItem={renderItem}
       places={PLACES}
+      archiving={ARCHIVING}
       openThreadId={undefined}
       onDelete={(deleted) => {
         onDelete(deleted);

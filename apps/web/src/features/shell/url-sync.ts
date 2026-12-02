@@ -1,4 +1,4 @@
-import { CHAT_PATH_PREFIX, threadPath } from '@/lib/shell-route';
+import { parseShellRoute, threadPath } from '@/lib/shell-route';
 
 export type UrlSyncInput = {
   /** Settled remote id of the active thread; undefined for a new, not yet created thread. */
@@ -9,7 +9,8 @@ export type UrlSyncInput = {
 };
 
 /**
- * Mirrors a runtime-initiated thread change into the URL (onThreadIdChange):
+ * Mirrors a runtime-initiated thread change into the URL (onThreadIdChange), on a conversation's route only — agent
+ * pages and the archive screen keep their own path (history-organisation, «Адрес экрана архива»):
  * - a settled thread replaces the current entry with its path, so the first send from `/`
  *   does not leave an empty-chat entry behind;
  * - leaving a thread (e.g. the open thread was deleted) replaces `/chat/…` with `/`.
@@ -20,10 +21,12 @@ export function syncUrlWithThread({
   history,
   router,
 }: UrlSyncInput): void {
+  const route = parseShellRoute(location.pathname);
+  if (route.kind !== 'chat') return;
   if (remoteId !== undefined) {
     const path = threadPath(remoteId);
     if (location.pathname !== path) history.replaceState(null, '', path);
     return;
   }
-  if (location.pathname.startsWith(CHAT_PATH_PREFIX)) router.replace('/');
+  if (route.threadId !== undefined) router.replace('/');
 }

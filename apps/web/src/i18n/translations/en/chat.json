@@ -408,5 +408,11 @@
     "deleteFailed": "Couldn't delete. Try again.",
     "rowName": "{time}, {text}",
     "rowNameRefused": "{time}, {text}, not sent: {reason}"
+  },
+  "archived": {
+    "label": "Archived",
+    "restore": "Restore",
+    "region": "Archived conversation",
+    "restoreName": "Restore conversation from archive"
   }
 }

@@ -49,6 +49,8 @@ export type CreateSearchStoreInput = {
   /** The shell's one feed target: every instance of the search store sets it (history-organisation KD-3). */
   feedTargets: Pick<FeedTargetStore, 'open'>;
   logger: SearchLogger;
+  /** Searches only the archived conversations: the archive screen's instance (history-organisation KD-5). */
+  archived?: boolean;
 };
 
 /** Identifies a found place: one place is one match (DD KD-5). */
@@ -75,6 +77,7 @@ export function createSearchStore({
   api,
   feedTargets,
   logger,
+  archived = false,
 }: CreateSearchStoreInput): SearchStore {
   const store = createStore<SearchState>()(() => ({
     query: '',
@@ -108,7 +111,7 @@ export function createSearchStore({
     set({ status: 'loading', loadingMore: false, loadMoreFailed: false });
     const durationMs = startTimer();
     try {
-      const page = await api.searchConversations(q);
+      const page = await api.searchConversations(q, { archived });
       if (number !== requestNo) return;
       set({
         status: 'ready',
@@ -163,7 +166,10 @@ export function createSearchStore({
     set({ loadingMore: true, loadMoreFailed: false });
     const durationMs = startTimer();
     try {
-      const page = await api.searchConversations(searched, nextCursor);
+      const page = await api.searchConversations(searched, {
+        cursor: nextCursor,
+        archived,
+      });
       if (number !== requestNo) return;
       set((state) => ({
         matches: [...state.matches, ...page.matches],
