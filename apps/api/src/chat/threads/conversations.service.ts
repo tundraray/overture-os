@@ -40,6 +40,7 @@ import {
   type ThreadForksResponse,
   type ThreadListItem,
   type ThreadListResponse,
+  type ThreadOutlineResponse,
   type ArchiveResponse,
   type ThreadPlaceRequest,
   type ThreadSummary,
@@ -389,6 +390,27 @@ export class ConversationsService {
     await this.owned(threadId, ownerId);
     const forks = await this.views.forks(threadId, ownerId);
     return { threads: forks.map(toThreadSummary) };
+  }
+
+  /**
+   * The outline of the owner's conversation, archived or not (history-organisation Flow 5): a row per employee
+   * message and per answer of the main agent with text or without calls, by `seq`.
+   */
+  async outline(
+    threadId: string,
+    ownerId: string,
+  ): Promise<ThreadOutlineResponse> {
+    await this.owned(threadId, ownerId);
+    const entries = await this.views.outline(threadId);
+    return {
+      rows: entries.map((entry) => ({
+        seq: entry.seq,
+        author: entry.kind === 'model_answer' ? 'agent' : 'employee',
+        text: entry.text,
+        files: entry.fileNames,
+        at: entry.createdAt.toISOString(),
+      })),
+    };
   }
 
   async get(threadId: string, ownerId: string): Promise<ThreadSummary> {

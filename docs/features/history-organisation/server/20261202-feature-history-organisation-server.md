@@ -135,8 +135,8 @@ temporary: true
 - DD FR-14 DC-17, DC-18; §Constraints «Оглавление за 2 с на 1 000 сообщений»
 
 #### Work Items
-- [ ] 1. Строки оглавления читаются одним запросом по диапазону первичного ключа `messages` корня: записи `task`, `user_message` и `model_answer` по возрастанию `seq`, из каждой — номер, время, начало текста и имена вложений; содержимое других видов запрос не читает. Ответ модели даёт строку, если у него есть текст или нет вызовов; ответ только с вызовами строки не даёт — covers KD-7, DC-17, DC-18, AC-14.1
-- [ ] 2. Маршрут проходит проверку «своя живая беседа» — архивная проходит её как любая (AC-14.2), чужая, удалённая и несуществующая — 404 `THREAD_NOT_FOUND`. Записи сабагентов в ответ не попадают — covers Flow 5, AC-14.2, NFR-01
+- [x] 1. Строки оглавления читаются одним запросом по диапазону первичного ключа `messages` корня: записи `task`, `user_message` и `model_answer` по возрастанию `seq`, из каждой — номер, время, начало текста и имена вложений; содержимое других видов запрос не читает. Ответ модели даёт строку, если у него есть текст или нет вызовов; ответ только с вызовами строки не даёт — covers KD-7, DC-17, DC-18, AC-14.1
+- [x] 2. Маршрут проходит проверку «своя живая беседа» — архивная проходит её как любая (AC-14.2), чужая, удалённая и несуществующая — 404 `THREAD_NOT_FOUND`. Записи сабагентов в ответ не попадают — covers Flow 5, AC-14.2, NFR-01
 
 #### Proof Obligations
 - DC-17, DC-18, AC-14.1, AC-14.2 — `integration`, шаг тестов (Notes): отбор и обрезка живут в SQL.
@@ -146,7 +146,10 @@ temporary: true
 - В проходе конца части. (A) Беседа с вызовами инструментов и сабагентом — строки только сообщений сотрудника и ответов с текстом или без вызовов, по `seq`; сообщение с вложением — имена в `files`. (B) Скорость (NFR-03), только `overture_os_test`, после `select current_database()`: одна транзакция `BEGIN` → строки-заготовки (сотрудник, задача, корень, 1 000 записей `user_message` и `model_answer` с текстом, 2 000 записей `tool_result` с крупным содержимым) → `EXPLAIN (ANALYZE, BUFFERS)` запроса оглавления (SQL — из `.toSQL()` репозитория) → `ROLLBACK`. Записать в Investigation Notes план и время. Годно: скан по диапазону `messages_pkey` корня и время много ниже 2 с. Полное открытие вкладки мерит проверка части `web` в браузере.
 
 #### Investigation Notes
--
+- Запрос — `MessagesRepository.outline`: `conversation_id` корня, `kind in (task, user_message, model_answer)`, у ответа — текст не пуст или `toolCalls` пуст; текст — `left(content->>'text', OUTLINE_TEXT_MAX_CHARS)` (200 символов Postgres, не единиц UTF-16, поэтому в схеме строки нет `.max`), имена — `jsonb_path_query_array(content, '$.files[*].name')`, у ответа — `[]`. Выражения считаются только над отобранными строками, поэтому содержимое `tool_result` не разворачивается.
+- `author` (`model_answer` → `agent`, иначе `employee`) и ISO-время ставит `ConversationsService.outline` после `owned()`; `ViewOperations.outline(rootId)` только читает и пишет в лог число строк. Константа и схемы — `OUTLINE_TEXT_MAX_CHARS`, `OutlineRowSchema`, `ThreadOutlineResponseSchema` в `contracts/.../threads.ts`.
+- Запрос проверен на `overture_os_test` во временной таблице в откатанной транзакции (схемы `app` там пока нет): длинный текст обрезан до 200, ответ только с вызовами отброшен, ответ посреди хода и пустой ответ без вызовов — строки, `tool_result` и `child_report` не попали. План и время на 1 000 сообщений (OV B) — в проходе конца части, после пересоздания баз.
+- Files changed: `packages/contracts/src/conversations/threads.ts`; `packages/db/src/repositories/messages.repository.ts`; `packages/agents/src/operations/view-operations.ts`; `apps/api/src/chat/threads/{conversations.service,threads.controller}.ts`.
 
 ### Phase 4: Выгрузка беседы в файл
 **Purpose**: `GET /api/threads/:threadId/export` отдаёт файл выгрузки — хранимые записи корня, полные результаты его вызовов, документы и файлы дерева — или отказ 422, когда файл превысил бы предел.

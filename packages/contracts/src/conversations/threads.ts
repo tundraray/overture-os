@@ -50,6 +50,30 @@ export const ThreadForksResponseSchema = z.object({
 });
 export type ThreadForksResponse = z.infer<typeof ThreadForksResponseSchema>;
 
+/** How many characters of a message an outline row carries (history-organisation DC-18). */
+export const OUTLINE_TEXT_MAX_CHARS = 200;
+
+/**
+ * A row of the conversation outline (history-organisation design-server.md, «Строка оглавления»): an employee's
+ * message — the first entry, a later message, one a schedule or the tracker sent — or an answer of the main agent.
+ * `text` — the first OUTLINE_TEXT_MAX_CHARS characters as stored, empty without text; `files` — the names of the
+ * employee's attachments in order, empty on an agent row.
+ */
+export const OutlineRowSchema = z.object({
+  seq: z.number().int().positive(),
+  author: z.enum(['employee', 'agent']),
+  text: z.string(),
+  files: z.array(z.string().min(1)),
+  at: z.iso.datetime(),
+});
+export type OutlineRow = z.infer<typeof OutlineRowSchema>;
+
+/** Response of GET /api/threads/:threadId/outline: every row, by `seq` ascending. */
+export const ThreadOutlineResponseSchema = z.object({
+  rows: z.array(OutlineRowSchema),
+});
+export type ThreadOutlineResponse = z.infer<typeof ThreadOutlineResponseSchema>;
+
 /** Query of GET /api/threads. `cursor` is opaque: pass `nextCursor` of the previous page as is. */
 export const ThreadListQuerySchema = z.object({
   cursor: z.string().min(1).max(512).optional(),

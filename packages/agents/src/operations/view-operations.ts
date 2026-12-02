@@ -19,6 +19,7 @@ import {
   MessagesRepository,
   ConversationsRepository,
   ConversationTasksRepository,
+  type OutlineEntryRow,
 } from '@overture-os/db';
 import { Inbox, type Task, TaskControl } from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
@@ -592,6 +593,19 @@ export class ViewOperations {
       async () =>
         (await this.sessionRows.placedRoots(ownerId)).map(toRootSession),
       (found) => ({ roots: found.length }),
+    );
+  }
+
+  /**
+   * The outline entries of a root the caller has already checked as the owner's (history-organisation KD-7): its
+   * employee messages and the main agent's answers with text or without calls, by `seq`.
+   */
+  outline(rootId: string): Promise<OutlineEntryRow[]> {
+    return this.logged(
+      'outline',
+      { rootId },
+      () => this.messageRows.outline(rootId),
+      (rows) => ({ rows: rows.length }),
     );
   }
 

@@ -1,4 +1,7 @@
-import { ToolOutcomeSchema } from '@overture-os/contracts';
+import {
+  OUTLINE_TEXT_MAX_CHARS,
+  ToolOutcomeSchema,
+} from '@overture-os/contracts';
 import {
   and,
   asc,
@@ -28,6 +31,18 @@ export interface MessageRow {
   readonly content: unknown;
   readonly createdAt: Date;
 }
+
+/** An entry of the outline: a `task`, a `user_message` or a `model_answer`, with the names of its attachments. */
+export interface OutlineEntryRow {
+  readonly seq: number;
+  readonly kind: string;
+  readonly text: string;
+  readonly fileNames: string[];
+  readonly createdAt: Date;
+}
+
+/** The entries an outline reads: the employee's messages and the agent's answers. */
+const OUTLINE_KINDS = [...EMPLOYEE_MESSAGE_KINDS, 'model_answer'];
 
 /** An entry to append with its promoted column: the call it is about. */
 export type NewMessageRow = Pick<
@@ -262,6 +277,34 @@ export class MessagesRepository {
       .orderBy(desc(messages.seq))
       .limit(1);
     return row;
+  }
+
+  /**
+   * The outline of a session (history-organisation KD-7): its employee messages and the answers with text or
+   * without calls, by `seq`, one range of the primary key. A row carries the start of the text and the names of
+   * the attachments; the content of the other entries is never read.
+   */
+  outline(taskId: string): Promise<OutlineEntryRow[]> {
+    const text = messageText(messages.content);
+    return this.db.client
+      .select({
+        seq: messages.seq,
+        kind: messages.kind,
+        text: sql<string>`left(${text}, ${OUTLINE_TEXT_MAX_CHARS})`,
+        fileNames: sql<
+          string[]
+        >`case when ${messages.kind} = 'model_answer' then '[]'::jsonb else jsonb_path_query_array(${messages.content}, '$.files[*].name') end`,
+        createdAt: messages.createdAt,
+      })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.conversationId, taskId),
+          inArray(messages.kind, OUTLINE_KINDS),
+          sql`(${messages.kind} <> 'model_answer' or ${text} <> '' or jsonb_array_length(${messages.content} -> 'toolCalls') = 0)`,
+        ),
+      )
+      .orderBy(asc(messages.seq));
   }
 
   /** The text of the employee's message at `seq` — a `task` or `user_message` entry; `undefined` for none. */

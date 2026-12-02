@@ -46,6 +46,7 @@ import {
   type ThreadListQuery,
   type ThreadListResponse,
   type ThreadNotificationLevelRequest,
+  type ThreadOutlineResponse,
   type ThreadPlaceRequest,
   type ThreadSummary,
 } from '@overture-os/contracts';
@@ -366,6 +367,21 @@ export class ThreadsController {
       fields: { ownerId, threadId },
       work: () => this.conversations.forks(threadId, ownerId),
       outcomeOf: (page) => ({ count: page.threads.length }),
+    });
+  }
+
+  /** The outline of the conversation (history-organisation Flow 5); the log holds the count, never the texts. */
+  @Get(':threadId/outline')
+  outline(
+    @Param('threadId') threadId: string,
+    @Req() req: AuthedRequest,
+  ): Promise<ThreadOutlineResponse> {
+    const ownerId = req.user.id;
+    return this.run({
+      route: 'GET /threads/:threadId/outline',
+      fields: { ownerId, threadId },
+      work: () => this.conversations.outline(threadId, ownerId),
+      outcomeOf: (outline) => ({ count: outline.rows.length }),
     });
   }
 
