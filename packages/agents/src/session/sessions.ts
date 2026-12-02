@@ -62,6 +62,14 @@ export function agentTaskInputOf(input: unknown): AgentTaskInput {
   return AgentTaskInputSchema.parse(input);
 }
 
+/** The longest description of a root, in characters: the start of its first message. */
+const ROOT_DESCRIPTION_LENGTH = 80;
+
+/** A root's description: the first characters of its first message (code points, never half a pair). */
+export function rootDescription(text: string): string {
+  return Array.from(text).slice(0, ROOT_DESCRIPTION_LENGTH).join('');
+}
+
 /** The request of a start: what the conversation's row and its `task` entry are written from (KD-8). */
 export interface SessionStart {
   /** The version, the run's name, the team member of a subagent run and the model the start chose. */
@@ -80,6 +88,8 @@ export interface SessionStart {
   readonly startCallId?: string;
   /** A fork that keeps its source's first message: when that message was sent; otherwise the start's time. */
   readonly sentAt?: string;
+  /** An imported conversation: the time of its first entry in the export file; otherwise now (history-organisation KD-6). */
+  readonly firstEntryAt?: Date;
   /** At a conversation's root, the reasoning level of its model (turn-context KD-2); `off` when absent. */
   readonly reasoning?: ReasoningLevel;
   /** The files of the first message (conversation-files KD-2); none when absent. */
@@ -135,9 +145,12 @@ export interface RootSession {
   readonly updatedAt: Date;
   /** The root is a chat, which a fork may copy (create-and-test design-fork.md, KD-4). */
   readonly forkable: boolean;
-  /** The source of a fork and the last inherited entry; `title` is `null` for a deleted source. */
+  /**
+   * The source of a fork and the last inherited entry; `title` is `null` for a deleted source; `threadId` and `title`
+   * are `null` when the history came from an export file (history-organisation KD-6).
+   */
   readonly forkedFrom: {
-    readonly threadId: string;
+    readonly threadId: string | null;
     readonly title: string | null;
     readonly throughSeq: number;
   } | null;
@@ -168,7 +181,7 @@ export function toRootSession(row: RootConversationRow): RootSession {
     updatedAt: row.updatedAt,
     forkable: row.type === CHAT_TASK_TYPE,
     forkedFrom:
-      row.forkedFromId === null || row.forkedThroughSeq === null
+      row.forkedThroughSeq === null
         ? null
         : {
             threadId: row.forkedFromId,
@@ -294,6 +307,7 @@ export class Sessions {
         files: [...(start.files ?? [])],
         mentions: [...(start.mentions ?? [])],
       },
+      start.firstEntryAt,
     );
   }
 

@@ -7,6 +7,7 @@ import {
   ConversationFiles,
   type ConversationExport,
   inRootLaunchSet,
+  rootDescription,
   type RootSession,
   signalConversation,
   ViewOperations,
@@ -80,6 +81,7 @@ import {
   exportTooLarge,
   forkRefused,
   httpError,
+  importFileTooLarge,
   modelRefused,
   threadNotFound,
 } from '../chat.errors';
@@ -133,28 +135,23 @@ function mentionRefsOf(entries: readonly AgentHistoryEntry[]): MentionRef[] {
   );
 }
 
-const ROOT_DESCRIPTION_LENGTH = 80;
-
-/** The root's description: the first characters of the first message (code points, never half a pair). */
-function rootDescription(text: string): string {
-  return Array.from(text).slice(0, ROOT_DESCRIPTION_LENGTH).join('');
-}
-
 type TreeDocumentRow = Awaited<
   ReturnType<DocumentsRepository['listInTree']>
 >[number];
 
-/** A document row of the conversation's tree as the web reads it (design-notepad.md). */
-function toDocumentSummary({
-  conversationId,
-  status,
-  updatedAt,
-  ...row
-}: TreeDocumentRow): DocumentSummary {
+/**
+ * A document row of the conversation's tree `rootId` as the web reads it (design-notepad.md): it is being written while
+ * its run works; a root never finishes, so its own documents — an import's — are written (history-organisation Data
+ * Model `documents`).
+ */
+function toDocumentSummary(
+  { conversationId, status, updatedAt, ...row }: TreeDocumentRow,
+  rootId: string,
+): DocumentSummary {
   return {
     ...row,
     agentId: conversationId,
-    writing: !isFinished(status),
+    writing: conversationId !== rootId && !isFinished(status),
     updatedAt: updatedAt.toISOString(),
   };
 }
@@ -428,6 +425,39 @@ export class ConversationsService {
     );
     if (exported.kind === 'too_large') throw exportTooLarge(exported.limitMb);
     return exported;
+  }
+
+  /**
+   * Flow 4 of history-organisation: the export file into a new conversation of the employee of the session, who owns
+   * it whoever wrote the file (AC-04.3). Not an export file is 400 IMPORT_INVALID, a file inside larger than the
+   * current limit 413 IMPORT_FILE_TOO_LARGE with the first such file, a refused start 409 START_REFUSED; nothing is
+   * created then. Returns the new conversation's summary and what it holds, for the log.
+   */
+  async importConversation(
+    ownerId: string,
+    file: Buffer,
+    titleSuffix: string,
+  ): Promise<{
+    readonly thread: ThreadSummary;
+    readonly entries: number;
+    readonly documents: number;
+    readonly files: number;
+  }> {
+    const imported = await this.starts.importConversation({
+      ownerId,
+      text: file.toString('utf8'),
+      titleSuffix,
+    });
+    if (imported.kind === 'invalid') throw httpError('IMPORT_INVALID');
+    if (imported.kind === 'file_too_large')
+      throw importFileTooLarge(imported.fileName, imported.limitMb);
+    const { threadId, entries, documents, files } = imported;
+    return {
+      thread: await this.get(threadId, ownerId),
+      entries,
+      documents,
+      files,
+    };
   }
 
   async get(threadId: string, ownerId: string): Promise<ThreadSummary> {
@@ -948,7 +978,7 @@ export class ConversationsService {
   ): Promise<ThreadDocumentsView> {
     await this.owned(threadId, ownerId);
     const rows = await this.documentRows.listInTree(threadId);
-    return { documents: rows.map(toDocumentSummary) };
+    return { documents: rows.map((row) => toDocumentSummary(row, threadId)) };
   }
 
   /**
@@ -967,7 +997,7 @@ export class ConversationsService {
         ? undefined
         : await this.documentRows.findInTree(threadId, id);
     if (row === undefined) throw httpError('DOCUMENT_NOT_FOUND');
-    return { ...toDocumentSummary(row), text: row.text };
+    return { ...toDocumentSummary(row, threadId), text: row.text };
   }
 
   /** The files the entries of the conversation's tree refer to, newest first (conversation-files Flow 3). */

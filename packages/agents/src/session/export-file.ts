@@ -79,6 +79,7 @@ export const ExportFileSchema = z
     )
       ctx.addIssue({ code: 'custom', message: 'entry numbers do not grow' });
   });
+export type ExportFile = z.infer<typeof ExportFileSchema>;
 
 /** The limit of an export file in bytes: the largest body the web's rewrite passes to the API (KD-5). */
 const EXPORT_LIMIT_BYTES = MAX_FILE_MB_MAX * MEGABYTE;

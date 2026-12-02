@@ -14,8 +14,8 @@ import { conversations, files, messages, runtimeTasks } from '../schema';
 /** A row of `files`, its bytes included. */
 export type FileRow = typeof files.$inferSelect;
 
-/** A new file: the row without what the database fills. */
-export type NewFileRow = Omit<typeof files.$inferInsert, 'id' | 'createdAt'>;
+/** A new file; the database fills `id` and `createdAt` unless an imported file brings them (history-organisation KD-6). */
+export type NewFileRow = typeof files.$inferInsert;
 
 const { bytes: _bytes, ...withoutBytes } = getTableColumns(files);
 
@@ -28,7 +28,8 @@ const {
 /**
  * Drizzle queries of `files` (conversation-files design-server.md, KD-1, KD-2): an upload or `save_file` writes a row,
  * the bytes are read by id together with the owner, and a conversation tree holds the files its entries refer to —
- * the `files` of `task` and `user_message`, the `file` of `tool_result`. No row is changed or deleted.
+ * the `files` of `task` and `user_message`, the `file` of `tool_result` — and the files a conversation of the tree
+ * added (history-organisation Data Model `files`). No row is changed or deleted.
  */
 export class FilesRepository {
   constructor(private readonly db: Db) {}
@@ -101,7 +102,10 @@ export class FilesRepository {
     return row !== undefined;
   }
 
-  /** The ids of the files the entries of every conversation of the tree refer to. */
+  /**
+   * The ids of the files the entries of every conversation of the tree refer to and of those a conversation of the
+   * tree added: an imported file a subagent's history alone referred to is in the tree by the second.
+   */
   private treeFileIds(rootId: string): SQL {
     return sql`(
       select (ref ->> 'id')::uuid
@@ -115,6 +119,11 @@ export class FilesRepository {
         join ${runtimeTasks} on ${runtimeTasks.taskId} = ${messages.conversationId}
         where ${runtimeTasks.rootId} = ${rootId} and ${messages.kind} = ${toolResult}
           and ${messages.content} -> 'file' ->> 'id' is not null
+      union
+      select ${files.id}
+        from ${files}
+        join ${runtimeTasks} on ${runtimeTasks.taskId} = ${files.addedBy}
+        where ${runtimeTasks.rootId} = ${rootId}
     )`;
   }
 }

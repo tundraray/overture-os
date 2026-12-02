@@ -12,6 +12,7 @@ import type {
 import type { RootPosition } from '@overture-os/db';
 
 import type { PageEntry } from '../session/history';
+import type { ImportInvalidReason } from '../session/import-file';
 import type { ToolDisplay } from '../tools/tool';
 
 /**
@@ -73,6 +74,34 @@ export interface ForkRequest {
   readonly ownerId: string;
   readonly boundary?: ForkBoundary;
 }
+
+/** An import of an export file into a new conversation of the owner (history-organisation KD-6, Flow 4). */
+export interface ImportRequest {
+  readonly ownerId: string;
+  /** The export file as the route received it. */
+  readonly text: string;
+  /** The mark the web adds to the source's title, trimmed. */
+  readonly titleSuffix: string;
+}
+
+/**
+ * The import's outcome: the new conversation with what it holds, the text is no export file, or a file inside it is
+ * larger than the current limit of a conversation file — the first such file. Nothing is made but the first.
+ */
+export type ImportResult =
+  | {
+      readonly kind: 'imported';
+      readonly threadId: string;
+      readonly entries: number;
+      readonly documents: number;
+      readonly files: number;
+    }
+  | { readonly kind: 'invalid'; readonly reason: ImportInvalidReason }
+  | {
+      readonly kind: 'file_too_large';
+      readonly fileName: string;
+      readonly limitMb: number;
+    };
 
 /**
  * A fork of the owner's conversation (create-and-test design-fork.md, Flow 1): the new one, why not now,

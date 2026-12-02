@@ -29,6 +29,21 @@ export interface FileUpload {
   readonly declaredType: string | undefined;
 }
 
+/**
+ * A file of an export file the import writes (history-organisation KD-6): its new id, chosen before the transaction so
+ * the entries can refer to it; `addedBy` — the new root when an agent saved it; `declaredType` — the type the export
+ * file names, taken only where the bytes decide nothing, as an upload's declared type.
+ */
+export interface FileImport {
+  readonly id: string;
+  readonly ownerId: string;
+  readonly addedBy: string | null;
+  readonly name: string;
+  readonly bytes: Buffer;
+  readonly declaredType: string;
+  readonly createdAt: Date;
+}
+
 /** A text file an agent saves (`save_file`): its owner is the task's owner, the agent added it. */
 export interface FileSave {
   readonly ownerId: string;
@@ -117,6 +132,16 @@ export class ConversationFiles {
       bytes,
     });
     return summaryOf(row);
+  }
+
+  /** Writes a file of an export file: its kind and type by the bytes, as an upload's (KD-6). */
+  async importFile({ bytes, declaredType, ...row }: FileImport): Promise<void> {
+    await this.rows.insert({
+      ...row,
+      ...uploadedFileType(bytes, declaredType),
+      size: bytes.byteLength,
+      bytes,
+    });
   }
 
   /**

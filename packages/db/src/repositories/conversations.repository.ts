@@ -290,9 +290,14 @@ export class ConversationsRepository {
   /**
    * Inserts the session and its `task` entry with `seq` 1 unless the session exists: both the
    * starter and the agent's first step call it, and `ON CONFLICT DO NOTHING` keeps their race safe.
-   * A root session starts with an empty title and its list time.
+   * A root session starts with an empty title and its list time. The `task` entry is written now, or at
+   * `taskEntryAt` — the time of an imported conversation's first entry (history-organisation KD-6).
    */
-  async create(session: NewConversationRow, taskEntry: unknown): Promise<void> {
+  async create(
+    session: NewConversationRow,
+    taskEntry: unknown,
+    taskEntryAt?: Date,
+  ): Promise<void> {
     const created = await this.db.client
       .insert(conversations)
       .values({
@@ -307,6 +312,7 @@ export class ConversationsRepository {
       seq: TASK_ENTRY_SEQ,
       kind: 'task',
       content: taskEntry,
+      ...(taskEntryAt === undefined ? {} : { createdAt: taskEntryAt }),
     });
   }
 

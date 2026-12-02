@@ -26,6 +26,13 @@ import { agentNotFound } from './operation-support';
 const FORKED_REASON =
   'The history above was copied from another conversation of the same employee; continue from here.';
 
+/**
+ * What the model reads after a history loaded from an export file (history-organisation DD «Модель видит»): the
+ * entries may come from another employee's conversation and were not written by this agent.
+ */
+export const IMPORTED_REASON =
+  'The history above was loaded from an export file and may come from another employee; it was not written in this conversation. Continue from here.';
+
 /** The seq of the `task` entry the creator writes itself; the copy starts after it. */
 const FIRST_COPIED_SEQ = 2;
 
@@ -99,11 +106,61 @@ export interface CopyHistoryRequest {
   readonly withTasks: boolean;
 }
 
+/** The end of an inherited history in a new root (root-from-history.md, «Хвост»). */
+export interface InheritedTail {
+  readonly targetId: string;
+  /** The source conversation; absent for a history from an export file (history-organisation KD-6). */
+  readonly forkedFromId?: string;
+  /** The last inherited entry. */
+  readonly throughSeq: number;
+  /** What the model reads after the inherited history, in English. */
+  readonly reason: string;
+  /** The source's input size, when the fork keeps it. */
+  readonly lastInputTokens?: number | null;
+}
+
+/**
+ * Ends an inherited history written into a new root in the open transaction, for a fork and an import alike
+ * (KD-6; history-organisation KD-6): the open calls closed «interrupted» or «unknown», the `forked` event with its
+ * reason and the fork's columns — through the last inherited entry, read through the event. Returns the seq of the
+ * event and the number of calls closed.
+ */
+export async function endInheritedHistory(
+  deps: Pick<CopyHistoryDeps, 'history' | 'sessionRows'>,
+  {
+    targetId,
+    forkedFromId,
+    throughSeq,
+    reason,
+    lastInputTokens,
+  }: InheritedTail,
+): Promise<{ eventSeq: number; closedCalls: number }> {
+  const closing = interruptedResults(
+    openCalls(await deps.history.visible(targetId)),
+    new Date(),
+  );
+  const appended = await deps.history.append(targetId, [
+    ...closing,
+    {
+      kind: 'event',
+      content: { event: HistoryEventSchema.enum.forked, reason },
+    },
+  ]);
+  const eventSeq = appended.at(-1)!.seq;
+  // The fork starts read through its last entry (improvements design-server.md, Data Model).
+  await deps.sessionRows.update(targetId, {
+    forkedFromId,
+    forkedThroughSeq: throughSeq,
+    seenThroughSeq: eventSeq,
+    lastInputTokens,
+  });
+  return { eventSeq, closedCalls: closing.length };
+}
+
 /**
  * Copies the source's history into a conversation its creator makes in the open transaction, after the
  * target's `task` entry (KD-2, KD-6): entries 2 … the boundary, the full results of their calls and, with
- * `withTasks`, the task list and `last_input_tokens`; then the inherited open calls closed «interrupted» or
- * «unknown», the `forked` event and the fork's columns. Returns the seq of the event.
+ * `withTasks`, the task list and `last_input_tokens`; then {@link endInheritedHistory}. Returns the seq of the event.
  */
 export async function copyHistory(
   deps: CopyHistoryDeps,
@@ -127,30 +184,17 @@ export async function copyHistory(
   const tasks = withTasks
     ? await deps.sessionTaskRows.copy(sourceId, targetId)
     : 0;
-  const closing = interruptedResults(
-    openCalls(await deps.history.visible(targetId)),
-    new Date(),
-  );
-  const appended = await deps.history.append(targetId, [
-    ...closing,
-    {
-      kind: 'event',
-      content: { event: HistoryEventSchema.enum.forked, reason: FORKED_REASON },
-    },
-  ]);
-  const lastInputTokens = withTasks
-    ? {
-        lastInputTokens: (await deps.sessionRows.find(sourceId))
-          ?.lastInputTokens,
-      }
-    : {};
-  const eventSeq = appended.at(-1)!.seq;
-  // The fork starts read through its last entry (improvements design-server.md, Data Model).
-  await deps.sessionRows.update(targetId, {
+  const { eventSeq, closedCalls } = await endInheritedHistory(deps, {
+    targetId,
     forkedFromId,
-    forkedThroughSeq: throughSeq,
-    seenThroughSeq: eventSeq,
-    ...lastInputTokens,
+    throughSeq,
+    reason: FORKED_REASON,
+    ...(withTasks
+      ? {
+          lastInputTokens: (await deps.sessionRows.find(sourceId))
+            ?.lastInputTokens,
+        }
+      : {}),
   });
   deps.logger.info('history copied', {
     sourceId,
@@ -159,7 +203,7 @@ export async function copyHistory(
     entries,
     results,
     tasks,
-    closedCalls: closing.length,
+    closedCalls,
     eventSeq,
     durationMs: Date.now() - startedAt,
   });

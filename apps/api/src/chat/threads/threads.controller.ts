@@ -12,14 +12,18 @@ import {
   Put,
   Query,
   Req,
+  Res,
   StreamableFile,
 } from '@nestjs/common';
 import { downloadMediaType } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
+import type { Response } from 'express';
 import { loggedRoute } from '../../common/logged-route';
 import {
   ForkRequestSchema,
   HistoryQuerySchema,
+  ImportTitleSuffixSchema,
+  MAX_FILE_MB_MAX,
   MarkSeenRequestSchema,
   ModelChoiceSchema,
   RenameThreadRequestSchema,
@@ -52,7 +56,8 @@ import {
 } from '@overture-os/contracts';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import type { AuthedRequest } from '../../identity/auth-user';
-import { chatRoute, type Command } from '../chat.errors';
+import { chatRoute, type Command, httpError } from '../chat.errors';
+import { receiveForm } from '../receive-form';
 import { PromptsService } from '../prompts/prompts.service';
 import { ConversationsService } from './conversations.service';
 
@@ -117,6 +122,50 @@ export class ThreadsController {
       work: () => Promise.resolve(this.conversations.create()),
       outcomeOf: (thread) => ({ threadId: thread.id }),
     });
+  }
+
+  /**
+   * The export file of the body into a new conversation (history-organisation Flow 4): a `multipart/form-data` body of
+   * the part `file` up to `MAX_FILE_MB_MAX` (413 FILE_TOO_LARGE before any parse) and the field `titleSuffix`; anything
+   * else is 400 VALIDATION_FAILED. The log holds the size and the counts, never the file's text.
+   */
+  @Post('import')
+  @HttpCode(201)
+  importConversation(
+    @Req() req: AuthedRequest,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<ThreadSummary> {
+    const ownerId = req.user.id;
+    return this.run({
+      route: 'POST /threads/import',
+      fields: { ownerId },
+      work: async () => {
+        const form = await receiveForm(
+          req,
+          res,
+          { maxFileMb: MAX_FILE_MB_MAX, fields: 1 },
+          this.logger,
+        );
+        const titleSuffix = ImportTitleSuffixSchema.safeParse(
+          form.fields.titleSuffix,
+        );
+        if (!titleSuffix.success) throw httpError('VALIDATION_FAILED');
+        const { thread, ...counts } =
+          await this.conversations.importConversation(
+            ownerId,
+            form.file.buffer,
+            titleSuffix.data,
+          );
+        return { thread, bytes: form.file.size, ...counts };
+      },
+      outcomeOf: ({ thread, bytes, entries, documents, files }) => ({
+        threadId: thread.id,
+        bytes,
+        entries,
+        documents,
+        files,
+      }),
+    }).then(({ thread }) => thread);
   }
 
   @Get(':threadId')

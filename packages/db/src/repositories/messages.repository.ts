@@ -49,10 +49,13 @@ export interface OutlineEntryRow {
 /** The entries an outline reads: the employee's messages and the agent's answers. */
 const OUTLINE_KINDS = [...EMPLOYEE_MESSAGE_KINDS, 'model_answer'];
 
-/** An entry to append with its promoted column: the call it is about. */
+/**
+ * An entry to append with its promoted column: the call it is about; `createdAt` — the time an imported entry keeps
+ * (history-organisation KD-6), now when absent.
+ */
 export type NewMessageRow = Pick<
   typeof messages.$inferInsert,
-  'conversationId' | 'seq' | 'kind' | 'content' | 'callId'
+  'conversationId' | 'seq' | 'kind' | 'content' | 'callId' | 'createdAt'
 >;
 
 /** What a read of entries selects. */

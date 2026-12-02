@@ -117,16 +117,19 @@ const DIVIDER_LINE = 'bg-border-seam h-px min-w-4 flex-1 max-sm:hidden';
 
 /**
  * FK-03 (feed-divider.md, MC-19): "Forked from “{title}” · {time}" with the source as a link, or the deleted
- * source without one; the lines at the sides are decorative and give way when the text wraps.
+ * source without one — an imported history (`threadId: null`) too, until the web part draws it; the lines at the
+ * sides are decorative and give way when the text wraps.
  */
 function ForkDivider({ at }: { at: string }) {
   const t = useTranslations('agents.fork');
   const format = useFormatter();
-  const source = useFeedSelector(
+  const forkedFrom = useFeedSelector(
     (state) =>
       state.view?.kind === 'thread' ? state.view.thread.forkedFrom : null,
     null,
   );
+  const sourceId = forkedFrom?.threadId ?? null;
+  const sourceTitle = forkedFrom?.title ?? null;
   return (
     <div data-slot="feed-divider" className={DIVIDER_CLASS}>
       <span aria-hidden className={DIVIDER_LINE} />
@@ -135,13 +138,13 @@ function ForkDivider({ at }: { at: string }) {
           aria-hidden
           className="me-1 inline size-3.5 align-[-2px]"
         />
-        {source?.title == null
+        {sourceId === null || sourceTitle === null
           ? t('fromDeleted')
           : t.rich('from', {
-              title: source.title,
+              title: sourceTitle,
               link: (chunks) => (
                 <ShellLink
-                  href={threadPath(source.threadId)}
+                  href={threadPath(sourceId)}
                   className="rounded-sm underline-offset-2 hover:underline"
                 >
                   {chunks}

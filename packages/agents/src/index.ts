@@ -91,7 +91,7 @@ export {
   FileNameSchema,
   fileLimitBytes,
 } from './files/file-rules';
-export type { RootSession } from './session/sessions';
+export { type RootSession, rootDescription } from './session/sessions';
 export {
   type ConversationExport,
   ViewOperations,

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Logger } from '@overture-os/common';
 import {
   AgentMessageKindSchema,
@@ -10,6 +11,7 @@ import {
   ConversationsRepository,
   ConversationTasksRepository,
   Db,
+  DocumentsRepository,
   MessagesRepository,
   ToolResultsRepository,
 } from '@overture-os/db';
@@ -24,6 +26,8 @@ import {
   RECORD_LIBRARY,
 } from '../agents.tokens';
 import { AgentsError } from '../errors';
+import { ConversationFiles } from '../files/conversation-files';
+import { exceedsFileLimit } from '../files/file-rules';
 import { AgentsProviders } from '../model/providers/provider-registry';
 import type { RecordLibrary } from '../start/record-library';
 import {
@@ -34,7 +38,14 @@ import {
 import type { RunStart } from '../start/run-definition';
 import { History } from '../session/history';
 import {
+  importedTitle,
+  parseImportFile,
+  withNewFileIds,
+  withNewReportDocuments,
+} from '../session/import-file';
+import {
   type AgentTaskInput,
+  rootDescription,
   type Session,
   Sessions,
   type SessionStart,
@@ -46,11 +57,15 @@ import type {
   ForkBoundary,
   ForkRequest,
   ForkResult,
+  ImportRequest,
+  ImportResult,
   StartRequest,
 } from './agent-sessions';
 import {
   copyHistory,
   type CopyHistoryDeps,
+  endInheritedHistory,
+  IMPORTED_REASON,
   inheritedThrough,
   readForkRefusal,
 } from './fork-history';
@@ -98,8 +113,8 @@ function boundaryFields(boundary: ForkBoundary | undefined) {
 }
 
 /**
- * The operations that make an agent: the start of a conversation's root, the restart of a finished agent and
- * the fork of a conversation.
+ * The operations that make an agent: the start of a conversation's root, the restart of a finished agent, the fork
+ * of a conversation and the import of an export file.
  */
 @Injectable()
 export class StartOperations {
@@ -117,8 +132,14 @@ export class StartOperations {
     private readonly tasks: Pick<TaskControl, 'create' | 'get' | 'listTree'>,
     @Inject(ConversationsRepository)
     private readonly sessionRows: ConversationsRepository,
-    @Inject(MessagesRepository) messageRows: MessagesRepository,
-    @Inject(ToolResultsRepository) toolResultRows: ToolResultsRepository,
+    @Inject(MessagesRepository)
+    private readonly messageRows: MessagesRepository,
+    @Inject(ToolResultsRepository)
+    private readonly toolResultRows: ToolResultsRepository,
+    /** An import writes the documents and the files of its export file (history-organisation KD-6). */
+    @Inject(DocumentsRepository)
+    private readonly documentRows: DocumentsRepository,
+    @Inject(ConversationFiles) private readonly files: ConversationFiles,
     @Inject(ConversationTasksRepository)
     sessionTaskRows: ConversationTasksRepository,
     /** A fork by an edit gets the edited message in the transaction that creates it (improvements Flow 3). */
@@ -419,6 +440,142 @@ export class StartOperations {
           : {
               refusal: result.kind === 'refused' ? result.reason : result.kind,
             },
+    );
+  }
+
+  /**
+   * Imports an export file into a new conversation of the owner (history-organisation KD-6, Flow 4): before the
+   * transaction the strict parse, each file inside against the current limit of a conversation file and the main
+   * chat's version and model, as a first message's (409 START_REFUSED); then one transaction — a `chat` root waiting
+   * for a message with the file's first entry at its time, the files under new ids (kind by the bytes, an agent's
+   * saved by the new root), the documents of the new root, entries 2…N with their `seq`, kind, call and time, the full
+   * results and the tail of a fork with the import's reason. Every old file id in the entries and the results points
+   * at its new row, a report's document at its new one. The model is not called; permissions, pending decisions,
+   * schedules and tracker links are no entries and stay behind.
+   */
+  importConversation({
+    ownerId,
+    text,
+    titleSuffix,
+  }: ImportRequest): Promise<ImportResult> {
+    return this.logged(
+      'importConversation',
+      { ownerId, bytes: Buffer.byteLength(text, 'utf8') },
+      async (): Promise<ImportResult> => {
+        const parsed = parseImportFile(text);
+        if (parsed.kind === 'invalid') return parsed;
+        const exported = parsed.file;
+        const files = exported.files.map((file) => ({
+          ...file,
+          bytes: Buffer.from(file.data, 'base64'),
+          newId: randomUUID(),
+        }));
+        const limitMb = await this.files.maxFileMb();
+        const large = files.find((file) =>
+          exceedsFileLimit(file.bytes, limitMb),
+        );
+        if (large !== undefined)
+          return { kind: 'file_too_large', fileName: large.name, limitMb };
+        const started = await this.startRun(
+          ownerId,
+          { kind: 'builtin', builtinKey: CHAT_BUILTIN_KEY },
+          { parentId: null, callerModel: null },
+        );
+        const fileIds = new Map(files.map((file) => [file.id, file.newId]));
+        const [first, ...rest] = withNewFileIds(exported.entries, fileIds);
+        if (first?.kind !== 'task')
+          throw new Error('An export file without its task entry first');
+        const toolResults = withNewFileIds(exported.toolResults, fileIds);
+        const task = first.content;
+        const { agentId } = await createAgent(this.creation, {
+          task: { type: CHAT_TASK_TYPE, ownerId, waiting: true },
+          start: {
+            run: started.run,
+            prompt: task.text,
+            description: rootDescription(task.text),
+            files: task.files,
+            mentions: task.mentions,
+            ...(task.record === null ? {} : { record: task.record }),
+            ...(task.schedule === null ? {} : { schedule: task.schedule }),
+            ...(task.plan === undefined ? {} : { plan: task.plan }),
+            ...(task.sentAt === null ? {} : { sentAt: task.sentAt }),
+            firstEntryAt: new Date(first.createdAt),
+          },
+          after: async (rootId) => {
+            for (const file of files)
+              await this.files.importFile({
+                id: file.newId,
+                ownerId,
+                addedBy: file.savedByAgent ? rootId : null,
+                name: file.name,
+                bytes: file.bytes,
+                declaredType: file.mediaType,
+                createdAt: new Date(file.createdAt),
+              });
+            const documentIds = new Map<number, number>();
+            for (const document of exported.documents) {
+              const row = await this.documentRows.create({
+                conversationId: rootId,
+                updatedBy: rootId,
+                title: document.title,
+                description: document.description,
+                text: document.text,
+                report: document.report,
+                createdAt: new Date(document.createdAt),
+                updatedAt: new Date(document.updatedAt),
+              });
+              documentIds.set(document.id, row.id);
+            }
+            const entries = withNewReportDocuments(rest, documentIds);
+            if (entries.length > 0)
+              await this.messageRows.insert(
+                entries.map((entry) => ({
+                  conversationId: rootId,
+                  seq: entry.seq,
+                  kind: entry.kind,
+                  content: entry.content,
+                  callId: entry.callId,
+                  createdAt: new Date(entry.createdAt),
+                })),
+              );
+            for (const result of toolResults)
+              await this.toolResultRows.insert({ taskId: rootId, ...result });
+            await endInheritedHistory(this.copying, {
+              targetId: rootId,
+              throughSeq: (rest.at(-1) ?? first).seq,
+              reason: IMPORTED_REASON,
+            });
+            await this.sessionRows.titleRootIfEmpty(
+              rootId,
+              ownerId,
+              importedTitle(exported.title, titleSuffix),
+            );
+          },
+        });
+        started.done(agentId, agentId);
+        return {
+          kind: 'imported',
+          threadId: agentId,
+          entries: exported.entries.length,
+          documents: exported.documents.length,
+          files: files.length,
+        };
+      },
+      (result) => {
+        switch (result.kind) {
+          case 'imported':
+            return {
+              threadId: result.threadId,
+              entries: result.entries,
+              documents: result.documents,
+              files: result.files,
+            };
+          case 'invalid':
+            return { refusal: 'invalid', reason: result.reason };
+          case 'file_too_large':
+            return { refusal: 'file_too_large', limitMb: result.limitMb };
+        }
+      },
     );
   }
 

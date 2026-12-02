@@ -5,6 +5,7 @@ import type {
   ExportTooLargeError,
   FileTooLargeError,
   ForkRefusalReason,
+  ImportFileTooLargeError,
   ModelRefusedReason,
   StartRefusedError,
   ThreadsErrorCode,
@@ -53,6 +54,11 @@ const ANSWERS: Record<ThreadsErrorCode, { status: number; message: string }> = {
   SEND_AT_PASSED: { status: 400, message: 'Send time has passed' },
   SECTION_NOT_FOUND: { status: 404, message: 'Section not found' },
   EXPORT_TOO_LARGE: { status: 422, message: 'Export too large' },
+  IMPORT_INVALID: { status: 400, message: 'Not an export file' },
+  IMPORT_FILE_TOO_LARGE: {
+    status: 413,
+    message: 'File in the export file too large',
+  },
 };
 
 /** The HTTP answer of one API error code, body `ApiErrorSchema`. */
@@ -115,6 +121,26 @@ export function exportTooLarge(limitMb: number): HttpException {
     message,
     limitMb,
   } satisfies ExportTooLargeError;
+  return new HttpException(body, status);
+}
+
+/**
+ * 413 IMPORT_FILE_TOO_LARGE (history-organisation KD-6): the file `fileName` inside an export file is larger than the
+ * current limit `limitMb` of a conversation file.
+ */
+export function importFileTooLarge(
+  fileName: string,
+  limitMb: number,
+): HttpException {
+  const { status, message } = ANSWERS.IMPORT_FILE_TOO_LARGE;
+  const body = {
+    statusCode: status,
+    error: STATUS_CODES[status],
+    errorCode: 'IMPORT_FILE_TOO_LARGE',
+    message,
+    fileName,
+    limitMb,
+  } satisfies ImportFileTooLargeError;
   return new HttpException(body, status);
 }
 

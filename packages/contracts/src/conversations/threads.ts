@@ -17,7 +17,8 @@ export type ThreadId = z.infer<typeof ThreadIdSchema>;
 /**
  * A thread as shown in the sidebar and header. `title: null` = not titled yet ("New chat").
  * `forkable` — its root is a chat; `forkedFrom` — the source of a fork (`title: null` once deleted or untitled)
- * and the last inherited entry; `forkCount` — its live forks (create-and-test design-fork.md);
+ * and the last inherited entry, `threadId: null` and `title: null` when the history came from an export file
+ * (history-organisation KD-6); `forkCount` — its live forks (create-and-test design-fork.md);
  * `notificationLevel` — the conversation's own level, `null` — the employee's default (live-feed KD-7).
  */
 export const ThreadSummarySchema = z.object({
@@ -28,7 +29,7 @@ export const ThreadSummarySchema = z.object({
   forkable: z.boolean(),
   forkedFrom: z
     .object({
-      threadId: ThreadIdSchema,
+      threadId: ThreadIdSchema.nullable(),
       title: z.string().min(1).nullable(),
       throughSeq: z.number().int(),
     })
@@ -311,6 +312,8 @@ export const ThreadsErrorCodeSchema = z.enum([
   'SEND_AT_PASSED',
   'SECTION_NOT_FOUND',
   'EXPORT_TOO_LARGE',
+  'IMPORT_INVALID',
+  'IMPORT_FILE_TOO_LARGE',
 ]);
 export type ThreadsErrorCode = z.infer<typeof ThreadsErrorCodeSchema>;
 
@@ -345,6 +348,32 @@ export const ExportTooLargeErrorSchema = ApiErrorSchema.extend({
   limitMb: z.number().int().positive(),
 });
 export type ExportTooLargeError = z.infer<typeof ExportTooLargeErrorSchema>;
+
+/** The longest mark the web adds to an imported conversation's title, in characters after trimming. */
+export const IMPORT_TITLE_SUFFIX_MAX_LENGTH = 40;
+
+/**
+ * The text field `titleSuffix` of POST /api/threads/import (history-organisation KD-6): the mark added to the
+ * source's title in the employee's language, 1 to 40 characters after trimming.
+ */
+export const ImportTitleSuffixSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(IMPORT_TITLE_SUFFIX_MAX_LENGTH);
+
+/**
+ * 413 IMPORT_FILE_TOO_LARGE of POST /api/threads/import: a file inside the export file is larger than the current
+ * limit `limitMb` of a conversation file; `fileName` names the first such file.
+ */
+export const ImportFileTooLargeErrorSchema = ApiErrorSchema.extend({
+  errorCode: z.literal('IMPORT_FILE_TOO_LARGE'),
+  fileName: z.string().min(1),
+  limitMb: z.number().int().positive(),
+});
+export type ImportFileTooLargeError = z.infer<
+  typeof ImportFileTooLargeErrorSchema
+>;
 
 /**
  * 409 START_REFUSED of the first message and of a restart: the start procedure refused the record.

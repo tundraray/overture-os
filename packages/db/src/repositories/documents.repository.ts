@@ -66,6 +66,8 @@ export class DocumentsRepository {
       | 'text'
       | 'report'
       | 'updatedBy'
+      | 'createdAt'
+      | 'updatedAt'
     >,
   ): Promise<DocumentRow> {
     const [created] = await this.db.client
