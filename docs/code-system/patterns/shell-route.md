@@ -29,3 +29,4 @@
 - [design-admin.md](../../features/enterprise-access/design-admin.md) — KD-1, KD-2: вид `admin` и `AdminGate`
 - [design-web.md](../../features/custom-agents/design-web.md) — KD-1: вид `library` и раздел панели `library`
 - [design-schedules.md](../../features/schedules-search-memory/design-schedules.md) — виды списка расписаний и одного расписания, адреса `/schedules` и `/schedules/:id`
+- [history-organisation/design-web.md](../../features/history-organisation/design-web.md) — вид `archive` по адресу `/chat/archive`, который разбор узнаёт раньше сегмента беседы

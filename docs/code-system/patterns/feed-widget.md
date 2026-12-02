@@ -38,3 +38,5 @@ view.decisions ──open──▶ стопка ──ConfirmationKind──▶ 
 - [design-web.md](../../features/feed-widgets/design-web.md) — KD-1, KD-2, KD-4, KD-5: реестр видов, вкладки панели, тела вкладок, стопка ожидания
 - [turn-context/design-web.md](../../features/turn-context/design-web.md) — KD-3, KD-5: карточка ожидания `agents.action_plan`, строка `queued` без раскрытия
 - [conversation-files/design-web.md](../../features/conversation-files/design-web.md) — KD-5, KD-6: карточка `file` со «Скачать» без вкладки, вид беседы «Файлы»
+- [history-organisation/design-web.md](../../features/history-organisation/design-web.md) — вид беседы «Оглавление» сразу после «Схемы» в меню «+»
+- [document-coediting/design-web.md](../../features/document-coediting/design-web.md) — KD-3, KD-7: часть `document` из ответа `notepad_create` в ленте беседы, состояние `proposal` у `CompactCard`, карточка читает список сводок

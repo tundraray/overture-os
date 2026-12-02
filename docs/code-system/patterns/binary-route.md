@@ -29,3 +29,4 @@
 ## Used In
 
 - [conversation-files/design-server.md](../../features/conversation-files/design-server.md) — `POST /api/files` и `GET /api/threads/:threadId/files/:fileId` (KD-3)
+- [history-organisation/design-server.md](../../features/history-organisation/design-server.md) — `GET /api/threads/:threadId/export` и `POST /api/threads/import` с одним полем отметки (KD-5)

@@ -89,3 +89,6 @@ flowchart LR
 - [design-conversation-search.md](../../features/schedules-search-memory/design-conversation-search.md) — `ConversationSearchRepository`: одно чтение по индексам-выражениям, выражение индекса и запроса определено один раз (KD-1, Data Model)
 - [design-schedules.md](../../features/schedules-search-memory/design-schedules.md) — `SchedulesRepository`; транзакцию захвата срока держит служба: сдвиг расписания, отправка чата и строка срабатывания (KD-1, KD-2)
 - [design-memory-hygiene.md](../../features/schedules-search-memory/design-memory-hygiene.md) — `MemoriesRepository` с `memory_versions`; служба `MemoryRecords` правит запись в транзакции вызывающего — коммите шага или сервиса памяти (KD-3)
+- [composer-context/design-server.md](../../features/composer-context/design-server.md) — `message_stars` и `delayed_messages`; снимки упоминаний и файл снимка в транзакции отправки (KD-1, KD-6)
+- [attention-push/design-server.md](../../features/attention-push/design-server.md) — `PushSubscriptionsRepository`; удаление подписок в транзакции отключения сотрудника (KD-2, KD-3)
+- [tracker-extras/design-server.md](../../features/tracker-extras/design-server.md) — список задач одним запросом с фильтром, порядком, родителем и счётом подзадач; удаление с подзадачами каскадом в транзакции службы (KD-3, KD-4)

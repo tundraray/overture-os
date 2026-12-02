@@ -34,3 +34,5 @@
 - [design-schedules.md](../../features/schedules-search-memory/design-schedules.md) — страницы расписаний перечитываются по заметке `tree` потока событий
 - [design-memory-hygiene.md](../../features/schedules-search-memory/design-memory-hygiene.md) — диалог истории записи; таблица памяти перечитывается после возврата
 - [turn-context/design-web.md](../../features/turn-context/design-web.md) — список моделей выбора модели перечитывается при открытии меню; форма предела работающих агентов (KD-1, KD-6)
+- [composer-context/design-web.md](../../features/composer-context/design-web.md) — варианты списка после `@` по введённому тексту и страницы окна «Мои промпты» (KD-2, KD-7)
+- [document-coediting/design-web.md](../../features/document-coediting/design-web.md) — вкладка документа перечитывается на каждое изменение беседы, включая `documents`, и показывает ответ операции до следующего чтения; виды «Версии» и «Версия» (KD-3, KD-4)
