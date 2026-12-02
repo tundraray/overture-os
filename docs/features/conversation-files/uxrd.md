@@ -297,7 +297,7 @@ flowchart LR
 
 | Состояние | Что показано | AC |
 |---|---|---|
-| Loading | Скелетон четырёх строк через 150 ms после выбора вкладки; скринридер — MC-9 | — |
+| Loading | Общий скелетон вкладок правой панели — шесть строк через 150 ms после выбора вкладки; скринридер — MC-9 | — |
 | Empty | По центру тела иконка 24 px, строка MC-9 и под ней пояснение MC-9 `--muted-foreground`, как приложить файл | — |
 | Готово | Список строк | AC-06.1 |
 | Error | Текст MC-9 и «Повторить» (`outline`, `sm`) по центру тела | — |
@@ -327,7 +327,7 @@ flowchart LR
 |---|---|---|
 | Загрузка, ошибка загрузки | По правилам формы настроек; ошибка — MC-11 и «Повторить» | — |
 | Свежая установка | В поле 20 | AC-07.3 |
-| Ноль, отрицательное или дробное число | Ошибка поля MC-11; значение не сохраняется | AC-07.5 |
+| Не целое число, меньше 1 или больше 25 | Ошибка поля MC-11; значение не сохраняется | AC-07.5 |
 | Сохранено | Уведомление MC-11; поле показывает сохранённое | AC-07.4 |
 | Сервер отказал | Ошибка формы MC-11 с причиной | — |
 
@@ -365,7 +365,7 @@ flowchart LR
 | MC-8 | Строки вызовов (CF-07) | Подпись `read_file` — «Прочитать файл», `save_file` — «Сохранить файл»; подпись аргумента «Файл» | `read_file` label “Read file”, `save_file` — “Save file”; argument label “File” |
 | MC-9 | Вид «Файлы» (CF-08) | Пункт меню и вкладка «Файлы»; имя списка «Файлы беседы»; строка «{размер} · {кто} · {время}», «Вы», чат-агент беседы — «Чат», другой агент — имя, с которым он запущен; пусто — «В беседе пока нет файлов» и «Приложите файл через «+» в поле ввода, вставкой или перетаскиванием. Здесь же появятся файлы, которые сохранят агенты.»; скринридер «Загружаем файлы…»; ошибка «Не удалось загрузить файлы» и «Повторить» | Menu item and tab “Files”; list name “Conversation files”; row “{size} · {who} · {time}”, “You”, the conversation's chat agent — “Chat”, another agent — the name it was started with; empty — “No files in this conversation yet” and “Attach a file with “+” in the message field, by pasting or dragging. Files the agents save appear here too.”; screen reader “Loading files…”; error “Couldn't load files” and “Try again” |
 | MC-10 | Диалог и каталог моделей (CF-09) | «Видит картинки»; подсказка «Агенты на этой модели получат картинки из бесед. Отмечайте, только если модель принимает картинки: иначе шаг с картинкой упадёт ошибкой провайдера.»; в каталоге «Чат · видит картинки», вместе с рассуждением — «Чат · рассуждает · видит картинки» | “Sees images”; hint “Agents on this model will receive images from conversations. Tick only if the model accepts images: otherwise a step with an image fails with a provider error.”; in the catalogue “Chat · sees images”, with reasoning — “Chat · reasons · sees images” |
-| MC-11 | Блок «Файлы в беседах» (CF-10) | Заголовок «Файлы в беседах»; поле «Наибольший размер файла, МБ»; подсказка «Касается вложений сотрудников и файлов, которые сохраняют агенты. Новый предел действует для новых файлов, сохранённые остаются.»; ошибка поля «Введите целое число больше нуля»; «Сохранить»; «Предел сохранён»; «Не удалось загрузить предел» и «Повторить»; «Не удалось сохранить: {причина}» | Heading “Files in conversations”; field “Largest file size, MB”; hint “Applies to employees' attachments and files agents save. The new limit applies to new files; saved ones stay.”; field error “Enter a whole number greater than zero”; “Save”; “Limit saved”; “Couldn't load the limit” and “Try again”; “Couldn't save: {reason}” |
+| MC-11 | Блок «Файлы в беседах» (CF-10) | Заголовок «Файлы в беседах»; поле «Наибольший размер файла, МБ»; подсказка «Касается вложений сотрудников и файлов, которые сохраняют агенты. Новый предел действует для новых файлов, сохранённые остаются.»; ошибка поля «Нужно целое число от 1 до 25»; «Сохранить»; «Предел сохранён»; «Не удалось загрузить предел» и «Повторить»; «Не удалось сохранить: {причина}» | Heading “Files in conversations”; field “Largest file size, MB”; hint “Applies to employees' attachments and files agents save. The new limit applies to new files; saved ones stay.”; field error “Enter a whole number from 1 to 25”; “Save”; “Limit saved”; “Couldn't load the limit” and “Try again”; “Couldn't save: {reason}” |
 
 ## Update History
 
@@ -373,3 +373,4 @@ flowchart LR
 |---------|------|--------|
 | 1.0 | 2026-12-01 | Initial version |
 | 1.1 | 2026-12-01 | Files are attached only in the new chat, the conversation and the branch; the agent page, the side chat and the test-run field take none |
+| 1.2 | 2026-12-02 | Files view loads with the panel's shared six-row skeleton; the file size limit is a whole number from 1 to 25 |

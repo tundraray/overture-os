@@ -264,10 +264,10 @@ temporary: true
 - `docs/adr/ADR-0011-code-runner-quickjs-process.md` — исполнитель кода не меняется
 
 #### Work Items
-- [ ] 1. `start_agent`, `start_deep_agent` и `task` принимают `files`; элемент `items` у `task` — строка или объект `{ item, files }`; первая запись `task` каждого запущенного ребёнка несёт его сводки — covers AC-05.1, AC-05.2, KD-6
-- [ ] 2. До записи любой задачи вызов сверяет каждый id с файлами вызывающего; хоть один не виден — «file not found», и не создана ни одна задача, в том числе в форме списка — covers AC-05.3, DC-11
-- [ ] 3. `run_code` принимает `files`: каждый проверяется так же, как в `read_file`, тексты кладутся в `input` по id; не найден или не текст — ошибка вызова, скрипт не запускается; `packages/code-runner` не меняется — covers AC-12.1–AC-12.3, DC-16, KD-7
-- [ ] 4. `input` скрипта и переданные тексты не попадают в журнал — covers NFR-01
+- [x] 1. `start_agent`, `start_deep_agent` и `task` принимают `files`; элемент `items` у `task` — строка или объект `{ item, files }`; первая запись `task` каждого запущенного ребёнка несёт его сводки — covers AC-05.1, AC-05.2, KD-6
+- [x] 2. До записи любой задачи вызов сверяет каждый id с файлами вызывающего; хоть один не виден — «file not found», и не создана ни одна задача, в том числе в форме списка — covers AC-05.3, DC-11
+- [x] 3. `run_code` принимает `files`: каждый проверяется так же, как в `read_file`, тексты кладутся в `input` по id; не найден или не текст — ошибка вызова, скрипт не запускается; `packages/code-runner` не меняется — covers AC-12.1–AC-12.3, DC-16, KD-7
+- [x] 4. `input` скрипта и переданные тексты не попадают в журнал — covers NFR-01
 
 #### Proof Obligations
 - AC-05.1–AC-05.3, DC-11, AC-12.1–AC-12.3, DC-16 — `integration`, шаг тестов. Видимость доказана таблицей фазы 5; нового unit-теста нет.
@@ -276,6 +276,13 @@ temporary: true
 - В проходе конца части, платно: глубокий агент получает два файла и поручает `task` списком из двух элементов, каждому свой файл, — у каждого сабагента в первой записи только его файл; `start_agent` с id файла другой беседы — «file not found», ребёнка нет; `run_code` с CSV считает строки по `input`.
 
 #### Investigation Notes
+- **Проверка файлов.** Чистая `givenFiles(visible, ids)` в `files/agent-files.ts`: сводки в порядке вызова, каждый файл один раз, `undefined`, если хоть одного id нет среди файлов вызывающего. `ConversationFiles.givenBy(agentId, ids)` = `ofAgent` + `givenFiles`, без чтения истории при пустом списке. Тексты `FILE_NOT_FOUND`, `FILE_NOT_TEXT` перенесены из `file-tools.ts` в `agent-files.ts` — одно место для `read_file`, стартов, `task` и `run_code`.
+- **`start_agent`, `start_deep_agent`.** Аргумент `files` — общий `CHILD_FILES_ARG` (`start-agent.ts`) над `ToolFileIdsSchema` из `contracts` (`z.array(z.string().min(1))`: чужая строка даёт «file not found», а не ошибку аргументов). Проверка — в `prepare` (вне транзакции, история агента только дописывается); в `execute` до гейта и `startChild` — `tool_error` «file not found», журнал старта с `refusal: 'file_not_found'`, задачи нет. `StartChildRequest.files` (необязательное) идёт в `SessionStart.files` → первая запись `task`. `loggedArgs` несут id файлов.
+- **`task`.** Элемент `items` — `string | { item, files }` (`strictObject`), поле `files` вызова — каждому ребёнку; файлы ребёнка — файлы вызова, затем свои, без повторов. Проверка в чистом правиле `decideDelegations` (`filedForm`, вход `visibleFiles`): отказ всего вызова `invalid_arguments`, правило `file_not_found`, текст «file not found» — так `task` уже отклоняет аргументы; отказанный вызов не входит в счёт `answer_too_many_tasks`. `Delegations.decide` читает `files.ofAgent` только если вызовы ответа называют файлы. Форма `list` теперь несёт `DelegationItem { text, files }`, таблица результата берёт текст элемента (`itemText`).
+- **`run_code`.** `RunCodeArgsSchema.files` в `contracts`; `inputOfFiles` в `run-code.ts` до `codeRun` (до места запуска и попытки) читает каждый файл через `ConversationFiles.agentText`, `input` = `{ [id]: text }`, без файлов — `null`; не найден / не текст — `tool_error`, скрипт не запускается. Журнал: `code run file given` (id, имя, размер), `code run not started: a file cannot be read` (id, найден ли) — без текстов. Описание `run_code` говорит про `input`. `packages/code-runner` не тронут (ADR-0011).
+- **Остаток для части `web`.** Правка брифа на карточке `start_deep_agent` шлёт аргументы `{ deepAgent, question, boundaries, result }` (`decision-card.tsx`), поэтому правленый бриф теряет `files` вызова; без правки файлы доходят. Если файлы должны пережить правку — веб добавляет `files` исходных аргументов в отправку (сервер их примет: схема та же).
+- **Проверено:** typecheck `contracts`, `agents`, `web`; lint `contracts`, `agents`; unit `src/deep`, `src/tools/agents`, `src/tools/run-code`, `src/files`, `src/agent` (15 файлов, 227 тестов; в `delegation-rules.spec` вход получил `visibleFiles: []`, в `start-deep-agent.spec` — зависимость `files` и `files: []` в ожидаемой записи старта); `prettier --check .`; `pnpm knip`. Новых unit-тестов нет (Proof Obligations). Int/e2e не запускались; e2e-ожидания этой фазой не устарели. Operational Verification — в проходе конца части.
+- Files changed: `packages/contracts/src/agents/agents.ts`, `packages/agents/src/{files/agent-files.ts,files/conversation-files.ts,tools/files/file-tools.ts,tools/agents/start-agent.ts,tools/agents/start-child.ts,tools/agents/start-deep-agent.ts,tools/agents/runtime-tools.ts,deep/delegation-rules.ts,deep/task-delegation.ts,deep/deep-agent.ts,agent/base-agent.ts,tools/run-code/run-code.ts}`, specs `packages/agents/src/{deep/delegation-rules.spec.ts,tools/agents/start-deep-agent.spec.ts}`.
 
 ## Notes
 
