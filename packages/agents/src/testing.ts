@@ -685,6 +685,8 @@ export interface AccessGateDoubleOptions {
   >;
   /** Models the catalogue marks as reasoning (turn-context KD-3); none by default. */
   readonly reasoningModels?: readonly string[];
+  /** Models the catalogue marks as seeing images (conversation-files KD-4); none by default. */
+  readonly visionModels?: readonly string[];
   /** The default chat model; `null` (no model chosen) by default. */
   readonly defaultChatModel?: string | null;
   /**
@@ -736,6 +738,7 @@ export function createAccessGateDouble(
             kind: 'allowed',
             price,
             reasoning: options.reasoningModels?.includes(model) === true,
+            vision: options.visionModels?.includes(model) === true,
           };
     },
     async defaultChatModel() {

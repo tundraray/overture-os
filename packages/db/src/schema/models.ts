@@ -49,6 +49,8 @@ export const models = app.table(
     purpose: text('purpose').notNull().default(ModelPurposeSchema.enum.chat),
     /** The chat model can reason: an employee may choose a level above `off` for it (turn-context KD-2). */
     reasoning: boolean('reasoning').notNull().default(false),
+    /** The chat model sees images: image bytes go into its calls (conversation-files KD-4). */
+    vision: boolean('vision').notNull().default(false),
     /** Vector length of an embedding model; null for a chat model. */
     dimensions: integer('dimensions'),
     createdAt: createdAt(),

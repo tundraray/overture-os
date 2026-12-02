@@ -681,6 +681,7 @@ export function catalogModel(
     name: 'Claude Sonnet 4.5',
     purpose: 'chat',
     reasoning: false,
+    vision: false,
     provider: modelProvider(overrides.id),
     prices: {
       inputUsdPerMTok: 3,

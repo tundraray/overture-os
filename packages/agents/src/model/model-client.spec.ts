@@ -49,6 +49,7 @@ const ALLOWING_GATE: Pick<AccessGate, 'model' | 'defaultChatModel'> = {
     kind: 'allowed',
     price: VERDICT_PRICE,
     reasoning: false,
+    vision: false,
   }),
   defaultChatModel: async () => 'anthropic/claude-default',
 };
@@ -101,7 +102,7 @@ function createModelClient(deps: {
   providers: ModelClientArgs[5];
   audit: ModelClientArgs[6];
   clock?: Clock;
-  onTextDelta?: ModelClientArgs[9];
+  onTextDelta?: ModelClientArgs[10];
 }): ModelClient {
   return new ModelClient(
     deps.turnClient,
@@ -113,6 +114,7 @@ function createModelClient(deps: {
     deps.audit,
     deps.clock ?? systemClock,
     { check: async () => 'allowed' as const },
+    { bytesOf: async () => undefined },
     deps.onTextDelta,
   );
 }
@@ -428,7 +430,12 @@ describe("the model verdict comes before the request: a refusal makes no call, e
       "a call cancelled in the middle of its answer rejects and leaves exactly one ledger row at the verdict's price, estimated from UTF-8 bytes",
       {
         act: 'call',
-        verdict: { kind: 'allowed', price: OTHER_PRICE, reasoning: false },
+        verdict: {
+          kind: 'allowed',
+          price: OTHER_PRICE,
+          reasoning: false,
+          vision: false,
+        },
         // 12 characters, 23 bytes: 6 tokens, where a character count would give 3.
         attempts: [{ parts: ['половина', ' отв'], cancelled: true }],
         outcome: 'rejects',
@@ -441,7 +448,12 @@ describe("the model verdict comes before the request: a refusal makes no call, e
       "an allowed call is recorded at the verdict's price",
       {
         act: 'call',
-        verdict: { kind: 'allowed', price: OTHER_PRICE, reasoning: false },
+        verdict: {
+          kind: 'allowed',
+          price: OTHER_PRICE,
+          reasoning: false,
+          vision: false,
+        },
         attempts: [{ parts: ['ok'] }],
         outcome: 'answer',
         providerCalls: 1,

@@ -1,0 +1,102 @@
+import type { FileSummary } from '@overture-os/contracts';
+
+/** A megabyte of the provider limits, in bytes. */
+export const MB = 1024 * 1024;
+
+/**
+ * What a provider kind takes in one call (conversation-files design-server.md, «Как модель получает вложение»):
+ * the image formats, the largest image, the bytes of all images and PDFs together, and whether it reads PDF. Sizes
+ * count the base64 the request carries, not the raw bytes.
+ */
+export interface FileThresholds {
+  readonly imageTypes: readonly string[];
+  readonly maxImageBytes: number;
+  readonly maxCallBytes: number;
+  readonly pdf: boolean;
+}
+
+/** Why the model gets a file's line without its bytes. */
+export type WithheldReason =
+  | 'no_vision'
+  | 'pdf_not_accepted'
+  | 'image_format_not_accepted'
+  | 'too_large'
+  | 'not_readable';
+
+/** How the model gets one attachment: bytes next to its line, its line with `read_file`, or its line with a reason. */
+export type FileDelivery =
+  | { readonly kind: 'bytes' }
+  | { readonly kind: 'read_file' }
+  | { readonly kind: 'withheld'; readonly reason: WithheldReason };
+
+/** The size of `bytes` raw bytes in base64, as the request carries them. */
+export function base64Size(bytes: number): number {
+  return 4 * Math.ceil(bytes / 3);
+}
+
+/** The delivery of one file by its kind, the model's vision mark and the provider's thresholds, the call total aside. */
+function deliveryByKind(
+  file: FileSummary,
+  vision: boolean,
+  limits: FileThresholds,
+): FileDelivery {
+  switch (file.kind) {
+    case 'text':
+      return { kind: 'read_file' };
+    case 'other':
+      return { kind: 'withheld', reason: 'not_readable' };
+    case 'pdf':
+      return limits.pdf
+        ? { kind: 'bytes' }
+        : { kind: 'withheld', reason: 'pdf_not_accepted' };
+    case 'image':
+      if (!vision) return { kind: 'withheld', reason: 'no_vision' };
+      if (!limits.imageTypes.includes(file.mediaType))
+        return { kind: 'withheld', reason: 'image_format_not_accepted' };
+      return base64Size(file.size) > limits.maxImageBytes
+        ? { kind: 'withheld', reason: 'too_large' }
+        : { kind: 'bytes' };
+  }
+}
+
+/**
+ * The rule of kind (KD-4, DC-7): how the model gets each attachment of a call, `files` in message order, oldest
+ * first. Images and PDFs the rule lets through take bytes from the newest message back while the call total lasts;
+ * an older one past it is withheld as too large.
+ */
+export function fileDeliveries(
+  files: readonly FileSummary[],
+  model: { readonly vision: boolean; readonly limits: FileThresholds },
+): FileDelivery[] {
+  const decided = files.map((file) => ({
+    size: base64Size(file.size),
+    delivery: deliveryByKind(file, model.vision, model.limits),
+  }));
+  let left = model.limits.maxCallBytes;
+  for (const one of [...decided].reverse()) {
+    if (one.delivery.kind !== 'bytes') continue;
+    if (one.size > left)
+      one.delivery = { kind: 'withheld', reason: 'too_large' };
+    else left -= one.size;
+  }
+  return decided.map((one) => one.delivery);
+}
+
+const REASON_TEXT: Readonly<Record<WithheldReason, string>> = {
+  no_vision: 'this model does not see images',
+  pdf_not_accepted: 'the provider does not accept PDF',
+  image_format_not_accepted: 'the provider does not accept this image format',
+  too_large: 'larger than the provider accepts',
+  not_readable: 'the file cannot be read',
+};
+
+/** The line the model reads about an attachment: id, name, kind, size and how it gets the file. */
+export function fileLine(file: FileSummary, delivery: FileDelivery): string {
+  const how =
+    delivery.kind === 'bytes'
+      ? 'its content follows'
+      : delivery.kind === 'read_file'
+        ? 'read its text with read_file'
+        : `not shown: ${REASON_TEXT[delivery.reason]}`;
+  return `[File ${file.id} ${JSON.stringify(file.name)}, ${file.kind}, ${file.size} bytes: ${how}]`;
+}

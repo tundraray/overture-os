@@ -138,12 +138,32 @@ type MessageEntry = Extract<
   }
 >;
 
+/**
+ * An employee's message as the model sees it: its text, after a reference to each attachment that `ModelClient`
+ * resolves on the call (conversation-files KD-4); no bytes are read here.
+ */
+function employeeMessage(
+  content: HistoryContent<'task' | 'user_message'>,
+): AgentTurnMessage {
+  if (content.files.length === 0)
+    return { role: 'user', content: content.text };
+  return {
+    role: 'user',
+    content: [
+      ...content.files.map((file) => ({ type: 'file_ref' as const, file })),
+      ...(content.text === ''
+        ? []
+        : [{ type: 'text' as const, text: content.text }]),
+    ],
+  };
+}
+
 /** A message entry as the model sees it; employee text goes as is, data in the envelope. */
 function messageOf(entry: MessageEntry): AgentTurnMessage {
   switch (entry.kind) {
     case 'task':
     case 'user_message':
-      return { role: 'user', content: entry.content.text };
+      return employeeMessage(entry.content);
     case 'agent_message':
       return {
         role: 'user',

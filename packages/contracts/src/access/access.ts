@@ -138,6 +138,12 @@ const chatModelFields = {
  */
 const ReasoningMarkSchema = z.boolean();
 
+/**
+ * The model sees images: image bytes go into its calls (conversation-files design-server.md, KD-4); `false` by
+ * default. An embedding model has no such field.
+ */
+const VisionMarkSchema = z.boolean();
+
 const embeddingModelFields = {
   id: ModelIdSchema,
   name: ModelNameSchema,
@@ -148,7 +154,11 @@ const embeddingModelFields = {
 
 /** Body of POST /api/admin/models: the whole id, and the fields of the model's purpose. */
 export const CreateCatalogModelBodySchema = z.discriminatedUnion('purpose', [
-  z.object({ ...chatModelFields, reasoning: ReasoningMarkSchema.optional() }),
+  z.object({
+    ...chatModelFields,
+    reasoning: ReasoningMarkSchema.optional(),
+    vision: VisionMarkSchema.optional(),
+  }),
   z.object(embeddingModelFields),
 ]);
 export type CreateCatalogModelBody = z.infer<
@@ -160,6 +170,7 @@ export const CatalogModelSchema = z.discriminatedUnion('purpose', [
   z.object({
     ...chatModelFields,
     reasoning: ReasoningMarkSchema,
+    vision: VisionMarkSchema,
     provider: ModelProviderNameSchema,
   }),
   z.object({ ...embeddingModelFields, provider: ModelProviderNameSchema }),
@@ -177,6 +188,7 @@ export const UpdateCatalogModelBodySchema = z
     longContext: LongContextFieldSchema.optional(),
     inputUsdPerMTok: UsdPerMTokSchema.optional(),
     reasoning: ReasoningMarkSchema.optional(),
+    vision: VisionMarkSchema.optional(),
   })
   .refine(
     (body) =>
@@ -184,10 +196,11 @@ export const UpdateCatalogModelBodySchema = z
       body.prices !== undefined ||
       body.longContext !== undefined ||
       body.inputUsdPerMTok !== undefined ||
-      body.reasoning !== undefined,
+      body.reasoning !== undefined ||
+      body.vision !== undefined,
     {
       message:
-        'name, prices, longContext, inputUsdPerMTok or reasoning is required',
+        'name, prices, longContext, inputUsdPerMTok, reasoning or vision is required',
     },
   );
 export type UpdateCatalogModelBody = z.infer<

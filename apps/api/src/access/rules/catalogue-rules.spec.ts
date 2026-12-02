@@ -14,6 +14,7 @@ const CHAT: CatalogModel = {
   },
   longContext: null,
   reasoning: false,
+  vision: false,
 };
 const EMBEDDING: CatalogModel = {
   id: 'google/gemini-embedding-001',

@@ -1,3 +1,4 @@
+import type { FileSummary } from '@overture-os/contracts';
 import type { CallUsage } from '@overture-os/runtime';
 import { Agent } from '@mastra/core/agent';
 import type { MastraModelConfig } from '@mastra/core/llm';
@@ -87,15 +88,16 @@ export type UserContentPart =
     };
 
 /**
- * One message of an agent session: a text (or a user message of text and file parts), a model answer with its tool calls, or the results of those
- * calls. A model answer carries the reasoning parts that go back to the provider with it; which answers
- * carry them is the caller's choice (KD-3).
+ * A file a user message refers to (conversation-files KD-4): the message builder puts it in place of an attachment
+ * without reading bytes, and `ModelClient` replaces it with the file's line and, when the rule allows, its bytes.
  */
-export type AgentTurnMessage =
-  | {
-      readonly role: 'user';
-      readonly content: string | readonly UserContentPart[];
-    }
+export interface FileRefPart {
+  readonly type: 'file_ref';
+  readonly file: FileSummary;
+}
+
+/** A model answer or the results of its calls: these go to the provider as they are. */
+type AnswerOrResults =
   | {
       readonly role: 'assistant';
       readonly content: string;
@@ -103,6 +105,26 @@ export type AgentTurnMessage =
       readonly reasoning?: readonly ReasoningPart[];
     }
   | { readonly role: 'tool'; readonly results: readonly AgentToolResult[] };
+
+/**
+ * One message of an agent session: a text (or a user message of text parts and file references), a model answer
+ * with its tool calls, or the results of those calls. A model answer carries the reasoning parts that go back to
+ * the provider with it; which answers carry them is the caller's choice (KD-3).
+ */
+export type AgentTurnMessage =
+  | {
+      readonly role: 'user';
+      readonly content: string | readonly (UserContentPart | FileRefPart)[];
+    }
+  | AnswerOrResults;
+
+/** A message as one request sends it: the file references of its user messages are resolved by `ModelClient`. */
+export type SentTurnMessage =
+  | {
+      readonly role: 'user';
+      readonly content: string | readonly UserContentPart[];
+    }
+  | AnswerOrResults;
 
 /**
  * Why the package calls the model: a turn of an agent session, or a one-off `completeText` outside any
@@ -122,7 +144,7 @@ export interface AgentTurnCall {
    */
   readonly connection: ProviderConnection;
   readonly instructions: string;
-  readonly messages: readonly AgentTurnMessage[];
+  readonly messages: readonly SentTurnMessage[];
   readonly tools: readonly AgentToolDefinition[];
   readonly maxOutputTokens: number;
   readonly reasoning: ReasoningLevel;
@@ -191,7 +213,7 @@ function userContent(content: string | readonly UserContentPart[]) {
 }
 
 /** One session message in the form `stream` sends it. */
-function turnMessage(message: AgentTurnMessage) {
+function turnMessage(message: SentTurnMessage) {
   switch (message.role) {
     case 'user':
       return { role: 'user' as const, content: userContent(message.content) };
@@ -255,7 +277,7 @@ function withCacheMark(
  * caches the session so far; without one (the provider caches the request's start itself) none is marked.
  */
 function turnMessages(
-  messages: readonly AgentTurnMessage[],
+  messages: readonly SentTurnMessage[],
   cacheMark: ProviderOptions | null,
 ) {
   return messages.map((message, index) => {

@@ -1,5 +1,6 @@
 import type { ModelProviderKind } from '@overture-os/contracts';
 
+import { type FileThresholds, MB } from '../file-parts';
 import type { JsonValue, TurnModel } from '../mastra-turn';
 import type { ProviderConnection } from './provider-registry';
 import { createAnthropic } from '@ai-sdk/anthropic';
@@ -59,7 +60,12 @@ export interface ProviderAdapter {
    */
   contextOverflow(statusCode: number, body: string): boolean;
   checkRequest(connection: ProviderConnection): CheckRequest;
+  /** What the kind takes of images and PDFs in one call (conversation-files DD §Risks). */
+  readonly files: FileThresholds;
 }
+
+/** The image formats of a conversation file (conversation-files DD §Terms «Вид файла»). */
+const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 
 /**
  * The adapter of a kind. A function, not a constant map: the adapter files import `rejectionText` and `keyHeader` from here,
@@ -188,6 +194,12 @@ const anthropicAdapter: ProviderAdapter = {
       },
     };
   },
+  files: {
+    imageTypes: IMAGE_TYPES,
+    maxImageBytes: 5 * MB,
+    maxCallBytes: 32 * MB,
+    pdf: true,
+  },
 };
 
 /** The Gemini task type of each kind of embedded text. */
@@ -243,6 +255,13 @@ const geminiAdapter: ProviderAdapter = {
       url: `${connection.baseUrl}/models`,
       headers: keyHeader('x-goog-api-key', connection.apiKey),
     };
+  },
+  // GIF is not among Gemini's documented formats and was not checked on a request.
+  files: {
+    imageTypes: IMAGE_TYPES.filter((type) => type !== 'image/gif'),
+    maxImageBytes: 20 * MB,
+    maxCallBytes: 20 * MB,
+    pdf: true,
   },
 };
 
@@ -302,5 +321,11 @@ const openAICompatibleAdapter: ProviderAdapter = {
         connection.apiKey === null ? null : `Bearer ${connection.apiKey}`,
       ),
     };
+  },
+  files: {
+    imageTypes: IMAGE_TYPES,
+    maxImageBytes: 20 * MB,
+    maxCallBytes: 20 * MB,
+    pdf: false,
   },
 };

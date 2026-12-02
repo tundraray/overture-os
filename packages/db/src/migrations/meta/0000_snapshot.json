@@ -1,5 +1,5 @@
 {
-  "id": "48007024-35c8-44ae-a12c-37feb9c8f638",
+  "id": "ba9b797a-8e90-4146-b9fd-05cf29252cd1",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -2302,6 +2302,13 @@
         },
         "reasoning": {
           "name": "reasoning",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "vision": {
+          "name": "vision",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,

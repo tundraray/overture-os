@@ -90,6 +90,7 @@ function modelClientOver(turnClient: AgentTurnModelClient): ModelClient {
           cacheWriteUsdPerMTok: 3.75,
         },
         reasoning: false,
+        vision: false,
       }),
       defaultChatModel: async () => 'anthropic/claude-default',
     },
@@ -97,6 +98,7 @@ function modelClientOver(turnClient: AgentTurnModelClient): ModelClient {
     async () => {},
     systemClock,
     { check: async () => 'allowed' as const },
+    { bytesOf: async () => undefined },
   );
 }
 

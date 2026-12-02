@@ -35,6 +35,8 @@ export type ModelVerdict =
       readonly kind: 'allowed';
       readonly price: ModelPrice;
       readonly reasoning: boolean;
+      /** The model sees images: image bytes go into the call (conversation-files KD-4). */
+      readonly vision: boolean;
     }
   | {
       readonly kind: 'refused';

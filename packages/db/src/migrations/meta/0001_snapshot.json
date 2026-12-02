@@ -1,6 +1,6 @@
 {
-  "id": "b0a52f23-763e-4b42-87a5-87a299d49950",
-  "prevId": "48007024-35c8-44ae-a12c-37feb9c8f638",
+  "id": "e380bf1d-d9f0-49fa-bb50-e4bf3f0f2371",
+  "prevId": "ba9b797a-8e90-4146-b9fd-05cf29252cd1",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2302,6 +2302,13 @@
         },
         "reasoning": {
           "name": "reasoning",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "vision": {
+          "name": "vision",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,

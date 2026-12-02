@@ -14,13 +14,19 @@ const PRICE = {
 };
 
 /** An allowed verdict on a model the catalogue marks as reasoning. */
-const MARKED: ModelVerdict = { kind: 'allowed', price: PRICE, reasoning: true };
+const MARKED: ModelVerdict = {
+  kind: 'allowed',
+  price: PRICE,
+  reasoning: true,
+  vision: false,
+};
 
 /** An allowed verdict on a model without the reasoning mark. */
 const UNMARKED: ModelVerdict = {
   kind: 'allowed',
   price: PRICE,
   reasoning: false,
+  vision: false,
 };
 
 const refused = (

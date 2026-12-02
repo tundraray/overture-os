@@ -268,6 +268,7 @@ async function agentOver(access: AccessGate, session: Session) {
     audit,
     systemClock,
     { check: async () => 'allowed' as const },
+    { bytesOf: async () => undefined },
   );
   const notCalled = async (): Promise<never> => {
     throw new Error('not called by these specs');

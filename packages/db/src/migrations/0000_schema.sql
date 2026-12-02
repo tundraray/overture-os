@@ -263,6 +263,7 @@ CREATE TABLE "app"."models" (
 	"long_context_cache_read_usd_per_mtok" numeric(18, 9),
 	"purpose" text DEFAULT 'chat' NOT NULL,
 	"reasoning" boolean DEFAULT false NOT NULL,
+	"vision" boolean DEFAULT false NOT NULL,
 	"dimensions" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,

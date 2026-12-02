@@ -121,7 +121,7 @@ function createModelClient(deps: {
   providers: ModelClientArgs[5];
   audit: ModelClientArgs[6];
   clock?: Clock;
-  onTextDelta?: ModelClientArgs[9];
+  onTextDelta?: ModelClientArgs[10];
 }): ModelClient {
   return new ModelClient(
     deps.turnClient,
@@ -133,6 +133,7 @@ function createModelClient(deps: {
     deps.audit,
     deps.clock ?? systemClock,
     { check: async () => 'allowed' as const },
+    { bytesOf: async () => undefined },
     deps.onTextDelta,
   );
 }
@@ -389,7 +390,12 @@ describe('a provider rejection is a named reason after one request, with its led
       access: {
         model: async (_ownerId, model) => {
           verdictAsks.push(model);
-          return { kind: 'allowed', price: PRICE, reasoning: false };
+          return {
+            kind: 'allowed',
+            price: PRICE,
+            reasoning: false,
+            vision: false,
+          };
         },
         defaultChatModel: async () => row.model,
       },
@@ -445,6 +451,7 @@ describe('a provider rejection is a named reason after one request, with its led
           kind: 'allowed',
           price: PRICE,
           reasoning: false,
+          vision: false,
         }),
         defaultChatModel: async () => null,
       },

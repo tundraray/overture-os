@@ -116,6 +116,11 @@ export class ConversationFiles {
     return summaries;
   }
 
+  /** The bytes of the owner's file for a model call (KD-4); `undefined` when it is missing or another's. */
+  async bytesOf(fileId: string, ownerId: string): Promise<Buffer | undefined> {
+    return (await this.rows.find(fileId, ownerId))?.bytes;
+  }
+
   /** The files the entries of the tree `rootId` refer to, newest first, with who added each (Flow 3). */
   async listInTree(rootId: string): Promise<ThreadFile[]> {
     const rows = await this.rows.listInTree(rootId);
