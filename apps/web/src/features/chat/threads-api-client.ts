@@ -14,6 +14,7 @@ import {
   InterruptResponseSchema,
   MentionOptionsResponseSchema,
   ModelChoiceSchema,
+  PromptHistoryResponseSchema,
   RestartResponseSchema,
   SendMessageResponseSchema,
   SpendResponseSchema,
@@ -42,6 +43,8 @@ import {
   type MentionOptionsQuery,
   type MentionOptionsResponse,
   type NotificationLevel,
+  type PromptHistoryQuery,
+  type PromptHistoryResponse,
   type RenameThreadRequest,
   type RestartResponse,
   type SendMessageRequest,
@@ -98,6 +101,39 @@ async function mentionOptions({
     path: `/api/mentions${query === '' ? '' : `?${query}`}`,
     schema: MentionOptionsResponseSchema,
   });
+}
+
+/**
+ * GET /api/prompts: one page of the employee's sent texts, starred first (composer-context KD-7); `threadId` — only that
+ * conversation, `cursor` — the previous page's `nextCursor`.
+ */
+async function listPrompts({
+  q,
+  threadId,
+  cursor,
+}: PromptHistoryQuery): Promise<PromptHistoryResponse> {
+  const params = new URLSearchParams();
+  if (q !== undefined && q !== '') params.set('q', q);
+  if (threadId !== undefined) params.set('threadId', threadId);
+  if (cursor !== undefined) params.set('cursor', cursor);
+  const query = params.toString();
+  return apiRequest({
+    path: `/api/prompts${query === '' ? '' : `?${query}`}`,
+    schema: PromptHistoryResponseSchema,
+  });
+}
+
+const starRoute = (threadId: string, seq: number): string =>
+  `${threadRoute(threadId)}/messages/${seq}/star`;
+
+/** 204: the employee's message is starred; a repeat changes nothing. 404 `THREAD_NOT_FOUND` or `MESSAGE_NOT_FOUND`. */
+async function starMessage(threadId: string, seq: number): Promise<void> {
+  await apiRequest({ path: starRoute(threadId, seq), method: 'PUT' });
+}
+
+/** 204: the star is taken off every message of the employee's with this one's text (design-server.md DC-12). */
+async function unstarMessage(threadId: string, seq: number): Promise<void> {
+  await apiRequest({ path: starRoute(threadId, seq), method: 'DELETE' });
 }
 
 async function getThread(threadId: string): Promise<ThreadSummary> {
@@ -412,6 +448,9 @@ export const threadsApiClient = {
   listThreads,
   searchConversations,
   mentionOptions,
+  listPrompts,
+  starMessage,
+  unstarMessage,
   getThread,
   createThread,
   renameThread,

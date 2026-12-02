@@ -16,6 +16,7 @@ import {
   EditMessageButton,
   MessageEditProvider,
 } from '@/features/chat/thread/message-edit';
+import { MessageStar } from '@/features/chat/thread/message-star';
 import { MemoryPage } from '@/features/library/memory/memory-page';
 import { LibraryScreen } from '@/features/library/library-screen';
 import { NewRecordPage, RecordPage } from '@/features/library/record-page';
@@ -90,10 +91,14 @@ export function useConversationFeed(): FeedStore | null {
   );
 }
 
-/** improvements IM-13, IM-05: a conversation's own messages get "Edit", its answers "Ask aside"; an agent page neither. */
+/**
+ * improvements IM-13, IM-05: a conversation's own messages get "Edit" and the star (composer-context PH-02), its answers
+ * "Ask aside"; an agent page none.
+ */
 const THREAD_COMPONENTS: ThreadComponents = {
   Welcome: ShellWelcome,
   UserActions: EditMessageButton,
+  UserTrailingActions: MessageStar,
   AssistantActions: AskAsideButton,
   UserMessageBody: EditableUserMessage,
   SelectionAction: AskAsideSelectionAction,

@@ -14,9 +14,10 @@ export const SEARCH_RESULT_ATTRIBUTE = 'data-search-result';
 
 /**
  * The text with each found range in `mark` (search-result.md, Accessibility): weight and colour, no fill.
- * Ranges come from the API as data, so the text is never parsed as HTML.
+ * Ranges come from the API as data, so the text is never parsed as HTML. «Мои промпты» draws its found words with it
+ * (composer-context KD-7).
  */
-function MarkedTextView({ text, marks }: MarkedText): ReactNode {
+export function MarkedTextView({ text, marks }: MarkedText): ReactNode {
   const parts: ReactNode[] = [];
   let at = 0;
   for (const { start, end } of marks) {

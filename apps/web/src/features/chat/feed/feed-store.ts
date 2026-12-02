@@ -32,6 +32,7 @@ import {
   drawsPending,
   feedViewOf,
   isBusy,
+  joinWindowMarks,
   lacksTask,
   waitingDecisions,
   waitingTitleOf,
@@ -39,6 +40,23 @@ import {
   type FeedView,
   type OptimisticEntry,
 } from './to-feed';
+
+/**
+ * The marks of the entries through `throughSeq` that `previous` read and a re-read after them does not report again
+ * (composer-context DC-5, KD-6): the re-read's pages join theirs to these.
+ */
+function keepMarks(
+  view: FeedView,
+  previous: FeedView,
+  throughSeq: number,
+): FeedView {
+  if (view.kind !== 'thread' || previous.kind !== 'thread') return view;
+  return {
+    ...view,
+    starredSeqs: previous.starredSeqs.filter((seq) => seq <= throughSeq),
+    unavailableMentions: previous.unavailableMentions,
+  };
+}
 
 /** What the store shows: a conversation or an agent page. */
 export type FeedSource =
@@ -144,6 +162,12 @@ export type FeedStore = StoreApi<FeedState> & {
    * choice (turn-context KD-1, Flow 1). Rejects on a refusal (409 `MODEL_REFUSED`); the earlier choice stays.
    */
   chooseModel: (choice: ModelChoice) => Promise<void>;
+  /**
+   * Stars the conversation's message `seq`, or takes the star off every message with its text (composer-context Flow 5,
+   * design-server.md DC-12), then re-reads the stars of the whole window, since taking one off may clear others. Rejects
+   * when the server did not take it; a failed re-read keeps this message's new mark and is only logged.
+   */
+  setStar: (seq: number, starred: boolean) => Promise<void>;
   /**
    * Runs the conversation root's failed turn again, then re-reads the view, as `interrupt` does (turn-context KD-4,
    * Flow 3). Rejects when the server did not take it: 409 `RETRY_NOT_AVAILABLE`, or another failure.
@@ -279,13 +303,16 @@ export function createFeedStore({
    */
   async function readToEnd(fromSeq: number | null): Promise<{
     page: ConversationView | AgentPageView;
+    pages: (ConversationView | AgentPageView)[];
     added: HistoryEntry[];
     lastSeq: number;
   }> {
     const added: HistoryEntry[] = [];
+    const pages: (ConversationView | AgentPageView)[] = [];
     let lastSeq = fromSeq ?? 0;
     let page = await readPage(fromSeq === null ? {} : { afterSeq: fromSeq });
     for (;;) {
+      pages.push(page);
       for (const entry of page.entries) {
         // Invariant 2: an entry already read is never added again.
         if (entry.seq > lastSeq) {
@@ -293,7 +320,7 @@ export function createFeedStore({
           lastSeq = entry.seq;
         }
       }
-      if (page.nextAfterSeq === null) return { page, added, lastSeq };
+      if (page.nextAfterSeq === null) return { page, pages, added, lastSeq };
       page = await readPage({ afterSeq: page.nextAfterSeq });
     }
   }
@@ -324,18 +351,25 @@ export function createFeedStore({
       return;
     }
 
-    const { page, added, lastSeq } = result;
+    const { page, pages, added, lastSeq } = result;
     const current = get();
     const pageView = feedViewOf(page);
-    // A re-read page says nothing of the entries before the feed: `hasOlder` stays the feed's own.
+    // A re-read page says nothing of the entries before the feed: `hasOlder` and their marks stay the feed's own.
     const view: FeedView =
       refreshing && current.view !== null
-        ? {
-            ...pageView,
-            hasOlder: current.view.hasOlder,
-            entries: [...current.view.entries, ...added],
-          }
-        : { ...pageView, entries: added };
+        ? joinWindowMarks(
+            keepMarks(
+              {
+                ...pageView,
+                hasOlder: current.view.hasOlder,
+                entries: [...current.view.entries, ...added],
+              },
+              current.view,
+              before.lastSeq,
+            ),
+            pages,
+          )
+        : joinWindowMarks({ ...pageView, entries: added }, pages);
     set({
       view,
       lastSeq,
@@ -379,11 +413,14 @@ export function createFeedStore({
     const { view } = get();
     if (view === null) return;
     set({
-      view: {
-        ...view,
-        hasOlder: page.hasOlder,
-        entries: [...page.entries, ...view.entries],
-      },
+      view: joinWindowMarks(
+        {
+          ...view,
+          hasOlder: page.hasOlder,
+          entries: [...page.entries, ...view.entries],
+        },
+        [page],
+      ),
     });
   }
 
@@ -404,7 +441,10 @@ export function createFeedStore({
     }
     const entries = [...older.entries, ...newer.entries];
     set({
-      view: { ...feedViewOf(newer), hasOlder: older.hasOlder, entries },
+      view: joinWindowMarks(
+        { ...feedViewOf(newer), hasOlder: older.hasOlder, entries },
+        [older],
+      ),
       lastSeq: Math.max(seq, entries.at(-1)?.seq ?? seq),
       earlierFailed: false,
     });
@@ -461,6 +501,25 @@ export function createFeedStore({
       }
       throw error;
     }
+  }
+
+  /** The stars of every entry read: the window from its first entry again, whose pages each report their own (KD-6). */
+  async function rereadStars(): Promise<void> {
+    const first = get().view?.entries[0];
+    if (first === undefined) return;
+    let pages: (ConversationView | AgentPageView)[];
+    try {
+      ({ pages } = await readToEnd(Math.max(first.seq - 1, 0)));
+    } catch (error) {
+      logger.warn('feed stars re-read failed', {
+        ...describeApiError(error),
+        ...ids,
+      });
+      return;
+    }
+    const { view } = get();
+    if (view?.kind === 'thread')
+      set({ view: joinWindowMarks({ ...view, starredSeqs: [] }, pages) });
   }
 
   type Accepted = Pick<OptimisticEntry, 'messageId' | 'first'>;
@@ -722,6 +781,30 @@ export function createFeedStore({
         reasoning: choice.reasoning,
       });
       await reads.request();
+    },
+    setStar: async (seq: number, starred: boolean) => {
+      if (source.kind !== 'thread')
+        throw new Error('setStar is a conversation command');
+      const { threadId } = source;
+      await command(
+        starred ? 'star' : 'unstar',
+        () =>
+          starred
+            ? api.starMessage(threadId, seq)
+            : api.unstarMessage(threadId, seq),
+        { seq: `${seq}` },
+      );
+      const { view } = get();
+      if (view?.kind === 'thread')
+        set({
+          view: {
+            ...view,
+            starredSeqs: starred
+              ? [...view.starredSeqs, seq]
+              : view.starredSeqs.filter((other) => other !== seq),
+          },
+        });
+      await inQueue(rereadStars);
     },
     retry: async () => {
       if (source.kind !== 'thread')

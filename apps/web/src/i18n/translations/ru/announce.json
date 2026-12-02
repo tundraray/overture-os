@@ -19,5 +19,6 @@
   "reportArrived": "Пришёл отчёт: {description}",
   "agentQueued": "Агент в очереди: у вас уже работает столько агентов, сколько разрешено",
   "fileAttached": "Приложен файл «{name}»",
-  "filesAttached": "Приложено файлов: {count}"
+  "filesAttached": "Приложено файлов: {count}",
+  "promptInserted": "Текст вставлен в поле сообщения"
 }

@@ -19,5 +19,6 @@
   "reportArrived": "Report arrived: {description}",
   "agentQueued": "The agent is queued: you already have as many agents working as allowed",
   "fileAttached": "Attached “{name}”",
-  "filesAttached": "Files attached: {count}"
+  "filesAttached": "Files attached: {count}",
+  "promptInserted": "Text inserted into the message"
 }

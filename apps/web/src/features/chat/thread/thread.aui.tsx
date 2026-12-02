@@ -246,7 +246,8 @@ const reasoningDuration = (timing: ThreadGroupPart['timing']) =>
  * `Feed`, when set, takes the place of the whole feed — header, earlier entries
  * and messages — while the tray and the composer stay (a deep agent's tab
  * "Tasks", deep-agents DA-04).
- * `UserActions` adds buttons before "Copy" in the action bar of a user message, `AssistantActions` — after it
+ * `UserActions` adds buttons before "Copy" in the action bar of a user message, `UserTrailingActions` after it (the
+ * conversation's star, composer-context KD-6), `AssistantActions` — after it
  * in the action bar of an answer; `UserMessageBody` wraps a user message's bubble and its action bar and may put something in
  * their place (the conversation's "Edit", improvements IM-13). Without them a message has only "Copy".
  * `SelectionAction` adds a button after "Quote in message" to the selection actions of the conversation's feed
@@ -254,6 +255,7 @@ const reasoningDuration = (timing: ThreadGroupPart['timing']) =>
  */
 export type ThreadComponents = {
   UserActions?: ComponentType | undefined;
+  UserTrailingActions?: ComponentType | undefined;
   AssistantActions?: ComponentType | undefined;
   UserMessageBody?: ComponentType<{ children: ReactNode }> | undefined;
   SelectionAction?: SelectionAction | undefined;
@@ -2231,12 +2233,15 @@ const PlainUserMessageBody: FC<{ children: ReactNode }> = ({ children }) =>
   children;
 
 const UserActionBar: FC = () => {
-  const { UserActions } = useContext(ThreadComponentsContext);
+  const { UserActions, UserTrailingActions } = useContext(
+    ThreadComponentsContext,
+  );
   const visibility = useActionBarVisibility();
   return (
     <ActionBarPrimitive.Root className={cn(MESSAGE_ACTIONS_CLASS, visibility)}>
       {UserActions !== undefined && <UserActions />}
       <MessageCopy />
+      {UserTrailingActions !== undefined && <UserTrailingActions />}
     </ActionBarPrimitive.Root>
   );
 };

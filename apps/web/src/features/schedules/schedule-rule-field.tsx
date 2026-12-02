@@ -30,6 +30,12 @@ type RuleKind = ScheduleRule['kind'];
 
 const KINDS: readonly RuleKind[] = ['once', 'daily', 'weekdays', 'every_hours'];
 
+/** A segment of a two-to-four-way choice (schedule-rule.md, part «Вид»); «Мои промпты» takes it for «Где искать». */
+export const SEGMENT_CLASS = cn(
+  'h-9 touch:h-10',
+  'inline-flex items-center justify-center rounded-md border border-border px-3 text-sm text-muted-foreground hover:bg-state-hover data-checked:bg-secondary data-checked:font-medium data-checked:text-foreground data-disabled:cursor-not-allowed data-disabled:opacity-50',
+);
+
 /** ISO days 1–7 by their catalogue key: the week starts on Monday. */
 export const DAYS = [
   [1, 'mon'],
@@ -353,14 +359,7 @@ export function ScheduleRuleField({
         className="grid grid-cols-2 gap-1 sm:flex sm:flex-wrap"
       >
         {KINDS.map((kind) => (
-          <Radio.Root
-            key={kind}
-            value={kind}
-            className={cn(
-              'h-9 touch:h-10',
-              'inline-flex items-center justify-center rounded-md border border-border px-3 text-sm text-muted-foreground hover:bg-state-hover data-checked:bg-secondary data-checked:font-medium data-checked:text-foreground data-disabled:cursor-not-allowed data-disabled:opacity-50',
-            )}
-          >
+          <Radio.Root key={kind} value={kind} className={SEGMENT_CLASS}>
             {t(`kind.${kind}`)}
           </Radio.Root>
         ))}

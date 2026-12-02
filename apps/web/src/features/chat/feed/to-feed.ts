@@ -89,6 +89,8 @@ export type FeedView = { hasOlder: boolean } & (
       trackerTask: ConversationView['trackerTask'];
       /** The mention references the employee cannot open now, as of the latest read (composer-context DC-5). */
       unavailableMentions: ConversationView['unavailableMentions'];
+      /** The `seq` of the read entries whose text is starred (composer-context KD-6). */
+      starredSeqs: ConversationView['starredSeqs'];
     }
   | {
       kind: 'agent';
@@ -104,6 +106,31 @@ export type FeedView = { hasOlder: boolean } & (
 /** A deep agent's run: started from a deep agent record and not as one of its subagents. */
 export function isDeepAgentRun(agent: Pick<AgentView, 'origin'>): boolean {
   return agent.origin?.kind === 'deep_agent' && agent.origin.subagent === null;
+}
+
+/**
+ * A page reports `starredSeqs` and `unavailableMentions` for its own entries only (composer-context DC-5, KD-6): a view
+ * read in several pages joins theirs to its own. An agent page has neither.
+ */
+export function joinWindowMarks(
+  view: FeedView,
+  pages: readonly (ConversationView | AgentPageView)[],
+): FeedView {
+  if (view.kind !== 'thread') return view;
+  const starred = new Set(view.starredSeqs);
+  const unavailable = [...view.unavailableMentions];
+  for (const page of pages) {
+    if (!('chat' in page)) continue;
+    for (const seq of page.starredSeqs) starred.add(seq);
+    for (const ref of page.unavailableMentions)
+      if (!unavailable.some((other) => sameMentionRef(other, ref)))
+        unavailable.push(ref);
+  }
+  return {
+    ...view,
+    starredSeqs: [...starred],
+    unavailableMentions: unavailable,
+  };
 }
 
 /** The view of one page read, with that page's entries and its `hasOlder`. */
@@ -124,6 +151,7 @@ export function feedViewOf(page: ConversationView | AgentPageView): FeedView {
       seenThroughSeq: page.seenThroughSeq,
       trackerTask: page.trackerTask,
       unavailableMentions: page.unavailableMentions,
+      starredSeqs: page.starredSeqs,
     };
   }
   return {
@@ -449,6 +477,8 @@ export type FeedMessageMeta =
       /** The pills of the message (composer-context MN-03). */
       mentions: readonly MessageMention[];
       testRun?: true;
+      /** The message's text is starred (composer-context KD-6). */
+      starred?: true;
     }
   | {
       kind: 'user';
@@ -457,6 +487,7 @@ export type FeedMessageMeta =
       files: readonly FileSummary[];
       mentions: readonly MessageMention[];
       testRun?: true;
+      starred?: true;
     }
   | {
       kind: 'parent';
@@ -683,6 +714,10 @@ function entryMessage(
   const id = `seq-${entry.seq}`;
   const testRun =
     entry.seq === descriptionSeq ? { testRun: true as const } : {};
+  const starred =
+    view.kind === 'thread' && view.starredSeqs.includes(entry.seq)
+      ? { starred: true as const }
+      : {};
   const createdAt = new Date(entry.createdAt);
   const unavailable = view.kind === 'thread' ? view.unavailableMentions : [];
   switch (entry.kind) {
@@ -703,6 +738,7 @@ function entryMessage(
           schedule,
           ...mentionsAndTiles(entry.content, unavailable),
           ...testRun,
+          ...starred,
         }),
       };
     }
@@ -719,6 +755,7 @@ function entryMessage(
           schedule,
           ...mentionsAndTiles(entry.content, unavailable),
           ...testRun,
+          ...starred,
         }),
       };
     }

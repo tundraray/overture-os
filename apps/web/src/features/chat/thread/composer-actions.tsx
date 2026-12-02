@@ -6,9 +6,11 @@ import {
   PaperclipIcon,
   PlugIcon,
   PlusIcon,
+  StarIcon,
   WandSparklesIcon,
   type LucideIcon,
 } from 'lucide-react';
+import { useAui } from '@assistant-ui/react';
 import { isStartableKind, type ChipRecord } from '@overture-os/contracts';
 import { useStore } from 'zustand';
 import { TEST_RUN_ICON } from '@/features/chat/thread/test-run-start';
@@ -32,17 +34,21 @@ import { focusShellTarget, shellTargetElement } from '@/lib/focus';
 import { canUseInChat } from '@/features/library/record-rules';
 import { ACCOUNT_PATH } from '@/lib/shell-route';
 import {
+  NEW_THREAD_TARGET,
   TEST_RUN_ACTION,
   type SeedTarget,
 } from '@/features/chat/composer-seed';
 import { useAttachFiles } from '@/features/chat/thread/composer-file-row';
+import { useFeedSelector } from '@/features/chat/feed/feed-context';
+import { MyPromptsDialog } from '@/features/chat/my-prompts';
 
 /**
  * «+» of a conversation's composer: «Attach files» first (conversation-files CF-01) opens the system file picker, and
  * each chosen file becomes a tile of this composer; a library agent usable in chat or any skill the employee sees (plugins CM-01)
  * becomes the composer's chip, and the agent
  * commands it shares with `/` put the library's template text or the test-run chip — all stay on this conversation,
- * like "Use in chat" without the move.
+ * like "Use in chat" without the move. «My prompts» (composer-context PM-01) opens its dialog, which puts a sent text
+ * where the field's selection was.
  */
 export function ComposerActions({ target }: { target: SeedTarget }) {
   const t = useTranslations('chat.composer');
@@ -58,6 +64,14 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
   const attach = useAttachFiles(target);
   // A chosen item sends focus to the message field when the menu closes; any other close returns it to «+».
   const [chose, setChose] = useState(false);
+  // An item that opens a dialog leaves focus to it: the dialog lives here, outside the menu that closes.
+  const [promptsOpen, setPromptsOpen] = useState(false);
+  const insertPrompt = useInsertAtSelection();
+  // «This conversation» needs a conversation with messages (PH-01).
+  const withMessages = useFeedSelector(
+    (state) => state.view?.kind === 'thread' && state.view.entries.length > 0,
+    false,
+  );
 
   return (
     <>
@@ -97,7 +111,13 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="start"
-          finalFocus={chose ? () => shellTargetElement('composer') : true}
+          finalFocus={
+            promptsOpen
+              ? false
+              : chose
+                ? () => shellTargetElement('composer')
+                : true
+          }
           className="max-h-[min(20rem,var(--available-height))] w-sm max-w-[calc(100vw-2rem)]"
         >
           <ActionRow
@@ -110,6 +130,12 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
             }
             disabled={attach === null}
             onClick={() => picker.current?.click()}
+          />
+          <ActionRow
+            icon={StarIcon}
+            name={t('prompts.name')}
+            hint={t('prompts.hint')}
+            onClick={() => setPromptsOpen(true)}
           />
           <DropdownMenuSeparator />
           <DropdownMenuGroup>
@@ -170,8 +196,40 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
           />
         </DropdownMenuContent>
       </DropdownMenu>
+      <MyPromptsDialog
+        open={promptsOpen}
+        onOpenChange={setPromptsOpen}
+        threadId={target !== NEW_THREAD_TARGET && withMessages ? target : null}
+        onChoose={insertPrompt}
+        finalFocus={() => shellTargetElement('composer')}
+      />
     </>
   );
+}
+
+/**
+ * Puts `text` in place of the message field's selection (composer-context DC-8): the field lost focus to a dialog, and
+ * its `selectionStart` and `selectionEnd` stayed. Focus returns to the field with the caret after the text (MC-7).
+ */
+function useInsertAtSelection(): (text: string) => void {
+  const aui = useAui();
+  const { announcer } = useShellServices();
+  return (text) => {
+    const field = shellTargetElement('composer');
+    const current = aui.composer.getState().text;
+    const [start, end] =
+      field instanceof HTMLTextAreaElement
+        ? [field.selectionStart, field.selectionEnd]
+        : [current.length, current.length];
+    aui.composer.setText(current.slice(0, start) + text + current.slice(end));
+    // After the next paint the field holds the new text.
+    requestAnimationFrame(() => {
+      if (!(field instanceof HTMLTextAreaElement)) return;
+      field.focus();
+      field.setSelectionRange(start + text.length, start + text.length);
+    });
+    announcer.getState().announce('announce.promptInserted');
+  };
 }
 
 /** A command of the composer: a row of «+» and of the `/` list (chat-scheduling KD-6). */

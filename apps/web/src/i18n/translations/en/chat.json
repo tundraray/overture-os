@@ -204,6 +204,10 @@
       "hint": "Up to {max} MB each",
       "hintUnknown": "Images, PDF, text and more"
     },
+    "prompts": {
+      "name": "My prompts",
+      "hint": "Find what you sent and insert it again"
+    },
     "files": {
       "tile": "{name}, {size}",
       "uploading": "Uploading · {progress}%",
@@ -339,5 +343,30 @@
     "similarAgent": "Similar agent · {author}",
     "similarAgentNoAuthor": "Similar agent",
     "documentDeleted": "Document deleted"
+  },
+  "star": {
+    "name": "Favourite",
+    "add": "Add to favourites",
+    "remove": "Remove from favourites",
+    "failed": "Couldn't change favourites. Try again."
+  },
+  "prompts": {
+    "title": "My prompts",
+    "search": "Search what you sent",
+    "scope": "Where to search",
+    "scopes": {
+      "all": "All conversations",
+      "thread": "This conversation"
+    },
+    "starred": "Favourites",
+    "sent": "Sent",
+    "loading": "Loading…",
+    "empty": "Messages you send will appear here.",
+    "emptyHint": "Star the ones you'll need again.",
+    "nothingFound": "Nothing found",
+    "loadFailed": "Couldn't load prompts.",
+    "retry": "Try again",
+    "where": "{title} · {time}",
+    "rowName": "{text}, {title}, {time}"
   }
 }

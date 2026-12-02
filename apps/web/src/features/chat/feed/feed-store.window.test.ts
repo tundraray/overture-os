@@ -35,6 +35,7 @@ function storeOver(script: Answer[]): {
       if (answer === undefined) throw new Error('read outside the script');
       return answer();
     }),
+    unstarMessage: vi.fn(async () => undefined),
   } as unknown as ThreadsApiClient;
   const store = createFeedStore({
     source: { kind: 'thread', threadId: THREAD },
@@ -141,5 +142,44 @@ describe('feed-store - windows (KD-2, KD-4)', () => {
       [38, 39, 40, 41, 42, 43],
     ]);
     expect(store.getState().view?.hasOlder).toBe(true);
+  });
+
+  // composer-context KD-6, DC-5: each page reports `starredSeqs` and `unavailableMentions` for its own entries only.
+  // Catches: a live re-read or an earlier window that drops the stars of the entries read before (stars vanish after the next
+  //   answer); a star taken off that leaves the star on another message with the same text (the window is not re-read).
+  it("KD-6: re-reads and earlier windows keep the read entries' stars; taking a star off re-reads the stars of the window", async () => {
+    const { store, queries } = storeOver([
+      () =>
+        conversationView({
+          entries: answers(50, 51),
+          starredSeqs: [50],
+          hasOlder: true,
+        }),
+      () => conversationView({ entries: answers(52), starredSeqs: [52] }),
+      () =>
+        conversationView({
+          entries: answers(48, 49),
+          starredSeqs: [48],
+          hasOlder: false,
+        }),
+      () =>
+        conversationView({ entries: answers(48, 49, 50), nextAfterSeq: 50 }),
+      () => conversationView({ entries: answers(51, 52), starredSeqs: [52] }),
+    ]);
+    const starredOf = (): number[] => {
+      const { view } = store.getState();
+      return view?.kind === 'thread'
+        ? [...view.starredSeqs].sort((a, b) => a - b)
+        : [];
+    };
+    await store.load();
+    await store.load();
+    await store.loadEarlier();
+    expect(starredOf()).toEqual([48, 50, 52]);
+
+    await store.setStar(50, false);
+    expect(queries.slice(3)).toEqual([{ afterSeq: 47 }, { afterSeq: 50 }]);
+    // The server took the star off 48 and 50 together (same text): the window's re-read says so.
+    expect(starredOf()).toEqual([52]);
   });
 });
