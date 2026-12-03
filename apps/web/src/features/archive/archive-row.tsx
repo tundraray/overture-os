@@ -87,13 +87,13 @@ export function ArchiveRow({
       )}
     >
       <div className="min-h-0 overflow-hidden">
-        <div className="flex min-h-10 items-center gap-1 rounded-md px-2 hover:bg-state-hover touch:min-h-12">
+        <div className="flex min-h-10 items-center gap-1 rounded-md pr-2 hover:bg-state-hover touch:min-h-12">
           <ShellLink
             {...linkProps}
             href={threadPath(threadId)}
             aria-label={name}
             onClick={onOpen}
-            className="focus-inset flex min-w-0 flex-1 flex-col gap-0.5 self-stretch rounded-md py-2.5 text-foreground"
+            className="focus-inset flex min-w-0 flex-1 flex-col gap-0.5 self-stretch rounded-md px-2 py-2.5 text-foreground"
           >
             <span className="flex min-w-0 items-baseline gap-2 max-sm:flex-col max-sm:gap-0">
               <span className="w-full min-w-0 flex-1 truncate text-sm">

@@ -57,6 +57,7 @@ import {
   type ChatTasks,
 } from '@/features/shell/workspace/schema-panel';
 import { matchShortcut } from '@/lib/keyboard-shortcuts';
+import { plainLine } from '@/lib/plain-line';
 import { parseShellRoute } from '@/lib/shell-route';
 import { cn } from '@/lib/utils';
 import { useMainViewState } from '../main-view';
@@ -314,10 +315,13 @@ function PaletteBody({ chatTasks, step, onStep, onRun }: PaletteBodyProps) {
   }, [searching, search, services]);
 
   // The first row is chosen on opening and on each step (command-palette.md, States); `Combobox` highlights it only
-  // after typing, so the field gets the ↓ it would get from the keyboard. A name step opens with its text selected.
+  // after typing, so the field gets the ↓ it would get from the keyboard — once per step: a second ↓ (the effect run
+  // again, as Strict Mode does) would move to the second row. A name step opens with its text selected.
+  const highlightedStep = useRef<PaletteStep | null | undefined>(undefined);
   useEffect(() => {
     const input = inputRef.current;
-    if (input === null) return;
+    if (input === null || highlightedStep.current === step) return;
+    highlightedStep.current = step;
     input.dispatchEvent(
       new globalThis.KeyboardEvent('keydown', {
         key: 'ArrowDown',
@@ -586,9 +590,10 @@ function PaletteBody({ chatTasks, step, onStep, onRun }: PaletteBodyProps) {
           onKeyDown={onInputKeyDown}
           className="h-full min-w-0 flex-1 bg-transparent text-sm text-foreground outline-hidden placeholder:text-muted-foreground"
         />
+        {/* No Esc key under a finger; its room keeps the placeholder whole at 360 px. */}
         <kbd
           aria-hidden
-          className="flex h-4.5 min-w-4.5 shrink-0 items-center justify-center rounded-sm bg-muted px-1 font-sans text-xs text-muted-foreground"
+          className="flex h-4.5 min-w-4.5 shrink-0 items-center justify-center rounded-sm bg-muted px-1 font-sans text-xs text-muted-foreground touch:hidden"
         >
           Esc
         </kbd>
@@ -619,8 +624,9 @@ function PaletteMatch({
   now: Date;
 }) {
   const { title, date, where, name } = useMatchText(match, now);
-  const detail = [where, match.snippet?.text]
-    .filter((part) => part != null)
+  const snippet = match.snippet === null ? '' : plainLine(match.snippet.text);
+  const detail = [where ?? '', snippet]
+    .filter((part) => part !== '')
     .join(' · ');
   return (
     <Combobox.Item

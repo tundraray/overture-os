@@ -19,6 +19,7 @@ import { useShellServices } from '@/features/shell/shell-actions';
 import { isMobileViewport } from '@/hooks/use-mobile';
 import { useResource, type Resource } from '@/hooks/use-resource';
 import { formatListTime } from '@/i18n/formats';
+import { plainLine } from '@/lib/plain-line';
 import { cn } from '@/lib/utils';
 import { SKELETON_DELAY_MS, TabError } from './tab-state';
 
@@ -53,25 +54,6 @@ function useThreadOutline(
   );
   useReloadOnChange(threadId, outline.reload);
   return outline;
-}
-
-/** Markdown signs a row drops (conversation-outline.md, Content Rules): fences, line marks, links, emphasis and code. */
-const MARKUP: readonly (readonly [RegExp, string])[] = [
-  [/```[^\n]*/g, ''],
-  [/^[ \t]*(?:#{1,6}|>|[-*+]|\d+[.)])[ \t]+/gm, ''],
-  [/!?\[([^\]]*)\]\([^)]*\)/g, '$1'],
-  [/[*`~]+/g, ''],
-  [/(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])/gu, ''],
-];
-
-/** The start of a message as one line of plain text. */
-function plainLine(text: string): string {
-  return MARKUP.reduce(
-    (line, [pattern, replacement]) => line.replace(pattern, replacement),
-    text,
-  )
-    .replace(/\s+/g, ' ')
-    .trim();
 }
 
 /** A row's text; null — an agent's answer without text, shown as «Answer without text». */

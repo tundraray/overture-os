@@ -228,14 +228,14 @@ function ShellMain({ children }: { children: ReactNode }) {
 
   // Esc on the shelf: back to the button that opened the selected tab while it is on screen, else the panel button.
   const returnFocusElement = (): HTMLElement | false | null => {
-    // An outline row closed the shelf and put focus on its message in the feed: it stays there (DC-13).
+    // An outline row closed the shelf and put focus on its message in the feed: it stays there (DC-13). The shelf may
+    // already be out of the page when this is asked; focus still on an element then is outside it.
     const active = document.activeElement;
     const shelf = document.getElementById(WORKSPACE_ID);
     if (
       active !== null &&
       active !== document.body &&
-      shelf !== null &&
-      !shelf.contains(active)
+      !(shelf?.contains(active) ?? false)
     )
       return false;
     const key = panel.getState().selected;
