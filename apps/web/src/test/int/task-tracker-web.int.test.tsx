@@ -106,6 +106,8 @@ describe('task-tracker web', () => {
         dueDate: null,
         labels: [],
         parent: null,
+        subtaskCounts: { done: 0, total: 0 },
+        subtasks: [],
         createdAt: '2026-10-28T10:00:00.000Z',
         updatedAt: '2026-10-28T10:00:00.000Z',
         conversations: [],

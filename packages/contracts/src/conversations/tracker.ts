@@ -83,9 +83,23 @@ const CommentTextSchema = z
   .min(1)
   .max(TRACKER_COMMENT_MAX_LENGTH);
 
-/** Query of GET /api/tracker/tasks: without `status` — every task but `done` and `cancelled`. */
+/** The order of the list: recently changed, nearest due date (none last) or highest priority first. */
+export const TrackerTaskSortSchema = z.enum([
+  'updated',
+  'due_date',
+  'priority',
+]);
+export type TrackerTaskSort = z.infer<typeof TrackerTaskSortSchema>;
+
+/**
+ * Query of GET /api/tracker/tasks. `status`: without it every task but `done` and `cancelled`, `all` — every status.
+ * `label`: only tasks with this label, read by the label schema. `sort`: `updated` by default; ties go recently
+ * changed first.
+ */
 export const TrackerTaskListQuerySchema = z.object({
-  status: TrackerTaskStatusSchema.optional(),
+  status: z.union([TrackerTaskStatusSchema, z.literal('all')]).optional(),
+  label: TrackerLabelSchema.optional(),
+  sort: TrackerTaskSortSchema.default('updated'),
 });
 export type TrackerTaskListQuery = z.infer<typeof TrackerTaskListQuerySchema>;
 
@@ -146,17 +160,46 @@ export const TrackerDelegationBodySchema = z.object({
 });
 export type TrackerDelegationBody = z.infer<typeof TrackerDelegationBodySchema>;
 
-/** A row of the list. `state` — the state of the task's live conversations that needs the employee first. */
+/** The task of a conversation in its view (`ConversationView.trackerTask`): its id and current title. */
+export const ConversationTrackerTaskSchema = z
+  .object({ id: z.string().min(1), title: z.string().min(1) })
+  .nullable();
+export type ConversationTrackerTask = z.infer<
+  typeof ConversationTrackerTaskSchema
+>;
+
+/**
+ * A task's subtasks, every one counted whatever the list's filter: `done` — those in `done`, `total` — those not in
+ * `cancelled`. Both 0 for a subtask and for a task without subtasks.
+ */
+export const TrackerSubtaskCountsSchema = z.object({
+  done: z.number().int().nonnegative(),
+  total: z.number().int().nonnegative(),
+});
+export type TrackerSubtaskCounts = z.infer<typeof TrackerSubtaskCountsSchema>;
+
+/**
+ * A row of the list, a task or a subtask. `state` — the state of the task's live conversations that needs the
+ * employee first.
+ */
 export const TrackerTaskSummarySchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
   status: TrackerTaskStatusSchema,
+  priority: TrackerTaskPrioritySchema,
+  /** `null` — no due date. */
+  dueDate: DueDateSchema.nullable(),
+  /** In the order they were added. */
+  labels: z.array(z.string().min(1)),
+  /** The task this one is a subtask of, even when the list's filter hides it; `null` for a top-level task. */
+  parent: ConversationTrackerTaskSchema,
+  subtaskCounts: TrackerSubtaskCountsSchema,
   updatedAt: z.iso.datetime(),
   state: ConversationStateSchema.nullable(),
 });
 export type TrackerTaskSummary = z.infer<typeof TrackerTaskSummarySchema>;
 
-/** Response of GET /api/tracker/tasks: recently changed first. */
+/** Response of GET /api/tracker/tasks, in the order of `sort`. */
 export const TrackerTaskListResponseSchema = z.object({
   tasks: z.array(TrackerTaskSummarySchema),
 });
@@ -212,14 +255,6 @@ export const TrackerFeedItemSchema = z.discriminatedUnion('kind', [
 ]);
 export type TrackerFeedItem = z.infer<typeof TrackerFeedItemSchema>;
 
-/** The task of a conversation in its view (`ConversationView.trackerTask`): its id and current title. */
-export const ConversationTrackerTaskSchema = z
-  .object({ id: z.string().min(1), title: z.string().min(1) })
-  .nullable();
-export type ConversationTrackerTask = z.infer<
-  typeof ConversationTrackerTaskSchema
->;
-
 /** A task's screen. */
 export const TrackerTaskViewSchema = z.object({
   id: z.string().min(1),
@@ -233,6 +268,9 @@ export const TrackerTaskViewSchema = z.object({
   labels: z.array(z.string().min(1)),
   /** The task this one is a subtask of; `null` for a top-level task. */
   parent: ConversationTrackerTaskSchema,
+  subtaskCounts: TrackerSubtaskCountsSchema,
+  /** Subtasks of every status, oldest first, each with the state of its live conversations; empty for a subtask. */
+  subtasks: z.array(TrackerTaskSummarySchema),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   /** The latest delegation first. */

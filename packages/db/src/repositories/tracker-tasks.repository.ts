@@ -1,14 +1,22 @@
-import type { TrackerTaskStatus } from '@overture-os/contracts';
+import {
+  TrackerTaskPrioritySchema,
+  type TrackerTaskSort,
+  type TrackerTaskStatus,
+  TrackerTaskStatusSchema,
+} from '@overture-os/contracts';
 import {
   and,
+  arrayContains,
   asc,
   desc,
   eq,
   ilike,
   inArray,
   notInArray,
+  type SQL,
   sql,
 } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import type { Db } from '../db';
 import {
   conversations,
@@ -58,8 +66,43 @@ export type TrackerConversationTaskRow = {
   readonly task: TrackerTaskRow;
 };
 
+/** A row of the list: the task with its parent's title and the counts of all its subtasks (tracker-extras KD-3). */
+export type TrackerTaskListRow = {
+  readonly task: TrackerTaskRow;
+  /** `null` for a top-level task. */
+  readonly parentTitle: string | null;
+  /** Subtasks in `done`. */
+  readonly subtasksDone: number;
+  /** Subtasks not in `cancelled`. */
+  readonly subtasksTotal: number;
+};
+
+/** What the list reads: `statuses` absent — every status; `label` — already normalized by the label schema. */
+export type TrackerTaskListFilter = {
+  readonly ownerId: string;
+  readonly statuses?: readonly TrackerTaskStatus[];
+  readonly label?: string;
+  readonly sort: TrackerTaskSort;
+};
+
 const ownedTask = (id: string, ownerId: string) =>
   and(eq(trackerTasks.id, id), eq(trackerTasks.ownerId, ownerId));
+
+const parentTask = alias(trackerTasks, 'parent_task');
+const subtask = alias(trackerTasks, 'subtask');
+
+/** Highest priority first: the contract lists the priorities lowest first. */
+const priorityRank = sql`array_position(array[${sql.join(
+  TrackerTaskPrioritySchema.options.map((priority) => sql`${priority}`),
+  sql`, `,
+)}]::text[], ${trackerTasks.priority})`;
+
+/** The order of each sort; ties go recently changed first (AC-03.3). */
+const SORT_ORDER: Record<TrackerTaskSort, readonly SQL[]> = {
+  updated: [],
+  due_date: [sql`${trackerTasks.dueDate} asc nulls last`],
+  priority: [sql`${priorityRank} desc`],
+};
 
 /**
  * Drizzle queries of `tracker_tasks`, `tracker_task_conversations` and `tracker_task_events` (task-tracker
@@ -91,21 +134,43 @@ export class TrackerTasksRepository {
     return row;
   }
 
-  /** The owner's tasks in these statuses, recently changed first. */
-  listOwned(
+  /**
+   * The owner's tasks and subtasks of the list in one read (tracker-extras KD-3): the status and label filters and
+   * the order are in the query; the parent's title and the subtask counts ignore the filters.
+   */
+  listOwned(query: TrackerTaskListFilter): Promise<TrackerTaskListRow[]> {
+    return this.listRows(
+      query.ownerId,
+      and(
+        query.statuses === undefined
+          ? undefined
+          : inArray(trackerTasks.status, [...query.statuses]),
+        query.label === undefined
+          ? undefined
+          : arrayContains(trackerTasks.labels, [query.label]),
+      ),
+    ).orderBy(
+      ...SORT_ORDER[query.sort],
+      desc(trackerTasks.updatedAt),
+      desc(trackerTasks.id),
+    );
+  }
+
+  /** The owner's task as a list row; another owner's is as absent as a missing one. */
+  async findOwnedListed(
+    id: string,
     ownerId: string,
-    statuses: readonly TrackerTaskStatus[],
-  ): Promise<TrackerTaskRow[]> {
-    return this.db.client
-      .select()
-      .from(trackerTasks)
-      .where(
-        and(
-          eq(trackerTasks.ownerId, ownerId),
-          inArray(trackerTasks.status, [...statuses]),
-        ),
-      )
-      .orderBy(desc(trackerTasks.updatedAt), desc(trackerTasks.id));
+  ): Promise<TrackerTaskListRow | undefined> {
+    const [row] = await this.listRows(ownerId, eq(trackerTasks.id, id));
+    return row;
+  }
+
+  /** The subtasks of the owner's task, every status, oldest first. */
+  subtasks(parentId: string, ownerId: string): Promise<TrackerTaskListRow[]> {
+    return this.listRows(ownerId, eq(trackerTasks.parentId, parentId)).orderBy(
+      asc(trackerTasks.createdAt),
+      asc(trackerTasks.id),
+    );
   }
 
   /**
@@ -177,12 +242,13 @@ export class TrackerTasksRepository {
     return deleted.length > 0;
   }
 
-  /** The ids of the task's conversations, deleted ones too. */
-  async conversationIds(taskId: string): Promise<string[]> {
+  /** The ids of these tasks' conversations, deleted ones too. */
+  async conversationIds(taskIds: readonly string[]): Promise<string[]> {
+    if (taskIds.length === 0) return [];
     const rows = await this.db.client
       .select({ id: trackerTaskConversations.conversationId })
       .from(trackerTaskConversations)
-      .where(eq(trackerTaskConversations.taskId, taskId));
+      .where(inArray(trackerTaskConversations.taskId, [...taskIds]));
     return rows.map((row) => row.id);
   }
 
@@ -241,5 +307,39 @@ export class TrackerTasksRepository {
 
   async insertEvent(row: NewTrackerTaskEventRow): Promise<void> {
     await this.db.client.insert(trackerTaskEvents).values(row);
+  }
+
+  /**
+   * The owner's tasks matching `where` as list rows: the parent's title by a join, the counts by a grouped read of
+   * the owner's subtasks (a subtask has its parent's owner).
+   */
+  private listRows(ownerId: string, where: SQL | undefined) {
+    const counts = this.db.client
+      .select({
+        parentId: subtask.parentId,
+        done: sql<number>`(count(*) filter (where ${subtask.status} = ${TrackerTaskStatusSchema.enum.done}))::int`.as(
+          'done',
+        ),
+        total:
+          sql<number>`(count(*) filter (where ${subtask.status} <> ${TrackerTaskStatusSchema.enum.cancelled}))::int`.as(
+            'total',
+          ),
+      })
+      .from(subtask)
+      .where(eq(subtask.ownerId, ownerId))
+      .groupBy(subtask.parentId)
+      .as('subtask_counts');
+    return this.db.client
+      .select({
+        task: trackerTasks,
+        parentTitle: parentTask.title,
+        subtasksDone: sql<number>`coalesce(${counts.done}, 0)`,
+        subtasksTotal: sql<number>`coalesce(${counts.total}, 0)`,
+      })
+      .from(trackerTasks)
+      .leftJoin(parentTask, eq(parentTask.id, trackerTasks.parentId))
+      .leftJoin(counts, eq(counts.parentId, trackerTasks.id))
+      .where(and(eq(trackerTasks.ownerId, ownerId), where))
+      .$dynamic();
   }
 }

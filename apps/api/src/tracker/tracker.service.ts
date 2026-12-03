@@ -3,7 +3,6 @@ import { HttpException, Inject, Injectable } from '@nestjs/common';
 import { AgentsError, signalConversation } from '@overture-os/agents';
 import {
   type ConversationState,
-  type ConversationTrackerTask,
   type TrackerCommentBody,
   type TrackerDelegationBody,
   type TrackerDelegationResponse,
@@ -12,9 +11,11 @@ import {
   type TrackerReportArgs,
   type TrackerTaskConversation,
   type TrackerTaskCreateBody,
+  type TrackerTaskListQuery,
   type TrackerTaskListResponse,
   type TrackerTaskPatchBody,
   type TrackerTaskStatus,
+  type TrackerTaskSummary,
   TrackerAuthorSchema,
   TrackerTaskPrioritySchema,
   TrackerTaskStatusSchema,
@@ -27,6 +28,7 @@ import {
   RuntimeTasksRepository,
   type TrackerTaskEventRow,
   type TrackerTaskLinkListRow,
+  type TrackerTaskListRow,
   type TrackerTaskRow,
   TrackerTasksRepository,
 } from '@overture-os/db';
@@ -158,6 +160,42 @@ function feedOf(
   );
 }
 
+/** The parent of a list row: its id and title; `null` for a top-level task. The cascade keeps a subtask's parent. */
+function parentOf(row: TrackerTaskListRow) {
+  const { parentId, id } = row.task;
+  if (parentId === null) return null;
+  if (row.parentTitle === null)
+    throw new Error(`Tracker task ${id} has no parent row`);
+  return { id: parentId, title: row.parentTitle };
+}
+
+/**
+ * A row of the list or of a task's subtasks with the state of its live conversations (tracker-extras KD-3, DC-5).
+ */
+function toSummary(
+  row: TrackerTaskListRow,
+  links: readonly TrackerTaskLinkListRow[],
+  states: ReadonlyMap<string, ConversationState | null>,
+): TrackerTaskSummary {
+  const { task } = row;
+  return {
+    id: task.id,
+    title: task.title,
+    status: TrackerTaskStatusSchema.parse(task.status),
+    priority: TrackerTaskPrioritySchema.parse(task.priority),
+    dueDate: task.dueDate,
+    labels: task.labels,
+    parent: parentOf(row),
+    subtaskCounts: { done: row.subtasksDone, total: row.subtasksTotal },
+    updatedAt: task.updatedAt.toISOString(),
+    state: taskState(
+      links
+        .filter(({ link }) => link.taskId === task.id)
+        .map(({ link }) => states.get(link.conversationId) ?? null),
+    ),
+  };
+}
+
 function toConversation(
   row: TrackerTaskLinkListRow,
   states: ReadonlyMap<string, ConversationState | null>,
@@ -197,32 +235,30 @@ export class TrackerService {
     private readonly chats: ConversationsService,
   ) {}
 
-  /** The owner's tasks, recently changed first, each with the state of its live conversations. */
+  /**
+   * The owner's tasks and subtasks filtered by status and label, in the order of `sort` (tracker-extras KD-3), each
+   * with its parent, its subtask counts and the state of its live conversations, read once for all rows.
+   */
   async list(
     ownerId: string,
-    status: TrackerTaskStatus | undefined,
+    query: TrackerTaskListQuery,
   ): Promise<TrackerTaskListResponse> {
-    const rows = await this.tasks.listOwned(
+    const rows = await this.tasks.listOwned({
       ownerId,
-      status === undefined ? OPEN_STATUSES : [status],
-    );
-    const links = (await this.tasks.links(rows.map((row) => row.id))).filter(
-      isLive,
-    );
+      ...(query.status === 'all'
+        ? {}
+        : {
+            statuses:
+              query.status === undefined ? OPEN_STATUSES : [query.status],
+          }),
+      ...(query.label === undefined ? {} : { label: query.label }),
+      sort: query.sort,
+    });
+    const links = (
+      await this.tasks.links(rows.map((row) => row.task.id))
+    ).filter(isLive);
     const states = await this.statesOf(links);
-    return {
-      tasks: rows.map((row) => ({
-        id: row.id,
-        title: row.title,
-        status: TrackerTaskStatusSchema.parse(row.status),
-        updatedAt: row.updatedAt.toISOString(),
-        state: taskState(
-          links
-            .filter(({ link }) => link.taskId === row.id)
-            .map(({ link }) => states.get(link.conversationId) ?? null),
-        ),
-      })),
-    };
+    return { tasks: rows.map((row) => toSummary(row, links, states)) };
   }
 
   /**
@@ -280,20 +316,28 @@ export class TrackerService {
           status: patch.status,
         });
       if (patch.title !== undefined && patch.title !== before.title)
-        await this.signalSummary(ownerId, await this.tasks.conversationIds(id));
+        await this.signalSummary(
+          ownerId,
+          await this.tasks.conversationIds([id]),
+        );
       return after;
     });
     return this.toView(task);
   }
 
   /**
-   * Deletes the task with its feed and links; the conversations stay (AC-09.2). Their ids are read before the
-   * delete, and each gets `summary` (DC-8).
+   * Deletes the task with its feed and links, and its subtasks with theirs by the cascade of one command; the
+   * conversations stay (AC-09.2, tracker-extras KD-4). The ids of the conversations of the task and its subtasks are
+   * read before the delete, and each gets `summary` (DC-8, tracker-extras DC-7).
    */
   async delete(id: string, ownerId: string): Promise<void> {
     await this.db.transaction(async () => {
       await this.owned(id, ownerId);
-      const conversationIds = await this.tasks.conversationIds(id);
+      const subtasks = await this.tasks.subtasks(id, ownerId);
+      const conversationIds = await this.tasks.conversationIds([
+        id,
+        ...subtasks.map((row) => row.task.id),
+      ]);
       if (!(await this.tasks.delete(id, ownerId)))
         throw trackerError('TRACKER_TASK_NOT_FOUND');
       await this.signalSummary(ownerId, conversationIds);
@@ -504,32 +548,40 @@ export class TrackerService {
     return new Map(facts.map((row) => [row.rootId, conversationState(row)]));
   }
 
-  /** The id and title of the task's parent; `null` for a top-level task. The cascade keeps a subtask's parent. */
-  private async parentOf(
-    task: TrackerTaskRow,
-  ): Promise<ConversationTrackerTask> {
-    if (task.parentId === null) return null;
-    const parent = await this.tasks.findOwned(task.parentId, task.ownerId);
-    if (parent === undefined)
-      throw new Error(`Tracker task ${task.id} has no parent row`);
-    return { id: parent.id, title: parent.title };
-  }
-
-  /** The task's screen: the task, its feed, its links and the facts of its live conversations, each read once. */
-  private async toView(task: TrackerTaskRow): Promise<TrackerTaskView> {
+  /**
+   * The task's screen: the task with its parent and subtask counts, its subtasks oldest first, its feed, and the
+   * links of the task and its subtasks with the facts of their live conversations, each read once (tracker-extras
+   * DC-6). A task deleted meanwhile is `TRACKER_TASK_NOT_FOUND`.
+   */
+  private async toView(written: TrackerTaskRow): Promise<TrackerTaskView> {
+    const listed = await this.tasks.findOwnedListed(
+      written.id,
+      written.ownerId,
+    );
+    if (listed === undefined) throw trackerError('TRACKER_TASK_NOT_FOUND');
+    const { task } = listed;
+    const subtasks = await this.tasks.subtasks(task.id, task.ownerId);
     const events = await this.tasks.events(task.id);
-    const links = await this.tasks.links([task.id]);
-    const states = await this.statesOf(links.filter(isLive));
+    const allLinks = await this.tasks.links([
+      task.id,
+      ...subtasks.map((row) => row.task.id),
+    ]);
+    const live = allLinks.filter(isLive);
+    const states = await this.statesOf(live);
+    const links = allLinks.filter(({ link }) => link.taskId === task.id);
     const forward = links.find(isLive);
+    const summary = toSummary(listed, live, states);
     return {
       id: task.id,
       title: task.title,
       description: task.description,
-      status: TrackerTaskStatusSchema.parse(task.status),
-      priority: TrackerTaskPrioritySchema.parse(task.priority),
-      dueDate: task.dueDate,
-      labels: task.labels,
-      parent: await this.parentOf(task),
+      status: summary.status,
+      priority: summary.priority,
+      dueDate: summary.dueDate,
+      labels: summary.labels,
+      parent: summary.parent,
+      subtaskCounts: summary.subtaskCounts,
+      subtasks: subtasks.map((row) => toSummary(row, live, states)),
       createdAt: task.createdAt.toISOString(),
       updatedAt: task.updatedAt.toISOString(),
       conversations: links.map((row) => toConversation(row, states)),

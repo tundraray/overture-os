@@ -78,8 +78,13 @@ export class TrackerController {
     const ownerId = req.user.id;
     return this.logged({
       route: 'GET /tracker/tasks',
-      fields: { ownerId, status: query.status },
-      work: () => this.tracker.list(ownerId, query.status),
+      fields: {
+        ownerId,
+        status: query.status,
+        sort: query.sort,
+        byLabel: query.label !== undefined,
+      },
+      work: () => this.tracker.list(ownerId, query),
       outcomeOf: (list) => ({ count: list.tasks.length }),
     });
   }
