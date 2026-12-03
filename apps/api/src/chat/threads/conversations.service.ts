@@ -955,11 +955,7 @@ export class ConversationsService {
     const [focusEntries, run, unavailableMentions, starredSeqs] =
       await Promise.all([
         this.selection(threadId, ownerId, focusTools(rootDecisions)),
-        training?.description == null
-          ? null
-          : this.selection(threadId, ownerId, TEST_RUN_SUMMARY_TOOLS).then(
-              (entries) => this.runSummary(training, task, entries),
-            ),
+        this.runSummary(threadId, ownerId, training, task),
         this.mentions.unavailable(ownerId, mentionRefsOf(window.entries)),
         this.prompts.starredSeqs(threadId, ownerId, window.entries),
       ]);
@@ -1001,21 +997,28 @@ export class ConversationsService {
     };
   }
 
-  /** The test run's summary (KD-9) from its row, root, pool, versions, spend and the selection of the trainer's history. */
+  /**
+   * The test run's summary (KD-9) from its row, root, pool, versions, spend and the selection of the trainer's
+   * history; null — the conversation is not a test run.
+   */
   private async runSummary(
-    row: TrainingRow,
+    threadId: string,
+    ownerId: string,
+    row: TrainingRow | undefined,
     root: Task,
-    entries: readonly HistoryEntry[],
-  ): Promise<TestRunSummary> {
-    const [pool, proposed, spent, agent, takenAgent] = await Promise.all([
-      this.sessionTasks.list(row.id),
-      this.agents.trainingVersions(row.id),
-      this.modelCalls.sumTree(row.id),
-      row.agentId === null ? undefined : this.agents.findAny(row.agentId),
-      row.takenAgentId === null
-        ? undefined
-        : this.agents.findAny(row.takenAgentId),
-    ]);
+  ): Promise<TestRunSummary | null> {
+    if (row?.description == null) return null;
+    const [entries, pool, proposed, spent, agent, takenAgent] =
+      await Promise.all([
+        this.selection(threadId, ownerId, TEST_RUN_SUMMARY_TOOLS),
+        this.sessionTasks.list(row.id),
+        this.agents.trainingVersions(row.id),
+        this.modelCalls.sumTree(row.id),
+        row.agentId === null ? undefined : this.agents.findAny(row.agentId),
+        row.takenAgentId === null
+          ? undefined
+          : this.agents.findAny(row.takenAgentId),
+      ]);
     return testRunSummary({
       row,
       root,
@@ -1143,7 +1146,7 @@ export class ConversationsService {
   /**
    * A writing operation of the employee on a document (C3 «операция сотрудника»): the conversation, the document in
    * its tree, the read-only rule, then one transaction with the change, the live `documents` signal (Invariant 5) and
-   * the document read back. 404 → 409 read-only → 404 proposal → 409 version → 400 source.
+   * the document read back. 404 → 409 read-only → 409 version → 404 proposal → 400 source.
    */
   private async changeDocument(
     threadId: string,
@@ -1197,15 +1200,13 @@ export class ConversationsService {
 
   /** The read-only rule of the conversation's documents, the one the view's `training` follows (DC-1). */
   private async readOnly(threadId: string, ownerId: string): Promise<boolean> {
-    const training = await this.trainings.find(threadId);
-    if (training?.description == null) return readOnlyTree(training, null);
-    const [task, entries] = await Promise.all([
+    const [training, task] = await Promise.all([
+      this.trainings.find(threadId),
       this.tasks.get(threadId, ownerId),
-      this.selection(threadId, ownerId, TEST_RUN_SUMMARY_TOOLS),
     ]);
     return readOnlyTree(
       training,
-      await this.runSummary(training, task, entries),
+      await this.runSummary(threadId, ownerId, training, task),
     );
   }
 

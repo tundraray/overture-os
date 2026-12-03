@@ -46,7 +46,7 @@ function documentStore() {
     },
     async insertVersion(version: NewDocumentVersionRow) {
       if (versions.some((taken) => taken.version === version.version))
-        return false;
+        throw new Error(`version ${version.version} is taken`);
       versions.push({
         version: version.version,
         kind: version.kind,
@@ -56,13 +56,14 @@ function documentStore() {
           ? {}
           : { revertedFrom: version.revertedFrom }),
       });
-      return true;
     },
     async version(_id: number, number: number) {
       return versions.find((version) => version.version === number);
     },
-    async markChanged() {
+    async touchAtVersion(_id: number, version: number) {
+      if (row.currentVersion !== version) return false;
       row.updatedAt = new Date(clock++);
+      return true;
     },
     async employeeEdited() {
       return versions.some((version) => version.authorId === null);
@@ -366,13 +367,16 @@ describe('NotepadDocuments: versions of a write (KD-1, KD-2, KD-4, Flows 1 and 2
         which: 'accepts',
         act: ({ documents, read }: CreatedDocument) =>
           documents.acceptByEmployee(read(), 1),
+        // The proposal is read under the lock taken at the version; `apps/api` rolls the lock's write back.
+        locked: true,
       },
       {
         which: 'rejects',
         act: ({ documents, read }: CreatedDocument) =>
           documents.rejectByEmployee(read()),
+        locked: false,
       },
-    ].map(({ which, act }) => ({
+    ].map(({ which, act, locked }) => ({
       case: `the employee ${which} without a proposal — no proposal, nothing written`,
       act,
       outcome: { kind: 'no_proposal' },
@@ -380,6 +384,7 @@ describe('NotepadDocuments: versions of a write (KD-1, KD-2, KD-4, Flows 1 and 2
         { version: 1, kind: 'created', text: 'Intro.', authorId: CREATOR },
       ],
       pointer: 1,
+      locked,
     })),
     {
       case: 'the employee rejects — no proposal, no new version',
@@ -421,9 +426,9 @@ describe('NotepadDocuments: versions of a write (KD-1, KD-2, KD-4, Flows 1 and 2
     expect(document.row.proposal).toEqual(
       'proposal' in expected ? expected.proposal : null,
     );
-    // Every write that lands moves `updated_at`; a refusal leaves it.
+    // Every write that lands moves `updated_at`; a refusal before the employee's lock leaves it.
     expect(document.row.updatedAt.getTime() > touchedAt).toBe(
-      versions.length > 1,
+      'locked' in expected ? expected.locked : versions.length > 1,
     );
   });
 });

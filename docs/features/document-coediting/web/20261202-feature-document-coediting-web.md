@@ -240,6 +240,8 @@ temporary: true
 - `tool-fallback.aui.tsx`: `NOTEPAD_RESULT_TITLE` удалён, заголовок строк `notepad_*` (кроме `notepad_create`, который берёт аргумент) — `parseDocumentLine(result)?.title`. `tool-fallback.test.tsx` не менялся, проходит.
 - Новых unit-тестов нет (Proof Obligations: браузер и integration в шаге тестов). Проверка в браузере (Operational Verification A–D) отложена по правилу «build first, verify later».
 - Files changed: `apps/web/src/features/chat/feed/to-feed.ts`, `apps/web/src/features/chat/thread/tool-fallback.aui.tsx`.
+- Fix round (post-verification): `diffTextLines` зовёт `diffLines` с `{ maxEditLength: 5000, timeout: 500 }` и возвращает `undefined`, когда сравнение сдалось; `TextDiff` показывает на месте строк `common.textDiff.tooLarge` без итога «+n −m», строка решения (Принять/Отклонить) остаётся; блок предложения в карточке без итога, «Просмотреть» остаётся. В `line-diff.test.ts` добавлен случай сверх предела. Вариант документа поля (`DocumentField`, `ModeSwitch`, `SaveChoice`, `DocumentTextarea`, `ChangedUnder`) перенесён без изменений в `components/document-field.tsx`; `Counter`, `OverflowError`, `textOverflow` экспортируются из `instruction-field.tsx`, там же остаётся выбор варианта.
+  Files changed: `apps/web/src/components/{line-diff,line-diff.test}.ts`, `apps/web/src/components/text-diff.tsx`, `apps/web/src/components/{instruction-field,document-field}.tsx`, `apps/web/src/features/chat/cards/document-proposal.tsx`, `apps/web/src/i18n/translations/{en,ru}/common.json`
 
 ## Notes
 

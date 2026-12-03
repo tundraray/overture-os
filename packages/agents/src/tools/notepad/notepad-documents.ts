@@ -129,9 +129,10 @@ type NextVersion = {
  * After the employee's first edit — a version without an author (KD-2) — an agent's write lands in the pending
  * proposal on the row instead (KD-3), after the same check; the saved text and the pointer stay.
  *
- * The employee's save, revert and accept check the version the employee saw (KD-4): version `expected + 1` is
- * inserted with `ON CONFLICT DO NOTHING`, so a version taken meanwhile is `changed`, never a key error. Saved and
- * reverted versions have no author: that is the employee's edit of the document (KD-2).
+ * The employee's save, revert and accept first move `updated_at` only while the current version is the one the
+ * employee saw (KD-4): that one conditional update checks and locks the row, so a version taken meanwhile is
+ * `changed`, and whatever is read next (the proposal, the source version) is read under the lock. `apps/api` rolls
+ * back a refusal. Saved and reverted versions have no author: that is the employee's edit of the document (KD-2).
  */
 @Injectable()
 export class NotepadDocuments {
@@ -150,7 +151,7 @@ export class NotepadDocuments {
   ): Promise<{ readonly id: number; readonly title: string }> {
     const { text, authorId, at, ...row } = document;
     const inserted = await this.rows.insert({ ...row, ...at });
-    await this.mustAdvance(inserted.id, null, {
+    await this.advance(inserted.id, null, {
       kind: created,
       text,
       authorId,
@@ -214,7 +215,7 @@ export class NotepadDocuments {
       });
       return { kind: 'proposed', text: decision.text };
     }
-    await this.mustAdvance(read.id, read.version, {
+    await this.advance(read.id, read.version, {
       kind: changed,
       text: decision.text,
       authorId: agentId,
@@ -229,11 +230,13 @@ export class NotepadDocuments {
   }
 
   /** The employee's text as a new version `changed`, only from `expectedVersion` (Flow 1). */
-  saveByEmployee(
+  async saveByEmployee(
     read: EmployeeRead,
     text: string,
     expectedVersion: number,
   ): Promise<EmployeeWrite> {
+    if (!(await this.rows.touchAtVersion(read.id, expectedVersion)))
+      return this.refused(read, changed, 'changed');
     return this.writeByEmployee(read, expectedVersion, {
       kind: changed,
       text,
@@ -246,7 +249,7 @@ export class NotepadDocuments {
     read: EmployeeRead,
     body: RevertDocumentBody,
   ): Promise<EmployeeRevert> {
-    if (read.version !== body.expectedVersion)
+    if (!(await this.rows.touchAtVersion(read.id, body.expectedVersion)))
       return this.refused(read, reverted, 'changed');
     const source = await this.rows.version(read.id, body.version);
     if (source === undefined || source.version === body.expectedVersion)
@@ -261,12 +264,14 @@ export class NotepadDocuments {
 
   /**
    * The proposal's text as a new version `accepted` by its last author, only from `expectedVersion`; the proposal is
-   * then empty (Flow 3). It is taken as it lies at the request (DD, Part «Out of scope»).
+   * then empty (Flow 3). It is taken as it lies under the lock (DD, Part «Out of scope»).
    */
   async acceptByEmployee(
     read: EmployeeRead,
     expectedVersion: number,
   ): Promise<EmployeeAccept> {
+    if (!(await this.rows.touchAtVersion(read.id, expectedVersion)))
+      return this.refused(read, accepted, 'changed');
     const proposal = await this.rows.proposal(read.id);
     if (proposal === undefined)
       return this.refused(read, accepted, 'no_proposal');
@@ -275,12 +280,14 @@ export class NotepadDocuments {
       text: proposal.text,
       authorId: proposal.authorId,
     });
-    if (write.kind === 'written' && !(await this.rows.clearProposal(read.id)))
-      throw new Error(`document ${read.id} proposal vanished while accepted`);
+    await this.rows.clearProposal(read.id);
     return write;
   }
 
-  /** Empties the proposal without a version; the saved text stays (FR-03). */
+  /**
+   * Empties the proposal without a version; the saved text stays (FR-03). The conditional update checks and locks
+   * together, so after a parallel accept there is no proposal to reject.
+   */
   async rejectByEmployee(read: EmployeeRead): Promise<EmployeeReject> {
     if (!(await this.rows.clearProposal(read.id)))
       return this.refused(read, 'rejected', 'no_proposal');
@@ -296,18 +303,13 @@ export class NotepadDocuments {
     return { kind: 'rejected' };
   }
 
-  /** A version of the employee from `expected`, then `updated_at`; a version seen that is not current is `changed`. */
+  /** A version of the employee from `expected`; the caller already locked the row at it. */
   private async writeByEmployee(
     read: EmployeeRead,
     expected: number,
     next: NextVersion,
   ): Promise<EmployeeWrite> {
-    if (
-      read.version !== expected ||
-      !(await this.advance(read.id, expected, next))
-    )
-      return this.refused(read, next.kind, 'changed');
-    await this.rows.markChanged(read.id);
+    await this.advance(read.id, expected, next);
     this.logged({
       documentId: read.id,
       conversationId: read.conversationId,
@@ -339,41 +341,24 @@ export class NotepadDocuments {
   }
 
   /**
-   * Inserts version `expected + 1` and moves the pointer to it; false when the number is taken. A pointer that does
-   * not move from `expected` after the insert is a broken invariant.
+   * Inserts version `expected + 1` and moves the pointer to it. The caller already holds the row (a conditional
+   * update, or the insert of a new document), so a pointer that does not move from `expected` is a broken invariant.
    */
   private async advance(
     id: number,
     expected: number | null,
     version: NextVersion,
-  ): Promise<boolean> {
+  ): Promise<void> {
     const next = (expected ?? 0) + 1;
-    if (
-      !(await this.rows.insertVersion({
-        documentId: id,
-        version: next,
-        ...version,
-      }))
-    )
-      return false;
+    await this.rows.insertVersion({
+      documentId: id,
+      version: next,
+      ...version,
+    });
     if (!(await this.rows.movePointer({ id, expected, next })))
       throw new Error(
         `document ${id} pointer did not move from version ${expected} to ${next}`,
       );
-    return true;
-  }
-
-  /**
-   * {@link advance} where the caller already holds the row (the touch, or the insert of a new document), so a taken
-   * number is a broken invariant too.
-   */
-  private async mustAdvance(
-    id: number,
-    expected: number | null,
-    version: NextVersion,
-  ): Promise<void> {
-    if (!(await this.advance(id, expected, version)))
-      throw new Error(`document ${id} version ${(expected ?? 0) + 1} is taken`);
   }
 
   /** The log record of an operation: numbers, ids and the text's length, never the text (NFR-01). */

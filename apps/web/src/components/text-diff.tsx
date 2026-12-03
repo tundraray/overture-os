@@ -104,7 +104,8 @@ function Line({ line, focus }: { line: DiffLine; focus: boolean }) {
 /**
  * The comparison of two texts by lines (text-diff.md; design-web.md KD-5): one column of the source text with «+» and
  * «−», unchanged runs folded and opened in place. The variant «Предложение» adds the decision row stuck to the
- * bottom of the tab body, the choice and the decision's error. The lines and the summary come from one call per pair.
+ * bottom of the tab body, the choice and the decision's error. The lines and the summary come from one call per pair;
+ * texts too large to compare show a line in their place, the decision row stays.
  */
 export function TextDiff({
   before,
@@ -121,7 +122,7 @@ export function TextDiff({
   // A fold is known by its lines, so a fold that stays the same stays open when the texts update.
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const [justOpened, setJustOpened] = useState<string | null>(null);
-  const unchanged = diff.added + diff.removed === 0;
+  const unchanged = diff !== undefined && diff.added + diff.removed === 0;
 
   return (
     <section aria-labelledby={headingId} className="flex flex-1 flex-col gap-2">
@@ -140,7 +141,7 @@ export function TextDiff({
         >
           {title}
         </h2>
-        {!unchanged && (
+        {diff !== undefined && !unchanged && (
           <DiffSummary added={diff.added} removed={diff.removed} />
         )}
       </div>
@@ -157,8 +158,10 @@ export function TextDiff({
           </p>
         )}
       </div>
-      {unchanged ? (
-        <p className="text-muted-foreground text-sm">{t('noChanges')}</p>
+      {diff === undefined || unchanged ? (
+        <p className="text-muted-foreground text-sm">
+          {diff === undefined ? t('tooLarge') : t('noChanges')}
+        </p>
       ) : (
         <ul className="flex max-w-(--prose-max-width) flex-col">
           {diff.rows.map((row, index) => {

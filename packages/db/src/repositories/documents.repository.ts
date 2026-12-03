@@ -161,16 +161,9 @@ export class DocumentsRepository {
     return created!;
   }
 
-  /** Inserts a version; false when the document already has this number. */
-  async insertVersion(version: NewDocumentVersionRow): Promise<boolean> {
-    const rows = await this.db.client
-      .insert(documentVersions)
-      .values(version)
-      .onConflictDoNothing({
-        target: [documentVersions.documentId, documentVersions.version],
-      })
-      .returning({ version: documentVersions.version });
-    return rows.length > 0;
+  /** Inserts a version; the caller holds the document's row, so its number is free. */
+  async insertVersion(version: NewDocumentVersionRow): Promise<void> {
+    await this.db.client.insert(documentVersions).values(version);
   }
 
   /** Moves the pointer to `next` only from `expected` (`null` — a new document); true when it moved. */
@@ -207,12 +200,17 @@ export class DocumentsRepository {
     return rows.length > 0;
   }
 
-  /** Moves `updated_at` to now: a write of the employee, whose staleness check is the version number (KD-4). */
-  async markChanged(id: number): Promise<void> {
-    await this.db.client
+  /**
+   * Moves `updated_at` to now only when the current version is still `version`: the staleness check of the
+   * employee's write (KD-4); false when it is not. The update locks the row before any version is inserted.
+   */
+  async touchAtVersion(id: number, version: number): Promise<boolean> {
+    const rows = await this.db.client
       .update(documents)
       .set({ updatedAt: sql`now()` })
-      .where(eq(documents.id, id));
+      .where(and(eq(documents.id, id), eq(documents.currentVersion, version)))
+      .returning({ id: documents.id });
+    return rows.length > 0;
   }
 
   /** Whether the employee wrote a version of the document — their first edit (KD-2). */

@@ -41,10 +41,11 @@ export function ProposalBlock({
   const format = useFormatter();
   const { text, proposal, proposalText } = document;
   const diff = useMemo(
-    () => (proposalText === null ? null : diffTextLines(text, proposalText)),
+    () =>
+      proposalText === null ? undefined : diffTextLines(text, proposalText),
     [text, proposalText],
   );
-  if (proposal === null || diff === null) return null;
+  if (proposal === null || proposalText === null) return null;
   return (
     <section
       aria-label={t('label')}
@@ -63,7 +64,9 @@ export function ProposalBlock({
         </p>
       )}
       <div className="flex flex-wrap items-center justify-between gap-2 ps-6">
-        <DiffSummary added={diff.added} removed={diff.removed} />
+        {diff !== undefined && (
+          <DiffSummary added={diff.added} removed={diff.removed} />
+        )}
         <Button
           ref={reviewRef}
           variant="outline"

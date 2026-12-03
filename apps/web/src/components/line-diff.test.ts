@@ -110,4 +110,9 @@ describe('diffTextLines', () => {
   ])('$name', ({ before, after, rows, added, removed }) => {
     expect(diffTextLines(before, after)).toEqual({ rows, added, removed });
   });
+
+  // A crafted huge proposal must not freeze the tab: past the edit limit the comparison gives up.
+  it('gives up on texts with more changed lines than the limit', () => {
+    expect(diffTextLines('', text(lines(1, 6000)))).toBeUndefined();
+  });
 });

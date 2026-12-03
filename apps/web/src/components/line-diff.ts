@@ -13,6 +13,11 @@ export type LineDiff = { rows: DiffRow[]; added: number; removed: number };
 const LONGEST_OPEN_RUN = 7;
 /** Lines kept open beside a change when a run folds. */
 const KEPT_BESIDE_CHANGE = 3;
+/**
+ * A comparison gives up past this many changed lines or this many milliseconds, so a huge text cannot freeze the tab
+ * on every render.
+ */
+const DIFF_LIMITS = { maxEditLength: 5000, timeout: 500 };
 
 /**
  * Each line ends with a line break, so the last line compares as any other: without it `diffLines` would see
@@ -20,8 +25,9 @@ const KEPT_BESIDE_CHANGE = 3;
  */
 const terminated = (text: string): string => (text === '' ? '' : `${text}\n`);
 
-function signedLines(before: string, after: string): DiffLine[] {
-  return diffLines(terminated(before), terminated(after)).flatMap((change) => {
+function signedLines(before: string, after: string): DiffLine[] | undefined {
+  const changes = diffLines(terminated(before), terminated(after), DIFF_LIMITS);
+  return changes?.flatMap((change) => {
     const kind = change.added ? 'added' : change.removed ? 'removed' : 'same';
     return change.value
       .slice(0, -1)
@@ -33,10 +39,14 @@ function signedLines(before: string, after: string): DiffLine[] {
 /**
  * Compares two texts by lines (design-web.md KD-5): a changed line is a pair — the removed one, then the added one —
  * and an unchanged run longer than 7 lines folds, keeping 3 lines beside each change it touches. Pure: the proposal
- * block's summary and the comparison's heading come from the same call.
+ * block's summary and the comparison's heading come from the same call. Undefined — the texts are too large to compare.
  */
-export function diffTextLines(before: string, after: string): LineDiff {
+export function diffTextLines(
+  before: string,
+  after: string,
+): LineDiff | undefined {
   const signed = signedLines(before, after);
+  if (signed === undefined) return undefined;
   const added = signed.filter((line) => line.kind === 'added').length;
   const removed = signed.filter((line) => line.kind === 'removed').length;
   if (added + removed === 0) return { rows: [], added, removed };

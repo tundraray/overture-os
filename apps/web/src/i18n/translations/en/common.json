@@ -56,6 +56,7 @@
     "summary": "Lines added: {added}, removed: {removed}",
     "showMore": "{count, plural, one {Show # more unchanged line} other {Show # more unchanged lines}}",
     "noChanges": "No changes",
+    "tooLarge": "The texts are too large to compare",
     "accept": "Accept",
     "reject": "Reject",
     "choice": "The document was saved after this suggestion. Which text should stay?",
