@@ -501,9 +501,14 @@ CREATE TABLE "app"."tracker_tasks" (
 	"title" text NOT NULL,
 	"description" text DEFAULT '' NOT NULL,
 	"status" text NOT NULL,
+	"priority" text DEFAULT 'none' NOT NULL,
+	"due_date" date,
+	"labels" text[] DEFAULT '{}'::text[] NOT NULL,
+	"parent_id" uuid,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "tracker_tasks_status_check" CHECK ("app"."tracker_tasks"."status" in ('todo', 'in_progress', 'in_review', 'needs_decision', 'done', 'cancelled'))
+	CONSTRAINT "tracker_tasks_status_check" CHECK ("app"."tracker_tasks"."status" in ('todo', 'in_progress', 'in_review', 'needs_decision', 'done', 'cancelled')),
+	CONSTRAINT "tracker_tasks_priority_check" CHECK ("app"."tracker_tasks"."priority" in ('none', 'low', 'medium', 'high', 'urgent'))
 );
 --> statement-breakpoint
 CREATE TABLE "app"."tracker_task_conversations" (
@@ -649,6 +654,7 @@ ALTER TABLE "app"."schedules" ADD CONSTRAINT "schedules_conversation_id_conversa
 ALTER TABLE "app"."schedule_runs" ADD CONSTRAINT "schedule_runs_schedule_id_schedules_id_fk" FOREIGN KEY ("schedule_id") REFERENCES "app"."schedules"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."schedule_runs" ADD CONSTRAINT "schedule_runs_conversation_id_conversations_id_fk" FOREIGN KEY ("conversation_id") REFERENCES "app"."conversations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."tracker_tasks" ADD CONSTRAINT "tracker_tasks_owner_id_identity_users_id_fk" FOREIGN KEY ("owner_id") REFERENCES "app"."identity_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."tracker_tasks" ADD CONSTRAINT "tracker_tasks_parent_id_tracker_tasks_id_fk" FOREIGN KEY ("parent_id") REFERENCES "app"."tracker_tasks"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."tracker_task_conversations" ADD CONSTRAINT "tracker_task_conversations_conversation_id_conversations_id_fk" FOREIGN KEY ("conversation_id") REFERENCES "app"."conversations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."tracker_task_conversations" ADD CONSTRAINT "tracker_task_conversations_task_id_tracker_tasks_id_fk" FOREIGN KEY ("task_id") REFERENCES "app"."tracker_tasks"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."tracker_task_conversations" ADD CONSTRAINT "tracker_task_conversations_agent_id_agents_id_fk" FOREIGN KEY ("agent_id") REFERENCES "app"."agents"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
@@ -718,6 +724,7 @@ CREATE UNIQUE INDEX "schedule_runs_term_idx" ON "app"."schedule_runs" USING btre
 CREATE INDEX "schedule_runs_page_idx" ON "app"."schedule_runs" USING btree ("schedule_id","due_at" DESC NULLS LAST,"id" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "schedule_runs_conversation_idx" ON "app"."schedule_runs" USING btree ("conversation_id");--> statement-breakpoint
 CREATE INDEX "tracker_tasks_owner_updated_idx" ON "app"."tracker_tasks" USING btree ("owner_id","updated_at" DESC NULLS LAST,"id" DESC NULLS LAST);--> statement-breakpoint
+CREATE INDEX "tracker_tasks_parent_idx" ON "app"."tracker_tasks" USING btree ("parent_id");--> statement-breakpoint
 CREATE INDEX "tracker_task_conversations_task_idx" ON "app"."tracker_task_conversations" USING btree ("task_id","delegated_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "tracker_task_conversations_agent_idx" ON "app"."tracker_task_conversations" USING btree ("agent_id");--> statement-breakpoint
 CREATE INDEX "tracker_task_events_task_idx" ON "app"."tracker_task_events" USING btree ("task_id","created_at");--> statement-breakpoint

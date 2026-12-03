@@ -3,6 +3,7 @@ import { HttpException, Inject, Injectable } from '@nestjs/common';
 import { AgentsError, signalConversation } from '@overture-os/agents';
 import {
   type ConversationState,
+  type ConversationTrackerTask,
   type TrackerCommentBody,
   type TrackerDelegationBody,
   type TrackerDelegationResponse,
@@ -15,6 +16,7 @@ import {
   type TrackerTaskPatchBody,
   type TrackerTaskStatus,
   TrackerAuthorSchema,
+  TrackerTaskPrioritySchema,
   TrackerTaskStatusSchema,
   type TrackerTaskView,
 } from '@overture-os/contracts';
@@ -63,6 +65,10 @@ const ANSWERS: Record<TrackerErrorCode, { status: number; message: string }> = {
   TRACKER_NO_CONVERSATION: {
     status: 409,
     message: 'The task has no live conversation',
+  },
+  TRACKER_NESTED_SUBTASK: {
+    status: 409,
+    message: 'A subtask cannot have subtasks',
   },
   VALIDATION_FAILED: { status: 400, message: 'Validation failed' },
 };
@@ -219,15 +225,28 @@ export class TrackerService {
     };
   }
 
+  /**
+   * A task, or with `parentId` a subtask of the owner's top-level task (tracker-extras KD-2, Flow 1): a missing,
+   * foreign or malformed parent is 404 `TRACKER_TASK_NOT_FOUND`, a parent that is itself a subtask is 409
+   * `TRACKER_NESTED_SUBTASK`; nothing is created then, and the parent is never changed. Priority, due date and labels
+   * start empty (AC-01.1).
+   */
   async create(
     ownerId: string,
     body: TrackerTaskCreateBody,
   ): Promise<TrackerTaskView> {
+    const parent =
+      body.parentId === undefined
+        ? undefined
+        : await this.owned(body.parentId, ownerId);
+    if (parent !== undefined && parent.parentId !== null)
+      throw trackerError('TRACKER_NESTED_SUBTASK');
     const task = await this.tasks.insert({
       ownerId,
       title: body.title,
       description: body.description,
       status: todo,
+      parentId: parent?.id ?? null,
     });
     return this.toView(task);
   }
@@ -237,8 +256,10 @@ export class TrackerService {
   }
 
   /**
-   * Changes the title, the description or the status (AC-02.1): a status really changed is a feed entry of the
-   * employee (DC-3), a title really changed is `summary` of each conversation of the task (DC-8).
+   * Changes the title, the description, the status, the priority, the due date or the labels (AC-02.1): a status
+   * really changed is a feed entry of the employee (DC-3), a title really changed is `summary` of each conversation
+   * of the task (DC-8). The priority, the due date and the labels write no feed entry and send no event
+   * (tracker-extras KD-6).
    */
   async update(
     id: string,
@@ -483,6 +504,17 @@ export class TrackerService {
     return new Map(facts.map((row) => [row.rootId, conversationState(row)]));
   }
 
+  /** The id and title of the task's parent; `null` for a top-level task. The cascade keeps a subtask's parent. */
+  private async parentOf(
+    task: TrackerTaskRow,
+  ): Promise<ConversationTrackerTask> {
+    if (task.parentId === null) return null;
+    const parent = await this.tasks.findOwned(task.parentId, task.ownerId);
+    if (parent === undefined)
+      throw new Error(`Tracker task ${task.id} has no parent row`);
+    return { id: parent.id, title: parent.title };
+  }
+
   /** The task's screen: the task, its feed, its links and the facts of its live conversations, each read once. */
   private async toView(task: TrackerTaskRow): Promise<TrackerTaskView> {
     const events = await this.tasks.events(task.id);
@@ -494,6 +526,10 @@ export class TrackerService {
       title: task.title,
       description: task.description,
       status: TrackerTaskStatusSchema.parse(task.status),
+      priority: TrackerTaskPrioritySchema.parse(task.priority),
+      dueDate: task.dueDate,
+      labels: task.labels,
+      parent: await this.parentOf(task),
       createdAt: task.createdAt.toISOString(),
       updatedAt: task.updatedAt.toISOString(),
       conversations: links.map((row) => toConversation(row, states)),

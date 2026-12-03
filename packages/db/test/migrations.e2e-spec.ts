@@ -48,6 +48,7 @@ import {
   ToolRefusalReasonSchema,
   TrackerAuthorSchema,
   TrackerEventKindSchema,
+  TrackerTaskPrioritySchema,
   TrackerTaskStatusSchema,
   UserStatusSchema,
   WaitReasonSchema,
@@ -295,6 +296,7 @@ describe('E2E-2: migrating an empty database twice creates the app schema once w
         schedules_state_check: sorted(ScheduleStateSchema.options),
         schedules_access_check: sorted(ScheduleAccessSchema.options),
         tracker_tasks_status_check: sorted(TrackerTaskStatusSchema.options),
+        tracker_tasks_priority_check: sorted(TrackerTaskPrioritySchema.options),
         tracker_task_events_kind_check: sorted(TrackerEventKindSchema.options),
         tracker_task_events_author_check: sorted(TrackerAuthorSchema.options),
         tracker_task_events_status_check: sorted(

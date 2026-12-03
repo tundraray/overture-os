@@ -1,6 +1,6 @@
 {
-  "id": "eb390b80-a708-425b-a207-913f77700fd9",
-  "prevId": "a5273ccb-6265-4e63-9a7e-45384d03cb40",
+  "id": "9a058dd1-e986-481f-b121-5f85f0c25dd1",
+  "prevId": "4b7e05ee-2e02-4e38-85ad-93f7fd741576",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4734,6 +4734,32 @@
           "primaryKey": false,
           "notNull": true
         },
+        "priority": {
+          "name": "priority",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'none'"
+        },
+        "due_date": {
+          "name": "due_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "labels": {
+          "name": "labels",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4776,6 +4802,21 @@
           "with": {},
           "method": "btree",
           "concurrently": false
+        },
+        "tracker_tasks_parent_idx": {
+          "name": "tracker_tasks_parent_idx",
+          "columns": [
+            {
+              "expression": "parent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
         }
       },
       "foreignKeys": {
@@ -4792,6 +4833,20 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+        },
+        "tracker_tasks_parent_id_tracker_tasks_id_fk": {
+          "name": "tracker_tasks_parent_id_tracker_tasks_id_fk",
+          "tableFrom": "tracker_tasks",
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "tableTo": "tracker_tasks",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -4801,6 +4856,10 @@
         "tracker_tasks_status_check": {
           "name": "tracker_tasks_status_check",
           "value": "\"app\".\"tracker_tasks\".\"status\" in ('todo', 'in_progress', 'in_review', 'needs_decision', 'done', 'cancelled')"
+        },
+        "tracker_tasks_priority_check": {
+          "name": "tracker_tasks_priority_check",
+          "value": "\"app\".\"tracker_tasks\".\"priority\" in ('none', 'low', 'medium', 'high', 'urgent')"
         }
       },
       "isRLSEnabled": false

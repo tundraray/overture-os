@@ -25,7 +25,7 @@ export type TrackerTaskEventRow = typeof trackerTaskEvents.$inferSelect;
 
 export type NewTrackerTaskRow = Pick<
   typeof trackerTasks.$inferInsert,
-  'ownerId' | 'title' | 'description' | 'status'
+  'ownerId' | 'title' | 'description' | 'status' | 'parentId'
 >;
 export type NewTrackerTaskLinkRow = Omit<
   typeof trackerTaskConversations.$inferInsert,
@@ -38,7 +38,10 @@ export type NewTrackerTaskEventRow = Omit<
 
 /** The fields a change of a task writes; every change raises `updated_at`. */
 export type TrackerTaskChange = Partial<
-  Pick<TrackerTaskRow, 'title' | 'description' | 'status'>
+  Pick<
+    TrackerTaskRow,
+    'title' | 'description' | 'status' | 'priority' | 'dueDate' | 'labels'
+  >
 >;
 
 /** A link with its conversation's title now and the deletion mark of its root. */

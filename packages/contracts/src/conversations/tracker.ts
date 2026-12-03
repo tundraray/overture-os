@@ -17,6 +17,10 @@ import {
 export const TRACKER_DESCRIPTION_MAX_LENGTH = 6000;
 /** Max length of a comment, of a delegation's note and of a `tracker_report` comment. */
 export const TRACKER_COMMENT_MAX_LENGTH = 4000;
+/** Max length of a label after its edge spaces are trimmed (tracker-extras design-server.md, «Метка»). */
+export const TRACKER_LABEL_MAX_LENGTH = 50;
+/** Max number of a task's labels after duplicates are dropped. */
+export const TRACKER_LABELS_MAX = 20;
 
 /** The status of a task. */
 export const TrackerTaskStatusSchema = z.enum([
@@ -28,6 +32,38 @@ export const TrackerTaskStatusSchema = z.enum([
   'cancelled',
 ]);
 export type TrackerTaskStatus = z.infer<typeof TrackerTaskStatusSchema>;
+
+/** The priority of a task, lowest first; a new task is `none`. */
+export const TrackerTaskPrioritySchema = z.enum([
+  'none',
+  'low',
+  'medium',
+  'high',
+  'urgent',
+]);
+export type TrackerTaskPriority = z.infer<typeof TrackerTaskPrioritySchema>;
+
+/**
+ * A label: trimmed and lower-cased, so case and edge spaces never make a second label (KD-7). The same schema reads a
+ * patch's labels and the list's filter, so a stored label and a filter compare as equal strings.
+ */
+export const TrackerLabelSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(TRACKER_LABEL_MAX_LENGTH)
+  .toLowerCase();
+
+/** A task's labels in the order they were added: duplicates after normalization go, the first one stays in place. */
+export const TrackerLabelsSchema = z
+  .array(TrackerLabelSchema)
+  .transform((labels) => [...new Set(labels)])
+  .refine((labels) => labels.length <= TRACKER_LABELS_MAX, {
+    message: `at most ${TRACKER_LABELS_MAX} labels`,
+  });
+
+/** A due date: a calendar day `YYYY-MM-DD`, without time or time zone. */
+const DueDateSchema = z.iso.date();
 
 /** Who wrote a feed entry: the employee, or the chat of a task's conversation. */
 export const TrackerAuthorSchema = z.enum(['employee', 'agent']);
@@ -53,10 +89,14 @@ export const TrackerTaskListQuerySchema = z.object({
 });
 export type TrackerTaskListQuery = z.infer<typeof TrackerTaskListQuerySchema>;
 
-/** Body of POST /api/tracker/tasks: the task is created `todo`. */
+/**
+ * Body of POST /api/tracker/tasks: the task is created `todo`. `parentId` — the task it is a subtask of; not checked
+ * as a UUID here: a malformed id answers as a missing task.
+ */
 export const TrackerTaskCreateBodySchema = z.object({
   title: TitleSchema,
   description: DescriptionSchema.default(''),
+  parentId: z.string().optional(),
 });
 export type TrackerTaskCreateBody = z.infer<typeof TrackerTaskCreateBodySchema>;
 
@@ -66,13 +106,24 @@ export const TrackerTaskPatchBodySchema = z
     title: TitleSchema.optional(),
     description: DescriptionSchema.optional(),
     status: TrackerTaskStatusSchema.optional(),
+    priority: TrackerTaskPrioritySchema.optional(),
+    /** `null` removes the due date. */
+    dueDate: DueDateSchema.nullable().optional(),
+    /** Replaces the whole list; empty removes every label. */
+    labels: TrackerLabelsSchema.optional(),
   })
   .refine(
     (body) =>
       body.title !== undefined ||
       body.description !== undefined ||
-      body.status !== undefined,
-    { message: 'at least one of title, description, status is required' },
+      body.status !== undefined ||
+      body.priority !== undefined ||
+      body.dueDate !== undefined ||
+      body.labels !== undefined,
+    {
+      message:
+        'at least one of title, description, status, priority, dueDate, labels is required',
+    },
   );
 export type TrackerTaskPatchBody = z.infer<typeof TrackerTaskPatchBodySchema>;
 
@@ -161,12 +212,27 @@ export const TrackerFeedItemSchema = z.discriminatedUnion('kind', [
 ]);
 export type TrackerFeedItem = z.infer<typeof TrackerFeedItemSchema>;
 
+/** The task of a conversation in its view (`ConversationView.trackerTask`): its id and current title. */
+export const ConversationTrackerTaskSchema = z
+  .object({ id: z.string().min(1), title: z.string().min(1) })
+  .nullable();
+export type ConversationTrackerTask = z.infer<
+  typeof ConversationTrackerTaskSchema
+>;
+
 /** A task's screen. */
 export const TrackerTaskViewSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
   description: z.string(),
   status: TrackerTaskStatusSchema,
+  priority: TrackerTaskPrioritySchema,
+  /** `null` — no due date. */
+  dueDate: DueDateSchema.nullable(),
+  /** In the order they were added. */
+  labels: z.array(z.string().min(1)),
+  /** The task this one is a subtask of; `null` for a top-level task. */
+  parent: ConversationTrackerTaskSchema,
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   /** The latest delegation first. */
@@ -187,14 +253,6 @@ export const TrackerDelegationResponseSchema = z.object({
 });
 export type TrackerDelegationResponse = z.infer<
   typeof TrackerDelegationResponseSchema
->;
-
-/** The task of a conversation in its view (`ConversationView.trackerTask`): its id and current title. */
-export const ConversationTrackerTaskSchema = z
-  .object({ id: z.string().min(1), title: z.string().min(1) })
-  .nullable();
-export type ConversationTrackerTask = z.infer<
-  typeof ConversationTrackerTaskSchema
 >;
 
 /** The tool of a task conversation's chat that reports on its task (task-tracker KD-4). */
@@ -229,6 +287,7 @@ export type TrackerReportArgs = z.infer<typeof TrackerReportArgsSchema>;
 export const TrackerErrorCodeSchema = z.enum([
   'TRACKER_TASK_NOT_FOUND',
   'TRACKER_NO_CONVERSATION',
+  'TRACKER_NESTED_SUBTASK',
   'VALIDATION_FAILED',
 ]);
 export type TrackerErrorCode = z.infer<typeof TrackerErrorCodeSchema>;
