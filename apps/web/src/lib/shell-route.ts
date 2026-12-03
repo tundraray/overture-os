@@ -166,7 +166,7 @@ export const schedulePath = (id: string): string =>
   `${SCHEDULES_PATH_PREFIX}${encodeURIComponent(id)}`;
 
 /** The query parameter of the list filtered by a label (tracker-extras KD-2); `parseShellRoute` does not read it. */
-const TRACKER_LABEL_PARAM = 'label';
+export const TRACKER_LABEL_PARAM = 'label';
 
 /** The only way the tracker's list path is built (task-tracker TT-02); `label` — the list filtered by it. */
 export const trackerPath = (label?: string): string =>

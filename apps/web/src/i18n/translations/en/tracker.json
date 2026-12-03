@@ -18,7 +18,17 @@
     "emptyOpenTitle": "No open tasks",
     "emptyOpenHint": "Write a to-do in the field above — do it yourself or delegate it to an agent.",
     "emptyStatus": "No tasks with the status “{status}”",
-    "loadFailed": "Couldn't load tasks"
+    "loadFailed": "Couldn't load tasks",
+    "sort": "Order",
+    "sortBy": {
+      "updated": "Recently changed",
+      "due_date": "By due date",
+      "priority": "By priority"
+    },
+    "labelFilter": "Label:",
+    "removeLabelFilter": "Remove the filter by the label “{label}”",
+    "emptyLabel": "No tasks with the label “{label}”",
+    "clearLabel": "Remove label"
   },
   "task": {
     "delegate": "Delegate to agent",

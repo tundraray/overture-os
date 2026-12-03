@@ -4,9 +4,12 @@ import {
   Fragment,
   useEffect,
   useId,
+  useLayoutEffect,
+  useRef,
   useState,
   type KeyboardEvent,
   type ReactNode,
+  type Ref,
 } from 'react';
 import {
   ClockAlertIcon,
@@ -17,6 +20,9 @@ import {
 import { useFormatter, useTranslations } from 'next-intl';
 import {
   THREAD_TITLE_MAX_LENGTH,
+  TrackerLabelSchema,
+  TrackerTaskSortSchema,
+  type TrackerTaskSort,
   type TrackerTaskStatus,
   type TrackerTaskSummary,
 } from '@overture-os/contracts';
@@ -24,6 +30,7 @@ import { CAPTION } from '@/components/admin-form';
 import { LoadError } from '@/components/data-table';
 import { ConversationStateLabel } from '@/components/agent-status';
 import { PageHeader } from '@/components/page-header';
+import { Button } from '@/components/ui/button';
 import { useShellServices } from '@/features/shell/shell-actions';
 import { ShellLink } from '@/components/shell-link';
 import { Input } from '@/components/ui/input';
@@ -41,7 +48,7 @@ import { formatDay, formatListTime, localDate } from '@/i18n/formats';
 import { describeApiError } from '@/lib/api/api-request';
 import { focusShellTarget } from '@/lib/focus';
 import { logger } from '@/lib/logger';
-import { trackerTaskPath } from '@/lib/shell-route';
+import { TRACKER_LABEL_PARAM, trackerTaskPath } from '@/lib/shell-route';
 import { startTimer } from '@/lib/timer';
 import { trackerApi } from '@/features/tracker/tracker-api';
 import { describeTrackerError } from '@/features/tracker/tracker-errors';
@@ -58,7 +65,11 @@ import {
   TrackerPriorityIcon,
   TrackerSubtaskCount,
 } from './tracker-fields';
-import { shownLabels, TrackerLabelsText } from './tracker-labels';
+import {
+  shownLabels,
+  TrackerLabelFilter,
+  TrackerLabelsText,
+} from './tracker-labels';
 
 /** The filter's value: "Open" or one status (UXRD TT-02). */
 type Filter = 'open' | TrackerTaskStatus;
@@ -66,16 +77,62 @@ type Filter = 'open' | TrackerTaskStatus;
 const SKELETON_WIDTHS = ['w-3/5', 'w-2/5', 'w-1/2', 'w-3/4', 'w-1/3', 'w-2/3'];
 
 /**
- * TT-02 – TT-04 "Tasks": the employee's tasks, the open ones by group, one status alone when the filter names it.
- * The filter lives while the page is open, so a return shows "Open" (KD-3). Read on open, after a new task and
- * on any conversation's state, row or deletion (KD-2): an agent's report changes a task through its conversation.
+ * KD-2, TX-03: the label a link put into the address, taken off it so that a reload shows "Tasks" without it. A text
+ * the label schema refuses would only be refused by the server: it is dropped with a warning.
+ */
+function takeLabelParam(): string | null {
+  const url = new URL(window.location.href);
+  const param = url.searchParams.get(TRACKER_LABEL_PARAM);
+  if (param === null) return null;
+  url.searchParams.delete(TRACKER_LABEL_PARAM);
+  // `null`, not the current state: Next's router takes an outside replace into its own address only without its marker.
+  window.history.replaceState(
+    null,
+    '',
+    `${url.pathname}${url.search}${url.hash}`,
+  );
+  const label = TrackerLabelSchema.safeParse(param);
+  if (label.success) return label.data;
+  logger.warn('tracker: label param refused', { length: param.length });
+  return null;
+}
+
+/**
+ * TT-02 – TT-04, TX-02 – TX-04 "Tasks". The label is taken off the address before the list is first read (KD-2):
+ * the screen waits for it one layout effect, before the first paint.
  */
 export function TasksScreen() {
+  // `undefined` until taken; a second run of the effect would find the address already clean.
+  const [label, setLabel] = useState<string | null | undefined>(undefined);
+  const taken = useRef(false);
+  useLayoutEffect(() => {
+    if (taken.current) return;
+    taken.current = true;
+    setLabel(takeLabelParam());
+  }, []);
+  return label === undefined ? null : <TaskLists initialLabel={label} />;
+}
+
+/**
+ * The employee's tasks, the open ones by group or one status alone, with a label and an order. Every choice lives
+ * while the page is open (UXRD KD-3) and is a part of the read's key, so a change shows Loading (KD-1). Read on
+ * open, after a new task and on any conversation's state, row or deletion (KD-2): an agent's report changes a task
+ * through its conversation. The groups keep the server's order.
+ */
+function TaskLists({ initialLabel }: { initialLabel: string | null }) {
   const t = useTranslations('tracker');
   const [filter, setFilter] = useState<Filter>('open');
+  const [sort, setSort] = useState<TrackerTaskSort>('updated');
+  const [label, setLabel] = useState(initialLabel);
+  const newTaskRef = useRef<HTMLInputElement>(null);
   const list = useResource(
-    () => trackerApi.list(filter === 'open' ? null : filter),
-    `tracker:${filter}`,
+    () =>
+      trackerApi.list({
+        status: filter === 'open' ? undefined : filter,
+        label: label ?? undefined,
+        sort,
+      }),
+    `tracker:${JSON.stringify([filter, sort, label])}`,
     'tracker',
   );
   useReloadOnAnyChange(list.reload);
@@ -85,23 +142,43 @@ export function TasksScreen() {
     focusShellTarget('page-title');
   }, []);
 
-  /** DC-W1: a new task shows in "To do" of "Open"; another filter switches there and reads with it. */
+  /** TX-03: the filter goes, and focus lands on "New task". */
+  const clearLabel = (): void => {
+    setLabel(null);
+    newTaskRef.current?.focus();
+  };
+
+  /**
+   * DC-W1, TX-03: a new task shows in "To do" of "Open"; another filter or a label (a new task has none) is
+   * dropped, and the new key reads with it.
+   */
   const onCreated = (): void => {
-    if (filter === 'open') list.reload();
-    else setFilter('open');
+    if (filter === 'open' && label === null) list.reload();
+    setFilter('open');
+    setLabel(null);
   };
 
   return (
     <PageContainer variant="wide">
       <PageHeader title={t('list.title')}>
         <FilterSelect value={filter} onChange={setFilter} />
+        <SortSelect value={sort} onChange={setSort} />
       </PageHeader>
       <div className="flex flex-col gap-4">
-        <NewTaskField onCreated={onCreated} />
+        {label !== null && (
+          <TrackerLabelFilter label={label} onClear={clearLabel} />
+        )}
+        <NewTaskField inputRef={newTaskRef} onCreated={onCreated} />
         {list.status === 'error' ? (
           <LoadError message={t('list.loadFailed')} onRetry={list.reload} />
         ) : list.data === undefined ? (
           <ListSkeleton />
+        ) : list.data.tasks.length === 0 && label !== null ? (
+          <EmptyList title={t('list.emptyLabel', { label })}>
+            <Button variant="outline" size="sm" onClick={clearLabel}>
+              {t('list.clearLabel')}
+            </Button>
+          </EmptyList>
         ) : (
           <TaskList filter={filter} tasks={list.data.tasks} />
         )}
@@ -109,6 +186,9 @@ export function TasksScreen() {
     </PageContainer>
   );
 }
+
+/** Below 768 px the filter and the order share the line under the title (UXRD, Responsive Behavior). */
+const HEADER_SELECT = 'min-w-0 flex-1 md:flex-none';
 
 /** TT-02: "Show" — "Open", then the six statuses with their icons. */
 function FilterSelect({
@@ -138,7 +218,7 @@ function FilterSelect({
       <SelectTrigger
         size="sm"
         aria-label={t('list.filter')}
-        className="w-full md:w-48"
+        className={cn(HEADER_SELECT, 'md:w-48')}
       >
         <SelectValue />
       </SelectTrigger>
@@ -158,11 +238,58 @@ function FilterSelect({
   );
 }
 
+/** TX-02, MC-2: "Order" — recently changed, by due date, by priority. */
+function SortSelect({
+  value,
+  onChange,
+}: {
+  value: TrackerTaskSort;
+  onChange: (sort: TrackerTaskSort) => void;
+}) {
+  const t = useTranslations('tracker.list');
+  const items = TrackerTaskSortSchema.options.map((sort) => ({
+    value: sort,
+    label: t(`sortBy.${sort}`),
+  }));
+  return (
+    <Select
+      value={value}
+      onValueChange={(next) => {
+        const picked = items.find((item) => item.value === next);
+        if (picked !== undefined) onChange(picked.value);
+      }}
+      items={items}
+    >
+      <SelectTrigger
+        size="sm"
+        aria-label={t('sort')}
+        className={cn(HEADER_SELECT, 'md:w-52')}
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {items.map((item) => (
+          <SelectItem key={item.value} value={item.value}>
+            {item.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 /**
  * TT-04: Enter creates a task with the typed title; an empty field creates nothing, Esc clears it. While the
  * request runs the field is read-only, not disabled, so focus stays in it; a refusal keeps the text.
  */
-function NewTaskField({ onCreated }: { onCreated: () => void }) {
+function NewTaskField({
+  inputRef,
+  onCreated,
+}: {
+  /** The screen focuses the field when the label filter goes (TX-03). */
+  inputRef: Ref<HTMLInputElement>;
+  onCreated: () => void;
+}) {
   const t = useTranslations('tracker.list');
   const tErrors = useTranslations('errors');
   const { announcer } = useShellServices();
@@ -219,6 +346,7 @@ function NewTaskField({ onCreated }: { onCreated: () => void }) {
           className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground"
         />
         <Input
+          ref={inputRef}
           aria-label={t('newTask')}
           placeholder={t('newTask')}
           maxLength={THREAD_TITLE_MAX_LENGTH}
@@ -430,8 +558,16 @@ function TaskRow({ task }: { task: TrackerTaskSummary }) {
   );
 }
 
-/** tracker-list.md «Empty»: the icon, the line and the hint at the centre of the area. */
-function EmptyList({ title, hint }: { title: string; hint?: string }) {
+/** tracker-list.md «Empty»: the icon, the line, the hint and an action at the centre of the area. */
+function EmptyList({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  children?: ReactNode;
+}) {
   return (
     <div className="flex flex-col items-center gap-1 py-12 text-center">
       <ListChecksIcon
@@ -442,6 +578,7 @@ function EmptyList({ title, hint }: { title: string; hint?: string }) {
       {hint !== undefined && (
         <p className="text-xs leading-4 text-muted-foreground">{hint}</p>
       )}
+      {children !== undefined && <div className="mt-2">{children}</div>}
     </div>
   );
 }

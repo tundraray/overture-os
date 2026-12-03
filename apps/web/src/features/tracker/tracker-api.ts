@@ -6,9 +6,9 @@ import {
   type TrackerDelegationBody,
   type TrackerDelegationResponse,
   type TrackerTaskCreateBody,
+  type TrackerTaskListQuery,
   type TrackerTaskListResponse,
   type TrackerTaskPatchBody,
-  type TrackerTaskStatus,
   type TrackerTaskView,
 } from '@overture-os/contracts';
 import { apiRequest } from '@/lib/api/api-request';
@@ -25,15 +25,16 @@ const taskRoute = (id: string): string =>
   `${TASKS_ROUTE}/${encodeURIComponent(id)}`;
 
 export const trackerApi = {
-  /** Without `status` — the open tasks; recently changed first. */
-  list: (status: TrackerTaskStatus | null): Promise<TrackerTaskListResponse> =>
-    apiRequest({
-      path:
-        status === null
-          ? TASKS_ROUTE
-          : `${TASKS_ROUTE}?status=${encodeURIComponent(status)}`,
+  /** Without `status` — the open tasks, `all` — every status; `label` — only its tasks; `sort` — their order. */
+  list: (query: TrackerTaskListQuery): Promise<TrackerTaskListResponse> => {
+    const params = new URLSearchParams({ sort: query.sort });
+    if (query.status !== undefined) params.set('status', query.status);
+    if (query.label !== undefined) params.set('label', query.label);
+    return apiRequest({
+      path: `${TASKS_ROUTE}?${params.toString()}`,
       schema: TrackerTaskListResponseSchema,
-    }),
+    });
+  },
   create: (body: TrackerTaskCreateBody): Promise<TrackerTaskView> =>
     apiRequest({
       path: TASKS_ROUTE,

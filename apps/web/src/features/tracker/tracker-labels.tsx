@@ -16,6 +16,10 @@ import { cn } from '@/lib/utils';
 const LABEL =
   'inline-flex max-w-40 items-center rounded-sm border border-border text-xs leading-4 text-muted-foreground';
 
+/** A label's ×: 16 px with a 12 px icon, 36 px under a finger (tracker-labels.md, Anatomy 3). */
+const REMOVE =
+  'flex size-4 shrink-0 items-center justify-center rounded-sm text-subtle-foreground focus-inset hover:text-foreground touch:size-9';
+
 /** How many labels the text variant shows before "+{N}". */
 const SHOWN_LABELS = 2;
 
@@ -148,7 +152,7 @@ export function TrackerLabelsEditor({
                   focusAt.current = index;
                   onRemove(label);
                 }}
-                className="flex size-4 shrink-0 items-center justify-center rounded-sm text-subtle-foreground focus-inset hover:text-foreground touch:size-9"
+                className={REMOVE}
               >
                 <XIcon aria-hidden className="size-3" />
               </button>
@@ -183,6 +187,37 @@ export function TrackerLabelsEditor({
           className="h-6 max-w-50 min-w-24 rounded-sm border border-input bg-transparent px-1.5 text-xs leading-4 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       )}
+    </div>
+  );
+}
+
+/** The filter variant over the list (tracker-labels.md, TX-03): "Label:", the label and its × that clears the filter. */
+export function TrackerLabelFilter({
+  label,
+  onClear,
+}: {
+  label: string;
+  onClear: () => void;
+}) {
+  const t = useTranslations('tracker.list');
+  return (
+    <div className="flex min-w-0 items-center gap-1">
+      <span className="text-xs leading-4 text-muted-foreground">
+        {t('labelFilter')}
+      </span>
+      <span className={LABEL}>
+        <span title={label} className="truncate py-0.5 pl-1.5">
+          {label}
+        </span>
+        <button
+          type="button"
+          aria-label={t('removeLabelFilter', { label })}
+          onClick={onClear}
+          className={REMOVE}
+        >
+          <XIcon aria-hidden className="size-3" />
+        </button>
+      </span>
     </div>
   );
 }

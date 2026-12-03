@@ -42,11 +42,7 @@ const BAR_HEIGHTS = [5, 8, 11];
  * The priority's icon in a 14 px slot, told apart by its form, not its colour: a dash for "None", one to three
  * filled bars, a square with an exclamation mark for "Urgent" in `--foreground`. Decorative.
  */
-function TrackerPriorityGlyph({
-  priority,
-}: {
-  priority: TrackerTaskPriority;
-}) {
+function TrackerPriorityGlyph({ priority }: { priority: TrackerTaskPriority }) {
   if (priority === 'none')
     return <MinusIcon aria-hidden className="size-3.5 text-muted-foreground" />;
   if (priority === 'urgent')

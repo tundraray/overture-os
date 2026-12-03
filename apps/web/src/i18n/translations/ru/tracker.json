@@ -18,7 +18,17 @@
     "emptyOpenTitle": "Открытых задач нет",
     "emptyOpenHint": "Запишите дело в поле выше — сделаете сами или поручите агенту.",
     "emptyStatus": "Задач со статусом «{status}» нет",
-    "loadFailed": "Не удалось загрузить задачи"
+    "loadFailed": "Не удалось загрузить задачи",
+    "sort": "Порядок",
+    "sortBy": {
+      "updated": "Недавно изменённые",
+      "due_date": "По сроку",
+      "priority": "По приоритету"
+    },
+    "labelFilter": "Метка:",
+    "removeLabelFilter": "Снять фильтр по метке «{label}»",
+    "emptyLabel": "Задач с меткой «{label}» нет",
+    "clearLabel": "Снять метку"
   },
   "task": {
     "delegate": "Поручить агенту",
