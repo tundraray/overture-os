@@ -119,7 +119,6 @@
     "subtasksHint": "{done} of {total} done"
   },
   "row": {
-    "parent": "{title} ›",
     "parentMark": ", subtask of “{title}”",
     "priorityMark": {
       "none": "",

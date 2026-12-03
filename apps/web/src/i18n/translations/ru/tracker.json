@@ -119,7 +119,6 @@
     "subtasksHint": "Готово {done} из {total}"
   },
   "row": {
-    "parent": "{title} ›",
     "parentMark": ", подзадача задачи «{title}»",
     "priorityMark": {
       "none": "",

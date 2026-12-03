@@ -30,6 +30,7 @@ import { startTimer } from '@/lib/timer';
 import { cn } from '@/lib/utils';
 import { boardColumns, type PendingMove } from './board-columns';
 import { isOverdue } from './overdue';
+import { TaskParentPrefix } from './task-row-parts';
 import { TaskSummaryName } from './task-summary-name';
 import { trackerApi } from './tracker-api';
 import { describeTrackerError } from './tracker-errors';
@@ -50,10 +51,11 @@ import {
 /**
  * The columns' row (tracker-board.md, UXRD Responsive Behavior): columns share the width and are never narrower
  * than 200 px, the area scrolls sideways when six do not fit; below 640 px a column is the area's width minus 48 px
- * and the scroll stops at a column's start.
+ * and the scroll stops at a column's start. The row fills the page's height, and each column with it, so a release
+ * below a short column's last card still lands in that column.
  */
 const COLUMNS =
-  'grid grid-flow-col auto-cols-[minmax(12.5rem,1fr)] items-start gap-3 overflow-x-auto pb-2 max-sm:snap-x max-sm:snap-mandatory max-sm:auto-cols-[calc(100%-3rem)]';
+  'grid flex-1 grid-flow-col auto-cols-[minmax(12.5rem,1fr)] gap-3 overflow-x-auto pb-2 max-sm:snap-x max-sm:snap-mandatory max-sm:auto-cols-[calc(100%-3rem)]';
 
 const COLUMN =
   'flex min-h-30 snap-start flex-col rounded-lg bg-surface-recessed p-2';
@@ -332,7 +334,6 @@ function BoardCard({
   today: string;
   onMove: (status: TrackerTaskStatus) => void;
 }) {
-  const t = useTranslations('tracker');
   const tThread = useTranslations('shell.thread');
   const format = useFormatter();
   const linkRef = useRef<HTMLAnchorElement>(null);
@@ -362,13 +363,10 @@ function BoardCard({
       )}
     >
       {task.parent !== null && (
-        <p
-          aria-hidden
+        <TaskParentPrefix
           title={task.parent.title}
-          className="truncate text-xs leading-4 text-muted-foreground"
-        >
-          {t('row.parent', { title: task.parent.title })}
-        </p>
+          className="text-xs leading-4"
+        />
       )}
       <div className="flex items-start gap-1.5">
         <span

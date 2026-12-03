@@ -17,6 +17,7 @@ import { TaskSummaryName } from './task-summary-name';
 import {
   TaskDueCell,
   TaskNarrowLine,
+  TaskParentPrefix,
   TaskPriorityCell,
   TaskStateCell,
   useTaskRowFacts,
@@ -117,12 +118,10 @@ function TaskRow({ task }: { task: TrackerTaskSummary }) {
           <span className="flex min-w-0 items-center gap-2">
             <span className="flex min-w-0 shrink items-center text-sm leading-5">
               {task.parent !== null && (
-                <span
+                <TaskParentPrefix
                   title={task.parent.title}
-                  className="max-w-[40%] shrink-0 truncate pr-1 text-muted-foreground"
-                >
-                  {t('row.parent', { title: task.parent.title })}
-                </span>
+                  className="max-w-[40%] shrink-0"
+                />
               )}
               <span
                 title={task.title}

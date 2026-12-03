@@ -176,7 +176,7 @@ function TaskLists({
         )}
         <SortSelect value={sort} onChange={setSort} />
       </PageHeader>
-      <div className="flex flex-col gap-4">
+      <div className={cn('flex flex-col gap-4', view === 'board' && 'flex-1')}>
         {label !== null && (
           <TrackerLabelFilter label={label} onClear={clearLabel} />
         )}
@@ -205,8 +205,11 @@ function TaskLists({
   );
 }
 
-/** Below 768 px the filter and the order share the line under the title (UXRD, Responsive Behavior). */
-const HEADER_SELECT = 'min-w-0 flex-1 md:flex-none';
+/**
+ * Below 768 px the filter and the order share the line under the title (UXRD, Responsive Behavior); from 768 px they
+ * stand at their width beside the title and narrow, their value cut short, when the sidebar leaves too little room.
+ */
+const HEADER_SELECT = 'min-w-0 flex-1 md:flex-initial';
 
 /** TX-01, MC-1: "List · Board"; below 640 px the segments take the header's line of their own. */
 function ViewSegments({
@@ -226,7 +229,7 @@ function ViewSegments({
       }))}
       value={value}
       onChange={onChange}
-      className="flex gap-1 max-sm:basis-full"
+      className="flex shrink-0 gap-1 max-sm:basis-full"
       segmentClassName="max-sm:flex-1"
     />
   );

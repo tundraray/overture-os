@@ -199,7 +199,12 @@ export function TrackerValueMenu<V extends string>({
           }}
         >
           {items.map((item) => (
-            <DropdownMenuRadioItem key={item.value} value={item.value}>
+            // A radio item keeps the menu open by default; a pick closes it, and focus returns to the trigger.
+            <DropdownMenuRadioItem
+              key={item.value}
+              value={item.value}
+              closeOnClick
+            >
               {item.glyph}
               {item.label}
             </DropdownMenuRadioItem>

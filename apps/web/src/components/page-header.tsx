@@ -77,7 +77,7 @@ export function PageHeader({
 
   return createPortal(
     <>
-      <div className="flex min-w-0 flex-1 items-center gap-2">
+      <div className="flex min-w-24 flex-1 items-center gap-2">
         {parents.map((parent) => (
           <Fragment key={parent.href}>
             {/* Below 768 px the title needs the line: the parents stay one tap away in the sidebar. */}
@@ -106,7 +106,10 @@ export function PageHeader({
         {badge}
       </div>
       {children !== undefined && (
-        <div className="order-last flex min-w-0 basis-full flex-wrap items-center gap-2 pb-2 md:order-none md:shrink-0 md:basis-auto md:flex-nowrap md:ps-2 md:pb-0">
+        // From 768 px the actions share the chrome row's one line with the title; when the page column is too narrow
+        // for both (the sidebar open), they shrink — a control that can narrows — instead of covering the title or
+        // running past the edge.
+        <div className="order-last flex min-w-0 basis-full flex-wrap items-center gap-2 pb-2 md:order-none md:basis-auto md:flex-nowrap md:ps-2 md:pb-0">
           {children}
         </div>
       )}
