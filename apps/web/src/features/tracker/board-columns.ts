@@ -22,3 +22,15 @@ export function boardColumns<
     tasks: tasks.filter((task) => statusOf(task) === status),
   }));
 }
+
+/**
+ * The status a card released over a column takes (KD-3): the column's own, or `null` — released over the column the
+ * card stands in or outside the columns, which changes nothing. `over` is the column's mark, absent outside them.
+ */
+export function dropStatus(
+  from: TrackerTaskStatus,
+  over: string | null,
+): TrackerTaskStatus | null {
+  const parsed = TrackerTaskStatusSchema.safeParse(over);
+  return parsed.success && parsed.data !== from ? parsed.data : null;
+}

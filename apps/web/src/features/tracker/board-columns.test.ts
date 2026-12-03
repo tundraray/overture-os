@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TrackerTaskStatus } from '@overture-os/contracts';
-import { boardColumns, type PendingMove } from './board-columns';
+import { boardColumns, dropStatus, type PendingMove } from './board-columns';
 
 type Card = { id: string; status: TrackerTaskStatus };
 
@@ -75,5 +75,24 @@ describe('the board lays the list out by columns', () => {
     ],
   ])('%s', (_case, cards, pending, expected) => {
     expect(layout(cards, pending)).toEqual(expected);
+  });
+});
+
+// AC-08.2: a card released over another column takes its status; over its own column or outside the columns no
+// move is made. Red if a release over the card's own column sends an edit.
+describe('a released card', () => {
+  it.each<[string, TrackerTaskStatus, string | null, TrackerTaskStatus | null]>(
+    [
+      [
+        'over another column — takes its status',
+        'todo',
+        'in_progress',
+        'in_progress',
+      ],
+      ['over its own column — no move', 'in_review', 'in_review', null],
+      ['outside the columns — no move', 'todo', null, null],
+    ],
+  )('%s', (_case, from, over, expected) => {
+    expect(dropStatus(from, over)).toBe(expected);
   });
 });

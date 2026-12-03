@@ -8,7 +8,9 @@ import {
   type FocusEvent,
   type MouseEvent,
   type ReactNode,
+  type RefObject,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { useFormatter, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import type {
@@ -38,6 +40,12 @@ import {
 } from './tracker-fields';
 import { TrackerLabelsText } from './tracker-labels';
 import { TrackerStatusGlyph, TrackerStatusSelect } from './tracker-status';
+import {
+  BOARD_CARD_ATTRIBUTE,
+  BOARD_COLUMN_ATTRIBUTE,
+  useBoardDrag,
+  type BoardDrag,
+} from './use-board-drag';
 
 /**
  * The columns' row (tracker-board.md, UXRD Responsive Behavior): columns share the width and are never narrower
@@ -155,34 +163,100 @@ export function TaskBoard({
     }
   }
 
+  const columns = boardColumns(tasks, current);
+  const statusOf = (taskId: string): TrackerTaskStatus | undefined =>
+    columns.find((column) => column.tasks.some((task) => task.id === taskId))
+      ?.status;
+  const { drag, ghostRef, onPointerDown } = useBoardDrag({
+    boardRef,
+    statusOf,
+    onDrop: (taskId, status) => {
+      const task = tasks.find((candidate) => candidate.id === taskId);
+      if (task !== undefined) void move(task, status);
+    },
+  });
+  const dragged =
+    drag === null ? undefined : tasks.find((task) => task.id === drag.taskId);
+
   const today = localDate(new Date());
   return (
-    <section
-      ref={boardRef}
-      aria-label={t('board.label')}
-      onFocus={onFocus}
-      onBlur={onBlur}
-      className={COLUMNS}
-    >
-      {boardColumns(tasks, current).map((column) => (
-        <BoardColumnView
-          key={column.status}
-          status={column.status}
-          count={column.tasks.length}
-        >
-          {column.tasks.map((task) => (
+    <>
+      <section
+        ref={boardRef}
+        aria-label={t('board.label')}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        onPointerDown={onPointerDown}
+        className={COLUMNS}
+      >
+        {columns.map((column) => (
+          <BoardColumnView
+            key={column.status}
+            status={column.status}
+            count={column.tasks.length}
+            over={drag?.over === column.status}
+          >
+            {column.tasks.map((task) => (
+              <BoardCard
+                key={task.id}
+                task={task}
+                status={column.status}
+                saving={current?.taskId === task.id && current.saving}
+                dragged={drag?.taskId === task.id}
+                today={today}
+                onMove={(status) => void move(task, status)}
+              />
+            ))}
+          </BoardColumnView>
+        ))}
+      </section>
+      {drag !== null &&
+        dragged !== undefined &&
+        createPortal(
+          <CardCopy drag={drag} ghostRef={ghostRef}>
             <BoardCard
-              key={task.id}
-              task={task}
-              status={column.status}
-              saving={current?.taskId === task.id && current.saving}
+              task={dragged}
+              status={statusOf(dragged.id) ?? dragged.status}
+              saving={false}
+              dragged={false}
               today={today}
-              onMove={(status) => void move(task, status)}
+              onMove={() => undefined}
             />
-          ))}
-        </BoardColumnView>
-      ))}
-    </section>
+          </CardCopy>,
+          document.body,
+        )}
+    </>
+  );
+}
+
+/**
+ * tracker-board.md «Тащат карточку»: the copy of the dragged card that follows the pointer, with a shadow, at the
+ * place on the card the pointer took it by. The drag moves it without a render; under reduced motion there is none.
+ */
+function CardCopy({
+  drag,
+  ghostRef,
+  children,
+}: {
+  drag: BoardDrag;
+  ghostRef: RefObject<HTMLDivElement | null>;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      ref={ghostRef}
+      aria-hidden
+      inert
+      className="pointer-events-none fixed top-0 left-0 z-50 motion-reduce:hidden"
+      style={{
+        width: drag.width,
+        marginLeft: -drag.offsetX,
+        marginTop: -drag.offsetY,
+        transform: `translate(${drag.x}px, ${drag.y}px)`,
+      }}
+    >
+      <ul className="rounded-lg shadow-md">{children}</ul>
+    </div>
   );
 }
 
@@ -190,16 +264,22 @@ export function TaskBoard({
 function BoardColumnView({
   status,
   count,
+  over,
   children,
 }: {
   status: TrackerTaskStatus;
   count: number;
+  /** A card dragged over the column would move here (tracker-board.md, «Приёмник»). */
+  over: boolean;
   children: ReactNode;
 }) {
   const t = useTranslations('tracker');
   const headingId = useId();
   return (
-    <div className={COLUMN}>
+    <div
+      {...{ [BOARD_COLUMN_ATTRIBUTE]: status }}
+      className={cn(COLUMN, over && 'bg-state-hover')}
+    >
       <h2
         id={headingId}
         className="mb-2 flex h-7 shrink-0 items-center gap-1 text-sm leading-5 text-foreground"
@@ -239,6 +319,7 @@ function BoardCard({
   task,
   status,
   saving,
+  dragged,
   today,
   onMove,
 }: {
@@ -246,6 +327,8 @@ function BoardCard({
   /** The status on screen: a moved card's pending one. */
   status: TrackerTaskStatus;
   saving: boolean;
+  /** The card is being dragged: it fades to 50 % (tracker-board.md, «Тащат карточку»). */
+  dragged: boolean;
   today: string;
   onMove: (status: TrackerTaskStatus) => void;
 }) {
@@ -271,8 +354,12 @@ function BoardCard({
 
   return (
     <li
+      {...{ [BOARD_CARD_ATTRIBUTE]: task.id }}
       onClick={onClick}
-      className="flex cursor-pointer flex-col gap-1 rounded-lg border border-border bg-card px-3 py-2 hover:bg-state-hover has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-ring"
+      className={cn(
+        'flex cursor-pointer flex-col gap-1 rounded-lg border border-border bg-card px-3 py-2 hover:bg-state-hover has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-ring',
+        dragged && 'opacity-50',
+      )}
     >
       {task.parent !== null && (
         <p
