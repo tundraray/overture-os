@@ -12,6 +12,7 @@ import {
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
   LibraryRecordCardSchema,
   MANAGE_SCHEDULE_TOOL,
+  NOTEPAD_CREATE_TOOL,
   PROPOSE_STEPS_TOOL,
   READ_FILE_TOOL,
   SAVE_FILE_TOOL,
@@ -43,6 +44,7 @@ import {
   type ToolOutcome,
   type ToolRefusalReason,
   mentionRefOf,
+  parseDocumentLine,
   sameMentionRef,
 } from '@overture-os/contracts';
 import type { ThreadMessageLike } from '@assistant-ui/react';
@@ -627,16 +629,38 @@ function scheduleCardOf(
 }
 
 /**
- * Every call has its row, a waiting one too (feed-widgets KD-5, Invariant 5), except the three a card stands for:
- * a successful start, a schedule's call and a trainer's offer or plan.
+ * The document card of the chat agent's `notepad_create` call (document-coediting KD-7); null for any other call,
+ * before the result, for a call that did not succeed and for a result whose first line names no document — those
+ * stay the call's row. Subagent and deep agent feeds build no such card: their document comes under the report.
+ */
+function documentCardOf(
+  call: AnswerToolCall,
+  result: ToolResult | undefined,
+  { chatDocuments }: Pick<EntryContext, 'chatDocuments'>,
+): Omit<DocumentPartData, 'inherited'> | null {
+  if (
+    !chatDocuments ||
+    call.tool !== NOTEPAD_CREATE_TOOL ||
+    call.server !== null ||
+    result?.outcome !== 'success'
+  )
+    return null;
+  const named = parseDocumentLine(result.text ?? '');
+  return named === null ? null : { documentId: named.id, title: named.title };
+}
+
+/**
+ * Every call has its row, a waiting one too (feed-widgets KD-5, Invariant 5), except the four a card stands for:
+ * a successful start, a schedule's call, the chat agent's new document and a trainer's offer or plan.
  */
 function isDrawnCall(
   call: AnswerToolCall,
   result: ToolResult | undefined,
-  { cardCalls }: EntryContext,
+  context: EntryContext,
 ): boolean {
-  if (cardCalls.has(call.callId)) return false;
+  if (context.cardCalls.has(call.callId)) return false;
   if (scheduleCardOf(call, result) !== null) return false;
+  if (documentCardOf(call, result, context) !== null) return false;
   return !(STARTS.has(call.tool) && result?.outcome === 'success');
 }
 
@@ -692,6 +716,8 @@ type EntryContext = {
   fileNames: ReadonlyMap<string, string>;
   /** Entries up to this `seq` are a fork's copy; 0 — none. */
   inheritedThrough: number;
+  /** The feed is a conversation's: the chat agent's `notepad_create` is a document card (KD-7). */
+  chatDocuments: boolean;
   /** The test run's description: its message carries the action chip; null — none. */
   descriptionSeq: number | null;
 };
@@ -1065,6 +1091,36 @@ function fileCards(
   });
 }
 
+/**
+ * The document cards of one answer's `notepad_create` calls in a conversation's feed (document-coediting KD-7), in
+ * call order, right under the answer like a file card. A fork's copied card stays with the source conversation.
+ */
+function documentCards(
+  entry: HistoryEntry,
+  context: EntryContext,
+): ThreadMessageLike[] {
+  if (entry.kind !== 'model_answer') return [];
+  const inherited = entry.seq <= context.inheritedThrough;
+  return entry.content.toolCalls.flatMap((call) => {
+    const card = documentCardOf(
+      call,
+      context.results.get(call.callId),
+      context,
+    );
+    return card === null
+      ? []
+      : dataMessage(
+          `document-${call.callId}`,
+          entry.createdAt,
+          FEED_PART.document,
+          {
+            ...card,
+            inherited,
+          },
+        );
+  });
+}
+
 /** The schedule cards of the calls in one answer, in call order (chat-scheduling KD-1): each call has its own card. */
 function scheduleCards(
   entry: HistoryEntry,
@@ -1261,8 +1317,8 @@ const OPENS_TURN = new Set<HistoryEntry['kind']>([
 /**
  * Feed messages with stable ids (`seq-*`, `agent-*`, `local-*`, `draft`): entries
  * by `seq`; each direct child after the last entry created not later than it (KD-3); a test run's
- * cards and the schedule cards at the end of the turn that made their calls, a file card right after the answer that
- * saved it; optimistic feed entries, then the draft, last.
+ * cards and the schedule cards at the end of the turn that made their calls, a file card and the chat agent's new
+ * document card right after the answer that made them; optimistic feed entries, then the draft, last.
  */
 export function toFeed(
   view: FeedView,
@@ -1310,6 +1366,7 @@ export function toFeed(
     fileNames: fileNamesOf(entries),
     inheritedThrough:
       view.kind === 'thread' ? (view.thread.forkedFrom?.throughSeq ?? 0) : 0,
+    chatDocuments: view.kind === 'thread',
     descriptionSeq:
       description !== null && 'seq' in description ? description.seq : null,
   };
@@ -1337,6 +1394,7 @@ export function toFeed(
     const message = entryMessage(view, entry, context);
     if (message !== null) messages.push(message);
     messages.push(...fileCards(entry, results));
+    messages.push(...documentCards(entry, context));
     if (
       description !== null &&
       'emptyAfter' in description &&

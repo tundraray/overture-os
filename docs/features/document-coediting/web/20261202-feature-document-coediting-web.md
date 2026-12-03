@@ -226,8 +226,8 @@ temporary: true
 - DD DC-15; uxrd.md Alternative Flows «Документ агента чата», Screen 5 (карточка без отметки), `docs/design-system/components/compact-card.md` — reproduce exactly
 
 #### Work Items
-- [ ] 1. В ленте беседы успешный `notepad_create` агента чата, первая строка ответа которого разбирается функцией из contracts, даёт часть `document` с номером и заголовком сразу под ответом модели, и строка вызова не рисуется; не удавшийся вызов остаётся строкой с ошибкой. Ленты сабагента и глубокого агента карточек из `notepad_create` не строят. Дальше карточка идёт нынешним путём `FEED_WIDGETS` и `PANEL_TABS` — covers KD-7, DC-15, AC-06.1
-- [ ] 2. Строка вызова `notepad_*` берёт заголовок тем же разбором из contracts; приватное регулярное выражение уходит — covers KD-7
+- [x] 1. В ленте беседы успешный `notepad_create` агента чата, первая строка ответа которого разбирается функцией из contracts, даёт часть `document` с номером и заголовком сразу под ответом модели, и строка вызова не рисуется; не удавшийся вызов остаётся строкой с ошибкой. Ленты сабагента и глубокого агента карточек из `notepad_create` не строят. Дальше карточка идёт нынешним путём `FEED_WIDGETS` и `PANEL_TABS` — covers KD-7, DC-15, AC-06.1
+- [x] 2. Строка вызова `notepad_*` берёт заголовок тем же разбором из contracts; приватное регулярное выражение уходит — covers KD-7
 
 #### Proof Obligations
 - DC-15, AC-06.1 — проверка в браузере, integration — шаг тестов.
@@ -236,7 +236,10 @@ temporary: true
 - Оркестратор, как в фазе 1. Беседа прохода сервера (ход «Создай документ "План встречи"»), без новых платных ходов. (A) В ленте под ответом модели — карточка «План встречи», строки вызова `notepad_create` нет; дальнейшие `notepad_append` — строки вызова с заголовком. (B) «Открыть» — вкладка документа. (C) Лента глубокого агента (если есть прогон фазы 1 сервера) — вызовы `notepad_create` строками, как раньше. (D) 360 и оба режима.
 
 #### Investigation Notes
--
+- Карточка — `documentCardOf` и `documentCards` в `feed/to-feed.ts`: успешный `notepad_create` без `server`, первая строка ответа разбирается `parseDocumentLine`; признак `chatDocuments` контекста (`view.kind === 'thread'`) отсекает ленты сабагента и глубокого агента. Карточка встаёт сразу под ответом модели, как карточка файла (`fileCards`), а не в конце хода, как расписание: DD C3 говорит «сразу под ответом модели». Карточка из скопированной в ветку части беседы помечена `inherited` и не читает документ, как карточка под отчётом.
+- `tool-fallback.aui.tsx`: `NOTEPAD_RESULT_TITLE` удалён, заголовок строк `notepad_*` (кроме `notepad_create`, который берёт аргумент) — `parseDocumentLine(result)?.title`. `tool-fallback.test.tsx` не менялся, проходит.
+- Новых unit-тестов нет (Proof Obligations: браузер и integration в шаге тестов). Проверка в браузере (Operational Verification A–D) отложена по правилу «build first, verify later».
+- Files changed: `apps/web/src/features/chat/feed/to-feed.ts`, `apps/web/src/features/chat/thread/tool-fallback.aui.tsx`.
 
 ## Notes
 

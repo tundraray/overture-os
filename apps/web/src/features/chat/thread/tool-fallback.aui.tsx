@@ -27,6 +27,7 @@ import {
   MEMORY_TOOLS,
   NOTEPAD_CREATE_TOOL,
   NOTEPAD_TOOLS,
+  parseDocumentLine,
   PROPOSE_STEPS_TOOL,
   START_AGENT_TOOL,
   START_DEEP_AGENT_TOOL,
@@ -157,8 +158,6 @@ const ArgLabelsSchema = z.record(z.string(), z.string());
 const RecordedSchema = z.array(z.string()).min(1);
 const MemoryArgsSchema = z.object({ description: z.string() });
 const NotepadCreateArgsSchema = z.object({ title: z.string() });
-/** The first line of a notepad tool's result on one document; `.` stops at its end (design-notepad.md). */
-const NOTEPAD_RESULT_TITLE = /^Document \d+: (.*)/;
 
 /**
  * The title of a notepad call's document (self-learning MC-13): `notepad_create`'s argument, the others' first
@@ -172,7 +171,7 @@ function notepadTitle(
   if (toolName === NOTEPAD_CREATE_TOOL)
     return NotepadCreateArgsSchema.safeParse(args).data?.title ?? null;
   return typeof result === 'string'
-    ? (NOTEPAD_RESULT_TITLE.exec(result)?.[1] ?? null)
+    ? (parseDocumentLine(result)?.title ?? null)
     : null;
 }
 
