@@ -33,6 +33,7 @@ import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/app.setup';
 import { AGENT_LIST_PAGE_SIZE } from '../../src/chat/chat.tokens';
 import { GOOGLE_ISSUER_URL } from '../../src/identity/identity.tokens';
+import { PushSender } from '../../src/push/push-sender';
 import { runName } from './mcp-servers';
 
 export interface TestAppOptions {
@@ -61,6 +62,8 @@ export interface TestAppOptions {
   captureLog?: boolean;
   /** Replaces the runtime's `CLOCK`, so the schedules' terms come when a test says (schedules Test Strategy). */
   clock?: Clock;
+  /** Replaces `PushSender`, the one caller of `web-push`, so a push never leaves the process (attention-push KD-7). */
+  pushSender?: PushSender;
 }
 
 /** The services of the agents package the tests reach directly. */
@@ -132,6 +135,11 @@ export async function createTestApp(
     }
     if (options.clock !== undefined) {
       builder = builder.overrideProvider(CLOCK).useValue(options.clock);
+    }
+    if (options.pushSender !== undefined) {
+      builder = builder
+        .overrideProvider(PushSender)
+        .useValue(options.pushSender);
     }
     const moduleRef = await builder.compile();
     const nestApp = moduleRef.createNestApplication<NestExpressApplication>();
