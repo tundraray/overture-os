@@ -18,7 +18,20 @@
     "discard": "Discard changes",
     "save": "Save",
     "loadFailed": "Couldn’t load",
-    "retry": "Retry"
+    "retry": "Retry",
+    "document": {
+      "modeLabel": "Edit mode",
+      "edit": "Edit",
+      "preview": "Preview",
+      "fieldName": "Document text",
+      "hint": "# heading · - list item · **bold**",
+      "cut": "{count, plural, one {Shorten the text by # character} other {Shorten the text by # characters}}: a document can hold up to {limit, number} characters",
+      "cancel": "Cancel",
+      "changedUnder": "While you were editing, {who} changed the document at {at}. When you save, you'll choose which text to keep.",
+      "choice": "The document changed while you were editing: {who}, {at}.",
+      "keepMine": "Keep mine",
+      "takeCurrent": "Take current"
+    }
   },
   "agentField": {
     "label": "Agent",

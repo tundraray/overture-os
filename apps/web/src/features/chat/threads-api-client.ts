@@ -12,6 +12,7 @@ import {
   DelayedMessageSchema,
   DeepAgentRunViewSchema,
   DocumentSchema,
+  type SaveDocumentBody,
   InheritedHistorySchema,
   InterruptResponseSchema,
   MentionOptionsResponseSchema,
@@ -359,6 +360,23 @@ async function getThreadDocument(
   });
 }
 
+/**
+ * The employee's text as a new version (document-coediting Flow 1); 409 DOCUMENT_VERSION_CONFLICT when the current
+ * version is no longer `expectedVersion`. Answers the whole document.
+ */
+async function saveThreadDocument(
+  threadId: string,
+  documentId: number,
+  body: SaveDocumentBody,
+): Promise<Document> {
+  return apiRequest({
+    path: `${threadRoute(threadId)}/documents/${encodeURIComponent(documentId)}`,
+    method: 'PUT',
+    body,
+    schema: DocumentSchema,
+  });
+}
+
 /** What a conversation's message carries besides its text: the chip's record (KD-5), and the first message's choice. */
 type ThreadMessageFields = Omit<SendThreadMessageRequest, 'text' | 'sendKey'>;
 
@@ -664,6 +682,7 @@ export const threadsApiClient = {
   listThreadFiles,
   getThreadOutline,
   getThreadDocument,
+  saveThreadDocument,
   sendThreadMessage,
   delayMessage,
   sendDelayed,

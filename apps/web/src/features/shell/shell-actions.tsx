@@ -17,7 +17,7 @@ import {
   focusShellTarget,
   isFinePointer,
 } from '@/lib/focus';
-import type { LeaveGuard } from '@/features/shell/leave-guard';
+import { isHeld, type LeaveGuard } from '@/features/shell/leave-guard';
 import {
   adjacentThread,
   groupThreads,
@@ -73,7 +73,7 @@ export const ShellServicesContext = createContext<ShellServices | null>(null);
  * synchronously; otherwise only after MC-11 answers "Leave without saving".
  */
 export function leaveThenGo(leaveGuard: LeaveGuard, go: () => void): void {
-  if (leaveGuard.getState().held === null) {
+  if (!isHeld(leaveGuard.getState())) {
     go();
     return;
   }

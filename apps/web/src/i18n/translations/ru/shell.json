@@ -179,7 +179,10 @@
     "stay": "Остаться",
     "leave": "Уйти без сохранения",
     "bodyAccess": "Несохранённые изменения доступа пропадут: {count}.",
-    "leaveAccess": "Уйти"
+    "leaveAccess": "Уйти",
+    "titleDocument": "Выйти без сохранения?",
+    "bodyDocument": "Правка документа «{title}» пропадёт.",
+    "leaveDocument": "Выйти без сохранения"
   },
   "notice": {
     "notFound": {

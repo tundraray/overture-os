@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { INSTRUCTIONS_MAX_LENGTH } from '@overture-os/contracts';
 import { InstructionField } from '@/components/instruction-field';
 import { PageHeader } from '@/components/page-header';
 import { adminApi } from '@/features/admin/admin-api';
@@ -16,6 +17,7 @@ export function InstructionsSection() {
       <PageHeader area={titles.panel} title={title} />
       <InstructionField
         variant="organisation"
+        limit={INSTRUCTIONS_MAX_LENGTH}
         title={title}
         description={t('description')}
         warning={t('warning')}

@@ -17,6 +17,7 @@ import { FormError } from '@/components/admin-form';
 import { useAdminTitles } from '@/components/admin-header';
 import { PageHeader } from '@/components/page-header';
 import { useShellServices } from '@/features/shell/shell-actions';
+import { SCREEN_EDIT } from '@/features/shell/leave-guard';
 import { ThreadNotice } from '@/components/thread-notice';
 import { adminApi } from '@/features/admin/admin-api';
 import { focusShellTarget } from '@/lib/focus';
@@ -181,10 +182,11 @@ export function RecordEditor({
   // DC-2: hold the unsaved changes while they exist, under the saved name («» for a new record).
   const heldName = saved === null ? '' : builtinName(saved, locale);
   useEffect(() => {
-    if (changed && !gone) leaveGuard.hold({ kind: 'record', name: heldName });
-    else leaveGuard.release();
+    if (changed && !gone)
+      leaveGuard.hold(SCREEN_EDIT, { kind: 'record', name: heldName });
+    else leaveGuard.release(SCREEN_EDIT);
   }, [changed, gone, heldName, leaveGuard]);
-  useEffect(() => () => leaveGuard.release(), [leaveGuard]);
+  useEffect(() => () => leaveGuard.release(SCREEN_EDIT), [leaveGuard]);
 
   // Runs after the commit that shows the errors (and unfolds "More"), so the field can take focus.
   useEffect(() => {
@@ -249,7 +251,7 @@ export function RecordEditor({
         // write is synchronous, onto the leave guard's spare entry, so the guard sees it is gone and stays put;
         // `router.replace` commits later and races the guard's step back to the entry below, which keeps the old
         // address (use-leave-guard-history).
-        leaveGuard.release();
+        leaveGuard.release(SCREEN_EDIT);
         window.history.replaceState(null, '', nextPage);
         return;
       }

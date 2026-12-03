@@ -25,6 +25,10 @@ import {
   createLeaveGuard,
   type LeaveGuard,
 } from '@/features/shell/leave-guard';
+import {
+  createEditDrafts,
+  type EditDrafts,
+} from '@/features/shell/edit-drafts';
 import { libraryApi } from '@/features/library/library-api';
 import {
   createLibraryIndex,
@@ -145,6 +149,8 @@ export type ShellServices = {
   createdHandoff: CreatedHandoff;
   /** Unsaved changes on screen, asked about before every navigation (KD-4). */
   leaveGuard: LeaveGuard;
+  /** Unsaved edits of documents by their panel tab's key, held in `leaveGuard` while changed (document-coediting KD-1). */
+  editDrafts: EditDrafts;
   /** The panel's tabs of the conversation on screen, saved per conversation (feed-widgets KD-2, KD-3). */
   panel: PanelStore;
   /** The pinned ones and the sections of the conversation list, and their actions (history-organisation KD-1). */
@@ -347,6 +353,7 @@ export function createShellServices({
   let archiveSearch: SearchStore | undefined;
   let paletteSearch: SearchStore | undefined;
   const feedTargets = createFeedTargetStore();
+  const leaveGuard = createLeaveGuard();
 
   return {
     apiClient,
@@ -396,7 +403,8 @@ export function createShellServices({
     feedTargets,
     composerSeed: createComposerSeed({ currentUser, logger }),
     createdHandoff: createCreatedHandoff(),
-    leaveGuard: createLeaveGuard(),
+    leaveGuard,
+    editDrafts: createEditDrafts({ leaveGuard }),
     panel: createPanelStore({ logger }),
     places,
     listAdapter,

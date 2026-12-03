@@ -3,6 +3,7 @@
 import { useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import {
+  INSTRUCTIONS_MAX_LENGTH,
   SetPersonalInstructionsArgsSchema,
   type DecisionRequest,
 } from '@overture-os/contracts';
@@ -14,10 +15,7 @@ import {
   WaitingCard,
   type WaitingCardProps,
 } from '@/features/chat/cards/card-parts';
-import {
-  instructionOverflow,
-  InstructionField,
-} from '@/components/instruction-field';
+import { textOverflow, InstructionField } from '@/components/instruction-field';
 import { logger } from '@/lib/logger';
 
 type Pressed = 'save' | 'saveEdited' | 'reject';
@@ -68,7 +66,7 @@ export function InstructionsCard({ confirmation, onDecide }: WaitingCardProps) {
   const saveEdited = (): void => {
     if (busy || draft === null) return;
     // The over-the-limit state: the request must not go out, the focus goes to the field.
-    if (instructionOverflow(draft) > 0) {
+    if (textOverflow(draft, INSTRUCTIONS_MAX_LENGTH) > 0) {
       setTooLong(true);
       fieldRef.current?.focus();
       return;
@@ -96,6 +94,7 @@ export function InstructionsCard({ confirmation, onDecide }: WaitingCardProps) {
           </div>
           <InstructionField
             variant="card"
+            limit={INSTRUCTIONS_MAX_LENGTH}
             text={text}
             draft={editing ? draft : null}
             onDraftChange={(next) => {

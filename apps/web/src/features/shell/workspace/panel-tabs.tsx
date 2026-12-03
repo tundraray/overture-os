@@ -64,6 +64,7 @@ import {
 } from '@/components/ui/tooltip';
 import type { Resource } from '@/hooks/use-resource';
 import { cn } from '@/lib/utils';
+import { isHeld } from '../leave-guard';
 import { useShellServices } from '../shell-actions';
 import { AsideChatTab } from './aside-chat';
 import { OutlineTab } from './outline-tab';
@@ -200,6 +201,7 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
       <DocumentTab
         threadId={tab.threadId}
         documentId={tab.documentId}
+        draftKey={tabKey(tab)}
         onClose={onClose}
       />
     ),
@@ -287,7 +289,7 @@ export function PanelTabs({
   onHide: () => void;
 }) {
   const t = useTranslations('shell.panel');
-  const { panel } = useShellServices();
+  const { panel, leaveGuard } = useShellServices();
   const tabs = useStore(panel, (state) => state.tabs);
   const selected = useStore(panel, selectedTabOf);
   const focusPending = useStore(panel, (state) => state.focusPending);
@@ -309,17 +311,25 @@ export function PanelTabs({
     target?.focus();
   };
 
-  // Delete on a pill and "Close tab" of a gone item: focus goes to the pill now selected, or to the panel button.
+  // «×», Delete on a pill and "Close tab" of a gone item: a tab with an unsaved edit asks first (document-coediting
+  // KD-2); focus goes to the pill now selected, or to the panel button.
   const closeTab = (key: string): void => {
-    panel.close(key);
-    const next = panel.getState().selected;
-    requestAnimationFrame(() => {
-      const pill =
-        next === null
-          ? null
-          : document.querySelector<HTMLElement>(pillSelector(next));
-      (pill ?? toggleElement())?.focus();
-    });
+    const close = (): void => {
+      panel.close(key);
+      const next = panel.getState().selected;
+      requestAnimationFrame(() => {
+        const pill =
+          next === null
+            ? null
+            : document.querySelector<HTMLElement>(pillSelector(next));
+        (pill ?? toggleElement())?.focus();
+      });
+    };
+    if (!isHeld(leaveGuard.getState(), key)) close();
+    else
+      void leaveGuard.confirmLeave(key).then((leave) => {
+        if (leave) close();
+      });
   };
 
   const closeByKey = (event: KeyboardEvent<HTMLElement>, key: string): void => {
@@ -358,7 +368,7 @@ export function PanelTabs({
                   tabKeyValue={key}
                   hintId={hintId}
                   onKeyDown={(event) => closeByKey(event, key)}
-                  onClose={() => panel.close(key)}
+                  onClose={() => closeTab(key)}
                 />
               );
             })}

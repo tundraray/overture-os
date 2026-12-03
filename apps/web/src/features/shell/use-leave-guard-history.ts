@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useStore } from 'zustand';
 import { useShellServices } from '@/features/shell/shell-actions';
+import { isHeld } from '@/features/shell/leave-guard';
 
 /** Marks the spare history entry pushed while unsaved changes are held. */
 const GUARD_KEY = '__leaveGuard';
@@ -42,7 +43,7 @@ const swallowNextPopState = (): void => {
  */
 export function useLeaveGuardHistory(): void {
   const { leaveGuard } = useShellServices();
-  const holding = useStore(leaveGuard, (state) => state.held !== null);
+  const holding = useStore(leaveGuard, (state) => isHeld(state));
 
   useEffect(() => {
     if (!holding) return;
@@ -52,7 +53,7 @@ export function useLeaveGuardHistory(): void {
 
     const onPopState = (event: PopStateEvent): void => {
       // Released (left through MC-11 or saved): the step back is a real navigation for App Router.
-      if (leaveGuard.getState().held === null) return;
+      if (!isHeld(leaveGuard.getState())) return;
       event.stopImmediatePropagation();
       void leaveGuard.confirmLeave().then((leave) => {
         if (leave) window.history.back();
@@ -66,7 +67,7 @@ export function useLeaveGuardHistory(): void {
 
     // Still on the spare entry and nothing held again: step off it, out of App Router's sight.
     const dropGuard = (): void => {
-      if (leaveGuard.getState().held !== null || !isGuardCurrent()) return;
+      if (isHeld(leaveGuard.getState()) || !isGuardCurrent()) return;
       swallowNextPopState();
       window.history.back();
     };

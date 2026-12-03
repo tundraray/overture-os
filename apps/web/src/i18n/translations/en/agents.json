@@ -227,7 +227,9 @@
     "you": "you",
     "readOnly": "Read only: documents can't be edited in this conversation",
     "loadError": "Couldn't load the document",
-    "retry": "Try again"
+    "retry": "Try again",
+    "edit": "Edit",
+    "saveFailed": "Couldn't save the document. Your text is still in the editor."
   },
   "fork": {
     "from": "Forked from “<link>{title}</link>”",

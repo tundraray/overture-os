@@ -179,7 +179,10 @@
     "stay": "Stay",
     "leave": "Leave without saving",
     "bodyAccess": "Unsaved access changes will be lost: {count}.",
-    "leaveAccess": "Leave"
+    "leaveAccess": "Leave",
+    "titleDocument": "Leave without saving?",
+    "bodyDocument": "Your changes to “{title}” will be lost.",
+    "leaveDocument": "Leave without saving"
   },
   "notice": {
     "notFound": {

@@ -1,8 +1,15 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useStore } from 'zustand';
 import { TextMessagePartProvider } from '@assistant-ui/react';
-import { CopyIcon, FileText, LoaderCircle, PencilOff } from 'lucide-react';
+import {
+  CopyIcon,
+  FileText,
+  LoaderCircle,
+  Pencil,
+  PencilOff,
+} from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import type {
   Document,
@@ -22,6 +29,7 @@ import {
 } from '@/features/chat/feed/to-feed';
 import { visualizationLanguages } from '@/features/chat/inline-vis/inline-visualization';
 import { MarkdownText } from '@/features/chat/content/markdown-text';
+import { DocumentEditor } from '@/features/chat/cards/document-editor';
 import { useShellServices } from '@/features/shell/shell-actions';
 import { TabState } from '@/features/shell/workspace/tab-state';
 import { Button } from '@/components/ui/button';
@@ -244,43 +252,131 @@ function DocumentList({
   );
 }
 
+/** A save's answer, shown over the read it answered until the next read replaces it (design-web.md KD-4). */
+type Answered = { over: Document | null | undefined; document: Document };
+
 /**
- * The document tab (agent-report.md, «Вкладка документа»; document-coediting DE-01, DE-09): title, "Writing",
- * description, the action row, the read-only line, and the whole text, changing in place on every live change;
- * FW-03 states around it.
+ * The document tab (agent-report.md, «Вкладка документа»; document-coediting DE-01 – DE-03, DE-09): the view «Document»
+ * — title, "Writing", description, the action row, the read-only line and the whole text, changing in place on every
+ * live change — or «Edit» while the tab has a draft (KD-1, Invariant 1); FW-03 states around it.
  */
 export function DocumentTab({
   threadId,
   documentId,
+  draftKey,
   onClose,
 }: {
   threadId: string;
   documentId: number;
+  /** The panel tab's key: the draft's and the leave hold's key (KD-1, KD-2). */
+  draftKey: string;
   onClose: () => void;
 }) {
+  const t = useTranslations('agents.documents');
+  const { editDrafts, leaveGuard, announcer } = useShellServices();
   const document = useThreadDocument(threadId, documentId);
+  const draft = useStore(editDrafts, (state) => state.drafts[draftKey]);
+  const [answered, setAnswered] = useState<Answered | null>(null);
+  const shown =
+    answered !== null && answered.over === document.data
+      ? answered.document
+      : document.data;
+  const editRef = useRef<HTMLButtonElement>(null);
+  const fieldRef = useRef<HTMLTextAreaElement>(null);
+  /** Where focus goes once the view it lands in is drawn (agent-report.md, «Фокус между видами»). */
+  const focusNext = useRef<'edit' | 'field' | null>(null);
+
+  // A draft without changes has nothing to keep once the tab body is gone.
+  useEffect(
+    () => () => editDrafts.dropUnchanged(draftKey),
+    [editDrafts, draftKey],
+  );
+  useEffect(() => {
+    const target =
+      focusNext.current === 'edit' ? editRef.current : fieldRef.current;
+    if (focusNext.current === null || target === null) return;
+    focusNext.current = null;
+    target.focus();
+  });
+
+  const startEdit = (data: Document): void => {
+    focusNext.current = 'field';
+    editDrafts.start(draftKey, {
+      text: data.text,
+      version: data.version,
+      title: data.title,
+    });
+  };
+  // «Cancel»: without changes at once, with changes after «Leave without saving» (DE-03).
+  // «Leave without saving» drops the draft before the answer arrives here, so the focus target is set first; after
+  // «Stay» it waits for the next return to the view «Document».
+  const cancelEdit = async (): Promise<void> => {
+    focusNext.current = 'edit';
+    if (await leaveGuard.confirmLeave(draftKey)) editDrafts.remove(draftKey);
+  };
+
   return (
-    <TabState resource={document} gone="document" onClose={onClose}>
-      {(data) => (
-        <article aria-label={data.title} className="flex flex-col gap-1">
-          <div className="flex min-w-0 items-center gap-2">
-            <h2 className="min-w-0 flex-1 text-base leading-6 font-semibold">
-              {data.title}
-            </h2>
-            {writingDirectly(data) && <Writing />}
-          </div>
-          <p className="text-muted-foreground text-xs leading-4 font-medium">
-            {data.description}
-          </p>
-          <div className="flex items-center gap-1 py-2">
-            <CopyAction text={data.text} />
-          </div>
-          {data.readOnly && <ReadOnlyLine />}
-          <div className="mt-2">
-            <Markdown text={data.text} />
-          </div>
-        </article>
-      )}
+    <TabState
+      resource={{ ...document, data: shown }}
+      gone="document"
+      onClose={onClose}
+    >
+      {(data) =>
+        draft === undefined ? (
+          <article aria-label={data.title} className="flex flex-col gap-1">
+            <div className="flex min-w-0 items-center gap-2">
+              <h2 className="min-w-0 flex-1 text-base leading-6 font-semibold">
+                {data.title}
+              </h2>
+              {writingDirectly(data) && <Writing />}
+            </div>
+            <p className="text-muted-foreground text-xs leading-4 font-medium">
+              {data.description}
+            </p>
+            <div className="flex items-center gap-1 py-2">
+              {!data.readOnly && (
+                <Button
+                  ref={editRef}
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => startEdit(data)}
+                >
+                  <Pencil aria-hidden className="size-3.5" />
+                  {t('edit')}
+                </Button>
+              )}
+              <CopyAction text={data.text} />
+            </div>
+            {data.readOnly && <ReadOnlyLine />}
+            <div className="mt-2">
+              <Markdown text={data.text} />
+            </div>
+          </article>
+        ) : (
+          <article
+            aria-label={data.title}
+            className="flex flex-1 flex-col gap-3"
+          >
+            <h2 className="text-base leading-6 font-semibold">{data.title}</h2>
+            <DocumentEditor
+              threadId={threadId}
+              document={data}
+              draftKey={draftKey}
+              draft={draft}
+              fieldRef={fieldRef}
+              preview={<Markdown text={draft.text} />}
+              onSaved={(answer) => {
+                focusNext.current = 'edit';
+                setAnswered({ over: document.data, document: answer });
+                document.reload();
+                announcer.getState().announce('announce.saved');
+              }}
+              onConflict={document.reload}
+              onCancel={() => void cancelEdit()}
+            />
+          </article>
+        )
+      }
     </TabState>
   );
 }
