@@ -229,7 +229,23 @@
     "loadError": "Couldn't load the document",
     "retry": "Try again",
     "edit": "Edit",
-    "saveFailed": "Couldn't save the document. Your text is still in the editor."
+    "saveFailed": "Couldn't save the document. Your text is still in the editor.",
+    "versions": {
+      "open": "Versions",
+      "backToDocument": "Back to document",
+      "title": "Document versions",
+      "kind": {
+        "created": "Created",
+        "changed": "Edited",
+        "accepted": "Suggestion accepted",
+        "reverted": "Restored version from {at}"
+      },
+      "openLabel": "Open version from {at}",
+      "backToVersions": "Back to versions",
+      "revert": "Restore this version",
+      "revertFailed": "Couldn't restore the version",
+      "loadFailed": "Couldn't load versions"
+    }
   },
   "fork": {
     "from": "Forked from “<link>{title}</link>”",

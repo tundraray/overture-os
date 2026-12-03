@@ -12,6 +12,11 @@ import {
   DelayedMessageSchema,
   DeepAgentRunViewSchema,
   DocumentSchema,
+  DocumentVersionSchema,
+  DocumentVersionsViewSchema,
+  type DocumentVersion,
+  type DocumentVersionsView,
+  type RevertDocumentBody,
   type SaveDocumentBody,
   InheritedHistorySchema,
   InterruptResponseSchema,
@@ -377,6 +382,46 @@ async function saveThreadDocument(
   });
 }
 
+/** The document's versions, newest first, without texts (document-coediting Flow 4). */
+async function getThreadDocumentVersions(
+  threadId: string,
+  documentId: number,
+): Promise<DocumentVersionsView> {
+  return apiRequest({
+    path: `${threadRoute(threadId)}/documents/${encodeURIComponent(documentId)}/versions`,
+    schema: DocumentVersionsViewSchema,
+  });
+}
+
+/** One version of the document with its text (document-coediting Flow 4). */
+async function getThreadDocumentVersion(
+  threadId: string,
+  documentId: number,
+  version: number,
+): Promise<DocumentVersion> {
+  return apiRequest({
+    path: `${threadRoute(threadId)}/documents/${encodeURIComponent(documentId)}/versions/${encodeURIComponent(version)}`,
+    schema: DocumentVersionSchema,
+  });
+}
+
+/**
+ * Brings back the text of `version` as a new version (document-coediting Flow 4); 409 DOCUMENT_VERSION_CONFLICT when
+ * the current version is no longer `expectedVersion`. Answers the whole document.
+ */
+async function revertThreadDocument(
+  threadId: string,
+  documentId: number,
+  body: RevertDocumentBody,
+): Promise<Document> {
+  return apiRequest({
+    path: `${threadRoute(threadId)}/documents/${encodeURIComponent(documentId)}/revert`,
+    method: 'POST',
+    body,
+    schema: DocumentSchema,
+  });
+}
+
 /** What a conversation's message carries besides its text: the chip's record (KD-5), and the first message's choice. */
 type ThreadMessageFields = Omit<SendThreadMessageRequest, 'text' | 'sendKey'>;
 
@@ -683,6 +728,9 @@ export const threadsApiClient = {
   getThreadOutline,
   getThreadDocument,
   saveThreadDocument,
+  getThreadDocumentVersions,
+  getThreadDocumentVersion,
+  revertThreadDocument,
   sendThreadMessage,
   delayMessage,
   sendDelayed,

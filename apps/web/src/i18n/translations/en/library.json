@@ -298,7 +298,6 @@
       },
       "byAgent": "agent",
       "byYou": "you",
-      "current": "Current",
       "revert": "Restore this version",
       "revertLabel": "Restore the version of {at}",
       "reverted": "Version of {at} restored",

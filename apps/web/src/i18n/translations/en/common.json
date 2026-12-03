@@ -43,5 +43,8 @@
     "trainer": "Trainer",
     "super_admin": "Super administrator",
     "everyone": "All employees"
+  },
+  "versionHistory": {
+    "current": "Current"
   }
 }

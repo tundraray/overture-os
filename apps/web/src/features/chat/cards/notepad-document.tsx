@@ -6,6 +6,7 @@ import { TextMessagePartProvider } from '@assistant-ui/react';
 import {
   CopyIcon,
   FileText,
+  History,
   LoaderCircle,
   Pencil,
   PencilOff,
@@ -30,6 +31,10 @@ import {
 import { visualizationLanguages } from '@/features/chat/inline-vis/inline-visualization';
 import { MarkdownText } from '@/features/chat/content/markdown-text';
 import { DocumentEditor } from '@/features/chat/cards/document-editor';
+import {
+  DocumentHistory,
+  type HistoryView,
+} from '@/features/chat/cards/document-versions';
 import { useShellServices } from '@/features/shell/shell-actions';
 import { TabState } from '@/features/shell/workspace/tab-state';
 import { Button } from '@/components/ui/button';
@@ -252,13 +257,17 @@ function DocumentList({
   );
 }
 
-/** A save's answer, shown over the read it answered until the next read replaces it (design-web.md KD-4). */
+/** A save's or a restore's answer, shown over the read it answered until the next read replaces it (KD-4). */
 type Answered = { over: Document | null | undefined; document: Document };
 
+/** The tab's view besides «Edit», which a draft decides (design-web.md, State Transitions). */
+type TabView = { name: 'document' } | HistoryView;
+
 /**
- * The document tab (agent-report.md, «Вкладка документа»; document-coediting DE-01 – DE-03, DE-09): the view «Document»
- * — title, "Writing", description, the action row, the read-only line and the whole text, changing in place on every
- * live change — or «Edit» while the tab has a draft (KD-1, Invariant 1); FW-03 states around it.
+ * The document tab (agent-report.md, «Вкладка документа»; document-coediting DE-01 – DE-03, DE-07, DE-09): the view
+ * «Document» — title, "Writing", description, the action row, the read-only line and the whole text, changing in place
+ * on every live change — «Edit» while the tab has a draft (KD-1, Invariant 1), or «Versions» and «Version»; FW-03
+ * states around it. The view lives here, above `TabState`, so a successful "Try again" comes back to it.
  */
 export function DocumentTab({
   threadId,
@@ -277,14 +286,19 @@ export function DocumentTab({
   const document = useThreadDocument(threadId, documentId);
   const draft = useStore(editDrafts, (state) => state.drafts[draftKey]);
   const [answered, setAnswered] = useState<Answered | null>(null);
+  const [view, setView] = useState<TabView>({ name: 'document' });
   const shown =
     answered !== null && answered.over === document.data
       ? answered.document
       : document.data;
   const editRef = useRef<HTMLButtonElement>(null);
+  const versionsRef = useRef<HTMLButtonElement>(null);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
-  /** Where focus goes once the view it lands in is drawn (agent-report.md, «Фокус между видами»). */
-  const focusNext = useRef<'edit' | 'field' | null>(null);
+  /**
+   * Where focus goes once the view it lands in is drawn (agent-report.md, «Фокус между видами»): `first` is the
+   * first button of the action row — «Edit», or «Versions» on a read-only document.
+   */
+  const focusNext = useRef<'first' | 'versions' | 'field' | null>(null);
 
   // A draft without changes has nothing to keep once the tab body is gone.
   useEffect(
@@ -293,7 +307,11 @@ export function DocumentTab({
   );
   useEffect(() => {
     const target =
-      focusNext.current === 'edit' ? editRef.current : fieldRef.current;
+      focusNext.current === 'first'
+        ? (editRef.current ?? versionsRef.current)
+        : focusNext.current === 'versions'
+          ? versionsRef.current
+          : fieldRef.current;
     if (focusNext.current === null || target === null) return;
     focusNext.current = null;
     target.focus();
@@ -311,7 +329,7 @@ export function DocumentTab({
   // «Leave without saving» drops the draft before the answer arrives here, so the focus target is set first; after
   // «Stay» it waits for the next return to the view «Document».
   const cancelEdit = async (): Promise<void> => {
-    focusNext.current = 'edit';
+    focusNext.current = 'first';
     if (await leaveGuard.confirmLeave(draftKey)) editDrafts.remove(draftKey);
   };
 
@@ -322,7 +340,26 @@ export function DocumentTab({
       onClose={onClose}
     >
       {(data) =>
-        draft === undefined ? (
+        draft === undefined && view.name !== 'document' ? (
+          <DocumentHistory
+            threadId={threadId}
+            document={data}
+            view={view}
+            onView={setView}
+            onBack={() => {
+              focusNext.current = 'versions';
+              setView({ name: 'document' });
+            }}
+            onReverted={(answer, at) => {
+              focusNext.current = 'first';
+              setAnswered({ over: document.data, document: answer });
+              setView({ name: 'document' });
+              document.reload();
+              announcer.getState().announce('announce.versionRestored', { at });
+            }}
+            renderText={(text) => <Markdown text={text} />}
+          />
+        ) : draft === undefined ? (
           <article aria-label={data.title} className="flex flex-col gap-1">
             <div className="flex min-w-0 items-center gap-2">
               <h2 className="min-w-0 flex-1 text-base leading-6 font-semibold">
@@ -345,6 +382,15 @@ export function DocumentTab({
                   {t('edit')}
                 </Button>
               )}
+              <Button
+                ref={versionsRef}
+                variant="ghost"
+                size="sm"
+                onClick={() => setView({ name: 'versions', from: null })}
+              >
+                <History aria-hidden className="size-3.5" />
+                {t('versions.open')}
+              </Button>
               <CopyAction text={data.text} />
             </div>
             {data.readOnly && <ReadOnlyLine />}
@@ -366,7 +412,7 @@ export function DocumentTab({
               fieldRef={fieldRef}
               preview={<Markdown text={draft.text} />}
               onSaved={(answer) => {
-                focusNext.current = 'edit';
+                focusNext.current = 'first';
                 setAnswered({ over: document.data, document: answer });
                 document.reload();
                 announcer.getState().announce('announce.saved');

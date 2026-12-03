@@ -28,5 +28,6 @@
   "linkCopied": "Link copied",
   "conversationsFound": "Conversations found: {count}",
   "noConversationsFound": "No conversations found",
-  "tabSelected": "Tab “{name}”"
+  "tabSelected": "Tab “{name}”",
+  "versionRestored": "Version from {at} restored"
 }

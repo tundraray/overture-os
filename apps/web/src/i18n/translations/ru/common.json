@@ -43,5 +43,8 @@
     "trainer": "Тренер",
     "super_admin": "Супер-администратор",
     "everyone": "Все сотрудники"
+  },
+  "versionHistory": {
+    "current": "Текущая"
   }
 }

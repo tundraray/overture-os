@@ -19,7 +19,12 @@ import {
 } from '@overture-os/contracts';
 import { FormWarning } from '@/components/admin-form';
 import { LoadError } from '@/components/data-table';
-import { StateBadge } from '@/components/state-badge';
+import {
+  CurrentVersionBadge,
+  VersionLine,
+  VersionList,
+  VersionListSkeleton,
+} from '@/components/version-history';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -29,7 +34,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Skeleton } from '@/components/ui/skeleton';
 import { useResource } from '@/hooks/use-resource';
 import { failedText } from '@/i18n/server-text';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
@@ -230,9 +234,9 @@ function HistoryBody({
         {resource.status === 'error' ? (
           <LoadError message={t('loadFailed')} onRetry={resource.reload} />
         ) : shown === undefined ? (
-          <HistorySkeleton label={t('title')} />
+          <VersionListSkeleton label={t('title')} />
         ) : (
-          <ol ref={listRef} className="flex flex-col divide-y divide-border">
+          <VersionList ref={listRef}>
             {shown.versions.map((version, index) => (
               <VersionItem
                 key={version.version}
@@ -242,7 +246,6 @@ function HistoryBody({
                 who={who(version)}
                 at={at(version)}
                 appeared={appeared === version.version}
-                currentText={t('current')}
                 action={
                   index === 0 || version.text === null
                     ? null
@@ -259,7 +262,7 @@ function HistoryBody({
                 }
               />
             ))}
-          </ol>
+          </VersionList>
         )}
       </div>
     </>
@@ -282,7 +285,6 @@ function VersionItem({
   who,
   at,
   appeared,
-  currentText,
   action,
   error,
 }: {
@@ -292,7 +294,6 @@ function VersionItem({
   who: string;
   at: string;
   appeared: boolean;
-  currentText: string;
   action: VersionAction | null;
   error: ReactNode;
 }) {
@@ -311,15 +312,9 @@ function VersionItem({
           tabIndex={-1}
           className="rounded-sm text-xs leading-4 font-normal"
         >
-          <span className="font-medium text-foreground">{kindText}</span>
-          <span className="text-muted-foreground">
-            {' · '}
-            {who}
-            {' · '}
-            {at}
-          </span>
+          <VersionLine kind={kindText} who={who} at={at} />
         </h3>
-        {current && <StateBadge variant="source">{currentText}</StateBadge>}
+        {current && <CurrentVersionBadge />}
       </div>
       {version.text !== null && (
         <p className="text-sm leading-5 wrap-break-word whitespace-pre-wrap text-foreground">
@@ -352,19 +347,5 @@ function VersionItem({
         </p>
       )}
     </li>
-  );
-}
-
-/** Loading: three version skeletons; screen readers hear the dialog's title. */
-function HistorySkeleton({ label }: { label: string }) {
-  return (
-    <div role="status" aria-label={label} className="flex flex-col">
-      {['w-3/4', 'w-1/2', 'w-2/3'].map((width) => (
-        <div key={width} className="flex flex-col gap-2 py-3">
-          <Skeleton className="h-3 w-40" />
-          <Skeleton className={cn('h-4', width)} />
-        </div>
-      ))}
-    </div>
   );
 }

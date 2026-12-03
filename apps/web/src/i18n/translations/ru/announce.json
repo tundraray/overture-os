@@ -28,5 +28,6 @@
   "linkCopied": "Ссылка скопирована",
   "conversationsFound": "Найдено бесед: {count}",
   "noConversationsFound": "Беседы не найдены",
-  "tabSelected": "Вкладка «{name}»"
+  "tabSelected": "Вкладка «{name}»",
+  "versionRestored": "Версия от {at} возвращена"
 }
