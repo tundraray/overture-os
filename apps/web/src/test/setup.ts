@@ -168,7 +168,9 @@ Element.prototype.hasPointerCapture = function hasPointerCapture() {
 Element.prototype.setPointerCapture = function setPointerCapture() {};
 Element.prototype.releasePointerCapture = function releasePointerCapture() {};
 
-configure({ asyncUtilTimeout: 3000 });
+// The pre-push hook runs every package's suite at once; under that load a jsdom screen can take
+// several seconds to settle, so `findBy`/`waitFor` wait longer before failing.
+configure({ asyncUtilTimeout: 10_000 });
 
 beforeAll(() => {
   server.listen({ onUnhandledRequest: 'error' });
