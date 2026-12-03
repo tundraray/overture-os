@@ -79,5 +79,58 @@
     "submit": "Delegate"
   },
   "caption": "For the task “{title}”",
-  "captionText": "For the task “<name>{title}</name>”"
+  "captionText": "For the task “<name>{title}</name>”",
+  "priority": {
+    "none": "None",
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High",
+    "urgent": "Urgent"
+  },
+  "fields": {
+    "priorityButton": "Priority: {priority}",
+    "dueButton": "Due date: {date}",
+    "dueButtonOverdue": "Due date: {date}, overdue",
+    "dueButtonNone": "Due date: not set",
+    "dueNone": "Not set",
+    "overdue": "overdue",
+    "overdueHint": "Overdue",
+    "due": "Due date",
+    "dueSave": "Save",
+    "dueClear": "Remove due date",
+    "subtasksHint": "{done} of {total} done"
+  },
+  "row": {
+    "parent": "{title} ›",
+    "parentMark": ", subtask of “{title}”",
+    "priorityMark": {
+      "none": "",
+      "low": ", priority low",
+      "medium": ", priority medium",
+      "high": ", priority high",
+      "urgent": ", priority urgent"
+    },
+    "dueMark": ", due {date}",
+    "overdueMark": ", overdue, due {date}",
+    "labelsMark": ", labels: {labels}",
+    "moreLabels": "{count, plural, one {# more label} other {# more labels}}",
+    "subtasksMark": ", {done} of {total} done",
+    "subtasksDone": "{done} of {total} done"
+  },
+  "properties": {
+    "title": "Task properties",
+    "parent": "Task",
+    "priority": "Priority",
+    "due": "Due date",
+    "labels": "Labels",
+    "addLabel": "Label",
+    "newLabel": "New label",
+    "removeLabel": "Remove label “{label}”",
+    "labelLink": "Tasks with label “{label}”",
+    "priorityAnnounced": "Priority: {priority}",
+    "dueAnnounced": "Due date: {date}",
+    "dueCleared": "Due date removed",
+    "labelAdded": "Label “{label}” added",
+    "labelRemoved": "Label “{label}” removed"
+  }
 }

@@ -1,13 +1,19 @@
 'use client';
 
 import {
+  Fragment,
   useEffect,
   useId,
   useState,
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { ListChecksIcon, LoaderCircle, PlusIcon } from 'lucide-react';
+import {
+  ClockAlertIcon,
+  ListChecksIcon,
+  LoaderCircle,
+  PlusIcon,
+} from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import {
   THREAD_TITLE_MAX_LENGTH,
@@ -31,7 +37,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { useReloadOnAnyChange } from '@/features/shell/use-reload-on-any-change';
 import { useResource } from '@/hooks/use-resource';
-import { formatListTime } from '@/i18n/formats';
+import { formatDay, formatListTime, localDate } from '@/i18n/formats';
 import { describeApiError } from '@/lib/api/api-request';
 import { focusShellTarget } from '@/lib/focus';
 import { logger } from '@/lib/logger';
@@ -46,6 +52,13 @@ import {
   TrackerStatusIcon,
 } from './tracker-status';
 import { PageContainer } from '@/components/page-container';
+import { isOverdue } from './overdue';
+import {
+  TrackerDueIcon,
+  TrackerPriorityIcon,
+  TrackerSubtaskCount,
+} from './tracker-fields';
+import { shownLabels, TrackerLabelsText } from './tracker-labels';
 
 /** The filter's value: "Open" or one status (UXRD TT-02). */
 type Filter = 'open' | TrackerTaskStatus;
@@ -291,9 +304,10 @@ function TaskRows({
 }
 
 /**
- * One row: status, title, the conversations' state, the time of the last change. From 768 px of the list's width
- * in columns, below in two lines (the narrow variant). The link's name is "{title}, {status}, {state}, changed {time}",
- * told in hidden text; the visible parts are decorative.
+ * One row (tracker-list.md, TX-04): status, the parent of a subtask, title, labels, priority, due date, the done
+ * subtasks, the conversations' state, the time of the last change; an empty field takes no place in the text and
+ * keeps its slot in the columns. From 768 px of the list's width in columns, below in lines (the narrow variant).
+ * The link's name tells them in hidden text in the order of MC-9; the visible parts are decorative.
  */
 function TaskRow({ task }: { task: TrackerTaskSummary }) {
   const t = useTranslations('tracker');
@@ -302,11 +316,28 @@ function TaskRow({ task }: { task: TrackerTaskSummary }) {
   const time = formatListTime(format, task.updatedAt);
   const statusLabel = t(`status.${task.status}`);
   const closed = task.status === 'done' || task.status === 'cancelled';
+  const overdue = isOverdue(task, localDate(new Date()));
+  const due = task.dueDate === null ? null : formatDay(format, task.dueDate);
   const stateLabel =
     task.state === null ? null : tThread(`state.${task.state}`);
-  const narrowLine = [statusLabel, stateLabel, time]
-    .filter((part) => part !== null)
-    .join(' · ');
+  const counted = task.subtaskCounts.total > 0;
+  const { shown: labels, more } = shownLabels(task.labels);
+  // The narrow variant's second line: an empty part drops out with its separator.
+  const narrowParts: ReactNode[] = [
+    statusLabel,
+    due !== null && overdue ? (
+      <span className="text-destructive">
+        <ClockAlertIcon className="mr-0.5 inline size-3 align-[-2px]" />
+        {due}
+      </span>
+    ) : (
+      due
+    ),
+    task.priority === 'none' ? null : t(`priority.${task.priority}`),
+    counted ? t('row.subtasksDone', task.subtaskCounts) : null,
+    stateLabel,
+    time,
+  ].filter((part) => part !== null);
 
   return (
     <li className="border-b border-border">
@@ -316,23 +347,72 @@ function TaskRow({ task }: { task: TrackerTaskSummary }) {
       >
         <span className="sr-only">
           {task.title}, {statusLabel}
+          {task.parent !== null &&
+            t('row.parentMark', { title: task.parent.title })}
+          {task.priority !== 'none' && t(`row.priorityMark.${task.priority}`)}
+          {due !== null &&
+            t(overdue ? 'row.overdueMark' : 'row.dueMark', { date: due })}
+          {labels.length > 0 &&
+            t('row.labelsMark', {
+              labels: [
+                ...labels,
+                ...(more > 0 ? [t('row.moreLabels', { count: more })] : []),
+              ].join(', '),
+            })}
+          {counted && t('row.subtasksMark', task.subtaskCounts)}
           {task.state !== null && tThread(`stateMark.${task.state}`)}
           {t('list.changed', { time })}
         </span>
         <TrackerStatusIcon status={task.status} />
         <span aria-hidden className="flex min-w-0 flex-1 flex-col">
-          <span
-            title={task.title}
-            className={cn(
-              'truncate text-sm leading-5',
-              closed ? 'text-muted-foreground' : 'text-foreground',
-            )}
-          >
-            {task.title}
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="flex min-w-0 shrink items-center text-sm leading-5">
+              {task.parent !== null && (
+                <span
+                  title={task.parent.title}
+                  className="max-w-[40%] shrink-0 truncate pr-1 text-muted-foreground"
+                >
+                  {t('row.parent', { title: task.parent.title })}
+                </span>
+              )}
+              <span
+                title={task.title}
+                className={cn(
+                  'truncate',
+                  closed ? 'text-muted-foreground' : 'text-foreground',
+                )}
+              >
+                {task.title}
+              </span>
+            </span>
+            <span className="hidden min-w-0 @3xl:flex">
+              <TrackerLabelsText labels={task.labels} />
+            </span>
           </span>
           <span className="truncate text-xs leading-4 text-muted-foreground @3xl:hidden">
-            {narrowLine}
+            {narrowParts.map((part, index) => (
+              <Fragment key={index}>
+                {index > 0 && ' · '}
+                {part}
+              </Fragment>
+            ))}
           </span>
+          {task.labels.length > 0 && (
+            <span className="flex min-w-0 pt-0.5 @3xl:hidden">
+              <TrackerLabelsText labels={task.labels} />
+            </span>
+          )}
+        </span>
+        <span className="hidden w-4 shrink-0 justify-center @3xl:flex">
+          <TrackerPriorityIcon priority={task.priority} />
+        </span>
+        <span className="hidden w-18 shrink-0 @3xl:flex">
+          {task.dueDate !== null && (
+            <TrackerDueIcon dueDate={task.dueDate} overdue={overdue} />
+          )}
+        </span>
+        <span className="hidden w-12 shrink-0 @3xl:flex">
+          <TrackerSubtaskCount counts={task.subtaskCounts} />
         </span>
         <span className="hidden w-32 shrink-0 @3xl:flex">
           {task.state !== null && stateLabel !== null && (

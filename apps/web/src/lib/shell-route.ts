@@ -165,8 +165,14 @@ export const schedulesPath = (): string => SCHEDULES_PATH;
 export const schedulePath = (id: string): string =>
   `${SCHEDULES_PATH_PREFIX}${encodeURIComponent(id)}`;
 
-/** The only way the tracker's list path is built (task-tracker TT-02). */
-export const trackerPath = (): string => TRACKER_PATH;
+/** The query parameter of the list filtered by a label (tracker-extras KD-2); `parseShellRoute` does not read it. */
+const TRACKER_LABEL_PARAM = 'label';
+
+/** The only way the tracker's list path is built (task-tracker TT-02); `label` — the list filtered by it. */
+export const trackerPath = (label?: string): string =>
+  label === undefined
+    ? TRACKER_PATH
+    : `${TRACKER_PATH}?${TRACKER_LABEL_PARAM}=${encodeURIComponent(label)}`;
 
 /** The only way a tracker task's path is built (TT-05); an unknown or foreign id shows TT-12 there. */
 export const trackerTaskPath = (id: string): string =>

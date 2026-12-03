@@ -16,7 +16,7 @@ import { CAPTION } from '@/components/admin-form';
 import { Input } from '@/components/ui/input';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useResource } from '@/hooks/use-resource';
-import { formats, type Formatter } from '@/i18n/formats';
+import { formats, localDate, type Formatter } from '@/i18n/formats';
 import { isApiRequestError } from '@/lib/api/api-request';
 import { schedulesApi } from '@/features/schedules/schedules-api';
 import { cn } from 'cn';
@@ -78,9 +78,6 @@ export function parseTime(typed: string): string | null {
   const minutes = Number(match[2]);
   return hours <= 23 && minutes <= 59 ? `${pad(hours)}:${pad(minutes)}` : null;
 }
-
-const localDate = (at: Date): string =>
-  `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
 
 /** Defaults of schedule-rule.md: "On weekdays" Mon–Fri 09:00; "Once" tomorrow at this hour rounded up. */
 export function defaultRuleDraft(now: Date): RuleDraft {

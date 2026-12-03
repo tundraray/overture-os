@@ -79,5 +79,58 @@
     "submit": "Поручить"
   },
   "caption": "По задаче «{title}»",
-  "captionText": "По задаче «<name>{title}</name>»"
+  "captionText": "По задаче «<name>{title}</name>»",
+  "priority": {
+    "none": "Нет",
+    "low": "Низкий",
+    "medium": "Средний",
+    "high": "Высокий",
+    "urgent": "Срочный"
+  },
+  "fields": {
+    "priorityButton": "Приоритет: {priority}",
+    "dueButton": "Срок: {date}",
+    "dueButtonOverdue": "Срок: {date}, просрочено",
+    "dueButtonNone": "Срок: не задан",
+    "dueNone": "Не задан",
+    "overdue": "просрочено",
+    "overdueHint": "Просрочено",
+    "due": "Срок",
+    "dueSave": "Сохранить",
+    "dueClear": "Снять срок",
+    "subtasksHint": "Готово {done} из {total}"
+  },
+  "row": {
+    "parent": "{title} ›",
+    "parentMark": ", подзадача задачи «{title}»",
+    "priorityMark": {
+      "none": "",
+      "low": ", приоритет низкий",
+      "medium": ", приоритет средний",
+      "high": ", приоритет высокий",
+      "urgent": ", приоритет срочный"
+    },
+    "dueMark": ", срок {date}",
+    "overdueMark": ", просрочена, срок {date}",
+    "labelsMark": ", метки: {labels}",
+    "moreLabels": "ещё {count, plural, one {# метка} few {# метки} many {# меток} other {# метки}}",
+    "subtasksMark": ", готово {done} из {total}",
+    "subtasksDone": "готово {done} из {total}"
+  },
+  "properties": {
+    "title": "Свойства задачи",
+    "parent": "Задача",
+    "priority": "Приоритет",
+    "due": "Срок",
+    "labels": "Метки",
+    "addLabel": "Метка",
+    "newLabel": "Новая метка",
+    "removeLabel": "Снять метку «{label}»",
+    "labelLink": "Задачи с меткой «{label}»",
+    "priorityAnnounced": "Приоритет: {priority}",
+    "dueAnnounced": "Срок: {date}",
+    "dueCleared": "Срок снят",
+    "labelAdded": "Метка «{label}» добавлена",
+    "labelRemoved": "Метка «{label}» снята"
+  }
 }
