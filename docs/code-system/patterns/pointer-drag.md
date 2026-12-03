@@ -14,7 +14,7 @@
 
 ## Reference
 
-- общий хук перетаскивания в `apps/web/src/hooks/`, вынесенный tracker-extras из перетаскивания списка бесед ([history-organisation/design-web.md](../../features/history-organisation/design-web.md), KD-6)
+- `apps/web/src/hooks/use-pointer-drag.ts` — `usePointerDrag`; его вызов в списке бесед — `apps/web/src/features/shell/history/use-list-drag.ts` ([history-organisation/design-web.md](../../features/history-organisation/design-web.md), KD-6)
 
 ## Not For
 
