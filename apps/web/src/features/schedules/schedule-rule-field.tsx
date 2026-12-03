@@ -2,8 +2,6 @@
 
 import { useId, useMemo, useState } from 'react';
 import { Combobox } from '@base-ui/react/combobox';
-import { Radio } from '@base-ui/react/radio';
-import { RadioGroup } from '@base-ui/react/radio-group';
 import { CheckIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import {
@@ -14,6 +12,7 @@ import {
 } from '@overture-os/contracts';
 import { CAPTION } from '@/components/admin-form';
 import { Input } from '@/components/ui/input';
+import { Segments } from '@/components/segments';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useResource } from '@/hooks/use-resource';
 import { formats, localDate, type Formatter } from '@/i18n/formats';
@@ -29,12 +28,6 @@ import { cn } from 'cn';
 type RuleKind = ScheduleRule['kind'];
 
 const KINDS: readonly RuleKind[] = ['once', 'daily', 'weekdays', 'every_hours'];
-
-/** A segment of a two-to-four-way choice (schedule-rule.md, part «Вид»); «Мои промпты» takes it for «Где искать». */
-export const SEGMENT_CLASS = cn(
-  'h-9 touch:h-10',
-  'inline-flex items-center justify-center rounded-md border border-border px-3 text-sm text-muted-foreground hover:bg-state-hover data-checked:bg-secondary data-checked:font-medium data-checked:text-foreground data-disabled:cursor-not-allowed data-disabled:opacity-50',
-);
 
 /** ISO days 1–7 by their catalogue key: the week starts on Monday. */
 export const DAYS = [
@@ -319,22 +312,14 @@ export function ScheduleRuleField({
       <span id={labelId} className="text-sm font-medium text-foreground">
         {t('label')}
       </span>
-      <RadioGroup
+      <Segments
         aria-labelledby={labelId}
         disabled={disabled}
+        items={KINDS.map((kind) => ({ value: kind, label: t(`kind.${kind}`) }))}
         value={draft.kind}
-        onValueChange={(next) => {
-          const kind = KINDS.find((item) => item === next);
-          if (kind !== undefined) set({ kind });
-        }}
+        onChange={(kind) => set({ kind })}
         className="grid grid-cols-2 gap-1 sm:flex sm:flex-wrap"
-      >
-        {KINDS.map((kind) => (
-          <Radio.Root key={kind} value={kind} className={SEGMENT_CLASS}>
-            {t(`kind.${kind}`)}
-          </Radio.Root>
-        ))}
-      </RadioGroup>
+      />
 
       <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
         {draft.kind === 'once' && (

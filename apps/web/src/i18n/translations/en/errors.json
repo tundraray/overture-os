@@ -13,6 +13,7 @@
     "create_task": "Couldn't create the task: <server>{text}</server>",
     "create_subtask": "Couldn't create the subtask: <server>{text}</server>",
     "status": "Couldn't change the status: <server>{text}</server>",
+    "move": "Couldn't move: <server>{text}</server>",
     "delegate": "Couldn't delegate: <server>{text}</server>"
   },
   "noConnection": {
@@ -29,6 +30,7 @@
     "create_task": "Couldn't create the task: no connection to the server",
     "create_subtask": "Couldn't create the subtask: no connection to the server",
     "status": "Couldn't change the status: no connection to the server",
+    "move": "Couldn't move: no connection to the server",
     "delegate": "Couldn't delegate: no connection to the server"
   },
   "agentUnavailable": "The agent “{name}” is not available to you — choose another one.",

@@ -150,5 +150,17 @@
     "dueCleared": "Срок снят",
     "labelAdded": "Метка «{label}» добавлена",
     "labelRemoved": "Метка «{label}» снята"
+  },
+  "view": {
+    "label": "Вид",
+    "list": "Список",
+    "board": "Доска"
+  },
+  "board": {
+    "label": "Доска задач",
+    "column": "{status}<muted> · {count}</muted>",
+    "empty": "Нет задач",
+    "moved": "Задача «{title}» перенесена в «{status}»",
+    "gone": "Задача «{title}» удалена — статус не изменён"
   }
 }

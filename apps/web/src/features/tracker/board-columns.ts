@@ -1,0 +1,24 @@
+import {
+  TrackerTaskStatusSchema,
+  type TrackerTaskStatus,
+} from '@overture-os/contracts';
+
+/** A card's status the board shows until the list's next answer (tracker-extras KD-3). */
+export type PendingMove = { taskId: string; status: TrackerTaskStatus };
+
+export type BoardColumn<T> = { status: TrackerTaskStatus; tasks: T[] };
+
+/**
+ * The list's answer as the board's six columns in the status order (tracker-board.md): every task in the column of
+ * its status — of the pending one for the moved card — in the answer's order, which is the server's sort.
+ */
+export function boardColumns<
+  T extends { id: string; status: TrackerTaskStatus },
+>(tasks: readonly T[], pending: PendingMove | null): BoardColumn<T>[] {
+  const statusOf = (task: T): TrackerTaskStatus =>
+    task.id === pending?.taskId ? pending.status : task.status;
+  return TrackerTaskStatusSchema.options.map((status) => ({
+    status,
+    tasks: tasks.filter((task) => statusOf(task) === status),
+  }));
+}

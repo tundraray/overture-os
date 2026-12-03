@@ -10,11 +10,13 @@ import {
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 
-export type PageVariant = 'narrow' | 'wide';
+/** `full` — the whole width of the content card: «Задачи» as a board, six columns side by side (tracker-extras KD-3). */
+export type PageVariant = 'narrow' | 'wide' | 'full';
 
 const COLUMN_WIDTH: Record<PageVariant, string> = {
   narrow: 'max-w-(--column-narrow)',
   wide: 'max-w-(--column-wide)',
+  full: 'max-w-none',
 };
 
 /** The screen column: centred in the content card, 16 px gutters (page-container, Anatomy 2). The feed takes it too. */

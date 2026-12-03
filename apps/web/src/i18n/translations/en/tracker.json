@@ -150,5 +150,17 @@
     "dueCleared": "Due date removed",
     "labelAdded": "Label “{label}” added",
     "labelRemoved": "Label “{label}” removed"
+  },
+  "view": {
+    "label": "View",
+    "list": "List",
+    "board": "Board"
+  },
+  "board": {
+    "label": "Task board",
+    "column": "{status}<muted> · {count}</muted>",
+    "empty": "No tasks",
+    "moved": "Task “{title}” moved to “{status}”",
+    "gone": "Task “{title}” was deleted — status not changed"
   }
 }

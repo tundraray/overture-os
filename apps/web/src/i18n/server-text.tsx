@@ -24,6 +24,7 @@ export type FailedAction =
   | 'create_task'
   | 'create_subtask'
   | 'status'
+  | 'move'
   | 'delegate'
   /** An action that names itself on its button: "Couldn't do it: …". */
   | 'action';

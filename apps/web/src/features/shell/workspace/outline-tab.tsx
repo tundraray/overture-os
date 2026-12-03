@@ -7,14 +7,12 @@ import {
   useState,
   type KeyboardEvent,
 } from 'react';
-import { Radio } from '@base-ui/react/radio';
-import { RadioGroup } from '@base-ui/react/radio-group';
 import { PaperclipIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import type { OutlineRow, ThreadOutlineResponse } from '@overture-os/contracts';
+import { Segments } from '@/components/segments';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useReloadOnChange } from '@/features/chat/cards/session-task-list';
-import { SEGMENT_CLASS } from '@/features/schedules/schedule-rule-field';
 import { useShellServices } from '@/features/shell/shell-actions';
 import { isMobileViewport } from '@/hooks/use-mobile';
 import { useResource, type Resource } from '@/hooks/use-resource';
@@ -96,25 +94,17 @@ export function OutlineTab({ threadId }: { threadId: string | null }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <RadioGroup
+      <Segments
         aria-label={t('filter')}
+        items={FILTERS.map((item) => ({
+          value: item,
+          label: t(`filters.${item}`),
+        }))}
         value={filter}
-        onValueChange={(next) => {
-          const chosen = FILTERS.find((item) => item === next);
-          if (chosen !== undefined) setFilter(chosen);
-        }}
+        onChange={setFilter}
         className="flex shrink-0 gap-1"
-      >
-        {FILTERS.map((item) => (
-          <Radio.Root
-            key={item}
-            value={item}
-            className={cn(SEGMENT_CLASS, 'touch:h-9')}
-          >
-            {t(`filters.${item}`)}
-          </Radio.Root>
-        ))}
-      </RadioGroup>
+        segmentClassName="touch:h-9"
+      />
       {body}
     </div>
   );

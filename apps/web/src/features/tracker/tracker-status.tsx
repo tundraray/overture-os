@@ -110,10 +110,14 @@ export type TrackerMenuItem<V extends string> = {
 };
 
 /**
- * The tracker's value menu (tracker-extras KD-4): a `ghost` `sm` menu button with the current value's icon, its
- * label and a chevron, and a menu of radio items in order with a check at the current one. `saving` — the new value
- * stands on the button, the chevron turns into a spinner and the button is unavailable. Picking the current value
- * does nothing. The status of the task's header and the priority of its properties take it.
+ * The tracker's value menu (tracker-extras KD-4): a menu of radio items in order with a check at the current one,
+ * under one of two triggers. `choice` — a `ghost` `sm` button with the current value's icon, its label and a chevron;
+ * `button` — an icon button 24 × 24 (36 × 36 under a coarse pointer) with the icon alone and the label as its hint
+ * (tracker-status.md, «Кнопка»). `saving` — the new value stands on the button and a spinner takes the chevron's
+ * place, or the icon's on the icon button. The choice is unavailable meanwhile; the icon button stays focusable,
+ * busy, so focus can stay on it while its card moves (tracker-extras DD §Risks). Picking the current value, or any
+ * value while saving, does nothing. The task's header status, the properties' priority and the board card's status
+ * take it.
  */
 export function TrackerValueMenu<V extends string>({
   items,
@@ -121,6 +125,7 @@ export function TrackerValueMenu<V extends string>({
   name,
   saving,
   tone,
+  look = 'choice',
   onSelect,
 }: {
   items: readonly TrackerMenuItem<V>[];
@@ -130,37 +135,66 @@ export function TrackerValueMenu<V extends string>({
   saving: boolean;
   /** The colour role of the button's icon and label. */
   tone?: string;
+  look?: 'choice' | 'button';
   onSelect: (value: V) => void;
 }) {
   const current = items.find((item) => item.value === value);
+  const spinner = (
+    <LoaderCircleIcon
+      aria-hidden
+      className="animate-spin text-muted-foreground"
+    />
+  );
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        disabled={saving}
-        aria-label={name}
-        className={buttonVariants({
-          variant: 'ghost',
-          size: 'sm',
-          className: cn('shrink-0', tone),
-        })}
-      >
-        {current?.glyph}
-        <span>{current?.label}</span>
-        {saving ? (
-          <LoaderCircleIcon
-            aria-hidden
-            className="animate-spin text-muted-foreground"
-          />
-        ) : (
-          <ChevronDownIcon aria-hidden className="text-muted-foreground" />
-        )}
-      </DropdownMenuTrigger>
+      {look === 'choice' ? (
+        <DropdownMenuTrigger
+          disabled={saving}
+          aria-label={name}
+          className={buttonVariants({
+            variant: 'ghost',
+            size: 'sm',
+            className: cn('shrink-0', tone),
+          })}
+        >
+          {current?.glyph}
+          <span>{current?.label}</span>
+          {saving ? (
+            spinner
+          ) : (
+            <ChevronDownIcon aria-hidden className="text-muted-foreground" />
+          )}
+        </DropdownMenuTrigger>
+      ) : (
+        <Tooltip>
+          <TooltipTrigger
+            delay={ICON_HINT_DELAY_MS}
+            render={
+              <DropdownMenuTrigger
+                aria-label={name}
+                aria-busy={saving || undefined}
+                className={buttonVariants({
+                  variant: 'ghost',
+                  size: 'icon-sm',
+                  className: cn(
+                    'size-6 shrink-0 pointer-coarse:size-9 [&_svg]:size-3.5',
+                    tone,
+                  ),
+                })}
+              />
+            }
+          >
+            {saving ? spinner : current?.glyph}
+          </TooltipTrigger>
+          <TooltipContent>{current?.label}</TooltipContent>
+        </Tooltip>
+      )}
       <DropdownMenuContent align="start" className="w-auto min-w-48">
         <DropdownMenuRadioGroup
           value={value}
           onValueChange={(next) => {
             const picked = items.find((item) => item.value === next);
-            if (picked !== undefined && picked.value !== value)
+            if (picked !== undefined && picked.value !== value && !saving)
               onSelect(picked.value);
           }}
         >
@@ -176,14 +210,19 @@ export function TrackerValueMenu<V extends string>({
   );
 }
 
-/** The choice variant (the task's header): "Status: {label}" over the six statuses. */
+/**
+ * The task's status over the six statuses, "Status: {label}": the choice variant in the task's header, the button
+ * variant on a board card (tracker-status.md).
+ */
 export function TrackerStatusSelect({
   status,
   saving,
+  look,
   onSelect,
 }: {
   status: TrackerTaskStatus;
   saving: boolean;
+  look?: 'choice' | 'button';
   onSelect: (status: TrackerTaskStatus) => void;
 }) {
   const t = useTranslations('tracker');
@@ -198,6 +237,7 @@ export function TrackerStatusSelect({
       name={t('task.statusButton', { status: t(`status.${status}`) })}
       saving={saving}
       tone={STATUS_LOOK[status].tone}
+      look={look}
       onSelect={onSelect}
     />
   );

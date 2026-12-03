@@ -9,12 +9,11 @@ import {
   type KeyboardEvent,
   type RefObject,
 } from 'react';
-import { Radio } from '@base-ui/react/radio';
-import { RadioGroup } from '@base-ui/react/radio-group';
 import type { PromptHistoryRow } from '@overture-os/contracts';
 import { SearchIcon, StarIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
+import { Segments } from '@/components/segments';
 import {
   Dialog,
   DialogContent,
@@ -35,7 +34,6 @@ import { cn } from '@/lib/utils';
 import { threadsApiClient } from '@/features/chat/threads-api-client';
 import { STAR_ICON_CLASS } from '@/features/chat/thread/message-star';
 import { MarkedTextView } from '@/features/search/search-result';
-import { SEGMENT_CLASS } from '@/features/schedules/schedule-rule-field';
 
 /**
  * «Мои промпты» (composer-context PH-01, KD-7; my-prompts.md): the employee's sent texts, starred first, searched by the
@@ -169,21 +167,16 @@ function PromptsBody({
         />
       </div>
       {threadId !== null && (
-        <RadioGroup
+        <Segments
           aria-label={t('scope')}
+          items={SCOPES.map((item) => ({
+            value: item,
+            label: t(`scopes.${item}`),
+          }))}
           value={scope}
-          onValueChange={(next) => {
-            const chosen = SCOPES.find((item) => item === next);
-            if (chosen !== undefined) setScope(chosen);
-          }}
+          onChange={setScope}
           className="flex flex-wrap gap-1"
-        >
-          {SCOPES.map((item) => (
-            <Radio.Root key={item} value={item} className={SEGMENT_CLASS}>
-              {t(`scopes.${item}`)}
-            </Radio.Root>
-          ))}
-        </RadioGroup>
+        />
       )}
       <div
         ref={listRef}
