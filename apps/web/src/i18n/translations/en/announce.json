@@ -29,5 +29,8 @@
   "conversationsFound": "Conversations found: {count}",
   "noConversationsFound": "No conversations found",
   "tabSelected": "Tab “{name}”",
-  "versionRestored": "Version from {at} restored"
+  "versionRestored": "Version from {at} restored",
+  "proposalArrived": "{agent} suggests changes to “{title}”",
+  "changesAccepted": "Changes accepted",
+  "changesRejected": "Changes rejected"
 }

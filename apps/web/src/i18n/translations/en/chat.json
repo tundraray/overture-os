@@ -350,7 +350,8 @@
     "trainerPlan": "Trainer's plan",
     "similarAgent": "Similar agent · {author}",
     "similarAgentNoAuthor": "Similar agent",
-    "documentDeleted": "Document deleted"
+    "documentDeleted": "Document deleted",
+    "proposal": "Suggestion awaits your decision"
   },
   "star": {
     "name": "Favourite",

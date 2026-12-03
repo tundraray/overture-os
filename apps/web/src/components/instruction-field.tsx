@@ -13,13 +13,15 @@ import {
 import { useTranslations } from 'next-intl';
 import { RadioGroup as RadioGroupPrimitive } from '@base-ui/react/radio-group';
 import { Radio as RadioPrimitive } from '@base-ui/react/radio';
-import { Info, LoaderCircle, TriangleAlert } from 'lucide-react';
+import { Info, LoaderCircle } from 'lucide-react';
 import {
   CAPTION,
   describeRefusal,
+  FormChoice,
   FormError,
   FormWarning,
 } from '@/components/admin-form';
+import { TextDiff } from '@/components/text-diff';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
@@ -401,6 +403,9 @@ function OrganisationEditor({
 
 type DocumentMode = 'edit' | 'preview';
 
+/** Who changed the saved text under the edit, when, and the text it is now. */
+type ChangedUnder = { who: string; at: string; text: string };
+
 type DocumentVariantProps = {
   variant: 'document';
   /** The longest text, in characters. */
@@ -417,8 +422,8 @@ type DocumentVariantProps = {
   preview: ReactNode;
   /** The text differs from the saved one it started from. */
   changed: boolean;
-  /** Who and when changed the saved text under the edit; null — it did not change. */
-  changedUnder: { who: string; at: string } | null;
+  /** Who changed the saved text under the edit, when, and its current text; null — it did not change. */
+  changedUnder: ChangedUnder | null;
   /** «Save» found the saved text changed: the choice above the save row. */
   choosing: boolean;
   saving: boolean;
@@ -481,57 +486,60 @@ function ModeSwitch({
   );
 }
 
-/** The choice when «Save» finds the saved text changed under the edit (document-coediting DE-04): an alert with focus. */
+/**
+ * The choice when «Save» finds the saved text changed under the edit (document-coediting DE-04): «Keep mine»,
+ * «Take current» and «Show difference», which puts the comparison in place of the field.
+ */
 function SaveChoice({
   changedUnder,
   onKeepMine,
   onTakeCurrent,
+  onCompare,
+  compareRef,
   saving,
 }: {
-  changedUnder: { who: string; at: string };
+  changedUnder: ChangedUnder;
   onKeepMine: () => void;
   onTakeCurrent: () => void;
+  onCompare: () => void;
+  compareRef: RefObject<HTMLButtonElement | null>;
   saving: boolean;
 }) {
   const t = useTranslations('common.instructionField.document');
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => ref.current?.focus(), []);
   return (
-    <div
-      ref={ref}
-      role="alert"
-      tabIndex={-1}
-      className="border-warning-border bg-warning-subtle text-foreground flex flex-col gap-2 rounded-md border px-3 py-2 text-sm outline-none"
+    <FormChoice
+      question={t('choice', { who: changedUnder.who, at: changedUnder.at })}
     >
-      <p className="flex items-start gap-2">
-        <TriangleAlert
-          aria-hidden
-          className="text-warning mt-0.5 size-4 shrink-0"
-        />
-        {t('choice', changedUnder)}
-      </p>
-      <div className="flex flex-wrap gap-2 max-md:flex-col max-md:items-stretch">
-        <Button
-          type="button"
-          size="sm"
-          className="max-md:h-9"
-          disabled={saving}
-          onClick={onKeepMine}
-        >
-          {t('keepMine')}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="max-md:h-9"
-          disabled={saving}
-          onClick={onTakeCurrent}
-        >
-          {t('takeCurrent')}
-        </Button>
-      </div>
-    </div>
+      <Button
+        type="button"
+        size="sm"
+        className="max-md:h-9"
+        disabled={saving}
+        onClick={onKeepMine}
+      >
+        {t('keepMine')}
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="max-md:h-9"
+        disabled={saving}
+        onClick={onTakeCurrent}
+      >
+        {t('takeCurrent')}
+      </Button>
+      <Button
+        ref={compareRef}
+        type="button"
+        variant="outline"
+        size="sm"
+        className="max-md:h-9"
+        onClick={onCompare}
+      >
+        {t('showDifference')}
+      </Button>
+    </FormChoice>
   );
 }
 
@@ -565,6 +573,11 @@ function DocumentField({
   const counterId = `${id}-counter`;
   const errorId = `${id}-error`;
   const [tooLong, setTooLong] = useState(false);
+  const [comparing, setComparing] = useState(false);
+  const compareRef = useRef<HTMLButtonElement>(null);
+  // A closed choice takes its comparison with it, so the next choice opens over the field.
+  if (comparing && !choosing) setComparing(false);
+  const comparison = comparing ? changedUnder : null;
 
   const save = (): void => {
     if (saving || !changed) return;
@@ -599,54 +612,81 @@ function DocumentField({
             )}
           >
             <Info aria-hidden className="text-info mt-0.5 size-3.5 shrink-0" />
-            {tDocument('changedUnder', changedUnder)}
+            {tDocument('changedUnder', {
+              who: changedUnder.who,
+              at: changedUnder.at,
+            })}
           </p>
         )}
       </div>
-      <ModeSwitch mode={mode} onChange={(next) => onChange({ mode: next })} />
-      <div className="flex flex-col gap-1">
-        {mode === 'edit' ? (
-          <DocumentTextarea
-            fieldRef={fieldRef}
-            cursor={cursor}
-            value={text}
-            disabled={saving}
-            aria-label={tDocument('fieldName')}
-            aria-describedby={describedBy}
-            aria-invalid={tooLong || undefined}
-            onChange={(event) => {
-              setTooLong(false);
-              onChange({
-                text: event.target.value,
-                cursor: event.target.selectionStart,
-              });
-            }}
-            onSelect={(event) =>
-              onChange({ cursor: event.currentTarget.selectionStart })
-            }
-            onKeyDown={onFieldKeyDown}
-            className="min-h-[calc(6*26px+18px)] text-base leading-6.5 md:text-base"
+      {comparison !== null ? (
+        // «−» — lines of the current text the edit drops, «+» — the edit's own (uxrd KD-5).
+        <TextDiff
+          before={comparison.text}
+          after={text}
+          title={tDocument('compareTitle')}
+          backLabel={tDocument('backToEditing')}
+          onBack={() => {
+            setComparing(false);
+            compareRef.current?.focus();
+          }}
+        />
+      ) : (
+        <>
+          <ModeSwitch
+            mode={mode}
+            onChange={(next) => onChange({ mode: next })}
           />
-        ) : (
-          <div className="min-h-[calc(6*26px+18px)]">{preview}</div>
-        )}
-        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-          <p id={hintId} className={cn(CAPTION, 'text-muted-foreground')}>
-            {tDocument('hint')}
-          </p>
-          <Counter id={counterId} text={text} limit={limit} />
-        </div>
-        {tooLong && (
-          <OverflowError id={errorId}>
-            {tDocument('cut', { count: textOverflow(text, limit), limit })}
-          </OverflowError>
-        )}
-      </div>
+          <div className="flex flex-col gap-1">
+            {mode === 'edit' ? (
+              <DocumentTextarea
+                fieldRef={fieldRef}
+                cursor={cursor}
+                value={text}
+                disabled={saving}
+                aria-label={tDocument('fieldName')}
+                aria-describedby={describedBy}
+                aria-invalid={tooLong || undefined}
+                onChange={(event) => {
+                  setTooLong(false);
+                  onChange({
+                    text: event.target.value,
+                    cursor: event.target.selectionStart,
+                  });
+                }}
+                onSelect={(event) =>
+                  onChange({ cursor: event.currentTarget.selectionStart })
+                }
+                onKeyDown={onFieldKeyDown}
+                className="min-h-[calc(6*26px+18px)] text-base leading-6.5 md:text-base"
+              />
+            ) : (
+              <div className="min-h-[calc(6*26px+18px)]">{preview}</div>
+            )}
+            <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+              <p id={hintId} className={cn(CAPTION, 'text-muted-foreground')}>
+                {tDocument('hint')}
+              </p>
+              <Counter id={counterId} text={text} limit={limit} />
+            </div>
+            {tooLong && (
+              <OverflowError id={errorId}>
+                {tDocument('cut', { count: textOverflow(text, limit), limit })}
+              </OverflowError>
+            )}
+          </div>
+        </>
+      )}
       {choosing && changedUnder !== null && (
         <SaveChoice
           changedUnder={changedUnder}
           onKeepMine={onKeepMine}
-          onTakeCurrent={onTakeCurrent}
+          onTakeCurrent={() => {
+            setComparing(false);
+            onTakeCurrent();
+          }}
+          onCompare={() => setComparing(true)}
+          compareRef={compareRef}
           saving={saving}
         />
       )}

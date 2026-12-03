@@ -58,6 +58,7 @@ export function DocumentEditor({
       : {
           who: document.writer ?? t('you'),
           at: format.dateTime(new Date(document.updatedAt), 'dayTime'),
+          text: document.text,
         };
 
   async function put(expectedVersion: number): Promise<void> {

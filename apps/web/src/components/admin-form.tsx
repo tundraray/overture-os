@@ -124,6 +124,40 @@ export function FormWarning({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * settings-form, warning block with a question and its answers: an alert that takes focus when it appears, the
+ * answers in a row, a column under a finger on a narrow screen.
+ */
+export function FormChoice({
+  question,
+  children,
+}: {
+  question: ReactNode;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  return (
+    <div
+      ref={ref}
+      role="alert"
+      tabIndex={-1}
+      className="flex flex-col gap-2 rounded-md border border-warning-border bg-warning-subtle px-3 py-2 text-sm text-foreground outline-none"
+    >
+      <p className="flex items-start gap-2">
+        <TriangleAlert
+          className="mt-0.5 size-4 shrink-0 text-warning"
+          aria-hidden
+        />
+        {question}
+      </p>
+      <div className="flex flex-wrap gap-2 max-md:flex-col max-md:items-stretch">
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export type AdminTextFieldProps = {
   id: string;
   label: string;

@@ -1,7 +1,7 @@
 'use client';
 
 import { useId } from 'react';
-import { LoaderCircle, type LucideIcon } from 'lucide-react';
+import { Hand, LoaderCircle, type LucideIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
 import type { FileSummary } from '@overture-os/contracts';
@@ -11,8 +11,12 @@ import { useShellServices } from '@/features/shell/shell-actions';
 import { WORKSPACE_ID } from '@/features/shell/workspace/workspace-panel';
 import { cn } from '@/lib/utils';
 
-/** compact-card.md, States: the work is going on, the item is gone, a document stayed in the source conversation. */
-export type CompactCardState = 'default' | 'working' | 'gone' | 'inBranch';
+/**
+ * compact-card.md, States: the work is going on, the item is gone, a document's proposal waits for the employee, a
+ * document stayed in the source conversation.
+ */
+export type CompactCardState =
+  'default' | 'working' | 'gone' | 'proposal' | 'inBranch';
 
 /** «Открыть» of a compact card: gets the button and the name the card shows, which the tab keeps for its pill (KD-4). */
 export type OpenCard = ((button: HTMLElement, name: string) => void) | null;
@@ -121,6 +125,9 @@ export function CompactCard({
             aria-hidden
             className="size-3.5 shrink-0 animate-spin"
           />
+        )}
+        {state === 'proposal' && (
+          <Hand aria-hidden className="text-approval size-3.5 shrink-0" />
         )}
         <span
           className={cn('min-w-0 truncate', state === 'working' && 'shimmer')}

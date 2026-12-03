@@ -245,6 +245,15 @@
       "revert": "Restore this version",
       "revertFailed": "Couldn't restore the version",
       "loadFailed": "Couldn't load versions"
+    },
+    "proposal": {
+      "suggests": "{agent} suggests changes · {at}",
+      "afterSave": "The document was saved after this suggestion",
+      "review": "Review changes",
+      "label": "Agent's suggestion",
+      "title": "Changes from {agent} · {at}",
+      "updated": "{agent} updated the suggestion at {at}",
+      "gone": "This suggestion is gone: it was already accepted or rejected"
     }
   },
   "fork": {

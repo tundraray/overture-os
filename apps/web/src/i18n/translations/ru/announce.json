@@ -29,5 +29,8 @@
   "conversationsFound": "Найдено бесед: {count}",
   "noConversationsFound": "Беседы не найдены",
   "tabSelected": "Вкладка «{name}»",
-  "versionRestored": "Версия от {at} возвращена"
+  "versionRestored": "Версия от {at} возвращена",
+  "proposalArrived": "{agent} предлагает изменения в документе «{title}»",
+  "changesAccepted": "Изменения приняты",
+  "changesRejected": "Изменения отклонены"
 }

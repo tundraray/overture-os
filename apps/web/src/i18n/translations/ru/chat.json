@@ -350,7 +350,8 @@
     "trainerPlan": "План тренера",
     "similarAgent": "Похожий агент · {author}",
     "similarAgentNoAuthor": "Похожий агент",
-    "documentDeleted": "Документ удалён"
+    "documentDeleted": "Документ удалён",
+    "proposal": "Предложение ждёт решения"
   },
   "star": {
     "name": "В избранное",

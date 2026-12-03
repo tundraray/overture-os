@@ -30,7 +30,10 @@
       "changedUnder": "While you were editing, {who} changed the document at {at}. When you save, you'll choose which text to keep.",
       "choice": "The document changed while you were editing: {who}, {at}.",
       "keepMine": "Keep mine",
-      "takeCurrent": "Take current"
+      "takeCurrent": "Take current",
+      "showDifference": "Show difference",
+      "compareTitle": "What changes if you keep your edit",
+      "backToEditing": "Back to editing"
     }
   },
   "agentField": {
@@ -46,5 +49,19 @@
   },
   "versionHistory": {
     "current": "Current"
+  },
+  "textDiff": {
+    "added": "Added:",
+    "removed": "Removed:",
+    "summary": "Lines added: {added}, removed: {removed}",
+    "showMore": "{count, plural, one {Show # more unchanged line} other {Show # more unchanged lines}}",
+    "noChanges": "No changes",
+    "accept": "Accept",
+    "reject": "Reject",
+    "choice": "The document was saved after this suggestion. Which text should stay?",
+    "takeProposal": "Take suggestion",
+    "keepCurrent": "Keep current",
+    "acceptFailed": "Couldn't accept the changes",
+    "rejectFailed": "Couldn't reject the changes"
   }
 }

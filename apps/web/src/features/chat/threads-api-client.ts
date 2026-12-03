@@ -16,6 +16,7 @@ import {
   DocumentVersionsViewSchema,
   type DocumentVersion,
   type DocumentVersionsView,
+  type AcceptProposalBody,
   type RevertDocumentBody,
   type SaveDocumentBody,
   InheritedHistorySchema,
@@ -422,6 +423,35 @@ async function revertThreadDocument(
   });
 }
 
+/**
+ * Makes the pending proposal's text a new version `accepted` (document-coediting Flow 3); 404 PROPOSAL_NOT_FOUND when
+ * there is no proposal, 409 DOCUMENT_VERSION_CONFLICT when the current version is no longer `expectedVersion`.
+ */
+async function acceptThreadDocumentProposal(
+  threadId: string,
+  documentId: number,
+  body: AcceptProposalBody,
+): Promise<Document> {
+  return apiRequest({
+    path: `${threadRoute(threadId)}/documents/${encodeURIComponent(documentId)}/proposal/accept`,
+    method: 'POST',
+    body,
+    schema: DocumentSchema,
+  });
+}
+
+/** Removes the pending proposal, the saved text stays (document-coediting FR-03); 404 PROPOSAL_NOT_FOUND when gone. */
+async function rejectThreadDocumentProposal(
+  threadId: string,
+  documentId: number,
+): Promise<Document> {
+  return apiRequest({
+    path: `${threadRoute(threadId)}/documents/${encodeURIComponent(documentId)}/proposal/reject`,
+    method: 'POST',
+    schema: DocumentSchema,
+  });
+}
+
 /** What a conversation's message carries besides its text: the chip's record (KD-5), and the first message's choice. */
 type ThreadMessageFields = Omit<SendThreadMessageRequest, 'text' | 'sendKey'>;
 
@@ -731,6 +761,8 @@ export const threadsApiClient = {
   getThreadDocumentVersions,
   getThreadDocumentVersion,
   revertThreadDocument,
+  acceptThreadDocumentProposal,
+  rejectThreadDocumentProposal,
   sendThreadMessage,
   delayMessage,
   sendDelayed,
