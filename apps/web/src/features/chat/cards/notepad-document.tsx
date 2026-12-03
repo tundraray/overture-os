@@ -2,9 +2,13 @@
 
 import { useEffect } from 'react';
 import { TextMessagePartProvider } from '@assistant-ui/react';
-import { CopyIcon, FileText, LoaderCircle } from 'lucide-react';
+import { CopyIcon, FileText, LoaderCircle, PencilOff } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import type { Document, ThreadDocumentsView } from '@overture-os/contracts';
+import type {
+  Document,
+  DocumentSummary,
+  ThreadDocumentsView,
+} from '@overture-os/contracts';
 import {
   CompactCard,
   type CompactCardState,
@@ -16,7 +20,6 @@ import {
   feedThreadIdOf,
   type DocumentPartData,
 } from '@/features/chat/feed/to-feed';
-import { isNotFound } from '@/lib/admin-errors';
 import { visualizationLanguages } from '@/features/chat/inline-vis/inline-visualization';
 import { MarkdownText } from '@/features/chat/content/markdown-text';
 import { useShellServices } from '@/features/shell/shell-actions';
@@ -48,7 +51,7 @@ export function useThreadDocuments(
 
 /**
  * One document of the conversation; null when there is no conversation or no document to read, without a request.
- * Read again on live changes only while it can change: until it is read, and while its run is writing it.
+ * Read again on every live change of the conversation: a finished document changes too (document-coediting KD-3).
  */
 function useThreadDocument(
   threadId: string | null,
@@ -64,10 +67,7 @@ function useThreadDocument(
     'agents',
   );
   // A document that failed to read — deleted included — is read again only by "Try again".
-  const changing =
-    documentId !== null &&
-    document.status !== 'error' &&
-    document.data?.writing !== false;
+  const changing = documentId !== null && document.status !== 'error';
   useReloadOnChange(changing ? threadId : null, document.reload);
   return document;
 }
@@ -106,6 +106,13 @@ function Markdown({ text }: { text: string }) {
   );
 }
 
+/**
+ * The run writes the document directly: it is writing and the employee did not write its current version
+ * (agent-report.md, part 8).
+ */
+const writingDirectly = (document: DocumentSummary): boolean =>
+  document.writing && document.writer !== null;
+
 /** "Writing" beside a document the run is still writing; not announced (agent-report.md, Accessibility). */
 function Writing() {
   const t = useTranslations('agents.documents');
@@ -132,17 +139,16 @@ export function DocumentCompact({
   const t = useTranslations('chat.compactCard');
   const tAgents = useTranslations('agents');
   const threadId = useFeedSelector((state) => feedThreadIdOf(state.view), null);
-  const document = useThreadDocument(
-    threadId,
-    data.inherited ? null : data.documentId,
-  );
-  const read = document.data ?? null;
-  const gone = document.status === 'error' && isNotFound(document.error);
+  const documents = useThreadDocuments(data.inherited ? null : threadId);
+  const listed = documents.data?.documents;
+  const read =
+    listed?.find((document) => document.id === data.documentId) ?? null;
+  const gone = threadId !== null && listed !== undefined && read === null;
   const state: CompactCardState = data.inherited
     ? 'inBranch'
     : gone
       ? 'gone'
-      : read?.writing === true
+      : read !== null && writingDirectly(read)
         ? 'working'
         : 'default';
   const line =
@@ -223,13 +229,13 @@ function DocumentList({
               <span className="text-foreground min-w-0 truncate text-sm leading-5">
                 {document.title}
               </span>
-              {document.writing && <Writing />}
+              {writingDirectly(document) && <Writing />}
             </span>
             <span className="text-muted-foreground w-full truncate text-xs leading-4">
               {document.description}
             </span>
             <span className="text-muted-foreground text-xs leading-4 tabular-nums">
-              {`${document.writer} · ${formatListTime(format, document.updatedAt)}`}
+              {`${document.writer ?? t('you')} · ${formatListTime(format, document.updatedAt)}`}
             </span>
           </button>
         </li>
@@ -239,8 +245,9 @@ function DocumentList({
 }
 
 /**
- * The document tab (agent-report.md, «Вкладка документа»; feed-widgets FW-05): title, "Writing", description, the
- * whole text growing in place while the agent writes it, and "Copy"; FW-03 states around it.
+ * The document tab (agent-report.md, «Вкладка документа»; document-coediting DE-01, DE-09): title, "Writing",
+ * description, the action row, the read-only line, and the whole text, changing in place on every live change;
+ * FW-03 states around it.
  */
 export function DocumentTab({
   threadId,
@@ -260,22 +267,37 @@ export function DocumentTab({
             <h2 className="min-w-0 flex-1 text-base leading-6 font-semibold">
               {data.title}
             </h2>
-            {data.writing && <Writing />}
+            {writingDirectly(data) && <Writing />}
           </div>
           <p className="text-muted-foreground text-xs leading-4 font-medium">
             {data.description}
           </p>
+          <div className="flex items-center gap-1 py-2">
+            <CopyAction text={data.text} />
+          </div>
+          {data.readOnly && <ReadOnlyLine />}
           <div className="mt-2">
             <Markdown text={data.text} />
           </div>
-          <PanelCopy text={data.text} />
         </article>
       )}
     </TabState>
   );
 }
 
-function PanelCopy({ text }: { text: string }) {
+/** MC-9 under the action row of a document the employee does not write into (agent-report.md, States). */
+function ReadOnlyLine() {
+  const t = useTranslations('agents.documents');
+  return (
+    <p className="text-muted-foreground flex items-center gap-1 text-xs leading-4">
+      <PencilOff aria-hidden className="size-3.5 shrink-0" />
+      {t('readOnly')}
+    </p>
+  );
+}
+
+/** "Copy" of the action row: copies the saved text (agent-report.md, part 11). */
+function CopyAction({ text }: { text: string }) {
   const { announcer } = useShellServices();
   const { isCopied, copyToClipboard } = useCopyToClipboard();
   const t = useTranslations('chat');
@@ -283,13 +305,8 @@ function PanelCopy({ text }: { text: string }) {
     if (isCopied) announcer.getState().announce('announce.copied');
   }, [isCopied, announcer]);
   return (
-    <Button
-      variant="ghost"
-      size="sm"
-      className="self-start"
-      onClick={() => copyToClipboard(text)}
-    >
-      <CopyIcon aria-hidden />
+    <Button variant="ghost" size="sm" onClick={() => copyToClipboard(text)}>
+      <CopyIcon aria-hidden className="size-3.5" />
       {t('copy')}
     </Button>
   );

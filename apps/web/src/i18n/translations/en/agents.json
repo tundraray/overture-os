@@ -224,6 +224,8 @@
   "documents": {
     "listLabel": "Documents",
     "writing": "Writing",
+    "you": "you",
+    "readOnly": "Read only: documents can't be edited in this conversation",
     "loadError": "Couldn't load the document",
     "retry": "Try again"
   },
