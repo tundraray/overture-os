@@ -1,15 +1,5 @@
 import type { RootSession } from '@overture-os/agents';
 import type { ThreadSummary } from '@overture-os/contracts';
-import { isUuid } from '../../common/is-uuid';
-import { httpError } from '../chat.errors';
-import { decodeThreadCursor, type ThreadCursor } from './thread-cursor';
-
-/** A cursor of a previous page; a well-formed cursor must still name a row id (`INVALID_CURSOR`). */
-export function decodeRowCursor(cursor: string): ThreadCursor {
-  const position = decodeThreadCursor(cursor);
-  if (!isUuid(position.i)) throw httpError('INVALID_CURSOR');
-  return position;
-}
 
 /**
  * A root session as the API shows it: its id is the conversation's, an empty title is `null` ("New chat"),

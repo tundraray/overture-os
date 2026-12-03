@@ -83,12 +83,7 @@ export function ShortcutsDialog() {
         if (!next) closeShellDialog();
       }}
     >
-      <DialogContent
-        size="wide"
-        // The shell's shortcuts stand aside while it is open (KD-4); Base UI does not mark the dialog modal itself.
-        aria-modal="true"
-        className="max-h-[80dvh] overflow-y-auto"
-      >
+      <DialogContent size="wide" className="max-h-[80dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t('title')}</DialogTitle>
         </DialogHeader>

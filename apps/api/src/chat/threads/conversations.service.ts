@@ -97,8 +97,8 @@ import {
   nextTurnOf,
 } from './conversation-view';
 import { TEST_RUN_SUMMARY_TOOLS, testRunSummary } from './test-run-summary';
-import { encodeRowCursor } from './thread-cursor';
-import { decodeRowCursor, toThreadSummary } from './thread-summary';
+import { decodeThreadCursor, encodeRowCursor } from './thread-cursor';
+import { toThreadSummary } from './thread-summary';
 import { ownedRoot } from './owned-root';
 import { TitleService } from './title.service';
 import { documentNumber } from '../mentions/mention-rules';
@@ -163,7 +163,7 @@ function pageRequest(cursor: string | undefined): {
 } {
   const limit = THREAD_PAGE_SIZE + 1;
   if (cursor === undefined) return { limit };
-  const position = decodeRowCursor(cursor);
+  const position = decodeThreadCursor(cursor);
   return { limit, after: { at: new Date(position.u), rootId: position.i } };
 }
 

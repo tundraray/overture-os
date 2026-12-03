@@ -40,7 +40,7 @@ import { useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
 import { useAdminTitles } from '@/components/admin-header';
 import { useSidebar } from '@/components/ui/sidebar';
-import { DIALOG_OVERLAY } from '@/components/ui/dialog';
+import { DIALOG_OVERLAY, DialogPopup } from '@/components/ui/dialog';
 import {
   FeedProvider,
   useFeedSelector,
@@ -48,14 +48,7 @@ import {
 import type { FeedStore } from '@/features/chat/feed/feed-store';
 import { useThreadDocuments } from '@/features/chat/cards/notepad-document';
 import { isSearchActive } from '@/features/search/search-store';
-import { matchHref, useMatchText } from '@/features/search/search-result';
-import { useCopyThreadLink } from '@/features/shell/history/thread-history-item';
-import { useExportThread } from '@/features/shell/history/export-thread';
-import {
-  useArchivedNotice,
-  useArchiveThread,
-} from '@/features/shell/history/use-archive-thread';
-import { useRestoreFromArchive } from '@/features/shell/history/use-restore-from-archive';
+import { useMatchText } from '@/features/search/search-result';
 import { useNow } from '@/features/shell/use-now';
 import { menuViews } from '@/features/shell/workspace/panel-tabs';
 import type { PanelTab } from '@/features/shell/workspace/panel-store';
@@ -64,7 +57,7 @@ import {
   type ChatTasks,
 } from '@/features/shell/workspace/schema-panel';
 import { matchShortcut } from '@/lib/keyboard-shortcuts';
-import { archivePath, parseShellRoute } from '@/lib/shell-route';
+import { parseShellRoute } from '@/lib/shell-route';
 import { cn } from '@/lib/utils';
 import { useMainViewState } from '../main-view';
 import {
@@ -78,25 +71,16 @@ import {
   commandShortcut,
   filterGroups,
   foldForMatch,
-  goTargetPath,
   paletteGroups,
   type PaletteCommand,
   type PaletteGroupId,
 } from './palette-commands';
+import {
+  type PaletteOption,
+  type PaletteStep,
+  usePaletteChoice,
+} from './palette-choice';
 import { ShortcutKeys, useSpokenShortcut } from './shortcut-keys';
-
-/** The second step of a command (HO-11, «Второй шаг»): a choice of section or a name to type. */
-type PaletteStep = 'move' | 'section-name' | 'rename';
-
-/** A row of the palette's list: what choosing it does. */
-type PaletteOption =
-  | { kind: 'command'; command: PaletteCommand }
-  | { kind: 'match'; match: ConversationMatch; position: number }
-  | { kind: 'retry' }
-  | { kind: 'section'; sectionId: string }
-  | { kind: 'new-section' }
-  | { kind: 'remove-from-section' }
-  | { kind: 'save' };
 
 /** The window (command-palette.md): 560 px, 96 px from the top; below 768 px the full width minus 16 px a side, 16 px down. */
 const POPUP =
@@ -188,10 +172,8 @@ export function CommandPalette({ feed, chatTasks }: PaletteProps) {
     >
       <DialogPrimitive.Portal>
         <DialogPrimitive.Backdrop className={DIALOG_OVERLAY} />
-        <DialogPrimitive.Popup
+        <DialogPopup
           aria-label={t('title')}
-          // The shell's shortcuts stand aside while a modal window is open (KD-4); Base UI does not mark it itself.
-          aria-modal="true"
           className={POPUP}
           onKeyDown={(event) => {
             // Ctrl/⌘+K is the window's own key to close it (KD-4); the shell's handler leaves it while it is open.
@@ -208,7 +190,7 @@ export function CommandPalette({ feed, chatTasks }: PaletteProps) {
               onRun={run}
             />
           </FeedProvider>
-        </DialogPrimitive.Popup>
+        </DialogPopup>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
   );
@@ -228,7 +210,6 @@ function PaletteBody({ chatTasks, step, onStep, onRun }: PaletteBodyProps) {
   const tLibrary = useTranslations('library');
   const aui = useAui();
   const services = useShellServices();
-  const actions = useShellActions();
   const route = parseShellRoute(usePathname());
   const { mainRemoteId } = useMainViewState();
   const itemId = useAuiState((s) => s.threadListItem.id);
@@ -248,11 +229,6 @@ function PaletteBody({ chatTasks, step, onStep, onRun }: PaletteBodyProps) {
   const admin = useAdminRight() === 'admin';
   const adminTitles = useAdminTitles();
   const spoken = useSpokenShortcut();
-  const archiveThread = useArchiveThread();
-  const showArchivedNotice = useArchivedNotice();
-  const restore = useRestoreFromArchive();
-  const copyThreadLink = useCopyThreadLink();
-  const exportThread = useExportThread();
   const search = useStore(services.paletteSearch);
   const now = useNow();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -357,76 +333,6 @@ function PaletteBody({ chatTasks, step, onStep, onRun }: PaletteBodyProps) {
     onStep(next);
   };
 
-  const runCommand = (command: PaletteCommand): void => {
-    const thread = remoteId;
-    switch (command.kind) {
-      case 'move':
-        goToStep('move');
-        return;
-      case 'rename':
-        goToStep('rename');
-        return;
-      default:
-        break;
-    }
-    onRun(() => {
-      switch (command.kind) {
-        case 'pin':
-        case 'unpin':
-          if (thread !== undefined)
-            void services.places.place(thread, {
-              place: command.kind === 'pin' ? 'pinned' : 'dates',
-            });
-          return;
-        case 'archive':
-          if (thread === undefined) return;
-          void archiveThread({ id: itemId, remoteId: thread }).then((done) => {
-            if (done) showArchivedNotice(title, () => void restore(thread));
-          });
-          return;
-        case 'restore':
-          if (thread !== undefined) void restore(thread);
-          return;
-        case 'export':
-          if (thread !== undefined) void exportThread(thread, title);
-          return;
-        case 'copy-link':
-          if (thread !== undefined) void copyThreadLink(thread);
-          return;
-        case 'new-chat':
-          actions.newChat();
-          return;
-        case 'import':
-          actions.importFromFile();
-          return;
-        case 'open-archive':
-          actions.leaveTo(archivePath());
-          return;
-        case 'collapse-list':
-        case 'expand-list':
-          sidebar.toggleSidebar();
-          return;
-        case 'open-panel':
-        case 'hide-panel':
-          services.panel.toggle();
-          return;
-        case 'shortcuts':
-          actions.openShortcuts();
-          return;
-        case 'view': {
-          const tab = views.find((view) => view.kind === command.view);
-          if (tab !== undefined) services.panel.open(panelThreadId, tab);
-          return;
-        }
-        case 'go':
-          actions.leaveTo(goTargetPath(command.target));
-          return;
-        default:
-          return;
-      }
-    });
-  };
-
   const saveName = (): void => {
     const name = stepText.trim();
     if (name === '') {
@@ -447,46 +353,16 @@ function PaletteBody({ chatTasks, step, onStep, onRun }: PaletteBodyProps) {
     });
   };
 
-  const choose = (option: PaletteOption): void => {
-    const thread = remoteId;
-    switch (option.kind) {
-      case 'command':
-        runCommand(option.command);
-        return;
-      case 'match': {
-        const { match, position } = option;
-        onRun(() => {
-          services.paletteSearch.open(match, position);
-          actions.leaveTo(matchHref(match));
-        });
-        return;
-      }
-      case 'retry':
-        services.paletteSearch.retry();
-        return;
-      case 'section':
-        onRun(() => {
-          if (thread !== undefined)
-            void services.places.place(thread, {
-              place: 'section',
-              sectionId: option.sectionId,
-            });
-        });
-        return;
-      case 'new-section':
-        goToStep('section-name');
-        return;
-      case 'remove-from-section':
-        onRun(() => {
-          if (thread !== undefined)
-            void services.places.place(thread, { place: 'dates' });
-        });
-        return;
-      case 'save':
-        saveName();
-        return;
-    }
-  };
+  const choose = usePaletteChoice({
+    remoteId,
+    itemId,
+    title,
+    views,
+    panelThreadId,
+    onRun,
+    goToStep,
+    saveName,
+  });
 
   const onInputKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (

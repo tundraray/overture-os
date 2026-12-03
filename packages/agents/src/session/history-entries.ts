@@ -217,3 +217,10 @@ export type HistoryEntry = {
     readonly content: HistoryContent<K>;
   };
 }[HistoryEntryKind];
+
+/** The promoted `call_id` column of an entry: the call a call record is about, `null` for any other kind. */
+export function callIdOf(
+  content: HistoryContent<HistoryEntryKind>,
+): string | null {
+  return 'callId' in content ? content.callId : null;
+}

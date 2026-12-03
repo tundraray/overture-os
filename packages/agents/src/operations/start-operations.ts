@@ -37,7 +37,9 @@ import {
 } from '../start/resolve-start';
 import type { RunStart } from '../start/run-definition';
 import { History } from '../session/history';
+import { callIdOf } from '../session/history-entries';
 import {
+  importedEntries,
   importedTitle,
   parseImportFile,
   withNewFileIds,
@@ -77,6 +79,9 @@ import {
   createAgent,
   createLogged,
 } from './operation-support';
+
+/** Entries of an import per insert: five values each, far below the 65 535 one statement can bind. */
+const IMPORT_INSERT_CHUNK = 2000;
 
 /**
  * Where a restart takes its version (data-model design-agents.md): an
@@ -482,7 +487,10 @@ export class StartOperations {
           { parentId: null, callerModel: null },
         );
         const fileIds = new Map(files.map((file) => [file.id, file.newId]));
-        const [first, ...rest] = withNewFileIds(exported.entries, fileIds);
+        const [first, ...rest] = withNewFileIds(
+          importedEntries(exported.entries),
+          fileIds,
+        );
         if (first?.kind !== 'task')
           throw new Error('An export file without its task entry first');
         const toolResults = withNewFileIds(exported.toolResults, fileIds);
@@ -496,8 +504,6 @@ export class StartOperations {
             files: task.files,
             mentions: task.mentions,
             ...(task.record === null ? {} : { record: task.record }),
-            ...(task.schedule === null ? {} : { schedule: task.schedule }),
-            ...(task.plan === undefined ? {} : { plan: task.plan }),
             ...(task.sentAt === null ? {} : { sentAt: task.sentAt }),
             firstEntryAt: new Date(first.createdAt),
           },
@@ -527,14 +533,14 @@ export class StartOperations {
               documentIds.set(document.id, row.id);
             }
             const entries = withNewReportDocuments(rest, documentIds);
-            if (entries.length > 0)
+            for (let at = 0; at < entries.length; at += IMPORT_INSERT_CHUNK)
               await this.messageRows.insert(
-                entries.map((entry) => ({
+                entries.slice(at, at + IMPORT_INSERT_CHUNK).map((entry) => ({
                   conversationId: rootId,
                   seq: entry.seq,
                   kind: entry.kind,
                   content: entry.content,
-                  callId: entry.callId,
+                  callId: callIdOf(entry.content),
                   createdAt: new Date(entry.createdAt),
                 })),
               );

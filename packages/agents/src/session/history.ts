@@ -8,6 +8,7 @@ import { type MessageRow, MessagesRepository } from '@overture-os/db';
 import { Inject, Injectable } from '@nestjs/common';
 
 import {
+  callIdOf,
   type HistoryContent,
   HistoryContentSchemas,
   type HistoryEntry,
@@ -49,11 +50,6 @@ function toEntry(row: MessageRow): HistoryEntry {
   } as HistoryEntry;
 }
 
-/** The promoted column of an entry: the call it is about. */
-function promoted(entry: NewHistoryEntry) {
-  return { callId: 'callId' in entry.content ? entry.content.callId : null };
-}
-
 /**
  * The history of a session as entries, over the queries of `MessagesRepository`, inside the
  * caller's transaction: an entry is written with its promoted column and read back checked against
@@ -85,7 +81,7 @@ export class History {
         seq: lastSeq + index + 1,
         kind: entry.kind,
         content: entry.content,
-        ...promoted(entry),
+        callId: callIdOf(entry.content),
       })),
     );
     return rows.sort((a, b) => a.seq - b.seq).map(toEntry);

@@ -49,6 +49,14 @@ function DialogClose({ ...props }: DialogPrimitive.Close.Props) {
   return <DialogPrimitive.Close data-slot="dialog-close" {...props} />;
 }
 
+/**
+ * The window of a dialog, marked modal: Base UI does not mark it itself, and the shell's shortcuts stand aside while
+ * a modal window is open (history-organisation KD-4).
+ */
+function DialogPopup(props: DialogPrimitive.Popup.Props) {
+  return <DialogPrimitive.Popup aria-modal="true" {...props} />;
+}
+
 /** `default` — 384 px; `wide` — 480 px, for a dialog with a list or a long form. */
 const DIALOG_CONTENT_SIZE = {
   default: 'sm:max-w-sm',
@@ -72,7 +80,7 @@ function DialogContent({
         data-slot="dialog-overlay"
         className={DIALOG_OVERLAY}
       />
-      <DialogPrimitive.Popup
+      <DialogPopup
         data-slot="dialog-content"
         className={cn(
           DIALOG_POPUP,
@@ -99,7 +107,7 @@ function DialogContent({
             <span className="sr-only">{t('close')}</span>
           </DialogPrimitive.Close>
         )}
-      </DialogPrimitive.Popup>
+      </DialogPopup>
     </DialogPrimitive.Portal>
   );
 }
@@ -169,6 +177,7 @@ export {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPopup,
   DialogTitle,
   DialogTrigger,
 };

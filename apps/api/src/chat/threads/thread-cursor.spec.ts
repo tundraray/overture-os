@@ -8,15 +8,19 @@ import {
 
 const NEWEST = Date.UTC(2026, 9, 29, 12, 0, 0, 0);
 
-/** Thread number n (1-based) → id `t-001` … `t-120`. */
-const idOf = (n: number): string => `t-${String(n).padStart(3, '0')}`;
+/** A thread id is a uuid; `idOf(n)` and `uuidOf(c)` keep the order of `n` and of `c`. */
+const uuidOf = (tail: string): string =>
+  `00000000-0000-4000-8000-${tail.padStart(12, '0')}`;
+
+/** Thread number n (1-based) → the uuid ending in `001` … `120`. */
+const idOf = (n: number): string => uuidOf(String(n).padStart(3, '0'));
 
 const thread = (id: string, updatedAtMs: number): ListedThread => ({
   id,
   updatedAt: new Date(updatedAtMs),
 });
 
-/** `t-001` (newest) … `t-<count>`, each next one minute older. */
+/** Thread 1 (newest) … thread `count`, each next one minute older. */
 const threadsByAge = (count: number): ListedThread[] =>
   Array.from({ length: count }, (_, index) =>
     thread(idOf(index + 1), NEWEST - index * 60_000),
@@ -57,34 +61,37 @@ describe('encodeThreadCursor / decodeThreadCursor', () => {
   it('encodes base64url(JSON {u: updatedAt ms, i: id}) and decodes it back', () => {
     const cursor = encodeThreadCursor({
       updatedAt: new Date(Date.UTC(2026, 9, 29, 10, 0, 0, 7)),
-      id: 'thread-1',
+      id: idOf(1),
     });
 
     expect(Buffer.from(cursor, 'base64url').toString('utf8')).toBe(
-      '{"u":1793268000007,"i":"thread-1"}',
+      `{"u":1793268000007,"i":"${idOf(1)}"}`,
     );
     expect(cursor).toMatch(/^[A-Za-z0-9_-]+$/);
     expect(decodeThreadCursor(cursor)).toEqual({
       u: 1793268000007,
-      i: 'thread-1',
+      i: idOf(1),
     });
   });
 
-  const b64 = (text: string) => Buffer.from(text).toString('base64url');
+  const b64 = (text: string) =>
+    Buffer.from(text.replaceAll('ID', idOf(1))).toString('base64url');
 
   it.each([
     { name: 'not base64 JSON', cursor: 'not-a-cursor' },
-    { name: 'JSON array', cursor: b64('[1,"a"]') },
+    { name: 'JSON array', cursor: b64('[1,"ID"]') },
     { name: 'JSON null', cursor: b64('null') },
-    { name: 'u is a string', cursor: b64('{"u":"1","i":"a"}') },
-    { name: 'u is fractional', cursor: b64('{"u":1.5,"i":"a"}') },
+    { name: 'u is a string', cursor: b64('{"u":"1","i":"ID"}') },
+    { name: 'u is fractional', cursor: b64('{"u":1.5,"i":"ID"}') },
     {
       name: 'u is outside the Date range',
-      cursor: b64('{"u":8640000000000001,"i":"a"}'),
+      cursor: b64('{"u":8640000000000001,"i":"ID"}'),
     },
     { name: 'i is missing', cursor: b64('{"u":1}') },
     { name: 'i is empty', cursor: b64('{"u":1,"i":""}') },
-    { name: 'extra field', cursor: b64('{"u":1,"i":"a","x":1}') },
+    // A list or archive page asks Postgres for rows after the id: a non-uuid would fail there with 500.
+    { name: 'i is not a uuid', cursor: b64('{"u":1,"i":"thread-1"}') },
+    { name: 'extra field', cursor: b64('{"u":1,"i":"ID","x":1}') },
   ])('rejects a cursor that is $name with 400 INVALID_CURSOR', ({ cursor }) => {
     let thrown: unknown;
     try {
@@ -137,7 +144,7 @@ describe('selectThreadPage', () => {
     const page1 = page(threads, null);
     const page2 = page(threads, page1.nextCursor);
 
-    // Between pages 2 and 3: delete t-005, raise t-085 (updatedAt = current maximum + 1 ms).
+    // Between pages 2 and 3: delete thread 5, raise thread 85 (updatedAt = current maximum + 1 ms).
     threads = threads
       .filter((t) => t.id !== deletedId)
       .map((t) => (t.id === raisedId ? thread(t.id, NEWEST + 1) : t));
@@ -164,28 +171,31 @@ describe('selectThreadPage', () => {
   // Same value (Failure Mode Checklist): equal updatedAt → id DESC; a cursor on the tie neither repeats nor skips.
   it('orders equal updatedAt by id DESC and pages across the tie without duplicates or gaps', () => {
     const tie = NEWEST - 60_000;
+    const [a, b, c, d, newest, oldest] = ['a', 'b', 'c', 'd', 'e', 'f'].map(
+      uuidOf,
+    );
     const threads = [
-      thread('b', tie),
-      thread('newest', NEWEST),
-      thread('d', tie),
-      thread('a', tie),
-      thread('c', tie),
-      thread('oldest', tie - 1),
+      thread(b, tie),
+      thread(newest, NEWEST),
+      thread(d, tie),
+      thread(a, tie),
+      thread(c, tie),
+      thread(oldest, tie - 1),
     ];
 
     expect(sortThreadsForList(threads).map((t) => t.id)).toEqual([
-      'newest',
-      'd',
-      'c',
-      'b',
-      'a',
-      'oldest',
+      newest,
+      d,
+      c,
+      b,
+      a,
+      oldest,
     ]);
     const pages = walk(threads, 2);
     expect(pages.map((p) => p.ids)).toEqual([
-      ['newest', 'd'],
-      ['c', 'b'],
-      ['a', 'oldest'],
+      [newest, d],
+      [c, b],
+      [a, oldest],
     ]);
     expect(pages[2].nextCursor).toBeNull();
   });

@@ -1,7 +1,9 @@
 import { THREAD_TITLE_MAX_LENGTH } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
 import {
+  importedEntries,
   importedTitle,
+  parseImportFile,
   withNewFileIds,
   withNewReportDocuments,
 } from './import-file';
@@ -81,7 +83,6 @@ describe('withNewFileIds replaces each old file id by its new one', () => {
 const report = (documentId: number, text: string) => ({
   seq: 3,
   kind: 'child_report' as const,
-  callId: null,
   createdAt: '2026-12-01T10:00:00.000Z',
   content: {
     agentId: 'child',
@@ -135,5 +136,156 @@ describe('importedTitle', () => {
     },
   ])('$row', ({ source, expected }) => {
     expect(importedTitle(source, '(import)')).toBe(expected);
+  });
+});
+
+const AT = '2026-12-01T10:00:00.000Z';
+const message = {
+  text: 'Hi',
+  record: null,
+  sentAt: null,
+  files: [],
+  mentions: [],
+};
+const task = {
+  seq: 1,
+  kind: 'task',
+  createdAt: AT,
+  content: { ...message, schedule: null },
+};
+const answer = {
+  seq: 2,
+  kind: 'model_answer',
+  createdAt: AT,
+  content: {
+    text: '',
+    toolCalls: [{ callId: 'c1', tool: 'run_code', server: null, args: {} }],
+  },
+};
+const record = (seq: number, kind: string, content: object) => ({
+  seq,
+  kind,
+  createdAt: AT,
+  content: { callId: 'c1', ...content },
+});
+const exportText = (entries: object[], toolResults: object[] = []): string =>
+  JSON.stringify({
+    format: 'overture-os.conversation',
+    title: null,
+    entries,
+    toolResults,
+    documents: [],
+    files: [],
+  });
+const nested = (depth: number): string =>
+  `${'['.repeat(depth)}${']'.repeat(depth)}`;
+
+// DD «Input Validation»: a file the database would refuse, or that would break the check itself, is IMPORT_INVALID
+// before anything is written — a repeated call record or full result breaks a unique index (500 otherwise), a value
+// nested past the validator's recursion throws out of it.
+describe('parseImportFile accepts only a file the import can write', () => {
+  it.each<{ row: string; text: string; valid: boolean }>([
+    {
+      row: 'a call with its records',
+      text: exportText([
+        task,
+        answer,
+        record(3, 'run_attempt', { attempt: 1 }),
+        record(4, 'run_attempt', { attempt: 2 }),
+        record(5, 'tool_sent', { startedAt: AT }),
+      ]),
+      valid: true,
+    },
+    {
+      row: 'a repeated intent of one call',
+      text: exportText([
+        task,
+        answer,
+        record(3, 'tool_sent', { startedAt: AT }),
+        record(4, 'tool_sent', { startedAt: AT }),
+      ]),
+      valid: false,
+    },
+    {
+      row: 'two full results of one call',
+      text: exportText(
+        [task, answer],
+        [
+          { callId: 'c1', value: 1, text: '1' },
+          { callId: 'c1', value: 2, text: '2' },
+        ],
+      ),
+      valid: false,
+    },
+    {
+      row: 'a stored call column',
+      text: exportText([{ ...task, callId: null }]),
+      valid: false,
+    },
+    {
+      row: 'a full result nested past the check',
+      text: exportText([task]).replace(
+        '"toolResults":[]',
+        `"toolResults":[{"callId":"c1","value":${nested(100_000)},"text":""}]`,
+      ),
+      valid: false,
+    },
+  ])('$row', ({ text, valid }) => {
+    expect(parseImportFile(text).kind).toBe(valid ? 'file' : 'invalid');
+  });
+});
+
+// KD-6: an imported conversation keeps no tie to the source's schedules, plan mode, subagent tasks or model
+// reasoning; an open delegated call without its tasks closes as interrupted when the import ends the history.
+describe('importedEntries leaves the ties to the source behind', () => {
+  const parsed = parseImportFile(
+    exportText([
+      {
+        ...task,
+        content: {
+          ...task.content,
+          schedule: { scheduleId: 's1', name: 'Daily', manual: false },
+          plan: true,
+        },
+      },
+      {
+        seq: 2,
+        kind: 'user_message',
+        createdAt: AT,
+        content: {
+          ...message,
+          schedule: { scheduleId: 's1', name: 'Daily', manual: false },
+          plan: true,
+        },
+      },
+      {
+        ...answer,
+        seq: 3,
+        content: {
+          ...answer.content,
+          reasoning: [
+            {
+              text: 'think',
+              providerMetadata: { anthropic: { signature: 'x' } },
+              model: 'm',
+            },
+          ],
+        },
+      },
+      record(4, 'tool_sent', { startedAt: AT, taskIds: ['t1'] }),
+    ]),
+  );
+
+  it('drops the schedule mark, the plan mode, the subagent tasks and the reasoning parts', () => {
+    if (parsed.kind !== 'file')
+      throw new Error('the fixture is not an export file');
+    expect(
+      importedEntries(parsed.file.entries).map((entry) => entry.content),
+    ).toEqual([
+      { ...message, schedule: null },
+      { ...message, schedule: null },
+      answer.content,
+      { callId: 'c1', startedAt: AT },
+    ]);
   });
 });

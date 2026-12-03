@@ -22,7 +22,6 @@ import { useStore } from 'zustand';
 import { RotateCwIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import {
   SidebarGroup,
@@ -34,7 +33,6 @@ import { useNow } from '@/features/shell/use-now';
 import { focusAfterNewChat, focusShellTarget } from '@/lib/focus';
 import { createCoalescedRunner } from '@/lib/live/coalesced-runner';
 import { asideTabOf } from '@/features/shell/workspace/panel-store';
-import { usePointerDrag, type PointerDragMove } from '@/hooks/use-pointer-drag';
 import { cn } from '@/lib/utils';
 import { logger } from '@/lib/logger';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
@@ -44,19 +42,24 @@ import {
   type ThreadListEntry,
 } from '@/features/shell/history/group-threads';
 import { listEntriesOf } from './list-entries';
+import {
+  actionsButtonOf,
+  focusTargetAfterRemoval,
+  linkOfRow,
+  rowsOf,
+  THREAD_LINK_SELECTOR,
+} from './list-rows';
+import { SECTION_GROUP_ATTRIBUTE, useListDrag } from './use-list-drag';
+import { type SectionGroup, useSectionDeletion } from './use-section-deletion';
 import { DeleteThreadDialog } from './delete-thread-dialog';
 import {
-  THREAD_ACTIONS_ATTRIBUTE,
-  THREAD_LINK_ATTRIBUTE,
   THREAD_ROW_ATTRIBUTE,
   ThreadHistoryItem,
   type RowPlace,
 } from './thread-history-item';
 import type { PlacesStore } from './places-store';
 import {
-  SECTION_ACTIONS_ATTRIBUTE,
   SECTION_DROP_TARGET_ATTRIBUTE,
-  SECTION_HEADER_ATTRIBUTE,
   SectionHeader,
   type SectionHeaderProps,
 } from './section-header';
@@ -127,87 +130,6 @@ export type ThreadHistoryListViewProps = {
   onDelete: (entry: ThreadListEntry) => void;
 };
 
-const THREAD_LINK_SELECTOR = `a[${THREAD_LINK_ATTRIBUTE}]`;
-
-/** The stops of the list in focus order that the section deletion's focus may land on. */
-const LIST_STOP_SELECTOR = `${THREAD_LINK_SELECTOR}, [${SECTION_ACTIONS_ATTRIBUTE}]`;
-
-/** Holds the section id on a section's group: the drop target of a drag (HO-04). */
-const SECTION_GROUP_ATTRIBUTE = 'data-section-group';
-
-/** history-group.md: a press becomes a drag after this move. */
-const DRAG_THRESHOLD_PX = 4;
-
-/**
- * A drag in progress (HO-04): a conversation over a section it can go to, or a section over the gap it can be put in —
- * `gap` i stands before the i-th section, the last one after them all. A `null` target: a drop changes nothing.
- */
-type ListDrag =
-  | { kind: 'thread'; entryId: string; sectionId: string | null }
-  | { kind: 'section'; sectionId: string; gap: number | null };
-
-const sameDrag = (a: ListDrag | null, b: ListDrag | null): boolean =>
-  JSON.stringify(a) === JSON.stringify(b);
-
-type SectionGroup = Extract<ThreadGroup, { kind: 'section' }>;
-
-/** SB-03 "New chat": the only control inside the sidebar with this shortcut. */
-const SIDEBAR_NEW_CHAT_SELECTOR =
-  '[data-slot="sidebar"] [aria-keyshortcuts="Control+Shift+O Meta+Shift+O"]';
-
-function rowsOf(root: HTMLElement): HTMLElement[] {
-  return Array.from(
-    root.querySelectorAll<HTMLElement>(`[${THREAD_ROW_ATTRIBUTE}]`),
-  );
-}
-
-const isRowOf = (threadId: string) => (row: HTMLElement) =>
-  row.getAttribute(THREAD_ROW_ATTRIBUTE) === threadId;
-
-/**
- * UXRD 7.4, deleting a thread that is not open: the next thread link, else the previous one, else SB-03.
- * Read before the row leaves the list.
- */
-function focusTargetAfterRemoval(
-  root: HTMLElement,
-  threadId: string,
-): HTMLElement | null {
-  const rows = rowsOf(root);
-  const index = rows.findIndex(isRowOf(threadId));
-  const neighbours =
-    index === -1
-      ? []
-      : [...rows.slice(index + 1), ...rows.slice(0, index).reverse()];
-  for (const row of neighbours) {
-    const link = row.querySelector<HTMLElement>(THREAD_LINK_SELECTOR);
-    if (link !== null) return link;
-  }
-  return root.ownerDocument.querySelector<HTMLElement>(
-    SIDEBAR_NEW_CHAT_SELECTOR,
-  );
-}
-
-function linkOfRow(root: HTMLElement, entryId: string): HTMLElement | null {
-  return (
-    rowsOf(root)
-      .find(isRowOf(entryId))
-      ?.querySelector<HTMLElement>(THREAD_LINK_SELECTOR) ?? null
-  );
-}
-
-function sectionActionsOf(
-  root: HTMLElement,
-  sectionId: string,
-): HTMLElement | null {
-  return (
-    Array.from(
-      root.querySelectorAll<HTMLElement>(`[${SECTION_ACTIONS_ATTRIBUTE}]`),
-    ).find(
-      (button) => button.getAttribute(SECTION_ACTIONS_ATTRIBUTE) === sectionId,
-    ) ?? null
-  );
-}
-
 /** Whether a group is where a place request puts the conversation. */
 const isPlaceOf =
   (request: ThreadPlaceRequest) =>
@@ -222,28 +144,6 @@ type FocusWhenPlaced = {
   entryId: string;
   into: (group: ThreadGroup) => boolean;
 };
-
-/** A section asked to be deleted, and where focus goes once the MC-4 dialog closes. */
-type SectionDeletion = {
-  section: { id: string; name: string };
-  /** The conversation first in the section: its link in the date groups takes focus after the deletion. */
-  firstEntryId: string | null;
-  /** The list's next stop after an empty section. */
-  next: HTMLElement | null;
-  deleted: boolean;
-};
-
-/** The SB-07 «⋯» of a row: DLG-01 returns focus there when cancelled. */
-function actionsButtonOf(
-  root: HTMLElement,
-  threadId: string,
-): HTMLElement | null {
-  return (
-    rowsOf(root)
-      .find(isRowOf(threadId))
-      ?.querySelector<HTMLElement>(`[${THREAD_ACTIONS_ATTRIBUTE}]`) ?? null
-  );
-}
 
 /** Widths of the seven loading rows (UXRD 6.4 Loading). */
 const SKELETON_ROW_WIDTHS = [
@@ -349,28 +249,10 @@ export function ThreadHistoryListView({
     null,
   );
   const focusWhenPlaced = useRef<FocusWhenPlaced | null>(null);
-  // The deletion outlives `sectionDeleteOpen` so the dialog keeps its text through the exit animation.
-  const [sectionDeletion, setSectionDeletion] =
-    useState<SectionDeletion | null>(null);
-  const [sectionDeleteOpen, setSectionDeleteOpen] = useState(false);
-  // Read by the dialog as it closes, when the list is already redrawn: the deleted section's first conversation,
-  // the next stop after an empty one, or «⋯» of the section when it stays.
-  const sectionDeletionRef = useRef<SectionDeletion | null>(null);
-  const sectionDeleteFocus = useMemo(
-    () => ({
-      get current(): HTMLElement | null {
-        const deletion = sectionDeletionRef.current;
-        const root = rootRef.current;
-        if (deletion === null || root === null) return null;
-        if (!deletion.deleted)
-          return sectionActionsOf(root, deletion.section.id);
-        return deletion.firstEntryId === null
-          ? deletion.next
-          : linkOfRow(root, deletion.firstEntryId);
-      },
-    }),
-    [],
-  );
+  const { requestSectionDelete, sectionDeleteDialog } = useSectionDeletion({
+    rootRef,
+    deleteSection: places.deleteSection,
+  });
 
   // An archived conversation's neighbour (or the composer) takes focus once its row has left the list (HO-05).
   const focusWhenArchived = useRef<{
@@ -508,24 +390,6 @@ export function ThreadHistoryListView({
     if (root !== null) actionsButtonOf(root, entry.id)?.focus();
   };
 
-  const requestSectionDelete = (group: SectionGroup): void => {
-    const root = rootRef.current;
-    const own = root === null ? null : sectionActionsOf(root, group.section.id);
-    const stops =
-      root === null
-        ? []
-        : Array.from(root.querySelectorAll<HTMLElement>(LIST_STOP_SELECTOR));
-    const deletion: SectionDeletion = {
-      section: group.section,
-      firstEntryId: group.entries[0]?.id ?? null,
-      next: own === null ? null : (stops[stops.indexOf(own) + 1] ?? null),
-      deleted: false,
-    };
-    sectionDeletionRef.current = deletion;
-    setSectionDeletion(deletion);
-    setSectionDeleteOpen(true);
-  };
-
   const restore = async (entry: ThreadListEntry): Promise<void> => {
     if (entry.remoteId === undefined) return;
     if (await archiving.restore(entry.remoteId)) setRestoredEntry(entry.id);
@@ -552,80 +416,7 @@ export function ThreadHistoryListView({
 
   const groups = state.kind === 'ready' ? state.groups : [];
 
-  // HO-04: a conversation dragged onto a section, a section dragged between the others — the menu's actions.
-  const [drag, setDrag] = useState<ListDrag | null>(null);
-  // The drag as of the last move: the drop reads it whether or not the list has redrawn since.
-  const dragRef = useRef<ListDrag | null>(null);
-  const showDrag = (next: ListDrag | null): void => {
-    dragRef.current = next;
-    setDrag((shown) => (sameDrag(shown, next) ? shown : next));
-  };
-
-  const dragOf = ({ source, target, y }: PointerDragMove): ListDrag | null => {
-    const targetId = target?.getAttribute(SECTION_GROUP_ATTRIBUTE) ?? null;
-    const entryId = source.getAttribute(THREAD_ROW_ATTRIBUTE);
-    if (entryId !== null) {
-      const from = groups.find((group) =>
-        group.entries.some((entry) => entry.id === entryId),
-      );
-      const own = from?.kind === 'section' ? from.section.id : null;
-      return {
-        kind: 'thread',
-        entryId,
-        sectionId: targetId === own ? null : targetId,
-      };
-    }
-    const sectionId = source.getAttribute(SECTION_HEADER_ATTRIBUTE);
-    if (sectionId === null) return null;
-    const from = sections.findIndex((section) => section.id === sectionId);
-    const over = sections.findIndex((section) => section.id === targetId);
-    if (target === null || over === -1)
-      return { kind: 'section', sectionId, gap: null };
-    const rect = target.getBoundingClientRect();
-    const gap = y < rect.top + rect.height / 2 ? over : over + 1;
-    // The gaps on either side of the dragged section leave it where it is: no line there.
-    return {
-      kind: 'section',
-      sectionId,
-      gap: gap === from || gap === from + 1 ? null : gap,
-    };
-  };
-
-  // The same store actions as the menu items: a pinned conversation put in a section is no longer pinned (AC-01.2).
-  const drop = (dropped: ListDrag): void => {
-    if (dropped.kind === 'thread') {
-      const entry = groups
-        .flatMap((group) => group.entries)
-        .find((candidate) => candidate.id === dropped.entryId);
-      if (entry?.remoteId === undefined || dropped.sectionId === null) return;
-      void places.place(entry.remoteId, {
-        place: 'section',
-        sectionId: dropped.sectionId,
-      });
-      return;
-    }
-    const from = sections.findIndex(
-      (section) => section.id === dropped.sectionId,
-    );
-    const section = sections[from];
-    if (section === undefined || dropped.gap === null) return;
-    void places.moveSection(
-      section,
-      dropped.gap > from ? dropped.gap - 1 : dropped.gap,
-    );
-  };
-
-  const onPointerDown = usePointerDrag({
-    sourceSelector: `[${THREAD_ROW_ATTRIBUTE}], [${SECTION_HEADER_ATTRIBUTE}]`,
-    targetSelector: `[${SECTION_GROUP_ATTRIBUTE}]`,
-    threshold: DRAG_THRESHOLD_PX,
-    onMove: (move) => showDrag(dragOf(move)),
-    onEnd: ({ target }) => {
-      const dropped = dragRef.current;
-      showDrag(null);
-      if (dropped !== null && target !== null) drop(dropped);
-    },
-  });
+  const { drag, onPointerDown } = useListDrag({ groups, sections, places });
 
   const sectionControls = (group: SectionGroup): SectionControls => {
     const index = sections.findIndex(
@@ -750,26 +541,7 @@ export function ThreadHistoryListView({
           finalFocus={deleteFinalFocus}
         />
       )}
-      {sectionDeletion !== null && (
-        <ConfirmDialog
-          open={sectionDeleteOpen}
-          onOpenChange={setSectionDeleteOpen}
-          title={t('section.deleteTitle')}
-          body={t('section.deleteBody', {
-            name: sectionDeletion.section.name,
-          })}
-          confirmLabel={t('section.deleteConfirm')}
-          // The store reports a refusal itself (MC-6) and never rejects: the dialog closes either way.
-          onConfirm={async () => {
-            const deleted = await places.deleteSection(
-              sectionDeletion.section.id,
-            );
-            sectionDeletionRef.current = { ...sectionDeletion, deleted };
-          }}
-          logEvent="history: section delete"
-          returnFocus={sectionDeleteFocus}
-        />
-      )}
+      {sectionDeleteDialog}
     </div>
   );
 }

@@ -4,20 +4,23 @@ import {
   HistoryEntryKindSchema,
   MAX_FILE_MB_MAX,
   MEGABYTE,
+  SINGLE_CALL_RECORD_KINDS,
 } from '@overture-os/contracts';
 import { z } from 'zod';
-import { HistoryContentSchemas } from './history-entries';
+import { callIdOf, HistoryContentSchemas } from './history-entries';
 
 /** The mark of an export file; a file without it is not one (history-organisation DD «Файл выгрузки»). */
 export const EXPORT_FORMAT = 'overture-os.conversation';
 
-/** An entry of the root of one kind in its stored form: the content checked by the schema of its kind. */
+/**
+ * An entry of the root of one kind in its stored form: the content checked by the schema of its kind. The call an
+ * entry is about is not a field: the import derives it from the content as an append does.
+ */
 const entryOf = <K extends HistoryEntryKind>(kind: K) =>
   z.strictObject({
     seq: z.number().int().positive(),
     kind: z.literal(kind),
     content: HistoryContentSchemas[kind],
-    callId: z.string().nullable(),
     createdAt: z.iso.datetime(),
   });
 
@@ -33,6 +36,12 @@ const ExportEntrySchema = z.discriminatedUnion(
     ...EntrySchema[],
   ],
 );
+
+const isSingleRecord = (kind: HistoryEntryKind): boolean =>
+  (SINGLE_CALL_RECORD_KINDS as readonly HistoryEntryKind[]).includes(kind);
+
+const hasRepeats = (keys: readonly string[]): boolean =>
+  new Set(keys).size !== keys.length;
 
 /**
  * The export file of a conversation (history-organisation KD-5, DD «Файл выгрузки»): the root's entries by `seq` in
@@ -67,7 +76,7 @@ export const ExportFileSchema = z
       }),
     ),
   })
-  .superRefine(({ entries }, ctx) => {
+  .superRefine(({ entries, toolResults }, ctx) => {
     const [first] = entries;
     if (first !== undefined && (first.kind !== 'task' || first.seq !== 1))
       ctx.addIssue({
@@ -78,6 +87,17 @@ export const ExportFileSchema = z
       entries.some((entry, at) => at > 0 && entry.seq <= entries[at - 1]!.seq)
     )
       ctx.addIssue({ code: 'custom', message: 'entry numbers do not grow' });
+    // A call has at most one record of each single kind and one full result (`messages_call_once_idx`).
+    const singleRecords = entries.flatMap((entry) => {
+      const callId = callIdOf(entry.content);
+      return callId !== null && isSingleRecord(entry.kind)
+        ? [`${entry.kind} ${callId}`]
+        : [];
+    });
+    if (hasRepeats(singleRecords))
+      ctx.addIssue({ code: 'custom', message: 'a call record repeats' });
+    if (hasRepeats(toolResults.map((result) => result.callId)))
+      ctx.addIssue({ code: 'custom', message: 'a full result repeats' });
   });
 export type ExportFile = z.infer<typeof ExportFileSchema>;
 
