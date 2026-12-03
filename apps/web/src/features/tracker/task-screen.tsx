@@ -1,19 +1,11 @@
 'use client';
 
-import {
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-} from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { MoreHorizontalIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import {
-  TRACKER_DESCRIPTION_MAX_LENGTH,
   type ChipRecord,
   type TrackerTaskPatchBody,
   type TrackerTaskPriority,
@@ -33,8 +25,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Textarea } from '@/components/ui/textarea';
 import { useResource } from '@/hooks/use-resource';
 import { formatDay } from '@/i18n/formats';
 import { isNotFound } from '@/lib/admin-errors';
@@ -49,13 +39,25 @@ import { trackerApi } from '@/features/tracker/tracker-api';
 import { describeTrackerError } from '@/features/tracker/tracker-errors';
 import { DelegateDialog } from './delegate-dialog';
 import {
-  TaskProperties,
-  TaskPropertiesSkeleton,
-  type EditedField,
-} from './task-properties';
+  currentEdit,
+  finishEdit,
+  startEdit,
+  type PendingEdit,
+  type PendingFields,
+} from './pending-edit';
+import { TaskProperties, type EditedField } from './task-properties';
+import { Description } from './task-description';
+import {
+  CONVERSATIONS_PLACE,
+  DESCRIPTION_PLACE,
+  FEED_PLACE,
+  PROPERTIES_PLACE,
+  TASK_GRID,
+  TaskSkeleton,
+} from './task-layout';
 import { TaskConversations } from './task-conversations';
 import { TaskFeed } from './task-feed';
-import { SubtasksSkeleton, TaskSubtasks } from './task-subtasks';
+import { TaskSubtasks } from './task-subtasks';
 import { TrackerStatusSelect } from './tracker-status';
 import { PageContainer } from '@/components/page-container';
 
@@ -99,39 +101,6 @@ export function TaskScreen({ id }: { id: string }) {
     </PageContainer>
   );
 }
-
-/**
- * The task's two columns in the wide column (page-container, Variants): the main one gives way, the side one keeps
- * 288 px; they stack once the column is narrower than 768 px. The markup — and so Tab — goes properties,
- * description, subtasks, conversations, feed at every width (tracker-extras KD-6); in two columns the properties
- * stand on the right above the conversations.
- */
-const TASK_GRID =
-  'grid grid-cols-1 gap-6 @3xl:grid-cols-[minmax(0,1fr)_18rem] @3xl:grid-rows-[auto_1fr]';
-const PROPERTIES_PLACE = '@3xl:col-start-2 @3xl:row-start-1';
-const DESCRIPTION_PLACE = '@3xl:col-start-1 @3xl:row-start-1';
-const CONVERSATIONS_PLACE =
-  '@3xl:sticky @3xl:top-2 @3xl:col-start-2 @3xl:row-start-2 @3xl:self-start';
-const FEED_PLACE = '@3xl:col-start-1 @3xl:row-start-2';
-
-/** The fields a choice changes before the server answers (tracker-extras KD-5). */
-type PendingFields = Partial<Pick<TrackerTaskView, EditedField>>;
-const EDITED_FIELDS: readonly EditedField[] = [
-  'status',
-  'priority',
-  'dueDate',
-  'labels',
-];
-
-/**
- * The pending edit: the fields chosen over the task read `over`, and those whose save still runs. It stands on the
- * screen until the next read replaces `over`, so a refusal brings the saved values back with that read.
- */
-type PendingEdit = {
-  fields: PendingFields;
-  saving: readonly EditedField[];
-  over: TrackerTaskView;
-};
 
 /** KD-2: the own conversations' `entries` of their root, `state`, `summary`, `deleted`, and `ready`, coalesced. */
 function useReloadOnOwnConversations(
@@ -225,7 +194,7 @@ function TaskPage({
   const [pending, setPending] = useState<PendingEdit | null>(null);
   const taskId = task.id;
   const parentId = task.parent?.id ?? null;
-  const current = pending !== null && pending.over === task ? pending : null;
+  const current = currentEdit(pending, task);
   const shown: TrackerTaskView =
     current === null ? task : { ...task, ...current.fields };
   const saving = new Set<EditedField>(current?.saving);
@@ -262,30 +231,14 @@ function TaskPage({
     }
   }
 
-  /** Puts `fields` on the screen at once and saves them; a refusal drops the pending edit. */
+  /** Puts `fields` on the screen at once and saves them; a refusal takes back only these fields. */
   async function edit(
     fields: PendingFields,
     where: 'status' | 'save',
   ): Promise<boolean> {
-    const keys = EDITED_FIELDS.filter((key) => fields[key] !== undefined);
-    setPending((previous) => {
-      const base = previous?.over === task ? previous : null;
-      return {
-        fields: { ...base?.fields, ...fields },
-        saving: [...(base?.saving ?? []), ...keys],
-        over: task,
-      };
-    });
+    setPending((previous) => startEdit(previous, task, fields));
     const saved = await patch(fields, where);
-    if (saved)
-      setPending(
-        (previous) =>
-          previous && {
-            ...previous,
-            saving: previous.saving.filter((key) => !keys.includes(key)),
-          },
-      );
-    else setPending(null);
+    setPending((previous) => finishEdit(previous, fields, saved));
     return saved;
   }
 
@@ -462,153 +415,5 @@ function TaskPage({
         }
       />
     </>
-  );
-}
-
-/**
- * TT-06: "Description" and "Edit"; the text as written, or "Add description". The editor saves on "Save",
- * Ctrl+Enter or ⌘+Enter and cancels on Esc; a refusal keeps it open with the text. Focus goes back to the button.
- */
-function Description({
-  description,
-  onSave,
-}: {
-  description: string;
-  onSave: (description: string) => Promise<boolean>;
-}) {
-  const t = useTranslations('tracker.task');
-  const tCommon = useTranslations('common');
-  const headingId = useId();
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const [draft, setDraft] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const empty = description.trim() === '';
-
-  const close = (): void => {
-    setDraft(null);
-    requestAnimationFrame(() => buttonRef.current?.focus());
-  };
-
-  async function save(): Promise<void> {
-    if (draft === null || saving) return;
-    setSaving(true);
-    const saved = await onSave(draft);
-    setSaving(false);
-    if (saved) close();
-  }
-
-  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      close();
-      return;
-    }
-    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-      event.preventDefault();
-      void save();
-    }
-  };
-
-  return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-2">
-      {/* One 32 px heading row with or without "Edit", as tall as the side column's heading row. */}
-      <div className="flex min-h-8 items-center gap-2">
-        <h2 id={headingId} className="text-sm leading-5 font-medium">
-          {t('description')}
-        </h2>
-        {draft === null && !empty && (
-          <Button
-            ref={buttonRef}
-            variant="ghost"
-            size="sm"
-            onClick={() => setDraft(description)}
-          >
-            {t('edit')}
-          </Button>
-        )}
-      </div>
-      {draft !== null ? (
-        <div className="flex max-w-160 flex-col gap-2">
-          <Textarea
-            aria-labelledby={headingId}
-            autoFocus
-            maxLength={TRACKER_DESCRIPTION_MAX_LENGTH}
-            value={draft}
-            readOnly={saving}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={onKeyDown}
-            className="max-h-96 min-h-24 text-sm leading-5"
-          />
-          <div className="flex gap-2">
-            <Button size="sm" disabled={saving} onClick={() => void save()}>
-              {t('save')}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={saving}
-              onClick={close}
-            >
-              {tCommon('cancel')}
-            </Button>
-          </div>
-        </div>
-      ) : empty ? (
-        <div>
-          <Button
-            ref={buttonRef}
-            variant="ghost"
-            size="sm"
-            onClick={() => setDraft('')}
-          >
-            {t('addDescription')}
-          </Button>
-        </div>
-      ) : (
-        <p className="max-w-160 text-sm leading-5 whitespace-pre-wrap wrap-break-word text-foreground">
-          {description}
-        </p>
-      )}
-    </section>
-  );
-}
-
-/**
- * TT-05 – TT-08, TX-07, TX-08 Loading: the properties, the description, three subtask rows, the feed and the
- * conversations as skeletons.
- */
-function TaskSkeleton() {
-  return (
-    <div aria-busy className={TASK_GRID}>
-      <div className={PROPERTIES_PLACE}>
-        <TaskPropertiesSkeleton />
-      </div>
-      <div aria-hidden className={cn('flex flex-col gap-3', DESCRIPTION_PLACE)}>
-        <Skeleton className="h-4 w-24" />
-        <Skeleton className="h-4 w-4/5" />
-        <Skeleton className="h-4 w-3/5" />
-        <SubtasksSkeleton />
-        {[0, 1, 2].map((row) => (
-          <div key={row} className="mt-3 flex flex-col gap-2">
-            <Skeleton className="h-3 w-32" />
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-2/3" />
-          </div>
-        ))}
-      </div>
-      <div
-        aria-hidden
-        className={cn('flex flex-col gap-3', CONVERSATIONS_PLACE)}
-      >
-        <Skeleton className="h-4 w-20" />
-        {[0, 1].map((row) => (
-          <div key={row} className="flex flex-col gap-2">
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-3 w-3/4" />
-          </div>
-        ))}
-      </div>
-    </div>
   );
 }

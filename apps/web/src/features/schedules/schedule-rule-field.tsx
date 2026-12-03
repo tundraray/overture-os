@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Segments } from '@/components/segments';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useResource } from '@/hooks/use-resource';
-import { formats, localDate, type Formatter } from '@/i18n/formats';
+import { formats, localDate, pad, type Formatter } from '@/i18n/formats';
 import { isApiRequestError } from '@/lib/api/api-request';
 import { schedulesApi } from '@/features/schedules/schedules-api';
 import { cn } from 'cn';
@@ -57,8 +57,6 @@ export type RuleDraft = {
 
 /** Why the rule cannot be saved; the catalogue key of its MC-3 text. */
 export type RuleError = 'past' | 'noDays' | 'hours' | 'time';
-
-const pad = (value: number): string => String(value).padStart(2, '0');
 
 /** «9:05», «09:05», «905» or «0905» — the colon is optional, a numeric keypad has none. */
 const TYPED_TIME = /^(\d{1,2}):?(\d{2})$/;

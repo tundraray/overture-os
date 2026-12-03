@@ -59,7 +59,8 @@ const sameYear = (format: Formatter, a: Date, b: Date): boolean =>
   format.dateTime(a, { year: 'numeric' }) ===
   format.dateTime(b, { year: 'numeric' });
 
-const pad = (value: number): string => String(value).padStart(2, '0');
+/** A number as two digits: `5` → `05`. */
+export const pad = (value: number): string => String(value).padStart(2, '0');
 
 /** The browser's calendar day of a moment as `YYYY-MM-DD`, the form of the API's days. */
 export const localDate = (at: Date): string =>

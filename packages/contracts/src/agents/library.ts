@@ -210,7 +210,7 @@ export type ChipRecord = z.infer<typeof ChipRecordSchema>;
  * A name stays on one line: no line break or other control character, so a name can never add a line
  * of its own to a tool description (custom-agents design-runtime.md, Security Considerations).
  */
-const ONE_LINE = /^\P{Cc}*$/u;
+export const ONE_LINE = /^\P{Cc}*$/u;
 
 /**
  * `pattern` replaces the one-line rule with a stricter one rather than adding a second `.regex()`: zod emits two

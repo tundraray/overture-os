@@ -165,6 +165,8 @@ temporary: true
 - Пункт 5: ни одна поручаемая задача в `task-tracker-server.int.e2e-spec.ts` не несёт новых полей (приоритет `none`, без срока, меток, родителя и подзадач), поэтому литерал помощника `startMessage` верен без правки; задача с новыми полями — шаг тестов (Notes, AC-05.4/DC-8).
 - Тестовые метки в unit-таблице английские (`prod`, `report`) по правилу языка тестов корневого `CLAUDE.md`.
 - Files changed: `apps/api/src/chat/task-text.ts`, `apps/api/src/chat/task-text.spec.ts`, `apps/api/src/chat/mentions/mentions.service.ts`, `apps/api/src/chat/mentions/mentions.service.spec.ts`, `apps/api/src/tracker/tracker.service.ts`, `apps/api/src/tracker/tracker.controller.ts`
+- Fix round (post-verification): `TrackerLabelSchema` отказывает управляющим символам (общее правило `ONE_LINE` из `contracts/agents/library.ts`, теперь экспортировано) — метка больше не подделывает строку в тексте задачи; строка в `tracker.spec.ts`. `parentId` тела создания ограничен 36 символами — его пишет журнал до проверки. Чистые преобразования `feedOf`, `toSummary`, `toConversation`, `isLive` (с `parentOf`, `taskState`, `toFeedItem`) перенесены в `apps/api/src/tracker/tracker-view.ts` без изменений. Проверено: `loggedRoute` пишет ошибку полем `error`, а логгер раскрывает каждое такое поле через `withoutQueryParams` (`expandErrorField` в `emit`), так что параметры запроса Drizzle в журнал маршрутов не попадают — правка не нужна.
+- Files changed (fix round): `packages/contracts/src/conversations/tracker.ts`, `packages/contracts/src/conversations/tracker.spec.ts`, `packages/contracts/src/agents/library.ts`, `apps/api/src/tracker/tracker.service.ts`, `apps/api/src/tracker/tracker-view.ts` (новый).
 
 ## Notes
 

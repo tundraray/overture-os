@@ -1,8 +1,8 @@
 'use client';
 
-import { Fragment, useId, useRef, useState, type ReactNode } from 'react';
-import { BotIcon, ClockAlertIcon, LoaderCircle } from 'lucide-react';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useId, useRef, useState } from 'react';
+import { BotIcon, LoaderCircle } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import type {
   ChipRecord,
@@ -10,7 +10,6 @@ import type {
   TrackerTaskView,
 } from '@overture-os/contracts';
 import { CAPTION } from '@/components/admin-form';
-import { ConversationStateLabel } from '@/components/agent-status';
 import { ShellLink } from '@/components/shell-link';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -19,7 +18,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { formatDay, localDate } from '@/i18n/formats';
 import { describeApiError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 import { trackerTaskPath } from '@/lib/shell-route';
@@ -27,10 +25,16 @@ import { startTimer } from '@/lib/timer';
 import { cn } from '@/lib/utils';
 import { DelegateDialog } from './delegate-dialog';
 import { NewTaskField } from './new-task-field';
-import { isOverdue } from './overdue';
 import { trackerApi } from './tracker-api';
 import { describeTrackerError } from './tracker-errors';
-import { TrackerDueIcon, TrackerPriorityIcon } from './tracker-fields';
+import {
+  TaskDueCell,
+  TaskNarrowLine,
+  TaskPriorityCell,
+  TaskStateCell,
+  useTaskRowFacts,
+} from './task-row-parts';
+import { TaskSummaryName } from './task-summary-name';
 import { TrackerStatusIcon } from './tracker-status';
 
 /**
@@ -96,34 +100,12 @@ function SubtaskRow({
   onChanged: () => void;
 }) {
   const t = useTranslations('tracker');
-  const tThread = useTranslations('shell.thread');
   const tErrors = useTranslations('errors');
-  const format = useFormatter();
+  const facts = useTaskRowFacts(subtask);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [reading, setReading] = useState(false);
   const [view, setView] = useState<TrackerTaskView | null>(null);
-  const statusLabel = t(`status.${subtask.status}`);
-  const closed = subtask.status === 'done' || subtask.status === 'cancelled';
-  const overdue = isOverdue(subtask, localDate(new Date()));
-  const due =
-    subtask.dueDate === null ? null : formatDay(format, subtask.dueDate);
-  const stateLabel =
-    subtask.state === null ? null : tThread(`state.${subtask.state}`);
   const delegateName = t('subtasks.delegateName', { title: subtask.title });
-  // The narrow variant's second line: an empty part drops out with its separator.
-  const narrowParts: ReactNode[] = [
-    statusLabel,
-    due !== null && overdue ? (
-      <span className="text-destructive">
-        <ClockAlertIcon className="mr-0.5 inline size-3 align-[-2px]" />
-        {due}
-      </span>
-    ) : (
-      due
-    ),
-    subtask.priority === 'none' ? null : t(`priority.${subtask.priority}`),
-    stateLabel,
-  ].filter((part) => part !== null);
 
   async function openDelegation(): Promise<void> {
     if (reading) return;
@@ -156,12 +138,13 @@ function SubtaskRow({
         className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md px-1 focus-inset hover:bg-state-hover @3xl:min-h-8 touch:@3xl:min-h-10"
       >
         <span className="sr-only">
-          {subtask.title}, {statusLabel}
-          {subtask.priority !== 'none' &&
-            t(`row.priorityMark.${subtask.priority}`)}
-          {due !== null &&
-            t(overdue ? 'row.overdueMark' : 'row.dueMark', { date: due })}
-          {subtask.state !== null && tThread(`stateMark.${subtask.state}`)}
+          {/* The section stands on the parent's own screen: the name leaves the parent out. */}
+          <TaskSummaryName
+            task={{ ...subtask, parent: null }}
+            status={subtask.status}
+            due={facts.due}
+            overdue={facts.overdue}
+          />
         </span>
         <TrackerStatusIcon status={subtask.status} />
         <span aria-hidden className="flex min-w-0 flex-1 flex-col">
@@ -169,33 +152,16 @@ function SubtaskRow({
             title={subtask.title}
             className={cn(
               'truncate text-sm leading-5',
-              closed ? 'text-muted-foreground' : 'text-foreground',
+              facts.closed ? 'text-muted-foreground' : 'text-foreground',
             )}
           >
             {subtask.title}
           </span>
-          <span className="truncate text-xs leading-4 text-muted-foreground @3xl:hidden">
-            {narrowParts.map((part, index) => (
-              <Fragment key={index}>
-                {index > 0 && ' · '}
-                {part}
-              </Fragment>
-            ))}
-          </span>
+          <TaskNarrowLine task={subtask} facts={facts} />
         </span>
-        <span className="hidden w-4 shrink-0 justify-center @3xl:flex">
-          <TrackerPriorityIcon priority={subtask.priority} />
-        </span>
-        <span className="hidden w-18 shrink-0 @3xl:flex">
-          {subtask.dueDate !== null && (
-            <TrackerDueIcon dueDate={subtask.dueDate} overdue={overdue} />
-          )}
-        </span>
-        <span className="hidden w-32 shrink-0 @3xl:flex">
-          {subtask.state !== null && stateLabel !== null && (
-            <ConversationStateLabel state={subtask.state} label={stateLabel} />
-          )}
-        </span>
+        <TaskPriorityCell task={subtask} />
+        <TaskDueCell task={subtask} facts={facts} />
+        <TaskStateCell task={subtask} facts={facts} />
       </ShellLink>
       {/* UXRD TX-08: an icon with a tooltip, always seen, below 1024 px; from 1024 px the text, on hover and focus. */}
       <Tooltip>

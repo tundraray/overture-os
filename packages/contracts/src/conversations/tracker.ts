@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { LanguageSchema } from '../access/identity';
+import { ONE_LINE } from '../agents/library';
 import {
   ConversationStateSchema,
   THREAD_TITLE_MAX_LENGTH,
@@ -45,13 +46,15 @@ export type TrackerTaskPriority = z.infer<typeof TrackerTaskPrioritySchema>;
 
 /**
  * A label: trimmed and lower-cased, so case and edge spaces never make a second label (KD-7). The same schema reads a
- * patch's labels and the list's filter, so a stored label and a filter compare as equal strings.
+ * patch's labels and the list's filter, so a stored label and a filter compare as equal strings. No line break or
+ * other control character: the labels are written into the text a delegation starts with, where one would fake a line.
  */
 export const TrackerLabelSchema = z
   .string()
   .trim()
   .min(1)
   .max(TRACKER_LABEL_MAX_LENGTH)
+  .regex(ONE_LINE, { message: 'forbidden characters' })
   .toLowerCase();
 
 /** A task's labels in the order they were added: duplicates after normalization go, the first one stays in place. */
@@ -105,12 +108,12 @@ export type TrackerTaskListQuery = z.infer<typeof TrackerTaskListQuerySchema>;
 
 /**
  * Body of POST /api/tracker/tasks: the task is created `todo`. `parentId` — the task it is a subtask of; not checked
- * as a UUID here: a malformed id answers as a missing task.
+ * as a UUID here: a malformed id answers as a missing task. Bounded by a UUID's length, since it is logged.
  */
 export const TrackerTaskCreateBodySchema = z.object({
   title: TitleSchema,
   description: DescriptionSchema.default(''),
-  parentId: z.string().optional(),
+  parentId: z.string().max(36).optional(),
 });
 export type TrackerTaskCreateBody = z.infer<typeof TrackerTaskCreateBodySchema>;
 

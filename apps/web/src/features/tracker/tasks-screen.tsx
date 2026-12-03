@@ -1,30 +1,19 @@
 'use client';
 
-import {
-  Fragment,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
-import { ClockAlertIcon, ListChecksIcon } from 'lucide-react';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ListChecksIcon } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { z } from 'zod';
 import { useStore } from 'zustand';
 import {
   TrackerLabelSchema,
   TrackerTaskSortSchema,
   type TrackerTaskSort,
-  type TrackerTaskStatus,
-  type TrackerTaskSummary,
 } from '@overture-os/contracts';
 import { LoadError } from '@/components/data-table';
-import { ConversationStateLabel } from '@/components/agent-status';
 import { PageHeader } from '@/components/page-header';
 import { Segments } from '@/components/segments';
 import { Button } from '@/components/ui/button';
-import { ShellLink } from '@/components/shell-link';
 import {
   Select,
   SelectContent,
@@ -32,35 +21,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Skeleton } from '@/components/ui/skeleton';
 import { useShellServices } from '@/features/shell/shell-actions';
 import { useReloadOnAnyChange } from '@/features/shell/use-reload-on-any-change';
 import { useResource } from '@/hooks/use-resource';
-import { formatDay, formatListTime, localDate } from '@/i18n/formats';
 import { focusShellTarget } from '@/lib/focus';
 import { logger } from '@/lib/logger';
-import { TRACKER_LABEL_PARAM, trackerTaskPath } from '@/lib/shell-route';
+import { TRACKER_LABEL_PARAM } from '@/lib/shell-route';
 import { trackerApi } from '@/features/tracker/tracker-api';
 import { cn } from '@/lib/utils';
-import {
-  TRACKER_STATUSES,
-  TrackerStatusGlyph,
-  TrackerStatusIcon,
-} from './tracker-status';
+import { TRACKER_STATUSES, TrackerStatusGlyph } from './tracker-status';
 import { PageContainer } from '@/components/page-container';
-import { isOverdue } from './overdue';
 import { BoardSkeleton, TaskBoard } from './task-board';
-import { TaskSummaryName } from './task-summary-name';
+import { EmptyList, ListSkeleton, TaskList, type Filter } from './task-list';
 import { NewTaskField } from './new-task-field';
-import {
-  TrackerDueIcon,
-  TrackerPriorityIcon,
-  TrackerSubtaskCount,
-} from './tracker-fields';
-import { TrackerLabelFilter, TrackerLabelsText } from './tracker-labels';
-
-/** The filter's value: "Open" or one status (UXRD TT-02). */
-type Filter = 'open' | TrackerTaskStatus;
+import { TrackerLabelFilter } from './tracker-labels';
 
 /** TX-01: the view of «Задачи», the one choice that outlives a reload (KD-2). */
 const ViewSchema = z.enum(['list', 'board']);
@@ -93,8 +67,6 @@ function writeView(userId: string, view: View): void {
     logger.warn('tracker: view not saved', { userId, error: String(error) });
   }
 }
-
-const SKELETON_WIDTHS = ['w-3/5', 'w-2/5', 'w-1/2', 'w-3/4', 'w-1/3', 'w-2/3'];
 
 /**
  * KD-2, TX-03: the label a link put into the address, taken off it so that a reload shows "Tasks" without it. A text
@@ -346,238 +318,4 @@ function SortSelect({
       </SelectContent>
     </Select>
   );
-}
-
-/** TT-03, tracker-list.md: the grouped variant for "Open", the one-status variant for a status, or the empty state. */
-function TaskList({
-  filter,
-  tasks,
-}: {
-  filter: Filter;
-  tasks: readonly TrackerTaskSummary[];
-}) {
-  const t = useTranslations('tracker');
-  if (tasks.length === 0)
-    return filter === 'open' ? (
-      <EmptyList
-        title={t('list.emptyOpenTitle')}
-        hint={t('list.emptyOpenHint')}
-      />
-    ) : (
-      <EmptyList
-        title={t('list.emptyStatus', { status: t(`status.${filter}`) })}
-      />
-    );
-  if (filter !== 'open')
-    return <TaskRows label={t(`status.${filter}`)} tasks={tasks} />;
-  return (
-    <div className="flex flex-col gap-4">
-      {groupOpenTasks(tasks).map((group) => (
-        <section key={group.status} className="flex flex-col">
-          <h2 className="flex h-6 items-center text-xs leading-4 text-subtle-foreground tabular-nums">
-            {t('list.group', {
-              status: t(`status.${group.status}`),
-              count: group.tasks.length,
-            })}
-          </h2>
-          <TaskRows tasks={group.tasks} />
-        </section>
-      ))}
-    </div>
-  );
-}
-
-function TaskRows({
-  label,
-  tasks,
-}: {
-  /** The list's name when no group heading names it. */
-  label?: string;
-  tasks: readonly TrackerTaskSummary[];
-}) {
-  return (
-    <ul aria-label={label} className="flex flex-col">
-      {tasks.map((task) => (
-        <TaskRow key={task.id} task={task} />
-      ))}
-    </ul>
-  );
-}
-
-/**
- * One row (tracker-list.md, TX-04): status, the parent of a subtask, title, labels, priority, due date, the done
- * subtasks, the conversations' state, the time of the last change; an empty field takes no place in the text and
- * keeps its slot in the columns. From 768 px of the list's width in columns, below in lines (the narrow variant).
- * The link's name tells them in hidden text in the order of MC-9; the visible parts are decorative.
- */
-function TaskRow({ task }: { task: TrackerTaskSummary }) {
-  const t = useTranslations('tracker');
-  const tThread = useTranslations('shell.thread');
-  const format = useFormatter();
-  const time = formatListTime(format, task.updatedAt);
-  const statusLabel = t(`status.${task.status}`);
-  const closed = task.status === 'done' || task.status === 'cancelled';
-  const overdue = isOverdue(task, localDate(new Date()));
-  const due = task.dueDate === null ? null : formatDay(format, task.dueDate);
-  const stateLabel =
-    task.state === null ? null : tThread(`state.${task.state}`);
-  const counted = task.subtaskCounts.total > 0;
-  // The narrow variant's second line: an empty part drops out with its separator.
-  const narrowParts: ReactNode[] = [
-    statusLabel,
-    due !== null && overdue ? (
-      <span className="text-destructive">
-        <ClockAlertIcon className="mr-0.5 inline size-3 align-[-2px]" />
-        {due}
-      </span>
-    ) : (
-      due
-    ),
-    task.priority === 'none' ? null : t(`priority.${task.priority}`),
-    counted ? t('row.subtasksDone', task.subtaskCounts) : null,
-    stateLabel,
-    time,
-  ].filter((part) => part !== null);
-
-  return (
-    <li className="border-b border-border">
-      <ShellLink
-        href={trackerTaskPath(task.id)}
-        className="flex min-h-11 items-center gap-2 rounded-md px-1 focus-inset hover:bg-state-hover @3xl:min-h-8 touch:@3xl:min-h-10"
-      >
-        <span className="sr-only">
-          <TaskSummaryName
-            task={task}
-            status={task.status}
-            due={due}
-            overdue={overdue}
-          />
-          {t('list.changed', { time })}
-        </span>
-        <TrackerStatusIcon status={task.status} />
-        <span aria-hidden className="flex min-w-0 flex-1 flex-col">
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="flex min-w-0 shrink items-center text-sm leading-5">
-              {task.parent !== null && (
-                <span
-                  title={task.parent.title}
-                  className="max-w-[40%] shrink-0 truncate pr-1 text-muted-foreground"
-                >
-                  {t('row.parent', { title: task.parent.title })}
-                </span>
-              )}
-              <span
-                title={task.title}
-                className={cn(
-                  'truncate',
-                  closed ? 'text-muted-foreground' : 'text-foreground',
-                )}
-              >
-                {task.title}
-              </span>
-            </span>
-            <span className="hidden min-w-0 @3xl:flex">
-              <TrackerLabelsText labels={task.labels} />
-            </span>
-          </span>
-          <span className="truncate text-xs leading-4 text-muted-foreground @3xl:hidden">
-            {narrowParts.map((part, index) => (
-              <Fragment key={index}>
-                {index > 0 && ' · '}
-                {part}
-              </Fragment>
-            ))}
-          </span>
-          {task.labels.length > 0 && (
-            <span className="flex min-w-0 pt-0.5 @3xl:hidden">
-              <TrackerLabelsText labels={task.labels} />
-            </span>
-          )}
-        </span>
-        <span className="hidden w-4 shrink-0 justify-center @3xl:flex">
-          <TrackerPriorityIcon priority={task.priority} />
-        </span>
-        <span className="hidden w-18 shrink-0 @3xl:flex">
-          {task.dueDate !== null && (
-            <TrackerDueIcon dueDate={task.dueDate} overdue={overdue} />
-          )}
-        </span>
-        <span className="hidden w-12 shrink-0 @3xl:flex">
-          <TrackerSubtaskCount counts={task.subtaskCounts} />
-        </span>
-        <span className="hidden w-32 shrink-0 @3xl:flex">
-          {task.state !== null && stateLabel !== null && (
-            <ConversationStateLabel state={task.state} label={stateLabel} />
-          )}
-        </span>
-        <span
-          aria-hidden
-          className="hidden w-24 shrink-0 text-right text-xs leading-4 text-muted-foreground tabular-nums @3xl:block"
-        >
-          {time}
-        </span>
-      </ShellLink>
-    </li>
-  );
-}
-
-/** tracker-list.md «Empty»: the icon, the line, the hint and an action at the centre of the area. */
-function EmptyList({
-  title,
-  hint,
-  children,
-}: {
-  title: string;
-  hint?: string;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col items-center gap-1 py-12 text-center">
-      <ListChecksIcon
-        aria-hidden
-        className="mb-2 size-6 text-muted-foreground"
-      />
-      <p className="text-sm leading-5 text-foreground">{title}</p>
-      {hint !== undefined && (
-        <p className="text-xs leading-4 text-muted-foreground">{hint}</p>
-      )}
-      {children !== undefined && <div className="mt-2">{children}</div>}
-    </div>
-  );
-}
-
-/** tracker-list.md «Loading»: a heading skeleton and six rows of different widths. */
-function ListSkeleton() {
-  return (
-    <div aria-busy className="flex flex-col gap-2">
-      <Skeleton aria-hidden className="h-3 w-32" />
-      {SKELETON_WIDTHS.map((width) => (
-        <Skeleton key={width} aria-hidden className={cn('h-5', width)} />
-      ))}
-    </div>
-  );
-}
-
-/** UXRD KD-2: the open statuses, what waits for the employee first. */
-const OPEN_GROUPS: readonly TrackerTaskStatus[] = [
-  'needs_decision',
-  'in_review',
-  'in_progress',
-  'todo',
-];
-
-type TaskGroup = {
-  status: TrackerTaskStatus;
-  tasks: TrackerTaskSummary[];
-};
-
-/**
- * The open tasks by group (task-tracker KD-3): the groups in the order of UXRD KD-2, no empty group, and inside a
- * group the server's order — recently changed first.
- */
-function groupOpenTasks(tasks: readonly TrackerTaskSummary[]): TaskGroup[] {
-  return OPEN_GROUPS.map((status) => ({
-    status,
-    tasks: tasks.filter((task) => task.status === status),
-  })).filter((group) => group.tasks.length > 0);
 }
