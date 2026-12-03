@@ -71,13 +71,13 @@ export function conversationSnapshot(
 }
 
 /**
- * The number of a document from its string form, as the document route takes it, or `undefined`: the round trip
- * rejects forms `Number()` accepts (" 12", "1e3", "012"), so a bad one never reaches Postgres.
+ * The number of a document or of its version from its string form, as the document routes take it, or `undefined`:
+ * the round trip rejects forms `Number()` accepts (" 12", "1e3", "012"), so a bad one never reaches Postgres.
  */
-export function documentNumber(documentId: string): number | undefined {
-  const id = Number(documentId);
-  return String(id) === documentId &&
-    DocumentRefSchema.shape.id.safeParse(id).success
-    ? id
+export function documentNumber(value: string): number | undefined {
+  const number = Number(value);
+  return String(number) === value &&
+    DocumentRefSchema.shape.id.safeParse(number).success
+    ? number
     : undefined;
 }

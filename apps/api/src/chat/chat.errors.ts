@@ -38,6 +38,11 @@ const ANSWERS: Record<ThreadsErrorCode, { status: number; message: string }> = {
   RUN_NOT_FOUND: { status: 404, message: 'Run not found' },
   DECISION_NOT_FOUND: { status: 404, message: 'Decision not found' },
   DOCUMENT_NOT_FOUND: { status: 404, message: 'Document not found' },
+  DOCUMENT_VERSION_CONFLICT: {
+    status: 409,
+    message: 'Document changed since it was read',
+  },
+  DOCUMENT_READ_ONLY: { status: 409, message: 'Document is read-only' },
   VALIDATION_FAILED: { status: 400, message: 'Validation failed' },
   INVALID_CURSOR: { status: 400, message: 'Invalid cursor' },
   INVALID_ARGUMENTS: { status: 400, message: 'Invalid arguments' },

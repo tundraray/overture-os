@@ -298,6 +298,8 @@ export const ThreadsErrorCodeSchema = z.enum([
   'RUN_NOT_FOUND',
   'DECISION_NOT_FOUND',
   'DOCUMENT_NOT_FOUND',
+  'DOCUMENT_VERSION_CONFLICT',
+  'DOCUMENT_READ_ONLY',
   'INVALID_ARGUMENTS',
   'NOT_FINISHED',
   'PARENT_FINISHED',
@@ -418,6 +420,9 @@ export const DOCUMENT_MAX_CHARS = 200_000;
 
 const DocumentIdSchema = z.int32().positive();
 
+/** The number of a version of a document, from 1 without gaps (document-coediting KD-1). */
+const DocumentVersionNumberSchema = z.int32().positive();
+
 /** What a version of a document did to its saved text (document-coediting KD-1). */
 export const DocumentVersionKindSchema = z.enum([
   'created',
@@ -442,7 +447,7 @@ export const DocumentSummarySchema = z.object({
   description: z.string(),
   report: z.boolean(),
   /** The number of the current version; the web sends it back as `expectedVersion`. */
-  version: z.int32().positive(),
+  version: DocumentVersionNumberSchema,
   /** Name of the agent that wrote the current version; null — the employee wrote it. */
   writer: z.string().nullable(),
   /** The length of the saved text. */
@@ -456,9 +461,55 @@ export type DocumentSummary = z.infer<typeof DocumentSummarySchema>;
 
 /** Response of GET /api/threads/:threadId/documents/:documentId: the whole document. */
 export const DocumentSchema = DocumentSummarySchema.extend({
+  /** The saved text. */
   text: z.string(),
+  /** The employee does not write into this conversation: the writing routes answer DOCUMENT_READ_ONLY. */
+  readOnly: z.boolean(),
 });
 export type Document = z.infer<typeof DocumentSchema>;
+
+/** Body of PUT /api/threads/:threadId/documents/:documentId: the employee's text as a new version (Flow 1). */
+export const SaveDocumentBodySchema = z.strictObject({
+  text: z.string().max(DOCUMENT_MAX_CHARS),
+  /** The current version the employee edited. */
+  expectedVersion: DocumentVersionNumberSchema,
+});
+export type SaveDocumentBody = z.infer<typeof SaveDocumentBodySchema>;
+
+/** Body of POST /api/threads/:threadId/documents/:documentId/revert. */
+export const RevertDocumentBodySchema = z.strictObject({
+  /** The version whose text comes back. */
+  version: DocumentVersionNumberSchema,
+  /** The current version the employee saw. */
+  expectedVersion: DocumentVersionNumberSchema,
+});
+export type RevertDocumentBody = z.infer<typeof RevertDocumentBodySchema>;
+
+/** A version of a document in its list, without its text. */
+export const DocumentVersionSummarySchema = z.object({
+  version: DocumentVersionNumberSchema,
+  kind: DocumentVersionKindSchema,
+  /** Name of the agent that wrote the version; null — the employee. */
+  writer: z.string().nullable(),
+  at: z.iso.datetime(),
+  /** The version a `reverted` one brought back; null for every other kind. */
+  revertedFrom: DocumentVersionNumberSchema.nullable(),
+});
+export type DocumentVersionSummary = z.infer<
+  typeof DocumentVersionSummarySchema
+>;
+
+/** Response of GET /api/threads/:threadId/documents/:documentId/versions/:version: one version with its text. */
+export const DocumentVersionSchema = DocumentVersionSummarySchema.extend({
+  text: z.string(),
+});
+export type DocumentVersion = z.infer<typeof DocumentVersionSchema>;
+
+/** Response of GET /api/threads/:threadId/documents/:documentId/versions: the versions, newest first. */
+export const DocumentVersionsViewSchema = z.object({
+  versions: z.array(DocumentVersionSummarySchema),
+});
+export type DocumentVersionsView = z.infer<typeof DocumentVersionsViewSchema>;
 
 /** Response of GET /api/threads/:threadId/documents: documents of every run, most recently changed first. */
 export const ThreadDocumentsViewSchema = z.object({

@@ -3,13 +3,14 @@ import {
   DOCUMENT_MAX_CHARS,
   type DocumentVersionKind,
   DocumentVersionKindSchema,
+  type RevertDocumentBody,
 } from '@overture-os/contracts';
 import { DocumentsRepository, type StoredDocumentRow } from '@overture-os/db';
 import { Inject, Injectable } from '@nestjs/common';
 
 import { AGENTS_LOGGER } from '../../agents.tokens';
 
-const { created, changed } = DocumentVersionKindSchema.enum;
+const { created, changed, reverted } = DocumentVersionKindSchema.enum;
 
 /** A change of a document's text: add to its end, or replace a fragment that occurs exactly once. */
 export type DocumentEdit =
@@ -72,6 +73,33 @@ export type AgentWrite =
   | { readonly kind: 'stale' };
 
 /**
+ * The outcome of the employee's write: the new version; the document is no longer on the version the employee saw
+ * (nothing written).
+ */
+export type EmployeeWrite =
+  | { readonly kind: 'written'; readonly version: number }
+  | { readonly kind: 'changed' };
+
+/** The outcome of a revert: a write, or its source is the current version or a number the document never had. */
+export type EmployeeRevert =
+  EmployeeWrite | { readonly kind: 'invalid_source' };
+
+/** The document as the employee saw it: its number, conversation and current version. */
+export type EmployeeRead = Pick<
+  StoredDocumentRow,
+  'id' | 'conversationId' | 'version'
+>;
+
+/** A new version: what it did, its whole text, its author (null — the employee). */
+type NextVersion = {
+  readonly kind: DocumentVersionKind;
+  readonly text: string;
+  readonly authorId: string | null;
+  readonly revertedFrom?: number;
+  readonly createdAt?: Date;
+};
+
+/**
  * The one rule of changing a notepad document, for the agents' tools and the employee's routes (document-coediting
  * KD-1, KD-4, KD-5). The saved text changes only by a new version, and the pointer moves to it. It opens no
  * transaction: the tools call it in the step's commit, `apps/api` in its own.
@@ -79,6 +107,10 @@ export type AgentWrite =
  * An agent's write first moves `updated_at` of the row it read; that conditional update is the staleness check
  * (KD-4) and locks the row. Only then the version is inserted and the pointer moved, so a refusal leaves nothing:
  * the step's savepoint is rolled back only when a tool throws, never on a refusal it returns.
+ *
+ * The employee's save and revert check the version the employee saw (KD-4): version `expected + 1` is inserted with
+ * `ON CONFLICT DO NOTHING`, so a version taken meanwhile is `changed`, never a key error. Their versions have no
+ * author: that is the employee's edit of the document (KD-2).
  */
 @Injectable()
 export class NotepadDocuments {
@@ -97,7 +129,7 @@ export class NotepadDocuments {
   ): Promise<{ readonly id: number; readonly title: string }> {
     const { text, authorId, at, ...row } = document;
     const inserted = await this.rows.insert({ ...row, ...at });
-    await this.addVersion(inserted.id, null, {
+    await this.mustAdvance(inserted.id, null, {
       kind: created,
       text,
       authorId,
@@ -108,6 +140,7 @@ export class NotepadDocuments {
       conversationId: document.conversationId,
       authorId,
       operation: created,
+      version: 1,
       chars: text.length,
       outcome: 'written',
     });
@@ -131,52 +164,141 @@ export class NotepadDocuments {
     };
     const decision = editDocument(read.text, edit);
     if (decision.kind === 'refused') {
-      this.logged({ ...logged, chars: null, outcome: 'refused' });
+      this.logged({
+        ...logged,
+        version: null,
+        chars: null,
+        outcome: 'refused',
+      });
       return decision;
     }
     if (!(await this.rows.touch(read.id, read.updatedAt))) {
-      this.logged({ ...logged, chars: null, outcome: 'stale' });
+      this.logged({ ...logged, version: null, chars: null, outcome: 'stale' });
       return { kind: 'stale' };
     }
-    await this.addVersion(read.id, read.version, {
+    await this.mustAdvance(read.id, read.version, {
       kind: changed,
       text: decision.text,
       authorId: agentId,
     });
     this.logged({
       ...logged,
+      version: read.version + 1,
       chars: decision.text.length,
       outcome: 'written',
     });
     return { kind: 'written', text: decision.text };
   }
 
+  /** The employee's text as a new version `changed`, only from `expectedVersion` (Flow 1). */
+  saveByEmployee(
+    read: EmployeeRead,
+    text: string,
+    expectedVersion: number,
+  ): Promise<EmployeeWrite> {
+    return this.writeByEmployee(read, expectedVersion, {
+      kind: changed,
+      text,
+      authorId: null,
+    });
+  }
+
+  /** The text of `body.version` back as a new version `reverted`, only from `body.expectedVersion` (FR-04). */
+  async revertByEmployee(
+    read: EmployeeRead,
+    body: RevertDocumentBody,
+  ): Promise<EmployeeRevert> {
+    if (read.version !== body.expectedVersion)
+      return this.refused(read, reverted, 'changed');
+    const source = await this.rows.version(read.id, body.version);
+    if (source === undefined || source.version === body.expectedVersion)
+      return this.refused(read, reverted, 'invalid_source');
+    return this.writeByEmployee(read, body.expectedVersion, {
+      kind: reverted,
+      text: source.text,
+      authorId: null,
+      revertedFrom: source.version,
+    });
+  }
+
+  /** A version of the employee from `expected`, then `updated_at`; a version seen that is not current is `changed`. */
+  private async writeByEmployee(
+    read: EmployeeRead,
+    expected: number,
+    next: NextVersion,
+  ): Promise<EmployeeWrite> {
+    if (
+      read.version !== expected ||
+      !(await this.advance(read.id, expected, next))
+    )
+      return this.refused(read, next.kind, 'changed');
+    await this.rows.markChanged(read.id);
+    this.logged({
+      documentId: read.id,
+      conversationId: read.conversationId,
+      authorId: null,
+      operation: next.kind,
+      version: expected + 1,
+      chars: next.text.length,
+      outcome: 'written',
+    });
+    return { kind: 'written', version: expected + 1 };
+  }
+
+  /** The employee's operation refused with nothing written, and its log record. */
+  private refused<Outcome extends 'changed' | 'invalid_source'>(
+    read: EmployeeRead,
+    operation: DocumentVersionKind,
+    outcome: Outcome,
+  ): { readonly kind: Outcome } {
+    this.logged({
+      documentId: read.id,
+      conversationId: read.conversationId,
+      authorId: null,
+      operation,
+      version: null,
+      chars: null,
+      outcome,
+    });
+    return { kind: outcome };
+  }
+
   /**
-   * Inserts version `expected + 1` and moves the pointer to it. The caller already holds the row (the touch, or the
-   * insert of a new document), so a taken number or a pointer that moved elsewhere is a broken invariant.
+   * Inserts version `expected + 1` and moves the pointer to it; false when the number is taken. A pointer that does
+   * not move from `expected` after the insert is a broken invariant.
    */
-  private async addVersion(
+  private async advance(
     id: number,
     expected: number | null,
-    version: {
-      readonly kind: DocumentVersionKind;
-      readonly text: string;
-      readonly authorId: string | null;
-      readonly createdAt?: Date;
-    },
-  ): Promise<void> {
+    version: NextVersion,
+  ): Promise<boolean> {
     const next = (expected ?? 0) + 1;
     if (
       !(await this.rows.insertVersion({
         documentId: id,
         version: next,
         ...version,
-      })) ||
-      !(await this.rows.movePointer({ id, expected, next }))
+      }))
     )
+      return false;
+    if (!(await this.rows.movePointer({ id, expected, next })))
       throw new Error(
-        `document ${id} did not move from version ${expected} to ${next}`,
+        `document ${id} pointer did not move from version ${expected} to ${next}`,
       );
+    return true;
+  }
+
+  /**
+   * {@link advance} where the caller already holds the row (the touch, or the insert of a new document), so a taken
+   * number is a broken invariant too.
+   */
+  private async mustAdvance(
+    id: number,
+    expected: number | null,
+    version: NextVersion,
+  ): Promise<void> {
+    if (!(await this.advance(id, expected, version)))
+      throw new Error(`document ${id} version ${(expected ?? 0) + 1} is taken`);
   }
 
   /** The log record of an operation: numbers, ids and the text's length, never the text (NFR-01). */
@@ -185,8 +307,10 @@ export class NotepadDocuments {
     readonly conversationId: string;
     readonly authorId: string | null;
     readonly operation: DocumentVersionKind;
+    /** The version written; null — nothing was. */
+    readonly version: number | null;
     readonly chars: number | null;
-    readonly outcome: AgentWrite['kind'];
+    readonly outcome: AgentWrite['kind'] | EmployeeRevert['kind'];
   }): void {
     this.logger.info('document change', record);
   }

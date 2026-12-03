@@ -85,7 +85,11 @@ export {
   testRunPoolWrite,
 } from './training/pool';
 export { MemoryRecords } from './tools/memory/memory-records';
-export { NotepadDocuments } from './tools/notepad/notepad-documents';
+export {
+  type EmployeeRead,
+  type EmployeeRevert,
+  NotepadDocuments,
+} from './tools/notepad/notepad-documents';
 export { ConversationFiles } from './files/conversation-files';
 export {
   downloadMediaType,

@@ -6,7 +6,10 @@ import {
   AgentsProviders,
   ConversationFiles,
   type ConversationExport,
+  type EmployeeRead,
+  type EmployeeRevert,
   inRootLaunchSet,
+  NotepadDocuments,
   rootDescription,
   type RootSession,
   signalConversation,
@@ -20,6 +23,10 @@ import {
   type ConversationView,
   type Document,
   type DocumentSummary,
+  type DocumentVersion,
+  type DocumentVersionSummary,
+  DocumentVersionKindSchema,
+  type DocumentVersionsView,
   type FileSummary,
   type ForkRequest,
   HISTORY_PAGE_SIZE,
@@ -32,6 +39,8 @@ import {
   isRetryable,
   type ModelChoice,
   type NotificationLevel,
+  type RevertDocumentBody,
+  type SaveDocumentBody,
   type ScheduleMark,
   type SendThreadMessageRequest,
   type SendMessageResponse,
@@ -73,6 +82,7 @@ import {
   TaskControl,
 } from '@overture-os/runtime';
 import { AccessService } from '../../access/access.service';
+import { apiError } from '../../common/api-error';
 import { isUuid } from '../../common/is-uuid';
 import { libraryError } from '../../library/library.errors';
 import { LibraryService } from '../../library/library.service';
@@ -156,6 +166,33 @@ function toDocumentSummary(
   };
 }
 
+type DocumentVersionRow = NonNullable<
+  Awaited<ReturnType<DocumentsRepository['version']>>
+>;
+
+function toDocumentVersionSummary({
+  at,
+  kind,
+  ...row
+}: Omit<DocumentVersionRow, 'text'>): DocumentVersionSummary {
+  return {
+    ...row,
+    kind: DocumentVersionKindSchema.parse(kind),
+    at: at.toISOString(),
+  };
+}
+
+/**
+ * The employee does not write into the conversation (document-coediting DC-1): a training tree, except a test run
+ * that still takes a message (KD-9). The conversation view shows the same rule as `training`.
+ */
+function readOnlyTree(
+  training: TrainingRow | undefined,
+  run: TestRunSummary | null,
+): boolean {
+  return training !== undefined && run?.canSend !== true;
+}
+
 /** The request of a page of roots after `cursor` (from the start without it), read one past the page. */
 function pageRequest(cursor: string | undefined): {
   limit: number;
@@ -221,6 +258,8 @@ export class ConversationsService {
     @Inject(AgentsProviders) private readonly providers: AgentsProviders,
     @Inject(DocumentsRepository)
     private readonly documentRows: DocumentsRepository,
+    /** The rule of changing a document (document-coediting KD-5). */
+    @Inject(NotepadDocuments) private readonly notepad: NotepadDocuments,
     @Inject(ConversationFiles) private readonly files: ConversationFiles,
     @Inject(TrainingsRepository)
     private readonly trainings: TrainingsRepository,
@@ -889,11 +928,7 @@ export class ConversationsService {
       thread,
       chat: {
         // A test run's conversation is an ordinary one while it takes a message (KD-9).
-        ...chatStatus({
-          root,
-          task,
-          training: training !== undefined && run?.canSend !== true,
-        }),
+        ...chatStatus({ root, task, training: readOnlyTree(training, run) }),
         rootAgentId: threadId,
         ...nextTurnOf(conversation),
         // A training tree is not resumed, and the retry route refuses it as missing (turn-context KD-5).
@@ -981,15 +1016,118 @@ export class ConversationsService {
     return { documents: rows.map((row) => toDocumentSummary(row, threadId)) };
   }
 
-  /**
-   * One document of the conversation's runs. The rows are bound to the tree only, so the owner check is
-   * here; a number that is not one, or of a document outside this tree, is `DOCUMENT_NOT_FOUND`.
-   */
+  /** One document of the conversation's runs, with whether the employee may write it (DC-1). */
   async document(
     threadId: string,
     ownerId: string,
     documentId: string,
   ): Promise<Document> {
+    const row = await this.treeDocument(threadId, ownerId, documentId);
+    return {
+      ...toDocumentSummary(row, threadId),
+      text: row.text,
+      readOnly: await this.readOnly(threadId, ownerId),
+    };
+  }
+
+  /** PUT …/documents/:documentId (Flow 1): the employee's text as a new version from `expectedVersion`. */
+  saveDocument(
+    threadId: string,
+    ownerId: string,
+    documentId: string,
+    body: SaveDocumentBody,
+  ): Promise<Document> {
+    return this.changeDocument(threadId, ownerId, documentId, (read) =>
+      this.notepad.saveByEmployee(read, body.text, body.expectedVersion),
+    );
+  }
+
+  /** POST …/documents/:documentId/revert (FR-04): the text of `body.version` as a new version `reverted`. */
+  revertDocument(
+    threadId: string,
+    ownerId: string,
+    documentId: string,
+    body: RevertDocumentBody,
+  ): Promise<Document> {
+    return this.changeDocument(threadId, ownerId, documentId, (read) =>
+      this.notepad.revertByEmployee(read, body),
+    );
+  }
+
+  /** GET …/documents/:documentId/versions: the document's versions, newest first, without texts (FR-04). */
+  async documentVersions(
+    threadId: string,
+    ownerId: string,
+    documentId: string,
+  ): Promise<DocumentVersionsView> {
+    const row = await this.treeDocument(threadId, ownerId, documentId);
+    const versions = await this.documentRows.versions(row.id);
+    return { versions: versions.map(toDocumentVersionSummary) };
+  }
+
+  /** GET …/documents/:documentId/versions/:version: one version with its text; a number it never had is 404. */
+  async documentVersion(
+    threadId: string,
+    ownerId: string,
+    documentId: string,
+    version: string,
+  ): Promise<DocumentVersion> {
+    const row = await this.treeDocument(threadId, ownerId, documentId);
+    const number = documentNumber(version);
+    const found =
+      number === undefined
+        ? undefined
+        : await this.documentRows.version(row.id, number);
+    if (found === undefined) throw httpError('DOCUMENT_NOT_FOUND');
+    return { ...toDocumentVersionSummary(found), text: found.text };
+  }
+
+  /**
+   * A writing operation of the employee on a document (C3 «операция сотрудника»): the conversation, the document in
+   * its tree, the read-only rule, then one transaction with the change, the live `documents` signal (Invariant 5) and
+   * the document read back. 404 → 409 read-only → 409 version → 400 source.
+   */
+  private async changeDocument(
+    threadId: string,
+    ownerId: string,
+    documentId: string,
+    change: (read: EmployeeRead) => Promise<EmployeeRevert>,
+  ): Promise<Document> {
+    const row = await this.treeDocument(threadId, ownerId, documentId);
+    if (await this.readOnly(threadId, ownerId))
+      throw httpError('DOCUMENT_READ_ONLY');
+    return this.db.transaction(async () => {
+      const outcome = await change(row);
+      if (outcome.kind === 'changed')
+        throw httpError('DOCUMENT_VERSION_CONFLICT');
+      if (outcome.kind === 'invalid_source')
+        throw apiError(400, 'VALIDATION_FAILED', [
+          'version: the current version or a version the document never had',
+        ]);
+      await signalConversation(this.signals, {
+        ownerId,
+        event: { type: 'change', data: { threadId, kind: 'documents' } },
+      });
+      const written = await this.documentRows.findInTree(threadId, row.id);
+      if (written === undefined)
+        throw new Error(`Document ${row.id} left its tree while written`);
+      return {
+        ...toDocumentSummary(written, threadId),
+        text: written.text,
+        readOnly: false,
+      };
+    });
+  }
+
+  /**
+   * The document of the conversation's tree. The rows are bound to the tree only, so the owner check is here; a
+   * number that is not one, or of a document outside this tree, is `DOCUMENT_NOT_FOUND`.
+   */
+  private async treeDocument(
+    threadId: string,
+    ownerId: string,
+    documentId: string,
+  ) {
     await this.owned(threadId, ownerId);
     const id = documentNumber(documentId);
     const row =
@@ -997,7 +1135,21 @@ export class ConversationsService {
         ? undefined
         : await this.documentRows.findInTree(threadId, id);
     if (row === undefined) throw httpError('DOCUMENT_NOT_FOUND');
-    return { ...toDocumentSummary(row, threadId), text: row.text };
+    return row;
+  }
+
+  /** The read-only rule of the conversation's documents, the one the view's `training` follows (DC-1). */
+  private async readOnly(threadId: string, ownerId: string): Promise<boolean> {
+    const training = await this.trainings.find(threadId);
+    if (training?.description == null) return readOnlyTree(training, null);
+    const [task, entries] = await Promise.all([
+      this.tasks.get(threadId, ownerId),
+      this.selection(threadId, ownerId, TEST_RUN_SUMMARY_TOOLS),
+    ]);
+    return readOnlyTree(
+      training,
+      await this.runSummary(training, task, entries),
+    );
   }
 
   /** The files the entries of the conversation's tree refer to, newest first (conversation-files Flow 3). */

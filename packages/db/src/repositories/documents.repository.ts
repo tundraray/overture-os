@@ -82,6 +82,15 @@ const summary = {
 
 const newestFirst = [desc(documents.updatedAt), desc(documents.id)];
 
+/** A version in the document's history: its author's agent is named by its conversation's `name` (null — the employee). */
+const versionSummary = {
+  version: documentVersions.version,
+  kind: documentVersions.kind,
+  writer: author.name,
+  at: documentVersions.createdAt,
+  revertedFrom: documentVersions.revertedFrom,
+};
+
 /** Joins documents with their current version and its author's conversation. */
 function withCurrentVersion<Query extends PgSelect>(query: Query) {
   return query
@@ -166,6 +175,39 @@ export class DocumentsRepository {
       .where(and(eq(documents.id, id), eq(documents.updatedAt, readUpdatedAt)))
       .returning({ id: documents.id });
     return rows.length > 0;
+  }
+
+  /** Moves `updated_at` to now: a write of the employee, whose staleness check is the version number (KD-4). */
+  async markChanged(id: number): Promise<void> {
+    await this.db.client
+      .update(documents)
+      .set({ updatedAt: sql`now()` })
+      .where(eq(documents.id, id));
+  }
+
+  /** The document's versions without their texts, newest first. */
+  versions(documentId: number) {
+    return this.db.client
+      .select(versionSummary)
+      .from(documentVersions)
+      .leftJoin(author, eq(author.id, documentVersions.authorId))
+      .where(eq(documentVersions.documentId, documentId))
+      .orderBy(desc(documentVersions.version));
+  }
+
+  /** One version of the document with its text. */
+  async version(documentId: number, version: number) {
+    const [row] = await this.db.client
+      .select({ ...versionSummary, text: documentVersions.text })
+      .from(documentVersions)
+      .leftJoin(author, eq(author.id, documentVersions.authorId))
+      .where(
+        and(
+          eq(documentVersions.documentId, documentId),
+          eq(documentVersions.version, version),
+        ),
+      );
+    return row;
   }
 
   /** The run's document with its saved text. */

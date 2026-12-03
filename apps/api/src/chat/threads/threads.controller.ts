@@ -27,6 +27,8 @@ import {
   MarkSeenRequestSchema,
   ModelChoiceSchema,
   RenameThreadRequestSchema,
+  RevertDocumentBodySchema,
+  SaveDocumentBodySchema,
   SendThreadMessageRequestSchema,
   ThreadArchivedRequestSchema,
   ThreadListQuerySchema,
@@ -35,12 +37,16 @@ import {
   type AgentNode,
   type ConversationView,
   type Document,
+  type DocumentVersion,
+  type DocumentVersionsView,
   type ForkRequest,
   type HistoryQuery,
   type InterruptResponse,
   type MarkSeenRequest,
   type ModelChoice,
   type RenameThreadRequest,
+  type RevertDocumentBody,
+  type SaveDocumentBody,
   type SendMessageResponse,
   type SendThreadMessageRequest,
   type ThreadArchivedRequest,
@@ -239,7 +245,103 @@ export class ThreadsController {
       route: 'GET /threads/:threadId/documents/:documentId',
       fields: { ownerId, threadId, documentId },
       work: () => this.conversations.document(threadId, ownerId, documentId),
-      outcomeOf: (document) => ({ chars: document.chars }),
+      outcomeOf: (document) => ({
+        version: document.version,
+        chars: document.chars,
+      }),
+    });
+  }
+
+  /** Saves the employee's text as a new version (document-coediting Flow 1); the log holds lengths, never the text. */
+  @Put(':threadId/documents/:documentId')
+  saveDocument(
+    @Param('threadId') threadId: string,
+    @Param('documentId') documentId: string,
+    @Body(new ZodValidationPipe(SaveDocumentBodySchema)) body: SaveDocumentBody,
+    @Req() req: AuthedRequest,
+  ): Promise<Document> {
+    const ownerId = req.user.id;
+    return this.run({
+      route: 'PUT /threads/:threadId/documents/:documentId',
+      fields: {
+        ownerId,
+        threadId,
+        documentId,
+        expectedVersion: body.expectedVersion,
+        chars: body.text.length,
+      },
+      work: () =>
+        this.conversations.saveDocument(threadId, ownerId, documentId, body),
+      outcomeOf: (document) => ({ version: document.version }),
+    });
+  }
+
+  /** The document's versions, newest first, without texts (FR-04). */
+  @Get(':threadId/documents/:documentId/versions')
+  documentVersions(
+    @Param('threadId') threadId: string,
+    @Param('documentId') documentId: string,
+    @Req() req: AuthedRequest,
+  ): Promise<DocumentVersionsView> {
+    const ownerId = req.user.id;
+    return this.run({
+      route: 'GET /threads/:threadId/documents/:documentId/versions',
+      fields: { ownerId, threadId, documentId },
+      work: () =>
+        this.conversations.documentVersions(threadId, ownerId, documentId),
+      outcomeOf: (view) => ({ count: view.versions.length }),
+    });
+  }
+
+  /** One version of the document with its text. */
+  @Get(':threadId/documents/:documentId/versions/:version')
+  documentVersion(
+    @Param('threadId') threadId: string,
+    @Param('documentId') documentId: string,
+    @Param('version') version: string,
+    @Req() req: AuthedRequest,
+  ): Promise<DocumentVersion> {
+    const ownerId = req.user.id;
+    return this.run({
+      route: 'GET /threads/:threadId/documents/:documentId/versions/:version',
+      fields: { ownerId, threadId, documentId, version },
+      work: () =>
+        this.conversations.documentVersion(
+          threadId,
+          ownerId,
+          documentId,
+          version,
+        ),
+      outcomeOf: (found) => ({ chars: found.text.length }),
+    });
+  }
+
+  /** Brings back the text of a version as a new version `reverted` (FR-04). */
+  @Post(':threadId/documents/:documentId/revert')
+  @HttpCode(200)
+  revertDocument(
+    @Param('threadId') threadId: string,
+    @Param('documentId') documentId: string,
+    @Body(new ZodValidationPipe(RevertDocumentBodySchema))
+    body: RevertDocumentBody,
+    @Req() req: AuthedRequest,
+  ): Promise<Document> {
+    const ownerId = req.user.id;
+    return this.run({
+      route: 'POST /threads/:threadId/documents/:documentId/revert',
+      fields: {
+        ownerId,
+        threadId,
+        documentId,
+        revertedFrom: body.version,
+        expectedVersion: body.expectedVersion,
+      },
+      work: () =>
+        this.conversations.revertDocument(threadId, ownerId, documentId, body),
+      outcomeOf: (document) => ({
+        version: document.version,
+        chars: document.chars,
+      }),
     });
   }
 
