@@ -45,7 +45,7 @@
     "delegated": "Delegated: {agent}",
     "openConversation": "Open chat",
     "deleteTitle": "Delete the task?",
-    "deleteBody": "The task “{title}” and its comments will be gone. Its chats stay in the chat list and keep working.",
+    "deleteBody": "The task “{title}” and its comments will be gone. Its chats stay in the chat list and keep working.{count, plural, =0 {} one { # subtask will be deleted with it.} other { # subtasks will be deleted with it.}}",
     "deleteConfirm": "Delete",
     "deleted": "Task deleted"
   },
@@ -84,9 +84,17 @@
     "title": "Delegate to agent",
     "note": "Anything else to tell the agent",
     "optional": "(optional)",
-    "hint": "The agent gets the title, the description and the latest comments of the task.",
+    "hint": "The agent gets the task's title, description, priority, due date and labels, its subtasks or parent task, and the latest comments.",
     "working": "A chat already works on the task: “{title}”. Delegating opens another one.",
     "submit": "Delegate"
+  },
+  "subtasks": {
+    "title": "Subtasks",
+    "empty": "Break the task into parts — each one can go to its own agent.",
+    "newSubtask": "New subtask",
+    "created": "Subtask “{title}” created",
+    "delegate": "Delegate to agent",
+    "delegateName": "Delegate to agent: {title}"
   },
   "caption": "For the task “{title}”",
   "captionText": "For the task “<name>{title}</name>”",

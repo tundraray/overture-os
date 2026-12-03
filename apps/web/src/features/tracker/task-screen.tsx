@@ -43,7 +43,7 @@ import { focusShellTarget } from '@/lib/focus';
 import { createCoalescedRunner } from '@/lib/live/coalesced-runner';
 import { logger } from '@/lib/logger';
 import { cn } from '@/lib/utils';
-import { trackerPath } from '@/lib/shell-route';
+import { trackerPath, trackerTaskPath } from '@/lib/shell-route';
 import { startTimer } from '@/lib/timer';
 import { trackerApi } from '@/features/tracker/tracker-api';
 import { describeTrackerError } from '@/features/tracker/tracker-errors';
@@ -55,6 +55,7 @@ import {
 } from './task-properties';
 import { TaskConversations } from './task-conversations';
 import { TaskFeed } from './task-feed';
+import { SubtasksSkeleton, TaskSubtasks } from './task-subtasks';
 import { TrackerStatusSelect } from './tracker-status';
 import { PageContainer } from '@/components/page-container';
 
@@ -102,8 +103,8 @@ export function TaskScreen({ id }: { id: string }) {
 /**
  * The task's two columns in the wide column (page-container, Variants): the main one gives way, the side one keeps
  * 288 px; they stack once the column is narrower than 768 px. The markup — and so Tab — goes properties,
- * description, conversations, feed at every width (tracker-extras KD-6); in two columns the properties stand on
- * the right above the conversations.
+ * description, subtasks, conversations, feed at every width (tracker-extras KD-6); in two columns the properties
+ * stand on the right above the conversations.
  */
 const TASK_GRID =
   'grid grid-cols-1 gap-6 @3xl:grid-cols-[minmax(0,1fr)_18rem] @3xl:grid-rows-[auto_1fr]';
@@ -332,9 +333,10 @@ function TaskPage({
     await patch({ title }, 'save');
   }
 
+  /** TX-09, TX-10: a subtask's deletion leads to its parent, whose screen focuses its `h1`; a task's to "Tasks". */
   async function remove(): Promise<void> {
     const durationMs = startTimer();
-    const fields = () => ({ taskId, durationMs: durationMs() });
+    const fields = () => ({ taskId, parentId, durationMs: durationMs() });
     try {
       await trackerApi.remove(taskId);
     } catch (cause) {
@@ -346,7 +348,7 @@ function TaskPage({
     }
     logger.info('tracker: task deleted', fields());
     toast.success(t('task.deleted'));
-    router.push(trackerPath());
+    router.push(parentId === null ? trackerPath() : trackerTaskPath(parentId));
   }
 
   return (
@@ -419,11 +421,14 @@ function TaskPage({
             onRemoveLabel={removeLabel}
           />
         </div>
-        <div className={DESCRIPTION_PLACE}>
+        <div className={cn('flex flex-col gap-6', DESCRIPTION_PLACE)}>
           <Description
             description={task.description}
             onSave={(description) => patch({ description }, 'save')}
           />
+          {task.parent === null && (
+            <TaskSubtasks task={task} agents={agents} onChanged={onChanged} />
+          )}
         </div>
         <aside className={CONVERSATIONS_PLACE}>
           <TaskConversations
@@ -446,7 +451,10 @@ function TaskPage({
         open={deleting}
         onOpenChange={setDeleting}
         title={t('task.deleteTitle')}
-        body={t('task.deleteBody', { title: task.title })}
+        body={t('task.deleteBody', {
+          title: task.title,
+          count: task.subtasks.length,
+        })}
         confirmLabel={t('task.deleteConfirm')}
         onConfirm={remove}
         refusalText={(cause) =>
@@ -566,7 +574,10 @@ function Description({
   );
 }
 
-/** TT-05 – TT-08, TX-07 Loading: the properties, the description, the feed and the conversations as skeletons. */
+/**
+ * TT-05 – TT-08, TX-07, TX-08 Loading: the properties, the description, three subtask rows, the feed and the
+ * conversations as skeletons.
+ */
 function TaskSkeleton() {
   return (
     <div aria-busy className={TASK_GRID}>
@@ -577,6 +588,7 @@ function TaskSkeleton() {
         <Skeleton className="h-4 w-24" />
         <Skeleton className="h-4 w-4/5" />
         <Skeleton className="h-4 w-3/5" />
+        <SubtasksSkeleton />
         {[0, 1, 2].map((row) => (
           <div key={row} className="mt-3 flex flex-col gap-2">
             <Skeleton className="h-3 w-32" />

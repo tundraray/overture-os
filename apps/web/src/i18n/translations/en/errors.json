@@ -11,6 +11,7 @@
     "restore": "Couldn't restore: <server>{text}</server>",
     "action": "Couldn't do it: <server>{text}</server>",
     "create_task": "Couldn't create the task: <server>{text}</server>",
+    "create_subtask": "Couldn't create the subtask: <server>{text}</server>",
     "status": "Couldn't change the status: <server>{text}</server>",
     "delegate": "Couldn't delegate: <server>{text}</server>"
   },
@@ -26,6 +27,7 @@
     "restore": "Couldn't restore: no connection to the server",
     "action": "Couldn't do it: no connection to the server",
     "create_task": "Couldn't create the task: no connection to the server",
+    "create_subtask": "Couldn't create the subtask: no connection to the server",
     "status": "Couldn't change the status: no connection to the server",
     "delegate": "Couldn't delegate: no connection to the server"
   },
