@@ -7,7 +7,6 @@ import {
   NOTEPAD_PAST_TOOL,
   NOTEPAD_READ_TOOL,
   NOTEPAD_REPLACE_TOOL,
-  DOCUMENT_MAX_CHARS,
 } from '@overture-os/contracts';
 import type { DocumentsRepository, SettingsRepository } from '@overture-os/db';
 import { z } from 'zod';
@@ -19,6 +18,11 @@ import {
   readToolResultSettings,
 } from '../results/large-result';
 import type { InCommitAgentTool, ToolCaller, ToolRunResult } from '../tool';
+import {
+  type DocumentEdit,
+  editDocument,
+  type NotepadDocuments,
+} from './notepad-documents';
 
 /** The most past documents `notepad_past` lists (KD-6). */
 const PAST_DOCUMENTS_MAX = 30;
@@ -176,6 +180,7 @@ function written(
  */
 export function createNotepadTools(deps: {
   readonly documentRows: DocumentsRepository;
+  readonly documents: NotepadDocuments;
   readonly settingsRows: Pick<SettingsRepository, 'read'>;
   readonly logger: Logger;
 }): [
@@ -187,7 +192,7 @@ export function createNotepadTools(deps: {
   InCommitAgentTool<NoArgs>,
 ] {
   const logger = deps.logger.child({ service: 'agents.notepad' });
-  const { documentRows, settingsRows } = deps;
+  const { documentRows, documents, settingsRows } = deps;
 
   /** A notepad tool: its call runs on the caller's run and is logged with its ids, arguments and outcome. */
   function notepadTool<Args extends Record<string, unknown>>(tool: {
@@ -222,7 +227,7 @@ export function createNotepadTools(deps: {
     };
   }
 
-  /** Reads the run's document, applies the edit and writes it over the version it read. */
+  /** Reads the run's document and writes the edit through the one rule of changing a document (KD-5). */
   async function edit(
     document: number,
     change: DocumentEdit,
@@ -231,19 +236,13 @@ export function createNotepadTools(deps: {
   ): Promise<ToolRunResult> {
     const row = await documentRows.findInRun(runId, document);
     if (row === undefined) return notFound(document);
-    const decision = editDocument(row.text, change);
-    if (decision.kind === 'refused') return refused(decision.text);
-    const updated = await documentRows.updateText(
-      row.id,
-      row.updatedAt,
-      decision.text,
-      caller.agentId,
-    );
-    if (!updated)
+    const write = await documents.writeByAgent(row, change, caller.agentId);
+    if (write.kind === 'refused') return refused(write.text);
+    if (write.kind === 'stale')
       return refused(
         `Document ${document} changed in a parallel step since it was read; repeat the change.`,
       );
-    return written(row, decision.text);
+    return written(row, write.text);
   }
 
   const create = notepadTool({
@@ -253,15 +252,15 @@ export function createNotepadTools(deps: {
     async run(args, runId, caller) {
       const decision = editDocument('', { kind: 'append', text: args.text });
       if (decision.kind === 'refused') return refused(decision.text);
-      const row = await documentRows.create({
+      const row = await documents.create({
         conversationId: runId,
         title: args.title,
         description: args.description,
         text: decision.text,
         report: args.report,
-        updatedBy: caller.agentId,
+        authorId: caller.agentId,
       });
-      return written(row, row.text);
+      return written(row, decision.text);
     },
   });
 
@@ -332,7 +331,7 @@ export function createNotepadTools(deps: {
       const text = rows
         .map(
           (row) =>
-            `${row.id}. ${row.title}${row.report ? ' [report]' : ''} — ${row.description} (last written by ${row.writer}, ${row.chars} characters)`,
+            `${row.id}. ${row.title}${row.report ? ' [report]' : ''} — ${row.description} (last written by ${row.writer ?? 'the employee'}, ${row.chars} characters)`,
         )
         .join('\n');
       return { kind: 'done', outcome: 'success', text };
@@ -366,41 +365,4 @@ export function createNotepadTools(deps: {
   });
 
   return [create, append, replace, read, list, past];
-}
-
-/** A change of a document's text: add to its end, or replace a fragment that occurs exactly once. */
-export type DocumentEdit =
-  | { readonly kind: 'append'; readonly text: string }
-  | { readonly kind: 'replace'; readonly old: string; readonly new: string };
-
-/**
- * The new text of a document after an edit, or the refusal that names why (design-notepad.md KD-2, KD-5): the
- * fragment occurs 0 or several times (non-overlapping), or the result is longer than the document limit.
- */
-function editDocument(
-  current: string,
-  edit: DocumentEdit,
-):
-  | { readonly kind: 'text'; readonly text: string }
-  | { readonly kind: 'refused'; readonly text: string } {
-  let text: string;
-  if (edit.kind === 'append') {
-    text = current + edit.text;
-  } else {
-    const places = current.split(edit.old).length - 1;
-    if (places !== 1)
-      return {
-        kind: 'refused',
-        text: `The fragment occurs ${places} times in the document; give a fragment that occurs exactly once.`,
-      };
-    const at = current.indexOf(edit.old);
-    text =
-      current.slice(0, at) + edit.new + current.slice(at + edit.old.length);
-  }
-  if (text.length > DOCUMENT_MAX_CHARS)
-    return {
-      kind: 'refused',
-      text: `The document would have ${text.length} characters, over the limit of ${DOCUMENT_MAX_CHARS}; it now has ${current.length}. Nothing was written.`,
-    };
-  return { kind: 'text', text };
 }

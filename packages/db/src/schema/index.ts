@@ -71,10 +71,12 @@ export * from './memories';
 export * from './memory-versions';
 
 // ---------------------------------------------------------------------------------------------
-// Notepad of a deep agent run (self-learning/design-notepad.md, KD-1): a document belongs to the run's
-// conversation and goes with it by cascade.
+// Notepad documents (self-learning/design-notepad.md, KD-1): a document belongs to a conversation of the tree and
+// goes with it by cascade. Its texts live in immutable versions, which go with the document by cascade
+// (document-coediting/design-server.md, KD-1).
 // ---------------------------------------------------------------------------------------------
 export * from './documents';
+export * from './document-versions';
 
 // ---------------------------------------------------------------------------------------------
 // Conversation files (conversation-files/design-server.md, KD-1): the bytes of an upload or of a file an agent

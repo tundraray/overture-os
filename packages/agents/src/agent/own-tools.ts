@@ -33,6 +33,7 @@ import { createFileTools } from '../tools/files/file-tools';
 import { createProposeStepsTool } from '../tools/propose-steps';
 import { MemoryRecords } from '../tools/memory/memory-records';
 import { createMemoryTools } from '../tools/memory/memory-tools';
+import { NotepadDocuments } from '../tools/notepad/notepad-documents';
 import { createNotepadTools } from '../tools/notepad/notepad-tools';
 import { createReadSkillTool } from '../tools/read-skill';
 import { createToolResultTools } from '../tools/results/tool-result-tools';
@@ -74,6 +75,7 @@ export class OwnTools {
     @Inject(MemoriesRepository) memoryRows: MemoriesRepository,
     @Inject(MemoryRecords) memoryRecords: MemoryRecords,
     @Inject(DocumentsRepository) documentRows: DocumentsRepository,
+    @Inject(NotepadDocuments) documents: NotepadDocuments,
     @Inject(TrainingsRepository) trainingRows: TrainingsRepository,
     @Inject(AgentsRepository) agentRows: AgentsRepository,
     @Inject(ConversationsRepository) conversationRows: ConversationsRepository,
@@ -101,7 +103,12 @@ export class OwnTools {
       // Declared by a deep agent with self-learning on and each of its subagents (design-memory.md KD-4).
       ...createMemoryTools({ records: memoryRecords, maskSecrets, logger }),
       // Declared by every deep agent and its subagents (design-notepad.md KD-3).
-      ...createNotepadTools({ documentRows, settingsRows, logger }),
+      ...createNotepadTools({
+        documentRows,
+        documents,
+        settingsRows,
+        logger,
+      }),
       // A deep agent's `task` (deep-agents/design-task.md KD-6).
       createTaskTool(),
       // Declared by the trainer only (design-training.md KD-1); `test_results` by its test-run mode.

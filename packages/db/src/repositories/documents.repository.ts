@@ -22,6 +22,7 @@ import {
   agentVersions,
   conversations,
   documents,
+  documentVersions,
   messages,
   runtimeTasks,
 } from '../schema';
@@ -30,19 +31,63 @@ import { containsPattern } from './contains-pattern';
 /** A row of `documents`. */
 export type DocumentRow = typeof documents.$inferSelect;
 
-/** A document in a list: the conversation that last wrote it is named by its `name`. */
+/** A new row of `document_versions`. */
+export type NewDocumentVersionRow = typeof documentVersions.$inferInsert;
+
+/** The document's current version. */
+const currentVersionOf = and(
+  eq(documentVersions.documentId, documents.id),
+  eq(documentVersions.version, documents.currentVersion),
+);
+
+/** The conversation of the agent that wrote the current version; none — the employee wrote it. */
+const author = alias(conversations, 'author_conversation');
+
+/** A document with the saved text of its current version, as a writer reads it before writing. */
+const stored = {
+  id: documents.id,
+  conversationId: documents.conversationId,
+  title: documents.title,
+  description: documents.description,
+  report: documents.report,
+  updatedAt: documents.updatedAt,
+  version: documentVersions.version,
+  text: documentVersions.text,
+};
+
+/** A document with the saved text of its current version (`updatedAt` — the row's last write). */
+export type StoredDocumentRow = Pick<
+  DocumentRow,
+  'id' | 'conversationId' | 'title' | 'description' | 'report' | 'updatedAt'
+> & {
+  readonly version: number;
+  readonly text: string;
+};
+
+/**
+ * A document in a list: the agent that wrote the current version is named by its conversation's `name` (null —
+ * the employee wrote it), the time is the current version's.
+ */
 const summary = {
   id: documents.id,
   conversationId: documents.conversationId,
   title: documents.title,
   description: documents.description,
   report: documents.report,
-  writer: conversations.name,
-  chars: sql<number>`char_length(${documents.text})`,
-  updatedAt: documents.updatedAt,
+  version: documentVersions.version,
+  writer: author.name,
+  chars: sql<number>`char_length(${documentVersions.text})`,
+  updatedAt: documentVersions.createdAt,
 };
 
 const newestFirst = [desc(documents.updatedAt), desc(documents.id)];
+
+/** Joins documents with their current version and its author's conversation. */
+function withCurrentVersion<Query extends PgSelect>(query: Query) {
+  return query
+    .innerJoin(documentVersions, currentVersionOf)
+    .leftJoin(author, eq(author.id, documentVersions.authorId));
+}
 
 const runConversation = alias(conversations, 'run_conversation');
 const runVersion = alias(agentVersions, 'run_version');
@@ -51,64 +96,94 @@ const rootConversation = alias(conversations, 'root_conversation');
 const rootTask = alias(runtimeTasks, 'root_task');
 
 /**
- * Drizzle queries of `documents` (self-learning design-notepad.md KD-1, KD-4, KD-6): the notepad of a run is
- * the documents of its conversation. Tools write them in the step's commit.
+ * Drizzle queries of `documents` and `document_versions` (self-learning design-notepad.md KD-1, KD-4, KD-6;
+ * document-coediting KD-1): the notepad of a run is the documents of its conversation, the saved text is the
+ * current version's. Versions are only inserted; they go with their document by cascade.
  */
 export class DocumentsRepository {
   constructor(private readonly db: Db) {}
 
-  async create(
+  /** Inserts a document with an empty pointer; its version 1 and the pointer follow in the same transaction. */
+  async insert(
     row: Pick<
       typeof documents.$inferInsert,
       | 'conversationId'
       | 'title'
       | 'description'
-      | 'text'
       | 'report'
-      | 'updatedBy'
       | 'createdAt'
       | 'updatedAt'
     >,
-  ): Promise<DocumentRow> {
+  ): Promise<Pick<DocumentRow, 'id' | 'title'>> {
     const [created] = await this.db.client
       .insert(documents)
       .values(row)
-      .returning();
+      .returning({ id: documents.id, title: documents.title });
     return created!;
   }
 
-  async findInRun(runId: string, id: number): Promise<DocumentRow | undefined> {
-    const [row] = await this.db.client
-      .select()
-      .from(documents)
-      .where(and(eq(documents.conversationId, runId), eq(documents.id, id)));
-    return row;
+  /** Inserts a version; false when the document already has this number. */
+  async insertVersion(version: NewDocumentVersionRow): Promise<boolean> {
+    const rows = await this.db.client
+      .insert(documentVersions)
+      .values(version)
+      .onConflictDoNothing({
+        target: [documentVersions.documentId, documentVersions.version],
+      })
+      .returning({ version: documentVersions.version });
+    return rows.length > 0;
+  }
+
+  /** Moves the pointer to `next` only from `expected` (`null` — a new document); true when it moved. */
+  async movePointer(change: {
+    readonly id: number;
+    readonly expected: number | null;
+    readonly next: number;
+  }): Promise<boolean> {
+    const rows = await this.db.client
+      .update(documents)
+      .set({ currentVersion: change.next })
+      .where(
+        and(
+          eq(documents.id, change.id),
+          change.expected === null
+            ? isNull(documents.currentVersion)
+            : eq(documents.currentVersion, change.expected),
+        ),
+      )
+      .returning({ id: documents.id });
+    return rows.length > 0;
   }
 
   /**
-   * Writes the text only when the document is unchanged since `readUpdatedAt` was read (invariant 3);
-   * false when it changed.
+   * Moves `updated_at` to now only when the row is unchanged since `readUpdatedAt` was read (KD-4); false when it
+   * changed. The update locks the row, so a parallel writer sees the new time after this one's commit.
    */
-  async updateText(
-    id: number,
-    readUpdatedAt: Date,
-    text: string,
-    updatedBy: string,
-  ): Promise<boolean> {
+  async touch(id: number, readUpdatedAt: Date): Promise<boolean> {
     const rows = await this.db.client
       .update(documents)
-      .set({ text, updatedBy, updatedAt: sql`now()` })
+      .set({ updatedAt: sql`now()` })
       .where(and(eq(documents.id, id), eq(documents.updatedAt, readUpdatedAt)))
       .returning({ id: documents.id });
     return rows.length > 0;
   }
 
+  /** The run's document with its saved text. */
+  async findInRun(
+    runId: string,
+    id: number,
+  ): Promise<StoredDocumentRow | undefined> {
+    const [row] = await withCurrentVersion(
+      this.db.client.select(stored).from(documents).$dynamic(),
+    ).where(and(eq(documents.conversationId, runId), eq(documents.id, id)));
+    return row;
+  }
+
   /** The run's notepad in the order of creation. */
   listRun(runId: string) {
-    return this.db.client
-      .select(summary)
-      .from(documents)
-      .innerJoin(conversations, eq(conversations.id, documents.updatedBy))
+    return withCurrentVersion(
+      this.db.client.select(summary).from(documents).$dynamic(),
+    )
       .where(eq(documents.conversationId, runId))
       .orderBy(asc(documents.id));
   }
@@ -151,20 +226,19 @@ export class DocumentsRepository {
       .limit(limit);
   }
 
-  /** A past document by its number, under the same rule as `past`. */
+  /** A past document by its number with its saved text, under the same rule as `past`. */
   async findPast(
     run: { runId: string; ownerId: string },
     id: number,
-  ): Promise<DocumentRow | undefined> {
-    const [row] = await this.db.client
-      .select()
-      .from(documents)
-      .where(
-        and(
-          inArray(documents.conversationId, this.pastRuns(run)),
-          eq(documents.id, id),
-        ),
-      );
+  ): Promise<StoredDocumentRow | undefined> {
+    const [row] = await withCurrentVersion(
+      this.db.client.select(stored).from(documents).$dynamic(),
+    ).where(
+      and(
+        inArray(documents.conversationId, this.pastRuns(run)),
+        eq(documents.id, id),
+      ),
+    );
     return row;
   }
 
@@ -180,19 +254,20 @@ export class DocumentsRepository {
       .orderBy(...newestFirst);
   }
 
-  /** Documents of every run in the tree with their text, oldest first: what an export file holds (history-organisation KD-5). */
+  /** Documents of every run in the tree with their saved text, oldest first: what an export file holds (history-organisation KD-5). */
   fullInTree(rootId: string) {
     return this.db.client
       .select({
         id: documents.id,
         title: documents.title,
         description: documents.description,
-        text: documents.text,
+        text: documentVersions.text,
         report: documents.report,
         createdAt: documents.createdAt,
         updatedAt: documents.updatedAt,
       })
       .from(documents)
+      .innerJoin(documentVersions, currentVersionOf)
       .innerJoin(
         runtimeTasks,
         eq(runtimeTasks.taskId, documents.conversationId),
@@ -207,7 +282,7 @@ export class DocumentsRepository {
         .select({
           ...summary,
           status: runtimeTasks.status,
-          text: documents.text,
+          text: documentVersions.text,
         })
         .from(documents)
         .$dynamic(),
@@ -254,14 +329,12 @@ export class DocumentsRepository {
       .limit(query.limit);
   }
 
-  /** Joins documents with their writer's conversation and their run's task. */
+  /** Joins documents with their current version, its author's conversation and their run's task. */
   private inTree<Query extends PgSelect>(query: Query) {
-    return query
-      .innerJoin(conversations, eq(conversations.id, documents.updatedBy))
-      .innerJoin(
-        runtimeTasks,
-        eq(runtimeTasks.taskId, documents.conversationId),
-      );
+    return withCurrentVersion(query).innerJoin(
+      runtimeTasks,
+      eq(runtimeTasks.taskId, documents.conversationId),
+    );
   }
 
   /**

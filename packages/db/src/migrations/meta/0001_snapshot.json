@@ -1,6 +1,6 @@
 {
-  "id": "e836cd66-f659-4472-8aaf-d7c2ae18f8f7",
-  "prevId": "d8c42b51-13b6-45c3-b386-5157392510fc",
+  "id": "6521a286-80e9-42cb-8340-a44d45593982",
+  "prevId": "b6581325-ffce-403b-84a8-bd6c38259a59",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3611,23 +3611,17 @@
           "primaryKey": false,
           "notNull": true
         },
-        "text": {
-          "name": "text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
         "report": {
           "name": "report",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true
         },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
+        "current_version": {
+          "name": "current_version",
+          "type": "integer",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -3659,21 +3653,6 @@
           "with": {},
           "method": "btree",
           "concurrently": false
-        },
-        "documents_updated_by_idx": {
-          "name": "documents_updated_by_idx",
-          "columns": [
-            {
-              "expression": "updated_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
         }
       },
       "foreignKeys": {
@@ -3691,11 +3670,114 @@
           "onUpdate": "no action",
           "onDelete": "cascade"
         },
-        "documents_updated_by_conversations_id_fk": {
-          "name": "documents_updated_by_conversations_id_fk",
+        "documents_current_version_fk": {
+          "name": "documents_current_version_fk",
           "tableFrom": "documents",
           "columnsFrom": [
-            "updated_by"
+            "id",
+            "current_version"
+          ],
+          "tableTo": "document_versions",
+          "schemaTo": "app",
+          "columnsTo": [
+            "document_id",
+            "version"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "app.document_versions": {
+      "name": "document_versions",
+      "schema": "app",
+      "columns": {
+        "document_id": {
+          "name": "document_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "author_id": {
+          "name": "author_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reverted_from": {
+          "name": "reverted_from",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "document_versions_author_idx": {
+          "name": "document_versions_author_idx",
+          "columns": [
+            {
+              "expression": "author_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "document_versions_document_id_documents_id_fk": {
+          "name": "document_versions_document_id_documents_id_fk",
+          "tableFrom": "document_versions",
+          "columnsFrom": [
+            "document_id"
+          ],
+          "tableTo": "documents",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "document_versions_author_id_conversations_id_fk": {
+          "name": "document_versions_author_id_conversations_id_fk",
+          "tableFrom": "document_versions",
+          "columnsFrom": [
+            "author_id"
           ],
           "tableTo": "conversations",
           "schemaTo": "app",
@@ -3703,13 +3785,30 @@
             "id"
           ],
           "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "document_versions_document_id_version_pk": {
+          "name": "document_versions_document_id_version_pk",
+          "columns": [
+            "document_id",
+            "version"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "document_versions_kind_check": {
+          "name": "document_versions_kind_check",
+          "value": "\"app\".\"document_versions\".\"kind\" in ('created', 'changed', 'accepted', 'reverted')"
+        },
+        "document_versions_reverted_from_check": {
+          "name": "document_versions_reverted_from_check",
+          "value": "(\"app\".\"document_versions\".\"reverted_from\" is null) = (\"app\".\"document_versions\".\"kind\" <> 'reverted')"
+        }
+      },
       "isRLSEnabled": false
     },
     "app.files": {

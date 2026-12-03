@@ -108,6 +108,7 @@ const document = (overrides: Partial<Document> = {}): Document => ({
   title: 'Export failure report',
   description: 'Why the nightly export fails',
   report: true,
+  version: 1,
   writer: 'Research',
   chars: 40,
   writing: false,

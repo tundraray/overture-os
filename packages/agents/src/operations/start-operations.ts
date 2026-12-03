@@ -11,7 +11,6 @@ import {
   ConversationsRepository,
   ConversationTasksRepository,
   Db,
-  DocumentsRepository,
   MessagesRepository,
   ToolResultsRepository,
 } from '@overture-os/db';
@@ -38,6 +37,7 @@ import {
 import type { RunStart } from '../start/run-definition';
 import { History } from '../session/history';
 import { callIdOf } from '../session/history-entries';
+import { NotepadDocuments } from '../tools/notepad/notepad-documents';
 import {
   importedEntries,
   importedTitle,
@@ -141,9 +141,12 @@ export class StartOperations {
     private readonly messageRows: MessagesRepository,
     @Inject(ToolResultsRepository)
     private readonly toolResultRows: ToolResultsRepository,
-    /** An import writes the documents and the files of its export file (history-organisation KD-6). */
-    @Inject(DocumentsRepository)
-    private readonly documentRows: DocumentsRepository,
+    /**
+     * An import writes the documents and the files of its export file (history-organisation KD-6); each document
+     * gets version 1 `created` by the loaded root (document-coediting, Risks).
+     */
+    @Inject(NotepadDocuments)
+    private readonly documents: NotepadDocuments,
     @Inject(ConversationFiles) private readonly files: ConversationFiles,
     @Inject(ConversationTasksRepository)
     sessionTaskRows: ConversationTasksRepository,
@@ -520,15 +523,17 @@ export class StartOperations {
               });
             const documentIds = new Map<number, number>();
             for (const document of exported.documents) {
-              const row = await this.documentRows.create({
+              const row = await this.documents.create({
                 conversationId: rootId,
-                updatedBy: rootId,
+                authorId: rootId,
                 title: document.title,
                 description: document.description,
                 text: document.text,
                 report: document.report,
-                createdAt: new Date(document.createdAt),
-                updatedAt: new Date(document.updatedAt),
+                at: {
+                  createdAt: new Date(document.createdAt),
+                  updatedAt: new Date(document.updatedAt),
+                },
               });
               documentIds.set(document.id, row.id);
             }

@@ -73,6 +73,7 @@ const APP_TABLES = [
   'conversation_tasks',
   'conversations',
   'delayed_messages',
+  'document_versions',
   'documents',
   'files',
   'identity_login_requests',

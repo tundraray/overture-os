@@ -4,6 +4,13 @@ import { type AnyPgColumn, timestamp } from 'drizzle-orm/pg-core';
 export const createdAt = () =>
   timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 
+/**
+ * A notepad document's time in milliseconds: it passes through a JS `Date` unchanged, so `updated_at` read by a
+ * tool matches the row in the guarded write (`DocumentsRepository.touch`).
+ */
+export const documentTime = (name: string) =>
+  timestamp(name, { withTimezone: true, precision: 3 }).notNull().defaultNow();
+
 /** SQL string literal of a code constant (enum value). */
 export const literal = (value: string): SQL =>
   sql.raw(`'${value.replaceAll("'", "''")}'`);

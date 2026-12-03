@@ -418,6 +418,15 @@ export const DOCUMENT_MAX_CHARS = 200_000;
 
 const DocumentIdSchema = z.int32().positive();
 
+/** What a version of a document did to its saved text (document-coediting KD-1). */
+export const DocumentVersionKindSchema = z.enum([
+  'created',
+  'changed',
+  'accepted',
+  'reverted',
+]);
+export type DocumentVersionKind = z.infer<typeof DocumentVersionKindSchema>;
+
 /** The report document named in a finished deep agent's result and in its `child_report`. */
 export const DocumentRefSchema = z.object({
   id: DocumentIdSchema,
@@ -432,11 +441,15 @@ export const DocumentSummarySchema = z.object({
   title: z.string(),
   description: z.string(),
   report: z.boolean(),
-  /** Name of the run's member who wrote last: the deep agent or a subagent. */
-  writer: z.string(),
+  /** The number of the current version; the web sends it back as `expectedVersion`. */
+  version: z.int32().positive(),
+  /** Name of the agent that wrote the current version; null — the employee wrote it. */
+  writer: z.string().nullable(),
+  /** The length of the saved text. */
   chars: z.number().int().nonnegative(),
   /** The run is still working. */
   writing: z.boolean(),
+  /** The time of the current version. */
   updatedAt: z.iso.datetime(),
 });
 export type DocumentSummary = z.infer<typeof DocumentSummarySchema>;

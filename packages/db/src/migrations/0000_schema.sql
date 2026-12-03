@@ -403,11 +403,23 @@ CREATE TABLE "app"."documents" (
 	"conversation_id" uuid NOT NULL,
 	"title" text NOT NULL,
 	"description" text NOT NULL,
-	"text" text NOT NULL,
 	"report" boolean NOT NULL,
-	"updated_by" uuid NOT NULL,
+	"current_version" integer,
 	"created_at" timestamp (3) with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp (3) with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "app"."document_versions" (
+	"document_id" integer NOT NULL,
+	"version" integer NOT NULL,
+	"kind" text NOT NULL,
+	"text" text NOT NULL,
+	"created_at" timestamp (3) with time zone DEFAULT now() NOT NULL,
+	"author_id" uuid,
+	"reverted_from" integer,
+	CONSTRAINT "document_versions_document_id_version_pk" PRIMARY KEY("document_id","version"),
+	CONSTRAINT "document_versions_kind_check" CHECK ("app"."document_versions"."kind" in ('created', 'changed', 'accepted', 'reverted')),
+	CONSTRAINT "document_versions_reverted_from_check" CHECK (("app"."document_versions"."reverted_from" is null) = ("app"."document_versions"."kind" <> 'reverted'))
 );
 --> statement-breakpoint
 CREATE TABLE "app"."files" (
@@ -613,7 +625,9 @@ ALTER TABLE "app"."memories" ADD CONSTRAINT "memories_current_version_fk" FOREIG
 ALTER TABLE "app"."memory_versions" ADD CONSTRAINT "memory_versions_memory_id_memories_id_fk" FOREIGN KEY ("memory_id") REFERENCES "app"."memories"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."memory_versions" ADD CONSTRAINT "memory_versions_author_id_identity_users_id_fk" FOREIGN KEY ("author_id") REFERENCES "app"."identity_users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."documents" ADD CONSTRAINT "documents_conversation_id_conversations_id_fk" FOREIGN KEY ("conversation_id") REFERENCES "app"."conversations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "app"."documents" ADD CONSTRAINT "documents_updated_by_conversations_id_fk" FOREIGN KEY ("updated_by") REFERENCES "app"."conversations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."documents" ADD CONSTRAINT "documents_current_version_fk" FOREIGN KEY ("id","current_version") REFERENCES "app"."document_versions"("document_id","version") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."document_versions" ADD CONSTRAINT "document_versions_document_id_documents_id_fk" FOREIGN KEY ("document_id") REFERENCES "app"."documents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."document_versions" ADD CONSTRAINT "document_versions_author_id_conversations_id_fk" FOREIGN KEY ("author_id") REFERENCES "app"."conversations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."files" ADD CONSTRAINT "files_owner_id_identity_users_id_fk" FOREIGN KEY ("owner_id") REFERENCES "app"."identity_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."files" ADD CONSTRAINT "files_added_by_conversations_id_fk" FOREIGN KEY ("added_by") REFERENCES "app"."conversations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."trainings" ADD CONSTRAINT "trainings_id_conversations_id_fk" FOREIGN KEY ("id") REFERENCES "app"."conversations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -680,7 +694,7 @@ CREATE INDEX "agent_shares_user_idx" ON "app"."agent_shares" USING btree ("user_
 CREATE UNIQUE INDEX "memories_agent_description_idx" ON "app"."memories" USING btree ("agent_id","description");--> statement-breakpoint
 CREATE UNIQUE INDEX "memories_user_description_idx" ON "app"."memories" USING btree ("user_id","description");--> statement-breakpoint
 CREATE INDEX "documents_conversation_idx" ON "app"."documents" USING btree ("conversation_id");--> statement-breakpoint
-CREATE INDEX "documents_updated_by_idx" ON "app"."documents" USING btree ("updated_by");--> statement-breakpoint
+CREATE INDEX "document_versions_author_idx" ON "app"."document_versions" USING btree ("author_id");--> statement-breakpoint
 CREATE INDEX "files_owner_idx" ON "app"."files" USING btree ("owner_id");--> statement-breakpoint
 CREATE INDEX "files_added_by_idx" ON "app"."files" USING btree ("added_by");--> statement-breakpoint
 CREATE INDEX "trainings_agent_idx" ON "app"."trainings" USING btree ("agent_id");--> statement-breakpoint
