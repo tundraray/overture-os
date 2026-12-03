@@ -405,8 +405,13 @@ CREATE TABLE "app"."documents" (
 	"description" text NOT NULL,
 	"report" boolean NOT NULL,
 	"current_version" integer,
+	"proposal_text" text,
+	"proposal_author_id" uuid,
+	"proposal_at" timestamp (3) with time zone,
+	"proposal_base" integer,
 	"created_at" timestamp (3) with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp (3) with time zone DEFAULT now() NOT NULL
+	"updated_at" timestamp (3) with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "documents_proposal_check" CHECK (num_nulls("app"."documents"."proposal_text", "app"."documents"."proposal_author_id", "app"."documents"."proposal_at", "app"."documents"."proposal_base") in (0, 4))
 );
 --> statement-breakpoint
 CREATE TABLE "app"."document_versions" (
@@ -625,6 +630,7 @@ ALTER TABLE "app"."memories" ADD CONSTRAINT "memories_current_version_fk" FOREIG
 ALTER TABLE "app"."memory_versions" ADD CONSTRAINT "memory_versions_memory_id_memories_id_fk" FOREIGN KEY ("memory_id") REFERENCES "app"."memories"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."memory_versions" ADD CONSTRAINT "memory_versions_author_id_identity_users_id_fk" FOREIGN KEY ("author_id") REFERENCES "app"."identity_users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."documents" ADD CONSTRAINT "documents_conversation_id_conversations_id_fk" FOREIGN KEY ("conversation_id") REFERENCES "app"."conversations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."documents" ADD CONSTRAINT "documents_proposal_author_id_conversations_id_fk" FOREIGN KEY ("proposal_author_id") REFERENCES "app"."conversations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."documents" ADD CONSTRAINT "documents_current_version_fk" FOREIGN KEY ("id","current_version") REFERENCES "app"."document_versions"("document_id","version") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."document_versions" ADD CONSTRAINT "document_versions_document_id_documents_id_fk" FOREIGN KEY ("document_id") REFERENCES "app"."documents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."document_versions" ADD CONSTRAINT "document_versions_author_id_conversations_id_fk" FOREIGN KEY ("author_id") REFERENCES "app"."conversations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
@@ -694,6 +700,7 @@ CREATE INDEX "agent_shares_user_idx" ON "app"."agent_shares" USING btree ("user_
 CREATE UNIQUE INDEX "memories_agent_description_idx" ON "app"."memories" USING btree ("agent_id","description");--> statement-breakpoint
 CREATE UNIQUE INDEX "memories_user_description_idx" ON "app"."memories" USING btree ("user_id","description");--> statement-breakpoint
 CREATE INDEX "documents_conversation_idx" ON "app"."documents" USING btree ("conversation_id");--> statement-breakpoint
+CREATE INDEX "documents_proposal_author_idx" ON "app"."documents" USING btree ("proposal_author_id");--> statement-breakpoint
 CREATE INDEX "document_versions_author_idx" ON "app"."document_versions" USING btree ("author_id");--> statement-breakpoint
 CREATE INDEX "files_owner_idx" ON "app"."files" USING btree ("owner_id");--> statement-breakpoint
 CREATE INDEX "files_added_by_idx" ON "app"."files" USING btree ("added_by");--> statement-breakpoint

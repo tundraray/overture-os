@@ -113,7 +113,9 @@ const document = (overrides: Partial<Document> = {}): Document => ({
   chars: 40,
   writing: false,
   updatedAt: fixtureTime(10),
+  proposal: null,
   text: 'The cause is a database timeout.',
+  proposalText: null,
   readOnly: false,
   ...overrides,
 });

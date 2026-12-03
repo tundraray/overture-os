@@ -6,7 +6,9 @@ import {
   AgentsProviders,
   ConversationFiles,
   type ConversationExport,
+  type EmployeeAccept,
   type EmployeeRead,
+  type EmployeeReject,
   type EmployeeRevert,
   inRootLaunchSet,
   NotepadDocuments,
@@ -39,6 +41,7 @@ import {
   isRetryable,
   type ModelChoice,
   type NotificationLevel,
+  type AcceptProposalBody,
   type RevertDocumentBody,
   type SaveDocumentBody,
   type ScheduleMark,
@@ -149,13 +152,25 @@ type TreeDocumentRow = Awaited<
   ReturnType<DocumentsRepository['listInTree']>
 >[number];
 
+type TreeDocumentTextRow = NonNullable<
+  Awaited<ReturnType<DocumentsRepository['findInTree']>>
+>;
+
 /**
  * A document row of the conversation's tree `rootId` as the web reads it (design-notepad.md): it is being written while
  * its run works; a root never finishes, so its own documents — an import's — are written (history-organisation Data
  * Model `documents`).
  */
 function toDocumentSummary(
-  { conversationId, status, updatedAt, ...row }: TreeDocumentRow,
+  {
+    conversationId,
+    status,
+    updatedAt,
+    proposalWriter,
+    proposalAt,
+    proposalBase,
+    ...row
+  }: TreeDocumentRow,
   rootId: string,
 ): DocumentSummary {
   return {
@@ -163,6 +178,30 @@ function toDocumentSummary(
     agentId: conversationId,
     writing: conversationId !== rootId && !isFinished(status),
     updatedAt: updatedAt.toISOString(),
+    // The proposal's fields are set or empty together (DD Data Model); `afterSave` — the current version is newer
+    // than its base (KD-3).
+    proposal:
+      proposalWriter === null || proposalAt === null || proposalBase === null
+        ? null
+        : {
+            writer: proposalWriter,
+            at: proposalAt.toISOString(),
+            afterSave: row.version > proposalBase,
+          },
+  };
+}
+
+/** The whole document of the conversation's tree `rootId` as the web reads it. */
+function toDocument(
+  row: TreeDocumentTextRow,
+  rootId: string,
+  readOnly: boolean,
+): Document {
+  return {
+    ...toDocumentSummary(row, rootId),
+    text: row.text,
+    proposalText: row.proposalText,
+    readOnly,
   };
 }
 
@@ -1023,11 +1062,7 @@ export class ConversationsService {
     documentId: string,
   ): Promise<Document> {
     const row = await this.treeDocument(threadId, ownerId, documentId);
-    return {
-      ...toDocumentSummary(row, threadId),
-      text: row.text,
-      readOnly: await this.readOnly(threadId, ownerId),
-    };
+    return toDocument(row, threadId, await this.readOnly(threadId, ownerId));
   }
 
   /** PUT …/documents/:documentId (Flow 1): the employee's text as a new version from `expectedVersion`. */
@@ -1051,6 +1086,29 @@ export class ConversationsService {
   ): Promise<Document> {
     return this.changeDocument(threadId, ownerId, documentId, (read) =>
       this.notepad.revertByEmployee(read, body),
+    );
+  }
+
+  /** POST …/documents/:documentId/proposal/accept (Flow 3): the proposal's text as a new version `accepted`. */
+  acceptProposal(
+    threadId: string,
+    ownerId: string,
+    documentId: string,
+    body: AcceptProposalBody,
+  ): Promise<Document> {
+    return this.changeDocument(threadId, ownerId, documentId, (read) =>
+      this.notepad.acceptByEmployee(read, body.expectedVersion),
+    );
+  }
+
+  /** POST …/documents/:documentId/proposal/reject (FR-03): the proposal is gone, the saved text stays. */
+  rejectProposal(
+    threadId: string,
+    ownerId: string,
+    documentId: string,
+  ): Promise<Document> {
+    return this.changeDocument(threadId, ownerId, documentId, (read) =>
+      this.notepad.rejectByEmployee(read),
     );
   }
 
@@ -1085,19 +1143,22 @@ export class ConversationsService {
   /**
    * A writing operation of the employee on a document (C3 «операция сотрудника»): the conversation, the document in
    * its tree, the read-only rule, then one transaction with the change, the live `documents` signal (Invariant 5) and
-   * the document read back. 404 → 409 read-only → 409 version → 400 source.
+   * the document read back. 404 → 409 read-only → 404 proposal → 409 version → 400 source.
    */
   private async changeDocument(
     threadId: string,
     ownerId: string,
     documentId: string,
-    change: (read: EmployeeRead) => Promise<EmployeeRevert>,
+    change: (
+      read: EmployeeRead,
+    ) => Promise<EmployeeRevert | EmployeeAccept | EmployeeReject>,
   ): Promise<Document> {
     const row = await this.treeDocument(threadId, ownerId, documentId);
     if (await this.readOnly(threadId, ownerId))
       throw httpError('DOCUMENT_READ_ONLY');
     return this.db.transaction(async () => {
       const outcome = await change(row);
+      if (outcome.kind === 'no_proposal') throw httpError('PROPOSAL_NOT_FOUND');
       if (outcome.kind === 'changed')
         throw httpError('DOCUMENT_VERSION_CONFLICT');
       if (outcome.kind === 'invalid_source')
@@ -1111,11 +1172,7 @@ export class ConversationsService {
       const written = await this.documentRows.findInTree(threadId, row.id);
       if (written === undefined)
         throw new Error(`Document ${row.id} left its tree while written`);
-      return {
-        ...toDocumentSummary(written, threadId),
-        text: written.text,
-        readOnly: false,
-      };
+      return toDocument(written, threadId, false);
     });
   }
 

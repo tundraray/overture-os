@@ -1,6 +1,6 @@
 {
-  "id": "6521a286-80e9-42cb-8340-a44d45593982",
-  "prevId": "b6581325-ffce-403b-84a8-bd6c38259a59",
+  "id": "eb390b80-a708-425b-a207-913f77700fd9",
+  "prevId": "a5273ccb-6265-4e63-9a7e-45384d03cb40",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3623,6 +3623,30 @@
           "primaryKey": false,
           "notNull": false
         },
+        "proposal_text": {
+          "name": "proposal_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "proposal_author_id": {
+          "name": "proposal_author_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "proposal_at": {
+          "name": "proposal_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "proposal_base": {
+          "name": "proposal_base",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp (3) with time zone",
@@ -3653,6 +3677,21 @@
           "with": {},
           "method": "btree",
           "concurrently": false
+        },
+        "documents_proposal_author_idx": {
+          "name": "documents_proposal_author_idx",
+          "columns": [
+            {
+              "expression": "proposal_author_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
         }
       },
       "foreignKeys": {
@@ -3669,6 +3708,20 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+        },
+        "documents_proposal_author_id_conversations_id_fk": {
+          "name": "documents_proposal_author_id_conversations_id_fk",
+          "tableFrom": "documents",
+          "columnsFrom": [
+            "proposal_author_id"
+          ],
+          "tableTo": "conversations",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "documents_current_version_fk": {
           "name": "documents_current_version_fk",
@@ -3690,7 +3743,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "documents_proposal_check": {
+          "name": "documents_proposal_check",
+          "value": "num_nulls(\"app\".\"documents\".\"proposal_text\", \"app\".\"documents\".\"proposal_author_id\", \"app\".\"documents\".\"proposal_at\", \"app\".\"documents\".\"proposal_base\") in (0, 4)"
+        }
+      },
       "isRLSEnabled": false
     },
     "app.document_versions": {

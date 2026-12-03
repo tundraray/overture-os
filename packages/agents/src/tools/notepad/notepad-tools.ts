@@ -103,12 +103,15 @@ const CREATE_DESCRIPTION = [
   'The answer gives the number and the size of the document, never its text.',
 ].join(' ');
 
-const APPEND_DESCRIPTION =
-  'Add text to the end of a document of this run by its number. The answer gives the new size, never the text.';
+/** How a write behaves once the employee edited the document (KD-3). */
+const PROPOSAL_RULE =
+  'Once the employee has edited a document, a change goes into its proposal, which waits for their decision.';
+
+const APPEND_DESCRIPTION = `Add text to the end of a document of this run by its number. The answer gives the new size, never the text. ${PROPOSAL_RULE}`;
 
 const REPLACE_DESCRIPTION =
   'Replace a fragment of a document of this run by its number: old is copied exactly from the document and occurs ' +
-  'exactly once, new replaces it. The answer gives the new size, never the text.';
+  `exactly once, new replaces it. The answer gives the new size, never the text. ${PROPOSAL_RULE}`;
 
 const READ_DESCRIPTION =
   'Read a page of a document by its number: lines from offset (1 = first), at most limit lines and one page of a ' +
@@ -116,7 +119,7 @@ const READ_DESCRIPTION =
 
 const LIST_DESCRIPTION =
   'List the documents of this run in the order of creation: number, title, description, report mark, who wrote ' +
-  'last and size.';
+  'last, size and a mark of a pending proposal.';
 
 const PAST_DESCRIPTION = `List up to ${PAST_DOCUMENTS_MAX} documents of your earlier runs for this employee, most recently changed first; read one with notepad_read.`;
 
@@ -161,6 +164,11 @@ function documentHeader(document: { id: number; title: string }): string {
   return `Document ${document.id}: ${document.title}`;
 }
 
+/** The size line of a text in a write's answer. */
+function sizeOf(text: string): string {
+  return `${text.length} characters, ${linesOf(text).length} lines`;
+}
+
 function written(
   document: { id: number; title: string },
   text: string,
@@ -168,7 +176,24 @@ function written(
   return {
     kind: 'done',
     outcome: 'success',
-    text: `${documentHeader(document)}\nSize: ${text.length} characters, ${linesOf(text).length} lines`,
+    text: `${documentHeader(document)}\nSize: ${sizeOf(text)}`,
+  };
+}
+
+/** The answer of a write that landed in the proposal (DC-3): the same first line, then what happened. */
+function proposed(
+  document: { id: number; title: string },
+  text: string,
+): ToolRunResult {
+  return {
+    kind: 'done',
+    outcome: 'success',
+    text: [
+      documentHeader(document),
+      "The employee has edited this document, so the change waits in its proposal for the employee's decision; " +
+        'the saved text did not change.',
+      `Proposal size: ${sizeOf(text)}`,
+    ].join('\n'),
   };
 }
 
@@ -242,6 +267,7 @@ export function createNotepadTools(deps: {
       return refused(
         `Document ${document} changed in a parallel step since it was read; repeat the change.`,
       );
+    if (write.kind === 'proposed') return proposed(row, write.text);
     return written(row, write.text);
   }
 
@@ -291,9 +317,10 @@ export function createNotepadTools(deps: {
     description: READ_DESCRIPTION,
     argsSchema: ReadArgsSchema,
     async run(args, runId, caller) {
-      // Past documents are the deep agent's only (KD-3).
+      // Past documents are the deep agent's only (KD-3); they are read without a proposal (AC-02.4).
+      const own = await documentRows.findInRun(runId, args.document);
       const row =
-        (await documentRows.findInRun(runId, args.document)) ??
+        own ??
         (caller.run.subagent === null
           ? await documentRows.findPast(
               { runId, ownerId: caller.ownerId },
@@ -301,8 +328,9 @@ export function createNotepadTools(deps: {
             )
           : undefined);
       if (row === undefined) return notFound(args.document);
+      const proposal = own?.proposalText ?? null;
       const settings = await readToolResultSettings(settingsRows);
-      const page = pageOf(row.text, {
+      const page = pageOf(proposal ?? row.text, {
         offset: args.offset,
         ...(args.limit === undefined ? {} : { limit: args.limit }),
         maxTokens: settings.readMaxTokens,
@@ -314,7 +342,16 @@ export function createNotepadTools(deps: {
       return {
         kind: 'done',
         outcome: 'success',
-        text: `${documentHeader(row)}\n${page.text}`,
+        text: [
+          documentHeader(row),
+          ...(proposal === null
+            ? []
+            : [
+                "This is the text with the pending proposal, which waits for the employee's decision; the saved " +
+                  'text has no proposal.',
+              ]),
+          page.text,
+        ].join('\n'),
       };
     },
   });
@@ -331,7 +368,7 @@ export function createNotepadTools(deps: {
       const text = rows
         .map(
           (row) =>
-            `${row.id}. ${row.title}${row.report ? ' [report]' : ''} — ${row.description} (last written by ${row.writer ?? 'the employee'}, ${row.chars} characters)`,
+            `${row.id}. ${row.title}${row.report ? ' [report]' : ''}${row.proposalAt === null ? '' : ' [pending proposal]'} — ${row.description} (last written by ${row.writer ?? 'the employee'}, ${row.chars} characters)`,
         )
         .join('\n');
       return { kind: 'done', outcome: 'success', text };

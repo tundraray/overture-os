@@ -86,7 +86,9 @@ export {
 } from './training/pool';
 export { MemoryRecords } from './tools/memory/memory-records';
 export {
+  type EmployeeAccept,
   type EmployeeRead,
+  type EmployeeReject,
   type EmployeeRevert,
   NotepadDocuments,
 } from './tools/notepad/notepad-documents';

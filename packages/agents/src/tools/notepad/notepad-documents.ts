@@ -5,12 +5,16 @@ import {
   DocumentVersionKindSchema,
   type RevertDocumentBody,
 } from '@overture-os/contracts';
-import { DocumentsRepository, type StoredDocumentRow } from '@overture-os/db';
+import {
+  DocumentsRepository,
+  type NotepadDocumentRow,
+  type StoredDocumentRow,
+} from '@overture-os/db';
 import { Inject, Injectable } from '@nestjs/common';
 
 import { AGENTS_LOGGER } from '../../agents.tokens';
 
-const { created, changed, reverted } = DocumentVersionKindSchema.enum;
+const { created, changed, accepted, reverted } = DocumentVersionKindSchema.enum;
 
 /** A change of a document's text: add to its end, or replace a fragment that occurs exactly once. */
 export type DocumentEdit =
@@ -64,11 +68,13 @@ export type NewDocument = {
 };
 
 /**
- * The outcome of an agent's write: the new saved text; the edit is refused (nothing written); the row was written
- * since the agent read it (nothing written).
+ * The outcome of an agent's write: the new saved text; the new text of the pending proposal (the employee edited the
+ * document, KD-3); the edit is refused (nothing written); the row was written since the agent read it (nothing
+ * written).
  */
 export type AgentWrite =
   | { readonly kind: 'written'; readonly text: string }
+  | { readonly kind: 'proposed'; readonly text: string }
   | { readonly kind: 'refused'; readonly text: string }
   | { readonly kind: 'stale' };
 
@@ -83,6 +89,18 @@ export type EmployeeWrite =
 /** The outcome of a revert: a write, or its source is the current version or a number the document never had. */
 export type EmployeeRevert =
   EmployeeWrite | { readonly kind: 'invalid_source' };
+
+/** The document has no pending proposal: it was accepted or rejected already (nothing written). */
+type NoProposal = { readonly kind: 'no_proposal' };
+
+/** The outcome of accepting the proposal: a write, or there is none. */
+export type EmployeeAccept = EmployeeWrite | NoProposal;
+
+/** The outcome of rejecting the proposal: it is gone, or there was none. */
+export type EmployeeReject = { readonly kind: 'rejected' } | NoProposal;
+
+/** What a log record calls an operation: the kind of the version it writes, or a change of the proposal only. */
+type Operation = DocumentVersionKind | 'proposed' | 'rejected';
 
 /** The document as the employee saw it: its number, conversation and current version. */
 export type EmployeeRead = Pick<
@@ -108,9 +126,12 @@ type NextVersion = {
  * (KD-4) and locks the row. Only then the version is inserted and the pointer moved, so a refusal leaves nothing:
  * the step's savepoint is rolled back only when a tool throws, never on a refusal it returns.
  *
- * The employee's save and revert check the version the employee saw (KD-4): version `expected + 1` is inserted with
- * `ON CONFLICT DO NOTHING`, so a version taken meanwhile is `changed`, never a key error. Their versions have no
- * author: that is the employee's edit of the document (KD-2).
+ * After the employee's first edit — a version without an author (KD-2) — an agent's write lands in the pending
+ * proposal on the row instead (KD-3), after the same check; the saved text and the pointer stay.
+ *
+ * The employee's save, revert and accept check the version the employee saw (KD-4): version `expected + 1` is
+ * inserted with `ON CONFLICT DO NOTHING`, so a version taken meanwhile is `changed`, never a key error. Saved and
+ * reverted versions have no author: that is the employee's edit of the document (KD-2).
  */
 @Injectable()
 export class NotepadDocuments {
@@ -148,11 +169,12 @@ export class NotepadDocuments {
   }
 
   /**
-   * An agent's edit of the document it read: a new version `changed` with the agent as its author, only when the
-   * row is unchanged since the read (Flow 2).
+   * An agent's edit of the document it read, applied over the proposal when there is one, only when the row is
+   * unchanged since the read (Flow 2): a new version `changed` with the agent as its author, or — once the employee
+   * edited the document — the proposal's new text with the agent as its last author.
    */
   async writeByAgent(
-    read: StoredDocumentRow,
+    read: NotepadDocumentRow,
     edit: DocumentEdit,
     agentId: string,
   ): Promise<AgentWrite> {
@@ -162,7 +184,7 @@ export class NotepadDocuments {
       authorId: agentId,
       operation: changed,
     };
-    const decision = editDocument(read.text, edit);
+    const decision = editDocument(read.proposalText ?? read.text, edit);
     if (decision.kind === 'refused') {
       this.logged({
         ...logged,
@@ -175,6 +197,22 @@ export class NotepadDocuments {
     if (!(await this.rows.touch(read.id, read.updatedAt))) {
       this.logged({ ...logged, version: null, chars: null, outcome: 'stale' });
       return { kind: 'stale' };
+    }
+    if (await this.rows.employeeEdited(read.id)) {
+      await this.rows.propose({
+        id: read.id,
+        text: decision.text,
+        authorId: agentId,
+        base: read.version,
+      });
+      this.logged({
+        ...logged,
+        operation: 'proposed',
+        version: null,
+        chars: decision.text.length,
+        outcome: 'proposed',
+      });
+      return { kind: 'proposed', text: decision.text };
     }
     await this.mustAdvance(read.id, read.version, {
       kind: changed,
@@ -221,6 +259,43 @@ export class NotepadDocuments {
     });
   }
 
+  /**
+   * The proposal's text as a new version `accepted` by its last author, only from `expectedVersion`; the proposal is
+   * then empty (Flow 3). It is taken as it lies at the request (DD, Part «Out of scope»).
+   */
+  async acceptByEmployee(
+    read: EmployeeRead,
+    expectedVersion: number,
+  ): Promise<EmployeeAccept> {
+    const proposal = await this.rows.proposal(read.id);
+    if (proposal === undefined)
+      return this.refused(read, accepted, 'no_proposal');
+    const write = await this.writeByEmployee(read, expectedVersion, {
+      kind: accepted,
+      text: proposal.text,
+      authorId: proposal.authorId,
+    });
+    if (write.kind === 'written' && !(await this.rows.clearProposal(read.id)))
+      throw new Error(`document ${read.id} proposal vanished while accepted`);
+    return write;
+  }
+
+  /** Empties the proposal without a version; the saved text stays (FR-03). */
+  async rejectByEmployee(read: EmployeeRead): Promise<EmployeeReject> {
+    if (!(await this.rows.clearProposal(read.id)))
+      return this.refused(read, 'rejected', 'no_proposal');
+    this.logged({
+      documentId: read.id,
+      conversationId: read.conversationId,
+      authorId: null,
+      operation: 'rejected',
+      version: null,
+      chars: null,
+      outcome: 'rejected',
+    });
+    return { kind: 'rejected' };
+  }
+
   /** A version of the employee from `expected`, then `updated_at`; a version seen that is not current is `changed`. */
   private async writeByEmployee(
     read: EmployeeRead,
@@ -236,7 +311,7 @@ export class NotepadDocuments {
     this.logged({
       documentId: read.id,
       conversationId: read.conversationId,
-      authorId: null,
+      authorId: next.authorId,
       operation: next.kind,
       version: expected + 1,
       chars: next.text.length,
@@ -246,9 +321,9 @@ export class NotepadDocuments {
   }
 
   /** The employee's operation refused with nothing written, and its log record. */
-  private refused<Outcome extends 'changed' | 'invalid_source'>(
+  private refused<Outcome extends 'changed' | 'invalid_source' | 'no_proposal'>(
     read: EmployeeRead,
-    operation: DocumentVersionKind,
+    operation: Operation,
     outcome: Outcome,
   ): { readonly kind: Outcome } {
     this.logged({
@@ -306,11 +381,15 @@ export class NotepadDocuments {
     readonly documentId: number;
     readonly conversationId: string;
     readonly authorId: string | null;
-    readonly operation: DocumentVersionKind;
-    /** The version written; null — nothing was. */
+    readonly operation: Operation;
+    /** The version written; null — none was. */
     readonly version: number | null;
     readonly chars: number | null;
-    readonly outcome: AgentWrite['kind'] | EmployeeRevert['kind'];
+    readonly outcome:
+      | AgentWrite['kind']
+      | EmployeeRevert['kind']
+      | EmployeeAccept['kind']
+      | EmployeeReject['kind'];
   }): void {
     this.logger.info('document change', record);
   }

@@ -20,6 +20,7 @@ import { LOGGER, type Logger } from '@overture-os/common';
 import type { Response } from 'express';
 import { loggedRoute } from '../../common/logged-route';
 import {
+  AcceptProposalBodySchema,
   ForkRequestSchema,
   HistoryQuerySchema,
   ImportTitleSuffixSchema,
@@ -34,6 +35,7 @@ import {
   ThreadListQuerySchema,
   ThreadNotificationLevelRequestSchema,
   ThreadPlaceRequestSchema,
+  type AcceptProposalBody,
   type AgentNode,
   type ConversationView,
   type Document,
@@ -342,6 +344,52 @@ export class ThreadsController {
         version: document.version,
         chars: document.chars,
       }),
+    });
+  }
+
+  /** Makes the proposal's text a new version `accepted` (document-coediting Flow 3). */
+  @Post(':threadId/documents/:documentId/proposal/accept')
+  @HttpCode(200)
+  acceptProposal(
+    @Param('threadId') threadId: string,
+    @Param('documentId') documentId: string,
+    @Body(new ZodValidationPipe(AcceptProposalBodySchema))
+    body: AcceptProposalBody,
+    @Req() req: AuthedRequest,
+  ): Promise<Document> {
+    const ownerId = req.user.id;
+    return this.run({
+      route: 'POST /threads/:threadId/documents/:documentId/proposal/accept',
+      fields: {
+        ownerId,
+        threadId,
+        documentId,
+        expectedVersion: body.expectedVersion,
+      },
+      work: () =>
+        this.conversations.acceptProposal(threadId, ownerId, documentId, body),
+      outcomeOf: (document) => ({
+        version: document.version,
+        chars: document.chars,
+      }),
+    });
+  }
+
+  /** Removes the proposal; the saved text stays (FR-03). */
+  @Post(':threadId/documents/:documentId/proposal/reject')
+  @HttpCode(200)
+  rejectProposal(
+    @Param('threadId') threadId: string,
+    @Param('documentId') documentId: string,
+    @Req() req: AuthedRequest,
+  ): Promise<Document> {
+    const ownerId = req.user.id;
+    return this.run({
+      route: 'POST /threads/:threadId/documents/:documentId/proposal/reject',
+      fields: { ownerId, threadId, documentId },
+      work: () =>
+        this.conversations.rejectProposal(threadId, ownerId, documentId),
+      outcomeOf: (document) => ({ version: document.version }),
     });
   }
 

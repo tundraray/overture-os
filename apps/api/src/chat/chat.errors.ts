@@ -43,6 +43,7 @@ const ANSWERS: Record<ThreadsErrorCode, { status: number; message: string }> = {
     message: 'Document changed since it was read',
   },
   DOCUMENT_READ_ONLY: { status: 409, message: 'Document is read-only' },
+  PROPOSAL_NOT_FOUND: { status: 404, message: 'Proposal not found' },
   VALIDATION_FAILED: { status: 400, message: 'Validation failed' },
   INVALID_CURSOR: { status: 400, message: 'Invalid cursor' },
   INVALID_ARGUMENTS: { status: 400, message: 'Invalid arguments' },

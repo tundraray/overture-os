@@ -300,6 +300,7 @@ export const ThreadsErrorCodeSchema = z.enum([
   'DOCUMENT_NOT_FOUND',
   'DOCUMENT_VERSION_CONFLICT',
   'DOCUMENT_READ_ONLY',
+  'PROPOSAL_NOT_FOUND',
   'INVALID_ARGUMENTS',
   'NOT_FINISHED',
   'PARENT_FINISHED',
@@ -438,6 +439,17 @@ export const DocumentRefSchema = z.object({
   title: z.string(),
 });
 
+/** The pending proposal of an agent on a document (document-coediting KD-3). */
+export const DocumentProposalSchema = z.object({
+  /** Name of the agent that changed the proposal last. */
+  writer: z.string(),
+  /** The time of its last change. */
+  at: z.iso.datetime(),
+  /** The employee saved or reverted a version after the proposal appeared: the current version is newer than its base. */
+  afterSave: z.boolean(),
+});
+export type DocumentProposal = z.infer<typeof DocumentProposalSchema>;
+
 /** A document in the lists of a conversation (GET /api/threads/:threadId/documents). */
 export const DocumentSummarySchema = z.object({
   id: DocumentIdSchema,
@@ -456,6 +468,8 @@ export const DocumentSummarySchema = z.object({
   writing: z.boolean(),
   /** The time of the current version. */
   updatedAt: z.iso.datetime(),
+  /** The pending proposal; null — none. */
+  proposal: DocumentProposalSchema.nullable(),
 });
 export type DocumentSummary = z.infer<typeof DocumentSummarySchema>;
 
@@ -463,6 +477,8 @@ export type DocumentSummary = z.infer<typeof DocumentSummarySchema>;
 export const DocumentSchema = DocumentSummarySchema.extend({
   /** The saved text. */
   text: z.string(),
+  /** The whole text of the pending proposal; null — none. */
+  proposalText: z.string().nullable(),
   /** The employee does not write into this conversation: the writing routes answer DOCUMENT_READ_ONLY. */
   readOnly: z.boolean(),
 });
@@ -475,6 +491,13 @@ export const SaveDocumentBodySchema = z.strictObject({
   expectedVersion: DocumentVersionNumberSchema,
 });
 export type SaveDocumentBody = z.infer<typeof SaveDocumentBodySchema>;
+
+/** Body of POST /api/threads/:threadId/documents/:documentId/proposal/accept (Flow 3). */
+export const AcceptProposalBodySchema = z.strictObject({
+  /** The current version the employee saw. */
+  expectedVersion: DocumentVersionNumberSchema,
+});
+export type AcceptProposalBody = z.infer<typeof AcceptProposalBodySchema>;
 
 /** Body of POST /api/threads/:threadId/documents/:documentId/revert. */
 export const RevertDocumentBodySchema = z.strictObject({
