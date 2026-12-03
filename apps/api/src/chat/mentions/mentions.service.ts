@@ -254,6 +254,11 @@ export class MentionsService {
   ): Promise<Mentioned | undefined> {
     const row = await this.trackerTasks.findOwned(taskId, ownerId);
     if (row === undefined) return undefined;
+    const parent =
+      row.parentId === null
+        ? undefined
+        : await this.trackerTasks.findOwned(row.parentId, ownerId);
+    const subtasks = await this.trackerTasks.subtasks(taskId, ownerId);
     const events = await this.trackerTasks.events(taskId);
     const links = await this.trackerTasks.links([taskId]);
     return {
@@ -263,6 +268,11 @@ export class MentionsService {
         title: row.title,
         description: row.description,
         status: row.status,
+        priority: row.priority,
+        dueDate: row.dueDate,
+        labels: row.labels,
+        parent: parent ?? null,
+        subtasks: subtasks.map((subtask) => subtask.task),
         comments: lastTaskComments(events, links),
       }),
     };

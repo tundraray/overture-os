@@ -18,6 +18,22 @@ export interface TaskTextInput {
   readonly title: string;
   readonly description: string;
   readonly status: string;
+  /** A contract value; `none` gives no line. */
+  readonly priority: string;
+  /** `YYYY-MM-DD`; `null` gives no line. */
+  readonly dueDate: string | null;
+  /** In the order they were added; none gives no line. */
+  readonly labels: readonly string[];
+  /** The parent of a subtask; `null` for a top-level task. */
+  readonly parent: {
+    readonly title: string;
+    readonly description: string;
+  } | null;
+  /** The subtasks oldest first, each with its status as a contract value. */
+  readonly subtasks: readonly {
+    readonly title: string;
+    readonly status: string;
+  }[];
   /** The last comments of the feed, oldest first. */
   readonly comments: readonly TaskTextComment[];
 }
@@ -28,6 +44,12 @@ const TEXTS = {
     title: 'Title',
     description: 'Description',
     status: 'Status',
+    priority: 'Priority',
+    dueDate: 'Due date',
+    labels: 'Labels',
+    parent: 'Parent task',
+    parentDescription: 'Parent task description',
+    subtasks: 'Subtasks',
     comments: 'Last comments',
     you: 'you',
     chat: 'chat',
@@ -37,6 +59,12 @@ const TEXTS = {
     title: 'Название',
     description: 'Описание',
     status: 'Статус',
+    priority: 'Приоритет',
+    dueDate: 'Срок',
+    labels: 'Метки',
+    parent: 'Родительская задача',
+    parentDescription: 'Описание родительской задачи',
+    subtasks: 'Подзадачи',
     comments: 'Последние комментарии',
     you: 'вы',
     chat: 'чат',
@@ -70,8 +98,10 @@ export function lastTaskComments(
 }
 
 /**
- * The text of a tracker task (composer-context design-server.md, KD-2): the title, the description, the status and
- * the last comments with their authors. The tracker's start message and a task mention's snapshot are built on it.
+ * The text of a tracker task (composer-context design-server.md, KD-2; tracker-extras KD-5): the title, the
+ * description, the status, the priority, the due date and the labels when set, the parent of a subtask, the subtasks
+ * of a task and the last comments with their authors. The tracker's start message and a task mention's snapshot are
+ * built on it.
  */
 export function taskText(input: TaskTextInput): string {
   const text = TEXTS[input.language];
@@ -82,7 +112,24 @@ export function taskText(input: TaskTextInput): string {
       ? []
       : [`${text.description}:`, input.description]),
     `${text.status}: ${input.status}`,
+    ...(input.priority === 'none'
+      ? []
+      : [`${text.priority}: ${input.priority}`]),
+    ...(input.dueDate === null ? [] : [`${text.dueDate}: ${input.dueDate}`]),
+    ...(input.labels.length === 0
+      ? []
+      : [`${text.labels}: ${input.labels.join(', ')}`]),
   ];
+  if (input.parent !== null) {
+    lines.push(`${text.parent}: ${input.parent.title}`);
+    if (input.parent.description !== '')
+      lines.push(`${text.parentDescription}:`, input.parent.description);
+  }
+  if (input.subtasks.length > 0)
+    lines.push(
+      `${text.subtasks}:`,
+      ...input.subtasks.map(({ title, status }) => `- ${title}: ${status}`),
+    );
   if (input.comments.length > 0)
     lines.push(
       '',

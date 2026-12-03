@@ -46,9 +46,13 @@ const SENDING: RouteStyle = {
   toHttpError: chatRoute().toHttpError,
 };
 
-/** What a route logs of a task: ids, the status and counts, never a title, a description or a comment (NFR-03). */
+/**
+ * What a route logs of a task: ids, the status and counts, never a title, a description, a comment or a label (NFR-03,
+ * tracker-extras NFR-03).
+ */
 const taskOutcome = (view: TrackerTaskView) => ({
   taskId: view.id,
+  parentId: view.parent?.id ?? null,
   status: view.status,
   conversations: view.conversations.length,
 });
@@ -103,6 +107,7 @@ export class TrackerController {
         ownerId,
         titleLength: body.title.length,
         descriptionLength: body.description.length,
+        parentId: body.parentId,
       },
       work: () => this.tracker.create(ownerId, body),
       outcomeOf: taskOutcome,
@@ -136,8 +141,10 @@ export class TrackerController {
       fields: {
         ownerId,
         taskId: id,
+        changed: Object.keys(body),
         titleLength: body.title?.length,
         descriptionLength: body.description?.length,
+        labelCount: body.labels?.length,
         newStatus: body.status,
       },
       work: () => this.tracker.update(id, ownerId, body),
@@ -147,12 +154,16 @@ export class TrackerController {
 
   @Delete(':id')
   @HttpCode(204)
-  delete(@Param('id') id: string, @Req() req: AuthedRequest): Promise<void> {
+  async delete(
+    @Param('id') id: string,
+    @Req() req: AuthedRequest,
+  ): Promise<void> {
     const ownerId = req.user.id;
-    return this.logged({
+    await this.logged({
       route: 'DELETE /tracker/tasks/:id',
       fields: { ownerId, taskId: id },
       work: () => this.tracker.delete(id, ownerId),
+      outcomeOf: (subtasks) => ({ subtasks }),
     });
   }
 

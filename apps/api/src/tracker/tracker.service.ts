@@ -328,10 +328,11 @@ export class TrackerService {
   /**
    * Deletes the task with its feed and links, and its subtasks with theirs by the cascade of one command; the
    * conversations stay (AC-09.2, tracker-extras KD-4). The ids of the conversations of the task and its subtasks are
-   * read before the delete, and each gets `summary` (DC-8, tracker-extras DC-7).
+   * read before the delete, and each gets `summary` (DC-8, tracker-extras DC-7). Returns how many subtasks went with
+   * it, for the route's log (tracker-extras NFR-03).
    */
-  async delete(id: string, ownerId: string): Promise<void> {
-    await this.db.transaction(async () => {
+  async delete(id: string, ownerId: string): Promise<number> {
+    return this.db.transaction(async () => {
       await this.owned(id, ownerId);
       const subtasks = await this.tasks.subtasks(id, ownerId);
       const conversationIds = await this.tasks.conversationIds([
@@ -341,6 +342,7 @@ export class TrackerService {
       if (!(await this.tasks.delete(id, ownerId)))
         throw trackerError('TRACKER_TASK_NOT_FOUND');
       await this.signalSummary(ownerId, conversationIds);
+      return subtasks.length;
     });
   }
 
@@ -374,7 +376,8 @@ export class TrackerService {
   }
 
   /**
-   * Flow 1, KD-2: one transaction — the start message, with the status the delegation sets, to a new conversation
+   * Flow 1, KD-2: one transaction — the start message, with the status the delegation sets and the task's parent or
+   * subtasks as they are now (tracker-extras Flow 3), to a new conversation
    * with the task's title and the tracker mark, then `in_progress` without a status entry, the note as the employee's
    * comment and the link with the agent's name now. A refused send (404 `RECORD_NOT_FOUND`, 409 `START_REFUSED`) rolls everything back and leaves
    * as it came; a task deleted meanwhile is 404 `TRACKER_TASK_NOT_FOUND`. No quota is checked here (AC-04.5).
@@ -387,6 +390,11 @@ export class TrackerService {
     const conversationId = randomUUID();
     const task = await this.db.transaction(async () => {
       const before = await this.owned(id, ownerId);
+      const parent =
+        before.parentId === null
+          ? undefined
+          : await this.tasks.findOwned(before.parentId, ownerId);
+      const subtasks = await this.tasks.subtasks(id, ownerId);
       const events = await this.tasks.events(id);
       const links = await this.tasks.links([id]);
       const text = startMessage({
@@ -394,6 +402,11 @@ export class TrackerService {
         title: before.title,
         description: before.description,
         status: in_progress,
+        priority: before.priority,
+        dueDate: before.dueDate,
+        labels: before.labels,
+        parent: parent ?? null,
+        subtasks: subtasks.map((row) => row.task),
         comments: lastTaskComments(events, links, body.note),
         withAgent: body.agentId !== null,
       });

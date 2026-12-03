@@ -78,9 +78,17 @@ function service(): MentionsService {
               title: 'Secret task',
               description: SECRET,
               status: 'todo',
-            } as TrackerTaskRow)
+              priority: 'none',
+              dueDate: null,
+              labels: [],
+              parentId: null,
+              ownerId,
+              createdAt: new Date(),
+              updatedAt: new Date(),
+            } satisfies TrackerTaskRow)
           : undefined,
       ),
+    subtasks: () => Promise.resolve([]),
     events: () => Promise.resolve([]),
     links: () => Promise.resolve([]),
   } as unknown as TrackerTasksRepository;
