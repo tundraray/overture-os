@@ -74,7 +74,7 @@ import {
   type RecordedModelCall,
   type ScriptedToolCall,
   type TextScript,
-  userText,
+  employeeText,
 } from '@overture-os/agents/testing';
 import {
   AGENTS_BRIEF_CONFIRMATION,
@@ -1833,7 +1833,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         message.role === 'tool'
           ? []
           : [
-              `${message.role}: ${message.role === 'user' ? userText(message.content) : message.content}`,
+              `${message.role}: ${message.role === 'user' ? employeeText(message.content) : message.content}`,
             ],
       );
       expect(seen).toEqual(

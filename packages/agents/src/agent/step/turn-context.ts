@@ -66,6 +66,9 @@ export function sentLine(sentAt: string, timeZone: string): string {
   return `[Sent ${sent.toPlainDate().toString()} ${hh}:${mm}]`;
 }
 
+/** A `sentLine` and its line break at the start of a message text, as the model reads it. */
+export const LEADING_SENT_LINE = /^\[Sent \d{4}-\d{2}-\d{2} \d{2}:\d{2}\]\n/;
+
 /**
  * The turn context of a step, read before its model call (KD-1, NFR-02): by the owner of the step's task only — his
  * name and zone, and the zone of `scheduleId`, the schedule whose mark the root's last message carries

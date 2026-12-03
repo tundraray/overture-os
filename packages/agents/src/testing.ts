@@ -32,6 +32,7 @@ import {
 } from '@overture-os/mcp-fixture';
 import type { CallUsage, ModelPrice } from '@overture-os/runtime';
 
+import { LEADING_SENT_LINE } from './agent/step/turn-context';
 import { REPORT_DOCUMENT_NOTICE } from './deep/deep-agent';
 import type { AccessGate, EmbeddingVerdict, ModelVerdict } from './access-gate';
 import type { EmbeddingClient } from './model/embeddings/embedding-client';
@@ -356,12 +357,13 @@ export function createScriptedModel(): ScriptedModel {
   const calls: RecordedModelCall[] = [];
   let nextCallId = 0;
 
-  /** The latest user message equal to a script's task decides; else the definition name; else a defect of the test. */
+  /** The latest user message whose employee text equals a script's task decides; else the definition name; else a defect of the test. */
   function scriptOf(call: AgentTurnCall): ScriptState {
     for (const message of [...call.messages].reverse()) {
       if (message.role !== 'user') continue;
+      const text = employeeText(message.content);
       const byTask = scripts.find(
-        (state) => 'task' in state.key && state.key.task === message.content,
+        (state) => 'task' in state.key && state.key.task === text,
       );
       if (byTask !== undefined) return byTask;
     }
@@ -646,6 +648,13 @@ export function userText(
     .join('');
 }
 
+/** The text of a user message as the employee wrote it: `userText` without the sent line the model reads before it. */
+export function employeeText(
+  content: Extract<AgentTurnMessage, { role: 'user' }>['content'],
+): string {
+  return userText(content).replace(LEADING_SENT_LINE, '');
+}
+
 /**
  * A model input as short literal lines: `user: <text>`, `assistant: <text> [<tool>, …]`,
  * `tool: <tool>, …` — what the tests compare with expected literals.
@@ -654,7 +663,7 @@ export function inputLines(messages: readonly AgentTurnMessage[]): string[] {
   return messages.map((message) => {
     switch (message.role) {
       case 'user':
-        return `user: ${userText(message.content)}`;
+        return `user: ${employeeText(message.content)}`;
       case 'assistant':
         return `assistant: ${message.content} [${message.toolCalls.map((call) => call.toolName).join(', ')}]`;
       case 'tool':
