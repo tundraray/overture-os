@@ -158,8 +158,8 @@ type TreeDocumentTextRow = NonNullable<
 
 /**
  * A document row of the conversation's tree `rootId` as the web reads it (design-notepad.md): it is being written while
- * its run works; a root never finishes, so its own documents — an import's — are written (history-organisation Data
- * Model `documents`).
+ * its run works; a root never finishes, so its own documents — the chat agent's and an import's — are never being
+ * written (document-coediting KD-7, DC-9).
  */
 function toDocumentSummary(
   {

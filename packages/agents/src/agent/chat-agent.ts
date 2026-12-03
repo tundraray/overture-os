@@ -10,6 +10,7 @@ import type { StepContext, StepMessage } from '@overture-os/runtime';
 import { Inject } from '@nestjs/common';
 
 import { AGENTS_LOGGER } from '../agents.tokens';
+import { NOTEPAD_TOOLS_WITHOUT_PAST } from '../deep/deep-definition';
 import {
   CHAT_LISTING_BUDGET,
   type ChatListing,
@@ -38,14 +39,16 @@ export class ChatAgent extends BaseAgent {
 
   /**
    * `ask_user` and `read_skill`, which a turn keeps only while its list holds a skill (agent-guidance KD-1;
-   * plugins design-skills.md, KD-3); `propose_steps`, offered only in plan mode (turn-context KD-4); in a
-   * conversation a tracker delegation opened, `tracker_report` too (task-tracker KD-4).
+   * plugins design-skills.md, KD-3); `propose_steps`, offered only in plan mode (turn-context KD-4); the notepad over
+   * the whole conversation, without past documents (document-coediting KD-6); in a conversation a tracker delegation
+   * opened, `tracker_report` too (task-tracker KD-4).
    */
   protected override get kindTools(): readonly string[] {
     return [
       ASK_USER_TOOL,
       READ_SKILL_TOOL,
       PROPOSE_STEPS_TOOL,
+      ...NOTEPAD_TOOLS_WITHOUT_PAST,
       ...(this.input.trackerTask === true ? [TRACKER_REPORT_TOOL] : []),
     ];
   }

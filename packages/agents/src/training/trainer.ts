@@ -70,7 +70,7 @@ export class Trainer extends BaseAgent {
   @Inject(DocumentsRepository)
   readonly documentRows!: Pick<
     DocumentsRepository,
-    'latestReport' | 'findInRun'
+    'latestReport' | 'findInNotepad'
   >;
   @Inject(ACCESS_GATE) private readonly access!: AccessGate;
   @Inject(AgentsProviders)

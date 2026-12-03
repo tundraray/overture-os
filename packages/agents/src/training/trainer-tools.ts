@@ -72,7 +72,7 @@ export interface TrainerToolsDeps {
   readonly memoryRows: Pick<MemoriesRepository, 'listLive'>;
   readonly documentRows: Pick<
     DocumentsRepository,
-    'listRun' | 'findInRun' | 'latestReport'
+    'listNotepad' | 'findInNotepad' | 'latestReport'
   >;
   readonly settingsRows: Pick<SettingsRepository, 'read'>;
   readonly history: Pick<History, 'after' | 'taskText'>;
@@ -339,15 +339,15 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
           row.parentId === null
             ? []
             : await reAsksOf(history, row.parentId, conversation),
-        documents: (await documentRows.listRun(conversation)).map(
-          (document) => ({
-            id: document.id,
-            title: document.title,
-            description: document.description,
-            report: document.report,
-            chars: document.chars,
-          }),
-        ),
+        documents: (
+          await documentRows.listNotepad({ runId: conversation })
+        ).map((document) => ({
+          id: document.id,
+          title: document.title,
+          description: document.description,
+          report: document.report,
+          chars: document.chars,
+        })),
       };
       return storedAnswer(callId, value);
     },
@@ -360,7 +360,10 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
     argsSchema: DocumentArgsSchema,
     async run(args, { training }, { caller }) {
       const document = (await isPastTask(caller, training, args.conversation))
-        ? await documentRows.findInRun(args.conversation, args.document)
+        ? await documentRows.findInNotepad(
+            { runId: args.conversation },
+            args.document,
+          )
         : undefined;
       if (document === undefined)
         return {

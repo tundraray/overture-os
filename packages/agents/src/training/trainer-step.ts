@@ -426,7 +426,7 @@ export async function reportDocument(
   const report = await trainer.documentRows.latestReport(runId);
   return report === undefined
     ? undefined
-    : (await trainer.documentRows.findInRun(runId, report.id))?.text;
+    : (await trainer.documentRows.findInNotepad({ runId }, report.id))?.text;
 }
 
 /**

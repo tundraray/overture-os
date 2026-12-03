@@ -102,7 +102,7 @@ export class OwnTools {
       createProposeStepsTool({ logger }),
       // Declared by a deep agent with self-learning on and each of its subagents (design-memory.md KD-4).
       ...createMemoryTools({ records: memoryRecords, maskSecrets, logger }),
-      // Declared by every deep agent and its subagents (design-notepad.md KD-3).
+      // Declared by every deep agent and its subagents (design-notepad.md KD-3) and by the chat (document-coediting KD-6).
       ...createNotepadTools({
         documentRows,
         documents,

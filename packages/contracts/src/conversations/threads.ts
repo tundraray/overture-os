@@ -406,6 +406,28 @@ export const NOTEPAD_LIST_TOOL = 'notepad_list';
 /** The notepad tool of past documents: the deep agent's only, never a subagent's (KD-3). */
 export const NOTEPAD_PAST_TOOL = 'notepad_past';
 
+/**
+ * The first line of a notepad write's answer (document-coediting KD-7): the web builds a document's card in the
+ * feed from it.
+ */
+export function documentLine(document: {
+  readonly id: number;
+  readonly title: string;
+}): string {
+  return `Document ${document.id}: ${document.title}`;
+}
+
+const DOCUMENT_LINE = /^Document (\d+): (.*)/;
+
+/** The document a notepad answer names in its first line; null — the answer names none. */
+export function parseDocumentLine(
+  answer: string,
+): { readonly id: number; readonly title: string } | null {
+  const match = DOCUMENT_LINE.exec(answer);
+  if (match === null) return null;
+  return { id: Number(match[1]), title: match[2] ?? '' };
+}
+
 /** Model tools of a deep agent run's notepad (self-learning design-notepad.md KD-2). */
 export const NOTEPAD_TOOLS = [
   NOTEPAD_CREATE_TOOL,
@@ -453,7 +475,7 @@ export type DocumentProposal = z.infer<typeof DocumentProposalSchema>;
 /** A document in the lists of a conversation (GET /api/threads/:threadId/documents). */
 export const DocumentSummarySchema = z.object({
   id: DocumentIdSchema,
-  /** The run: the deep agent whose notepad holds the document. */
+  /** The conversation the document belongs to: a deep agent's run, or the conversation's root for the chat agent's. */
   agentId: z.string().min(1),
   title: z.string(),
   description: z.string(),
@@ -464,7 +486,7 @@ export const DocumentSummarySchema = z.object({
   writer: z.string().nullable(),
   /** The length of the saved text. */
   chars: z.number().int().nonnegative(),
-  /** The run is still working. */
+  /** The deep agent's run is still working; always false for a document of the conversation's root (KD-7). */
   writing: z.boolean(),
   /** The time of the current version. */
   updatedAt: z.iso.datetime(),

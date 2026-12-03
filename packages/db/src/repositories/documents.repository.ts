@@ -77,6 +77,13 @@ export type NotepadDocumentRow = StoredDocumentRow & {
 };
 
 /**
+ * The documents a notepad holds (document-coediting KD-6): a run's conversation for a deep agent and its subagents,
+ * every conversation of the tree for a conversation's root.
+ */
+export type NotepadScope =
+  { readonly runId: string } | { readonly rootId: string };
+
+/**
  * A document in a list: the agent that wrote the current version is named by its conversation's `name` (null —
  * the employee wrote it), the time is the current version's.
  */
@@ -303,9 +310,9 @@ export class DocumentsRepository {
     return row;
   }
 
-  /** The run's document with its saved text and its pending proposal. */
-  async findInRun(
-    runId: string,
+  /** A document of the notepad with its saved text and its pending proposal. */
+  async findInNotepad(
+    scope: NotepadScope,
     id: number,
   ): Promise<NotepadDocumentRow | undefined> {
     const [row] = await withCurrentVersion(
@@ -313,16 +320,16 @@ export class DocumentsRepository {
         .select({ ...stored, proposalText: documents.proposalText })
         .from(documents)
         .$dynamic(),
-    ).where(and(eq(documents.conversationId, runId), eq(documents.id, id)));
+    ).where(and(this.inNotepad(scope), eq(documents.id, id)));
     return row;
   }
 
-  /** The run's notepad in the order of creation. */
-  listRun(runId: string) {
+  /** The notepad's documents in the order of creation. */
+  listNotepad(scope: NotepadScope) {
     return withProposal(
       this.db.client.select(summary).from(documents).$dynamic(),
     )
-      .where(eq(documents.conversationId, runId))
+      .where(this.inNotepad(scope))
       .orderBy(asc(documents.id));
   }
 
@@ -467,6 +474,18 @@ export class DocumentsRepository {
       )
       .orderBy(...newestFirst)
       .limit(query.limit);
+  }
+
+  /** The documents of the scope: the run's conversation, or every conversation whose task is in the tree. */
+  private inNotepad(scope: NotepadScope) {
+    if ('runId' in scope) return eq(documents.conversationId, scope.runId);
+    return inArray(
+      documents.conversationId,
+      this.db.client
+        .select({ id: runtimeTasks.taskId })
+        .from(runtimeTasks)
+        .where(eq(runtimeTasks.rootId, scope.rootId)),
+    );
   }
 
   /** Joins documents with their current version, both authors' conversations and their run's task. */
