@@ -27,8 +27,6 @@ import { server } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
-/** The full suite loads the machine: the first read of AC-06 gets more than the default second. */
-const SLOW = { timeout: 5_000 };
 
 /** Every GET from now on, as `path?query`. */
 function recordReads(): string[] {
@@ -94,7 +92,7 @@ describe('live-feed web (FR-06, FR-07, FR-10)', () => {
     const reads = recordReads();
     const view = renderWithRuntime({ pathname: '/chat/x' });
     const history = screen.getByRole('navigation', { name: 'Chat history' });
-    await screen.findByText('First answer', {}, SLOW);
+    await screen.findByText('First answer');
     await within(history).findByRole('link', { name: 'Other one' });
     await waitFor(() =>
       expect(view.live.current()?.url).toBe(

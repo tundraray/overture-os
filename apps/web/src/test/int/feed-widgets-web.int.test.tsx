@@ -34,8 +34,6 @@ import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
 const DESKTOP = { '(min-width: 1024px)': true, '(min-width: 768px)': true };
-/** The full suite loads the machine: the slow waits of FR-03 get more than the default second. */
-const SLOW = { timeout: 5_000 };
 const THREAD = threadSummary({ id: 'a', title: 'Export' });
 
 /** The panel button of the chat header (MC-1): the one «Hide panel» that says whether the panel is expanded. */
@@ -178,23 +176,19 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
       liveSource: live,
     });
 
-    const row = await screen.findByRole(
-      'button',
-      { name: 'Log reader: Working' },
-      SLOW,
-    );
+    const row = await screen.findByRole('button', {
+      name: 'Log reader: Working',
+    });
     expect(
       screen.queryByRole('group', { name: 'Run “Log reader”' }),
     ).toBeNull();
 
     await user.click(row);
-    const nested = await screen.findByRole(
-      'group',
-      { name: 'Run “Log reader”' },
-      SLOW,
-    );
+    const nested = await screen.findByRole('group', {
+      name: 'Run “Log reader”',
+    });
     expect(
-      await within(nested).findByText('Reading the logs.', {}, SLOW),
+      await within(nested).findByText('Reading the logs.'),
     ).toBeInTheDocument();
     expect(
       within(nested).getByText('Read the export logs'),
@@ -214,17 +208,15 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
     };
     live.emit('change', { threadId: 'a', kind: 'entries', agentId: 'a1' });
     expect(
-      await within(nested).findByText('Found a database timeout.', {}, SLOW),
+      await within(nested).findByText('Found a database timeout.'),
     ).toBeInTheDocument();
     expect(panel()).toBeNull();
 
     await user.click(row);
-    await waitFor(
-      () =>
-        expect(
-          screen.queryByRole('group', { name: 'Run “Log reader”' }),
-        ).toBeNull(),
-      SLOW,
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('group', { name: 'Run “Log reader”' }),
+      ).toBeNull(),
     );
   });
 
