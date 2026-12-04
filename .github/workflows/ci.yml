@@ -25,6 +25,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - if: github.event_name == 'pull_request'
         run: pnpm exec commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }} --verbose
+      # The cheap checks first, so a formatting or unused-code slip fails in seconds.
+      - run: pnpm format:check
+      - run: pnpm knip
+      # Turbo's local cache carried between runs: packages a change did not touch replay their results.
+      - uses: actions/cache@v6
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-
       - run: pnpm turbo lint typecheck build test
       - name: Migrations match the schema model
         run: |
@@ -49,15 +58,35 @@ jobs:
             }
             console.log(`journal order ok: ${entries.length} entries`);
           '
-      - run: pnpm knip
-      - run: pnpm format:check
 
-  # The Postgres suites against a real Postgres 16 (design-runtime.md, Part constraints): the API is
-  # built (the packages are not: the suites run their source), the migrations are applied, then each suite runs in turn — db (migrations), runtime (in-process INT file and the
-  # child-process kill matrix), agents, api (chat). One suite at a time: the workers of
-  # one suite would touch another's rows. The on-demand measurements (test:verify) are left out.
-  e2e-runtime:
+  # The Postgres suites against a real Postgres 16 (design-runtime.md, Part constraints). Files of one
+  # suite run one at a time because they share the database, so the suites are split into shards and
+  # each shard runs as its own job with its own Postgres. The API is built (the packages are not: the
+  # suites run their source) and the migrations are applied in every job. The on-demand measurements
+  # (test:verify) are left out.
+  e2e:
+    name: e2e (${{ matrix.name }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: runtime 1/2
+            suites: pnpm --filter @overture-os/runtime test:e2e --shard=1/2
+          - name: runtime 2/2
+            suites: pnpm --filter @overture-os/runtime test:e2e --shard=2/2
+          # E2E-2, the executor process under the permission model on Linux, needs no database.
+          - name: agents, db, code-runner
+            suites: |
+              pnpm --filter @overture-os/code-runner test:e2e
+              pnpm --filter @overture-os/db test:e2e
+              pnpm --filter @overture-os/agents test:e2e
+          - name: api 1/3
+            suites: pnpm --filter api test:e2e --shard=1/3
+          - name: api 2/3
+            suites: pnpm --filter api test:e2e --shard=2/3
+          - name: api 3/3
+            suites: pnpm --filter api test:e2e --shard=3/3
     services:
       postgres:
         image: pgvector/pgvector:pg16-trixie
@@ -86,10 +115,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # The bundle of apps/api holds the migration CLI and the command entry the api suite starts.
       - run: pnpm --filter api build
-      # E2E-2: the executor process under the permission model on Linux (Windows runs it locally); no database needed.
-      - run: pnpm --filter @overture-os/code-runner test:e2e
       - run: pnpm --filter api db:migrate
-      - run: pnpm --filter @overture-os/db test:e2e
-      - run: pnpm --filter @overture-os/runtime test:e2e
-      - run: pnpm --filter @overture-os/agents test:e2e
-      - run: pnpm --filter api test:e2e
+      - run: ${{ matrix.suites }}
+
+  # The one status the main ruleset requires for the suites: green only when every shard is green.
+  e2e-runtime:
+    needs: e2e
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.e2e.result }}" = success
