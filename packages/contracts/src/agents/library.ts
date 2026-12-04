@@ -210,7 +210,8 @@ export type ChipRecord = z.infer<typeof ChipRecordSchema>;
  * A name stays on one line: no line break or other control character, so a name can never add a line
  * of its own to a tool description (custom-agents design-runtime.md, Security Considerations).
  */
-export const ONE_LINE = /^\P{Cc}*$/u;
+// oxlint-disable-next-line no-control-regex -- the C0 and C1 controls (Unicode Cc) as a range: model providers reject \P{Cc} in a tool schema's pattern
+export const ONE_LINE = /^[^\u0000-\u001F\u007F-\u009F]*$/;
 
 /**
  * `pattern` replaces the one-line rule with a stricter one rather than adding a second `.regex()`: zod emits two
@@ -522,7 +523,8 @@ export const RecordNameSchema = nameSchema(RECORD_NAME_MAX_LENGTH);
 /** The name a record is saved under: one line and no colon, which parts a plugin's name from its record's (KD-2). */
 const StoredRecordNameSchema = nameSchema(
   RECORD_NAME_MAX_LENGTH,
-  /^[^\p{Cc}:]*$/u,
+  // oxlint-disable-next-line no-control-regex -- the C0 and C1 controls (Unicode Cc) as a range: model providers reject \p{Cc} in a tool schema's pattern
+  /^[^\u0000-\u001F\u007F-\u009F:]*$/,
 );
 
 const recordTextFields = {
