@@ -1,4 +1,5 @@
 import {
+  TrainingErrorCode,
   type ChipRecord,
   type ConversationView,
   type AgentPageView,
@@ -524,6 +525,12 @@ export function createFeedStore({
         // The decision is gone with its conversation: the re-read shows "Not found" (Flow 2).
         if (error.code === 'DECISION_NOT_FOUND') await reads.request();
       }
+      // trainer-continue KD-3: the screen is behind the server — the re-read puts the footer by the new closing reason.
+      if (
+        isApiRequestError(error) &&
+        error.code === TrainingErrorCode.TRAINER_NOT_ACCEPTING
+      )
+        await reads.request();
       throw error;
     }
   }
@@ -626,8 +633,8 @@ export function createFeedStore({
     record: ChipRecord | null;
     uploadFailed?: boolean;
   }): void {
-    // A test run's refusal names the agent being trained (MC-17).
-    const name = get().view?.training?.run?.agent?.name;
+    // A trainer's refusal names the agent being trained (trainer-continue MC-3), kept after its deletion.
+    const name = get().view?.training?.agentName ?? undefined;
     set({
       sendFailure: {
         uploadFailed: false,
@@ -781,8 +788,11 @@ export function createFeedStore({
       if (draft !== get().draft) set({ draft });
     },
     send: (text: string, record?: ChipRecord, options: SendOptions = {}) => {
-      // Only a conversation's message carries a chip (KD-5).
-      const chip = source.kind === 'thread' ? (record ?? null) : null;
+      // Only a conversation's message carries a chip (KD-5); a trainer's never does (trainer-continue TN-01).
+      const chip =
+        source.kind === 'thread' && get().view?.training?.isRoot !== true
+          ? (record ?? null)
+          : null;
       const call: Send = async (sendKey, files) => {
         // A refusal of a message with a chip is logged by `command` with `recordId` and its code.
         const extra: Record<string, string> =

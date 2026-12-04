@@ -9,7 +9,6 @@ import type {
   TrainingView,
   Verdict,
 } from '@overture-os/contracts';
-import { FormError } from '@/components/admin-form';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { TrainingStatusLabel } from '@/components/agent-status';
 import { useReloadOnChange } from '@/features/chat/cards/session-task-list';
@@ -29,7 +28,6 @@ import { recordPath } from '@/lib/shell-route';
 import { DeleteRecordDialog } from './delete-record-dialog';
 import { RecordSkeleton } from './record-page';
 import { TestRunRounds } from './training/test-run-rounds';
-import { useStartTraining } from './training/training-block';
 import { Comparison } from './training/training-comparison';
 import {
   PoolProgress,
@@ -162,6 +160,7 @@ function TrainingTab({
             <p className={CAPTION}>
               {t('training.started', {
                 at: format.dateTime(new Date(data.startedAt), 'dayTime'),
+                round: data.round,
                 version: data.baseVersion,
               })}
             </p>
@@ -205,10 +204,10 @@ function TrainingSummary({
   const tErrors = useTranslations('errors');
   const format = useFormatter();
   const [confirming, setConfirming] = useState(false);
-  const { starting, startError, train } = useStartTraining(agentId);
   const count = (verdict: Verdict) =>
     view.comparisons.filter((element) => element.verdict === verdict).length;
   const version = view.proposal.version;
+  const explanation = view.proposal.explanation?.trim() ?? '';
 
   async function activate(): Promise<void> {
     try {
@@ -228,13 +227,13 @@ function TrainingSummary({
 
   return (
     <Summary view={view} progress={t('progress')}>
-      {view.status === 'done' &&
-        version === null &&
-        view.proposal.explanation !== null && (
-          <p className={TEXT}>
-            {t('nothingToImprove', { explanation: view.proposal.explanation })}
-          </p>
-        )}
+      {view.status === 'done' && version === null && (
+        <p className={TEXT}>
+          {explanation === ''
+            ? t('nothingToImproveBare')
+            : t('nothingToImprove', { explanation })}
+        </p>
+      )}
       {view.recommended !== null && (
         <p className={TEXT}>
           {t(view.recommended ? 'recommended' : 'notRecommended', {
@@ -251,24 +250,17 @@ function TrainingSummary({
           })}
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
-        {view.canActivate && (
+      {view.canActivate && (
+        <div className="flex flex-wrap gap-2">
           <Button size="sm" onClick={() => setConfirming(true)}>
             {t('activate')}
           </Button>
-        )}
-        {(view.status === 'stopped' || view.status === 'failed') && (
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={starting}
-            onClick={() => void train()}
-          >
-            {t('retrain')}
-          </Button>
-        )}
-      </div>
-      {startError !== null && <FormError>{startError}</FormError>}
+        </div>
+      )}
+      {/* A stopped, capped or failed training goes on by a message in its conversation (trainer-continue KD-6). */}
+      {(view.status === 'stopped' || view.status === 'failed') && (
+        <p className={TEXT}>{t('continueHint')}</p>
+      )}
       {version !== null && (
         <ConfirmDialog
           open={confirming}

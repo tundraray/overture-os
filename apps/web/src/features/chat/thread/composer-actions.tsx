@@ -50,8 +50,8 @@ import { SendLaterDialog } from '@/features/chat/send-later-dialog';
  * becomes the composer's chip, and the agent
  * commands it shares with `/` put the library's template text or the test-run chip — all stay on this conversation,
  * like "Use in chat" without the move. «My prompts» (composer-context PM-01) opens its dialog, which puts a sent text
- * where the field's selection was; «Send later» opens its dialog, which delays the field's message. In a test run's
- * conversation only «Attach files» and «My prompts» stand.
+ * where the field's selection was; «Send later» opens its dialog, which delays the field's message. In a trainer's
+ * conversation only «Attach files» stands.
  */
 export function ComposerActions({ target }: { target: SeedTarget }) {
   const t = useTranslations('chat.composer');
@@ -77,9 +77,9 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
     false,
   );
   const later = useSendLaterState(target, withMessages);
-  // A test run's message goes to the trainer: it takes files and text, not a chip, a command or a delayed send.
-  const testRunDialog = useFeedSelector(
-    (state) => state.view?.training?.run != null,
+  // A trainer's message — a training's or a test run's (trainer-continue TN-01) — takes files and text only.
+  const trainerDialog = useFeedSelector(
+    (state) => state.view?.training?.isRoot === true,
     false,
   );
 
@@ -141,14 +141,14 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
             disabled={attach === null}
             onClick={() => picker.current?.click()}
           />
-          <ActionRow
-            icon={StarIcon}
-            name={t('prompts.name')}
-            hint={t('prompts.hint')}
-            onClick={() => setPromptsOpen(true)}
-          />
-          {!testRunDialog && (
+          {!trainerDialog && (
             <>
+              <ActionRow
+                icon={StarIcon}
+                name={t('prompts.name')}
+                hint={t('prompts.hint')}
+                onClick={() => setPromptsOpen(true)}
+              />
               {later !== null && (
                 <ActionRow
                   icon={ClockIcon}

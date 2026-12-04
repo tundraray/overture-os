@@ -239,6 +239,16 @@ export class AccessService implements AccessGate {
   }
 
   /**
+   * The context window of a catalogue model, or `null` when it has none or is not in the catalogue
+   * (context-window KD-2); read at each step, no right and no quota is read.
+   */
+  async contextWindow(model: string): Promise<number | null> {
+    const window = (await this.models.find(model))?.contextWindowTokens ?? null;
+    this.logger.info('model context window read', { model, window });
+    return window;
+  }
+
+  /**
    * Whether a call of the default embedding model may run (KD-6): the employee, when named, is enabled,
    * and a default embedding model is chosen. No right and no quota is read; `null` is the platform's call.
    */
@@ -293,7 +303,11 @@ export class AccessService implements AccessGate {
             this.ledger.monthSpendByModel(ownerId, month),
             readinessOf([...new Set(catalogue.map((model) => model.provider))]),
           ]);
-    const models = catalogue.map((model) => {
+    // A model of a switched-off provider is not offered at all; a missing key still shows with its reason.
+    const offered = catalogue.filter(
+      (model) => readiness.get(model.provider) !== 'disabled',
+    );
+    const models = offered.map((model) => {
       const modelAccess = access.model(model.id);
       const quotaUsd = modelAccess.allowed ? modelAccess.quotaUsd : null;
       const spentUsd = spend.get(model.id) ?? 0;

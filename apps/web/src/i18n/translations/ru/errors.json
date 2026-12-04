@@ -81,10 +81,15 @@
     "testRun": {
       "forbidden": "Не удалось запустить: нет права обучать своих агентов",
       "forkRefused": "Ветку для проверки сейчас не сделать: {reason}.",
-      "trainingRunning": "Сейчас идёт обучение «{name}» — исправить можно после него.",
-      "agentDeleted": "Агент удалён — исправлять нечего.",
       "running": "Уже идёт проверка «<link>{title}</link>» — дождитесь итога или остановите её.",
       "tooLong": "Описание длиннее 4 000 знаков — сократите его."
+    },
+    "trainer": {
+      "forbidden": "{action, select, retry {Не удалось повторить} other {Не удалось отправить}}: у вашей роли больше нет права обучать этого агента.",
+      "selfLearningOff": "{action, select, retry {Не удалось повторить} other {Не удалось отправить}}: у агента выключено самообучение.",
+      "trainingRunning": "{action, select, retry {Не удалось повторить} other {Не удалось отправить}}: сейчас идёт обучение «{name}» — продолжить можно после него.",
+      "testRunRunning": "{action, select, retry {Не удалось повторить} other {Не удалось отправить}}: уже идёт проверка «<link>{title}</link>» — дождитесь итога или остановите её.",
+      "agentDeleted": "Не удалось отправить: агент удалён."
     }
   },
   "fork": {
@@ -274,7 +279,8 @@
       "modelProviderApiKey": "Ключ — от {apiKeyMin} до {apiKeyMax} символов",
       "modelProviderRequired": "Выберите провайдера",
       "modelNameAtProviderRequired": "Введите имя модели",
-      "dimensionsRule": "Размерность — целое число больше нуля"
+      "dimensionsRule": "Размерность — целое число больше нуля",
+      "contextWindowRule": "Окно — целое число больше нуля"
     }
   },
   "modelChoice": {

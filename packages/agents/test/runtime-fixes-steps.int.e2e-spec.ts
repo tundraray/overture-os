@@ -25,7 +25,7 @@
 // - unit, packages/agents/src/model/model-client-partial-text.spec.ts (new): what `ModelClient` holds per task - AC-01.6 (rule), KD-2
 // - existing, test/agent-platform-agents.int.e2e-spec.ts INT-2 A: an interrupt closes open calls, writes `interrupted`, calls no model until a message comes - the order "text, then
 //   closures, then the event" is the only new thing and is INT-1 row A
-// - existing, test/agent-platform-agents.int.e2e-spec.ts INT-1 E: compaction by the threshold (`AGENT_COMPACT_AT_TOKENS`) over the real database; INT-3 here reuses it only as the step
+// - existing, test/agent-platform-agents.int.e2e-spec.ts INT-1 E: compaction by the threshold of the model's context window over the real database; INT-3 here reuses it only as the step
 //   that follows an overflow
 // - existing, test/agent-harness-core.int.e2e-spec.ts INT-4: empty summary resets `last_input_tokens`, the next step is a model call - INT-3 row B relies on it, not repeated
 // - not automated: the error texts `failureReason.context_overflow` (ru, en) in errors.json - a literal; the web rule for the draft (unchanged, KD-3)
@@ -61,6 +61,7 @@ import {
   historyOf,
   ledgerRowsOf,
   setRootRecord,
+  TEST_MODEL_DEFAULT,
   testRecord,
   toolCallRowsOf,
   waitForTaskStatus,
@@ -72,8 +73,10 @@ import { LOGS_SERVER } from './support/mcp-servers';
 /** Bound of one in-process test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;
 
-/** `AGENT_COMPACT_AT_TOKENS` of INT-3: far above the default usage of a scripted answer. */
-const COMPACT_AT_TOKENS = 5_000;
+/** Context window of `TEST_MODEL_DEFAULT` in INT-3: a step compacts once the last input reaches 90% of it. */
+const CONTEXT_WINDOW = 5_000;
+/** The compaction threshold of {@link CONTEXT_WINDOW}, ceil(0.9 * 5 000): far above the default usage of a scripted answer. */
+const COMPACT_AT_TOKENS = 4_500;
 
 /** The agents of INT-3's rows A and C: row B's carry their names in the row table. */
 const RECOVER_AGENT = 'int-3 a';
@@ -647,7 +650,7 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
       const harness = await createAgentsHarness({
         model,
         access: { [ownerId]: [LOGS_SERVER] },
-        variables: { AGENT_COMPACT_AT_TOKENS: String(COMPACT_AT_TOKENS) },
+        contextWindows: { [TEST_MODEL_DEFAULT]: CONTEXT_WINDOW },
         root: testRecord(RECOVER_AGENT, { servers: [LOGS_SERVER] }),
       });
       const markOf = async (agentId: string) => {

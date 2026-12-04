@@ -15,7 +15,7 @@ import {
 import { ComposerActions } from '@/features/chat/thread/composer-actions';
 import { ModelPicker } from '@/features/chat/thread/model-picker';
 import { PlanToggle, usePlanMode } from '@/features/chat/thread/plan-toggle';
-import { TestRunFooter } from '@/features/chat/thread/test-run-footer';
+import { TrainerFooter } from '@/features/chat/thread/trainer-footer';
 import {
   TEST_RUN_ICON,
   TestRunNote,
@@ -169,7 +169,6 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
-  useState,
   type ComponentType,
   type FC,
   type FormEvent,
@@ -428,21 +427,28 @@ const ThreadRoot: FC<{
     (state) => state.view?.training ?? null,
     null,
   );
-  const t = useTranslations('chat.testRun');
+  const t = useTranslations('chat');
   const feedRef = useRef<HTMLDivElement>(null);
   const { scrolled, onScroll } = useScrolled();
   const mark = useFeedSearchMark(feedRef, historyPending);
   const { apiClient } = useShellServices();
   const unread = useSeenMark(useFeed(), apiClient);
-  // conversation-files CF-03: the column takes files where a composer with tiles stands — the seeded one, or a test
-  // run's while it takes a message.
+  // conversation-files CF-03: the column takes files where a composer with tiles stands — the seeded one, or a
+  // trainer's while it takes a message (trainer-continue TN-01).
   const attach = useAttachFiles(seedTarget);
+  const trainer = training?.isRoot === true ? training : null;
   const takesFiles =
-    !DeletedNotice && (training === null || training.run?.canSend === true);
-  const testRunPlaceholder =
-    training?.run?.phase === 'result'
-      ? 'placeholderResult'
-      : 'placeholderDialog';
+    !DeletedNotice &&
+    (training === null || (trainer !== null && trainer.closedReason === null));
+  // trainer-continue KD-2: MC-1 in a training; in a test run by whether its agent exists yet (create-and-test MC-4).
+  const trainerPlaceholder =
+    trainer?.run == null
+      ? t('training.placeholder')
+      : t(
+          trainer.run.agent === null
+            ? 'testRun.placeholderDialog'
+            : 'testRun.placeholderResult',
+        );
   const windowStart = useFeedSelector(
     (state) => (state.view === null ? null : windowStartOf(state.view)),
     null,
@@ -535,22 +541,23 @@ const ThreadRoot: FC<{
                   {!historyPending && <ThreadFollowupSuggestions />}
                   {DeletedNotice ? (
                     <DeletedNotice />
-                  ) : training?.run != null ? (
-                    <TestRunFooter
-                      run={training.run}
+                  ) : trainer !== null ? (
+                    <TrainerFooter
+                      training={trainer}
+                      target={seedTarget}
                       composer={
                         <>
                           <FeedTray />
                           {seedTarget === undefined ? (
                             <Composer
                               sendBlocked={historyPending}
-                              placeholder={t(testRunPlaceholder)}
+                              placeholder={trainerPlaceholder}
                               chip={null}
                             />
                           ) : (
-                            <TestRunComposer
+                            <TrainerComposer
                               sendBlocked={historyPending}
-                              placeholder={t(testRunPlaceholder)}
+                              placeholder={trainerPlaceholder}
                               target={seedTarget}
                             />
                           )}
@@ -558,10 +565,7 @@ const ThreadRoot: FC<{
                       }
                     />
                   ) : training !== null ? (
-                    <TrainingLine
-                      root={training.isRoot}
-                      testRun={training.testRun}
-                    />
+                    <TrainingLine testRun={training.testRun} />
                   ) : (
                     <>
                       {ArchivedNotice && <ArchivedNotice />}
@@ -571,6 +575,12 @@ const ThreadRoot: FC<{
                           sendBlocked={historyPending}
                           placeholder={placeholder}
                           chip={null}
+                          // trainer-continue TN-06: the side chat's field shows and changes its branch's model.
+                          picker={
+                            textTarget === undefined ? undefined : (
+                              <ModelPicker target={textTarget} />
+                            )
+                          }
                           textTarget={textTarget}
                           savedTarget={textTarget}
                           focusTarget={focusTarget}
@@ -1324,10 +1334,11 @@ const SeededComposer: FC<{
 };
 
 /**
- * The composer of a test run's conversation (KD-3): the message goes to the trainer with its files, as in the main
- * chat — tiles, «+» with «Attach files», paste and drop — and without a chip, the model or plan mode.
+ * The composer of a trainer's conversation (trainer-continue KD-2, TN-01): the message goes to the trainer with its
+ * files, as in the main chat — tiles, «+» with «Attach files», paste and drop — and the model picker; without a chip,
+ * plan mode or the `@` list.
  */
-const TestRunComposer: FC<{
+const TrainerComposer: FC<{
   sendBlocked: boolean;
   placeholder: string;
   target: SeedTarget;
@@ -1344,6 +1355,7 @@ const TestRunComposer: FC<{
       placeholder={placeholder}
       chip={null}
       actions={<ComposerActions target={target} />}
+      picker={<ModelPicker target={target} />}
       files={files}
       fileRow={
         <ComposerFileRow target={target} files={files} className="order-2" />
@@ -1464,44 +1476,15 @@ const FeedTrayArea: FC = () => {
 };
 
 /**
- * Self-learning TR-01, MC-10: a training's conversation and its replays take no message. The root's line carries
- * "Stop" while the training works, which stops the root, and says the training is over once it is not. A test run's
- * replay says it is the check's.
+ * Self-learning TR-01, MC-10: a past-task replay of a training, or a test run's, takes no message
+ * (trainer-continue KD-1); the trainer's own conversation has `TrainerFooter`.
  */
-const TrainingLine: FC<{ root: boolean; testRun: boolean }> = ({
-  root,
-  testRun,
-}) => {
+const TrainingLine: FC<{ testRun: boolean }> = ({ testRun }) => {
   const t = useTranslations('chat.training');
-  const feed = useFeed();
-  const working = useFeedSelector((state) => canInterrupt(state.view), false);
-  const [stopFailed, setStopFailed] = useState(false);
-  const stop = () => {
-    setStopFailed(false);
-    // `command` has logged the refusal.
-    void feed?.stop().catch(() => setStopFailed(true));
-  };
   return (
-    <div className="flex flex-col gap-1 px-2">
-      <div className="text-muted-foreground flex min-h-9 items-center justify-between gap-2 text-sm leading-5">
-        <p>
-          {root && !working
-            ? t('ended')
-            : t(testRun ? 'testRunReadOnly' : 'readOnly')}
-        </p>
-        {root && working && (
-          <Button variant="outline" size="sm" onClick={stop}>
-            <SquareIcon aria-hidden />
-            {t('stop')}
-          </Button>
-        )}
-      </div>
-      {stopFailed && (
-        <p role="alert" className="text-destructive text-xs leading-4">
-          {t('stopFailed')}
-        </p>
-      )}
-    </div>
+    <p className="text-muted-foreground flex min-h-9 items-center px-2 text-sm leading-5">
+      {t(testRun ? 'testRunReadOnly' : 'readOnly')}
+    </p>
   );
 };
 
@@ -1511,7 +1494,7 @@ const Composer: FC<{
   chip: ReactNode;
   /** The start of the action row: «+» where a chip is supported. */
   actions?: ReactNode;
-  /** The start of the row's right group: the model picker of a conversation with the main agent (turn-context KD-2). */
+  /** The start of the row's right group: the model picker, where the employee writes (trainer-continue KD-4). */
   picker?: ReactNode;
   /** The `@` list of agents (improvements IM-12): where «+» is; elsewhere `@` is a plain character. */
   mention?: AgentMention;
@@ -1633,7 +1616,7 @@ const Composer: FC<{
           AC-11.1: the field's focus draws the one focus ring (2 px `--ring`, 1 px outside) around the whole box. */}
       <div
         data-slot="aui_composer-shell"
-        className="bg-background shadow-lift focus-within:border-input has-[textarea:focus-visible]:outline-ring flex w-full cursor-text flex-col rounded-xl border has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-1"
+        className="bg-background shadow-lift @container focus-within:border-input has-[textarea:focus-visible]:outline-ring flex w-full cursor-text flex-col rounded-xl border has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-1"
       >
         {/* The field comes first in the DOM, so Tab goes field → chip → tiles' × → the row (conversation-files,
             Accessibility); `order` keeps the chip and the tiles above it. The field draws no ring of its own: the box

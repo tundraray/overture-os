@@ -413,19 +413,18 @@ function untilStatus(
   );
 }
 
-/** Waits until the last entry of the conversation is the answer `text` and, unless `idle` is false, the conversation is free. */
+/** Waits until the last entry of the conversation is the answer `text` and the conversation is free. */
 function untilAnswered(
   session: Session,
   threadId: string,
   text: string,
-  idle = true,
 ): Promise<ConversationView> {
   return waitFor(
     () => chatApi(harness.app, session).history(threadId),
     (view) => {
       const last = view.entries.at(-1);
       return (
-        (!idle || view.chat.status === 'idle') &&
+        view.chat.status === 'idle' &&
         last?.kind === 'model_answer' &&
         last.content.text === text
       );
@@ -498,7 +497,7 @@ function startTraining(session: Session, agentId: string) {
   );
 }
 
-/** The 409 TEST_RUN_NOT_ACCEPTING reason of a message to the run's conversation. */
+/** The 409 TRAINER_NOT_ACCEPTING reason of a message to the run's conversation. */
 async function refusedMessage(
   session: Session,
   testRunId: string,
@@ -511,7 +510,7 @@ async function refusedMessage(
     ),
     409,
   );
-  expect(error.errorCode).toBe('TEST_RUN_NOT_ACCEPTING');
+  expect(error.errorCode).toBe('TRAINER_NOT_ACCEPTING');
   return error.reason;
 }
 
@@ -1090,7 +1089,8 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       await confirmPlan(anya, testRunId);
       const capped = await untilStatus(anya, testRunId, 'stopped');
 
-      expect(capped).toMatchObject({ phase: 'ended', canSend: false });
+      // A capped run still takes a message: it would open a new spend window (trainer-continue KD-2)
+      expect(capped).toMatchObject({ phase: 'ended', canSend: true });
       expect(capped.cappedAt).not.toBeNull();
       expect(capped.spentUsd).toBeGreaterThanOrEqual(0.1);
       expect(capped.tests[0]?.rounds[0]?.verdict).toBe('failed');
@@ -1106,7 +1106,10 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       expect(
         (await getRecord(harness.app, anya, capped.agent?.id ?? '')).version,
       ).toBe(1);
-      expect(await refusedMessage(anya, testRunId)).toBe('capped');
+      expect(
+        (await chatApi(harness.app, anya).history(testRunId)).training
+          ?.closedReason,
+      ).toBeNull();
     },
     TEST_TIMEOUT_MS,
   );
@@ -1213,8 +1216,6 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       );
       expect(conversation.training?.run).toMatchObject({
         phase: 'result',
-        canSend: true,
-        closedReason: null,
         agent: { id: done.agent?.id, deleted: false },
         rounds: [
           {
@@ -1226,6 +1227,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
         ],
         offer: null,
       });
+      expect(conversation.training?.closedReason).toBeNull();
       expect(
         conversation.training?.run?.plans.map(({ revision, state }) => [
           revision,
@@ -1373,10 +1375,10 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
 
   // trainer-dialog UC-4 (AC-14.1 – AC-14.3, DC-4, AC-08.1).
   // Catches: a question that starts a round; a request that makes two rounds, builds its version from version 1 or skips its pool
-  //   task; a version switched on that does not reach new conversations; a model call after the cap; a version proposed while a
-  //   training of the agent runs.
+  //   task; a version switched on that does not reach new conversations; a message past the cap refused or answered without a
+  //   new window; a version proposed while a training of the agent runs.
   it(
-    'UC-4: after a two-round result a question gets words, a fix request one more round on a version of the latest; activation of version 3; the cap and a running training refuse the next request',
+    'UC-4: after a two-round result a question gets words, a fix request one more round on a version of the latest; activation of version 3; a message past the cap opens a new window; a running training refuses the next request',
     async () => {
       const anya = await employee(ownTrainers);
       const api = chatApi(harness.app, anya);
@@ -1400,6 +1402,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
           ],
         },
         { text: 'An expensive answer.', usage: PAST_CAP },
+        { text: 'An answer in the new window.' },
       ]);
       scriptTest(task, prompts, { base: { text: FAIL } });
       const testRunId = await startedUnderCap(anya, description, 0.1);
@@ -1485,14 +1488,24 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
         active.content.subagents[0]?.prompt,
       ]).toEqual([3, prompts.proposed, subagentPrompt]);
 
-      // The cap: an answer passes it, the next message is refused and calls nothing
+      // The cap: an answer passes it; the next message is taken and opens a new window - the spend so far plus the
+      //   settings' cap, the cap mark cleared (trainer-continue AC-05.1, KD-2)
       await api.send(testRunId, 'What else?');
-      await untilAnswered(anya, testRunId, 'An expensive answer.', false);
-      const callsAtCap = trainer.calls.length;
-      expect(await refusedMessage(anya, testRunId)).toBe('capped');
-      expect(trainer.calls).toHaveLength(callsAtCap);
+      await untilAnswered(anya, testRunId, 'An expensive answer.');
+      const atCap = await testRunView(anya, testRunId);
+      expect(atCap.spentUsd).toBeGreaterThanOrEqual(0.1);
+      const { trainingCapUsd } = await expectBody(
+        apiRequest(harness.app, admin, 'get', '/admin/self-learning/settings'),
+        200,
+        SelfLearningSettingsSchema,
+      );
+      await api.send(testRunId, 'One more question.');
+      await untilAnswered(anya, testRunId, 'An answer in the new window.');
+      const reopened = await testRunView(anya, testRunId);
+      expect(reopened.capUsd).toBeCloseTo(atCap.spentUsd + trainingCapUsd, 6);
+      expect(reopened.cappedAt).toBeNull();
 
-      // A training of the agent runs: a request to its test run is refused, no version
+      // A training of the agent runs: a request to its finished test run fails the revival's start checks, no version
       const vera = await employee(ownTrainers);
       const veraApi = chatApi(harness.app, vera);
       const other = promptsOf('training-running');
@@ -1547,7 +1560,17 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
         201,
         TrainingStartedSchema,
       );
-      expect(await refusedMessage(vera, otherId)).toBe('training_running');
+      expect(
+        (
+          await expectError(
+            veraApi.raw('post', `/threads/${otherId}/messages`, {
+              text: 'One more',
+              sendKey: randomUUID(),
+            }),
+            409,
+          )
+        ).errorCode,
+      ).toBe('TRAINING_RUNNING');
       expect((await testRunView(vera, otherId)).rounds).toHaveLength(1);
       await veraApi.stopAgent(trainingId);
       trainingHeld.open();

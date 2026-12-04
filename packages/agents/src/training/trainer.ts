@@ -1,4 +1,6 @@
 import {
+  AgentMessageKindSchema,
+  type RecordHeader,
   SessionTaskStatusSchema,
   TEST_RUN_PLAN_REVISIONS_MAX,
   TEST_RUN_TOOLS,
@@ -26,6 +28,7 @@ import { chatTurns } from '../agent/step/deliver';
 import type { TurnAnswer, TurnEnd } from '../agent/step/model-step';
 import type { StepPrelude } from '../agent/step/step-common';
 import type { TurnTools } from '../agent/step/turn-tools';
+import type { ToolDeclaration } from '../tools/tool';
 import type { Session } from '../session/sessions';
 import {
   TASK_CREATE_TOOL,
@@ -37,8 +40,16 @@ import { nextTestRunMove, runTestRunStep } from './test-run-step';
 import { ACCESS_GATE } from '../agents.tokens';
 import { AgentsProviders } from '../model/providers/provider-registry';
 import type { StartDeps } from '../start/resolve-start';
-import { PROPOSAL_TASK, runTrainerStep } from './trainer-step';
+import { RETRAIN_TOOL } from './retrain';
+import {
+  PROPOSAL_TASK,
+  runTrainerStep,
+  SUMMARY_TASK,
+  trainingMove,
+} from './trainer-step';
 import type { HistoryEntry } from '../session/history-entries';
+
+const PROPOSE_VERSION_TOOL = TRAINER_TOOLS[5];
 
 /** The reminder after a test run's final plan (design-trainer-dialog.md, KD-2). */
 const FINAL_PLAN_NOTICE = `This plan is final (revision ${TEST_RUN_PLAN_REVISIONS_MAX}): create the agent now with create_agent, exactly by this plan.`;
@@ -47,8 +58,9 @@ const FINAL_PLAN_NOTICE = `This plan is final (revision ${TEST_RUN_PLAN_REVISION
  * The trainer, the `trainer` task type: the root of a training (self-learning design-training.md, KD-1). It is
  * not a chat — no root tools — and not a deep agent — no notepad, no report rule. It works through the pool its
  * start wrote into its task list: it cannot add tasks, and the list rule keeps the pool's set and order and
- * leaves the code tasks to code. Once a version is proposed or the proposal task is closed its steps are code
- * (`trainer-step.ts`). With `testRun` in its task input it runs a test run instead (design-test-run.md, KD-1): its
+ * leaves the code tasks to code. While a round's code part runs its steps are code (`trainer-step.ts`,
+ * `trainingMove`); a message of the employee hands the turn back to its model, which answers or starts a new round
+ * with `retrain`. With `testRun` in its task input it runs a test run instead (design-test-run.md, KD-1): its
  * own tools and pool, and the hand-over between the model and code of `test-run-step.ts`; until its agent exists it
  * talks with the employee as a chat does (design-trainer-dialog.md, KD-2), and the history a fork inherited reaches
  * its model as one transcript in the data envelope (KD-6).
@@ -60,11 +72,11 @@ export class Trainer extends BaseAgent {
     TrainingsRepository,
     'find' | 'writeComparisons' | 'writeTests'
   >;
-  /** The version it proposed and the trained agent. */
+  /** The version its round proposed and the trained agent. */
   @Inject(AgentsRepository)
   readonly agentRows!: Pick<
     AgentsRepository,
-    'findTrainingVersion' | 'trainingVersions' | 'findAny'
+    'findVersion' | 'trainingVersions' | 'findAny'
   >;
   /** The report documents of past runs and replays. */
   @Inject(DocumentsRepository)
@@ -108,7 +120,10 @@ export class Trainer extends BaseAgent {
     return this.input.testRun === true ? TEST_RUN_FIXED_TASKS : CODE_TASKS;
   }
 
-  /** The model's step until it proposes a version or closes its proposal task; after that the replays and the judge, by code. */
+  /**
+   * A test run's hand-over is `testRunMove`; a training's is `trainingMove` (trainer-continue design-server.md, KD-5):
+   * the model's step, or the replays and the judge by code while the round's code part runs.
+   */
   override async modelStep(
     ctx: StepContext,
     session: Session,
@@ -128,14 +143,52 @@ export class Trainer extends BaseAgent {
           )
         : runTestRunStep(this, ctx, next, view, prelude);
     }
-    const version = await this.agentRows.findTrainingVersion(ctx.taskId);
-    if (version === undefined) {
-      const tasks = await this.sessionTaskRows.list(ctx.taskId);
-      const proposal = tasks.find((task) => task.number === PROPOSAL_TASK);
-      if (proposal?.status !== SessionTaskStatusSchema.enum.completed)
-        return super.modelStep(ctx, session, view, turn, prelude);
-    }
-    return runTrainerStep(this, ctx, version, view, prelude);
+    const [row, tasks] = await Promise.all([
+      this.trainingRows.find(ctx.rootId),
+      this.sessionTaskRows.list(ctx.taskId),
+    ]);
+    if (row === undefined)
+      throw new Error(`Trainer ${ctx.taskId} has no training row`);
+    const closed = (number: number) =>
+      tasks.find((task) => task.number === number)?.status ===
+      SessionTaskStatusSchema.enum.completed;
+    const versionProposed = row.proposedVersionId !== null;
+    const move = trainingMove({
+      versionProposed,
+      proposalClosed: closed(PROPOSAL_TASK),
+      summaryClosed: closed(SUMMARY_TASK),
+      messageDelivered: ctx.messages.some(
+        (message) => message.kind === AgentMessageKindSchema.enum.user_message,
+      ),
+      // Read from the table: compaction may have hidden the loaded part of the history.
+      proposedSinceLastMessage:
+        versionProposed &&
+        (await this.history.succeededSinceLastMessage(
+          ctx.taskId,
+          PROPOSE_VERSION_TOOL,
+        )),
+    });
+    return move === 'model'
+      ? super.modelStep(ctx, session, view, turn, prelude)
+      : runTrainerStep(this, ctx, row, view, prelude);
+  }
+
+  /** `retrain` is offered only in a training whose round's review ended: its task 4 is closed (KD-4). */
+  override async offeredDeclaration(
+    ctx: StepContext,
+    listed: readonly RecordHeader[],
+  ): Promise<ToolDeclaration> {
+    const declaration = await super.offeredDeclaration(ctx, listed);
+    if (!declaration.tools.includes(RETRAIN_TOOL)) return declaration;
+    const proposal = (await this.sessionTaskRows.list(ctx.taskId)).find(
+      (task) => task.number === PROPOSAL_TASK,
+    );
+    return proposal?.status === SessionTaskStatusSchema.enum.completed
+      ? declaration
+      : {
+          ...declaration,
+          tools: declaration.tools.filter((tool) => tool !== RETRAIN_TOOL),
+        };
   }
 
   /** A test run's compaction summarizes the inherited history as its model sees it: the transcript. */
@@ -155,12 +208,12 @@ export class Trainer extends BaseAgent {
     );
   }
 
-  /** A test run's employee message starts a new turn, as a chat's does (KD-2). */
+  /** An employee's message starts a new turn, as a chat's does: in a test run (KD-2) and in a training (trainer-continue KD-5). */
   override turnsAfterDelivery(
     turns: number,
     messages: readonly StepMessage[],
   ): number {
-    return this.input.testRun === true ? chatTurns(turns, messages) : turns;
+    return chatTurns(turns, messages);
   }
 
   /**

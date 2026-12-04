@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AgentWaitReason, FileSummary } from '@overture-os/contracts';
 import type { ComposerFile } from '@/features/chat/composer-seed';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
+import { ApiRequestError } from '@/lib/api/api-request';
 import { createAnnouncerStore } from '@/lib/live/announcer-store';
 import { conversationView, fixtureId } from '@/test/fixtures';
 import { createFeedStore, type FeedSource } from './feed-store';
@@ -163,6 +164,46 @@ describe('feed-store - queue announcement (turn-context FR-11)', () => {
       announcer.getState().queue.map((item) => item.announcement.key),
     ).toEqual(['announce.agentQueued']);
   });
+});
+
+describe('feed-store - re-read after a closed trainer conversation (trainer-continue KD-3)', () => {
+  // AC: trainer-continue DC-7, §Risks (the first): the agent was deleted in another tab, the screen still shows the field.
+  // Catches: a refusal TRAINER_NOT_ACCEPTING that leaves the footer as it was until the next live event, or a re-read on
+  //   every refusal.
+  it.each([
+    { command: 'send', code: 'TRAINER_NOT_ACCEPTING', reads: 1 },
+    { command: 'retry', code: 'TRAINER_NOT_ACCEPTING', reads: 1 },
+    { command: 'send', code: 'TRAINING_FORBIDDEN', reads: 0 },
+  ] as const)(
+    'a refused $command with $code re-reads the view $reads time(s)',
+    async ({ command, code, reads }) => {
+      const refusal = new ApiRequestError({
+        kind: 'http',
+        method: 'POST',
+        path: `/api/threads/t/${command}`,
+        status: 409,
+        code,
+        reason: 'agent_deleted',
+      });
+      const api = {
+        sendThreadMessage: vi.fn(() => Promise.reject(refusal)),
+        retryThread: vi.fn(() => Promise.reject(refusal)),
+        getConversation: vi.fn(() => Promise.resolve(conversationView())),
+      } as unknown as ThreadsApiClient;
+      const store = createFeedStore({
+        source: thread,
+        api,
+        announcer: createAnnouncerStore(),
+        logger: { info: vi.fn(), warn: vi.fn() },
+      });
+
+      await expect(
+        command === 'send' ? store.send('continue') : store.retry(),
+      ).rejects.toBe(refusal);
+
+      expect(api.getConversation).toHaveBeenCalledTimes(reads);
+    },
+  );
 });
 
 /** A tile of the composer whose upload the row ends: `finish` gives the summary, `fail` the failure. */

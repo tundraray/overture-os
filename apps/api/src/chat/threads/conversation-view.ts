@@ -35,8 +35,13 @@ import {
   type RecordFocusAction,
   type RunOrigin,
   type TestRunSummary,
+  type TrainerClosedReason,
 } from '@overture-os/contracts';
-import type { ConversationRow, TrainingRow } from '@overture-os/db';
+import type {
+  AgentRecordRow,
+  ConversationRow,
+  TrainingRow,
+} from '@overture-os/db';
 import type { StepMessage } from '@overture-os/runtime';
 import { z } from 'zod';
 
@@ -73,22 +78,30 @@ function toRunOrigin(origin: RunOrigin): RunOrigin {
 /**
  * The `training` field of a view of `agentId` (self-learning design-training.md;
  * design-test-run.md): the `trainings` row of its tree's root, which exists only when
- * the root is a `trainer` task. `agentLive` — the row's agent exists and is not deleted; otherwise no `agentId`.
- * `run` — the test run's summary in its own conversation's view, otherwise `null`.
+ * the root is a `trainer` task. `agent` — the row's agent as `findAny` reads it, deleted ones too: its name stays, its
+ * id only while it is not deleted. `run` — the test run's summary in its own conversation's view, otherwise `null`;
+ * `closedReason` — why the tree's trainer takes no message now (trainer-continue design-server.md, KD-1); `round` —
+ * a training's latest round, `null` in a test run.
  */
 export function trainingOf(
   row: TrainingRow | undefined,
   agentId: string,
-  agentLive: boolean,
+  agent: Pick<AgentRecordRow, 'name' | 'deletedAt'> | undefined,
   run: TestRunSummary | null,
+  closedReason: TrainerClosedReason | null,
 ): ConversationTraining {
   if (row === undefined) return null;
+  const testRun = row.description !== null;
   return {
-    agentId: agentLive ? row.agentId : null,
+    agentId:
+      agent !== undefined && agent.deletedAt === null ? row.agentId : null,
     trainingId: row.id,
     isRoot: row.id === agentId,
-    testRun: row.description !== null,
+    testRun,
     run,
+    closedReason,
+    agentName: agent?.name ?? null,
+    round: testRun ? null : row.round,
   };
 }
 

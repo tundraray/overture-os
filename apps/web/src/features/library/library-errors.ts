@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { createElement, type ReactNode } from 'react';
 import {
   LibraryErrorCode,
   LibraryRejectReasonSchema,
@@ -18,6 +18,8 @@ import {
 import { isNotFound } from '@/lib/admin-errors';
 import { formatModel } from '@/lib/agent-format';
 import { isApiRequestError, type ApiRequestError } from '@/lib/api/api-request';
+import { threadPath } from '@/lib/shell-route';
+import { ShellLink } from '@/components/shell-link';
 import type { ErrorsTranslator } from '@/i18n/catalog';
 
 /**
@@ -55,10 +57,12 @@ export type LibraryErrorWhere =
   | 'panel'
   | 'message'
   | 'first_message'
+  /** Under «Try again» of a failed reply (trainer-continue TN-02). */
+  | 'retry'
   | 'restart'
   /** The script form on the deep agent's card (self-learning MC-15). */
   | 'script'
-  /** Under "Train" and "Train again" (self-learning MC-9). */
+  /** Under "Train" (self-learning MC-9). */
   | 'train'
   /** In the activation dialog (self-learning MC-12). */
   | 'activate'
@@ -105,7 +109,9 @@ export type LibraryErrorPlace =
   | { at: 'form' }
   | { at: 'notice' }
   /** The notice under the message field. */
-  | { at: 'composer' };
+  | { at: 'composer' }
+  /** The line under «Try again» of a failed reply. */
+  | { at: 'retry' };
 
 /** `open` — the notice carries "Open" to the record (MC-16). */
 export type LibraryErrorText = {
@@ -137,6 +143,8 @@ function placeOf(where: LibraryErrorWhere): LibraryErrorPlace {
     case 'first_message':
     case 'test_run':
       return { at: 'composer' };
+    case 'retry':
+      return { at: 'retry' };
   }
 }
 
@@ -375,29 +383,64 @@ function testRunRefused(t: ErrorsTranslator, error: unknown): ReactNode {
     : t('library.testRun.forkRefused', { reason });
 }
 
-/** MC-17: a message the test run's conversation does not take now. */
-function notAccepting(
+/**
+ * trainer-continue MC-3: why a trainer's conversation refused a message (`send`) or a retry (`retry`); `null` — no reason
+ * of its own: the place's general failure text. `name` — the agent being trained. A running test run is named by a link
+ * to its conversation. A closed conversation names only a deleted agent, and only for a message: a retry it refuses
+ * leaves with the re-read view.
+ */
+function trainerRefusal(
   t: ErrorsTranslator,
   error: ApiRequestError,
-  context: LibraryErrorContext,
+  action: 'send' | 'retry',
+  name: string | undefined,
 ): ReactNode {
-  if (error.reason === 'training_running' && context.name !== undefined)
-    return t('library.testRun.trainingRunning', { name: context.name });
-  if (error.reason === 'agent_deleted')
-    return t('library.testRun.agentDeleted');
-  return failedText(t, 'send', error);
+  switch (error.code) {
+    case TrainingErrorCode.TRAINING_FORBIDDEN:
+      return t('library.trainer.forbidden', { action });
+    case TrainingErrorCode.SELF_LEARNING_OFF:
+      return t('library.trainer.selfLearningOff', { action });
+    case TrainingErrorCode.TRAINING_RUNNING:
+      return name === undefined
+        ? null
+        : t('library.trainer.trainingRunning', { action, name });
+    case TrainingErrorCode.TEST_RUN_RUNNING: {
+      const running = error.testRun;
+      if (running === undefined) return null;
+      return t.rich('library.trainer.testRunRunning', {
+        action,
+        title: running.title,
+        link: (chunks) =>
+          createElement(
+            ShellLink,
+            {
+              href: threadPath(running.id),
+              className: 'underline underline-offset-2',
+            },
+            chunks,
+          ),
+      });
+    }
+    case TrainingErrorCode.TRAINER_NOT_ACCEPTING:
+      return action === 'send' && error.reason === 'agent_deleted'
+        ? t('library.trainer.agentDeleted')
+        : null;
+    default:
+      return null;
+  }
 }
 
 /**
- * A refused library request as its place and text. `null` — no text of its own, only in a message's field:
- * it shows the failed send line of chat-shell MC-27 (network, 5xx, a refused first message without a model).
+ * A refused library request as its place and text. `null` — no text of its own, only in a message's field or under
+ * «Try again»: the field shows the failed send line of chat-shell MC-27 (network, 5xx, a refused first message without
+ * a model), the retry its turn-context MC-7 state.
  * An unknown code reads "Couldn't save: {reason}" with the server's message marked English.
  */
 export function describeLibraryError(
   t: ErrorsTranslator,
   error: unknown,
   context: LibraryErrorContext & {
-    where: Exclude<LibraryErrorWhere, 'message' | 'first_message'>;
+    where: Exclude<LibraryErrorWhere, 'message' | 'first_message' | 'retry'>;
   },
 ): LibraryErrorText;
 export function describeLibraryError(
@@ -422,6 +465,11 @@ export function describeLibraryError(
   }
   if (context.where === 'test_run')
     return at({ at: 'composer' }, testRunRefused(t, error));
+  if (context.where === 'retry') {
+    if (!isApiRequestError(error)) return null;
+    const text = trainerRefusal(t, error, 'retry', context.name);
+    return text === null ? null : at({ at: 'retry' }, text);
+  }
   const inMessage =
     context.where === 'message' || context.where === 'first_message';
   if (!isApiRequestError(error) || error.kind === 'network') {
@@ -471,10 +519,15 @@ export function describeLibraryError(
         );
       break;
     }
-    case TrainingErrorCode.TEST_RUN_NOT_ACCEPTING:
-      if (context.where === 'message')
-        return at({ at: 'composer' }, notAccepting(t, error, context));
-      break;
+    case TrainingErrorCode.TRAINING_FORBIDDEN:
+    case TrainingErrorCode.SELF_LEARNING_OFF:
+    case TrainingErrorCode.TRAINING_RUNNING:
+    case TrainingErrorCode.TEST_RUN_RUNNING:
+    case TrainingErrorCode.TRAINER_NOT_ACCEPTING: {
+      if (context.where !== 'message') break;
+      const text = trainerRefusal(t, error, 'send', context.name);
+      return text === null ? null : at({ at: 'composer' }, text);
+    }
   }
   return inMessage
     ? null

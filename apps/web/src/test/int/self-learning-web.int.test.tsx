@@ -126,9 +126,9 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
     );
   });
 
-  // UC-3, TR-01, MC-10. Catches: a composer in the training conversation (a message would reach the trainer); a «Stop» missing while it
-  //   works, or one that stops anything but the conversation's root.
-  it('WEB-T3: the training conversation has no composer and, while it works, «Stop» stops its root', async () => {
+  // UC-3, TR-01; trainer-continue TN-01. Catches: a composer in the training conversation while the trainer works; a «Stop»
+  //   missing while it works, or one that stops anything but the conversation's root.
+  it('WEB-T3: while the training works its conversation has no composer, and «Stop» stops its root', async () => {
     const thread = threadSummary({
       id: TRAINING_ID,
       title: `Training "${AGENT_NAME}"`,
@@ -160,9 +160,16 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
               isRoot: true,
               testRun: false,
               run: null,
+              closedReason: 'working',
+              agentName: AGENT_NAME,
+              round: 1,
             },
           }),
         ),
+      ),
+      // The footer reads the training for its end announcement (trainer-continue MC-4).
+      http.get(`${API}/api/library/${AGENT_ID}/training/${TRAINING_ID}`, () =>
+        HttpResponse.json({ error: 'Not Found' }, { status: 404 }),
       ),
       http.post(`${API}/api/agents/:agentId/stop`, ({ params }) => {
         stops.push(String(params.agentId));
@@ -174,13 +181,13 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
     const user = userEvent.setup();
     renderWithRuntime({ pathname: `/chat/${TRAINING_ID}` });
 
-    const readOnly = await screen.findByText(
-      'The training conversation is read-only.',
-    );
+    expect(
+      await screen.findByText(
+        'The trainer is working — you can write after the result.',
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('textbox')).toBeNull();
-    const line = readOnly.parentElement;
-    if (line === null) throw new Error('no training line');
-    await user.click(within(line).getByRole('button', { name: 'Stop' }));
+    await user.click(screen.getByRole('button', { name: 'Stop' }));
     await vi.waitFor(() => expect(stops).toEqual([TRAINING_ID]));
   });
 });
@@ -281,6 +288,9 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
         isRoot: true,
         testRun: true,
         run,
+        closedReason: run.phase === 'working' ? ('working' as const) : null,
+        agentName: run.agent?.name ?? null,
+        round: null,
       },
     });
 
@@ -694,7 +704,7 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
     ).toBeNull();
   });
 
-  // UC-4: AC-01.3, AC-14.1 – AC-14.3. Catches: a composer while the trainer works; no end line; a refusal without MC-17; a round
+  // UC-4: AC-01.3, AC-14.1 – AC-14.3. Catches: a composer while the trainer works; a refusal without trainer-continue MC-3; a round
   //   asked for whose card is not under its own `startCallId`.
   it('UC-4: the footer follows the phase; a refused request keeps its text; a round asked for gets its own card', async () => {
     const fixAnswer = historyEntry({
@@ -716,8 +726,6 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
       );
     const working = {
       phase: 'working' as const,
-      canSend: false,
-      closedReason: 'working' as const,
       step: 'Running the tests',
     };
     let current = viewOf({ ...working, rounds: [firstRound()] });
@@ -728,8 +736,7 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
           {
             statusCode: 409,
             message: 'The test run takes no message now',
-            errorCode: TrainingErrorCode.TEST_RUN_NOT_ACCEPTING,
-            reason: 'training_running',
+            errorCode: TrainingErrorCode.TRAINING_RUNNING,
           },
           { status: 409 },
         ),
@@ -771,7 +778,7 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
     await user.keyboard('{Enter}');
     expect(
       await screen.findByText(
-        `“${AGENT_NAME}” is being trained right now — you can ask for a fix after it.`,
+        `Couldn't send: training “${AGENT_NAME}” is in progress — continue after it.`,
       ),
     ).toBeInTheDocument();
     expect(field).toHaveValue('Fix the third test');
@@ -812,23 +819,19 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
 
-    // Ended at the cap: the end line, no field
+    // Ended at the cap: the conversation still takes a message (a message revives the run)
     await reread(
       viewOf({
         phase: 'ended',
         status: 'stopped',
         capped: true,
-        canSend: false,
-        closedReason: 'capped',
         rounds: [firstRound(3)],
       }),
     );
     expect(
-      await screen.findByText(
-        /^The test is over: .+\. You can no longer write here\.$/,
-      ),
+      await screen.findByRole('textbox', { name: 'Message' }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('textbox', { name: 'Message' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
   });
 
   // conversation-files CF-01, CF-04 in the test run's composer. Catches: a test run's composer without «Attach files» in
@@ -875,10 +878,8 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
     const items = (await screen.findAllByRole('menuitem')).map(
       (item) => item.textContent,
     );
-    expect(items).toEqual([
-      expect.stringMatching(/^Attach files/),
-      expect.stringMatching(/^My prompts/),
-    ]);
+    // trainer-continue TN-01: a trainer's «+» only attaches files.
+    expect(items).toEqual([expect.stringMatching(/^Attach files/)]);
     await user.keyboard('{Escape}');
 
     const input = document.querySelector<HTMLInputElement>(
@@ -1122,6 +1123,9 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
             isRoot: true,
             testRun: false,
             run: null,
+            closedReason: null,
+            agentName: AGENT_NAME,
+            round: 1,
           },
         }),
       ),
@@ -1130,6 +1134,7 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
           agent: { id: AGENT_ID, name: AGENT_NAME },
           startedBy: 'Anna Smith',
           startedAt: fixtureTime(0),
+          round: 1,
           baseVersion: 1,
           status: 'done',
           failureReason: null,

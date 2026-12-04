@@ -69,7 +69,6 @@ import {
   DocumentsRepository,
   type RootPosition,
   type FileRow,
-  RuntimeModelCallsRepository,
   RuntimeTasksRepository,
   SendKeysRepository,
   TrackerTasksRepository,
@@ -114,6 +113,7 @@ import { decodeThreadCursor, encodeRowCursor } from './thread-cursor';
 import { toThreadSummary } from './thread-summary';
 import { ownedRoot } from './owned-root';
 import { TitleService } from './title.service';
+import { TrainingService } from '../../training/training.service';
 import { documentNumber } from '../mentions/mention-rules';
 import { MentionsService } from '../mentions/mentions.service';
 import { PromptsService } from '../prompts/prompts.service';
@@ -221,17 +221,6 @@ function toDocumentVersionSummary({
   };
 }
 
-/**
- * The employee does not write into the conversation (document-coediting DC-1): a training tree, except a test run
- * that still takes a message (KD-9). The conversation view shows the same rule as `training`.
- */
-function readOnlyTree(
-  training: TrainingRow | undefined,
-  run: TestRunSummary | null,
-): boolean {
-  return training !== undefined && run?.canSend !== true;
-}
-
 /** The request of a page of roots after `cursor` (from the start without it), read one past the page. */
 function pageRequest(cursor: string | undefined): {
   limit: number;
@@ -306,8 +295,6 @@ export class ConversationsService {
     private readonly agents: AgentsRepository,
     @Inject(ConversationTasksRepository)
     private readonly sessionTasks: ConversationTasksRepository,
-    @Inject(RuntimeModelCallsRepository)
-    private readonly modelCalls: RuntimeModelCallsRepository,
     @Inject(ConversationsRepository)
     private readonly conversations: ConversationsRepository,
     /** The employee's sections of the list (history-organisation KD-2). */
@@ -322,6 +309,8 @@ export class ConversationsService {
     /** The sender of the conversation's own events (`signalConversation`). */
     @Inject(RuntimeTasksRepository)
     private readonly signals: RuntimeTasksRepository,
+    /** The rule of a trainer's conversation: whether it takes a message or a retry (trainer-continue KD-1). */
+    private readonly training: TrainingService,
     @Inject(LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'chat.conversations' });
@@ -710,11 +699,12 @@ export class ConversationsService {
     // The id is taken: by the employee's root (`start` lost to a simultaneous first send), or by a
     // task that is not their conversation, another employee's included.
     const root = existing ?? (await this.owned(threadId, ownerId));
-    const { messageId } = await this.control.send({
-      agentId: threadId,
-      ownerId,
-      text,
-      ...chip,
+    // A trainer's conversation (trainer-continue KD-1, KD-2): the check and the spend window commit with the message.
+    const trainingRow = await this.trainings.find(threadId);
+    const { messageId } = await this.db.transaction(async () => {
+      if (trainingRow !== undefined)
+        await this.training.admit(trainingRow, ownerId, 'message');
+      return this.control.send({ agentId: threadId, ownerId, text, ...chip });
     });
     await this.control.touchRoot(threadId, ownerId);
     return { messageId, created: false, untitled: root.title === '' };
@@ -887,10 +877,14 @@ export class ConversationsService {
 
   /**
    * POST /threads/:threadId/retry (turn-context KD-5, Flow 3): retries the root's failed turn. A malformed, missing or
-   * foreign id is `THREAD_NOT_FOUND`; a root that is not retryable is 409 `RETRY_NOT_AVAILABLE`.
+   * foreign id is `THREAD_NOT_FOUND`; a root that is not retryable is 409 `RETRY_NOT_AVAILABLE`. A trainer's
+   * conversation first passes its closing reason and the revival's checks, and keeps its cap (trainer-continue KD-1, KD-2).
    */
   async retry(threadId: string, ownerId: string): Promise<void> {
     await this.owned(threadId, ownerId);
+    const trainingRow = await this.trainings.find(threadId);
+    if (trainingRow !== undefined)
+      await this.training.admit(trainingRow, ownerId, 'retry');
     await this.control.retry({ agentId: threadId, ownerId });
   }
 
@@ -952,22 +946,23 @@ export class ConversationsService {
     const rootDecisions = decisions.filter(
       (decision) => decision.agentId === threadId,
     );
-    const [focusEntries, run, unavailableMentions, starredSeqs] =
+    const [focusEntries, run, unavailableMentions, starredSeqs, closedReason] =
       await Promise.all([
         this.selection(threadId, ownerId, focusTools(rootDecisions)),
         this.runSummary(threadId, ownerId, training, task),
         this.mentions.unavailable(ownerId, mentionRefsOf(window.entries)),
         this.prompts.starredSeqs(threadId, ownerId, window.entries),
+        training === undefined ? null : this.training.closedReason(training),
       ]);
     return {
       thread,
       chat: {
-        // A test run's conversation is an ordinary one while it takes a message (KD-9).
-        ...chatStatus({ root, task, training: readOnlyTree(training, run) }),
+        // A trainer's conversation is an ordinary one while it takes a message (trainer-continue KD-1).
+        ...chatStatus({ root, task, training: closedReason !== null }),
         rootAgentId: threadId,
         ...nextTurnOf(conversation),
-        // A training tree is not resumed, and the retry route refuses it as missing (turn-context KD-5).
-        retryable: training === undefined && isRetryable(root),
+        // A trainer's failed turn is retried while its conversation takes one; the rights come with the answer.
+        retryable: closedReason === null && isRetryable(root),
         waitReason: root.waitReason,
       },
       ...toWindowFields(window, query),
@@ -982,9 +977,11 @@ export class ConversationsService {
       training: trainingOf(
         training,
         threadId,
-        training?.agentId != null &&
-          (await this.agents.exists(training.agentId)),
+        training?.agentId == null
+          ? undefined
+          : await this.agents.findAny(training.agentId),
         run,
+        closedReason,
       ),
       seenThroughSeq: owned.seenThroughSeq,
       trackerTask:
@@ -1008,23 +1005,20 @@ export class ConversationsService {
     root: Task,
   ): Promise<TestRunSummary | null> {
     if (row?.description == null) return null;
-    const [entries, pool, proposed, spent, agent, takenAgent] =
-      await Promise.all([
-        this.selection(threadId, ownerId, TEST_RUN_SUMMARY_TOOLS),
-        this.sessionTasks.list(row.id),
-        this.agents.trainingVersions(row.id),
-        this.modelCalls.sumTree(row.id),
-        row.agentId === null ? undefined : this.agents.findAny(row.agentId),
-        row.takenAgentId === null
-          ? undefined
-          : this.agents.findAny(row.takenAgentId),
-      ]);
+    const [entries, pool, proposed, agent, takenAgent] = await Promise.all([
+      this.selection(threadId, ownerId, TEST_RUN_SUMMARY_TOOLS),
+      this.sessionTasks.list(row.id),
+      this.agents.trainingVersions(row.id),
+      row.agentId === null ? undefined : this.agents.findAny(row.agentId),
+      row.takenAgentId === null
+        ? undefined
+        : this.agents.findAny(row.takenAgentId),
+    ]);
     return testRunSummary({
       row,
       root,
       pool,
       proposed: proposed.length,
-      spentUsd: Number(spent),
       agent,
       takenAgent,
       entries,
@@ -1065,7 +1059,7 @@ export class ConversationsService {
     documentId: string,
   ): Promise<Document> {
     const row = await this.treeDocument(threadId, ownerId, documentId);
-    return toDocument(row, threadId, await this.readOnly(threadId, ownerId));
+    return toDocument(row, threadId, await this.readOnly(threadId));
   }
 
   /** PUT …/documents/:documentId (Flow 1): the employee's text as a new version from `expectedVersion`. */
@@ -1157,8 +1151,7 @@ export class ConversationsService {
     ) => Promise<EmployeeRevert | EmployeeAccept | EmployeeReject>,
   ): Promise<Document> {
     const row = await this.treeDocument(threadId, ownerId, documentId);
-    if (await this.readOnly(threadId, ownerId))
-      throw httpError('DOCUMENT_READ_ONLY');
+    if (await this.readOnly(threadId)) throw httpError('DOCUMENT_READ_ONLY');
     return this.db.transaction(async () => {
       const outcome = await change(row);
       if (outcome.kind === 'no_proposal') throw httpError('PROPOSAL_NOT_FOUND');
@@ -1198,15 +1191,15 @@ export class ConversationsService {
     return row;
   }
 
-  /** The read-only rule of the conversation's documents, the one the view's `training` follows (DC-1). */
-  private async readOnly(threadId: string, ownerId: string): Promise<boolean> {
-    const [training, task] = await Promise.all([
-      this.trainings.find(threadId),
-      this.tasks.get(threadId, ownerId),
-    ]);
-    return readOnlyTree(
-      training,
-      await this.runSummary(threadId, ownerId, training, task),
+  /**
+   * The read-only rule of the conversation's documents (document-coediting DC-1): a trainer's conversation while it
+   * takes no message, as the view's `training.closedReason` (trainer-continue KD-1).
+   */
+  private async readOnly(threadId: string): Promise<boolean> {
+    const training = await this.trainings.find(threadId);
+    return (
+      training !== undefined &&
+      (await this.training.closedReason(training)) !== null
     );
   }
 

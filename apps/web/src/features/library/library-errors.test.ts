@@ -44,6 +44,27 @@ const startRefused = (reason: string, model: string | null): ApiRequestError =>
     model,
   });
 
+/** A trainer's conversation refused a message or a retry (trainer-continue design-server.md, Contract Definitions). */
+const trainerRefusal = (
+  status: number,
+  code: string,
+  reason?: string,
+): ApiRequestError =>
+  new ApiRequestError({
+    kind: 'http',
+    method: 'POST',
+    path: '/api/threads/t1/messages',
+    status,
+    code,
+    reason,
+    ...(code === 'TEST_RUN_RUNNING' && {
+      testRun: { id: 'run-1', title: 'Invoice triage' },
+    }),
+  });
+
+const RUNNING_LINK =
+  '<a class="underline underline-offset-2" href="/chat/run-1">Invoice triage</a>';
+
 const network = new ApiRequestError({
   kind: 'network',
   method: 'POST',
@@ -382,6 +403,117 @@ describe('describeLibraryError, describeRefusal and isHiddenFromViewer (design-w
     [
       '5xx on a message → MC-27',
       () => libraryError(refusal(500, 'INTERNAL'), { where: 'message' }),
+      null,
+    ],
+    // trainer-continue MC-3 (DC-5, DC-6, DC-7): a trainer's conversation refused a message or a retry. Catches: a
+    // revival refusal read as the general failure, a retry that says "send", a working or taken conversation read as a
+    // deleted agent.
+    ...(
+      [
+        [
+          '403 TRAINING_FORBIDDEN',
+          403,
+          'TRAINING_FORBIDDEN',
+          undefined,
+          'your role can no longer train this agent.',
+        ],
+        [
+          '409 SELF_LEARNING_OFF',
+          409,
+          'SELF_LEARNING_OFF',
+          undefined,
+          'self-learning is off for this agent.',
+        ],
+        [
+          '409 TRAINING_RUNNING',
+          409,
+          'TRAINING_RUNNING',
+          undefined,
+          'training “Invoice bot” is in progress — continue after it.',
+        ],
+        [
+          '409 TEST_RUN_RUNNING',
+          409,
+          'TEST_RUN_RUNNING',
+          undefined,
+          `check “${RUNNING_LINK}” is already running — wait for its result or stop it.`,
+        ],
+      ] as const
+    ).flatMap(
+      ([row, status, code, reason, why]): [
+        string,
+        () => Outcome,
+        Outcome,
+      ][] => [
+        [
+          `${row} on a message → MC-3 under the field`,
+          () =>
+            libraryError(trainerRefusal(status, code, reason), {
+              where: 'message',
+              name: 'Invoice bot',
+            }),
+          {
+            place: { at: 'composer' },
+            text: `Couldn't send: ${why}`,
+            open: false,
+          },
+        ],
+        [
+          `${row} on a retry → MC-3 under «Try again»`,
+          () =>
+            libraryError(trainerRefusal(status, code, reason), {
+              where: 'retry',
+              name: 'Invoice bot',
+            }),
+          {
+            place: { at: 'retry' },
+            text: `Couldn't retry: ${why}`,
+            open: false,
+          },
+        ],
+      ],
+    ),
+    [
+      '409 TRAINER_NOT_ACCEPTING agent_deleted on a message → MC-3 «the agent was deleted»',
+      () =>
+        libraryError(
+          trainerRefusal(409, 'TRAINER_NOT_ACCEPTING', 'agent_deleted'),
+          { where: 'message' },
+        ),
+      {
+        place: { at: 'composer' },
+        text: "Couldn't send: the agent was deleted.",
+        open: false,
+      },
+    ],
+    [
+      '409 TRAINER_NOT_ACCEPTING working on a message → MC-27',
+      () =>
+        libraryError(trainerRefusal(409, 'TRAINER_NOT_ACCEPTING', 'working'), {
+          where: 'message',
+        }),
+      null,
+    ],
+    [
+      '409 TRAINER_NOT_ACCEPTING taken on a message → MC-27',
+      () =>
+        libraryError(trainerRefusal(409, 'TRAINER_NOT_ACCEPTING', 'taken'), {
+          where: 'message',
+        }),
+      null,
+    ],
+    [
+      '409 TRAINER_NOT_ACCEPTING agent_deleted on a retry → no line: the re-read view closes the conversation',
+      () =>
+        libraryError(
+          trainerRefusal(409, 'TRAINER_NOT_ACCEPTING', 'agent_deleted'),
+          { where: 'retry' },
+        ),
+      null,
+    ],
+    [
+      'network on a retry → MC-7',
+      () => libraryError(network, { where: 'retry' }),
       null,
     ],
     // tool refusals: the model comes from `refusalDetail`

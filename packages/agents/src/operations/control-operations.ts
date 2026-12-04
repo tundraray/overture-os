@@ -8,21 +8,13 @@ import {
   isRetryable,
   type QuestionAnswer,
   type DecisionResponse,
-  SessionTaskStatusSchema,
   TaskStatusSchema,
-  type TestRunClosedReason,
-  testRunPhase,
-  TRAINER_TASK_TYPE,
   WaitReasonSchema,
 } from '@overture-os/contracts';
 import {
-  AgentsRepository,
   ConversationsRepository,
-  ConversationTasksRepository,
   Db,
-  RuntimeModelCallsRepository,
   RuntimeTasksRepository,
-  TrainingsRepository,
 } from '@overture-os/db';
 import {
   Inbox,
@@ -38,11 +30,7 @@ import { AGENTS_LOGGER } from '../agents.tokens';
 import { AgentsError } from '../errors';
 import { signalConversation } from '../session/conversation-signal';
 import { messagePayload } from '../session/resume';
-import {
-  agentTaskInputOf,
-  type RootSession,
-  toRootSession,
-} from '../session/sessions';
+import { type RootSession, toRootSession } from '../session/sessions';
 import { OwnTools } from '../agent/own-tools';
 import { RuntimeTools } from '../tools/agents/runtime-tools';
 import { ToolRegistry } from '../tools/tool-registry';
@@ -61,7 +49,6 @@ import {
   QuestionInputSchema,
 } from './operation-support';
 import { isQuestion } from '../session/task-tree';
-import { FIX_TASK } from '../training/pool';
 import { inTrainingTree } from '../training/training-tree';
 
 const { waiting, stopped } = TaskStatusSchema.enum;
@@ -94,13 +81,16 @@ function answersMismatchOf(
   return answersMismatch(questions, answers);
 }
 
-/** A test run's trainer: a root `trainer` task with `testRun` in its input. */
-function isTestRunRoot(task: Task): boolean {
-  return (
-    task.type === TRAINER_TASK_TYPE &&
-    task.taskId === task.rootId &&
-    agentTaskInputOf(task.input).testRun === true
-  );
+/**
+ * Place 5 of the training-tree mark (self-learning design-training.md KD-3; trainer-continue design-server.md, KD-1): a
+ * message or a retry reaches only a training tree's root — the trainer; whether its conversation takes one is
+ * `apps/api`'s rule, checked before. Any other task of the tree answers as a missing agent.
+ */
+async function trainingTreeMember(
+  tasks: Pick<TaskControl, 'get'>,
+  task: Task,
+): Promise<boolean> {
+  return task.taskId !== task.rootId && inTrainingTree(tasks, task);
 }
 
 /**
@@ -129,21 +119,6 @@ export class ControlOperations {
     @Inject(ToolRegistry)
     private readonly registry: Pick<ToolRegistry, 'toolOf'>,
     @Inject(AGENTS_LOGGER) logger: Logger,
-    /** A test run's root takes a message by its phase (design-trainer-dialog.md, KD-2). */
-    @Inject(TrainingsRepository)
-    private readonly trainingRows: Pick<
-      TrainingsRepository,
-      'find' | 'running'
-    >,
-    @Inject(AgentsRepository)
-    private readonly agentRows: Pick<
-      AgentsRepository,
-      'trainingVersions' | 'findAny'
-    >,
-    @Inject(ConversationTasksRepository)
-    private readonly sessionTaskRows: Pick<ConversationTasksRepository, 'list'>,
-    @Inject(RuntimeModelCallsRepository)
-    private readonly modelCalls: Pick<RuntimeModelCallsRepository, 'sumTree'>,
     @Inject(Db) private readonly db: Db,
     /** The sender of the conversation's own events (`signalConversation`). */
     @Inject(RuntimeTasksRepository)
@@ -181,24 +156,8 @@ export class ControlOperations {
       },
       async () => {
         const target = await agentTask(this.tasks, agentId, ownerId);
-        // A training tree is not resumed (self-learning design-training.md KD-3, place 5), except a test
-        // run's root in its dialog and result phases (design-trainer-dialog.md, KD-2).
-        if (await inTrainingTree(this.tasks, target)) {
-          if (!isTestRunRoot(target)) throw agentNotFound(agentId);
-          const closedReason = await this.testRunClosed(target);
-          if (closedReason !== null) {
-            this.logger.info('test run message refused', {
-              agentId,
-              ownerId,
-              closedReason,
-            });
-            throw new AgentsError(
-              'TEST_RUN_NOT_ACCEPTING',
-              `Test run ${agentId} takes no message now: ${closedReason}`,
-              { closedReason },
-            );
-          }
-        }
+        if (await trainingTreeMember(this.tasks, target))
+          throw agentNotFound(agentId);
         // Notes 5: a message to a stopped agent carries the `resume` mark; the window between this
         // read and the write is a known low risk.
         const parent =
@@ -228,50 +187,11 @@ export class ControlOperations {
   }
 
   /**
-   * Why a test run's root takes no message now, or `null` (design-trainer-dialog.md):
-   * only the dialog and result phases below the cap take one, and the result only while the agent is not deleted
-   * and no training of it runs.
-   */
-  private async testRunClosed(root: Task): Promise<TestRunClosedReason | null> {
-    const row = await this.trainingRows.find(root.taskId);
-    if (row === undefined)
-      throw new Error(`Test run ${root.taskId} has no training row`);
-    const [proposed, pool, spentUsd] = await Promise.all([
-      this.agentRows.trainingVersions(row.id),
-      this.sessionTaskRows.list(root.taskId),
-      this.modelCalls.sumTree(root.taskId),
-    ]);
-    const state = testRunPhase({
-      rootStatus: root.status,
-      capped: row.cappedAt !== null,
-      agentId: row.agentId,
-      takenAgentId: row.takenAgentId,
-      versions: (row.baseVersionId === null ? 0 : 1) + proposed.length,
-      tests: row.tests,
-      fixTaskInProgress: pool.some(
-        (task) =>
-          task.number === FIX_TASK &&
-          task.status === SessionTaskStatusSchema.enum.in_progress,
-      ),
-    });
-    if (state.phase === 'ended') return state.reason;
-    if (state.phase === 'working' || state.phase === 'taken')
-      return state.phase;
-    if (Number(spentUsd) >= Number(row.capUsd)) return 'capped';
-    if (state.phase === 'dialog' || row.agentId === null) return null;
-    if ((await this.trainingRows.running(row.agentId))?.description === null)
-      return 'training_running';
-    if ((await this.agentRows.findAny(row.agentId))?.deletedAt != null)
-      return 'agent_deleted';
-    return null;
-  }
-
-  /**
    * Retries the failed turn of a conversation's root (turn-context KD-5, Flow 3): the `retry` message with `revive` wakes
    * the root as a new message would, and writes no history entry. `RETRY_NOT_AVAILABLE` unless the root was retryable
    * (`isRetryable`) in the row the message's insert held, and the message woke it: a second retry or a message that came
    * first has woken the root already, so the whole transaction rolls back (AC-04.3, AC-04.4).
-   * A training tree is not resumed, as on `send` (self-learning design-training.md KD-3).
+   * In a training tree only its root is retried, as on `send` (trainer-continue design-server.md, KD-1).
    */
   retry({ agentId, ownerId }: AgentRef): Promise<void> {
     const notAvailable = (): AgentsError =>
@@ -290,7 +210,7 @@ export class ControlOperations {
           },
           async () => {
             const root = await agentTask(this.tasks, agentId, ownerId);
-            if (await inTrainingTree(this.tasks, root))
+            if (await trainingTreeMember(this.tasks, root))
               throw agentNotFound(agentId);
             const { held, woken } = await this.inbox.insertMessage({
               recipientId: agentId,

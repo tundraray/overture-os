@@ -1,5 +1,9 @@
 import type { CatalogModel } from '@overture-os/contracts';
-import { modelAdditionRule, modelDefaultsRule } from './catalogue-rules';
+import {
+  modelAdditionRule,
+  modelDefaultsRule,
+  modelUpdateRule,
+} from './catalogue-rules';
 
 const CHAT: CatalogModel = {
   id: 'anthropic/claude-haiku-4-5',
@@ -15,6 +19,7 @@ const CHAT: CatalogModel = {
   longContext: null,
   reasoning: false,
   vision: false,
+  contextWindowTokens: null,
 };
 const EMBEDDING: CatalogModel = {
   id: 'google/gemini-embedding-001',
@@ -90,6 +95,38 @@ describe('the catalogue takes a model only on a known provider of a fitting kind
           { purpose: 'embedding', model: EMBEDDING.id, catalogued: EMBEDDING },
         ]),
       expected: { kind: 'ok' },
+    },
+  ])('$name', ({ decide, expected }) => {
+    expect(decide()).toEqual(expected);
+  });
+});
+
+// context-window design-core.md, PATCH /api/admin/models/:id: AC-01.3, AC-01.4.
+describe('an update sets, erases or keeps the context window of a chat model, and an embedding model refuses it', () => {
+  const WINDOWED: CatalogModel = { ...CHAT, contextWindowTokens: 200_000 };
+  it.each<Row>([
+    {
+      name: 'AC-01.4: a window on an embedding model is a field of the other purpose',
+      decide: () => modelUpdateRule(EMBEDDING, { contextWindowTokens: 1000 }),
+      expected: { kind: 'invalid', foreignFields: ['contextWindowTokens'] },
+    },
+    {
+      name: 'AC-01.3: null erases the window',
+      decide: () => modelUpdateRule(WINDOWED, { contextWindowTokens: null }),
+      expected: {
+        kind: 'ok',
+        after: { ...WINDOWED, contextWindowTokens: null },
+      },
+    },
+    {
+      name: 'an update without the field keeps the window',
+      decide: () => modelUpdateRule(WINDOWED, { name: 'Haiku 2' }),
+      expected: { kind: 'ok', after: { ...WINDOWED, name: 'Haiku 2' } },
+    },
+    {
+      name: 'a number sets the window',
+      decide: () => modelUpdateRule(CHAT, { contextWindowTokens: 1000 }),
+      expected: { kind: 'ok', after: { ...CHAT, contextWindowTokens: 1000 } },
     },
   ])('$name', ({ decide, expected }) => {
     expect(decide()).toEqual(expected);

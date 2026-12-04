@@ -58,11 +58,13 @@ Each app and package has its own `CLAUDE.md` with the rules local to it.
 - During a build run static checks and only the unit tests the change touched. Full suites run before a merge or on request.
 - E2E, integration and verify suites are not run locally: CI runs them on the pull request. Say once what was not run.
 - E2E and integration tests are written after the feature is built and checked in a real browser; not during build phases, no skeletons up front.
+- An existing E2E or integration spec that the change breaks (a renamed code, a removed field, a deleted setting) is updated in the same build phase as the code, found by searching the test folders for what was removed or renamed; CI must not be the first to find it.
 - One heavy command at a time (test suite, build, typecheck or lint across packages, knip), subagents included.
 
 ## Documents
 
 - Clean repository: everything committed is our own work or used under a licence that allows it. Studying other products and their code happens outside the repository; its result enters only as our own description of behaviour. PRDs, designs, plans, code, prompts and tool descriptions are written from that description by agents that do not open the studied source, hold no code, text, prompt, structure or asset copied from another product, and do not name it. Third-party code, fonts, icons and other assets enter only as a declared dependency or under a permissive licence with its notice kept.
+- Size the chain to the change: a change with no new table, column, right, contract or screen goes plan → code → one review; PRD, UXRD and Design Doc are for changes that add one of those.
 - Keep documents and review rounds to what blocks building. Do not propagate "affected decisions" marks into neighbouring documents, and do not spend fix rounds on recommended-level findings.
 - Write in Russian for a reader with no preparation; technical terms and code stay English. Diagrams carry the explanation: how it works now and where the change plugs in.
 - The body holds only what is built and how it works: no decision history, rejected options or repeats.

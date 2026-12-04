@@ -26,6 +26,7 @@ import {
   fieldErrorText,
   modelRules,
   parseDecimal,
+  parseGroupedInteger,
   type ModelValues,
 } from '@/lib/form-rules';
 import { providerKindText } from '@/features/admin/model-providers';
@@ -89,6 +90,7 @@ function newModel(providers: readonly ModelProviderView[]): ModelValues {
     dimensions: '',
     reasoning: false,
     vision: false,
+    contextWindowTokens: '',
   };
 }
 
@@ -111,6 +113,7 @@ function valuesOf(format: Formatter, model: CatalogModel): ModelValues {
       dimensions: String(model.dimensions),
       reasoning: false,
       vision: false,
+      contextWindowTokens: '',
     };
   }
   return {
@@ -127,6 +130,11 @@ function valuesOf(format: Formatter, model: CatalogModel): ModelValues {
     dimensions: '',
     reasoning: model.reasoning,
     vision: model.vision,
+    // CW-01: digits only, like the long-request threshold.
+    contextWindowTokens:
+      model.contextWindowTokens === null
+        ? ''
+        : String(model.contextWindowTokens),
   };
 }
 
@@ -146,6 +154,17 @@ const ratesOf = (prices: PriceTexts): PriceRates => ({
   cacheWriteUsdPerMTok: numberOf(prices.cacheWriteUsdPerMTok),
   cacheReadUsdPerMTok: numberOf(prices.cacheReadUsdPerMTok),
 });
+
+/** CW-01: the window the field rule accepted; `null` for an empty field. */
+function windowOf(text: string): number | null {
+  if (text.trim() === '') return null;
+  const tokens = parseGroupedInteger(text);
+  if (tokens === null)
+    throw new Error(
+      `model form: «${text}» passed the field rule but is not a window`,
+    );
+  return tokens;
+}
 
 /** A chat model's prices; `longContext: null` while the checkbox is off. */
 const chatPricesOf = ({ prices, longContext }: ModelValues) => ({
@@ -177,6 +196,7 @@ function createBodyOf(values: ModelValues): CreateCatalogModelBody {
       dimensions: numberOf(values.dimensions),
     };
   }
+  const contextWindowTokens = windowOf(values.contextWindowTokens);
   return {
     id,
     name,
@@ -184,10 +204,12 @@ function createBodyOf(values: ModelValues): CreateCatalogModelBody {
     ...chatPricesOf(values),
     reasoning: values.reasoning,
     vision: values.vision,
+    // A new model without a window sends no field: its absence means no window.
+    ...(contextWindowTokens === null ? {} : { contextWindowTokens }),
   };
 }
 
-/** An edit changes the name and the prices of the model's own purpose. */
+/** An edit changes the name and the fields of the model's own purpose. */
 function updateBodyOf(
   model: CatalogModel,
   values: ModelValues,
@@ -200,6 +222,8 @@ function updateBodyOf(
     ...chatPricesOf(values),
     reasoning: values.reasoning,
     vision: values.vision,
+    // An empty field removes the window (AC-01.3).
+    contextWindowTokens: windowOf(values.contextWindowTokens),
   };
 }
 
@@ -257,7 +281,12 @@ const LONG_ERROR_KEYS = [
 ];
 
 /** The error keys of the purpose-specific fields, cleared when the purpose changes along with their values. */
-const PURPOSE_ERROR_KEYS = [...PRICES, 'dimensions', ...LONG_ERROR_KEYS];
+const PURPOSE_ERROR_KEYS = [
+  ...PRICES,
+  'dimensions',
+  'contextWindowTokens',
+  ...LONG_ERROR_KEYS,
+];
 
 function ChatPrices({ form }: { form: AdminFormApi<ModelValues> }) {
   const t = useTranslations('admin.models.dialog');
@@ -404,6 +433,7 @@ function NewModelHead({
     form.set('dimensions', '');
     form.set('reasoning', false);
     form.set('vision', false);
+    form.set('contextWindowTokens', '');
     PURPOSE_ERROR_KEYS.forEach(form.clearError);
   };
 
@@ -516,6 +546,17 @@ function ModelFields({ form, model, providers }: ModelFieldsProps) {
         <>
           <CapabilityMark form={form} mark="reasoning" />
           <CapabilityMark form={form} mark="vision" />
+          <AdminTextField
+            {...form.field('contextWindowTokens')}
+            label={t('contextWindow')}
+            optional={t('optional')}
+            value={values.contextWindowTokens}
+            inputMode="numeric"
+            hint={t('contextWindowHint')}
+            // Holds «1 000 000» whole and does not stretch across the dialog.
+            inputClassName="w-32"
+            onChange={(value) => form.set('contextWindowTokens', value)}
+          />
         </>
       )}
       {values.purpose === 'chat' ? (

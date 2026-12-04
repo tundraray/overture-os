@@ -28,8 +28,13 @@ import {
 } from '@overture-os/runtime';
 import { Inject } from '@nestjs/common';
 
-import type { AccessAudit } from '../access-gate';
-import { ACCESS_AUDIT, AGENTS_CONFIG, RECORD_LIBRARY } from '../agents.tokens';
+import type { AccessAudit, AccessGate } from '../access-gate';
+import {
+  ACCESS_AUDIT,
+  ACCESS_GATE,
+  AGENTS_CONFIG,
+  RECORD_LIBRARY,
+} from '../agents.tokens';
 import type { AgentsConfig } from '../config';
 import { ConversationFiles } from '../files/conversation-files';
 import { ModelClient } from '../model/model-client';
@@ -61,7 +66,11 @@ import {
   type SessionHistory,
   agentOwner,
 } from './agent-state';
-import { compactionDue, runCompactionStep } from './step/compaction-step';
+import {
+  compactionDue,
+  compactionThreshold,
+  runCompactionStep,
+} from './step/compaction-step';
 import {
   continuationOf,
   closesOpen,
@@ -117,6 +126,12 @@ export type AgentTask = Pick<
   StepContext,
   'taskId' | 'rootId' | 'parentId' | 'ownerId' | 'depth' | 'type' | 'input'
 >;
+
+/** The compaction threshold of a step and the context window it is taken from (`null` — the model has none). */
+export interface CompactionThreshold {
+  readonly window: number | null;
+  readonly threshold: number;
+}
 
 /** What the agent's start finds from its session: the run and what follows from it. */
 interface Launch {
@@ -214,11 +229,11 @@ export abstract class BaseAgent {
   /** The sender of the attention events a step commits (live-feed design-server.md KD-4). */
   @Inject(RuntimeTasksRepository)
   readonly signals!: Pick<RuntimeTasksRepository, 'notify'>;
+  /** The catalogue's context window of the session's model: the step's compaction threshold (context-window KD-2). */
+  @Inject(ACCESS_GATE)
+  readonly accessGate!: Pick<AccessGate, 'contextWindow'>;
   @Inject(AGENTS_CONFIG)
-  protected readonly config!: Pick<
-    AgentsConfig,
-    'compactAtTokens' | 'maxDepth'
-  >;
+  protected readonly config!: Pick<AgentsConfig, 'maxDepth'>;
 
   /** The task `start` was given; `undefined` until then. */
   private startedTask: AgentTask | undefined = undefined;
@@ -228,10 +243,19 @@ export abstract class BaseAgent {
   private launch: Launch | undefined = undefined;
   /** The session as `start` read it; `undefined` until then. */
   private state: AgentState | undefined = undefined;
+  /** The step's compaction threshold, set by `step` once no call is open; `undefined` until then. */
+  private stepThreshold: CompactionThreshold | undefined = undefined;
 
-  /** `AGENT_COMPACT_AT_TOKENS`. */
-  get compactAtTokens(): number {
-    return this.config.compactAtTokens;
+  /**
+   * The compaction threshold of this step's model call (context-window KD-2 – KD-4): its compaction or model step
+   * chooses by it, logs it and raises `last_input_tokens` to it on a first overflow.
+   */
+  get compaction(): CompactionThreshold {
+    if (this.stepThreshold === undefined)
+      throw new Error(
+        'The compaction threshold is used before the step chose its work',
+      );
+    return this.stepThreshold;
   }
 
   /** The task the agent is of: the launch context the runtime gave the step. */
@@ -387,8 +411,8 @@ export abstract class BaseAgent {
    *    closes the open calls and writes `interrupted`; with no other message the agent is marked and waits,
    *    with one the step goes on to its work.
    * 3. The tools of the step, assembled anew (`assembleTurnTools`).
-   * 4. The work: open calls → the tool step; input of the previous call at the threshold → compaction;
-   *    else the model step (its turn limit check is d3).
+   * 4. The work: open calls → the tool step; input of the previous call at the threshold of the session's
+   *    model (its context window, read here) → compaction; else the model step (its turn limit check is d3).
    */
   async step(ctx: StepContext): Promise<StepResult> {
     const startedAt = Date.now();
@@ -425,8 +449,12 @@ export abstract class BaseAgent {
         prelude,
       );
     }
+    // The window is read after the turn's choice is adopted, so the threshold is of the model the step calls
+    // (context-window KD-5); read on every step, so a changed window holds from the next one (AC-02.4).
+    const window = await this.accessGate.contextWindow(session.model);
+    this.stepThreshold = { window, threshold: compactionThreshold(window) };
     // A compaction is written only here, with no call left open: the state from the last compaction on relies on it.
-    if (compactionDue(session, this.compactAtTokens)) {
+    if (compactionDue(session, this.stepThreshold.threshold)) {
       return this.compactionStep(ctx, session, state, turn, prelude);
     }
     return this.modelStep(ctx, session, state, turn, prelude);

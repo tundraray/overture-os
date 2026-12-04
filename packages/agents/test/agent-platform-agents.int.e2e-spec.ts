@@ -129,8 +129,10 @@ const INCIDENT_NOTE = { orderId: 'ORD-1001', text: 'Customer charged twice' };
 /** A built-in call that needs no server: the agent's descendants. */
 const LIST_AGENTS: ScriptedToolCall = { tool: 'list_agents', args: {} };
 
-/** `AGENT_COMPACT_AT_TOKENS` of INT-1 E: far above the default usage of a scripted answer. */
-const COMPACT_AT_TOKENS = 5_000;
+/** Context window of `TEST_MODEL_DEFAULT` in INT-1 E: a step compacts once the last input reaches 90% of it. */
+const CONTEXT_WINDOW = 5_000;
+/** The compaction threshold of {@link CONTEXT_WINDOW}, ceil(0.9 * 5 000): far above the default usage of a scripted answer. */
+const COMPACT_AT_TOKENS = 4_500;
 /** The request that follows the history in a compaction call (`compaction-step.ts`, FR-27). */
 const COMPACTION_REQUEST =
   'The conversation above is getting too long. Write a summary of it that replaces it for you from now on. ' +
@@ -361,7 +363,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
   //   by the root through the harness's `start_test_deep_agent`. The script gives `planner` a task, answers text, gives `answer` a task, then answers text. Then: the first text answer is met by a `notice` entry and a new turn rather than ending the
   //   session; the report its parent (the root) receives is `answer`'s last message, not the session's own text. The `task` refusals (run_limit, outside the team) are rows of delegation-rules.spec.ts.
   // - Row E "fork and compaction" (UC-E10, UC-E11): a root with three exchanges calls `start_agent` with `fork`. Then: the fork's first model input holds the root's three exchanges up to the entry before the answer that contains the `start_agent` call, then the task; the root's
-  //   history is unchanged (row versions of its entries before and after) and the fork's own history starts at its task. Second case: a model call whose `usage` input tokens are at `AGENT_COMPACT_AT_TOKENS` (set low for the test); the next step writes a `compaction`
+  //   history is unchanged (row versions of its entries before and after) and the fork's own history starts at its task. Second case: a model call whose `usage` input tokens are at the compaction threshold of the model's context window (set low for the test); the next step writes a `compaction`
   //   entry and a `compacted` event, the call after it gets the summary instead of the older entries, and `agents.history` still returns every entry in order.
   // - Row F "a message during the last step" (Flow 6 Failure handling, design-runtime v1.2 StepResult): a child holds its last model call on a latch and answers text without calls. When `agents.send` reaches it during that call and the latch opens, then: the child ends
   //   `completed` with its report, the parent holds exactly one `child_finished` of that end, the task is `queued` again with the same id (the first "task ended" record has `revived`), the next step sees the message, and the child's second report is a second notification.
@@ -999,7 +1001,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
     "INT-1 E: a fork sees the parent's history up to its start call and leaves it unchanged, and input tokens at the threshold make the next step a compaction that the model sees and the history keeps",
     async () => {
       // Given: a root with three exchanges whose third answer starts a fork; a second root whose first call
-      // reports input tokens at AGENT_COMPACT_AT_TOKENS
+      // reports input tokens at the threshold of its model's window
       const ownerId = await newUser();
       const forkHeld = createLatch();
       const model = createScriptedModel();
@@ -1032,7 +1034,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
       const harness = await createAgentsHarness({
         model,
         access: {},
-        variables: { AGENT_COMPACT_AT_TOKENS: String(COMPACT_AT_TOKENS) },
+        contextWindows: { [TEST_MODEL_DEFAULT]: CONTEXT_WINDOW },
         root: testRecord('forker', { tools: ['start_agent'] }),
       });
       try {

@@ -311,8 +311,9 @@
     "recommended": "Recommended: better in {wins, plural, one {# task} other {# tasks}}, worse in {losses}, equal in {equal}.",
     "notRecommended": "Not recommended: better in {wins, plural, one {# task} other {# tasks}}, worse in {losses}, equal in {equal}.",
     "nothingToImprove": "The trainer found nothing to improve: {explanation}",
+    "nothingToImproveBare": "The trainer found nothing to improve.",
     "activate": "Make active",
-    "retrain": "Train again",
+    "continueHint": "To continue, write to the trainer in the conversation — for example, “retrain the agent”.",
     "activeSince": "Active since {at}",
     "progress": "Training progress",
     "changes": "What version {version} changes",
@@ -349,7 +350,7 @@
     "lastNotRecommended": "· not recommended",
     "openResult": "Open the result",
     "tab": "Training",
-    "started": "{at} · from version {version}"
+    "started": "{at} · {round, plural, =1 {} other {training # · }}from version {version}"
   },
   "testRun": {
     "tab": "Test",

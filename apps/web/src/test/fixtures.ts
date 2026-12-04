@@ -703,6 +703,7 @@ export function catalogModel(
     purpose: 'chat',
     reasoning: false,
     vision: false,
+    contextWindowTokens: null,
     provider: modelProvider(overrides.id),
     prices: {
       inputUsdPerMTok: 3,
@@ -941,8 +942,6 @@ export function testRunSummary(
     phase: 'dialog',
     status: 'running',
     capped: false,
-    canSend: true,
-    closedReason: null,
     step: null,
     agent: null,
     rounds: [],

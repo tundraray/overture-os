@@ -34,6 +34,9 @@ const DEFAULT_EMBEDDING_MODEL = 'google/gemini-embedding-001';
 /** Google's list price of `gemini-embedding-001`; the owner confirms it against Google's price list. */
 const GEMINI_EMBEDDING_INPUT_USD_PER_MTOK = 0.15;
 
+/** Context window of the developer's chat models, tokens; the owner confirms it against the provider's model pages. */
+const CHAT_CONTEXT_WINDOW_TOKENS = 200_000;
+
 /** The developer's chat models and prices of local runs; the built-in role is allowed each of them. */
 const CHAT_MODELS: CreateCatalogModelBody[] = [
   {
@@ -55,6 +58,7 @@ const CHAT_MODELS: CreateCatalogModelBody[] = [
         cacheReadUsdPerMTok: 0.05,
       },
     },
+    contextWindowTokens: CHAT_CONTEXT_WINDOW_TOKENS,
   },
   {
     id: 'anthropic/claude-sonnet-5-5',
@@ -67,6 +71,7 @@ const CHAT_MODELS: CreateCatalogModelBody[] = [
       cacheReadUsdPerMTok: 0.1,
     },
     longContext: null,
+    contextWindowTokens: CHAT_CONTEXT_WINDOW_TOKENS,
   },
 ];
 

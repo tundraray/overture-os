@@ -143,10 +143,23 @@ export function CatalogSection({
     );
   };
 
+  /** CW-02, MC-2: the window in the page's number format; «not set» without one; «—» for an embedding model. */
+  const windowCell = (model: CatalogModel) => {
+    if (model.purpose !== 'chat') return '—';
+    if (model.contextWindowTokens === null)
+      return (
+        <span key="window" className="text-muted-foreground">
+          {t('catalog.noWindow')}
+        </span>
+      );
+    return format.number(model.contextWindowTokens);
+  };
+
   const columns: readonly DataTableColumn[] = [
     { header: t('catalog.model') },
     { header: t('dialog.provider') },
     { header: t('dialog.purpose') },
+    { header: t('catalog.window'), align: 'end' },
     ...PRICES.map((field) => ({
       header: tPrice(field),
       align: 'end' as const,
@@ -175,6 +188,7 @@ export function CatalogSection({
             vision: model.vision ? 'yes' : 'no',
           })
         : t('catalog.embeddingPurpose', { dimensions: model.dimensions }),
+      windowCell(model),
       ...(model.purpose === 'chat'
         ? priceCells(format, model.prices)
         : embeddingPriceCells(format, model.inputUsdPerMTok)),
@@ -194,6 +208,7 @@ export function CatalogSection({
                     ),
                   })}
                 />,
+                '',
                 '',
                 '',
                 ...priceCells(format, model.longContext.prices),

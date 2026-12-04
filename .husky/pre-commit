@@ -1,0 +1,2 @@
+# Formats the staged files, so a commit never carries a Prettier diff.
+pnpm exec lint-staged

@@ -233,14 +233,11 @@ export function failResult(input: {
 
 /**
  * The first provider overflow of a model or compaction call (runtime-fixes design-steps.md, KD-5, Flow 2): the commit
- * writes what the step owes, sets the session's overflow mark and raises `last_input_tokens` to the compaction
- * threshold when it is below, so the next step compacts by `compactionDue`; no turn is counted, the step continues.
+ * writes what the step owes, sets the session's overflow mark and raises `last_input_tokens` to the step's compaction
+ * threshold — of its model's window (context-window KD-4) — when it is below, so the next step compacts by `compactionDue`; no turn is counted, the step continues.
  */
 export function overflowResult(input: {
-  readonly agent: Pick<
-    BaseAgent,
-    'history' | 'sessionRows' | 'compactAtTokens'
-  >;
+  readonly agent: Pick<BaseAgent, 'history' | 'sessionRows' | 'compaction'>;
   readonly ctx: StepContext;
   readonly stepKind: string;
   readonly startedAt: number;
@@ -250,10 +247,8 @@ export function overflowResult(input: {
   readonly patch: SessionPatch;
 }): StepResult {
   const { agent, ctx, session } = input;
-  const lastInputTokens = Math.max(
-    session.lastInputTokens ?? 0,
-    agent.compactAtTokens,
-  );
+  const { threshold } = agent.compaction;
+  const lastInputTokens = Math.max(session.lastInputTokens ?? 0, threshold);
   ctx.logger.warn(
     'model context overflow: the next step compacts with tool result previews',
     {
@@ -264,7 +259,7 @@ export function overflowResult(input: {
       stepNo: ctx.stepNo,
       model: session.model,
       lastInputTokens: session.lastInputTokens,
-      compactAtTokens: agent.compactAtTokens,
+      compactionThreshold: threshold,
     },
   );
   logStep(ctx, input.stepKind, input.startedAt, 'continue', {

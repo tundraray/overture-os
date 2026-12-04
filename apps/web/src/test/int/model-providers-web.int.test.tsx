@@ -298,7 +298,7 @@ function catalogCells(table: HTMLElement, id: string): string[] {
   return Array.from(
     row.querySelectorAll('td'),
     (cell) => cell.textContent ?? '',
-  ).slice(0, 7);
+  ).slice(0, 8);
 }
 
 describe('model-providers / web - integration (jsdom + MSW)', () => {
@@ -798,6 +798,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
         'Gemini Embedding 001google/gemini-embedding-001',
         'google',
         'Embeddings · 768',
+        '—',
         '$0.15',
         '—',
         '—',
@@ -808,6 +809,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
       'Gemini 2.5 Flashgoogle/gemini-2.5-flash',
       'google',
       'Chat',
+      'not set',
       '$0.3',
       '$2.5',
       '$1',

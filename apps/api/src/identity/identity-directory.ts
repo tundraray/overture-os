@@ -25,6 +25,14 @@ export interface UserName {
   readonly active: boolean;
 }
 
+/** The rights of an employee as his session reads them (`AuthUser`). */
+export interface EmployeeRights {
+  readonly isAdmin: boolean;
+  readonly trainOwn: boolean;
+  readonly trainAny: boolean;
+  readonly managePlugins: boolean;
+}
+
 function uniqueUuids(ids: readonly string[]): string[] {
   return [...new Set(ids)].filter(isUuid);
 }
@@ -60,6 +68,22 @@ export class IdentityDirectory {
   async isAdmin(userId: string): Promise<boolean> {
     if (!isUuid(userId)) return false;
     return this.users.hasAdminRight(userId);
+  }
+
+  /**
+   * The employee's admin, training and plugin rights now, by the rule of the session; none for an unknown one
+   * (trainer-continue design-server.md, KD-1).
+   */
+  async rightsOf(userId: string): Promise<EmployeeRights> {
+    const rights = isUuid(userId) ? await this.users.rights(userId) : undefined;
+    return (
+      rights ?? {
+        isAdmin: false,
+        trainOwn: false,
+        trainAny: false,
+        managePlugins: false,
+      }
+    );
   }
 
   /** Of the roles and employees named, those that exist; an id that is not a UUID names nobody. */

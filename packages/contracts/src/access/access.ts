@@ -107,9 +107,12 @@ export const PriceRatesSchema = z.object({
 });
 export type PriceRates = z.infer<typeof PriceRatesSchema>;
 
+/** The largest value of an int4 column. */
+const INT4_MAX = 2_147_483_647;
+
 /** Prices that apply when the whole input of a call is above the threshold. */
 export const LongContextSchema = z.object({
-  aboveInputTokens: z.number().int().positive(),
+  aboveInputTokens: z.number().int().positive().max(INT4_MAX),
   prices: PriceRatesSchema,
 });
 export type LongContext = z.infer<typeof LongContextSchema>;
@@ -144,6 +147,17 @@ const ReasoningMarkSchema = z.boolean();
  */
 const VisionMarkSchema = z.boolean();
 
+/**
+ * Context window of a chat model in tokens; `null` — not set (context-window design-core.md, KD-1). The agent's
+ * compaction threshold is taken from it. An embedding model has no such field.
+ */
+const ContextWindowTokensSchema = z
+  .number()
+  .int()
+  .positive()
+  .max(INT4_MAX)
+  .nullable();
+
 const embeddingModelFields = {
   id: ModelIdSchema,
   name: ModelNameSchema,
@@ -158,8 +172,13 @@ export const CreateCatalogModelBodySchema = z.discriminatedUnion('purpose', [
     ...chatModelFields,
     reasoning: ReasoningMarkSchema.optional(),
     vision: VisionMarkSchema.optional(),
+    contextWindowTokens: ContextWindowTokensSchema.optional(),
   }),
-  z.object(embeddingModelFields),
+  z.object({
+    ...embeddingModelFields,
+    /** Present only to refuse it: the embedding branch otherwise drops unknown keys silently (AC-01.4). */
+    contextWindowTokens: z.never().optional(),
+  }),
 ]);
 export type CreateCatalogModelBody = z.infer<
   typeof CreateCatalogModelBodySchema
@@ -171,6 +190,7 @@ export const CatalogModelSchema = z.discriminatedUnion('purpose', [
     ...chatModelFields,
     reasoning: ReasoningMarkSchema,
     vision: VisionMarkSchema,
+    contextWindowTokens: ContextWindowTokensSchema,
     provider: ModelProviderNameSchema,
   }),
   z.object({ ...embeddingModelFields, provider: ModelProviderNameSchema }),
@@ -189,6 +209,8 @@ export const UpdateCatalogModelBodySchema = z
     inputUsdPerMTok: UsdPerMTokSchema.optional(),
     reasoning: ReasoningMarkSchema.optional(),
     vision: VisionMarkSchema.optional(),
+    /** `null` erases the window, absence keeps it. */
+    contextWindowTokens: ContextWindowTokensSchema.optional(),
   })
   .refine(
     (body) =>
@@ -197,10 +219,11 @@ export const UpdateCatalogModelBodySchema = z
       body.longContext !== undefined ||
       body.inputUsdPerMTok !== undefined ||
       body.reasoning !== undefined ||
-      body.vision !== undefined,
+      body.vision !== undefined ||
+      body.contextWindowTokens !== undefined,
     {
       message:
-        'name, prices, longContext, inputUsdPerMTok, reasoning or vision is required',
+        'name, prices, longContext, inputUsdPerMTok, reasoning, vision or contextWindowTokens is required',
     },
   );
 export type UpdateCatalogModelBody = z.infer<

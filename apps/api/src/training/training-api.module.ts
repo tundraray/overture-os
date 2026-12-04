@@ -11,7 +11,8 @@ import { TrainingService } from './training.service';
 
 /**
  * The training routes (self-learning design-training.md, KD-8) and the test run's (design-test-run.md, KD-6): the
- * agent for the actor comes from `LibraryModule`, the starts from `AgentsModule`.
+ * agent for the actor comes from `LibraryModule`, the starts from `AgentsModule`. `TrainingService` goes out to the
+ * chat, whose sends and retries to a trainer's conversation it checks (trainer-continue design-server.md, KD-1).
  */
 @Module({
   imports: [
@@ -23,5 +24,6 @@ import { TrainingService } from './training.service';
   ],
   controllers: [TrainingController, TestRunController],
   providers: [TrainingService, TestRunService],
+  exports: [TrainingService],
 })
 export class TrainingApiModule {}

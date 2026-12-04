@@ -51,6 +51,8 @@ export const models = app.table(
     reasoning: boolean('reasoning').notNull().default(false),
     /** The chat model sees images: image bytes go into its calls (conversation-files KD-4). */
     vision: boolean('vision').notNull().default(false),
+    /** Context window of a chat model in tokens; null — not set (context-window KD-1). */
+    contextWindowTokens: integer('context_window_tokens'),
     /** Vector length of an embedding model; null for a chat model. */
     dimensions: integer('dimensions'),
     createdAt: createdAt(),
@@ -84,6 +86,10 @@ export const models = app.table(
         or num_nulls(${t.longContextAboveInputTokens}, ${t.longContextInputUsdPerMTok},
           ${t.longContextOutputUsdPerMTok}, ${t.longContextCacheWriteUsdPerMTok},
           ${t.longContextCacheReadUsdPerMTok}) = 5`,
+    ),
+    check(
+      'models_context_window_tokens_check',
+      sql`${t.contextWindowTokens} > 0`,
     ),
     check(
       'models_purpose_check',

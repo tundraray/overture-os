@@ -33,6 +33,8 @@ import {
   type DraftPart,
   type OptimisticEntry,
   type AnswerRefusedPartData,
+  type TrainingCardPartData,
+  type TrainingRoundPartData,
 } from './to-feed';
 
 /** `id` and the non-text parts of each message: `tool:<name>#<callId>` or the `data-*` part type. */
@@ -363,6 +365,9 @@ describe('toFeed', () => {
           run: testRunSummary({
             plans: [{ callId: 'c1', revision: 1, state: 'waiting', at: null }],
           }),
+          closedReason: null,
+          agentName: null,
+          round: null,
         },
       }),
       draft: null,
@@ -1060,6 +1065,153 @@ describe('toFeed', () => {
     });
 
     expect(summary(toFeed(view, draft, []))).toEqual(['seq-1', 'seq-2']);
+  });
+
+  // trainer-continue KD-5, DC-3, AC-03.5, AC-08.4, Invariant 4: a card per training of the read window — the first at
+  // the history's start, each next one right under the answer whose `retrain` succeeded; a training's result notice
+  // is the trainer's line and its own card's result; numbers count back from `training.round`.
+  describe('training cards', () => {
+    const roundNotice = (seq: number, version: number): HistoryEntry => ({
+      seq,
+      kind: 'notice',
+      createdAt: fixtureTime(seq),
+      content: {
+        text: `Version ${version} result`,
+        trainingRound: {
+          version,
+          proposedBetter: 3,
+          baseBetter: 1,
+          equal: 1,
+          notCompared: 0,
+        },
+      },
+    });
+    const ask = (seq: number): HistoryEntry =>
+      historyEntry({ kind: 'user_message', seq });
+    const retrain = (
+      seq: number,
+      outcome: 'success' | 'refused',
+    ): HistoryEntry[] => [
+      answer(seq, [[`r${seq}`, 'retrain']]),
+      result(seq + 1, `r${seq}`, 'retrain', outcome),
+    ];
+    const trainingView = (
+      entries: HistoryEntry[],
+      {
+        hasOlder = false,
+        round = 1,
+        agentId = fixtureId(1),
+      }: { hasOlder?: boolean; round?: number; agentId?: string | null } = {},
+    ) =>
+      feedViewOf(
+        conversationView({
+          entries,
+          hasOlder,
+          training: {
+            agentId,
+            trainingId: fixtureId(2),
+            isRoot: true,
+            testRun: false,
+            run: null,
+            closedReason: null,
+            agentName: 'Payments',
+            round,
+          },
+        }),
+      );
+    /** Ids, with each training card as `card:<number>:<name>:<last>:<result version>` and each result line. */
+    const cards = (view: ReturnType<typeof trainingView>) =>
+      toFeed(view, null, []).flatMap((message) => {
+        const part =
+          typeof message.content === 'string' ? undefined : message.content[0];
+        if (part?.type === 'data-training-card') {
+          const data = part.data as TrainingCardPartData;
+          return [
+            `card:${data.number}:${data.name}:${data.last}:${data.result?.version ?? '-'}`,
+          ];
+        }
+        if (part?.type === 'data-training-round')
+          return [
+            `result:${(part.data as TrainingRoundPartData).result.version}`,
+          ];
+        return [String(message.id)];
+      });
+
+    it.each<{
+      name: string;
+      view: ReturnType<typeof trainingView>;
+      feed: string[];
+    }>([
+      {
+        name: 'the window holds the start: the first card stands first',
+        view: trainingView([task, answer(2)]),
+        feed: ['card:1:Payments:true:-', 'seq-1', 'seq-2'],
+      },
+      {
+        name: 'the window misses the start: no first card',
+        view: trainingView([answer(2)], { hasOlder: true }),
+        feed: ['seq-2'],
+      },
+      {
+        name: 'a successful retrain puts a card under its answer, a refused one none; the result notice is a line and its card result',
+        view: trainingView(
+          [
+            task,
+            roundNotice(2, 2),
+            ask(3),
+            ...retrain(4, 'refused'),
+            ask(6),
+            ...retrain(7, 'success'),
+            answer(9),
+          ],
+          { round: 2 },
+        ),
+        feed: [
+          'card:1:Payments:false:2',
+          'seq-1',
+          'result:2',
+          'seq-3',
+          'seq-4',
+          'seq-6',
+          'seq-7',
+          'card:2:Payments:true:-',
+          'seq-9',
+        ],
+      },
+      {
+        name: 'three cards number 1, 2, 3 back from training.round; the name survives the agent',
+        view: trainingView(
+          [
+            task,
+            ask(2),
+            ...retrain(3, 'success'),
+            ask(5),
+            ...retrain(6, 'success'),
+          ],
+          { round: 3, agentId: null },
+        ),
+        feed: [
+          'card:1:Payments:false:-',
+          'seq-1',
+          'seq-2',
+          'seq-3',
+          'card:2:Payments:false:-',
+          'seq-5',
+          'seq-6',
+          'card:3:Payments:true:-',
+        ],
+      },
+      {
+        name: 'a window from the middle numbers its cards from the latest, not from the window',
+        view: trainingView([ask(10), ...retrain(11, 'success')], {
+          hasOlder: true,
+          round: 4,
+        }),
+        feed: ['seq-10', 'seq-11', 'card:4:Payments:true:-'],
+      },
+    ])('$name', ({ view, feed }) => {
+      expect(cards(view)).toEqual(feed);
+    });
   });
 });
 

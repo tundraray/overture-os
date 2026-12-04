@@ -37,7 +37,7 @@ import { libraryError } from '../library/library.errors';
 import { LibraryService } from '../library/library.service';
 import { SettingsService } from '../settings/settings.service';
 import { runNumbers, sum, versionTexts } from './run-numbers';
-import { closedReason, requestedRound, runPhase } from './test-run-rules';
+import { requestedRound, runPhase } from './test-run-rules';
 import { trainingStatus } from './training-rules';
 import { TrainingService } from './training.service';
 import { startRefused, testRunRunning, trainingError } from './training.errors';
@@ -221,7 +221,7 @@ export class TestRunService {
         skipped: number === FIX_TASK && fixSkipped === 'not_needed',
       })),
       phase: state.phase,
-      canSend: closedReason(state, spentUsd >= row.capUsd) === null,
+      canSend: (await this.training.closedReason(row)) === null,
       plan:
         row.plan === null
           ? null

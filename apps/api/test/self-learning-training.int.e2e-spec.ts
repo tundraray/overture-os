@@ -14,6 +14,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   createLatch,
+  modelError,
   type RecordedModelCall,
   type ScriptedAnswer,
   type ScriptedReply,
@@ -99,6 +100,7 @@ const PAST_REPORT = 'Report of the past run.';
 const BASE_REPORT = 'Report of the base.';
 const PROPOSED_REPORT = 'Report of the proposed version.';
 const CHANGES = 'A shorter prompt, the same script.';
+const ROUND_2_CHANGES = 'An even shorter prompt.';
 /** A description and a text of the employee's memory the past run writes: the trainer never sees them. */
 const SECRET_DESCRIPTION = 'Preference of Anya zx81';
 const SECRET_TEXT = 'Anya likes reports as tables qq42';
@@ -376,6 +378,17 @@ function untilTraining(
   );
 }
 
+/** The settings' cap of a training's spend window. */
+async function settingsCapUsd(): Promise<number> {
+  return (
+    await expectBody(
+      apiRequest(harness.app, admin, 'get', '/admin/self-learning/settings'),
+      200,
+      SelfLearningSettingsSchema,
+    )
+  ).trainingCapUsd;
+}
+
 /** The agent's memory as its author sees it. */
 function agentMemory(
   session: Session,
@@ -443,9 +456,12 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
   // Catches: a changing call sent from a training tree — directly, from `run_code` of class write, from a `write` script or from
   //   `try_script` — or a question asked in it; a memory record written from it; a replay or judge that never runs or wakes the
   //   trainer; the employee's own memory reaching the trainer; a read of a conversation that is not the agent's past task;
-  //   an activation that does not move the active version or writes no audit; a message to a replay that is not refused as missing.
+  //   an activation that does not move the active version or writes no audit; a message to a replay that is not refused as missing;
+  //   (trainer-continue AC-01.1, AC-03.2, AC-05.1, KD-4, KD-7) a message to the finished training refused or answered without a new
+  //   spend window; `retrain` that starts no new round, builds on another version than the active one or makes a version of
+  //   another agent; a round's outcome not summed up in its notice.
   it(
-    'TR-1: start -> the trainer closes tasks 2 and 3 and proposes a version -> two replays write nothing outside and report -> the judge decides -> done -> the starter switches the version on',
+    'TR-1: start -> the trainer closes tasks 2 and 3 and proposes a version -> two replays write nothing outside and report -> the judge decides -> done -> the starter switches the version on -> a message to the finished training -> retrain -> round 2 makes version 4 of the same agent',
     async () => {
       const anya = await employee(ownTrainers);
       const api = chatApi(harness.app, anya);
@@ -516,6 +532,22 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
                   prompt: past.prompts.proposed,
                   scripts: [NOTE_SCRIPT],
                   changes: CHANGES,
+                },
+              },
+            ],
+          },
+          // Round 2, after the employee's request
+          { calls: [{ tool: 'retrain', args: {} }] },
+          { calls: [taskUpdate(2, 'completed')] },
+          { calls: [taskUpdate(3, 'completed')] },
+          {
+            calls: [
+              {
+                tool: 'propose_version',
+                args: {
+                  prompt: `${past.prompts.proposed} round 2`,
+                  scripts: [NOTE_SCRIPT],
+                  changes: ROUND_2_CHANGES,
                 },
               },
             ],
@@ -639,25 +671,70 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
           outcome: 'ok',
         }),
       ]);
+
+      // A message to the finished training is taken and opens a new spend window: the spend so far plus the settings' cap
+      const capUsd = await settingsCapUsd();
+      const spentBefore = (await trainingView(anya, record.id, trainingId))
+        .spentUsd;
+      await api.send(trainingId, 'Train it again, please.');
+      const reopened = await trainingView(anya, record.id, trainingId);
+      expect(reopened.capUsd).toBeCloseTo(spentBefore + capUsd, 6);
+      expect(reopened.cappedAt).toBeNull();
+
+      // retrain: round 2 on the active version 3 proposes version 4 of the same agent; each round is summed up in a notice
+      const second = await waitFor(
+        () => trainingView(anya, record.id, trainingId),
+        (view) => view.round === 2 && view.status === 'done',
+        `round 2 of training ${trainingId} to be done`,
+        60_000,
+      );
+      expect(second).toMatchObject({
+        agent: { id: record.id },
+        round: 2,
+        baseVersion: 3,
+        activeVersion: 3,
+        proposal: { version: 4, changes: ROUND_2_CHANGES },
+      });
+      expect(second.comparisons).toHaveLength(1);
+      expect(trainer.calls).toHaveLength(8);
+      expect((await getRecord(harness.app, anya, record.id)).version).toBe(3);
+      expect(
+        (await api.history(trainingId)).entries.flatMap((entry) =>
+          entry.kind === 'notice' && entry.content.trainingRound !== undefined
+            ? [entry.content.trainingRound.version]
+            : [],
+        ),
+      ).toEqual([3, 4]);
     },
     TEST_TIMEOUT_MS,
   );
 
-  // Ordering case of the pool: the trainer closes its proposal task without a version.
-  // Catches: a training that waits forever or starts replays without a version; an explanation that is not the closing answer's text.
+  // Ordering case of the pool: the trainer closes its proposal task without a version; its first model call fails and is retried.
+  // Catches: a training that waits forever or starts replays without a version; an explanation that is not the closing answer's text;
+  //   (trainer-continue AC-02.1, KD-1) a failed trainer whose retry is refused or not offered.
   it(
-    'TR-2: task 4 closed without a version -> done at once, no replays, the explanation is the text of that answer',
+    'TR-2: the trainer fails -> its retry is taken -> task 4 closed without a version -> done at once, no replays, the explanation is the text of that answer',
     async () => {
       const anya = await employee(ownTrainers);
       const { record } = await agentWithPastTask(anya, 'no-version');
       const explanation = 'Nothing to improve: every past task is solved.';
       harness.model.script({ task: trainerTask(record.name, 2) }, [
         { calls: [taskUpdate(2, 'completed')] },
+        modelError(),
         { calls: [taskUpdate(3, 'completed')] },
         { text: explanation, calls: [taskUpdate(4, 'completed')] },
       ]);
 
       const trainingId = await started(anya, record.id);
+      await untilTraining(anya, record.id, trainingId, 'failed');
+      const api = chatApi(harness.app, anya);
+      expect((await api.history(trainingId)).chat).toMatchObject({
+        status: 'failed',
+        retryable: true,
+      });
+      expect(
+        (await api.raw('post', `/threads/${trainingId}/retry`)).status,
+      ).toBe(202);
       const done = await untilTraining(anya, record.id, trainingId, 'done');
 
       expect(done).toMatchObject({
@@ -677,12 +754,14 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
   );
 
   // UC-2: the spend cap.
-  // Catches: a model call made after the ledger passed the cap; a cap mark missing or written twice; a tree left running at the cap.
+  // Catches: a model call made after the ledger passed the cap; a cap mark missing or written twice; a tree left running at the cap;
+  //   (trainer-continue AC-05.1, AC-05.2) a message after the cap refused, or taken without a new window over the spend so far.
   it(
-    'TR-3: the first trainer answer passes the cap -> no further model call in the tree, capped_at set, the training stopped',
+    'TR-3: the first trainer answer passes the cap -> no further model call in the tree, capped_at set, the training stopped; a message then opens a new window and calls the trainer again',
     async () => {
       const anya = await employee(ownTrainers);
       const { record } = await agentWithPastTask(anya, 'cap');
+      const revived = createLatch();
       // 1 000 000 input tokens above the long-context threshold: 0,5 USD, past the lowest cap of 0,1 USD.
       const trainer = harness.model.script(
         { task: trainerTask(record.name, 2) },
@@ -692,7 +771,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
             usage: { inputTokens: 1_000_000, outputTokens: 10 },
           },
         ],
-        { thereafter: { calls: [taskUpdate(3, 'completed')] } },
+        { thereafter: { latch: revived, calls: [taskUpdate(3, 'completed')] } },
       );
       const settingsPath = '/admin/self-learning/settings';
       const settings = await expectBody(
@@ -732,6 +811,20 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
         stopped.cappedAt,
       );
       expect(trainer.calls).toHaveLength(1);
+
+      // A message: the window is the spend so far plus the settings' cap, the mark cleared, and the trainer's model is called again
+      const api = chatApi(harness.app, anya);
+      await api.send(trainingId, 'Go on, please.');
+      const reopened = await trainingView(anya, record.id, trainingId);
+      expect(reopened.capUsd).toBeCloseTo(
+        stopped.spentUsd + settings.trainingCapUsd,
+        6,
+      );
+      expect(reopened.cappedAt).toBeNull();
+      await revived.reached();
+      await api.stopAgent(trainingId);
+      await untilTraining(anya, record.id, trainingId, 'stopped');
+      revived.open();
     },
     TEST_TIMEOUT_MS,
   );

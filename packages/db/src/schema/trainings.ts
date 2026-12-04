@@ -7,6 +7,7 @@ import { sql } from 'drizzle-orm';
 import {
   check,
   index,
+  integer,
   jsonb,
   numeric,
   text,
@@ -44,6 +45,20 @@ export const trainings = app.table(
     }).notNull(),
     /** When the budget stopped the training at its cap; null — it did not. */
     cappedAt: timestamp('capped_at', { withTimezone: true }),
+    /**
+     * The version the latest round of a training proposed; null until it proposes one, and always in a test run
+     * (trainer-continue design-server.md, KD-4). Versions go only with their agent, and the row with it.
+     */
+    proposedVersionId: uuid('proposed_version_id').references(
+      () => agentVersions.id,
+      { onDelete: 'cascade' },
+    ),
+    /** The number of a training's latest round, from 1; `retrain` adds one, a test run never changes it (KD-4). */
+    round: integer('round').notNull().default(1),
+    /** The start of the latest round: the row's insert, then the commit of each `retrain` (KD-4). */
+    roundStartedAt: timestamp('round_started_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
     /** Up to 5 elements in order. */
     comparisons: jsonb('comparisons').$type<Comparison[]>().notNull(),
     activatedAt: timestamp('activated_at', { withTimezone: true }),
@@ -76,6 +91,7 @@ export const trainings = app.table(
     ),
     index('trainings_agent_idx').on(t.agentId),
     index('trainings_base_version_idx').on(t.baseVersionId),
+    index('trainings_proposed_version_idx').on(t.proposedVersionId),
     index('trainings_activated_by_idx').on(t.activatedBy),
     index('trainings_offered_agent_idx').on(t.offeredAgentId),
     index('trainings_taken_agent_idx').on(t.takenAgentId),

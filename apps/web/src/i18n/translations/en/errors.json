@@ -81,10 +81,15 @@
     "testRun": {
       "forbidden": "Couldn't start: you have no right to train your agents",
       "forkRefused": "Can't make a branch for the test run right now: {reason}.",
-      "trainingRunning": "“{name}” is being trained right now — you can ask for a fix after it.",
-      "agentDeleted": "The agent was deleted — there's nothing to fix.",
       "running": "A test run “<link>{title}</link>” is already running — wait for its result or stop it.",
       "tooLong": "The description is longer than 4,000 characters — shorten it."
+    },
+    "trainer": {
+      "forbidden": "{action, select, retry {Couldn't retry} other {Couldn't send}}: your role can no longer train this agent.",
+      "selfLearningOff": "{action, select, retry {Couldn't retry} other {Couldn't send}}: self-learning is off for this agent.",
+      "trainingRunning": "{action, select, retry {Couldn't retry} other {Couldn't send}}: training “{name}” is in progress — continue after it.",
+      "testRunRunning": "{action, select, retry {Couldn't retry} other {Couldn't send}}: check “<link>{title}</link>” is already running — wait for its result or stop it.",
+      "agentDeleted": "Couldn't send: the agent was deleted."
     }
   },
   "fork": {
@@ -274,7 +279,8 @@
       "modelProviderApiKey": "Key — {apiKeyMin} to {apiKeyMax} characters",
       "modelProviderRequired": "Choose a provider",
       "modelNameAtProviderRequired": "Enter the model name",
-      "dimensionsRule": "Dimensions — a whole number greater than zero"
+      "dimensionsRule": "Dimensions — a whole number greater than zero",
+      "contextWindowRule": "Window — a whole number greater than zero"
     }
   },
   "modelChoice": {

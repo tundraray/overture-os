@@ -29,7 +29,11 @@ import {
   ConversationTrackerTaskSchema,
   TrackerTaskStatusSchema,
 } from './tracker';
-import { TestRunSummarySchema } from '../agents/training';
+import {
+  TestRunSummarySchema,
+  TrainerClosedReasonSchema,
+  TrainingRoundSchema,
+} from '../agents/training';
 import { ModelChoiceSchema, ReasoningLevelSchema } from '../access/access';
 
 /**
@@ -757,6 +761,8 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       text: z.string(),
       /** The final subagent whose completed report a deep agent's refused answer lacked (MC-15); absent for other notices. */
       missingReport: z.string().min(1).optional(),
+      /** The outcome of a training round with a version (trainer-continue design-server.md, KD-7); absent for other notices. */
+      trainingRound: TrainingRoundSchema.optional(),
     }),
   ),
   entry(
@@ -931,6 +937,15 @@ export const ConversationTrainingSchema = z
     testRun: z.boolean(),
     /** The test run's summary in its own conversation's view (create-and-test design-trainer-dialog.md, KD-9); otherwise `null`. */
     run: TestRunSummarySchema.nullable(),
+    /** Why the tree's trainer takes no message now (trainer-continue design-server.md, KD-1); `null` — it takes one. */
+    closedReason: TrainerClosedReasonSchema.nullable(),
+    /**
+     * The name of the training's agent or of the agent the test run created, kept after its deletion; `null` in a test
+     * run before its agent exists (trainer-continue design-server.md, «Вид беседы: изменённые поля»).
+     */
+    agentName: z.string().nullable(),
+    /** The number of the training's latest round, from 1; `null` in a test run, whose rounds are `run.rounds`. */
+    round: z.number().int().positive().nullable(),
   })
   .nullable();
 export type ConversationTraining = z.infer<typeof ConversationTrainingSchema>;

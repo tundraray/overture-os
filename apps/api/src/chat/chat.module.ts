@@ -5,6 +5,7 @@ import { AgentsModule } from '../agents/agents.module';
 import { IdentityModule } from '../identity/identity.module';
 import { LibraryModule } from '../library/library.module';
 import { PushModule } from '../push/push.module';
+import { TrainingApiModule } from '../training/training-api.module';
 import { AgentControlService } from './agent-control.service';
 import { AgentsController } from './agents.controller';
 import { AGENT_LIST_PAGE_SIZE } from './chat.tokens';
@@ -36,7 +37,8 @@ import { TitleService } from './threads/title.service';
  * at application bootstrap and closes the streams and the connection before shutdown. `DelayedMessagesService` registers
  * the pass over delayed messages in the runtime's background passes (composer-context KD-6); a disabled owner's
  * delayed message is refused, checked in `IdentityModule` as the schedules' triggers do. `LiveHub` hands an attention
- * event of an owner without streams to `PushService` (attention-push KD-1).
+ * event of an owner without streams to `PushService` (attention-push KD-1). A send, a retry and the view of a trainer's
+ * conversation ask `TrainingService` of `TrainingApiModule` whether it takes a message (trainer-continue KD-1).
  */
 @Module({
   imports: [
@@ -45,6 +47,7 @@ import { TitleService } from './threads/title.service';
     IdentityModule,
     LibraryModule,
     PushModule,
+    TrainingApiModule,
   ],
   controllers: [
     ThreadsController,

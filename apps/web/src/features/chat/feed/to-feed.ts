@@ -41,6 +41,8 @@ import {
   type ScheduleToolAction,
   type TestRunSummary,
   type ToolCallState,
+  type TrainingRound,
+  type TRAINER_TOOLS,
   type ToolOutcome,
   type ToolRefusalReason,
   mentionRefOf,
@@ -263,6 +265,8 @@ export const FEED_PART = {
   offer: 'offer',
   plan: 'plan',
   testRunCard: 'test-run-card',
+  trainingCard: 'training-card',
+  trainingRound: 'training-round',
   scheduleCard: 'schedule-card',
   queued: 'queued',
   file: 'file',
@@ -336,6 +340,26 @@ export type TestRunCardPartData = {
   last: boolean;
   rounds: readonly (TestRunSummary['rounds'][number] & { number: number })[];
 };
+/**
+ * A training's card (trainer-continue KD-5): one per training of the conversation in the read window. `number` counts
+ * back from the latest card, which is `training.round`; the latest card follows `TrainingView`, an earlier one shows
+ * the result its `notice` left.
+ */
+export type TrainingCardPartData = {
+  number: number;
+  /** The training's agent, kept after its deletion (`training.agentName`). */
+  name: string;
+  last: boolean;
+  /** The training's result from its `notice` entry; null — it left none (no version, or not ended yet). */
+  result: TrainingRound | null;
+};
+
+/** The trainer's line with a training's result (trainer-continue KD-5), from the `notice` entry's `trainingRound`. */
+export type TrainingRoundPartData = {
+  createdAt: string;
+  result: TrainingRound;
+};
+
 /** The schedule card of a successful `manage_schedule` call (chat-scheduling KD-1), read from the call and its result. */
 export type ScheduleCardPartData = {
   /** The schedule of the call: the first line of its result, `Schedule <id>: <name>`. */
@@ -382,6 +406,8 @@ export type FeedPartData = {
   [FEED_PART.offer]: OfferPartData;
   [FEED_PART.plan]: PlanPartData;
   [FEED_PART.testRunCard]: TestRunCardPartData;
+  [FEED_PART.trainingCard]: TrainingCardPartData;
+  [FEED_PART.trainingRound]: TrainingRoundPartData;
   [FEED_PART.scheduleCard]: ScheduleCardPartData;
   [FEED_PART.queued]: QueuedPartData;
   [FEED_PART.file]: FilePartData;
@@ -892,8 +918,14 @@ function entryMessage(
       return dataMessage(id, entry.createdAt, FEED_PART.event, data);
     }
     case 'notice': {
-      // MC-15: a refusal over open tasks or a lacking final report is a feed line built from the entry's fields;
-      // other notices are for the model only.
+      // MC-15: a refusal over open tasks or a lacking final report is a feed line built from the entry's fields; a
+      // training's result is the trainer's line (trainer-continue KD-5); other notices are for the model only.
+      const { trainingRound } = entry.content;
+      if (trainingRound !== undefined)
+        return dataMessage(id, entry.createdAt, FEED_PART.trainingRound, {
+          createdAt: entry.createdAt,
+          result: trainingRound,
+        });
       const data = answerRefusedOf(entry.content, entry.createdAt);
       return data === null
         ? null
@@ -1039,6 +1071,71 @@ function runParts(
       );
   }
   return parts;
+}
+
+/** The trainer's tool that starts the next training of the conversation (trainer-continue design-server.md, KD-4). */
+const RETRAIN_TOOL = 'retrain' satisfies (typeof TRAINER_TOOLS)[number];
+
+/**
+ * The training cards of a training's own conversation by where they stand (KD-5, Invariant 4): -1 — the start of the
+ * feed, which only a window holding the history's start shows; otherwise the `seq` of the answer whose `retrain` call
+ * succeeded. A `notice` with `trainingRound` gives its result to the card before it. Empty outside a training's root.
+ */
+function trainingCardsOf(
+  view: FeedView,
+  entries: readonly HistoryEntry[],
+  results: ReadonlyMap<string, ToolResult>,
+): Map<number, TrainingCardPartData> {
+  const training = view.kind === 'thread' ? view.training : null;
+  if (training === null || training.testRun || !training.isRoot)
+    return new Map();
+  const cards: { at: number; result: TrainingRound | null }[] = view.hasOlder
+    ? []
+    : [{ at: -1, result: null }];
+  for (const entry of entries) {
+    if (
+      entry.kind === 'model_answer' &&
+      entry.content.toolCalls.some(
+        (call) =>
+          call.tool === RETRAIN_TOOL &&
+          call.server === null &&
+          results.get(call.callId)?.outcome === 'success',
+      )
+    )
+      cards.push({ at: entry.seq, result: null });
+    const last = cards.at(-1);
+    if (
+      entry.kind === 'notice' &&
+      entry.content.trainingRound !== undefined &&
+      last !== undefined
+    )
+      last.result = entry.content.trainingRound;
+  }
+  const latest = training.round ?? cards.length;
+  return new Map(
+    cards.map(({ at, result }, index) => [
+      at,
+      {
+        number: latest - (cards.length - 1 - index),
+        name: training.agentName ?? '',
+        last: index === cards.length - 1,
+        result,
+      },
+    ]),
+  );
+}
+
+function trainingCardMessage(
+  at: number,
+  createdAt: string,
+  data: TrainingCardPartData,
+): ThreadMessageLike {
+  return dataMessage(
+    `training-card-${at === -1 ? 'start' : at}`,
+    createdAt,
+    FEED_PART.trainingCard,
+    data,
+  );
 }
 
 /** The file a file tool's call names: `save_file` writes `name`, `read_file` reads `fileId`; null for other calls. */
@@ -1382,7 +1479,14 @@ export function toFeed(
     anchored.set(anchor, [...(anchored.get(anchor) ?? []), item.message]);
   }
 
-  const messages: ThreadMessageLike[] = [...(anchored.get(-1) ?? [])];
+  const trainingCards = trainingCardsOf(view, entries, results);
+  const startCard = trainingCards.get(-1);
+  const messages: ThreadMessageLike[] = [
+    ...(startCard === undefined || entries[0] === undefined
+      ? []
+      : [trainingCardMessage(-1, entries[0].createdAt, startCard)]),
+    ...(anchored.get(-1) ?? []),
+  ];
   // The trainer's cards and the schedule cards wait for the end of the turn: the agent's text, often in a later
   // answer, explains them first, so a card stands under the reply.
   let turnCards: ThreadMessageLike[] = [];
@@ -1393,6 +1497,12 @@ export function toFeed(
     }
     const message = entryMessage(view, entry, context);
     if (message !== null) messages.push(message);
+    // A training card stands right under the answer that started the training, not at the end of its long turn.
+    const trainingCard = trainingCards.get(entry.seq);
+    if (trainingCard !== undefined)
+      messages.push(
+        trainingCardMessage(entry.seq, entry.createdAt, trainingCard),
+      );
     messages.push(...fileCards(entry, results));
     messages.push(...documentCards(entry, context));
     if (

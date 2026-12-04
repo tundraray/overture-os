@@ -111,6 +111,18 @@ export function parseDecimal(text: string): number | null {
 
 const isBlank = (text: string): boolean => text.trim() === '';
 
+/**
+ * A whole number greater than zero, its digits optionally grouped by three with one kind of separator — a space,
+ * a comma or a dot — as a provider's page prints it: «200 000», «200,000» and «200.000» → 200000. Anything else,
+ * a fraction included, → `null`. Unlike `parseDecimal`, a comma here never starts a fraction.
+ */
+export function parseGroupedInteger(text: string): number | null {
+  const match = /^\d+$|^\d{1,3}([\s,.])\d{3}(?:\1\d{3})*$/.exec(text.trim());
+  if (match === null) return null;
+  const value = Number(match[0].replace(/\D/g, ''));
+  return value > 0 ? value : null;
+}
+
 /** Length in characters as a person counts them (code points), the way the server checks a password. */
 const lengthOf = (text: string): number => Array.from(text).length;
 
@@ -516,6 +528,8 @@ export type ModelValues = {
   reasoning: boolean;
   /** Chat only: "Sees images" (conversation-files CF-09); `false` for an embedding model. */
   vision: boolean;
+  /** Chat only: the context window (context-window CW-01); `''` — no window. */
+  contextWindowTokens: string;
 };
 
 type ModelField =
@@ -523,6 +537,7 @@ type ModelField =
   | 'modelName'
   | 'name'
   | 'dimensions'
+  | 'contextWindowTokens'
   | PriceField
   | 'aboveInputTokens'
   | `long.${PriceField}`;
@@ -567,6 +582,7 @@ export function modelRules({
   prices,
   longContext,
   dimensions,
+  contextWindowTokens,
 }: ModelValues): FieldErrors<ModelField> {
   const errors: FieldErrors<ModelField> = {};
   if (provider === null) errors.provider = 'modelProviderRequired';
@@ -580,6 +596,11 @@ export function modelRules({
     if (!isDimensions(dimensions)) errors.dimensions = 'dimensionsRule';
     return errors;
   }
+  if (
+    !isBlank(contextWindowTokens) &&
+    parseGroupedInteger(contextWindowTokens) === null
+  )
+    errors.contextWindowTokens = 'contextWindowRule';
   for (const field of PRICE_FIELDS) {
     if (!isPrice(prices[field])) errors[field] = 'priceRule';
   }

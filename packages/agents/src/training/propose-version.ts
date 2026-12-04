@@ -92,14 +92,13 @@ async function testRunRefusal(
  * version of the trained agent — the base one with new prompts and scripts — created inactive with its changes.
  */
 export function createProposeVersionTool(deps: {
-  readonly trainingRows: Pick<TrainingsRepository, 'find' | 'running'>;
+  readonly trainingRows: Pick<
+    TrainingsRepository,
+    'find' | 'running' | 'setProposedVersion'
+  >;
   readonly agentRows: Pick<
     AgentsRepository,
-    | 'findVersion'
-    | 'findTrainingVersion'
-    | 'trainingVersions'
-    | 'findAny'
-    | 'createVersion'
+    'findVersion' | 'trainingVersions' | 'findAny' | 'createVersion'
   >;
   readonly sessionTaskRows: Pick<ConversationTasksRepository, 'list'>;
   readonly logger: Logger;
@@ -108,7 +107,7 @@ export function createProposeVersionTool(deps: {
   return {
     name: PROPOSE_VERSION_TOOL,
     description:
-      'Propose the one new version of the trained agent: new prompts of the deep agent and its subagents by name and the full new list of scripts; everything else stays as in the base version. The version is created inactive; a person decides whether to switch it on. One proposal per training; in a test run, one per round, built from its latest version.',
+      'Propose the one new version of the trained agent: new prompts of the deep agent and its subagents by name and the full new list of scripts; everything else stays as in the base version. The version is created inactive; a person decides whether to switch it on. One proposal per round; in a test run each round builds its version from the latest one.',
     argsSchema: ProposeArgsSchema,
     mode: 'in_commit',
     loggedArgs: (args) => ({
@@ -131,11 +130,10 @@ export function createProposeVersionTool(deps: {
       };
       // A test run builds each version from its latest one, which `trainingBase` reads (KD-7).
       const { content } = base;
+      // One version per round of a training (trainer-continue design-server.md, KD-4).
       if (training.description === null) {
-        if (
-          (await deps.agentRows.findTrainingVersion(training.id)) !== undefined
-        )
-          return refused('This training has proposed its version already.');
+        if (training.proposedVersionId !== null)
+          return refused('This round has proposed its version already.');
       } else {
         const proposed = await deps.agentRows.trainingVersions(training.id);
         const refusal = await testRunRefusal(deps, training, proposed);
@@ -169,6 +167,13 @@ export function createProposeVersionTool(deps: {
       if (created.outcome === 'number_taken')
         throw new Error(
           'A concurrent save took the version number; propose the version again.',
+        );
+      if (
+        training.description === null &&
+        !(await deps.trainingRows.setProposedVersion(training.id, created.id))
+      )
+        throw new Error(
+          `Training ${training.id} got a second version in one round`,
         );
       logger.info('trainer proposed a version', {
         trainingId: training.id,

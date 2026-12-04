@@ -30,6 +30,7 @@ const MODEL_A = {
   longContext: null,
   reasoning: false,
   vision: false,
+  contextWindowTokens: null,
 } satisfies CatalogModel;
 /** An embedding model of the catalogue under an allow (model-providers design-core.md, `AccessGate.model`). */
 const EMBEDDING: CatalogModel = {
