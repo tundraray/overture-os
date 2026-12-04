@@ -1,13 +1,17 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import {
+  ClockIcon,
+  PaperclipIcon,
   PlugIcon,
   PlusIcon,
+  StarIcon,
   WandSparklesIcon,
   type LucideIcon,
 } from 'lucide-react';
+import { useAui, useAuiState } from '@assistant-ui/react';
 import { isStartableKind, type ChipRecord } from '@overture-os/contracts';
 import { useStore } from 'zustand';
 import { TEST_RUN_ICON } from '@/features/chat/thread/test-run-start';
@@ -27,19 +31,26 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { builtinName } from '@/i18n/builtin-name';
-import { shellTargetElement } from '@/lib/focus';
+import { focusShellTarget, shellTargetElement } from '@/lib/focus';
 import { canUseInChat } from '@/features/library/record-rules';
 import { ACCOUNT_PATH } from '@/lib/shell-route';
 import {
+  NEW_THREAD_TARGET,
   TEST_RUN_ACTION,
   type SeedTarget,
 } from '@/features/chat/composer-seed';
+import { useAttachFiles } from '@/features/chat/thread/composer-file-row';
+import { useFeedSelector } from '@/features/chat/feed/feed-context';
+import { MyPromptsDialog } from '@/features/chat/my-prompts';
+import { SendLaterDialog } from '@/features/chat/send-later-dialog';
 
 /**
- * «+» of a conversation's composer: a library agent usable in chat or any skill the employee sees (plugins CM-01)
+ * «+» of a conversation's composer: «Attach files» first (conversation-files CF-01) opens the system file picker, and
+ * each chosen file becomes a tile of this composer; a library agent usable in chat or any skill the employee sees (plugins CM-01)
  * becomes the composer's chip, and the agent
  * commands it shares with `/` put the library's template text or the test-run chip — all stay on this conversation,
- * like "Use in chat" without the move.
+ * like "Use in chat" without the move. «My prompts» (composer-context PM-01) opens its dialog, which puts a sent text
+ * where the field's selection was; «Send later» opens its dialog, which delays the field's message.
  */
 export function ComposerActions({ target }: { target: SeedTarget }) {
   const t = useTranslations('chat.composer');
@@ -47,90 +58,224 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
   const agents = useChatAgents();
   const skills = useChatSkills();
   const commands = useAgentCommands(target);
+  const { currentUser } = useShellServices();
+  // MC-1: the hint names the limit once the employee is read.
+  const maxFileMb = useStore(currentUser, (state) => state.user?.maxFileMb);
+  const picker = useRef<HTMLInputElement>(null);
+  // conversation-files KD-2: with the chip «Create and test an agent» the item adds nothing.
+  const attach = useAttachFiles(target);
   // A chosen item sends focus to the message field when the menu closes; any other close returns it to «+».
   const [chose, setChose] = useState(false);
+  // An item that opens a dialog leaves focus to it: the dialog lives here, outside the menu that closes.
+  const [promptsOpen, setPromptsOpen] = useState(false);
+  const [laterOpen, setLaterOpen] = useState(false);
+  const insertPrompt = useInsertAtSelection();
+  // «This conversation» needs a conversation with messages (PH-01).
+  const withMessages = useFeedSelector(
+    (state) => state.view?.kind === 'thread' && state.view.entries.length > 0,
+    false,
+  );
+  const later = useSendLaterState(target, withMessages);
 
   return (
-    <DropdownMenu
-      onOpenChange={(open, { reason }) =>
-        setChose(!open && reason === 'item-press')
-      }
-    >
-      <DropdownMenuTrigger
-        render={
-          <TooltipIconButton
-            tooltip={t('add')}
-            side="bottom"
-            type="button"
-            variant="ghost"
-            size="icon"
-            className={COMPOSER_ICON_BUTTON}
-            aria-label={t('add')}
-          />
+    <>
+      <input
+        ref={picker}
+        type="file"
+        name="attach"
+        multiple
+        hidden
+        onChange={(event) => {
+          const input = event.currentTarget;
+          attach?.(Array.from(input.files ?? []));
+          focusShellTarget('composer');
+          // The same file can be chosen again.
+          input.value = '';
+        }}
+      />
+      <DropdownMenu
+        onOpenChange={(open, { reason }) =>
+          setChose(!open && reason === 'item-press')
         }
       >
-        <PlusIcon className="size-4" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="start"
-        finalFocus={chose ? () => shellTargetElement('composer') : true}
-        className="max-h-[min(20rem,var(--available-height))] w-sm max-w-[calc(100vw-2rem)]"
-      >
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>{t('agents')}</DropdownMenuLabel>
-          {agents.length === 0 ? (
-            <DropdownMenuItem disabled>{t('noAgents')}</DropdownMenuItem>
-          ) : (
-            agents.map((agent) => (
-              <ActionRow
-                key={agent.chip.id}
-                icon={agent.icon}
-                name={agent.chip.name}
-                source={agent.source}
-                hint={agent.hint}
-                onClick={() => composerSeed.put(target, { record: agent.chip })}
-              />
-            ))
-          )}
-        </DropdownMenuGroup>
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>{t('skills')}</DropdownMenuLabel>
-          {skills.length === 0 ? (
-            <DropdownMenuItem disabled>{t('noSkills')}</DropdownMenuItem>
-          ) : (
-            skills.map((skill) => (
-              <ActionRow
-                key={skill.chip.id}
-                icon={skill.icon}
-                name={skill.chip.name}
-                source={skill.source}
-                hint={skill.hint}
-                // CM-01: a skill agents do not take by themselves says so.
-                mark={skill.manual ? t('manual') : null}
-                onClick={() => composerSeed.put(target, { record: skill.chip })}
-              />
-            ))
-          )}
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        {commands.map((command) => (
+        <DropdownMenuTrigger
+          render={
+            <TooltipIconButton
+              tooltip={t('add')}
+              side="bottom"
+              type="button"
+              variant="ghost"
+              size="icon"
+              className={COMPOSER_ICON_BUTTON}
+              aria-label={t('add')}
+            />
+          }
+        >
+          <PlusIcon className="size-4" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="start"
+          finalFocus={
+            promptsOpen || laterOpen
+              ? false
+              : chose
+                ? () => shellTargetElement('composer')
+                : true
+          }
+          className="max-h-[min(20rem,var(--available-height))] w-sm max-w-[calc(100vw-2rem)]"
+        >
           <ActionRow
-            key={command.key}
-            icon={command.icon}
-            name={command.name}
-            hint={command.hint}
-            onClick={command.run}
+            icon={PaperclipIcon}
+            name={t('attach.name')}
+            hint={
+              maxFileMb === undefined
+                ? t('attach.hintUnknown')
+                : t('attach.hint', { max: maxFileMb })
+            }
+            disabled={attach === null}
+            onClick={() => picker.current?.click()}
           />
-        ))}
-        <ActionRow
-          icon={PlugIcon}
-          name={t('connections')}
-          hint={t('connectionsHint')}
-          render={<ShellLink href={ACCOUNT_PATH} />}
+          <ActionRow
+            icon={StarIcon}
+            name={t('prompts.name')}
+            hint={t('prompts.hint')}
+            onClick={() => setPromptsOpen(true)}
+          />
+          {later !== null && (
+            <ActionRow
+              icon={ClockIcon}
+              name={t('later.name')}
+              hint={t(`later.${later}`)}
+              disabled={later !== 'hint'}
+              onClick={() => setLaterOpen(true)}
+            />
+          )}
+          <DropdownMenuSeparator />
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>{t('agents')}</DropdownMenuLabel>
+            {agents.length === 0 ? (
+              <DropdownMenuItem disabled>{t('noAgents')}</DropdownMenuItem>
+            ) : (
+              agents.map((agent) => (
+                <ActionRow
+                  key={agent.chip.id}
+                  icon={agent.icon}
+                  name={agent.chip.name}
+                  source={agent.source}
+                  hint={agent.hint}
+                  onClick={() =>
+                    composerSeed.put(target, { record: agent.chip })
+                  }
+                />
+              ))
+            )}
+          </DropdownMenuGroup>
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>{t('skills')}</DropdownMenuLabel>
+            {skills.length === 0 ? (
+              <DropdownMenuItem disabled>{t('noSkills')}</DropdownMenuItem>
+            ) : (
+              skills.map((skill) => (
+                <ActionRow
+                  key={skill.chip.id}
+                  icon={skill.icon}
+                  name={skill.chip.name}
+                  source={skill.source}
+                  hint={skill.hint}
+                  // CM-01: a skill agents do not take by themselves says so.
+                  mark={skill.manual ? t('manual') : null}
+                  onClick={() =>
+                    composerSeed.put(target, { record: skill.chip })
+                  }
+                />
+              ))
+            )}
+          </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+          {commands.map((command) => (
+            <ActionRow
+              key={command.key}
+              icon={command.icon}
+              name={command.name}
+              hint={command.hint}
+              onClick={command.run}
+            />
+          ))}
+          <ActionRow
+            icon={PlugIcon}
+            name={t('connections')}
+            hint={t('connectionsHint')}
+            render={<ShellLink href={ACCOUNT_PATH} />}
+          />
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <MyPromptsDialog
+        open={promptsOpen}
+        onOpenChange={setPromptsOpen}
+        threadId={target !== NEW_THREAD_TARGET && withMessages ? target : null}
+        onChoose={insertPrompt}
+        finalFocus={() => shellTargetElement('composer')}
+      />
+      {later !== null && (
+        <SendLaterDialog
+          open={laterOpen}
+          onOpenChange={setLaterOpen}
+          target={target}
+          finalFocus={() => shellTargetElement('composer')}
         />
-      </DropdownMenuContent>
-    </DropdownMenu>
+      )}
+    </>
   );
+}
+
+/**
+ * «Send later» of «+» (composer-context PM-01, AC-11.5): its hint, or the MC-2 reason it is unavailable — a conversation
+ * without messages, a failed or uploading tile, a field without text or tiles. Null — no item: the chip «Create and test
+ * an agent» starts a test run instead of sending.
+ */
+function useSendLaterState(
+  target: SeedTarget,
+  withMessages: boolean,
+): 'hint' | 'noMessages' | 'failed' | 'uploading' | 'noText' | null {
+  const { composerSeed } = useShellServices();
+  const testRun = useStore(composerSeed, (state) => {
+    const chip = state.chips.get(target);
+    return chip !== undefined && 'action' in chip;
+  });
+  const tiles = useStore(composerSeed, (state) => state.files.get(target));
+  const empty = useAuiState((s) => s.composer.text.trim() === '');
+  if (testRun) return null;
+  if (target === NEW_THREAD_TARGET || !withMessages) return 'noMessages';
+  if (tiles?.some((tile) => tile.status === 'failed') === true) return 'failed';
+  if (tiles?.some((tile) => tile.status !== 'uploaded') === true)
+    return 'uploading';
+  if (empty && (tiles?.length ?? 0) === 0) return 'noText';
+  return 'hint';
+}
+
+/**
+ * Puts `text` in place of the message field's selection (composer-context DC-8): the field lost focus to a dialog, and
+ * its `selectionStart` and `selectionEnd` stayed. Focus returns to the field with the caret after the text (MC-7).
+ */
+function useInsertAtSelection(): (text: string) => void {
+  const aui = useAui();
+  const { announcer } = useShellServices();
+  return (text) => {
+    const field = shellTargetElement('composer');
+    const current = aui.composer.getState().text;
+    const [start, end] =
+      field instanceof HTMLTextAreaElement
+        ? [field.selectionStart, field.selectionEnd]
+        : [current.length, current.length];
+    aui.composer.setText(current.slice(0, start) + text + current.slice(end));
+    // After the next paint the field holds the new text.
+    requestAnimationFrame(() => {
+      if (!(field instanceof HTMLTextAreaElement)) return;
+      field.focus();
+      field.setSelectionRange(start + text.length, start + text.length);
+    });
+    announcer.getState().announce('announce.promptInserted');
+  };
 }
 
 /** A command of the composer: a row of «+» and of the `/` list (chat-scheduling KD-6). */
@@ -223,7 +368,7 @@ function useChatRecords(): ChatRecordRow[] {
 
 type ActionRowProps = Pick<
   Parameters<typeof DropdownMenuItem>[0],
-  'onClick' | 'render'
+  'onClick' | 'render' | 'disabled'
 > & {
   icon: LucideIcon;
   name: string;

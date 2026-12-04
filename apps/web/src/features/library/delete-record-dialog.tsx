@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import type { RecordSummary } from '@overture-os/contracts';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { useShellServices } from '@/features/shell/shell-actions';
+import { SCREEN_EDIT } from '@/features/shell/leave-guard';
 import { libraryApi } from '@/features/library/library-api';
 import { deleteFailed } from '@/features/library/library-errors';
 import { recordAction } from '@/features/library/record-action';
@@ -55,7 +56,7 @@ export function DeleteRecordDialog({
     toast.success(tLibrary('delete.deleted', { kind: record.kind }));
     onDeleted?.();
     if (leaveToLibrary) {
-      leaveGuard.release();
+      leaveGuard.release(SCREEN_EDIT);
       router.push(libraryPath());
     }
   }

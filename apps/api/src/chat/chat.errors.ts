@@ -2,7 +2,11 @@ import { STATUS_CODES } from 'node:http';
 import { HttpException, InternalServerErrorException } from '@nestjs/common';
 import { AgentsError, type StartRefusalDetail } from '@overture-os/agents';
 import type {
+  ExportTooLargeError,
+  FileTooLargeError,
   ForkRefusalReason,
+  ImportFileTooLargeError,
+  ModelRefusedReason,
   StartRefusedError,
   ThreadsErrorCode,
 } from '@overture-os/contracts';
@@ -21,6 +25,7 @@ export type NotFoundCode = Extract<
   | 'AGENT_NOT_FOUND'
   | 'RUN_NOT_FOUND'
   | 'DECISION_NOT_FOUND'
+  | 'SECTION_NOT_FOUND'
 >;
 
 /**
@@ -33,6 +38,12 @@ const ANSWERS: Record<ThreadsErrorCode, { status: number; message: string }> = {
   RUN_NOT_FOUND: { status: 404, message: 'Run not found' },
   DECISION_NOT_FOUND: { status: 404, message: 'Decision not found' },
   DOCUMENT_NOT_FOUND: { status: 404, message: 'Document not found' },
+  DOCUMENT_VERSION_CONFLICT: {
+    status: 409,
+    message: 'Document changed since it was read',
+  },
+  DOCUMENT_READ_ONLY: { status: 409, message: 'Document is read-only' },
+  PROPOSAL_NOT_FOUND: { status: 404, message: 'Proposal not found' },
   VALIDATION_FAILED: { status: 400, message: 'Validation failed' },
   INVALID_CURSOR: { status: 400, message: 'Invalid cursor' },
   INVALID_ARGUMENTS: { status: 400, message: 'Invalid arguments' },
@@ -40,6 +51,20 @@ const ANSWERS: Record<ThreadsErrorCode, { status: number; message: string }> = {
   PARENT_FINISHED: { status: 409, message: 'Parent agent is finished' },
   START_REFUSED: { status: 409, message: 'Start refused' },
   FORK_REFUSED: { status: 409, message: 'Fork refused' },
+  MODEL_REFUSED: { status: 409, message: 'Model refused' },
+  RETRY_NOT_AVAILABLE: { status: 409, message: 'Retry not available' },
+  FILE_NOT_FOUND: { status: 404, message: 'File not found' },
+  FILE_TOO_LARGE: { status: 413, message: 'File too large' },
+  MESSAGE_NOT_FOUND: { status: 404, message: 'Message not found' },
+  DELAYED_NOT_FOUND: { status: 404, message: 'Delayed message not found' },
+  SEND_AT_PASSED: { status: 400, message: 'Send time has passed' },
+  SECTION_NOT_FOUND: { status: 404, message: 'Section not found' },
+  EXPORT_TOO_LARGE: { status: 422, message: 'Export too large' },
+  IMPORT_INVALID: { status: 400, message: 'Not an export file' },
+  IMPORT_FILE_TOO_LARGE: {
+    status: 413,
+    message: 'File in the export file too large',
+  },
 };
 
 /** The HTTP answer of one API error code, body `ApiErrorSchema`. */
@@ -73,6 +98,58 @@ export function forkRefused(reason: ForkRefusalReason): HttpException {
   return apiError(status, 'FORK_REFUSED', message, reason);
 }
 
+/** 409 MODEL_REFUSED (turn-context KD-2): the model or level the employee chose for a conversation, and why not. */
+export function modelRefused(reason: ModelRefusedReason): HttpException {
+  const { status, message } = ANSWERS.MODEL_REFUSED;
+  return apiError(status, 'MODEL_REFUSED', message, reason);
+}
+
+/** 413 FILE_TOO_LARGE (conversation-files KD-3): the file is larger than the limit `limitMb`, named in the body. */
+export function fileTooLarge(limitMb: number): HttpException {
+  const { status, message } = ANSWERS.FILE_TOO_LARGE;
+  const body = {
+    statusCode: status,
+    error: STATUS_CODES[status],
+    errorCode: 'FILE_TOO_LARGE',
+    message,
+    limitMb,
+  } satisfies FileTooLargeError;
+  return new HttpException(body, status);
+}
+
+/** 422 EXPORT_TOO_LARGE (history-organisation KD-5): the export file would be larger than the limit `limitMb`. */
+export function exportTooLarge(limitMb: number): HttpException {
+  const { status, message } = ANSWERS.EXPORT_TOO_LARGE;
+  const body = {
+    statusCode: status,
+    error: STATUS_CODES[status],
+    errorCode: 'EXPORT_TOO_LARGE',
+    message,
+    limitMb,
+  } satisfies ExportTooLargeError;
+  return new HttpException(body, status);
+}
+
+/**
+ * 413 IMPORT_FILE_TOO_LARGE (history-organisation KD-6): the file `fileName` inside an export file is larger than the
+ * current limit `limitMb` of a conversation file.
+ */
+export function importFileTooLarge(
+  fileName: string,
+  limitMb: number,
+): HttpException {
+  const { status, message } = ANSWERS.IMPORT_FILE_TOO_LARGE;
+  const body = {
+    statusCode: status,
+    error: STATUS_CODES[status],
+    errorCode: 'IMPORT_FILE_TOO_LARGE',
+    message,
+    fileName,
+    limitMb,
+  } satisfies ImportFileTooLargeError;
+  return new HttpException(body, status);
+}
+
 /** 404 THREAD_NOT_FOUND: missing, foreign and deleted threads stay indistinguishable to the client. */
 export const threadNotFound = (): HttpException =>
   httpError('THREAD_NOT_FOUND');
@@ -90,6 +167,7 @@ function codeOf(
       case 'NOT_FINISHED':
       case 'INVALID_ARGUMENTS':
       case 'RUN_NOT_FOUND':
+      case 'RETRY_NOT_AVAILABLE':
         return error.code;
       default:
         return undefined;
@@ -146,6 +224,8 @@ export type CommandFields = {
   readonly documentId?: string;
   /** The record chip of a message. */
   readonly recordId?: string;
+  /** The file of the path, as requested. */
+  readonly fileId?: string;
 };
 
 /** One API command: its route, ids, the work, and the outcome fields read from the result. */

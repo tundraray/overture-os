@@ -30,6 +30,8 @@ export const AGENTS_TOOL_CONFIRMATION = 'agents.tool_confirmation';
 export const ASK_USER_TOOL = 'ask_user';
 /** The main chat's tool that replaces the employee's personal instruction (agent-guidance KD-8). */
 export const SET_PERSONAL_INSTRUCTIONS_TOOL = 'set_personal_instructions';
+/** The main chat's tool that proposes the order of steps of a message sent in plan mode (turn-context KD-4). */
+export const PROPOSE_STEPS_TOOL = 'propose_steps';
 
 /** Kind of a history entry. */
 export const HistoryEntryKindSchema = z.enum([
@@ -146,6 +148,8 @@ export const ToolRefusalReasonSchema = z.enum([
   'memory_changed',
   /** A changing call in a scheduled run that nobody is there to confirm (improvements design-server.md). */
   'unattended',
+  /** A changing call of the root before the employee approved its order of steps (turn-context KD-4, FR-03). */
+  'plan_not_approved',
 ]);
 export type ToolRefusalReason = z.infer<typeof ToolRefusalReasonSchema>;
 
@@ -178,6 +182,27 @@ export const AgentFailureReasonSchema = z.enum([
   'no_models_allowed',
 ]);
 export type AgentFailureReason = z.infer<typeof AgentFailureReasonSchema>;
+
+/** Failures a retry of the same turn would hit again: the quota and the disabled account (turn-context KD-5, AC-04.6). */
+const UNRETRYABLE_REASONS: readonly string[] = [
+  AgentFailureReasonSchema.enum.quota_exhausted,
+  AgentFailureReasonSchema.enum.owner_disabled,
+];
+
+/**
+ * Whether a conversation's failed turn may be retried (turn-context KD-5): its root is `failed`, and not by the quota or a
+ * disabled account. One rule for the retry route and the view's `retryable`.
+ */
+export function isRetryable(root: {
+  readonly status: string;
+  readonly failureReason: string | null;
+}): boolean {
+  return (
+    root.status === 'failed' &&
+    (root.failureReason === null ||
+      !UNRETRYABLE_REASONS.includes(root.failureReason))
+  );
+}
 
 /** Built-in tool that runs a model-written script (design-code-execution.md, RunCodeArgs). */
 export const RUN_CODE_TOOL = 'run_code';
@@ -225,11 +250,19 @@ export const ScriptCodeSchema = z
     }
   });
 
+/**
+ * The `files` of a tool call (conversation-files KD-6, KD-7): ids of the caller's files, at most 20. Any string is
+ * taken, so an id the caller does not see answers "file not found", not an argument error.
+ */
+export const ToolFileIdsSchema = z.array(z.string().min(1)).max(20);
+
 /** Arguments of `run_code`; a violation is refused as `invalid_arguments`, like any tool's arguments. */
 export const RunCodeArgsSchema = z.object({
   description: z.string().min(1).max(300),
   class: z.enum(['read', 'write']),
   script: ScriptCodeSchema,
+  /** Text files whose texts the script reads from `input`, by id (conversation-files KD-7). */
+  files: ToolFileIdsSchema.optional(),
 });
 export type RunCodeArgs = z.infer<typeof RunCodeArgsSchema>;
 
@@ -305,5 +338,12 @@ export const AgentMessageKindSchema = z.enum([
   'user_message',
   'agent_message',
   'interrupt',
+  /** Wakes a failed root to run its turn again; writes no history entry (turn-context KD-5). */
+  'retry',
+  /**
+   * A subagent opened its first card: it waits for the employee. Sent to its direct parent, written there as a
+   * `notice` (turn-context KD-6).
+   */
+  'child_waiting',
 ]);
 export type AgentMessageKind = z.infer<typeof AgentMessageKindSchema>;

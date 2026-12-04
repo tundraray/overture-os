@@ -38,6 +38,7 @@ export function DocumentTitle() {
   const title = ((): string | undefined => {
     if (route.kind === 'agents') return pageTitle(t('page.agents'));
     if (route.kind === 'account') return pageTitle(t('page.account'));
+    if (route.kind === 'archive') return pageTitle(t('page.archive'));
     if (isPageRoute(route)) return undefined;
     if (route.kind === 'agent') {
       if (agentLoadError === 'not_found')

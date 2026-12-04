@@ -2,10 +2,8 @@
 
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'next-intl';
+import { THREAD_TITLE_MAX_LENGTH } from '@overture-os/contracts';
 import { Input } from '@/components/ui/input';
-
-/** Server limit for a thread title (FR-15): input past it is not accepted. */
-const MAX_TITLE_LENGTH = 200;
 
 export type ThreadTitleFieldProps = {
   /** The field's accessible name: what is being renamed. */
@@ -16,6 +14,13 @@ export type ThreadTitleFieldProps = {
   onSave: (title: string) => void;
   /** Esc, or leaving the field with nothing to save. */
   onCancel: () => void;
+  /** The error of an empty value; a conversation title's by default. */
+  requiredText?: string;
+  /**
+   * The field names something not created yet (a new section, history-group.md): Enter saves `initialTitle` as is,
+   * and leaving the field creates nothing.
+   */
+  creating?: boolean;
 };
 
 /**
@@ -27,6 +32,8 @@ export function ThreadTitleField({
   initialTitle,
   onSave,
   onCancel,
+  requiredText,
+  creating = false,
 }: ThreadTitleFieldProps) {
   const t = useTranslations('shell.thread');
   const errorId = useId();
@@ -38,7 +45,7 @@ export function ThreadTitleField({
   const finish = (title: string | null): void => {
     if (finished.current) return;
     finished.current = true;
-    if (title === null || title === initialTitle) onCancel();
+    if (title === null || (title === initialTitle && !creating)) onCancel();
     else onSave(title);
   };
 
@@ -62,7 +69,7 @@ export function ThreadTitleField({
 
   const onBlur = (): void => {
     const title = value.trim();
-    finish(title === '' ? null : title);
+    finish(title === '' || creating ? null : title);
   };
 
   return (
@@ -71,7 +78,7 @@ export function ThreadTitleField({
         aria-label={label}
         aria-invalid={invalid || undefined}
         aria-describedby={invalid ? errorId : undefined}
-        maxLength={MAX_TITLE_LENGTH}
+        maxLength={THREAD_TITLE_MAX_LENGTH}
         value={value}
         autoFocus
         onFocus={(event) => event.currentTarget.select()}
@@ -85,7 +92,7 @@ export function ThreadTitleField({
       />
       {invalid && (
         <p id={errorId} className="text-destructive px-0.5 text-xs">
-          {t('titleRequired')}
+          {requiredText ?? t('titleRequired')}
         </p>
       )}
     </div>

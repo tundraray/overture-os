@@ -1,12 +1,28 @@
 import type {
   AgentStatus,
+  AgentWaitReason,
   RunOrigin,
   TaskStatus,
   WaitReason,
 } from '@overture-os/contracts';
 import type { Task } from '@overture-os/runtime';
 
+import type { HistoryContent } from './history-entries';
 import type { Session } from './sessions';
+
+/**
+ * The reasoning of a model answer as the employee reads it (turn-context KD-3, AC-02.6): the texts of its parts,
+ * without the provider metadata; `null` when the answer has no part with text — a model that thinks by default
+ * gives a signed part with an empty text even at `off`.
+ */
+export function reasoningText(
+  answer: Pick<HistoryContent<'model_answer'>, 'reasoning'>,
+): string | null {
+  const texts = (answer.reasoning ?? [])
+    .map((part) => part.text)
+    .filter((text) => text.trim() !== '');
+  return texts.length === 0 ? null : texts.join('\n\n');
+}
 
 export interface AgentStatusInput {
   readonly taskStatus: TaskStatus;
@@ -61,6 +77,8 @@ export interface AgentView {
   readonly status: AgentStatus;
   /** Set when `failed`: `turn_limit`, `model_error` or the runtime's reason. */
   readonly failureReason: string | null;
+  /** `agent_limit` while the agent is queued and its owner's running agents fill the limit (turn-context KD-7). */
+  readonly waitReason: AgentWaitReason | null;
   /** Set for a fork: the parent's history through `throughSeq` precedes this one. */
   readonly forkedFrom: {
     readonly agentId: string;
@@ -74,7 +92,13 @@ export interface AgentView {
 export function toAgentView(
   task: Task,
   session: Session,
-  marks: Pick<AgentStatusInput, 'pendingInterrupt' | 'openQuestion'>,
+  {
+    waitsForSlot,
+    ...marks
+  }: Pick<AgentStatusInput, 'pendingInterrupt' | 'openQuestion'> & {
+    /** `TaskControl.waitsForSlot` of the task. */
+    readonly waitsForSlot: boolean;
+  },
 ): AgentView {
   const status = agentStatus({
     taskStatus: task.status,
@@ -94,6 +118,7 @@ export function toAgentView(
     model: session.model,
     status,
     failureReason: status === 'failed' ? (task.failure?.reason ?? null) : null,
+    waitReason: waitsForSlot ? 'agent_limit' : null,
     forkedFrom:
       session.parentId !== null && session.forkedThroughSeq !== null
         ? {

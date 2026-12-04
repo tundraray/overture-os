@@ -21,11 +21,14 @@ import {
   type ToolCallMessagePartComponent,
 } from '@assistant-ui/react';
 import {
+  ChipRecordSchema,
   IdSchema,
   LIST_RECORDS_TOOL,
   MEMORY_TOOLS,
   NOTEPAD_CREATE_TOOL,
   NOTEPAD_TOOLS,
+  parseDocumentLine,
+  PROPOSE_STEPS_TOOL,
   START_AGENT_TOOL,
   START_DEEP_AGENT_TOOL,
   scriptNameOf,
@@ -34,6 +37,7 @@ import {
   ToolOutcomeSchema,
   ToolRefusalReasonSchema,
   type ChatRecordTool,
+  type ChipRecord,
   type RecordKind,
   type ToolOutcome,
   type ToolRefusalReason,
@@ -44,8 +48,11 @@ import {
   FadeSlot,
   StatusGlyph,
 } from '@/components/agent-status';
-import { useRecordNamed } from '@/features/chat/cards/run-card';
+import { useCardThread, useRecordNamed } from '@/features/chat/cards/run-card';
 import { useLiveRecord } from '@/features/library/record-label';
+import { canUseInChat } from '@/features/library/record-rules';
+import { useInChat } from '@/features/library/use-in-chat';
+import { Button } from '@/components/ui/button';
 import { ValueRows } from '@/features/chat/cards/value-rows';
 import { ShellLink } from '@/components/shell-link';
 import { refusalText } from '@/features/admin/access-texts';
@@ -86,8 +93,12 @@ import {
   useOpenOnMark,
 } from '@/features/search/search-target';
 
-/** The outcomes of tool-call.md: the finished ones and two of an open call. */
-type CallOutcome = ToolOutcome | 'running' | 'awaiting_confirmation';
+/**
+ * The outcomes of tool-call.md: the finished ones, two of an open call, and the web's `approved` — a successful
+ * `propose_steps`, which the server ends `success` (turn-context KD-3).
+ */
+type CallOutcome =
+  ToolOutcome | 'running' | 'awaiting_confirmation' | 'approved';
 
 type OutcomeLook = { Icon: LucideIcon; tone: string; showsResult: boolean };
 
@@ -95,6 +106,11 @@ type OutcomeLook = { Icon: LucideIcon; tone: string; showsResult: boolean };
 const OUTCOME_LOOK: Record<CallOutcome, OutcomeLook> = {
   running: { ...agentStatusGlyph('working'), showsResult: false },
   success: { Icon: CircleCheckIcon, tone: 'text-success', showsResult: true },
+  approved: {
+    Icon: CircleCheckIcon,
+    tone: 'text-success',
+    showsResult: false,
+  },
   empty: { Icon: CircleIcon, tone: 'text-muted-foreground', showsResult: true },
   tool_error: {
     Icon: CircleXIcon,
@@ -142,8 +158,6 @@ const ArgLabelsSchema = z.record(z.string(), z.string());
 const RecordedSchema = z.array(z.string()).min(1);
 const MemoryArgsSchema = z.object({ description: z.string() });
 const NotepadCreateArgsSchema = z.object({ title: z.string() });
-/** The first line of a notepad tool's result on one document; `.` stops at its end (design-notepad.md). */
-const NOTEPAD_RESULT_TITLE = /^Document \d+: (.*)/;
 
 /**
  * The title of a notepad call's document (self-learning MC-13): `notepad_create`'s argument, the others' first
@@ -157,7 +171,7 @@ function notepadTitle(
   if (toolName === NOTEPAD_CREATE_TOOL)
     return NotepadCreateArgsSchema.safeParse(args).data?.title ?? null;
   return typeof result === 'string'
-    ? (NOTEPAD_RESULT_TITLE.exec(result)?.[1] ?? null)
+    ? (parseDocumentLine(result)?.title ?? null)
     : null;
 }
 
@@ -193,7 +207,7 @@ function textField(
  * The outcome of a call from the `artifact` toFeed puts on its part. A value the contract does not hold
  * reads as `unknown` and is warned about once.
  */
-function outcomeOf(artifact: unknown): CallOutcome {
+function outcomeOf(artifact: unknown, toolName: string): CallOutcome {
   const state = ToolCallStateSchema.safeParse(field(artifact, 'state'));
   if (!state.success) {
     warnOnce('state', field(artifact, 'state'));
@@ -206,7 +220,12 @@ function outcomeOf(artifact: unknown): CallOutcome {
     warnOnce('outcome', field(artifact, 'outcome'));
     return 'unknown';
   }
-  return outcome.data;
+  const builtin = field(artifact, 'server') === null;
+  return outcome.data === 'success' &&
+    builtin &&
+    toolName === PROPOSE_STEPS_TOOL
+    ? 'approved'
+    : outcome.data;
 }
 
 const RefusalDetailSchema = z.object({ model: z.string() });
@@ -351,6 +370,37 @@ function useRecordToolTitle(
   return name === null ? null : t(toolName, { name });
 }
 
+/**
+ * tool-call.md, «Запись библиотеки»: a record an approved card created or changed — "Use in chat" puts it as a chip into
+ * this conversation's field when the chat can start it, "Open" goes to its page (feed-widgets KD-5, AC-05.4).
+ */
+function SavedRecordActions({ record }: { record: ChipRecord }) {
+  const tLibrary = useTranslations('library');
+  const inChat = useInChat();
+  const thread = useCardThread();
+  const live = useLiveRecord(record.id);
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      {live != null && canUseInChat(live) && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => inChat({ record }, thread)}
+        >
+          {tLibrary('row.useInChat')}
+        </Button>
+      )}
+      <ShellLink
+        href={recordPath(record.id)}
+        className={cn(LINK_CLASS, 'rounded-sm text-sm leading-5')}
+      >
+        {tLibrary('open')}
+      </ShellLink>
+    </div>
+  );
+}
+
 /** A record tool's block: the library list is read only here, so other blocks never subscribe to it. */
 function RecordToolBlock(props: ToolBlockProps & { toolName: ChatRecordTool }) {
   const title = useRecordToolTitle(props.toolName, props.args, props.artifact);
@@ -425,7 +475,7 @@ function parsedResult(result: unknown): unknown {
  * description, outcome text and time; the refusal reason under it even when collapsed; when expanded, a
  * details block with the arguments as rows with their JSON disclosure
  * and, for a finished call with a result, the result — as rows when it is a flat object. Decisions are
- * not taken here — DecisionCard does that (KD-5).
+ * not taken here — the waiting stack does that (feed-widgets KD-5).
  */
 const ToolFallbackImpl: ToolCallMessagePartComponent = ({
   toolCallId,
@@ -481,7 +531,7 @@ function ToolBlock({
   const tAgents = useTranslations('agents');
   const { tools } = useMessages();
 
-  const outcome = outcomeOf(artifact);
+  const outcome = outcomeOf(artifact, toolName);
   const look = OUTCOME_LOOK[outcome];
   const outcomeText = tChat(`tool.outcome.${outcome}`);
   const server = textField(artifact, 'server');
@@ -526,8 +576,8 @@ function ToolBlock({
   /**
    * The part after the tool in the row: a code run's description (code-execution UXRD, KD-4) or draft name, a
    * saved script's "agent script · {description}" (self-learning KD-4), a memory call's record description or a
-   * notepad call's document title (self-learning MC-13), or «name · server» of a titled MCP tool; without a
-   * title the server alone.
+   * notepad call's document title (self-learning MC-13), a file tool's file name (conversation-files CF-07), or
+   * «name · server» of a titled MCP tool; without a title the server alone.
    */
   const detail =
     (scriptName !== null && toolTitle !== null
@@ -536,6 +586,7 @@ function ToolBlock({
     runCode?.description ??
     memoryDescription ??
     documentTitle ??
+    textField(artifact, 'fileName') ??
     technicalName;
   const at =
     textField(artifact, 'startedAt') ??
@@ -570,6 +621,8 @@ function ToolBlock({
   /** MC-10: the tools a code run in a training tree recorded and did not send; no line when there were none. */
   const recorded =
     RecordedSchema.safeParse(field(artifact, 'recorded')).data ?? null;
+  const savedRecord =
+    ChipRecordSchema.safeParse(field(artifact, 'savedRecord')).data ?? null;
 
   return (
     <Collapsible
@@ -673,6 +726,9 @@ function ToolBlock({
                 <span className="font-mono">{recorded.join(', ')}</span>
               </span>
             </p>
+          ) : null}
+          {savedRecord !== null ? (
+            <SavedRecordActions record={savedRecord} />
           ) : null}
         </div>
       </CollapsibleContent>

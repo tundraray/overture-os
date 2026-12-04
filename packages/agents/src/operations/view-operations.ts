@@ -10,6 +10,7 @@ import {
   DELEGATION_ITEM_MAX_CHARS,
   type DelegationStatus,
   type DelegationView,
+  MAX_FILE_MB_MAX,
   scriptNameOf,
   ToolCallStateSchema,
   TaskStatusSchema,
@@ -19,11 +20,19 @@ import {
   MessagesRepository,
   ConversationsRepository,
   ConversationTasksRepository,
+  DocumentsRepository,
+  FilesRepository,
+  type OutlineEntryRow,
+  ToolResultsRepository,
 } from '@overture-os/db';
 import { Inbox, type Task, TaskControl } from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
 
-import { type AgentView, toAgentView } from '../session/agent-view';
+import {
+  type AgentView,
+  reasoningText,
+  toAgentView,
+} from '../session/agent-view';
 import { reportOf } from '../agent/step/deliver';
 import { ConfirmationResolutionSchema } from '../agent/step/tool-step';
 import { AGENTS_LOGGER, RECORD_LIBRARY } from '../agents.tokens';
@@ -65,7 +74,32 @@ import {
 } from '../session/task-tree';
 import type { HistoryEntry } from '../session/history-entries';
 import { stopEvent, stoppedTogether } from '../session/resume';
+import {
+  EXPORT_FORMAT,
+  ExportFileSchema,
+  filesExceedExportLimit,
+} from '../session/export-file';
+import { exceedsFileLimit } from '../files/file-rules';
 import { interruptedResults } from '../session/call-records';
+
+/**
+ * The export of a conversation: the text of its export file with what the log counts, or the limit it would exceed
+ * (history-organisation KD-5).
+ */
+export type ConversationExport =
+  | {
+      readonly kind: 'file';
+      readonly text: string;
+      readonly entries: number;
+      readonly documents: number;
+      readonly files: number;
+    }
+  | { readonly kind: 'too_large'; readonly limitMb: number };
+
+const tooLarge: ConversationExport = {
+  kind: 'too_large',
+  limitMb: MAX_FILE_MB_MAX,
+};
 
 const { queued, running, waiting, stopped, completed, failed } =
   TaskStatusSchema.enum;
@@ -142,8 +176,16 @@ export class ViewOperations {
     private readonly messageRows: MessagesRepository,
     @Inject(ConversationTasksRepository)
     private readonly sessionTaskRows: ConversationTasksRepository,
+    @Inject(ToolResultsRepository)
+    private readonly resultRows: ToolResultsRepository,
+    @Inject(DocumentsRepository)
+    private readonly documentRows: DocumentsRepository,
+    @Inject(FilesRepository) private readonly fileRows: FilesRepository,
     @Inject(TaskControl)
-    private readonly tasks: Pick<TaskControl, 'get' | 'listTree'>,
+    private readonly tasks: Pick<
+      TaskControl,
+      'get' | 'listTree' | 'waitsForSlot'
+    >,
     @Inject(Inbox) private readonly inbox: Pick<Inbox, 'listPending'>,
     @Inject(ToolRegistry)
     private readonly registry: Pick<ToolRegistry, 'displays'>,
@@ -361,6 +403,7 @@ export class ViewOperations {
             content: {
               text: entry.content.text,
               toolCalls: calls.get(entry.seq) ?? [],
+              reasoning: reasoningText(entry.content),
             },
           }
         : entry;
@@ -503,12 +546,47 @@ export class ViewOperations {
   }
 
   /** The owner's root sessions, last changed first (`updatedAt` DESC, then `rootId` DESC). */
-  roots({ ownerId, after, limit }: RootsRequest): Promise<RootSession[]> {
+  roots({
+    ownerId,
+    after,
+    limit,
+    titleFragment,
+  }: RootsRequest): Promise<RootSession[]> {
     return this.logged(
       'roots',
-      { ownerId, afterRootId: after?.rootId ?? null, limit: limit ?? null },
+      {
+        ownerId,
+        afterRootId: after?.rootId ?? null,
+        limit: limit ?? null,
+        // The fragment's text never goes to the log (composer-context, Security Considerations).
+        titleFragmentLength: titleFragment?.length ?? null,
+      },
       async () => {
         const rows = await this.sessionRows.roots(ownerId, {
+          ...(after === undefined ? {} : { after }),
+          ...(limit === undefined ? {} : { limit }),
+          ...(titleFragment === undefined ? {} : { titleFragment }),
+        });
+        return rows.map(toRootSession);
+      },
+      (found) => ({ roots: found.length }),
+    );
+  }
+
+  /**
+   * A page of the dates groups of the owner's list (history-organisation KD-3): {@link roots} without the pinned,
+   * sectioned and archived conversations.
+   */
+  datePage({
+    ownerId,
+    after,
+    limit,
+  }: Omit<RootsRequest, 'titleFragment'>): Promise<RootSession[]> {
+    return this.logged(
+      'datePage',
+      { ownerId, afterRootId: after?.rootId ?? null, limit: limit ?? null },
+      async () => {
+        const rows = await this.sessionRows.datePage(ownerId, {
           ...(after === undefined ? {} : { after }),
           ...(limit === undefined ? {} : { limit }),
         });
@@ -516,6 +594,128 @@ export class ViewOperations {
       },
       (found) => ({ roots: found.length }),
     );
+  }
+
+  /** A page of the owner's archive (history-organisation KD-3): the archived conversations, last archived first. */
+  archivePage({
+    ownerId,
+    after,
+    limit,
+  }: Omit<RootsRequest, 'titleFragment'>): Promise<RootSession[]> {
+    return this.logged(
+      'archivePage',
+      { ownerId, afterRootId: after?.rootId ?? null, limit: limit ?? null },
+      async () => {
+        const rows = await this.sessionRows.archivePage(ownerId, {
+          ...(after === undefined ? {} : { after }),
+          ...(limit === undefined ? {} : { limit }),
+        });
+        return rows.map(toRootSession);
+      },
+      (found) => ({ roots: found.length }),
+    );
+  }
+
+  /**
+   * The owner's pinned and sectioned conversations outside the archive: the pinned first, last pinned first, then the
+   * sectioned, last changed first.
+   */
+  placedRoots(ownerId: string): Promise<RootSession[]> {
+    return this.logged(
+      'placedRoots',
+      { ownerId },
+      async () =>
+        (await this.sessionRows.placedRoots(ownerId)).map(toRootSession),
+      (found) => ({ roots: found.length }),
+    );
+  }
+
+  /**
+   * The outline entries of a root the caller has already checked as the owner's (history-organisation KD-7): its
+   * employee messages and the main agent's answers with text or without calls, by `seq`.
+   */
+  outline(rootId: string): Promise<OutlineEntryRow[]> {
+    return this.logged(
+      'outline',
+      { rootId },
+      () => this.messageRows.outline(rootId),
+      (rows) => ({ rows: rows.length }),
+    );
+  }
+
+  /**
+   * The export file of a root the caller has already checked as the owner's (history-organisation KD-5, Flow 3): the
+   * committed entries of the root, the full results of its calls, the documents and the files of the tree. Nothing
+   * waits for the agent. The files' base64 is measured before their bytes are read, the finished text once more.
+   */
+  exportFile(root: RootSession): Promise<ConversationExport> {
+    const { rootId, ownerId } = root;
+    return this.logged(
+      'exportFile',
+      { rootId, ownerId },
+      () => this.buildExport(root),
+      (result) =>
+        result.kind === 'file'
+          ? {
+              bytes: Buffer.byteLength(result.text, 'utf8'),
+              entries: result.entries,
+              documents: result.documents,
+              files: result.files,
+            }
+          : { limitMb: result.limitMb },
+    );
+  }
+
+  private async buildExport(root: RootSession): Promise<ConversationExport> {
+    const { rootId, ownerId } = root;
+    const files = await this.fileRows.listInTree(rootId, ownerId);
+    if (filesExceedExportLimit(files.map((file) => file.size))) return tooLarge;
+    const entries = await this.messageRows.stored(rootId);
+    const toolResults = await this.resultRows.ofSession(rootId);
+    const documents = await this.documentRows.fullInTree(rootId);
+    const bytes = new Map(
+      files.length === 0
+        ? []
+        : (
+            await this.fileRows.bytesOf(
+              files.map((file) => file.id),
+              ownerId,
+            )
+          ).map((file) => [file.id, file.bytes]),
+    );
+    const exported = ExportFileSchema.parse({
+      format: EXPORT_FORMAT,
+      title: root.title === '' ? null : root.title,
+      entries: entries.map((entry) => ({
+        ...entry,
+        createdAt: entry.createdAt.toISOString(),
+      })),
+      toolResults,
+      documents: documents.map((document) => ({
+        ...document,
+        createdAt: document.createdAt.toISOString(),
+        updatedAt: document.updatedAt.toISOString(),
+      })),
+      files: files.map((file) => ({
+        id: file.id,
+        name: file.name,
+        mediaType: file.mediaType,
+        kind: file.kind,
+        size: file.size,
+        savedByAgent: file.addedBy !== null,
+        createdAt: file.createdAt.toISOString(),
+        data: bytesOfFile(bytes, file.id).toString('base64'),
+      })),
+    });
+    const text = JSON.stringify(exported, null, 2);
+    if (exceedsFileLimit(text, MAX_FILE_MB_MAX)) return tooLarge;
+    return {
+      kind: 'file',
+      text,
+      entries: exported.entries.length,
+      documents: exported.documents.length,
+      files: exported.files.length,
+    };
   }
 
   /** The owner's live forks of the conversation, newest first. */
@@ -600,6 +800,7 @@ export class ViewOperations {
     return toAgentView(task, session, {
       pendingInterrupt: await this.pendingInterrupt(task),
       openQuestion: await this.openQuestion(task, tree),
+      waitsForSlot: await this.tasks.waitsForSlot(task),
     });
   }
 
@@ -703,6 +904,13 @@ export interface StopEntriesInput {
  * stopped its parent (`stoppedTogether`). The records are the ones the first step after a continuation
  * writes for real, with the numbers after the last stored one and the time of the stop.
  */
+/** The bytes of a listed file; the list and the bytes are read for the same owner, so a gap is a broken read. */
+function bytesOfFile(bytes: ReadonlyMap<string, Buffer>, id: string): Buffer {
+  const found = bytes.get(id);
+  if (found === undefined) throw new Error(`file ${id} has no bytes`);
+  return found;
+}
+
 async function stopEntries(
   deps: {
     readonly history: History;

@@ -1,5 +1,5 @@
 import { useState, type ComponentProps, type ReactNode } from 'react';
-import { EDIT_RECORD_TOOL } from '@overture-os/contracts';
+import { EDIT_RECORD_TOOL, PROPOSE_STEPS_TOOL } from '@overture-os/contracts';
 import { render, screen, within } from '@/test/render';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -117,6 +117,33 @@ describe('ToolFallback', () => {
       ).toBeInTheDocument();
       expect(screen.queryByText(/Not saved:/)).toBeNull();
       expect(screen.queryByText('The platform refused the call')).toBeNull();
+    },
+  );
+
+  // turn-context KD-3, AC-09.3 (MC-6): only a successful `propose_steps` reads «approved»; other tools stay «done».
+  it.each([
+    { toolName: PROPOSE_STEPS_TOOL, trigger: /^Proposed steps: approved/ },
+    { toolName: 'notepad_list', trigger: /^Notepad documents: done/ },
+  ])(
+    'a successful $toolName call reads its outcome word',
+    ({ toolName, trigger }) => {
+      const props: ComponentProps<typeof ToolFallback> = {
+        type: 'tool-call',
+        toolCallId: 'c3',
+        toolName,
+        args: { steps: ['Create the task'] },
+        argsText: '{"steps":["Create the task"]}',
+        result: 'The employee approved these steps.',
+        isError: false,
+        artifact: { ...AUTH_REQUIRED, outcome: 'success', server: null },
+        status: { type: 'complete' },
+        addResult: vi.fn(),
+        resume: vi.fn(),
+        respondToApproval: vi.fn<() => Promise<void>>(),
+      };
+      render(<ToolFallback {...props} />, { wrapper: ShellServices });
+
+      expect(screen.getByRole('button', { name: trigger })).toBeInTheDocument();
     },
   );
 });

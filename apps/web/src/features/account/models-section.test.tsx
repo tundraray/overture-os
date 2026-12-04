@@ -33,6 +33,7 @@ describe('«Models and spending» (MA-02)', () => {
           quotaUsd: null,
           remainingUsd: null,
           exhausted: false,
+          reasoning: false,
         },
         {
           model: 'anthropic/opus',
@@ -42,6 +43,7 @@ describe('«Models and spending» (MA-02)', () => {
           quotaUsd: 50,
           remainingUsd: 37.5,
           exhausted: false,
+          reasoning: false,
         },
         {
           model: 'anthropic/sonnet',
@@ -51,8 +53,10 @@ describe('«Models and spending» (MA-02)', () => {
           quotaUsd: 100,
           remainingUsd: 0,
           exhausted: true,
+          reasoning: false,
         },
       ],
+      startModel: null,
     });
     render(<ModelsSection />);
 
@@ -90,12 +94,12 @@ describe('«Models and spending» (MA-02)', () => {
 
   // AC-23.1: an employee with no allowed model reads MC-9 instead of an empty table.
   it('shows MC-9 when the list is empty', async () => {
-    serveModels({ month: '2026-11', models: [] });
+    serveModels({ month: '2026-11', models: [], startModel: null });
     render(<ModelsSection />);
 
     expect(
       await screen.findByText(
-        "You aren't allowed any model. Contact your Overture OS administrator.",
+        'No model is allowed for you. Contact your Overture OS administrator.',
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();

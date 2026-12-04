@@ -1,6 +1,7 @@
 import type { Logger } from '@overture-os/common';
 import type {
   DeepAgentContent,
+  FileSummary,
   QuestionAnswer,
   RecordHeader,
   ToolOutcome,
@@ -109,6 +110,8 @@ export type ToolRunResult =
       readonly childAgentId?: string;
       /** The skill and the version a successful `read_skill` call read, kept in its result (KD-5). */
       readonly skill?: SkillRead;
+      /** The file a `save_file` call saved, kept in its result (conversation-files DC-10). */
+      readonly file?: FileSummary;
     }
   | {
       readonly kind: 'refused';
@@ -214,6 +217,11 @@ interface AgentToolBase<Args> {
    * (`toolOffer`), and a call it makes anyway is refused `unattended` by the tools step before the tool runs.
    */
   readonly attendedOnly?: boolean;
+  /**
+   * The tool only reads (turn-context KD-4), as an MCP tool's `readOnly`: a root in plan mode is offered and runs
+   * it. Without the mark the tool changes something and waits for the approved order of steps.
+   */
+  readonly readOnly?: boolean;
   /**
    * What of the call's arguments may go to the log, which reaches Sentry: a tool whose arguments carry
    * a prompt, a record's content or a brief names only the fields that identify the call

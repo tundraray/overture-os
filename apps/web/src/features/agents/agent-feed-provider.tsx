@@ -10,13 +10,16 @@ import { logger } from '@/lib/logger';
  * The agent page's feed store (design-web.md, KD-1, KD-2), handed to the header, the screen and the tab
  * title through `FeedProvider`. It reads on mount and follows the live stream: the agent's records, the state,
  * row and deletion of its conversation and `ready` re-read the page (live-feed design-web.md, KD-1); text parts of this agent alone build the draft.
- * The shell keys the provider by `agentId`, so another agent gets a new store.
+ * The shell keys the provider by `agentId`, so another agent gets a new store. A run's nested feed (feed-widgets KD-6)
+ * is `nested`: its store announces nothing, since the feed of the screen already does (uxrd.md, Announcements).
  */
 export function AgentFeedProvider({
   agentId,
+  nested = false,
   children,
 }: {
   agentId: string;
+  nested?: boolean;
   children: ReactNode;
 }) {
   const { apiClient, live, announcer } = useShellServices();
@@ -25,10 +28,10 @@ export function AgentFeedProvider({
       createFeedStore({
         source: { kind: 'agent', agentId },
         api: apiClient,
-        announcer,
+        announcer: nested ? undefined : announcer,
         logger,
       }),
-    [agentId, apiClient, announcer],
+    [agentId, apiClient, announcer, nested],
   );
 
   useEffect(() => {

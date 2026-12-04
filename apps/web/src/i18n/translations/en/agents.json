@@ -5,8 +5,10 @@
     "interrupted": "Interrupted",
     "completed": "Completed",
     "failed": "Failed",
-    "stopped": "Stopped"
+    "stopped": "Stopped",
+    "queued": "Queued"
   },
+  "queuedNote": "starts when one of your agents finishes",
   "composerPlaceholder": "{status, select, working {Message the agent — it gets it after the current step} awaiting_confirmation {Message the agent — it gets it after the current step} interrupted {Write what to do next} other {Write to continue with the same history}}",
   "brief": {
     "question": "Question",
@@ -91,12 +93,6 @@
     "approve": "Approve",
     "reject": "Reject",
     "allowInConversation": "Allow in this conversation",
-    "approved": "Approved · {time}",
-    "allowedInConversation": "Allowed in this conversation: “{tool}” without approval · {time}",
-    "rejected": "Rejected · {time}",
-    "briefApproved": "Brief approved · {time}",
-    "briefRejected": "Brief rejected · {time}",
-    "cancelled": "Not needed: the agent was stopped",
     "sendFailed": "Couldn't send the decision. Try again.",
     "launch": "Run",
     "edit": "Edit",
@@ -118,13 +114,15 @@
     "deleteButton": "Delete",
     "created": "Created · {time}",
     "changedOutcome": "Changed · {time}",
-    "deleted": "Deleted · {time}",
-    "notSaved": "Not saved: {reason}",
-    "showDiagram": "Show diagram"
+    "notSaved": "Not saved: {reason}"
+  },
+  "actionPlan": {
+    "source": "{who, select, chat {Chat proposes:} other {Agent “<link>{description}</link>” proposes:}}",
+    "hint": "The agent will still ask about each change separately unless you allowed it in this conversation. To change the steps, reject them and write what to fix.",
+    "approve": "Approve"
   },
   "question": {
     "source": "{who, select, chat {Chat asks:} other {Agent “<link>{description}</link>” asks:}}",
-    "sourcePast": "{who, select, chat {Chat asked:} other {Agent “<link>{description}</link>” asked:}}",
     "group": "{who, select, chat {Question from the chat} other {Question from agent “{description}”}}",
     "multiSelect": "several allowed",
     "other": "Other",
@@ -136,12 +134,7 @@
     "answer": "Answer",
     "skip": "Skip",
     "answerUnavailable": "Choose an answer to at least one question or press “Skip”",
-    "sendFailed": "Couldn't send the answer. Try again.",
-    "answered": "Answered · {time}",
-    "skipped": "Skipped · {time}",
-    "cancelled": "Not needed",
-    "ownAnswer": "Your answer: {text}",
-    "noAnswer": "No answer"
+    "sendFailed": "Couldn't send the answer. Try again."
   },
   "recordTool": {
     "list_records": "Library list",
@@ -152,14 +145,15 @@
   },
   "run": {
     "label": "{name}: {status}",
-    "stepLabel": "{hasSubagent, select, yes {{subagent}, } other {}}{description}, {status}",
     "open": "Open",
     "openLabel": "Open agent “{description}”",
     "openRun": "Open run",
     "rerun": "Run again",
     "changedAfterRun": "The {kind, select, agent {agent} other {deep agent}} changed after the run: now version {version}",
-    "limitReached": "call limit reached",
-    "notCalled": "not called"
+    "notCalled": "not called",
+    "nestedFeed": "Run “{name}”",
+    "loadFailed": "Couldn't load the run.",
+    "retry": "Try again"
   },
   "event": {
     "interrupted": "Interrupted by you",
@@ -173,8 +167,9 @@
     "region": "Waiting for delivery",
     "heading": "Waiting for delivery · {count}",
     "more": "and {count} more",
-    "blocked": "Waiting for your decision on the request above — the messages will go after it.",
-    "toDecision": "Go to request",
+    "files": "{count, plural, one {# file} other {# files}}",
+    "blocked": "Waiting for your answer to the request below — messages go out after it.",
+    "toDecision": "To the request",
     "source": {
       "user": "You",
       "report": "Report",
@@ -227,19 +222,44 @@
     "retry": "Try again"
   },
   "documents": {
-    "tab": "Documents · {count}",
     "listLabel": "Documents",
     "writing": "Writing",
-    "showAll": "Show in full",
-    "collapse": "Collapse",
-    "openInPanel": "Open in panel",
-    "back": "Back to documents",
+    "you": "you",
+    "readOnly": "Read only: documents can't be edited in this conversation",
     "loadError": "Couldn't load the document",
-    "retry": "Try again"
+    "retry": "Try again",
+    "edit": "Edit",
+    "saveFailed": "Couldn't save the document. Your text is still in the editor.",
+    "versions": {
+      "open": "Versions",
+      "backToDocument": "Back to document",
+      "title": "Document versions",
+      "kind": {
+        "created": "Created",
+        "changed": "Edited",
+        "accepted": "Suggestion accepted",
+        "reverted": "Restored version from {at}"
+      },
+      "openLabel": "Open version from {at}",
+      "backToVersions": "Back to versions",
+      "revert": "Restore this version",
+      "revertFailed": "Couldn't restore the version",
+      "loadFailed": "Couldn't load versions"
+    },
+    "proposal": {
+      "suggests": "{agent} suggests changes · {at}",
+      "afterSave": "The document was saved after this suggestion",
+      "review": "Review changes",
+      "label": "Agent's suggestion",
+      "title": "Changes from {agent} · {at}",
+      "updated": "{agent} updated the suggestion at {at}",
+      "gone": "This suggestion is gone: it was already accepted or rejected"
+    }
   },
   "fork": {
     "from": "Forked from “<link>{title}</link>”",
-    "fromDeleted": "Forked from a deleted conversation"
+    "fromDeleted": "Forked from a deleted conversation",
+    "imported": "Imported from file"
   },
   "instructions": {
     "title": "How to work with me",
@@ -250,10 +270,6 @@
     "edit": "Edit",
     "reject": "Decline",
     "saveEdited": "Save with edits",
-    "cancel": "Cancel",
-    "saved": "Saved · {time}",
-    "rejected": "Declined · {time}",
-    "notSaved": "Not saved: {reason}",
-    "cancelled": "Not needed"
+    "cancel": "Cancel"
   }
 }

@@ -34,6 +34,8 @@ export function toCatalogModel(row: ModelRow): CatalogModel {
       cacheReadUsdPerMTok: row.cacheReadUsdPerMTok,
     },
     longContext: longContextOf(row),
+    reasoning: row.reasoning,
+    vision: row.vision,
   };
 }
 
@@ -72,7 +74,10 @@ function longContextOf(row: ModelRow): ChatModel['longContext'] {
   };
 }
 
-/** The columns a write sets, all but the id: an embedding model has its input price, zeros elsewhere and dimensions (KD-4). */
+/**
+ * The columns a write sets, all but the id: an embedding model has its input price, zeros elsewhere, dimensions (KD-4)
+ * and no reasoning or vision mark; a chat model's marks are `false` unless set (turn-context «Модель каталога»).
+ */
 export function modelColumnsOf(model: CreateCatalogModelBody): ModelColumns {
   if (model.purpose === 'embedding')
     return {
@@ -88,6 +93,8 @@ export function modelColumnsOf(model: CreateCatalogModelBody): ModelColumns {
       longContextCacheWriteUsdPerMTok: null,
       longContextCacheReadUsdPerMTok: null,
       dimensions: model.dimensions,
+      reasoning: false,
+      vision: false,
     };
   const long = model.longContext;
   return {
@@ -100,5 +107,7 @@ export function modelColumnsOf(model: CreateCatalogModelBody): ModelColumns {
     longContextCacheWriteUsdPerMTok: long?.prices.cacheWriteUsdPerMTok ?? null,
     longContextCacheReadUsdPerMTok: long?.prices.cacheReadUsdPerMTok ?? null,
     dimensions: null,
+    reasoning: model.reasoning ?? false,
+    vision: model.vision ?? false,
   };
 }

@@ -50,8 +50,12 @@ import {
   toWindowFields,
   trainingOf,
 } from './threads/conversation-view';
-import { decodeRowCursor, toThreadSummary } from './threads/thread-summary';
-import { selectThreadPage, sortThreadsForList } from './threads/thread-cursor';
+import { toThreadSummary } from './threads/thread-summary';
+import {
+  decodeThreadCursor,
+  selectThreadPage,
+  sortThreadsForList,
+} from './threads/thread-cursor';
 
 const agentNotFound = () => httpError('AGENT_NOT_FOUND');
 
@@ -96,7 +100,8 @@ export class AgentControlService {
    * (`createdAt` DESC, then `agentId` DESC), with their subtrees and conversation.
    */
   async page(ownerId: string, cursor?: string): Promise<AgentListPage> {
-    const position = cursor === undefined ? undefined : decodeRowCursor(cursor);
+    const position =
+      cursor === undefined ? undefined : decodeThreadCursor(cursor);
     const roots = await this.views.roots({ ownerId });
     const perConversation = await Promise.all(
       roots.map(async (root) => this.topAgentsOf(root, ownerId)),

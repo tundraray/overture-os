@@ -85,8 +85,24 @@ export {
   testRunPoolWrite,
 } from './training/pool';
 export { MemoryRecords } from './tools/memory/memory-records';
-export type { RootSession } from './session/sessions';
-export { ViewOperations } from './operations/view-operations';
+export {
+  type EmployeeAccept,
+  type EmployeeRead,
+  type EmployeeReject,
+  type EmployeeRevert,
+  NotepadDocuments,
+} from './tools/notepad/notepad-documents';
+export { ConversationFiles } from './files/conversation-files';
+export {
+  downloadMediaType,
+  FileNameSchema,
+  fileLimitBytes,
+} from './files/file-rules';
+export { type RootSession, rootDescription } from './session/sessions';
+export {
+  type ConversationExport,
+  ViewOperations,
+} from './operations/view-operations';
 export type { DeepAgentRun } from './deep/deep-agent-run';
 export type { EmbeddingInputType } from './model/providers/adapters';
 export {
@@ -103,6 +119,7 @@ export { PROVIDER_KINDS } from './model/providers/provider-kinds';
 export type { ProviderReadiness } from './model/providers/provider-readiness';
 export type { RecordLibrary } from './start/record-library';
 export type { StartResolution } from './start/resolve-start';
+export { chainModel } from './start/resolve-start';
 export { WAITING_RULE } from './tools/agents/start-agent';
 export type { InCommitAgentTool, OutsideAgentTool } from './tools/tool';
 export { ToolRegistry } from './tools/tool-registry';

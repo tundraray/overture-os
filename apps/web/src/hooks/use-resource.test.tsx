@@ -8,12 +8,19 @@ import {
 } from './use-debounced-value';
 import { usePagedResource, useResource, type Page } from './use-resource';
 
-const { logError } = vi.hoisted(() => ({ logError: vi.fn() }));
+const { logError, logWarn } = vi.hoisted(() => ({
+  logError: vi.fn(),
+  logWarn: vi.fn(),
+}));
 
-vi.mock('@/lib/logger', () => ({ logger: { error: logError } }));
+vi.mock('@/lib/logger', () => ({
+  logger: { error: logError, warn: logWarn },
+}));
 
 afterEach(() => {
   vi.useRealTimers();
+  // Each row counts its own log calls.
+  vi.clearAllMocks();
 });
 
 /** A read the test answers by hand, in any order. */
@@ -89,6 +96,34 @@ describe('read on open (KD-4, DC-3, Invariant 4)', () => {
       async () => {
         const reads = controlledReads<string>();
         const failure = new ApiRequestError({
+          kind: 'http',
+          method: 'GET',
+          path: '/api/admin/roles/r1',
+          status: 500,
+          code: 'INTERNAL',
+        });
+        const { result } = renderHook(() =>
+          useResource(() => reads.read('r1'), 'r1'),
+        );
+        await reads.fail('r1', failure);
+        expect(result.current.status).toBe('error');
+        expect(result.current.error).toBe(failure);
+        expect(logError).toHaveBeenCalledExactlyOnceWith('admin: read failed', {
+          kind: 'http',
+          method: 'GET',
+          path: '/api/admin/roles/r1',
+          status: 500,
+          code: 'INTERNAL',
+          reason: undefined,
+        });
+      },
+    ],
+    [
+      // feed-widgets FW-03: a 404 is the screen's «no longer exists», a warning and not an error.
+      'a 404 is kept as the error and logged once as a warning',
+      async () => {
+        const reads = controlledReads<string>();
+        const failure = new ApiRequestError({
           kind: 'not_found',
           method: 'GET',
           path: '/api/admin/roles/r1',
@@ -99,16 +134,12 @@ describe('read on open (KD-4, DC-3, Invariant 4)', () => {
           useResource(() => reads.read('r1'), 'r1'),
         );
         await reads.fail('r1', failure);
-        expect(result.current.status).toBe('error');
         expect(result.current.error).toBe(failure);
-        expect(logError).toHaveBeenCalledExactlyOnceWith('admin: read failed', {
-          kind: 'not_found',
-          method: 'GET',
-          path: '/api/admin/roles/r1',
-          status: 404,
-          code: 'ROLE_NOT_FOUND',
-          reason: undefined,
-        });
+        expect(logError).not.toHaveBeenCalled();
+        expect(logWarn).toHaveBeenCalledExactlyOnceWith(
+          'admin: read found nothing',
+          expect.objectContaining({ kind: 'not_found', status: 404 }),
+        );
       },
     ],
     [

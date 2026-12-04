@@ -74,6 +74,8 @@ export function expectError(
 
 /** The API as one employee sees it. */
 export interface ChatApi {
+  /** The employee the requests go as. */
+  readonly session: Session;
   /** A request under `/api` as this employee; the body, when given, is sent as JSON. */
   raw(method: Method, path: string, body?: object): Promise<Response>;
 
@@ -134,6 +136,7 @@ export function chatApi(app: INestApplication<App>, session: Session): ChatApi {
   ) => expectBody(raw(method, path, body), status, schema);
 
   return {
+    session,
     raw,
     listThreads: (cursor) =>
       ok(

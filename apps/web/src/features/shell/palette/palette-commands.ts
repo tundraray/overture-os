@@ -1,0 +1,195 @@
+import type { PanelTabKind } from '@/features/shell/workspace/panel-store';
+import {
+  ACCOUNT_PATH,
+  ADMIN_SECTION_IDS,
+  AGENTS_PATH,
+  adminPath,
+  libraryPath,
+  schedulesPath,
+  trackerPath,
+  type AdminSection,
+} from '@/lib/shell-route';
+import type { Shortcut } from '@/lib/keyboard-shortcuts';
+
+/** A page of the group "Go to": a rail section, "My access" or a section of the admin panel. */
+export type GoTarget =
+  | 'chats'
+  | 'tasks'
+  | 'agents'
+  | 'library'
+  | 'schedules'
+  | 'account'
+  | { admin: AdminSection };
+
+/**
+ * A command of the palette (history-organisation KD-5): each one is the action of an existing button or menu item, so
+ * it carries only which action and, for a toggle, what it does now.
+ */
+export type PaletteCommand =
+  | { kind: 'pin' }
+  | { kind: 'unpin' }
+  | { kind: 'move' }
+  | { kind: 'archive' }
+  | { kind: 'restore' }
+  | { kind: 'rename' }
+  | { kind: 'export' }
+  | { kind: 'copy-link' }
+  | { kind: 'new-chat' }
+  | { kind: 'import' }
+  | { kind: 'open-archive' }
+  | { kind: 'collapse-list' }
+  | { kind: 'expand-list' }
+  | { kind: 'open-panel' }
+  | { kind: 'hide-panel' }
+  | { kind: 'shortcuts' }
+  | { kind: 'view'; view: PanelTabKind }
+  | { kind: 'go'; target: GoTarget };
+
+export type PaletteGroupId = 'thread' | 'general' | 'views' | 'goTo';
+
+export type PaletteGroup = {
+  id: PaletteGroupId;
+  commands: PaletteCommand[];
+};
+
+/** Where the palette was opened (HO-11): it decides which commands the groups hold. */
+export type PaletteContext = {
+  /** The conversation on screen with its place; null without one. An archived one keeps its place until restored. */
+  thread: { pinned: boolean; archived: boolean } | null;
+  /** A conversation's screen with the panel: "Open panel"/"Hide panel" and the views of the menu «+». */
+  panel: { open: boolean; views: readonly PanelTabKind[] } | null;
+  sidebarOpen: boolean;
+  admin: boolean;
+};
+
+/** One key per command: the palette's option value and the test's name for it. */
+export function commandKey(command: PaletteCommand): string {
+  if (command.kind === 'view') return `view:${command.view}`;
+  if (command.kind === 'go')
+    return `go:${typeof command.target === 'string' ? command.target : `admin:${command.target.admin}`}`;
+  return command.kind;
+}
+
+/** The shortcut a command shows on its plaques (AC-10.4). */
+export function commandShortcut(command: PaletteCommand): Shortcut | null {
+  switch (command.kind) {
+    case 'new-chat':
+      return 'new-chat';
+    case 'collapse-list':
+    case 'expand-list':
+      return 'toggle-sidebar';
+    case 'shortcuts':
+      return 'shortcuts';
+    default:
+      return null;
+  }
+}
+
+/** Where a "Go to" command leads. */
+export function goTargetPath(target: GoTarget): string {
+  if (typeof target !== 'string') return adminPath(target.admin);
+  switch (target) {
+    case 'chats':
+      return '/';
+    case 'tasks':
+      return trackerPath();
+    case 'agents':
+      return AGENTS_PATH;
+    case 'library':
+      return libraryPath();
+    case 'schedules':
+      return schedulesPath();
+    case 'account':
+      return ACCOUNT_PATH;
+  }
+}
+
+const RAIL_TARGETS: readonly GoTarget[] = [
+  'chats',
+  'tasks',
+  'agents',
+  'library',
+  'schedules',
+  'account',
+];
+
+/** The palette's groups for where it was opened (HO-11, AC-10.5, AC-10.6); a group without commands is left out. */
+export function paletteGroups({
+  thread,
+  panel,
+  sidebarOpen,
+  admin,
+}: PaletteContext): PaletteGroup[] {
+  const threadCommands: PaletteCommand[] =
+    thread === null
+      ? []
+      : [
+          // An archived conversation keeps its place until it is restored: no pin and no section.
+          ...(thread.archived
+            ? []
+            : [
+                { kind: thread.pinned ? 'unpin' : 'pin' } as const,
+                { kind: 'move' } as const,
+              ]),
+          { kind: thread.archived ? 'restore' : 'archive' },
+          { kind: 'rename' },
+          { kind: 'export' },
+          { kind: 'copy-link' },
+        ];
+  const general: PaletteCommand[] = [
+    { kind: 'new-chat' },
+    { kind: 'import' },
+    { kind: 'open-archive' },
+    { kind: sidebarOpen ? 'collapse-list' : 'expand-list' },
+    ...(panel === null
+      ? []
+      : [{ kind: panel.open ? 'hide-panel' : 'open-panel' } as const]),
+    { kind: 'shortcuts' },
+  ];
+  const views: PaletteCommand[] =
+    panel === null ? [] : panel.views.map((view) => ({ kind: 'view', view }));
+  const goTo: PaletteCommand[] = [
+    ...RAIL_TARGETS.map((target) => ({ kind: 'go', target }) as const),
+    ...(admin
+      ? ADMIN_SECTION_IDS.map(
+          (section) => ({ kind: 'go', target: { admin: section } }) as const,
+        )
+      : []),
+  ];
+  const groups: PaletteGroup[] = [
+    { id: 'thread', commands: threadCommands },
+    { id: 'general', commands: general },
+    { id: 'views', commands: views },
+    { id: 'goTo', commands: goTo },
+  ];
+  return groups.filter((group) => group.commands.length > 0);
+}
+
+// Cyrillic yo (U+0451) and ie (U+0435): the filter does not tell them apart, as people type either.
+const YO = new RegExp(String.fromCodePoint(0x451), 'g');
+const IE = String.fromCodePoint(0x435);
+
+/** Case and yo/ie folded away, so typed text matches a name however it was written. */
+export const foldForMatch = (text: string): string =>
+  text.toLocaleLowerCase().replace(YO, IE);
+
+/**
+ * The commands whose name holds the typed text (command-palette.md, «Ввод»); a group left empty goes. An empty query
+ * keeps every command.
+ */
+export function filterGroups(
+  groups: readonly PaletteGroup[],
+  query: string,
+  nameOf: (command: PaletteCommand) => string,
+): PaletteGroup[] {
+  const folded = foldForMatch(query.trim());
+  if (folded === '') return [...groups];
+  return groups
+    .map((group) => ({
+      id: group.id,
+      commands: group.commands.filter((command) =>
+        foldForMatch(nameOf(command)).includes(folded),
+      ),
+    }))
+    .filter((group) => group.commands.length > 0);
+}

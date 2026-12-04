@@ -3,20 +3,38 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
 import {
+  ArchiveIcon,
   BellOffIcon,
+  FileUpIcon,
+  FolderInputIcon,
+  FolderMinusIcon,
+  FolderPlusIcon,
   GitBranchIcon,
+  LinkIcon,
   MoreHorizontalIcon,
   PencilIcon,
+  PinIcon,
+  PinOffIcon,
   Trash2Icon,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import type { ConversationState } from '@overture-os/contracts';
+import { toast } from 'sonner';
+import type {
+  ConversationState,
+  ThreadPlaceRequest,
+} from '@overture-os/contracts';
 import { ConversationStateGlyph } from '@/components/agent-status';
 import { ShimmerLabel } from '@/components/surfaces';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
@@ -36,7 +54,8 @@ import {
   shellTargetElement,
 } from '@/lib/focus';
 import { threadPath } from '@/lib/shell-route';
-import type { ThreadListEntry } from '@/features/shell/history/group-threads-by-date';
+import type { ThreadListEntry } from '@/features/shell/history/group-threads';
+import { useMediaQuery } from '@/features/shell/use-media-query';
 import { cn } from '@/lib/utils';
 import { ShellLink } from '@/components/shell-link';
 import {
@@ -46,6 +65,8 @@ import {
   type RowNotifications,
 } from '../notifications/thread-notifications-menu';
 import { ThreadTitleField } from '../thread-title-field';
+import { copyLink } from '../copy-link';
+import { ExportThreadItem } from './export-thread';
 
 /** Marks a thread link: ↑/↓/Home/End of the list move focus between these elements. */
 export const THREAD_LINK_ATTRIBUTE = 'data-thread-link';
@@ -55,6 +76,19 @@ export const THREAD_ROW_ATTRIBUTE = 'data-thread-row';
 
 /** Marks the SB-07 «⋯» button of a row. */
 export const THREAD_ACTIONS_ATTRIBUTE = 'data-thread-actions';
+
+/** The row's place in the list and what its menu does with it (history-organisation HO-03). */
+export type RowPlace = {
+  pinned: boolean;
+  /** The section the conversation lies in; `null` — pinned or in the date groups. */
+  sectionId: string | null;
+  /** The employee's sections in his order: the choices of "Move to section". */
+  sections: readonly { id: string; name: string }[];
+  /** "Pin", "Unpin", a section, "Remove from section": the list saves the place. */
+  onPlace: (request: ThreadPlaceRequest) => void;
+  /** "New section": the list opens the new section's field for this conversation. */
+  onNewSection: () => void;
+};
 
 /** Hover time before the full-title tooltip opens (UXRD 6.5 Truncated). */
 const TOOLTIP_DELAY_MS = 500;
@@ -73,8 +107,13 @@ export type ThreadHistoryItemProps = {
   onRequestDelete: () => void;
   /** "Fork chat" in the «⋯» menu (create-and-test FK-01): the list forks the thread and opens the fork. */
   onFork: () => void;
+  /** "Archive" in the «⋯» menu (HO-05): the list hides the row, moves focus and offers "Restore". */
+  onArchive: () => void;
   /** The submenu "Notifications" (live-feed LF-05) and the mark ", notifications off" (LF-06). */
   notifications: RowNotifications;
+  place: RowPlace;
+  /** The row is being dragged onto a section (HO-04): it fades to 50 %. */
+  dragged?: boolean;
 };
 
 /**
@@ -91,7 +130,10 @@ export function ThreadHistoryItem({
   onRename,
   onRequestDelete,
   onFork,
+  onArchive,
   notifications,
+  place,
+  dragged = false,
 }: ThreadHistoryItemProps) {
   const t = useTranslations('shell.thread');
   const { isMobile, setOpenMobile } = useSidebar();
@@ -100,7 +142,9 @@ export function ThreadHistoryItem({
   const [tooltipOpen, setTooltipOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   // The menu item that takes focus away from «⋯»: the menu reads it when it closes.
-  const [picked, setPicked] = useState<'rename' | 'fork' | null>(null);
+  const [picked, setPicked] = useState<
+    'rename' | 'fork' | 'newSection' | 'archive' | null
+  >(null);
   const focusLinkAfterEdit = useRef(false);
   const label = entry.title ?? t('untitled');
   const silent = isSilent(entry.notificationLevel, notifications.defaultLevel);
@@ -168,7 +212,11 @@ export function ThreadHistoryItem({
   }
 
   return (
-    <SidebarMenuItem ref={rowRef} {...rowProps}>
+    <SidebarMenuItem
+      ref={rowRef}
+      {...rowProps}
+      className={cn(dragged && 'opacity-50')}
+    >
       <Tooltip
         open={tooltipOpen}
         onOpenChange={(open) => setTooltipOpen(open && isTruncated())}
@@ -177,8 +225,11 @@ export function ThreadHistoryItem({
           isActive={isActive}
           render={<TooltipTrigger delay={TOOLTIP_DELAY_MS} render={target} />}
         >
-          {entry.forked && (
+          {entry.origin === 'fork' && (
             <GitBranchIcon aria-hidden className="text-muted-foreground" />
+          )}
+          {entry.origin === 'import' && (
+            <FileUpIcon aria-hidden className="text-muted-foreground" />
           )}
           {/* Fills the row so the state mark sits at its end, just before «⋯» (IM-09); the mark ", notifications
               off" follows the title, which is cut earlier by its width (live-feed LF-06). */}
@@ -197,7 +248,11 @@ export function ThreadHistoryItem({
               />
             )}
           </span>
-          {entry.forked && <span className="sr-only">{t('forkMark')}</span>}
+          {entry.origin !== null && (
+            <span className="sr-only">
+              {t(entry.origin === 'fork' ? 'forkMark' : 'importedMark')}
+            </span>
+          )}
           {silent && <span className="sr-only">{t('silentMark')}</span>}
           {state !== null && (
             <>
@@ -253,6 +308,27 @@ export function ThreadHistoryItem({
             <PencilIcon aria-hidden />
             {t('rename')}
           </DropdownMenuItem>
+          <DropdownMenuItem
+            className={MENU_ROW}
+            onClick={() =>
+              place.onPlace({ place: place.pinned ? 'dates' : 'pinned' })
+            }
+          >
+            {place.pinned ? (
+              <PinOffIcon aria-hidden />
+            ) : (
+              <PinIcon aria-hidden />
+            )}
+            {place.pinned ? t('unpin') : t('pin')}
+          </DropdownMenuItem>
+          <MoveToSectionMenu
+            place={place}
+            onNewSection={() => {
+              // The list's field takes focus: the closing menu must not hand it back to «⋯».
+              flushSync(() => setPicked('newSection'));
+              place.onNewSection();
+            }}
+          />
           {entry.forkable && (
             <DropdownMenuItem
               className={MENU_ROW}
@@ -269,6 +345,26 @@ export function ThreadHistoryItem({
             level={entry.notificationLevel}
             notifications={notifications}
           />
+          {entry.remoteId !== undefined && (
+            <>
+              <CopyThreadLinkItem threadId={entry.remoteId} />
+              <ExportThreadItem threadId={entry.remoteId} title={entry.title} />
+            </>
+          )}
+          <DropdownMenuSeparator />
+          {/* The row leaves the list at once and takes the menu with it: the list moves focus (HO-05). */}
+          {entry.remoteId !== undefined && (
+            <DropdownMenuItem
+              className={MENU_ROW}
+              onClick={() => {
+                flushSync(() => setPicked('archive'));
+                onArchive();
+              }}
+            >
+              <ArchiveIcon aria-hidden />
+              {t('archive')}
+            </DropdownMenuItem>
+          )}
           {/* The dialog opens from the click, like the field above: no wait for the menu's exit animation. */}
           <DropdownMenuItem
             variant="destructive"
@@ -284,5 +380,93 @@ export function ThreadHistoryItem({
         </DropdownMenuContent>
       </DropdownMenu>
     </SidebarMenuItem>
+  );
+}
+
+/**
+ * HO-03 "Move to section": the sections in their order with the current one checked, then under a line "New section"
+ * and, for a conversation in a section, "Remove from section". Opens like "Notifications" beside the menu from 640 px.
+ */
+function MoveToSectionMenu({
+  place,
+  onNewSection,
+}: {
+  place: RowPlace;
+  onNewSection: () => void;
+}) {
+  const t = useTranslations('shell.thread');
+  const wide = useMediaQuery('(min-width: 640px)');
+  const { sections, sectionId, onPlace } = place;
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger className={MENU_ROW}>
+        <FolderInputIcon aria-hidden />
+        {t('moveToSection')}
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent
+        side={wide ? 'right' : 'top'}
+        align={wide ? 'start' : 'end'}
+        className="max-w-72 min-w-48"
+      >
+        {sections.length > 0 && (
+          <>
+            <DropdownMenuRadioGroup
+              value={sectionId ?? ''}
+              onValueChange={(value: unknown) => {
+                const chosen = sections.find((section) => section.id === value);
+                if (chosen !== undefined)
+                  onPlace({ place: 'section', sectionId: chosen.id });
+              }}
+            >
+              {sections.map((section) => (
+                <DropdownMenuRadioItem
+                  key={section.id}
+                  value={section.id}
+                  closeOnClick
+                  className={MENU_ROW}
+                >
+                  <span className="truncate">{section.name}</span>
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+            <DropdownMenuSeparator />
+          </>
+        )}
+        <DropdownMenuItem className={MENU_ROW} onClick={onNewSection}>
+          <FolderPlusIcon aria-hidden />
+          {t('newSection')}
+        </DropdownMenuItem>
+        {sectionId !== null && (
+          <DropdownMenuItem
+            className={MENU_ROW}
+            onClick={() => onPlace({ place: 'dates' })}
+          >
+            <FolderMinusIcon aria-hidden />
+            {t('removeFromSection')}
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
+  );
+}
+
+/** HO-14: the conversation's full address on the clipboard and the notice MC-14 — the menus and the palette. */
+export function useCopyThreadLink(): (threadId: string) => Promise<void> {
+  const t = useTranslations('shell.link');
+  return async (threadId) => {
+    if (await copyLink(threadPath(threadId))) toast(t('copied'));
+    else toast.error(t('copyFailed'));
+  };
+}
+
+/** HO-14 "Copy link" in the row's menu; the archive row's menu too. */
+export function CopyThreadLinkItem({ threadId }: { threadId: string }) {
+  const t = useTranslations('shell.link');
+  const copy = useCopyThreadLink();
+  return (
+    <DropdownMenuItem className={MENU_ROW} onClick={() => void copy(threadId)}>
+      <LinkIcon aria-hidden />
+      {t('copy')}
+    </DropdownMenuItem>
   );
 }

@@ -1,4 +1,6 @@
-export const CHAT_PATH_PREFIX = '/chat/';
+const CHAT_PATH_PREFIX = '/chat/';
+/** The archive screen of the section "Chats" (history-organisation HO-07); no conversation has this id (uuids). */
+const ARCHIVE_PATH = `${CHAT_PATH_PREFIX}archive`;
 export const AGENTS_PATH = '/agents';
 /** "My access" (UXRD Screen 3). */
 export const ACCOUNT_PATH = '/account';
@@ -92,6 +94,7 @@ export type AgentTab = 'tasks';
 /** The screen a shell path opens; `/` and any unknown path open a new chat. */
 export type ShellRoute =
   | { kind: 'chat'; threadId?: string }
+  | { kind: 'archive' }
   | { kind: 'agents' }
   | { kind: 'agent'; agentId: string; tab?: AgentTab }
   | { kind: 'account' }
@@ -117,6 +120,24 @@ export const isPageRoute = (route: ShellRoute): boolean =>
 /** The only way a thread path is built: Link href, replaceState, pathname comparison. */
 export const threadPath = (threadId: string): string =>
   `${CHAT_PATH_PREFIX}${encodeURIComponent(threadId)}`;
+
+/** The only way the archive screen's path is built. */
+export const archivePath = (): string => ARCHIVE_PATH;
+
+/** The query parameter of a message address `/chat/{threadId}?m={seq}` (history-organisation KD-3). */
+export const MESSAGE_PARAM = 'm';
+
+/** The address of a message: its conversation's path and the `seq` of its history entry. */
+export const messagePath = (threadId: string, seq: number): string =>
+  `${threadPath(threadId)}?${MESSAGE_PARAM}=${seq}`;
+
+/** The `seq` a message address names: a positive whole number only (history-organisation §Security); else null. */
+export function messageSeqOf(params: URLSearchParams): number | null {
+  const value = params.get(MESSAGE_PARAM);
+  if (value === null || !/^[1-9]\d*$/.test(value)) return null;
+  const seq = Number(value);
+  return Number.isSafeInteger(seq) ? seq : null;
+}
 
 /** The only way an agent page path is built; `tab` — a deep agent's "Tasks". */
 export const agentPath = (agentId: string, tab?: AgentTab): string =>
@@ -144,8 +165,14 @@ export const schedulesPath = (): string => SCHEDULES_PATH;
 export const schedulePath = (id: string): string =>
   `${SCHEDULES_PATH_PREFIX}${encodeURIComponent(id)}`;
 
-/** The only way the tracker's list path is built (task-tracker TT-02). */
-export const trackerPath = (): string => TRACKER_PATH;
+/** The query parameter of the list filtered by a label (tracker-extras KD-2); `parseShellRoute` does not read it. */
+export const TRACKER_LABEL_PARAM = 'label';
+
+/** The only way the tracker's list path is built (task-tracker TT-02); `label` — the list filtered by it. */
+export const trackerPath = (label?: string): string =>
+  label === undefined
+    ? TRACKER_PATH
+    : `${TRACKER_PATH}?${TRACKER_LABEL_PARAM}=${encodeURIComponent(label)}`;
 
 /** The only way a tracker task's path is built (TT-05); an unknown or foreign id shows TT-12 there. */
 export const trackerTaskPath = (id: string): string =>
@@ -267,6 +294,8 @@ export function parseShellRoute(pathname: string | null): ShellRoute {
   if (pathname === null) return { kind: 'chat' };
   if (pathname === AGENTS_PATH) return { kind: 'agents' };
   if (pathname === ACCOUNT_PATH) return { kind: 'account' };
+  // Before the conversation segment, which would take `archive` for a conversation id.
+  if (pathname === ARCHIVE_PATH) return { kind: 'archive' };
   if (pathname === LIBRARY_PATH || pathname.startsWith(LIBRARY_PATH_PREFIX)) {
     return { kind: 'library', page: parseLibraryPage(pathname) };
   }

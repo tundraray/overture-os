@@ -2,6 +2,7 @@ import type { Logger } from '@overture-os/common';
 import {
   AGENTS_BRIEF_CONFIRMATION,
   type ChipRecord,
+  type FileSummary,
   RecordNameSchema,
   START_DEEP_AGENT_TOOL,
 } from '@overture-os/contracts';
@@ -13,9 +14,11 @@ import type {
   StartRefusal,
 } from '../../start/resolve-start';
 import type { Sessions } from '../../session/sessions';
+import { FILE_NOT_FOUND } from '../../files/agent-files';
+import type { ConversationFiles } from '../../files/conversation-files';
 import { briefJson, DeepAgentBriefSchema } from '../../start/brief';
 import type { InCommitAgentTool } from '../tool';
-import { CHIP_RULE, WAITING_RULE } from './start-agent';
+import { CHILD_FILES_ARG, CHIP_RULE, WAITING_RULE } from './start-agent';
 import { logStart, startChild } from './start-child';
 
 /** Arguments of `start_deep_agent`: the name of the deep agent and the brief. */
@@ -23,6 +26,7 @@ const StartDeepAgentArgsSchema = DeepAgentBriefSchema.extend({
   deepAgent: RecordNameSchema.describe(
     'The name of the deep agent to start, as the list below gives it',
   ),
+  files: CHILD_FILES_ARG,
 });
 export type StartDeepAgentArgs = z.infer<typeof StartDeepAgentArgsSchema>;
 
@@ -38,6 +42,8 @@ export interface StartDeepAgentDeps {
   auditStartRefusal(refusal: StartRefusal): Promise<void>;
   /** Writes the deep agent's session in the commit that spawns its task. */
   readonly sessions: Pick<Sessions, 'ensureSession'>;
+  /** The files of the call are checked against the caller's (conversation-files DC-11). */
+  readonly files: Pick<ConversationFiles, 'givenBy'>;
   /** `AGENT_MAX_DEPTH`. */
   readonly maxDepth: number;
   readonly logger: Logger;
@@ -48,6 +54,8 @@ export interface PreparedDeepAgentStart {
   readonly resolution: NamedStartResolution;
   /** The chip of the message the call answers; `null` — none. */
   readonly chip: ChipRecord | null;
+  /** The summaries of the call's `files`; `undefined` when the caller does not see one of them. */
+  readonly files: FileSummary[] | undefined;
   readonly startedAt: number;
 }
 
@@ -104,8 +112,8 @@ export function createStartDeepAgentTool(
       description:
         deepAgents === null ? DESCRIPTION : describeStartDeepAgent(deepAgents),
     }),
-    // The brief stays out of the log.
-    loggedArgs: ({ deepAgent }) => ({ deepAgent }),
+    // The brief stays out of the log; the files by id only.
+    loggedArgs: ({ deepAgent, files }) => ({ deepAgent, files: files ?? [] }),
     confirmation: {
       kind: AGENTS_BRIEF_CONFIRMATION,
       editableArgs: true,
@@ -130,7 +138,8 @@ export function createStartDeepAgentTool(
         callerModel: caller.run.model,
         chip,
       });
-      return { resolution, chip, startedAt };
+      const files = await deps.files.givenBy(caller.agentId, args.files ?? []);
+      return { resolution, chip, files, startedAt };
     },
     async execute({ callId, args, caller, effects, prepared }) {
       if (prepared === undefined) {
@@ -138,7 +147,7 @@ export function createStartDeepAgentTool(
           `start_deep_agent of agent ${caller.agentId} runs without its prepare`,
         );
       }
-      const { resolution, chip } = prepared;
+      const { resolution, chip, files } = prepared;
       // Logged as `start_agent` logs a start; the brief stays out.
       const entry = {
         ownerId: caller.ownerId,
@@ -163,6 +172,15 @@ export function createStartDeepAgentTool(
           ...(text === undefined ? {} : { text }),
         };
       };
+      // DC-11: one id the caller does not see, and the deep agent does not start.
+      if (files === undefined) {
+        logStart(logger, {
+          ...entry,
+          agentId: null,
+          refusal: 'file_not_found',
+        });
+        return { kind: 'done', outcome: 'tool_error', text: FILE_NOT_FOUND };
+      }
       if (resolution.kind === 'other_kind')
         return refuse('not_allowed', null, AGENT_NAME_TEXT);
       if (resolution.kind === 'refused') {
@@ -175,7 +193,7 @@ export function createStartDeepAgentTool(
       const agentId = await startChild(
         deps,
         { effects, caller, callId },
-        { run, prompt: brief, description: args.question },
+        { run, prompt: brief, description: args.question, files },
       );
       logStart(logger, { ...entry, agentId, refusal: null });
       return {

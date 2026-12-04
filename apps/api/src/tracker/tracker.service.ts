@@ -7,10 +7,9 @@ import {
   type TrackerDelegationBody,
   type TrackerDelegationResponse,
   type TrackerErrorCode,
-  type TrackerFeedItem,
   type TrackerReportArgs,
-  type TrackerTaskConversation,
   type TrackerTaskCreateBody,
+  type TrackerTaskListQuery,
   type TrackerTaskListResponse,
   type TrackerTaskPatchBody,
   type TrackerTaskStatus,
@@ -23,7 +22,6 @@ import {
   ConversationsRepository,
   Db,
   RuntimeTasksRepository,
-  type TrackerTaskEventRow,
   type TrackerTaskLinkListRow,
   type TrackerTaskRow,
   TrackerTasksRepository,
@@ -33,29 +31,9 @@ import { conversationState } from '../chat/threads/chat-status';
 import { ConversationsService } from '../chat/threads/conversations.service';
 import { apiError } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
-import {
-  START_MESSAGE_COMMENTS,
-  type StartMessageComment,
-  startMessage,
-} from './start-message';
-
-/** The states of conversations in the order they need the employee (AC-10.2). */
-const ORDER: readonly ConversationState[] = [
-  'waiting_for_you',
-  'failed',
-  'new_answer',
-  'working',
-];
-
-/**
- * The state of a task's row in the list (task-tracker design-server.md, KD-6): of the states of its live
- * conversations, the one that needs the employee first; `null` — every one is read and idle, or none is live.
- */
-function taskState(
-  states: readonly (ConversationState | null)[],
-): ConversationState | null {
-  return ORDER.find((state) => states.includes(state)) ?? null;
-}
+import { lastTaskComments } from '../chat/task-text';
+import { startMessage } from './start-message';
+import { feedOf, isLive, toConversation, toSummary } from './tracker-view';
 
 /**
  * HTTP status and constant message of each tracker error code (task-tracker design-server.md, «Error handling»).
@@ -66,6 +44,10 @@ const ANSWERS: Record<TrackerErrorCode, { status: number; message: string }> = {
   TRACKER_NO_CONVERSATION: {
     status: 409,
     message: 'The task has no live conversation',
+  },
+  TRACKER_NESTED_SUBTASK: {
+    status: 409,
+    message: 'A subtask cannot have subtasks',
   },
   VALIDATION_FAILED: { status: 400, message: 'Validation failed' },
 };
@@ -101,104 +83,6 @@ const OPEN_STATUSES: readonly TrackerTaskStatus[] = [
   needs_decision,
 ];
 
-/** The order of feed entries written at one moment, in one transaction (DC-4): a note before its delegation. */
-const FEED_RANK: Record<TrackerFeedItem['kind'], number> = {
-  created: 0,
-  comment: 1,
-  delegated: 2,
-  status: 3,
-};
-
-const isLive = (row: TrackerTaskLinkListRow): boolean =>
-  row.conversationDeletedAt === null;
-
-/**
- * The last comments of the feed for the start message, oldest first, each with its author: an agent's under the
- * name its conversation's link keeps; the delegation's note goes last.
- */
-function lastComments(
-  events: readonly TrackerTaskEventRow[],
-  links: readonly TrackerTaskLinkListRow[],
-  note: string | undefined,
-): StartMessageComment[] {
-  const nameOf = new Map(
-    links.map(({ link }) => [link.conversationId, link.agentName]),
-  );
-  const comments = events.flatMap((row): StartMessageComment[] => {
-    if (row.kind !== 'comment' || row.text === null) return [];
-    if (row.author === 'employee')
-      return [{ author: 'employee', text: row.text }];
-    const agentName =
-      row.conversationId === null
-        ? null
-        : (nameOf.get(row.conversationId) ?? null);
-    return [{ author: { agentName }, text: row.text }];
-  });
-  if (note !== undefined) comments.push({ author: 'employee', text: note });
-  return comments.slice(-START_MESSAGE_COMMENTS);
-}
-
-function toFeedItem(row: TrackerTaskEventRow): TrackerFeedItem {
-  const at = row.createdAt.toISOString();
-  const author = TrackerAuthorSchema.parse(row.author);
-  if (row.kind === 'status')
-    return {
-      kind: 'status',
-      at,
-      status: TrackerTaskStatusSchema.parse(row.status),
-      author,
-      conversationId: row.conversationId,
-    };
-  if (row.text === null)
-    throw new Error(`Tracker comment ${row.id} has no text`);
-  return {
-    kind: 'comment',
-    at,
-    id: row.id,
-    author,
-    text: row.text,
-    conversationId: row.conversationId,
-  };
-}
-
-/** The task's feed, oldest first: its creation, its delegations from the links and its stored entries (KD-6). */
-function feedOf(
-  task: TrackerTaskRow,
-  links: readonly TrackerTaskLinkListRow[],
-  events: readonly TrackerTaskEventRow[],
-): TrackerFeedItem[] {
-  const items: TrackerFeedItem[] = [
-    { kind: 'created', at: task.createdAt.toISOString() },
-    ...links.map(({ link }): TrackerFeedItem => ({
-      kind: 'delegated',
-      at: link.delegatedAt.toISOString(),
-      conversationId: link.conversationId,
-    })),
-    ...events.map(toFeedItem),
-  ];
-  return items.sort(
-    (a, b) => a.at.localeCompare(b.at) || FEED_RANK[a.kind] - FEED_RANK[b.kind],
-  );
-}
-
-function toConversation(
-  row: TrackerTaskLinkListRow,
-  states: ReadonlyMap<string, ConversationState | null>,
-): TrackerTaskConversation {
-  const { link } = row;
-  return {
-    id: link.conversationId,
-    title: row.conversationTitle,
-    agent:
-      link.agentName === null
-        ? null
-        : { id: link.agentId, name: link.agentName },
-    delegatedAt: link.delegatedAt.toISOString(),
-    deleted: !isLive(row),
-    state: isLive(row) ? (states.get(link.conversationId) ?? null) : null,
-  };
-}
-
 /**
  * An employee's tracker tasks (task-tracker design-server.md, C3, Flow 3): the routes' rules. The
  * owner is the session's; another employee's task answers as a missing one, and so does an id that is not a UUID.
@@ -220,43 +104,54 @@ export class TrackerService {
     private readonly chats: ConversationsService,
   ) {}
 
-  /** The owner's tasks, recently changed first, each with the state of its live conversations. */
+  /**
+   * The owner's tasks and subtasks filtered by status and label, in the order of `sort` (tracker-extras KD-3), each
+   * with its parent, its subtask counts and the state of its live conversations, read once for all rows.
+   */
   async list(
     ownerId: string,
-    status: TrackerTaskStatus | undefined,
+    query: TrackerTaskListQuery,
   ): Promise<TrackerTaskListResponse> {
-    const rows = await this.tasks.listOwned(
+    const rows = await this.tasks.listOwned({
       ownerId,
-      status === undefined ? OPEN_STATUSES : [status],
-    );
-    const links = (await this.tasks.links(rows.map((row) => row.id))).filter(
-      isLive,
-    );
+      ...(query.status === 'all'
+        ? {}
+        : {
+            statuses:
+              query.status === undefined ? OPEN_STATUSES : [query.status],
+          }),
+      ...(query.label === undefined ? {} : { label: query.label }),
+      sort: query.sort,
+    });
+    const links = (
+      await this.tasks.links(rows.map((row) => row.task.id))
+    ).filter(isLive);
     const states = await this.statesOf(links);
-    return {
-      tasks: rows.map((row) => ({
-        id: row.id,
-        title: row.title,
-        status: TrackerTaskStatusSchema.parse(row.status),
-        updatedAt: row.updatedAt.toISOString(),
-        state: taskState(
-          links
-            .filter(({ link }) => link.taskId === row.id)
-            .map(({ link }) => states.get(link.conversationId) ?? null),
-        ),
-      })),
-    };
+    return { tasks: rows.map((row) => toSummary(row, links, states)) };
   }
 
+  /**
+   * A task, or with `parentId` a subtask of the owner's top-level task (tracker-extras KD-2, Flow 1): a missing,
+   * foreign or malformed parent is 404 `TRACKER_TASK_NOT_FOUND`, a parent that is itself a subtask is 409
+   * `TRACKER_NESTED_SUBTASK`; nothing is created then, and the parent is never changed. Priority, due date and labels
+   * start empty (AC-01.1).
+   */
   async create(
     ownerId: string,
     body: TrackerTaskCreateBody,
   ): Promise<TrackerTaskView> {
+    const parent =
+      body.parentId === undefined
+        ? undefined
+        : await this.owned(body.parentId, ownerId);
+    if (parent !== undefined && parent.parentId !== null)
+      throw trackerError('TRACKER_NESTED_SUBTASK');
     const task = await this.tasks.insert({
       ownerId,
       title: body.title,
       description: body.description,
       status: todo,
+      parentId: parent?.id ?? null,
     });
     return this.toView(task);
   }
@@ -266,8 +161,10 @@ export class TrackerService {
   }
 
   /**
-   * Changes the title, the description or the status (AC-02.1): a status really changed is a feed entry of the
-   * employee (DC-3), a title really changed is `summary` of each conversation of the task (DC-8).
+   * Changes the title, the description, the status, the priority, the due date or the labels (AC-02.1): a status
+   * really changed is a feed entry of the employee (DC-3), a title really changed is `summary` of each conversation
+   * of the task (DC-8). The priority, the due date and the labels write no feed entry and send no event
+   * (tracker-extras KD-6).
    */
   async update(
     id: string,
@@ -288,23 +185,33 @@ export class TrackerService {
           status: patch.status,
         });
       if (patch.title !== undefined && patch.title !== before.title)
-        await this.signalSummary(ownerId, await this.tasks.conversationIds(id));
+        await this.signalSummary(
+          ownerId,
+          await this.tasks.conversationIds([id]),
+        );
       return after;
     });
     return this.toView(task);
   }
 
   /**
-   * Deletes the task with its feed and links; the conversations stay (AC-09.2). Their ids are read before the
-   * delete, and each gets `summary` (DC-8).
+   * Deletes the task with its feed and links, and its subtasks with theirs by the cascade of one command; the
+   * conversations stay (AC-09.2, tracker-extras KD-4). The ids of the conversations of the task and its subtasks are
+   * read before the delete, and each gets `summary` (DC-8, tracker-extras DC-7). Returns how many subtasks went with
+   * it, for the route's log (tracker-extras NFR-03).
    */
-  async delete(id: string, ownerId: string): Promise<void> {
-    await this.db.transaction(async () => {
+  async delete(id: string, ownerId: string): Promise<number> {
+    return this.db.transaction(async () => {
       await this.owned(id, ownerId);
-      const conversationIds = await this.tasks.conversationIds(id);
+      const subtasks = await this.tasks.subtasks(id, ownerId);
+      const conversationIds = await this.tasks.conversationIds([
+        id,
+        ...subtasks.map((row) => row.task.id),
+      ]);
       if (!(await this.tasks.delete(id, ownerId)))
         throw trackerError('TRACKER_TASK_NOT_FOUND');
       await this.signalSummary(ownerId, conversationIds);
+      return subtasks.length;
     });
   }
 
@@ -338,9 +245,10 @@ export class TrackerService {
   }
 
   /**
-   * Flow 1, KD-2: one transaction — the start message to a new conversation with the task's title and the tracker
-   * mark, then `in_progress` without a status entry, the note as the employee's comment and the link with the
-   * agent's name now. A refused send (404 `RECORD_NOT_FOUND`, 409 `START_REFUSED`) rolls everything back and leaves
+   * Flow 1, KD-2: one transaction — the start message, with the status the delegation sets and the task's parent or
+   * subtasks as they are now (tracker-extras Flow 3), to a new conversation
+   * with the task's title and the tracker mark, then `in_progress` without a status entry, the note as the employee's
+   * comment and the link with the agent's name now. A refused send (404 `RECORD_NOT_FOUND`, 409 `START_REFUSED`) rolls everything back and leaves
    * as it came; a task deleted meanwhile is 404 `TRACKER_TASK_NOT_FOUND`. No quota is checked here (AC-04.5).
    */
   async delegate(
@@ -351,20 +259,33 @@ export class TrackerService {
     const conversationId = randomUUID();
     const task = await this.db.transaction(async () => {
       const before = await this.owned(id, ownerId);
+      const parent =
+        before.parentId === null
+          ? undefined
+          : await this.tasks.findOwned(before.parentId, ownerId);
+      const subtasks = await this.tasks.subtasks(id, ownerId);
       const events = await this.tasks.events(id);
       const links = await this.tasks.links([id]);
       const text = startMessage({
         language: body.language,
         title: before.title,
         description: before.description,
-        comments: lastComments(events, links, body.note),
+        status: in_progress,
+        priority: before.priority,
+        dueDate: before.dueDate,
+        labels: before.labels,
+        parent: parent ?? null,
+        subtasks: subtasks.map((row) => row.task),
+        comments: lastTaskComments(events, links, body.note),
         withAgent: body.agentId !== null,
       });
       await this.chats.sendWithoutKey(
         conversationId,
         ownerId,
-        text,
-        body.agentId ?? undefined,
+        {
+          text,
+          ...(body.agentId === null ? {} : { recordId: body.agentId }),
+        },
         { title: before.title, trackerTask: true },
       );
       const delegated = await this.tasks.update(id, ownerId, {
@@ -453,7 +374,7 @@ export class TrackerService {
     if (target === undefined) throw trackerError('TRACKER_NO_CONVERSATION');
     const { conversationId } = target.link;
     try {
-      await this.chats.sendWithoutKey(conversationId, ownerId, text, undefined);
+      await this.chats.sendWithoutKey(conversationId, ownerId, { text });
     } catch (error) {
       if (conversationGone(error))
         throw trackerError('TRACKER_NO_CONVERSATION');
@@ -509,17 +430,40 @@ export class TrackerService {
     return new Map(facts.map((row) => [row.rootId, conversationState(row)]));
   }
 
-  /** The task's screen: the task, its feed, its links and the facts of its live conversations, each read once. */
-  private async toView(task: TrackerTaskRow): Promise<TrackerTaskView> {
+  /**
+   * The task's screen: the task with its parent and subtask counts, its subtasks oldest first, its feed, and the
+   * links of the task and its subtasks with the facts of their live conversations, each read once (tracker-extras
+   * DC-6). A task deleted meanwhile is `TRACKER_TASK_NOT_FOUND`.
+   */
+  private async toView(written: TrackerTaskRow): Promise<TrackerTaskView> {
+    const listed = await this.tasks.findOwnedListed(
+      written.id,
+      written.ownerId,
+    );
+    if (listed === undefined) throw trackerError('TRACKER_TASK_NOT_FOUND');
+    const { task } = listed;
+    const subtasks = await this.tasks.subtasks(task.id, task.ownerId);
     const events = await this.tasks.events(task.id);
-    const links = await this.tasks.links([task.id]);
-    const states = await this.statesOf(links.filter(isLive));
+    const allLinks = await this.tasks.links([
+      task.id,
+      ...subtasks.map((row) => row.task.id),
+    ]);
+    const live = allLinks.filter(isLive);
+    const states = await this.statesOf(live);
+    const links = allLinks.filter(({ link }) => link.taskId === task.id);
     const forward = links.find(isLive);
+    const summary = toSummary(listed, live, states);
     return {
       id: task.id,
       title: task.title,
       description: task.description,
-      status: TrackerTaskStatusSchema.parse(task.status),
+      status: summary.status,
+      priority: summary.priority,
+      dueDate: summary.dueDate,
+      labels: summary.labels,
+      parent: summary.parent,
+      subtaskCounts: summary.subtaskCounts,
+      subtasks: subtasks.map((row) => toSummary(row, live, states)),
       createdAt: task.createdAt.toISOString(),
       updatedAt: task.updatedAt.toISOString(),
       conversations: links.map((row) => toConversation(row, states)),

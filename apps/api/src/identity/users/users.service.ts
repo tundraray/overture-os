@@ -21,6 +21,7 @@ import {
   type IdentityUserRow,
   IdentityUsersRepository,
   type MemberRoleRow,
+  PushSubscriptionsRepository,
   type UserListPosition,
   Db,
 } from '@overture-os/db';
@@ -83,6 +84,7 @@ export class UsersService {
     private readonly users: IdentityUsersRepository,
     private readonly roles: IdentityRolesRepository,
     private readonly sessions: IdentitySessionsRepository,
+    private readonly pushSubscriptions: PushSubscriptionsRepository,
     private readonly auditLog: AuditLog,
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
@@ -257,6 +259,17 @@ export class UsersService {
     return this.changeStatus(actorId, userId, UserStatusSchema.enum.disabled);
   }
 
+  /**
+   * Sign-out on a device deletes its push subscription by the endpoint, whoever owns it (attention-push KD-3): only
+   * the browser knows its endpoint, and the answer is the same whatever happened.
+   */
+  async forgetPushDevice(endpoint: string): Promise<void> {
+    await this.pushSubscriptions.deleteByEndpoint(endpoint);
+    this.logger.info('push subscription deleted on sign-out', {
+      outcome: 'ok',
+    });
+  }
+
   /** Unblocks the employee (AC-07.4): only the status; old sessions stay ended. 404 USER_NOT_FOUND. */
   async enable(actorId: string, userId: string): Promise<AdminUserSummary> {
     return this.changeStatus(actorId, userId, UserStatusSchema.enum.active);
@@ -272,7 +285,11 @@ export class UsersService {
     const disabling = status === UserStatusSchema.enum.disabled;
     await this.db.transaction(async () => {
       await this.users.setStatus(user.id, status);
-      if (disabling) await this.sessions.endLive(user.id, ENDED_BY_BLOCK);
+      if (disabling) {
+        await this.sessions.endLive(user.id, ENDED_BY_BLOCK);
+        // attention-push KD-3: a disabled employee has no device subscriptions; enabling does not bring them back.
+        await this.pushSubscriptions.deleteByUser(user.id);
+      }
       await this.auditLog.record({
         kind: 'admin_change',
         actor: actorId,
@@ -339,6 +356,11 @@ export class UsersService {
   /** The employee saves his own interface language (i18n KD-4); no audit: the language grants nothing. */
   async setOwnLanguage(userId: string, language: Language): Promise<void> {
     await this.users.setLanguage(userId, language);
+  }
+
+  /** The employee's browser saves his time zone (turn-context KD-1); no audit: it grants nothing. */
+  async setOwnTimeZone(userId: string, timeZone: string): Promise<void> {
+    await this.users.setTimeZone(userId, timeZone);
   }
 
   /** The employee saves his own theme, null — as in the organisation (theming KD-1); no audit: it grants nothing. */

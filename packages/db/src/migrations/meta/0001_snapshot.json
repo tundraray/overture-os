@@ -1,6 +1,6 @@
 {
-  "id": "f0d3b765-08e6-4b44-96ef-91450a35173b",
-  "prevId": "d7594207-85a1-4170-bc07-73412b1202b7",
+  "id": "9a058dd1-e986-481f-b121-5f85f0c25dd1",
+  "prevId": "4b7e05ee-2e02-4e38-85ad-93f7fd741576",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -173,6 +173,22 @@
           "with": {},
           "method": "btree",
           "where": "\"app\".\"runtime_tasks\".\"status\" = 'queued'",
+          "concurrently": false
+        },
+        "runtime_tasks_owner_running_idx": {
+          "name": "runtime_tasks_owner_running_idx",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"app\".\"runtime_tasks\".\"status\" = 'running'",
           "concurrently": false
         },
         "runtime_tasks_root_idx": {
@@ -607,6 +623,25 @@
           "primaryKey": false,
           "notNull": true
         },
+        "reasoning": {
+          "name": "reasoning",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'off'"
+        },
+        "next_model": {
+          "name": "next_model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "next_reasoning": {
+          "name": "next_reasoning",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "subagent": {
           "name": "subagent",
           "type": "text",
@@ -693,6 +728,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "pinned_at": {
+          "name": "pinned_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "section_id": {
+          "name": "section_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -758,6 +811,21 @@
           "columns": [
             {
               "expression": "forked_from_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "conversations_section_idx": {
+          "name": "conversations_section_idx",
+          "columns": [
+            {
+              "expression": "section_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -883,6 +951,20 @@
           ],
           "onUpdate": "no action",
           "onDelete": "set null"
+        },
+        "conversations_section_id_conversation_sections_id_fk": {
+          "name": "conversations_section_id_conversation_sections_id_fk",
+          "tableFrom": "conversations",
+          "columnsFrom": [
+            "section_id"
+          ],
+          "tableTo": "conversation_sections",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {},
@@ -895,11 +977,27 @@
         },
         "conversations_root_check": {
           "name": "conversations_root_check",
-          "value": "(\"app\".\"conversations\".\"title\" is not null) = (\"app\".\"conversations\".\"parent_id\" is null) and (\"app\".\"conversations\".\"updated_at\" is not null) = (\"app\".\"conversations\".\"parent_id\" is null)"
+          "value": "(\"app\".\"conversations\".\"title\" is not null) = (\"app\".\"conversations\".\"parent_id\" is null) and (\"app\".\"conversations\".\"updated_at\" is not null) = (\"app\".\"conversations\".\"parent_id\" is null) and (\"app\".\"conversations\".\"parent_id\" is null or (\"app\".\"conversations\".\"pinned_at\" is null and \"app\".\"conversations\".\"section_id\" is null and \"app\".\"conversations\".\"archived_at\" is null))"
+        },
+        "conversations_place_check": {
+          "name": "conversations_place_check",
+          "value": "\"app\".\"conversations\".\"pinned_at\" is null or \"app\".\"conversations\".\"section_id\" is null"
         },
         "conversations_fork_check": {
           "name": "conversations_fork_check",
           "value": "\"app\".\"conversations\".\"forked_from_id\" is null or (\"app\".\"conversations\".\"parent_id\" is null and \"app\".\"conversations\".\"forked_through_seq\" is not null)"
+        },
+        "conversations_reasoning_check": {
+          "name": "conversations_reasoning_check",
+          "value": "\"app\".\"conversations\".\"reasoning\" in ('off', 'low', 'medium', 'high')"
+        },
+        "conversations_next_reasoning_check": {
+          "name": "conversations_next_reasoning_check",
+          "value": "\"app\".\"conversations\".\"next_reasoning\" in ('off', 'low', 'medium', 'high')"
+        },
+        "conversations_next_choice_check": {
+          "name": "conversations_next_choice_check",
+          "value": "(\"app\".\"conversations\".\"next_model\" is null) = (\"app\".\"conversations\".\"next_reasoning\" is null) and (\"app\".\"conversations\".\"next_model\" is null or \"app\".\"conversations\".\"parent_id\" is null)"
         },
         "conversations_notification_level_check": {
           "name": "conversations_notification_level_check",
@@ -1241,7 +1339,7 @@
         },
         "code_calls_refusal_reason_check": {
           "name": "code_calls_refusal_reason_check",
-          "value": "\"app\".\"code_calls\".\"refusal_reason\" in ('tool_not_in_definition', 'no_access', 'tool_disabled', 'not_allowed', 'depth_limit', 'model_not_connected', 'model_not_allowed', 'model_not_configured', 'provider_missing', 'provider_disabled', 'provider_key_missing', 'unknown_agent', 'invalid_arguments', 'not_callable_from_code', 'changing_in_read_run', 'not_in_confirmed_script', 'record_unavailable', 'run_limit', 'read_only', 'repeated_call', 'builtin', 'name_taken', 'system_name', 'server_not_allowed', 'all_servers_not_allowed', 'agent_not_visible', 'version_conflict', 'looks_like_secret', 'looks_like_instruction', 'memory_changed', 'unattended')"
+          "value": "\"app\".\"code_calls\".\"refusal_reason\" in ('tool_not_in_definition', 'no_access', 'tool_disabled', 'not_allowed', 'depth_limit', 'model_not_connected', 'model_not_allowed', 'model_not_configured', 'provider_missing', 'provider_disabled', 'provider_key_missing', 'unknown_agent', 'invalid_arguments', 'not_callable_from_code', 'changing_in_read_run', 'not_in_confirmed_script', 'record_unavailable', 'run_limit', 'read_only', 'repeated_call', 'builtin', 'name_taken', 'system_name', 'server_not_allowed', 'all_servers_not_allowed', 'agent_not_visible', 'version_conflict', 'looks_like_secret', 'looks_like_instruction', 'memory_changed', 'unattended', 'plan_not_approved')"
         }
       },
       "isRLSEnabled": false
@@ -1336,6 +1434,94 @@
           "value": "\"app\".\"conversation_tasks\".\"status\" in ('pending', 'in_progress', 'completed')"
         }
       },
+      "isRLSEnabled": false
+    },
+    "app.conversation_sections": {
+      "name": "conversation_sections",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "conversation_sections_owner_idx": {
+          "name": "conversation_sections_owner_idx",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "position",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "conversation_sections_owner_id_identity_users_id_fk": {
+          "name": "conversation_sections_owner_id_identity_users_id_fk",
+          "tableFrom": "conversation_sections",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "tableTo": "identity_users",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "app.mcp_servers": {
@@ -1675,6 +1861,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "''"
+        },
+        "time_zone": {
+          "name": "time_zone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -2246,6 +2438,20 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'chat'"
+        },
+        "reasoning": {
+          "name": "reasoning",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "vision": {
+          "name": "vision",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "dimensions": {
           "name": "dimensions",
@@ -3405,23 +3611,41 @@
           "primaryKey": false,
           "notNull": true
         },
-        "text": {
-          "name": "text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
         "report": {
           "name": "report",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true
         },
-        "updated_by": {
-          "name": "updated_by",
+        "current_version": {
+          "name": "current_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "proposal_text": {
+          "name": "proposal_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "proposal_author_id": {
+          "name": "proposal_author_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "proposal_at": {
+          "name": "proposal_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "proposal_base": {
+          "name": "proposal_base",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -3454,11 +3678,11 @@
           "method": "btree",
           "concurrently": false
         },
-        "documents_updated_by_idx": {
-          "name": "documents_updated_by_idx",
+        "documents_proposal_author_idx": {
+          "name": "documents_proposal_author_idx",
           "columns": [
             {
-              "expression": "updated_by",
+              "expression": "proposal_author_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -3485,11 +3709,279 @@
           "onUpdate": "no action",
           "onDelete": "cascade"
         },
-        "documents_updated_by_conversations_id_fk": {
-          "name": "documents_updated_by_conversations_id_fk",
+        "documents_proposal_author_id_conversations_id_fk": {
+          "name": "documents_proposal_author_id_conversations_id_fk",
           "tableFrom": "documents",
           "columnsFrom": [
-            "updated_by"
+            "proposal_author_id"
+          ],
+          "tableTo": "conversations",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "documents_current_version_fk": {
+          "name": "documents_current_version_fk",
+          "tableFrom": "documents",
+          "columnsFrom": [
+            "id",
+            "current_version"
+          ],
+          "tableTo": "document_versions",
+          "schemaTo": "app",
+          "columnsTo": [
+            "document_id",
+            "version"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "documents_proposal_check": {
+          "name": "documents_proposal_check",
+          "value": "num_nulls(\"app\".\"documents\".\"proposal_text\", \"app\".\"documents\".\"proposal_author_id\", \"app\".\"documents\".\"proposal_at\", \"app\".\"documents\".\"proposal_base\") in (0, 4)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.document_versions": {
+      "name": "document_versions",
+      "schema": "app",
+      "columns": {
+        "document_id": {
+          "name": "document_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "author_id": {
+          "name": "author_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reverted_from": {
+          "name": "reverted_from",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "document_versions_author_idx": {
+          "name": "document_versions_author_idx",
+          "columns": [
+            {
+              "expression": "author_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "document_versions_document_id_documents_id_fk": {
+          "name": "document_versions_document_id_documents_id_fk",
+          "tableFrom": "document_versions",
+          "columnsFrom": [
+            "document_id"
+          ],
+          "tableTo": "documents",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "document_versions_author_id_conversations_id_fk": {
+          "name": "document_versions_author_id_conversations_id_fk",
+          "tableFrom": "document_versions",
+          "columnsFrom": [
+            "author_id"
+          ],
+          "tableTo": "conversations",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "document_versions_document_id_version_pk": {
+          "name": "document_versions_document_id_version_pk",
+          "columns": [
+            "document_id",
+            "version"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "document_versions_kind_check": {
+          "name": "document_versions_kind_check",
+          "value": "\"app\".\"document_versions\".\"kind\" in ('created', 'changed', 'accepted', 'reverted')"
+        },
+        "document_versions_reverted_from_check": {
+          "name": "document_versions_reverted_from_check",
+          "value": "(\"app\".\"document_versions\".\"reverted_from\" is null) = (\"app\".\"document_versions\".\"kind\" <> 'reverted')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.files": {
+      "name": "files",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "added_by": {
+          "name": "added_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "media_type": {
+          "name": "media_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "size": {
+          "name": "size",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bytes": {
+          "name": "bytes",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "files_owner_idx": {
+          "name": "files_owner_idx",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "files_added_by_idx": {
+          "name": "files_added_by_idx",
+          "columns": [
+            {
+              "expression": "added_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "files_owner_id_identity_users_id_fk": {
+          "name": "files_owner_id_identity_users_id_fk",
+          "tableFrom": "files",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "tableTo": "identity_users",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "files_added_by_conversations_id_fk": {
+          "name": "files_added_by_conversations_id_fk",
+          "tableFrom": "files",
+          "columnsFrom": [
+            "added_by"
           ],
           "tableTo": "conversations",
           "schemaTo": "app",
@@ -3503,7 +3995,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "files_kind_check": {
+          "name": "files_kind_check",
+          "value": "\"app\".\"files\".\"kind\" in ('image', 'pdf', 'text', 'other')"
+        }
+      },
       "isRLSEnabled": false
     },
     "app.trainings": {
@@ -4237,6 +4734,32 @@
           "primaryKey": false,
           "notNull": true
         },
+        "priority": {
+          "name": "priority",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'none'"
+        },
+        "due_date": {
+          "name": "due_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "labels": {
+          "name": "labels",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4279,6 +4802,21 @@
           "with": {},
           "method": "btree",
           "concurrently": false
+        },
+        "tracker_tasks_parent_idx": {
+          "name": "tracker_tasks_parent_idx",
+          "columns": [
+            {
+              "expression": "parent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
         }
       },
       "foreignKeys": {
@@ -4295,6 +4833,20 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+        },
+        "tracker_tasks_parent_id_tracker_tasks_id_fk": {
+          "name": "tracker_tasks_parent_id_tracker_tasks_id_fk",
+          "tableFrom": "tracker_tasks",
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "tableTo": "tracker_tasks",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -4304,6 +4856,10 @@
         "tracker_tasks_status_check": {
           "name": "tracker_tasks_status_check",
           "value": "\"app\".\"tracker_tasks\".\"status\" in ('todo', 'in_progress', 'in_review', 'needs_decision', 'done', 'cancelled')"
+        },
+        "tracker_tasks_priority_check": {
+          "name": "tracker_tasks_priority_check",
+          "value": "\"app\".\"tracker_tasks\".\"priority\" in ('none', 'low', 'medium', 'high', 'urgent')"
         }
       },
       "isRLSEnabled": false
@@ -4626,6 +5182,315 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "app.message_stars": {
+      "name": "message_stars",
+      "schema": "app",
+      "columns": {
+        "conversation_id": {
+          "name": "conversation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seq": {
+          "name": "seq",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "message_stars_message_fk": {
+          "name": "message_stars_message_fk",
+          "tableFrom": "message_stars",
+          "columnsFrom": [
+            "conversation_id",
+            "seq"
+          ],
+          "tableTo": "messages",
+          "schemaTo": "app",
+          "columnsTo": [
+            "conversation_id",
+            "seq"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "message_stars_conversation_id_seq_pk": {
+          "name": "message_stars_conversation_id_seq_pk",
+          "columns": [
+            "conversation_id",
+            "seq"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "app.delayed_messages": {
+      "name": "delayed_messages",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "conversation_id": {
+          "name": "conversation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "send_at": {
+          "name": "send_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "message": {
+          "name": "message",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "refusal": {
+          "name": "refusal",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "delayed_messages_conversation_idx": {
+          "name": "delayed_messages_conversation_idx",
+          "columns": [
+            {
+              "expression": "conversation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "delayed_messages_owner_idx": {
+          "name": "delayed_messages_owner_idx",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "delayed_messages_due_idx": {
+          "name": "delayed_messages_due_idx",
+          "columns": [
+            {
+              "expression": "send_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"app\".\"delayed_messages\".\"refusal\" is null",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "delayed_messages_conversation_id_conversations_id_fk": {
+          "name": "delayed_messages_conversation_id_conversations_id_fk",
+          "tableFrom": "delayed_messages",
+          "columnsFrom": [
+            "conversation_id"
+          ],
+          "tableTo": "conversations",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "delayed_messages_owner_id_identity_users_id_fk": {
+          "name": "delayed_messages_owner_id_identity_users_id_fk",
+          "tableFrom": "delayed_messages",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "tableTo": "identity_users",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "delayed_messages_refusal_check": {
+          "name": "delayed_messages_refusal_check",
+          "value": "\"app\".\"delayed_messages\".\"refusal\" in ('agent_unavailable', 'conversation_closed', 'not_accepted')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "app.push_subscriptions": {
+      "name": "push_subscriptions",
+      "schema": "app",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "endpoint": {
+          "name": "endpoint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "p256dh": {
+          "name": "p256dh",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "auth": {
+          "name": "auth",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "language": {
+          "name": "language",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "written_at": {
+          "name": "written_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "push_subscriptions_endpoint_key": {
+          "name": "push_subscriptions_endpoint_key",
+          "columns": [
+            {
+              "expression": "endpoint",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "push_subscriptions_user_idx": {
+          "name": "push_subscriptions_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "push_subscriptions_user_id_identity_users_id_fk": {
+          "name": "push_subscriptions_user_id_identity_users_id_fk",
+          "tableFrom": "push_subscriptions",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "identity_users",
+          "schemaTo": "app",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "push_subscriptions_language_check": {
+          "name": "push_subscriptions_language_check",
+          "value": "\"app\".\"push_subscriptions\".\"language\" in ('en', 'ru')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "app.settings": {
       "name": "settings",
       "schema": "app",
@@ -4678,7 +5543,7 @@
       "checkConstraints": {
         "settings_key_check": {
           "name": "settings_key_check",
-          "value": "\"app\".\"settings\".\"key\" in ('sign_in_settings', 'library_settings', 'tool_result_settings', 'model_defaults', 'self_learning_settings', 'organisation_instructions', 'appearance_settings')"
+          "value": "\"app\".\"settings\".\"key\" in ('sign_in_settings', 'library_settings', 'tool_result_settings', 'model_defaults', 'self_learning_settings', 'organisation_instructions', 'appearance_settings', 'running_agents_settings', 'file_settings', 'web_push_keys')"
         }
       },
       "isRLSEnabled": false

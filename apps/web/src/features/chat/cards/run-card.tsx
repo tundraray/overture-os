@@ -1,6 +1,12 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
@@ -17,22 +23,30 @@ import {
 } from '@overture-os/contracts';
 import {
   ArrowUpRightIcon,
-  BanIcon,
+  ChevronDownIcon,
+  CircleAlertIcon,
   CircleIcon,
-  type LucideIcon,
+  FlaskConical,
 } from 'lucide-react';
 import { useStore } from 'zustand';
-import { AgentStatus, TrainingStatusLabel } from '@/components/agent-status';
+import { AgentStatus, agentStatusView } from '@/components/agent-status';
+import { AgentFeedProvider } from '@/features/agents/agent-feed-provider';
 import { useInChat } from '@/features/library/use-in-chat';
 import { RecordLabel, useLiveRecord } from '@/features/library/record-label';
 import { useShellServices } from '@/features/shell/shell-actions';
-import { RunButton } from '@/features/shell/workspace/workspace-panel';
+import { CompactCard, type OpenCard } from '@/features/chat/cards/compact-card';
 import { StateBadge } from '@/components/state-badge';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Button } from '@/components/ui/button';
 import { builtinName } from '@/i18n/builtin-name';
 import { formatListTime } from '@/i18n/formats';
 import { describeApiError } from '@/lib/api/api-request';
-import { useFeedSelector } from '@/features/chat/feed/feed-context';
+import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
+import {
+  CollapsibleContent,
+  CollapsibleRoot as Collapsible,
+  CollapsibleTrigger,
+} from '@/features/chat/thread/collapsible-root';
 import {
   isDeepAgentRun,
   type RunCardPartData,
@@ -51,18 +65,27 @@ import {
 import { agentPath, parseShellRoute, recordPath } from '@/lib/shell-route';
 import { cn } from '@/lib/utils';
 
+/**
+ * A run's nested feed, handed down by the thread that draws the feed: the thread's message list renders the feed
+ * widgets, so this row cannot import it without a module cycle through the registry.
+ */
+export const NestedFeedContext = createContext<
+  ((withoutTask: boolean) => ReactNode) | null
+>(null);
+
 const LINK_CLASS =
   'text-primary inline-flex shrink-0 items-center gap-1 rounded-sm text-sm leading-5 hover:underline touch:min-h-9';
 
 /**
- * A run is not a card but feed rows (agent-run-card.md): the head row of 24 px across the whole column, the other
- * parts under it along the answer's guide line. `tabIndex` −1 keeps it a focus target of the strip "Conversation agents".
+ * A run is a light row of the feed (agent-run-card.md): one 24 px row along the answer's guide line, the nested
+ * feed under it while open. `data-agent-id` sits on the row's button, the focus target of the strip "Conversation agents".
  */
-const RUN_CLASS = 'flex w-full min-w-0 flex-col';
-const HEAD_CLASS =
-  'flex min-h-6 min-w-0 items-center gap-1.5 px-2 text-sm leading-5';
-const BODY_CLASS =
-  'guide-line flex min-w-0 flex-col gap-1 pe-2 pb-1 empty:hidden';
+const ROW_CLASS =
+  'group/run flex min-h-6 min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-2 text-sm leading-5 touch:min-h-9';
+const TRIGGER_CLASS =
+  'focus-inset flex min-w-0 items-center gap-1.5 overflow-hidden rounded-sm text-start touch:min-h-9';
+/** The name shrinks last and keeps at least 64 px; past that it truncates. */
+const NAME_CLASS = 'min-w-16 shrink';
 
 /** The « · » between the parts of the head row. */
 function Dot({ className }: { className?: string }) {
@@ -75,6 +98,13 @@ function Dot({ className }: { className?: string }) {
     </span>
   );
 }
+
+/**
+ * The run's nesting level: 0 in the screen's feed, one more inside each nested feed. Each level steps in by 12 px
+ * along its own guide line; from the fourth on the indent stops growing (agent-run-card.md).
+ */
+const RunDepthContext = createContext(0);
+const INDENTED_LEVELS = 3;
 
 /**
  * The library record a run goes by (RN-01–RN-03): its origin when the run is the record itself — an
@@ -178,23 +208,34 @@ function RerunLine({ origin }: { origin: RunOrigin }) {
 
 /**
  * Part 7, plugins MC-22: the first run of a plugin's record in the recipient's conversation names the plugin and
- * its lead. Text only.
+ * its lead. Text only; an agent's run (`labelled`) puts the record label over it.
  */
 function RecipientLine({
   origin,
   firstRun,
+  labelled,
 }: {
   origin: RunOrigin;
   firstRun: boolean;
+  labelled: boolean;
 }) {
   const live = useLiveRecord(origin.recordId);
   const t = useTranslations('library');
   const note = recipientNote(live, firstRun);
   if (note === null) return null;
   return (
-    <p className="text-muted-foreground line-clamp-3 text-xs leading-4">
-      {t('definition.recipient', note)}
-    </p>
+    <div className="flex min-w-0 flex-col gap-0.5">
+      {labelled && (
+        <RecordLabel
+          origin={origin}
+          variant="under"
+          href={recordPath(origin.recordId)}
+        />
+      )}
+      <p className="text-muted-foreground line-clamp-3 text-xs leading-4">
+        {t('definition.recipient', note)}
+      </p>
+    </div>
   );
 }
 
@@ -202,10 +243,6 @@ export type RunCardProps = {
   /** The started agent or deep agent with its subtree. */
   data: RunCardPartData;
 };
-
-function byCreation(a: AgentNode, b: AgentNode): number {
-  return Date.parse(a.createdAt) - Date.parse(b.createdAt);
-}
 
 /** The deep agent is done: the team's subagents it never called can be named (agent-run-card.md, "not called"). */
 const RUN_ENDED: ReadonlySet<AgentStatusValue> = new Set([
@@ -215,19 +252,232 @@ const RUN_ENDED: ReadonlySet<AgentStatusValue> = new Set([
 ]);
 
 /**
- * KD-7: the run's `DeepAgentRunView`, read when the card appears and again when the deep agent's status or
- * its number of children changes. `null` until the first answer and after a failed read: the steps then show
- * without the team's rows, and the failure goes to the log.
+ * The light row of agent-run-card.md (FW-09, KD-6): collapsed by default; open, it shows the run's nested feed. The
+ * "Deep agent" variant exactly when the node is a deep agent's run, otherwise "Agent". Status changes recolour
+ * icons and labels only. A collapsed row mounts nothing under it, so it reads nothing and holds no subscription.
  */
-function useDeepAgentRun(
+export function RunCard({ data }: RunCardProps) {
+  const format = useFormatter();
+  const locale = useLocale();
+  const t = useTranslations('agents');
+  const origin = runRecord(data);
+  const record =
+    origin === null ? null : { ...origin, name: builtinName(origin, locale) };
+  const deepAgent = isDeepAgentRun(data) && record !== null;
+  const name = deepAgent ? record.name : data.description;
+  const status = agentStatusView(data);
+  const [open, setOpen] = useState(false);
+  const depth = useContext(RunDepthContext);
+
+  return (
+    <Collapsible
+      open={open}
+      onOpenChange={setOpen}
+      data-slot="run-card"
+      data-variant={deepAgent ? 'deep-agent' : 'agent'}
+      className="flex w-full min-w-0 flex-col"
+    >
+      {/* A click anywhere on the row outside the link opens it (States, "Collapsed"); the button carries the keyboard. */}
+      <div
+        className={ROW_CLASS}
+        onClick={(event) => {
+          if (
+            event.target instanceof Element &&
+            event.target.closest('a, button') === null
+          )
+            setOpen((value) => !value);
+        }}
+      >
+        {/* One line at every width: below 640 px the status keeps its icon and the time leaves, so the name keeps its place
+            and truncates; the button's name still says both. */}
+        <CollapsibleTrigger
+          data-agent-id={data.agentId}
+          aria-label={t('run.label', {
+            name,
+            status: t(`status.${status}`),
+          })}
+          className={TRIGGER_CLASS}
+        >
+          <AgentStatus
+            variant="label"
+            status={status}
+            className="shrink-0 max-sm:hidden"
+          />
+          <AgentStatus
+            variant="icon"
+            status={status}
+            className="shrink-0 sm:hidden"
+          />
+          <Dot className="max-sm:hidden" />
+          {deepAgent ? (
+            <RecordLabel
+              origin={record}
+              variant="row"
+              showVersion
+              className={cn(
+                NAME_CLASS,
+                'flex-nowrap overflow-hidden *:whitespace-nowrap max-sm:[&>:not(:first-child)]:hidden',
+              )}
+            />
+          ) : (
+            <span
+              title={data.description}
+              className={cn(NAME_CLASS, 'text-foreground truncate font-medium')}
+            >
+              {data.description}
+            </span>
+          )}
+          {!deepAgent && record !== null && (
+            <span
+              title={record.name}
+              className="text-muted-foreground min-w-0 shrink-[2] truncate max-sm:hidden"
+            >
+              {record.name}
+            </span>
+          )}
+          <Dot className="max-sm:hidden" />
+          <time
+            dateTime={data.createdAt}
+            className="text-muted-foreground shrink-0 text-xs tabular-nums max-sm:hidden"
+          >
+            {formatListTime(format, data.createdAt)}
+          </time>
+        </CollapsibleTrigger>
+        <Dot />
+        <Link
+          href={agentPath(data.agentId)}
+          aria-label={
+            deepAgent
+              ? undefined
+              : t('run.openLabel', { description: data.description })
+          }
+          className={LINK_CLASS}
+        >
+          {t(deepAgent ? 'run.openRun' : 'run.open')}
+          <ArrowUpRightIcon aria-hidden className="size-3.5" />
+        </Link>
+        {/* Part 5 by tool-call.md, part 1: shown under hover, focus and while open. */}
+        <ChevronDownIcon
+          aria-hidden
+          className={cn(
+            'text-subtle-foreground size-3 shrink-0 transition-[opacity,rotate] duration-(--duration-normal) ease-(--ease-out)',
+            open
+              ? 'rotate-180 opacity-100'
+              : 'opacity-0 group-focus-within/run:opacity-100 group-hover/run:opacity-100',
+          )}
+        />
+      </div>
+      <CollapsibleContent
+        role="group"
+        aria-label={t('run.nestedFeed', { name })}
+        className={cn(
+          'flex min-w-0 flex-col gap-1 overflow-hidden pe-2',
+          depth < INDENTED_LEVELS && 'guide-line ms-3',
+          'data-open:animate-collapsible-down data-closed:animate-collapsible-up [--tw-duration:var(--duration-fast)]',
+        )}
+      >
+        {deepAgent && data.briefQuestion !== undefined && (
+          <p className="text-muted-foreground text-sm leading-5">
+            {data.briefQuestion}
+          </p>
+        )}
+        {record !== null && (
+          <RecipientLine
+            origin={record}
+            firstRun={data.firstRun}
+            labelled={!deepAgent}
+          />
+        )}
+        {record !== null && <RerunLine origin={record} />}
+        <RunDepthContext.Provider value={depth + 1}>
+          <AgentFeedProvider agentId={data.agentId} nested>
+            <RunFeed withoutTask={deepAgent} />
+            {deepAgent && (
+              <NotCalledRows agentId={data.agentId} status={data.status} />
+            )}
+          </AgentFeedProvider>
+        </RunDepthContext.Provider>
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
+
+/** The skeleton of three lines shows 150 ms after the row opens, so a quick read does not flash it (States, "Loading"). */
+function RunFeedSkeleton() {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setShown(true), 150);
+    return () => clearTimeout(timer);
+  }, []);
+  if (!shown) return null;
+  return (
+    <div aria-hidden className="flex flex-col gap-1.5 py-1">
+      <Skeleton className="h-4 w-11/12" />
+      <Skeleton className="h-4 w-4/5" />
+      <Skeleton className="h-4 w-3/5" />
+    </div>
+  );
+}
+
+/**
+ * The run's feed under the open row (FR-03, Flow 3): the agent's feed store around it reads on mount and follows the
+ * live stream. A failed first read is MC-10 with "Try again", which reads the run again.
+ */
+function RunFeed({ withoutTask }: { withoutTask: boolean }) {
+  const feed = useFeed();
+  if (feed === null)
+    throw new Error('RunFeed must be used inside a FeedProvider');
+  const t = useTranslations('agents.run');
+  const loaded = useFeedSelector((state) => state.loaded, false);
+  const loadError = useFeedSelector((state) => state.loadError, null);
+  // "Try again" shows the loading state until the read settles; the store keeps its error meanwhile.
+  const [retrying, setRetrying] = useState(false);
+  const nestedFeed = useContext(NestedFeedContext);
+
+  if (loadError !== null && !retrying)
+    return (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1 text-sm leading-5">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <CircleAlertIcon
+            aria-hidden
+            className="text-destructive size-3.5 shrink-0"
+          />
+          <span>{t('loadFailed')}</span>
+        </span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            setRetrying(true);
+            void feed.load().finally(() => setRetrying(false));
+          }}
+        >
+          {t('retry')}
+        </Button>
+      </div>
+    );
+  if (!loaded || retrying) return <RunFeedSkeleton />;
+  if (nestedFeed === null)
+    throw new Error('A run row must be drawn inside a thread');
+  return nestedFeed(withoutTask);
+}
+
+/**
+ * The deep agent's `DeepAgentRunView` for part 10, read while the row is open after the run ended and again when its
+ * status changes. `null` until the first answer and after a failed read: the part then stays away, and the failure
+ * goes to the log.
+ */
+function useEndedRun(
   agentId: string,
   status: AgentStatusValue,
-  children: number,
 ): DeepAgentRunView | null {
   const { apiClient } = useShellServices();
   const [run, setRun] = useState<DeepAgentRunView | null>(null);
+  const ended = RUN_ENDED.has(status);
   useEffect(() => {
-    // An answer that arrives after a newer read started, or after the card left, is dropped.
+    if (!ended) return;
+    // An answer that arrives after a newer read started, or after the row closed, is dropped.
     let current = true;
     apiClient.getRun(agentId).then(
       (view) => {
@@ -238,7 +488,6 @@ function useDeepAgentRun(
           ...describeApiError(error),
           agentId,
           status,
-          children,
         });
         if (current) setRun(null);
       },
@@ -246,307 +495,72 @@ function useDeepAgentRun(
     return () => {
       current = false;
     };
-  }, [apiClient, agentId, status, children]);
-  return run;
+  }, [apiClient, agentId, status, ended]);
+  return ended ? run : null;
 }
 
-/** A row of the card's step list: a call of the deep agent, a call refused by the limit, a subagent never called. */
-type RunRow =
-  | { kind: 'step'; at: string; step: AgentNode }
-  | { kind: 'refused'; at: string; subagent: string }
-  | { kind: 'not_called'; subagent: string };
+const NO_CHILDREN: readonly AgentNode[] = [];
 
-/** Steps and limit refusals in call order; after the end, the team's subagents without a step. */
-function runRows(
-  steps: readonly AgentNode[],
-  run: DeepAgentRunView | null,
-  ended: boolean,
-): RunRow[] {
-  const calls: RunRow[] = [
-    ...steps.map((step): RunRow => ({
-      kind: 'step',
-      at: step.createdAt,
-      step,
-    })),
-    ...(run?.limitRefusals ?? []).map((refusal): RunRow => ({
-      kind: 'refused',
-      ...refusal,
-    })),
-  ];
-  const at = (row: RunRow): number =>
-    row.kind === 'not_called' ? Infinity : Date.parse(row.at);
-  // Array.prototype.sort is stable: a step and a refusal at the same moment keep steps first.
-  calls.sort((a, b) => at(a) - at(b));
-  if (run === null || !ended) return calls;
-  // A step the feed already has but an earlier read did not counts as called as well.
+/**
+ * Part 10 "not called": after the deep agent's run ended, the team's subagents it never started, under the steps;
+ * not links. A step the nested feed already has but the run's read does not counts as called as well.
+ */
+function NotCalledRows({
+  agentId,
+  status,
+}: {
+  agentId: string;
+  status: AgentStatusValue;
+}) {
+  const t = useTranslations('agents.run');
+  const run = useEndedRun(agentId, status);
+  const children = useFeedSelector(
+    (state) => state.view?.children ?? NO_CHILDREN,
+    NO_CHILDREN,
+  );
+  if (run === null) return null;
   const called = new Set(
-    [...run.steps, ...steps].flatMap((step) =>
+    [...run.steps, ...children].flatMap((step) =>
       step.origin?.subagent == null ? [] : [step.origin.subagent],
     ),
   );
-  const notCalled = run.team
-    .filter((member) => !called.has(member.name))
-    .map((member): RunRow => ({ kind: 'not_called', subagent: member.name }));
-  return [...calls, ...notCalled];
-}
-
-/** Rows share the card's columns: status icon, subagent name (as wide as the longest, up to 160 px), text. */
-const ROW_CLASS =
-  'col-span-full grid h-7 grid-cols-subgrid items-center touch:h-9';
-const OPENS_CLASS =
-  'overflow-hidden transition-[height] duration-(--duration-fast) starting:h-0';
-const SUBAGENT_CLASS = 'min-w-0 truncate text-sm leading-5 font-medium';
-const ROW_TEXT_CLASS =
-  'text-muted-foreground group-hover/step:text-foreground min-w-0 truncate text-sm leading-5';
-
-/** One agent the deep agent started: a 28 px link row; a row added after mount opens over 150 ms. */
-function StepRow({ step, appeared }: { step: AgentNode; appeared: boolean }) {
-  const t = useTranslations('agents');
-  const subagent = step.origin?.subagent ?? null;
+  const notCalled = run.team.filter((member) => !called.has(member.name));
+  if (notCalled.length === 0) return null;
   return (
-    <li className={cn(ROW_CLASS, appeared && OPENS_CLASS)}>
-      <Link
-        href={agentPath(step.agentId)}
-        aria-label={t('run.stepLabel', {
-          hasSubagent: subagent === null || subagent === '' ? 'no' : 'yes',
-          subagent: subagent ?? '',
-          description: step.description,
-          status: t(`status.${step.status}`),
-        })}
-        title={step.description}
-        className="group/step focus-inset col-span-full grid h-full grid-cols-subgrid items-center rounded-md px-1"
-      >
-        <AgentStatus variant="icon" status={step.status} className="shrink-0" />
-        <span className={SUBAGENT_CLASS}>{subagent}</span>
-        <span className={ROW_TEXT_CLASS}>{step.description}</span>
-      </Link>
-    </li>
-  );
-}
-
-/** A row without an agent behind it (MC-17): "call limit reached" or "not called"; not a link. */
-function MutedRow({
-  Icon,
-  subagent,
-  note,
-  opens,
-}: {
-  Icon: LucideIcon;
-  subagent: string;
-  note: string;
-  opens: boolean;
-}) {
-  return (
-    <li className={cn(ROW_CLASS, 'px-1', opens && OPENS_CLASS)}>
-      <span className="sr-only">{`${subagent}, ${note}`}</span>
-      <span
-        aria-hidden
-        className="inline-flex size-4 items-center justify-center"
-      >
-        <Icon className="text-muted-foreground size-3.5" />
-      </span>
-      <span aria-hidden className={cn(SUBAGENT_CLASS, 'text-muted-foreground')}>
-        {subagent}
-      </span>
-      <span aria-hidden className={ROW_TEXT_CLASS}>
-        {note}
-      </span>
-    </li>
-  );
-}
-
-/**
- * The live run card of agent-run-card.md (UXRD CV-01, RN-01, MC-17): the "Deep agent" variant exactly when
- * the node is a deep agent's run, otherwise "Agent", two lines with the record label when the agent comes
- * from the library. Status changes recolour icons and labels only.
- */
-export function RunCard({ data }: RunCardProps) {
-  const format = useFormatter();
-  const locale = useLocale();
-  const t = useTranslations('agents');
-  const statusLabel = t(`status.${data.status}`);
-  const origin = runRecord(data);
-  const record =
-    origin === null ? null : { ...origin, name: builtinName(origin, locale) };
-  const time = (
-    <time
-      dateTime={data.createdAt}
-      className="text-muted-foreground shrink-0 text-xs tabular-nums"
-    >
-      {formatListTime(format, data.createdAt)}
-    </time>
-  );
-  if (!isDeepAgentRun(data) || record === null) {
-    return (
-      <div
-        role="group"
-        aria-label={t('run.label', {
-          name: data.description,
-          status: statusLabel,
-        })}
-        tabIndex={-1}
-        data-slot="run-card"
-        data-variant="agent"
-        data-agent-id={data.agentId}
-        className={RUN_CLASS}
-      >
-        <div className={HEAD_CLASS}>
-          <AgentStatus
-            variant="label"
-            status={data.status}
-            className="shrink-0"
+    <ul className="flex flex-col">
+      {notCalled.map((member) => (
+        <li
+          key={member.name}
+          className="flex h-6 min-w-0 items-center gap-1.5 overflow-hidden px-2 text-sm leading-5 transition-[height] duration-(--duration-fast) starting:h-0 motion-reduce:transition-none touch:h-9"
+        >
+          <CircleIcon
+            aria-hidden
+            className="text-muted-foreground size-3.5 shrink-0"
           />
-          <Dot />
-          <span
-            title={data.description}
-            className="min-w-0 truncate font-medium"
-          >
-            {data.description}
+          <span className="text-muted-foreground min-w-0 truncate font-medium">
+            {member.name}
           </span>
-          <Dot />
-          {time}
-          <Dot />
-          <Link
-            href={agentPath(data.agentId)}
-            aria-label={t('run.openLabel', { description: data.description })}
-            className={LINK_CLASS}
-          >
-            {t('run.open')}
-            <ArrowUpRightIcon aria-hidden className="size-3.5" />
-          </Link>
-        </div>
-        {record !== null && (
-          <div className={BODY_CLASS}>
-            <RecordLabel
-              origin={record}
-              variant="under"
-              href={recordPath(record.recordId)}
-            />
-            <RecipientLine origin={record} firstRun={data.firstRun} />
-            <RerunLine origin={record} />
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  return <DeepAgentRunCard data={data} origin={record} time={time} />;
+          <span className="text-muted-foreground shrink-0">
+            {t('notCalled')}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /**
- * The "Deep agent" variant (AC-27.1–AC-27.3): the header is the record label with the version the run
- * started on — the origin's, never the live one; the steps are the deep agent's children from the feed, named by
- * `origin.subagent`; limit refusals and, after the end, uncalled subagents come from `DeepAgentRunView`.
+ * The test run in the feed (compact-card.md, «Проверка, обучение»; CT-06, MC-14): the trainer's work on the agent from
+ * the conversation's `training.run`. While it runs the line names the step; then it gives the last judged round of the
+ * card. «Открыть» opens the conversation's one tab «Test».
  */
-function DeepAgentRunCard({
+export function TestRunCompact({
   data,
-  origin,
-  time,
+  onOpen,
 }: {
-  data: RunCardPartData;
-  origin: RunOrigin;
-  time: ReactNode;
+  data: TestRunCardPartData;
+  onOpen: OpenCard;
 }) {
-  const briefQuestion = data.briefQuestion;
-  // Rows present at first render (a reload, a re-read) do not animate; only steps added later open.
-  const [initialStepIds] = useState(
-    () => new Set(data.children.map((child) => child.agentId)),
-  );
-  const run = useDeepAgentRun(data.agentId, data.status, data.children.length);
-  const rows = runRows(
-    [...data.children].sort(byCreation),
-    run,
-    RUN_ENDED.has(data.status),
-  );
-  const t = useTranslations('agents');
-  return (
-    <div
-      role="group"
-      aria-label={t('run.label', {
-        name: origin.name,
-        status: t(`status.${data.status}`),
-      })}
-      tabIndex={-1}
-      data-slot="run-card"
-      data-variant="deep-agent"
-      data-agent-id={data.agentId}
-      className={RUN_CLASS}
-    >
-      {/* Below 640 px the label takes its own line under the status, the time and the link: the name a full line, the chips whole below it. */}
-      <div className={cn(HEAD_CLASS, 'max-sm:flex-wrap max-sm:gap-y-1')}>
-        <AgentStatus
-          variant="label"
-          status={data.status}
-          className="shrink-0"
-        />
-        {/* The label leaves the row below 640 px, and its dot with it. */}
-        <Dot className="max-sm:hidden" />
-        <RecordLabel
-          origin={origin}
-          variant="row"
-          showVersion
-          href={recordPath(origin.recordId)}
-          className="min-w-0 overflow-hidden max-sm:order-last max-sm:basis-full max-sm:*:whitespace-nowrap max-sm:[&>:first-child]:basis-full sm:flex-nowrap"
-        />
-        <Dot />
-        {time}
-        <Dot />
-        <Link href={agentPath(data.agentId)} className={LINK_CLASS}>
-          {t('run.openRun')}
-          <ArrowUpRightIcon aria-hidden className="size-3.5" />
-        </Link>
-      </div>
-      <div className={BODY_CLASS}>
-        {briefQuestion !== undefined && (
-          <p
-            title={briefQuestion}
-            className="text-muted-foreground truncate text-sm leading-5"
-          >
-            {briefQuestion}
-          </p>
-        )}
-        <RecipientLine origin={origin} firstRun={data.firstRun} />
-        {rows.length > 0 && (
-          <ul className="grid grid-cols-[auto_fit-content(10rem)_minmax(0,1fr)] gap-x-2">
-            {rows.map((row, index) =>
-              row.kind === 'step' ? (
-                <StepRow
-                  key={row.step.agentId}
-                  step={row.step}
-                  appeared={!initialStepIds.has(row.step.agentId)}
-                />
-              ) : row.kind === 'refused' ? (
-                <MutedRow
-                  key={`refused-${row.subagent}-${row.at}-${index}`}
-                  Icon={BanIcon}
-                  subagent={row.subagent}
-                  note={t('run.limitReached')}
-                  opens={false}
-                />
-              ) : (
-                <MutedRow
-                  key={`not-called-${row.subagent}`}
-                  Icon={CircleIcon}
-                  subagent={row.subagent}
-                  note={t('run.notCalled')}
-                  opens
-                />
-              ),
-            )}
-          </ul>
-        )}
-        <RerunLine origin={origin} />
-      </div>
-    </div>
-  );
-}
-
-/**
- * The "Test" variant (agent-run-card.md, CT-06, MC-14): the trainer's work on the agent from the conversation's
- * `training.run`. Only the last card shows the run's status and its step; an earlier one keeps its rounds' result.
- */
-export function TestRunCard({ data }: { data: TestRunCardPartData }) {
-  const format = useFormatter();
   const t = useTranslations('chat.testRun.card');
   const tAgents = useTranslations('agents');
   const run = useFeedSelector(
@@ -555,6 +569,7 @@ export function TestRunCard({ data }: { data: TestRunCardPartData }) {
     null,
   );
   if (run === null) return null;
+  // Only the last card follows the run; an earlier one keeps its rounds' result.
   const status: TrainingStatus = !data.last
     ? 'done'
     : run.phase === 'working'
@@ -568,84 +583,36 @@ export function TestRunCard({ data }: { data: TestRunCardPartData }) {
     data.first || fixRound === undefined
       ? t('title', { named: run.agent === null ? 'no' : 'yes', name })
       : t('fixTitle', { fix: fixRound.number - 1, name });
-  const statusWords = tAgents(
-    status === 'failed'
-      ? 'trainingStatus.failedNoReason'
-      : status === 'stopped' && run.capped
-        ? 'trainingStatus.capped'
-        : `trainingStatus.${status}`,
+  const judged = data.rounds.findLast(
+    (round) => round.passed !== null && round.total !== null,
   );
+  const working = status === 'running';
+  const line = working
+    ? run.step === null
+      ? tAgents('trainingStatus.running')
+      : t('now', { task: run.step })
+    : judged === undefined || judged.passed === null || judged.total === null
+      ? tAgents(
+          status === 'failed'
+            ? 'trainingStatus.failedNoReason'
+            : status === 'stopped' && run.capped
+              ? 'trainingStatus.capped'
+              : `trainingStatus.${status}`,
+        )
+      : judged.number === 1
+        ? t('firstRound', { passed: judged.passed, total: judged.total })
+        : t('fixRound', {
+            fix: judged.number - 1,
+            passed: judged.passed,
+            total: judged.total,
+          });
   return (
-    <div
-      role="group"
-      aria-label={tAgents('run.label', { name: title, status: statusWords })}
-      data-slot="run-card"
-      data-variant="test-run"
-      className={RUN_CLASS}
-    >
-      <div className={HEAD_CLASS}>
-        <span className="shrink-0">
-          <TrainingStatusLabel
-            status={status}
-            capped={run.capped}
-            reason={null}
-          />
-        </span>
-        <Dot />
-        <span title={title} className="min-w-0 truncate font-medium">
-          {title}
-        </span>
-        <Dot />
-        <time
-          dateTime={data.createdAt}
-          className="text-muted-foreground shrink-0 text-xs tabular-nums"
-        >
-          {formatListTime(format, data.createdAt)}
-        </time>
-      </div>
-      <div className={BODY_CLASS}>
-        {status === 'running' && run.step !== null && (
-          <p
-            title={run.step}
-            className="text-muted-foreground truncate text-sm leading-5"
-          >
-            {t('now', { task: run.step })}
-          </p>
-        )}
-        {data.rounds.map(
-          (round) =>
-            round.passed !== null &&
-            round.total !== null && (
-              <p
-                key={round.number}
-                className="text-foreground text-sm leading-5"
-              >
-                {round.number === 1
-                  ? t('firstRound', {
-                      passed: round.passed,
-                      total: round.total,
-                    })
-                  : t('fixRound', {
-                      fix: round.number - 1,
-                      passed: round.passed,
-                      total: round.total,
-                    })}
-              </p>
-            ),
-        )}
-        {data.first && status !== 'running' && run.agent?.deleted !== true && (
-          <p className="text-foreground text-sm leading-5">
-            {t(run.agent === null ? 'notCreated' : 'inLibrary')}
-          </p>
-        )}
-        <RunButton className={RUN_BUTTON} />
-      </div>
-    </div>
+    <CompactCard
+      Icon={FlaskConical}
+      name={title}
+      line={line}
+      state={working ? 'working' : 'default'}
+      onOpen={onOpen}
+    />
   );
 }
-
-const RUN_BUTTON = buttonVariants({
-  variant: 'outline',
-  size: 'sm',
-  className: 'mt-1 self-start',
-});

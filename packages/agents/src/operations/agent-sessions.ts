@@ -1,7 +1,10 @@
 import type {
   ChipRecord,
   ConfirmationStatus,
+  FileSummary,
+  Mention,
   ForkRefusalReason,
+  ModelChoice,
   QuestionAnswer,
   ScheduleMark,
   ToolCallState,
@@ -9,6 +12,7 @@ import type {
 import type { RootPosition } from '@overture-os/db';
 
 import type { PageEntry } from '../session/history';
+import type { ImportInvalidReason } from '../session/import-file';
 import type { ToolDisplay } from '../tools/tool';
 
 /**
@@ -30,15 +34,26 @@ export interface StartRequest {
   readonly record?: ChipRecord;
   /** The schedule that starts the conversation: its mark goes to the root's `task` entry (schedules KD-5). */
   readonly schedule?: ScheduleMark;
+  /** The first message is sent in plan mode: the mark goes to the root's `task` entry (turn-context KD-4). */
+  readonly plan?: true;
+  /** The files of the first message, the sender's own, checked by the caller (conversation-files DC-1); none when absent. */
+  readonly files?: readonly FileSummary[];
+  /** The mentions of the first message with their snapshots, made by the caller (composer-context KD-1). */
+  readonly mentions?: readonly Mention[];
   /** The conversation's title, written in the transaction that creates the root (schedules KD-6). */
   readonly title?: string;
   /** A tracker delegation opens the conversation: the mark goes into the root's task input (task-tracker KD-4). */
   readonly trackerTask?: true;
+  /**
+   * The model and reasoning level the employee chose in the first message, checked by the caller (turn-context KD-2);
+   * absent — the model of the start chain and `off`.
+   */
+  readonly choice?: ModelChoice;
 }
 
 /**
  * Where a fork ends (improvements design-server.md, KD-6): through the message `throughSeq`, or before the employee's
- * message `seq`, which the fork gets as `text` with its chip and answers.
+ * message `seq`, which the fork gets as `text` with its chip and the files of that message, and answers.
  */
 export type ForkBoundary =
   | { readonly kind: 'through'; readonly throughSeq: number }
@@ -47,6 +62,10 @@ export type ForkBoundary =
       readonly seq: number;
       readonly text: string;
       readonly record?: ChipRecord;
+      /** The edited text's mentions with their snapshots, made anew by the caller (composer-context DC-4). */
+      readonly mentions: readonly Mention[];
+      /** The files of those snapshots: they join the files the edit keeps. */
+      readonly mentionFiles: readonly FileSummary[];
     };
 
 /** A fork of the owner's conversation; the whole one without a boundary. */
@@ -56,14 +75,44 @@ export interface ForkRequest {
   readonly boundary?: ForkBoundary;
 }
 
+/** An import of an export file into a new conversation of the owner (history-organisation KD-6, Flow 4). */
+export interface ImportRequest {
+  readonly ownerId: string;
+  /** The export file as the route received it. */
+  readonly text: string;
+  /** The mark the web adds to the source's title, trimmed. */
+  readonly titleSuffix: string;
+}
+
 /**
- * A fork of the owner's conversation (create-and-test design-fork.md, Flow 1): the new one, why not now, or
- * `not_a_message` — the boundary names no entry it may end at, and nothing is made.
+ * The import's outcome: the new conversation with what it holds, the text is no export file, or a file inside it is
+ * larger than the current limit of a conversation file — the first such file. Nothing is made but the first.
+ */
+export type ImportResult =
+  | {
+      readonly kind: 'imported';
+      readonly threadId: string;
+      readonly entries: number;
+      readonly documents: number;
+      readonly files: number;
+    }
+  | { readonly kind: 'invalid'; readonly reason: ImportInvalidReason }
+  | {
+      readonly kind: 'file_too_large';
+      readonly fileName: string;
+      readonly limitMb: number;
+    };
+
+/**
+ * A fork of the owner's conversation (create-and-test design-fork.md, Flow 1): the new one, why not now,
+ * `not_a_message` — the boundary names no entry it may end at — or `empty_edit` — an edit without text of a message
+ * without files (conversation-files DC-3); nothing is made but the first.
  */
 export type ForkResult =
   | { readonly kind: 'forked'; readonly threadId: string }
   | { readonly kind: 'refused'; readonly reason: ForkRefusalReason }
-  | { readonly kind: 'not_a_message' };
+  | { readonly kind: 'not_a_message' }
+  | { readonly kind: 'empty_edit' };
 
 export interface AgentRef {
   readonly agentId: string;
@@ -76,13 +125,23 @@ export interface SendRequest extends AgentRef {
   readonly record?: ChipRecord;
   /** The schedule that sends the message: only the history gets it (schedules KD-5). */
   readonly schedule?: ScheduleMark;
+  /** The message is sent in plan mode (turn-context KD-4). */
+  readonly plan?: true;
+  /** The message's files, the sender's own, checked by the caller (conversation-files KD-2); none when absent. */
+  readonly files?: readonly FileSummary[];
+  /** The message's mentions with their snapshots, made by the caller (composer-context KD-1); none when absent. */
+  readonly mentions?: readonly Mention[];
 }
 
-/** A page of the owner's root sessions: strictly after `after`, at most `limit`; all without either. */
+/**
+ * A page of the owner's root sessions: strictly after `after`, at most `limit`; all without either. With
+ * `titleFragment`, only those whose title contains it, case aside (composer-context, mention options).
+ */
 export interface RootsRequest {
   readonly ownerId: string;
   readonly after?: RootPosition;
   readonly limit?: number;
+  readonly titleFragment?: string;
 }
 
 export interface HistoryRequest extends AgentRef {
@@ -154,6 +213,8 @@ export type AgentHistoryEntry =
       readonly content: {
         readonly text: string;
         readonly toolCalls: readonly AnswerToolCall[];
+        /** The reasoning text only, never the provider metadata (turn-context KD-3); `null` without one. */
+        readonly reasoning: string | null;
       };
     };
 

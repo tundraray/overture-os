@@ -1,5 +1,9 @@
 import type { Logger } from '@overture-os/common';
-import type { SettingsValue, ToolRefusalReason } from '@overture-os/contracts';
+import type {
+  FileSummary,
+  SettingsValue,
+  ToolRefusalReason,
+} from '@overture-os/contracts';
 
 import type { McpAccounts } from '../mcp/mcp-accounts';
 import type { McpCallResponse, McpClient } from '../mcp/mcp-client';
@@ -34,6 +38,8 @@ export type ToolExecution =
       readonly childAgentId?: string;
       /** The skill and the version a successful `read_skill` call read (plugins design-skills.md, KD-5). */
       readonly skill?: SkillRead;
+      /** The file a `save_file` call saved (conversation-files DC-10). */
+      readonly file?: FileSummary;
     }
   | {
       readonly kind: 'refused';

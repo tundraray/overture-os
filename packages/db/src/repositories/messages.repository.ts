@@ -1,4 +1,7 @@
-import { ToolOutcomeSchema } from '@overture-os/contracts';
+import {
+  OUTLINE_TEXT_MAX_CHARS,
+  ToolOutcomeSchema,
+} from '@overture-os/contracts';
 import {
   and,
   asc,
@@ -19,7 +22,7 @@ import {
 } from 'drizzle-orm';
 import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { Db } from '../db';
-import { messages } from '../schema';
+import { EMPLOYEE_MESSAGE_KINDS, messages, messageText } from '../schema';
 
 /** An entry as a read selects it; the kind and the content are checked by the reader. */
 export interface MessageRow {
@@ -29,10 +32,25 @@ export interface MessageRow {
   readonly createdAt: Date;
 }
 
-/** An entry to append with its promoted column: the call it is about. */
+/** An entry of the outline: a `task`, a `user_message` or a `model_answer`, with the names of its attachments. */
+export interface OutlineEntryRow {
+  readonly seq: number;
+  readonly kind: string;
+  readonly text: string;
+  readonly fileNames: string[];
+  readonly createdAt: Date;
+}
+
+/** The entries an outline reads: the employee's messages and the agent's answers. */
+const OUTLINE_KINDS = [...EMPLOYEE_MESSAGE_KINDS, 'model_answer'];
+
+/**
+ * An entry to append with its promoted column: the call it is about; `createdAt` — the time an imported entry keeps
+ * (history-organisation KD-6), now when absent.
+ */
 export type NewMessageRow = Pick<
   typeof messages.$inferInsert,
-  'conversationId' | 'seq' | 'kind' | 'content' | 'callId'
+  'conversationId' | 'seq' | 'kind' | 'content' | 'callId' | 'createdAt'
 >;
 
 /** What a read of entries selects. */
@@ -234,6 +252,15 @@ export class MessagesRepository {
       .orderBy(asc(messages.seq));
   }
 
+  /** Every entry of the session, in order: what an export file holds (history-organisation KD-5). */
+  stored(taskId: string): Promise<MessageRow[]> {
+    return this.db.client
+      .select(ENTRY_COLUMNS)
+      .from(messages)
+      .where(eq(messages.conversationId, taskId))
+      .orderBy(asc(messages.seq));
+  }
+
   /** Every entry through `throughSeq`, in order. */
   through(taskId: string, throughSeq: number): Promise<MessageRow[]> {
     return this.db.client
@@ -256,12 +283,92 @@ export class MessagesRepository {
       .where(
         and(
           eq(messages.conversationId, taskId),
-          inArray(messages.kind, ['task', 'user_message']),
+          inArray(messages.kind, EMPLOYEE_MESSAGE_KINDS),
         ),
       )
       .orderBy(desc(messages.seq))
       .limit(1);
     return row;
+  }
+
+  /**
+   * The outline of a session (history-organisation KD-7): its employee messages and the answers with text or
+   * without calls, by `seq`, one range of the primary key. A row carries the start of the text and the names of
+   * the attachments; the content of the other entries is never read.
+   */
+  outline(taskId: string): Promise<OutlineEntryRow[]> {
+    const text = messageText(messages.content);
+    return this.db.client
+      .select({
+        seq: messages.seq,
+        kind: messages.kind,
+        text: sql<string>`left(${text}, ${OUTLINE_TEXT_MAX_CHARS})`,
+        fileNames: sql<
+          string[]
+        >`case when ${messages.kind} = 'model_answer' then '[]'::jsonb else jsonb_path_query_array(${messages.content}, '$.files[*].name') end`,
+        createdAt: messages.createdAt,
+      })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.conversationId, taskId),
+          inArray(messages.kind, OUTLINE_KINDS),
+          sql`(${messages.kind} <> 'model_answer' or ${text} <> '' or jsonb_array_length(${messages.content} -> 'toolCalls') = 0)`,
+        ),
+      )
+      .orderBy(asc(messages.seq));
+  }
+
+  /** The text of the employee's message at `seq` — a `task` or `user_message` entry; `undefined` for none. */
+  async messageTextAt(
+    conversationId: string,
+    seq: number,
+  ): Promise<string | undefined> {
+    const [row] = await this.db.client
+      .select({ text: sql<string>`${messageText(messages.content)}` })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.conversationId, conversationId),
+          eq(messages.seq, seq),
+          inArray(messages.kind, EMPLOYEE_MESSAGE_KINDS),
+        ),
+      );
+    return row?.text;
+  }
+
+  /**
+   * Whether a call of the built-in tool succeeded after the session's last message (turn-context KD-4): read from
+   * the table, whatever was compacted since.
+   */
+  async succeededSinceLastMessage(
+    taskId: string,
+    tool: string,
+  ): Promise<boolean> {
+    const lastMessageSeq = this.db.client
+      .select({ seq: max(messages.seq) })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.conversationId, taskId),
+          inArray(messages.kind, ['task', 'user_message']),
+        ),
+      );
+    const [row] = await this.db.client
+      .select({ seq: messages.seq })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.conversationId, taskId),
+          isResult,
+          sql`${messages.content} ->> 'tool' = ${tool}`,
+          sql`${messages.content} ->> 'server' is null`,
+          sql`${messages.content} ->> 'outcome' = ${ToolOutcomeSchema.enum.success}`,
+          sql`${messages.seq} > (${lastMessageSeq})`,
+        ),
+      )
+      .limit(1);
+    return row !== undefined;
   }
 
   /** The records of the given calls, in order: only call records carry a `call_id`. */

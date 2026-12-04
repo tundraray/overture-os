@@ -4,6 +4,8 @@ import {
   ToolOutcomeSchema,
   ChipRecordSchema,
   DocumentRefSchema,
+  FileSummarySchema,
+  MentionSchema,
   ScheduleMarkSchema,
   ToolRefusalReasonSchema,
   type HistoryEntryKind,
@@ -16,6 +18,19 @@ const ChildEndSchema = AgentStatusSchema.extract([
   'failed',
   'stopped',
 ]);
+
+/**
+ * One reasoning part of a model answer as stored (turn-context KD-3, Data Model `messages.content`): its text, the
+ * provider metadata it goes back with (Anthropic's signature) or `null`, and the catalogue id of the model that
+ * wrote it — the part goes back only to that model.
+ */
+const ReasoningPartSchema = z.object({
+  text: z.string(),
+  providerMetadata: z
+    .record(z.string(), z.record(z.string(), z.json()))
+    .nullable(),
+  model: z.string().min(1),
+});
 
 /**
  * The permission a call went by without a card, or with the third answer of one (improvements design-server.md,
@@ -52,22 +67,38 @@ export type AnswerCall = z.infer<typeof AnswerCallSchema>;
  */
 export const HistoryContentSchemas = {
   /**
-   * The task text; the agent's first own entry. At a conversation's root it keeps its first message's chip and
-   * the mark of the schedule that started it (schedules KD-5).
+   * The task text; the agent's first own entry. At a conversation's root it keeps its first message's chip, the
+   * mark of the schedule that started it (schedules KD-5) and when it was sent: the start operation's time; a
+   * subagent's `sentAt` is `null` (turn-context KD-1).
    */
   task: z.object({
     text: z.string(),
     record: ChipRecordSchema.nullable(),
     schedule: ScheduleMarkSchema.nullable(),
+    sentAt: z.iso.datetime().nullable(),
+    /** The message was sent in plan mode (turn-context KD-4): `true`, absent otherwise. */
+    plan: z.literal(true).optional(),
+    /** The message's attachments, empty without any (conversation-files KD-2); the file tree query reads them. */
+    files: z.array(FileSummarySchema),
+    /** The message's mentions with their snapshots, empty without any (composer-context KD-1). */
+    mentions: z.array(MentionSchema),
   }),
   /**
    * A message of the employee, with the record chip it carries, if any (design-runtime.md KD-4), and the mark
-   * of the schedule that sent it; `null` for one typed by hand.
+   * of the schedule that sent it; `null` for one typed by hand. `sentAt` — when its queue row was inserted, not
+   * when the agent took it (turn-context KD-1).
    */
   user_message: z.object({
     text: z.string(),
     record: ChipRecordSchema.nullable(),
     schedule: ScheduleMarkSchema.nullable(),
+    sentAt: z.iso.datetime().nullable(),
+    /** The message was sent in plan mode (turn-context KD-4): `true`, absent otherwise. */
+    plan: z.literal(true).optional(),
+    /** The message's attachments, empty without any (conversation-files KD-2); the file tree query reads them. */
+    files: z.array(FileSummarySchema),
+    /** The message's mentions with their snapshots, empty without any (composer-context KD-1). */
+    mentions: z.array(MentionSchema),
   }),
   /** A message of the parent agent. */
   agent_message: z.object({ text: z.string(), agentId: z.string() }),
@@ -86,10 +117,14 @@ export const HistoryContentSchemas = {
     toolCalls: z.number().int().nonnegative(),
     durationMs: z.number().int().nonnegative(),
   }),
-  /** A model answer: its text and the calls it requested, in order. */
+  /**
+   * A model answer: its text, the calls it requested, in order, and its reasoning parts — absent when the answer
+   * had none (turn-context KD-3).
+   */
   model_answer: z.object({
     text: z.string(),
     toolCalls: z.array(AnswerCallSchema),
+    reasoning: z.array(ReasoningPartSchema).optional(),
   }),
   /**
    * The call was put before the employee: written in the commit that asks the question (`effects.ask`, KD-3)
@@ -151,6 +186,8 @@ export const HistoryContentSchemas = {
      * of the skill are offered by it, never by its name again; absent for other calls. Not shown to the web.
      */
     skill: SkillReadSchema.optional(),
+    /** The file a `save_file` call saved (conversation-files KD-2, DC-10); `null` for every other call. */
+    file: FileSummarySchema.nullable(),
   }),
   /** A message of the package's code to the model, such as a refusal to finish. */
   notice: z.object({
@@ -180,3 +217,10 @@ export type HistoryEntry = {
     readonly content: HistoryContent<K>;
   };
 }[HistoryEntryKind];
+
+/** The promoted `call_id` column of an entry: the call a call record is about, `null` for any other kind. */
+export function callIdOf(
+  content: HistoryContent<HistoryEntryKind>,
+): string | null {
+  return 'callId' in content ? content.callId : null;
+}

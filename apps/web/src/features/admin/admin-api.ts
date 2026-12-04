@@ -4,6 +4,7 @@ import {
   AdminUserPageSchema,
   AdminUserSummarySchema,
   CatalogModelSchema,
+  FileSettingsSchema,
   GrantSchema,
   LibrarySettingsSchema,
   McpCallbackUrlSchema,
@@ -24,6 +25,7 @@ import {
   RoleLevelsSchema,
   RoleListSchema,
   RoleSummarySchema,
+  RunningAgentsSettingsSchema,
   SelfLearningSettingsSchema,
   ServerAccessSchema,
   SignInSettingsSchema,
@@ -40,6 +42,7 @@ import {
   type CreateProviderBody,
   type CreateRoleBody,
   type Grant,
+  type FileSettings,
   type LibrarySettings,
   type McpCallbackUrl,
   type McpServerSummary,
@@ -63,6 +66,7 @@ import {
   type SaveRoleLevelsBody,
   type SaveServerAccessBody,
   type SaveUserLevelsBody,
+  type RunningAgentsSettings,
   type SelfLearningSettings,
   type ServerAccess,
   type SignInSettings,
@@ -79,6 +83,8 @@ import {
   type UpdateProviderBody,
   type UpdateRecordBody,
   type UpdateRoleBody,
+  type UpdateFileSettingsBody,
+  type UpdateRunningAgentsSettingsBody,
   type UpdateSelfLearningSettingsBody,
   type UpdateSignInSettingsBody,
   type UpdateToolResultSettingsBody,
@@ -483,6 +489,37 @@ const selfLearning = {
     }),
 };
 
+/** "Agent runs" on the built-in records: how many agents of one employee work at once (turn-context TC-07). */
+const runningAgents = {
+  settings: (): Promise<RunningAgentsSettings> =>
+    apiRequest({
+      path: apiPath('settings', 'running-agents'),
+      schema: RunningAgentsSettingsSchema,
+    }),
+  saveSettings: (
+    body: UpdateRunningAgentsSettingsBody,
+  ): Promise<RunningAgentsSettings> =>
+    apiRequest({
+      path: apiPath('settings', 'running-agents'),
+      method: 'PUT',
+      body,
+      schema: RunningAgentsSettingsSchema,
+    }),
+};
+
+/** "Files in conversations" on the "Models" screen (conversation-files CF-10): the largest conversation file. */
+const files = {
+  settings: (): Promise<FileSettings> =>
+    apiRequest({ path: apiPath('files'), schema: FileSettingsSchema }),
+  saveSettings: (body: UpdateFileSettingsBody): Promise<FileSettings> =>
+    apiRequest({
+      path: apiPath('files'),
+      method: 'PUT',
+      body,
+      schema: FileSettingsSchema,
+    }),
+};
+
 /** "Large tool results" under "MCP servers" (tool-result-reading R-5). */
 const toolResults = {
   settings: (): Promise<ToolResultSettings> =>
@@ -546,6 +583,8 @@ export const adminApi = {
   modelDefaults,
   library,
   selfLearning,
+  runningAgents,
+  files,
   toolResults,
   instructions,
   appearance,

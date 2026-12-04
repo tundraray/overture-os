@@ -157,6 +157,11 @@ const ROOT_TOOLS = [
   'task_list',
   'start_deep_agent',
   'ask_user',
+  'notepad_create',
+  'notepad_append',
+  'notepad_replace',
+  'notepad_read',
+  'notepad_list',
 ];
 
 /** Every built-in tool a record may hold, as the built-in `general-purpose` record has them. */
@@ -606,6 +611,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
           'parentId',
           'rootId',
           'status',
+          'waitReason',
         ]);
       } finally {
         rootRead.release();
@@ -1737,6 +1743,8 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
           ...ROOT_TOOLS,
           'read_tool_result',
           'search_tool_result',
+          'read_file',
+          'save_file',
           'run_code',
           `mcp__${LOGS_SERVER}__aggregate_logs`,
           `mcp__${LOGS_SERVER}__get_trace`,
@@ -1766,6 +1774,8 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
           ...ROOT_TOOLS,
           'read_tool_result',
           'search_tool_result',
+          'read_file',
+          'save_file',
           'run_code',
         ]);
         expect(

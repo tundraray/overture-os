@@ -6,6 +6,7 @@ import {
   useState,
 } from 'react';
 import { describeApiError } from '@/lib/api/api-request';
+import { isNotFound } from '@/lib/admin-errors';
 import { logger } from '@/lib/logger';
 
 export type ResourceStatus = 'loading' | 'ready' | 'error';
@@ -49,7 +50,7 @@ function useLatest<V>(value: V) {
 /**
  * Runs reads so that only the newest one reaches the screen, and only while it is mounted. `apiRequest`
  * takes no signal, so a superseded request still completes; its answer is dropped here. Every failed
- * read is logged once, here, as `{label}: read failed`.
+ * read that still counts is logged once, here: `{label}: read failed`, or a warning for a 404.
  */
 function useLatestRead(label = 'admin') {
   const generation = useRef(0);
@@ -68,8 +69,16 @@ function useLatestRead(label = 'admin') {
           if (mine === generation.current) apply({ ok: true, value });
         },
         (error: unknown) => {
-          logger.error(`${label}: read failed`, describeApiError(error));
-          if (mine === generation.current) apply({ ok: false, error });
+          // A superseded read is dropped unlogged: the newest one speaks for the screen.
+          if (mine !== generation.current) return;
+          // A 404 is an answer the screen shows as "no longer exists", not a failure.
+          if (isNotFound(error))
+            logger.warn(
+              `${label}: read found nothing`,
+              describeApiError(error),
+            );
+          else logger.error(`${label}: read failed`, describeApiError(error));
+          apply({ ok: false, error });
         },
       );
     },

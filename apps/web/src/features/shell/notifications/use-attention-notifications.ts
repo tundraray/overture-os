@@ -3,14 +3,22 @@
 import { useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import type { AttentionEvent, NotificationLevel } from '@overture-os/contracts';
+import { z } from 'zod';
+import { levelAllows, type AttentionEvent } from '@overture-os/contracts';
 import { describeApiError } from '@/lib/api/api-request';
 import { focusShellTarget } from '@/lib/focus';
 import type { LiveAttention } from '@/lib/live/live-store';
 import { logger } from '@/lib/logger';
 import type { NotificationPermissionState } from '@/features/shell/notifications/notifications-store';
-import { parseShellRoute, threadPath } from '@/lib/shell-route';
+import { NOTIFICATIONS_SECTION_ID } from '@/features/account/notifications-section';
+import { ACCOUNT_PATH, parseShellRoute, threadPath } from '@/lib/shell-route';
 import { leaveThenGo, useShellServices } from '../shell-actions';
+
+/** The message `/sw.js` posts to a window when its notification is clicked (attention-push KD-3, DC-8). */
+const PushClickSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('attention'), threadId: z.uuid() }),
+  z.object({ kind: z.literal('test') }),
+]);
 
 /** Why an event is dropped before the conversation is read: no permission, or the tab shows it on view. */
 export type AttentionSkip = 'no_permission' | 'on_view';
@@ -29,21 +37,6 @@ export function skipBeforeRead({
   if (permission !== 'granted') return 'no_permission';
   if (onView) return 'on_view';
   return null;
-}
-
-/** The level table of the same section; the conversation's own level beats the employee's default. */
-export function levelAllows({
-  threadLevel,
-  userLevel,
-  event,
-}: {
-  threadLevel: NotificationLevel | null;
-  userLevel: NotificationLevel;
-  event: AttentionEvent;
-}): boolean {
-  const level = threadLevel ?? userLevel;
-  if (level === 'off') return false;
-  return level === 'all' || event !== 'answer';
 }
 
 /**
@@ -76,17 +69,33 @@ export function useAttentionNotifications(): void {
   // A change in the site settings shows when the employee comes back to the tab (UXRD LF-04).
   useEffect(() => {
     const onVisibility = (): void => {
-      if (document.visibilityState === 'visible') notifications.refresh();
+      if (document.visibilityState === 'visible') void notifications.refresh();
     };
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, [notifications]);
 
-  // FR-09: opening a conversation closes the notification this tab showed about it.
+  // FR-09: opening a conversation closes the notification this tab showed about it, and the one the service worker
+  // showed from a push (attention-push DC-9).
   useEffect(() => {
     if (openThreadId === undefined) return;
     shown.current.get(openThreadId)?.close();
     shown.current.delete(openThreadId);
+    if (!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker
+      .getRegistration()
+      .then((registration) =>
+        registration?.getNotifications({ tag: openThreadId }),
+      )
+      .then((notifications) => {
+        for (const notification of notifications ?? []) notification.close();
+      })
+      .catch((error: unknown) => {
+        logger.error('attention: closing the push notification failed', {
+          threadId: openThreadId,
+          error: error instanceof Error ? error.name : 'unknown',
+        });
+      });
   }, [openThreadId]);
 
   useEffect(() => {
@@ -95,6 +104,15 @@ export function useAttentionNotifications(): void {
       leaveThenGo(leaveGuard, () => {
         routerRef.current.push(threadPath(threadId));
         focusShellTarget('composer');
+      });
+    };
+
+    // The test notification leads to its section on "My access" (attention-push DC-8).
+    const openNotificationsSection = (): void => {
+      window.focus();
+      leaveThenGo(leaveGuard, () => {
+        routerRef.current.push(`${ACCOUNT_PATH}#${NOTIFICATIONS_SECTION_ID}`);
+        focusShellTarget('notifications-heading');
       });
     };
 
@@ -176,6 +194,26 @@ export function useAttentionNotifications(): void {
       }
     };
 
-    return live.onAttention((attention) => void handle(attention));
+    // Attention-push KD-3: a click on a push reaches the tab as a message of this site's service worker — only
+    // `navigator.serviceWorker` receives them — and takes the same path as a click on the tab's own notification.
+    const onWorkerMessage = (message: MessageEvent<unknown>): void => {
+      const click = PushClickSchema.safeParse(message.data);
+      if (!click.success) return;
+      if (click.data.kind === 'test') {
+        logger.info('attention: test push clicked');
+        openNotificationsSection();
+        return;
+      }
+      logger.info('attention: push clicked', { threadId: click.data.threadId });
+      open(click.data.threadId);
+    };
+    const worker =
+      'serviceWorker' in navigator ? navigator.serviceWorker : undefined;
+    worker?.addEventListener('message', onWorkerMessage);
+    const unsubscribe = live.onAttention((attention) => void handle(attention));
+    return () => {
+      unsubscribe();
+      worker?.removeEventListener('message', onWorkerMessage);
+    };
   }, [live, notifications, currentUser, apiClient, leaveGuard]);
 }

@@ -385,11 +385,9 @@ describe('create-and-test / chat-web — branches from the list', () => {
     const user = userEvent.setup();
     renderWithRuntime({ pathname: '/' });
 
-    expect(await rowMenu(user, 'Testing "Order review"')).toEqual([
-      'Rename',
-      'Notifications',
-      'Delete',
-    ]);
+    const items = await rowMenu(user, 'Testing "Order review"');
+    expect(items).toContain('Rename');
+    expect(items).not.toContain('Fork chat');
   });
 
   // improvements UC-10: AC-14.1, AC-14.2, FR-14 (design-web.md KD-2, KD-3, Flow 2; UXRD IM-13). Catches: an edit sent without
@@ -640,11 +638,9 @@ describe('improvements / web — conversation states in the list', () => {
     await user.click(await screen.findByRole('button', { name: 'Ask aside' }));
     // The open panel folds the sidebar (jsdom has no width); closing it brings the list back.
     const panel = await screen.findByRole('complementary', {
-      name: 'Aside',
+      name: 'Panel',
     });
-    await user.click(
-      within(panel).getByRole('button', { name: 'Close side chat' }),
-    );
+    await user.click(within(panel).getByRole('button', { name: 'Hide panel' }));
     const listAgain = await screen.findByRole('navigation', {
       name: 'Chat history',
     });

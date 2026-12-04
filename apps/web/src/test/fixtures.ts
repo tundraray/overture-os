@@ -36,6 +36,8 @@ import {
   RecordSummarySchema,
   RoleDetailSchema,
   RoleSummarySchema,
+  FileSettingsSchema,
+  RunningAgentsSettingsSchema,
   SelfLearningSettingsSchema,
   SignInSettingsSchema,
   TestRunSummarySchema,
@@ -87,6 +89,8 @@ import {
   SessionTaskViewSchema,
   type DelegationView,
   DelegationViewSchema,
+  type FileSettings,
+  type RunningAgentsSettings,
   type SelfLearningSettings,
   type SignInSettings,
   type TestRunSummary,
@@ -110,6 +114,9 @@ export function threadSummary(
     forkedFrom: null,
     forkCount: 0,
     notificationLevel: null,
+    pinned: false,
+    sectionId: null,
+    archivedAt: null,
     ...overrides,
   });
 }
@@ -123,6 +130,8 @@ export function threadList(
 ): ThreadListResponse {
   return ThreadListResponseSchema.parse({
     threads: threads.map((thread) => ({ state: null, ...thread })),
+    pinned: [],
+    sections: [],
     nextCursor,
   });
 }
@@ -147,6 +156,7 @@ export function conversationMatch(
       text: 'check payment-service',
       marks: [{ start: 6, end: 21 }],
     },
+    archivedAt: null,
     ...overrides,
   });
 }
@@ -174,6 +184,8 @@ export function currentUser(overrides: Partial<CurrentUser> = {}): CurrentUser {
     notificationLevel: 'all',
     theme: null,
     organizationTheme: 'graphite',
+    timeZone: null,
+    maxFileMb: 20,
     ...overrides,
   });
 }
@@ -203,6 +215,7 @@ function agentView(
     model: FIXTURE_MODEL,
     status: 'working',
     failureReason: null,
+    waitReason: null,
     forkedFrom: null,
     createdAt: FIXTURE_TIME,
     finishedAt: null,
@@ -250,8 +263,22 @@ type EntryContent<K extends FixtureEntryKind> = Extract<
 >['content'];
 
 const ENTRY_CONTENT: { [K in FixtureEntryKind]: EntryContent<K> } = {
-  task: { text: 'Task', record: null, schedule: null },
-  user_message: { text: 'Message', record: null, schedule: null },
+  task: {
+    text: 'Task',
+    record: null,
+    schedule: null,
+    sentAt: null,
+    files: [],
+    mentions: [],
+  },
+  user_message: {
+    text: 'Message',
+    record: null,
+    schedule: null,
+    sentAt: null,
+    files: [],
+    mentions: [],
+  },
   agent_message: { text: 'Agent message', agentId: 'a1' },
   child_report: {
     agentId: 'a1',
@@ -263,7 +290,7 @@ const ENTRY_CONTENT: { [K in FixtureEntryKind]: EntryContent<K> } = {
     toolCalls: 0,
     durationMs: 1000,
   },
-  model_answer: { text: 'Reply', toolCalls: [] },
+  model_answer: { text: 'Reply', toolCalls: [], reasoning: null },
   tool_result: {
     callId: 'c1',
     tool: 'search',
@@ -275,6 +302,7 @@ const ENTRY_CONTENT: { [K in FixtureEntryKind]: EntryContent<K> } = {
     text: 'Result',
     startedAt: FIXTURE_TIME,
     finishedAt: fixtureTime(1),
+    file: null,
   },
   event: { event: 'interrupted', reason: null },
 };
@@ -304,6 +332,8 @@ export function pendingMessage(
   return PendingMessageSchema.parse({
     source: 'user',
     text: 'Queued message',
+    files: [],
+    mentions: [],
     createdAt: FIXTURE_TIME,
     ...overrides,
   });
@@ -370,6 +400,9 @@ export function conversationView(
       failureReason: null,
       rootAgentId: 'root',
       model: FIXTURE_MODEL,
+      reasoning: 'off',
+      retryable: false,
+      waitReason: null,
     },
     entries: [],
     nextAfterSeq: null,
@@ -384,6 +417,9 @@ export function conversationView(
       ...(overrides.entries ?? []).map((entry) => entry.seq),
     ),
     trackerTask: null,
+    unavailableMentions: [],
+    starredSeqs: [],
+    delayed: [],
     ...overrides,
   });
 }
@@ -665,6 +701,8 @@ export function catalogModel(
   return CatalogModelSchema.parse({
     name: 'Claude Sonnet 4.5',
     purpose: 'chat',
+    reasoning: false,
+    vision: false,
     provider: modelProvider(overrides.id),
     prices: {
       inputUsdPerMTok: 3,
@@ -717,6 +755,16 @@ export function selfLearningSettings(): SelfLearningSettings {
     trainingCapUsd: TRAINING_CAP_USD_DEFAULT,
     updatedAt: null,
   });
+}
+
+/** GET /api/admin/settings/running-agents: the fresh install's four, never set (turn-context AC-06.5). */
+export function runningAgentsSettings(): RunningAgentsSettings {
+  return RunningAgentsSettingsSchema.parse({ perEmployee: 4, updatedAt: null });
+}
+
+/** GET /api/admin/files: the fresh install's 20 MB, never set (conversation-files AC-07.3). */
+export function fileSettings(): FileSettings {
+  return FileSettingsSchema.parse({ maxFileMb: 20, updatedAt: null });
 }
 
 /** GET /api/admin/appearance/settings: «Graphite», never set. */

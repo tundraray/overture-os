@@ -9,8 +9,10 @@ import {
   type PasswordChangeBody,
   type PasswordSignInBody,
   type ProviderButtonList,
+  type SignOutBody,
   type ThemeBody,
   type ThemeId,
+  type TimeZoneBody,
 } from '@overture-os/contracts';
 import { apiRequest } from '@/lib/api/api-request';
 
@@ -18,9 +20,9 @@ async function me(): Promise<CurrentUser> {
   return apiRequest({ path: '/api/auth/me', schema: CurrentUserSchema });
 }
 
-/** 204 also without a session. */
-async function signOut(): Promise<void> {
-  await apiRequest({ path: '/api/auth/sign-out', method: 'POST' });
+/** 204 also without a session; with `pushEndpoint` the server deletes this browser's subscription (attention-push KD-7). */
+async function signOut(body?: SignOutBody): Promise<void> {
+  await apiRequest({ path: '/api/auth/sign-out', method: 'POST', body });
 }
 
 async function providers(): Promise<ProviderButtonList> {
@@ -62,6 +64,12 @@ async function saveTheme(theme: ThemeId | null): Promise<void> {
   await apiRequest({ path: '/api/auth/me/theme', method: 'PUT', body });
 }
 
+/** 204; 400 `VALIDATION_FAILED` for a zone outside the IANA database (turn-context KD-7). */
+async function saveTimeZone(timeZone: string): Promise<void> {
+  const body: TimeZoneBody = { timeZone };
+  await apiRequest({ path: '/api/auth/me/time-zone', method: 'PUT', body });
+}
+
 /** The provider sign-in answers 302 to the provider, so the tab goes to this address instead of a request. */
 function providerSignInUrl(providerId: string, next: string): string {
   const query = new URLSearchParams({ next }).toString();
@@ -77,5 +85,6 @@ export const authApi = {
   saveLanguage,
   saveNotificationLevel,
   saveTheme,
+  saveTimeZone,
   providerSignInUrl,
 };

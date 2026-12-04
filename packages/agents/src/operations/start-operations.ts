@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import type { Logger } from '@overture-os/common';
 import {
   AgentMessageKindSchema,
   CHAT_BUILTIN_KEY,
   CHAT_TASK_TYPE,
+  type FileSummary,
   THREAD_TITLE_MAX_LENGTH,
 } from '@overture-os/contracts';
 import {
@@ -23,6 +25,8 @@ import {
   RECORD_LIBRARY,
 } from '../agents.tokens';
 import { AgentsError } from '../errors';
+import { ConversationFiles } from '../files/conversation-files';
+import { exceedsFileLimit } from '../files/file-rules';
 import { AgentsProviders } from '../model/providers/provider-registry';
 import type { RecordLibrary } from '../start/record-library';
 import {
@@ -32,8 +36,18 @@ import {
 } from '../start/resolve-start';
 import type { RunStart } from '../start/run-definition';
 import { History } from '../session/history';
+import { callIdOf } from '../session/history-entries';
+import { NotepadDocuments } from '../tools/notepad/notepad-documents';
+import {
+  importedEntries,
+  importedTitle,
+  parseImportFile,
+  withNewFileIds,
+  withNewReportDocuments,
+} from '../session/import-file';
 import {
   type AgentTaskInput,
+  rootDescription,
   type Session,
   Sessions,
   type SessionStart,
@@ -45,11 +59,15 @@ import type {
   ForkBoundary,
   ForkRequest,
   ForkResult,
+  ImportRequest,
+  ImportResult,
   StartRequest,
 } from './agent-sessions';
 import {
   copyHistory,
   type CopyHistoryDeps,
+  endInheritedHistory,
+  IMPORTED_REASON,
   inheritedThrough,
   readForkRefusal,
 } from './fork-history';
@@ -61,6 +79,9 @@ import {
   createAgent,
   createLogged,
 } from './operation-support';
+
+/** Entries of an import per insert: five values each, far below the 65 535 one statement can bind. */
+const IMPORT_INSERT_CHUNK = 2000;
 
 /**
  * Where a restart takes its version (data-model design-agents.md): an
@@ -91,12 +112,14 @@ function boundaryFields(boundary: ForkBoundary | undefined) {
     kind: boundary.kind,
     seq: boundary.seq,
     recordId: boundary.record?.id ?? null,
+    mentions: boundary.mentions.length,
+    mentionFileIds: boundary.mentionFiles.map((file) => file.id),
   };
 }
 
 /**
- * The operations that make an agent: the start of a conversation's root, the restart of a finished agent and
- * the fork of a conversation.
+ * The operations that make an agent: the start of a conversation's root, the restart of a finished agent, the fork
+ * of a conversation and the import of an export file.
  */
 @Injectable()
 export class StartOperations {
@@ -114,8 +137,17 @@ export class StartOperations {
     private readonly tasks: Pick<TaskControl, 'create' | 'get' | 'listTree'>,
     @Inject(ConversationsRepository)
     private readonly sessionRows: ConversationsRepository,
-    @Inject(MessagesRepository) messageRows: MessagesRepository,
-    @Inject(ToolResultsRepository) toolResultRows: ToolResultsRepository,
+    @Inject(MessagesRepository)
+    private readonly messageRows: MessagesRepository,
+    @Inject(ToolResultsRepository)
+    private readonly toolResultRows: ToolResultsRepository,
+    /**
+     * An import writes the documents and the files of its export file (history-organisation KD-6); each document
+     * gets version 1 `created` by the loaded root (document-coediting, Risks).
+     */
+    @Inject(NotepadDocuments)
+    private readonly documents: NotepadDocuments,
+    @Inject(ConversationFiles) private readonly files: ConversationFiles,
     @Inject(ConversationTasksRepository)
     sessionTaskRows: ConversationTasksRepository,
     /** A fork by an edit gets the edited message in the transaction that creates it (improvements Flow 3). */
@@ -143,7 +175,8 @@ export class StartOperations {
   }
 
   /**
-   * Starts a conversation's root — a chat. A schedule's start carries its mark, which goes to the root's `task`
+   * Starts a conversation's root — a chat, on the employee's choice of model and level when the first message
+   * carries one (turn-context KD-2). A schedule's start carries its mark, which goes to the root's `task`
    * entry, and the title, written in the transaction that creates the root (schedules KD-5, KD-6). A tracker
    * delegation's start puts its mark into the root's task input (task-tracker KD-4).
    */
@@ -154,8 +187,12 @@ export class StartOperations {
     description,
     record,
     schedule,
+    plan,
+    files,
+    mentions,
     title,
     trackerTask,
+    choice,
   }: StartRequest): Promise<{ agentId: string }> {
     return this.logged(
       'start',
@@ -165,11 +202,20 @@ export class StartOperations {
         recordId: record?.id ?? null,
         scheduleId: schedule?.scheduleId ?? null,
         trackerTask: trackerTask ?? false,
+        chosenModel: choice?.model ?? null,
+        reasoning: choice?.reasoning ?? null,
+        plan: plan ?? false,
+        fileIds: files?.map((file) => file.id) ?? [],
+        mentions: mentions?.length ?? 0,
       },
       async () => {
         const started = await this.startRun(
           ownerId,
-          { kind: 'builtin', builtinKey: CHAT_BUILTIN_KEY },
+          {
+            kind: 'builtin',
+            builtinKey: CHAT_BUILTIN_KEY,
+            ...(choice === undefined ? {} : { model: choice.model }),
+          },
           { parentId: null, callerModel: null },
         );
         const created = await this.createRoot(
@@ -178,8 +224,12 @@ export class StartOperations {
             run: started.run,
             prompt,
             description,
+            ...(choice === undefined ? {} : { reasoning: choice.reasoning }),
             ...(record === undefined ? {} : { record }),
             ...(schedule === undefined ? {} : { schedule }),
+            ...(plan === undefined ? {} : { plan }),
+            ...(files === undefined ? {} : { files }),
+            ...(mentions === undefined ? {} : { mentions }),
           },
           {
             ...(agentId === undefined ? {} : { agentId }),
@@ -238,11 +288,15 @@ export class StartOperations {
             callerModel: await this.parentModel(task.parentId),
           },
         );
-        // A restarted child keeps the call that started the agent it replaces.
+        // A restarted child keeps the call that started the agent it replaces; its task keeps its files (DC-12)
+        // and its mentions with their snapshots (composer-context Invariant 3).
+        const assignment = await this.history.task(agentId);
         const restartStart: SessionStart = {
           run: started.run,
           description: session.description,
-          prompt: await this.history.taskText(agentId),
+          prompt: assignment.text,
+          files: assignment.files,
+          mentions: assignment.mentions,
           ...(session.startCallId === null
             ? {}
             : { startCallId: session.startCallId }),
@@ -272,21 +326,34 @@ export class StartOperations {
       { threadId, ownerId, boundary: boundaryFields(boundary) },
       async (): Promise<ForkResult> => {
         const reason = await readForkRefusal(this.tasks, threadId, ownerId);
-        const throughSeq =
+        const inherited =
           boundary === undefined
             ? undefined
             : await this.inheritedThrough(threadId, boundary);
-        if (throughSeq === null) return { kind: 'not_a_message' };
+        if (inherited === null) return { kind: 'not_a_message' };
+        const throughSeq = inherited?.throughSeq;
+        const edit = boundary?.kind === 'edit' ? boundary : undefined;
+        // The edit takes the files of the message it replaces; without text it needs some (conversation-files DC-3).
+        // The snapshot files of its mentions are not among them: the edit brings its own (composer-context DC-4).
+        const keptFiles = inherited?.files ?? [];
+        if (edit !== undefined && edit.text === '' && keptFiles.length === 0)
+          return { kind: 'empty_edit' };
+        const editedFiles = [...keptFiles, ...(edit?.mentionFiles ?? [])];
         if (reason !== null) return { kind: 'refused', reason };
         const session = await this.sessions.get(threadId);
         const source = await this.sessionRows.root(threadId, ownerId);
         if (session === undefined || source === undefined)
           throw new Error(`Conversation ${threadId} has no root session`);
+        // The fork runs where the source's next turn would: on its saved choice, else its own (turn-context AC-02.8).
+        const turn = session.nextChoice ?? {
+          model: session.model,
+          reasoning: session.reasoning,
+        };
         const run: RunStart = {
           version: await this.library.version(session.versionId),
           name: session.name,
           subagent: session.origin.subagent,
-          model: session.model,
+          model: turn.model,
         };
         const started = await this.startRun(
           ownerId,
@@ -296,11 +363,16 @@ export class StartOperations {
         const [first] = await this.history.through(threadId, 1);
         if (first?.kind !== 'task')
           throw new Error(`Conversation ${threadId} has no task entry first`);
-        const edit = boundary?.kind === 'edit' ? boundary : undefined;
         // An edit of the first message: the edited text is the fork's first entry, and the fork answers it.
         const firstEdited = edit !== undefined && throughSeq === 0;
         const firstEntry = firstEdited
-          ? { text: edit.text, record: edit.record ?? null, schedule: null }
+          ? {
+              text: edit.text,
+              record: edit.record ?? null,
+              schedule: null,
+              files: editedFiles,
+              mentions: edit.mentions,
+            }
           : first.content;
         const { agentId } = await createAgent(this.creation, {
           task: {
@@ -311,13 +383,23 @@ export class StartOperations {
           start: {
             run: started.run,
             prompt: firstEntry.text,
+            files: firstEntry.files,
+            mentions: firstEntry.mentions,
             description: session.description,
+            reasoning: turn.reasoning,
             ...(firstEntry.record === null
               ? {}
               : { record: firstEntry.record }),
             ...(firstEntry.schedule === null
               ? {}
               : { schedule: firstEntry.schedule }),
+            ...(firstEdited || first.content.plan === undefined
+              ? {}
+              : { plan: first.content.plan }),
+            // An edited first message is sent now; a kept one keeps its time.
+            ...(firstEdited || first.content.sentAt === null
+              ? {}
+              : { sentAt: first.content.sentAt }),
           },
           after: async (forkId) => {
             if (firstEdited) {
@@ -350,6 +432,8 @@ export class StartOperations {
                 payload: {
                   text: edit.text,
                   ...(edit.record === undefined ? {} : { record: edit.record }),
+                  files: editedFiles,
+                  mentions: edit.mentions,
                 },
                 revive: true,
               });
@@ -367,14 +451,171 @@ export class StartOperations {
     );
   }
 
-  /** The last entry the fork inherits by its boundary, read from the source root's history; `null` when it names no message. */
+  /**
+   * Imports an export file into a new conversation of the owner (history-organisation KD-6, Flow 4): before the
+   * transaction the strict parse, each file inside against the current limit of a conversation file and the main
+   * chat's version and model, as a first message's (409 START_REFUSED); then one transaction — a `chat` root waiting
+   * for a message with the file's first entry at its time, the files under new ids (kind by the bytes, an agent's
+   * saved by the new root), the documents of the new root, entries 2…N with their `seq`, kind, call and time, the full
+   * results and the tail of a fork with the import's reason. Every old file id in the entries and the results points
+   * at its new row, a report's document at its new one. The model is not called; permissions, pending decisions,
+   * schedules and tracker links are no entries and stay behind.
+   */
+  importConversation({
+    ownerId,
+    text,
+    titleSuffix,
+  }: ImportRequest): Promise<ImportResult> {
+    return this.logged(
+      'importConversation',
+      { ownerId, bytes: Buffer.byteLength(text, 'utf8') },
+      async (): Promise<ImportResult> => {
+        const parsed = parseImportFile(text);
+        if (parsed.kind === 'invalid') return parsed;
+        const exported = parsed.file;
+        const files = exported.files.map((file) => ({
+          ...file,
+          bytes: Buffer.from(file.data, 'base64'),
+          newId: randomUUID(),
+        }));
+        const limitMb = await this.files.maxFileMb();
+        const large = files.find((file) =>
+          exceedsFileLimit(file.bytes, limitMb),
+        );
+        if (large !== undefined)
+          return { kind: 'file_too_large', fileName: large.name, limitMb };
+        const started = await this.startRun(
+          ownerId,
+          { kind: 'builtin', builtinKey: CHAT_BUILTIN_KEY },
+          { parentId: null, callerModel: null },
+        );
+        const fileIds = new Map(files.map((file) => [file.id, file.newId]));
+        const [first, ...rest] = withNewFileIds(
+          importedEntries(exported.entries),
+          fileIds,
+        );
+        if (first?.kind !== 'task')
+          throw new Error('An export file without its task entry first');
+        const toolResults = withNewFileIds(exported.toolResults, fileIds);
+        const task = first.content;
+        const { agentId } = await createAgent(this.creation, {
+          task: { type: CHAT_TASK_TYPE, ownerId, waiting: true },
+          start: {
+            run: started.run,
+            prompt: task.text,
+            description: rootDescription(task.text),
+            files: task.files,
+            mentions: task.mentions,
+            ...(task.record === null ? {} : { record: task.record }),
+            ...(task.sentAt === null ? {} : { sentAt: task.sentAt }),
+            firstEntryAt: new Date(first.createdAt),
+          },
+          after: async (rootId) => {
+            for (const file of files)
+              await this.files.importFile({
+                id: file.newId,
+                ownerId,
+                addedBy: file.savedByAgent ? rootId : null,
+                name: file.name,
+                bytes: file.bytes,
+                declaredType: file.mediaType,
+                createdAt: new Date(file.createdAt),
+              });
+            const documentIds = new Map<number, number>();
+            for (const document of exported.documents) {
+              const row = await this.documents.create({
+                conversationId: rootId,
+                authorId: rootId,
+                title: document.title,
+                description: document.description,
+                text: document.text,
+                report: document.report,
+                at: {
+                  createdAt: new Date(document.createdAt),
+                  updatedAt: new Date(document.updatedAt),
+                },
+              });
+              documentIds.set(document.id, row.id);
+            }
+            const entries = withNewReportDocuments(rest, documentIds);
+            for (let at = 0; at < entries.length; at += IMPORT_INSERT_CHUNK)
+              await this.messageRows.insert(
+                entries.slice(at, at + IMPORT_INSERT_CHUNK).map((entry) => ({
+                  conversationId: rootId,
+                  seq: entry.seq,
+                  kind: entry.kind,
+                  content: entry.content,
+                  callId: callIdOf(entry.content),
+                  createdAt: new Date(entry.createdAt),
+                })),
+              );
+            for (const result of toolResults)
+              await this.toolResultRows.insert({ taskId: rootId, ...result });
+            await endInheritedHistory(this.copying, {
+              targetId: rootId,
+              throughSeq: (rest.at(-1) ?? first).seq,
+              reason: IMPORTED_REASON,
+            });
+            await this.sessionRows.titleRootIfEmpty(
+              rootId,
+              ownerId,
+              importedTitle(exported.title, titleSuffix),
+            );
+          },
+        });
+        started.done(agentId, agentId);
+        return {
+          kind: 'imported',
+          threadId: agentId,
+          entries: exported.entries.length,
+          documents: exported.documents.length,
+          files: files.length,
+        };
+      },
+      (result) => {
+        switch (result.kind) {
+          case 'imported':
+            return {
+              threadId: result.threadId,
+              entries: result.entries,
+              documents: result.documents,
+              files: result.files,
+            };
+          case 'invalid':
+            return { refusal: 'invalid', reason: result.reason };
+          case 'file_too_large':
+            return { refusal: 'file_too_large', limitMb: result.limitMb };
+        }
+      },
+    );
+  }
+
+  /**
+   * The last entry the fork inherits by its boundary, read from the source root's history, and the files of the
+   * message at the boundary but those of its mentions' snapshots (composer-context DC-4); `null` when it names no
+   * message.
+   */
   private async inheritedThrough(
     threadId: string,
     boundary: ForkBoundary,
-  ): Promise<number | null> {
+  ): Promise<{
+    readonly throughSeq: number;
+    readonly files: readonly FileSummary[];
+  } | null> {
     const seq = boundary.kind === 'edit' ? boundary.seq : boundary.throughSeq;
-    const entry = (await this.history.through(threadId, seq)).at(-1);
-    return inheritedThrough(entry?.seq === seq ? entry : undefined, boundary);
+    const last = (await this.history.through(threadId, seq)).at(-1);
+    const entry = last?.seq === seq ? last : undefined;
+    const throughSeq = inheritedThrough(entry, boundary);
+    if (throughSeq === null) return null;
+    const isMessage = entry?.kind === 'task' || entry?.kind === 'user_message';
+    if (!isMessage) return { throughSeq, files: [] };
+    const snapshotFiles = new Set(
+      entry.content.mentions.map((mention) => mention.fileId),
+    );
+    return {
+      throughSeq,
+      files: entry.content.files.filter((file) => !snapshotFiles.has(file.id)),
+    };
   }
 
   /** The model of the parent's conversation, the second link of the chain (KD-3); `null` for a root. */

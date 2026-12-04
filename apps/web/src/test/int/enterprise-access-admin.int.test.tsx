@@ -1048,6 +1048,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     expect(await userMenuItems(user)).toEqual([
       'My access',
       'Theme: Graphite',
+      'Keyboard shortcuts',
       'Sign out',
     ]);
 
@@ -1178,6 +1179,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     expect(await userMenuItems(user)).toEqual([
       'My access',
       'Theme: Graphite',
+      'Keyboard shortcuts',
       'Sign out',
     ]);
     expect(adminView.router.push).not.toHaveBeenCalled();

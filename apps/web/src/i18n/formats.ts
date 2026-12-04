@@ -1,4 +1,5 @@
 import type { createFormatter, Formats } from 'next-intl';
+import { MEGABYTE } from '@overture-os/contracts';
 import type { FormatsTranslator } from './catalog';
 
 /**
@@ -58,12 +59,34 @@ const sameYear = (format: Formatter, a: Date, b: Date): boolean =>
   format.dateTime(a, { year: 'numeric' }) ===
   format.dateTime(b, { year: 'numeric' });
 
-/** The day of a moment: “Nov 12”, with the year when it is not this year's. */
+/** A number as two digits: `5` → `05`. */
+export const pad = (value: number): string => String(value).padStart(2, '0');
+
+/** The browser's calendar day of a moment as `YYYY-MM-DD`, the form of the API's days. */
+export const localDate = (at: Date): string =>
+  `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
+
+/** A calendar day without time, `YYYY-MM-DD` (a task's due date). */
+const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * The day of a moment: “Nov 12”, with the year when it is not this year's. A calendar day `YYYY-MM-DD` reads as
+ * midnight UTC and prints in UTC, so it shows the day it names in every time zone (tracker-extras KD-5).
+ */
 export function formatDay(
   format: Formatter,
   at: Moment,
   now: Date = new Date(),
 ): string {
+  if (typeof at === 'string' && DAY_ONLY.test(at)) {
+    const day = new Date(`${at}T00:00:00Z`);
+    const thisYear =
+      format.dateTime(day, { year: 'numeric', timeZone: 'UTC' }) ===
+      format.dateTime(now, { year: 'numeric' });
+    return format.dateTime(day, thisYear ? 'day' : 'dayOtherYear', {
+      timeZone: 'UTC',
+    });
+  }
   const date = toDate(at);
   return format.dateTime(
     date,
@@ -79,6 +102,22 @@ export function formatListTime(
 ): string {
   const date = toDate(at);
   return format.dateTime(date, sameDay(format, date, now) ? 'time' : 'dayTime');
+}
+
+/** A coming moment by its day: “today, 18:00”, “tomorrow, 09:00”, otherwise “Dec 3, 09:00” (message-queue.md). */
+export function formatComingTime(
+  format: Formatter,
+  t: FormatsTranslator,
+  at: Moment,
+  now: Date = new Date(),
+): string {
+  const date = toDate(at);
+  const time = format.dateTime(date, 'time');
+  if (sameDay(format, date, now)) return t('todayAt', { time });
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  if (sameDay(format, date, tomorrow)) return t('tomorrowAt', { time });
+  return format.dateTime(date, 'dayTime');
 }
 
 /**
@@ -100,6 +139,19 @@ export function utcMonthOf(at: Date): string {
 /** `2026-11` → “November”, for a “… for {month}” phrase. */
 export function formatMonth(format: Formatter, month: string): string {
   return format.dateTime(new Date(`${month}-01T00:00:00Z`), 'month');
+}
+
+const KILOBYTE = 1024;
+
+/**
+ * A file's size in the megabytes the administrator sets the limit in (conversation-file.md, Content Rules): bytes
+ * and kilobytes whole, megabytes with one decimal — “512 B”, “48 KB”, “8.4 MB”.
+ */
+export function formatFileSize(t: FormatsTranslator, bytes: number): string {
+  if (bytes < KILOBYTE) return t('fileSize.bytes', { size: bytes });
+  if (bytes < MEGABYTE)
+    return t('fileSize.kilobytes', { size: Math.round(bytes / KILOBYTE) });
+  return t('fileSize.megabytes', { size: bytes / MEGABYTE });
 }
 
 /** A duration by the foundations steps: "<1 s", "42 s", "3 min 5 s", "2 h 14 min". */

@@ -1,10 +1,14 @@
 import {
+  AGENTS_QUESTION_CONFIRMATION,
   AgentMessageKindSchema,
   CHILD_FINISHED_KIND,
   type ChildFinishedPayload,
   ChildFinishedPayloadSchema,
   ChipRecordSchema,
   DocumentRefSchema,
+  FileSummarySchema,
+  IDENTITY_INSTRUCTIONS_CONFIRMATION,
+  MentionSchema,
   ScheduleMarkSchema,
 } from '@overture-os/contracts';
 import type { StepContext, StepMessage } from '@overture-os/runtime';
@@ -24,6 +28,12 @@ const MessagePayloadSchemas = {
     record: ChipRecordSchema.optional(),
     /** The schedule that sent the message (schedules KD-5). */
     schedule: ScheduleMarkSchema.optional(),
+    /** Sent in plan mode (turn-context KD-4). */
+    plan: z.literal(true).optional(),
+    /** The message's attachments, carried into its entry as they are (conversation-files KD-2). */
+    files: z.array(FileSummarySchema),
+    /** The message's mentions with their snapshots, carried into its entry as they are (composer-context KD-1). */
+    mentions: z.array(MentionSchema),
     resume: ResumeMarkSchema.optional(),
   }),
   agent_message: z.object({
@@ -31,7 +41,41 @@ const MessagePayloadSchemas = {
     fromAgentId: z.string(),
     resume: ResumeMarkSchema.optional(),
   }),
+  /** A subagent waits for the employee (turn-context KD-6): which one and what its first open card asks. */
+  child_waiting: z.object({
+    agentId: z.string(),
+    waitsFor: z.enum(['confirmation', 'answer', 'instructions']),
+  }),
 } as const;
+
+export type ChildWaitingPayload = z.infer<
+  typeof MessagePayloadSchemas.child_waiting
+>;
+
+/** What a subagent waits for by the kind of its card: a question card asks an answer, an instructions card a decision on them. */
+export function waitsForOf(cardKind: string): ChildWaitingPayload['waitsFor'] {
+  if (cardKind === AGENTS_QUESTION_CONFIRMATION) return 'answer';
+  if (cardKind === IDENTITY_INSTRUCTIONS_CONFIRMATION) return 'instructions';
+  return 'confirmation';
+}
+
+const WAITS_FOR_TEXT: Record<ChildWaitingPayload['waitsFor'], string> = {
+  confirmation: 'to confirm a call',
+  answer: 'to answer its question',
+  instructions: 'to decide on proposed instructions',
+};
+
+/** The text of the `notice` a parent gets when its subagent waits for the employee (turn-context KD-6). */
+function childWaitingText(
+  { agentId, waitsFor }: ChildWaitingPayload,
+  description: string,
+): string {
+  const name = description === '' ? '' : ` "${description}"`;
+  return (
+    `Your subagent${name} (agent ${agentId}) is waiting for the employee ${WAITS_FOR_TEXT[waitsFor]}. ` +
+    'It goes on once the employee answers its card; its report comes later.'
+  );
+}
 
 /**
  * The `complete` result of an agent: its last answer and, for a deep agent, its report document; `null` for
@@ -51,6 +95,8 @@ const {
   user_message: userMessage,
   agent_message: agentMessage,
   interrupt,
+  retry,
+  child_waiting: childWaiting,
 } = AgentMessageKindSchema.enum;
 
 /** The `resume` mark of a message, if it carries one; other kinds never do. */
@@ -98,10 +144,12 @@ async function childReport(
  * parent's `agentId`, and the runtime's `child_finished` as a `child_report` with the child's
  * description, tool call count, duration and the failure's text cut for the model (data-model
  * design-runtime.md). An `interrupt` writes nothing here: the step writes the
- * `interrupted` event (KD-3); nor does the `child_finished` of a child whose `task` call this step closes
+ * `interrupted` event (KD-3); nor does a `retry`, which only wakes a failed root to run its turn again (turn-context
+ * KD-5); nor does the `child_finished` of a child whose `task` call this step closes
  * (`closedChildren`): the call's result already carries it; nor that of a question (KD-3): the tool step
- * reads the answer, and a stopped question has none. A question has no session, so only a child without
- * one is read from the runtime. Any other kind throws: the queue of an agent holds only these four.
+ * reads the answer, and a stopped question has none. A subagent's `child_waiting` is a `notice` naming it and what
+ * it waits for (turn-context KD-6). A question has no session, so only a child without
+ * one is read from the runtime. Any other kind throws: the queue of an agent holds only these six.
  */
 export async function entriesOf(
   agent: Pick<BaseAgent, 'sessions' | 'messageRows' | 'tasks'>,
@@ -118,18 +166,37 @@ export async function entriesOf(
       );
     }
   }
-  const children = await agent.sessions.getMany(
-    [...notices.values()].map((notice) => notice.taskId),
-  );
+  const waiting = new Map<string, ChildWaitingPayload>();
+  for (const message of messages) {
+    if (message.kind === childWaiting) {
+      waiting.set(
+        message.messageId,
+        MessagePayloadSchemas.child_waiting.parse(message.payload),
+      );
+    }
+  }
+  const children = await agent.sessions.getMany([
+    ...[...notices.values()].map((notice) => notice.taskId),
+    ...[...waiting.values()].map((notice) => notice.agentId),
+  ]);
 
   const entries: NewHistoryEntry[] = [];
   for (const message of messages) {
     if (message.kind === userMessage) {
-      const { text, record, schedule } =
+      const { text, record, schedule, plan, files, mentions } =
         MessagePayloadSchemas.user_message.parse(message.payload);
       entries.push({
         kind: 'user_message',
-        content: { text, record: record ?? null, schedule: schedule ?? null },
+        content: {
+          text,
+          record: record ?? null,
+          schedule: schedule ?? null,
+          // The time the message waited in the queue from (turn-context KD-1, AC-01.2).
+          sentAt: message.createdAt.toISOString(),
+          ...(plan === undefined ? {} : { plan }),
+          files,
+          mentions,
+        },
       });
     } else if (message.kind === agentMessage) {
       const { text, fromAgentId } = MessagePayloadSchemas.agent_message.parse(
@@ -152,7 +219,16 @@ export async function entriesOf(
       // An agent child has its session from its creation (KD-8) and a question, which has none, was
       // skipped above; a child without a session would still be reported, without a description.
       entries.push(await childReport(agent, notice, child?.description ?? ''));
-    } else if (message.kind !== interrupt) {
+    } else if (message.kind === childWaiting) {
+      const notice = waiting.get(message.messageId);
+      if (notice === undefined)
+        throw new Error(`Notice ${message.messageId} was not parsed`);
+      const description = children.get(notice.agentId)?.description ?? '';
+      entries.push({
+        kind: 'notice',
+        content: { text: childWaitingText(notice, description) },
+      });
+    } else if (message.kind !== interrupt && message.kind !== retry) {
       throw new Error(
         `Unknown message kind "${message.kind}" in the queue of an agent`,
       );
@@ -180,12 +256,19 @@ export async function hasOtherMessages(
 }
 
 /**
- * The turn counter of a chat after the step's messages are delivered (DC-1): every message of the employee —
- * a `user_message` — starts a new turn.
+ * Whether the step's messages start a turn (DC-1, turn-context KD-2): a message of the employee — a `user_message` —
+ * or the employee's `retry` of a failed turn.
  */
+export function startsTurn(messages: readonly StepMessage[]): boolean {
+  return messages.some(
+    (message) => message.kind === userMessage || message.kind === retry,
+  );
+}
+
+/** The turn counter of a chat after the step's messages are delivered (DC-1): a turn's start resets it. */
 export function chatTurns(
   turns: number,
   messages: readonly StepMessage[],
 ): number {
-  return messages.some((message) => message.kind === userMessage) ? 0 : turns;
+  return startsTurn(messages) ? 0 : turns;
 }

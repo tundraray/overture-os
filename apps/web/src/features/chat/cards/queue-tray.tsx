@@ -2,7 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { ArrowUpIcon, ClockIcon, InfoIcon } from 'lucide-react';
+import {
+  ArrowDownIcon,
+  ChevronDownIcon,
+  ClockIcon,
+  InfoIcon,
+} from 'lucide-react';
 import { useShellServices } from '@/features/shell/shell-actions';
 import type { Tray, TrayEntry } from '@/features/chat/feed/to-feed';
 import { cn } from '@/lib/utils';
@@ -14,19 +19,14 @@ export const prefersReducedMotion = (): boolean =>
   typeof window !== 'undefined' &&
   window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 
-/** A feed card by its anchor: a decision card's `data-decision-id` or a run card's `data-agent-id`. */
-export type FeedCardAnchor = { decisionId: string } | { agentId: string };
-
 /**
- * "Go to request" and the strip "Conversation agents": scrolls the feed to the card and moves focus onto it (message-queue.md,
- * Focus).
+ * A working agent of the strip "Conversation agents": scrolls the feed to its run row (`data-agent-id`) and moves focus
+ * onto it (message-queue.md, the strip's States).
  */
-export function focusFeedCard(anchor: FeedCardAnchor): void {
-  const selector =
-    'decisionId' in anchor
-      ? `[data-decision-id="${CSS.escape(anchor.decisionId)}"]`
-      : `[data-agent-id="${CSS.escape(anchor.agentId)}"]`;
-  const card = document.querySelector<HTMLElement>(selector);
+export function focusFeedCard(agentId: string): void {
+  const card = document.querySelector<HTMLElement>(
+    `[data-agent-id="${CSS.escape(agentId)}"]`,
+  );
   if (card === null) return;
   card.scrollIntoView({
     block: 'center',
@@ -34,6 +34,15 @@ export function focusFeedCard(anchor: FeedCardAnchor): void {
   });
   card.focus({ preventScroll: true });
 }
+
+/**
+ * message-queue.md, Content Rules: a message with files ends with their count after « · », a message without text is
+ * the count only (conversation-files MC-6).
+ */
+export const entryText = (
+  { text, files }: Pick<TrayEntry, 'text' | 'files'>,
+  count: string,
+): string => (files === 0 ? text : text === '' ? count : `${text} · ${count}`);
 
 const countUser = (entries: readonly TrayEntry[]): number =>
   entries.filter((e) => e.source === 'user').length;
@@ -55,17 +64,22 @@ function useAnnounceNewEntries(entries: readonly TrayEntry[]): void {
 }
 
 export type QueueTrayProps = {
-  /** `trayEntries` of the feed: the entries, the entry blocked by a decision and the decision "Go to request" leads to. */
+  /** `trayEntries` of the feed: the entries and whether a decision blocks them. */
   tray: Tray;
+  /** "To the request": opens the earliest card of the waiting stack; null while the stack is empty. */
+  onToRequest: (() => void) | null;
+  /** Below 768 px with a waiting stack the tray folds into its heading line (message-queue.md, «Свёрнут»). */
+  folded: boolean;
 };
 
 /**
  * The queue tray above the composer (message-queue.md, UXRD CV-04, MC-21): what was accepted and the
  * agent or the chat has not received yet. An empty tray renders nothing and takes no space.
  */
-export function QueueTray({ tray }: QueueTrayProps) {
-  const { entries, blocked, decisionId } = tray;
+export function QueueTray({ tray, onToRequest, folded }: QueueTrayProps) {
+  const { entries, blocked } = tray;
   const t = useTranslations('agents.queue');
+  const [unfolded, setUnfolded] = useState(false);
   useAnnounceNewEntries(entries);
   // Entries present at first render (a reload, a re-read) do not animate; only later ones open.
   const [initialIds] = useState(
@@ -76,64 +90,92 @@ export function QueueTray({ tray }: QueueTrayProps) {
 
   const visible = entries.slice(0, VISIBLE_ENTRIES);
   const hidden = entries.length - visible.length;
+  const heading = t('heading', { count: entries.length });
+  const shut = folded && !unfolded;
 
   return (
     <section
       aria-label={t('region')}
       data-slot="queue-tray"
       data-state={blocked ? 'blocked' : 'queued'}
-      className="bg-muted mb-2 flex w-full min-w-0 flex-col gap-1 rounded-lg border px-3 py-2"
+      className="bg-muted flex w-full min-w-0 shrink-0 flex-col gap-1 rounded-lg border px-3 py-2 last:mb-2"
     >
-      <p className="text-muted-foreground flex h-4 items-center gap-1.5 text-xs leading-4 font-medium tabular-nums">
-        <ClockIcon aria-hidden className="size-3.5 shrink-0" />
-        {t('heading', { count: entries.length })}
-      </p>
-      <ul className="flex flex-col">
-        {visible.map((entry) => (
-          <li
-            key={entry.id}
+      {folded ? (
+        <button
+          type="button"
+          aria-expanded={!shut}
+          onClick={() => setUnfolded((value) => !value)}
+          className="text-muted-foreground flex h-4 items-center gap-1.5 rounded-sm text-xs leading-4 font-medium tabular-nums touch:h-10"
+        >
+          <ClockIcon aria-hidden className="size-3.5 shrink-0" />
+          <span className="min-w-0 flex-1 text-start">{heading}</span>
+          <ChevronDownIcon
+            aria-hidden
             className={cn(
-              'grid grid-rows-[1fr]',
-              !initialIds.has(entry.id) &&
-                'transition-[grid-template-rows] duration-(--duration-fast) starting:grid-rows-[0fr]',
+              'size-3 shrink-0 transition-transform duration-(--duration-fast)',
+              !shut && 'rotate-180',
             )}
-          >
-            <div className="flex min-h-0 min-w-0 items-baseline gap-2 overflow-hidden py-0.5">
-              <span className="text-muted-foreground w-20 shrink-0 text-xs leading-4 font-medium">
-                {t(`source.${entry.source}`)}
-              </span>
-              <span className="text-foreground line-clamp-2 min-w-0 flex-1 text-sm leading-5 break-words">
-                {entry.text}
-              </span>
-            </div>
-          </li>
-        ))}
-      </ul>
-      {hidden > 0 && (
-        <p className="text-muted-foreground pl-22 text-xs leading-4 font-medium tabular-nums">
-          {t('more', { count: hidden })}
+          />
+        </button>
+      ) : (
+        <p className="text-muted-foreground flex h-4 items-center gap-1.5 text-xs leading-4 font-medium tabular-nums">
+          <ClockIcon aria-hidden className="size-3.5 shrink-0" />
+          {heading}
         </p>
       )}
-      {blocked && (
-        <p className="text-foreground flex items-start gap-1.5 text-sm leading-5">
-          <InfoIcon aria-hidden className="text-info mt-0.5 size-4 shrink-0" />
-          <span className="min-w-0">
-            {t('blocked')}
-            {decisionId !== null && (
-              <>
-                {' '}
-                <button
-                  type="button"
-                  onClick={() => focusFeedCard({ decisionId })}
-                  className="text-primary inline-flex items-center gap-0.5 rounded-sm align-baseline hover:underline touch:h-10"
-                >
-                  {t('toDecision')}
-                  <ArrowUpIcon aria-hidden className="size-3.5" />
-                </button>
-              </>
-            )}
-          </span>
-        </p>
+      {!shut && (
+        <>
+          <ul className="flex flex-col">
+            {visible.map((entry) => (
+              <li
+                key={entry.id}
+                className={cn(
+                  'grid grid-rows-[1fr]',
+                  !initialIds.has(entry.id) &&
+                    'transition-[grid-template-rows] duration-(--duration-fast) starting:grid-rows-[0fr]',
+                )}
+              >
+                <div className="flex min-h-0 min-w-0 items-baseline gap-2 overflow-hidden py-0.5">
+                  <span className="text-muted-foreground w-20 shrink-0 text-xs leading-4 font-medium">
+                    {t(`source.${entry.source}`)}
+                  </span>
+                  <span className="text-foreground line-clamp-2 min-w-0 flex-1 text-sm leading-5 break-words">
+                    {entryText(entry, t('files', { count: entry.files }))}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {hidden > 0 && (
+            <p className="text-muted-foreground pl-22 text-xs leading-4 font-medium tabular-nums">
+              {t('more', { count: hidden })}
+            </p>
+          )}
+          {blocked && (
+            <p className="text-foreground flex items-start gap-1.5 text-sm leading-5">
+              <InfoIcon
+                aria-hidden
+                className="text-info mt-0.5 size-4 shrink-0"
+              />
+              <span className="min-w-0">
+                {t('blocked')}
+                {onToRequest !== null && (
+                  <>
+                    {' '}
+                    <button
+                      type="button"
+                      onClick={onToRequest}
+                      className="text-primary inline-flex items-center gap-0.5 rounded-sm align-baseline hover:underline touch:h-10"
+                    >
+                      {t('toDecision')}
+                      <ArrowDownIcon aria-hidden className="size-3.5" />
+                    </button>
+                  </>
+                )}
+              </span>
+            </p>
+          )}
+        </>
       )}
     </section>
   );

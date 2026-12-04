@@ -1,0 +1,254 @@
+import { describe, expect, it } from 'vitest';
+import {
+  asideTabOf,
+  createPanelStore,
+  panelStorageKey,
+  tabKey,
+  type PanelStore,
+  type PanelTab,
+} from './panel-store';
+
+const A = 'thread-a';
+const B = 'thread-b';
+const DOC_1: PanelTab = {
+  kind: 'document',
+  threadId: A,
+  documentId: 1,
+  name: 'Plan',
+};
+const DOC_2: PanelTab = {
+  kind: 'document',
+  threadId: A,
+  documentId: 2,
+  name: 'Notes',
+};
+const ASIDE_1: PanelTab = {
+  kind: 'aside',
+  branchId: 'branch-1',
+  throughSeq: 4,
+};
+const ASIDE_2: PanelTab = {
+  kind: 'aside',
+  branchId: 'branch-2',
+  throughSeq: 9,
+};
+
+const noLog = { warn: () => undefined };
+
+/** A fresh store, as after a reload, with conversation A on screen. */
+function storeOnA(): PanelStore {
+  const store = createPanelStore({ logger: noLog });
+  store.showThread(A, 'item-a');
+  return store;
+}
+
+type Panel = { tabs: string[]; selected: string | null; open: boolean };
+
+const panelOf = (store: PanelStore): Panel => {
+  const { tabs, selected, open } = store.getState();
+  return { tabs: tabs.map(tabKey), selected, open };
+};
+
+// FR-06, FR-07, FR-08 (AC-04.3, AC-07.2, AC-07.3, AC-06.2, AC-06.3, AC-08.1 – AC-08.3), Invariants 2–4: catches a
+// duplicate tab, tabs lost after a reload and tabs leaking between conversations.
+describe('panel store', () => {
+  it.each<{
+    name: string;
+    act: (store: PanelStore) => PanelStore;
+    panel: Panel;
+  }>([
+    {
+      name: 'open of a tab already there selects it and adds no second one',
+      act: (store) => {
+        store.open(A, DOC_1);
+        store.open(A, DOC_2);
+        store.open(A, DOC_1);
+        return store;
+      },
+      panel: {
+        tabs: ['document:thread-a:1', 'document:thread-a:2'],
+        selected: 'document:thread-a:1',
+        open: true,
+      },
+    },
+    {
+      name: 'a conversation view opened again changes its params in place',
+      act: (store) => {
+        store.open(A, ASIDE_1);
+        store.open(A, DOC_1);
+        store.open(A, ASIDE_2);
+        // The same tab now holds the new branch (AC-07.3).
+        expect(asideTabOf(store.getState())).toEqual(ASIDE_2);
+        return store;
+      },
+      panel: {
+        tabs: ['aside', 'document:thread-a:1'],
+        selected: 'aside',
+        open: true,
+      },
+    },
+    {
+      name: 'close of the selected tab selects its right neighbour',
+      act: (store) => {
+        store.open(A, { kind: 'schema' });
+        store.open(A, DOC_1);
+        store.open(A, DOC_2);
+        store.select('document:thread-a:1');
+        store.close('document:thread-a:1');
+        return store;
+      },
+      panel: {
+        tabs: ['schema', 'document:thread-a:2'],
+        selected: 'document:thread-a:2',
+        open: true,
+      },
+    },
+    {
+      name: 'close of the selected last tab in the row selects its left neighbour',
+      act: (store) => {
+        store.open(A, DOC_1);
+        store.open(A, DOC_2);
+        store.close('document:thread-a:2');
+        return store;
+      },
+      panel: {
+        tabs: ['document:thread-a:1'],
+        selected: 'document:thread-a:1',
+        open: true,
+      },
+    },
+    {
+      name: 'close of the only tab hides the panel',
+      act: (store) => {
+        store.open(A, DOC_1);
+        store.close('document:thread-a:1');
+        return store;
+      },
+      panel: { tabs: [], selected: null, open: false },
+    },
+    {
+      name: 'toggle hides the panel and keeps the tabs',
+      act: (store) => {
+        store.open(A, DOC_1);
+        store.toggle();
+        return store;
+      },
+      panel: {
+        tabs: ['document:thread-a:1'],
+        selected: 'document:thread-a:1',
+        open: false,
+      },
+    },
+    {
+      name: 'tabs of A are not shown in B and come back on A',
+      act: (store) => {
+        store.open(A, DOC_1);
+        store.showThread(B, 'item-b');
+        expect(panelOf(store)).toEqual({
+          tabs: [],
+          selected: null,
+          open: false,
+        });
+        store.showThread(A, 'item-a');
+        return store;
+      },
+      panel: {
+        tabs: ['document:thread-a:1'],
+        selected: 'document:thread-a:1',
+        open: true,
+      },
+    },
+    {
+      name: 'the saved value outlives a new store (a reload), hidden panel included',
+      act: (store) => {
+        store.open(A, { kind: 'schema' });
+        store.open(A, DOC_1);
+        store.select('schema');
+        store.toggle();
+        return storeOnA();
+      },
+      panel: {
+        tabs: ['schema', 'document:thread-a:1'],
+        selected: 'schema',
+        open: false,
+      },
+    },
+    {
+      name: 'a value that does not parse reads as an empty panel',
+      act: () => {
+        window.localStorage.setItem(
+          panelStorageKey(A),
+          '{"tabs":[{"kind":"nope"}],"selected":null,"open":true}',
+        );
+        return storeOnA();
+      },
+      panel: { tabs: [], selected: null, open: false },
+    },
+    {
+      name: 'a conversation started on `/` keeps its tabs under the id it gets',
+      act: () => {
+        const store = createPanelStore({ logger: noLog });
+        store.showThread(null, 'item-new');
+        store.open(null, { kind: 'schema' });
+        store.showThread(A, 'item-new');
+        return storeOnA();
+      },
+      panel: { tabs: ['schema'], selected: 'schema', open: true },
+    },
+    {
+      name: 'open for a conversation not on screen changes only its saved value',
+      act: (store) => {
+        store.open(B, { kind: 'run' });
+        expect(panelOf(store)).toEqual({
+          tabs: [],
+          selected: null,
+          open: false,
+        });
+        store.showThread(B, 'item-b');
+        return store;
+      },
+      panel: { tabs: ['run'], selected: 'run', open: true },
+    },
+    // history-organisation AC-11.4: Alt+[ / Alt+] go round the row. Red when the round is not closed.
+    {
+      name: 'the next tab after the last one is the first',
+      act: (store) => {
+        store.open(A, { kind: 'schema' });
+        store.open(A, DOC_1);
+        expect(store.selectAdjacent(1)).toBe(true);
+        return store;
+      },
+      panel: {
+        tabs: ['schema', 'document:thread-a:1'],
+        selected: 'schema',
+        open: true,
+      },
+    },
+    {
+      name: 'the previous tab before the first one is the last, and a hidden panel shows',
+      act: (store) => {
+        store.open(A, { kind: 'schema' });
+        store.open(A, DOC_1);
+        store.select('schema');
+        store.toggle();
+        store.selectAdjacent(-1);
+        return store;
+      },
+      panel: {
+        tabs: ['schema', 'document:thread-a:1'],
+        selected: 'document:thread-a:1',
+        open: true,
+      },
+    },
+    {
+      name: 'without tabs nothing happens',
+      act: (store) => {
+        expect(store.selectAdjacent(1)).toBe(false);
+        return store;
+      },
+      panel: { tabs: [], selected: null, open: false },
+    },
+  ])('$name', ({ act, panel }) => {
+    expect(panelOf(act(storeOnA()))).toEqual(panel);
+  });
+});

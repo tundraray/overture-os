@@ -2,12 +2,16 @@ import type { MessagesRepository } from '@overture-os/db';
 import type { Logger } from '@overture-os/common';
 import {
   type ChipRecord,
+  type FileSummary,
   RecordNameSchema,
   START_AGENT_TOOL,
+  ToolFileIdsSchema,
 } from '@overture-os/contracts';
 import { z } from 'zod';
 
 import type { AccessAudit, AccessGate } from '../../access-gate';
+import { FILE_NOT_FOUND } from '../../files/agent-files';
+import type { ConversationFiles } from '../../files/conversation-files';
 import type { RecordLibrary } from '../../start/record-library';
 import type { History } from '../../session/history';
 import type { Sessions } from '../../session/sessions';
@@ -30,6 +34,11 @@ import { logStart, startChild, type StartLogEntry } from './start-child';
 export const WAITING_RULE =
   'Do not wait for it with list_agents or any other call: when you have nothing else to do, end your turn with a short text and no tool calls. You are resumed automatically when its report arrives.';
 
+/** The `files` of a start (conversation-files KD-6): the child gets them with its assignment. */
+export const CHILD_FILES_ARG = ToolFileIdsSchema.optional().describe(
+  'Ids of your files the started agent gets with its assignment, as the lines about the files name them; it sees no other file of yours',
+);
+
 /** Arguments of `start_agent` (data-model design-agents.md); there is no `model`. */
 export const StartAgentArgsSchema = z.object({
   description: z
@@ -43,6 +52,7 @@ export const StartAgentArgsSchema = z.object({
     .string()
     .min(1)
     .describe('The assignment: everything the agent needs to do the work'),
+  files: CHILD_FILES_ARG,
 });
 export type StartAgentArgs = z.infer<typeof StartAgentArgsSchema>;
 
@@ -89,6 +99,8 @@ export interface StartAgentDeps {
   readonly messageRows: MessagesRepository;
   /** The chip of the message a call by name answers is read from the caller's history. */
   readonly history: Pick<History, 'answeredChip'>;
+  /** The files of the call are checked against the caller's (conversation-files DC-11). */
+  readonly files: Pick<ConversationFiles, 'givenBy'>;
   readonly logger: Logger;
 }
 
@@ -99,6 +111,8 @@ interface PreparedStart {
   readonly resolution: NamedStartResolution;
   /** The chip of the message a call by name answers; `null` — none, and for a fork. */
   readonly chip: ChipRecord | null;
+  /** The summaries of the call's `files`; `undefined` when the caller does not see one of them. */
+  readonly files: FileSummary[] | undefined;
 }
 
 /**
@@ -156,18 +170,29 @@ export function createStartAgentTool(
     describe: ({ startable }) => ({
       description: describeStartAgent(startable ?? []),
     }),
-    // The assignment prompt stays out of the log.
-    loggedArgs: ({ agent, description }) => ({ agent, description }),
+    // The assignment prompt stays out of the log; the files by id only.
+    loggedArgs: ({ agent, description, files }) => ({
+      agent,
+      description,
+      files: files ?? [],
+    }),
     async prepare({ callId, args, caller }) {
       const startedAt = Date.now();
       const { ownerId } = caller;
       const callerModel = caller.run.model;
+      const files = await deps.files.givenBy(caller.agentId, args.files ?? []);
       if (args.agent === FORK_AGENT) {
         const resolution = await resolveStart(
           { ownerId, source: { kind: 'fork', run: caller.run }, callerModel },
           deps,
         );
-        return { startedAt, target: { kind: 'fork' }, resolution, chip: null };
+        return {
+          startedAt,
+          target: { kind: 'fork' },
+          resolution,
+          chip: null,
+          files,
+        };
       }
       const chip = await deps.history.answeredChip(caller.agentId, callId);
       const resolution = await resolveNamedStart(
@@ -188,6 +213,7 @@ export function createStartAgentTool(
         target: { kind: 'name', recordKind },
         resolution,
         chip,
+        files,
       };
     },
     async execute({ callId, args, caller, effects, prepared }) {
@@ -196,7 +222,20 @@ export function createStartAgentTool(
           `start_agent of agent ${caller.agentId} runs without its prepare`,
         );
       }
-      const { target, resolution } = prepared;
+      const { target, resolution, files } = prepared;
+      // DC-11: one id the caller does not see, and no child starts.
+      if (files === undefined) {
+        logStart(logger, {
+          ownerId: caller.ownerId,
+          rootId: caller.rootId,
+          parentId: caller.agentId,
+          agentId: null,
+          ...loggedStart(args, prepared),
+          refusal: 'file_not_found',
+          startedAt: prepared.startedAt,
+        });
+        return { kind: 'done', outcome: 'tool_error', text: FILE_NOT_FOUND };
+      }
       const gate = gateStart(target);
       if (gate.kind === 'refused')
         return refuse(caller, args, prepared, gate.reason, null, gate.text);
@@ -223,6 +262,7 @@ export function createStartAgentTool(
           run: resolution.run,
           description: args.description,
           prompt: args.prompt,
+          files,
           ...(target.kind === 'fork'
             ? {
                 forkedFrom: {

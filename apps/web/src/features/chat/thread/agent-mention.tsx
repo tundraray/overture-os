@@ -11,17 +11,36 @@ import {
   type SyntheticEvent,
   type TextareaHTMLAttributes,
 } from 'react';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { useAui, useAuiState } from '@assistant-ui/react';
 import { ClockIcon } from 'lucide-react';
+import type { MentionOptionsResponse } from '@overture-os/contracts';
 import {
   useAgentCommands,
   useChatAgents,
   type ComposerCommand,
 } from '@/features/chat/thread/composer-actions';
+import {
+  MENTION_KIND_ICON,
+  mentionKey,
+} from '@/features/chat/thread/mention-pill';
+import { threadsApiClient } from '@/features/chat/threads-api-client';
 import { useShellServices } from '@/features/shell/shell-actions';
-import type { SeedTarget } from '@/features/chat/composer-seed';
+import {
+  NEW_THREAD_TARGET,
+  type Pill,
+  type SeedTarget,
+} from '@/features/chat/composer-seed';
+import {
+  EMPLOYEE_SEARCH_DELAY_MS,
+  useDebouncedValue,
+} from '@/hooks/use-debounced-value';
+import { useResource } from '@/hooks/use-resource';
+import { formatListTime } from '@/i18n/formats';
 import { cn } from '@/lib/utils';
+
+/** GET /api/mentions takes at most this many characters of the text after `@`. */
+const MENTION_QUERY_MAX = 200;
 
 /** The sign being typed — `@` of an agent or `/` of a command —, where it stands and what follows it up to the caret. */
 type Mention = { sign: '@' | '/'; start: number; query: string };
@@ -40,16 +59,36 @@ function mentionAt(text: string, caret: number): Mention | null {
   return { sign: '@', start: caret - query.length - 1, query };
 }
 
+/** The groups of the `@` list in their order (UXRD MN-01). */
+type Group = 'agents' | 'conversations' | 'documents' | 'tasks';
+
+const GROUPS: readonly Group[] = [
+  'agents',
+  'conversations',
+  'documents',
+  'tasks',
+];
+
 /**
- * A row of the list — an agent of «+» or a command. Choosing it removes the typed sign, puts `inserted` in its place
- * and runs `run`.
+ * A row of the list — an agent of «+», a conversation, document or task to mention, or a command. Choosing it removes
+ * the typed sign, puts `inserted` in its place and runs `run`.
  */
 type Row = Omit<ComposerCommand, 'run'> & {
   /** A plugin's agent names its plugin, as in «+». */
   source?: string | null;
   inserted?: string;
   run?: () => void;
+  /** The `@` list's group; a command has none. */
+  group?: Group;
+  /** The option's accessible name when its text is not it: «{name}, {kind}» of a mention (mention.md). */
+  label?: string;
 };
+
+/** A mention's row: choosing it puts its pill. */
+type MentionRow = Row & { group: Exclude<Group, 'agents'>; pill: Pill };
+
+/** Where the read of the mentions stands for the text as it is now typed. */
+type MentionStatus = 'searching' | 'ready' | 'error';
 
 function matching(rows: Row[], query: string): Row[] {
   const wanted = query.toLocaleLowerCase();
@@ -78,16 +117,18 @@ export type AgentMention = {
 };
 
 /**
- * improvements IM-12, KD-7: `@` in the field of a conversation with «+» opens the rows of "Agents" above it; `/` as the
- * field's first character opens "Commands" (chat-scheduling SL-01, KD-6). The field stays assistant-ui's input and takes
- * the combobox role while the list is open; focus never leaves it. A choice removes the sign with what was typed after
- * it: an agent puts the same chip as «+», replacing the previous one; "Schedule" starts the phrase "Schedule: "
- * and keeps the chip; the other commands do what their «+» item does. Nothing is sent.
+ * improvements IM-12, KD-7: `@` in the field of a conversation with «+» opens the rows of "Agents" above it, then the
+ * conversations, documents and tasks to mention, read after a pause in typing (composer-context KD-2, MN-01); `/` as
+ * the field's first character opens "Commands" (chat-scheduling SL-01, KD-6). The field stays assistant-ui's input and
+ * takes the combobox role while the list is open; focus never leaves it. A choice removes the sign with what was typed
+ * after it: an agent puts the same chip as «+», replacing the previous one; a conversation, document or task puts its
+ * pill after the field's pills (MC-4); "Schedule" starts the phrase "Schedule: " and keeps the chip; the other commands
+ * do what their «+» item does. Nothing is sent.
  */
 export function useAgentMention(target: SeedTarget): AgentMention {
   const t = useTranslations('chat.composer');
   const aui = useAui();
-  const { composerSeed } = useShellServices();
+  const { composerSeed, announcer } = useShellServices();
   const agents = useChatAgents();
   const agentCommands = useAgentCommands(target);
   const text = useAuiState((state) => state.composer.text);
@@ -111,33 +152,57 @@ export function useAgentMention(target: SeedTarget): AgentMention {
   const mention =
     caret === null ? null : mentionAt(text, Math.min(caret, text.length));
   const open = mention !== null && mention.start !== dismissedAt;
-  const rows: Row[] =
-    mention?.sign === '/'
-      ? [
-          {
-            key: 'schedule',
-            icon: ClockIcon,
-            name: t('commands.schedule'),
-            hint: t('commands.scheduleHint'),
-            // Only a phrase, through `setText`: a text seed would drop the agent chip (KD-6).
-            inserted: t('commands.scheduleText'),
-          },
-          ...agentCommands,
-        ]
-      : agents.map((agent) => ({
-          key: agent.chip.id,
-          icon: agent.icon,
-          name: agent.chip.name,
-          hint: agent.hint,
-          source: agent.source,
-          run: () => composerSeed.put(target, { record: agent.chip }),
-        }));
-  const shown = open ? matching(rows, mention.query) : [];
+  const options = useMentionOptions(
+    target,
+    open && mention.sign === '@' ? mention.query : null,
+  );
+  const mentionRows = useMentionRows(options.data);
+  const shown: Row[] = !open
+    ? []
+    : mention.sign === '/'
+      ? matching(
+          [
+            {
+              key: 'schedule',
+              icon: ClockIcon,
+              name: t('commands.schedule'),
+              hint: t('commands.scheduleHint'),
+              // Only a phrase, through `setText`: a text seed would drop the agent chip (KD-6).
+              inserted: t('commands.scheduleText'),
+            },
+            ...agentCommands,
+          ],
+          mention.query,
+        )
+      : [
+          ...matching(
+            agents.map((agent) => ({
+              key: agent.chip.id,
+              icon: agent.icon,
+              name: agent.chip.name,
+              hint: agent.hint,
+              source: agent.source,
+              group: 'agents',
+              run: () => composerSeed.put(target, { record: agent.chip }),
+            })),
+            mention.query,
+          ),
+          // The server has matched these to the text already.
+          ...mentionRows.map((row) => ({
+            ...row,
+            run: () => {
+              composerSeed.addPills(target, [row.pill]);
+              announcer
+                .getState()
+                .announce('announce.mentionAdded', { name: row.pill.title });
+            },
+          })),
+        ];
   const activeIndex = Math.min(active, Math.max(shown.length - 1, 0));
   const optionId = (index: number): string => `${listId}-${index}`;
   const activeId = open && shown.length > 0 ? optionId(activeIndex) : null;
 
-  // ↑ ↓ past the five visible rows keep the active row in view.
+  // ↑ ↓ past the visible rows keep the active row in view.
   useLayoutEffect(() => {
     if (activeId === null) return;
     document.getElementById(activeId)?.scrollIntoView?.({ block: 'nearest' });
@@ -185,6 +250,16 @@ export function useAgentMention(target: SeedTarget): AgentMention {
     return true;
   };
 
+  const optionOf = (row: Row, index: number): ReactNode => (
+    <Option
+      key={row.key}
+      row={row}
+      id={optionId(index)}
+      selected={index === activeIndex}
+      onChoose={() => choose(row)}
+    />
+  );
+
   return {
     fieldProps: {
       ...(open && {
@@ -209,55 +284,232 @@ export function useAgentMention(target: SeedTarget): AgentMention {
         id={listId}
         role="listbox"
         aria-label={t(mention.sign === '/' ? 'commands.label' : 'agents')}
-        className="bg-popover text-popover-foreground ring-foreground/10 absolute bottom-full left-0 z-20 mb-2 max-h-62 w-max max-w-full overflow-y-auto rounded-lg p-1 shadow-lg ring-1 max-[480px]:w-full"
+        className="bg-popover text-popover-foreground ring-foreground/10 absolute bottom-full left-0 z-20 mb-2 max-h-80 w-max max-w-full min-w-80 overflow-y-auto rounded-lg p-1 shadow-lg ring-1 max-[480px]:w-full max-[480px]:min-w-0"
       >
-        {shown.length === 0 ? (
-          <p className="text-muted-foreground px-1.5 py-1 text-sm">
-            {mention.sign === '/'
-              ? t('commands.none')
-              : t(agents.length === 0 ? 'noAgents' : 'noAgentsMatch')}
-          </p>
+        {mention.sign === '/' ? (
+          shown.length === 0 ? (
+            <ListLine>{t('commands.none')}</ListLine>
+          ) : (
+            shown.map(optionOf)
+          )
         ) : (
-          shown.map((row, index) => {
-            const Icon = row.icon;
-            const selected = index === activeIndex;
-            return (
-              <div
-                key={row.key}
-                id={optionId(index)}
-                role="option"
-                aria-selected={selected}
-                // The field keeps focus: a press must not blur it before the choice.
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => choose(row)}
-                className={cn(
-                  'flex cursor-default items-start gap-1.5 rounded-md px-1.5 py-1.5 text-sm select-none',
-                  selected && 'bg-accent text-accent-foreground',
-                )}
-              >
-                <Icon
-                  aria-hidden
-                  className="text-muted-foreground mt-0.5 size-4 shrink-0"
-                />
-                <span className="flex min-w-0 flex-col">
-                  <span className="flex min-w-0 gap-1">
-                    <span className="truncate">{row.name}</span>
-                    {row.source != null && (
-                      <span className="text-muted-foreground max-w-1/2 shrink-0 truncate">
-                        · {row.source}
-                      </span>
-                    )}
-                  </span>
-                  {/* SL-01, 360 px: the hints wrap in a list as wide as the field. */}
-                  <span className="text-muted-foreground truncate text-xs leading-4 max-[480px]:whitespace-normal">
-                    {row.hint}
-                  </span>
-                </span>
-              </div>
-            );
-          })
+          <MentionGroups
+            rows={shown}
+            status={options.status}
+            optionOf={optionOf}
+          />
         )}
       </div>
     ),
   };
+}
+
+/**
+ * The conversations, documents and tasks for the text after `@` (`typed`; `null` — the `@` list is closed): read once
+ * the text has stayed unchanged for `EMPLOYEE_SEARCH_DELAY_MS`, an answer to an older text dropped (KD-2); an error
+ * reads again on the next change of the text.
+ */
+function useMentionOptions(
+  target: SeedTarget,
+  typed: string | null,
+): { data: MentionOptionsResponse | null; status: MentionStatus } {
+  const query = typed?.slice(0, MENTION_QUERY_MAX) ?? null;
+  const searched = useDebouncedValue(query, EMPLOYEE_SEARCH_DELAY_MS);
+  const threadId = target === NEW_THREAD_TARGET ? undefined : target;
+  const closed = query === null || searched === null;
+  const resource = useResource<MentionOptionsResponse | null>(
+    () =>
+      closed
+        ? Promise.resolve(null)
+        : threadsApiClient.mentionOptions({ q: searched, threadId }),
+    closed ? 'closed' : `${target}:${searched}`,
+    'chat',
+  );
+  // Rows of an older text never show: the groups wait for the text as it stands (MN-01, «Загрузка»).
+  if (searched !== query || resource.status === 'loading')
+    return { data: null, status: 'searching' };
+  if (resource.status === 'error') return { data: null, status: 'error' };
+  return { data: resource.data ?? null, status: 'ready' };
+}
+
+/** The rows of the three mention groups with their notes (MC-3); none before the first answer. */
+function useMentionRows(data: MentionOptionsResponse | null): MentionRow[] {
+  const t = useTranslations('chat.mention');
+  const tThread = useTranslations('shell.thread');
+  const tStatus = useTranslations('tracker.status');
+  const format = useFormatter();
+  if (data === null) return [];
+  const row = (
+    group: MentionRow['group'],
+    pill: Pill,
+    hint: string,
+  ): MentionRow => ({
+    key: mentionKey(pill.ref),
+    icon: MENTION_KIND_ICON[pill.ref.kind],
+    name: pill.title,
+    hint,
+    group,
+    label: t('option', {
+      name: pill.title,
+      kind: t('kind', { kind: pill.ref.kind }),
+    }),
+    pill,
+  });
+  return [
+    ...data.conversations.map((conversation) =>
+      row(
+        'conversations',
+        {
+          ref: { kind: 'conversation', id: conversation.id },
+          // mention.md, Content Rules: a conversation without a title as in the conversation list.
+          title: conversation.title ?? tThread('untitled'),
+        },
+        t('conversationNote', {
+          time: formatListTime(format, conversation.updatedAt),
+        }),
+      ),
+    ),
+    ...data.documents.map((document) =>
+      row(
+        'documents',
+        {
+          ref: {
+            kind: 'document',
+            id: document.id,
+            threadId: document.threadId,
+          },
+          title: document.title,
+        },
+        t('documentNote', {
+          conversation: document.threadTitle ?? tThread('untitled'),
+        }),
+      ),
+    ),
+    ...data.tasks.map((task) =>
+      row(
+        'tasks',
+        { ref: { kind: 'task', id: task.id }, title: task.title },
+        t('taskNote', { status: tStatus(task.status) }),
+      ),
+    ),
+  ];
+}
+
+/**
+ * UXRD MN-01: the rows of `@` in groups, a group without rows not shown; «Searching…» or the error line under the
+ * agents until the other groups come; «Nothing found» when no group has a row.
+ */
+function MentionGroups({
+  rows,
+  status,
+  optionOf,
+}: {
+  rows: readonly Row[];
+  status: MentionStatus;
+  optionOf: (row: Row, index: number) => ReactNode;
+}) {
+  const t = useTranslations('chat');
+  const groupId = useId();
+  const [agents, ...mentions] = GROUPS.map((group) => ({
+    group,
+    rows: rows.flatMap((row, index) =>
+      row.group === group ? [{ row, index }] : [],
+    ),
+  }));
+  const line =
+    status === 'searching'
+      ? t('mention.searching')
+      : status === 'error'
+        ? t('mention.loadFailed')
+        : rows.length === 0
+          ? t('mention.nothingFound')
+          : null;
+  const groupOf = ({
+    group,
+    rows: grouped,
+  }: {
+    group: Group;
+    rows: { row: Row; index: number }[];
+  }): ReactNode =>
+    grouped.length > 0 && (
+      <div key={group} role="group" aria-labelledby={`${groupId}-${group}`}>
+        <div
+          id={`${groupId}-${group}`}
+          role="presentation"
+          className="text-muted-foreground px-1.5 pt-1.5 pb-1 text-xs leading-4"
+        >
+          {group === 'agents'
+            ? t('composer.agents')
+            : t(`mention.groups.${group}`)}
+        </div>
+        {grouped.map(({ row, index }) => optionOf(row, index))}
+      </div>
+    );
+  return (
+    <>
+      {agents !== undefined && groupOf(agents)}
+      {line !== null && <ListLine>{line}</ListLine>}
+      {mentions.map(groupOf)}
+    </>
+  );
+}
+
+/** A line of the list that is not a row: searching, the error, nothing found. */
+function ListLine({ children }: { children: ReactNode }) {
+  return (
+    <p className="text-muted-foreground px-1.5 py-1 text-sm">{children}</p>
+  );
+}
+
+function Option({
+  row,
+  id,
+  selected,
+  onChoose,
+}: {
+  row: Row;
+  id: string;
+  selected: boolean;
+  onChoose: () => void;
+}) {
+  const Icon = row.icon;
+  const hintId = `${id}-hint`;
+  return (
+    <div
+      id={id}
+      role="option"
+      aria-selected={selected}
+      aria-label={row.label}
+      aria-describedby={row.label === undefined ? undefined : hintId}
+      // The field keeps focus: a press must not blur it before the choice.
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={onChoose}
+      className={cn(
+        'flex cursor-default items-start gap-1.5 rounded-md px-1.5 py-1.5 text-sm select-none',
+        selected && 'bg-accent text-accent-foreground',
+      )}
+    >
+      <Icon
+        aria-hidden
+        className="text-muted-foreground mt-0.5 size-4 shrink-0"
+      />
+      <span className="flex min-w-0 flex-col">
+        <span className="flex min-w-0 gap-1">
+          <span className="truncate">{row.name}</span>
+          {row.source != null && (
+            <span className="text-muted-foreground max-w-1/2 shrink-0 truncate">
+              · {row.source}
+            </span>
+          )}
+        </span>
+        {/* SL-01, 360 px: the hints wrap in a list as wide as the field. */}
+        <span
+          id={hintId}
+          className="text-muted-foreground truncate text-xs leading-4 max-[480px]:whitespace-normal"
+        >
+          {row.hint}
+        </span>
+      </span>
+    </div>
+  );
 }

@@ -78,6 +78,9 @@ export const SettingsKeySchema = z.enum([
   'self_learning_settings',
   'organisation_instructions',
   'appearance_settings',
+  'running_agents_settings',
+  'file_settings',
+  'web_push_keys',
 ]);
 export type SettingsKey = z.infer<typeof SettingsKeySchema>;
 
@@ -119,6 +122,59 @@ export const AppearanceSettingsSchema =
   });
 export type AppearanceSettings = z.infer<typeof AppearanceSettingsSchema>;
 
+/**
+ * Body of PUT /api/admin/settings/running-agents and the value of `running_agents_settings` (turn-context KD-7): how
+ * many agents of one employee run at once; `0` — no limit. The claim of a step reads it.
+ */
+export const UpdateRunningAgentsSettingsBodySchema = z.strictObject({
+  perEmployee: z.number().int().min(0),
+});
+export type UpdateRunningAgentsSettingsBody = z.infer<
+  typeof UpdateRunningAgentsSettingsBodySchema
+>;
+
+/** Response of GET/PUT /api/admin/settings/running-agents. `updatedAt: null` while the default row stands. */
+export const RunningAgentsSettingsSchema =
+  UpdateRunningAgentsSettingsBodySchema.extend({
+    updatedAt: z.iso.datetime().nullable(),
+  });
+export type RunningAgentsSettings = z.infer<typeof RunningAgentsSettingsSchema>;
+
+/** Bytes in a megabyte of `file_settings.maxFileMb`: the unit the limit is set, checked and shown in. */
+export const MEGABYTE = 1_048_576;
+
+/** The largest file limit the admin may set: an upload goes through the web's `/api` proxy, whose body limit is 30 MB. */
+export const MAX_FILE_MB_MAX = 25;
+
+/**
+ * Body of PUT /api/admin/files and the value of `file_settings` (conversation-files KD-3): the largest conversation
+ * file in megabytes; the upload route and `save_file` read it on every write.
+ */
+export const UpdateFileSettingsBodySchema = z.strictObject({
+  maxFileMb: z.number().int().min(1).max(MAX_FILE_MB_MAX),
+});
+export type UpdateFileSettingsBody = z.infer<
+  typeof UpdateFileSettingsBodySchema
+>;
+
+/** Response of GET/PUT /api/admin/files. `updatedAt: null` while the default row stands. */
+export const FileSettingsSchema = UpdateFileSettingsBodySchema.extend({
+  updatedAt: z.iso.datetime().nullable(),
+});
+export type FileSettings = z.infer<typeof FileSettingsSchema>;
+
+/**
+ * The value of `web_push_keys` (attention-push KD-4): the platform's VAPID pair, URL-safe base64. The default row
+ * holds both empty; the first one who needs the pair creates it. `privateKey` is a secret field name of the logger;
+ * the key has no route.
+ */
+export const WebPushKeysSchema = z
+  .strictObject({ publicKey: z.string(), privateKey: z.string() })
+  .refine((keys) => (keys.publicKey === '') === (keys.privateKey === ''), {
+    message: 'both VAPID keys are empty or both are set',
+  });
+export type WebPushKeys = z.infer<typeof WebPushKeysSchema>;
+
 /** The schema of each key's value; a new key comes with its schema here and its default row in the migration. */
 export const SETTINGS_VALUE_SCHEMAS = {
   sign_in_settings: UpdateSignInSettingsBodySchema,
@@ -128,6 +184,9 @@ export const SETTINGS_VALUE_SCHEMAS = {
   self_learning_settings: UpdateSelfLearningSettingsBodySchema,
   organisation_instructions: UpdateOrganisationInstructionsBodySchema,
   appearance_settings: UpdateAppearanceSettingsBodySchema,
+  running_agents_settings: UpdateRunningAgentsSettingsBodySchema,
+  file_settings: UpdateFileSettingsBodySchema,
+  web_push_keys: WebPushKeysSchema,
 } satisfies Record<SettingsKey, z.ZodType>;
 
 /** The value of a key as its schema gives it. */

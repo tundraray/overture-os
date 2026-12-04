@@ -60,6 +60,9 @@ CREATE TABLE "app"."conversations" (
 	"name" text NOT NULL,
 	"description" text NOT NULL,
 	"model" text NOT NULL,
+	"reasoning" text DEFAULT 'off' NOT NULL,
+	"next_model" text,
+	"next_reasoning" text,
 	"subagent" text,
 	"first_run" boolean DEFAULT false NOT NULL,
 	"forked_through_seq" integer,
@@ -73,10 +76,17 @@ CREATE TABLE "app"."conversations" (
 	"granted_tools" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	"seen_through_seq" integer DEFAULT 0 NOT NULL,
 	"notification_level" text,
+	"pinned_at" timestamp with time zone,
+	"section_id" uuid,
+	"archived_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "conversations_start_call_check" CHECK (("app"."conversations"."start_call_id" is not null) = ("app"."conversations"."parent_id" is not null)),
-	CONSTRAINT "conversations_root_check" CHECK (("app"."conversations"."title" is not null) = ("app"."conversations"."parent_id" is null) and ("app"."conversations"."updated_at" is not null) = ("app"."conversations"."parent_id" is null)),
+	CONSTRAINT "conversations_root_check" CHECK (("app"."conversations"."title" is not null) = ("app"."conversations"."parent_id" is null) and ("app"."conversations"."updated_at" is not null) = ("app"."conversations"."parent_id" is null) and ("app"."conversations"."parent_id" is null or ("app"."conversations"."pinned_at" is null and "app"."conversations"."section_id" is null and "app"."conversations"."archived_at" is null))),
+	CONSTRAINT "conversations_place_check" CHECK ("app"."conversations"."pinned_at" is null or "app"."conversations"."section_id" is null),
 	CONSTRAINT "conversations_fork_check" CHECK ("app"."conversations"."forked_from_id" is null or ("app"."conversations"."parent_id" is null and "app"."conversations"."forked_through_seq" is not null)),
+	CONSTRAINT "conversations_reasoning_check" CHECK ("app"."conversations"."reasoning" in ('off', 'low', 'medium', 'high')),
+	CONSTRAINT "conversations_next_reasoning_check" CHECK ("app"."conversations"."next_reasoning" in ('off', 'low', 'medium', 'high')),
+	CONSTRAINT "conversations_next_choice_check" CHECK (("app"."conversations"."next_model" is null) = ("app"."conversations"."next_reasoning" is null) and ("app"."conversations"."next_model" is null or "app"."conversations"."parent_id" is null)),
 	CONSTRAINT "conversations_notification_level_check" CHECK ("app"."conversations"."notification_level" in ('all', 'decisions_and_failures', 'off'))
 );
 --> statement-breakpoint
@@ -114,7 +124,7 @@ CREATE TABLE "app"."code_calls" (
 	"finished_at" timestamp with time zone,
 	CONSTRAINT "code_calls_conversation_id_run_call_id_attempt_seq_pk" PRIMARY KEY("conversation_id","run_call_id","attempt","seq"),
 	CONSTRAINT "code_calls_outcome_check" CHECK ("app"."code_calls"."outcome" in ('success', 'empty', 'tool_error', 'transport_failure', 'refused', 'rejected', 'interrupted', 'unknown', 'auth_required', 'recorded')),
-	CONSTRAINT "code_calls_refusal_reason_check" CHECK ("app"."code_calls"."refusal_reason" in ('tool_not_in_definition', 'no_access', 'tool_disabled', 'not_allowed', 'depth_limit', 'model_not_connected', 'model_not_allowed', 'model_not_configured', 'provider_missing', 'provider_disabled', 'provider_key_missing', 'unknown_agent', 'invalid_arguments', 'not_callable_from_code', 'changing_in_read_run', 'not_in_confirmed_script', 'record_unavailable', 'run_limit', 'read_only', 'repeated_call', 'builtin', 'name_taken', 'system_name', 'server_not_allowed', 'all_servers_not_allowed', 'agent_not_visible', 'version_conflict', 'looks_like_secret', 'looks_like_instruction', 'memory_changed', 'unattended'))
+	CONSTRAINT "code_calls_refusal_reason_check" CHECK ("app"."code_calls"."refusal_reason" in ('tool_not_in_definition', 'no_access', 'tool_disabled', 'not_allowed', 'depth_limit', 'model_not_connected', 'model_not_allowed', 'model_not_configured', 'provider_missing', 'provider_disabled', 'provider_key_missing', 'unknown_agent', 'invalid_arguments', 'not_callable_from_code', 'changing_in_read_run', 'not_in_confirmed_script', 'record_unavailable', 'run_limit', 'read_only', 'repeated_call', 'builtin', 'name_taken', 'system_name', 'server_not_allowed', 'all_servers_not_allowed', 'agent_not_visible', 'version_conflict', 'looks_like_secret', 'looks_like_instruction', 'memory_changed', 'unattended', 'plan_not_approved'))
 );
 --> statement-breakpoint
 CREATE TABLE "app"."conversation_tasks" (
@@ -128,6 +138,14 @@ CREATE TABLE "app"."conversation_tasks" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "conversation_tasks_conversation_id_number_pk" PRIMARY KEY("conversation_id","number"),
 	CONSTRAINT "conversation_tasks_status_check" CHECK ("app"."conversation_tasks"."status" in ('pending', 'in_progress', 'completed'))
+);
+--> statement-breakpoint
+CREATE TABLE "app"."conversation_sections" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"owner_id" uuid NOT NULL,
+	"name" text NOT NULL,
+	"position" integer NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "app"."mcp_servers" (
@@ -183,6 +201,7 @@ CREATE TABLE "app"."identity_users" (
 	"theme" text,
 	"notification_level" text DEFAULT 'all' NOT NULL,
 	"instructions" text DEFAULT '' NOT NULL,
+	"time_zone" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "identity_users_status_check" CHECK ("app"."identity_users"."status" in ('active', 'disabled')),
 	CONSTRAINT "identity_users_language_check" CHECK ("app"."identity_users"."language" in ('en', 'ru')),
@@ -255,6 +274,8 @@ CREATE TABLE "app"."models" (
 	"long_context_cache_write_usd_per_mtok" numeric(18, 9),
 	"long_context_cache_read_usd_per_mtok" numeric(18, 9),
 	"purpose" text DEFAULT 'chat' NOT NULL,
+	"reasoning" boolean DEFAULT false NOT NULL,
+	"vision" boolean DEFAULT false NOT NULL,
 	"dimensions" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -382,11 +403,41 @@ CREATE TABLE "app"."documents" (
 	"conversation_id" uuid NOT NULL,
 	"title" text NOT NULL,
 	"description" text NOT NULL,
-	"text" text NOT NULL,
 	"report" boolean NOT NULL,
-	"updated_by" uuid NOT NULL,
+	"current_version" integer,
+	"proposal_text" text,
+	"proposal_author_id" uuid,
+	"proposal_at" timestamp (3) with time zone,
+	"proposal_base" integer,
 	"created_at" timestamp (3) with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp (3) with time zone DEFAULT now() NOT NULL
+	"updated_at" timestamp (3) with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "documents_proposal_check" CHECK (num_nulls("app"."documents"."proposal_text", "app"."documents"."proposal_author_id", "app"."documents"."proposal_at", "app"."documents"."proposal_base") in (0, 4))
+);
+--> statement-breakpoint
+CREATE TABLE "app"."document_versions" (
+	"document_id" integer NOT NULL,
+	"version" integer NOT NULL,
+	"kind" text NOT NULL,
+	"text" text NOT NULL,
+	"created_at" timestamp (3) with time zone DEFAULT now() NOT NULL,
+	"author_id" uuid,
+	"reverted_from" integer,
+	CONSTRAINT "document_versions_document_id_version_pk" PRIMARY KEY("document_id","version"),
+	CONSTRAINT "document_versions_kind_check" CHECK ("app"."document_versions"."kind" in ('created', 'changed', 'accepted', 'reverted')),
+	CONSTRAINT "document_versions_reverted_from_check" CHECK (("app"."document_versions"."reverted_from" is null) = ("app"."document_versions"."kind" <> 'reverted'))
+);
+--> statement-breakpoint
+CREATE TABLE "app"."files" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"owner_id" uuid NOT NULL,
+	"added_by" uuid,
+	"name" text NOT NULL,
+	"media_type" text NOT NULL,
+	"kind" text NOT NULL,
+	"size" integer NOT NULL,
+	"bytes" "bytea" NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "files_kind_check" CHECK ("app"."files"."kind" in ('image', 'pdf', 'text', 'other'))
 );
 --> statement-breakpoint
 CREATE TABLE "app"."trainings" (
@@ -450,9 +501,14 @@ CREATE TABLE "app"."tracker_tasks" (
 	"title" text NOT NULL,
 	"description" text DEFAULT '' NOT NULL,
 	"status" text NOT NULL,
+	"priority" text DEFAULT 'none' NOT NULL,
+	"due_date" date,
+	"labels" text[] DEFAULT '{}'::text[] NOT NULL,
+	"parent_id" uuid,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "tracker_tasks_status_check" CHECK ("app"."tracker_tasks"."status" in ('todo', 'in_progress', 'in_review', 'needs_decision', 'done', 'cancelled'))
+	CONSTRAINT "tracker_tasks_status_check" CHECK ("app"."tracker_tasks"."status" in ('todo', 'in_progress', 'in_review', 'needs_decision', 'done', 'cancelled')),
+	CONSTRAINT "tracker_tasks_priority_check" CHECK ("app"."tracker_tasks"."priority" in ('none', 'low', 'medium', 'high', 'urgent'))
 );
 --> statement-breakpoint
 CREATE TABLE "app"."tracker_task_conversations" (
@@ -484,12 +540,41 @@ CREATE TABLE "app"."send_keys" (
 	CONSTRAINT "send_keys_user_id_send_key_pk" PRIMARY KEY("user_id","send_key")
 );
 --> statement-breakpoint
+CREATE TABLE "app"."message_stars" (
+	"conversation_id" uuid NOT NULL,
+	"seq" integer NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "message_stars_conversation_id_seq_pk" PRIMARY KEY("conversation_id","seq")
+);
+--> statement-breakpoint
+CREATE TABLE "app"."delayed_messages" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"conversation_id" uuid NOT NULL,
+	"owner_id" uuid NOT NULL,
+	"send_at" timestamp with time zone NOT NULL,
+	"message" jsonb NOT NULL,
+	"refusal" text,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "delayed_messages_refusal_check" CHECK ("app"."delayed_messages"."refusal" in ('agent_unavailable', 'conversation_closed', 'not_accepted'))
+);
+--> statement-breakpoint
+CREATE TABLE "app"."push_subscriptions" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"user_id" uuid NOT NULL,
+	"endpoint" text NOT NULL,
+	"p256dh" text NOT NULL,
+	"auth" text NOT NULL,
+	"language" text NOT NULL,
+	"written_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "push_subscriptions_language_check" CHECK ("app"."push_subscriptions"."language" in ('en', 'ru'))
+);
+--> statement-breakpoint
 CREATE TABLE "app"."settings" (
 	"key" text PRIMARY KEY NOT NULL,
 	"value" jsonb NOT NULL,
 	"updated_at" timestamp with time zone,
 	"updated_by" uuid,
-	CONSTRAINT "settings_key_check" CHECK ("app"."settings"."key" in ('sign_in_settings', 'library_settings', 'tool_result_settings', 'model_defaults', 'self_learning_settings', 'organisation_instructions', 'appearance_settings'))
+	CONSTRAINT "settings_key_check" CHECK ("app"."settings"."key" in ('sign_in_settings', 'library_settings', 'tool_result_settings', 'model_defaults', 'self_learning_settings', 'organisation_instructions', 'appearance_settings', 'running_agents_settings', 'file_settings', 'web_push_keys'))
 );
 --> statement-breakpoint
 CREATE TABLE "app"."audit_events" (
@@ -516,10 +601,12 @@ ALTER TABLE "app"."conversations" ADD CONSTRAINT "conversations_parent_id_conver
 ALTER TABLE "app"."conversations" ADD CONSTRAINT "conversations_owner_id_identity_users_id_fk" FOREIGN KEY ("owner_id") REFERENCES "app"."identity_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."conversations" ADD CONSTRAINT "conversations_agent_version_id_agent_versions_id_fk" FOREIGN KEY ("agent_version_id") REFERENCES "app"."agent_versions"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."conversations" ADD CONSTRAINT "conversations_forked_from_id_conversations_id_fk" FOREIGN KEY ("forked_from_id") REFERENCES "app"."conversations"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."conversations" ADD CONSTRAINT "conversations_section_id_conversation_sections_id_fk" FOREIGN KEY ("section_id") REFERENCES "app"."conversation_sections"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."messages" ADD CONSTRAINT "messages_conversation_id_conversations_id_fk" FOREIGN KEY ("conversation_id") REFERENCES "app"."conversations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."tool_results" ADD CONSTRAINT "tool_results_conversation_id_conversations_id_fk" FOREIGN KEY ("conversation_id") REFERENCES "app"."conversations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."code_calls" ADD CONSTRAINT "code_calls_conversation_id_conversations_id_fk" FOREIGN KEY ("conversation_id") REFERENCES "app"."conversations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."conversation_tasks" ADD CONSTRAINT "conversation_tasks_conversation_id_conversations_id_fk" FOREIGN KEY ("conversation_id") REFERENCES "app"."conversations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."conversation_sections" ADD CONSTRAINT "conversation_sections_owner_id_identity_users_id_fk" FOREIGN KEY ("owner_id") REFERENCES "app"."identity_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."mcp_accounts" ADD CONSTRAINT "mcp_accounts_owner_id_identity_users_id_fk" FOREIGN KEY ("owner_id") REFERENCES "app"."identity_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."mcp_accounts" ADD CONSTRAINT "mcp_accounts_server_mcp_servers_name_fk" FOREIGN KEY ("server") REFERENCES "app"."mcp_servers"("name") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."identity_role_members" ADD CONSTRAINT "identity_role_members_role_id_identity_roles_id_fk" FOREIGN KEY ("role_id") REFERENCES "app"."identity_roles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -548,7 +635,12 @@ ALTER TABLE "app"."memories" ADD CONSTRAINT "memories_current_version_fk" FOREIG
 ALTER TABLE "app"."memory_versions" ADD CONSTRAINT "memory_versions_memory_id_memories_id_fk" FOREIGN KEY ("memory_id") REFERENCES "app"."memories"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."memory_versions" ADD CONSTRAINT "memory_versions_author_id_identity_users_id_fk" FOREIGN KEY ("author_id") REFERENCES "app"."identity_users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."documents" ADD CONSTRAINT "documents_conversation_id_conversations_id_fk" FOREIGN KEY ("conversation_id") REFERENCES "app"."conversations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "app"."documents" ADD CONSTRAINT "documents_updated_by_conversations_id_fk" FOREIGN KEY ("updated_by") REFERENCES "app"."conversations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."documents" ADD CONSTRAINT "documents_proposal_author_id_conversations_id_fk" FOREIGN KEY ("proposal_author_id") REFERENCES "app"."conversations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."documents" ADD CONSTRAINT "documents_current_version_fk" FOREIGN KEY ("id","current_version") REFERENCES "app"."document_versions"("document_id","version") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."document_versions" ADD CONSTRAINT "document_versions_document_id_documents_id_fk" FOREIGN KEY ("document_id") REFERENCES "app"."documents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."document_versions" ADD CONSTRAINT "document_versions_author_id_conversations_id_fk" FOREIGN KEY ("author_id") REFERENCES "app"."conversations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."files" ADD CONSTRAINT "files_owner_id_identity_users_id_fk" FOREIGN KEY ("owner_id") REFERENCES "app"."identity_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."files" ADD CONSTRAINT "files_added_by_conversations_id_fk" FOREIGN KEY ("added_by") REFERENCES "app"."conversations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."trainings" ADD CONSTRAINT "trainings_id_conversations_id_fk" FOREIGN KEY ("id") REFERENCES "app"."conversations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."trainings" ADD CONSTRAINT "trainings_agent_id_agents_id_fk" FOREIGN KEY ("agent_id") REFERENCES "app"."agents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."trainings" ADD CONSTRAINT "trainings_base_version_id_agent_versions_id_fk" FOREIGN KEY ("base_version_id") REFERENCES "app"."agent_versions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -562,14 +654,20 @@ ALTER TABLE "app"."schedules" ADD CONSTRAINT "schedules_conversation_id_conversa
 ALTER TABLE "app"."schedule_runs" ADD CONSTRAINT "schedule_runs_schedule_id_schedules_id_fk" FOREIGN KEY ("schedule_id") REFERENCES "app"."schedules"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."schedule_runs" ADD CONSTRAINT "schedule_runs_conversation_id_conversations_id_fk" FOREIGN KEY ("conversation_id") REFERENCES "app"."conversations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."tracker_tasks" ADD CONSTRAINT "tracker_tasks_owner_id_identity_users_id_fk" FOREIGN KEY ("owner_id") REFERENCES "app"."identity_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."tracker_tasks" ADD CONSTRAINT "tracker_tasks_parent_id_tracker_tasks_id_fk" FOREIGN KEY ("parent_id") REFERENCES "app"."tracker_tasks"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."tracker_task_conversations" ADD CONSTRAINT "tracker_task_conversations_conversation_id_conversations_id_fk" FOREIGN KEY ("conversation_id") REFERENCES "app"."conversations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."tracker_task_conversations" ADD CONSTRAINT "tracker_task_conversations_task_id_tracker_tasks_id_fk" FOREIGN KEY ("task_id") REFERENCES "app"."tracker_tasks"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."tracker_task_conversations" ADD CONSTRAINT "tracker_task_conversations_agent_id_agents_id_fk" FOREIGN KEY ("agent_id") REFERENCES "app"."agents"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."tracker_task_events" ADD CONSTRAINT "tracker_task_events_task_id_tracker_tasks_id_fk" FOREIGN KEY ("task_id") REFERENCES "app"."tracker_tasks"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."tracker_task_events" ADD CONSTRAINT "tracker_task_events_conversation_id_conversations_id_fk" FOREIGN KEY ("conversation_id") REFERENCES "app"."conversations"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."send_keys" ADD CONSTRAINT "send_keys_user_id_identity_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "app"."identity_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."message_stars" ADD CONSTRAINT "message_stars_message_fk" FOREIGN KEY ("conversation_id","seq") REFERENCES "app"."messages"("conversation_id","seq") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."delayed_messages" ADD CONSTRAINT "delayed_messages_conversation_id_conversations_id_fk" FOREIGN KEY ("conversation_id") REFERENCES "app"."conversations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."delayed_messages" ADD CONSTRAINT "delayed_messages_owner_id_identity_users_id_fk" FOREIGN KEY ("owner_id") REFERENCES "app"."identity_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."push_subscriptions" ADD CONSTRAINT "push_subscriptions_user_id_identity_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "app"."identity_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."settings" ADD CONSTRAINT "settings_updated_by_identity_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "app"."identity_users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "runtime_tasks_ready_idx" ON "app"."runtime_tasks" USING btree ("created_at","task_id") WHERE "app"."runtime_tasks"."status" = 'queued';--> statement-breakpoint
+CREATE INDEX "runtime_tasks_owner_running_idx" ON "app"."runtime_tasks" USING btree ("owner_id") WHERE "app"."runtime_tasks"."status" = 'running';--> statement-breakpoint
 CREATE INDEX "runtime_tasks_root_idx" ON "app"."runtime_tasks" USING btree ("root_id");--> statement-breakpoint
 CREATE INDEX "runtime_tasks_parent_idx" ON "app"."runtime_tasks" USING btree ("parent_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "runtime_tasks_exclusive_key_idx" ON "app"."runtime_tasks" USING btree ("type","exclusive_key") WHERE "app"."runtime_tasks"."exclusive_key" is not null and "app"."runtime_tasks"."status" in ('queued', 'running', 'waiting');--> statement-breakpoint
@@ -580,12 +678,14 @@ CREATE INDEX "conversations_owner_version_idx" ON "app"."conversations" USING bt
 CREATE INDEX "conversations_agent_version_idx" ON "app"."conversations" USING btree ("agent_version_id");--> statement-breakpoint
 CREATE INDEX "conversations_parent_idx" ON "app"."conversations" USING btree ("parent_id");--> statement-breakpoint
 CREATE INDEX "conversations_forked_from_idx" ON "app"."conversations" USING btree ("forked_from_id");--> statement-breakpoint
+CREATE INDEX "conversations_section_idx" ON "app"."conversations" USING btree ("section_id");--> statement-breakpoint
 CREATE INDEX "conversations_owner_page_idx" ON "app"."conversations" USING btree ("owner_id","updated_at" DESC NULLS LAST,"id" DESC NULLS LAST) WHERE "app"."conversations"."parent_id" IS NULL;--> statement-breakpoint
 CREATE INDEX "conversations_title_search_idx" ON "app"."conversations" USING gin (to_tsvector('russian'::regconfig, left("title", 100000))) WHERE "app"."conversations"."parent_id" IS NULL;--> statement-breakpoint
 CREATE INDEX "messages_call_idx" ON "app"."messages" USING btree ("conversation_id","call_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "messages_call_once_idx" ON "app"."messages" USING btree ("conversation_id","call_id","kind") WHERE "app"."messages"."kind" in ('tool_confirmation', 'tool_decision', 'tool_sent', 'tool_result');--> statement-breakpoint
 CREATE INDEX "messages_text_search_idx" ON "app"."messages" USING gin (to_tsvector('russian'::regconfig, left(("content" ->> 'text'), 100000))) WHERE "app"."messages"."kind" in ('task', 'user_message', 'agent_message', 'model_answer', 'tool_result');--> statement-breakpoint
 CREATE INDEX "tool_results_text_search_idx" ON "app"."tool_results" USING gin (to_tsvector('russian'::regconfig, left("text", 100000)));--> statement-breakpoint
+CREATE INDEX "conversation_sections_owner_idx" ON "app"."conversation_sections" USING btree ("owner_id","position","created_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "identity_users_email_idx" ON "app"."identity_users" USING btree ("email");--> statement-breakpoint
 CREATE UNIQUE INDEX "identity_users_login_idx" ON "app"."identity_users" USING btree ("login");--> statement-breakpoint
 CREATE UNIQUE INDEX "identity_roles_name_idx" ON "app"."identity_roles" USING btree (lower("name"));--> statement-breakpoint
@@ -606,7 +706,10 @@ CREATE INDEX "agent_shares_user_idx" ON "app"."agent_shares" USING btree ("user_
 CREATE UNIQUE INDEX "memories_agent_description_idx" ON "app"."memories" USING btree ("agent_id","description");--> statement-breakpoint
 CREATE UNIQUE INDEX "memories_user_description_idx" ON "app"."memories" USING btree ("user_id","description");--> statement-breakpoint
 CREATE INDEX "documents_conversation_idx" ON "app"."documents" USING btree ("conversation_id");--> statement-breakpoint
-CREATE INDEX "documents_updated_by_idx" ON "app"."documents" USING btree ("updated_by");--> statement-breakpoint
+CREATE INDEX "documents_proposal_author_idx" ON "app"."documents" USING btree ("proposal_author_id");--> statement-breakpoint
+CREATE INDEX "document_versions_author_idx" ON "app"."document_versions" USING btree ("author_id");--> statement-breakpoint
+CREATE INDEX "files_owner_idx" ON "app"."files" USING btree ("owner_id");--> statement-breakpoint
+CREATE INDEX "files_added_by_idx" ON "app"."files" USING btree ("added_by");--> statement-breakpoint
 CREATE INDEX "trainings_agent_idx" ON "app"."trainings" USING btree ("agent_id");--> statement-breakpoint
 CREATE INDEX "trainings_base_version_idx" ON "app"."trainings" USING btree ("base_version_id");--> statement-breakpoint
 CREATE INDEX "trainings_activated_by_idx" ON "app"."trainings" USING btree ("activated_by");--> statement-breakpoint
@@ -621,7 +724,13 @@ CREATE UNIQUE INDEX "schedule_runs_term_idx" ON "app"."schedule_runs" USING btre
 CREATE INDEX "schedule_runs_page_idx" ON "app"."schedule_runs" USING btree ("schedule_id","due_at" DESC NULLS LAST,"id" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "schedule_runs_conversation_idx" ON "app"."schedule_runs" USING btree ("conversation_id");--> statement-breakpoint
 CREATE INDEX "tracker_tasks_owner_updated_idx" ON "app"."tracker_tasks" USING btree ("owner_id","updated_at" DESC NULLS LAST,"id" DESC NULLS LAST);--> statement-breakpoint
+CREATE INDEX "tracker_tasks_parent_idx" ON "app"."tracker_tasks" USING btree ("parent_id");--> statement-breakpoint
 CREATE INDEX "tracker_task_conversations_task_idx" ON "app"."tracker_task_conversations" USING btree ("task_id","delegated_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "tracker_task_conversations_agent_idx" ON "app"."tracker_task_conversations" USING btree ("agent_id");--> statement-breakpoint
 CREATE INDEX "tracker_task_events_task_idx" ON "app"."tracker_task_events" USING btree ("task_id","created_at");--> statement-breakpoint
-CREATE INDEX "tracker_task_events_conversation_idx" ON "app"."tracker_task_events" USING btree ("conversation_id");
+CREATE INDEX "tracker_task_events_conversation_idx" ON "app"."tracker_task_events" USING btree ("conversation_id");--> statement-breakpoint
+CREATE INDEX "delayed_messages_conversation_idx" ON "app"."delayed_messages" USING btree ("conversation_id");--> statement-breakpoint
+CREATE INDEX "delayed_messages_owner_idx" ON "app"."delayed_messages" USING btree ("owner_id");--> statement-breakpoint
+CREATE INDEX "delayed_messages_due_idx" ON "app"."delayed_messages" USING btree ("send_at","created_at") WHERE "app"."delayed_messages"."refusal" is null;--> statement-breakpoint
+CREATE UNIQUE INDEX "push_subscriptions_endpoint_key" ON "app"."push_subscriptions" USING btree ("endpoint");--> statement-breakpoint
+CREATE INDEX "push_subscriptions_user_idx" ON "app"."push_subscriptions" USING btree ("user_id");

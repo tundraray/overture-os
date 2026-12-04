@@ -6,6 +6,7 @@ import type { Locale } from './pick-locale';
 import {
   formatDay,
   formatDuration,
+  formatFileSize,
   formatListTime,
   formatMonth,
   formatQuota,
@@ -18,6 +19,11 @@ const NOW = new Date('2026-11-21T15:00:00Z');
 const TODAY = '2026-11-21T13:32:00Z';
 const THIS_YEAR = '2026-11-12T13:32:00Z';
 const LAST_YEAR = '2025-11-12T13:32:00Z';
+const westOfUtc = createFormatter({
+  locale: 'en',
+  timeZone: 'America/New_York',
+  formats,
+});
 
 // UC-4 / AC-04.1, foundations «Даты, числа и деньги»: a date never reads in digits only, the clock is 24-hour,
 // and each language keeps its own day-month order.
@@ -37,6 +43,19 @@ describe('formats moments by the interface language', () => {
       'ru',
       (f) => formatDay(f, LAST_YEAR, NOW),
       '12 нояб. 2025 г.',
+    ],
+    // DC-4: a due date is the calendar day it names; west of UTC its midnight UTC is still the previous evening.
+    [
+      'due day west of UTC',
+      'en',
+      () => formatDay(westOfUtc, '2026-12-10', NOW),
+      'Dec 10',
+    ],
+    [
+      'due day of another year west of UTC',
+      'en',
+      () => formatDay(westOfUtc, '2025-12-10', NOW),
+      'Dec 10, 2025',
     ],
   ])('%s in %s', (_case, locale, render, expected) => {
     expect(render(testFormatter(locale))).toBe(expected);
@@ -145,6 +164,13 @@ describe('formats counts and durations by the interface language', () => {
       (t) => formatDuration(t, 8_040_000),
       '2 ч 14 мин',
     ],
+    // conversation-file.md, Content Rules: kilobytes whole, megabytes with one decimal, in the limit's megabytes.
+    ['bytes', 'en', (t) => formatFileSize(t, 512), '512 B'],
+    ['kilobytes', 'en', (t) => formatFileSize(t, 49_152), '48 KB'],
+    ['megabytes', 'en', (t) => formatFileSize(t, 8_808_038), '8.4 MB'],
+    ['bytes', 'ru', (t) => formatFileSize(t, 512), '512 Б'],
+    ['kilobytes', 'ru', (t) => formatFileSize(t, 49_152), '48 КБ'],
+    ['megabytes', 'ru', (t) => formatFileSize(t, 8_808_038), '8,4 МБ'],
     // «до N раз» and «до N шагов» of the deep agent and its subagents agree with the number too.
     [
       'up to 1 run',

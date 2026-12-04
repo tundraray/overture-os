@@ -1,6 +1,7 @@
 import {
   AgentMessageKindSchema,
   ASK_USER_TOOL,
+  type ModelChoice,
   READ_SKILL_TOOL,
   type RecordHeader,
   ToolCallStateSchema,
@@ -17,6 +18,8 @@ import {
   ToolResultsRepository,
 } from '@overture-os/db';
 import {
+  CLOCK,
+  type Clock,
   Inbox,
   type StepContext,
   type StepMessage,
@@ -28,6 +31,7 @@ import { Inject } from '@nestjs/common';
 import type { AccessAudit } from '../access-gate';
 import { ACCESS_AUDIT, AGENTS_CONFIG, RECORD_LIBRARY } from '../agents.tokens';
 import type { AgentsConfig } from '../config';
+import { ConversationFiles } from '../files/conversation-files';
 import { ModelClient } from '../model/model-client';
 import { CallRecords } from '../session/call-records';
 import { History } from '../session/history';
@@ -64,6 +68,7 @@ import {
   interruptWait,
   preludeOf,
   type StepPlan,
+  turnChoiceOf,
   withPrelude,
 } from './step/prelude';
 import { hasOtherMessages } from './step/deliver';
@@ -164,9 +169,17 @@ export abstract class BaseAgent {
   /** The memory block of every step: the records visible to the run and the size setting (design-memory.md KD-3). */
   @Inject(MemoriesRepository) readonly memoryRows!: MemoriesRepository;
   @Inject(SettingsRepository) readonly settingsRows!: SettingsRepository;
-  /** The task owner's personal instruction, read for the instruction block of every model call (agent-guidance KD-4). */
+  /**
+   * The task owner's personal instruction, read for the instruction block of every model call (agent-guidance KD-4),
+   * and his name and zone, read for the turn context block of every model and compaction call (turn-context KD-1).
+   */
   @Inject(IdentityUsersRepository)
-  readonly userRows!: Pick<IdentityUsersRepository, 'instructions'>;
+  readonly userRows!: Pick<
+    IdentityUsersRepository,
+    'instructions' | 'turnProfile'
+  >;
+  /** The date of the turn context block (turn-context KD-1); the tests fix it. */
+  @Inject(CLOCK) readonly clock!: Pick<Clock, 'now'>;
   /** The permission of the schedule whose mark the conversation's last message carries (improvements KD-2). */
   @Inject(SchedulesRepository) readonly scheduleRows!: SchedulesRepository;
   /**
@@ -191,6 +204,9 @@ export abstract class BaseAgent {
    */
   @Inject(RECORD_LIBRARY) readonly library!: RecordLibrary;
   @Inject(ModelClient) readonly modelClient!: Pick<ModelClient, 'call'>;
+  /** The agent's files: the compaction appends their list to its summary (KD-5), `task` checks the files it hands (DC-11). */
+  @Inject(ConversationFiles)
+  readonly files!: Pick<ConversationFiles, 'listOfAgent' | 'ofAgent'>;
   /** Children of the agent: the end of a turn waits for the unfinished ones (DC-3); the root's type marks a training tree. */
   @Inject(TaskControl) readonly tasks!: Pick<TaskControl, 'get' | 'listTree'>;
   /** `child_finished` notices still pending in the agent's queue (plan Notes 6). */
@@ -279,6 +295,26 @@ export abstract class BaseAgent {
     this.state = state;
   }
 
+  /**
+   * The step starts a turn on the saved choice (turn-context KD-2): the session and the run take its model and level,
+   * so the call and the children this step starts use them; the prelude writes them into the conversation.
+   */
+  private adopt(choice: ModelChoice): void {
+    const state = this.state;
+    if (state === undefined)
+      throw new Error(
+        `Agent ${this.task.taskId} adopts a choice before its start`,
+      );
+    this.state = {
+      ...state,
+      session: { ...state.session, ...choice },
+    };
+    this.launch = this.launchOf(
+      { ...this.run, model: choice.model },
+      this.caller.training,
+    );
+  }
+
   private launched(): Launch {
     if (this.launch === undefined)
       throw new Error(`Agent ${this.task.taskId} is used before its start`);
@@ -356,9 +392,11 @@ export abstract class BaseAgent {
    */
   async step(ctx: StepContext): Promise<StepResult> {
     const startedAt = Date.now();
-    const { state } = this;
-    if (state === undefined)
+    if (this.state === undefined)
       throw new Error(`Agent ${ctx.taskId} steps before its start`);
+    const choice = turnChoiceOf(this.state.session, ctx.messages);
+    if (choice !== null) this.adopt(choice);
+    const state = this.state;
     const { session } = state;
 
     const plan: StepPlan = {
@@ -366,6 +404,7 @@ export abstract class BaseAgent {
       interrupted: ctx.messages.some((message) => message.kind === interrupt),
       otherMessages: await hasOtherMessages(this, ctx),
       open: state.calls.filter((call) => call.state !== done),
+      choice,
     };
     const prelude = preludeOf(this, ctx, session, plan);
     // `prelude` is set: an interrupt always writes its event.

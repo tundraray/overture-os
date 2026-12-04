@@ -1,8 +1,13 @@
 import { createElement } from 'react';
 import { AuiConfig } from '@assistant-ui/react';
+import type { SignOutBody } from '@overture-os/contracts';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { createStore, type StoreApi } from 'zustand/vanilla';
+import {
+  createAwaitingCountStore,
+  type AwaitingCountStore,
+} from '@/features/agents/awaiting-count';
 import {
   createAgentListStore,
   type AgentListStore,
@@ -20,6 +25,10 @@ import {
   createLeaveGuard,
   type LeaveGuard,
 } from '@/features/shell/leave-guard';
+import {
+  createEditDrafts,
+  type EditDrafts,
+} from '@/features/shell/edit-drafts';
 import { libraryApi } from '@/features/library/library-api';
 import {
   createLibraryIndex,
@@ -39,14 +48,19 @@ import {
   createNotificationsStore,
   type NotificationsStore,
 } from '@/features/shell/notifications/notifications-store';
+import { pushApi } from '@/features/shell/notifications/push-api';
 import {
   createSearchStore,
   type SearchStore,
 } from '@/features/search/search-store';
 import {
-  createWorkspaceStore,
-  type WorkspaceStore,
-} from '@/features/shell/workspace/workspace-store';
+  createFeedTargetStore,
+  type FeedTargetStore,
+} from '@/features/search/feed-target-store';
+import {
+  createPanelStore,
+  type PanelStore,
+} from '@/features/shell/workspace/panel-store';
 import {
   createComposerSeed,
   type ComposerSeed,
@@ -59,6 +73,7 @@ import {
   createThreadListAdapter,
   type OperationNotifier,
 } from './history/thread-list-adapter';
+import { createPlacesStore, type PlacesStore } from './history/places-store';
 import {
   threadsApiClient,
   type ThreadsApiClient,
@@ -116,18 +131,30 @@ export type ShellServices = {
   notifications: NotificationsStore;
   /** The "Agents" screen's store, one per shell; created on first read, so pages and expansion outlive a visit. */
   readonly agentList: AgentListStore;
+  /** Decisions waiting for the employee (attention-push KD-4); created on first read, followed by `AttentionIcon`. */
+  readonly awaitingCount: AwaitingCountStore;
   /** Live data of library records (KD-2); created on first read, so a visit without records reads nothing. */
   readonly libraryIndex: LibraryIndex;
   /** The conversation search (conversation-search KD-7); created on first read, outlives navigation and the drawer. */
   readonly search: SearchStore;
-  /** Chip and template text carried to a conversation's composer (KD-5). */
+  /** The archive screen's search, only in the archive (history-organisation KD-5); created on first read. */
+  readonly archiveSearch: SearchStore;
+  /** The command palette's search of conversations, archived ones included (KD-5); created on first read. */
+  readonly paletteSearch: SearchStore;
+  /** The place a feed scrolls to and marks: search, a message link and the outline set it (history-organisation KD-3). */
+  feedTargets: FeedTargetStore;
+  /** Chip and template text carried to a conversation's composer (KD-5), and each field saved (composer-context KD-1). */
   composerSeed: ComposerSeed;
   /** The editor page of a record just created (KD-6). */
   createdHandoff: CreatedHandoff;
   /** Unsaved changes on screen, asked about before every navigation (KD-4). */
   leaveGuard: LeaveGuard;
-  /** Whether the diagram panel is open and on which tab (deep-agents KD-6). */
-  workspace: WorkspaceStore;
+  /** Unsaved edits of documents by their panel tab's key, held in `leaveGuard` while changed (document-coediting KD-1). */
+  editDrafts: EditDrafts;
+  /** The panel's tabs of the conversation on screen, saved per conversation (feed-widgets KD-2, KD-3). */
+  panel: PanelStore;
+  /** The pinned ones and the sections of the conversation list, and their actions (history-organisation KD-1). */
+  places: PlacesStore;
   listAdapter: ReturnType<typeof createThreadListAdapter>;
   auiConfig: AuiConfig;
   /** Loads `url` in the whole tab (a page outside the shell, an OAuth connect redirect). */
@@ -160,6 +187,24 @@ const notify: OperationNotifier = {
   },
   deleteFailed: () => {
     toast.error(noticeOf('deleteFailed'));
+  },
+  pinFailed: () => {
+    toast.error(noticeOf('pinFailed'));
+  },
+  unpinFailed: () => {
+    toast.error(noticeOf('unpinFailed'));
+  },
+  moveFailed: () => {
+    toast.error(noticeOf('moveFailed'));
+  },
+  sectionSaveFailed: () => {
+    toast.error(noticeOf('sectionSaveFailed'));
+  },
+  sectionDeleteFailed: () => {
+    toast.error(noticeOf('sectionDeleteFailed'));
+  },
+  archiveFailed: () => {
+    toast.error(noticeOf('archiveFailed'));
   },
 };
 
@@ -247,22 +292,41 @@ function createThreadFeeds({
   };
 }
 
+/**
+ * The sign-out body with this browser's push endpoint, so the server deletes its subscription (attention-push KD-7);
+ * none without a subscription. Signing out matters more than the subscription: a browser error goes to the log and
+ * the sign-out goes on without a body.
+ */
+async function signOutBody(
+  notifications: NotificationsStore,
+): Promise<SignOutBody | undefined> {
+  try {
+    const pushEndpoint = await notifications.endpoint();
+    return pushEndpoint === null ? undefined : { pushEndpoint };
+  } catch (error) {
+    logger.error('sign-out: reading the push endpoint failed', {
+      error: error instanceof Error ? error.name : 'unknown',
+    });
+    return undefined;
+  }
+}
+
 /** Builds the shell's dependencies once per provider mount: wiring, no React state. */
 export function createShellServices({
   openEventSource,
   location,
 }: CreateShellServicesOptions = {}): ShellServices {
   const apiClient = threadsApiClient;
+  const notifications = createNotificationsStore({ logger, push: pushApi });
   const currentUser = createCurrentUserStore({
     read: authApi.me,
-    endSession: authApi.signOut,
+    endSession: async () => authApi.signOut(await signOutBody(notifications)),
     location,
     logger,
   });
   const status = createShellStatusStore();
   const announcer = createAnnouncerStore();
   const live = createLiveStore({ openEventSource, announcer, logger });
-  const notifications = createNotificationsStore({ logger });
   const feeds = createThreadFeeds({
     api: apiClient,
     status,
@@ -270,15 +334,26 @@ export function createShellServices({
     announcer,
     notifications,
   });
+  const places = createPlacesStore({
+    api: apiClient,
+    notify: (failure) => notify[failure](),
+    logger,
+  });
   const listAdapter = createThreadListAdapter({
     api: apiClient,
     status,
     notify,
+    places,
     feeds,
   });
   let agentList: AgentListStore | undefined;
+  let awaitingCount: AwaitingCountStore | undefined;
   let libraryIndex: LibraryIndex | undefined;
   let search: SearchStore | undefined;
+  let archiveSearch: SearchStore | undefined;
+  let paletteSearch: SearchStore | undefined;
+  const feedTargets = createFeedTargetStore();
+  const leaveGuard = createLeaveGuard();
 
   return {
     apiClient,
@@ -292,18 +367,46 @@ export function createShellServices({
       agentList ??= createAgentListStore({ api: apiClient, live, logger });
       return agentList;
     },
+    get awaitingCount() {
+      awaitingCount ??= createAwaitingCountStore({
+        api: apiClient,
+        live,
+        logger,
+      });
+      return awaitingCount;
+    },
     get libraryIndex() {
       libraryIndex ??= createLibraryIndex({ read: libraryApi.list, logger });
       return libraryIndex;
     },
     get search() {
-      search ??= createSearchStore({ api: apiClient, logger });
+      search ??= createSearchStore({ api: apiClient, feedTargets, logger });
       return search;
     },
-    composerSeed: createComposerSeed(),
+    get archiveSearch() {
+      archiveSearch ??= createSearchStore({
+        api: apiClient,
+        feedTargets,
+        logger,
+        archived: true,
+      });
+      return archiveSearch;
+    },
+    get paletteSearch() {
+      paletteSearch ??= createSearchStore({
+        api: apiClient,
+        feedTargets,
+        logger,
+      });
+      return paletteSearch;
+    },
+    feedTargets,
+    composerSeed: createComposerSeed({ currentUser, logger }),
     createdHandoff: createCreatedHandoff(),
-    leaveGuard: createLeaveGuard(),
-    workspace: createWorkspaceStore(),
+    leaveGuard,
+    editDrafts: createEditDrafts({ leaveGuard }),
+    panel: createPanelStore({ logger }),
+    places,
     listAdapter,
     auiConfig: AuiConfig({}),
     // `window` is read at the call: the services are also built during server rendering.

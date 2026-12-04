@@ -6,165 +6,40 @@
 // Not tested: that the browser replaces a notification with the same tag across tabs and shows a toast (AC-09.2 across tabs,
 // spike S-2: needs three real tabs), click focus (browser behaviour), the server rule that a subagent gives no `attention` (AC-08.3, server part).
 
-import type { AttentionEvent, NotificationLevel } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
 import type { NotificationPermissionState } from '@/features/shell/notifications/notifications-store';
-import { levelAllows, skipBeforeRead } from './use-attention-notifications';
+import { skipBeforeRead } from './use-attention-notifications';
 
-type Row = {
+// The level rows moved with `levelAllows` to `packages/contracts` (attention-push KD-5).
+const ROWS: readonly {
+  name: string;
   permission: NotificationPermissionState;
   onView: boolean;
-  threadLevel: NotificationLevel | null;
-  userLevel: NotificationLevel;
-  event: AttentionEvent;
   read: boolean;
-  shown: boolean;
-};
-
-const hidden = { permission: 'granted', onView: false } as const;
-
-const ROWS: readonly (Row & { name: string })[] = [
-  {
-    name: 'not granted',
-    permission: 'default',
-    onView: false,
-    threadLevel: 'all',
-    userLevel: 'all',
-    event: 'decision',
-    read: false,
-    shown: false,
-  },
-  {
-    name: 'denied',
-    permission: 'denied',
-    onView: false,
-    threadLevel: 'all',
-    userLevel: 'all',
-    event: 'failure',
-    read: false,
-    shown: false,
-  },
-  {
-    name: 'thread on view',
-    permission: 'granted',
-    onView: true,
-    threadLevel: 'all',
-    userLevel: 'all',
-    event: 'decision',
-    read: false,
-    shown: false,
-  },
-  {
-    name: 'own all beats default off, decision',
-    ...hidden,
-    threadLevel: 'all',
-    userLevel: 'off',
-    event: 'decision',
-    read: true,
-    shown: true,
-  },
-  {
-    name: 'own all beats default off, answer',
-    ...hidden,
-    threadLevel: 'all',
-    userLevel: 'off',
-    event: 'answer',
-    read: true,
-    shown: true,
-  },
-  {
-    name: 'own all beats default off, failure',
-    ...hidden,
-    threadLevel: 'all',
-    userLevel: 'off',
-    event: 'failure',
-    read: true,
-    shown: true,
-  },
-  {
-    name: 'decisions and failures, decision',
-    ...hidden,
-    threadLevel: 'decisions_and_failures',
-    userLevel: 'all',
-    event: 'decision',
-    read: true,
-    shown: true,
-  },
-  {
-    name: 'decisions and failures, answer',
-    ...hidden,
-    threadLevel: 'decisions_and_failures',
-    userLevel: 'all',
-    event: 'answer',
-    read: true,
-    shown: false,
-  },
-  {
-    name: 'decisions and failures, failure',
-    ...hidden,
-    threadLevel: 'decisions_and_failures',
-    userLevel: 'all',
-    event: 'failure',
-    read: true,
-    shown: true,
-  },
-  {
-    name: 'own off beats default all',
-    ...hidden,
-    threadLevel: 'off',
-    userLevel: 'all',
-    event: 'decision',
-    read: true,
-    shown: false,
-  },
-  {
-    name: 'no own level, default decisions and failures, answer',
-    ...hidden,
-    threadLevel: null,
-    userLevel: 'decisions_and_failures',
-    event: 'answer',
-    read: true,
-    shown: false,
-  },
-  {
-    name: 'no own level, default decisions and failures, failure',
-    ...hidden,
-    threadLevel: null,
-    userLevel: 'decisions_and_failures',
-    event: 'failure',
-    read: true,
-    shown: true,
-  },
+}[] = [
+  { name: 'not granted', permission: 'default', onView: false, read: false },
+  { name: 'denied', permission: 'denied', onView: false, read: false },
+  { name: 'thread on view', permission: 'granted', onView: true, read: false },
+  { name: 'granted, hidden', permission: 'granted', onView: false, read: true },
 ];
 
 describe('use-attention-notifications (KD-5)', () => {
   // AC: AC-08.1 "…the browser asks for permission only after the employee's own action…" (no request without permission)
   // AC: AC-09.1 "Given the conversation is open in a visible tab, when its agent finishes, then no tab shows a notification…" (this tab's half)
-  // AC: AC-10.1 "…the conversation has «Decisions and failures»… when the agent finished, then there is no notification; when the run failed or a decision opened, then there is one."
-  // AC: AC-10.2 "…«Off» is chosen, then it gives no notifications, while other conversations notify by the default level."
-  // Behavior: attention (kind) → checks in order: permission granted; this tab does not show the thread on view; level of the
-  //   thread, else the employee's default → read of the thread only after the first two checks → Notification shown or not.
-  // Rows (permission, tab, thread level, user level, kind -> thread read?, shown?):
-  //   - not granted, any                         -> no read, not shown
-  //   - granted, thread on view in the main area -> no read, not shown (the right panel or an agent page does not count as on view)
-  //   - granted, hidden, level all, default off  -> read, shown for decision / answer / failure (the thread level beats the default)
-  //   - granted, hidden, level decisions_and_failures -> shown for decision and failure, not for answer
-  //   - granted, hidden, level off, default all  -> read, not shown
-  //   - granted, hidden, no thread level, default decisions_and_failures -> default applies
-  // Catches: a request sent by a tab that has no permission; a notification for a conversation the employee is looking at; the
-  //   level table read the wrong way round (answer shown on "decisions and failures"); the thread level ignored in favour of
-  //   the default.
+  // Behavior: attention -> checks in order: permission granted; this tab does not show the thread on view -> read of the
+  //   thread only after both checks.
+  // Rows (permission, tab -> thread read?):
+  //   - not granted, any                         -> no read
+  //   - granted, thread on view in the main area -> no read
+  //   - granted, hidden                          -> read
+  // Catches: a request sent by a tab that has no permission; a notification for a conversation the employee is looking at.
   // @category: core-functionality
-  // @dependency: useAttentionNotifications, LiveStore, notifications store, MSW, stub Notification
-  // @complexity: high
+  // @dependency: skipBeforeRead
+  // @complexity: low
   it.each(ROWS)(
-    'AC-08.1 AC-09.1 AC-10.1 AC-10.2: $name -> read $read, shown $shown',
-    ({ permission, onView, threadLevel, userLevel, event, read, shown }) => {
-      const reads = skipBeforeRead({ permission, onView }) === null;
-      expect(reads).toBe(read);
-      expect(reads && levelAllows({ threadLevel, userLevel, event })).toBe(
-        shown,
-      );
+    'AC-08.1 AC-09.1: $name -> read $read',
+    ({ permission, onView, read }) => {
+      expect(skipBeforeRead({ permission, onView }) === null).toBe(read);
     },
   );
 

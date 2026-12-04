@@ -7,29 +7,25 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import {
   ANSWER_OTHER_MAX_LENGTH,
   AskUserArgsSchema,
-  type Confirmation,
   type DecisionRequest,
   type Question,
   type QuestionAnswer,
 } from '@overture-os/contracts';
-import { CircleCheckIcon, CircleMinusIcon, CircleStopIcon } from 'lucide-react';
 import {
-  CardHeader,
-  CardSource,
   DecisionButton,
   ErrorLine,
-  frameClass,
+  OriginLabel,
   useDecisionSend,
-  type Outcome,
+  WaitingCard,
+  type WaitingCardProps,
 } from '@/features/chat/cards/card-parts';
 import { Checkbox } from '@/components/ui/checkbox';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
-import { formatListTime, type Formatter } from '@/i18n/formats';
 import {
   EMPTY_PICK,
   isAnswered,
@@ -44,42 +40,6 @@ type QuestionTranslator = ReturnType<typeof useTranslations<'agents.question'>>;
 /** The radio value of "Other"; an option's value is its index, so no label can collide with it. */
 const OTHER = 'other';
 const optionValue = (index: number): string => `o${index}`;
-
-/**
- * MC-4 from the re-read card only (Invariant 1): answered — `answers` in the resolution; skipped — resolved without
- * them; "Not needed" — the agent was stopped while the question waited.
- */
-function questionOutcomeOf(
-  t: QuestionTranslator,
-  format: Formatter,
-  confirmation: Confirmation,
-): Outcome | null {
-  if (confirmation.status === 'open') return null;
-  if (confirmation.status === 'cancelled')
-    return {
-      kind: 'cancelled',
-      text: t('cancelled'),
-      Icon: CircleStopIcon,
-      tone: 'text-muted-foreground',
-    };
-  const time = formatListTime(
-    format,
-    confirmation.resolvedAt ?? confirmation.createdAt,
-  );
-  if (confirmation.resolution?.answers !== undefined)
-    return {
-      kind: 'approved',
-      text: t('answered', { time }),
-      Icon: CircleCheckIcon,
-      tone: 'text-success',
-    };
-  return {
-    kind: 'rejected',
-    text: t('skipped', { time }),
-    Icon: CircleMinusIcon,
-    tone: 'text-muted-foreground',
-  };
-}
 
 /** MC-2: the questions "Answer" would send without an answer, by their numbers; null when none or all are. */
 function unansweredSummary(
@@ -311,77 +271,23 @@ function QuestionFields({
   );
 }
 
-/** The answered card: each question with its answer (question-card.md, the answered state), as a description list. */
-function AnsweredList({
-  questions,
-  answers,
-}: {
-  questions: readonly Question[];
-  answers: readonly QuestionAnswer[];
-}) {
-  const t = useTranslations('agents.question');
-  return (
-    <dl className="flex flex-col gap-2">
-      {questions.map((question, index) => {
-        const answer = answers[index];
-        const answered = answer !== undefined && isAnswered(answer);
-        return (
-          <div key={index} className="flex min-w-0 flex-col">
-            <dt className="text-foreground text-sm leading-5 font-medium break-words">
-              {question.question}
-            </dt>
-            {answered ? (
-              <dd className="text-foreground text-sm leading-5 break-words whitespace-pre-wrap">
-                {answer.selected.length > 0 && (
-                  <span className="block">{answer.selected.join(', ')}</span>
-                )}
-                {answer.other !== null && (
-                  <span className="block">
-                    {t('ownAnswer', { text: answer.other })}
-                  </span>
-                )}
-              </dd>
-            ) : (
-              <dd className="text-muted-foreground text-sm leading-5">
-                {t('noAnswer')}
-              </dd>
-            )}
-          </div>
-        );
-      })}
-    </dl>
-  );
-}
-
-export type QuestionCardProps = {
-  confirmation: Confirmation;
-  /** The conversation's root asks: "Chat asks:" (MC-1). */
-  byChat: boolean;
-  /** Sends the decision and re-reads; rejects when the server did not take it. */
-  onDecide: (decision: DecisionRequest) => Promise<void>;
-};
-
 /**
- * The card of an `agents.question` decision (question-card.md, UXRD QC-01 – QC-03, MC-1 – MC-4): the employee
- * answers the agent's questions or skips them. What is marked lives only here (Invariant 2); the outcome comes from
- * the re-read card, so an answer given in another copy shows its outcome with no error line. "Skip" is
- * `approve: true` without `answers`; the card never sends `approve: false`.
+ * The card of an `agents.question` decision in the waiting stack (question-card.md, UXRD QC-01 – QC-03, MC-1 – MC-3):
+ * the employee answers the agent's questions or skips them. What is marked lives only here (Invariant 2); an answer
+ * taken here or in another copy takes the card out of the stack with the re-read. "Skip" is `approve: true` without
+ * `answers`; the card never sends `approve: false`.
  */
 export function QuestionCard({
   confirmation,
   byChat,
   onDecide,
-}: QuestionCardProps) {
+}: WaitingCardProps) {
   const t = useTranslations('agents.question');
-  const format = useFormatter();
   const parsed = AskUserArgsSchema.safeParse(confirmation.content);
   const questions = parsed.success ? parsed.data.questions : [];
-  const outcome = questionOutcomeOf(t, format, confirmation);
-  const { pressed, busy, failed, containerRef, decide, clearFailure } =
-    useDecisionSend<'answer' | 'skip'>({
-      onDecide,
-      decided: outcome !== null,
-    });
+  const { pressed, busy, failed, decide, clearFailure } = useDecisionSend<
+    'answer' | 'skip'
+  >(onDecide);
   const [picks, setPicks] = useState<QuestionPick[]>(() =>
     questions.map(() => EMPTY_PICK),
   );
@@ -427,94 +333,52 @@ export function QuestionCard({
     (next ?? answerRef.current)?.focus();
   };
   const onCardKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-    if (outcome !== null || event.key !== 'Enter') return;
+    if (event.key !== 'Enter') return;
     if (!event.ctrlKey && !event.metaKey) return;
     event.preventDefault();
     answer();
   };
 
-  let body: ReactNode;
-  if (outcome === null) {
-    body = (
-      <>
-        <div className="flex flex-col gap-4">
-          {questions.map((question, index) => (
-            <QuestionFields
-              key={index}
-              question={question}
-              index={index}
-              numbered={questions.length > 1}
-              pick={picks[index] ?? EMPTY_PICK}
-              busy={busy}
-              onChange={(pick) => setPick(index, pick)}
-              onOtherEnter={() => focusAfter(index)}
-              fieldsetRef={(element) => {
-                fieldsets.current[index] = element;
-              }}
-            />
-          ))}
-        </div>
-        {(summary !== null || !anyAnswer) && (
-          <p
-            id={hintId}
-            className="text-muted-foreground text-xs leading-4 font-medium"
-          >
-            {summary ?? t('answerUnavailable')}
-          </p>
-        )}
-      </>
-    );
-  } else if (outcome.kind === 'approved') {
-    body = (
-      <AnsweredList
-        questions={questions}
-        answers={confirmation.resolution?.answers ?? []}
-      />
-    );
-  } else {
-    body = (
-      <ul className="flex flex-col gap-1">
-        {questions.map((question, index) => (
-          <li
-            key={index}
-            className="text-foreground text-sm leading-5 font-medium break-words"
-          >
-            {question.question}
-          </li>
-        ))}
-      </ul>
-    );
-  }
-
   return (
-    <div
-      ref={containerRef}
-      role="group"
-      aria-label={t('group', { who, description: confirmation.description })}
-      tabIndex={-1}
-      data-slot="decision-card"
-      data-variant="question"
-      data-decision-id={confirmation.decisionId}
-      data-state={outcome?.kind ?? 'open'}
-      className={frameClass(outcome)}
+    <WaitingCard
+      label={t('group', { who, description: confirmation.description })}
+      confirmation={confirmation}
+      state="open"
+      column
       onKeyDown={onCardKeyDown}
-    >
-      <CardHeader outcome={outcome} createdAt={confirmation.createdAt} />
-      <CardSource
-        confirmation={confirmation}
-        byChat={byChat}
-        phrase={(link) =>
-          t.rich(outcome === null ? 'source' : 'sourcePast', {
-            who,
-            description: confirmation.description,
-            link,
-          })
-        }
-      />
-      {body}
-      {failed && outcome === null && <ErrorLine>{t('sendFailed')}</ErrorLine>}
-      {outcome === null && (
-        <div className="flex flex-wrap items-center gap-2 max-[30rem]:flex-col max-[30rem]:items-stretch">
+      body={
+        <>
+          <OriginLabel confirmation={confirmation} byChat={byChat} />
+          <div className="flex flex-col gap-4">
+            {questions.map((question, index) => (
+              <QuestionFields
+                key={index}
+                question={question}
+                index={index}
+                numbered={questions.length > 1}
+                pick={picks[index] ?? EMPTY_PICK}
+                busy={busy}
+                onChange={(pick) => setPick(index, pick)}
+                onOtherEnter={() => focusAfter(index)}
+                fieldsetRef={(element) => {
+                  fieldsets.current[index] = element;
+                }}
+              />
+            ))}
+          </div>
+          {(summary !== null || !anyAnswer) && (
+            <p
+              id={hintId}
+              className="text-muted-foreground text-xs leading-4 font-medium"
+            >
+              {summary ?? t('answerUnavailable')}
+            </p>
+          )}
+          {failed && <ErrorLine>{t('sendFailed')}</ErrorLine>}
+        </>
+      }
+      actions={
+        <>
           <DecisionButton
             label={t('answer')}
             variant="default"
@@ -534,8 +398,8 @@ export function QuestionCard({
             busy={busy}
             onClick={() => sendAs('skip', { approve: true })}
           />
-        </div>
-      )}
-    </div>
+        </>
+      }
+    />
   );
 }

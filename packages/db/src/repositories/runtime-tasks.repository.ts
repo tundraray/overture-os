@@ -3,8 +3,8 @@ import {
   TaskStatusSchema,
   type WaitReason,
 } from '@overture-os/contracts';
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
+import { and, asc, count, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { alias, type PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import type { Db } from '../db';
 import { runtimeTasks } from '../schema';
 
@@ -57,6 +57,9 @@ function writeColumns(
 }
 
 const { queued, running, waiting } = TaskStatusSchema.enum;
+
+/** The running tasks of a ready task's owner, counted inside the claim's query. */
+const ownerRunning = alias(runtimeTasks, 'owner_running');
 
 export type NewRuntimeTaskRow = Pick<
   typeof runtimeTasks.$inferInsert,
@@ -120,6 +123,27 @@ export class RuntimeTasksRepository {
         ),
       );
     return row?.count ?? 0;
+  }
+
+  /** Whether an unfinished awaited child of `type` waits for the parent's step `stepNo`. */
+  async hasUnfinishedAwaitedOfType(
+    parentId: string,
+    stepNo: number,
+    type: string,
+  ): Promise<boolean> {
+    const [row] = await this.db.client
+      .select({ taskId: runtimeTasks.taskId })
+      .from(runtimeTasks)
+      .where(
+        and(
+          eq(runtimeTasks.parentId, parentId),
+          eq(runtimeTasks.awaitedStep, stepNo),
+          eq(runtimeTasks.type, type),
+          inArray(runtimeTasks.status, [queued, running, waiting]),
+        ),
+      )
+      .limit(1);
+    return row !== undefined;
   }
 
   /**
@@ -201,8 +225,15 @@ export class RuntimeTasksRepository {
     return row;
   }
 
-  /** The oldest `queued` task of the given types outside a deleted tree. */
-  async findReady(types: readonly string[]): Promise<string | undefined> {
+  /**
+   * The oldest `queued` task of the given types outside a deleted tree whose owner runs fewer tasks than
+   * `perOwner` (turn-context KD-7): a full owner's task is skipped, not waited on. `0` — no limit; a task
+   * without an owner is never limited.
+   */
+  async findReady(
+    types: readonly string[],
+    perOwner: number,
+  ): Promise<string | undefined> {
     const [ready] = await this.db.client
       .select({ taskId: runtimeTasks.taskId })
       .from(runtimeTasks)
@@ -212,11 +243,39 @@ export class RuntimeTasksRepository {
           inArray(runtimeTasks.type, [...types]),
           // A task of a deleted tree is never claimed, even one a message revived during the deletion.
           isNull(runtimeTasks.deletedAt),
+          perOwner === 0
+            ? undefined
+            : or(
+                isNull(runtimeTasks.ownerId),
+                sql`${this.db.client
+                  .select({ count: count() })
+                  .from(ownerRunning)
+                  .where(
+                    and(
+                      eq(ownerRunning.ownerId, runtimeTasks.ownerId),
+                      eq(ownerRunning.status, running),
+                    ),
+                  )} < ${perOwner}`,
+              ),
         ),
       )
       .orderBy(asc(runtimeTasks.createdAt), asc(runtimeTasks.taskId))
       .limit(1);
     return ready?.taskId;
+  }
+
+  /** How many tasks of the owner are `running`, of any type. */
+  async countRunningOfOwner(ownerId: string): Promise<number> {
+    const [row] = await this.db.client
+      .select({ count: count() })
+      .from(runtimeTasks)
+      .where(
+        and(
+          eq(runtimeTasks.ownerId, ownerId),
+          eq(runtimeTasks.status, running),
+        ),
+      );
+    return row?.count ?? 0;
   }
 
   /** Every `running` task of the given types with the attempt that claimed it. */

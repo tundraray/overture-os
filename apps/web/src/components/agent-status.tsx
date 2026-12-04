@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import type {
   AgentStatus as AgentStatusValue,
+  AgentWaitReason,
   ConversationState,
   DelegationStatus,
   SessionTaskStatus,
@@ -17,6 +18,7 @@ import {
   CircleStopIcon,
   CircleXIcon,
   HandIcon,
+  HourglassIcon,
   LoaderCircleIcon,
   type LucideIcon,
 } from 'lucide-react';
@@ -35,14 +37,32 @@ const ICON_HINT_DELAY_MS = 500;
 
 type StatusLook = { Icon: LucideIcon; tone: string };
 
-/** Icons and colour roles (agent-status.md, States); the MC-3 labels are `agents.status.{status}`. */
-const STATUS_LOOK: Record<AgentStatusValue, StatusLook> = {
+/**
+ * What the status component shows for an agent: one of the six statuses, or «Queued» — a working agent waiting for a
+ * place under the running-agents limit (turn-context KD-5). Not a seventh status: the contract's enum stays as is.
+ */
+type AgentStatusView = AgentStatusValue | 'queued';
+
+/** The one way to «Queued» (turn-context Invariant 3): `working` with `agent_limit`; every other pair shows its status. */
+export function agentStatusView(agent: {
+  status: AgentStatusValue;
+  waitReason: AgentWaitReason | null;
+}): AgentStatusView {
+  return agent.status === 'working' && agent.waitReason === 'agent_limit'
+    ? 'queued'
+    : agent.status;
+}
+
+/** Icons and colour roles (agent-status.md, States); the labels are `agents.status.{status}` (MC-3, turn-context MC-8). */
+const STATUS_LOOK: Record<AgentStatusView, StatusLook> = {
   working: { Icon: LoaderCircleIcon, tone: 'text-info' },
   awaiting_confirmation: { Icon: HandIcon, tone: 'text-approval' },
   interrupted: { Icon: CirclePauseIcon, tone: 'text-muted-foreground' },
   completed: { Icon: CircleCheckIcon, tone: 'text-success' },
   failed: { Icon: CircleXIcon, tone: 'text-destructive' },
   stopped: { Icon: CircleStopIcon, tone: 'text-muted-foreground' },
+  // Still: a queued agent does not work while it waits for a place.
+  queued: { Icon: HourglassIcon, tone: 'text-muted-foreground' },
 };
 
 /** Task statuses take the agent statuses' icons and colours (agent-status.md); MC-11 labels — `agents.taskStatus.{status}`. */
@@ -151,7 +171,7 @@ export function FadeSlot({
   );
 }
 
-type AgentStatusBaseProps = { status: AgentStatusValue; className?: string };
+type AgentStatusBaseProps = { status: AgentStatusView; className?: string };
 
 export type AgentStatusProps =
   | (AgentStatusBaseProps & { variant: 'label' })

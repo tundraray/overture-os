@@ -77,6 +77,11 @@ export interface EnqueueMessage {
   readonly payload: unknown;
   /** Queue a finished recipient again. */
   readonly revive?: boolean;
+  /**
+   * Also wake a recipient waiting for its children, unless one of its awaited children is a question: then it
+   * waits for a human and the message waits for its next step.
+   */
+  readonly wakesAwaiting?: boolean;
 }
 
 /** A message put in an inbox. */

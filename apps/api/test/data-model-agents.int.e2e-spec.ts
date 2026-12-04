@@ -41,6 +41,7 @@ import {
   type ScriptedModel,
   type ScriptedReply,
   type ScriptedToolCall,
+  employeeText,
 } from '@overture-os/agents/testing';
 import {
   type AgentNode,
@@ -129,7 +130,10 @@ function recordingModel(): { model: ScriptedModel; calls: ModelCall[] } {
         .find((message) => message.role === 'user');
       calls.push({
         instructions: call.instructions,
-        lastUser: lastUser?.role === 'user' ? lastUser.content : undefined,
+        lastUser:
+          lastUser?.role === 'user'
+            ? employeeText(lastUser.content)
+            : undefined,
         tools: new Map(call.tools.map((tool) => [tool.name, tool.description])),
       });
       try {
@@ -140,6 +144,7 @@ function recordingModel(): { model: ScriptedModel; calls: ModelCall[] } {
           finishReason: 'stop',
           text: UNSCRIPTED_ANSWER,
           toolCalls: [],
+          reasoning: [],
           usage: DEFAULT_USAGE,
         };
       }

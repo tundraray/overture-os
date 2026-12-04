@@ -5,6 +5,7 @@ import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import type { ShellStatusStore } from '../shell-status-store';
 import { createTitlePollStream } from './title-poller';
+import type { PlaceFailure, PlacesStore } from './places-store';
 
 // @assistant-ui/react re-exports the adapter type only; the metadata type is derived from it
 // (@assistant-ui/core is a transitive dependency and is not imported directly).
@@ -12,16 +13,21 @@ type RemoteThreadMetadata = Awaited<
   ReturnType<RemoteThreadListAdapter['fetch']>
 >;
 
-export type OperationNotifier = {
-  renameFailed: () => void;
-  deleted: () => void;
-  deleteFailed: () => void;
-};
+/** The thread operations' notices, the MC-6 failures of a place and a section among them. */
+export type OperationNotifier = Record<
+  'renameFailed' | 'deleted' | 'deleteFailed' | 'archiveFailed' | PlaceFailure,
+  () => void
+>;
 
 export type ThreadListAdapterDeps = {
   api: ThreadsApiClient;
   status: ShellStatusStore;
-  notify: OperationNotifier;
+  notify: Pick<
+    OperationNotifier,
+    'renameFailed' | 'deleted' | 'deleteFailed' | 'archiveFailed'
+  >;
+  /** Page 1's pinned ones and sections go there, and the mark that a later page was loaded (KD-1). */
+  places: Pick<PlacesStore, 'readFirstPage' | 'markNextPage'>;
   /** The conversations' feed stores: a deleted conversation's store is dropped. */
   feeds: { forget: (remoteId: string) => void };
 };
@@ -31,9 +37,17 @@ type ReadThread = ThreadSummary | ThreadListResponse['threads'][number];
 
 const customOf = (thread: ReadThread) => ({
   forkable: thread.forkable,
-  forked: thread.forkedFrom !== null,
+  /** `forkedFrom` without a source conversation: the history came from an export file (KD-7). */
+  origin:
+    thread.forkedFrom === null
+      ? null
+      : thread.forkedFrom.threadId === null
+        ? 'import'
+        : 'fork',
   state: 'state' in thread ? thread.state : null,
   notificationLevel: thread.notificationLevel,
+  /** The archive mark (KD-2): the list hides a row that carries it. */
+  archivedAt: thread.archivedAt,
 });
 
 const toRemoteMetadata = (thread: ReadThread): RemoteThreadMetadata => ({
@@ -58,6 +72,7 @@ export function createThreadListAdapter({
   api,
   status,
   notify,
+  places,
   feeds,
 }: ThreadListAdapterDeps): ThreadListAdapter {
   const empty = new Set<string>();
@@ -70,9 +85,24 @@ export function createThreadListAdapter({
       const isNextPage = params?.after !== undefined;
       try {
         const page = await api.listThreads(params?.after);
-        if (isNextPage) status.getState().setLoadMoreFailed(false);
+        if (isNextPage) {
+          status.getState().setLoadMoreFailed(false);
+          places.markNextPage();
+          return {
+            threads: page.threads.map(toRemoteMetadata),
+            nextCursor: page.nextCursor ?? undefined,
+          };
+        }
+        // The library holds the rows of all three groups; their order and the section names live in the places store.
+        const pinned = page.pinned ?? [];
+        const sections = page.sections ?? [];
+        places.readFirstPage({ pinned, sections });
         return {
-          threads: page.threads.map(toRemoteMetadata),
+          threads: [
+            ...pinned,
+            ...sections.flatMap((section) => section.threads),
+            ...page.threads,
+          ].map(toRemoteMetadata),
           nextCursor: page.nextCursor ?? undefined,
         };
       } catch (error) {
@@ -139,7 +169,27 @@ export function createThreadListAdapter({
         });
       else notify.deleted();
     },
+    // KD-2: the library's own archive leaves the open conversation (AC-06.2), so "Archive" updates the row's `custom`
+    // with `archivedAt` and only that mark goes to the server; a refusal rejects and the library shows the row again.
     archive: () => Promise.reject(new Error('Archive is not supported')),
+    async updateCustom(remoteId, custom) {
+      const archived = typeof custom?.['archivedAt'] === 'string';
+      try {
+        await api.setThreadArchived(remoteId, archived);
+        logger.info('[web-shell] thread archive saved', {
+          threadId: remoteId,
+          archived,
+        });
+      } catch (error) {
+        logger.error('[web-shell] thread archive failed', {
+          threadId: remoteId,
+          archived,
+          ...describeApiError(error),
+        });
+        notify.archiveFailed();
+        throw error;
+      }
+    },
     // The library asks once, right after `initialize()` and before any answer, which the poll closes at
     // once; the conversation's runtime asks again after the first model answer (spike S-1, c).
     async generateTitle(remoteId, messages) {

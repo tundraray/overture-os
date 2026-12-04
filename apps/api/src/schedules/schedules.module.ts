@@ -4,12 +4,10 @@ import { LOGGER, type Logger } from '@overture-os/common';
 import { BackgroundPasses, CLOCK, type Clock } from '@overture-os/runtime';
 import { AgentsModule } from '../agents/agents.module';
 import { ChatModule } from '../chat/chat.module';
+import { SCHEDULE_PASS_PERIOD_MS } from '../chat/due-pass';
 import { IdentityModule } from '../identity/identity.module';
 import { LibraryModule } from '../library/library.module';
-import {
-  SCHEDULE_PASS_PERIOD_MS,
-  ScheduleTriggersService,
-} from './schedule-triggers.service';
+import { ScheduleTriggersService } from './schedule-triggers.service';
 import { createScheduleTools } from './schedule-tools';
 import { SchedulesController } from './schedules.controller';
 import { SchedulesService } from './schedules.service';

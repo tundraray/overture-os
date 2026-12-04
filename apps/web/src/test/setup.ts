@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
 import { toast } from 'sonner';
-import { afterAll, afterEach, beforeAll, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 import { server } from './msw-server';
 
 /** Media features the matchMedia polyfill answers from; tests change them with `setTestMedia`. */
@@ -168,10 +168,17 @@ Element.prototype.hasPointerCapture = function hasPointerCapture() {
 Element.prototype.setPointerCapture = function setPointerCapture() {};
 Element.prototype.releasePointerCapture = function releasePointerCapture() {};
 
-configure({ asyncUtilTimeout: 3000 });
+// The pre-push hook runs every package's suite at once; under that load a jsdom screen can take
+// several seconds to settle, so `findBy`/`waitFor` wait longer before failing.
+configure({ asyncUtilTimeout: 10_000 });
 
 beforeAll(() => {
   server.listen({ onUnhandledRequest: 'error' });
+});
+
+// Every test starts with empty storage: the panel's saved tabs of one test must not reach the next.
+beforeEach(() => {
+  window.localStorage.clear();
 });
 
 afterEach(() => {

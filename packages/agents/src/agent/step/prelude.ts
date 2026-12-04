@@ -1,4 +1,4 @@
-import { HistoryEventSchema } from '@overture-os/contracts';
+import { HistoryEventSchema, type ModelChoice } from '@overture-os/contracts';
 import type { SessionPatch } from '@overture-os/db';
 import type {
   StepContext,
@@ -13,7 +13,7 @@ import type { NewHistoryEntry } from '../../session/history';
 import type { Session } from '../../session/sessions';
 import type { BaseAgent } from '../base-agent';
 import { logStep, type StepPrelude } from './step-common';
-import { resumeMarkOf } from './deliver';
+import { resumeMarkOf, startsTurn } from './deliver';
 
 /** The session fields a continuation sets (Flow 6): the turn counter from zero, `closed` cleared. */
 const CONTINUATION_PATCH: SessionPatch = { turns: 0, closed: false };
@@ -37,6 +37,20 @@ export interface StepPlan {
   readonly otherMessages: boolean;
   /** Open calls of the agent before the step. */
   readonly open: readonly CallState[];
+  /** The saved choice this step starts its turn on (`turnChoiceOf`); `null` — the turn's model goes on. */
+  readonly choice: ModelChoice | null;
+}
+
+/**
+ * The choice a step adopts (turn-context KD-2, Invariant 2): a root's step that delivers the employee's message or
+ * retry starts a turn, and it runs on the saved choice; every other step of the turn runs on the conversation's model
+ * and level.
+ */
+export function turnChoiceOf(
+  session: Pick<Session, 'nextChoice'>,
+  messages: readonly StepMessage[],
+): ModelChoice | null {
+  return startsTurn(messages) ? session.nextChoice : null;
 }
 
 /** A stop or an interrupt closes the open calls in the prelude: they are never run. */
@@ -61,7 +75,7 @@ function preludeEvents(plan: StepPlan): NewHistoryEntry[] {
 /**
  * What the agent writes ahead of the chosen step (Flow 6, Flow 7, KD-3): the continuation entries of a
  * finished agent, then on an `interrupt` the open calls closed and the `interrupted` event; the
- * `interrupted` mark cleared by a message of another kind. The model sees the open calls as the commit
+ * `interrupted` mark cleared by a message of another kind; the turn's choice adopted (turn-context KD-2). The model sees the open calls as the commit
  * will close them. `undefined` when there is nothing to write.
  */
 export function preludeOf(
@@ -81,6 +95,7 @@ export function preludeOf(
   const patch: SessionPatch = {
     ...(plan.continuation === undefined ? {} : CONTINUATION_PATCH),
     ...(clearsMark ? { interrupted: false } : {}),
+    ...(plan.choice === null ? {} : { adoptedChoice: plan.choice }),
   };
   if (entries.length === 0 && Object.keys(patch).length === 0) return undefined;
 

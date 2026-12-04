@@ -13,14 +13,34 @@ import { createShellServices } from '@/features/shell/shell-services';
 import { currentUser } from '@/test/fixtures';
 import { server } from '@/test/msw-server';
 import { setTestMedia } from '@/test/setup';
-import { ShellServicesContext } from './shell-actions';
+import {
+  ShellActionsContext,
+  ShellServicesContext,
+  type ShellActions,
+} from './shell-actions';
 import { UserMenu } from './user-menu';
+
+/** The menu calls only "Keyboard shortcuts" of the shell actions. */
+const actions: ShellActions = {
+  newChat: vi.fn(),
+  leaveTo: vi.fn(),
+  retryHistory: vi.fn(),
+  retrySwitch: vi.fn(),
+  openPalette: vi.fn(),
+  openShortcuts: vi.fn(),
+  closeShellDialog: vi.fn(),
+  openAdjacentThread: vi.fn(),
+  selectAdjacentTab: vi.fn(),
+  importFromFile: vi.fn(),
+};
 
 function Harness({ location }: { location: Pick<Location, 'assign'> }) {
   const [services] = useState(() => createShellServices({ location }));
   return (
     <ShellServicesContext.Provider value={services}>
-      <UserMenu triggerClassName="" />
+      <ShellActionsContext.Provider value={actions}>
+        <UserMenu triggerClassName="" />
+      </ShellActionsContext.Provider>
     </ShellServicesContext.Provider>
   );
 }

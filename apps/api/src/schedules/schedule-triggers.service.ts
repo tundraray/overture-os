@@ -11,15 +11,11 @@ import {
 } from '@overture-os/db';
 import { CLOCK, type Clock, inSavepoint } from '@overture-os/runtime';
 import { isUuid } from '../common/is-uuid';
+import { SCHEDULE_PASS_BATCH } from '../chat/due-pass';
 import { ConversationsService } from '../chat/threads/conversations.service';
 import { IdentityDirectory } from '../identity/identity-directory';
 import { nextTermAfter, type RuleInput, termsThrough } from './schedule-rule';
 import { schedulesError } from './schedules.errors';
-
-/** The delay between passes that left no work (KD-3): under a minute, so a term triggers in time (NFR-03). */
-export const SCHEDULE_PASS_PERIOD_MS = 5_000;
-/** Due schedules one pass claims; a full batch means work remains and the next pass runs at once. */
-const SCHEDULE_PASS_BATCH = 20;
 
 export const ruleInput = (row: ScheduleRow): RuleInput => ({
   rule: ScheduleRuleSchema.parse(row.rule),
@@ -232,8 +228,12 @@ export class ScheduleTriggersService {
         this.conversations.sendWithoutKey(
           target,
           ownerId,
-          schedule.instruction,
-          schedule.agentId ?? undefined,
+          {
+            text: schedule.instruction,
+            ...(schedule.agentId === null
+              ? {}
+              : { recordId: schedule.agentId }),
+          },
           {
             schedule: {
               scheduleId: schedule.id,

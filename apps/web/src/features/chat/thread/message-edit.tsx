@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { messageTextOf } from '@/features/shell/workspace/to-main-chat';
 import { useOpenBranch } from '@/features/shell/workspace/use-open-branch';
+import { useMessageFiles } from '@/features/chat/conversation-file';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import type { FeedState } from '@/features/chat/feed/feed-store';
 import {
@@ -28,6 +29,11 @@ import {
   isComposerMessage,
   selectThreadId,
 } from '@/features/chat/feed/to-feed';
+import {
+  FieldPill,
+  mentionKey,
+  useMessageMentions,
+} from '@/features/chat/thread/mention-pill';
 
 /**
  * "Edit" (improvements UXRD IM-13, design-web.md KD-2, Flow 2): the field in place of an employee's own message
@@ -141,9 +147,14 @@ const MessageEditField: FC<{ seq: number }> = ({ seq }) => {
   const { close } = useEditState();
   const initialText = useAuiState(messageTextOf);
   const recordId = useAuiState(recordIdOf);
+  // A message with files may be edited to an empty text (conversation-files CF-11).
+  const hasFiles = useMessageFiles().length > 0;
   const threadId = useFeedSelector(threadIdOf, null);
   const openBranch = useOpenBranch();
   const [text, setText] = useState(initialText);
+  // composer-context AC-07.5, MN-02: the original's pills; one is removed with «✕», none is added here.
+  const original = useMessageMentions();
+  const [pills, setPills] = useState(original);
   const [sending, setSending] = useState(false);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const hintId = useId();
@@ -156,13 +167,18 @@ const MessageEditField: FC<{ seq: number }> = ({ seq }) => {
   }, []);
 
   const trimmed = text.trim();
+  // The branch takes the message's files itself: the edit sends only the text, empty when the message has files.
+  const empty = trimmed === '' && !hasFiles;
   const submit = async (): Promise<void> => {
-    if (trimmed === '' || sending || threadId === null) return;
+    if (empty || sending || threadId === null) return;
     setSending(true);
-    const edit: NonNullable<ForkRequest['edit']> =
-      recordId === null
-        ? { seq, text: trimmed }
-        : { seq, text: trimmed, recordId };
+    const edit: NonNullable<ForkRequest['edit']> = {
+      seq,
+      text: trimmed,
+      ...(recordId !== null && { recordId }),
+      // Only a non-empty list goes: an edit without mentions carries none (composer-context DC-4).
+      ...(pills.length > 0 && { mentions: pills.map((pill) => pill.ref) }),
+    };
     const opened = await openBranch(threadId, { edit });
     // A refusal keeps the field with its text (IM-13, a refused branch); the branch replaces the screen otherwise.
     setSending(false);
@@ -193,6 +209,22 @@ const MessageEditField: FC<{ seq: number }> = ({ seq }) => {
       // In the bubble's place: as wide as a bubble may be, the whole column on a narrow screen.
       className="flex w-full max-w-[70%] min-w-0 flex-col gap-2 pt-1 max-md:max-w-full"
     >
+      {pills.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {pills.map((pill) => (
+            <FieldPill
+              key={mentionKey(pill.ref)}
+              pill={pill}
+              onRemove={() => {
+                setPills((current) =>
+                  current.filter((other) => other !== pill),
+                );
+                fieldRef.current?.focus();
+              }}
+            />
+          ))}
+        </div>
+      )}
       <Textarea
         ref={fieldRef}
         aria-label={t('action')}
@@ -217,7 +249,7 @@ const MessageEditField: FC<{ seq: number }> = ({ seq }) => {
         </Button>
         <Button
           type="button"
-          disabled={sending || trimmed === ''}
+          disabled={sending || empty}
           onClick={() => void submit()}
         >
           {sending && <LoaderCircle className="animate-spin" aria-hidden />}

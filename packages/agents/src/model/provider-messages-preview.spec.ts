@@ -40,13 +40,21 @@ const result = (seq: number, made: AnswerCall, text: string): HistoryEntry => ({
     text,
     startedAt: null,
     finishedAt: null,
+    file: null,
   },
 });
 const userMessage = (seq: number, text: string): HistoryEntry => ({
   seq,
   kind: 'user_message',
   createdAt: AT,
-  content: { text, record: null, schedule: null },
+  content: {
+    text,
+    record: null,
+    schedule: null,
+    sentAt: null,
+    files: [],
+    mentions: [],
+  },
 });
 const agentMessage = (seq: number, text: string): HistoryEntry => ({
   seq,

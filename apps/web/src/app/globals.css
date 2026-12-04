@@ -153,6 +153,13 @@
   --drawer-right-width: min(76vw, 320px);
 }
 
+/* Below 768 px the panel's shelf takes the whole screen (feed-widgets UXRD KD-5); the left shelf keeps its width. */
+@media (width < 48rem) {
+  :root {
+    --drawer-right-width: 100vw;
+  }
+}
+
 /*
  * Derived colours and references (design system, Foundations → «Опорные цвета и производные»). They sit on
  * every theme selector, not only :root, so var() resolves on the element that carries the theme and a theme

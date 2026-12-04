@@ -32,6 +32,7 @@ import {
 } from '@overture-os/mcp-fixture';
 import type { CallUsage, ModelPrice } from '@overture-os/runtime';
 
+import { LEADING_SENT_LINE } from './agent/step/turn-context';
 import { REPORT_DOCUMENT_NOTICE } from './deep/deep-agent';
 import type { AccessGate, EmbeddingVerdict, ModelVerdict } from './access-gate';
 import type { EmbeddingClient } from './model/embeddings/embedding-client';
@@ -50,6 +51,7 @@ import type {
   AgentTurnGeneration,
   AgentTurnMessage,
   AgentTurnModelClient,
+  ReasoningLevel,
   StreamTurnOptions,
 } from './model/mastra-turn';
 
@@ -201,6 +203,8 @@ export type ScriptedReply =
 export interface RecordedModelCall {
   readonly agentName: string;
   readonly model: string;
+  /** The reasoning level the request goes with (turn-context KD-3). */
+  readonly reasoning: ReasoningLevel;
   /** The system text exactly as the provider would get it: the definition's prompt, the memory block, the standing rules. */
   readonly instructions: string;
   /** The session's messages exactly as the provider would get them. */
@@ -342,6 +346,7 @@ async function streamAnswer(
         ? 'tool-calls'
         : 'stop',
     text: parts.join(''),
+    reasoning: [],
     toolCalls: calls,
     usage: { ...DEFAULT_USAGE, ...answer.usage },
   };
@@ -352,12 +357,13 @@ export function createScriptedModel(): ScriptedModel {
   const calls: RecordedModelCall[] = [];
   let nextCallId = 0;
 
-  /** The latest user message equal to a script's task decides; else the definition name; else a defect of the test. */
+  /** The latest user message whose employee text equals a script's task decides; else the definition name; else a defect of the test. */
   function scriptOf(call: AgentTurnCall): ScriptState {
     for (const message of [...call.messages].reverse()) {
       if (message.role !== 'user') continue;
+      const text = employeeText(message.content);
       const byTask = scripts.find(
-        (state) => 'task' in state.key && state.key.task === message.content,
+        (state) => 'task' in state.key && state.key.task === text,
       );
       if (byTask !== undefined) return byTask;
     }
@@ -385,7 +391,7 @@ export function createScriptedModel(): ScriptedModel {
     const text = answer?.role === 'assistant' ? answer.content : '';
     if (
       last?.role === 'user' &&
-      last.content.includes(REPORT_DOCUMENT_NOTICE)
+      userText(last.content).includes(REPORT_DOCUMENT_NOTICE)
     ) {
       nextCallId += 1;
       const toolCallId = `call-${nextCallId}`;
@@ -393,6 +399,7 @@ export function createScriptedModel(): ScriptedModel {
       return {
         finishReason: 'tool-calls',
         text: '',
+        reasoning: [],
         toolCalls: [
           {
             toolCallId,
@@ -415,6 +422,7 @@ export function createScriptedModel(): ScriptedModel {
       return {
         finishReason: 'stop',
         text,
+        reasoning: [],
         toolCalls: [],
         usage: DEFAULT_USAGE,
       };
@@ -434,7 +442,7 @@ export function createScriptedModel(): ScriptedModel {
     textCalls.push({
       model: call.model,
       system: call.instructions,
-      prompt: prompt?.role === 'user' ? prompt.content : '',
+      prompt: prompt?.role === 'user' ? userText(prompt.content) : '',
     });
     resolveWaiters(textWaiters, textCalls.length);
     if (textReply === undefined)
@@ -456,6 +464,7 @@ export function createScriptedModel(): ScriptedModel {
       const recorded: RecordedModelCall = {
         agentName: call.agentName,
         model: call.model,
+        reasoning: call.reasoning,
         instructions: call.instructions,
         messages: call.messages,
         toolNames: call.tools.map((tool) => tool.name),
@@ -629,6 +638,23 @@ export function createScriptedEmbeddings(): ScriptedEmbeddings {
   return scripted;
 }
 
+/** The text of a user message: its content, or its text parts joined — what the scripted doubles match on. */
+export function userText(
+  content: Extract<AgentTurnMessage, { role: 'user' }>['content'],
+): string {
+  if (typeof content === 'string') return content;
+  return content
+    .flatMap((part) => (part.type === 'text' ? [part.text] : []))
+    .join('');
+}
+
+/** The text of a user message as the employee wrote it: `userText` without the sent line the model reads before it. */
+export function employeeText(
+  content: Extract<AgentTurnMessage, { role: 'user' }>['content'],
+): string {
+  return userText(content).replace(LEADING_SENT_LINE, '');
+}
+
 /**
  * A model input as short literal lines: `user: <text>`, `assistant: <text> [<tool>, …]`,
  * `tool: <tool>, …` — what the tests compare with expected literals.
@@ -637,7 +663,7 @@ export function inputLines(messages: readonly AgentTurnMessage[]): string[] {
   return messages.map((message) => {
     switch (message.role) {
       case 'user':
-        return `user: ${message.content}`;
+        return `user: ${employeeText(message.content)}`;
       case 'assistant':
         return `assistant: ${message.content} [${message.toolCalls.map((call) => call.toolName).join(', ')}]`;
       case 'tool':
@@ -666,6 +692,10 @@ export interface AccessGateDoubleOptions {
   readonly ownerModelRefusals?: Readonly<
     Record<string, Readonly<Record<string, ModelRefusal>>>
   >;
+  /** Models the catalogue marks as reasoning (turn-context KD-3); none by default. */
+  readonly reasoningModels?: readonly string[];
+  /** Models the catalogue marks as seeing images (conversation-files KD-4); none by default. */
+  readonly visionModels?: readonly string[];
   /** The default chat model; `null` (no model chosen) by default. */
   readonly defaultChatModel?: string | null;
   /**
@@ -713,7 +743,12 @@ export function createAccessGateDouble(
       const price = options.prices[model];
       return price === undefined
         ? { kind: 'refused', reason: 'model_not_connected' }
-        : { kind: 'allowed', price };
+        : {
+            kind: 'allowed',
+            price,
+            reasoning: options.reasoningModels?.includes(model) === true,
+            vision: options.visionModels?.includes(model) === true,
+          };
     },
     async defaultChatModel() {
       return options.defaultChatModel ?? null;

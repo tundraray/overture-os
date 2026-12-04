@@ -205,6 +205,7 @@ export function createScheduleTools(options: ScheduleToolsOptions) {
     string
   > = {
     name: LIST_SCHEDULES_TOOL,
+    readOnly: true,
     description: LIST_DESCRIPTION,
     argsSchema: ListSchedulesArgsSchema,
     mode: 'in_commit',

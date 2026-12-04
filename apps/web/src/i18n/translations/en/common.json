@@ -18,7 +18,23 @@
     "discard": "Discard changes",
     "save": "Save",
     "loadFailed": "Couldn’t load",
-    "retry": "Retry"
+    "retry": "Retry",
+    "document": {
+      "modeLabel": "Edit mode",
+      "edit": "Edit",
+      "preview": "Preview",
+      "fieldName": "Document text",
+      "hint": "# heading · - list item · **bold**",
+      "cut": "{count, plural, one {Shorten the text by # character} other {Shorten the text by # characters}}: a document can hold up to {limit, number} characters",
+      "cancel": "Cancel",
+      "changedUnder": "While you were editing, {who} changed the document at {at}. When you save, you'll choose which text to keep.",
+      "choice": "The document changed while you were editing: {who}, {at}.",
+      "keepMine": "Keep mine",
+      "takeCurrent": "Take current",
+      "showDifference": "Show difference",
+      "compareTitle": "What changes if you keep your edit",
+      "backToEditing": "Back to editing"
+    }
   },
   "agentField": {
     "label": "Agent",
@@ -30,5 +46,23 @@
     "trainer": "Trainer",
     "super_admin": "Super administrator",
     "everyone": "All employees"
+  },
+  "versionHistory": {
+    "current": "Current"
+  },
+  "textDiff": {
+    "added": "Added:",
+    "removed": "Removed:",
+    "summary": "Lines added: {added}, removed: {removed}",
+    "showMore": "{count, plural, one {Show # more unchanged line} other {Show # more unchanged lines}}",
+    "noChanges": "No changes",
+    "tooLarge": "The texts are too large to compare",
+    "accept": "Accept",
+    "reject": "Reject",
+    "choice": "The document was saved after this suggestion. Which text should stay?",
+    "takeProposal": "Take suggestion",
+    "keepCurrent": "Keep current",
+    "acceptFailed": "Couldn't accept the changes",
+    "rejectFailed": "Couldn't reject the changes"
   }
 }

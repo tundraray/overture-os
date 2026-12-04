@@ -1,21 +1,14 @@
 'use client';
 
-import {
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-} from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { MoreHorizontalIcon } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import {
-  TRACKER_DESCRIPTION_MAX_LENGTH,
   type ChipRecord,
   type TrackerTaskPatchBody,
+  type TrackerTaskPriority,
   type TrackerTaskStatus,
   type TrackerTaskView,
 } from '@overture-os/contracts';
@@ -32,21 +25,39 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Textarea } from '@/components/ui/textarea';
 import { useResource } from '@/hooks/use-resource';
+import { formatDay } from '@/i18n/formats';
 import { isNotFound } from '@/lib/admin-errors';
 import { describeApiError } from '@/lib/api/api-request';
 import { focusShellTarget } from '@/lib/focus';
 import { createCoalescedRunner } from '@/lib/live/coalesced-runner';
 import { logger } from '@/lib/logger';
-import { trackerPath } from '@/lib/shell-route';
+import { cn } from '@/lib/utils';
+import { trackerPath, trackerTaskPath } from '@/lib/shell-route';
 import { startTimer } from '@/lib/timer';
 import { trackerApi } from '@/features/tracker/tracker-api';
 import { describeTrackerError } from '@/features/tracker/tracker-errors';
 import { DelegateDialog } from './delegate-dialog';
+import {
+  currentEdit,
+  finishEdit,
+  startEdit,
+  type PendingEdit,
+  type PendingFields,
+} from './pending-edit';
+import { TaskProperties, type EditedField } from './task-properties';
+import { Description } from './task-description';
+import {
+  CONVERSATIONS_PLACE,
+  DESCRIPTION_PLACE,
+  FEED_PLACE,
+  PROPERTIES_PLACE,
+  TASK_GRID,
+  TaskSkeleton,
+} from './task-layout';
 import { TaskConversations } from './task-conversations';
 import { TaskFeed } from './task-feed';
+import { TaskSubtasks } from './task-subtasks';
 import { TrackerStatusSelect } from './tracker-status';
 import { PageContainer } from '@/components/page-container';
 
@@ -90,12 +101,6 @@ export function TaskScreen({ id }: { id: string }) {
     </PageContainer>
   );
 }
-
-/**
- * The task's two columns in the wide column (page-container, Variants): the main one gives way, the side one keeps
- * 288 px; they stack once the column is narrower than 768 px.
- */
-const TASK_GRID = 'grid grid-cols-1 gap-6 @3xl:grid-cols-[minmax(0,1fr)_18rem]';
 
 /** KD-2: the own conversations' `entries` of their root, `state`, `summary`, `deleted`, and `ready`, coalesced. */
 function useReloadOnOwnConversations(
@@ -180,18 +185,19 @@ function TaskPage({
   const t = useTranslations('tracker');
   const tErrors = useTranslations('errors');
   const { announcer } = useShellServices();
+  const format = useFormatter();
   const router = useRouter();
   const menuRef = useRef<HTMLButtonElement>(null);
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [delegating, setDelegating] = useState(false);
-  /** The status being saved, or saved and waiting for the next read: it stands on the button meanwhile. */
-  const [picked, setPicked] = useState<{
-    status: TrackerTaskStatus;
-    saving: boolean;
-    over: TrackerTaskView;
-  } | null>(null);
+  const [pending, setPending] = useState<PendingEdit | null>(null);
   const taskId = task.id;
+  const parentId = task.parent?.id ?? null;
+  const current = currentEdit(pending, task);
+  const shown: TrackerTaskView =
+    current === null ? task : { ...task, ...current.fields };
+  const saving = new Set<EditedField>(current?.saving);
 
   // UXRD, focus order: once the task is on screen, focus lands on its title.
   useEffect(() => {
@@ -205,6 +211,7 @@ function TaskPage({
     const durationMs = startTimer();
     const fields = () => ({
       taskId,
+      parentId,
       fields: Object.keys(body),
       durationMs: durationMs(),
     });
@@ -224,14 +231,53 @@ function TaskPage({
     }
   }
 
+  /** Puts `fields` on the screen at once and saves them; a refusal takes back only these fields. */
+  async function edit(
+    fields: PendingFields,
+    where: 'status' | 'save',
+  ): Promise<boolean> {
+    setPending((previous) => startEdit(previous, task, fields));
+    const saved = await patch(fields, where);
+    setPending((previous) => finishEdit(previous, fields, saved));
+    return saved;
+  }
+
   async function changeStatus(status: TrackerTaskStatus): Promise<void> {
-    setPicked({ status, saving: true, over: task });
-    if (await patch({ status }, 'status')) {
-      setPicked({ status, saving: false, over: task });
+    if (await edit({ status }, 'status'))
       announcer.getState().announce('tracker.task.statusAnnounced', {
         status: t(`status.${status}`),
       });
-    } else setPicked(null);
+  }
+
+  const announce = announcer.getState().announce;
+
+  function changePriority(priority: TrackerTaskPriority): void {
+    announce('tracker.properties.priorityAnnounced', {
+      priority: { message: `tracker.priority.${priority}` },
+    });
+    void edit({ priority }, 'save');
+  }
+
+  function changeDueDate(dueDate: string | null): void {
+    if (dueDate === null) announce('tracker.properties.dueCleared');
+    else
+      announce('tracker.properties.dueAnnounced', {
+        date: formatDay(format, dueDate),
+      });
+    void edit({ dueDate }, 'save');
+  }
+
+  function addLabel(label: string): Promise<boolean> {
+    announce('tracker.properties.labelAdded', { label });
+    return edit({ labels: [...shown.labels, label] }, 'save');
+  }
+
+  function removeLabel(label: string): void {
+    announce('tracker.properties.labelRemoved', { label });
+    void edit(
+      { labels: shown.labels.filter((other) => other !== label) },
+      'save',
+    );
   }
 
   async function rename(title: string): Promise<void> {
@@ -240,9 +286,10 @@ function TaskPage({
     await patch({ title }, 'save');
   }
 
+  /** TX-09, TX-10: a subtask's deletion leads to its parent, whose screen focuses its `h1`; a task's to "Tasks". */
   async function remove(): Promise<void> {
     const durationMs = startTimer();
-    const fields = () => ({ taskId, durationMs: durationMs() });
+    const fields = () => ({ taskId, parentId, durationMs: durationMs() });
     try {
       await trackerApi.remove(taskId);
     } catch (cause) {
@@ -254,10 +301,8 @@ function TaskPage({
     }
     logger.info('tracker: task deleted', fields());
     toast.success(t('task.deleted'));
-    router.push(trackerPath());
+    router.push(parentId === null ? trackerPath() : trackerTaskPath(parentId));
   }
-
-  const shownStatus = picked !== null && picked.over === task ? picked : null;
 
   return (
     <>
@@ -281,8 +326,8 @@ function TaskPage({
         }
         badge={
           <TrackerStatusSelect
-            status={shownStatus?.status ?? task.status}
-            saving={shownStatus?.saving === true}
+            status={shown.status}
+            saving={saving.has('status')}
             onSelect={(status) => void changeStatus(status)}
           />
         }
@@ -318,17 +363,33 @@ function TaskPage({
         </DropdownMenu>
       </PageHeader>
       <div className={TASK_GRID}>
-        <Description
-          description={task.description}
-          onSave={(description) => patch({ description }, 'save')}
-        />
-        <aside className="@3xl:sticky @3xl:top-2 @3xl:col-start-2 @3xl:row-span-2 @3xl:row-start-1 @3xl:self-start">
+        <div className={PROPERTIES_PLACE}>
+          <TaskProperties
+            task={shown}
+            saving={saving}
+            savedLabels={task.labels}
+            onPriority={changePriority}
+            onDueDate={changeDueDate}
+            onAddLabel={addLabel}
+            onRemoveLabel={removeLabel}
+          />
+        </div>
+        <div className={cn('flex flex-col gap-6', DESCRIPTION_PLACE)}>
+          <Description
+            description={task.description}
+            onSave={(description) => patch({ description }, 'save')}
+          />
+          {task.parent === null && (
+            <TaskSubtasks task={task} agents={agents} onChanged={onChanged} />
+          )}
+        </div>
+        <aside className={CONVERSATIONS_PLACE}>
           <TaskConversations
             conversations={task.conversations}
             agents={agents}
           />
         </aside>
-        <div className="@3xl:col-start-1 @3xl:row-start-2">
+        <div className={FEED_PLACE}>
           <TaskFeed task={task} agents={agents} onChanged={onChanged} />
         </div>
       </div>
@@ -343,7 +404,10 @@ function TaskPage({
         open={deleting}
         onOpenChange={setDeleting}
         title={t('task.deleteTitle')}
-        body={t('task.deleteBody', { title: task.title })}
+        body={t('task.deleteBody', {
+          title: task.title,
+          count: task.subtasks.length,
+        })}
         confirmLabel={t('task.deleteConfirm')}
         onConfirm={remove}
         refusalText={(cause) =>
@@ -351,143 +415,5 @@ function TaskPage({
         }
       />
     </>
-  );
-}
-
-/**
- * TT-06: "Description" and "Edit"; the text as written, or "Add description". The editor saves on "Save",
- * Ctrl+Enter or ⌘+Enter and cancels on Esc; a refusal keeps it open with the text. Focus goes back to the button.
- */
-function Description({
-  description,
-  onSave,
-}: {
-  description: string;
-  onSave: (description: string) => Promise<boolean>;
-}) {
-  const t = useTranslations('tracker.task');
-  const tCommon = useTranslations('common');
-  const headingId = useId();
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const [draft, setDraft] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const empty = description.trim() === '';
-
-  const close = (): void => {
-    setDraft(null);
-    requestAnimationFrame(() => buttonRef.current?.focus());
-  };
-
-  async function save(): Promise<void> {
-    if (draft === null || saving) return;
-    setSaving(true);
-    const saved = await onSave(draft);
-    setSaving(false);
-    if (saved) close();
-  }
-
-  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      close();
-      return;
-    }
-    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-      event.preventDefault();
-      void save();
-    }
-  };
-
-  return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-2">
-      {/* One 32 px heading row with or without "Edit", as tall as the side column's heading row. */}
-      <div className="flex min-h-8 items-center gap-2">
-        <h2 id={headingId} className="text-sm leading-5 font-medium">
-          {t('description')}
-        </h2>
-        {draft === null && !empty && (
-          <Button
-            ref={buttonRef}
-            variant="ghost"
-            size="sm"
-            onClick={() => setDraft(description)}
-          >
-            {t('edit')}
-          </Button>
-        )}
-      </div>
-      {draft !== null ? (
-        <div className="flex max-w-160 flex-col gap-2">
-          <Textarea
-            aria-labelledby={headingId}
-            autoFocus
-            maxLength={TRACKER_DESCRIPTION_MAX_LENGTH}
-            value={draft}
-            readOnly={saving}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={onKeyDown}
-            className="max-h-96 min-h-24 text-sm leading-5"
-          />
-          <div className="flex gap-2">
-            <Button size="sm" disabled={saving} onClick={() => void save()}>
-              {t('save')}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={saving}
-              onClick={close}
-            >
-              {tCommon('cancel')}
-            </Button>
-          </div>
-        </div>
-      ) : empty ? (
-        <div>
-          <Button
-            ref={buttonRef}
-            variant="ghost"
-            size="sm"
-            onClick={() => setDraft('')}
-          >
-            {t('addDescription')}
-          </Button>
-        </div>
-      ) : (
-        <p className="max-w-160 text-sm leading-5 whitespace-pre-wrap wrap-break-word text-foreground">
-          {description}
-        </p>
-      )}
-    </section>
-  );
-}
-
-/** TT-05 – TT-08 Loading: the description, the feed and the conversations as skeletons. */
-function TaskSkeleton() {
-  return (
-    <div aria-busy className={TASK_GRID}>
-      <div aria-hidden className="flex flex-col gap-3">
-        <Skeleton className="h-4 w-24" />
-        <Skeleton className="h-4 w-4/5" />
-        <Skeleton className="h-4 w-3/5" />
-        {[0, 1, 2].map((row) => (
-          <div key={row} className="mt-3 flex flex-col gap-2">
-            <Skeleton className="h-3 w-32" />
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-2/3" />
-          </div>
-        ))}
-      </div>
-      <div aria-hidden className="flex flex-col gap-3">
-        <Skeleton className="h-4 w-20" />
-        {[0, 1].map((row) => (
-          <div key={row} className="flex flex-col gap-2">
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-3 w-3/4" />
-          </div>
-        ))}
-      </div>
-    </div>
   );
 }

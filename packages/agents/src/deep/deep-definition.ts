@@ -13,8 +13,11 @@ import {
 import { descriptionLine } from '../start/chat-listing';
 import type { RunDefinition, RunStart } from '../start/run-definition';
 
-/** A subagent writes in its deep agent's notepad but does not list past documents (KD-3). */
-const SUBAGENT_NOTEPAD_TOOLS = NOTEPAD_TOOLS.filter(
+/**
+ * The notepad without past documents: a subagent's in its deep agent's notepad (design-notepad.md KD-3) and the chat
+ * agent's over its conversation (document-coediting KD-6).
+ */
+export const NOTEPAD_TOOLS_WITHOUT_PAST = NOTEPAD_TOOLS.filter(
   (tool) => tool !== NOTEPAD_PAST_TOOL,
 );
 
@@ -153,7 +156,7 @@ export function subagentDefinition(
     model: run.model,
     maxTurns: member.maxTurns,
     tools: [
-      ...SUBAGENT_NOTEPAD_TOOLS,
+      ...NOTEPAD_TOOLS_WITHOUT_PAST,
       ...(version.content.selfLearning ? MEMORY_TOOLS : []),
     ],
     servers: member.servers,

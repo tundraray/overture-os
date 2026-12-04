@@ -330,6 +330,8 @@ describe('agent-platform / chat - the former conversation routes over the root s
       ).toEqual(NOT_FOUND_BODY);
       expect(await boris.listThreads()).toEqual({
         threads: [],
+        pinned: [],
+        sections: [],
         nextCursor: null,
       });
       expect((await annaApi.history(working.id)).seenThroughSeq).toBe(0);

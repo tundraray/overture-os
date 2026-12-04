@@ -66,9 +66,9 @@ export type ChatHeaderViewProps = {
   onNewChat: () => void;
   /** Content of the HD-03 slot in place of the title, with its own `h1` (the agent page's AV-01). */
   heading?: ReactNode;
-  /** HD-04 "Diagram" (deep-agents DA-12): the panel from 1024 px, the drawer below it; agent routes have none (UXRD KD-1). */
+  /** HD-04, the panel button (feed-widgets MC-1): the panel from 1024 px, the drawer below it; agent routes have none. */
   showWorkspaceToggle?: boolean;
-  /** The open conversation's actions before "Diagram": a test run's "Open agent" and "Progress and outcome" (KD-6). */
+  /** The open conversation's actions before the panel button: a test run's "Open agent" and "Progress and outcome" (KD-6). */
   action?: ReactNode;
 };
 
@@ -130,7 +130,7 @@ export function ChatHeaderView({
           variant="ghost"
           size="icon-sm"
           className={ICON_BUTTON}
-          aria-label={t('schema.title')}
+          aria-label={t(workspaceOpen ? 'panel.hide' : 'panel.open')}
           aria-expanded={workspaceOpen}
           aria-controls={workspaceOpen ? WORKSPACE_ID : undefined}
           data-shell-focus="workspace-toggle"
@@ -218,7 +218,7 @@ type ChatHeaderProps = {
  * HD-01 container: derives the title from the route and the runtime, and wires the shell actions.
  * `/agents` → "Agents" (MC-4); `/account` → "My access" (MC-7); an agent page → `AgentHeader` (AV-01),
  * which needs `AgentFeedProvider` above; a panel or library address → the slot its screen fills through
- * `PageHeader` (AD-01, LB-01); none of them has the diagram button.
+ * `PageHeader` (AD-01, LB-01); none of them has the panel button.
  */
 export function ChatHeader({
   workspaceOpen,
@@ -236,7 +236,7 @@ export function ChatHeader({
     (state) => state.view?.training ?? null,
     null,
   );
-  // A test run's or a training's own conversation: "Progress and outcome" in place of "Diagram" (KD-6); a training's view needs its agent.
+  // A test run's or a training's own conversation: "Progress and outcome" in place of the panel button (KD-6); a training's view needs its agent.
   const run =
     route.kind === 'chat' &&
     training?.isRoot === true &&
@@ -407,12 +407,14 @@ function routeHeading(route: ShellRoute): ReactNode {
   return undefined;
 }
 
-/** Fixed page headings: "Agents" (agent-platform MC-4), "My access" (enterprise-access MC-7). */
-const ROUTE_TITLES: Partial<Record<ShellRoute['kind'], 'agents' | 'account'>> =
-  {
-    agents: 'agents',
-    account: 'account',
-  };
+/** Fixed page headings: "Agents" (agent-platform MC-4), "My access" (enterprise-access MC-7), "Archive" (HO-07). */
+const ROUTE_TITLES: Partial<
+  Record<ShellRoute['kind'], 'agents' | 'account' | 'archive'>
+> = {
+  agents: 'agents',
+  account: 'account',
+  archive: 'archive',
+};
 
 /**
  * `/` → hidden. `/chat/<id>` → empty on TH-06 / TH-07; loading while the main view is switching or until

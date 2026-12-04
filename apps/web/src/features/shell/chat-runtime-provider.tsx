@@ -73,16 +73,14 @@ export function ChatRuntimeProvider({
     adapter: services.listAdapter,
     threadId,
     runtimeHook,
-    // The URL mirrors the thread only on conversation paths: agent pages keep their own path.
-    onThreadIdChange: (remoteId) => {
-      if (parseShellRoute(window.location.pathname).kind !== 'chat') return;
+    // The URL mirrors the thread only on conversation paths: agent pages and the archive keep their own path.
+    onThreadIdChange: (remoteId) =>
       syncUrlWithThread({
         remoteId,
         location: window.location,
         history: window.history,
         router,
-      });
-    },
+      }),
   });
 
   return (

@@ -26,7 +26,7 @@ import { memoryBlock } from '../../tools/memory/memory-tools';
 import { callTargetOf } from '../../tools/tool-registry';
 import type { BaseAgent } from '../base-agent';
 import { entriesOf } from './deliver';
-import { offeredTools } from './offered-tools';
+import { messageMarksOf, offeredTools } from './offered-tools';
 import { stepToolsOf, type TurnTools } from './turn-tools';
 import {
   callUnlessAborted,
@@ -42,6 +42,7 @@ import {
   withStepBlocks,
 } from './step-common';
 import { preloadBlock } from './skill-block';
+import { readTurnContext } from './turn-context';
 import {
   type EndOfTurn,
   type EndOfTurnInput,
@@ -215,9 +216,16 @@ export async function runModelStep(
   const memory = await memoryBlock(agent, agent.caller, ctx.logger);
   // The two instructions are live data too (agent-guidance KD-4): a change reaches the next step.
   const instructions = await instructionBlocks(agent, ctx);
-  // The model gets the step's tools without what this turn could not call anyway (`offeredTools`). The delivered
-  // message is written above, so the schedule mark read here is this turn's.
-  const shownTools = await offeredTools(agent, ctx, step.tools);
+  // The date, zone and name of the turn, read for every call (turn-context KD-1); the send times follow its zone.
+  // The marks of the root's last message, read once for the turn context and the offer. The delivered message is
+  // written above, so the schedule mark read here is this turn's.
+  const marks = await messageMarksOf(agent, ctx);
+  const context = await readTurnContext(agent, ctx, marks.scheduleId);
+  // The model gets the step's tools without what this turn could not call anyway (`offeredTools`).
+  const shownTools = await offeredTools(agent, ctx, {
+    tools: step.tools,
+    marks,
+  });
   const result = await callUnlessAborted(ctx, () =>
     modelClient.call({
       ownerId: agentOwner(ctx),
@@ -225,12 +233,16 @@ export async function runModelStep(
       taskId: ctx.taskId,
       agentName: definition.name,
       model: session.model,
+      reasoning: session.reasoning,
       instructions: withStepBlocks(definition.prompt, {
         ...instructions,
         skills,
         memory,
+        turn: context.block,
       }),
-      messages: providerMessagesOf(view, shown),
+      messages: providerMessagesOf(view, shown, {
+        timeZone: context.timeZone,
+      }),
       tools: shownTools,
       streamsText: true,
       signal: ctx.signal,
@@ -301,6 +313,10 @@ export async function runModelStep(
         ...callTargetOf(step.tools, call.toolName),
         args: call.args,
       })),
+      // The parts go back to the same model on the next calls (turn-context KD-3); an answer without them keeps none.
+      ...(result.reasoning.length === 0
+        ? {}
+        : { reasoning: [...result.reasoning] }),
     },
   };
   const callPatch: SessionPatch = {

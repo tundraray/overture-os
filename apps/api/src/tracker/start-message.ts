@@ -1,33 +1,20 @@
 import { type Language, TRACKER_REPORT_TOOL } from '@overture-os/contracts';
+import { taskText, type TaskTextInput } from '../chat/task-text';
 
-/** How many of the task's last comments the start message carries, the delegation's note included. */
-export const START_MESSAGE_COMMENTS = 3;
-
-/** A comment of the start message: the employee's, or an agent's under its name (`null` — the chat agent). */
-export interface StartMessageComment {
-  readonly author: 'employee' | { readonly agentName: string | null };
-  readonly text: string;
-}
-
-export interface StartMessageInput {
-  readonly language: Language;
-  readonly title: string;
-  readonly description: string;
-  /** The last comments of the feed, oldest first; the delegation's note is the last of them. */
-  readonly comments: readonly StartMessageComment[];
+export interface StartMessageInput extends TaskTextInput {
   /** An agent of the «+» menu was chosen: its chip goes with the message. */
   readonly withAgent: boolean;
 }
 
-const TEXTS = {
+const TEXTS: Record<
+  Language,
+  {
+    readonly work: (withAgent: boolean) => string;
+    readonly rules: readonly string[];
+  }
+> = {
   en: {
-    task: 'Task from the tracker',
-    title: 'Title',
-    description: 'Description',
-    comments: 'Last comments',
-    you: 'you',
-    chat: 'chat',
-    work: (withAgent: boolean) =>
+    work: (withAgent) =>
       withAgent
         ? 'Start the agent of the chip on this task and carry its result over to the task.'
         : 'Work on this task yourself.',
@@ -38,13 +25,7 @@ const TEXTS = {
     ],
   },
   ru: {
-    task: 'Задача из трекера',
-    title: 'Название',
-    description: 'Описание',
-    comments: 'Последние комментарии',
-    you: 'вы',
-    chat: 'чат',
-    work: (withAgent: boolean) =>
+    work: (withAgent) =>
       withAgent
         ? 'Запусти над задачей агента из чипа и перенеси его итог на задачу.'
         : 'Поработай над задачей сам.',
@@ -54,32 +35,15 @@ const TEXTS = {
       'Задача меняется только этими вызовами.',
     ],
   },
-} as const;
+};
 
 /**
- * The first message of a task's conversation (task-tracker design-server.md): the title and
- * the description, the last comments with their authors, the rules of the report and what to do with the chosen
- * agent. The chip itself goes with the send as a typed message's does.
+ * The first message of a task's conversation (task-tracker design-server.md): the task's text of the chat, then what
+ * to do with the chosen agent and the rules of the report. The chip itself goes with the send as a typed message's does.
  */
 export function startMessage(input: StartMessageInput): string {
   const text = TEXTS[input.language];
-  const lines = [
-    `${text.task}`,
-    `${text.title}: ${input.title}`,
-    ...(input.description === ''
-      ? []
-      : [`${text.description}:`, input.description]),
-  ];
-  if (input.comments.length > 0)
-    lines.push(
-      '',
-      `${text.comments}:`,
-      ...input.comments.map(({ author, text: comment }) => {
-        const name =
-          author === 'employee' ? text.you : (author.agentName ?? text.chat);
-        return `- ${name}: ${comment}`;
-      }),
-    );
-  lines.push('', text.work(input.withAgent), ...text.rules);
-  return lines.join('\n');
+  return [taskText(input), '', text.work(input.withAgent), ...text.rules].join(
+    '\n',
+  );
 }

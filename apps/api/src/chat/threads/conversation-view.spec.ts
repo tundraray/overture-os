@@ -47,6 +47,7 @@ function agent(
     model: 'claude-haiku',
     status: 'working',
     failureReason: null,
+    waitReason: null,
     forkedFrom: null,
     createdAt: CREATED,
     finishedAt: null,
@@ -208,6 +209,7 @@ describe('conversation view maps confirmations, the agent tree and the pending q
       model: 'claude-haiku',
       status: 'working',
       failureReason: null,
+      waitReason: null,
       forkedFrom: null,
       createdAt: '2026-11-14T10:00:00.000Z',
       finishedAt: '2026-11-14T10:05:00.000Z',
@@ -232,8 +234,9 @@ describe('conversation view maps confirmations, the agent tree and the pending q
     ]);
   });
 
-  // data-model design-runtime.md: an interrupt and a question's end are left out.
-  it('pending: messages in queue order with their sources, an interrupt and a question end left out', () => {
+  // data-model design-runtime.md: an interrupt and a question's end are left out; turn-context KD-6: so is a
+  // subagent's `child_waiting`, which would otherwise throw as an unknown kind.
+  it('pending: messages in queue order with their sources, an interrupt, a child_waiting and a question end left out', () => {
     const child = '00000000-0000-4000-8000-00000000000a';
     const question = '00000000-0000-4000-8000-00000000000b';
     const messages = [
@@ -249,8 +252,9 @@ describe('conversation view maps confirmations, the agent tree and the pending q
         failure: { reason: 'model_error', message: 'overloaded' },
         durationMs: 10,
       }),
-      message(1, 'user_message', { text: 'hello' }),
+      message(1, 'user_message', { text: 'hello', files: [], mentions: [] }),
       message(3, 'interrupt', {}),
+      message(6, 'child_waiting', { agentId: child, waitsFor: 'answer' }),
       message(2, 'agent_message', { text: 'from parent', fromAgentId: 'p' }),
     ];
 
@@ -261,6 +265,8 @@ describe('conversation view maps confirmations, the agent tree and the pending q
         messageId: 'm1',
         source: 'user',
         text: 'hello',
+        files: [],
+        mentions: [],
         createdAt: '2026-11-14T10:00:00.000Z',
       },
       {
@@ -283,7 +289,7 @@ describe('conversation view maps confirmations, the agent tree and the pending q
   // content and its date becomes ISO.
   it.each<{ name: string; entry: AgentHistoryEntry; expected: HistoryEntry }>([
     {
-      name: 'a model answer keeps its tool calls',
+      name: 'a model answer keeps its tool calls and its reasoning text',
       entry: {
         seq: 7,
         kind: 'model_answer',
@@ -299,6 +305,7 @@ describe('conversation view maps confirmations, the agent tree and the pending q
               state: 'done',
             },
           ],
+          reasoning: 'Search first.',
         },
       },
       expected: {
@@ -316,6 +323,7 @@ describe('conversation view maps confirmations, the agent tree and the pending q
               state: 'done',
             },
           ],
+          reasoning: 'Search first.',
         },
       },
     },
@@ -333,6 +341,9 @@ describe('conversation view maps confirmations, the agent tree and the pending q
             name: 'Incident review',
           },
           schedule: null,
+          sentAt: '2026-11-14T10:00:00.000Z',
+          files: [],
+          mentions: [],
         },
       },
       expected: {
@@ -347,6 +358,9 @@ describe('conversation view maps confirmations, the agent tree and the pending q
             name: 'Incident review',
           },
           schedule: null,
+          sentAt: '2026-11-14T10:00:00.000Z',
+          files: [],
+          mentions: [],
         },
       },
     },
@@ -367,6 +381,7 @@ describe('conversation view maps confirmations, the agent tree and the pending q
           text: null,
           startedAt: null,
           finishedAt: null,
+          file: null,
         },
       },
       expected: {
@@ -384,6 +399,7 @@ describe('conversation view maps confirmations, the agent tree and the pending q
           text: null,
           startedAt: null,
           finishedAt: null,
+          file: null,
         },
       },
     },

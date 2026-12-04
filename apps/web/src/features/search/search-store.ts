@@ -2,7 +2,7 @@ import type { ConversationMatch } from '@overture-os/contracts';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import { describeApiError } from '@/lib/api/api-request';
-import type { FeedSource } from '@/features/chat/feed/feed-store';
+import type { FeedTargetStore } from '@/features/search/feed-target-store';
 import type { logger as appLogger } from '@/lib/logger';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
 import { startTimer } from '@/lib/timer';
@@ -16,13 +16,6 @@ const SEARCH_MIN_LENGTH = 2;
 /** `idle` while the field holds fewer than SEARCH_MIN_LENGTH characters; `failed` — the last search failed. */
 export type SearchStatus = 'idle' | 'loading' | 'ready' | 'failed';
 
-/** The feed target of an opened match (KD-7): the feed of its source takes it (`takeTarget`). */
-export type SearchTarget = {
-  match: ConversationMatch;
-  /** 1-based position of the match in the list, for the open log. */
-  position: number;
-};
-
 export type SearchState = {
   /** The field's text as typed. */
   query: string;
@@ -34,8 +27,6 @@ export type SearchState = {
   loadMoreFailed: boolean;
   /** `matchKey` of the last opened match (the opened state, search-result.md); lives until the field is cleared. */
   openedKey: string | null;
-  /** The match the feed still has to scroll to and mark; null for a title match, which has no target. */
-  target: SearchTarget | null;
 };
 
 export type SearchStore = StoreApi<SearchState> & {
@@ -47,20 +38,19 @@ export type SearchStore = StoreApi<SearchState> & {
   retry: () => void;
   /** "Show more": reads the page after `nextCursor`. Never rejects. */
   loadMore: () => Promise<void>;
-  /** A match was opened from the list at `position` (1-based). */
+  /** A match was opened from the list at `position` (1-based): its place becomes the feed target. */
   open: (match: ConversationMatch, position: number) => void;
-  /**
-   * The feed of `source` takes its target: returns it and clears it, or returns null and leaves a target of another
-   * source in place (the feed being left must not take the one meant for the feed being opened).
-   */
-  takeTarget: (source: FeedSource) => SearchTarget | null;
 };
 
 type SearchLogger = Pick<typeof appLogger, 'info' | 'warn'>;
 
 export type CreateSearchStoreInput = {
   api: Pick<ThreadsApiClient, 'searchConversations'>;
+  /** The shell's one feed target: every instance of the search store sets it (history-organisation KD-3). */
+  feedTargets: Pick<FeedTargetStore, 'open'>;
   logger: SearchLogger;
+  /** Searches only the archived conversations: the archive screen's instance (history-organisation KD-5). */
+  archived?: boolean;
 };
 
 /** Identifies a found place: one place is one match (DD KD-5). */
@@ -79,10 +69,15 @@ const trimmed = (query: string): string => query.trim();
 export const isSearchActive = (state: SearchState): boolean =>
   trimmed(state.query).length >= SEARCH_MIN_LENGTH;
 
-/** Shell store of the conversation search (DD KD-7): field text, matches and the opened match. */
+/**
+ * Store of a conversation search (DD KD-7): field text, matches and the opened match. The shell has an instance per
+ * place that searches; an opened match goes to the shared feed target.
+ */
 export function createSearchStore({
   api,
+  feedTargets,
   logger,
+  archived = false,
 }: CreateSearchStoreInput): SearchStore {
   const store = createStore<SearchState>()(() => ({
     query: '',
@@ -92,7 +87,6 @@ export function createSearchStore({
     loadingMore: false,
     loadMoreFailed: false,
     openedKey: null,
-    target: null,
   }));
   const { getState: get, setState: set } = store;
 
@@ -117,7 +111,7 @@ export function createSearchStore({
     set({ status: 'loading', loadingMore: false, loadMoreFailed: false });
     const durationMs = startTimer();
     try {
-      const page = await api.searchConversations(q);
+      const page = await api.searchConversations(q, { archived });
       if (number !== requestNo) return;
       set({
         status: 'ready',
@@ -172,7 +166,10 @@ export function createSearchStore({
     set({ loadingMore: true, loadMoreFailed: false });
     const durationMs = startTimer();
     try {
-      const page = await api.searchConversations(searched, nextCursor);
+      const page = await api.searchConversations(searched, {
+        cursor: nextCursor,
+        archived,
+      });
       if (number !== requestNo) return;
       set((state) => ({
         matches: [...state.matches, ...page.matches],
@@ -190,6 +187,7 @@ export function createSearchStore({
   }
 
   function open(match: ConversationMatch, position: number): void {
+    set({ openedKey: matchKey(match) });
     if (match.place === 'title') {
       // A title match opens its conversation as usual: no feed target, so the open is logged here (DD §Security).
       logger.info('conversation search match opened', {
@@ -197,24 +195,19 @@ export function createSearchStore({
         position,
         found: true,
       });
-      set({ openedKey: matchKey(match), target: null });
+      feedTargets.open(null);
       return;
     }
-    set({ openedKey: matchKey(match), target: { match, position } });
-  }
-
-  function takeTarget(source: FeedSource): SearchTarget | null {
-    const { target } = get();
-    if (target === null) return null;
-    const { threadId, agent } = target.match;
     // A match in the employee's conversation has no agent; a sub-agent's opens that agent's screen (AC-13.2).
-    const ours =
-      source.kind === 'thread'
-        ? agent === null && threadId === source.threadId
-        : agent?.agentId === source.agentId;
-    if (!ours) return null;
-    set({ target: null });
-    return target;
+    feedTargets.open({
+      source:
+        match.agent === null
+          ? { kind: 'thread', threadId: match.threadId }
+          : { kind: 'agent', agentId: match.agent.agentId },
+      seq: match.seq,
+      callId: match.callId,
+      opener: { kind: 'search', place: match.place, position },
+    });
   }
 
   return Object.assign(store, {
@@ -223,6 +216,5 @@ export function createSearchStore({
     retry: () => void search(),
     loadMore,
     open,
-    takeTarget,
   });
 }

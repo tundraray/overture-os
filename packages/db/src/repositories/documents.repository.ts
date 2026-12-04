@@ -3,7 +3,19 @@ import {
   HistoryEntryKindSchema,
   HistoryEventSchema,
 } from '@overture-os/contracts';
-import { and, asc, desc, eq, gt, inArray, isNull, ne, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  sql,
+} from 'drizzle-orm';
 import { alias, type PgSelect } from 'drizzle-orm/pg-core';
 import type { Db } from '../db';
 import {
@@ -11,89 +23,311 @@ import {
   agentVersions,
   conversations,
   documents,
+  documentVersions,
   messages,
   runtimeTasks,
 } from '../schema';
+import { containsPattern } from './contains-pattern';
 
 /** A row of `documents`. */
 export type DocumentRow = typeof documents.$inferSelect;
 
-/** A document in a list: the conversation that last wrote it is named by its `name`. */
+/** A new row of `document_versions`. */
+export type NewDocumentVersionRow = typeof documentVersions.$inferInsert;
+
+/** The document's current version. */
+const currentVersionOf = and(
+  eq(documentVersions.documentId, documents.id),
+  eq(documentVersions.version, documents.currentVersion),
+);
+
+/** The conversation of the agent that wrote the current version; none — the employee wrote it. */
+const author = alias(conversations, 'author_conversation');
+
+/** The conversation of the agent that changed the pending proposal last. */
+const proposalAuthor = alias(conversations, 'proposal_author_conversation');
+
+/** A document with the saved text of its current version, as a writer reads it before writing. */
+const stored = {
+  id: documents.id,
+  conversationId: documents.conversationId,
+  title: documents.title,
+  description: documents.description,
+  report: documents.report,
+  updatedAt: documents.updatedAt,
+  version: documentVersions.version,
+  text: documentVersions.text,
+};
+
+/** A document with the saved text of its current version (`updatedAt` — the row's last write). */
+export type StoredDocumentRow = Pick<
+  DocumentRow,
+  'id' | 'conversationId' | 'title' | 'description' | 'report' | 'updatedAt'
+> & {
+  readonly version: number;
+  readonly text: string;
+};
+
+/**
+ * A document of the notepad's scope as an agent reads it before writing (KD-3): the saved text and the text of the
+ * pending proposal (null — none).
+ */
+export type NotepadDocumentRow = StoredDocumentRow & {
+  readonly proposalText: string | null;
+};
+
+/**
+ * The documents a notepad holds (document-coediting KD-6): a run's conversation for a deep agent and its subagents,
+ * every conversation of the tree for a conversation's root.
+ */
+export type NotepadScope =
+  { readonly runId: string } | { readonly rootId: string };
+
+/**
+ * A document in a list: the agent that wrote the current version is named by its conversation's `name` (null —
+ * the employee wrote it), the time is the current version's.
+ */
 const summary = {
   id: documents.id,
   conversationId: documents.conversationId,
   title: documents.title,
   description: documents.description,
   report: documents.report,
-  writer: conversations.name,
-  chars: sql<number>`char_length(${documents.text})`,
-  updatedAt: documents.updatedAt,
+  version: documentVersions.version,
+  writer: author.name,
+  chars: sql<number>`char_length(${documentVersions.text})`,
+  updatedAt: documentVersions.createdAt,
+  proposalWriter: proposalAuthor.name,
+  proposalAt: documents.proposalAt,
+  proposalBase: documents.proposalBase,
 };
 
 const newestFirst = [desc(documents.updatedAt), desc(documents.id)];
 
+/** A version in the document's history: its author's agent is named by its conversation's `name` (null — the employee). */
+const versionSummary = {
+  version: documentVersions.version,
+  kind: documentVersions.kind,
+  writer: author.name,
+  at: documentVersions.createdAt,
+  revertedFrom: documentVersions.revertedFrom,
+};
+
+/** Joins documents with their current version and its author's conversation. */
+function withCurrentVersion<Query extends PgSelect>(query: Query) {
+  return query
+    .innerJoin(documentVersions, currentVersionOf)
+    .leftJoin(author, eq(author.id, documentVersions.authorId));
+}
+
+/** {@link withCurrentVersion} and the conversation of the proposal's last author: a read of the notepad's scope. */
+function withProposal<Query extends PgSelect>(query: Query) {
+  return withCurrentVersion(query).leftJoin(
+    proposalAuthor,
+    eq(proposalAuthor.id, documents.proposalAuthorId),
+  );
+}
+
 const runConversation = alias(conversations, 'run_conversation');
 const runVersion = alias(agentVersions, 'run_version');
 const parentTask = alias(runtimeTasks, 'parent_task');
+const rootConversation = alias(conversations, 'root_conversation');
+const rootTask = alias(runtimeTasks, 'root_task');
 
 /**
- * Drizzle queries of `documents` (self-learning design-notepad.md KD-1, KD-4, KD-6): the notepad of a run is
- * the documents of its conversation. Tools write them in the step's commit.
+ * Drizzle queries of `documents` and `document_versions` (self-learning design-notepad.md KD-1, KD-4, KD-6;
+ * document-coediting KD-1): the notepad of a run is the documents of its conversation, the saved text is the
+ * current version's. Versions are only inserted; they go with their document by cascade.
  */
 export class DocumentsRepository {
   constructor(private readonly db: Db) {}
 
-  async create(
+  /** Inserts a document with an empty pointer; its version 1 and the pointer follow in the same transaction. */
+  async insert(
     row: Pick<
       typeof documents.$inferInsert,
       | 'conversationId'
       | 'title'
       | 'description'
-      | 'text'
       | 'report'
-      | 'updatedBy'
+      | 'createdAt'
+      | 'updatedAt'
     >,
-  ): Promise<DocumentRow> {
+  ): Promise<Pick<DocumentRow, 'id' | 'title'>> {
     const [created] = await this.db.client
       .insert(documents)
       .values(row)
-      .returning();
+      .returning({ id: documents.id, title: documents.title });
     return created!;
   }
 
-  async findInRun(runId: string, id: number): Promise<DocumentRow | undefined> {
-    const [row] = await this.db.client
-      .select()
-      .from(documents)
-      .where(and(eq(documents.conversationId, runId), eq(documents.id, id)));
-    return row;
+  /** Inserts a version; the caller holds the document's row, so its number is free. */
+  async insertVersion(version: NewDocumentVersionRow): Promise<void> {
+    await this.db.client.insert(documentVersions).values(version);
+  }
+
+  /** Moves the pointer to `next` only from `expected` (`null` — a new document); true when it moved. */
+  async movePointer(change: {
+    readonly id: number;
+    readonly expected: number | null;
+    readonly next: number;
+  }): Promise<boolean> {
+    const rows = await this.db.client
+      .update(documents)
+      .set({ currentVersion: change.next })
+      .where(
+        and(
+          eq(documents.id, change.id),
+          change.expected === null
+            ? isNull(documents.currentVersion)
+            : eq(documents.currentVersion, change.expected),
+        ),
+      )
+      .returning({ id: documents.id });
+    return rows.length > 0;
   }
 
   /**
-   * Writes the text only when the document is unchanged since `readUpdatedAt` was read (invariant 3);
-   * false when it changed.
+   * Moves `updated_at` to now only when the row is unchanged since `readUpdatedAt` was read (KD-4); false when it
+   * changed. The update locks the row, so a parallel writer sees the new time after this one's commit.
    */
-  async updateText(
-    id: number,
-    readUpdatedAt: Date,
-    text: string,
-    updatedBy: string,
-  ): Promise<boolean> {
+  async touch(id: number, readUpdatedAt: Date): Promise<boolean> {
     const rows = await this.db.client
       .update(documents)
-      .set({ text, updatedBy, updatedAt: sql`now()` })
+      .set({ updatedAt: sql`now()` })
       .where(and(eq(documents.id, id), eq(documents.updatedAt, readUpdatedAt)))
       .returning({ id: documents.id });
     return rows.length > 0;
   }
 
-  /** The run's notepad in the order of creation. */
-  listRun(runId: string) {
-    return this.db.client
-      .select(summary)
+  /**
+   * Moves `updated_at` to now only when the current version is still `version`: the staleness check of the
+   * employee's write (KD-4); false when it is not. The update locks the row before any version is inserted.
+   */
+  async touchAtVersion(id: number, version: number): Promise<boolean> {
+    const rows = await this.db.client
+      .update(documents)
+      .set({ updatedAt: sql`now()` })
+      .where(and(eq(documents.id, id), eq(documents.currentVersion, version)))
+      .returning({ id: documents.id });
+    return rows.length > 0;
+  }
+
+  /** Whether the employee wrote a version of the document — their first edit (KD-2). */
+  async employeeEdited(documentId: number): Promise<boolean> {
+    const [row] = await this.db.client
+      .select({ version: documentVersions.version })
+      .from(documentVersions)
+      .where(
+        and(
+          eq(documentVersions.documentId, documentId),
+          isNull(documentVersions.authorId),
+        ),
+      )
+      .limit(1);
+    return row !== undefined;
+  }
+
+  /**
+   * Writes an agent's text into the pending proposal and names the agent its last author (KD-3); the base is set
+   * only when the proposal appears. The caller already moved `updated_at` (`touch`).
+   */
+  async propose(change: {
+    readonly id: number;
+    readonly text: string;
+    readonly authorId: string;
+    readonly base: number;
+  }): Promise<void> {
+    await this.db.client
+      .update(documents)
+      .set({
+        proposalText: change.text,
+        proposalAuthorId: change.authorId,
+        proposalAt: sql`now()`,
+        proposalBase: sql`coalesce(${documents.proposalBase}, ${change.base})`,
+      })
+      .where(eq(documents.id, change.id));
+  }
+
+  /** The pending proposal's text and last author. */
+  async proposal(
+    documentId: number,
+  ): Promise<{ readonly text: string; readonly authorId: string } | undefined> {
+    const [row] = await this.db.client
+      .select({
+        text: documents.proposalText,
+        authorId: documents.proposalAuthorId,
+      })
       .from(documents)
-      .innerJoin(conversations, eq(conversations.id, documents.updatedBy))
-      .where(eq(documents.conversationId, runId))
+      .where(eq(documents.id, documentId));
+    return row?.text == null || row.authorId === null
+      ? undefined
+      : { text: row.text, authorId: row.authorId };
+  }
+
+  /** Empties the pending proposal and moves `updated_at` to now; false when the document has none. */
+  async clearProposal(documentId: number): Promise<boolean> {
+    const rows = await this.db.client
+      .update(documents)
+      .set({
+        proposalText: null,
+        proposalAuthorId: null,
+        proposalAt: null,
+        proposalBase: null,
+        updatedAt: sql`now()`,
+      })
+      .where(
+        and(eq(documents.id, documentId), isNotNull(documents.proposalText)),
+      )
+      .returning({ id: documents.id });
+    return rows.length > 0;
+  }
+
+  /** The document's versions without their texts, newest first. */
+  versions(documentId: number) {
+    return this.db.client
+      .select(versionSummary)
+      .from(documentVersions)
+      .leftJoin(author, eq(author.id, documentVersions.authorId))
+      .where(eq(documentVersions.documentId, documentId))
+      .orderBy(desc(documentVersions.version));
+  }
+
+  /** One version of the document with its text. */
+  async version(documentId: number, version: number) {
+    const [row] = await this.db.client
+      .select({ ...versionSummary, text: documentVersions.text })
+      .from(documentVersions)
+      .leftJoin(author, eq(author.id, documentVersions.authorId))
+      .where(
+        and(
+          eq(documentVersions.documentId, documentId),
+          eq(documentVersions.version, version),
+        ),
+      );
+    return row;
+  }
+
+  /** A document of the notepad with its saved text and its pending proposal. */
+  async findInNotepad(
+    scope: NotepadScope,
+    id: number,
+  ): Promise<NotepadDocumentRow | undefined> {
+    const [row] = await withCurrentVersion(
+      this.db.client
+        .select({ ...stored, proposalText: documents.proposalText })
+        .from(documents)
+        .$dynamic(),
+    ).where(and(this.inNotepad(scope), eq(documents.id, id)));
+    return row;
+  }
+
+  /** The notepad's documents in the order of creation. */
+  listNotepad(scope: NotepadScope) {
+    return withProposal(
+      this.db.client.select(summary).from(documents).$dynamic(),
+    )
+      .where(this.inNotepad(scope))
       .orderBy(asc(documents.id));
   }
 
@@ -135,24 +369,23 @@ export class DocumentsRepository {
       .limit(limit);
   }
 
-  /** A past document by its number, under the same rule as `past`. */
+  /** A past document by its number with its saved text, under the same rule as `past`. */
   async findPast(
     run: { runId: string; ownerId: string },
     id: number,
-  ): Promise<DocumentRow | undefined> {
-    const [row] = await this.db.client
-      .select()
-      .from(documents)
-      .where(
-        and(
-          inArray(documents.conversationId, this.pastRuns(run)),
-          eq(documents.id, id),
-        ),
-      );
+  ): Promise<StoredDocumentRow | undefined> {
+    const [row] = await withCurrentVersion(
+      this.db.client.select(stored).from(documents).$dynamic(),
+    ).where(
+      and(
+        inArray(documents.conversationId, this.pastRuns(run)),
+        eq(documents.id, id),
+      ),
+    );
     return row;
   }
 
-  /** Documents of every run in the tree, most recently changed first, with the run's task status. */
+  /** Documents of every run in the tree, most recently changed first, with the run's task status and proposal. */
   listInTree(rootId: string) {
     return this.inTree(
       this.db.client
@@ -164,13 +397,37 @@ export class DocumentsRepository {
       .orderBy(...newestFirst);
   }
 
+  /** Documents of every run in the tree with their saved text, oldest first: what an export file holds (history-organisation KD-5). */
+  fullInTree(rootId: string) {
+    return this.db.client
+      .select({
+        id: documents.id,
+        title: documents.title,
+        description: documents.description,
+        text: documentVersions.text,
+        report: documents.report,
+        createdAt: documents.createdAt,
+        updatedAt: documents.updatedAt,
+      })
+      .from(documents)
+      .innerJoin(documentVersions, currentVersionOf)
+      .innerJoin(
+        runtimeTasks,
+        eq(runtimeTasks.taskId, documents.conversationId),
+      )
+      .where(eq(runtimeTasks.rootId, rootId))
+      .orderBy(asc(documents.id));
+  }
+
+  /** A document of the tree with its saved text and the text of its pending proposal. */
   async findInTree(rootId: string, id: number) {
     const [row] = await this.inTree(
       this.db.client
         .select({
           ...summary,
           status: runtimeTasks.status,
-          text: documents.text,
+          text: documentVersions.text,
+          proposalText: documents.proposalText,
         })
         .from(documents)
         .$dynamic(),
@@ -178,14 +435,63 @@ export class DocumentsRepository {
     return row;
   }
 
-  /** Joins documents with their writer's conversation and their run's task. */
-  private inTree<Query extends PgSelect>(query: Query) {
-    return query
-      .innerJoin(conversations, eq(conversations.id, documents.updatedBy))
+  /**
+   * Documents of the trees of the owner's live conversations, most recently changed first, at most `limit`, each
+   * with its conversation (the tree's root) and the root's title; with `titleFragment`, only those whose title
+   * contains it, case aside.
+   */
+  listOwned(query: {
+    readonly ownerId: string;
+    readonly titleFragment?: string;
+    readonly limit: number;
+  }) {
+    return this.db.client
+      .select({
+        id: documents.id,
+        title: documents.title,
+        rootId: rootConversation.id,
+        rootTitle: rootConversation.title,
+        updatedAt: documents.updatedAt,
+      })
+      .from(documents)
       .innerJoin(
         runtimeTasks,
         eq(runtimeTasks.taskId, documents.conversationId),
-      );
+      )
+      .innerJoin(rootConversation, eq(rootConversation.id, runtimeTasks.rootId))
+      .innerJoin(rootTask, eq(rootTask.taskId, rootConversation.id))
+      .where(
+        and(
+          eq(rootConversation.ownerId, query.ownerId),
+          isNull(rootConversation.parentId),
+          isNull(rootTask.deletedAt),
+          query.titleFragment === undefined
+            ? undefined
+            : ilike(documents.title, containsPattern(query.titleFragment)),
+        ),
+      )
+      .orderBy(...newestFirst)
+      .limit(query.limit);
+  }
+
+  /** The documents of the scope: the run's conversation, or every conversation whose task is in the tree. */
+  private inNotepad(scope: NotepadScope) {
+    if ('runId' in scope) return eq(documents.conversationId, scope.runId);
+    return inArray(
+      documents.conversationId,
+      this.db.client
+        .select({ id: runtimeTasks.taskId })
+        .from(runtimeTasks)
+        .where(eq(runtimeTasks.rootId, scope.rootId)),
+    );
+  }
+
+  /** Joins documents with their current version, both authors' conversations and their run's task. */
+  private inTree<Query extends PgSelect>(query: Query) {
+    return withProposal(query).innerJoin(
+      runtimeTasks,
+      eq(runtimeTasks.taskId, documents.conversationId),
+    );
   }
 
   /**

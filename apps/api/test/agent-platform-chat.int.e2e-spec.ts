@@ -828,10 +828,12 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
     "INT-1 B: a background agent's tool confirmation and report reach the open stream as tree notes, the decision resolves, the chat answers the report by itself, and a reload returns exactly what the live reads produced",
     async () => {
       // Given: the chat reads a trace, starts a writer from the general agent record and answers; the writer asks to
-      // create an incident note (held for confirmation) and, after the decision, reports
+      // create an incident note (held for confirmation), the chat answers the notice that the writer waits, and,
+      // after the decision, the writer reports
       const api = chatApi(harness.app, INT1.b);
       const task = 'INT-1 B: check the trace and have the incident noted';
       const writerTask = 'INT-1 B: write the incident note';
+      const writerHeld = createLatch();
       const reportHeld = createLatch();
       harness.model.script({ task }, [
         { calls: [{ tool: GET_TRACE, args: TRACE_B }] },
@@ -848,10 +850,14 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
           ],
         },
         { text: 'A writer is filing the note.' },
+        { text: 'The writer waits for your confirmation.' },
         { text: 'The writer filed the note.' },
       ]);
       harness.model.script({ task: writerTask }, [
-        { calls: [{ tool: CREATE_INCIDENT_NOTE, args: NOTE_B }] },
+        {
+          calls: [{ tool: CREATE_INCIDENT_NOTE, args: NOTE_B }],
+          latch: writerHeld,
+        },
         { text: 'Note filed.', latch: reportHeld },
       ]);
       const thread = await api.createThread();
@@ -882,6 +888,14 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
           ),
         ).toEqual([`${GENERAL_PURPOSE.name} incident writer 0`]);
         const writerId = started.view.agents[0]?.agentId;
+        // The writer asks only after the chat's turn ended, so the notice of its wait comes as a turn of its own
+        await untilIdle(
+          api,
+          thread.id,
+          (view) => view.entries.length === 6,
+          'the chat to answer the start of the writer',
+        );
+        writerHeld.open();
 
         // Then: a tree note shows its request open, with the agent's description and the arguments,
         // while the chat itself took no new employee message
@@ -911,6 +925,13 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
         });
         expect(['idle', 'working']).toContain(requested.view.chat.status);
         expect(requested.view.pending).toEqual([]);
+        // The chat answers the notice that its writer waits for the employee
+        await untilIdle(
+          api,
+          thread.id,
+          (view) => view.entries.length === 8,
+          'the chat to answer the notice of the waiting writer',
+        );
 
         // When: the employee approves the request from the conversation
         expect(await api.decide(request.decisionId, { approve: true })).toEqual(
@@ -962,7 +983,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
         await untilIdle(
           api,
           thread.id,
-          (view) => view.entries.length === 8,
+          (view) => view.entries.length === 10,
           'the chat to settle after the report',
         );
         const live = await reader.read();
@@ -973,6 +994,8 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
           'model_answer:  [start_agent]',
           'tool_result: start_agent success',
           'model_answer: A writer is filing the note. []',
+          `notice: Your subagent "incident writer" (agent ${writerId}) is waiting for the employee to confirm a call. It goes on once the employee answers its card; its report comes later.`,
+          'model_answer: The writer waits for your confirmation. []',
           'child_report: incident writer completed',
           'model_answer: The writer filed the note. []',
         ]);
@@ -1001,6 +1024,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
           'completed',
         ]);
       } finally {
+        writerHeld.open();
         reportHeld.open();
         stream.close();
       }
@@ -1567,8 +1591,8 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
     "INT-2 B: an agent page returns its entries, pending, own requests and children, a fork's inherited history stops at the fork point, and a run view exists only for a deep agent",
     async () => {
       // Given: the chat starts a reader and a fork of itself, then asks for a research brief; the
-      // reader reads a trace (held), starts a helper that asks for a confirmation and reports; the
-      // deep agent starts a plan and an answer step
+      // reader reads a trace (held), starts a helper that asks for a confirmation (the reader answers the notice
+      // that it waits) and reports; the deep agent starts a plan and an answer step
       const api = chatApi(harness.app, INT2.b);
       const task = 'INT-2 B: read, fork and research';
       const readerTask = 'INT-2 B: reader assignment';
@@ -1579,6 +1603,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
       const answerTask = 'INT-2 B: answer assignment';
       const queued = 'INT-2 B: also check the queue';
       const held = harness.fixtureLog.latch(FIXTURE_LATCHES.int2b);
+      const helperHeld = createLatch();
       harness.model.script(
         { task },
         [
@@ -1598,12 +1623,18 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
           { calls: [{ tool: GET_TRACE, args: TRACE_INT2_B }] },
           { calls: [startAgent('B helper', helperTask)] },
           { text: 'Helper started.' },
+          { text: 'Helper waits for the employee.' },
         ],
         { thereafter: { text: 'Helper reported.' } },
       );
       harness.model.script(
         { task: helperTask },
-        [{ calls: [{ tool: CREATE_INCIDENT_NOTE, args: NOTE_INT2_B }] }],
+        [
+          {
+            calls: [{ tool: CREATE_INCIDENT_NOTE, args: NOTE_INT2_B }],
+            latch: helperHeld,
+          },
+        ],
         { thereafter: { text: 'Helper done.' } },
       );
       harness.model.script({ task: forkTask }, [], {
@@ -1680,6 +1711,8 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
           "the reader's helper",
         );
         const helperId = agentNamed(helperStarted.children, 'B helper').agentId;
+        // The helper asks only after the reader's turn ended, so the notice of its wait comes as a turn of its own
+        helperHeld.open();
         const helperAsks = await waitFor(
           () => api.agentPage(helperId),
           (page) =>
@@ -1735,6 +1768,8 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
           'model_answer:  [start_agent]',
           'tool_result: start_agent success',
           'model_answer: Helper started. []',
+          `notice: Your subagent "B helper" (agent ${helperId}) is waiting for the employee to confirm a call. It goes on once the employee answers its card; its report comes later.`,
+          'model_answer: Helper waits for the employee. []',
           'child_report: B helper completed',
           'model_answer: Helper reported. []',
         ]);
@@ -1815,6 +1850,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
         ).toBe('RUN_NOT_FOUND');
       } finally {
         held.release();
+        helperHeld.open();
       }
     },
     TEST_TIMEOUT_MS,

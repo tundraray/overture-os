@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useShellServices } from '@/features/shell/shell-actions';
+import { SCREEN_EDIT } from '@/features/shell/leave-guard';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 
@@ -175,10 +176,10 @@ export function useLevelDraft<R, L extends string, M>({
   const changedCount = draft.size;
   useEffect(() => {
     if (changedCount > 0)
-      leaveGuard.hold({ kind: 'access', changes: changedCount });
-    else leaveGuard.release();
+      leaveGuard.hold(SCREEN_EDIT, { kind: 'access', changes: changedCount });
+    else leaveGuard.release(SCREEN_EDIT);
   }, [changedCount, leaveGuard]);
-  useEffect(() => () => leaveGuard.release(), [leaveGuard]);
+  useEffect(() => () => leaveGuard.release(SCREEN_EDIT), [leaveGuard]);
 
   const setExpanded = useCallback(
     (key: string, open: boolean): void =>

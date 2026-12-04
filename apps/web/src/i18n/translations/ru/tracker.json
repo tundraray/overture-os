@@ -18,7 +18,17 @@
     "emptyOpenTitle": "Открытых задач нет",
     "emptyOpenHint": "Запишите дело в поле выше — сделаете сами или поручите агенту.",
     "emptyStatus": "Задач со статусом «{status}» нет",
-    "loadFailed": "Не удалось загрузить задачи"
+    "loadFailed": "Не удалось загрузить задачи",
+    "sort": "Порядок",
+    "sortBy": {
+      "updated": "Недавно изменённые",
+      "due_date": "По сроку",
+      "priority": "По приоритету"
+    },
+    "labelFilter": "Метка:",
+    "removeLabelFilter": "Снять фильтр по метке «{label}»",
+    "emptyLabel": "Задач с меткой «{label}» нет",
+    "clearLabel": "Снять метку"
   },
   "task": {
     "delegate": "Поручить агенту",
@@ -35,7 +45,7 @@
     "delegated": "Поручено: {agent}",
     "openConversation": "Открыть беседу",
     "deleteTitle": "Удалить задачу?",
-    "deleteBody": "Задача «{title}» и её комментарии исчезнут. Беседы задачи останутся в списке бесед и продолжат работу.",
+    "deleteBody": "Задача «{title}» и её комментарии исчезнут. Беседы задачи останутся в списке бесед и продолжат работу.{count, plural, =0 {} one { Вместе с ней удалится # подзадача.} few { Вместе с ней удалятся # подзадачи.} many { Вместе с ней удалятся # подзадач.} other { Вместе с ней удалятся # подзадачи.}}",
     "deleteConfirm": "Удалить",
     "deleted": "Задача удалена"
   },
@@ -74,10 +84,82 @@
     "title": "Поручить агенту",
     "note": "Что ещё сказать агенту",
     "optional": "(необязательно)",
-    "hint": "Агент получит название, описание и последние комментарии задачи.",
+    "hint": "Агент получит название, описание, приоритет, срок и метки задачи, её подзадачи или родительскую задачу и последние комментарии.",
     "working": "У задачи уже работает беседа «{title}». Поручение откроет ещё одну.",
     "submit": "Поручить"
   },
+  "subtasks": {
+    "title": "Подзадачи",
+    "empty": "Разбейте дело на части — каждую можно поручить своему агенту.",
+    "newSubtask": "Новая подзадача",
+    "created": "Подзадача «{title}» создана",
+    "delegate": "Поручить агенту",
+    "delegateName": "Поручить агенту: {title}"
+  },
   "caption": "По задаче «{title}»",
-  "captionText": "По задаче «<name>{title}</name>»"
+  "captionText": "По задаче «<name>{title}</name>»",
+  "priority": {
+    "none": "Нет",
+    "low": "Низкий",
+    "medium": "Средний",
+    "high": "Высокий",
+    "urgent": "Срочный"
+  },
+  "fields": {
+    "priorityButton": "Приоритет: {priority}",
+    "dueButton": "Срок: {date}",
+    "dueButtonOverdue": "Срок: {date}, просрочено",
+    "dueButtonNone": "Срок: не задан",
+    "dueNone": "Не задан",
+    "overdue": "просрочено",
+    "overdueHint": "Просрочено",
+    "due": "Срок",
+    "dueSave": "Сохранить",
+    "dueClear": "Снять срок",
+    "subtasksHint": "Готово {done} из {total}"
+  },
+  "row": {
+    "parentMark": ", подзадача задачи «{title}»",
+    "priorityMark": {
+      "none": "",
+      "low": ", приоритет низкий",
+      "medium": ", приоритет средний",
+      "high": ", приоритет высокий",
+      "urgent": ", приоритет срочный"
+    },
+    "dueMark": ", срок {date}",
+    "overdueMark": ", просрочена, срок {date}",
+    "labelsMark": ", метки: {labels}",
+    "moreLabels": "ещё {count, plural, one {# метка} few {# метки} many {# меток} other {# метки}}",
+    "subtasksMark": ", готово {done} из {total}",
+    "subtasksDone": "готово {done} из {total}"
+  },
+  "properties": {
+    "title": "Свойства задачи",
+    "parent": "Задача",
+    "priority": "Приоритет",
+    "due": "Срок",
+    "labels": "Метки",
+    "addLabel": "Метка",
+    "newLabel": "Новая метка",
+    "removeLabel": "Снять метку «{label}»",
+    "labelLink": "Задачи с меткой «{label}»",
+    "priorityAnnounced": "Приоритет: {priority}",
+    "dueAnnounced": "Срок: {date}",
+    "dueCleared": "Срок снят",
+    "labelAdded": "Метка «{label}» добавлена",
+    "labelRemoved": "Метка «{label}» снята"
+  },
+  "view": {
+    "label": "Вид",
+    "list": "Список",
+    "board": "Доска"
+  },
+  "board": {
+    "label": "Доска задач",
+    "column": "{status}<muted> · {count}</muted>",
+    "empty": "Нет задач",
+    "moved": "Задача «{title}» перенесена в «{status}»",
+    "gone": "Задача «{title}» удалена — статус не изменён"
+  }
 }

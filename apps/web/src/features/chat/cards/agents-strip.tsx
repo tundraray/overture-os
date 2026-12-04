@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { AgentStatus } from '@/components/agent-status';
+import { AgentStatus, agentStatusView } from '@/components/agent-status';
 import {
   focusFeedCard,
   prefersReducedMotion,
@@ -54,14 +54,16 @@ function useWithLeaving(agents: readonly StripAgent[]): Shown[] {
 export type AgentsStripProps = {
   /** `stripAgents` of the conversation's feed. */
   agents: readonly StripAgent[];
+  /** A waiting agent's button: opens its card in the waiting stack and focuses the card's head. */
+  onOpenDecision: (decisionId: string) => void;
 };
 
 /**
  * The strip "Conversation agents" above the queue tray (message-queue.md, improvements UXRD IM-11, MC-12): the agents of the
- * conversation that work or wait. A button scrolls the feed to the agent's card and moves focus onto it — a waiting
- * agent's decision card, a working agent's run card. Without such agents it renders nothing.
+ * conversation that work or wait. A waiting agent's button opens its card in the waiting stack; a working agent's
+ * scrolls the feed to its run row and moves focus onto it. Without such agents it renders nothing.
  */
-export function AgentsStrip({ agents }: AgentsStripProps) {
+export function AgentsStrip({ agents, onOpenDecision }: AgentsStripProps) {
   const t = useTranslations('chat.agentsStrip');
   const tAgents = useTranslations('agents');
   const locale = useLocale();
@@ -72,7 +74,7 @@ export function AgentsStrip({ agents }: AgentsStripProps) {
     <section
       aria-label={t('region')}
       data-slot="agents-strip"
-      className="bg-muted flex w-full min-w-0 items-center gap-2 rounded-lg border px-3 py-1 last:mb-2"
+      className="bg-muted flex w-full min-w-0 shrink-0 items-center gap-2 rounded-lg border px-3 py-1 last:mb-2"
     >
       <p className="text-muted-foreground shrink-0 text-xs leading-4 font-medium tabular-nums">
         {t('heading', { count: shown.length })}
@@ -81,6 +83,7 @@ export function AgentsStrip({ agents }: AgentsStripProps) {
       <ul className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
         {shown.map(({ agent, leaving }) => {
           const name = builtinName(agent, locale);
+          const status = agentStatusView(agent);
           return (
             <li
               key={agent.agentId}
@@ -93,21 +96,19 @@ export function AgentsStrip({ agents }: AgentsStripProps) {
                 size="sm"
                 aria-label={t('agent', {
                   name,
-                  status: tAgents(`status.${agent.status}`),
+                  status: tAgents(`status.${status}`),
                 })}
                 onClick={() =>
-                  focusFeedCard(
-                    agent.decisionId === null
-                      ? { agentId: agent.agentId }
-                      : { decisionId: agent.decisionId },
-                  )
+                  agent.decisionId === null
+                    ? focusFeedCard(agent.agentId)
+                    : onOpenDecision(agent.decisionId)
                 }
                 className="focus-inset gap-2"
               >
                 <span className="text-foreground text-sm leading-5">
                   {name}
                 </span>
-                <AgentStatus variant="label" status={agent.status} />
+                <AgentStatus variant="label" status={status} />
               </Button>
             </li>
           );

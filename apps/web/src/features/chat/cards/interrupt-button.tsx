@@ -41,9 +41,11 @@ export function InterruptButton({ onInterrupt }: InterruptButtonProps) {
       disabled={pending}
       aria-busy={pending || undefined}
       onClick={() => void interrupt()}
+      // Below 480 px the composer's full row (turn-context DD §Risks) leaves room for the icon only; the name stays.
+      className="max-[30rem]:aspect-square max-[30rem]:px-0"
     >
       <SquareIcon aria-hidden className="size-3.5 fill-current" />
-      {t('interrupt')}
+      <span className="max-[30rem]:sr-only">{t('interrupt')}</span>
     </Button>
   );
 }

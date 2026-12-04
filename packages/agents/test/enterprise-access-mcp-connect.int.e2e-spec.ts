@@ -47,6 +47,7 @@ import {
   type ScriptedToolCall,
   registerServer,
   removeServer,
+  employeeText,
 } from '@overture-os/agents/testing';
 import { mcpAccounts, conversations } from '@overture-os/db';
 import {
@@ -98,8 +99,15 @@ const SESSION_TOOLS = [
   'start_deep_agent',
   // Every session is offered ask_user (agent-guidance KD-1).
   'ask_user',
+  'notepad_create',
+  'notepad_append',
+  'notepad_replace',
+  'notepad_read',
+  'notepad_list',
   'read_tool_result',
   'search_tool_result',
+  'read_file',
+  'save_file',
   'run_code',
 ];
 /** The run's tools as the model names them; the registry keeps a server's tools sorted by name. */
@@ -169,9 +177,10 @@ function byMessage(turns: Turns): ReplyFromInput {
   return (messages) => {
     const last = messages.at(-1);
     if (last?.role !== 'user') return TURN_DONE;
-    const answer = turns[last.content];
+    const text = employeeText(last.content);
+    const answer = turns[text];
     if (answer === undefined)
-      throw new Error(`No scripted answer to the message "${last.content}"`);
+      throw new Error(`No scripted answer to the message "${text}"`);
     return answer;
   };
 }

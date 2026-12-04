@@ -13,7 +13,7 @@ import Link from 'next/link';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import type { AgentListNode, AgentNode } from '@overture-os/contracts';
 import { ChevronDownIcon, ChevronRightIcon, RotateCwIcon } from 'lucide-react';
-import { AgentStatus } from '@/components/agent-status';
+import { AgentStatus, agentStatusView } from '@/components/agent-status';
 import { runRecord } from '@/features/chat/cards/run-card';
 import { RecordLabel } from '@/features/library/record-label';
 import { Button } from '@/components/ui/button';
@@ -192,7 +192,7 @@ function AgentRow({
           <div className="flex min-w-0 items-center gap-1.5">
             <AgentStatus
               variant="icon"
-              status={node.status}
+              status={agentStatusView(node)}
               className="relative z-10 shrink-0 @min-[720px]:hidden"
             />
             <Link
@@ -207,7 +207,7 @@ function AgentRow({
 
           <AgentStatus
             variant="label"
-            status={node.status}
+            status={agentStatusView(node)}
             className="hidden @min-[720px]:order-2 @min-[720px]:inline-flex"
           />
 

@@ -136,6 +136,10 @@
   },
   "notepad_list": { "title": "Notepad documents", "args": {} },
   "notepad_past": { "title": "Past documents", "args": {} },
+  "propose_steps": {
+    "title": "Proposed steps",
+    "args": { "steps": "Steps" }
+  },
   "ask_user": {
     "title": "Question to the employee",
     "args": { "questions": "Questions" }
@@ -158,5 +162,13 @@
       "target": "Reply",
       "timeZone": "Time zone"
     }
+  },
+  "read_file": {
+    "title": "Read file",
+    "args": { "fileId": "File", "offset": "From line", "limit": "Lines" }
+  },
+  "save_file": {
+    "title": "Save file",
+    "args": { "name": "File", "content": "Text" }
   }
 }

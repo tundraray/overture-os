@@ -14,9 +14,10 @@ export const SEARCH_RESULT_ATTRIBUTE = 'data-search-result';
 
 /**
  * The text with each found range in `mark` (search-result.md, Accessibility): weight and colour, no fill.
- * Ranges come from the API as data, so the text is never parsed as HTML.
+ * Ranges come from the API as data, so the text is never parsed as HTML. «Мои промпты» draws its found words with it
+ * (composer-context KD-7).
  */
-function MarkedTextView({ text, marks }: MarkedText): ReactNode {
+export function MarkedTextView({ text, marks }: MarkedText): ReactNode {
   const parts: ReactNode[] = [];
   let at = 0;
   for (const { start, end } of marks) {
@@ -69,8 +70,8 @@ export function titleAroundMark({ text, marks }: MarkedText): MarkedText {
   };
 }
 
-/** The where-found line (MC-15); null for a title match, which has no such line. */
-function useWhere(match: ConversationMatch): string | null {
+/** The where-found line (MC-15); null for a title match, which has no such line. The archive's found rows read it too. */
+export function useWhere(match: ConversationMatch): string | null {
   const t = useTranslations('shell.search');
   if (match.place === 'title') return null;
   const tool = match.tool ?? '';
@@ -83,6 +84,39 @@ function useWhere(match: ConversationMatch): string | null {
     ? t('inToolResult', { tool })
     : t('inMessage');
 }
+
+/**
+ * What a match row says (search-result.md): the title, the date — «Archived · » before it for an archived
+ * conversation (AC-02.5) — the where-found line and the accessible name. The sidebar's row and the palette's read it.
+ */
+export function useMatchText(match: ConversationMatch, now: Date) {
+  const t = useTranslations('shell');
+  const format = useFormatter();
+  const where = useWhere(match);
+  const title = match.title ?? t('thread.untitled');
+  const listTime = formatListTime(format, match.at, now);
+  const archived = match.archivedAt !== null;
+  const date = archived
+    ? t('search.archivedDate', { date: listTime })
+    : listTime;
+  const nameTitle = archived ? t('search.archivedTitle', { title }) : title;
+  const name =
+    where === null || match.snippet === null
+      ? t('search.titleMatchName', { title: nameTitle, date: listTime })
+      : t('search.matchName', {
+          title: nameTitle,
+          where,
+          date: listTime,
+          snippet: match.snippet.text,
+        });
+  return { title, date, where, name };
+}
+
+/** Where a match leads: its conversation, or the sub-agent's page for a sub-agent's match. */
+export const matchHref = (match: ConversationMatch): string =>
+  match.agent === null
+    ? threadPath(match.threadId)
+    : agentPath(match.agent.agentId);
 
 export type SearchResultProps = {
   match: ConversationMatch;
@@ -103,24 +137,8 @@ export function SearchResult({
   now,
   onOpen,
 }: SearchResultProps) {
-  const t = useTranslations('shell');
-  const format = useFormatter();
-  const where = useWhere(match);
-  const title = match.title ?? t('thread.untitled');
-  const date = formatListTime(format, match.at, now);
-  const href =
-    match.agent === null
-      ? threadPath(match.threadId)
-      : agentPath(match.agent.agentId);
-  const name =
-    where === null || match.snippet === null
-      ? t('search.titleMatchName', { title, date })
-      : t('search.matchName', {
-          title,
-          where,
-          date,
-          snippet: match.snippet.text,
-        });
+  const { title, date, where, name } = useMatchText(match, now);
+  const href = matchHref(match);
   const linkProps = {
     [SEARCH_RESULT_ATTRIBUTE]: '',
     [THREAD_LINK_ATTRIBUTE]: '',

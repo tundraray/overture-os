@@ -11,6 +11,7 @@ import {
   type RuntimeInboxRow,
   RuntimeTasksRepository,
   type RuntimeTaskRow,
+  SettingsRepository,
 } from '@overture-os/db';
 import { Inject, Injectable } from '@nestjs/common';
 import type pg from 'pg';
@@ -33,6 +34,7 @@ import {
   logTaskEnds,
   type TaskEndDeps,
 } from '../tasks/task-end';
+import { readRunningLimit } from '../tasks/running-limit';
 import { TaskEndHooks } from '../tasks/task-end-hooks';
 import { RUNTIME_TREE_CHANNEL, Tasks } from '../tasks/tasks';
 import { withTxRetry } from '../tasks/transaction-retry';
@@ -88,6 +90,7 @@ interface DispatcherDeps extends TaskEndDeps {
   running: RunningTaskRegistry;
   committer: StepCommitter;
   crashPoints: CrashPoints;
+  settingsRows: SettingsRepository;
 }
 
 /**
@@ -127,6 +130,7 @@ export class Dispatcher {
     @Inject(RunningTaskRegistry) running: RunningTaskRegistry,
     @Inject(StepCommitter) committer: StepCommitter,
     @Inject(CrashPoints) crashPoints: CrashPoints,
+    @Inject(SettingsRepository) settingsRows: SettingsRepository,
   ) {
     this.deps = {
       db,
@@ -142,6 +146,7 @@ export class Dispatcher {
       running,
       committer,
       crashPoints,
+      settingsRows,
     };
   }
 
@@ -232,7 +237,9 @@ export class Dispatcher {
 
   /**
    * Claims the oldest ready task in one transaction: `running`, `attempt + 1`,
-   * and the pending messages. The step is entered among the running ones
+   * and the pending messages. A task whose owner already runs as many tasks as the limit, read in this
+   * transaction, is skipped (turn-context KD-7); one process claims one step at a time (ADR-0023), so the count
+   * holds until the commit. The step is entered among the running ones
    * before the claim commits, so the recovery sweeper never takes a step of this process for a
    * lost one.
    */
@@ -245,6 +252,7 @@ export class Dispatcher {
       inbox,
       running,
       crashPoints,
+      settingsRows,
       logger,
     } = this.deps;
     const types = handlers.types();
@@ -257,8 +265,13 @@ export class Dispatcher {
           // A repeat after a deadlock: the rolled-back claim runs no step.
           entered.handle?.release();
           entered.handle = undefined;
-          const taskId = await taskRows.findReady(types);
-          if (!taskId) return undefined;
+          const perOwner = await readRunningLimit(settingsRows);
+          const taskId = await taskRows.findReady(types, perOwner);
+          if (!taskId) {
+            // Nothing ready, or every queued task's owner fills the limit (turn-context KD-7).
+            if (perOwner > 0) logger.debug('claim found no task', { perOwner });
+            return undefined;
+          }
           // The guard re-checks `queued`.
           const task = await tasks.transition(
             { taskId, from: [queued] },

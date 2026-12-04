@@ -24,6 +24,30 @@
     "sent": "Sent",
     "toMainFailed": "Couldn't send. Try again."
   },
+  "selection": {
+    "label": "Selection actions",
+    "toComposer": "Quote in message"
+  },
+  "mention": {
+    "groups": {
+      "conversations": "Conversations",
+      "documents": "Documents",
+      "tasks": "Tasks"
+    },
+    "conversationNote": "Conversation · {time}",
+    "documentNote": "Document · {conversation}",
+    "taskNote": "Task · {status}",
+    "searching": "Searching…",
+    "nothingFound": "Nothing found",
+    "loadFailed": "Couldn't load conversations, documents and tasks",
+    "kind": "{kind, select, conversation {conversation} document {document} other {task}}",
+    "option": "{name}, {kind}",
+    "pill": "Mention: {kind} “{name}”",
+    "remove": "Remove mention “{name}”",
+    "link": "{kind} “{name}”",
+    "unavailable": "Unavailable",
+    "unavailableLink": "{kind} “{name}”, unavailable"
+  },
   "edit": {
     "action": "Edit",
     "hint": "The reply will come in a new branch — this conversation stays as it is.",
@@ -115,6 +139,11 @@
   },
   "chipPlaceholder": "{kind, select, agent {Describe the task for “{name}”…} skill {Describe the task — the model will read “{name}”…} other {Describe what to look into — the chat will prepare a brief for “{name}”…}}",
   "composer": {
+    "plan": {
+      "name": "Agree on steps first",
+      "hint": "The agent will first propose the steps and wait for your approval",
+      "placeholder": "Describe the task — the agent will propose the steps first…"
+    },
     "message": "Message",
     "dictate": "Voice input",
     "startDictation": "Start voice input",
@@ -127,7 +156,6 @@
     "skills": "Skills",
     "noSkills": "No skills available",
     "manual": "by hand",
-    "noAgentsMatch": "No matching agents",
     "createAgent": "Create an agent in chat",
     "createAgentHint": "Describe the agent, the chat will build it",
     "connections": "Connections",
@@ -149,9 +177,65 @@
       "schedule": "Schedule",
       "scheduleHint": "The agent does the task by itself at the set time",
       "scheduleText": "Schedule: "
+    },
+    "model": {
+      "label": "Conversation model",
+      "name": "Conversation model: {model}{level, select, none {} other {, reasoning: {level}}}{down, select, yes {, not working} other {}}",
+      "reasoning": "Reasoning",
+      "levels": {
+        "off": "Off",
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High"
+      },
+      "levelWords": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high"
+      },
+      "hint": "The higher the level, the longer and costlier the answer.",
+      "running": "The agent finishes this answer on the previous model — your choice applies from the next answer.",
+      "off": "Off",
+      "quota": "quota used up",
+      "unavailableItem": "{name}, {reason}"
+    },
+    "attach": {
+      "name": "Attach files",
+      "hint": "Up to {max} MB each",
+      "hintUnknown": "Images, PDF, text and more"
+    },
+    "prompts": {
+      "name": "My prompts",
+      "hint": "Find what you sent and insert it again"
+    },
+    "later": {
+      "name": "Send later",
+      "hint": "Pick a time — the message goes to this conversation",
+      "noMessages": "Available once the conversation has messages",
+      "noText": "Write a message first",
+      "uploading": "Wait for the files to upload",
+      "failed": "Remove the file that failed to upload"
+    },
+    "files": {
+      "tile": "{name}, {size}",
+      "uploading": "Uploading · {progress}%",
+      "failed": "Upload failed",
+      "remove": "Remove “{name}”",
+      "tooLarge": "File “{name}” is larger than {max} MB and can't be attached.",
+      "tooLargeMany": "Not attached — larger than {max} MB: {names}.",
+      "uploadFailed": "File “{name}” failed to upload. Remove it and attach it again.",
+      "sendBlocked": "Remove the file that failed to upload",
+      "drop": "Drop to attach",
+      "dropHint": "Up to {max} MB per file"
     }
   },
   "replying": "Assistant is replying…",
+  "replyRetry": {
+    "action": "Try again",
+    "name": "Try again: retry the answer",
+    "movedOn": "The conversation has moved on — this answer can't be retried.",
+    "failed": "Couldn't retry. Try again."
+  },
   "feedback": {
     "positive": "Helpful answer",
     "negative": "Unhelpful answer"
@@ -168,6 +252,7 @@
       "refused": "refused",
       "auth_required": "sign-in needed",
       "awaiting_confirmation": "awaiting confirmation",
+      "approved": "approved",
       "rejected": "rejected",
       "recorded": "recorded, not executed",
       "interrupted": "interrupted",
@@ -181,12 +266,26 @@
     "savedScript": "agent script · {description}",
     "recordedLine": "Not executed, only recorded:"
   },
-  "attachment": {
-    "preview": "Preview: {name}",
-    "tile": "{preview, select, yes {Preview: {name}} other {Attachment: {name}}}{state, select, error {, couldn't upload} uploading {, uploading} other {}}",
-    "remove": "Remove: {name}",
-    "add": "Add attachment",
-    "uploadFailed": "Couldn't upload the file"
+  "files": {
+    "download": "Download “{name}”, {size}",
+    "tooltip": "{name} · {size}",
+    "downloadFailed": "Couldn't download “{name}”. Try again.",
+    "card": {
+      "download": "Download",
+      "downloadLabel": "Download “{name}”",
+      "line": "{size} · {extension}",
+      "lineNoExtension": "{size} · file"
+    },
+    "list": {
+      "name": "Conversation files",
+      "row": "{size} · {who} · {time}",
+      "you": "You",
+      "chat": "Chat",
+      "empty": "No files in this conversation yet",
+      "emptyHint": "Attach a file with “+” in the message field, by pasting or dragging. Files the agents save appear here too.",
+      "loading": "Loading files…",
+      "loadError": "Couldn't load files"
+    }
   },
   "newTab": "(opens in a new tab)",
   "markdownImage": {
@@ -236,6 +335,85 @@
     "failedAfter": "The visualization hit an error: {text}",
     "confirmTitle": "Open an address from the visualization?",
     "confirmText": "Check the whole address: the page may have added conversation data to it.",
-    "open": "Open"
+    "open": "Open",
+    "openInPanel": "Open in panel",
+    "openNamedInPanel": "Open “{title}” in panel",
+    "openUntitledInPanel": "Open visualization in panel"
+  },
+  "waitingStack": {
+    "region": "Waiting for your answer"
+  },
+  "compactCard": {
+    "open": "Open",
+    "openLabel": "Open “{name}” in panel",
+    "writing": "Writing",
+    "trainerPlan": "Trainer's plan",
+    "similarAgent": "Similar agent · {author}",
+    "similarAgentNoAuthor": "Similar agent",
+    "documentDeleted": "Document deleted",
+    "proposal": "Suggestion awaits your decision"
+  },
+  "star": {
+    "name": "Favourite",
+    "add": "Add to favourites",
+    "remove": "Remove from favourites",
+    "failed": "Couldn't change favourites. Try again."
+  },
+  "prompts": {
+    "title": "My prompts",
+    "search": "Search what you sent",
+    "scope": "Where to search",
+    "scopes": {
+      "all": "All conversations",
+      "thread": "This conversation"
+    },
+    "starred": "Favourites",
+    "sent": "Sent",
+    "loading": "Loading…",
+    "empty": "Messages you send will appear here.",
+    "emptyHint": "Star the ones you'll need again.",
+    "nothingFound": "Nothing found",
+    "loadFailed": "Couldn't load prompts.",
+    "retry": "Try again",
+    "where": "{title} · {time}",
+    "rowName": "{text}, {title}, {time}"
+  },
+  "sendLater": {
+    "title": "Send later",
+    "presets": {
+      "inHour": "In an hour",
+      "tomorrowMorning": "Tomorrow morning",
+      "mondayMorning": "Monday morning"
+    },
+    "custom": "Or pick a time",
+    "zone": "Time zone {zone} (UTC{offset})",
+    "submit": "Send at this time",
+    "cancel": "Cancel",
+    "past": "This time has passed. Pick a later time.",
+    "refused": "Couldn't schedule: {reason}"
+  },
+  "delayed": {
+    "heading": "Scheduled · {count}",
+    "region": "Scheduled messages",
+    "sendNow": "Send now",
+    "delete": "Delete",
+    "more": "{count} more",
+    "collapse": "Collapse",
+    "notSent": "Not sent: {reason}",
+    "reasons": {
+      "agent_unavailable": "agent “{name}” is no longer available to you",
+      "conversation_closed": "the conversation no longer accepts messages",
+      "not_accepted": "the platform didn't accept the message"
+    },
+    "sendFailed": "Couldn't send. Try again.",
+    "deleteFailed": "Couldn't delete. Try again.",
+    "rowName": "{time}, {text}",
+    "rowNameRefused": "{time}, {text}, not sent: {reason}"
+  },
+  "archived": {
+    "label": "Archived",
+    "restore": "Restore",
+    "region": "Archived conversation",
+    "restoreName": "Restore conversation from archive"
   }
 }

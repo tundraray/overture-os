@@ -1,5 +1,9 @@
 import type { Logger } from '@overture-os/common';
-import { type AgentFailureReason, modelProvider } from '@overture-os/contracts';
+import {
+  type AgentFailureReason,
+  type FileSummary,
+  modelProvider,
+} from '@overture-os/contracts';
 import {
   type CallUsage,
   CLOCK,
@@ -26,6 +30,14 @@ import {
   ON_TEXT_DELTA,
 } from '../agents.tokens';
 import type { AgentsConfig } from '../config';
+import { ConversationFiles } from '../files/conversation-files';
+import {
+  base64Size,
+  type FileDelivery,
+  fileDeliveries,
+  fileLine,
+  type FileThresholds,
+} from './file-parts';
 import { providerAdapter } from './providers/adapters';
 import { providerReadiness } from './providers/provider-readiness';
 import {
@@ -40,8 +52,12 @@ import type {
   AgentTurnGeneration,
   AgentTurnMessage,
   AgentTurnModelClient,
+  ReasoningLevel,
+  ReasoningPart,
+  SentTurnMessage,
+  UserContentPart,
 } from './mastra-turn';
-import { DATA_PREAMBLE } from './provider-messages';
+import { DATA_PREAMBLE, withReasoningOf } from './provider-messages';
 import {
   classifyRejection,
   type ProviderError,
@@ -90,6 +106,11 @@ export interface ModelCallRequest {
   readonly agentName: string;
   /** The session's model (`anthropic/…`), an id of the model catalogue (Invariant 6). */
   readonly model: string;
+  /**
+   * The level the step runs on (turn-context KD-2); the call reasons at it only when the catalogue marks the model,
+   * and sends back the reasoning parts of the messages only then, and only those of this model (KD-3).
+   */
+  readonly reasoning: ReasoningLevel;
   /** The definition's prompt; the data preamble and the code rule are appended here. */
   readonly instructions: string;
   readonly messages: readonly AgentTurnMessage[];
@@ -119,6 +140,8 @@ export interface CompleteTextRequest {
 export interface ModelAnswer {
   readonly kind: 'answer';
   readonly text: string;
+  /** The reasoning parts of the answer, with the provider metadata and the model id they go back with (KD-3). */
+  readonly reasoning: readonly ReasoningPart[];
   readonly toolCalls: readonly AgentToolCall[];
   readonly usage: CallUsage;
   readonly modelCallId: string;
@@ -274,10 +297,107 @@ function requestBytes(call: AgentTurnCall): number {
     description,
     '_zod' in inputSchema ? null : inputSchema,
   ]);
+  // A file's bytes count as the base64 the request carries; they are never serialized here.
+  let fileBytes = 0;
+  const messages = call.messages.map((message) =>
+    message.role !== 'user' || typeof message.content === 'string'
+      ? message
+      : {
+          ...message,
+          content: message.content.map((part) => {
+            if (part.type !== 'file') return part;
+            fileBytes += base64Size(part.data.byteLength);
+            return { ...part, data: null };
+          }),
+        },
+  );
   return (
     utf8Bytes(call.instructions) +
-    utf8Bytes(JSON.stringify([call.messages, tools]))
+    utf8Bytes(JSON.stringify([messages, tools])) +
+    fileBytes
   );
+}
+
+/** One attachment of a call as the rule of kind resolved it: with its bytes only when they go to the model. */
+interface ResolvedFile {
+  readonly file: FileSummary;
+  readonly delivery: FileDelivery;
+  readonly data?: Uint8Array;
+}
+
+/** The attachments the call's user messages refer to, in message order, oldest first. */
+function fileRefsOf(messages: readonly AgentTurnMessage[]): FileSummary[] {
+  return messages.flatMap((message) =>
+    message.role !== 'user' || typeof message.content === 'string'
+      ? []
+      : message.content.flatMap((part) =>
+          part.type === 'file_ref' ? [part.file] : [],
+        ),
+  );
+}
+
+/**
+ * Each attachment by the rule of kind (conversation-files KD-4, DC-7): the bytes of the files the rule lets through
+ * are read by `read`, once per file; a file that cannot be read gets its line with the reason, and the call goes on.
+ */
+async function resolveFiles(
+  files: readonly FileSummary[],
+  rule: {
+    readonly vision: boolean;
+    readonly limits: FileThresholds;
+    readonly read: (fileId: string) => Promise<Uint8Array | undefined>;
+  },
+): Promise<ResolvedFile[]> {
+  const deliveries = fileDeliveries(files, rule);
+  const reads = new Map<string, Promise<Uint8Array | undefined>>();
+  return Promise.all(
+    files.map(async (file, index): Promise<ResolvedFile> => {
+      const delivery = deliveries[index];
+      if (delivery === undefined)
+        throw new Error(`no delivery of file ${file.id}`);
+      if (delivery.kind !== 'bytes') return { file, delivery };
+      const read = reads.get(file.id) ?? rule.read(file.id);
+      reads.set(file.id, read);
+      const data = await read;
+      return data === undefined
+        ? { file, delivery: { kind: 'withheld', reason: 'not_readable' } }
+        : { file, delivery, data };
+    }),
+  );
+}
+
+/** The messages with each file reference replaced by its line and, when it goes as bytes, its file part after it. */
+function withResolvedFiles(
+  messages: readonly AgentTurnMessage[],
+  resolved: readonly ResolvedFile[],
+): SentTurnMessage[] {
+  const queue = [...resolved];
+  const partsOf = (): UserContentPart[] => {
+    const one = queue.shift();
+    if (one === undefined) throw new Error('a file reference has no delivery');
+    const { file, delivery, data } = one;
+    const line: UserContentPart = {
+      type: 'text',
+      text: fileLine(file, delivery),
+    };
+    return data === undefined
+      ? [line]
+      : [
+          line,
+          { type: 'file', data, mediaType: file.mediaType, name: file.name },
+        ];
+  };
+  return messages.map((message): SentTurnMessage => {
+    if (message.role !== 'user') return message;
+    const { content } = message;
+    if (typeof content === 'string') return { role: 'user', content };
+    return {
+      role: 'user',
+      content: content.flatMap((part) =>
+        part.type === 'file_ref' ? partsOf() : [part],
+      ),
+    };
+  });
 }
 
 /**
@@ -365,6 +485,9 @@ export class ModelClient {
     /** Asked before every call of a training tree, and only then (self-learning design-training.md KD-5). */
     @Inject(TrainingBudget)
     private readonly budget: Pick<TrainingBudget, 'check'>,
+    /** Reads the bytes of the attachments the rule of kind sends (conversation-files KD-4). */
+    @Inject(ConversationFiles)
+    private readonly files: Pick<ConversationFiles, 'bytesOf'>,
     /** Gets every text part of an agent turn; none by default. */
     @Optional()
     @Inject(ON_TEXT_DELTA)
@@ -398,6 +521,12 @@ export class ModelClient {
     if (verdict.kind === 'refused') return { kind: 'not_started', verdict };
     const connected = await this.connectionOf(request.model, request.logger);
     if (connected.kind === 'model_error') return connected;
+    // Without the catalogue's mark the call goes without reasoning; the conversation's level stays (turn-context KD-3).
+    const reasoning = verdict.reasoning ? request.reasoning : 'off';
+    const messages = await this.withFiles(
+      withReasoningOf(request.messages, { model: request.model, reasoning }),
+      { request, vision: verdict.vision, connection: connected.connection },
+    );
     const result = await this.holdingText(request, (onText) =>
       this.generate({
         call: {
@@ -406,9 +535,10 @@ export class ModelClient {
           model: request.model,
           connection: connected.connection,
           instructions: `${request.instructions}\n\n${DATA_PREAMBLE}\n\n${CODE_RULE}`,
-          messages: request.messages,
+          messages,
           tools: request.tools,
           maxOutputTokens: this.config.maxOutputTokens,
+          reasoning,
         },
         signal: request.signal,
         logger: request.logger,
@@ -427,9 +557,13 @@ export class ModelClient {
     const { generation, callId, durationMs } = result;
     const { usage } = generation;
     const cutOff = generation.finishReason === 'length';
+    // The level and the number of reasoning parts; never their text (turn-context Security).
     request.logger.info('model call answered', {
       model: request.model,
       provider: connected.connection.name,
+      reasoning,
+      requestedReasoning: request.reasoning,
+      reasoningParts: generation.reasoning.length,
       callId,
       ...usage,
       toolCalls: generation.toolCalls.length,
@@ -451,6 +585,7 @@ export class ModelClient {
     return {
       kind: 'answer',
       text: generation.text,
+      reasoning: generation.reasoning,
       toolCalls: generation.toolCalls,
       usage,
       modelCallId: callId,
@@ -500,6 +635,7 @@ export class ModelClient {
         messages: [{ role: 'user', content: request.prompt }],
         tools: [],
         maxOutputTokens: request.maxOutputTokens,
+        reasoning: 'off',
       },
       signal: request.signal,
       logger,
@@ -522,6 +658,43 @@ export class ModelClient {
       durationMs: result.durationMs,
     });
     return result.generation.text;
+  }
+
+  /**
+   * The call's messages with their file references resolved by the rule of kind, on the vision mark of this call's
+   * verdict and the thresholds of the provider's kind (conversation-files KD-4); the log names each file and how it
+   * goes, never its bytes (NFR-01).
+   */
+  private async withFiles(
+    messages: readonly AgentTurnMessage[],
+    call: {
+      readonly request: ModelCallRequest;
+      readonly vision: boolean;
+      readonly connection: ProviderConnection;
+    },
+  ): Promise<SentTurnMessage[]> {
+    const { request, vision, connection } = call;
+    const resolved = await resolveFiles(fileRefsOf(messages), {
+      vision,
+      limits: providerAdapter(connection.kind).files,
+      read: (fileId) => this.files.bytesOf(fileId, request.ownerId),
+    });
+    if (resolved.length > 0)
+      request.logger.info('model call files resolved', {
+        taskId: request.taskId,
+        model: request.model,
+        provider: connection.name,
+        vision,
+        files: resolved.map(({ file, delivery }) => ({
+          id: file.id,
+          name: file.name,
+          kind: file.kind,
+          size: file.size,
+          delivery:
+            delivery.kind === 'withheld' ? delivery.reason : delivery.kind,
+        })),
+      });
+    return withResolvedFiles(messages, resolved);
   }
 
   /**

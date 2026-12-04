@@ -28,6 +28,8 @@ const MODEL_A = {
   provider: 'anthropic',
   prices: PRICES,
   longContext: null,
+  reasoning: false,
+  vision: false,
 } satisfies CatalogModel;
 /** An embedding model of the catalogue under an allow (model-providers design-core.md, `AccessGate.model`). */
 const EMBEDDING: CatalogModel = {
@@ -46,7 +48,12 @@ const allowEmbedding: GrantRow = {
   target: { kind: 'model', model: EMBEDDING.id },
   quotaUsd: null,
 };
-const ALLOWED: ModelVerdict = { kind: 'allowed', price: PRICES };
+const ALLOWED: ModelVerdict = {
+  kind: 'allowed',
+  price: PRICES,
+  reasoning: false,
+  vision: false,
+};
 
 const allowA20: GrantRow = {
   id: 'g1',
@@ -180,6 +187,36 @@ describe('the model verdict checks the employee, the catalogue, the rights and t
       expected: {
         kind: 'allowed',
         price: { ...PRICES, above: { ...LONG_PRICES, inputTokens: 200_000 } },
+        reasoning: false,
+        vision: false,
+      },
+    },
+    {
+      // turn-context KD-3: without the mark in the verdict the call goes without reasoning.
+      name: 'an allowed call carries the reasoning mark of the catalogue',
+      active: true,
+      catalogued: { ...MODEL_A, reasoning: true },
+      grants: [allowANoQuota],
+      spentUsd: 0,
+      expected: {
+        kind: 'allowed',
+        price: PRICES,
+        reasoning: true,
+        vision: false,
+      },
+    },
+    {
+      // conversation-files AC-07.1: without the mark in the verdict images go to the model as a line, not bytes.
+      name: 'an allowed call carries the vision mark of the catalogue',
+      active: true,
+      catalogued: { ...MODEL_A, vision: true },
+      grants: [allowANoQuota],
+      spentUsd: 0,
+      expected: {
+        kind: 'allowed',
+        price: PRICES,
+        reasoning: false,
+        vision: true,
       },
     },
   ])('$name', ({ active, catalogued, grants, spentUsd, expected }) => {

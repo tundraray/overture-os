@@ -11,7 +11,7 @@
   "playbackPosition": "{position} of {duration}",
   "fileSize": {
     "bytes": "{size} B",
-    "kilobytes": "{size, number, ::.0} KB",
+    "kilobytes": "{size} KB",
     "megabytes": "{size, number, ::.0} MB"
   },
   "toolCallCount": "{count, plural, one {# tool call} other {# tool calls}}",
@@ -19,5 +19,7 @@
   "inheritedHistoryCount": "History before the fork · {count, plural, one {# message} other {# messages}}",
   "defaultModel": "Default model",
   "defaultModelUnset": "Default model — not chosen",
-  "defaultModelNamed": "Default model · {model}"
+  "defaultModelNamed": "Default model · {model}",
+  "todayAt": "today, {time}",
+  "tomorrowAt": "tomorrow, {time}"
 }

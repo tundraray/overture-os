@@ -14,10 +14,13 @@ import {
   CREATE_RECORD_TOOL,
   DELETE_RECORD_TOOL,
   EDIT_RECORD_TOOL,
+  FileSummarySchema,
+  MentionSchema,
   HISTORY_PAGE_SIZE,
   IdSchema,
   LIBRARY_RECORD_CONFIRMATION,
   READ_RECORD_TOOL,
+  ReasoningLevelSchema,
   type AgentNode,
   type AgentView,
   type Confirmation,
@@ -26,13 +29,14 @@ import {
   type DeepAgentRunView,
   type HistoryEntry,
   type HistoryQuery,
+  type ModelChoice,
   type PendingMessage,
   type RecordFocus,
   type RecordFocusAction,
   type RunOrigin,
   type TestRunSummary,
 } from '@overture-os/contracts';
-import type { TrainingRow } from '@overture-os/db';
+import type { ConversationRow, TrainingRow } from '@overture-os/db';
 import type { StepMessage } from '@overture-os/runtime';
 import { z } from 'zod';
 
@@ -88,6 +92,22 @@ export function trainingOf(
   };
 }
 
+/**
+ * The model and reasoning level of a conversation's next turn (turn-context «Вид беседы `chat`»): the saved choice, else
+ * the conversation's own.
+ */
+export function nextTurnOf(
+  row: Pick<
+    ConversationRow,
+    'model' | 'reasoning' | 'nextModel' | 'nextReasoning'
+  >,
+): ModelChoice {
+  return {
+    model: row.nextModel ?? row.model,
+    reasoning: ReasoningLevelSchema.parse(row.nextReasoning ?? row.reasoning),
+  };
+}
+
 /** An agent with the run's name, the record it started from (`null` at a root) and its first-run mark. */
 export function toAgentView(view: AgentsAgentView): AgentView {
   return {
@@ -102,6 +122,7 @@ export function toAgentView(view: AgentsAgentView): AgentView {
     model: view.model,
     status: view.status,
     failureReason: view.failureReason,
+    waitReason: view.waitReason,
     forkedFrom: view.forkedFrom === null ? null : { ...view.forkedFrom },
     createdAt: iso(view.createdAt),
     finishedAt: isoOrNull(view.finishedAt),
@@ -146,6 +167,7 @@ export function toHistoryEntry(entry: AgentHistoryEntry): HistoryEntry {
         content: {
           text: entry.content.text,
           toolCalls: entry.content.toolCalls.map((call) => ({ ...call })),
+          reasoning: entry.content.reasoning,
         },
       };
     default:
@@ -356,20 +378,27 @@ export function focusTools(confirmations: readonly Confirmation[]): string[] {
 
 /** Payloads of the queue messages of an agent (the agents package, `agent/step/deliver.ts`). */
 const TextPayloadSchema = z.object({ text: z.string() });
+const UserPayloadSchema = TextPayloadSchema.extend({
+  files: z.array(FileSummarySchema),
+  mentions: z.array(MentionSchema),
+});
 
 const {
   user_message: userMessage,
   agent_message: agentMessage,
   interrupt,
+  retry,
+  child_waiting: childWaiting,
 } = AgentMessageKindSchema.enum;
 
 /**
  * Undelivered messages of an agent in queue order: the employee's message, the parent's message, and
  * a child's end as a report with the child's description and status. An `interrupt` is left out: it
- * carries nothing to show, the agent's status already reads "Interrupted"; so is the end of a question
- * (data-model/design-runtime.md): the decision shows it. `confirmations` —
+ * carries nothing to show, the agent's status already reads "Interrupted"; so is a `retry` (turn-context KD-5), which
+ * shows only as the turn running again; so is a subagent's `child_waiting` (turn-context KD-6), which its
+ * card shows; so is the end of a question (data-model/design-runtime.md): the decision shows it. `confirmations` —
  * the tree's confirmations, whose ids are the question tasks. Any other kind throws: an agent's queue
- * holds only these four.
+ * holds only these six.
  */
 export function toPending(
   messages: readonly StepMessage[],
@@ -386,7 +415,13 @@ export function toPending(
     message.kind === CHILD_FINISHED_KIND &&
     questions.has(ChildFinishedPayloadSchema.parse(message.payload).taskId);
   return messages
-    .filter((message) => message.kind !== interrupt && !isQuestionEnd(message))
+    .filter(
+      (message) =>
+        message.kind !== interrupt &&
+        message.kind !== retry &&
+        message.kind !== childWaiting &&
+        !isQuestionEnd(message),
+    )
     .sort((left, right) => left.seq - right.seq)
     .map((message): PendingMessage => {
       const base = {
@@ -394,11 +429,16 @@ export function toPending(
         createdAt: iso(message.createdAt),
       };
       switch (message.kind) {
-        case userMessage:
+        case userMessage: {
+          const { text, files, mentions } = UserPayloadSchema.parse(
+            message.payload,
+          );
+          return { ...base, source: 'user', text, files, mentions };
+        }
         case agentMessage:
           return {
             ...base,
-            source: message.kind === userMessage ? 'user' : 'parent',
+            source: 'parent',
             text: TextPayloadSchema.parse(message.payload).text,
           };
         case CHILD_FINISHED_KIND: {

@@ -78,6 +78,7 @@ import {
   type ScriptedModel,
   type ScriptedReply,
   type ScriptedToolCall,
+  employeeText,
 } from '@overture-os/agents/testing';
 import {
   AGENTS_BRIEF_CONFIRMATION,
@@ -163,7 +164,8 @@ function modelCallOf(call: TurnCall): ModelCall {
   return {
     agentName: call.agentName,
     instructions: call.instructions,
-    lastUser: lastUser?.role === 'user' ? lastUser.content : undefined,
+    lastUser:
+      lastUser?.role === 'user' ? employeeText(lastUser.content) : undefined,
     tools: new Map(call.tools.map((tool) => [tool.name, tool.description])),
   };
 }
@@ -198,6 +200,7 @@ function recordingModel(): { model: ScriptedModel; calls: ModelCall[] } {
           finishReason: 'stop',
           text: UNSCRIPTED_ANSWER,
           toolCalls: [],
+          reasoning: [],
           usage: DEFAULT_USAGE,
         };
       }

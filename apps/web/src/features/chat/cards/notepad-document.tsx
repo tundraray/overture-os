@@ -1,27 +1,51 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
-import { TextMessagePartProvider } from '@assistant-ui/react';
-import { ArrowLeft, CopyIcon, LoaderCircle } from 'lucide-react';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
-import type { Document, ThreadDocumentsView } from '@overture-os/contracts';
+import { TextMessagePartProvider } from '@assistant-ui/react';
+import {
+  CopyIcon,
+  FileText,
+  History,
+  LoaderCircle,
+  Pencil,
+  PencilOff,
+} from 'lucide-react';
+import { useFormatter, useTranslations } from 'next-intl';
+import type {
+  Document,
+  DocumentSummary,
+  ThreadDocumentsView,
+} from '@overture-os/contracts';
+import {
+  CompactCard,
+  type CompactCardState,
+  type OpenCard,
+} from '@/features/chat/cards/compact-card';
 import { useReloadOnChange } from '@/features/chat/cards/session-task-list';
+import { useFeedSelector } from '@/features/chat/feed/feed-context';
+import {
+  feedThreadIdOf,
+  type DocumentPartData,
+} from '@/features/chat/feed/to-feed';
 import { visualizationLanguages } from '@/features/chat/inline-vis/inline-visualization';
 import { MarkdownText } from '@/features/chat/content/markdown-text';
+import { DocumentEditor } from '@/features/chat/cards/document-editor';
+import {
+  DocumentHistory,
+  type HistoryView,
+} from '@/features/chat/cards/document-versions';
+import {
+  ProposalBlock,
+  ProposalView,
+} from '@/features/chat/cards/document-proposal';
 import { useShellServices } from '@/features/shell/shell-actions';
-import { TooltipIconButton } from '@/components/tooltip-icon-button';
+import { TabState } from '@/features/shell/workspace/tab-state';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
 import { useResource, type Resource } from '@/hooks/use-resource';
 import { formatListTime } from '@/i18n/formats';
-
-/** The lines of a collapsed document in the feed (agent-report.md, part 7). */
-const COLLAPSED_LINES = 24;
-
-/** The characters of a collapsed document in the feed: one Markdown line may be a whole paragraph. */
-const COLLAPSED_CHARS = 3_000;
 
 const NO_DOCUMENTS: ThreadDocumentsView = { documents: [] };
 
@@ -44,9 +68,9 @@ export function useThreadDocuments(
 
 /**
  * One document of the conversation; null when there is no conversation or no document to read, without a request.
- * Read again on live changes only while it can change: until it is read, and while its run is writing it.
+ * Read again on every live change of the conversation: a finished document changes too (document-coediting KD-3).
  */
-export function useThreadDocument(
+function useThreadDocument(
   threadId: string | null,
   documentId: number | null,
 ): Resource<Document | null> {
@@ -59,7 +83,8 @@ export function useThreadDocument(
     `${threadId ?? ''}|${documentId ?? ''}`,
     'agents',
   );
-  const changing = documentId !== null && document.data?.writing !== false;
+  // A document that failed to read — deleted included — is read again only by "Try again".
+  const changing = documentId !== null && document.status !== 'error';
   useReloadOnChange(changing ? threadId : null, document.reload);
   return document;
 }
@@ -98,14 +123,12 @@ function Markdown({ text }: { text: string }) {
   );
 }
 
-/** The first 24 lines and at most 3 000 characters, whichever is shorter, cut at a line break where there is one. */
-function collapsedText(text: string): string {
-  const lines = text.split('\n').slice(0, COLLAPSED_LINES).join('\n');
-  if (lines.length <= COLLAPSED_CHARS) return lines;
-  const cut = lines.slice(0, COLLAPSED_CHARS);
-  const lastBreak = cut.lastIndexOf('\n');
-  return lastBreak > 0 ? cut.slice(0, lastBreak) : cut;
-}
+/**
+ * The run writes the document directly: it is writing, no proposal waits and the employee did not write its current
+ * version (agent-report.md, part 8); after the employee's edit, what the run writes comes as a proposal.
+ */
+const writingDirectly = (document: DocumentSummary): boolean =>
+  document.writing && document.proposal === null && document.writer !== null;
 
 /** "Writing" beside a document the run is still writing; not announced (agent-report.md, Accessibility). */
 function Writing() {
@@ -119,75 +142,59 @@ function Writing() {
 }
 
 /**
- * Part 7 "Document" of a deep agent's report (agent-report.md; UXRD DC-01): title, description and the text cut to
- * 24 lines with "Show in full" / "Collapse"; "Open in panel" where the conversation has the panel.
+ * The document a report names, in the feed (compact-card.md, «Документ блокнота»): its title and description,
+ * "Writing" while the run writes it, MC-8 while a proposal waits (document-coediting DE-08), "Document deleted" once
+ * it is gone; an inherited one stays in the source conversation — "In a branch", without «Открыть», and not read
+ * (feed-widgets KD-1).
  */
-export function ReportDocument({
-  title,
-  document,
-  onOpenInPanel,
+export function DocumentCompact({
+  data,
+  onOpen,
 }: {
-  /** The title the report names, shown before the document is read. */
-  title: string;
-  document: Resource<Document | null>;
-  onOpenInPanel: (() => void) | null;
+  data: DocumentPartData;
+  onOpen: OpenCard;
 }) {
-  const t = useTranslations('agents.documents');
-  const [expanded, setExpanded] = useState(false);
-  const textId = useId();
-  const data = document.data ?? null;
-  const text = data?.text ?? '';
-  const collapsed = collapsedText(text);
-  const collapsible = collapsed.length < text.length;
-  const shown = collapsible && !expanded ? collapsed : text;
-
+  const t = useTranslations('chat.compactCard');
+  const tAgents = useTranslations('agents');
+  const threadId = useFeedSelector((state) => feedThreadIdOf(state.view), null);
+  const documents = useThreadDocuments(data.inherited ? null : threadId);
+  const listed = documents.data?.documents;
+  const read =
+    listed?.find((document) => document.id === data.documentId) ?? null;
+  const gone = threadId !== null && listed !== undefined && read === null;
+  const state: CompactCardState = data.inherited
+    ? 'inBranch'
+    : gone
+      ? 'gone'
+      : read !== null && read.proposal !== null
+        ? 'proposal'
+        : read !== null && writingDirectly(read)
+          ? 'working'
+          : 'default';
+  const line =
+    state === 'inBranch'
+      ? tAgents('report.inBranch')
+      : state === 'gone'
+        ? t('documentDeleted')
+        : state === 'proposal'
+          ? t('proposal')
+          : state === 'working'
+            ? t('writing')
+            : (read?.description ?? null);
   return (
-    <section
-      aria-label={title}
-      className="mt-3 flex flex-col gap-1 rounded-md border p-3"
-    >
-      <h3 className="text-base leading-6 font-semibold">{title}</h3>
-      {data !== null && (
-        <p className="text-muted-foreground text-xs leading-4 font-medium">
-          {data.description}
-        </p>
-      )}
-      <div id={textId} className="mt-2">
-        {document.status === 'loading' ? (
-          <TextSkeleton />
-        ) : data === null ? (
-          <DocumentError onRetry={document.reload} />
-        ) : (
-          <Markdown text={shown} />
-        )}
-      </div>
-      {data !== null && (collapsible || onOpenInPanel !== null) && (
-        <div className="mt-1 flex flex-wrap gap-1">
-          {collapsible && (
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-expanded={expanded}
-              aria-controls={textId}
-              onClick={() => setExpanded((current) => !current)}
-            >
-              {t(expanded ? 'collapse' : 'showAll')}
-            </Button>
-          )}
-          {onOpenInPanel !== null && (
-            <Button variant="ghost" size="sm" onClick={onOpenInPanel}>
-              {t('openInPanel')}
-            </Button>
-          )}
-        </div>
-      )}
-    </section>
+    <CompactCard
+      Icon={FileText}
+      name={read?.title ?? data.title}
+      line={line}
+      state={state}
+      onOpen={onOpen}
+    />
   );
 }
 
 /**
- * The tab "Documents" (UXRD DC-02): the conversation's documents, newest first, or the one the employee opened. A
- * document the list does not hold — one of another conversation — reads as the list.
+ * The tab "Documents" (UXRD DC-02, feed-widgets FW-01): the conversation's documents, newest first; a document opens as
+ * its own tab (feed-widgets KD-1).
  */
 export function DocumentsTab({
   threadId,
@@ -196,28 +203,22 @@ export function DocumentsTab({
   threadId: string | null;
   documents: Resource<ThreadDocumentsView>;
 }) {
-  const { workspace } = useShellServices();
-  const openId = useStore(workspace, (state) => state.document);
-  const listed =
-    documents.data?.documents.some((document) => document.id === openId) ??
-    false;
-  const open = useThreadDocument(threadId, listed ? openId : null);
-
-  if (documents.status === 'loading') return <TextSkeleton />;
+  const { panel } = useShellServices();
+  if (documents.status === 'loading' && documents.data === undefined)
+    return <TextSkeleton />;
   if (documents.data === undefined)
     return <DocumentError onRetry={documents.reload} />;
-  if (!listed) {
-    return (
-      <DocumentList
-        documents={documents.data}
-        onOpen={(id) => workspace.show({ document: id })}
-      />
-    );
-  }
   return (
-    <PanelDocument
-      document={open}
-      onBack={() => workspace.setTab('documents')}
+    <DocumentList
+      documents={documents.data}
+      onOpen={({ id, title }, button) => {
+        if (threadId !== null)
+          panel.open(
+            threadId,
+            { kind: 'document', threadId, documentId: id, name: title },
+            button,
+          );
+      }}
     />
   );
 }
@@ -227,7 +228,10 @@ function DocumentList({
   onOpen,
 }: {
   documents: ThreadDocumentsView;
-  onOpen: (id: number) => void;
+  onOpen: (
+    document: ThreadDocumentsView['documents'][number],
+    button: HTMLElement,
+  ) => void;
 }) {
   const t = useTranslations('agents.documents');
   const format = useFormatter();
@@ -240,20 +244,20 @@ function DocumentList({
         <li key={document.id}>
           <button
             type="button"
-            onClick={() => onOpen(document.id)}
+            onClick={(event) => onOpen(document, event.currentTarget)}
             className="hover:bg-state-hover flex w-full flex-col gap-0.5 px-1 py-1.5 text-left touch:min-h-10 focus-inset"
           >
             <span className="flex w-full min-w-0 items-center justify-between gap-2">
               <span className="text-foreground min-w-0 truncate text-sm leading-5">
                 {document.title}
               </span>
-              {document.writing && <Writing />}
+              {writingDirectly(document) && <Writing />}
             </span>
             <span className="text-muted-foreground w-full truncate text-xs leading-4">
               {document.description}
             </span>
             <span className="text-muted-foreground text-xs leading-4 tabular-nums">
-              {`${document.writer} · ${formatListTime(format, document.updatedAt)}`}
+              {`${document.writer ?? t('you')} · ${formatListTime(format, document.updatedAt)}`}
             </span>
           </button>
         </li>
@@ -262,49 +266,243 @@ function DocumentList({
   );
 }
 
-/** The document-in-panel variant (agent-report.md): back arrow, title, description, the whole text and "Copy". */
-function PanelDocument({
-  document,
-  onBack,
+/** A save's or a restore's answer, shown over the read it answered until the next read replaces it (KD-4). */
+type Answered = { over: Document | null | undefined; document: Document };
+
+/** The tab's view besides «Edit», which a draft decides (design-web.md, State Transitions). */
+type TabView = { name: 'document' } | { name: 'proposal' } | HistoryView;
+
+/**
+ * The document tab (agent-report.md, «Вкладка документа»; document-coediting DE-01 – DE-09): the view «Document» —
+ * title, "Writing", description, the action row, the read-only line, the proposal block and the whole text, changing
+ * in place on every live change — «Edit» while the tab has a draft (KD-1, Invariant 1), «Proposal», or «Versions» and
+ * «Version»; FW-03 states around it. The view lives here, above `TabState`, so a successful "Try again" comes back to
+ * it.
+ */
+export function DocumentTab({
+  threadId,
+  documentId,
+  draftKey,
+  onClose,
 }: {
-  document: Resource<Document | null>;
-  onBack: () => void;
+  threadId: string;
+  documentId: number;
+  /** The panel tab's key: the draft's and the leave hold's key (KD-1, KD-2). */
+  draftKey: string;
+  onClose: () => void;
 }) {
   const t = useTranslations('agents.documents');
-  const data = document.data ?? null;
+  const { editDrafts, leaveGuard, announcer } = useShellServices();
+  const document = useThreadDocument(threadId, documentId);
+  const draft = useStore(editDrafts, (state) => state.drafts[draftKey]);
+  const [answered, setAnswered] = useState<Answered | null>(null);
+  const [view, setView] = useState<TabView>({ name: 'document' });
+  const shown =
+    answered !== null && answered.over === document.data
+      ? answered.document
+      : document.data;
+  const editRef = useRef<HTMLButtonElement>(null);
+  const versionsRef = useRef<HTMLButtonElement>(null);
+  const fieldRef = useRef<HTMLTextAreaElement>(null);
+  const reviewRef = useRef<HTMLButtonElement>(null);
+  /**
+   * Where focus goes once the view it lands in is drawn (agent-report.md, «Фокус между видами»): `first` is the
+   * first button of the action row — «Edit», or «Versions» on a read-only document.
+   */
+  const focusNext = useRef<'first' | 'versions' | 'review' | 'field' | null>(
+    null,
+  );
+  /** Whether the last read had a proposal; undefined before the first read, which announces nothing. */
+  const hadProposal = useRef<boolean | undefined>(undefined);
+
+  // A draft without changes has nothing to keep once the tab body is gone.
+  useEffect(
+    () => () => editDrafts.dropUnchanged(draftKey),
+    [editDrafts, draftKey],
+  );
+  useEffect(() => {
+    const target =
+      focusNext.current === 'first'
+        ? (editRef.current ?? versionsRef.current)
+        : focusNext.current === 'versions'
+          ? versionsRef.current
+          : focusNext.current === 'review'
+            ? reviewRef.current
+            : fieldRef.current;
+    if (focusNext.current === null || target === null) return;
+    focusNext.current = null;
+    target.focus();
+  });
+
+  // A proposal that arrives while the tab is drawn — that is, selected — is announced (MC-10); the tab's first read
+  // is not an arrival.
+  const proposal = document.data?.proposal;
+  const title = document.data?.title;
+  useEffect(() => {
+    if (proposal === undefined) return;
+    if (hadProposal.current === false && proposal !== null)
+      announcer.getState().announce('announce.proposalArrived', {
+        agent: proposal.writer,
+        title: title ?? '',
+      });
+    hadProposal.current = proposal !== null;
+  }, [proposal, title, announcer]);
+
+  /** A decision's or a restore's answer: the view «Document» with it, focus on the first button, the next read. */
+  const showAnswer = (answer: Document): void => {
+    focusNext.current = 'first';
+    setAnswered({ over: document.data, document: answer });
+    setView({ name: 'document' });
+    document.reload();
+  };
+
+  const startEdit = (data: Document): void => {
+    focusNext.current = 'field';
+    editDrafts.start(draftKey, {
+      text: data.text,
+      version: data.version,
+      title: data.title,
+    });
+  };
+  // «Cancel»: without changes at once, with changes after «Leave without saving» (DE-03).
+  // «Leave without saving» drops the draft before the answer arrives here, so the focus target is set first; after
+  // «Stay» it waits for the next return to the view «Document».
+  const cancelEdit = async (): Promise<void> => {
+    focusNext.current = 'first';
+    if (await leaveGuard.confirmLeave(draftKey)) editDrafts.remove(draftKey);
+  };
+
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex min-w-0 items-center gap-2">
-        <TooltipIconButton tooltip={t('back')} onClick={onBack}>
-          <ArrowLeft />
-        </TooltipIconButton>
-        {data !== null && (
-          <>
-            <h3 className="min-w-0 flex-1 truncate text-base leading-6 font-semibold">
-              {data.title}
-            </h3>
-            {data.writing && <Writing />}
-          </>
-        )}
-      </div>
-      {document.status === 'loading' ? (
-        <TextSkeleton />
-      ) : data === null ? (
-        <DocumentError onRetry={document.reload} />
-      ) : (
-        <>
-          <p className="text-muted-foreground text-xs leading-4 font-medium">
-            {data.description}
-          </p>
-          <Markdown text={data.text} />
-          <PanelCopy text={data.text} />
-        </>
-      )}
-    </div>
+    <TabState
+      resource={{ ...document, data: shown }}
+      gone="document"
+      onClose={onClose}
+    >
+      {(data) =>
+        draft === undefined && view.name === 'proposal' ? (
+          <ProposalView
+            threadId={threadId}
+            document={data}
+            onBack={() => {
+              focusNext.current = 'review';
+              setView({ name: 'document' });
+            }}
+            onDecided={(answer, decision) => {
+              showAnswer(answer);
+              announcer
+                .getState()
+                .announce(
+                  decision === 'accept'
+                    ? 'announce.changesAccepted'
+                    : 'announce.changesRejected',
+                );
+            }}
+            onConflict={document.reload}
+          />
+        ) : draft === undefined &&
+          view.name !== 'document' &&
+          view.name !== 'proposal' ? (
+          <DocumentHistory
+            threadId={threadId}
+            document={data}
+            view={view}
+            onView={setView}
+            onBack={() => {
+              focusNext.current = 'versions';
+              setView({ name: 'document' });
+            }}
+            onReverted={(answer, at) => {
+              showAnswer(answer);
+              announcer.getState().announce('announce.versionRestored', { at });
+            }}
+            renderText={(text) => <Markdown text={text} />}
+          />
+        ) : draft === undefined ? (
+          <article aria-label={data.title} className="flex flex-col gap-1">
+            <div className="flex min-w-0 items-center gap-2">
+              <h2 className="min-w-0 flex-1 text-base leading-6 font-semibold">
+                {data.title}
+              </h2>
+              {writingDirectly(data) && <Writing />}
+            </div>
+            <p className="text-muted-foreground text-xs leading-4 font-medium">
+              {data.description}
+            </p>
+            <div className="flex items-center gap-1 py-2">
+              {!data.readOnly && (
+                <Button
+                  ref={editRef}
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => startEdit(data)}
+                >
+                  <Pencil aria-hidden className="size-3.5" />
+                  {t('edit')}
+                </Button>
+              )}
+              <Button
+                ref={versionsRef}
+                variant="ghost"
+                size="sm"
+                onClick={() => setView({ name: 'versions', from: null })}
+              >
+                <History aria-hidden className="size-3.5" />
+                {t('versions.open')}
+              </Button>
+              <CopyAction text={data.text} />
+            </div>
+            {data.readOnly && <ReadOnlyLine />}
+            <ProposalBlock
+              document={data}
+              reviewRef={reviewRef}
+              onReview={() => setView({ name: 'proposal' })}
+            />
+            <div className="mt-2">
+              <Markdown text={data.text} />
+            </div>
+          </article>
+        ) : (
+          <article
+            aria-label={data.title}
+            className="flex flex-1 flex-col gap-3"
+          >
+            <h2 className="text-base leading-6 font-semibold">{data.title}</h2>
+            <DocumentEditor
+              threadId={threadId}
+              document={data}
+              draftKey={draftKey}
+              draft={draft}
+              fieldRef={fieldRef}
+              preview={<Markdown text={draft.text} />}
+              onSaved={(answer) => {
+                focusNext.current = 'first';
+                setAnswered({ over: document.data, document: answer });
+                document.reload();
+                announcer.getState().announce('announce.saved');
+              }}
+              onConflict={document.reload}
+              onCancel={() => void cancelEdit()}
+            />
+          </article>
+        )
+      }
+    </TabState>
   );
 }
 
-function PanelCopy({ text }: { text: string }) {
+/** MC-9 under the action row of a document the employee does not write into (agent-report.md, States). */
+function ReadOnlyLine() {
+  const t = useTranslations('agents.documents');
+  return (
+    <p className="text-muted-foreground flex items-center gap-1 text-xs leading-4">
+      <PencilOff aria-hidden className="size-3.5 shrink-0" />
+      {t('readOnly')}
+    </p>
+  );
+}
+
+/** "Copy" of the action row: copies the saved text (agent-report.md, part 11). */
+function CopyAction({ text }: { text: string }) {
   const { announcer } = useShellServices();
   const { isCopied, copyToClipboard } = useCopyToClipboard();
   const t = useTranslations('chat');
@@ -312,13 +510,8 @@ function PanelCopy({ text }: { text: string }) {
     if (isCopied) announcer.getState().announce('announce.copied');
   }, [isCopied, announcer]);
   return (
-    <Button
-      variant="ghost"
-      size="sm"
-      className="self-start"
-      onClick={() => copyToClipboard(text)}
-    >
-      <CopyIcon aria-hidden />
+    <Button variant="ghost" size="sm" onClick={() => copyToClipboard(text)}>
+      <CopyIcon aria-hidden className="size-3.5" />
       {t('copy')}
     </Button>
   );

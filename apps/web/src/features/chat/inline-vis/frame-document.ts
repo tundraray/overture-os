@@ -26,8 +26,12 @@ const FRAME_SCRIPT = `
   const post = (message) => parent.postMessage(message, '*');
   const root = document.documentElement;
   let height = -1;
+  // Measured without a scrollbar: one taken out of the width makes a fluid page shorter, and the frame would settle at
+  // that height with the scrollbar kept. The page scrolls only where the frame is held lower than it (a cap, the tab).
   const sendHeight = () => {
+    root.style.overflowY = 'hidden';
     const next = Math.ceil(root.getBoundingClientRect().height);
+    root.style.overflowY = next > innerHeight + 1 ? 'auto' : 'hidden';
     if (next === height) return;
     height = next;
     post({ type: 'height', height: next });
@@ -36,6 +40,7 @@ const FRAME_SCRIPT = `
     sendHeight();
     new ResizeObserver(sendHeight).observe(root);
   });
+  addEventListener('resize', sendHeight);
   addEventListener('error', (event) => post({ type: 'error', message: String(event.message) }));
   document.addEventListener('click', (event) => {
     const link = event.target instanceof Element ? event.target.closest('a[href]') : null;

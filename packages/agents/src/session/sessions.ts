@@ -1,9 +1,14 @@
 import {
   CHAT_TASK_TYPE,
   type ChipRecord,
+  type FileSummary,
+  type Mention,
+  type ModelChoice,
   type NotificationLevel,
   NotificationLevelSchema,
   type RunOrigin,
+  type ReasoningLevel,
+  ReasoningLevelSchema,
   type ScheduleMark,
   StartableKindSchema,
 } from '@overture-os/contracts';
@@ -12,6 +17,7 @@ import {
   ConversationsRepository,
   type RootConversationRow,
 } from '@overture-os/db';
+import { CLOCK, type Clock } from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
@@ -56,6 +62,14 @@ export function agentTaskInputOf(input: unknown): AgentTaskInput {
   return AgentTaskInputSchema.parse(input);
 }
 
+/** The longest description of a root, in characters: the start of its first message. */
+const ROOT_DESCRIPTION_LENGTH = 80;
+
+/** A root's description: the first characters of its first message (code points, never half a pair). */
+export function rootDescription(text: string): string {
+  return Array.from(text).slice(0, ROOT_DESCRIPTION_LENGTH).join('');
+}
+
 /** The request of a start: what the conversation's row and its `task` entry are written from (KD-8). */
 export interface SessionStart {
   /** The version, the run's name, the team member of a subagent run and the model the start chose. */
@@ -68,8 +82,20 @@ export interface SessionStart {
   readonly record?: ChipRecord;
   /** At a conversation's root a schedule started, its mark (schedules KD-5). */
   readonly schedule?: ScheduleMark;
+  /** At a conversation's root, its first message is sent in plan mode (turn-context KD-4). */
+  readonly plan?: true;
   /** The parent's tool call that started this child; absent on a root (data-model design-schema.md R3). */
   readonly startCallId?: string;
+  /** A fork that keeps its source's first message: when that message was sent; otherwise the start's time. */
+  readonly sentAt?: string;
+  /** An imported conversation: the time of its first entry in the export file; otherwise now (history-organisation KD-6). */
+  readonly firstEntryAt?: Date;
+  /** At a conversation's root, the reasoning level of its model (turn-context KD-2); `off` when absent. */
+  readonly reasoning?: ReasoningLevel;
+  /** The files of the first message (conversation-files KD-2); none when absent. */
+  readonly files?: readonly FileSummary[];
+  /** The mentions of the first message with their snapshots (composer-context KD-1); none when absent. */
+  readonly mentions?: readonly Mention[];
 }
 
 /** A `conversations` row: the run's name, parent, origin read through its version, and first-run mark. */
@@ -90,7 +116,11 @@ export interface Session {
   /** The owner had no earlier conversation with this agent; never set on a root session. */
   readonly firstRun: boolean;
   readonly description: string;
+  /** The model and reasoning level the turn runs on (turn-context KD-2). */
   readonly model: string;
+  readonly reasoning: ReasoningLevel;
+  /** A root's saved choice for its next turn; `null` — none, and always on any other session. */
+  readonly nextChoice: ModelChoice | null;
   /** The parent's tool call that started this session; `null` on a root. */
   readonly startCallId: string | null;
   /** Set on a fork: the parent's history up to this entry precedes this session's. */
@@ -115,9 +145,12 @@ export interface RootSession {
   readonly updatedAt: Date;
   /** The root is a chat, which a fork may copy (create-and-test design-fork.md, KD-4). */
   readonly forkable: boolean;
-  /** The source of a fork and the last inherited entry; `title` is `null` for a deleted source. */
+  /**
+   * The source of a fork and the last inherited entry; `title` is `null` for a deleted source; `threadId` and `title`
+   * are `null` when the history came from an export file (history-organisation KD-6).
+   */
   readonly forkedFrom: {
-    readonly threadId: string;
+    readonly threadId: string | null;
     readonly title: string | null;
     readonly throughSeq: number;
   } | null;
@@ -127,6 +160,12 @@ export interface RootSession {
   readonly seenThroughSeq: number;
   /** The conversation's own notification level; `null` — the owner's default (live-feed KD-7). */
   readonly notificationLevel: NotificationLevel | null;
+  /** When it was pinned; `null` — not pinned (history-organisation KD-1). */
+  readonly pinnedAt: Date | null;
+  /** The owner's section of it; on an archived one — the section it returns to. */
+  readonly sectionId: string | null;
+  /** When it was archived; `null` — not in the archive. */
+  readonly archivedAt: Date | null;
 }
 
 /** Reads a root's row as a root session; a row without a title or a list time is not a root's. */
@@ -142,7 +181,7 @@ export function toRootSession(row: RootConversationRow): RootSession {
     updatedAt: row.updatedAt,
     forkable: row.type === CHAT_TASK_TYPE,
     forkedFrom:
-      row.forkedFromId === null || row.forkedThroughSeq === null
+      row.forkedThroughSeq === null
         ? null
         : {
             threadId: row.forkedFromId,
@@ -154,6 +193,9 @@ export function toRootSession(row: RootConversationRow): RootSession {
     notificationLevel: NotificationLevelSchema.nullable().parse(
       row.notificationLevel,
     ),
+    pinnedAt: row.pinnedAt,
+    sectionId: row.sectionId,
+    archivedAt: row.archivedAt,
   };
 }
 
@@ -191,6 +233,14 @@ function toSession(row: ConversationRow): Session {
     firstRun: row.firstRun,
     description: row.description,
     model: row.model,
+    reasoning: ReasoningLevelSchema.parse(row.reasoning),
+    nextChoice:
+      row.nextModel === null || row.nextReasoning === null
+        ? null
+        : {
+            model: row.nextModel,
+            reasoning: ReasoningLevelSchema.parse(row.nextReasoning),
+          },
     startCallId: row.startCallId,
     forkedThroughSeq: row.forkedThroughSeq,
     turns: row.turns,
@@ -213,14 +263,17 @@ export class Sessions {
   constructor(
     @Inject(ConversationsRepository)
     private readonly rows: ConversationsRepository,
+    @Inject(CLOCK) private readonly clock: Pick<Clock, 'now'>,
   ) {}
 
   /**
    * Creates the session and its `task` entry with `seq` 1 unless the session exists (plan Notes 11): every
    * starter calls it in the transaction that creates the task (KD-8); `ON CONFLICT DO NOTHING` keeps a repeat
-   * of that transaction safe. The version, the name, the team member and the model come from the start, the
+   * of that transaction safe. The version, the name, the team member, the model and a root's reasoning level come
+   * from the start (any other session reasons `off`), the
    * parent and the root from the task; `first_run` is set when the owner had no earlier conversation with the
-   * version's agent. A root session starts with an empty title and its list time.
+   * version's agent. A root session starts with an empty title and its list time. The root's `task` entry is sent
+   * at the start's time; a subagent's has no send time (turn-context KD-1).
    */
   async ensureSession(task: SessionTask, start: SessionStart): Promise<void> {
     const { taskId, ownerId } = task;
@@ -238,6 +291,7 @@ export class Sessions {
         name: run.name,
         description: start.description,
         model: run.model,
+        reasoning: start.reasoning ?? ReasoningLevelSchema.enum.off,
         agentVersionId: run.version.id,
         subagent: run.subagent,
         firstRun,
@@ -248,7 +302,12 @@ export class Sessions {
         text: start.prompt,
         record: start.record ?? null,
         schedule: start.schedule ?? null,
+        sentAt: root ? (start.sentAt ?? this.clock.now().toISOString()) : null,
+        ...(start.plan === undefined ? {} : { plan: start.plan }),
+        files: [...(start.files ?? [])],
+        mentions: [...(start.mentions ?? [])],
       },
+      start.firstEntryAt,
     );
   }
 

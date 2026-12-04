@@ -2,6 +2,8 @@ import type {
   AgentNode,
   AwaitingCount,
   McpConnection,
+  MentionOptionsResponse,
+  PromptHistoryResponse,
   MyModels,
   RecordSummary,
   AgentTasksView,
@@ -14,8 +16,10 @@ import { setupServer } from 'msw/node';
 import {
   appearanceSettings,
   currentUser,
+  fileSettings,
   modelDefaults,
   modelProviderView,
+  runningAgentsSettings,
   selfLearningSettings,
   toolResultSettings,
 } from './fixtures';
@@ -29,9 +33,10 @@ import {
  * agent page and the agent list (custom-agents design-web.md, KD-2). The model providers and the model
  * defaults are read by the grant dialog, the company record editor and the «Models» section; a ready
  * `anthropic` keeps the models of today's tests selectable. The self-learning settings are read by the
- * «System» tab of «Agents and deep agents» (self-learning AS-01); the settings of large tool results by the
- * «MCP servers» list (tool-result-reading R-5). A session's task list is read by a deep agent's page and, for
- * the conversation's root, by the shell for the diagram panel (deep-agents DA-05, DA-12); the conversation's documents by its panel (self-learning DC-02); every deep agent card reads its training state (self-learning KD-1). Every shown conversation raises its «seen through» mark (improvements KD-4). A test that cares overrides them with
+ * «System» tab of «Agents and deep agents» (self-learning AS-01), and the running-agents limit by the same tab
+ * (turn-context TC-07); the settings of large tool results by the
+ * «MCP servers» list (tool-result-reading R-5), the file size limit by the last block of «Models» (conversation-files CF-10). A session's task list is read by a deep agent's page and, for
+ * the conversation's root, by the shell for the diagram panel (deep-agents DA-05, DA-12); the conversation's documents by its panel (self-learning DC-02); every deep agent card reads its training state (self-learning KD-1). Every shown conversation raises its «seen through» mark (improvements KD-4). The shell saves the browser's zone, which in vitest (`Europe/Berlin`) differs from the fixture employee's (turn-context KD-7). The `@` list of the composer reads the mention options, none by default (composer-context MN-01). A test that cares overrides them with
  * `server.use(...)`.
  */
 const shellDefaults = [
@@ -51,11 +56,28 @@ const shellDefaults = [
   http.get('/api/threads/:threadId/documents', () =>
     HttpResponse.json({ documents: [] } satisfies ThreadDocumentsView),
   ),
+  http.get('/api/mentions', () =>
+    HttpResponse.json({
+      conversations: [],
+      documents: [],
+      tasks: [],
+    } satisfies MentionOptionsResponse),
+  ),
+  http.get('/api/prompts', () =>
+    HttpResponse.json({
+      prompts: [],
+      nextCursor: null,
+    } satisfies PromptHistoryResponse),
+  ),
   http.get('/api/agents/:agentId/tasks', () =>
     HttpResponse.json({ tasks: [], delegations: [] } satisfies AgentTasksView),
   ),
   http.get('/api/access/models', () =>
-    HttpResponse.json({ month: '2026-11', models: [] } satisfies MyModels),
+    HttpResponse.json({
+      month: '2026-11',
+      models: [],
+      startModel: null,
+    } satisfies MyModels),
   ),
   http.get('/api/library', () =>
     HttpResponse.json([] satisfies RecordSummary[]),
@@ -69,13 +91,21 @@ const shellDefaults = [
   http.get('/api/admin/self-learning/settings', () =>
     HttpResponse.json(selfLearningSettings()),
   ),
+  http.get('/api/admin/settings/running-agents', () =>
+    HttpResponse.json(runningAgentsSettings()),
+  ),
   http.get('/api/admin/tool-results/settings', () =>
     HttpResponse.json(toolResultSettings()),
   ),
+  http.get('/api/admin/files', () => HttpResponse.json(fileSettings())),
   http.get('/api/admin/appearance/settings', () =>
     HttpResponse.json(appearanceSettings()),
   ),
   http.put('/api/auth/me/theme', () => new HttpResponse(null, { status: 204 })),
+  http.put(
+    '/api/auth/me/time-zone',
+    () => new HttpResponse(null, { status: 204 }),
+  ),
   http.put(
     '/api/threads/:threadId/seen',
     () => new HttpResponse(null, { status: 204 }),

@@ -24,6 +24,30 @@
     "sent": "Отправлено",
     "toMainFailed": "Не удалось отправить. Попробуйте ещё раз."
   },
+  "selection": {
+    "label": "Действия с выделением",
+    "toComposer": "В поле сообщения"
+  },
+  "mention": {
+    "groups": {
+      "conversations": "Беседы",
+      "documents": "Документы",
+      "tasks": "Задачи"
+    },
+    "conversationNote": "Беседа · {time}",
+    "documentNote": "Документ · {conversation}",
+    "taskNote": "Задача · {status}",
+    "searching": "Ищем…",
+    "nothingFound": "Ничего не нашлось",
+    "loadFailed": "Не удалось загрузить беседы, документы и задачи",
+    "kind": "{kind, select, conversation {беседа} document {документ} other {задача}}",
+    "option": "{name}, {kind}",
+    "pill": "Упоминание: {kind} «{name}»",
+    "remove": "Убрать упоминание «{name}»",
+    "link": "{kind} «{name}»",
+    "unavailable": "Недоступно",
+    "unavailableLink": "{kind} «{name}», недоступно"
+  },
   "edit": {
     "action": "Изменить",
     "hint": "Ответ придёт в новой ветке — эта беседа не изменится.",
@@ -115,6 +139,11 @@
   },
   "chipPlaceholder": "{kind, select, agent {Опишите задачу для «{name}»…} skill {Опишите задачу — модель прочитает «{name}»…} other {Опишите, что разобрать, — чат подготовит задание для «{name}»…}}",
   "composer": {
+    "plan": {
+      "name": "Сначала согласовать",
+      "hint": "Агент сначала предложит порядок действий и подождёт вашего одобрения",
+      "placeholder": "Опишите задачу — агент сначала предложит порядок действий…"
+    },
     "message": "Сообщение",
     "dictate": "Голосовой ввод",
     "startDictation": "Начать голосовой ввод",
@@ -127,7 +156,6 @@
     "skills": "Скиллы",
     "noSkills": "Нет доступных скиллов",
     "manual": "вручную",
-    "noAgentsMatch": "Агентов не нашлось",
     "createAgent": "Создать агента в чате",
     "createAgentHint": "Опишите агента — чат соберёт его",
     "connections": "Подключения",
@@ -149,9 +177,65 @@
       "schedule": "Запланировать",
       "scheduleHint": "Агент сам выполнит задачу в заданное время",
       "scheduleText": "Запланируй: "
+    },
+    "model": {
+      "label": "Модель беседы",
+      "name": "Модель беседы: {model}{level, select, none {} other {, рассуждение: {level}}}{down, select, yes {, не работает} other {}}",
+      "reasoning": "Рассуждение",
+      "levels": {
+        "off": "Выключено",
+        "low": "Низкий",
+        "medium": "Средний",
+        "high": "Высокий"
+      },
+      "levelWords": {
+        "low": "низкий",
+        "medium": "средний",
+        "high": "высокий"
+      },
+      "hint": "Чем выше уровень, тем дольше и дороже ответ.",
+      "running": "Агент дописывает ответ на прежней модели — выбор действует со следующего ответа.",
+      "off": "Выключено",
+      "quota": "квота исчерпана",
+      "unavailableItem": "{name}, {reason}"
+    },
+    "attach": {
+      "name": "Приложить файлы",
+      "hint": "До {max} МБ каждый",
+      "hintUnknown": "Картинки, PDF, текст и другие"
+    },
+    "prompts": {
+      "name": "Мои промпты",
+      "hint": "Найти отправленное и вставить снова"
+    },
+    "later": {
+      "name": "Отправить позже",
+      "hint": "Выберите время — сообщение уйдёт в эту беседу",
+      "noMessages": "Доступно, когда в беседе уже есть сообщения",
+      "noText": "Сначала напишите сообщение",
+      "uploading": "Дождитесь загрузки файлов",
+      "failed": "Уберите файл, который не загрузился"
+    },
+    "files": {
+      "tile": "{name}, {size}",
+      "uploading": "Загружается · {progress} %",
+      "failed": "Не загрузился",
+      "remove": "Убрать «{name}»",
+      "tooLarge": "Файл «{name}» больше {max} МБ — его не приложить.",
+      "tooLargeMany": "Не приложены — больше {max} МБ: {names}.",
+      "uploadFailed": "Файл «{name}» не загрузился. Уберите его и приложите снова.",
+      "sendBlocked": "Уберите файл, который не загрузился",
+      "drop": "Отпустите, чтобы приложить",
+      "dropHint": "До {max} МБ каждый файл"
     }
   },
   "replying": "Ассистент отвечает…",
+  "replyRetry": {
+    "action": "Повторить",
+    "name": "Повторить ответ",
+    "movedOn": "Беседу уже продолжили — этот ответ не повторить.",
+    "failed": "Не удалось повторить. Попробуйте ещё раз."
+  },
   "feedback": {
     "positive": "Полезный ответ",
     "negative": "Неполезный ответ"
@@ -168,6 +252,7 @@
       "refused": "отказано",
       "auth_required": "нужен вход в аккаунт",
       "awaiting_confirmation": "ждёт подтверждения",
+      "approved": "одобрено",
       "rejected": "отклонено",
       "recorded": "записано, не выполнено",
       "interrupted": "прервано",
@@ -181,12 +266,26 @@
     "savedScript": "скрипт агента · {description}",
     "recordedLine": "Не выполнено, только записано:"
   },
-  "attachment": {
-    "preview": "Просмотр: {name}",
-    "tile": "{preview, select, yes {Просмотр: {name}} other {Вложение: {name}}}{state, select, error {, не удалось загрузить} uploading {, загружается} other {}}",
-    "remove": "Удалить: {name}",
-    "add": "Добавить вложение",
-    "uploadFailed": "Не удалось загрузить файл"
+  "files": {
+    "download": "Скачать «{name}», {size}",
+    "tooltip": "{name} · {size}",
+    "downloadFailed": "Не удалось скачать «{name}». Попробуйте ещё раз.",
+    "card": {
+      "download": "Скачать",
+      "downloadLabel": "Скачать «{name}»",
+      "line": "{size} · {extension}",
+      "lineNoExtension": "{size} · файл"
+    },
+    "list": {
+      "name": "Файлы беседы",
+      "row": "{size} · {who} · {time}",
+      "you": "Вы",
+      "chat": "Чат",
+      "empty": "В беседе пока нет файлов",
+      "emptyHint": "Приложите файл через «+» в поле ввода, вставкой или перетаскиванием. Здесь же появятся файлы, которые сохранят агенты.",
+      "loading": "Загружаем файлы…",
+      "loadError": "Не удалось загрузить файлы"
+    }
   },
   "newTab": "(откроется в новой вкладке)",
   "markdownImage": {
@@ -236,6 +335,85 @@
     "failedAfter": "В визуализации ошибка: {text}",
     "confirmTitle": "Открыть адрес из визуализации?",
     "confirmText": "Проверьте адрес целиком: страница могла дописать в него данные беседы.",
-    "open": "Открыть"
+    "open": "Открыть",
+    "openInPanel": "Открыть в панели",
+    "openNamedInPanel": "Открыть «{title}» в панели",
+    "openUntitledInPanel": "Открыть визуализацию в панели"
+  },
+  "waitingStack": {
+    "region": "Ждут вашего ответа"
+  },
+  "compactCard": {
+    "open": "Открыть",
+    "openLabel": "Открыть «{name}» в панели",
+    "writing": "Пишется",
+    "trainerPlan": "План тренера",
+    "similarAgent": "Похожий агент · {author}",
+    "similarAgentNoAuthor": "Похожий агент",
+    "documentDeleted": "Документ удалён",
+    "proposal": "Предложение ждёт решения"
+  },
+  "star": {
+    "name": "В избранное",
+    "add": "В избранное",
+    "remove": "Убрать из избранного",
+    "failed": "Не удалось изменить избранное. Попробуйте ещё раз."
+  },
+  "prompts": {
+    "title": "Мои промпты",
+    "search": "Найти в отправленном",
+    "scope": "Где искать",
+    "scopes": {
+      "all": "Все беседы",
+      "thread": "Эта беседа"
+    },
+    "starred": "Избранные",
+    "sent": "Отправленные",
+    "loading": "Загружаем…",
+    "empty": "Здесь будут сообщения, которые вы отправили.",
+    "emptyHint": "Отметьте звёздочкой те, что понадобятся снова.",
+    "nothingFound": "Ничего не нашлось",
+    "loadFailed": "Не удалось загрузить промпты.",
+    "retry": "Повторить",
+    "where": "{title} · {time}",
+    "rowName": "{text}, {title}, {time}"
+  },
+  "sendLater": {
+    "title": "Отправить позже",
+    "presets": {
+      "inHour": "Через час",
+      "tomorrowMorning": "Завтра утром",
+      "mondayMorning": "В понедельник утром"
+    },
+    "custom": "Или своё время",
+    "zone": "Время по поясу {zone} (UTC{offset})",
+    "submit": "Отправить в это время",
+    "cancel": "Отмена",
+    "past": "Это время уже прошло. Выберите время позже.",
+    "refused": "Не удалось отложить: {reason}"
+  },
+  "delayed": {
+    "heading": "Отложено · {count}",
+    "region": "Отложенные сообщения",
+    "sendNow": "Отправить сейчас",
+    "delete": "Удалить",
+    "more": "Ещё {count}",
+    "collapse": "Свернуть",
+    "notSent": "Не отправлено: {reason}",
+    "reasons": {
+      "agent_unavailable": "агент «{name}» вам больше недоступен",
+      "conversation_closed": "беседа больше не принимает сообщения",
+      "not_accepted": "платформа не приняла сообщение"
+    },
+    "sendFailed": "Не удалось отправить. Попробуйте ещё раз.",
+    "deleteFailed": "Не удалось удалить. Попробуйте ещё раз.",
+    "rowName": "{time}, {text}",
+    "rowNameRefused": "{time}, {text}, не отправлено: {reason}"
+  },
+  "archived": {
+    "label": "В архиве",
+    "restore": "Вернуть",
+    "region": "Беседа в архиве",
+    "restoreName": "Вернуть беседу из архива"
   }
 }

@@ -8,6 +8,7 @@ import {
 import { and, asc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import type { Db } from '../db';
 import { identityUsers } from '../schema';
+import { containsPattern } from './contains-pattern';
 import { IS_ADMIN } from './identity-columns';
 
 /** A row of `identity_users`. */
@@ -35,10 +36,6 @@ export interface UserPageQuery {
   after?: UserListPosition;
   limit: number;
 }
-
-/** `%`, `_` and `\` of the search are literal characters, not `ilike` wildcards. */
-const escapeLikePattern = (text: string): string =>
-  text.replace(/[\\%_]/g, '\\$&');
 
 /**
  * Drizzle queries of `identity_users`. The id is always the database's `gen_random_uuid()`
@@ -105,6 +102,17 @@ export class IdentityUsersRepository {
     return row?.instructions;
   }
 
+  /** What the turn context block of the employee's steps shows (turn-context KD-1); `undefined` for an unknown one. */
+  async turnProfile(
+    userId: string,
+  ): Promise<{ name: string; timeZone: string | null } | undefined> {
+    const [row] = await this.db.client
+      .select({ name: identityUsers.name, timeZone: identityUsers.timeZone })
+      .from(identityUsers)
+      .where(eq(identityUsers.id, userId));
+    return row;
+  }
+
   /** Whether the employee has the admin right now; `false` for an unknown one. */
   async hasAdminRight(userId: string): Promise<boolean> {
     const [row] = await this.db.client
@@ -143,7 +151,7 @@ export class IdentityUsersRepository {
   /** Up to `limit` employees by name, then id, strictly after `after` (keyset over the pair). */
   async page(query: UserPageQuery): Promise<IdentityUserRow[]> {
     const search = query.search?.trim();
-    const pattern = search ? `%${escapeLikePattern(search)}%` : undefined;
+    const pattern = search ? containsPattern(search) : undefined;
     return this.db.client
       .select()
       .from(identityUsers)
@@ -213,6 +221,14 @@ export class IdentityUsersRepository {
     await this.db.client
       .update(identityUsers)
       .set({ theme })
+      .where(eq(identityUsers.id, userId));
+  }
+
+  /** Records the employee's browser time zone, an IANA name the caller checked. */
+  async setTimeZone(userId: string, timeZone: string): Promise<void> {
+    await this.db.client
+      .update(identityUsers)
+      .set({ timeZone })
       .where(eq(identityUsers.id, userId));
   }
 

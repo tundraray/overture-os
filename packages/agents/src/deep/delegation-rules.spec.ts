@@ -19,6 +19,7 @@ const INPUT: DelegationInput = {
   team: TEAM,
   singleRuns: new Map(),
   childTooDeep: false,
+  visibleFiles: [],
 };
 
 function call(callId: string, args: DelegationCall['args']): DelegationCall {

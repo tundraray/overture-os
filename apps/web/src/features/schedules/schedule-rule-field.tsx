@@ -2,8 +2,6 @@
 
 import { useId, useMemo, useState } from 'react';
 import { Combobox } from '@base-ui/react/combobox';
-import { Radio } from '@base-ui/react/radio';
-import { RadioGroup } from '@base-ui/react/radio-group';
 import { CheckIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import {
@@ -14,9 +12,10 @@ import {
 } from '@overture-os/contracts';
 import { CAPTION } from '@/components/admin-form';
 import { Input } from '@/components/ui/input';
+import { Segments } from '@/components/segments';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useResource } from '@/hooks/use-resource';
-import { formats, type Formatter } from '@/i18n/formats';
+import { formats, localDate, pad, type Formatter } from '@/i18n/formats';
 import { isApiRequestError } from '@/lib/api/api-request';
 import { schedulesApi } from '@/features/schedules/schedules-api';
 import { cn } from 'cn';
@@ -59,8 +58,6 @@ export type RuleDraft = {
 /** Why the rule cannot be saved; the catalogue key of its MC-3 text. */
 export type RuleError = 'past' | 'noDays' | 'hours' | 'time';
 
-const pad = (value: number): string => String(value).padStart(2, '0');
-
 /** «9:05», «09:05», «905» or «0905» — the colon is optional, a numeric keypad has none. */
 const TYPED_TIME = /^(\d{1,2}):?(\d{2})$/;
 
@@ -72,9 +69,6 @@ export function parseTime(typed: string): string | null {
   const minutes = Number(match[2]);
   return hours <= 23 && minutes <= 59 ? `${pad(hours)}:${pad(minutes)}` : null;
 }
-
-const localDate = (at: Date): string =>
-  `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
 
 /** Defaults of schedule-rule.md: "On weekdays" Mon–Fri 09:00; "Once" tomorrow at this hour rounded up. */
 export function defaultRuleDraft(now: Date): RuleDraft {
@@ -282,10 +276,6 @@ export function ScheduleRuleField({
 
   const set = (next: Partial<RuleDraft>): void =>
     onChange({ ...draft, ...next });
-  /** An emptied date keeps the last value: the rule always has one. */
-  const keep = (value: string, apply: (value: string) => void): void => {
-    if (value !== '') apply(value);
-  };
   const toggleDay = (day: number): void => {
     const { days } = draft.weekdays;
     set({
@@ -298,33 +288,6 @@ export function ScheduleRuleField({
     });
   };
 
-  /**
-   * A 24-hour `HH:MM` typed as text: a native time field follows the browser's locale (AM/PM), not the
-   * interface's. `checkRule` reads what was typed.
-   */
-  const timeField = (
-    inputId: string,
-    value: string,
-    apply: (time: string) => void,
-    errors: readonly RuleError[],
-  ) => {
-    const failed = errors.find(invalid);
-    return (
-      <Input
-        id={inputId}
-        inputMode="numeric"
-        autoComplete="off"
-        maxLength={5}
-        placeholder={t('timePlaceholder')}
-        className="w-20 text-sm tabular-nums"
-        value={value}
-        aria-invalid={failed !== undefined}
-        aria-describedby={failed === undefined ? undefined : errorId}
-        onChange={(event) => apply(event.target.value)}
-      />
-    );
-  };
-
   const timeInput = (value: string, apply: (time: string) => void) => (
     <span className="flex items-center gap-2">
       <span aria-hidden className="text-sm text-muted-foreground">
@@ -333,7 +296,12 @@ export function ScheduleRuleField({
       <label htmlFor={`${id}-time`} className="sr-only">
         {t('time')}
       </label>
-      {timeField(`${id}-time`, value, apply, ['time'])}
+      <TimeInput
+        id={`${id}-time`}
+        value={value}
+        onChange={apply}
+        errorId={invalid('time') ? errorId : undefined}
+      />
     </span>
   );
 
@@ -342,69 +310,25 @@ export function ScheduleRuleField({
       <span id={labelId} className="text-sm font-medium text-foreground">
         {t('label')}
       </span>
-      <RadioGroup
+      <Segments
         aria-labelledby={labelId}
         disabled={disabled}
+        items={KINDS.map((kind) => ({ value: kind, label: t(`kind.${kind}`) }))}
         value={draft.kind}
-        onValueChange={(next) => {
-          const kind = KINDS.find((item) => item === next);
-          if (kind !== undefined) set({ kind });
-        }}
+        onChange={(kind) => set({ kind })}
         className="grid grid-cols-2 gap-1 sm:flex sm:flex-wrap"
-      >
-        {KINDS.map((kind) => (
-          <Radio.Root
-            key={kind}
-            value={kind}
-            className={cn(
-              'h-9 touch:h-10',
-              'inline-flex items-center justify-center rounded-md border border-border px-3 text-sm text-muted-foreground hover:bg-state-hover data-checked:bg-secondary data-checked:font-medium data-checked:text-foreground data-disabled:cursor-not-allowed data-disabled:opacity-50',
-            )}
-          >
-            {t(`kind.${kind}`)}
-          </Radio.Root>
-        ))}
-      </RadioGroup>
+      />
 
       <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
         {draft.kind === 'once' && (
-          <>
-            <span className="flex flex-col gap-1">
-              <label
-                htmlFor={`${id}-date`}
-                className={cn(CAPTION, 'text-muted-foreground')}
-              >
-                {t('date')}
-              </label>
-              <Input
-                id={`${id}-date`}
-                type="date"
-                className="w-40 text-sm"
-                value={draft.once.date}
-                aria-invalid={invalid('past')}
-                aria-describedby={describedBy('past')}
-                onChange={(event) =>
-                  keep(event.target.value, (date) =>
-                    set({ once: { ...draft.once, date } }),
-                  )
-                }
-              />
-            </span>
-            <span className="flex flex-col gap-1">
-              <label
-                htmlFor={`${id}-once-time`}
-                className={cn(CAPTION, 'text-muted-foreground')}
-              >
-                {t('time')}
-              </label>
-              {timeField(
-                `${id}-once-time`,
-                draft.once.time,
-                (time) => set({ once: { ...draft.once, time } }),
-                ['past', 'time'],
-              )}
-            </span>
-          </>
+          <OnceFields
+            value={draft.once}
+            onChange={(once) => set({ once })}
+            error={
+              shownError === 'past' || shownError === 'time' ? shownError : null
+            }
+            errorId={errorId}
+          />
         )}
         {draft.kind === 'daily' &&
           timeInput(draft.daily.time, (time) => set({ daily: { time } }))}
@@ -489,6 +413,98 @@ export function ScheduleRuleField({
         onChange={onTimeZoneChange}
         disabled={disabled}
       />
+    </div>
+  );
+}
+
+/**
+ * A 24-hour `HH:MM` typed as text: a native time field follows the browser's locale (AM/PM), not the interface's. The
+ * caller reads what was typed. `errorId` — the error line that names this field; absent while it has none.
+ */
+function TimeInput({
+  id,
+  value,
+  onChange,
+  errorId,
+}: {
+  id: string;
+  value: string;
+  onChange: (time: string) => void;
+  errorId: string | undefined;
+}) {
+  const t = useTranslations('schedules.rule');
+  return (
+    <Input
+      id={id}
+      inputMode="numeric"
+      autoComplete="off"
+      maxLength={5}
+      placeholder={t('timePlaceholder')}
+      className="w-20 text-sm tabular-nums"
+      value={value}
+      aria-invalid={errorId !== undefined}
+      aria-describedby={errorId}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  );
+}
+
+export type OnceFieldsProps = {
+  value: RuleDraft['once'];
+  onChange: (once: RuleDraft['once']) => void;
+  /** `past` marks both fields, `time` only «Time»; the caller shows the text in the line `errorId`. */
+  error: 'past' | 'time' | null;
+  errorId: string;
+};
+
+/**
+ * «Date» and «Time» of the kind «Once» in one row (schedule-rule.md, «Только дата и время»): the schedule rule and the
+ * dialog «Send later» take the same fields. An emptied date keeps the last value: the moment always has one.
+ */
+export function OnceFields({
+  value,
+  onChange,
+  error,
+  errorId,
+}: OnceFieldsProps) {
+  const t = useTranslations('schedules.rule');
+  const id = useId();
+  return (
+    <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+      <span className="flex flex-col gap-1">
+        <label
+          htmlFor={`${id}-date`}
+          className={cn(CAPTION, 'text-muted-foreground')}
+        >
+          {t('date')}
+        </label>
+        <Input
+          id={`${id}-date`}
+          type="date"
+          className="w-40 text-sm"
+          value={value.date}
+          aria-invalid={error === 'past'}
+          aria-describedby={error === 'past' ? errorId : undefined}
+          onChange={(event) => {
+            const date = event.target.value;
+            if (date !== '') onChange({ ...value, date });
+          }}
+        />
+      </span>
+      <span className="flex flex-col gap-1">
+        <label
+          htmlFor={`${id}-time`}
+          className={cn(CAPTION, 'text-muted-foreground')}
+        >
+          {t('time')}
+        </label>
+        <TimeInput
+          id={`${id}-time`}
+          value={value.time}
+          onChange={(time) => onChange({ ...value, time })}
+          errorId={error === null ? undefined : errorId}
+        />
+      </span>
     </div>
   );
 }

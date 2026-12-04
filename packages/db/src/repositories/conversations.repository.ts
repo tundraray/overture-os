@@ -4,14 +4,16 @@ import {
   desc,
   eq,
   getTableColumns,
+  ilike,
   inArray,
   isNotNull,
   isNull,
   ne,
+  or,
   sql,
   type SQL,
 } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
+import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import {
   CHAT_TASK_TYPE,
   DEEP_AGENT_TASK_TYPE,
@@ -19,6 +21,7 @@ import {
   HistoryEventSchema,
   TaskStatusSchema,
   WaitReasonSchema,
+  type ModelChoice,
   type NotificationLevel,
   type ToolPair,
 } from '@overture-os/contracts';
@@ -32,6 +35,7 @@ import {
   messages,
   runtimeTasks,
 } from '../schema';
+import { containsPattern } from './contains-pattern';
 
 /**
  * A conversation with its origin read through its version (data-model design-agents.md): the agent of the version, its kind and current name, the version's number, the agent's owner with
@@ -57,6 +61,7 @@ export type NewConversationRow = Pick<
   | 'name'
   | 'description'
   | 'model'
+  | 'reasoning'
   | 'agentVersionId'
   | 'subagent'
   | 'firstRun'
@@ -85,6 +90,21 @@ export interface RootConversationRow {
   readonly seenThroughSeq: number;
   /** The conversation's own notification level as stored; `null` — the owner's default. */
   readonly notificationLevel: string | null;
+  /** When the root was pinned; `null` — not pinned (history-organisation KD-1). */
+  readonly pinnedAt: Date | null;
+  /** The owner's section of the root; `null` — none. */
+  readonly sectionId: string | null;
+  /** When the root was archived; `null` — not in the archive. */
+  readonly archivedAt: Date | null;
+}
+
+/**
+ * The place of a root in its owner's list (history-organisation KD-1): pinned now, in the section `sectionId`, or
+ * neither — the dates groups.
+ */
+export interface RootPlace {
+  readonly pinned: boolean;
+  readonly sectionId: string | null;
 }
 
 /**
@@ -103,10 +123,19 @@ export interface ConversationStateFactsRow {
   readonly seenThroughSeq: number;
 }
 
-/** The position of a root session in the owner's list: the cursor of the next page. */
+/**
+ * The position of a root session in a list of the owner: the cursor of the next page. `at` — the time the list is
+ * ordered by: the last change in the list, the archive time in the archive.
+ */
 export interface RootPosition {
-  readonly updatedAt: Date;
+  readonly at: Date;
   readonly rootId: string;
+}
+
+/** A page of a list of roots: strictly after `after`, at most `limit`; all of them without either. */
+export interface RootsPage {
+  readonly after?: RootPosition;
+  readonly limit?: number;
 }
 
 /** The fields of a session a step changes: the turn counter, the marks and the compaction driver. */
@@ -119,6 +148,11 @@ export interface SessionPatch {
   readonly forkedFromId?: string;
   readonly forkedThroughSeq?: number;
   readonly seenThroughSeq?: number;
+  /**
+   * The choice a turn's first step runs on (turn-context KD-2): written into `model` and `reasoning`; the saved
+   * choice is cleared only while it is still this one, so a choice saved during the step waits for the next turn.
+   */
+  readonly adoptedChoice?: ModelChoice;
 }
 
 /** Seq of the `task` entry: the first own entry of every session. */
@@ -152,6 +186,20 @@ const ownedLiveRoot = (rootId: string, ownerId: string) =>
     sql`exists (select 1 from ${runtimeTasks} where ${runtimeTasks.taskId} = ${conversations.id} and ${runtimeTasks.deletedAt} is null)`,
   );
 
+/**
+ * The columns of an adopted choice: `SET` reads the row as it was, so both conditions compare the saved choice
+ * before the write.
+ */
+function adoptedColumns(choice: ModelChoice) {
+  const unchanged = sql`(${conversations.nextModel} = ${choice.model} and ${conversations.nextReasoning} = ${choice.reasoning})`;
+  return {
+    model: choice.model,
+    reasoning: choice.reasoning,
+    nextModel: sql`case when ${unchanged} then null else ${conversations.nextModel} end`,
+    nextReasoning: sql`case when ${unchanged} then null else ${conversations.nextReasoning} end`,
+  };
+}
+
 const CONVERSATION_COLUMNS = {
   ...getTableColumns(conversations),
   agentId: agents.id,
@@ -184,7 +232,26 @@ const ROOT_COLUMNS = {
     where fork.forked_from_id = ${conversations.id} and fork_task.deleted_at is null)`,
   seenThroughSeq: conversations.seenThroughSeq,
   notificationLevel: conversations.notificationLevel,
+  pinnedAt: conversations.pinnedAt,
+  sectionId: conversations.sectionId,
+  archivedAt: conversations.archivedAt,
 };
+
+/**
+ * A root in the dates groups of its owner's list: neither pinned, nor in a section, nor archived (history-organisation
+ * KD-3). Only the list's queries carry it, never the shared read of roots.
+ */
+const inDates = and(
+  isNull(conversations.pinnedAt),
+  isNull(conversations.sectionId),
+  isNull(conversations.archivedAt),
+);
+
+/** A root with a place outside the archive: pinned or in a section. */
+const placedOutsideArchive = and(
+  isNull(conversations.archivedAt),
+  or(isNotNull(conversations.pinnedAt), isNotNull(conversations.sectionId)),
+);
 
 const UNFINISHED = sql`(${sql.join(
   [queued, running, waiting].map((status) => sql`${status}`),
@@ -223,9 +290,14 @@ export class ConversationsRepository {
   /**
    * Inserts the session and its `task` entry with `seq` 1 unless the session exists: both the
    * starter and the agent's first step call it, and `ON CONFLICT DO NOTHING` keeps their race safe.
-   * A root session starts with an empty title and its list time.
+   * A root session starts with an empty title and its list time. The `task` entry is written now, or at
+   * `taskEntryAt` — the time of an imported conversation's first entry (history-organisation KD-6).
    */
-  async create(session: NewConversationRow, taskEntry: unknown): Promise<void> {
+  async create(
+    session: NewConversationRow,
+    taskEntry: unknown,
+    taskEntryAt?: Date,
+  ): Promise<void> {
     const created = await this.db.client
       .insert(conversations)
       .values({
@@ -240,6 +312,7 @@ export class ConversationsRepository {
       seq: TASK_ENTRY_SEQ,
       kind: 'task',
       content: taskEntry,
+      ...(taskEntryAt === undefined ? {} : { createdAt: taskEntryAt }),
     });
   }
 
@@ -295,10 +368,31 @@ export class ConversationsRepository {
   /** Writes the given fields of the session; an empty patch writes nothing. */
   async update(taskId: string, patch: SessionPatch): Promise<void> {
     if (Object.values(patch).every((value) => value === undefined)) return;
+    const { adoptedChoice, ...columns } = patch;
     await this.db.client
       .update(conversations)
-      .set(patch)
+      .set({
+        ...columns,
+        ...(adoptedChoice === undefined ? {} : adoptedColumns(adoptedChoice)),
+      })
       .where(eq(conversations.id, taskId));
+  }
+
+  /**
+   * Saves the owner's choice for the next turn of his live root (turn-context KD-2); `false` for a missing, deleted or
+   * another owner's root, and nothing is written then.
+   */
+  async setNextChoice(
+    rootId: string,
+    ownerId: string,
+    choice: ModelChoice,
+  ): Promise<boolean> {
+    const rows = await this.db.client
+      .update(conversations)
+      .set({ nextModel: choice.model, nextReasoning: choice.reasoning })
+      .where(ownedLiveRoot(rootId, ownerId))
+      .returning({ id: conversations.id });
+    return rows.length > 0;
   }
 
   /**
@@ -341,26 +435,77 @@ export class ConversationsRepository {
 
   /**
    * The owner's root sessions, last changed first (`updated_at DESC, id DESC`, the order of
-   * `conversations_owner_page_idx`): strictly after `after`, at most `limit`; all of them without either. Each
-   * row finds its task by primary key and a deleted one is dropped.
+   * `conversations_owner_page_idx`): strictly after `after`, at most `limit`; all of them without either. With
+   * `titleFragment`, only those whose title contains it, case aside. Each row finds its task by primary key and a
+   * deleted one is dropped.
    */
   roots(
     ownerId: string,
-    page: { readonly after?: RootPosition; readonly limit?: number } = {},
+    page: RootsPage & { readonly titleFragment?: string } = {},
   ): Promise<RootConversationRow[]> {
-    const owned = and(eq(conversations.ownerId, ownerId), isRoot, isLive);
-    const { after } = page;
-    const query = this.selectRoots()
+    return this.rootsPage(
+      and(
+        eq(conversations.ownerId, ownerId),
+        isRoot,
+        isLive,
+        page.titleFragment === undefined
+          ? undefined
+          : ilike(conversations.title, containsPattern(page.titleFragment)),
+      ),
+      page,
+    );
+  }
+
+  /**
+   * A page of the dates groups of the owner's list (history-organisation KD-3): {@link roots} without the pinned,
+   * sectioned and archived roots, through the same index and cursor.
+   */
+  datePage(ownerId: string, page: RootsPage): Promise<RootConversationRow[]> {
+    return this.rootsPage(
+      and(eq(conversations.ownerId, ownerId), isRoot, isLive, inDates),
+      page,
+    );
+  }
+
+  /**
+   * A page of the owner's archive (history-organisation KD-3): the live archived roots, last archived first
+   * (`archived_at DESC, id DESC`), with the cursor of the list over the archive time.
+   */
+  archivePage(
+    ownerId: string,
+    page: RootsPage,
+  ): Promise<RootConversationRow[]> {
+    return this.rootsPage(
+      and(
+        eq(conversations.ownerId, ownerId),
+        isRoot,
+        isLive,
+        isNotNull(conversations.archivedAt),
+      ),
+      page,
+      conversations.archivedAt,
+    );
+  }
+
+  /**
+   * Every live root of the owner outside the archive that is pinned or in a section: the pinned first, last pinned
+   * first, then the sectioned, last changed first.
+   */
+  placedRoots(ownerId: string): Promise<RootConversationRow[]> {
+    return this.selectRoots()
       .where(
-        after === undefined
-          ? owned
-          : and(
-              owned,
-              sql`(${conversations.updatedAt}, ${conversations.id}) < (${after.updatedAt.toISOString()}::timestamptz, ${after.rootId}::uuid)`,
-            ),
+        and(
+          eq(conversations.ownerId, ownerId),
+          isRoot,
+          isLive,
+          placedOutsideArchive,
+        ),
       )
-      .orderBy(desc(conversations.updatedAt), desc(conversations.id));
-    return page.limit === undefined ? query : query.limit(page.limit);
+      .orderBy(
+        sql`${conversations.pinnedAt} desc nulls last`,
+        desc(conversations.updatedAt),
+        desc(conversations.id),
+      );
   }
 
   /** The pairs allowed to the root's conversation (`granted_tools`); empty for a missing root. */
@@ -455,6 +600,43 @@ export class ConversationsRepository {
     const rows = await this.db.client
       .update(conversations)
       .set({ notificationLevel: level })
+      .where(ownedLiveRoot(rootId, ownerId))
+      .returning({ id: conversations.id });
+    return rows.length > 0;
+  }
+
+  /**
+   * Puts the owner's live root in its place (history-organisation KD-1): pinned now and out of its section, in the
+   * section, or in the dates groups; the archive mark stays. `false` for a missing, deleted or another owner's root.
+   */
+  async setPlace(
+    rootId: string,
+    ownerId: string,
+    place: RootPlace,
+  ): Promise<boolean> {
+    const rows = await this.db.client
+      .update(conversations)
+      .set({
+        pinnedAt: place.pinned ? NOW_MS : null,
+        sectionId: place.sectionId,
+      })
+      .where(ownedLiveRoot(rootId, ownerId))
+      .returning({ id: conversations.id });
+    return rows.length > 0;
+  }
+
+  /**
+   * Archives the owner's live root now or takes it out of the archive; the place stays. `false` for a missing,
+   * deleted or another owner's root.
+   */
+  async setArchived(
+    rootId: string,
+    ownerId: string,
+    archived: boolean,
+  ): Promise<boolean> {
+    const rows = await this.db.client
+      .update(conversations)
+      .set({ archivedAt: archived ? NOW_MS : null })
       .where(ownedLiveRoot(rootId, ownerId))
       .returning({ id: conversations.id });
     return rows.length > 0;
@@ -567,6 +749,32 @@ export class ConversationsRepository {
         where code_call.conversation_id = tree.task_id
       ) called on called.server is not null`);
     return result.rows;
+  }
+
+  /**
+   * Root rows meeting `where`, newest `time` first (`time DESC, id DESC`; by `updated_at` the order of
+   * `conversations_owner_page_idx`): strictly after `after`, at most `limit`; all of them without either.
+   */
+  private rootsPage(
+    where: SQL | undefined,
+    { after, limit }: RootsPage,
+    time: AnyPgColumn = conversations.updatedAt,
+  ): Promise<RootConversationRow[]> {
+    const query = this.selectRoots()
+      .where(
+        after === undefined
+          ? where
+          : and(
+              where,
+              sql`(${time}, ${conversations.id}) < (${after.at.toISOString()}::timestamptz, ${after.rootId}::uuid)`,
+            ),
+      )
+      // `nulls last` matches conversations_owner_page_idx, so the planner reads the page from the index.
+      .orderBy(
+        sql`${time} desc nulls last`,
+        sql`${conversations.id} desc nulls last`,
+      );
+    return limit === undefined ? query : query.limit(limit);
   }
 
   /** Root rows with their task and, for a fork, its live source. */

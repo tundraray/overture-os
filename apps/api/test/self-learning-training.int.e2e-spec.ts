@@ -17,6 +17,7 @@ import {
   type RecordedModelCall,
   type ScriptedAnswer,
   type ScriptedReply,
+  userText,
 } from '@overture-os/agents/testing';
 import type { AgentTurnMessage } from '@overture-os/agents';
 import {
@@ -153,7 +154,7 @@ function deepAgentReply(
 /** The judge: `proposed_better` whatever order the two reports come in. */
 const judgeReply: ScriptedReply = (messages) => {
   const [message] = messages;
-  const text = message?.role === 'user' ? message.content : '';
+  const text = message?.role === 'user' ? userText(message.content) : '';
   const proposedFirst =
     text.indexOf(PROPOSED_REPORT) < text.indexOf(BASE_REPORT);
   return {

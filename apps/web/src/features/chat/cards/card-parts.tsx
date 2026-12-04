@@ -1,13 +1,14 @@
 'use client';
 
 import {
+  createContext,
+  useContext,
   useEffect,
   useRef,
   useState,
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import Link from 'next/link';
 import { useFormatter, useLocale } from 'next-intl';
 import type { Confirmation, DecisionRequest } from '@overture-os/contracts';
 import { CircleXIcon, LoaderCircleIcon, type LucideIcon } from 'lucide-react';
@@ -16,7 +17,7 @@ import { RecordLabel } from '@/features/library/record-label';
 import { Button } from '@/components/ui/button';
 import { builtinName } from '@/i18n/builtin-name';
 import { formatListTime } from '@/i18n/formats';
-import { agentPath, recordPath } from '@/lib/shell-route';
+import { recordPath } from '@/lib/shell-route';
 import { cn } from '@/lib/utils';
 
 /**
@@ -106,44 +107,106 @@ export const frameClass = (outcome: Outcome | null): string =>
       : 'bg-card text-card-foreground border-border',
   );
 
-/** The agent's name in a source phrase: a link to its page. */
-type AgentLink = (chunks: ReactNode) => ReactNode;
-
 /**
- * Part 3: who asks — the card's own phrase, where the agent's name links to its page, and under it the asking
- * agent's record (RN-04); the chat's own request has none.
+ * The asking agent's record under the stack's head (RN-04): the head is one line, so the label opens the body; the
+ * chat's own request has none.
  */
-export function CardSource({
+export function OriginLabel({
   confirmation,
   byChat,
-  phrase,
 }: {
   confirmation: Confirmation;
   byChat: boolean;
-  phrase: (link: AgentLink) => ReactNode;
 }) {
   const locale = useLocale();
-  const link: AgentLink = (chunks) => (
-    <Link
-      href={agentPath(confirmation.agentId)}
-      className="rounded-sm underline-offset-2 hover:underline"
-    >
-      {chunks}
-    </Link>
-  );
+  if (byChat || confirmation.origin === null) return null;
   return (
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <p className="text-foreground text-sm leading-5">{phrase(link)}</p>
-      {!byChat && confirmation.origin !== null && (
-        <RecordLabel
-          origin={{
-            ...confirmation.origin,
-            name: builtinName(confirmation.origin, locale),
-          }}
-          variant="under"
-          href={recordPath(confirmation.origin.recordId)}
-        />
+    <RecordLabel
+      origin={{
+        ...confirmation.origin,
+        name: builtinName(confirmation.origin, locale),
+      }}
+      variant="under"
+      href={recordPath(confirmation.origin.recordId)}
+    />
+  );
+}
+
+/** What the waiting stack gives each of its cards: the head, whether the card is open and the id of its body. */
+export type WaitingFrame = {
+  head: ReactNode;
+  expanded: boolean;
+  bodyId: string;
+};
+
+export const WaitingFrameContext = createContext<WaitingFrame | null>(null);
+
+/** What every waiting card receives from the stack (feed-widgets KD-1, «Запись реестра», a waiting card). */
+export type WaitingCardProps = {
+  confirmation: Confirmation;
+  /** The conversation's root asks (MC-19). */
+  byChat: boolean;
+  /** Sends the decision and re-reads; rejects when the server did not take it. */
+  onDecide: (decision: DecisionRequest) => Promise<void>;
+};
+
+/**
+ * A card in the stack "Waiting for your answer" (message-queue.md, parts 4–7): the stack's head, then the card's body,
+ * which scrolls, and its row of actions pinned under it. A folded card keeps its body mounted and hidden, so a draft
+ * or marked answers survive folding.
+ */
+export function WaitingCard({
+  label,
+  confirmation,
+  state,
+  body,
+  actions,
+  column,
+  onKeyDown,
+}: {
+  /** The card's group name (decision-card.md, Accessibility). */
+  label: string;
+  confirmation: Confirmation;
+  state: 'open' | 'editing';
+  body: ReactNode;
+  actions: ReactNode;
+  /** Below 480 px the buttons stand in a full-width column (decision-card.md, Sizes). */
+  column: boolean;
+  onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void;
+}) {
+  const frame = useContext(WaitingFrameContext);
+  if (frame === null) return null;
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      data-slot="waiting-card"
+      data-decision-id={confirmation.decisionId}
+      data-state={state}
+      className={cn(
+        'flex min-w-0 flex-col',
+        frame.expanded && 'min-h-0 flex-1',
       )}
+      onKeyDown={onKeyDown}
+    >
+      {frame.head}
+      <div
+        id={frame.bodyId}
+        hidden={!frame.expanded}
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pb-3 text-[13px]">
+          {body}
+        </div>
+        <div
+          className={cn(
+            'border-approval-border flex shrink-0 flex-wrap items-center gap-2 border-t py-2',
+            column && 'max-[30rem]:flex-col max-[30rem]:items-stretch',
+          )}
+        >
+          {actions}
+        </div>
+      </div>
     </div>
   );
 }
@@ -198,27 +261,14 @@ export function DecisionButton({
 }
 
 /**
- * Sending a card's decision (design-web.md KD-8): the pressed button while sending, the failure for the error line,
- * and focus on the card once the outcome of a decision taken here shows (decision-card.md, Focus). The outcome itself
- * comes only from the re-read card. `decided` — the card shows an outcome.
+ * Sending a card's decision (design-web.md KD-8): the pressed button while sending and the failure for the error line.
+ * An answered card leaves the stack with the re-read; the stack moves the focus (message-queue.md, «Фокус в стопке»).
  */
-export function useDecisionSend<Which extends string>({
-  onDecide,
-  decided,
-}: {
-  onDecide: (decision: DecisionRequest) => Promise<void>;
-  decided: boolean;
-}) {
+export function useDecisionSend<Which extends string>(
+  onDecide: (decision: DecisionRequest) => Promise<void>,
+) {
   const [pressed, setPressed] = useState<Which | null>(null);
   const [failed, setFailed] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const decidedHere = useRef(false);
-
-  useEffect(() => {
-    if (!decided || !decidedHere.current) return;
-    decidedHere.current = false;
-    containerRef.current?.focus();
-  }, [decided]);
 
   const busy = pressed !== null;
 
@@ -229,13 +279,11 @@ export function useDecisionSend<Which extends string>({
     if (busy) return;
     setPressed(which);
     setFailed(false);
-    decidedHere.current = true;
     try {
       await onDecide(decision);
     } catch {
       // The store has logged the failure. The card shows the error line and keeps what was typed and chosen
       // for a retry with the same button.
-      decidedHere.current = false;
       setFailed(true);
     } finally {
       setPressed(null);
@@ -246,7 +294,6 @@ export function useDecisionSend<Which extends string>({
     pressed,
     busy,
     failed,
-    containerRef,
     decide,
     clearFailure: () => setFailed(false),
   };

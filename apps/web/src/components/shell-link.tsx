@@ -2,6 +2,7 @@
 
 import { useContext, type ComponentProps } from 'react';
 import Link from 'next/link';
+import { isHeld } from '@/features/shell/leave-guard';
 import {
   ShellActionsContext,
   ShellServicesContext,
@@ -26,7 +27,7 @@ export function ShellLink({ href, onNavigate, ...props }: ShellLinkProps) {
     if (
       leaveGuard === undefined ||
       actions === null ||
-      leaveGuard.getState().held === null
+      !isHeld(leaveGuard.getState())
     )
       return;
     event.preventDefault();

@@ -493,6 +493,9 @@ export async function allowRole(
  * rows, sessions, role memberships and personal grants — goes by the cascade of the owner's foreign keys. Run it after the app is closed, so no worker writes behind it.
  * The employees' conversations go first: a conversation holds its agent version by a restrict key, and one employee's
  * conversation may stand on a version of another employee's agent, which the cascade of that owner would delete.
+ * Their schedules and documents go before them: a schedule and its runs name a conversation by a no-action key, and
+ * so does a document version its author, which one statement deleting the whole tree may check before the cascade
+ * has taken the document.
  */
 export async function removeRunRows(
   pool: DatabaseConnection['pool'],
@@ -505,6 +508,14 @@ export async function removeRunRows(
   const users = rows.users ?? [];
   await pool.query(
     'DELETE FROM app.audit_events WHERE actor = ANY($1::text[]) OR object_id = ANY($1::text[])',
+    [users],
+  );
+  await pool.query(
+    'DELETE FROM app.schedules WHERE owner_id = ANY($1::uuid[])',
+    [users],
+  );
+  await pool.query(
+    'DELETE FROM app.documents WHERE conversation_id IN (SELECT id FROM app.conversations WHERE owner_id = ANY($1::uuid[]))',
     [users],
   );
   await pool.query(

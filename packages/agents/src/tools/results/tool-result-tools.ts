@@ -100,6 +100,7 @@ export function createToolResultTools(
 
   const read: OutsideAgentTool<ReadToolResultArgs> = {
     name: 'read_tool_result',
+    readOnly: true,
     description: READ_DESCRIPTION,
     argsSchema: ReadToolResultArgsSchema,
     mode: 'outside',
@@ -142,6 +143,7 @@ export function createToolResultTools(
 
   const search: OutsideAgentTool<SearchToolResultArgs> = {
     name: 'search_tool_result',
+    readOnly: true,
     description: SEARCH_DESCRIPTION,
     argsSchema: SearchToolResultArgsSchema,
     mode: 'outside',

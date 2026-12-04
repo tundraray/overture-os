@@ -247,7 +247,7 @@ stateDiagram-v2
 | State | What shows | AC |
 |---|---|---|
 | Ещё не спрашивал | MC-6 «не спрашивал»; «Включить уведомления» — если уровень по умолчанию не «Без уведомлений» | AC-08.1 |
-| Разрешено | MC-6 «разрешено», кнопки нет | AC-08.2 |
+| Разрешено | Строка состояния устройства — [attention-push UXRD](../attention-push/uxrd.md), AP-01 | AC-08.2 |
 | Запрещено | MC-6 «запрещено»: как разрешить в настройках сайта | AC-08.5 |
 | Нет защищённого адреса | MC-6 «нет https» | AC-08.5 |
 | Браузер не умеет | MC-6 «не умеет» | AC-08.5 |
@@ -271,7 +271,7 @@ stateDiagram-v2
 
 ## Accessibility
 
-- **Фокус**: во время подгрузки фокус остаётся на кнопке LF-01. Когда кнопка исчезает после первой записи беседы, фокус переходит к следующему элементу в порядке Tab; при ошибке — на «Повторить». После ответа браузера на вопрос из LF-03 фокус переходит на блок пользователя (SB-11), потому что предложение исчезло; из секции LF-04 — на радиогруппу уровня. После клика по уведомлению фокус в поле сообщения.
+- **Фокус**: во время подгрузки фокус остаётся на кнопке LF-01. Когда кнопка исчезает после первой записи беседы, фокус переходит к следующему элементу в порядке Tab; при ошибке — на «Повторить». После ответа браузера на вопрос из LF-03 фокус переходит на блок пользователя (SB-11), потому что предложение исчезло; из секции LF-04 — по [attention-push UXRD](../attention-push/uxrd.md), раздел Accessibility. После клика по уведомлению фокус в поле сообщения.
 - **Объявления**: начало подгрузки — текст загрузки из MC-41 (chat-shell UXRD); ошибка подгрузки MC-1 — `role="status"`, не `alert`, потому что чтение не прервано. Появление предложения LF-03 не объявляется: оно не срочное и стоит в порядке Tab сайдбара.
 - **Подменю LF-05**: → открывает подменю, ← закрывает, выбранный уровень отмечен радиопунктом. Метка LF-06 для скринридера — MC-11 в названии строки.
 - **Reduced motion**: подпись загрузки кнопки LF-01 не мерцает.
@@ -292,7 +292,7 @@ stateDiagram-v2
 | MC-3 | Всплывающее сообщение — браузер отказал | «Браузер не разрешил уведомления. Включить их можно в настройках сайта в браузере.» | "The browser didn't allow notifications. You can turn them on in the site settings." |
 | MC-4 | LF-04 — заголовок и уровни | «Уведомления»; «По умолчанию для всех бесед»; «Все события» — «ждёт вас, ответ готов, сбой»; «Решения и сбои» — «ждёт вас, сбой»; «Без уведомлений»; «Действует на всех ваших устройствах.» | "Notifications"; "Default for all chats"; "All events" — "needs you, reply ready, failure"; "Decisions and failures" — "needs you, failure"; "Off"; "Applies on all your devices." |
 | MC-5 | LF-04 — ошибка сохранения | «Не удалось сохранить: попробуйте ещё раз.» | "Couldn't save: try again." |
-| MC-6 | LF-04 — строка о браузере | «не спрашивал»: «Браузер ещё не показывает уведомления Overture OS.»; «разрешено»: «Браузер показывает уведомления, пока открыта хотя бы одна вкладка Overture OS.»; «запрещено»: «Браузер запретил уведомления для Overture OS. Разрешите их в настройках сайта — значок слева от адреса.»; «нет https»: «Уведомления недоступны: браузер показывает их только на защищённом адресе (https). Попросите администратора открыть Overture OS по https.»; «не умеет»: «Этот браузер не показывает уведомления.» | "The browser doesn't show Overture OS notifications yet."; "The browser shows notifications while at least one Overture OS tab is open."; "The browser blocked notifications for Overture OS. Allow them in the site settings — the icon left of the address."; "Notifications are unavailable: the browser shows them only on a secure (https) address. Ask your administrator to open Overture OS over https."; "This browser doesn't show notifications." |
+| MC-6 | LF-04 — строка о браузере | «не спрашивал»: «Браузер ещё не показывает уведомления Overture OS.»; «запрещено»: «Браузер запретил уведомления для Overture OS. Разрешите их в настройках сайта — значок слева от адреса.»; «нет https»: «Уведомления недоступны: браузер показывает их только на защищённом адресе (https). Попросите администратора открыть Overture OS по https.»; «не умеет»: «Этот браузер не показывает уведомления.» | "The browser doesn't show Overture OS notifications yet."; "The browser blocked notifications for Overture OS. Allow them in the site settings — the icon left of the address."; "Notifications are unavailable: the browser shows them only on a secure (https) address. Ask your administrator to open Overture OS over https."; "This browser doesn't show notifications." |
 | MC-7 | LF-05 — подменю | «Уведомления»; «Как по умолчанию · {уровень}»; уровни — как в MC-4 | "Notifications"; "Default · {level}"; levels as in MC-4 |
 | MC-8 | LF-05 — пункт под чертой | «Включить в браузере»; «Браузер не показывает уведомления — подробнее» | "Turn on in browser"; "Browser doesn't show notifications — details" |
 | MC-9 | Всплывающее сообщение — уровень беседы не сохранился | «Не удалось изменить уведомления беседы. Попробуйте ещё раз.» | "Couldn't change notifications for this chat. Try again." |
@@ -306,3 +306,4 @@ stateDiagram-v2
 | 1.0 | 2026-11-28 | Первая версия |
 | 1.1 | 2026-11-28 | Старые записи — по готовой кнопке MC-41 вместо самоподгрузки и скелетона; переход из поиска в начало беседы решён, открытый вопрос снят |
 | 1.2 | 2026-11-30 | Обоснование KD-4 — своими словами, без ссылок на другие продукты |
+| 1.3 | 2026-12-02 | Состояние «Разрешено» и фокус после разрешения — по attention-push UXRD; вариант MC-6 «разрешено» удалён |

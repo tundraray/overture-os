@@ -11,6 +11,7 @@ import {
   ContrastIcon,
   type LucideIcon,
 } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import {
   TrackerTaskStatusSchema,
@@ -66,11 +67,16 @@ export function TrackerStatusGlyph({ status }: { status: TrackerTaskStatus }) {
 }
 
 /**
- * The icon variant (a row of the tracker's list): the icon alone, its label as the delayed hover hint. Decorative:
- * the row's link says the status in its name.
+ * A decorative icon in a list row or a card with its hint after a hover of 500 ms (tracker-status.md,
+ * tracker-fields.md): the row's link says the same in its name.
  */
-export function TrackerStatusIcon({ status }: { status: TrackerTaskStatus }) {
-  const t = useTranslations('tracker.status');
+export function TrackerHint({
+  hint,
+  children,
+}: {
+  hint: string;
+  children: ReactNode;
+}) {
   return (
     <Tooltip>
       <TooltipTrigger
@@ -79,67 +85,165 @@ export function TrackerStatusIcon({ status }: { status: TrackerTaskStatus }) {
           <span aria-hidden className="inline-flex h-5 shrink-0 items-center" />
         }
       >
-        <TrackerStatusGlyph status={status} />
+        {children}
       </TooltipTrigger>
-      <TooltipContent>{t(status)}</TooltipContent>
+      <TooltipContent>{hint}</TooltipContent>
     </Tooltip>
   );
 }
 
+/** The icon variant (a row of the tracker's list): the icon alone, its label as the delayed hover hint. */
+export function TrackerStatusIcon({ status }: { status: TrackerTaskStatus }) {
+  const t = useTranslations('tracker.status');
+  return (
+    <TrackerHint hint={t(status)}>
+      <TrackerStatusGlyph status={status} />
+    </TrackerHint>
+  );
+}
+
+/** One item of a tracker value menu: its value, label and icon. */
+export type TrackerMenuItem<V extends string> = {
+  value: V;
+  label: string;
+  glyph: ReactNode;
+};
+
 /**
- * The choice variant (the task's header): a `ghost` `sm` menu button "Status: {label}" with the six statuses as
- * radio items. `saving` — the new status stands on the button, the chevron turns into a spinner and the button is
- * unavailable. Picking the current status does nothing.
+ * The tracker's value menu (tracker-extras KD-4): a menu of radio items in order with a check at the current one,
+ * under one of two triggers. `choice` — a `ghost` `sm` button with the current value's icon, its label and a chevron;
+ * `button` — an icon button 24 × 24 (36 × 36 under a coarse pointer) with the icon alone and the label as its hint
+ * (tracker-status.md, «Кнопка»). `saving` — the new value stands on the button and a spinner takes the chevron's
+ * place, or the icon's on the icon button. The choice is unavailable meanwhile; the icon button stays focusable,
+ * busy, so focus can stay on it while its card moves (tracker-extras DD §Risks). Picking the current value, or any
+ * value while saving, does nothing. The task's header status, the properties' priority and the board card's status
+ * take it.
  */
-export function TrackerStatusSelect({
-  status,
+export function TrackerValueMenu<V extends string>({
+  items,
+  value,
+  name,
   saving,
+  tone,
+  look = 'choice',
   onSelect,
 }: {
-  status: TrackerTaskStatus;
+  items: readonly TrackerMenuItem<V>[];
+  value: V;
+  /** The button's accessible name, e.g. "Status: In progress". */
+  name: string;
   saving: boolean;
-  onSelect: (status: TrackerTaskStatus) => void;
+  /** The colour role of the button's icon and label. */
+  tone?: string;
+  look?: 'choice' | 'button';
+  onSelect: (value: V) => void;
 }) {
-  const t = useTranslations('tracker');
-  const label = t(`status.${status}`);
+  const current = items.find((item) => item.value === value);
+  const spinner = (
+    <LoaderCircleIcon
+      aria-hidden
+      className="animate-spin text-muted-foreground"
+    />
+  );
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        disabled={saving}
-        aria-label={t('task.statusButton', { status: label })}
-        className={buttonVariants({
-          variant: 'ghost',
-          size: 'sm',
-          className: cn('shrink-0', STATUS_LOOK[status].tone),
-        })}
-      >
-        <TrackerStatusGlyph status={status} />
-        <span>{label}</span>
-        {saving ? (
-          <LoaderCircleIcon
-            aria-hidden
-            className="animate-spin text-muted-foreground"
-          />
-        ) : (
-          <ChevronDownIcon aria-hidden className="text-muted-foreground" />
-        )}
-      </DropdownMenuTrigger>
+      {look === 'choice' ? (
+        <DropdownMenuTrigger
+          disabled={saving}
+          aria-label={name}
+          className={buttonVariants({
+            variant: 'ghost',
+            size: 'sm',
+            className: cn('shrink-0', tone),
+          })}
+        >
+          {current?.glyph}
+          <span>{current?.label}</span>
+          {saving ? (
+            spinner
+          ) : (
+            <ChevronDownIcon aria-hidden className="text-muted-foreground" />
+          )}
+        </DropdownMenuTrigger>
+      ) : (
+        <Tooltip>
+          <TooltipTrigger
+            delay={ICON_HINT_DELAY_MS}
+            render={
+              <DropdownMenuTrigger
+                aria-label={name}
+                aria-busy={saving || undefined}
+                className={buttonVariants({
+                  variant: 'ghost',
+                  size: 'icon-sm',
+                  className: cn(
+                    'size-6 shrink-0 pointer-coarse:size-9 [&_svg]:size-3.5',
+                    tone,
+                  ),
+                })}
+              />
+            }
+          >
+            {saving ? spinner : current?.glyph}
+          </TooltipTrigger>
+          <TooltipContent>{current?.label}</TooltipContent>
+        </Tooltip>
+      )}
       <DropdownMenuContent align="start" className="w-auto min-w-48">
         <DropdownMenuRadioGroup
-          value={status}
+          value={value}
           onValueChange={(next) => {
-            const picked = TRACKER_STATUSES.find((value) => value === next);
-            if (picked !== undefined && picked !== status) onSelect(picked);
+            const picked = items.find((item) => item.value === next);
+            if (picked !== undefined && picked.value !== value && !saving)
+              onSelect(picked.value);
           }}
         >
-          {TRACKER_STATUSES.map((value) => (
-            <DropdownMenuRadioItem key={value} value={value}>
-              <TrackerStatusGlyph status={value} />
-              {t(`status.${value}`)}
+          {items.map((item) => (
+            // A radio item keeps the menu open by default; a pick closes it, and focus returns to the trigger.
+            <DropdownMenuRadioItem
+              key={item.value}
+              value={item.value}
+              closeOnClick
+            >
+              {item.glyph}
+              {item.label}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/**
+ * The task's status over the six statuses, "Status: {label}": the choice variant in the task's header, the button
+ * variant on a board card (tracker-status.md).
+ */
+export function TrackerStatusSelect({
+  status,
+  saving,
+  look,
+  onSelect,
+}: {
+  status: TrackerTaskStatus;
+  saving: boolean;
+  look?: 'choice' | 'button';
+  onSelect: (status: TrackerTaskStatus) => void;
+}) {
+  const t = useTranslations('tracker');
+  return (
+    <TrackerValueMenu
+      items={TRACKER_STATUSES.map((value) => ({
+        value,
+        label: t(`status.${value}`),
+        glyph: <TrackerStatusGlyph status={value} />,
+      }))}
+      value={status}
+      name={t('task.statusButton', { status: t(`status.${status}`) })}
+      saving={saving}
+      tone={STATUS_LOOK[status].tone}
+      look={look}
+      onSelect={onSelect}
+    />
   );
 }

@@ -1,4 +1,8 @@
-import { NotificationLevelSchema, type ToolPair } from '@overture-os/contracts';
+import {
+  NotificationLevelSchema,
+  ReasoningLevelSchema,
+  type ToolPair,
+} from '@overture-os/contracts';
 import { sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
@@ -13,6 +17,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { app } from './app';
 import { agentVersions } from './agent-versions';
+import { conversationSections } from './conversation-sections';
 import { createdAt, isOneOf, searchVector } from './helpers';
 import { identityUsers } from './identity-users';
 import { runtimeTasks } from './runtime-tasks';
@@ -59,8 +64,21 @@ export const conversations = app.table(
     /** Name of the run: the agent's, the team member's or the one a call gave a temporary agent. */
     name: text('name').notNull(),
     description: text('description').notNull(),
-    /** The model the start chose (KD-3); every call of the session uses it. */
+    /** The model the turn runs on: the start's choice (KD-3), then each choice a turn's first step adopted. */
     model: text('model').notNull(),
+    /**
+     * The reasoning level the turn runs on (turn-context KD-2): the root's start writes the chosen one, every other
+     * start `off`.
+     */
+    reasoning: text('reasoning')
+      .notNull()
+      .default(ReasoningLevelSchema.enum.off),
+    /**
+     * Set only on a root: the employee's choice for the next turn, empty while there is none (turn-context KD-2). The
+     * choice route writes both; the root's step that starts a turn moves them into `model` and `reasoning` and clears them.
+     */
+    nextModel: text('next_model'),
+    nextReasoning: text('next_reasoning'),
     /** The team member of a deep agent's version a subagent run is; null otherwise. */
     subagent: text('subagent'),
     /** The owner had no earlier conversation on a version of the same agent. */
@@ -103,6 +121,17 @@ export const conversations = app.table(
      * (live-feed design-server.md, KD-7). A fork starts without one.
      */
     notificationLevel: text('notification_level'),
+    /**
+     * Set only on a root (history-organisation design-server.md, KD-1): the conversation's place in the owner's list —
+     * pinned (the time, last pinned first) or in the owner's section; neither — in the dates groups. A deleted section
+     * sets its conversations' reference to null.
+     */
+    pinnedAt: timestamp('pinned_at', { withTimezone: true }),
+    sectionId: uuid('section_id').references(() => conversationSections.id, {
+      onDelete: 'set null',
+    }),
+    /** Set only on a root: when the owner archived it; the place stays, so a return puts it back. */
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [
@@ -114,6 +143,8 @@ export const conversations = app.table(
     index('conversations_parent_idx').on(t.parentId),
     /** The forks of a conversation. */
     index('conversations_forked_from_idx').on(t.forkedFromId),
+    /** The conversations of a section: the `set null` of a deleted section. */
+    index('conversations_section_idx').on(t.sectionId),
     /** The owner's conversations, last changed first; the condition is the repository's `isRoot`. */
     index('conversations_owner_page_idx')
       .on(t.ownerId, t.updatedAt.desc(), t.id.desc())
@@ -128,11 +159,28 @@ export const conversations = app.table(
     ),
     check(
       'conversations_root_check',
-      sql`(${t.title} is not null) = (${t.parentId} is null) and (${t.updatedAt} is not null) = (${t.parentId} is null)`,
+      sql`(${t.title} is not null) = (${t.parentId} is null) and (${t.updatedAt} is not null) = (${t.parentId} is null) and (${t.parentId} is null or (${t.pinnedAt} is null and ${t.sectionId} is null and ${t.archivedAt} is null))`,
+    ),
+    /** One place at a time: a pinned conversation is in no section (KD-1, Invariant 1). */
+    check(
+      'conversations_place_check',
+      sql`${t.pinnedAt} is null or ${t.sectionId} is null`,
     ),
     check(
       'conversations_fork_check',
       sql`${t.forkedFromId} is null or (${t.parentId} is null and ${t.forkedThroughSeq} is not null)`,
+    ),
+    check(
+      'conversations_reasoning_check',
+      isOneOf(t.reasoning, ReasoningLevelSchema.options),
+    ),
+    check(
+      'conversations_next_reasoning_check',
+      isOneOf(t.nextReasoning, ReasoningLevelSchema.options),
+    ),
+    check(
+      'conversations_next_choice_check',
+      sql`(${t.nextModel} is null) = (${t.nextReasoning} is null) and (${t.nextModel} is null or ${t.parentId} is null)`,
     ),
     check(
       'conversations_notification_level_check',

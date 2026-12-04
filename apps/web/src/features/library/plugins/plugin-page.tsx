@@ -28,6 +28,7 @@ import { SavingSwitch } from '@/components/saving-switch';
 import { PageHeader } from '@/components/page-header';
 import { ShellLink } from '@/components/shell-link';
 import { useShellServices } from '@/features/shell/shell-actions';
+import { SCREEN_EDIT } from '@/features/shell/leave-guard';
 import { StateBadge } from '@/components/state-badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -380,10 +381,10 @@ function LeadPlugin({
 
   const heldName = builtinName(plugin, locale);
   useEffect(() => {
-    if (dirty) leaveGuard.hold({ kind: 'record', name: heldName });
-    else leaveGuard.release();
+    if (dirty) leaveGuard.hold(SCREEN_EDIT, { kind: 'record', name: heldName });
+    else leaveGuard.release(SCREEN_EDIT);
   }, [dirty, heldName, leaveGuard]);
-  useEffect(() => () => leaveGuard.release(), [leaveGuard]);
+  useEffect(() => () => leaveGuard.release(SCREEN_EDIT), [leaveGuard]);
 
   const active = versions.find((version) => version.active);
   const activeVersion = active?.version ?? plugin.version;

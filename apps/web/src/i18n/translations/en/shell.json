@@ -3,11 +3,13 @@
     "newChat": "New chat",
     "newChatTooltip": "New chat · {shortcut}",
     "panel": "Admin panel",
+    "chats": "Chats",
     "tasks": "Tasks",
     "agents": "Agents",
     "library": "Library",
     "schedules": "Schedules",
-    "awaiting": "{section}, decisions waiting: {count}"
+    "awaiting": "{section}, decisions waiting: {count}",
+    "archive": "Archive"
   },
   "rail": {
     "label": "Sections",
@@ -29,7 +31,9 @@
     "atAgent": "At agent “{name}”",
     "atAgentToolResult": "At agent “{name}” · in the {tool} result",
     "matchName": "{title}, {where}, {date}: {snippet}",
-    "titleMatchName": "{title}, {date}"
+    "titleMatchName": "{title}, {date}",
+    "archivedDate": "Archived · {date}",
+    "archivedTitle": "{title}, archived"
   },
   "dateGroup": {
     "today": "Today",
@@ -46,7 +50,8 @@
     "emptyHint": "Start a new chat — it will appear here.",
     "loadingMore": "Loading more chats…",
     "loadMoreFailed": "Couldn't load more chats",
-    "showMore": "Show more<hidden> chats</hidden>"
+    "showMore": "Show more<hidden> chats</hidden>",
+    "pinned": "Pinned"
   },
   "thread": {
     "untitled": "New chat",
@@ -60,6 +65,7 @@
     "deleteFailed": "Couldn't delete the chat. Try again.",
     "fork": "Fork chat",
     "forkMark": ", fork",
+    "importedMark": ", imported from file",
     "notifications": "Notifications",
     "levelDefault": "Default · {level}",
     "enableInBrowser": "Turn on in browser",
@@ -77,7 +83,23 @@
       "waiting_for_you": ", waiting for you",
       "new_answer": ", new answer",
       "failed": ", failed"
-    }
+    },
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "moveToSection": "Move to section",
+    "newSection": "New section",
+    "removeFromSection": "Remove from section",
+    "pinFailed": "Couldn't pin the conversation. Try again.",
+    "unpinFailed": "Couldn't unpin the conversation. Try again.",
+    "moveFailed": "Couldn't move the conversation. Try again.",
+    "sectionSaveFailed": "Couldn't save the section. Try again.",
+    "sectionDeleteFailed": "Couldn't delete the section. Try again.",
+    "archive": "Archive",
+    "archived": "Conversation “{title}” archived",
+    "restore": "Restore",
+    "restored": "Conversation “{title}” is back in the list",
+    "archiveFailed": "Couldn't archive the conversation. Try again.",
+    "restoreFailed": "Couldn't restore the conversation. Try again."
   },
   "deleteDialog": {
     "title": "Delete chat?",
@@ -95,7 +117,8 @@
     "modeSystem": "System",
     "theme": "Theme: {theme}",
     "signOut": "Sign out",
-    "signOutFailed": "Couldn't sign out. Try again."
+    "signOutFailed": "Couldn't sign out. Try again.",
+    "shortcuts": "Keyboard shortcuts"
   },
   "notifications": {
     "offer": "Get notified when an agent finishes or needs you?",
@@ -128,7 +151,8 @@
   },
   "page": {
     "agents": "Agents",
-    "account": "My access"
+    "account": "My access",
+    "archive": "Archive"
   },
   "skipLink": {
     "content": "Skip to content",
@@ -140,20 +164,13 @@
     "hint": "Ask a question, request a text or a breakdown of a task."
   },
   "schema": {
-    "title": "Diagram",
-    "close": "Close diagram",
-    "resize": "Resize diagram",
     "openInLibrary": "Open in library",
     "emptyTitle": "The diagram appears here",
     "emptyHint": "Ask the chat to create or show an agent — its diagram appears here.",
     "gone": "{kind, select, agent {Agent} skill {Skill} other {Deep agent}} “{name}” was deleted or closed to you",
     "loadError": "Couldn't load the diagram",
     "retry": "Try again",
-    "runTitle": "Progress and outcome",
-    "runClose": "Close progress and outcome",
-    "asideTab": "Aside",
-    "asideClose": "Close side chat",
-    "asideResize": "Resize side chat"
+    "runTitle": "Progress and outcome"
   },
   "leaveGuard": {
     "title": "Leave without saving?",
@@ -162,7 +179,10 @@
     "stay": "Stay",
     "leave": "Leave without saving",
     "bodyAccess": "Unsaved access changes will be lost: {count}.",
-    "leaveAccess": "Leave"
+    "leaveAccess": "Leave",
+    "titleDocument": "Leave without saving?",
+    "bodyDocument": "Your changes to “{title}” will be lost.",
+    "leaveDocument": "Leave without saving"
   },
   "notice": {
     "notFound": {
@@ -224,5 +244,176 @@
     "toLibrary": "Go to library",
     "toSchedules": "Back to schedules",
     "toTasks": "Back to tasks"
+  },
+  "panel": {
+    "name": "Panel",
+    "open": "Open panel",
+    "hide": "Hide panel",
+    "resize": "Resize panel",
+    "tabList": "Panel tabs",
+    "tabHint": "Delete — close tab",
+    "addView": "Open conversation view",
+    "empty": "Cards from the conversation and views from “+” open here as tabs.",
+    "loading": "Loading…",
+    "gone": "{item, select, schedule {This schedule no longer exists} document {This document no longer exists} other {This no longer exists}}",
+    "closeTab": "Close tab",
+    "loadError": "Couldn't load.",
+    "retry": "Try again",
+    "outline": {
+      "filter": "Whose messages",
+      "filters": {
+        "all": "All",
+        "mine": "Mine",
+        "agent": "Agent's"
+      },
+      "list": "Conversation outline",
+      "you": "You",
+      "chat": "Chat",
+      "row": "{author}, {time}: {text}{attachment, select, true {, has attachment} other {}}",
+      "noText": "Answer without text",
+      "empty": {
+        "all": "No messages in this conversation yet",
+        "mine": "You have no messages here yet",
+        "agent": "No agent answers yet"
+      },
+      "loading": "Loading outline…",
+      "loadError": "Couldn't load the outline"
+    },
+    "views": {
+      "schema": "Diagram",
+      "outline": "Outline",
+      "tasks": "Plan",
+      "documents": "Documents",
+      "files": "Files",
+      "aside": "Aside",
+      "document": "Document",
+      "report": "Report",
+      "plan": "Plan",
+      "offer": "Similar agent",
+      "schedule": "Schedule"
+    }
+  },
+  "section": {
+    "actions": "Actions for section “{name}”",
+    "rename": "Rename",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "delete": "Delete section",
+    "nameLabel": "Section name",
+    "newName": "New section",
+    "nameRequired": "Enter a name",
+    "empty": "No conversations in this section",
+    "deleteTitle": "Delete section?",
+    "deleteBody": "Section “{name}” will disappear from the list and its conversations will move to the date groups. The conversations themselves are not deleted.",
+    "deleteConfirm": "Delete section"
+  },
+  "link": {
+    "copy": "Copy link",
+    "copied": "Link copied",
+    "copyFailed": "Couldn't copy the link",
+    "toMessage": "Link to message"
+  },
+  "export": {
+    "action": "Export to file",
+    "untitled": "New conversation",
+    "tooLarge": "The conversation is too large to export: the file would be larger than {limit} MB.",
+    "failed": "Couldn't export the conversation. Try again."
+  },
+  "import": {
+    "action": "Import conversation from file",
+    "titleSuffix": "(import)",
+    "status": "Importing conversation…",
+    "invalid": "This is not an Overture OS export file, or it is damaged. No conversation was created.",
+    "tooLarge": "The file is larger than {limit} MB. No conversation was created.",
+    "fileTooLarge": "File “{name}” in the export is larger than {limit} MB. No conversation was created.",
+    "failed": "Couldn't import the conversation. Try again."
+  },
+  "archive": {
+    "searchLabel": "Search archive",
+    "list": "Archived conversations",
+    "restore": "Restore",
+    "restoreName": "Restore “{title}” from archive",
+    "actions": "Actions for conversation “{title}”",
+    "delete": "Delete",
+    "rowName": "{title}, archived on {date}",
+    "foundRowName": "{title}, archived on {date}, {where}: {snippet}",
+    "empty": "The archive is empty",
+    "emptyHint": "Conversations you remove from the list with “Archive” end up here. You can restore them from here.",
+    "nothingFound": "Nothing found",
+    "loading": "Loading archive…",
+    "loadFailed": "Couldn't load the archive",
+    "retry": "Try again",
+    "showMore": "Show more"
+  },
+  "palette": {
+    "title": "Command palette",
+    "placeholder": "Find a conversation or command…",
+    "back": "Back",
+    "groups": {
+      "thread": "This conversation",
+      "general": "General",
+      "views": "Open conversation view",
+      "goTo": "Go to",
+      "conversations": "Conversations"
+    },
+    "commands": {
+      "pin": "Pin conversation",
+      "unpin": "Unpin conversation",
+      "move": "Move to section…",
+      "archive": "Archive conversation",
+      "restore": "Restore from archive",
+      "rename": "Rename conversation…",
+      "export": "Export to file",
+      "copy-link": "Copy link to conversation",
+      "new-chat": "New chat",
+      "import": "Import conversation from file",
+      "open-archive": "Open archive",
+      "collapse-list": "Collapse conversation list",
+      "expand-list": "Expand conversation list",
+      "open-panel": "Open panel",
+      "hide-panel": "Hide panel",
+      "shortcuts": "Keyboard shortcuts"
+    },
+    "steps": {
+      "findSection": "Find a section…",
+      "newSection": "New section…",
+      "removeFromSection": "Remove from section",
+      "sectionName": "Section name",
+      "createSection": "Create section",
+      "conversationName": "Conversation name",
+      "saveName": "Save name"
+    },
+    "searching": "Searching…",
+    "nothingFound": "Nothing found",
+    "searchFailed": "Couldn't find conversations",
+    "retry": "Try again",
+    "commandName": "{name}, {shortcut}"
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "action": "Action",
+    "shortcut": "Shortcut",
+    "groups": {
+      "everywhere": "Everywhere",
+      "conversation": "In a conversation"
+    },
+    "names": {
+      "palette": "Command palette",
+      "shortcuts": "Keyboard shortcuts",
+      "new-chat": "New chat",
+      "toggle-sidebar": "Collapse or expand conversation list",
+      "previous-thread": "Previous conversation",
+      "next-thread": "Next conversation",
+      "composer": "Put cursor in message field",
+      "previous-tab": "Previous panel tab",
+      "next-tab": "Next panel tab"
+    },
+    "keys": {
+      "ctrl": "Ctrl",
+      "alt": "Alt",
+      "shift": "Shift",
+      "command": "Command",
+      "option": "Option"
+    }
   }
 }

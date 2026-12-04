@@ -1,14 +1,19 @@
-import type { HistoryEntry } from '@overture-os/contracts';
+import type { FileSummary, HistoryEntry } from '@overture-os/contracts';
 import type { ThreadMessageLike } from '@assistant-ui/react';
 import { describe, expect, it } from 'vitest';
 
 import {
+  agentContent,
+  agentPageView,
   agentNode,
   confirmation,
   conversationView,
+  fixtureId,
   fixtureTime,
   historyEntry,
   pendingMessage,
+  recordConfirmation,
+  testRunSummary,
   threadSummary,
   DEEP_AGENT_NAME,
   deepAgentOrigin,
@@ -19,10 +24,12 @@ import {
   canFork,
   draftAfterRead,
   feedViewOf,
+  isOwnTextMessage,
   newDividerSeq,
   stripAgents,
   toFeed,
   trayEntries,
+  waitingDecisions,
   type DraftPart,
   type OptimisticEntry,
   type AnswerRefusedPartData,
@@ -73,7 +80,7 @@ function result(
   seq: number,
   callId: string,
   tool: string,
-  outcome: 'success' | 'refused',
+  outcome: 'success' | 'refused' | 'rejected',
 ): HistoryEntry {
   return historyEntry({
     kind: 'tool_result',
@@ -151,9 +158,20 @@ const compaction: HistoryEntry = {
   content: { summary: 'Summary', throughSeq: 2 },
 };
 
+const fileSummary = (n: number, name: string): FileSummary => ({
+  id: fixtureId(n),
+  name,
+  mediaType: 'application/octet-stream',
+  kind: 'other',
+  size: 1024,
+});
+
 const sentLocally: OptimisticEntry = {
   localId: 'o1',
   text: 'And attach the links',
+  files: 0,
+  attached: [],
+  waiting: false,
   place: 'feed',
   messageId: 'm1',
   first: false,
@@ -173,13 +191,27 @@ describe('toFeed', () => {
     toolFree?: string[];
   }>([
     {
-      name: 'a chat request sits right under the answer with its call',
+      // feed-widgets AC-05.1, Invariant 5: the waiting call keeps its row; neither its decision nor a subagent's is drawn.
+      name: 'a call waiting for its decision keeps its row and no decision is drawn',
       view: conversationView({
         entries: [
           task,
-          answer(2, [['c1', 'create_ticket']]),
-          result(3, 'c1', 'create_ticket', 'success'),
-          answer(4),
+          historyEntry({
+            kind: 'model_answer',
+            seq: 2,
+            content: {
+              text: 'Reply',
+              toolCalls: [
+                {
+                  callId: 'c1',
+                  tool: 'create_ticket',
+                  server: 'backoffice',
+                  args: {},
+                  state: 'awaiting_confirmation' as const,
+                },
+              ],
+            },
+          }),
         ],
         decisions: [
           confirmation({
@@ -187,16 +219,16 @@ describe('toFeed', () => {
             agentId: 'root',
             createdAt: fixtureTime(2.5),
           }),
+          confirmation({
+            decisionId: 'd2',
+            agentId: 'a1',
+            createdAt: fixtureTime(2.6),
+          }),
         ],
       }),
       draft: null,
       optimistic: [],
-      feed: [
-        'seq-1',
-        'seq-2 tool:create_ticket#c1',
-        'decision-d1 data-decision',
-        'seq-4',
-      ],
+      feed: ['seq-1', 'seq-2 tool:create_ticket#c1'],
       tray: [],
     },
     {
@@ -217,24 +249,7 @@ describe('toFeed', () => {
       toolFree: ['seq-4'],
     },
     {
-      name: 'a background agent request sits where it arrived',
-      view: conversationView({
-        entries: [task, answer(2), answer(3)],
-        decisions: [
-          confirmation({
-            decisionId: 'd2',
-            agentId: 'a1',
-            createdAt: fixtureTime(2.5),
-          }),
-        ],
-      }),
-      draft: null,
-      optimistic: [],
-      feed: ['seq-1', 'seq-2', 'decision-d2 data-decision', 'seq-3'],
-      tray: [],
-    },
-    {
-      name: 'the deep agent run card sits right under the brief card',
+      name: 'the deep agent run row stands for its successful start',
       view: conversationView({
         entries: [
           task,
@@ -266,90 +281,105 @@ describe('toFeed', () => {
       }),
       draft: null,
       optimistic: [],
-      feed: [
-        'seq-1',
-        'seq-2',
-        'decision-brief data-decision',
-        'agent-w1 data-run-card',
-        'seq-4',
-      ],
+      feed: ['seq-1', 'seq-2', 'agent-w1 data-run-card', 'seq-4'],
       tray: [],
     },
     {
-      name: 'equal times keep the order of the API list',
-      view: conversationView({
-        entries: [task, answer(2)],
-        decisions: [
-          confirmation({ decisionId: 'd2', createdAt: fixtureTime(2) }),
-          confirmation({ decisionId: 'd1', createdAt: fixtureTime(2) }),
-        ],
-      }),
-      draft: null,
-      optimistic: [],
-      feed: [
-        'seq-1',
-        'seq-2',
-        'decision-d2 data-decision',
-        'decision-d1 data-decision',
-      ],
-      tray: [],
-    },
-    {
-      name: 'a successful start_agent is not drawn, a refused one is',
+      // feed-widgets KD-5: only a successful start is its run row; a refused or rejected start keeps its call row.
+      name: 'a successful start_agent is not drawn, a refused and a rejected one are',
       view: conversationView({
         entries: [
           task,
           answer(2, [
             ['c1', 'start_agent'],
             ['c2', 'start_agent'],
+            ['c3', 'start_agent'],
           ]),
           result(3, 'c1', 'start_agent', 'success'),
           result(4, 'c2', 'start_agent', 'refused'),
+          result(5, 'c3', 'start_agent', 'rejected'),
         ],
         agents: [agentNode({ agentId: 'a1', createdAt: fixtureTime(2.5) })],
       }),
       draft: null,
       optimistic: [],
-      feed: ['seq-1', 'seq-2 tool:start_agent#c2', 'agent-a1 data-run-card'],
+      feed: [
+        'seq-1',
+        'seq-2 tool:start_agent#c2 tool:start_agent#c3',
+        'agent-a1 data-run-card',
+      ],
       tray: [],
     },
     {
-      // agent-guidance KD-2, DC-4: the card stands instead of the call line of the same agent's same questions.
-      name: 'an ask_user call has no line while its question card is in the feed',
+      // feed-widgets KD-5: a schedule's successful call is its schedule card, not a call row.
+      name: 'a successful manage_schedule call is its schedule card',
+      view: conversationView({
+        entries: [
+          task,
+          historyEntry({
+            kind: 'model_answer',
+            seq: 2,
+            content: {
+              text: 'Reply',
+              toolCalls: [
+                {
+                  callId: 'c1',
+                  tool: 'manage_schedule',
+                  server: null,
+                  args: { action: 'create' },
+                  state: 'done' as const,
+                },
+              ],
+            },
+          }),
+          historyEntry({
+            kind: 'tool_result',
+            seq: 3,
+            content: {
+              callId: 'c1',
+              tool: 'manage_schedule',
+              server: null,
+              outcome: 'success',
+              text: 'Schedule s-1: Payments summary',
+            },
+          }),
+        ],
+      }),
+      draft: null,
+      optimistic: [],
+      feed: ['seq-1', 'seq-2', 'schedule-c1 data-schedule-card'],
+      tray: [],
+    },
+    {
+      // feed-widgets KD-5: the trainer's plan call is its plan card, not a call row.
+      name: "a trainer's plan call is its plan card",
+      view: conversationView({
+        entries: [task, answer(2, [['c1', 'propose_plan']])],
+        training: {
+          agentId: fixtureId(1),
+          trainingId: fixtureId(2),
+          isRoot: true,
+          testRun: true,
+          run: testRunSummary({
+            plans: [{ callId: 'c1', revision: 1, state: 'waiting', at: null }],
+          }),
+        },
+      }),
+      draft: null,
+      optimistic: [],
+      feed: ['seq-1', 'seq-2', 'plan-c1 data-plan'],
+      tray: [],
+    },
+    {
+      // feed-widgets AC-05.1: the question card waits in the stack, its call keeps the row in the feed.
+      name: 'an ask_user call keeps its row while its question card waits',
       view: conversationView({
         entries: [task, askAnswer(2, 'c1')],
         decisions: [questionCard('root')],
       }),
       draft: null,
       optimistic: [],
-      feed: ['seq-1', 'seq-2', 'decision-q1 data-decision'],
-      tray: [],
-    },
-    {
-      // agent-guidance DC-4, QC-04: refused or nobody to answer — no card, the line «Question to the employee» stays.
-      name: 'an ask_user call without its card is drawn',
-      view: conversationView({
-        entries: [
-          task,
-          askAnswer(2, 'c1'),
-          result(3, 'c1', 'ask_user', 'success'),
-        ],
-      }),
-      draft: null,
-      optimistic: [],
       feed: ['seq-1', 'seq-2 tool:ask_user#c1'],
-      tray: [],
-    },
-    {
-      // agent-guidance KD-2: another agent's card with the same questions is not this call's card.
-      name: 'an ask_user call stays drawn beside another agent’s question card',
-      view: conversationView({
-        entries: [task, askAnswer(2, 'c1')],
-        decisions: [questionCard('a1')],
-      }),
-      draft: null,
-      optimistic: [],
-      feed: ['seq-1', 'seq-2 tool:ask_user#c1', 'decision-q1 data-decision'],
       tray: [],
     },
     {
@@ -379,6 +409,9 @@ describe('toFeed', () => {
           failureReason: null,
           rootAgentId: 'root',
           model: 'claude-haiku-4-5',
+          reasoning: 'off',
+          retryable: false,
+          waitReason: null,
         },
         entries: [task, answer(2)],
         pending: [
@@ -391,8 +424,48 @@ describe('toFeed', () => {
       feed: ['seq-1', 'seq-2', 'local-o1', 'draft'],
       tray: ['m2'],
     },
+    {
+      // turn-context KD-5, AC-11.1: the root waiting for a place shows the queued row at the end of the feed.
+      name: 'the root queued at the limit without a draft ends the feed with the queued row',
+      view: conversationView({
+        chat: {
+          status: 'working',
+          failureReason: null,
+          rootAgentId: 'root',
+          model: 'claude-haiku-4-5',
+          reasoning: 'off',
+          retryable: false,
+          waitReason: 'agent_limit',
+        },
+        entries: [task, answer(2)],
+      }),
+      draft: null,
+      optimistic: [],
+      feed: ['seq-1', 'seq-2', 'queued data-queued'],
+      tray: [],
+    },
+    {
+      // turn-context KD-5, AC-11.3: once the answer is being written the queued row is gone.
+      name: 'a draft replaces the queued row',
+      view: conversationView({
+        chat: {
+          status: 'working',
+          failureReason: null,
+          rootAgentId: 'root',
+          model: 'claude-haiku-4-5',
+          reasoning: 'off',
+          retryable: false,
+          waitReason: 'agent_limit',
+        },
+        entries: [task, answer(2)],
+      }),
+      draft: 'Writing the answer',
+      optimistic: [],
+      feed: ['seq-1', 'seq-2', 'draft'],
+      tray: [],
+    },
   ])(
-    'toFeed places entries by seq and decisions and run cards after the last entry created not later than them: $name',
+    'toFeed places entries by seq and run rows after the last entry created not later than them: $name',
     ({ view, draft, optimistic, feed, tray, toolFree }) => {
       const feedView = feedViewOf(view);
       const messages = toFeed(feedView, draft, optimistic);
@@ -411,6 +484,336 @@ describe('toFeed', () => {
       ).toEqual(tray);
     },
   );
+
+  // conversation-files DC-10, CF-06, AC-01.4: a tray entry of the employee's message with files names their count, and a
+  // message without text is the count only. Catches a tray line that drops the files and leaves an empty entry.
+  it.each([
+    {
+      name: 'a message waiting in the tab for its files',
+      pending: [],
+      optimistic: [
+        {
+          ...sentLocally,
+          text: 'Check the logs',
+          files: 2,
+          waiting: true,
+          place: 'tray' as const,
+          messageId: null,
+        },
+      ],
+      tray: [{ text: 'Check the logs', files: 2 }],
+    },
+    {
+      name: 'a message queued on the server with files and no text',
+      pending: [
+        pendingMessage({
+          messageId: 'm2',
+          text: '',
+          files: [fileSummary(1, 'a.csv'), fileSummary(2, 'b.png')],
+        }),
+      ],
+      optimistic: [],
+      tray: [{ text: '', files: 2 }],
+    },
+    {
+      name: 'a message queued on the server without files',
+      pending: [pendingMessage({ messageId: 'm3', text: 'One more' })],
+      optimistic: [],
+      tray: [{ text: 'One more', files: 0 }],
+    },
+  ])(
+    'trayEntries counts the files of a message: $name',
+    ({ pending, optimistic, tray }) => {
+      const view = feedViewOf(conversationView({ entries: [], pending }));
+      expect(
+        trayEntries(view, optimistic).entries.map(({ text, files }) => ({
+          text,
+          files,
+        })),
+      ).toEqual(tray);
+    },
+  );
+
+  // conversation-files AC-09.1, DC-9: the files of a message ride in its metadata in their order — an employee's message,
+  // a subagent's task and a message the server accepted that the feed has not read yet. Catches lost or reordered files
+  // and a message without text that drops out of the feed.
+  it.each([
+    {
+      name: "an employee's message without text",
+      view: feedViewOf(
+        conversationView({
+          entries: [
+            task,
+            historyEntry({
+              kind: 'user_message',
+              seq: 2,
+              content: {
+                text: '',
+                files: [fileSummary(1, 'a.csv'), fileSummary(2, 'b.png')],
+              },
+            }),
+          ],
+        }),
+      ),
+      optimistic: [],
+      id: 'seq-2',
+      files: ['a.csv', 'b.png'],
+    },
+    {
+      name: "a subagent's task",
+      view: feedViewOf(
+        agentPageView({
+          entries: [
+            historyEntry({
+              kind: 'task',
+              seq: 1,
+              content: { files: [fileSummary(3, 'logs.txt')] },
+            }),
+          ],
+        }),
+      ),
+      optimistic: [],
+      id: 'seq-1',
+      files: ['logs.txt'],
+    },
+    {
+      name: 'a message accepted but not read yet',
+      view: feedViewOf(conversationView({ entries: [task] })),
+      optimistic: [
+        {
+          ...sentLocally,
+          text: '',
+          files: 1,
+          attached: [fileSummary(4, 'c.pdf')],
+        },
+      ],
+      id: 'local-o1',
+      files: ['c.pdf'],
+    },
+  ])('toFeed carries the files of $name', ({ view, optimistic, id, files }) => {
+    const message = toFeed(view, null, optimistic).find(
+      (feedMessage) => feedMessage.id === id,
+    );
+    const carried = message?.metadata?.custom?.['files'] as
+      FileSummary[] | undefined;
+    expect(carried?.map((file) => file.name)).toEqual(files);
+  });
+
+  // composer-context DC-5, DC-6, UXRD MN-03: a message's mentions as its pills show them and the tiles beside them.
+  // Catches an unavailable mention that still leads to its thing, and a large snapshot's file shown as a tile.
+  const outage = { kind: 'conversation' as const, id: fixtureId(7) };
+  const snapshot = {
+    title: 'Payment outage',
+    text: null,
+    fileId: fixtureId(9),
+  };
+  it.each([
+    {
+      name: 'a mention with its title leads to its thing',
+      mention: {
+        ...outage,
+        title: 'Payment outage',
+        text: 'log',
+        fileId: null,
+      },
+      unavailable: [],
+      files: [],
+      pill: { ref: outage, title: 'Payment outage', unavailable: false },
+      tiles: [],
+    },
+    {
+      name: 'a mention unavailable at the send has no title',
+      mention: { ...outage, title: null, text: null, fileId: null },
+      unavailable: [],
+      files: [],
+      pill: { ref: outage, title: null, unavailable: true },
+      tiles: [],
+    },
+    {
+      name: 'a mention the employee cannot open now keeps its title',
+      mention: {
+        ...outage,
+        title: 'Payment outage',
+        text: 'log',
+        fileId: null,
+      },
+      unavailable: [{ kind: 'conversation' as const, id: fixtureId(7) }],
+      files: [],
+      pill: { ref: outage, title: 'Payment outage', unavailable: true },
+      tiles: [],
+    },
+    {
+      name: "a snapshot's file is no tile, an attachment is",
+      mention: { ...outage, ...snapshot },
+      unavailable: [],
+      files: [fileSummary(9, 'snapshot.md'), fileSummary(2, 'b.png')],
+      pill: { ref: outage, title: 'Payment outage', unavailable: false },
+      tiles: ['b.png'],
+    },
+  ])(
+    'toFeed shows the mentions of a message: $name',
+    ({ mention, unavailable, files, pill, tiles }) => {
+      const view = feedViewOf(
+        conversationView({
+          entries: [
+            task,
+            historyEntry({
+              kind: 'user_message',
+              seq: 2,
+              content: { files, mentions: [mention] },
+            }),
+          ],
+          unavailableMentions: unavailable,
+        }),
+      );
+      const custom = toFeed(view, null, []).find(
+        (message) => message.id === 'seq-2',
+      )?.metadata?.custom;
+      expect(custom?.['mentions']).toEqual([pill]);
+      expect(
+        (custom?.['files'] as FileSummary[]).map((file) => file.name),
+      ).toEqual(tiles);
+    },
+  );
+
+  // feed-widgets AC-05.1: a call read before its decision opened keeps its read state in the entry; while the feed's
+  // own agent waits on an open decision for that tool the row reads «awaiting confirmation», as a full read gives it.
+  // Catches a live row that spins as «running» for as long as the card waits.
+  it.each([
+    {
+      name: "the feed's agent waits on the tool",
+      agentId: 'root',
+      state: 'awaiting_confirmation',
+    },
+    {
+      name: "another agent's decision for the same tool",
+      agentId: 'a1',
+      state: 'requested',
+    },
+  ])('the state of an unfinished call: $name', ({ agentId, state }) => {
+    const messages = toFeed(
+      feedViewOf(
+        conversationView({
+          entries: [
+            task,
+            historyEntry({
+              kind: 'model_answer',
+              seq: 2,
+              content: {
+                text: 'Reply',
+                toolCalls: [
+                  {
+                    callId: 'c1',
+                    tool: 'set_personal_instructions',
+                    server: null,
+                    args: { text: 'Answer briefly.' },
+                    state: 'requested' as const,
+                  },
+                ],
+              },
+            }),
+          ],
+          decisions: [
+            confirmation({
+              decisionId: 'i1',
+              agentId,
+              kind: 'identity.instructions',
+              tool: 'set_personal_instructions',
+              server: null,
+              args: { text: 'Answer briefly.' },
+              content: { text: 'Answer briefly.' },
+              createdAt: fixtureTime(2.5),
+            }),
+          ],
+        }),
+      ),
+      null,
+      [],
+    );
+    const call = messages
+      .flatMap((message) =>
+        typeof message.content === 'string' ? [] : message.content,
+      )
+      .find((part) => part.type === 'tool-call');
+    expect(
+      call?.type === 'tool-call'
+        ? Reflect.get(Object(call.artifact), 'state')
+        : undefined,
+    ).toBe(state);
+  });
+
+  // feed-widgets AC-05.4, KD-5: an approved record card's call offers "Use in chat" and "Open" by the record it saved,
+  // paired by the `recordSaveOf` rule — the first call of its tool written after the decision.
+  it.each<{
+    name: string;
+    resolution: { approve: boolean; args: unknown };
+    outcome: 'success' | 'refused';
+    saved: { id: string; kind: string; name: string } | null;
+  }>([
+    {
+      name: 'a saved create carries its record',
+      resolution: { approve: true, args: {} },
+      outcome: 'success',
+      saved: { id: fixtureId(7), kind: 'agent', name: 'Triage' },
+    },
+    {
+      name: 'a create that did not go through carries none',
+      resolution: { approve: true, args: {} },
+      outcome: 'refused',
+      saved: null,
+    },
+    {
+      name: 'a rejected card pairs with no call',
+      resolution: { approve: false, args: {} },
+      outcome: 'success',
+      saved: null,
+    },
+  ])('the record tool call: $name', ({ resolution, outcome, saved }) => {
+    const card = recordConfirmation(
+      {
+        action: 'create',
+        recordId: fixtureId(7),
+        kind: 'agent',
+        next: {
+          name: 'Triage',
+          description: 'Sorts incidents',
+          content: agentContent(),
+        },
+        previous: null,
+      },
+      {
+        decisionId: 'r1',
+        status: 'resolved',
+        resolution,
+        createdAt: fixtureTime(2.2),
+        resolvedAt: fixtureTime(2.4),
+      },
+    );
+    const messages = toFeed(
+      feedViewOf(
+        conversationView({
+          entries: [
+            task,
+            answer(2, [['c1', 'create_record']]),
+            result(3, 'c1', 'create_record', outcome),
+          ],
+          decisions: [card],
+        }),
+      ),
+      null,
+      [],
+    );
+    const call = messages
+      .flatMap((message) =>
+        typeof message.content === 'string' ? [] : message.content,
+      )
+      .find((part) => part.type === 'tool-call');
+    expect(
+      call?.type === 'tool-call'
+        ? Reflect.get(Object(call.artifact), 'savedRecord')
+        : undefined,
+    ).toEqual(saved);
+  });
 
   // UXRD run card part 4: the deep agent card shows the question of the brief that started it; data-model KD-5:
   // the brief names its deep agent by name (here in another case), and another deep agent's brief is not its.
@@ -541,6 +944,96 @@ describe('toFeed', () => {
     },
   );
 
+  // turn-context AC-02.6: the answer's reasoning is its reasoning row, before its text; no reasoning, no row.
+  it.each<[string, string | null, string[]]>([
+    [
+      'with reasoning',
+      'Weighing the logs',
+      ['reasoning:Weighing the logs', 'text'],
+    ],
+    ['without reasoning', null, ['text']],
+  ])('an answer %s', (_, reasoning, parts) => {
+    const view = feedViewOf(
+      conversationView({
+        entries: [
+          task,
+          historyEntry({
+            kind: 'model_answer',
+            seq: 2,
+            content: { text: 'Reply', toolCalls: [], reasoning },
+          }),
+        ],
+      }),
+    );
+    const content = toFeed(view, null, []).at(-1)?.content;
+    expect(
+      typeof content === 'string'
+        ? []
+        : content?.map((part) =>
+            part.type === 'reasoning' ? `reasoning:${part.text}` : part.type,
+          ),
+    ).toEqual(parts);
+  });
+
+  // conversation-files KD-5, AC-09.2: the agent's file card stands right under the answer that saved it, not at the
+  // end of the turn; a save that wrote no file has no card.
+  it.each<{
+    name: string;
+    calls: ReadonlyArray<[callId: string, tool: string]>;
+    file: FileSummary | null;
+    feed: string[];
+  }>([
+    {
+      name: 'a saved file is its card right after the answer, before the next answer',
+      calls: [['c1', 'save_file']],
+      file: fileSummary(1, 'errors-by-hour.csv'),
+      feed: ['seq-1', 'seq-2 tool:save_file#c1', 'file-c1 data-file', 'seq-4'],
+    },
+    {
+      name: 'with two calls in the answer the card stands under the last call row',
+      calls: [
+        ['c1', 'save_file'],
+        ['c2', 'create_ticket'],
+      ],
+      file: fileSummary(1, 'errors-by-hour.csv'),
+      feed: [
+        'seq-1',
+        'seq-2 tool:save_file#c1 tool:create_ticket#c2',
+        'file-c1 data-file',
+        'seq-4',
+      ],
+    },
+    {
+      name: 'a save without a file has no card',
+      calls: [['c1', 'save_file']],
+      file: null,
+      feed: ['seq-1', 'seq-2 tool:save_file#c1', 'seq-4'],
+    },
+  ])('$name', ({ calls, file, feed }) => {
+    const view = feedViewOf(
+      conversationView({
+        entries: [
+          task,
+          answer(2, calls),
+          historyEntry({
+            kind: 'tool_result',
+            seq: 3,
+            content: {
+              callId: 'c1',
+              tool: 'save_file',
+              server: null,
+              outcome: file === null ? 'tool_error' : 'success',
+              file,
+            },
+          }),
+          answer(4),
+        ],
+      }),
+    );
+
+    expect(summary(toFeed(view, null, []))).toEqual(feed);
+  });
+
   // KD-2: a `delta` that arrives after its stored answer was read leaves no draft behind the answer.
   it('a late delta after the stored answer is dropped by the next read that finds the chat idle', () => {
     const view = feedViewOf(
@@ -550,6 +1043,9 @@ describe('toFeed', () => {
           failureReason: null,
           rootAgentId: 'root',
           model: 'claude-haiku-4-5',
+          reasoning: 'off',
+          retryable: false,
+          waitReason: null,
         },
         entries: [task, answer(2)],
       }),
@@ -567,12 +1063,79 @@ describe('toFeed', () => {
   });
 });
 
+describe('waitingDecisions', () => {
+  // feed-widgets AC-05.2, AC-05.5: the stack holds the open decisions of the whole tree in the order they were made.
+  // Catches a stack that loses a subagent's decision, keeps an answered one or mixes up the order.
+  it.each([
+    {
+      name: 'only open decisions, an answered and a cancelled one leave',
+      decisions: [
+        confirmation({ decisionId: 'open', createdAt: fixtureTime(3) }),
+        confirmation({
+          decisionId: 'answered',
+          status: 'resolved',
+          resolution: { approve: true, args: {} },
+          createdAt: fixtureTime(1),
+          resolvedAt: fixtureTime(2),
+        }),
+        confirmation({
+          decisionId: 'stopped',
+          status: 'cancelled',
+          createdAt: fixtureTime(2),
+        }),
+      ],
+      stack: ['open'],
+    },
+    {
+      name: 'creation order, whatever the API order',
+      decisions: [
+        confirmation({ decisionId: 'late', createdAt: fixtureTime(5) }),
+        confirmation({ decisionId: 'early', createdAt: fixtureTime(1) }),
+        confirmation({ decisionId: 'middle', createdAt: fixtureTime(3) }),
+      ],
+      stack: ['early', 'middle', 'late'],
+    },
+    {
+      name: "the root's and a nested subagent's decisions stand together",
+      decisions: [
+        confirmation({
+          decisionId: 'sub',
+          agentId: 'deep-sub',
+          createdAt: fixtureTime(2),
+        }),
+        confirmation({
+          decisionId: 'chat',
+          agentId: 'root',
+          createdAt: fixtureTime(4),
+        }),
+      ],
+      stack: ['sub', 'chat'],
+    },
+    {
+      name: 'equal times keep the API order',
+      decisions: [
+        confirmation({ decisionId: 'd2', createdAt: fixtureTime(2) }),
+        confirmation({ decisionId: 'd1', createdAt: fixtureTime(2) }),
+      ],
+      stack: ['d2', 'd1'],
+    },
+  ])('$name', ({ decisions, stack }) => {
+    const view = feedViewOf(conversationView({ decisions }));
+    expect(
+      waitingDecisions(view).map((decision) => decision.decisionId),
+    ).toEqual(stack);
+  });
+});
+
 describe('canFork', () => {
   const chat = (status: 'idle' | 'working' | 'awaiting_confirmation') => ({
     status,
     failureReason: null,
     rootAgentId: 'root',
     model: 'claude-haiku-4-5',
+    reasoning: 'off' as const,
+    retryable: false,
+    waitReason: null,
   });
 
   // improvements KD-3, AC-14.2, AC-09.3: the branch buttons hide exactly when the server would refuse the fork.
@@ -635,7 +1198,8 @@ describe('canFork', () => {
 describe('stripAgents', () => {
   const strip = (view: Parameters<typeof conversationView>[0]) =>
     stripAgents(feedViewOf(conversationView(view))).map(
-      (agent) => `${agent.agentId}:${agent.status}:${agent.decisionId}`,
+      (agent) =>
+        `${agent.agentId}:${agent.status}:${agent.decisionId}:${agent.waitReason}`,
     );
 
   // improvements AC-12.1, AC-12.2, IM-11: who stands in the strip, as what, in which order, and which card it leads to.
@@ -650,7 +1214,7 @@ describe('stripAgents', () => {
         ],
         decisions: [confirmation({ decisionId: 'd2', agentId: 'a2' })],
       },
-      expected: ['a2:awaiting_confirmation:d2', 'a1:working:null'],
+      expected: ['a2:awaiting_confirmation:d2:null', 'a1:working:null:null'],
     },
     {
       name: 'a deep agent whose subagent waits stands as waiting, on the subagent decision',
@@ -678,7 +1242,33 @@ describe('stripAgents', () => {
           confirmation({ decisionId: 'd-sub', agentId: 'sub' }),
         ],
       },
-      expected: ['deep:awaiting_confirmation:d-sub'],
+      expected: ['deep:awaiting_confirmation:d-sub:null'],
+    },
+    {
+      // turn-context KD-5, AC-11.2, Invariant 3: the strip takes the agent's own wait reason, never its subtree's.
+      name: 'an agent waiting for a place carries its reason; one whose subagent waits for a place does not',
+      view: {
+        agents: [
+          agentNode({
+            agentId: 'a1',
+            status: 'working',
+            waitReason: 'agent_limit',
+          }),
+          agentNode({
+            agentId: 'a2',
+            status: 'working',
+            children: [
+              agentNode({
+                agentId: 'sub',
+                parentId: 'a2',
+                status: 'working',
+                waitReason: 'agent_limit',
+              }),
+            ],
+          }),
+        ],
+      },
+      expected: ['a1:working:null:agent_limit', 'a2:working:null:null'],
     },
     {
       name: 'every agent has finished',
@@ -744,5 +1334,66 @@ describe('newDividerSeq', () => {
     },
   ])('$name', ({ entries, range, expected }) => {
     expect(dividerOf(entries, range)).toBe(expected);
+  });
+});
+
+describe('isOwnTextMessage', () => {
+  const own = { record: null, schedule: null, files: [] };
+  const schedule = { scheduleId: 's1', name: 'Summary', manual: false };
+
+  // composer-context KD-6: the arrow up and the star skip a schedule's message, a test run's description, a message
+  // without text and the start message of a tracker task's conversation.
+  it.each([
+    {
+      name: 'an own message with text',
+      custom: { kind: 'user', ...own },
+      text: 'Find the errors',
+      tracked: false,
+      expected: true,
+    },
+    {
+      name: "a schedule's message",
+      custom: { kind: 'user', ...own, schedule },
+      text: 'Summary',
+      tracked: false,
+      expected: false,
+    },
+    {
+      name: "a test run's description",
+      custom: { kind: 'user', ...own, testRun: true },
+      text: 'Check the agent',
+      tracked: false,
+      expected: false,
+    },
+    {
+      name: 'a message of files alone',
+      custom: { kind: 'user', ...own },
+      text: ' \n',
+      tracked: false,
+      expected: false,
+    },
+    {
+      name: "the task of a tracker task's conversation",
+      custom: { kind: 'task', ...own },
+      text: 'Fix the login page',
+      tracked: true,
+      expected: false,
+    },
+    {
+      name: 'the task of a conversation without a tracker task',
+      custom: { kind: 'task', ...own },
+      text: 'Fix the login page',
+      tracked: false,
+      expected: true,
+    },
+    {
+      name: "an own message in a tracker task's conversation",
+      custom: { kind: 'user', ...own },
+      text: 'And the sign-up page',
+      tracked: true,
+      expected: true,
+    },
+  ])('$name', ({ custom, text, tracked, expected }) => {
+    expect(isOwnTextMessage({ text, custom }, tracked)).toBe(expected);
   });
 });

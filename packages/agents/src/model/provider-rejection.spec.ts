@@ -101,6 +101,7 @@ function seamDouble(
       return {
         finishReason: 'stop',
         text: 'ok',
+        reasoning: [],
         toolCalls: [],
         usage: attempt.usage,
       };
@@ -120,7 +121,7 @@ function createModelClient(deps: {
   providers: ModelClientArgs[5];
   audit: ModelClientArgs[6];
   clock?: Clock;
-  onTextDelta?: ModelClientArgs[9];
+  onTextDelta?: ModelClientArgs[10];
 }): ModelClient {
   return new ModelClient(
     deps.turnClient,
@@ -132,6 +133,7 @@ function createModelClient(deps: {
     deps.audit,
     deps.clock ?? systemClock,
     { check: async () => 'allowed' as const },
+    { bytesOf: async () => undefined },
     deps.onTextDelta,
   );
 }
@@ -388,7 +390,12 @@ describe('a provider rejection is a named reason after one request, with its led
       access: {
         model: async (_ownerId, model) => {
           verdictAsks.push(model);
-          return { kind: 'allowed', price: PRICE };
+          return {
+            kind: 'allowed',
+            price: PRICE,
+            reasoning: false,
+            vision: false,
+          };
         },
         defaultChatModel: async () => row.model,
       },
@@ -409,6 +416,7 @@ describe('a provider rejection is a named reason after one request, with its led
       messages: [{ role: 'user', content: 'Hi' }],
       tools: [],
       streamsText: false,
+      reasoning: 'off',
       training: false,
       signal: new AbortController().signal,
       logger,
@@ -439,7 +447,12 @@ describe('a provider rejection is a named reason after one request, with its led
       config: { maxOutputTokens: 100 },
       logger: loggerDouble(),
       access: {
-        model: async () => ({ kind: 'allowed', price: PRICE }),
+        model: async () => ({
+          kind: 'allowed',
+          price: PRICE,
+          reasoning: false,
+          vision: false,
+        }),
         defaultChatModel: async () => null,
       },
       providers: createProviderRegistryDouble(PROVIDERS),

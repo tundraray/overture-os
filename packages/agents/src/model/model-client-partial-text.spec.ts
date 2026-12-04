@@ -7,6 +7,7 @@ import {
   createLatch,
   createProviderRegistryDouble,
   type Latch,
+  userText,
 } from '../testing';
 import type { AgentTurnModelClient } from './mastra-turn';
 import { ModelClient, type ModelCallResult } from './model-client';
@@ -37,7 +38,9 @@ function heldPort(
     async streamTurn(call, { onText, signal }) {
       const task = call.messages[0];
       const held =
-        task?.role === 'user' ? callsByTask.get(task.content) : undefined;
+        task?.role === 'user'
+          ? callsByTask.get(userText(task.content))
+          : undefined;
       if (held === undefined) throw new Error('No held call for this task');
       for (const part of held.parts) onText(part);
       await held.held.pass(signal);
@@ -49,6 +52,7 @@ function heldPort(
       return {
         finishReason: held.toolCall ? 'tool-calls' : 'stop',
         text: held.parts.join(''),
+        reasoning: [],
         toolCalls: held.toolCall
           ? [{ toolCallId: 'call-1', toolName: 'get_trace', args: { id: 7 } }]
           : [],
@@ -85,6 +89,8 @@ function modelClientOver(turnClient: AgentTurnModelClient): ModelClient {
           cacheReadUsdPerMTok: 0.3,
           cacheWriteUsdPerMTok: 3.75,
         },
+        reasoning: false,
+        vision: false,
       }),
       defaultChatModel: async () => 'anthropic/claude-default',
     },
@@ -92,6 +98,7 @@ function modelClientOver(turnClient: AgentTurnModelClient): ModelClient {
     async () => {},
     systemClock,
     { check: async () => 'allowed' as const },
+    { bytesOf: async () => undefined },
   );
 }
 
@@ -111,6 +118,7 @@ function startCall(
     messages: [{ role: 'user', content: taskId }],
     tools: [],
     streamsText: options.streamsText,
+    reasoning: 'off',
     training: false,
     signal: options.signal,
     logger: loggerDouble(),

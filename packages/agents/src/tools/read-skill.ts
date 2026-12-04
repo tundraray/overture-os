@@ -125,6 +125,7 @@ export function createReadSkillTool(
   const logger = deps.logger.child({ service: 'agents.skills' });
   return {
     name: READ_SKILL_TOOL,
+    readOnly: true,
     description: describeReadSkill([]),
     argsSchema: ReadSkillArgsSchema,
     mode: 'outside',

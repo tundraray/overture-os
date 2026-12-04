@@ -168,8 +168,8 @@ export class SchedulesService {
 
   /**
    * The zone and language of a schedule the chat creates, and the zone of the local time `list_schedules` gives
-   * (chat-scheduling KD-5): the zone of the owner's schedule changed last, else the server's; the language of his
-   * profile, else of that schedule, else `en`.
+   * (chat-scheduling KD-5): the zone of his profile (turn-context AC-01.9), else of the owner's schedule changed
+   * last, else the server's; the language of his profile, else of that schedule, else `en`.
    */
   async chatDefaults(
     ownerId: string,
@@ -178,7 +178,9 @@ export class SchedulesService {
     const user = await this.users.findById(ownerId);
     return {
       timeZone:
-        latest?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+        user?.timeZone ??
+        latest?.timeZone ??
+        Intl.DateTimeFormat().resolvedOptions().timeZone,
       language: LanguageSchema.parse(
         user?.language ?? latest?.language ?? LanguageSchema.enum.en,
       ),

@@ -8,6 +8,7 @@ import { type MessageRow, MessagesRepository } from '@overture-os/db';
 import { Inject, Injectable } from '@nestjs/common';
 
 import {
+  callIdOf,
   type HistoryContent,
   HistoryContentSchemas,
   type HistoryEntry,
@@ -49,11 +50,6 @@ function toEntry(row: MessageRow): HistoryEntry {
   } as HistoryEntry;
 }
 
-/** The promoted column of an entry: the call it is about. */
-function promoted(entry: NewHistoryEntry) {
-  return { callId: 'callId' in entry.content ? entry.content.callId : null };
-}
-
 /**
  * The history of a session as entries, over the queries of `MessagesRepository`, inside the
  * caller's transaction: an entry is written with its promoted column and read back checked against
@@ -85,7 +81,7 @@ export class History {
         seq: lastSeq + index + 1,
         kind: entry.kind,
         content: entry.content,
-        ...promoted(entry),
+        callId: callIdOf(entry.content),
       })),
     );
     return rows.sort((a, b) => a.seq - b.seq).map(toEntry);
@@ -155,10 +151,15 @@ export class History {
    * KD-6). A session without one is broken.
    */
   async taskText(taskId: string): Promise<string> {
+    return (await this.task(taskId)).text;
+  }
+
+  /** The session's first entry, its task: the text and the files a restart repeats (conversation-files DC-12). */
+  async task(taskId: string): Promise<HistoryContent<'task'>> {
     const [first] = await this.through(taskId, 1);
     if (first?.kind !== 'task')
       throw new Error(`Session ${taskId} has no task entry first`);
-    return first.content.text;
+    return first.content;
   }
 
   /**
@@ -198,6 +199,14 @@ export class History {
       HistoryEntry,
       { kind: 'task' | 'user_message' }
     >;
+  }
+
+  /**
+   * Whether a call of the built-in tool succeeded after the session's last message, whatever was compacted since
+   * (turn-context KD-4): an approved order of steps.
+   */
+  succeededSinceLastMessage(taskId: string, tool: string): Promise<boolean> {
+    return this.rows.succeededSinceLastMessage(taskId, tool);
   }
 
   /** Every entry through `throughSeq`, in order: the parent's part of a fork's history (KD-7). */

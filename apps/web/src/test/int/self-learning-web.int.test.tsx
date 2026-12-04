@@ -11,9 +11,9 @@
 import {
   TrainingErrorCode,
   type ConversationView,
+  type SendMessageResponse,
   type HistoryEntry,
   type LibraryChoices,
-  type SendMessageResponse,
   type StopResponse,
   type TestRunStarted,
   type TestRunSummary,
@@ -150,6 +150,9 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
               failureReason: null,
               rootAgentId: TRAINING_ID,
               model: 'anthropic/claude-haiku-4-5',
+              reasoning: 'off',
+              retryable: false,
+              waitReason: null,
             },
             training: {
               agentId: AGENT_ID,
@@ -267,6 +270,9 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
         failureReason: null,
         rootAgentId: TEST_RUN_ID,
         model: 'anthropic/claude-haiku-4-5',
+        reasoning: 'off',
+        retryable: false,
+        waitReason: null,
       },
       entries,
       training: {
@@ -506,9 +512,11 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
     ).toHaveAttribute('href', `/chat/${SOURCE_ID}`);
   });
 
-  // UC-3: AC-13.1, AC-13.7. Catches: «Take» without the take route or without the agent's chip in the field; the plan's button
-  //   without a message carrying its label; buttons on a replaced plan.
-  it('UC-3: «Take this agent» opens the fork with the agent in the field; «Create and test» answers the plan; a replaced plan has no buttons', async () => {
+  // UC-3: feed-widgets AC-04.4, FW-05 (KD-4); AC-13.1, AC-13.7. Catches: answer buttons on a compact card in the feed; an
+  //   «Open» that opens no tab with the whole card; «Take» in the tab without the take route or the agent's chip in the
+  //   field; the plan's button in the tab without a message carrying its label; buttons on a replaced plan; an outcome
+  //   that never reaches the card in the tab.
+  it('UC-3: the offer and plan cards only open their tabs; «Take this agent» and «Create and test» answer from the tab; a replaced plan has no buttons', async () => {
     const offerView = testRunConversation(
       testRunSummary({
         offer: {
@@ -530,10 +538,7 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
         }),
       ],
     );
-    const taken = threadSummary({
-      id: TAKEN_THREAD_ID,
-      title: 'Summary',
-    });
+    const taken = threadSummary({ id: TAKEN_THREAD_ID, title: 'Summary' });
     server.use(
       ...serveConversation(() => offerView),
       http.get(`${API}/api/threads/${TAKEN_THREAD_ID}`, () =>
@@ -558,11 +563,29 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
     const user = userEvent.setup();
     const offer = renderWithRuntime({ pathname: `/chat/${TEST_RUN_ID}` });
 
-    const offerCard = await screen.findByRole('group', {
+    // The card holds only «Open»; the whole card with its buttons is in the tab
+    const offerCard = await screen.findByRole('group', { name: AGENT_NAME });
+    expect(
+      within(offerCard)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Open']);
+    await user.click(
+      within(offerCard).getByRole('button', {
+        name: `Open “${AGENT_NAME}” in panel`,
+      }),
+    );
+    const offerPanel = await screen.findByRole('complementary', {
+      name: 'Panel',
+    });
+    expect(
+      within(offerPanel).getByRole('tab', { name: AGENT_NAME }),
+    ).toHaveAttribute('aria-selected', 'true');
+    const offerTab = await within(offerPanel).findByRole('group', {
       name: /There is a similar agent/,
     });
     await user.click(
-      within(offerCard).getByRole('button', { name: 'Take this agent' }),
+      within(offerTab).getByRole('button', { name: 'Take this agent' }),
     );
     await vi.waitFor(() =>
       expect(offer.router.push).toHaveBeenCalledWith(
@@ -579,40 +602,48 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
     offer.unmount();
 
     // Two plans: the first replaced by the second, which waits
-    const plansView = testRunConversation(
-      testRunSummary({
-        plans: [
-          { callId: 'plan-1', revision: 1, state: 'replaced', at: null },
-          { callId: 'plan-2', revision: 2, state: 'waiting', at: null },
-        ],
+    const plansEntries = [
+      historyEntry({ kind: 'task', seq: 1, content: { text: DESCRIPTION } }),
+      historyEntry({
+        kind: 'model_answer',
+        seq: 2,
+        content: {
+          text: 'Plan',
+          toolCalls: [
+            call('propose_plan', 'plan-1', { ...planArgs, name: 'Summary' }),
+          ],
+        },
       }),
-      [
-        historyEntry({ kind: 'task', seq: 1, content: { text: DESCRIPTION } }),
-        historyEntry({
-          kind: 'model_answer',
-          seq: 2,
-          content: {
-            text: 'Plan',
-            toolCalls: [
-              call('propose_plan', 'plan-1', { ...planArgs, name: 'Summary' }),
-            ],
-          },
+      historyEntry({
+        kind: 'user_message',
+        seq: 3,
+        content: { text: 'Add Jira' },
+      }),
+      historyEntry({
+        kind: 'model_answer',
+        seq: 4,
+        content: {
+          text: 'Corrected plan',
+          toolCalls: [call('propose_plan', 'plan-2', planArgs)],
+        },
+      }),
+    ];
+    const plansOf = (second: 'waiting' | 'confirmed') =>
+      testRunConversation(
+        testRunSummary({
+          plans: [
+            { callId: 'plan-1', revision: 1, state: 'replaced', at: null },
+            {
+              callId: 'plan-2',
+              revision: 2,
+              state: second,
+              at: second === 'confirmed' ? fixtureTime(5) : null,
+            },
+          ],
         }),
-        historyEntry({
-          kind: 'user_message',
-          seq: 3,
-          content: { text: 'Add Jira' },
-        }),
-        historyEntry({
-          kind: 'model_answer',
-          seq: 4,
-          content: {
-            text: 'Corrected plan',
-            toolCalls: [call('propose_plan', 'plan-2', planArgs)],
-          },
-        }),
-      ],
-    );
+        plansEntries,
+      );
+    let plansView = plansOf('waiting');
     server.use(
       ...serveConversation(() => plansView),
       http.post(`${API}/api/threads/${TEST_RUN_ID}/messages`, () =>
@@ -621,16 +652,28 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
         }),
       ),
     );
-    renderWithRuntime({ pathname: `/chat/${TEST_RUN_ID}` });
+    const { live } = renderWithRuntime({ pathname: `/chat/${TEST_RUN_ID}` });
+    const openPlan = async (name: string) => {
+      const card = await screen.findByRole('group', { name });
+      expect(
+        within(card)
+          .getAllByRole('button')
+          .map((button) => button.textContent),
+      ).toEqual(['Open']);
+      await user.click(
+        within(card).getByRole('button', { name: `Open “${name}” in panel` }),
+      );
+      const shown = await screen.findByRole('complementary', {
+        name: 'Panel',
+      });
+      return within(shown).findByRole('group', { name: new RegExp(name) });
+    };
 
-    const replaced = await screen.findByRole('group', {
-      name: /Plan · Summary/,
-    });
+    const replaced = await openPlan('Plan · Summary');
     expect(replaced).toHaveTextContent('Replaced by the plan below');
     expect(within(replaced).queryByRole('button')).toBeNull();
-    const waiting = screen.getByRole('group', {
-      name: new RegExp(`Plan · ${AGENT_NAME}`),
-    });
+
+    const waiting = await openPlan(`Plan · ${AGENT_NAME}`);
     await user.click(
       within(waiting).getByRole('button', { name: 'Create and test' }),
     );
@@ -640,6 +683,15 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
         body: { text: 'Create and test', sendKey: expect.any(String) },
       }),
     );
+
+    // The answer comes with the conversation: the card in the tab shows it, without its button
+    await waitForWatch(live, TEST_RUN_ID);
+    plansView = plansOf('confirmed');
+    live.emit('ready', {});
+    await vi.waitFor(() => expect(waiting).toHaveTextContent(/Confirmed · /));
+    expect(
+      within(waiting).queryByRole('button', { name: 'Create and test' }),
+    ).toBeNull();
   });
 
   // UC-4: AC-01.3, AC-14.1 – AC-14.3. Catches: a composer while the trainer works; no end line; a refusal without MC-17; a round
@@ -690,7 +742,8 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
       live.emit('ready', {});
     };
 
-    // Working: the line with «Stop», no field; the card names the step, then the judged round
+    // Working: the line with «Stop», no field; the compact card names the step while the run works, the last judged
+    //   round once it is over (feed-widgets compact-card, Variants)
     expect(
       await screen.findByText(
         'The trainer is working — you can write after the result.',
@@ -701,14 +754,13 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
     const card = await runCard(new RegExp(`^Test of “${AGENT_NAME}”`));
     expect(card).toHaveTextContent('Now: Running the tests');
     await waitForWatch(live, TEST_RUN_ID);
-    await reread(viewOf({ ...working, rounds: [firstRound(3)] }));
-    await vi.waitFor(() =>
-      expect(card).toHaveTextContent('First version — 3 of 4'),
-    );
 
-    // Result: the field; a request the run takes not now is refused by MC-17 and keeps its text
+    // Result: the card's round result; the field; a request the run takes not now is refused by MC-17 and keeps its text
     await reread(
       viewOf({ phase: 'result', status: 'done', rounds: [firstRound(3)] }),
+    );
+    await vi.waitFor(() =>
+      expect(card).toHaveTextContent('First version — 3 of 4'),
     );
     const field = await screen.findByRole('textbox', { name: 'Message' });
     expect(field).toHaveAttribute(
@@ -781,7 +833,7 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
 
   // UC-5: AC-10.1, AC-10.2, AC-10.4, AC-08.1, AC-08.2, DC-2, DC-3. Catches: a panel that opens by itself; the activation of another
   //   version than the one chosen; «Run of test» links of a deleted agent.
-  it('UC-5: the run tab opens only by «Progress and outcome»; its rounds and fixes; the activation names the version; a deleted agent has no runs', async () => {
+  it('UC-5: the run tab opens only by «Open» of the card; its rounds and fixes; the activation names the version; a deleted agent has no runs', async () => {
     const version = (n: number, canActivate: boolean) => ({
       versionId: fixtureId(100 + n),
       version: n,
@@ -869,17 +921,20 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
       ),
     );
     const user = userEvent.setup();
-    const openTab = async () => {
+    // The first visit opens the tab by «Open»; a later visit gets the saved tab back on its own (feed-widgets AC-08.1).
+    const openTab = async (saved = false) => {
       const view = renderWithRuntime({ pathname: `/chat/${TEST_RUN_ID}` });
       const card = await runCard(new RegExp(`^Test of “${AGENT_NAME}”`));
-      expect(
-        screen.queryByRole('complementary', { name: 'Progress and outcome' }),
-      ).toBeNull();
-      await user.click(
-        within(card).getByRole('button', { name: 'Progress and outcome' }),
-      );
+      if (!saved) {
+        expect(
+          screen.queryByRole('complementary', { name: 'Panel' }),
+        ).toBeNull();
+        await user.click(
+          within(card).getByRole('button', { name: /^Open “Test of/ }),
+        );
+      }
       const panel = await screen.findByRole('complementary', {
-        name: 'Progress and outcome',
+        name: 'Panel',
       });
       expect(
         within(panel).getByRole('tab', { name: 'Test' }),
@@ -906,7 +961,7 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
       rounds: [version(1, false), version(2, true), version(3, true)],
       tests: tests(3),
     });
-    const three = await openTab();
+    const three = await openTab(true);
     const testList = within(three.panel)
       .getAllByRole('list', { name: 'Tests' })
       .find((list) => list.tagName === 'OL');
@@ -958,7 +1013,7 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
         content: deepAgentContent(),
       },
     });
-    const deleted = await openTab();
+    const deleted = await openTab(true);
     expect(
       within(deleted.panel).getByText('The agent was deleted.'),
     ).toBeInTheDocument();
@@ -967,7 +1022,8 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
     ).toBeNull();
   });
 
-  // UC-7: AC-10.3. Catches: «Diagram» or «Plan» in a training's conversation; an activation past the training's route.
+  // UC-7: AC-10.3. Catches: a tab other than «Training» opened by «Progress and outcome»; an activation past the
+  //   training's route.
   it('UC-7: «Progress and outcome» opens the tab «Training» with the changes, the comparison, the spend and the recommendation; activation calls the route', async () => {
     const thread = threadSummary({
       id: TRAINING_ID,
@@ -985,6 +1041,9 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
             failureReason: null,
             rootAgentId: TRAINING_ID,
             model: 'anthropic/claude-haiku-4-5',
+            reasoning: 'off',
+            retryable: false,
+            waitReason: null,
           },
           training: {
             agentId: AGENT_ID,
@@ -1051,7 +1110,7 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
       await screen.findByRole('button', { name: 'Progress and outcome' }),
     );
     const panel = await screen.findByRole('complementary', {
-      name: 'Progress and outcome',
+      name: 'Panel',
     });
     expect(
       within(panel).getByRole('tab', { name: 'Training' }),

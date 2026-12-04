@@ -16,7 +16,7 @@ import {
   ToolResultsRepository,
   TrainingsRepository,
 } from '@overture-os/db';
-import { TaskControl } from '@overture-os/runtime';
+import { CLOCK, type Clock, TaskControl } from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
 
 import type { AccessAudit, AccessGate } from '../access-gate';
@@ -144,6 +144,7 @@ export class TrainingOperations {
     @Inject(AgentsProviders)
     private readonly providers: Pick<AgentsProviders, 'connection'>,
     @Inject(ACCESS_AUDIT) private readonly audit: AccessAudit,
+    @Inject(CLOCK) private readonly clock: Pick<Clock, 'now'>,
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'agents.training' });
@@ -317,6 +318,9 @@ export class TrainingOperations {
                       text: description,
                       record: null,
                       schedule: null,
+                      sentAt: this.clock.now().toISOString(),
+                      files: [],
+                      mentions: [],
                     },
                   },
                 ]);

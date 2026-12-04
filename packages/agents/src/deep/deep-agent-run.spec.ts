@@ -75,6 +75,7 @@ function agentView(
     model: MODEL,
     status: 'completed',
     failureReason: null,
+    waitReason: null,
     forkedFrom: null,
     createdAt: new Date('2026-11-14T10:00:00Z'),
     finishedAt: new Date('2026-11-14T10:05:00Z'),
@@ -99,6 +100,9 @@ const briefTask: AgentHistoryEntry = {
     }),
     record: null,
     schedule: null,
+    sentAt: null,
+    files: [],
+    mentions: [],
   },
 };
 
@@ -123,6 +127,7 @@ function taskResult(
       text: null,
       startedAt: at.toISOString(),
       finishedAt: at.toISOString(),
+      file: null,
     },
   } satisfies AgentHistoryEntry;
 }

@@ -15,7 +15,7 @@
 //   click reaches the router spy) with mocked next/navigation (controlled pathname, router spy). setup.ts dismisses the toasts after each
 //   test. MSW server from '@/test/msw-server' (`onUnhandledRequest: 'error'`: a request a screen must NOT send fails the test);
 //   `trackRequests`, `logRecords`, `loggerModule` from '@/test/admin-support'; the fixtures of '@/test/fixtures' (`recordSummary`,
-//   `recordDetail`, `agentContent`, `copyResult`, `deepAgentRunView`, `agentNode`, `conversationView`, ...),
+//   `recordDetail`, `agentContent`, `copyResult`, `agentNode`, `conversationView`, ...),
 //   built to pass the schemas of `packages/contracts`; `createTestLiveSource()` for the `/api/events` frames.
 // Mock boundary: network (MSW), next/navigation, the event source of LiveStore, the clipboard, and `@/lib/logger` (the Sentry/console
 //   boundary). Real: shell route parsing, `libraryIndex`, `composerSeed`, `createdHandoff`, `leaveGuard` and the other shell stores,
@@ -53,7 +53,6 @@
 //   were removed by deep-agents (design-agent-types.md, KD-1, KD-3).
 
 import type {
-  AgentNode,
   ConversationView,
   CurrentUser,
   LibraryChoices,
@@ -80,7 +79,6 @@ import {
   conversationView,
   copyResult,
   currentUser,
-  deepAgentRunView,
   fixtureId,
   fixtureTime,
   historyEntry,
@@ -659,38 +657,27 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
   });
 
   // INT-3 ---------------------------------------------------------------------------------------------------------------------------------
-  // AC: AC-25.1 "Given Anna's agent in Bob's conversation asks to confirm a changing action, then the card shows the agent's name and the plugin «sre-tools»"; AC-27.1 "Given a workflow has four executors and the coordinator called three, when the run ended, then every step is signed with the
-  //   executor's name and the fourth is shown as not called"; AC-27.2 "…the coordinator called an executor beyond the run's limit, then that call
-  //   is shown as refused by the limit"; AC-27.3 "Given the workflow started on version 3, when the author saves version 4, then the run still
-  //   shows version 3"; AC-28.1 "…in the run Bob sees that the agent changed after the start and can run it again on version 2";
-  //   AC-29.1 (the card half: `firstRun`). Design: UC-1 (the card), UC-7, UC-9, UC-10 (render half), UC-E6, DC-7, DC-11, KD-2, KD-7, Flow 3.
-  // Behavior: the conversation and `GET /api/library` are read on open -> the run labels take name and version from `origin` and the
-  //   plugin from the live data -> the deep agent card additionally reads `DeepAgentRunView` -> labels, step rows and restart hints follow.
-  // Rows (`conversationView` with `agentNode.origin`, `confirmation`, `GET /api/agents/:id/run` -> `DeepAgentRunView`):
+  // AC: AC-25.1 "Given Anna's agent in Bob's conversation asks to confirm a changing action, then the card shows the agent's name and the plugin «sre-tools»";
+  //   AC-28.1 "…Bob sees that the agent changed after the start and can run it again on version 2" (the agent page half). Design: UC-7,
+  //   UC-9, UC-10 (render half), UC-E6, DC-7, DC-11, KD-2.
+  // Behavior: the conversation and `GET /api/library` are read on open -> the decision card's label takes name and author from `origin` and
+  //   the plugin from the live data; the agent page shows the run's version and the restart hint of the live one.
+  // Rows (`conversationView` with `agentNode.origin`, `confirmation`):
   //   1. Given Anna's agent that asks Bob to confirm an action, with `origin` (record, version 1, name) and the record in the live data in
-  //      the plugin «sre-tools», and a second run whose record is absent from the live data; When Bob opens the conversation; Then the first decision card is
-  //      labelled «… · plugin sre-tools» (name from `origin`, plugin from the live data), the second run's label is the state
-  //      «agent unavailable» with no link, and the `firstRun` card carries the explanation of MC-17.
-  //   2. Given a finished deep agent of version 3 with a team of four, three step children and a `run_limit` refusal, the live data holding
-  //      version 4; When Bob opens the conversation; Then the steps are labelled with the team's names, the refused call reads «call
-  //      limit reached», the fourth subagent reads «not called», the header says «version 3» (not 4), and the card re-reads
-  //      `DeepAgentRunView` when the deep agent's status changes.
-  //   3. Given Anna's agent whose run started on version 1 and the live data at version 2; When Bob opens the conversation; Then the card says
-  //      «changed after the run: now version 2» with «Run again», and the running agent still shows version 1. On the agent page:
-  //      the hint reads «Will run on version 2» and the page has the line of MC-17 and no button of its own. With the record absent from the
-  //      live data the card's label is «agent unavailable», there is no line and no button, and the page's «Start over» is disabled with the
-  //      hint of MC-17; pressing the enabled one while the restart answers 409 `START_REFUSED` `model_not_allowed` shows the notice with the
-  //      reason, and the address does not change.
+  //      the plugin «sre-tools»; When Bob opens the conversation; Then the decision card is labelled «… · plugin sre-tools» (name from
+  //      `origin`, plugin from the live data).
+  //   3. Given Anna's agent whose run started on version 1 and the live data at version 2; When Bob opens the agent page; Then the hint reads
+  //      «Will run on version 2», the running agent still shows version 1, and the page has the line of MC-17 and no button of its own.
+  //      With the record absent from the live data the page's «Start over» is disabled with the hint of MC-17; pressing the enabled one
+  //      while the restart answers 409 `START_REFUSED` `model_not_allowed` shows the notice with the reason, and the address does not change.
   //   4. `GET /api/library` fails; Then the labels render without the plugin and without the version line, the error is logged once with the
   //      route, the status and the reason, and nothing else on the screen breaks.
-  // Catches: a label that takes author, version or name from the live record instead of `origin` (a run would claim a version it did not
-  //   run, AC-27.3); a card that reads the template or definition fields the contract no longer has; steps labelled by the instruction
-  //   instead of the subagent name, or the fourth subagent silently missing; an absent record rendered as a broken link or as a
-  //   «changed» line; a refused restart that opens a new agent anyway.
+  // Catches: a label that takes author, version or name from the live record instead of `origin`; an absent record rendered as a broken
+  //   link or as a «changed» line; a refused restart that opens a new agent anyway.
   // @category: core-functionality
-  // @dependency: toFeed, FeedStore, libraryIndex, RunCard, AgentTree, DecisionCard, AgentMeta, AgentHeader, RecordLabel, StateBadge, getRun, LiveStore (test live source), MSW, next/navigation mock
+  // @dependency: toFeed, FeedStore, libraryIndex, AgentTree, DecisionCard, AgentMeta, AgentHeader, RecordLabel, StateBadge, LiveStore (test live source), MSW, next/navigation mock
   // @complexity: high
-  it('INT-3: run labels take name, author and version from the origin and the audience from the live data, a deep agent card names its steps, and a changed record offers a restart on the new version', async () => {
+  it('INT-3: record labels take name, author and version from the origin and the audience from the live data, and a changed record offers a restart on the new version', async () => {
     const user = userEvent.setup();
     const tracked = trackRequests(server);
     const THREAD = threadSummary({ id: 'a', title: 'Export' });
@@ -721,129 +708,41 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
       version: 2,
       ...colleagues,
     });
-    // A record the live list does not hold (deleted or closed for Bob)
-    const goneOrigin = {
-      ...agentOrigin,
-      recordId: fixtureId(72),
-      name: 'Shift summary',
-    } satisfies RunOrigin;
-    // Anna's deep agent: the run started on version 3, the live row is version 4; a team of four
-    const deepAgentId = fixtureId(81);
-    const deepAgentRunOrigin = {
-      ...agentOrigin,
-      recordId: deepAgentId,
-      kind: 'deep_agent',
-      version: 3,
-      name: 'Full incident review',
-    } satisfies RunOrigin;
-    const liveDeepAgent = recordSummary({
-      id: deepAgentId,
-      kind: 'deep_agent',
-      name: 'Full incident review',
-      version: 4,
-      ...colleagues,
+    /** Conversation `a` as the server holds it; the agent page of `a3`, Anna's agent run again later. */
+    const held: ConversationView = conversationView({
+      thread: THREAD,
+      entries: [
+        historyEntry({
+          kind: 'task',
+          seq: 1,
+          content: { text: 'Look into incident 42' },
+        }),
+        historyEntry({
+          kind: 'model_answer',
+          seq: 2,
+          content: { text: 'Starting the review.' },
+        }),
+      ],
+      decisions: [
+        confirmation({
+          decisionId: 'd1',
+          agentId: 'a1',
+          description: 'Check of incident 42',
+          origin: agentOrigin,
+          createdAt: fixtureTime(6),
+        }),
+      ],
+      agents: [
+        agentNode({
+          agentId: 'a1',
+          origin: agentOrigin,
+          firstRun: true,
+          description: 'Check of incident 42',
+          status: 'awaiting_confirmation',
+          createdAt: fixtureTime(3),
+        }),
+      ],
     });
-
-    const step = (
-      stepId: string,
-      subagent: string,
-      description: string,
-      status: AgentNode['status'],
-      at: number,
-    ) =>
-      agentNode({
-        agentId: stepId,
-        parentId: 'w1',
-        depth: 2,
-        origin: { ...deepAgentRunOrigin, subagent },
-        description,
-        status,
-        createdAt: fixtureTime(at),
-      });
-    const deepAgentNode = (status: 'working' | 'completed') =>
-      agentNode({
-        agentId: 'w1',
-        name: 'Full incident review',
-        description: 'Full incident review',
-        origin: deepAgentRunOrigin,
-        status,
-        createdAt: fixtureTime(5),
-        children: [
-          step(
-            's1',
-            'Log collection',
-            "Collect the week's logs",
-            'completed',
-            5.1,
-          ),
-          step(
-            's2',
-            'Ticket collection',
-            'Find the outage tickets',
-            'completed',
-            5.2,
-          ),
-          step('s3', 'Summary', 'Sum up the findings', status, 5.4),
-        ],
-      });
-    const team = [
-      'Log collection',
-      'Ticket collection',
-      'Metrics',
-      'Summary',
-    ].map((name) => ({
-      name,
-      maxRuns: 1,
-      final: name === 'Summary',
-    }));
-    const viewOf = (
-      deepAgentStatus: 'working' | 'completed',
-    ): ConversationView =>
-      conversationView({
-        thread: THREAD,
-        entries: [
-          historyEntry({
-            kind: 'task',
-            seq: 1,
-            content: { text: 'Look into incident 42' },
-          }),
-          historyEntry({
-            kind: 'model_answer',
-            seq: 2,
-            content: { text: 'Starting the review.' },
-          }),
-        ],
-        decisions: [
-          confirmation({
-            decisionId: 'd1',
-            agentId: 'a1',
-            description: 'Check of incident 42',
-            origin: agentOrigin,
-            createdAt: fixtureTime(6),
-          }),
-        ],
-        agents: [
-          agentNode({
-            agentId: 'a1',
-            origin: agentOrigin,
-            firstRun: true,
-            description: 'Check of incident 42',
-            status: 'awaiting_confirmation',
-            createdAt: fixtureTime(3),
-          }),
-          agentNode({
-            agentId: 'a2',
-            origin: goneOrigin,
-            description: 'Overnight summary',
-            status: 'completed',
-            createdAt: fixtureTime(4),
-          }),
-          deepAgentNode(deepAgentStatus),
-        ],
-      });
-
-    /** Conversation `a` and the run of `w1` as the server holds them now; the agent page of `a3`, Anna's agent run again later. */
-    let held = viewOf('working');
     const pageOfA3 = agentPageView({
       agent: {
         agentId: 'a3',
@@ -877,22 +776,6 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
             entries: held.entries.filter((entry) => entry.seq > afterSeq),
           });
         }),
-        http.get(`${API}/api/agents/w1/run`, () => {
-          const current =
-            held.agents.find((agent) => agent.agentId === 'w1') ??
-            deepAgentNode('working');
-          return HttpResponse.json(
-            deepAgentRunView({
-              origin: deepAgentRunOrigin,
-              deepAgent: current,
-              team,
-              steps: current.children,
-              limitRefusals: [
-                { subagent: 'Log collection', at: fixtureTime(5.3) },
-              ],
-            }),
-          );
-        }),
         http.get(`${API}/api/agents`, () =>
           HttpResponse.json(agentListPage([])),
         ),
@@ -901,8 +784,6 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
         ),
       );
     };
-    const runCard = (name: string): Promise<HTMLElement> =>
-      screen.findByRole('group', { name });
     /** The record label a card shows: the element around the record's name link. */
     const labelOf = (scope: HTMLElement, name: string): HTMLElement => {
       const label = within(scope).getByRole('link', { name }).parentElement;
@@ -910,19 +791,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
         throw new Error(`the label of «${name}» is not rendered`);
       return label;
     };
-    /** The deep agent card's rows: a link (a step the deep agent started) or a plain row, by what a screen reader hears. */
-    const runRows = (card: HTMLElement): string[] =>
-      Array.from(card.querySelectorAll('li'), (row) => {
-        const link = row.querySelector('a');
-        return link === null
-          ? `row: ${row.querySelector('.sr-only')?.textContent ?? '?'}`
-          : `link: ${link.getAttribute('aria-label')}`;
-      });
-    const runReads = (): number =>
-      tracked.requests.filter(
-        (request) => request.path === '/api/agents/w1/run',
-      ).length;
-    serveRuns([liveAgent, liveDeepAgent]);
+    serveRuns([liveAgent]);
     const live = createTestLiveSource();
     const view = renderWithRuntime({ pathname: '/chat/a', liveSource: live });
     await screen.findByText('Starting the review.');
@@ -931,12 +800,6 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     );
 
     // Assert (row 1): the decision card names the asking agent's record - name and author from `origin`
-    const agentCard = await runCard('Check of incident 42: Waiting for you');
-    await waitFor(() =>
-      expect(labelOf(agentCard, 'Incident review')).toHaveTextContent(
-        ', plugin sre-tools',
-      ),
-    );
     const decision = view.container.querySelector<HTMLElement>(
       '[data-decision-id="d1"]',
     );
@@ -950,94 +813,11 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     expect(decisionLabel).toHaveTextContent('· plugin sre-tools');
     expect(decision).not.toHaveTextContent('Incident and outage review');
 
-    // Assert (row 1): the first run's card links the record by its origin name and carries the recipient's explanation (MC-17)
-    expect(
-      within(agentCard).getByRole('link', { name: 'Incident review' }),
-    ).toHaveAttribute('href', `/library/${agentId}`);
-    expect(agentCard).not.toHaveTextContent('Incident and outage review');
-    expect(agentCard).toHaveTextContent(RECIPIENT_NOTE);
-
-    // Assert (row 1): the run of a record the live list does not hold - the state without a link, no «changed» line, no restart
-    const goneCard = await runCard('Overnight summary: Completed');
-    expect(
-      within(goneCard).queryByRole('link', { name: 'Shift summary' }),
-    ).toBeNull();
-    expect(within(goneCard).getByText('Shift summary')).toBeInTheDocument();
-    expect(within(goneCard).getByText('agent unavailable')).toBeInTheDocument();
-    expect(goneCard).not.toHaveTextContent('changed after the run');
-    expect(
-      within(goneCard).queryByRole('button', { name: 'Run again' }),
-    ).toBeNull();
-
-    // Assert (row 3, card): the live record is newer than the run - the MC-17 line with «Run again»
-    expect(
-      within(agentCard).getByText(
-        'The agent changed after the run: now version 2',
-      ),
-    ).toBeInTheDocument();
-    expect(
-      within(agentCard).getByRole('button', { name: 'Run again' }),
-    ).toBeInTheDocument();
-
-    // Assert (row 2, running): the header carries the run's version 3, not the live 4; steps by subagent, the limit refusal among them
-    const deepAgentCard = await runCard('Full incident review: Working');
-    const deepAgentHeader = labelOf(deepAgentCard, 'Full incident review');
-    expect(deepAgentHeader).toHaveTextContent('version 3');
-    expect(deepAgentHeader).not.toHaveTextContent('version 4');
-    await waitFor(() =>
-      expect(runRows(deepAgentCard)).toEqual([
-        "link: Log collection, Collect the week's logs, Completed",
-        'link: Ticket collection, Find the outage tickets, Completed',
-        'row: Log collection, call limit reached',
-        'link: Summary, Sum up the findings, Working',
-      ]),
-    );
-    const readsWhileRunning = runReads();
-    expect(readsWhileRunning).toBeGreaterThan(0);
-
-    // Act (row 2): the deep agent finishes; the stream's `ready` re-reads the conversation
-    held = viewOf('completed');
-    live.emit('ready', {});
-
-    // Assert (row 2, ended): the card re-read the run on the status change; the fourth subagent reads «not called» and is no link
-    const endedCard = await runCard('Full incident review: Completed');
-    await waitFor(() =>
-      expect(runRows(endedCard)).toEqual([
-        "link: Log collection, Collect the week's logs, Completed",
-        'link: Ticket collection, Find the outage tickets, Completed',
-        'row: Log collection, call limit reached',
-        'link: Summary, Sum up the findings, Completed',
-        'row: Metrics, not called',
-      ]),
-    );
-    await waitFor(() => expect(runReads()).toBeGreaterThan(readsWhileRunning));
-    expect(labelOf(endedCard, 'Full incident review')).toHaveTextContent(
-      'version 3',
-    );
-    expect(labelOf(endedCard, 'Full incident review')).not.toHaveTextContent(
-      'version 4',
-    );
-    expect(
-      within(endedCard).getByText(
-        'The deep agent changed after the run: now version 4',
-      ),
-    ).toBeInTheDocument();
-
-    // Act (row 3, card): «Run again» puts the live record into this conversation's field through `useInChat`
-    await user.click(
-      within(agentCard).getByRole('button', { name: 'Run again' }),
-    );
-    expect(view.router.push).toHaveBeenLastCalledWith('/chat/a');
-    expect(
-      await screen.findByRole('button', {
-        name: 'Remove: Incident and outage review',
-      }),
-    ).toBeInTheDocument();
     view.unmount();
 
     // Arrange (row 3, agent page): `a3` ran Anna's agent on version 1; the live record is at version 2
     resetRow();
-    serveRuns([liveAgent, liveDeepAgent]);
+    serveRuns([liveAgent]);
     const pageView = renderWithRuntime({ pathname: '/agents/a3' });
     expect(
       await screen.findByRole('heading', {
@@ -1098,7 +878,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
 
     // Row 3, the record absent from the live data: the page's «Start over» is disabled with the MC-17 hint
     resetRow();
-    serveRuns([liveDeepAgent]);
+    serveRuns([]);
     const gonePage = renderWithRuntime({ pathname: '/agents/a3' });
     expect(
       await screen.findByRole('heading', {
@@ -1116,9 +896,8 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     gonePage.unmount();
 
     // Row 4: `GET /api/library` fails - the labels render without the plugin and without the «changed» line, logged once
-    held = viewOf('working');
     resetRow();
-    serveRuns([liveAgent, liveDeepAgent]);
+    serveRuns([liveAgent]);
     server.use(
       http.get(`${API}/api/library`, () =>
         HttpResponse.json(
@@ -1140,29 +919,14 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     await waitFor(() => expect(listFailures()).toHaveLength(1));
 
     // Assert (row 4): the labels keep name and author of the origin, with no audience, no «changed» line, no restart, no note
-    const unreadCard = await runCard('Check of incident 42: Waiting for you');
-    expect(labelOf(unreadCard, 'Incident review')).not.toHaveTextContent(
-      'sre-tools',
-    );
-    expect(
-      within(await runCard('Overnight summary: Completed')).getByRole('link', {
-        name: 'Shift summary',
-      }),
-    ).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent('changed after the run');
     expect(document.body).not.toHaveTextContent('unavailable');
     expect(document.body).not.toHaveTextContent('work with your permissions');
     expect(screen.queryByRole('button', { name: 'Run again' })).toBeNull();
-    // ...and nothing else breaks: the conversation, the decision card and the deep agent card are on screen
+    // ...and nothing else breaks: the conversation and the decision card are on screen
     expect(
       failedView.container.querySelector('[data-decision-id="d1"]'),
     ).toHaveTextContent('wants to run:');
-    expect(
-      labelOf(
-        await runCard('Full incident review: Working'),
-        'Full incident review',
-      ),
-    ).toHaveTextContent('version 3');
     expect(screen.getByText('Look into incident 42')).toBeInTheDocument();
     expect(listFailures()).toEqual([
       {

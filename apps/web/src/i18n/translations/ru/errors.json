@@ -11,7 +11,9 @@
     "restore": "Не удалось вернуть: <server>{text}</server>",
     "action": "Не удалось: <server>{text}</server>",
     "create_task": "Не удалось создать задачу: <server>{text}</server>",
+    "create_subtask": "Не удалось создать подзадачу: <server>{text}</server>",
     "status": "Не удалось сменить статус: <server>{text}</server>",
+    "move": "Не удалось перенести: <server>{text}</server>",
     "delegate": "Не удалось поручить: <server>{text}</server>"
   },
   "noConnection": {
@@ -26,7 +28,9 @@
     "restore": "Не удалось вернуть: нет связи с сервером",
     "action": "Не удалось: нет связи с сервером",
     "create_task": "Не удалось создать задачу: нет связи с сервером",
+    "create_subtask": "Не удалось создать подзадачу: нет связи с сервером",
     "status": "Не удалось сменить статус: нет связи с сервером",
+    "move": "Не удалось перенести: нет связи с сервером",
     "delegate": "Не удалось поручить: нет связи с сервером"
   },
   "agentUnavailable": "Агент «{name}» вам недоступен — выберите другого.",
@@ -134,7 +138,7 @@
         "provider_disabled": "Провайдер модели {model} выключен. Обратитесь к администратору Overture OS.",
         "provider_key_missing": "У провайдера модели {model} нет ключа. Обратитесь к администратору Overture OS.",
         "provider_key_rejected": "Провайдер модели {model} отклонил ключ. Обратитесь к администратору Overture OS.",
-        "provider_unavailable": "Провайдер модели {model} не отвечает. Попробуйте перегенерировать позже.",
+        "provider_unavailable": "Провайдер модели {model} не отвечает. Повторите позже или выберите другую модель.",
         "provider_tools_rejected": "Провайдер модели {model} не принял описание инструментов. Обратитесь к администратору Overture OS."
       },
       "unnamed": {
@@ -142,7 +146,7 @@
         "provider_disabled": "Провайдер модели выключен. Обратитесь к администратору Overture OS.",
         "provider_key_missing": "У провайдера модели нет ключа. Обратитесь к администратору Overture OS.",
         "provider_key_rejected": "Провайдер модели отклонил ключ. Обратитесь к администратору Overture OS.",
-        "provider_unavailable": "Провайдер модели не отвечает. Попробуйте перегенерировать позже.",
+        "provider_unavailable": "Провайдер модели не отвечает. Повторите позже или выберите другую модель.",
         "provider_tools_rejected": "Провайдер модели не принял описание инструментов. Обратитесь к администратору Overture OS."
       }
     }
@@ -258,6 +262,8 @@
       "absoluteBelowIdle": "Общий срок не может быть меньше срока без активности",
       "defaultMaxTurns": "Введите целое число от {maxTurnsMin} до {maxTurnsMax}",
       "memoryIndexTokens": "Нужно целое число от {memoryIndexMin} до {memoryIndexMax}",
+      "runningAgentsPerEmployee": "Введите целое число: 0 или больше",
+      "maxFileMb": "Нужно целое число от 1 до {maxFileMbMax}",
       "trainingCapUsd": "Нужна сумма от 0,1 до 100 $",
       "toolResultStoreFromChars": "Нужно целое число от {storeFromMin} до {storeFromMax}",
       "toolResultPreviewChars": "Нужно целое число от {previewMin} до {previewMax}",
@@ -270,5 +276,16 @@
       "modelNameAtProviderRequired": "Введите имя модели",
       "dimensionsRule": "Размерность — целое число больше нуля"
     }
+  },
+  "modelChoice": {
+    "reason": {
+      "notAllowed": "модель вам не разрешена",
+      "provider": "провайдер модели не готов",
+      "quota": "квота на модель исчерпана",
+      "reasoning": "модель не умеет рассуждать"
+    },
+    "refused": "Не удалось выбрать: {reason}",
+    "failed": "Не удалось сохранить выбор. Попробуйте ещё раз.",
+    "firstMessage": "Сообщение не отправилось: {reason}. Выберите другую модель или уровень."
   }
 }

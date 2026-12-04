@@ -2,7 +2,9 @@ import {
   AgentFailureReasonSchema,
   type AttentionEvent,
   type ChipRecord,
+  type FileSummary,
   HistoryEventSchema,
+  type Mention,
 } from '@overture-os/contracts';
 import type { SessionPatch } from '@overture-os/db';
 import type {
@@ -21,7 +23,13 @@ import {
   refusalFields,
 } from '../../model/model-client';
 import type { AgentTurnMessage } from '../../model/mastra-turn';
-import { buildProviderMessages } from '../../model/provider-messages';
+import {
+  buildProviderMessages,
+  envelope,
+  escapeData,
+  MODEL_AUTHOR,
+} from '../../model/provider-messages';
+import { sentLine } from './turn-context';
 import type { NewHistoryEntry } from '../../session/history';
 import type { Session } from '../../session/sessions';
 import type { BaseAgent } from '../base-agent';
@@ -75,11 +83,50 @@ function withChip(text: string, record: ChipRecord | null): string {
     : `${text}\n\n[The employee chose a record: ${record.kind} ${record.id} "${record.name}"]`;
 }
 
-/** The entries as the model reads them: a task or a message with a chip carries it as a line. */
-function withChipLines(entries: readonly HistoryEntry[]): HistoryEntry[] {
+/** The line after the text of a message sent in plan mode (turn-context KD-4). */
+const PLAN_MODE_LINE =
+  '[Plan mode: changing actions are unavailable until the employee approves. First propose the order of steps with propose_steps; after approval all tools become available. Answer in text if no change is needed]';
+
+/**
+ * What the model reads of a message's mention (composer-context DC-3): its kind and title, then its snapshot in the
+ * data envelope, the name of the file holding it, or that it is unavailable. The title and the file name are
+ * escaped like envelope data: another person or a model may have written them.
+ */
+function mentionText(mention: Mention, files: readonly FileSummary[]): string {
+  if (mention.title === null)
+    return `[The employee mentioned a ${mention.kind} that is unavailable to them: nothing of it is known]`;
+  const title = escapeData(mention.title);
+  const named = `The employee mentioned the ${mention.kind} "${title}"`;
+  if (mention.text !== null)
+    return `[${named}; its text when the message was sent:]\n${envelope(`mentioned ${mention.kind} "${mention.title}"`, MODEL_AUTHOR, mention.text)}`;
+  const file = files.find((candidate) => candidate.id === mention.fileId);
+  return `[${named}; its text when the message was sent is the file "${escapeData(file?.name ?? '')}" (id ${mention.fileId ?? ''}): read it with read_file before answering]`;
+}
+
+/**
+ * The entries as the model reads them: a task or a message carries the time it was sent before its text, in the
+ * turn's zone (turn-context KD-1), its chip as a line after it, a line per mention after that (composer-context
+ * DC-3) and the plan mode line last when it was sent in plan mode (KD-4).
+ */
+function asModelReads(
+  entries: readonly HistoryEntry[],
+  timeZone: string,
+): HistoryEntry[] {
   return entries.map((entry) => {
     if (entry.kind === 'task' || entry.kind === 'user_message') {
-      const text = withChip(entry.content.text, entry.content.record);
+      const { sentAt } = entry.content;
+      const chipped = [
+        withChip(entry.content.text, entry.content.record),
+        ...entry.content.mentions.map((mention) =>
+          mentionText(mention, entry.content.files),
+        ),
+      ].join('\n\n');
+      const marked =
+        entry.content.plan === true
+          ? `${chipped}\n\n${PLAN_MODE_LINE}`
+          : chipped;
+      const text =
+        sentAt === null ? marked : `${sentLine(sentAt, timeZone)}\n${marked}`;
       return entry.kind === 'task'
         ? { ...entry, content: { ...entry.content, text } }
         : { ...entry, content: { ...entry.content, text } };
@@ -89,15 +136,20 @@ function withChipLines(entries: readonly HistoryEntry[]): HistoryEntry[] {
 }
 
 /**
- * The provider messages of a step: the history read, then the entries not written yet (`shown`);
- * `toolResultPreviewChars` — the compaction with the overflow mark shows long tool results by their start (KD-5).
+ * The provider messages of a step: the history read, then the entries not written yet (`shown`); `timeZone` — the
+ * zone of the step's turn context, the send times are shown in it (turn-context KD-1); `toolResultPreviewChars` —
+ * the compaction with the overflow mark shows long tool results by their start (KD-5).
  */
 export function providerMessagesOf(
   view: SessionHistory,
   shown: readonly HistoryEntry[],
-  toolResultPreviewChars?: number,
+  options: {
+    readonly timeZone: string;
+    readonly toolResultPreviewChars?: number;
+  },
 ): AgentTurnMessage[] {
   const { forkPrefix } = view;
+  const { timeZone, toolResultPreviewChars } = options;
   return buildProviderMessages({
     ...(toolResultPreviewChars === undefined ? {} : { toolResultPreviewChars }),
     ...(forkPrefix === undefined
@@ -105,10 +157,10 @@ export function providerMessagesOf(
       : {
           forkPrefix: {
             ...forkPrefix,
-            entries: withChipLines(forkPrefix.entries),
+            entries: asModelReads(forkPrefix.entries, timeZone),
           },
         }),
-    entries: withChipLines([...view.entries, ...shown]),
+    entries: asModelReads([...view.entries, ...shown], timeZone),
   });
 }
 
@@ -319,15 +371,17 @@ interface StepBlocks {
   /** The preloaded skills (plugins design-skills.md, KD-4); the compaction step passes `null`. */
   readonly skills: string | null;
   readonly memory: string | null;
+  /** The date, zone and name of the turn (turn-context KD-1): never empty, the last block. */
+  readonly turn: string;
 }
 
 /**
  * The system text of a step (step-prompt-block.md; self-learning design-memory.md KD-3; agent-guidance KD-3;
  * plugins design-skills.md KD-4): the definition's prompt, then each block after an empty line in a fixed order,
  * from the most constant to the most live — the organisation's instruction, the owner's instruction, the
- * preloaded skills, then memory — so the start of the text stays the same from step to step. The
- * model step and the compaction step both build their `instructions` here; the compaction passes no instruction
- * and no skills. No block — the prompt unchanged, byte for byte.
+ * preloaded skills, memory, then the turn context (turn-context KD-1) — so the start of the text stays the same
+ * from step to step. The model step and the compaction step both build their `instructions` here; the compaction
+ * passes no instruction and no skills.
  */
 export function withStepBlocks(prompt: string, blocks: StepBlocks): string {
   return [
@@ -336,6 +390,7 @@ export function withStepBlocks(prompt: string, blocks: StepBlocks): string {
     blocks.personal,
     blocks.skills,
     blocks.memory,
+    blocks.turn,
   ]
     .filter((part) => part !== null)
     .join('\n\n');

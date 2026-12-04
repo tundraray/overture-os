@@ -35,6 +35,7 @@ import {
   createMessageAgentTool,
   createStopAgentTool,
 } from './agent-control-tools';
+import { ConversationFiles } from '../../files/conversation-files';
 import { createStartAgentTool } from './start-agent';
 import { createStartDeepAgentTool } from './start-deep-agent';
 
@@ -69,6 +70,7 @@ export class RuntimeTools {
     @Inject(AgentsProviders) providers: Pick<AgentsProviders, 'connection'>,
     @Inject(ACCESS_AUDIT) audit: AccessAudit,
     @Inject(AGENTS_CONFIG) config: Pick<AgentsConfig, 'maxDepth'>,
+    @Inject(ConversationFiles) files: ConversationFiles,
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {
     const { maxDepth } = config;
@@ -82,6 +84,7 @@ export class RuntimeTools {
         sessions,
         messageRows,
         history,
+        files,
         logger,
       }),
       createStartDeepAgentTool({
@@ -90,6 +93,7 @@ export class RuntimeTools {
           history.answeredChip(agentId, callId),
         auditStartRefusal: (refusal) => auditStartRefusal(audit, refusal),
         sessions,
+        files,
         maxDepth,
         logger,
       }),

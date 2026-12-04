@@ -20,6 +20,7 @@ const SONNET: MyModel = {
   quotaUsd: 100,
   remainingUsd: 0,
   exhausted: true,
+  reasoning: false,
 };
 
 describe('access texts (MC-10, MC-11, MC-14, QS-01)', () => {
@@ -84,7 +85,7 @@ describe('access texts (MC-10, MC-11, MC-14, QS-01)', () => {
         'anthropic/claude-sonnet-5-5',
       ),
       expected:
-        "You aren't allowed any model. Contact your Overture OS administrator.",
+        'No model is allowed for you. Contact your Overture OS administrator.',
     },
     {
       where: 'chat reply error',
@@ -140,7 +141,7 @@ describe('access texts (MC-10, MC-11, MC-14, QS-01)', () => {
         'anthropic/claude-haiku-5-5',
       ),
       expected:
-        "The Haiku model's provider isn't responding. Try regenerating later.",
+        "The Haiku model's provider isn't responding. Try again later or choose another model.",
     },
     {
       where: 'chat reply error',
@@ -196,6 +197,7 @@ describe('access texts (MC-10, MC-11, MC-14, QS-01)', () => {
     const models: MyModels = {
       month: '2026-11',
       models: row === null ? [] : [row],
+      startModel: null,
     };
     expect(quotaRowOf(models, 'anthropic/claude-sonnet-5-5', at)).toEqual(
       expected,

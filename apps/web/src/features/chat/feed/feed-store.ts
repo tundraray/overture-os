@@ -1,21 +1,21 @@
 import {
-  AGENTS_BRIEF_CONFIRMATION,
-  AGENTS_QUESTION_CONFIRMATION,
   type ChipRecord,
-  type Confirmation,
   type ConversationView,
   type AgentPageView,
   type DecisionRequest,
+  type DelayedRefusal,
+  type FileSummary,
   type HistoryEntry,
   type HistoryQuery,
   type InterruptResponse,
+  type ModelChoice,
   type RestartResponse,
   type SendMessageResponse,
 } from '@overture-os/contracts';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import { createCoalescedRunner } from '@/lib/live/coalesced-runner';
-import type { Announcement, AnnouncerStore } from '@/lib/live/announcer-store';
+import type { AnnouncerStore } from '@/lib/live/announcer-store';
 import type { logger as appLogger } from '@/lib/logger';
 import type {
   HistoryStatus,
@@ -24,6 +24,8 @@ import type {
 } from '@/features/shell/shell-status-store';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
+import type { ComposerFile, Pill } from '@/features/chat/composer-seed';
+import { tilesAsUploaded } from '@/features/chat/composer-files';
 
 import {
   applyDraftPart,
@@ -31,15 +33,58 @@ import {
   drawsPending,
   feedViewOf,
   isBusy,
+  joinWindowMarks,
   lacksTask,
+  waitingDecisions,
+  waitingTitleOf,
   type DraftPart,
   type FeedView,
   type OptimisticEntry,
 } from './to-feed';
 
+/**
+ * The marks of the entries through `throughSeq` that `previous` read and a re-read after them does not report again
+ * (composer-context DC-5, KD-6): the re-read's pages join theirs to these.
+ */
+function keepMarks(
+  view: FeedView,
+  previous: FeedView,
+  throughSeq: number,
+): FeedView {
+  if (view.kind !== 'thread' || previous.kind !== 'thread') return view;
+  return {
+    ...view,
+    starredSeqs: previous.starredSeqs.filter((seq) => seq <= throughSeq),
+    unavailableMentions: previous.unavailableMentions,
+  };
+}
+
 /** What the store shows: a conversation or an agent page. */
 export type FeedSource =
   { kind: 'thread'; threadId: string } | { kind: 'agent'; agentId: string };
+
+/** A feed's source as one string, `thread:<id>` or `agent:<id>`: a key, and a selector's primitive `sourceOfKey` turns back. */
+export const sourceKeyOf = (source: FeedSource): string =>
+  source.kind === 'thread'
+    ? `thread:${source.threadId}`
+    : `agent:${source.agentId}`;
+
+export const sourceOfKey = (key: string): FeedSource => {
+  const [kind, id = ''] = key.split(/:(.*)/s);
+  return kind === 'thread'
+    ? { kind: 'thread', threadId: id }
+    : { kind: 'agent', agentId: id };
+};
+
+/** The key of the source a feed's view shows; null before the first read. */
+export const viewSourceKeyOf = (view: FeedView | null): string | null =>
+  view === null
+    ? null
+    : sourceKeyOf(
+        view.kind === 'thread'
+          ? { kind: 'thread', threadId: view.threadId }
+          : { kind: 'agent', agentId: view.agent.agentId },
+      );
 
 export type FeedState = {
   /**
@@ -61,9 +106,23 @@ export type FeedState = {
   /**
    * The last message the server did not accept: the composer returns its text with the refusal's notice
    * under the field — MC-16 for a library refusal (an unavailable chip, a refused first message), else MC-27.
-   * The chip itself never leaves `composerSeed` until the send is accepted (KD-5).
+   * The chip goes back to `composerSeed` through the composer's send (KD-5).
    */
   sendFailure: SendFailure | null;
+};
+
+/** How a message goes out besides its text and chip; see `FeedStore.send`. */
+type SendOptions = {
+  quiet?: boolean;
+  choice?: ModelChoice;
+  plan?: boolean;
+  /** The composer's tiles, in their order; the message goes once each is uploaded (conversation-files KD-1, KD-3). */
+  files?: readonly ComposerFile[];
+  /**
+   * The field's pills (composer-context KD-2): their references go as `mentions` — a message without them sends no such
+   * field — and the optimistic entry shows them until the re-read (Flow 1).
+   */
+  pills?: readonly Pill[];
 };
 
 export type FeedStore = StoreApi<FeedState> & {
@@ -86,13 +145,48 @@ export type FeedStore = StoreApi<FeedState> & {
   /**
    * Rejects when the server did not accept the message. `record` — the composer's chip: the message
    * carries its id (KD-5, Invariant 4); an agent page has no chip. `quiet` — a card's button sent it: a refusal
-   * stays on the card and never returns the text to the composer (create-and-test KD-4).
+   * stays on the card and never returns the text to the composer (create-and-test KD-4). `choice` — the model and
+   * level a new conversation's first message starts on (turn-context KD-1). `plan` — the message goes in plan mode,
+   * «Agree on steps first» (turn-context KD-2). `files` — the message's tiles; a message without files sends no `files`
+   * field. `pills` — the field's pills (composer-context KD-2). A composer's messages go in the order they were sent (conversation-files KD-3, Invariant 2): one whose files
+   * still upload, or that follows such a one, waits in the tray and goes once its files and the messages before it are
+   * done; it resolves or rejects when it went or did not. A message that did not go leaves its text and tiles in
+   * `sendFailure`, and the ones after it go on without it.
    */
   send: (
     text: string,
     record?: ChipRecord,
-    options?: { quiet: boolean },
+    options?: SendOptions,
   ) => Promise<void>;
+  /**
+   * Saves a conversation's model and level for its next turn, then re-reads the view, so the picker shows the saved
+   * choice (turn-context KD-1, Flow 1). Rejects on a refusal (409 `MODEL_REFUSED`); the earlier choice stays.
+   */
+  chooseModel: (choice: ModelChoice) => Promise<void>;
+  /**
+   * Stars the conversation's message `seq`, or takes the star off every message with its text (composer-context Flow 5,
+   * design-server.md DC-12), then re-reads the stars of the whole window, since taking one off may clear others. Rejects
+   * when the server did not take it; a failed re-read keeps this message's new mark and is only logged.
+   */
+  setStar: (seq: number, starred: boolean) => Promise<void>;
+  /**
+   * Delays the field's message to `sendAt` (composer-context KD-5, Flow 3): past the send queue and without an optimistic
+   * entry (Invariant 3). Re-reads the conversation after the answer, so the block «Scheduled» shows the row; rejects
+   * when the server did not take it.
+   */
+  delay: (message: DelayedFieldMessage) => Promise<void>;
+  /**
+   * Sends the delayed message now and re-reads the conversation after the answer. Resolves with the refusal the row
+   * keeps, or null — the message went; rejects when the request failed, 404 `DELAYED_NOT_FOUND` included.
+   */
+  sendDelayedNow: (delayedId: string) => Promise<DelayedRefusal | null>;
+  /** Deletes the delayed message and re-reads the conversation after the answer; rejects as `sendDelayedNow` does. */
+  deleteDelayed: (delayedId: string) => Promise<void>;
+  /**
+   * Runs the conversation root's failed turn again, then re-reads the view, as `interrupt` does (turn-context KD-4,
+   * Flow 3). Rejects when the server did not take it: 409 `RETRY_NOT_AVAILABLE`, or another failure.
+   */
+  retry: () => Promise<void>;
   /** Stops the agent's work; a message is never part of it. Rejects when the server did not take it. */
   interrupt: () => Promise<void>;
   /** `allowInConversation` — "Allow in this conversation" on an MCP tool's card (KD-6). */
@@ -105,6 +199,17 @@ export type FeedStore = StoreApi<FeedState> & {
   dispose: () => void;
 };
 
+/** What a delayed message carries: the field's content as a send takes it, and its term (ISO 8601 with an offset). */
+export type DelayedFieldMessage = {
+  text: string;
+  sendAt: string;
+  record: ChipRecord | null;
+  plan: boolean;
+  /** The field's tiles, all uploaded: «Send later» is unavailable while one uploads or failed (AC-11.5). */
+  files: readonly FileSummary[];
+  pills: readonly Pill[];
+};
+
 type FeedLogger = Pick<typeof appLogger, 'info' | 'warn'>;
 
 export type CreateFeedStoreInput = {
@@ -112,65 +217,12 @@ export type CreateFeedStoreInput = {
   api: ThreadsApiClient;
   /** The shell's history statuses: a conversation writes `loading`, `ready`, `not_found`, `load_failed`, `deleted`. */
   status?: ShellStatusStore;
-  announcer: AnnouncerStore;
+  /** Absent for a run's nested feed: the feed of the screen already announces its decisions and reports (feed-widgets KD-5). */
+  announcer?: AnnouncerStore;
   logger: FeedLogger;
   /** A message was accepted: the conversation rises in the list. */
   onActivity?: () => void;
 };
-
-const askedBy = (view: FeedView, decision: Confirmation): 'chat' | 'agent' =>
-  view.kind === 'thread' && decision.agentId === view.chat.rootAgentId
-    ? 'chat'
-    : 'agent';
-
-/**
- * MC-25 for decisions that opened since the previous read; a deep agent's brief — deep-agents MC-22. Each new question
- * card has its own phrase (agent-guidance MC-5), so several at once still say who asks; the rest read as before.
- */
-function decisionAnnouncements(
-  view: FeedView,
-  opened: readonly Confirmation[],
-): Announcement[] {
-  const questions = opened.filter(
-    (d) => d.kind === AGENTS_QUESTION_CONFIRMATION,
-  );
-  const others = opened.filter((d) => d.kind !== AGENTS_QUESTION_CONFIRMATION);
-  const other = decisionAnnouncement(view, others);
-  return [
-    ...questions.map((question): Announcement => ({
-      key: 'announce.questionAsked',
-      values: { who: askedBy(view, question), agent: question.description },
-    })),
-    ...(other === null ? [] : [other]),
-  ];
-}
-
-function decisionAnnouncement(
-  view: FeedView,
-  opened: readonly Confirmation[],
-): Announcement | null {
-  if (opened.length === 0) return null;
-  if (opened.length > 1)
-    return {
-      key: 'announce.decisionsOpened',
-      values: { count: opened.length },
-    };
-  const [decision] = opened;
-  if (decision.kind === AGENTS_BRIEF_CONFIRMATION)
-    return { key: 'announce.briefReady' };
-  return {
-    key: 'announce.decisionRequested',
-    values: {
-      who: askedBy(view, decision),
-      agent: decision.description,
-      // Only a call without a server is a built-in tool's; an MCP tool reads by its name.
-      tool:
-        decision.server === null
-          ? { builtinTool: decision.tool }
-          : decision.tool,
-    },
-  };
-}
 
 export function createFeedStore({
   source,
@@ -229,12 +281,23 @@ export function createFeedStore({
     next: FeedView,
     added: readonly HistoryEntry[],
   ): void {
+    if (announcer === undefined) return;
+    // turn-context MC-8: once, when the root starts to wait for a place; its return to work is not announced.
+    if (
+      previous.kind === 'thread' &&
+      next.kind === 'thread' &&
+      previous.chat.waitReason === null &&
+      next.chat.waitReason === 'agent_limit'
+    )
+      announcer.getState().announce('announce.agentQueued');
+    // feed-widgets MC-7: each card new to the waiting stack, once, in the stack's order.
     const known = new Set(previous.decisions.map((d) => d.decisionId));
-    const opened = next.decisions.filter(
-      (d) => d.status === 'open' && !known.has(d.decisionId),
-    );
-    for (const decision of decisionAnnouncements(next, opened))
-      announcer.getState().announce(decision.key, decision.values);
+    for (const decision of waitingDecisions(next)) {
+      if (!known.has(decision.decisionId))
+        announcer.getState().announce('announce.waitingForAnswer', {
+          title: waitingTitleOf(decision),
+        });
+    }
     for (const entry of added) {
       if (entry.kind === 'child_report') {
         announcer.getState().announce('announce.reportArrived', {
@@ -251,6 +314,7 @@ export function createFeedStore({
     view: FeedView,
   ): readonly OptimisticEntry[] {
     return optimistic.filter((entry) => {
+      if (entry.waiting) return true;
       if (entry.first) return lacksTask(view);
       if (!eligible.has(entry.localId)) return true;
       if (entry.place === 'tray') return false;
@@ -264,13 +328,16 @@ export function createFeedStore({
    */
   async function readToEnd(fromSeq: number | null): Promise<{
     page: ConversationView | AgentPageView;
+    pages: (ConversationView | AgentPageView)[];
     added: HistoryEntry[];
     lastSeq: number;
   }> {
     const added: HistoryEntry[] = [];
+    const pages: (ConversationView | AgentPageView)[] = [];
     let lastSeq = fromSeq ?? 0;
     let page = await readPage(fromSeq === null ? {} : { afterSeq: fromSeq });
     for (;;) {
+      pages.push(page);
       for (const entry of page.entries) {
         // Invariant 2: an entry already read is never added again.
         if (entry.seq > lastSeq) {
@@ -278,7 +345,7 @@ export function createFeedStore({
           lastSeq = entry.seq;
         }
       }
-      if (page.nextAfterSeq === null) return { page, added, lastSeq };
+      if (page.nextAfterSeq === null) return { page, pages, added, lastSeq };
       page = await readPage({ afterSeq: page.nextAfterSeq });
     }
   }
@@ -309,18 +376,25 @@ export function createFeedStore({
       return;
     }
 
-    const { page, added, lastSeq } = result;
+    const { page, pages, added, lastSeq } = result;
     const current = get();
     const pageView = feedViewOf(page);
-    // A re-read page says nothing of the entries before the feed: `hasOlder` stays the feed's own.
+    // A re-read page says nothing of the entries before the feed: `hasOlder` and their marks stay the feed's own.
     const view: FeedView =
       refreshing && current.view !== null
-        ? {
-            ...pageView,
-            hasOlder: current.view.hasOlder,
-            entries: [...current.view.entries, ...added],
-          }
-        : { ...pageView, entries: added };
+        ? joinWindowMarks(
+            keepMarks(
+              {
+                ...pageView,
+                hasOlder: current.view.hasOlder,
+                entries: [...current.view.entries, ...added],
+              },
+              current.view,
+              before.lastSeq,
+            ),
+            pages,
+          )
+        : joinWindowMarks({ ...pageView, entries: added }, pages);
     set({
       view,
       lastSeq,
@@ -364,11 +438,14 @@ export function createFeedStore({
     const { view } = get();
     if (view === null) return;
     set({
-      view: {
-        ...view,
-        hasOlder: page.hasOlder,
-        entries: [...page.entries, ...view.entries],
-      },
+      view: joinWindowMarks(
+        {
+          ...view,
+          hasOlder: page.hasOlder,
+          entries: [...page.entries, ...view.entries],
+        },
+        [page],
+      ),
     });
   }
 
@@ -389,7 +466,10 @@ export function createFeedStore({
     }
     const entries = [...older.entries, ...newer.entries];
     set({
-      view: { ...feedViewOf(newer), hasOlder: older.hasOlder, entries },
+      view: joinWindowMarks(
+        { ...feedViewOf(newer), hasOlder: older.hasOlder, entries },
+        [older],
+      ),
       lastSeq: Math.max(seq, entries.at(-1)?.seq ?? seq),
       earlierFailed: false,
     });
@@ -397,18 +477,31 @@ export function createFeedStore({
     if (newer.nextAfterSeq !== null) void reads.request();
   }
 
+  /** Adds an entry at the end, or in place of the waiting entry `replaces`, so the tray keeps the order of sends. */
   function addOptimistic(
     entry: Omit<OptimisticEntry, 'localId' | 'createdAt'>,
-  ): void {
+    replaces: string | null = null,
+  ): string {
     localSeq += 1;
-    const localId = `${localSeq}`;
-    set((state) => ({
-      optimistic: [
-        ...state.optimistic,
-        { ...entry, localId, createdAt: new Date().toISOString() },
-      ],
+    const added: OptimisticEntry = {
+      ...entry,
+      localId: `${localSeq}`,
+      createdAt: new Date().toISOString(),
+    };
+    set(({ optimistic }) => ({
+      optimistic: optimistic.some((e) => e.localId === replaces)
+        ? optimistic.map((e) => (e.localId === replaces ? added : e))
+        : [...optimistic, added],
     }));
+    return added.localId;
   }
+
+  const dropOptimistic = (localId: string | null): void => {
+    if (localId === null) return;
+    set(({ optimistic }) => ({
+      optimistic: optimistic.filter((e) => e.localId !== localId),
+    }));
+  };
 
   /** Logs a failed command once, applies what a 404 means for the screen, and rethrows. */
   async function command<T>(
@@ -435,6 +528,25 @@ export function createFeedStore({
     }
   }
 
+  /** The stars of every entry read: the window from its first entry again, whose pages each report their own (KD-6). */
+  async function rereadStars(): Promise<void> {
+    const first = get().view?.entries[0];
+    if (first === undefined) return;
+    let pages: (ConversationView | AgentPageView)[];
+    try {
+      ({ pages } = await readToEnd(Math.max(first.seq - 1, 0)));
+    } catch (error) {
+      logger.warn('feed stars re-read failed', {
+        ...describeApiError(error),
+        ...ids,
+      });
+      return;
+    }
+    const { view } = get();
+    if (view?.kind === 'thread')
+      set({ view: joinWindowMarks({ ...view, starredSeqs: [] }, pages) });
+  }
+
   type Accepted = Pick<OptimisticEntry, 'messageId' | 'first'>;
 
   /** The conversation has no task yet: this message would start its root (409 `START_REFUSED`, Flow 2). */
@@ -445,63 +557,214 @@ export function createFeedStore({
     return noTask && !optimistic.some((entry) => entry.first);
   }
 
+  /** The summaries of the uploaded tiles, in their order. */
+  const summariesOf = (tiles: readonly ComposerFile[]): FileSummary[] =>
+    tiles.flatMap((tile) => (tile.status === 'uploaded' ? [tile.summary] : []));
+
+  /** One request of a message: under `sendKey`, with the uploaded `files` in their order. */
+  type Send = (
+    sendKey: string,
+    files: readonly ComposerFile[],
+  ) => Promise<Accepted>;
+
+  /** What `post` sends besides the text. */
+  type Delivery = {
+    sendKey: string;
+    call: Send;
+    record: ChipRecord | null;
+    /** The message's tiles, all uploaded; on a refusal they go back to the composer with the text. */
+    files: readonly ComposerFile[];
+    quiet: boolean;
+    /** The message's waiting tray entry, which its accepted entry replaces. */
+    waitingId: string | null;
+    pills: readonly Pill[];
+  };
+
   /**
-   * Sends text; once the server accepted it, puts the optimistic entry where KD-4 says and re-reads.
-   * A refused or lost request leaves no entry and keeps the text and its send key for the composer: the
-   * composer's next send repeats that key (runtime-fixes design-send.md, KD-3). A quiet send takes a new key
-   * and leaves the composer's failure alone.
+   * Sends text; once the server accepted it, puts the optimistic entry where KD-4 says — the tray or the feed, as the
+   * conversation stood when the request went. The caller re-reads. A refused or lost request leaves no entry and keeps
+   * the text, tiles and send key for the composer: the composer's next send repeats that key (runtime-fixes
+   * design-send.md, KD-3). A quiet send leaves the composer's failure alone.
    */
-  async function deliver(
+  async function post(
     text: string,
-    call: (sendKey: string) => Promise<Accepted>,
-    place: OptimisticEntry['place'],
-    record: ChipRecord | null,
-    quiet: boolean,
+    { sendKey, call, record, files, quiet, waitingId, pills }: Delivery,
   ): Promise<void> {
     const where = firstMessage() ? 'first_message' : 'message';
-    const sendKey =
-      (quiet ? undefined : get().sendFailure?.sendKey) ?? crypto.randomUUID();
-    if (!quiet) set({ sendFailure: null });
+    const place = isBusy(get().view) ? 'tray' : 'feed';
     let accepted: Accepted;
     try {
-      accepted = await call(sendKey);
+      accepted = await call(sendKey, files);
     } catch (error) {
-      // A test run's refusal names the agent being trained (MC-17).
-      const name = get().view?.training?.run?.agent?.name;
-      if (!quiet)
-        set({
-          sendFailure: {
-            text,
-            sendKey,
-            cause: error,
-            context: {
-              where,
-              // A refused skill chip names its skill (plugins MC-8).
-              ...(record !== null && { kind: record.kind, name: record.name }),
-              ...(name !== undefined && { name }),
-            },
-          },
-        });
+      dropOptimistic(waitingId);
+      if (!quiet) fail({ text, files, sendKey, cause: error, where, record });
       throw error;
     }
-    addOptimistic({ text, place, record, ...accepted });
+    addOptimistic(
+      {
+        text,
+        files: files.length,
+        attached: summariesOf(files),
+        waiting: false,
+        place,
+        record,
+        pills,
+        ...accepted,
+      },
+      waitingId,
+    );
     onActivity?.();
-    await reads.request();
+  }
+
+  /** The composer's message did not go: `sendFailure` keeps what the composer gets back. */
+  function fail({
+    record,
+    where,
+    ...failure
+  }: Pick<SendFailure, 'text' | 'files' | 'sendKey' | 'cause'> & {
+    where: 'first_message' | 'message';
+    record: ChipRecord | null;
+    uploadFailed?: boolean;
+  }): void {
+    // A test run's refusal names the agent being trained (MC-17).
+    const name = get().view?.training?.run?.agent?.name;
+    set({
+      sendFailure: {
+        uploadFailed: false,
+        ...failure,
+        context: {
+          where,
+          // A refused skill chip names its skill (plugins MC-8).
+          ...(record !== null && { kind: record.kind, name: record.name }),
+          ...(name !== undefined && { name }),
+        },
+      },
+    });
+  }
+
+  // The composer's sends in the order they were made (conversation-files KD-3): each goes once the server accepted or
+  // refused the ones before it, without waiting for their re-read; never rejects.
+  let outbox: Promise<unknown> = Promise.resolve();
+
+  /**
+   * A composer's message waits for its files and for the messages sent before it, then goes; while it waits it stands
+   * in the tray (KD-3). The send key is taken at the press: the retry of the failure the composer returned, else new.
+   */
+  function inOrder(
+    text: string,
+    call: Send,
+    {
+      record,
+      tiles,
+      pills,
+    }: {
+      record: ChipRecord | null;
+      tiles: readonly ComposerFile[];
+      pills: readonly Pill[];
+    },
+  ): Promise<void> {
+    const sendKey = get().sendFailure?.sendKey ?? crypto.randomUUID();
+    set({ sendFailure: null });
+    const ahead = outbox;
+    const waits =
+      tiles.some((tile) => tile.status !== 'uploaded') ||
+      get().optimistic.some((entry) => entry.waiting);
+    const waitingId = waits
+      ? addOptimistic({
+          text,
+          files: tiles.length,
+          attached: [],
+          waiting: true,
+          place: 'tray',
+          record,
+          messageId: null,
+          first: false,
+        })
+      : null;
+    if (waits)
+      logger.info('feed message waits', { ...ids, files: tiles.length });
+    const asUploaded = tilesAsUploaded(tiles);
+    const posted = (async () => {
+      try {
+        await Promise.all([ahead, ...tiles.map((tile) => tile.outcome)]);
+      } catch (error) {
+        // The upload's own failure is logged where it ended (composer-files); here the message is dropped.
+        logger.warn('feed message not sent: upload failed', {
+          ...ids,
+          files: tiles.length,
+        });
+        dropOptimistic(waitingId);
+        fail({
+          text,
+          files: asUploaded(),
+          sendKey,
+          cause: error,
+          where: firstMessage() ? 'first_message' : 'message',
+          record,
+          uploadFailed: true,
+        });
+        throw error;
+      }
+      await post(text, {
+        sendKey,
+        call,
+        record,
+        files: asUploaded(),
+        quiet: false,
+        waitingId,
+        pills,
+      });
+    })();
+    // A message that failed early still holds the ones after it until the ones before it are done (Invariant 2).
+    outbox = Promise.allSettled([ahead, posted]);
+    return posted.then(() => reads.request());
   }
 
   const sendCall = (
     text: string,
     sendKey: string,
     record: ChipRecord | null,
+    files: readonly ComposerFile[],
+    { choice, plan, pills = [] }: SendOptions,
   ): Promise<SendMessageResponse> =>
     source.kind === 'thread'
-      ? api.sendThreadMessage(source.threadId, text, sendKey, record?.id)
+      ? api.sendThreadMessage(source.threadId, text, sendKey, {
+          ...(record !== null && { recordId: record.id }),
+          ...choice,
+          ...(plan === true && { plan: true }),
+          // Each tile is uploaded by now: the message waited for its files.
+          ...(files.length > 0 && {
+            files: summariesOf(files).map((summary) => summary.id),
+          }),
+          ...(pills.length > 0 && { mentions: pills.map((pill) => pill.ref) }),
+        })
       : api.sendAgentMessage(source.agentId, text, sendKey);
 
   const interruptCall = (): Promise<InterruptResponse> =>
     source.kind === 'thread'
       ? api.interruptThread(source.threadId)
       : api.interruptAgent(source.agentId);
+
+  function threadOnly(name: string): string {
+    if (source.kind !== 'thread')
+      throw new Error(`${name} is a conversation command`);
+    return source.threadId;
+  }
+
+  /** A delayed message's operation: the conversation is re-read after its answer, whatever the answer (KD-5). */
+  async function delayedCommand<T>(
+    name: string,
+    run: () => Promise<T>,
+    extra: Record<string, string> = {},
+  ): Promise<T> {
+    try {
+      const result = await command(name, run, extra);
+      logger.info(`feed command ${name} done`, { ...ids, ...extra });
+      return result;
+    } finally {
+      await reads.request();
+    }
+  }
 
   function agentOnly(name: string): string {
     if (source.kind !== 'agent')
@@ -517,33 +780,120 @@ export function createFeedStore({
       const draft = applyDraftPart(get().draft, part);
       if (draft !== get().draft) set({ draft });
     },
-    send: (text: string, record?: ChipRecord, options?: { quiet: boolean }) => {
+    send: (text: string, record?: ChipRecord, options: SendOptions = {}) => {
       // Only a conversation's message carries a chip (KD-5).
       const chip = source.kind === 'thread' ? (record ?? null) : null;
-      return deliver(
-        text,
-        async (sendKey) => {
-          // A refusal of a message with a chip is logged by `command` with `recordId` and its code.
-          const extra: Record<string, string> =
-            chip === null ? {} : { recordId: chip.id };
-          const { messageId } = await command(
-            'send',
-            () => sendCall(text, sendKey, chip),
-            extra,
-          );
-          if (chip !== null)
-            logger.info('feed command send done', {
-              ...ids,
-              recordId: chip.id,
-              outcome: 'accepted',
-            });
-          // A null `messageId` is the conversation's first message: it becomes the task.
-          return { messageId, first: messageId === null };
-        },
-        isBusy(get().view) ? 'tray' : 'feed',
-        chip,
-        options?.quiet ?? false,
+      const call: Send = async (sendKey, files) => {
+        // A refusal of a message with a chip is logged by `command` with `recordId` and its code.
+        const extra: Record<string, string> =
+          chip === null ? {} : { recordId: chip.id };
+        const { messageId } = await command(
+          'send',
+          () => sendCall(text, sendKey, chip, files, options),
+          extra,
+        );
+        if (chip !== null)
+          logger.info('feed command send done', {
+            ...ids,
+            recordId: chip.id,
+            outcome: 'accepted',
+          });
+        // A null `messageId` is the conversation's first message: it becomes the task.
+        return { messageId, first: messageId === null };
+      };
+      // A card's button sends at once, out of the composer's order, under a key of its own (create-and-test KD-4).
+      if (options.quiet === true)
+        return post(text, {
+          sendKey: crypto.randomUUID(),
+          call,
+          record: chip,
+          files: [],
+          quiet: true,
+          waitingId: null,
+          pills: [],
+        }).then(() => reads.request());
+      return inOrder(text, call, {
+        record: chip,
+        tiles: options.files ?? [],
+        pills: options.pills ?? [],
+      });
+    },
+    chooseModel: async (choice: ModelChoice) => {
+      const threadId = source.kind === 'thread' ? source.threadId : null;
+      if (threadId === null)
+        throw new Error('chooseModel is a conversation command');
+      await command('model', () => api.setThreadModel(threadId, choice), {
+        model: choice.model,
+        reasoning: choice.reasoning,
+      });
+      await reads.request();
+    },
+    setStar: async (seq: number, starred: boolean) => {
+      if (source.kind !== 'thread')
+        throw new Error('setStar is a conversation command');
+      const { threadId } = source;
+      await command(
+        starred ? 'star' : 'unstar',
+        () =>
+          starred
+            ? api.starMessage(threadId, seq)
+            : api.unstarMessage(threadId, seq),
+        { seq: `${seq}` },
       );
+      const { view } = get();
+      if (view?.kind === 'thread')
+        set({
+          view: {
+            ...view,
+            starredSeqs: starred
+              ? [...view.starredSeqs, seq]
+              : view.starredSeqs.filter((other) => other !== seq),
+          },
+        });
+      await inQueue(rereadStars);
+    },
+    delay: async ({
+      record,
+      files,
+      pills,
+      ...message
+    }: DelayedFieldMessage) => {
+      const threadId = threadOnly('delay');
+      await delayedCommand(
+        'delay',
+        () =>
+          api.delayMessage(threadId, {
+            ...message,
+            ...(record !== null && { recordId: record.id }),
+            files: files.map((file) => file.id),
+            mentions: pills.map((pill) => pill.ref),
+          }),
+        record === null ? {} : { recordId: record.id },
+      );
+    },
+    sendDelayedNow: async (delayedId: string) => {
+      const threadId = threadOnly('sendDelayedNow');
+      const { refusal } = await delayedCommand(
+        'send delayed',
+        () => api.sendDelayed(threadId, delayedId),
+        { delayedId },
+      );
+      return refusal;
+    },
+    deleteDelayed: async (delayedId: string) => {
+      const threadId = threadOnly('deleteDelayed');
+      await delayedCommand(
+        'delete delayed',
+        () => api.deleteDelayed(threadId, delayedId),
+        { delayedId },
+      );
+    },
+    retry: async () => {
+      if (source.kind !== 'thread')
+        throw new Error('retry is a conversation command');
+      const { threadId } = source;
+      await command('retry', () => api.retryThread(threadId));
+      await reads.request();
     },
     interrupt: async () => {
       await command('interrupt', interruptCall);

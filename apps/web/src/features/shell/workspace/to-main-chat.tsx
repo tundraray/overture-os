@@ -1,19 +1,16 @@
 'use client';
 
-import {
-  useCallback,
-  useEffect,
-  useState,
-  type FC,
-  type RefObject,
-} from 'react';
+import { useEffect, useState, type FC } from 'react';
 import { useAuiState, type AssistantState } from '@assistant-ui/react';
 import { Check } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { useStore } from 'zustand';
 import { Button } from '@/components/ui/button';
-import { Popover, PopoverContent } from '@/components/ui/popover';
+import {
+  SELECTION_ACTION_CLASS,
+  type SelectionAction,
+} from '@/features/chat/thread/selection-actions';
 import { useShellServices } from '../shell-actions';
 
 /**
@@ -34,8 +31,9 @@ function useSendToMain(): {
   transfer: Transfer;
   send: (text: string) => Promise<boolean>;
 } {
-  const { workspace, feeds, announcer } = useShellServices();
-  const threadId = useStore(workspace, (state) => state.aside?.threadId);
+  const { panel, feeds, announcer } = useShellServices();
+  // The side chat stands in the panel of the conversation it was asked from.
+  const threadId = useStore(panel, (state) => state.threadId);
   const [transfer, setTransfer] = useState<Transfer>('idle');
 
   useEffect(() => {
@@ -45,7 +43,7 @@ function useSendToMain(): {
   }, [transfer]);
 
   const send = async (text: string): Promise<boolean> => {
-    if (threadId === undefined) return false;
+    if (threadId === null) return false;
     setTransfer('pending');
     try {
       await feeds.forThread(threadId).send(text, undefined, { quiet: true });
@@ -107,90 +105,19 @@ export const ToMainChatButton: FC = () => {
   );
 };
 
-type Picked = {
-  text: string;
-  /** The selection's live range: the popover follows it while the feed scrolls. */
-  range: Range;
-  /** The message the selection lies in: the positioner watches the scrolling of its ancestors, the feed. */
-  message: Element;
-};
-
-/** The selection when it lies within one message of the feed under `root`, otherwise null. */
-function pickedIn(root: HTMLElement): Picked | null {
-  const selection = document.getSelection();
-  if (selection === null || selection.isCollapsed || selection.rangeCount === 0)
-    return null;
-  const text = selection.toString().trim();
-  if (text === '') return null;
-  const messageOf = (node: Node | null): Element | null =>
-    (node instanceof Element ? node : (node?.parentElement ?? null))?.closest(
-      '[data-role]',
-    ) ?? null;
-  const message = messageOf(selection.anchorNode);
-  if (
-    message === null ||
-    message !== messageOf(selection.focusNode) ||
-    !root.contains(message)
-  )
-    return null;
-  return { text, range: selection.getRangeAt(0), message };
-}
-
 /**
- * The popover over a selection inside a message of the side chat's feed under `root` (IM-07): one button, no focus
- * taken, closed with the selection; a refusal is the MC-7 line under the button.
+ * The selection actions of the side chat (DS selection-actions, variant "Side chat"; IM-07): one button, the selection
+ * stays; a refusal is the MC-7 line under the button.
  */
-export function ToMainChatPopover({
-  root,
-}: {
-  root: RefObject<HTMLElement | null>;
-}) {
-  const [picked, setPicked] = useState<Picked | null>(null);
-
-  const follow = useCallback(() => {
-    const element = root.current;
-    setPicked(element === null ? null : pickedIn(element));
-  }, [root]);
-
-  useEffect(() => {
-    document.addEventListener('selectionchange', follow);
-    return () => document.removeEventListener('selectionchange', follow);
-  }, [follow]);
-
-  return (
-    <Popover
-      open={picked !== null}
-      onOpenChange={(open) => {
-        if (!open) setPicked(null);
-      }}
-    >
-      {picked !== null && (
-        <PopoverContent
-          side="top"
-          anchor={{
-            getBoundingClientRect: () => picked.range.getBoundingClientRect(),
-            contextElement: picked.message,
-          }}
-          initialFocus={false}
-          finalFocus={false}
-          className="w-auto gap-1 p-1"
-        >
-          {/* A new selection starts with a fresh button and no error line. */}
-          <PickedTransfer key={picked.text} text={picked.text} />
-        </PopoverContent>
-      )}
-    </Popover>
-  );
-}
-
-function PickedTransfer({ text }: { text: string }) {
+export const ToMainSelectionAction: SelectionAction = ({ text }) => {
   const t = useTranslations('chat.aside');
   const { transfer, send } = useSendToMain();
   return (
-    <>
+    <div className="flex flex-col gap-1">
       <Button
         variant="outline"
         size="sm"
+        className={SELECTION_ACTION_CLASS}
         disabled={transfer === 'pending'}
         // The selection and the focus stay where they are (UXRD Accessibility).
         onMouseDown={(event) => event.preventDefault()}
@@ -203,6 +130,6 @@ function PickedTransfer({ text }: { text: string }) {
           {t('toMainFailed')}
         </p>
       )}
-    </>
+    </div>
   );
-}
+};

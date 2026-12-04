@@ -87,6 +87,7 @@ function readResult(
       text: '',
       startedAt: null,
       finishedAt: null,
+      file: null,
       ...(outcome === 'success'
         ? { skill: { skillId, versionId: id(999) } }
         : {}),

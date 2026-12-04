@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { AgentFailureReasonSchema } from '../agents/agents';
 import { ModelProviderNameSchema } from './model-providers';
 import { ApiErrorSchema } from '../conversations/threads';
 
@@ -131,6 +132,18 @@ const chatModelFields = {
   longContext: LongContextFieldSchema,
 };
 
+/**
+ * The model can reason, and an employee may choose a reasoning level for it (turn-context design-server.md, «Модель
+ * каталога»); `false` by default. An embedding model has no such field.
+ */
+const ReasoningMarkSchema = z.boolean();
+
+/**
+ * The model sees images: image bytes go into its calls (conversation-files design-server.md, KD-4); `false` by
+ * default. An embedding model has no such field.
+ */
+const VisionMarkSchema = z.boolean();
+
 const embeddingModelFields = {
   id: ModelIdSchema,
   name: ModelNameSchema,
@@ -141,7 +154,11 @@ const embeddingModelFields = {
 
 /** Body of POST /api/admin/models: the whole id, and the fields of the model's purpose. */
 export const CreateCatalogModelBodySchema = z.discriminatedUnion('purpose', [
-  z.object(chatModelFields),
+  z.object({
+    ...chatModelFields,
+    reasoning: ReasoningMarkSchema.optional(),
+    vision: VisionMarkSchema.optional(),
+  }),
   z.object(embeddingModelFields),
 ]);
 export type CreateCatalogModelBody = z.infer<
@@ -150,7 +167,12 @@ export type CreateCatalogModelBody = z.infer<
 
 /** Row of GET /api/admin/models (by name); `provider` is the first part of the id. */
 export const CatalogModelSchema = z.discriminatedUnion('purpose', [
-  z.object({ ...chatModelFields, provider: ModelProviderNameSchema }),
+  z.object({
+    ...chatModelFields,
+    reasoning: ReasoningMarkSchema,
+    vision: VisionMarkSchema,
+    provider: ModelProviderNameSchema,
+  }),
   z.object({ ...embeddingModelFields, provider: ModelProviderNameSchema }),
 ]);
 export type CatalogModel = z.infer<typeof CatalogModelSchema>;
@@ -165,14 +187,21 @@ export const UpdateCatalogModelBodySchema = z
     prices: PriceRatesSchema.optional(),
     longContext: LongContextFieldSchema.optional(),
     inputUsdPerMTok: UsdPerMTokSchema.optional(),
+    reasoning: ReasoningMarkSchema.optional(),
+    vision: VisionMarkSchema.optional(),
   })
   .refine(
     (body) =>
       body.name !== undefined ||
       body.prices !== undefined ||
       body.longContext !== undefined ||
-      body.inputUsdPerMTok !== undefined,
-    { message: 'name, prices, longContext or inputUsdPerMTok is required' },
+      body.inputUsdPerMTok !== undefined ||
+      body.reasoning !== undefined ||
+      body.vision !== undefined,
+    {
+      message:
+        'name, prices, longContext, inputUsdPerMTok, reasoning or vision is required',
+    },
   );
 export type UpdateCatalogModelBody = z.infer<
   typeof UpdateCatalogModelBodySchema
@@ -297,6 +326,8 @@ export const MyModelSchema = z.object({
   remainingUsd: z.number().nonnegative().nullable(),
   /** Spend is not below the quota. */
   exhausted: z.boolean(),
+  /** The catalogue's reasoning mark: a level above `off` may be chosen for the model. */
+  reasoning: ReasoningMarkSchema,
 });
 export type MyModel = z.infer<typeof MyModelSchema>;
 
@@ -305,5 +336,48 @@ export const MyModelsSchema = z.object({
   /** UTC month `YYYY-MM`, as in GET /spend. */
   month: z.string().regex(/^\d{4}-\d{2}$/),
   models: z.array(MyModelSchema),
+  /**
+   * The model a new conversation with the main agent starts on when its first message names none: the model of the
+   * active version of the `chat` agent, else the default chat model; `null` — neither is set (turn-context KD-2).
+   * Rights and the provider are not checked: the model may be missing from `models`.
+   */
+  startModel: z.string().min(1).nullable(),
 });
 export type MyModels = z.infer<typeof MyModelsSchema>;
+
+// ---------- Model and reasoning of a conversation ----------
+
+/** The reasoning level of a conversation's calls (turn-context KD-3); `off` sends no reasoning setting. */
+export const ReasoningLevelSchema = z.enum(['off', 'low', 'medium', 'high']);
+export type ReasoningLevel = z.infer<typeof ReasoningLevelSchema>;
+
+/** Body and response of PUT /api/threads/:threadId/model: the model and level of the conversation's next turn. */
+export const ModelChoiceSchema = z.object({
+  model: ModelIdSchema,
+  reasoning: ReasoningLevelSchema,
+});
+export type ModelChoice = z.infer<typeof ModelChoiceSchema>;
+
+/**
+ * Why a model choice is refused (`reason` of 409 MODEL_REFUSED): the `AccessGate` verdict on the model, the
+ * provider's `unavailableReason`, or a level above `off` for a model without the reasoning mark.
+ */
+export const ModelRefusedReasonSchema = z.enum([
+  ...AgentFailureReasonSchema.extract([
+    'model_not_allowed',
+    'no_models_allowed',
+    'model_not_connected',
+    'quota_exhausted',
+    'owner_disabled',
+  ]).options,
+  ...ModelUnavailableReasonSchema.options,
+  'reasoning_not_supported',
+]);
+export type ModelRefusedReason = z.infer<typeof ModelRefusedReasonSchema>;
+
+/** 409 MODEL_REFUSED of PUT /api/threads/:threadId/model and of a first message with a choice. */
+export const ModelRefusedErrorSchema = ApiErrorSchema.extend({
+  errorCode: z.literal('MODEL_REFUSED'),
+  reason: ModelRefusedReasonSchema,
+});
+export type ModelRefusedError = z.infer<typeof ModelRefusedErrorSchema>;

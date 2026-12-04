@@ -1,14 +1,20 @@
 'use client';
 
 import {
-  ComposerAttachments,
-  UserMessageAttachments,
-} from '@/features/chat/thread/attachment.aui';
+  ComposerFileLines,
+  ComposerFileRow,
+  FILE_LINE_CLASS,
+  useAttachFiles,
+  type AttachAction,
+} from '@/features/chat/thread/composer-file-row';
+import { FileDropZone } from '@/features/chat/thread/file-drop-zone';
 import {
   useAgentMention,
   type AgentMention,
 } from '@/features/chat/thread/agent-mention';
 import { ComposerActions } from '@/features/chat/thread/composer-actions';
+import { ModelPicker } from '@/features/chat/thread/model-picker';
+import { PlanToggle, usePlanMode } from '@/features/chat/thread/plan-toggle';
 import { TestRunFooter } from '@/features/chat/thread/test-run-footer';
 import {
   TEST_RUN_ICON,
@@ -20,8 +26,13 @@ import {
 import { File, getFileHref } from '@/features/chat/content/file';
 import { ThreadFollowupSuggestions } from '@/features/chat/thread/follow-up-suggestions.aui';
 import { Image as MessageImage } from '@/features/chat/content/image';
-import { visualizationLanguages } from '@/features/chat/inline-vis/inline-visualization';
+import {
+  VisualizationPlaceContext,
+  visualizationLanguages,
+  type OpenVisualization,
+} from '@/features/chat/inline-vis/inline-visualization';
 import { MarkdownText } from '@/features/chat/content/markdown-text';
+import { ReplyErrorBlock } from '@/features/chat/thread/reply-error';
 import {
   Reasoning,
   ReasoningContent,
@@ -46,87 +57,90 @@ import {
   ToolGroupRoot,
   ToolGroupTrigger,
 } from '@/features/chat/thread/tool-group.aui';
-import { AgentReport } from '@/features/chat/cards/agent-report';
-import {
-  DecisionCard,
-  OfferCard,
-  PlanCard,
-} from '@/features/chat/cards/decision-card';
-import { InstructionsCard } from '@/features/chat/cards/instructions-card';
-import { QuestionCard } from '@/features/chat/cards/question-card';
-import {
-  EventLine,
-  AnswerRefusedLine,
-  NewDivider,
-} from '@/features/chat/cards/event-line';
+import { NewDivider } from '@/features/chat/cards/event-line';
 import { InterruptButton } from '@/features/chat/cards/interrupt-button';
 import { AgentsStrip } from '@/features/chat/cards/agents-strip';
+import { NestedFeedContext } from '@/features/chat/cards/run-card';
 import { QueueTray } from '@/features/chat/cards/queue-tray';
-import { RunCard, TestRunCard } from '@/features/chat/cards/run-card';
-import { ScheduleCard } from '@/features/schedules/schedule-card';
+import { DelayedTray } from '@/features/chat/cards/delayed-tray';
+import {
+  useWaitingStack,
+  WaitingStack,
+} from '@/features/chat/cards/waiting-stack';
+import { useIsMobile } from '@/hooks/use-mobile';
+import {
+  FEED_PART_COMPONENTS,
+  useOpenTab,
+} from '@/features/chat/feed/feed-widgets';
+import { sourceOfKey, viewSourceKeyOf } from '@/features/chat/feed/feed-store';
 import { Chip, RecordLabel } from '@/features/library/record-label';
 import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { selectMainItem } from '@/features/shell/main-thread';
 import { useShellServices } from '@/features/shell/shell-actions';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
 import { useSeenMark } from '@/features/chat/feed/use-seen-mark';
+import { useFeedRuntime } from '@/features/chat/feed/use-feed-runtime';
 import {
   canInterrupt,
-  FEED_PART,
   feedSeqOf,
+  feedThreadIdOf,
+  isOwnTextMessage,
   newDividerSeq,
   stripAgents,
   trayEntries,
+  waitingDecisions,
   windowStartOf,
   type UnreadRange,
-  type DecisionPartData,
-  type EventPartData,
   type OptimisticEntry,
-  type AnswerRefusedPartData,
-  type OfferPartData,
-  type PlanPartData,
-  type ReportPartData,
-  type RunCardPartData,
-  type ScheduleCardPartData,
-  type TestRunCardPartData,
 } from '@/features/chat/feed/to-feed';
 import { useTranslations } from 'next-intl';
-import { replyFailureText } from '@/features/admin/access-texts';
 import { describeLibraryError } from '@/features/library/library-errors';
 import { focusShellTarget, type FocusTarget } from '@/lib/focus';
 import { recordPath, schedulePath } from '@/lib/shell-route';
 import { ShellLink } from '@/components/shell-link';
-import type { ChatTranslator, ErrorsTranslator } from '@/i18n/catalog';
+import type { ChatTranslator } from '@/i18n/catalog';
 import {
   NEW_THREAD_TARGET,
+  type ComposerFile,
+  type Pill,
   type SeedChip,
   type SeedTarget,
 } from '@/features/chat/composer-seed';
+import {
+  FieldPill,
+  MessagePills,
+  mentionKey,
+  useMessageMentions,
+} from '@/features/chat/thread/mention-pill';
 import type { SendFailure } from '@/features/shell/shell-status-store';
+import { followUpload } from '@/features/chat/composer-files';
 import { cn } from '@/lib/utils';
 import {
-  AGENTS_QUESTION_CONFIRMATION,
   ChipRecordSchema,
-  IDENTITY_INSTRUCTIONS_CONFIRMATION,
   ScheduleMarkSchema,
   type ChipRecord,
-  type DecisionRequest,
+  type DelayedMessage,
+  type FileSummary,
   type ScheduleMark,
 } from '@overture-os/contracts';
+import {
+  MessageFiles,
+  useMessageFiles,
+} from '@/features/chat/conversation-file';
 import { useStore } from 'zustand';
 import {
   ActionBarPrimitive,
+  AssistantRuntimeProvider,
   AuiIf,
   type AssistantState,
   ComposerPrimitive,
-  type DataMessagePartComponent,
   groupPartByType,
   MessagePrimitive,
   SuggestionPrimitive,
   ThreadPrimitive,
   type FileMessagePartComponent,
-  type ImageMessagePartComponent,
   type TextMessagePartComponent,
   type ToolCallMessagePartComponent,
   useAui,
@@ -146,7 +160,6 @@ import {
   PlayIcon,
   ThumbsDownIcon,
   ThumbsUpIcon,
-  TriangleAlertIcon,
 } from 'lucide-react';
 import {
   createContext,
@@ -167,6 +180,16 @@ import {
 import { PageFade, pageColumn, useScrolled } from '@/components/page-container';
 import { ShellWelcome } from '@/features/shell/shell-welcome';
 import { MESSAGE_ACTIONS_CLASS } from './message-action';
+import {
+  answerSeqProps,
+  MESSAGE_TEXT_PROPS,
+  QuoteInComposer,
+  SELECTION_HOST_CLASS,
+  SelectionActions,
+  SelectionActionsPlace,
+  type SelectionAction,
+} from './selection-actions';
+import { quotePieces } from '@/features/chat/quote';
 import { COMPOSER_ICON_BUTTON, COMPOSER_SEND_BUTTON } from './composer-classes';
 
 export type ThreadGroupPart = MessagePrimitive.GroupedParts.GroupPart;
@@ -226,14 +249,22 @@ const reasoningDuration = (timing: ThreadGroupPart['timing']) =>
  * `Feed`, when set, takes the place of the whole feed — header, earlier entries
  * and messages — while the tray and the composer stay (a deep agent's tab
  * "Tasks", deep-agents DA-04).
- * `UserActions` adds buttons before "Copy" in the action bar of a user message, `AssistantActions` — after it
- * in the action bar of an answer; `UserMessageBody` wraps a user message's bubble and its action bar and may put something in
+ * `UserActions` adds buttons before "Copy" in the action bar of a user message, `UserTrailingActions` after it (the
+ * conversation's star, composer-context KD-6), `AssistantActions` — after it
+ * in the action bar of an answer; `MessageLink` goes right after "Copy" in both action bars ("Link to message",
+ * history-organisation HO-14); `ArchivedNotice` stands above the area over the composer (the row «Archived», HO-08); `UserMessageBody` wraps a user message's bubble and its action bar and may put something in
  * their place (the conversation's "Edit", improvements IM-13). Without them a message has only "Copy".
+ * `SelectionAction` adds a button after "Quote in message" to the selection actions of the conversation's feed
+ * ("Ask aside", composer-context SQ-01); with it, the feed's answers a side chat can be cut after carry their `seq`.
  */
 export type ThreadComponents = {
   UserActions?: ComponentType | undefined;
+  UserTrailingActions?: ComponentType | undefined;
   AssistantActions?: ComponentType | undefined;
+  MessageLink?: ComponentType | undefined;
+  ArchivedNotice?: ComponentType | undefined;
   UserMessageBody?: ComponentType<{ children: ReactNode }> | undefined;
+  SelectionAction?: SelectionAction | undefined;
   AssistantMessage?: ComponentType | undefined;
   Welcome?: ComponentType | undefined;
   ToolFallback?: ToolCallMessagePartComponent | undefined;
@@ -357,14 +388,16 @@ export const Thread: FC<ThreadProps> = ({
 
   return (
     <ThreadComponentsContext.Provider value={components}>
-      <ThreadRoot
-        isEmpty={isNewChat && !historyPending}
-        historyPending={historyPending}
-        placeholder={composerPlaceholder ?? t('placeholder')}
-        seedTarget={seedTarget}
-        textTarget={textTarget}
-        focusTarget={focusTarget}
-      />
+      <NestedFeedContext.Provider value={renderNestedFeed}>
+        <ThreadRoot
+          isEmpty={isNewChat && !historyPending}
+          historyPending={historyPending}
+          placeholder={composerPlaceholder ?? t('placeholder')}
+          seedTarget={seedTarget}
+          textTarget={textTarget}
+          focusTarget={focusTarget}
+        />
+      </NestedFeedContext.Provider>
     </ThreadComponentsContext.Provider>
   );
 };
@@ -387,6 +420,7 @@ const ThreadRoot: FC<{
   const {
     Welcome = ShellWelcome,
     DeletedNotice,
+    ArchivedNotice,
     FeedHeader,
     Feed,
   } = useContext(ThreadComponentsContext);
@@ -400,6 +434,8 @@ const ThreadRoot: FC<{
   const mark = useFeedSearchMark(feedRef, historyPending);
   const { apiClient } = useShellServices();
   const unread = useSeenMark(useFeed(), apiClient);
+  // conversation-files CF-03: the column takes files only where the seeded composer stands.
+  const attach = useAttachFiles(seedTarget);
   const windowStart = useFeedSelector(
     (state) => (state.view === null ? null : windowStartOf(state.view)),
     null,
@@ -419,141 +455,210 @@ const ThreadRoot: FC<{
   return (
     <SearchMarkProvider value={mark}>
       <NewDividerContext.Provider value={dividerSeq}>
-        <ThreadPrimitive.Root className="bg-background @container relative flex h-full flex-col">
-          {/* KD-5: the viewport owns the feed's scrolling, so the feed takes the page column's fade and class. */}
-          <PageFade visible={scrolled} />
-          <ThreadPrimitive.Viewport
-            onScroll={onScroll}
-            turnAnchor="top"
-            // Off by default with a top anchor: a card appended after the turn (a plan, a decision) is scrolled into view
-            // unless the person has scrolled up; during a run the anchor still holds.
-            autoScroll
-            data-slot="aui_thread-viewport"
-            // Below 768 px the header lies over the feed (HD-01): the feed starts and anchors its turns under it.
-            className="relative flex flex-1 flex-col overflow-x-auto overflow-y-scroll scroll-smooth motion-reduce:scroll-auto max-md:pt-(--page-top,0px) max-md:scroll-pt-(--page-top,0px)"
-          >
-            <div
-              ref={feedRef}
-              className={cn(
-                pageColumn('narrow'),
-                'flex flex-1 flex-col pt-2',
-                isEmpty && 'md:justify-center',
-              )}
+        <FileDropZone
+          attach={DeletedNotice || training !== null ? null : attach}
+        >
+          <ThreadPrimitive.Root className="bg-background @container relative flex h-full flex-col">
+            {/* KD-5: the viewport owns the feed's scrolling, so the feed takes the page column's fade and class. */}
+            <PageFade visible={scrolled} />
+            <ThreadPrimitive.Viewport
+              onScroll={onScroll}
+              turnAnchor="top"
+              // Off by default with a top anchor: a card appended after the turn (a plan, a decision) is scrolled into view
+              // unless the person has scrolled up; during a run the anchor still holds.
+              autoScroll
+              data-slot="aui_thread-viewport"
+              // Below 768 px the header lies over the feed (HD-01): the feed starts and anchors its turns under it.
+              className="relative flex flex-1 flex-col overflow-x-auto overflow-y-scroll scroll-smooth motion-reduce:scroll-auto max-md:pt-(--page-top,0px) max-md:scroll-pt-(--page-top,0px)"
             >
-              {Feed ? (
-                <div data-slot="aui_feed-replacement" className="mb-6 px-2">
-                  <Feed />
-                </div>
-              ) : historyPending ? (
-                <ThreadHistorySkeleton />
-              ) : (
-                <>
-                  <AuiIf condition={isNewChatView}>
-                    <Welcome />
-                  </AuiIf>
-                  <AuiIf condition={isHistoryLoadingView}>
-                    <ThreadHistorySkeleton />
-                  </AuiIf>
-
-                  {FeedHeader && (
-                    <div
-                      data-slot="aui_feed-header"
-                      className="mb-6 flex flex-col gap-y-3 px-2"
-                    >
-                      <FeedHeader />
-                    </div>
-                  )}
-
-                  <ThreadLoadEarlier />
-
-                  <div
-                    data-slot="aui_message-group"
-                    className="mb-4 flex flex-col gap-y-2 empty:hidden"
-                  >
-                    <ThreadPrimitive.Messages>
-                      {() => <ThreadMessage />}
-                    </ThreadPrimitive.Messages>
-                  </div>
-                </>
-              )}
-
-              <ThreadPrimitive.ViewportFooter
+              <div
+                ref={feedRef}
                 className={cn(
-                  // TH-04: 16 px under the composer to the card's edge plus the safe area; a docked composer has a
-                  // 24 px fade above it into the feed.
-                  'bg-background flex flex-col gap-2 overflow-visible pb-[max(1rem,env(safe-area-inset-bottom))]',
-                  'before:from-background before:pointer-events-none before:absolute before:inset-x-0 before:-top-6 before:h-6 before:bg-linear-to-t before:to-transparent',
-                  // Below 768 px the composer stays at the bottom even in an empty thread (D-10).
-                  isEmpty
-                    ? 'max-md:sticky max-md:bottom-0 max-md:mt-auto md:before:hidden'
-                    : 'sticky bottom-0 mt-auto',
+                  pageColumn('narrow'),
+                  'flex flex-1 flex-col pt-2',
+                  isEmpty && 'md:justify-center',
                 )}
               >
-                <ThreadScrollToBottom />
-                {!historyPending && <ThreadFollowupSuggestions />}
-                {DeletedNotice ? (
-                  <DeletedNotice />
-                ) : training?.run != null ? (
-                  <TestRunFooter
-                    run={training.run}
-                    composer={
-                      <>
-                        <FeedTray />
-                        <Composer
-                          sendBlocked={historyPending}
-                          placeholder={t(
-                            training.run.phase === 'result'
-                              ? 'placeholderResult'
-                              : 'placeholderDialog',
-                          )}
-                          chip={null}
-                        />
-                      </>
-                    }
-                  />
-                ) : training !== null ? (
-                  <TrainingLine
-                    root={training.isRoot}
-                    testRun={training.testRun}
-                  />
+                {Feed ? (
+                  <div data-slot="aui_feed-replacement" className="mb-6 px-2">
+                    <Feed />
+                  </div>
+                ) : historyPending ? (
+                  <ThreadHistorySkeleton />
                 ) : (
                   <>
-                    <FeedTray />
-                    {seedTarget === undefined ? (
-                      <Composer
-                        sendBlocked={historyPending}
-                        placeholder={placeholder}
-                        chip={null}
-                        textTarget={textTarget}
-                        focusTarget={focusTarget}
-                      />
-                    ) : (
-                      <SeededComposer
-                        sendBlocked={historyPending}
-                        placeholder={placeholder}
-                        target={seedTarget}
-                      />
+                    <AuiIf condition={isNewChatView}>
+                      <Welcome />
+                    </AuiIf>
+                    <AuiIf condition={isHistoryLoadingView}>
+                      <ThreadHistorySkeleton />
+                    </AuiIf>
+
+                    {FeedHeader && (
+                      <div
+                        data-slot="aui_feed-header"
+                        className="mb-6 flex flex-col gap-y-3 px-2"
+                      >
+                        <FeedHeader />
+                      </div>
                     )}
+
+                    <ThreadLoadEarlier />
+
+                    <div
+                      data-slot="aui_message-group"
+                      className="mb-4 flex flex-col gap-y-2 empty:hidden"
+                    >
+                      <FeedMessages />
+                    </div>
                   </>
                 )}
-                {!historyPending && (
-                  <AuiIf
-                    condition={(s) => isNewChatView(s) && s.composer.isEmpty}
-                  >
-                    <ThreadSuggestions />
-                  </AuiIf>
-                )}
-              </ThreadPrimitive.ViewportFooter>
-            </div>
-          </ThreadPrimitive.Viewport>
-        </ThreadPrimitive.Root>
+
+                <ThreadPrimitive.ViewportFooter
+                  className={cn(
+                    // TH-04: 16 px under the composer to the card's edge plus the safe area; a docked composer has a
+                    // 24 px fade above it into the feed.
+                    'bg-background flex flex-col gap-2 overflow-visible pb-[max(1rem,env(safe-area-inset-bottom))]',
+                    'before:from-background before:pointer-events-none before:absolute before:inset-x-0 before:-top-6 before:h-6 before:bg-linear-to-t before:to-transparent',
+                    // Below 768 px the composer stays at the bottom even in an empty thread (D-10).
+                    isEmpty
+                      ? 'max-md:sticky max-md:bottom-0 max-md:mt-auto md:before:hidden'
+                      : 'sticky bottom-0 mt-auto',
+                  )}
+                >
+                  <ThreadScrollToBottom />
+                  {!historyPending && <ThreadFollowupSuggestions />}
+                  {DeletedNotice ? (
+                    <DeletedNotice />
+                  ) : training?.run != null ? (
+                    <TestRunFooter
+                      run={training.run}
+                      composer={
+                        <>
+                          <FeedTray />
+                          <Composer
+                            sendBlocked={historyPending}
+                            placeholder={t(
+                              training.run.phase === 'result'
+                                ? 'placeholderResult'
+                                : 'placeholderDialog',
+                            )}
+                            chip={null}
+                          />
+                        </>
+                      }
+                    />
+                  ) : training !== null ? (
+                    <TrainingLine
+                      root={training.isRoot}
+                      testRun={training.testRun}
+                    />
+                  ) : (
+                    <>
+                      {ArchivedNotice && <ArchivedNotice />}
+                      <FeedTray />
+                      {seedTarget === undefined ? (
+                        <Composer
+                          sendBlocked={historyPending}
+                          placeholder={placeholder}
+                          chip={null}
+                          textTarget={textTarget}
+                          savedTarget={textTarget}
+                          focusTarget={focusTarget}
+                        />
+                      ) : (
+                        <SeededComposer
+                          sendBlocked={historyPending}
+                          placeholder={placeholder}
+                          target={seedTarget}
+                        />
+                      )}
+                    </>
+                  )}
+                  {!historyPending && (
+                    <AuiIf
+                      condition={(s) => isNewChatView(s) && s.composer.isEmpty}
+                    >
+                      <ThreadSuggestions />
+                    </AuiIf>
+                  )}
+                </ThreadPrimitive.ViewportFooter>
+              </div>
+            </ThreadPrimitive.Viewport>
+            {/* KD-3: the variant "Main conversation" stands only where the seeded composer takes the quote. */}
+            {seedTarget !== undefined &&
+              !DeletedNotice &&
+              training === null && (
+                <SelectionActions
+                  root={feedRef}
+                  Actions={MainConversationActions}
+                />
+              )}
+          </ThreadPrimitive.Root>
+        </FileDropZone>
       </NewDividerContext.Provider>
     </SearchMarkProvider>
   );
 };
 
+/** The variant "Main conversation" (composer-context SQ-01): "Quote in message", then the screen's own button. */
+const MainConversationActions: SelectionAction = (props) => {
+  const { SelectionAction: Extra } = useContext(ThreadComponentsContext);
+  return (
+    <>
+      <QuoteInComposer {...props} />
+      {Extra !== undefined && <Extra {...props} />}
+    </>
+  );
+};
+
+/** The task message is left out of the feed (a deep agent's nested feed). */
+const TaskHiddenContext = createContext(false);
+
 /** The `seq` of the message the "New messages" divider stands before; null — no divider. */
 const NewDividerContext = createContext<number | null>(null);
+
+/** The feed's message list (feed-widgets KD-6): the conversation's feed, the agent page and a run's nested feed draw it. */
+const FeedMessages: FC = () => (
+  <ThreadPrimitive.Messages>{() => <ThreadMessage />}</ThreadPrimitive.Messages>
+);
+
+/**
+ * A run's nested feed (feed-widgets KD-6, Flow 3): the message list on a second runtime over the feed store
+ * around it — the agent's, from `AgentFeedProvider`. The conversation's own components, search mark and
+ * "New messages" divider stop here: they belong to the feed of the screen. `withoutTask` drops the task message: a deep
+ * agent's run shows its task line above the feed instead (agent-run-card.md, part 4).
+ */
+const NestedFeed: FC<{ withoutTask: boolean }> = ({ withoutTask }) => {
+  const feed = useFeed();
+  if (feed === null)
+    throw new Error('NestedFeed must be used inside a FeedProvider');
+  const runtime = useFeedRuntime(feed);
+  return (
+    <AssistantRuntimeProvider runtime={runtime}>
+      <ThreadComponentsContext.Provider value={EMPTY_COMPONENTS}>
+        <SearchMarkProvider value={null}>
+          <NewDividerContext.Provider value={null}>
+            <TaskHiddenContext.Provider value={withoutTask}>
+              <div
+                data-slot="nested-feed"
+                className="flex min-w-0 flex-col gap-y-2"
+              >
+                <ThreadLoadEarlier />
+                <FeedMessages />
+              </div>
+            </TaskHiddenContext.Provider>
+          </NewDividerContext.Provider>
+        </SearchMarkProvider>
+      </ThreadComponentsContext.Provider>
+    </AssistantRuntimeProvider>
+  );
+};
+
+/** What `RunCard` draws under an open row: the thread hands it down (run-card.tsx, `NestedFeedContext`). */
+const renderNestedFeed = (withoutTask: boolean): ReactNode => (
+  <NestedFeed withoutTask={withoutTask} />
+);
 
 const NEW_DIVIDER_SELECTOR = '[data-slot="feed-divider"][data-variant="new"]';
 
@@ -720,96 +825,17 @@ const ScheduleCaption: FC<{ mark: ScheduleMark; className?: string }> = ({
   );
 };
 
-const RunCardPart: DataMessagePartComponent<RunCardPartData> = ({ data }) => (
-  <RunCard data={data} />
-);
-
-const DecisionPart: DataMessagePartComponent<DecisionPartData> = ({ data }) => {
-  const feed = useFeed();
-  // Decision parts come only from a feed; a screen without its store has nothing to decide with.
-  if (feed === null) return null;
-  const onDecide = (decision: DecisionRequest): Promise<void> =>
-    feed.decide(data.confirmation.decisionId, decision);
-  // Each kind mounts its own card (agent-guidance KD-1); the others are the decision card's variants.
-  if (data.confirmation.kind === AGENTS_QUESTION_CONFIRMATION)
-    return (
-      <QuestionCard
-        confirmation={data.confirmation}
-        byChat={data.byChat}
-        onDecide={onDecide}
-      />
-    );
-  if (data.confirmation.kind === IDENTITY_INSTRUCTIONS_CONFIRMATION)
-    return (
-      <InstructionsCard
-        confirmation={data.confirmation}
-        saved={data.saved}
-        onDecide={onDecide}
-      />
-    );
-  return (
-    <DecisionCard
-      confirmation={data.confirmation}
-      byChat={data.byChat}
-      saved={data.saved}
-      onDecide={onDecide}
-    />
-  );
-};
-
-const OfferPart: DataMessagePartComponent<OfferPartData> = ({ data }) => (
-  <OfferCard data={data} />
-);
-
-const PlanPart: DataMessagePartComponent<PlanPartData> = ({ data }) => (
-  <PlanCard data={data} />
-);
-
-const TestRunCardPart: DataMessagePartComponent<TestRunCardPartData> = ({
-  data,
-}) => <TestRunCard data={data} />;
-
-const ScheduleCardPart: DataMessagePartComponent<ScheduleCardPartData> = ({
-  data,
-}) => <ScheduleCard {...data} />;
-
-const ReportPart: DataMessagePartComponent<ReportPartData> = ({ data }) => (
-  <AgentReport data={data} />
-);
-
-const EventPart: DataMessagePartComponent<EventPartData> = ({ data }) => (
-  <EventLine data={data} />
-);
-
-const AnswerRefusedPart: DataMessagePartComponent<AnswerRefusedPartData> = ({
-  data,
-}) => <AnswerRefusedLine data={data} />;
-
-/** The feed's `data-*` parts by name (spike S-1, e): each renders its own component. */
-const FEED_PART_COMPONENTS = {
-  data: {
-    by_name: {
-      [FEED_PART.runCard]: RunCardPart,
-      [FEED_PART.decision]: DecisionPart,
-      [FEED_PART.report]: ReportPart,
-      [FEED_PART.event]: EventPart,
-      [FEED_PART.answerRefused]: AnswerRefusedPart,
-      [FEED_PART.offer]: OfferPart,
-      [FEED_PART.plan]: PlanPart,
-      [FEED_PART.testRunCard]: TestRunCardPart,
-      [FEED_PART.scheduleCard]: ScheduleCardPart,
-    },
-  },
-};
-
-/** A card, a report or an event line of the feed: across the column, 8 px from its neighbours like any feed row (TH-01). */
+/**
+ * A card, a report or an event line of the feed: across the column, 8 px from its neighbours like any feed row (TH-01);
+ * a report and the document it names stand as two cards in a row.
+ */
 const FeedPartMessage: FC = () => {
   const markProps = useMessageMarkProps();
   return (
     <MessagePrimitive.Root
       data-slot="aui_feed-part"
       {...markProps}
-      className={cn('relative', SEARCH_MARK_CLASS)}
+      className={cn('relative flex flex-col gap-2', SEARCH_MARK_CLASS)}
     >
       <MessagePrimitive.Parts components={FEED_PART_COMPONENTS} />
     </MessagePrimitive.Root>
@@ -1097,14 +1123,19 @@ const ThreadSuggestionItem: FC = () => {
 const returnedFailures = new WeakSet<object>();
 
 /**
- * KD-4: the server did not take the message — the field gets its text back (the library cleared it
- * before sending) and the failure line stands under it until the next send: MC-16 for a library
- * refusal (custom-agents Flow 2), MC-27 otherwise. Text typed meanwhile stays after it.
+ * KD-4: the message did not go — the field gets its text back (the library cleared it before sending) and its tiles
+ * as their uploads left them, still following them (conversation-files KD-1, KD-3); the failure line stands under it
+ * until the next send: MC-16 for a library refusal (custom-agents Flow 2), MC-27 otherwise. A failed upload has no
+ * line of its own: the failed tile's MC-4 line stands under the field. Text typed meanwhile stays after it.
  * `newThreadFailure` — the failure of a new conversation's first message: that conversation was removed,
  * so the composer without a feed shows it.
  */
-const useSendFailure = (newThreadFailure: SendFailure | null): ReactNode => {
+const useSendFailure = (
+  newThreadFailure: SendFailure | null,
+  target: SeedTarget | undefined,
+): ReactNode => {
   const aui = useAui();
+  const { composerSeed } = useShellServices();
   const t = useTranslations('errors');
   const tChat = useTranslations('chat');
   const failure = useFeedSelector(
@@ -1116,18 +1147,26 @@ const useSendFailure = (newThreadFailure: SendFailure | null): ReactNode => {
     if (failure === null || returnedFailures.has(failure)) return;
     returnedFailures.add(failure);
     const typed = aui.composer.getState().text;
+    // A message of files alone had no text: the field gets no empty line before what was typed.
     aui.composer.setText(
-      typed === '' ? failure.text : `${failure.text}\n${typed}`,
+      [failure.text, typed].filter((part) => part !== '').join('\n'),
     );
-  }, [aui, failure]);
+    if (target === undefined || failure.files.length === 0) return;
+    composerSeed.addFiles(target, failure.files);
+    for (const tile of failure.files)
+      if (tile.status === 'uploading') followUpload(composerSeed, target, tile);
+  }, [aui, composerSeed, failure, target]);
 
-  if (failure === null) return null;
+  if (failure === null || failure.uploadFailed) return null;
   // UXRD MC-27 when the library has no text for the cause.
   return (
     describeLibraryError(t, failure.cause, failure.context)?.text ??
     tChat('sendFailed')
   );
 };
+
+const NO_FILES: readonly ComposerFile[] = [];
+const NO_PILLS: readonly Pill[] = [];
 
 /** Chips already announced (MC-19): a remounted composer, or the chip following a new conversation, stays quiet. */
 const announcedChips = new WeakSet<SeedChip>();
@@ -1152,12 +1191,33 @@ const SeededComposer: FC<{
     composerSeed,
     (state) => state.chips.get(target) ?? null,
   );
+  const files = useStore(
+    composerSeed,
+    (state) => state.files.get(target) ?? NO_FILES,
+  );
+  const pills = useStore(
+    composerSeed,
+    (state) => state.pills.get(target) ?? NO_PILLS,
+  );
   const action = chip !== null && 'action' in chip ? chip : null;
   const record = chip === null || 'action' in chip ? null : chip;
   const testRun = useTestRunStart(target, action);
+  const attach = useAttachFiles(target);
   const mention = useAgentMention(target);
+  // The target follows the URL at once, the runtime's field follows it later: on a reload or a switch the field still
+  // shown is the placeholder's or the previous conversation's. Only the target's own field is saved and restored.
+  const fieldOwner = useAuiState(
+    (s) => selectMainItem(s)?.remoteId ?? NEW_THREAD_TARGET,
+  );
+  // turn-context KD-2: the action chip's message goes to the trainer, so plan mode does not apply to it.
+  const plan = usePlanMode(target) && action === null;
   useEffect(() => {
-    if (chip === null || announcedChips.has(chip)) return;
+    if (
+      chip === null ||
+      announcedChips.has(chip) ||
+      composerSeed.isSavedChip(chip)
+    )
+      return;
     announcedChips.add(chip);
     const { announce } = announcer.getState();
     if ('action' in chip) announce('announce.testRunInComposer');
@@ -1166,7 +1226,7 @@ const SeededComposer: FC<{
         kind: chip.kind,
         name: chip.name,
       });
-  }, [announcer, chip]);
+  }, [announcer, chip, composerSeed]);
 
   const removeChip = (): void => {
     composerSeed.clear(target);
@@ -1174,6 +1234,18 @@ const SeededComposer: FC<{
     announcer.setState({ queue: [] });
     focusShellTarget('composer');
   };
+  const removePill = (pill: Pill): void => {
+    composerSeed.removePill(target, pill.ref);
+    focusShellTarget('composer');
+  };
+  // MN-02: Backspace in the empty field removes the last pill, and the chip once no pill is left.
+  const lastPill = pills.at(-1);
+  const removeLast =
+    lastPill !== undefined
+      ? () => removePill(lastPill)
+      : chip === null
+        ? undefined
+        : removeChip;
 
   return (
     <Composer
@@ -1185,33 +1257,59 @@ const SeededComposer: FC<{
                 ? 'composer.testRun.placeholderNew'
                 : 'composer.testRun.placeholderThread',
             )
-          : record === null
-            ? placeholder
-            : t('chipPlaceholder', { kind: record.kind, name: record.name })
+          : plan
+            ? t('composer.plan.placeholder')
+            : record === null
+              ? placeholder
+              : t('chipPlaceholder', { kind: record.kind, name: record.name })
       }
       newThreadFailure={newThreadFailure}
       textTarget={target}
-      actions={<ComposerActions target={target} />}
+      savedTarget={fieldOwner === target ? target : undefined}
+      actions={
+        <>
+          <ComposerActions target={target} />
+          {action === null && <PlanToggle target={target} />}
+        </>
+      }
+      picker={<ModelPicker target={target} />}
       mention={mention}
       chip={
-        action !== null ? (
-          <Chip
-            icon={TEST_RUN_ICON}
-            name={t('composer.testRun.name')}
-            onRemove={removeChip}
-            className="self-start"
-          />
-        ) : record === null ? null : (
-          <RecordLabel
-            chip={record}
-            variant="chip"
-            onRemove={removeChip}
-            className="self-start"
-          />
+        chip === null && pills.length === 0 ? null : (
+          <>
+            {action !== null ? (
+              <Chip
+                icon={TEST_RUN_ICON}
+                name={t('composer.testRun.name')}
+                onRemove={removeChip}
+              />
+            ) : (
+              record !== null && (
+                <RecordLabel
+                  chip={record}
+                  variant="chip"
+                  onRemove={removeChip}
+                />
+              )
+            )}
+            {pills.map((pill) => (
+              <FieldPill
+                key={mentionKey(pill.ref)}
+                pill={pill}
+                onRemove={() => removePill(pill)}
+              />
+            ))}
+          </>
         )
       }
-      onRemoveChip={chip === null ? undefined : removeChip}
+      onEmptyBackspace={removeLast}
       testRun={action === null ? null : testRun}
+      files={files}
+      fileRow={
+        <ComposerFileRow target={target} files={files} className="order-2" />
+      }
+      fileLines={<ComposerFileLines target={target} files={files} />}
+      onAttach={attach}
     />
   );
 };
@@ -1232,22 +1330,97 @@ function useSeedText(target: SeedTarget | undefined): void {
 }
 
 /**
- * CV-04: the queue tray of the screen's feed above the composer, and above it a conversation's strip "Conversation agents"
- * (improvements IM-11), 8 px apart; nothing without a feed.
+ * composer-context KD-1: the field of `target` is saved after every change and, once the employee is read, opens with
+ * its saved content — the text only into an empty field; the caret lands after it as the value is set.
  */
-const FeedTray: FC = () =>
-  useFeed() === null ? null : (
-    <div className="flex flex-col gap-2 empty:hidden">
-      <FeedAgentsStrip />
-      <FeedQueueTray />
+function useSavedField(target: SeedTarget | undefined): void {
+  const aui = useAui();
+  const { composerSeed, currentUser } = useShellServices();
+  const known = useStore(currentUser, (state) => state.user !== null);
+  const text = useAuiState((s) => s.composer.text);
+  const openedRef = useRef<SeedTarget | null>(null);
+  useEffect(() => {
+    if (!known || target === undefined) return;
+    openedRef.current = target;
+    const saved = composerSeed.open(target);
+    if (saved !== null && aui.composer.getState().text === '')
+      aui.composer.setText(saved);
+  }, [aui, composerSeed, known, target]);
+  // Runs after the open above: it reads the field as the open left it, not the text this render saw.
+  useEffect(() => {
+    if (target === undefined || openedRef.current !== target) return;
+    composerSeed.type(target, aui.composer.getState().text);
+  }, [aui, composerSeed, target, text]);
+}
+
+type FieldMessage = {
+  readonly content: readonly {
+    readonly type: string;
+    readonly text?: string;
+  }[];
+  readonly metadata: { readonly custom: Record<string, unknown> };
+};
+
+/** The text of the last message the arrow up takes from the loaded window (composer-context KD-6); null — none. */
+function lastOwnText(
+  messages: readonly FieldMessage[],
+  trackerTask: boolean,
+): string | null {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message === undefined) continue;
+    const text = message.content
+      .map((part) => (part.type === 'text' ? (part.text ?? '') : ''))
+      .join('');
+    if (
+      isOwnTextMessage({ text, custom: message.metadata.custom }, trackerTask)
+    )
+      return text;
+  }
+  return null;
+}
+
+/**
+ * The area above the composer (message-queue.md, «Область над композером»; feed-widgets FW-07): a conversation's block
+ * «Scheduled» (composer-context LT-02), its strip "Conversation agents" (improvements IM-11), the queue tray (CV-04)
+ * and the waiting stack, 8 px apart and together within the height rule — half of the main area from 768 px, 40 % of the visible height below; nothing without a feed.
+ */
+const FeedTray: FC = () => (useFeed() === null ? null : <FeedTrayArea />);
+
+const NO_OPTIMISTIC: readonly OptimisticEntry[] = [];
+const NO_DELAYED: readonly DelayedMessage[] = [];
+
+const FeedTrayArea: FC = () => {
+  const area = useRef<HTMLDivElement>(null);
+  const view = useFeedSelector((state) => state.view, null);
+  const optimistic = useFeedSelector(
+    (state) => state.optimistic,
+    NO_OPTIMISTIC,
+  );
+  const agents = useMemo(() => stripAgents(view), [view]);
+  const tray = useMemo(() => trayEntries(view, optimistic), [view, optimistic]);
+  const decisions = useMemo(() => waitingDecisions(view), [view]);
+  const stack = useWaitingStack(decisions, area);
+  const mobile = useIsMobile();
+  const earliest = decisions[0]?.decisionId;
+  const delayed = view?.kind === 'thread' ? view.delayed : NO_DELAYED;
+  return (
+    <div
+      ref={area}
+      className="flex max-h-[40dvh] min-h-0 flex-col gap-2 empty:hidden md:max-h-[50dvh]"
+    >
+      <DelayedTray delayed={delayed} folded={mobile && decisions.length > 0} />
+      <AgentsStrip agents={agents} onOpenDecision={stack.reveal} />
+      <QueueTray
+        tray={tray}
+        folded={mobile && decisions.length > 0}
+        onToRequest={
+          earliest === undefined ? null : () => stack.reveal(earliest)
+        }
+      />
+      <WaitingStack view={view} stack={stack} />
     </div>
   );
-
-/** An agent page's view gives no agents: the strip is the conversation's only. */
-const FeedAgentsStrip: FC = () => {
-  const view = useFeedSelector((state) => state.view, null);
-  const agents = useMemo(() => stripAgents(view), [view]);
-  return <AgentsStrip agents={agents} />;
 };
 
 /**
@@ -1292,50 +1465,71 @@ const TrainingLine: FC<{ root: boolean; testRun: boolean }> = ({
   );
 };
 
-const NO_OPTIMISTIC: readonly OptimisticEntry[] = [];
-
-const FeedQueueTray: FC = () => {
-  const view = useFeedSelector((state) => state.view, null);
-  const optimistic = useFeedSelector(
-    (state) => state.optimistic,
-    NO_OPTIMISTIC,
-  );
-  const tray = useMemo(() => trayEntries(view, optimistic), [view, optimistic]);
-  return <QueueTray tray={tray} />;
-};
-
 const Composer: FC<{
   sendBlocked: boolean;
   placeholder: string;
   chip: ReactNode;
   /** The start of the action row: «+» where a chip is supported. */
   actions?: ReactNode;
+  /** The start of the row's right group: the model picker of a conversation with the main agent (turn-context KD-2). */
+  picker?: ReactNode;
   /** The `@` list of agents (improvements IM-12): where «+» is; elsewhere `@` is a plain character. */
   mention?: AgentMention;
   newThreadFailure?: SendFailure | null;
-  /** Backspace in the empty field removes the chip (UXRD KD-2); without a chip — none. */
-  onRemoveChip?: () => void;
+  /** Backspace in the empty field removes the last pill, else the chip (UXRD KD-2, composer-context MN-02); none without either. */
+  onEmptyBackspace?: () => void;
   /** The action chip stands: the form starts a test run instead of sending a message. */
   testRun?: TestRunStart | null;
+  /** The composer's tiles (conversation-files KD-1): only the seeded composer takes files. */
+  files?: readonly ComposerFile[];
+  /** The row of tiles, under the chip and above the text (CF-04). */
+  fileRow?: ReactNode;
+  /** The refusal and failed-upload lines under the field (CF-05). */
+  fileLines?: ReactNode;
+  /** «Attach» for a paste without text (CF-02); without it a pasted file adds nothing. */
+  onAttach?: AttachAction | null;
   /** The `composerSeed` target whose template text the field takes once. */
   textTarget?: SeedTarget | undefined;
+  /**
+   * The target whose field is saved and restored (composer-context KD-1); `undefined` while the field shown is not yet
+   * that target's own.
+   */
+  savedTarget?: SeedTarget | undefined;
   focusTarget?: ComposerFocusTarget;
 }> = ({
   sendBlocked,
   placeholder,
   chip,
   actions,
+  picker,
   mention,
   newThreadFailure = null,
-  onRemoveChip,
+  onEmptyBackspace,
   testRun = null,
+  files = NO_FILES,
+  fileRow = null,
+  fileLines = null,
+  onAttach = null,
   textTarget,
+  savedTarget,
   focusTarget = 'composer',
 }) => {
   const aui = useAui();
   const t = useTranslations('chat');
+  // Before the seed text: a template text still waiting decides that the saved one is not taken.
+  useSavedField(savedTarget);
   useSeedText(textTarget);
-  const sendFailure = useSendFailure(newThreadFailure);
+  const trackerTask = useFeedSelector(
+    (state) => state.view?.kind === 'thread' && state.view.trackerTask !== null,
+    false,
+  );
+  // RP-01: only a conversation's field — the agent page's field and the edit field keep the arrow as it is.
+  const lastOwn = useAuiState((s) =>
+    textTarget === undefined
+      ? null
+      : lastOwnText(s.thread.messages, trackerTask),
+  );
+  const sendFailure = useSendFailure(newThreadFailure, textTarget);
   const scrollToBottom = useThreadViewport((state) => state.scrollToBottom);
   const failure = testRun === null ? sendFailure : testRun.failure;
   const sendFailed = failure !== null;
@@ -1344,14 +1538,34 @@ const Composer: FC<{
   const describedBy = [sendFailed && failureId, testRun !== null && noteId]
     .filter(Boolean)
     .join(' ');
+  // What disables today's library "Send" by the conversation's state; the text itself is checked by `canSend`.
+  const threadBlocked = useAuiState(
+    (s) =>
+      s.thread.isDisabled ||
+      (s.thread.isRunning &&
+        !s.thread.capabilities.queue &&
+        s.thread.voice === undefined),
+  );
+  const textSendable = useAuiState((s) => s.composer.canSend);
+  // conversation-files KD-3: a message may go while its files upload — it waits in the tray; Invariant 3 — not with a
+  // failed tile.
+  const uploadFailed = files.some((file) => file.status === 'failed');
+  const sendDisabled =
+    sendBlocked ||
+    threadBlocked ||
+    uploadFailed ||
+    (!textSendable && files.length === 0);
 
   /**
    * Every submit of this form comes here: Enter (ComposerPrimitive.Input calls `form.requestSubmit()`) and the
    * send button alike. assistant-ui's own send runs after this handler only when the submit is not prevented, so
-   * with the action chip the field starts a test run and never posts a message (KD-2, Invariant 2).
+   * with the action chip the field starts a test run and never posts a message (KD-2, Invariant 2). With tiles the
+   * form sends by itself through `thread.append` (conversation-files KD-2): the library's send refuses a message
+   * without text, since it counts only its own attachments; the runtime's send takes the tiles.
    */
   const submit = (event: FormEvent<HTMLFormElement>) => {
-    if (sendBlocked && testRun === null) {
+    const withFiles = testRun === null && files.length > 0;
+    if ((sendBlocked && testRun === null) || (withFiles && sendDisabled)) {
       event.preventDefault();
       return;
     }
@@ -1361,6 +1575,11 @@ const Composer: FC<{
     if (testRun !== null) {
       event.preventDefault();
       testRun.submit(aui.composer.getState().text);
+    } else if (withFiles) {
+      event.preventDefault();
+      const { text } = aui.composer.getState();
+      aui.composer.setText('');
+      aui.thread.append(text);
     }
   };
 
@@ -1370,18 +1589,18 @@ const Composer: FC<{
       onSubmit={submit}
     >
       {mention?.list}
-      {/* TH-04: one solid box, radius xl, its shadow upward onto the feed. Attachments are hidden (D-04): no dropzone, pasting a file adds nothing.
+      {/* TH-04: one solid box, radius xl, its shadow upward onto the feed. Only the seeded composer takes files (conversation-files KD-2).
           AC-11.1: the field's focus draws the one focus ring (2 px `--ring`, 1 px outside) around the whole box. */}
       <div
         data-slot="aui_composer-shell"
         className="bg-background shadow-lift focus-within:border-input has-[textarea:focus-visible]:outline-ring flex w-full cursor-text flex-col rounded-xl border has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-1"
       >
-        <ComposerAttachments />
-        {chip !== null && <div className="flex px-3 pt-3">{chip}</div>}
-        {/* The field draws no ring of its own: the box shows the focus. */}
+        {/* The field comes first in the DOM, so Tab goes field → chip → tiles' × → the row (conversation-files,
+            Accessibility); `order` keeps the chip and the tiles above it. The field draws no ring of its own: the box
+            shows the focus. */}
         <ComposerPrimitive.Input
           placeholder={placeholder}
-          className="caret-primary placeholder:text-subtle-foreground max-h-[50dvh] min-h-9 w-full resize-none bg-transparent px-4 pt-3 pb-1 text-sm leading-[1.7] outline-none"
+          className="order-3 caret-primary placeholder:text-subtle-foreground max-h-[50dvh] min-h-9 w-full resize-none bg-transparent px-4 pt-3 pb-1 text-sm leading-[1.7] outline-none"
           rows={1}
           autoFocus={false}
           enterKeyHint="send"
@@ -1389,32 +1608,67 @@ const Composer: FC<{
           aria-describedby={describedBy === '' ? undefined : describedBy}
           name="message"
           addAttachmentOnPaste={false}
+          onPaste={
+            onAttach === null
+              ? undefined
+              : (event) => {
+                  // CF-02: text in the clipboard wins; only a clipboard without text attaches its files.
+                  const { clipboardData } = event;
+                  const pasted = Array.from(clipboardData.files);
+                  if (
+                    clipboardData.getData('text/plain') !== '' ||
+                    pasted.length === 0
+                  )
+                    return;
+                  event.preventDefault();
+                  onAttach(pasted);
+                }
+          }
           data-shell-focus={focusTarget}
           disabled={testRun?.pending}
           {...mention?.fieldProps}
           onKeyDown={(event) => {
             // A key of the open `@` list is not the field's: Enter chooses instead of sending.
             if (mention?.onKeyDown(event) === true) return;
+            const empty = aui.composer.getState().text === '';
             if (
               event.key === 'Backspace' &&
-              onRemoveChip !== undefined &&
-              aui.composer.getState().text === ''
+              onEmptyBackspace !== undefined &&
+              empty
             )
-              onRemoveChip();
+              onEmptyBackspace();
+            // RP-01, AC-09.1: the empty field takes the last own message; the list is closed in an empty field.
+            if (event.key === 'ArrowUp' && empty && lastOwn !== null) {
+              event.preventDefault();
+              aui.composer.setText(lastOwn);
+            }
           }}
         />
+        {/* MN-02: the chip, then the pills, in one row that wraps. */}
+        {chip !== null && (
+          <div className="order-1 flex flex-wrap items-start gap-1.5 px-3 pt-3">
+            {chip}
+          </div>
+        )}
+        {fileRow}
         <ComposerAction
-          sendBlocked={sendBlocked}
+          sendDisabled={sendDisabled}
+          sendHint={t(
+            uploadFailed ? 'composer.files.sendBlocked' : 'composer.send',
+          )}
+          sendBlockedHint={uploadFailed}
           actions={actions}
+          picker={picker}
           testRun={testRun}
         />
       </div>
+      {fileLines}
       {sendFailed && (
         <p
           id={failureId}
           role="alert"
           data-slot="aui_composer-send-failure"
-          className="text-destructive mt-1 px-2.5 text-xs leading-4 font-medium"
+          className={FILE_LINE_CLASS}
         >
           {failure}
         </p>
@@ -1449,16 +1703,29 @@ const FeedInterrupt: FC = () => {
  * chip a submit button "Create and test" stands in its place.
  */
 const ComposerAction: FC<{
-  sendBlocked: boolean;
+  sendDisabled: boolean;
+  /** The send button's tooltip: MC-4 while a tile failed to upload. */
+  sendHint: string;
+  /** The tooltip explains why the button is unavailable, so it shows on the disabled button too. */
+  sendBlockedHint: boolean;
   actions: ReactNode;
+  picker: ReactNode;
   testRun: TestRunStart | null;
-}> = ({ sendBlocked, actions, testRun }) => {
+}> = ({
+  sendDisabled,
+  sendHint,
+  sendBlockedHint,
+  actions,
+  picker,
+  testRun,
+}) => {
   const t = useTranslations('chat');
 
   return (
-    <div className="relative flex items-center justify-between gap-3 pt-1.5 pr-[13px] pb-2 pl-3.5">
+    <div className="relative order-4 flex items-center justify-between gap-3 pt-1.5 pr-[13px] pb-2 pl-3.5">
       <div className="flex min-w-8 items-center gap-1">{actions}</div>
-      <div className="flex items-center gap-1">
+      <div className="flex min-w-0 items-center gap-1">
+        {picker}
         <AuiIf condition={(s) => s.thread.capabilities.dictation}>
           <AuiIf condition={(s) => s.composer.dictation == null}>
             <ComposerPrimitive.Dictate
@@ -1500,22 +1767,23 @@ const ComposerAction: FC<{
           {testRun !== null ? (
             <TestRunSubmit target={testRun.target} pending={testRun.pending} />
           ) : (
-            <ComposerPrimitive.Send
-              disabled={sendBlocked}
-              render={
-                <TooltipIconButton
-                  tooltip={t('composer.send')}
-                  side="bottom"
-                  type="button"
-                  variant="default"
-                  size="icon"
-                  className={COMPOSER_SEND_BUTTON}
-                  aria-label={t('composer.send')}
-                />
-              }
+            // The form's own submit button (conversation-files KD-2): the library's "Send" stays disabled without
+            // text, so a message with only files could not go.
+            <TooltipIconButton
+              tooltip={sendHint}
+              side="bottom"
+              type="submit"
+              variant="default"
+              size="icon"
+              // Focusable while disabled it carries `aria-disabled`, not `disabled`: it must look unavailable all the same.
+              className={cn(COMPOSER_SEND_BUTTON, 'aria-disabled:opacity-50')}
+              aria-label={t('composer.send')}
+              disabled={sendDisabled}
+              // A native disabled button gets no hover: the MC-4 hint of a failed tile must still show.
+              focusableWhenDisabled={sendBlockedHint}
             >
               <CornerDownLeftIcon className="size-4" />
-            </ComposerPrimitive.Send>
+            </TooltipIconButton>
           )}
         </AuiIf>
         <AuiIf condition={shouldShowComposerResume}>
@@ -1540,49 +1808,62 @@ const ComposerAction: FC<{
   );
 };
 
-/**
- * TH-08 under a failed reply: a fixed text by the root's failure reason (MC-11) — never the server or
- * model error text, and no regeneration (the server owns the run).
- */
+/** TH-08 under a failed reply, with «Try again» where the server takes a retry (turn-context KD-4). */
 const MessageError: FC = () => (
   <MessagePrimitive.Error>
     <ReplyErrorBlock />
   </MessagePrimitive.Error>
 );
 
-/** The text of a reply error: by the `ReplyErrorData` toFeed puts on the message, or the generic one. */
-function replyErrorText(t: ErrorsTranslator, error: unknown): string {
-  if (typeof error !== 'object' || error === null)
-    return replyFailureText(t, null, null);
-  const reason: unknown = Reflect.get(error, 'reason');
-  const model: unknown = Reflect.get(error, 'model');
-  return replyFailureText(
-    t,
-    typeof reason === 'string' ? reason : null,
-    typeof model === 'string' ? model : null,
+/**
+ * An answer's text: its visualization blocks offer "Open in panel" (feed-widgets FW-08) where the feed can open a tab,
+ * by the same rule as a card's «Открыть» (KD-6).
+ */
+const AnswerText: FC = () => {
+  const openTab = useOpenTab();
+  const seq = useAuiState((s) => feedSeqOf(s.message.id));
+  const { SelectionAction: selectionTakesAnswer } = useContext(
+    ThreadComponentsContext,
   );
-}
-
-const ReplyErrorBlock: FC = () => {
-  const t = useTranslations('errors');
-  const error = useAuiState((s) =>
-    s.message.status?.type === 'incomplete'
-      ? s.message.status.error
-      : undefined,
+  // DC-3: a side chat is cut only after an answer without tool calls (improvements KD-3); a nested feed's answers
+  // stand under no such action.
+  const toolFree = useAuiState(
+    (s) => s.message.metadata.custom['toolFree'] === true,
   );
+  const sourceKey = useFeedSelector(
+    (state) => viewSourceKeyOf(state.view),
+    null,
+  );
+  const open: OpenVisualization | null =
+    seq === null || sourceKey === null || openTab === null
+      ? null
+      : ({ start, end, name }, button) =>
+          openTab(
+            {
+              kind: 'visualization',
+              source: sourceOfKey(sourceKey),
+              seq,
+              start,
+              end,
+              name,
+            },
+            button,
+          );
   return (
-    <div
-      data-slot="message-error"
-      className="border-destructive-border bg-destructive-subtle mt-2 flex items-start gap-2 rounded-md border p-3 text-sm"
-    >
-      <TriangleAlertIcon
-        aria-hidden
-        className="text-destructive mt-0.5 size-4 shrink-0"
-      />
-      <p role="alert" className="text-foreground line-clamp-2 min-w-0">
-        {replyErrorText(t, error)}
-      </p>
-    </div>
+    <>
+      <div
+        {...MESSAGE_TEXT_PROPS}
+        {...answerSeqProps(
+          selectionTakesAnswer !== undefined && toolFree ? seq : null,
+        )}
+        className="outline-none"
+      >
+        <VisualizationPlaceContext value={{ kind: 'answer', open }}>
+          <MarkdownText componentsByLanguage={visualizationLanguages} />
+        </VisualizationPlaceContext>
+      </div>
+      <SelectionActionsPlace />
+    </>
   );
 };
 
@@ -1606,6 +1887,7 @@ const AssistantMessage: FC = () => {
       {...markProps}
       className={cn(
         'group/message relative [contain-intrinsic-size:auto_200px] [content-visibility:auto]',
+        SELECTION_HOST_CLASS,
         SEARCH_MARK_CLASS,
         // The band reaches 4 px past the message on each side, half the feed's 8 px gap; the margin keeps the layout.
         'data-search-target:-my-1 data-search-target:py-1',
@@ -1662,11 +1944,7 @@ const AssistantMessage: FC = () => {
                     );
                   }
                   case 'text':
-                    return (
-                      <MarkdownText
-                        componentsByLanguage={visualizationLanguages}
-                      />
-                    );
+                    return <AnswerText />;
                   case 'reasoning':
                     return <Reasoning {...part} />;
                   case 'tool-call':
@@ -1781,7 +2059,7 @@ const CopiedStatus: FC = () => {
 
 const AssistantActionBar: FC = () => {
   const t = useTranslations('chat');
-  const { AssistantActions } = useContext(ThreadComponentsContext);
+  const { AssistantActions, MessageLink } = useContext(ThreadComponentsContext);
   const visibility = useActionBarVisibility();
   return (
     <AuiIf condition={(s) => !isGeneratingReply(s)}>
@@ -1789,6 +2067,7 @@ const AssistantActionBar: FC = () => {
         className={cn(MESSAGE_ACTIONS_CLASS, visibility)}
       >
         <MessageCopy />
+        {MessageLink !== undefined && <MessageLink />}
         {AssistantActions !== undefined && <AssistantActions />}
         <AuiIf condition={(s) => s.thread.capabilities.feedback}>
           <ActionBarPrimitive.FeedbackPositive
@@ -1832,18 +2111,6 @@ const MessageFile: FileMessagePartComponent = (part) => {
   );
 };
 
-const UserFilePart: FileMessagePartComponent = (part) => (
-  <div data-slot="aui_user-message-file" className="py-1">
-    <MessageFile {...part} />
-  </div>
-);
-
-const UserImagePart: ImageMessagePartComponent = (part) => (
-  <div data-slot="aui_user-message-image" className="py-1">
-    <MessageImage {...part} />
-  </div>
-);
-
 function isChipRecord(value: unknown): value is ChipRecord {
   return ChipRecordSchema.safeParse(value).success;
 }
@@ -1851,6 +2118,13 @@ function isChipRecord(value: unknown): value is ChipRecord {
 function isScheduleMark(value: unknown): value is ScheduleMark {
   return ScheduleMarkSchema.safeParse(value).success;
 }
+
+/** conversation-files CF-06: the message's files over its bubble, addressed by the conversation the feed stands in. */
+const UserMessageFiles: FC<{ files: readonly FileSummary[] }> = ({ files }) => {
+  const threadId = useFeedSelector((state) => feedThreadIdOf(state.view), null);
+  if (files.length === 0 || threadId === null) return null;
+  return <MessageFiles files={files} threadId={threadId} />;
+};
 
 const UserMessage: FC = () => {
   const { TaskBrief, UserMessageBody = PlainUserMessageBody } = useContext(
@@ -1877,11 +2151,25 @@ const UserMessage: FC = () => {
   const sourceCaptionText = useSourceCaption();
   const caption = Brief ? t('caption.brief') : sourceCaptionText;
   const markProps = useMessageMarkProps();
+  const taskHidden = useContext(TaskHiddenContext);
+  const files = useMessageFiles();
+  const mentions = useMessageMentions();
+  // CF-06: a message of files only has no bubble — the library draws its empty text part, which `:empty` misses.
+  const textShown = useAuiState(hasVisibleText);
+  const bubbleShown = textShown || Brief !== undefined || files.length === 0;
+  // A deep agent's run shows its task above the feed: only the task's files stay, first in the feed (CF-06).
+  if (isTask && taskHidden)
+    return files.length === 0 ? null : (
+      <MessagePrimitive.Root className="flex flex-col items-end">
+        <UserMessageFiles files={files} />
+      </MessagePrimitive.Root>
+    );
   return (
     <MessagePrimitive.Root
       data-slot="aui_user-message-root"
       className={cn(
         'group/message flex flex-col items-end gap-1 [contain-intrinsic-size:auto_120px] [content-visibility:auto]',
+        SELECTION_HOST_CLASS,
         UPPER_THIRD_CLASS,
       )}
       data-role="user"
@@ -1902,26 +2190,37 @@ const UserMessage: FC = () => {
       {testRun && (
         <Chip icon={TEST_RUN_ICON} name={t('composer.testRun.name')} />
       )}
-      <UserMessageAttachments />
+      {/* MN-03: the message's pills over the bubble, before its tiles. */}
+      <MessagePills mentions={mentions} />
+      <UserMessageFiles files={files} />
 
       {/* TH-01: the bubble on the right, at most 70 % of the column; TH-10: its actions under it at its right edge. */}
       <UserMessageBody>
         <div className="flex w-full min-w-0 flex-col items-end">
+          {bubbleShown && (
+            <div
+              // A task's brief is not the message's text: no selection actions over it (DC-1).
+              {...(Brief ? {} : MESSAGE_TEXT_PROPS)}
+              className={cn(
+                'aui-user-message-content peer border-border-seam bg-surface-recessed text-foreground max-w-[70%] rounded-xl border px-4 py-2.5 text-sm leading-relaxed wrap-break-word outline-none empty:hidden',
+                SEARCH_MARK_USER_BUBBLE_CLASS,
+              )}
+            >
+              {Brief ? (
+                <Brief />
+              ) : (
+                <MessagePrimitive.Parts components={USER_PART_COMPONENTS} />
+              )}
+            </div>
+          )}
+          {bubbleShown && Brief === undefined && <SelectionActionsPlace />}
+          {/* A message of files only keeps its actions: it can be edited (CF-11). */}
           <div
             className={cn(
-              'aui-user-message-content peer border-border-seam bg-surface-recessed text-foreground max-w-[70%] rounded-xl border px-4 py-2.5 text-sm leading-relaxed wrap-break-word empty:hidden',
-              SEARCH_MARK_USER_BUBBLE_CLASS,
+              'pt-1 pe-3',
+              files.length === 0 && 'peer-empty:hidden',
             )}
           >
-            {Brief ? (
-              <Brief />
-            ) : (
-              <MessagePrimitive.Parts
-                components={{ File: UserFilePart, Image: UserImagePart }}
-              />
-            )}
-          </div>
-          <div className="pt-1 pe-3 peer-empty:hidden">
             <UserActionBar />
           </div>
         </div>
@@ -1930,16 +2229,45 @@ const UserMessage: FC = () => {
   );
 };
 
+/**
+ * An employee's text (composer-context KD-4, SQ-04): runs of «> » lines as a quote block styled as an answer's
+ * quote, without the marks; other lines as text with their line breaks. No Markdown: the text stays as typed.
+ */
+const UserText: TextMessagePartComponent = ({ text }) => (
+  <>
+    {quotePieces(text).map((piece, index) =>
+      piece.quote ? (
+        <blockquote
+          key={index}
+          className="text-muted-foreground my-1 border-s-2 ps-3 whitespace-pre-line first:mt-0 last:mb-0"
+        >
+          {piece.text}
+        </blockquote>
+      ) : (
+        <p key={index} className="m-0 whitespace-pre-line">
+          {piece.text}
+        </p>
+      ),
+    )}
+  </>
+);
+
+const USER_PART_COMPONENTS = { Text: UserText };
+
 const PlainUserMessageBody: FC<{ children: ReactNode }> = ({ children }) =>
   children;
 
 const UserActionBar: FC = () => {
-  const { UserActions } = useContext(ThreadComponentsContext);
+  const { UserActions, MessageLink, UserTrailingActions } = useContext(
+    ThreadComponentsContext,
+  );
   const visibility = useActionBarVisibility();
   return (
     <ActionBarPrimitive.Root className={cn(MESSAGE_ACTIONS_CLASS, visibility)}>
       {UserActions !== undefined && <UserActions />}
       <MessageCopy />
+      {MessageLink !== undefined && <MessageLink />}
+      {UserTrailingActions !== undefined && <UserTrailingActions />}
     </ActionBarPrimitive.Root>
   );
 };

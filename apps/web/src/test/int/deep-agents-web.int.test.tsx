@@ -1,5 +1,5 @@
 // deep-agents / web - integration tests (Vitest + RTL + MSW 2, jsdom)
-// Design Doc: docs/features/deep-agents/design-agent-types.md (v1.3), Test Strategy UC-10 (the diagram panel, the task list and the record
+// Design Doc: docs/features/deep-agents/design-agent-types.md (v1.3), Test Strategy UC-10 (the task list and the record
 //   card in the library), §KD-6 and §C3 web (the panel, the tab «Plan», the «Record» card); UXRD: docs/features/deep-agents/uxrd.md
 //   DA-04, DA-05, DA-11, DA-12, DA-13, MC-9–MC-14, MC-24, MC-25; design-task-list.md KD-5 (the tab «Plan» shows the conversation's list).
 // Budget Used: WEB-1 and WEB-2 of the part (work plan phases 9 and 8); improvements design-web.md UC-8 (the strip «Conversation agents»).
@@ -9,22 +9,18 @@
 //   mounts ChatRuntimeProvider + ChatShell + Toaster with mocked next/navigation; MSW server from '@/test/msw-server'
 //   (`onUnhandledRequest: 'error'`); fixtures of '@/test/fixtures', built to pass the schemas of `packages/contracts`.
 // Mock boundary: network (MSW), next/navigation, the event source of LiveStore. Real: the shell, LiveStore, FeedStore, toFeed,
-//   `changedFields`, DecisionCard, DefinitionView, RecordPage, DeepAgentCard, the panel «Diagram», SessionTaskList and AgentScreen. Do NOT mock
+//   `changedFields`, DecisionCard, DefinitionView, RecordPage, DeepAgentCard, SessionTaskList and AgentScreen. Do NOT mock
 //   any of them.
 //
 // Server-side proofs are NOT repeated here: the save's version check and the refusal's path and rule are the API tests of the part
 //   (apps/api/test/deep-agents-agent-types.int.e2e-spec.ts). Every server answer below is scripted; the test proves what the browser shows.
 
 import {
-  DecisionRequestSchema,
-  type Confirmation,
   type ConversationView,
-  type DecisionResponse,
   type LibraryChoices,
-  type SessionTaskView,
   type Subagent,
 } from '@overture-os/contracts';
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -68,9 +64,6 @@ const subagent = (
   maxTurns: 20,
   maxRuns: 3,
 });
-
-/** Desktop: the panel «Diagram» sits beside the feed and opens by itself (UXRD DA-12, Responsive Behavior). */
-const DESKTOP = { '(min-width: 1024px)': true, '(min-width: 768px)': true };
 
 /** The run of the deep agent «Payment error review» started from the conversation. */
 const DEEP_RUN_ID = 'deep-1';
@@ -158,17 +151,14 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
   //   an incomplete record» (UXRD DA-11, MC-24)
   // Behavior: the chat proposes an edit of «Payment error review»: «Analyst» gets a new instruction, «Collector» is left out and «Writer»
   //   comes in -> the card «Change “Payment error review”» marks «Analyst» «changed», «Writer» «new», says «Removed: Collector» and
-  //   marks nothing else -> Anna presses «Save changes», the save is refused -> the card ends «Not saved:» with the platform's
-  //   text as is.
-  // Catches: an omitted subagent the card does not name (the person would approve a team that silently lost a member), a mark on what did
-  //   not change, and an approved card that reads as saved when the save was refused.
+  //   marks nothing else.
+  // Catches: an omitted subagent the card does not name (the person would approve a team that silently lost a member), and a mark on
+  //   what did not change.
   // @category: core-functionality
   // @dependency: toFeed, DecisionCard, DefinitionView, changedFields, FeedStore, LiveStore, MSW, next/navigation mock
   // @complexity: medium
-  it('WEB-2 (b, c): the edit card marks changed, new and removed subagents, and a refusal after approval shows the platform text', async () => {
-    // Arrange: the open card of the chat's `edit_record`; the save after approval is refused
-    const refusal =
-      'recordId: the record changed after the card was shown; read it again and propose the change anew';
+  it('WEB-2 (b): the edit card marks changed, new and removed subagents', async () => {
+    // Arrange: the open card of the chat's `edit_record`
     const description = 'Looks for the causes of payment errors';
     const previous = {
       name: DEEP_AGENT_NAME,
@@ -206,13 +196,16 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
       { decisionId: 'd-edit', createdAt: fixtureTime(2) },
     );
     const thread = threadSummary({ id: 'a', title: 'Review edit' });
-    let view: ConversationView = conversationView({
+    const view: ConversationView = conversationView({
       thread,
       chat: {
         status: 'awaiting_confirmation',
         failureReason: null,
         rootAgentId: 'root',
         model: 'claude-haiku-4-5',
+        reasoning: 'off',
+        retryable: false,
+        waitReason: null,
       },
       entries: [
         historyEntry({
@@ -253,44 +246,10 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
           entries: view.entries.filter((entry) => entry.seq > afterSeq),
         });
       }),
-      http.post(`${API}/api/decisions/:decisionId`, async ({ request }) => {
-        const body = DecisionRequestSchema.parse(await request.json());
-        const resolved: Confirmation = {
-          ...card,
-          status: 'resolved',
-          resolution: { approve: body.approve, args: card.args },
-          resolvedAt: fixtureTime(2.5),
-        };
-        view = {
-          ...view,
-          chat: { ...view.chat, status: 'idle' },
-          decisions: [resolved],
-          entries: [
-            ...view.entries,
-            historyEntry({
-              kind: 'tool_result',
-              seq: 3,
-              content: {
-                callId: 'c1',
-                tool: 'edit_record',
-                server: null,
-                args: card.args,
-                outcome: 'refused',
-                refusalReason: 'version_conflict',
-                text: refusal,
-              },
-            }),
-          ],
-        };
-        return HttpResponse.json({
-          outcome: 'resolved',
-        } satisfies DecisionResponse);
-      }),
     );
-    const user = userEvent.setup();
     renderWithRuntime({ pathname: '/chat/a' });
 
-    // Act 1: the card stands in the feed
+    // Act 1: the card stands in the waiting stack
     const edit = await screen.findByRole('group', {
       name: `Decision needed: Change “${DEEP_AGENT_NAME}”`,
     });
@@ -305,164 +264,6 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
     ).toBeInTheDocument();
     expect(within(edit).getByText('Removed: Collector')).toBeInTheDocument();
     expect(within(edit).getAllByText('changed')).toHaveLength(1);
-
-    // Act 2: approve; the save is refused
-    await user.click(
-      within(edit).getByRole('button', { name: 'Save changes' }),
-    );
-
-    // Assert 2 (AC-06.4, KD-4): «Not saved:» and the platform's text as is; the card asks nothing more
-    const done = await waitFor(() => {
-      const element = document.querySelector<HTMLElement>(
-        '[data-decision-id="d-edit"]',
-      );
-      expect(element).toHaveAttribute('data-state', 'failed');
-      return element;
-    });
-    if (done === null) throw new Error('the decision card left the feed');
-    expect(within(done).getByText(`Not saved: ${refusal}`)).toBeInTheDocument();
-    expect(
-      within(done).queryByRole('button', { name: 'Save changes' }),
-    ).toBeNull();
-  });
-
-  // AC: AC-15.1 "The employee sees the conversation's task list, and it updates without a reload" (UXRD DA-12, KD-3, KD-7; design-task-list.md KD-5)
-  // Behavior: Anna's conversation has no task and a deep agent with its own list -> the chat creates three tasks (a `tree` note) -> the panel
-  //   opens by itself on «Plan · 3», focus stays in the feed, and shows the conversation's tasks: the one in progress with its in-progress
-  //   text -> the chat finishes task 2 and starts task 3 (another note) -> the rows follow without a reload.
-  // Catches: a tab that shows a deep agent's list instead of the conversation's, a list read once and never again, and a panel that does not
-  //   open on the first task or steals focus - no unit test sees the live note, the shell and the panel together.
-  // @category: core-functionality
-  // @dependency: ChatShell, SchemaAutoOpen, SchemaPanel, SessionTaskList, FeedStore, LiveStore, MSW, next/navigation mock
-  // @complexity: medium
-  it('WEB-1: the panel opens on the first tasks of the conversation and its tab «Plan» follows them after each `tree` note', async () => {
-    // Arrange: the conversation «a» (root «root») with no task; a deep agent it started keeps a list of its own
-    let tasks: SessionTaskView[] = [];
-    const thread = threadSummary({ id: 'a', title: 'Releases and incidents' });
-    const view: ConversationView = conversationView({
-      thread,
-      entries: [
-        historyEntry({
-          kind: 'task',
-          seq: 1,
-          content: { text: 'Compare releases of the year with incidents' },
-        }),
-      ],
-      agents: [
-        agentNode({
-          agentId: DEEP_RUN_ID,
-          name: DEEP_AGENT_NAME,
-          origin: deepOrigin(),
-          status: 'working',
-          createdAt: fixtureTime(1),
-        }),
-      ],
-    });
-    server.use(
-      http.get(`${API}/api/threads`, () =>
-        HttpResponse.json(threadList([thread])),
-      ),
-      http.get(`${API}/api/threads/a`, () => HttpResponse.json(thread)),
-      http.get(`${API}/api/threads/a/history`, ({ request }) => {
-        const afterSeq = Number(
-          new URL(request.url).searchParams.get('afterSeq'),
-        );
-        return HttpResponse.json({
-          ...view,
-          entries: view.entries.filter((entry) => entry.seq > afterSeq),
-        });
-      }),
-      http.get(`${API}/api/agents/${DEEP_RUN_ID}/run`, () =>
-        HttpResponse.json(deepAgentRunView({ origin: deepOrigin() })),
-      ),
-      http.get(`${API}/api/agents/root/tasks`, () =>
-        HttpResponse.json({ tasks, delegations: [] }),
-      ),
-      http.get(`${API}/api/agents/${DEEP_RUN_ID}/tasks`, () =>
-        HttpResponse.json({
-          tasks: [
-            sessionTask({
-              id: 1,
-              subject: 'Collect logs for the night',
-              status: 'in_progress',
-            }),
-          ],
-          delegations: [],
-        }),
-      ),
-    );
-    const { live } = renderWithRuntime({ pathname: '/chat/a', media: DESKTOP });
-    await screen.findByText('Compare releases of the year with incidents');
-    expect(screen.queryByRole('complementary', { name: 'Diagram' })).toBeNull();
-
-    // Act 1: the chat created three tasks and started the second
-    tasks = [
-      sessionTask({
-        id: 1,
-        subject: 'Find releases of the year',
-        status: 'completed',
-      }),
-      sessionTask({
-        id: 2,
-        subject: 'Compare with the incidents',
-        status: 'in_progress',
-        progressLabel: 'Comparing releases with incidents',
-      }),
-      sessionTask({ id: 3, subject: 'Write a summary' }),
-    ];
-    live.emit('change', { threadId: 'a', kind: 'state' });
-
-    // Assert 1 (AC-15.1, KD-7): the panel opened by itself on «Plan · 3», focus stayed out of it, the conversation's tasks are listed
-    const panel = await screen.findByRole('complementary', { name: 'Diagram' });
-    const tasksTab = await within(panel).findByRole('tab', {
-      name: 'Plan · 3',
-    });
-    expect(tasksTab).toHaveAttribute('aria-selected', 'true');
-    expect(panel.contains(document.activeElement)).toBe(false);
-    const list = within(panel).getByRole('list', { name: 'Plan' });
-    expect(taskRows(list)).toEqual([
-      'Step 1: Find releases of the year, Completed',
-      'Step 2: Compare with the incidents, In progress',
-      'Step 3: Write a summary, Pending',
-    ]);
-    expect(
-      within(list).getByText('In progress · Comparing releases with incidents'),
-    ).toBeInTheDocument();
-
-    // Act 2: task 2 is done, task 3 is in progress
-    tasks = [
-      tasks[0],
-      sessionTask({
-        id: 2,
-        subject: 'Compare with the incidents',
-        status: 'completed',
-      }),
-      sessionTask({
-        id: 3,
-        subject: 'Write a summary',
-        status: 'in_progress',
-        progressLabel: 'Writing the summary',
-      }),
-    ];
-    live.emit('change', { threadId: 'a', kind: 'state' });
-
-    // Assert 2 (AC-15.1): the rows follow without a reload.
-    // A change within a second of the previous read is read at the end of that second, hence the longer wait.
-    await waitFor(
-      () => {
-        expect(
-          taskRows(within(panel).getByRole('list', { name: 'Plan' })),
-        ).toEqual([
-          'Step 1: Find releases of the year, Completed',
-          'Step 2: Compare with the incidents, Completed',
-          'Step 3: Write a summary, In progress',
-        ]);
-      },
-      { timeout: 3000 },
-    );
-    expect(
-      within(panel).getByText('In progress · Writing the summary'),
-    ).toBeInTheDocument();
   });
 
   // AC: improvements AC-12.1 "The agents strip: a working one and a waiting one, a choice leads to the card" (UXRD IM-11, MC-12; design-web.md, UC-8)
@@ -484,6 +285,9 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
         failureReason: null,
         rootAgentId: 'root',
         model: 'claude-haiku-4-5',
+        reasoning: 'off',
+        retryable: false,
+        waitReason: null,
       },
       entries: [
         historyEntry({
@@ -556,9 +360,11 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
       }),
     );
 
-    // Assert 2 (AC-12.1, IM-11): focus is on the subagent's decision card
+    // Assert 2 (AC-12.1, IM-11, feed-widgets AC-05.6): focus is on the head of the subagent's card in the waiting stack
     expect(document.activeElement).toBe(
-      document.querySelector('[data-decision-id="d-sub"]'),
+      document.querySelector(
+        '[data-decision-id="d-sub"] button[aria-expanded]',
+      ),
     );
     expect(document.activeElement).not.toBeNull();
   });

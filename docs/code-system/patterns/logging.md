@@ -33,3 +33,4 @@
 - [design-web.md](../../features/custom-agents/design-web.md) — изменения записей и сообщения с чипом в вебе
 - [design-mcp-connect.md](../../features/enterprise-access/design-mcp-connect.md) — реестр, подключение аккаунта и вызов MCP; имена `refreshToken`, `sharedToken`, `tokens`
 - [design-core.md](../../features/model-providers/design-core.md) — память секретов процесса для ключей провайдеров (KD-7)
+- [attention-push/design-server.md](../../features/attention-push/design-server.md) — имена `privateKey`, `p256dh`, `auth`; endpoint push в лог не пишется (KD-4)

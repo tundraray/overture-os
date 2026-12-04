@@ -11,7 +11,9 @@ import { LOGGER, type Logger } from '@overture-os/common';
 import {
   buildTitlePrompt,
   normalizeGeneratedTitle,
+  fileNamesTitle,
   TITLE_SYSTEM_PROMPT,
+  type TitleSource,
 } from './title-rules';
 
 /** Output budget of the title call: a title is at most 80 characters. */
@@ -23,8 +25,8 @@ export type EnsureTitleRequest = {
   /** The conversation: the id of its root session. */
   readonly threadId: string;
   readonly ownerId: string;
-  /** The text of the first message when this send created the root; otherwise the root's task is read. */
-  readonly firstText?: string;
+  /** What the title follows when this send created the root; otherwise the root's task is read. */
+  readonly first?: TitleSource;
 };
 
 /** Why the access gate refused the title call; `undefined` for any other error, which is a failure. */
@@ -69,11 +71,11 @@ export class TitleService {
   private async generate({
     threadId,
     ownerId,
-    firstText,
+    first,
   }: EnsureTitleRequest): Promise<void> {
     const startedAt = Date.now();
     try {
-      const source = firstText ?? (await this.firstTask(threadId, ownerId));
+      const source = first ?? (await this.firstTask(threadId, ownerId));
       if (source === undefined) {
         this.logger.warn('thread title not generated', {
           threadId,
@@ -81,14 +83,8 @@ export class TitleService {
         });
         return;
       }
-      const answer = await this.model.completeText({
-        ownerId,
-        system: TITLE_SYSTEM_PROMPT,
-        prompt: buildTitlePrompt(source),
-        maxOutputTokens: TITLE_MAX_OUTPUT_TOKENS,
-        signal: AbortSignal.timeout(TITLE_TIMEOUT_MS),
-      });
-      const title = normalizeGeneratedTitle(answer, source);
+      const title =
+        fileNamesTitle(source) ?? (await this.modelTitle(ownerId, source.text));
       if (title === '') {
         this.logger.warn('thread title not generated', {
           threadId,
@@ -136,16 +132,28 @@ export class TitleService {
     }
   }
 
-  /** The text of the root's first entry, its task (Notes 5): the title follows the first message. */
+  /** The title model's answer over the first message's text, normalized; `''` when no usable title remains. */
+  private async modelTitle(ownerId: string, text: string): Promise<string> {
+    const answer = await this.model.completeText({
+      ownerId,
+      system: TITLE_SYSTEM_PROMPT,
+      prompt: buildTitlePrompt(text),
+      maxOutputTokens: TITLE_MAX_OUTPUT_TOKENS,
+      signal: AbortSignal.timeout(TITLE_TIMEOUT_MS),
+    });
+    return normalizeGeneratedTitle(answer, text);
+  }
+
+  /** The text and files of the root's first entry, its task (Notes 5). */
   private async firstTask(
     rootId: string,
     ownerId: string,
-  ): Promise<string | undefined> {
+  ): Promise<TitleSource | undefined> {
     const [first] = await this.views.history({
       agentId: rootId,
       ownerId,
       limit: 1,
     });
-    return first?.kind === 'task' ? first.content.text : undefined;
+    return first?.kind === 'task' ? first.content : undefined;
   }
 }

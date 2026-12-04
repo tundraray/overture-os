@@ -25,11 +25,15 @@ import {
   RECORD_LIBRARY,
 } from '../agents.tokens';
 import { createTaskTool } from '../deep/task-delegation';
+import { ConversationFiles } from '../files/conversation-files';
 import { History } from '../session/history';
 import type { RecordLibrary } from '../start/record-library';
 import { createAskUserTool } from '../tools/ask-user';
+import { createFileTools } from '../tools/files/file-tools';
+import { createProposeStepsTool } from '../tools/propose-steps';
 import { MemoryRecords } from '../tools/memory/memory-records';
 import { createMemoryTools } from '../tools/memory/memory-tools';
+import { NotepadDocuments } from '../tools/notepad/notepad-documents';
 import { createNotepadTools } from '../tools/notepad/notepad-tools';
 import { createReadSkillTool } from '../tools/read-skill';
 import { createToolResultTools } from '../tools/results/tool-result-tools';
@@ -54,7 +58,10 @@ import { createTryScriptTool } from '../training/try-script';
 export class OwnTools {
   /** The tools a declaration names: `ask_user`, `read_skill`, memory, notepad, `task`, the trainer's. */
   readonly named: readonly AgentTool[];
-  /** `read_tool_result` and `search_tool_result`: every agent has them (tool-result-reading R-2). */
+  /**
+   * `read_tool_result` and `search_tool_result` (tool-result-reading R-2), `read_file` and `save_file`
+   * (conversation-files KD-5): every agent has them.
+   */
   readonly reading: readonly AgentTool[];
   /** `run_code` (every agent's, code-execution KD-3) and the tools of scripts, over the one code run. */
   readonly codeRun: Pick<RunCodeTool, 'runCodeTool' | 'scriptTool'>;
@@ -68,11 +75,13 @@ export class OwnTools {
     @Inject(MemoriesRepository) memoryRows: MemoriesRepository,
     @Inject(MemoryRecords) memoryRecords: MemoryRecords,
     @Inject(DocumentsRepository) documentRows: DocumentsRepository,
+    @Inject(NotepadDocuments) documents: NotepadDocuments,
     @Inject(TrainingsRepository) trainingRows: TrainingsRepository,
     @Inject(AgentsRepository) agentRows: AgentsRepository,
     @Inject(ConversationsRepository) conversationRows: ConversationsRepository,
     @Inject(ToolRegistry) registry: Pick<ToolRegistry, 'declaredMcpTools'>,
     @Inject(RunCodeTool) runCode: RunCodeTool,
+    @Inject(ConversationFiles) files: ConversationFiles,
     @Inject(TaskControl) tasks: Pick<TaskControl, 'get' | 'listTree'>,
     @Inject(RECORD_LIBRARY) library: RecordLibrary,
     @Inject(ACCESS_GATE) access: AccessGate,
@@ -80,16 +89,26 @@ export class OwnTools {
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {
     this.codeRun = runCode;
-    this.reading = createToolResultTools({ toolResultRows, settingsRows });
+    this.reading = [
+      ...createToolResultTools({ toolResultRows, settingsRows }),
+      ...createFileTools({ files, settingsRows, logger }),
+    ];
     this.named = [
       // `read_skill` of a version with skills and of the chat (agent-guidance KD-6), `ask_user` of every kind but the
       // trainer (KD-1).
       createReadSkillTool({ library, history, logger }),
       createAskUserTool({ logger }),
+      // The chat's order of steps in plan mode (turn-context KD-4).
+      createProposeStepsTool({ logger }),
       // Declared by a deep agent with self-learning on and each of its subagents (design-memory.md KD-4).
       ...createMemoryTools({ records: memoryRecords, maskSecrets, logger }),
-      // Declared by every deep agent and its subagents (design-notepad.md KD-3).
-      ...createNotepadTools({ documentRows, settingsRows, logger }),
+      // Declared by every deep agent and its subagents (design-notepad.md KD-3) and by the chat (document-coediting KD-6).
+      ...createNotepadTools({
+        documentRows,
+        documents,
+        settingsRows,
+        logger,
+      }),
       // A deep agent's `task` (deep-agents/design-task.md KD-6).
       createTaskTool(),
       // Declared by the trainer only (design-training.md KD-1); `test_results` by its test-run mode.

@@ -12,8 +12,12 @@ import { isApiRequestError } from '@/lib/api/api-request';
 export type TrackerErrorWhere =
   /** "New task" (MC-5), under the field. */
   | { where: 'create' }
+  /** "New subtask" (tracker-extras MC-8), under the field. */
+  | { where: 'create_subtask' }
   /** The status of the task's header (MC-7), a toast. */
   | { where: 'status' }
+  /** A board card's move (tracker-extras MC-10), a toast; a deleted task has its own notice on the board. */
+  | { where: 'move' }
   /** The title or the description (MC-7), a toast. */
   | { where: 'save' }
   /** The comment field (MC-9), under the field. */
@@ -29,7 +33,9 @@ export type TrackerErrorText =
 
 const ACTION: Record<TrackerErrorWhere['where'], FailedAction> = {
   create: 'create_task',
+  create_subtask: 'create_subtask',
   status: 'status',
+  move: 'move',
   save: 'save',
   comment: 'send',
   delete: 'delete',

@@ -143,7 +143,7 @@ describe('Shell: new chat lifecycle (FR-03, FR-04, AC-03.2 / AC-03.3 / AC-04.1)'
   //   without a reload and without a new page request."
   // AC-03.3 (merged into this test: the same first send): "When the first message of a new chat is sent, the system shall at once
   //   show the new conversation first under «Today», active, as «New chat»." The sorting rule itself is proven by the unit
-  //   group-threads-by-date.test.ts; here only the wiring «accepted message → ShellStatus activity → grouping» is asserted.
+  //   group-threads.test.ts; here only the wiring «accepted message → ShellStatus activity → grouping» is asserted.
   // KD-2 (design-web.md): "The first message of a new conversation waits for the stream's `ready` with the new `watch` for at most 1 s", so the first
   //   parts of the answer are not lost.
   // Design sequence: POST /api/threads → onThreadIdChange → history.replaceState → LiveStore.watch('thread:t-1') → `ready`
@@ -160,7 +160,7 @@ describe('Shell: new chat lifecycle (FR-03, FR-04, AC-03.2 / AC-03.3 / AC-04.1)'
   //   time only), is not active, or shows an empty title
   // @category: integration
   // @dependency: ChatRuntimeProvider, useThreadFeedRuntime, ThreadListAdapter.initialize, LiveStore (test source), FeedStore,
-  //   url-sync, ShellStatus.activityAt, groupThreadsByDate, ThreadHistoryItem, MSW
+  //   url-sync, ShellStatus.activityAt, groupThreads, ThreadHistoryItem, MSW
   // @complexity: high
   it('AC-04.1 + AC-03.3: first send creates the thread, waits for the stream watching it, sends, replaces URL with /chat/t-1 and shows it first in «Today», active, as «New chat»', async () => {
     // Arrange

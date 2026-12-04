@@ -208,6 +208,7 @@ function runTurn(
       messages: [{ role: 'user', content: 'Find the errors.' }],
       tools,
       maxOutputTokens: 100,
+      reasoning: 'off',
     },
     {
       signal: new AbortController().signal,

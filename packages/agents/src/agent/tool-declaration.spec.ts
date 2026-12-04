@@ -221,6 +221,7 @@ async function toolsOf(agentOf: AgentOf, run: RunStart) {
 
 describe('the root alone gets the root tools; every kind has the task tools', () => {
   it.each<[string, AgentOf, RunStart, readonly string[]]>([
+    // document-coediting KD-6: the chat gets the subagent's notepad, without the past documents.
     [
       "a conversation's root",
       CHAT,
@@ -231,6 +232,11 @@ describe('the root alone gets the root tools; every kind has the task tools', ()
         ...TASK_LIST_TOOLS,
         'start_deep_agent',
         'ask_user',
+        'notepad_create',
+        'notepad_append',
+        'notepad_replace',
+        'notepad_read',
+        'notepad_list',
         'run_code',
         'list_records',
       ],

@@ -18,7 +18,9 @@ export type AgentsErrorCode =
   /** The start procedure refused the record: `refusal` names the reason and the model. */
   | 'START_REFUSED'
   /** A test run's conversation takes no message now: `closedReason` says why (design-trainer-dialog.md, KD-2). */
-  | 'TEST_RUN_NOT_ACCEPTING';
+  | 'TEST_RUN_NOT_ACCEPTING'
+  /** The conversation's root is not failed, failed by the quota or a disabled account, or is retried already (turn-context KD-5). */
+  | 'RETRY_NOT_AVAILABLE';
 
 /**
  * Why a start was refused (409 `START_REFUSED`): `model` is the refused model on a model or provider

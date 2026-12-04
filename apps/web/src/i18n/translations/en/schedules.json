@@ -141,12 +141,14 @@
     "loadFailed": "Couldn't load the history"
   },
   "card": {
-    "group": "Schedule “{name}”",
-    "open": "Open",
     "openLabel": "Open the schedule “{name}”",
     "deleted": "Schedule deleted",
     "paused": "Paused",
     "resumed": "Resumed",
-    "accessDropped": "Full access removed: the schedule now only reads. You can give it back in the form — “Open”."
+    "accessDropped": "Full access removed"
+  },
+  "tab": {
+    "details": "Details",
+    "accessDropped": "The agent removed full access: the schedule now only reads. Restore access below and save."
   }
 }

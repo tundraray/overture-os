@@ -124,6 +124,40 @@ export function FormWarning({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * settings-form, warning block with a question and its answers: an alert that takes focus when it appears, the
+ * answers in a row, a column under a finger on a narrow screen.
+ */
+export function FormChoice({
+  question,
+  children,
+}: {
+  question: ReactNode;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  return (
+    <div
+      ref={ref}
+      role="alert"
+      tabIndex={-1}
+      className="flex flex-col gap-2 rounded-md border border-warning-border bg-warning-subtle px-3 py-2 text-sm text-foreground outline-none"
+    >
+      <p className="flex items-start gap-2">
+        <TriangleAlert
+          className="mt-0.5 size-4 shrink-0 text-warning"
+          aria-hidden
+        />
+        {question}
+      </p>
+      <div className="flex flex-wrap gap-2 max-md:flex-col max-md:items-stretch">
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export type AdminTextFieldProps = {
   id: string;
   label: string;
@@ -138,6 +172,8 @@ export type AdminTextFieldProps = {
   maxLength?: number;
   /** The unit after the input, e.g. "hours". */
   suffix?: string;
+  /** A button in the input's row: settings-form, "Save in place" with one field. */
+  action?: ReactNode;
   /** The input's own width, e.g. `w-24` for a short number. */
   inputClassName?: string;
   /** "(optional)" after the label. */
@@ -159,6 +195,7 @@ export function AdminTextField({
   inputMode,
   maxLength,
   suffix,
+  action,
   inputClassName,
   optional,
   multiline = false,
@@ -203,12 +240,15 @@ export function AdminTextField({
           <span className="font-normal text-muted-foreground"> {optional}</span>
         )}
       </FieldLabel>
-      {suffix === undefined ? (
+      {suffix === undefined && action === undefined ? (
         input
       ) : (
         <div className="flex items-center gap-2">
           {input}
-          <span className="text-sm text-muted-foreground">{suffix}</span>
+          {suffix !== undefined && (
+            <span className="text-sm text-muted-foreground">{suffix}</span>
+          )}
+          {action}
         </div>
       )}
       {hint !== undefined && (

@@ -6,17 +6,18 @@
 
 ## Shape
 
-- **Ядро запроса `apiRequest`** — единственное место, где веб вызывает `fetch` к API. Оно зовёт путь `/api/...` без адреса, то есть на адресе самого веба, а сервер Next пересылает такие запросы в API ([design-web-image.md](../../features/web-image/design-web-image.md), KD-1, KD-2). Ядро шлёт cookie сеанса, методы `GET`, `POST`, `PUT`, `PATCH`, `DELETE` и тело JSON, разбирает ответ zod-схемой, которую передал вызывающий, и бросает `ApiRequestError`. Поток событий и переходы вкладки тоже берут путь без адреса.
+- **Ядро запроса `apiRequest`** — единственное место, где веб вызывает `fetch` к API. Оно зовёт путь `/api/...` без адреса, то есть на адресе самого веба, а сервер Next пересылает такие запросы в API ([design-web-image.md](../../features/web-image/design-web-image.md), KD-1, KD-2). Ядро шлёт cookie сеанса, методы `GET`, `POST`, `PUT`, `PATCH`, `DELETE` и тело JSON или форму `FormData` как есть — с границей частей от браузера, когда ход отправки не нужен; разбирает ответ zod-схемой, которую передал вызывающий, и бросает `ApiRequestError`. Поток событий и переходы вкладки тоже берут путь без адреса.
 - **`ApiRequestError`** — вид (`not_found`, `http`, `invalid_response`, `network`), статус, `code` из `errorCode` тела, `reason` и `message` тела. Тело ошибки разбирается `ApiErrorSchema` из `@overture-os/contracts`.
 - **Общие обработчики** в ядре: ответ 401 — переход на вход ([design-identity.md](../../features/enterprise-access/design-identity.md), C3 · web); ответ 403 `ADMIN_REQUIRED` — сброс `isAdmin` в значении `CurrentUser`. Вызывающий их не повторяет.
 - **Модули области** — наборы функций поверх ядра, как `threadsApiClient` и `adminApi`. Функция — одна операция API: путь, метод, вход и схема ответа из `@overture-os/contracts`. Сегменты пути из данных (имя, id с `/`) кодируются `encodeURIComponent`.
-- **Не запрос к API** — байты картинки, которые компонент картинки копирует в буфер обмена, он читает обычным `fetch` по адресу картинки, без ядра.
+- **Байты файла** — две функции рядом с ядром в `lib/api`: загрузка с ходом отправки и скачивание. Загрузка шлёт `multipart/form-data` через `XMLHttpRequest`, потому что только он сообщает ход отправки тела, и принимает сигнал отмены. Скачивание читает ответ `fetch` в `Blob` и отдаёт браузеру файл под именем, которое знает вызывающий, чтобы сбой дошёл до экрана. Обе разбирают ошибку тем же разбором тела, бросают `ApiRequestError` и зовут общие обработчики; поле тела ошибки, нужное экрану (`limitMb` у 413), становится полем `ApiRequestError`, как `model`.
+- **Не запрос к API** — байты картинки, которые компонент картинки копирует в буфер обмена, он читает обычным `fetch` по адресу картинки, без ядра. Превью файла беседы — тег `<img>` с адресом скачивания, тоже без ядра.
 - **Переход вместо запроса** — операция, которая отвечает 302 к чужому серверу (подключение аккаунта OAuth), не вызывается `fetch`: модуль отдаёт адрес, и вкладка уходит на него.
 - **Лог** пишет то место, где ошибка окончательно обработана, через логгер веба и `describeApiError`: метод, путь, статус, код, причина. Тела запросов и ответов в лог не попадают ([logging.md](./logging.md)).
 
 ## Reference
 
-- `apiRequest` — ядро; `threadsApiClient` — модуль области
+- `apiRequest` — ядро; `threadsApiClient` — модуль области; загрузка и скачивание файла беседы — байты рядом с ядром
 
 ## Not For
 
@@ -35,3 +36,9 @@
 - [design-schedules.md](../../features/schedules-search-memory/design-schedules.md) — `schedulesApi` и `describeSchedulesError`
 - [design-conversation-search.md](../../features/schedules-search-memory/design-conversation-search.md) — функция поиска в `threadsApiClient`
 - [design-memory-hygiene.md](../../features/schedules-search-memory/design-memory-hygiene.md) — история и возврат записи памяти в `libraryApi` и `accessApi`
+- [turn-context/design-web.md](../../features/turn-context/design-web.md) — выбор модели и повтор в `threadsApiClient`, пояс в `authApi`, предел в `adminApi`; текст отказа `MODEL_REFUSED` функцией области доступа
+- [conversation-files/design-web.md](../../features/conversation-files/design-web.md) — KD-4: загрузка с ходом отправки и скачивание байтов файла, `limitMb` у `ApiRequestError`
+- [composer-context/design-web.md](../../features/composer-context/design-web.md) — упоминания, промпты, звёздочка и отложенные сообщения в `threadsApiClient`; текст причины отказа отложенного сообщения функцией области
+- [attention-push/design-web.md](../../features/attention-push/design-web.md) — функции `/api/push` рядом со стором уведомлений; тело `pushEndpoint` в `authApi.signOut` (KD-7)
+- [history-organisation/design-web.md](../../features/history-organisation/design-web.md) — KD-7: загрузка беседы формой `FormData` через `apiRequest`, выгрузка через скачивание с именем от веба; `fileName` у `ApiRequestError`
+- [document-coediting/design-web.md](../../features/document-coediting/design-web.md) — сохранение, версии, возврат, принятие и отклонение документа в `threadsApiClient`

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { AttentionEvent } from '../conversations/chat';
 
 /** Page size of GET /api/admin/users (design-identity, Runtime settings). */
 export const ADMIN_USER_PAGE_SIZE = 50;
@@ -98,6 +99,24 @@ export const NotificationLevelSchema = z.enum([
 export type NotificationLevel = z.infer<typeof NotificationLevelSchema>;
 
 /**
+ * Whether an attention event is shown (attention-push KD-5): the conversation's own level beats the employee's
+ * default; `off` stays silent, `decisions_and_failures` passes all but the answer. The tab and push call it.
+ */
+export function levelAllows({
+  threadLevel,
+  userLevel,
+  event,
+}: {
+  threadLevel: NotificationLevel | null;
+  userLevel: NotificationLevel;
+  event: AttentionEvent;
+}): boolean {
+  const level = threadLevel ?? userLevel;
+  if (level === 'off') return false;
+  return level === 'all' || event !== 'answer';
+}
+
+/**
  * Response of GET /api/auth/me. `name` is an empty string when there is no name; `language` is null
  * while the employee has not chosen one; `notificationLevel` is the employee's default level; `theme` is null
  * while the employee follows `organizationTheme` (theming design-preference.md, KD-4).
@@ -117,8 +136,28 @@ export const CurrentUserSchema = z.object({
   notificationLevel: NotificationLevelSchema,
   theme: ThemeIdSchema.nullable(),
   organizationTheme: ThemeIdSchema,
+  /** The browser's IANA time zone; null until the web reports it (turn-context KD-1). */
+  timeZone: z.string().nullable(),
+  /** The largest conversation file, in megabytes (conversation-files KD-3). */
+  maxFileMb: z.number().int().positive(),
 });
 export type CurrentUser = z.infer<typeof CurrentUserSchema>;
+
+/** Whether the name is a time zone of the IANA database the runtime knows. */
+function knownTimeZone(timeZone: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Body of PUT /api/auth/me/time-zone: the browser's IANA time zone (turn-context KD-1). */
+export const TimeZoneBodySchema = z.object({
+  timeZone: z.string().min(1).refine(knownTimeZone, 'unknown time zone'),
+});
+export type TimeZoneBody = z.infer<typeof TimeZoneBodySchema>;
 
 /** Body of PUT /api/auth/me/theme: the employee's own theme, or null — as in the organisation (KD-1). */
 export const ThemeBodySchema = z.object({ theme: ThemeIdSchema.nullable() });

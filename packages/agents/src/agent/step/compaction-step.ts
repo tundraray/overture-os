@@ -2,6 +2,7 @@ import { HistoryEventSchema } from '@overture-os/contracts';
 import type { SessionPatch } from '@overture-os/db';
 import type { StepContext, StepResult } from '@overture-os/runtime';
 
+import { summaryFileList } from '../../files/agent-files';
 import { modelErrorMessage } from '../../model/model-client';
 import type { NewHistoryEntry } from '../../session/history';
 import type { Session } from '../../session/sessions';
@@ -9,7 +10,7 @@ import { memoryBlock } from '../../tools/memory/memory-tools';
 import { summaryTaskList } from '../../tools/task-list/task-list-rules';
 import type { BaseAgent } from '../base-agent';
 import { entriesOf } from './deliver';
-import { offeredTools } from './offered-tools';
+import { messageMarksOf, offeredTools } from './offered-tools';
 import { stepToolsOf, type TurnTools } from './turn-tools';
 import { readToolResultSettings } from '../../tools/results/large-result';
 import {
@@ -24,6 +25,7 @@ import {
   type StepPrelude,
   withStepBlocks,
 } from './step-common';
+import { readTurnContext } from './turn-context';
 import { agentOwner, type SessionHistory } from '../agent-state';
 
 /** The step kind in the step log. */
@@ -80,14 +82,25 @@ export async function runCompactionStep(
   const shown = previewEntries(view.lastSeq, prelude?.entries ?? []);
   // The model step's system text without the instructions (design-memory.md KD-3, agent-guidance KD-3).
   const memory = await memoryBlock(agent, agent.caller, ctx.logger);
+  // The marks of the root's last message, read once for the turn context and the offer. A message this step
+  // delivers is written only in its commit, so they are of the last message written before it.
+  const marks = await messageMarksOf(agent, ctx);
+  // The same turn context as the model step's (turn-context KD-1, DD §AC FR-01).
+  const context = await readTurnContext(agent, ctx, marks.scheduleId);
   // History holds tool calls, and the provider takes them only with the tools defined: the same tools a model
-  // step would offer now (`offeredTools`). A message this step delivers is written only in its commit, so the
-  // schedule mark read here is of the last message written before it; the summary calls no tool.
+  // step would offer now (`offeredTools`); the summary calls no tool.
   const step = await stepToolsOf(agent, ctx, turn, view);
-  const sessionTools = await offeredTools(agent, ctx, step.tools);
+  const sessionTools = await offeredTools(agent, ctx, {
+    tools: step.tools,
+    marks,
+  });
   // The task list goes after the summary (design-task-list.md KD-4): the tool results that showed it are
   // compacted away. Only this session's steps write it, so the list read now is the one at the compaction.
   const tasks = summaryTaskList(await agent.sessionTaskRows.list(ctx.taskId));
+  // The agent's files go after it (conversation-files KD-5, AC-03.3): the entries that named them are compacted away.
+  const files = summaryFileList(
+    await agent.files.listOfAgent(ctx.taskId, ctx.rootId, agentOwner(ctx)),
+  );
   // After an overflow the model sees long tool results by their start (runtime-fixes KD-5); the history stays whole.
   const previewChars = session.overflowed
     ? (await readToolResultSettings(agent.settingsRows)).previewChars
@@ -110,6 +123,8 @@ export async function runCompactionStep(
       taskId: ctx.taskId,
       agentName: definition.name,
       model: session.model,
+      // A summary needs no reasoning: the compaction call never pays for it, whatever the conversation's level.
+      reasoning: 'off',
       // The compaction does not work for the employee: no instruction block (agent-guidance KD-3) and no
       // preloaded skills (plugins design-skills.md, KD-4).
       instructions: withStepBlocks(definition.prompt, {
@@ -117,9 +132,15 @@ export async function runCompactionStep(
         personal: null,
         skills: null,
         memory,
+        turn: context.block,
       }),
       messages: [
-        ...providerMessagesOf(view, shown, previewChars),
+        ...providerMessagesOf(view, shown, {
+          timeZone: context.timeZone,
+          ...(previewChars === undefined
+            ? {}
+            : { toolResultPreviewChars: previewChars }),
+        }),
         { role: 'user', content: COMPACTION_REQUEST },
       ],
       tools: sessionTools,
@@ -222,10 +243,13 @@ export async function runCompactionStep(
     });
   }
 
-  // The code appends the list, so the model cannot distort it (design-task-list.md Flow 2).
-  const summary = tasks === null ? answer : `${answer}\n\n${tasks}`;
+  // The code appends the lists, so the model cannot distort them (design-task-list.md Flow 2).
+  const summary = [answer, tasks, files]
+    .filter((part) => part !== null)
+    .join('\n\n');
   logStep(ctx, STEP_KIND, startedAt, 'continue', {
     tasks: tasks !== null,
+    files: files !== null,
     compactedInputTokens: session.lastInputTokens,
     turns,
     afterOverflow: session.overflowed,

@@ -45,7 +45,12 @@ const VERDICT_PRICE: ModelPrice = {
 
 /** A gate that allows every model at `VERDICT_PRICE`, with `anthropic/claude-default` as the default chat model. */
 const ALLOWING_GATE: Pick<AccessGate, 'model' | 'defaultChatModel'> = {
-  model: async () => ({ kind: 'allowed', price: VERDICT_PRICE }),
+  model: async () => ({
+    kind: 'allowed',
+    price: VERDICT_PRICE,
+    reasoning: false,
+    vision: false,
+  }),
   defaultChatModel: async () => 'anthropic/claude-default',
 };
 
@@ -77,6 +82,7 @@ function portDouble(
       return {
         finishReason: 'stop',
         text: attempt.parts.join(''),
+        reasoning: [],
         toolCalls: [],
         usage: LEDGER_USAGE,
       };
@@ -96,7 +102,7 @@ function createModelClient(deps: {
   providers: ModelClientArgs[5];
   audit: ModelClientArgs[6];
   clock?: Clock;
-  onTextDelta?: ModelClientArgs[9];
+  onTextDelta?: ModelClientArgs[10];
 }): ModelClient {
   return new ModelClient(
     deps.turnClient,
@@ -108,6 +114,7 @@ function createModelClient(deps: {
     deps.audit,
     deps.clock ?? systemClock,
     { check: async () => 'allowed' as const },
+    { bytesOf: async () => undefined },
     deps.onTextDelta,
   );
 }
@@ -262,6 +269,7 @@ describe('ModelClient streams text parts with running offsets, records a failed 
               messages: [{ role: 'user', content: 'Hi' }],
               tools: [],
               streamsText: true,
+              reasoning: 'off',
               training: false,
               signal: new AbortController().signal,
               logger,
@@ -314,6 +322,7 @@ describe('ModelClient instructions', () => {
           return {
             finishReason: 'stop',
             text: 'ok',
+            reasoning: [],
             toolCalls: [],
             usage: LEDGER_USAGE,
           };
@@ -337,6 +346,7 @@ describe('ModelClient instructions', () => {
       messages: [{ role: 'user', content: 'Hi' }],
       tools: [],
       streamsText: false,
+      reasoning: 'off',
       training: false,
       signal: new AbortController().signal,
       logger,
@@ -420,7 +430,12 @@ describe("the model verdict comes before the request: a refusal makes no call, e
       "a call cancelled in the middle of its answer rejects and leaves exactly one ledger row at the verdict's price, estimated from UTF-8 bytes",
       {
         act: 'call',
-        verdict: { kind: 'allowed', price: OTHER_PRICE },
+        verdict: {
+          kind: 'allowed',
+          price: OTHER_PRICE,
+          reasoning: false,
+          vision: false,
+        },
         // 12 characters, 23 bytes: 6 tokens, where a character count would give 3.
         attempts: [{ parts: ['половина', ' отв'], cancelled: true }],
         outcome: 'rejects',
@@ -433,7 +448,12 @@ describe("the model verdict comes before the request: a refusal makes no call, e
       "an allowed call is recorded at the verdict's price",
       {
         act: 'call',
-        verdict: { kind: 'allowed', price: OTHER_PRICE },
+        verdict: {
+          kind: 'allowed',
+          price: OTHER_PRICE,
+          reasoning: false,
+          vision: false,
+        },
         attempts: [{ parts: ['ok'] }],
         outcome: 'answer',
         providerCalls: 1,
@@ -525,6 +545,7 @@ describe("the model verdict comes before the request: a refusal makes no call, e
               messages: [{ role: 'user', content: 'Hello' }],
               tools: [],
               streamsText: false,
+              reasoning: 'off',
               training: false,
               signal: cancel.signal,
               logger,
@@ -593,6 +614,7 @@ describe('ModelClient marks an answer cut off at the length limit', () => {
           return {
             finishReason,
             text: 'a text',
+            reasoning: [],
             toolCalls: [],
             usage: LEDGER_USAGE,
           };
@@ -616,6 +638,7 @@ describe('ModelClient marks an answer cut off at the length limit', () => {
       messages: [{ role: 'user', content: 'Hi' }],
       tools: [],
       streamsText: false,
+      reasoning: 'off',
       training: false,
       signal: new AbortController().signal,
       logger,

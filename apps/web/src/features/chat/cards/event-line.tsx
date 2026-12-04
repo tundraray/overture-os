@@ -10,6 +10,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import {
   ArchiveIcon,
   FileTextIcon,
+  FileUpIcon,
   GitBranchIcon,
   HistoryIcon,
   type LucideIcon,
@@ -117,37 +118,42 @@ const DIVIDER_LINE = 'bg-border-seam h-px min-w-4 flex-1 max-sm:hidden';
 
 /**
  * FK-03 (feed-divider.md, MC-19): "Forked from “{title}” · {time}" with the source as a link, or the deleted
- * source without one; the lines at the sides are decorative and give way when the text wraps.
+ * source without one; the lines at the sides are decorative and give way when the text wraps. A history from an
+ * export file (`threadId: null`) reads "Imported from file" with the import icon of its list row, without a link
+ * (history-organisation MC-17).
  */
 function ForkDivider({ at }: { at: string }) {
   const t = useTranslations('agents.fork');
   const format = useFormatter();
-  const source = useFeedSelector(
+  const forkedFrom = useFeedSelector(
     (state) =>
       state.view?.kind === 'thread' ? state.view.thread.forkedFrom : null,
     null,
   );
+  const imported = forkedFrom !== null && forkedFrom.threadId === null;
+  const sourceId = forkedFrom?.threadId ?? null;
+  const sourceTitle = forkedFrom?.title ?? null;
+  const Icon = imported ? FileUpIcon : GitBranchIcon;
   return (
     <div data-slot="feed-divider" className={DIVIDER_CLASS}>
       <span aria-hidden className={DIVIDER_LINE} />
       <p className="text-muted-foreground max-w-full text-center text-xs leading-4 font-medium">
-        <GitBranchIcon
-          aria-hidden
-          className="me-1 inline size-3.5 align-[-2px]"
-        />
-        {source?.title == null
-          ? t('fromDeleted')
-          : t.rich('from', {
-              title: source.title,
-              link: (chunks) => (
-                <ShellLink
-                  href={threadPath(source.threadId)}
-                  className="rounded-sm underline-offset-2 hover:underline"
-                >
-                  {chunks}
-                </ShellLink>
-              ),
-            })}
+        <Icon aria-hidden className="me-1 inline size-3.5 align-[-2px]" />
+        {imported
+          ? t('imported')
+          : sourceId === null || sourceTitle === null
+            ? t('fromDeleted')
+            : t.rich('from', {
+                title: sourceTitle,
+                link: (chunks) => (
+                  <ShellLink
+                    href={threadPath(sourceId)}
+                    className="rounded-sm underline-offset-2 hover:underline"
+                  >
+                    {chunks}
+                  </ShellLink>
+                ),
+              })}
         {' · '}
         <time dateTime={at} className="tabular-nums">
           {formatListTime(format, at)}
@@ -217,6 +223,27 @@ export function AnswerRefusedLine({ data }: { data: AnswerRefusedPartData }) {
   const tAgents = useTranslations('agents');
   const text = tAgents('event.reportMissing', { name: data.missingReport });
   return <MarkLine Icon={FileTextIcon} text={text} at={data.createdAt} />;
+}
+
+/**
+ * The root waiting for a place under the running-agents limit (turn-context TC-05, MC-8): «Queued» and the note, in
+ * place of the reply that has not started. A row without expansion and without data; the store announces the queue.
+ */
+export function QueuedLine() {
+  const t = useTranslations('agents');
+  return (
+    <p
+      data-slot="queued-line"
+      className="text-muted-foreground flex min-h-5 min-w-0 items-start gap-1 text-xs leading-4"
+    >
+      <AgentStatus variant="label" status="queued" className="shrink-0" />
+      <span aria-hidden className="shrink-0 py-0.5">
+        ·
+      </span>
+      {/* A narrow feed wraps the note beside the label, never under it. */}
+      <span className="min-w-0 py-0.5">{t('queuedNote')}</span>
+    </p>
+  );
 }
 
 type QuotaRead =

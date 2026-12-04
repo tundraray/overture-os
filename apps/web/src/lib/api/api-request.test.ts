@@ -1,11 +1,13 @@
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { z } from 'zod';
 import { afterEach, describe, expect, it } from 'vitest';
 import { server } from '@/test/msw-server';
 import {
   apiRequest,
+  isAbortError,
   setAdminRequiredHandler,
   setUnauthorizedHandler,
+  uploadFile,
 } from './api-request';
 
 const API = 'http://api.test';
@@ -23,6 +25,8 @@ type Case = {
       code?: string;
       reason?: string;
       message: string;
+      limitMb?: number;
+      fileName?: string;
     };
   };
 };
@@ -122,6 +126,30 @@ const cases: Case[] = [
       },
     },
   },
+  // history-organisation MC-11: the refusal names the file inside the export and the limit
+  {
+    name: 'a 413 IMPORT_FILE_TOO_LARGE carries the file name and the limit from the body',
+    registerHandler: true,
+    status: 413,
+    body: {
+      statusCode: 413,
+      message: 'File in export too large',
+      errorCode: 'IMPORT_FILE_TOO_LARGE',
+      fileName: 'report.pdf',
+      limitMb: 10,
+    },
+    expected: {
+      events: ['caller'],
+      error: {
+        kind: 'http',
+        status: 413,
+        code: 'IMPORT_FILE_TOO_LARGE',
+        message: 'File in export too large',
+        limitMb: 10,
+        fileName: 'report.pdf',
+      },
+    },
+  },
 ];
 
 afterEach(() => {
@@ -165,4 +193,121 @@ describe('apiRequest: error answers', () => {
       });
     },
   );
+});
+
+type UploadCase = {
+  name: string;
+  /** The answer of POST /api/files; `null` never answers, and the upload is cancelled meanwhile. */
+  answer: { status: number; body: Record<string, unknown> } | null;
+  expected: { events: string[]; error: Record<string, unknown> };
+};
+
+const uploadCases: UploadCase[] = [
+  {
+    name: 'a 413 FILE_TOO_LARGE carries the limit from the body',
+    answer: {
+      status: 413,
+      body: {
+        statusCode: 413,
+        message: 'File too large',
+        errorCode: 'FILE_TOO_LARGE',
+        limitMb: 20,
+      },
+    },
+    expected: {
+      events: ['caller'],
+      error: {
+        name: 'ApiRequestError',
+        status: 413,
+        code: 'FILE_TOO_LARGE',
+        limitMb: 20,
+      },
+    },
+  },
+  {
+    name: 'a 401 reaches the shared sign-in handler before the caller',
+    answer: {
+      status: 401,
+      body: {
+        statusCode: 401,
+        message: 'Sign in required',
+        errorCode: 'AUTH_REQUIRED',
+      },
+    },
+    expected: {
+      events: ['handler:AUTH_REQUIRED', 'caller'],
+      error: { name: 'ApiRequestError', status: 401, code: 'AUTH_REQUIRED' },
+    },
+  },
+  {
+    name: 'a cancelled upload rejects with an AbortError, not a failure',
+    answer: null,
+    expected: { events: ['caller'], error: { name: 'AbortError' } },
+  },
+];
+
+// conversation-files KD-4, DC-4: the refusal line needs the limit, and an upload never bypasses the 401 handler
+describe('uploadFile: error answers', () => {
+  it.each(uploadCases)('$name', async ({ answer, expected }) => {
+    const events: string[] = [];
+    setUnauthorizedHandler((code) => events.push(`handler:${code}`));
+    server.use(
+      http.post(`${API}/api/files`, async () => {
+        if (answer === null) await delay('infinite');
+        return HttpResponse.json(answer?.body, { status: answer?.status });
+      }),
+    );
+    const controller = new AbortController();
+
+    const upload = uploadFile({
+      file: new File(['fruit'], 'fruit.txt', { type: 'text/plain' }),
+      signal: controller.signal,
+      onProgress: () => {},
+    });
+    if (answer === null) setTimeout(() => controller.abort(), 10);
+    const error = await upload.then(
+      () => undefined,
+      (reason: unknown) => {
+        events.push('caller');
+        return reason;
+      },
+    );
+
+    expect(events).toEqual(expected.events);
+    expect(error).toMatchObject(expected.error);
+    expect(isAbortError(error)).toBe(answer === null);
+  });
+});
+
+// history-organisation KD-7: the import sends its file and mark as parts. Red when `apiRequest` sets the JSON header
+// or turns the body into a string — the server then sees no parts.
+describe('apiRequest: a FormData body', () => {
+  it('goes as multipart with its parts, not as JSON', async () => {
+    let received: Record<string, unknown> | undefined;
+    server.use(
+      http.post(`${API}/api/import`, async ({ request }) => {
+        // The raw body, and a text part only: undici's form parser rejects jsdom's `File` and loses its bytes.
+        const text = await request.text();
+        received = {
+          type: request.headers.get('content-type'),
+          titleSuffix: /name="titleSuffix"\r\n\r\n([^\r]*)/.exec(text)?.[1],
+        };
+        return HttpResponse.json({});
+      }),
+    );
+    const body = new FormData();
+    body.append('titleSuffix', '(import)');
+
+    await apiRequest({
+      path: '/api/import',
+      method: 'POST',
+      body,
+      schema: z.object({}),
+    });
+
+    expect(received).toEqual({
+      type: expect.stringMatching(/^multipart\/form-data; boundary=/),
+      titleSuffix: '(import)',
+    });
+  });
 });

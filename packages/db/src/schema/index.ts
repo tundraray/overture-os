@@ -17,6 +17,7 @@ export * from './messages';
 export * from './tool-results';
 export * from './code-calls';
 export * from './conversation-tasks';
+export * from './conversation-sections';
 
 // ---------------------------------------------------------------------------------------------
 // MCP registry and employee accounts (enterprise-access/design-mcp-connect.md, Data Model, KD-1).
@@ -70,10 +71,18 @@ export * from './memories';
 export * from './memory-versions';
 
 // ---------------------------------------------------------------------------------------------
-// Notepad of a deep agent run (self-learning/design-notepad.md, KD-1): a document belongs to the run's
-// conversation and goes with it by cascade.
+// Notepad documents (self-learning/design-notepad.md, KD-1): a document belongs to a conversation of the tree and
+// goes with it by cascade. Its texts live in immutable versions, which go with the document by cascade
+// (document-coediting/design-server.md, KD-1).
 // ---------------------------------------------------------------------------------------------
 export * from './documents';
+export * from './document-versions';
+
+// ---------------------------------------------------------------------------------------------
+// Conversation files (conversation-files/design-server.md, KD-1): the bytes of an upload or of a file an agent
+// saved; owned by the employee, never changed or deleted. History entries refer to them by their summary.
+// ---------------------------------------------------------------------------------------------
+export * from './files';
 
 // ---------------------------------------------------------------------------------------------
 // Training of a deep agent (self-learning/design-training.md, KD-6): one row per training, its id is the
@@ -102,6 +111,25 @@ export * from './tracker-task-events';
 // with a key; goes with the employee by cascade, never expires.
 // ---------------------------------------------------------------------------------------------
 export * from './send-keys';
+
+// ---------------------------------------------------------------------------------------------
+// Message stars (composer-context/design-server.md, Data Model, KD-4): one row per starred message of
+// an employee, going with the message by cascade; the starred thing is the text.
+// ---------------------------------------------------------------------------------------------
+export * from './message-stars';
+
+// ---------------------------------------------------------------------------------------------
+// Delayed messages (composer-context/design-server.md, Data Model, KD-6): one row per message an employee
+// delayed to a term, until it is sent or deleted; goes with the conversation and the employee by cascade.
+// ---------------------------------------------------------------------------------------------
+export * from './delayed-messages';
+
+// ---------------------------------------------------------------------------------------------
+// Push subscriptions (attention-push/design-server.md, Data Model, KD-2): one row per browser with a unique
+// endpoint, going with the employee by cascade; deleted by sign-out on the device, disabling the account
+// and the push service's 404 or 410.
+// ---------------------------------------------------------------------------------------------
+export * from './push-subscriptions';
 
 // ---------------------------------------------------------------------------------------------
 // Settings (data-model/design-schema.md, KD-3): one row per key, the value checked by the key's schema

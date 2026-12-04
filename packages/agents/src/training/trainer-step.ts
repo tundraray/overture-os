@@ -399,6 +399,8 @@ async function judgeNext(
                 taskId: ctx.taskId,
                 agentName: trainer.definition.name,
                 model: trainer.caller.run.model,
+                // A judgement is a structured answer, not a turn of the conversation: it does not reason.
+                reasoning: 'off',
                 streamsText: false,
                 signal: ctx.signal,
                 logger: ctx.logger,
@@ -424,7 +426,7 @@ export async function reportDocument(
   const report = await trainer.documentRows.latestReport(runId);
   return report === undefined
     ? undefined
-    : (await trainer.documentRows.findInRun(runId, report.id))?.text;
+    : (await trainer.documentRows.findInNotepad({ runId }, report.id))?.text;
 }
 
 /**

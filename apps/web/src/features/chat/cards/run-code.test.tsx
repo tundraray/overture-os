@@ -1,19 +1,15 @@
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactElement } from 'react';
 import { render, within } from '@/test/render';
 import userEvent from '@testing-library/user-event';
 import type { ThreadMessageLike } from '@assistant-ui/react';
 import { describe, expect, it, vi } from 'vitest';
+import { DecisionCard } from '@/features/chat/cards/decision-card';
 import {
-  DecisionCard,
-  type DecisionCardProps,
-} from '@/features/chat/cards/decision-card';
+  WaitingFrameContext,
+  type WaitingCardProps,
+} from '@/features/chat/cards/card-parts';
 import { ToolFallback } from '@/features/chat/thread/tool-fallback.aui';
-import {
-  FEED_PART,
-  feedViewOf,
-  toFeed,
-  type DecisionPartData,
-} from '@/features/chat/feed/to-feed';
+import { feedViewOf, toFeed } from '@/features/chat/feed/to-feed';
 import {
   confirmation,
   conversationView,
@@ -35,7 +31,6 @@ vi.mock('@assistant-ui/react', async (importOriginal) => {
 
 type LikePart = Exclude<ThreadMessageLike['content'], string>[number];
 type ToolCallLikePart = Extract<LikePart, { type: 'tool-call' }>;
-type DataLikePart = Extract<LikePart, { type: `data-${string}` }>;
 
 const SCRIPT = [
   'const top = await readResult("r9");',
@@ -61,7 +56,7 @@ const CAN_CALL = [
   { name: 'mcp__logs__count', changes: false },
 ];
 
-/** The feed of a conversation with a successful run that printed, a failed run and an open `write` request. */
+/** The feed of a conversation with a successful run that printed and a failed run. */
 function feed(): ThreadMessageLike[] {
   const view = conversationView({
     entries: [
@@ -115,15 +110,14 @@ function feed(): ThreadMessageLike[] {
         },
       }),
     ],
-    decisions: [writeRequest({ content: { canCall: CAN_CALL } })],
   });
   return toFeed(feedViewOf(view), null, []);
 }
 
 /** The open request of a `write` run, asked by the conversation's root. */
 function writeRequest(
-  overrides: Partial<DecisionCardProps['confirmation']>,
-): DecisionCardProps['confirmation'] {
+  overrides: Partial<WaitingCardProps['confirmation']>,
+): WaitingCardProps['confirmation'] {
   return confirmation({
     decisionId: 'd-run',
     agentId: 'root',
@@ -164,16 +158,23 @@ function renderBlock(messages: ThreadMessageLike[], callId: string) {
   return within(render(<ToolFallback {...props} />).container);
 }
 
-function isDecisionPart(
-  part: LikePart,
-): part is DataLikePart & { data: DecisionPartData } {
-  return part.type === `data-${FEED_PART.decision}`;
-}
+/** A card as the open card of the waiting stack shows it. */
+const inStack = (card: ReactElement) => (
+  <WaitingFrameContext.Provider
+    value={{ head: null, expanded: true, bodyId: 'body' }}
+  >
+    {card}
+  </WaitingFrameContext.Provider>
+);
 
-function renderCard(data: DecisionPartData) {
-  const onDecide = vi.fn<DecisionCardProps['onDecide']>();
+function renderCard(request: WaitingCardProps['confirmation']) {
+  const onDecide = vi.fn<WaitingCardProps['onDecide']>();
   return within(
-    render(<DecisionCard {...data} onDecide={onDecide} />).container,
+    render(
+      inStack(
+        <DecisionCard confirmation={request} byChat onDecide={onDecide} />,
+      ),
+    ).container,
   );
 }
 
@@ -232,13 +233,10 @@ describe('run_code in the web (UC-5)', () => {
 
     // Open `write` request: MC-1 alone, the class in words, the script collapsed and opening as it went
     // to the tool, the list in the given order with MC-8, right above the actions.
-    const decision = partsOf(messages).find(isDecisionPart);
-    if (decision === undefined) throw new Error('no decision part in the feed');
-    const card = renderCard(decision.data);
+    const card = renderCard(writeRequest({ content: { canCall: CAN_CALL } }));
     const group = card.getByRole('group', {
       name: 'Decision needed: Run code',
     });
-    expect(within(group).getByText('Chat wants to run:')).toBeInTheDocument();
     expect(within(group).queryByText(/run_code/)).toBeNull();
     expect(
       within(group).getByText('writing: can change data in external systems'),
@@ -271,47 +269,26 @@ describe('run_code in the web (UC-5)', () => {
     ).toBeTruthy();
   });
 
-  // KD-7, MC-9, DC-16: the list stays after the decision, an empty one reads MC-9, foreign content gives none.
+  // MC-9, DC-16: an empty list reads MC-9, foreign content gives none.
   it.each([
-    {
-      name: 'an approved request keeps its list',
-      overrides: {
-        content: { canCall: CAN_CALL.slice(0, 1) },
-        status: 'resolved' as const,
-        resolution: { approve: true, args: WRITE_ARGS },
-        resolvedAt: fixtureTime(5),
-      },
-      items: ['mcp__backoffice__create_incident_note — changes'],
-      none: false,
-    },
     {
       name: 'a run naming no tool reads MC-9',
       overrides: { content: { canCall: [] } },
-      items: null,
       none: true,
     },
     {
       name: 'content outside the contract shows no list',
       overrides: { content: { tools: [] } },
-      items: null,
       none: false,
     },
-  ])('$name', ({ overrides, items, none }) => {
-    const card = renderCard({
-      confirmation: writeRequest(overrides),
-      byChat: true,
-      saved: null,
-    });
+  ])('$name', ({ overrides, none }) => {
+    const card = renderCard(writeRequest(overrides));
 
-    if (items === null) {
-      expect(card.queryByRole('list', { name: 'Can call' })).toBeNull();
-    } else {
-      expect(canCallItems(card)).toEqual(items);
-    }
+    expect(card.queryByRole('list', { name: 'Can call' })).toBeNull();
     expect(
       card.queryByText("No tools: the run won't reach any external systems") !==
         null,
     ).toBe(none);
-    expect(card.queryByText('Can call') !== null).toBe(items !== null || none);
+    expect(card.queryByText('Can call') !== null).toBe(none);
   });
 });

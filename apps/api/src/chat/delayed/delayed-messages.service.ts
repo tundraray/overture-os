@@ -1,0 +1,296 @@
+import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import { signalConversation, ViewOperations } from '@overture-os/agents';
+import { LOGGER, type Logger } from '@overture-os/common';
+import type {
+  DelayedMessage,
+  DelayedRefusal,
+  DelayMessageRequest,
+  SendDelayedResponse,
+} from '@overture-os/contracts';
+import {
+  Db,
+  type DelayedMessageRow,
+  DelayedMessagesRepository,
+  RuntimeTasksRepository,
+} from '@overture-os/db';
+import {
+  BackgroundPasses,
+  CLOCK,
+  type Clock,
+  inSavepoint,
+} from '@overture-os/runtime';
+import { isUuid } from '../../common/is-uuid';
+import { IdentityDirectory } from '../../identity/identity-directory';
+import { httpError } from '../chat.errors';
+import { SCHEDULE_PASS_BATCH, SCHEDULE_PASS_PERIOD_MS } from '../due-pass';
+import { ConversationsService } from '../threads/conversations.service';
+import { ownedRoot } from '../threads/owned-root';
+import {
+  claimSends,
+  type ClaimSource,
+  refusalOf,
+  toDelayedMessage,
+} from './delayed-message';
+
+/** The owner and conversation a «send now» names: a row of another is as absent as a missing one. */
+interface ClaimOwner {
+  readonly conversationId: string;
+  readonly ownerId: string;
+}
+
+/**
+ * Delayed messages (composer-context design-server.md, C3 «api — отложенное сообщение», KD-6, KD-7, Flows 2, 3):
+ * the row as the employee composed it, the pass over due rows and the claim of one row (due-row-pass.md). A claim —
+ * of the pass or of «send now» — holds the row, reads it again, sends the message through the chat's send without a
+ * key in a savepoint (platform-send.md) and, in the same commit, deletes the row or writes the refusal on it, so a
+ * message leaves at most once (Invariants 1, 2). Every change of a row tells the conversation's live streams
+ * (`change` of kind `state`, DC-10). The log carries ids, the term, the refusal and the send's error — never a text.
+ */
+@Injectable()
+export class DelayedMessagesService implements OnModuleInit {
+  private readonly logger: Logger;
+
+  constructor(
+    private readonly db: Db,
+    @Inject(DelayedMessagesRepository)
+    private readonly rows: DelayedMessagesRepository,
+    private readonly conversations: ConversationsService,
+    @Inject(ViewOperations) private readonly views: ViewOperations,
+    private readonly identity: IdentityDirectory,
+    /** The sender of the conversation's own events (`signalConversation`). */
+    @Inject(RuntimeTasksRepository)
+    private readonly signals: RuntimeTasksRepository,
+    @Inject(BackgroundPasses) private readonly passes: BackgroundPasses,
+    @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(LOGGER) logger: Logger,
+  ) {
+    this.logger = logger.child({ service: 'chat.delayed' });
+  }
+
+  /** The pass runs in the runtime's loop with the schedules' period (KD-6, DC-7). */
+  onModuleInit(): void {
+    this.passes.register({
+      name: 'delayed-messages',
+      periodMs: SCHEDULE_PASS_PERIOD_MS,
+      pass: () => this.pass(),
+    });
+  }
+
+  /**
+   * POST /threads/:threadId/delayed (Flow 2): a term not after the runtime's clock is 400 `SEND_AT_PASSED`; the
+   * conversation is the owner's (404 `THREAD_NOT_FOUND`), the files and chip are checked as a send checks them. The
+   * row keeps the mentions' references without snapshots: the send at the term takes them (AC-03.4).
+   */
+  async create(
+    threadId: string,
+    ownerId: string,
+    { sendAt, text, files, recordId, plan, mentions = [] }: DelayMessageRequest,
+  ): Promise<DelayedMessage> {
+    const term = new Date(sendAt);
+    if (term.getTime() <= this.clock.now().getTime())
+      throw httpError('SEND_AT_PASSED');
+    await ownedRoot(this.views, threadId, ownerId);
+    const parts = await this.conversations.checkedParts(ownerId, {
+      files,
+      recordId,
+    });
+    const row = await this.db.transaction(async () => {
+      const inserted = await this.rows.insert({
+        conversationId: threadId,
+        ownerId,
+        sendAt: term,
+        message: {
+          text,
+          files: parts.files,
+          record: parts.record ?? null,
+          plan: plan === true,
+          mentions,
+        },
+      });
+      await this.signal(threadId, ownerId);
+      return inserted;
+    });
+    this.logger.info('delayed message created', {
+      delayedId: row.id,
+      threadId,
+      ownerId,
+      sendAt: row.sendAt.toISOString(),
+      fileIds: parts.files.map((file) => file.id),
+      recordId: parts.record?.id ?? null,
+      mentions,
+    });
+    return toDelayedMessage(row);
+  }
+
+  /**
+   * POST /threads/:threadId/delayed/:delayedId/send (Flow 3): the same claim from the request, a refused row too. A row
+   * that is missing, another's or gone is 404 `DELAYED_NOT_FOUND`.
+   */
+  async sendNow(
+    threadId: string,
+    delayedId: string,
+    ownerId: string,
+  ): Promise<SendDelayedResponse> {
+    const claimed =
+      isUuid(threadId) && isUuid(delayedId)
+        ? await this.claim(delayedId, 'now', {
+            conversationId: threadId,
+            ownerId,
+          })
+        : undefined;
+    if (claimed === undefined) throw httpError('DELAYED_NOT_FOUND');
+    return { refusal: claimed };
+  }
+
+  /** DELETE /threads/:threadId/delayed/:delayedId: the row goes and its message never leaves; else 404 `DELAYED_NOT_FOUND`. */
+  async remove(
+    threadId: string,
+    delayedId: string,
+    ownerId: string,
+  ): Promise<void> {
+    const deleted =
+      isUuid(threadId) &&
+      isUuid(delayedId) &&
+      (await this.db.transaction(async () => {
+        if (!(await this.rows.deleteOwned(delayedId, threadId, ownerId)))
+          return false;
+        await this.signal(threadId, ownerId);
+        return true;
+      }));
+    if (!deleted) throw httpError('DELAYED_NOT_FOUND');
+    this.logger.info('delayed message deleted', {
+      delayedId,
+      threadId,
+      ownerId,
+    });
+  }
+
+  /**
+   * One pass (KD-6, AC-03.11): due rows without a refusal by term, a batch, each claimed in its own transaction, so a
+   * failure of one is logged and leaves the rest due. `true` — the batch was full and some claim went through.
+   */
+  async pass(): Promise<boolean> {
+    const startedAt = Date.now();
+    const due = await this.rows.listDue(this.clock.now(), SCHEDULE_PASS_BATCH);
+    let failed = 0;
+    for (const row of due) {
+      try {
+        await this.claim(row.id, 'pass');
+      } catch (error) {
+        failed += 1;
+        // The whole claim rolled back: the row stays due and the next pass claims it again.
+        this.logger.error('delayed message claim failed', {
+          ...this.fieldsOf(row),
+          error,
+        });
+      }
+    }
+    // A batch whose every claim failed made no progress: the next pass waits the period instead of spinning.
+    const more = due.length === SCHEDULE_PASS_BATCH && failed < due.length;
+    this.logger.info('delayed message pass', {
+      due: due.length,
+      failed,
+      more,
+      durationMs: Date.now() - startedAt,
+    });
+    return more;
+  }
+
+  /**
+   * The claim of one row (due-row-pass.md): `hold` is the transaction's first write, then the rule decides on the row
+   * as it is now. The send goes from the employee in a savepoint; a disabled employee's message is not sent and is
+   * refused `not_accepted`, as the schedules' triggers skip him. The same commit deletes the row or writes the
+   * refusal. `undefined` — nothing was sent (the row is gone, another's, or refused and claimed by the pass);
+   * otherwise the refusal, `null` when the message was accepted.
+   */
+  private claim(
+    delayedId: string,
+    source: ClaimSource,
+    owner?: ClaimOwner,
+  ): Promise<DelayedRefusal | null | undefined> {
+    const startedAt = Date.now();
+    return this.db.transaction(async () => {
+      const row = await this.rows.hold(delayedId);
+      const held =
+        row !== undefined && (owner === undefined || ownedBy(row, owner))
+          ? row
+          : undefined;
+      if (held === undefined || !claimSends(source, held)) {
+        this.logger.info('delayed message not claimed', {
+          delayedId,
+          source,
+          gone: held === undefined,
+          refusal: held?.refusal ?? null,
+        });
+        return undefined;
+      }
+      const { text, files, record, plan, mentions } = toDelayedMessage(held);
+      const active = await this.identity.isActive(held.ownerId);
+      const sent = active
+        ? await inSavepoint(this.db, () =>
+            this.conversations.sendWithoutKey(
+              held.conversationId,
+              held.ownerId,
+              {
+                text,
+                files: files.map((file) => file.id),
+                ...(record === null ? {} : { recordId: record.id }),
+                plan,
+                mentions,
+              },
+            ),
+          )
+        : undefined;
+      const refusal =
+        sent === undefined
+          ? 'not_accepted'
+          : sent.ok
+            ? null
+            : refusalOf(sent.error);
+      if (refusal === null) await this.rows.delete(held.id);
+      else await this.rows.refuse(held.id, refusal);
+      await this.signal(held.conversationId, held.ownerId);
+      const fields = {
+        ...this.fieldsOf(held),
+        source,
+        durationMs: Date.now() - startedAt,
+      };
+      if (sent === undefined)
+        this.logger.warn('delayed message refused: owner disabled', {
+          ...fields,
+          refusal,
+        });
+      else if (sent.ok) this.logger.info('delayed message sent', fields);
+      else
+        this.logger.warn('delayed message refused', {
+          ...fields,
+          refusal,
+          error: sent.error,
+        });
+      return refusal;
+    });
+  }
+
+  /** The conversation's live streams reread it with its delayed messages (DC-10), when the transaction commits. */
+  private signal(threadId: string, ownerId: string): Promise<void> {
+    return signalConversation(this.signals, {
+      ownerId,
+      event: { type: 'change', data: { threadId, kind: 'state' } },
+    });
+  }
+
+  private fieldsOf(row: DelayedMessageRow) {
+    return {
+      delayedId: row.id,
+      threadId: row.conversationId,
+      ownerId: row.ownerId,
+      sendAt: row.sendAt.toISOString(),
+    };
+  }
+}
+
+function ownedBy(row: DelayedMessageRow, owner: ClaimOwner): boolean {
+  return (
+    row.conversationId === owner.conversationId && row.ownerId === owner.ownerId
+  );
+}

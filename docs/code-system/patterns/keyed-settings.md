@@ -15,6 +15,7 @@
 - **Сервис группы** — в модуле, который владеет значениями (`IdentitySettings`, `LibrarySettingsService`, модели по умолчанию в `AccessService`). Он читает и пишет через `SettingsService`, а правило поверх схемы проверяет до записи в той же транзакции. Маршруты `GET` и `PUT` стоят под `@AdminOnly()` ([auth-boundary.md](./auth-boundary.md)); ответ — значение с `updatedAt`.
 - **Чтение** — там, где значение нужно, каждый раз заново, без кэша в памяти: правка действует со следующего чтения. Код вне `apps/api` читает строку через `SettingsRepository` и разбирает её схемой ключа (`readToolResultSettings` в `agents`); проверка сеанса получает значение ключа соединением в своём запросе (`IdentitySessionsRepository.findByTokenHash`).
 - **Новый ключ** — схема в реестре и строка по умолчанию в миграции встроенных строк.
+- **Секрет, который создаёт сама платформа** (ключи VAPID), тоже лежит в ключе: строка по умолчанию пустая, первый, кому он нужен, создаёт его и пишет через `replaceIf`. Поле секрета называется именем из списка секретных имён логгера, код, прочитавший его, зовёт `rememberSecret`, а маршрута `GET` у такой группы нет.
 
 ## Reference
 
@@ -34,3 +35,6 @@
 - [design-agents.md](../../features/data-model/design-agents.md) — системная модель беседы — поле `chatModel` ключа `model_defaults` (KD-3)
 - [design-memory.md](../../features/self-learning/design-memory.md) — размер оглавления памяти в ключе `self_learning_settings` (KD-6)
 - [agent-guidance/design-server.md](../../features/agent-guidance/design-server.md) — инструкция организации в ключе `organisation_instructions` (KD-4)
+- [turn-context/design-server.md](../../features/turn-context/design-server.md) — лимит запущенных агентов в ключе `running_agents_settings`, его читает транзакция захвата шага (KD-7)
+- [conversation-files/design-server.md](../../features/conversation-files/design-server.md) — предел размера файла в ключе `file_settings`; его читают маршрут загрузки и `save_file` на каждую запись, сотрудник видит его в `GET /api/auth/me` (KD-3)
+- [attention-push/design-server.md](../../features/attention-push/design-server.md) — ключи VAPID в ключе `web_push_keys`, созданные при первой нужде; закрытый ключ в поле `privateKey` (KD-4)

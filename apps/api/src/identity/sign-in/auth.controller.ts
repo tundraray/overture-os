@@ -18,7 +18,9 @@ import {
   NotificationLevelBodySchema,
   PasswordChangeBodySchema,
   PasswordSignInBodySchema,
+  SignOutBodySchema,
   ThemeBodySchema,
+  TimeZoneBodySchema,
   type CurrentUser,
   type LanguageBody,
   type NotificationLevelBody,
@@ -26,7 +28,9 @@ import {
   type PasswordSignInBody,
   type ProviderButtonList,
   type SignInError,
+  type SignOutBody,
   type ThemeBody,
+  type TimeZoneBody,
 } from '@overture-os/contracts';
 import type { CookieOptions, Request, Response } from 'express';
 import { AuditLog } from '../../audit/audit-log';
@@ -174,12 +178,14 @@ export class AuthController {
       managePlugins,
       notificationLevel,
       theme,
+      timeZone,
     } = req.user;
     const { trainingCapUsd } = (
       await this.settings.read('self_learning_settings')
     ).value;
     const organizationTheme = (await this.settings.read('appearance_settings'))
       .value.theme;
+    const { maxFileMb } = (await this.settings.read('file_settings')).value;
     setLocaleCookie(res, language);
     return {
       id,
@@ -194,6 +200,8 @@ export class AuthController {
       notificationLevel,
       theme,
       organizationTheme,
+      timeZone,
+      maxFileMb,
     };
   }
 
@@ -242,6 +250,25 @@ export class AuthController {
     });
   }
 
+  /**
+   * 204; the browser's zone of the employee of `req.user` (turn-context KD-1). 400 VALIDATION_FAILED — a name the
+   * IANA time zone database does not hold.
+   */
+  @Put('me/time-zone')
+  @HttpCode(204)
+  async changeTimeZone(
+    @Body(new ZodValidationPipe(TimeZoneBodySchema)) body: TimeZoneBody,
+    @Req() req: AuthedRequest,
+  ): Promise<void> {
+    await this.users.setOwnTimeZone(req.user.id, body.timeZone);
+    this.logger.info('time zone saved', {
+      userId: req.user.id,
+      sessionId: req.user.sessionId,
+      timeZone: body.timeZone,
+      outcome: 'ok',
+    });
+  }
+
   /** 204; only the employee of `req.user` changes (live-feed design-server.md, KD-7). */
   @Put('me/notification-level')
   @HttpCode(204)
@@ -259,14 +286,22 @@ export class AuthController {
     });
   }
 
-  /** 204 always, the session, language and theme cookies cleared; a live cookie's session row is deleted and `sign_out` written to the audit. */
+  /**
+   * 204 always, the session, language and theme cookies cleared; a live cookie's session row is deleted and `sign_out`
+   * written to the audit. With `pushEndpoint` this browser's push subscription goes first, with or without a session
+   * (attention-push KD-3); without a body no subscription is touched.
+   */
   @Public()
   @Post('sign-out')
   @HttpCode(204)
   async signOut(
+    @Body(new ZodValidationPipe(SignOutBodySchema.optional()))
+    body: SignOutBody | undefined,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<void> {
+    if (body?.pushEndpoint !== undefined)
+      await this.users.forgetPushDevice(body.pushEndpoint);
     const token = readSessionToken(req);
     clearSessionCookie(res);
     setLocaleCookie(res, null);

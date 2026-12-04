@@ -17,6 +17,8 @@ import {
 describe('lib/shell-route', () => {
   it.each([
     { pathname: '/chat/abc', expected: { kind: 'chat', threadId: 'abc' } },
+    // history-organisation: the archive screen, never a conversation with the id `archive`.
+    { pathname: '/chat/archive', expected: { kind: 'archive' } },
     { pathname: '/chat/a%2Fb', expected: { kind: 'chat', threadId: 'a/b' } },
     { pathname: '/chat/%E0', expected: { kind: 'chat', threadId: '%E0' } },
     { pathname: '/', expected: { kind: 'chat' } },

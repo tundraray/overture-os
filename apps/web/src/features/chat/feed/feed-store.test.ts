@@ -8,8 +8,11 @@
 // wiring of `threads-api-client` (typecheck against the contracts schema).
 
 import { describe, expect, it, vi } from 'vitest';
+import type { AgentWaitReason, FileSummary } from '@overture-os/contracts';
+import type { ComposerFile } from '@/features/chat/composer-seed';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
 import { createAnnouncerStore } from '@/lib/live/announcer-store';
+import { conversationView, fixtureId } from '@/test/fixtures';
 import { createFeedStore, type FeedSource } from './feed-store';
 
 /** One send of a row: from the composer or quiet, accepted or not. */
@@ -113,4 +116,238 @@ describe('feed-store - send key (KD-3)', () => {
       expect(store.getState().sendFailure).toBeNull();
     },
   );
+});
+
+describe('feed-store - queue announcement (turn-context FR-11)', () => {
+  // AC: turn-context design-web §AC FR-11 "…the screen reader announces MC-8 once when the main agent is queued."
+  // Catches: an announcement on every re-read while the root stays queued (the reader repeats it every few seconds).
+  it('announces the queue once when the root moves from no wait reason to agent_limit, and not on the next re-read', async () => {
+    const reasons: (AgentWaitReason | null)[] = [
+      null,
+      'agent_limit',
+      'agent_limit',
+    ];
+    let read = 0;
+    const api = {
+      getConversation: vi.fn(async () => {
+        const waitReason = reasons[read];
+        read += 1;
+        return conversationView({
+          chat: {
+            status: 'working',
+            failureReason: null,
+            rootAgentId: 'root',
+            model: 'claude-haiku-4-5',
+            reasoning: 'off',
+            retryable: false,
+            waitReason,
+          },
+        });
+      }),
+    } as unknown as ThreadsApiClient;
+    const announcer = createAnnouncerStore();
+    const store = createFeedStore({
+      source: thread,
+      api,
+      announcer,
+      logger: { info: vi.fn(), warn: vi.fn() },
+    });
+
+    // The first load, then two re-reads that both find the root queued.
+    await store.load();
+    await store.load();
+    await store.load();
+
+    expect(read).toBe(3);
+    expect(
+      announcer.getState().queue.map((item) => item.announcement.key),
+    ).toEqual(['announce.agentQueued']);
+  });
+});
+
+/** A tile of the composer whose upload the row ends: `finish` gives the summary, `fail` the failure. */
+type Upload = { tile: ComposerFile; finish: () => void; fail: () => void };
+
+/** File names by id: the log names a sent file. */
+const fileNames = new Map<string, string>();
+
+function upload(n: number, name: string, uploaded: boolean): Upload {
+  const summary: FileSummary = {
+    id: fixtureId(n),
+    name,
+    mediaType: 'application/octet-stream',
+    kind: 'other',
+    size: 1024,
+  };
+  fileNames.set(summary.id, name);
+  let finish = (): void => undefined;
+  let fail = (): void => undefined;
+  const outcome = uploaded
+    ? Promise.resolve(summary)
+    : new Promise<FileSummary>((resolve, reject) => {
+        finish = () => resolve(summary);
+        fail = () => reject(new Error('upload lost'));
+      });
+  const base = {
+    key: `tile-${n}`,
+    file: new File([], name),
+    upload: new AbortController(),
+    outcome,
+  };
+  return {
+    tile: uploaded
+      ? { ...base, status: 'uploaded', summary }
+      : { ...base, status: 'uploading', progress: 40 },
+    finish,
+    fail,
+  };
+}
+
+/** The store over an api that takes every message, except the first send of the text `refused`. */
+function sendHarness(refused: string | undefined) {
+  const sent: string[] = [];
+  const keys = new Map<string, string>();
+  let refusedOnce = false;
+  const api = {
+    sendThreadMessage: vi.fn(
+      async (
+        _id: string,
+        text: string,
+        key: string,
+        extra: { files?: string[] },
+      ) => {
+        if (!keys.has(key)) keys.set(key, `k${keys.size + 1}`);
+        const files = (extra.files ?? []).map((id) => fileNames.get(id));
+        sent.push(`${text}[${files.join(',')}]#${keys.get(key)}`);
+        if (text === refused && !refusedOnce) {
+          refusedOnce = true;
+          throw new Error('refused');
+        }
+        return { messageId: `m${sent.length}` };
+      },
+    ),
+    // The re-read after an accepted send fails quietly: the read never rejects.
+    getConversation: vi.fn(() => Promise.reject(new Error('no read'))),
+  } as unknown as ThreadsApiClient;
+  const store = createFeedStore({
+    source: thread,
+    api,
+    logger: { info: vi.fn(), warn: vi.fn() },
+  });
+  const log: string[] = [];
+  /** The waiting tray entries, the sends with their files and keys, and the failure with its tiles. */
+  const snap = (): void => {
+    const { optimistic, sendFailure } = store.getState();
+    const waiting = optimistic
+      .filter((entry) => entry.waiting)
+      .map((entry) => `${entry.text}·${entry.files}`);
+    const failure =
+      sendFailure === null
+        ? '-'
+        : `${sendFailure.text}[${sendFailure.files
+            .map((tile) => `${tile.file.name} ${tile.status}`)
+            .join(',')}]${sendFailure.uploadFailed ? ' upload' : ''}`;
+    log.push(
+      `waiting: ${waiting.join(' ') || '-'}; sent: ${sent.join(' ') || '-'}; failure: ${failure}`,
+    );
+  };
+  return { store, snap, log };
+}
+
+describe('feed-store - send order and waiting for files (conversation-files KD-3)', () => {
+  // AC: conversation-files DC-1, DC-2, DC-3, DC-6, Invariants 1-2.
+  // Catches: a second message that overtakes the one waiting for its files; a file lost when its message does not go;
+  //   a retry after a refusal that carries another key or other files; a message that goes before its files uploaded.
+  it.each<{
+    row: string;
+    refused?: string;
+    run: (h: ReturnType<typeof sendHarness>) => Promise<void>;
+    log: string[];
+  }>([
+    {
+      row: 'every tile uploaded: the message goes at once with its files in tile order',
+      run: async ({ store, snap }) => {
+        const a = upload(1, 'a.csv', true);
+        const b = upload(2, 'b.png', true);
+        await store.send('look', undefined, { files: [b.tile, a.tile] });
+        snap();
+      },
+      log: ['waiting: -; sent: look[b.png,a.csv]#k1; failure: -'],
+    },
+    {
+      row: 'a tile still uploading: the message waits in the tray and goes once the file is uploaded',
+      run: async ({ store, snap }) => {
+        const a = upload(1, 'a.csv', false);
+        const sent = store.send('look', undefined, { files: [a.tile] });
+        await Promise.resolve();
+        snap();
+        a.finish();
+        await sent;
+        snap();
+      },
+      log: [
+        'waiting: look·1; sent: -; failure: -',
+        'waiting: -; sent: look[a.csv]#k1; failure: -',
+      ],
+    },
+    {
+      row: 'a text message sent while the first waits goes after it',
+      run: async ({ store, snap }) => {
+        const a = upload(1, 'a.csv', false);
+        const first = store.send('first', undefined, { files: [a.tile] });
+        const second = store.send('second');
+        await Promise.resolve();
+        snap();
+        a.finish();
+        await Promise.all([first, second]);
+        snap();
+      },
+      log: [
+        'waiting: first·1 second·0; sent: -; failure: -',
+        'waiting: -; sent: first[a.csv]#k1 second[]#k2; failure: -',
+      ],
+    },
+    {
+      row: 'the upload of the first fails: its text and tiles are the failure, the second goes',
+      run: async ({ store, snap }) => {
+        const a = upload(1, 'a.csv', false);
+        const b = upload(2, 'b.png', true);
+        const first = store.send('first', undefined, {
+          files: [b.tile, a.tile],
+        });
+        const second = store.send('second');
+        a.fail();
+        await expect(first).rejects.toThrow('upload lost');
+        await second;
+        snap();
+      },
+      log: [
+        'waiting: -; sent: second[]#k1; failure: first[b.png uploaded,a.csv failed] upload',
+      ],
+    },
+    {
+      row: 'the server refuses a message with files: the retry carries the same key and files',
+      refused: 'look',
+      run: async ({ store, snap }) => {
+        const a = upload(1, 'a.csv', true);
+        await expect(
+          store.send('look', undefined, { files: [a.tile] }),
+        ).rejects.toThrow('refused');
+        snap();
+        const returned = store.getState().sendFailure?.files ?? [];
+        await store.send('look', undefined, { files: returned });
+        snap();
+      },
+      log: [
+        'waiting: -; sent: look[a.csv]#k1; failure: look[a.csv uploaded]',
+        'waiting: -; sent: look[a.csv]#k1 look[a.csv]#k1; failure: -',
+      ],
+    },
+  ])('$row', async ({ refused, run, log }) => {
+    const harness = sendHarness(refused);
+
+    await run(harness);
+
+    expect(harness.log).toEqual(log);
+  });
 });

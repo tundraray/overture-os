@@ -9,58 +9,66 @@ import {
 } from 'next-intl';
 import {
   RunCodeConfirmationContentSchema,
+  AGENTS_ACTION_PLAN_CONFIRMATION,
   AGENTS_BRIEF_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
   isCodeRunCall,
   LIBRARY_RECORD_CONFIRMATION,
+  ProposeStepsArgsSchema,
+  type AnswerToolCall,
   type Confirmation,
   type DecisionRequest,
   type LibraryRecordCard,
   type RunCodeConfirmationContent,
+  type TestRunSummary,
 } from '@overture-os/contracts';
 import {
   CircleCheckIcon,
   CircleMinusIcon,
-  CircleStopIcon,
-  CircleXIcon,
   InfoIcon,
+  ListChecks,
+  UserSearch,
 } from 'lucide-react';
 import { z } from 'zod';
 import {
   CardHeader,
-  CardSource,
   DecisionButton,
   ErrorLine,
   frameClass,
+  OriginLabel,
   useCardEdit,
   useDecisionSend,
+  WaitingCard,
   type Outcome,
+  type WaitingCardProps,
 } from '@/features/chat/cards/card-parts';
-import { useCardThread, useRecordNamed } from '@/features/chat/cards/run-card';
+import { useRecordNamed } from '@/features/chat/cards/run-card';
 import { ValueRows } from '@/features/chat/cards/value-rows';
 import { DefinitionView } from '@/features/library/definition-view';
 import { RecordLabel, useLiveRecord } from '@/features/library/record-label';
 import { useInChat } from '@/features/library/use-in-chat';
 import { useShellServices } from '@/features/shell/shell-actions';
-import { ShellLink } from '@/components/shell-link';
 import { StateBadge } from '@/components/state-badge';
-import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useResource } from '@/hooks/use-resource';
 import { useStore } from 'zustand';
 import { BRIEF_PARTS } from '@/lib/agent-format';
 import { builtinName, toolCallLabels } from '@/i18n/builtin-name';
-import { formatListTime, type Formatter } from '@/i18n/formats';
+import { formatListTime } from '@/i18n/formats';
 import { runCodeView } from '@/features/chat/cards/run-code';
 import { valueRows } from '@/features/chat/cards/value-row-format';
 import { describeApiError } from '@/lib/api/api-request';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
 import {
+  planPart,
   recordCardOf,
   type OfferPartData,
   type PlanPartData,
-  type RecordSave,
 } from '@/features/chat/feed/to-feed';
+import { readEntry } from '@/features/chat/feed/read-entry';
+import { CompactCard, type OpenCard } from '@/features/chat/cards/compact-card';
+import { TabState } from '@/features/shell/workspace/tab-state';
+import type { Resource } from '@/hooks/use-resource';
 import { libraryApi } from '@/features/library/library-api';
 import { describeLibraryError } from '@/features/library/library-errors';
 import {
@@ -71,8 +79,7 @@ import {
 import { logger } from '@/lib/logger';
 import { recordPath } from '@/lib/shell-route';
 import { NEW_THREAD_TARGET } from '@/features/chat/composer-seed';
-import { cn } from '@/lib/utils';
-import type { AgentsTranslator, ChatTranslator } from '@/i18n/catalog';
+import type { AgentsTranslator } from '@/i18n/catalog';
 
 type CanCall = RunCodeConfirmationContent['canCall'];
 
@@ -156,7 +163,16 @@ const BriefSchema = z.object({
   result: z.string(),
 });
 
-type Brief = { deepAgent: string; text: BriefText };
+/** The call's files (conversation-files KD-6): an edited brief sends them back unchanged, the card does not show them. */
+const BriefArgsSchema = BriefSchema.extend({
+  files: z.array(z.string()).optional(),
+});
+
+type Brief = {
+  deepAgent: string;
+  files: readonly string[] | undefined;
+  text: BriefText;
+};
 
 const pickText = (value: BriefText): BriefText => ({
   question: value.question,
@@ -170,7 +186,7 @@ const pickText = (value: BriefText): BriefText => ({
  */
 function briefOf(confirmation: Confirmation): Brief | null {
   if (confirmation.kind !== AGENTS_BRIEF_CONFIRMATION) return null;
-  const args = BriefSchema.safeParse(confirmation.args);
+  const args = BriefArgsSchema.safeParse(confirmation.args);
   const content = BriefSchema.safeParse(confirmation.content);
   if (!args.success || !content.success) {
     logger.warn('[web-feed] brief confirmation outside the contract', {
@@ -180,89 +196,53 @@ function briefOf(confirmation: Confirmation): Brief | null {
     });
     return null;
   }
-  // A confirmed brief shows the text it ran with, edits included (decision-card.md, States).
-  const ran =
-    confirmation.resolution?.approve === true
-      ? BriefSchema.safeParse(confirmation.resolution.args)
-      : null;
   return {
     deepAgent: args.data.deepAgent,
-    text: pickText(ran?.success === true ? ran.data : content.data),
-  };
-}
-
-/** The final line of a decided request (MC-19, MC-20); null while it is open. */
-function outcomeOf(
-  t: AgentsTranslator,
-  confirmation: Confirmation,
-  isBrief: boolean,
-  format: Formatter,
-): Outcome | null {
-  if (confirmation.status === 'open') return null;
-  if (confirmation.status === 'cancelled') {
-    return {
-      kind: 'cancelled',
-      text: t('decision.cancelled'),
-      Icon: CircleStopIcon,
-      tone: 'text-muted-foreground',
-    };
-  }
-  const time = formatListTime(
-    format,
-    confirmation.resolvedAt ?? confirmation.createdAt,
-  );
-  if (confirmation.resolution?.approve === true) {
-    const text = t(isBrief ? 'decision.briefApproved' : 'decision.approved', {
-      time,
-    });
-    return {
-      kind: 'approved',
-      text,
-      Icon: CircleCheckIcon,
-      tone: 'text-success',
-    };
-  }
-  const text = t(isBrief ? 'decision.briefRejected' : 'decision.rejected', {
-    time,
-  });
-  return {
-    kind: 'rejected',
-    text,
-    Icon: CircleMinusIcon,
-    tone: 'text-muted-foreground',
+    files: args.data.files,
+    text: pickText(content.data),
   };
 }
 
 /**
- * MC-4: the outcome of "Allow in this conversation", from the re-read decision; null for any other outcome, which
- * `outcomeOf` gives.
+ * The steps of an `agents.action_plan` card (`content.steps`, turn-context KD-3); null for any other request. Content
+ * outside the contract is warned about, and the card then shows the request as an action, which can still be decided.
  */
-function allowedOutcomeOf({
-  t,
-  format,
-  confirmation,
-  toolName,
-}: {
-  t: AgentsTranslator;
-  format: Formatter;
-  confirmation: Confirmation;
-  toolName: string;
-}): Outcome | null {
-  if (
-    confirmation.status !== 'resolved' ||
-    confirmation.resolution?.allowInConversation !== true
-  )
+function stepsOf(confirmation: Confirmation): string[] | null {
+  if (confirmation.kind !== AGENTS_ACTION_PLAN_CONFIRMATION) return null;
+  const content = ProposeStepsArgsSchema.safeParse(confirmation.content);
+  if (!content.success) {
+    logger.warn('[web-feed] action plan confirmation outside the contract', {
+      decisionId: confirmation.decisionId,
+    });
     return null;
-  const time = formatListTime(
-    format,
-    confirmation.resolvedAt ?? confirmation.createdAt,
+  }
+  return content.data.steps;
+}
+
+/**
+ * The body of «Proposed steps» (decision-card.md, Variants; UXRD TC-03): the title from the tool's label, the steps
+ * as the agent wrote them in a numbered list, never cut, and the MC-5 hint under them.
+ */
+function StepsBody({ title, steps }: { title: string; steps: string[] }) {
+  const t = useTranslations('agents.actionPlan');
+  return (
+    <>
+      <h3 className="text-base font-semibold break-words">{title}</h3>
+      <ol className="marker:text-muted-foreground flex list-decimal flex-col gap-1 ps-5 marker:text-xs marker:tabular-nums">
+        {steps.map((step, index) => (
+          <li
+            key={index}
+            className="text-foreground text-sm leading-5 break-words whitespace-pre-wrap"
+          >
+            {step}
+          </li>
+        ))}
+      </ol>
+      <p className="text-muted-foreground text-xs leading-4 font-medium">
+        {t('hint')}
+      </p>
+    </>
   );
-  return {
-    kind: 'approved',
-    text: t('decision.allowedInConversation', { tool: toolName, time }),
-    Icon: CircleCheckIcon,
-    tone: 'text-success',
-  };
 }
 
 /**
@@ -340,54 +320,6 @@ function recordHeading(t: AgentsTranslator, view: RecordView): string {
   });
 }
 
-const RECORD_DONE = {
-  create: 'recordCard.created',
-  edit: 'recordCard.changedOutcome',
-  delete: 'recordCard.deleted',
-} as const;
-
-/**
- * The final line of a record card (MC-24): approved and saved — "Created", "Changed" or "Deleted"; approved and not
- * saved — "Not saved:" and the platform's text as is (KD-4); approved while the save is still on its way — the
- * general "Approved". Rejected and cancelled read as any request.
- */
-function recordOutcomeOf(
-  {
-    t,
-    tChat,
-    format,
-  }: { t: AgentsTranslator; tChat: ChatTranslator; format: Formatter },
-  confirmation: Confirmation,
-  view: RecordView,
-  saved: RecordSave | null,
-): Outcome | null {
-  const outcome = outcomeOf(t, confirmation, false, format);
-  if (outcome?.kind !== 'approved' || saved === null) return outcome;
-  const time = formatListTime(
-    format,
-    confirmation.resolvedAt ?? confirmation.createdAt,
-  );
-  if (saved.outcome === 'success') {
-    return {
-      kind: 'approved',
-      text: t(RECORD_DONE[view.action], { time }),
-      Icon: CircleCheckIcon,
-      tone: 'text-success',
-    };
-  }
-  const reason =
-    saved.text !== null && saved.text !== ''
-      ? saved.text
-      : tChat(`tool.outcome.${saved.outcome}`);
-  return {
-    kind: 'failed',
-    text: t('recordCard.notSaved', { reason }),
-    Icon: CircleXIcon,
-    tone: 'text-foreground',
-    iconTone: 'text-destructive',
-  };
-}
-
 /**
  * The body of "Record" (decision-card.md, Variants): the name and the definition in its card variant on a create; the
  * definition in its edit variant with what the edit changes on an edit — a new name stands above it, marked, since the
@@ -444,56 +376,6 @@ function RecordBody({ view }: { view: RecordView }) {
         {t('deleteNote', { kind: view.card.kind })}
       </p>
     </>
-  );
-}
-
-/**
- * "Done" of a created or changed record: "Use in chat" puts the created record as a chip into this
- * conversation's field; "Show diagram" opens the diagram panel (the drawer below 1024 px) with focus on its
- * heading; "Open" goes to the record's page.
- */
-function RecordDoneActions({
-  view,
-}: {
-  view: Exclude<RecordView, { action: 'delete' }>;
-}) {
-  const tLibrary = useTranslations('library');
-  const t = useTranslations('agents.recordCard');
-  const inChat = useInChat();
-  const thread = useCardThread();
-  const { workspace } = useShellServices();
-  const { recordId, kind } = view.card;
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      {view.action === 'create' && (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() =>
-            inChat(
-              { record: { id: recordId, kind, name: view.next.name } },
-              thread,
-            )
-          }
-        >
-          {tLibrary('row.useInChat')}
-        </Button>
-      )}
-      <button
-        type="button"
-        onClick={() => workspace.show({ tab: 'schema' })}
-        className="text-foreground rounded-sm text-sm leading-5 underline underline-offset-2"
-      >
-        {t('showDiagram')}
-      </button>
-      <ShellLink
-        href={recordPath(recordId)}
-        className="text-foreground rounded-sm text-sm leading-5 underline underline-offset-2"
-      >
-        {tLibrary('open')}
-      </ShellLink>
-    </div>
   );
 }
 
@@ -565,31 +447,19 @@ function SelfLearningLine({ deepAgentId }: { deepAgentId: string }) {
   );
 }
 
-export type DecisionCardProps = {
-  confirmation: Confirmation;
-  /** The conversation's root asks: "Chat wants to run:" (MC-19). */
-  byChat: boolean;
-  /** How the call of an approved record card ended; null before its result and for any other request. */
-  saved: RecordSave | null;
-  /** Sends the decision and re-reads; rejects when the server did not take it. */
-  onDecide: (decision: DecisionRequest) => Promise<void>;
-};
-
 /**
- * The one decision window of KD-5 (decision-card.md, UXRD CV-03, MC-19, MC-20, MC-21): a mutating action
- * of an agent or the chat, or a deep agent's brief. Sending lasts until the re-read; the outcome comes from the
- * `Confirmation` status, so a decision taken in another copy shows its outcome with no error line.
- * The container is focusable (`tabIndex` −1) and found by `data-decision-id` ("Go to request").
+ * The one decision window of KD-5 in the waiting stack (decision-card.md, UXRD CV-03, MC-19, MC-20, MC-21): a mutating
+ * action of an agent or the chat, a deep agent's brief, a record card, or the chat's proposed steps (turn-context TC-03). Sending lasts until the re-read, which takes
+ * the answered card out of the stack, also when it was answered in another copy.
  */
 export function DecisionCard({
   confirmation,
   byChat,
-  saved,
   onDecide,
-}: DecisionCardProps) {
+}: WaitingCardProps) {
   const brief = briefOf(confirmation);
   const record = brief === null ? recordViewOf(confirmation) : null;
-  const format = useFormatter();
+  const steps = stepsOf(confirmation);
   const tAgents = useTranslations('agents');
   const tChat = useTranslations('chat');
   const { tools } = useMessages();
@@ -602,22 +472,12 @@ export function DecisionCard({
     argLabels: confirmation.argLabels,
   });
   const thirdAnswer =
-    brief === null && record === null && allowsInConversation(confirmation);
-  const outcome =
-    record === null
-      ? (allowedOutcomeOf({ t: tAgents, format, confirmation, toolName }) ??
-        outcomeOf(tAgents, confirmation, brief !== null, format))
-      : recordOutcomeOf(
-          { t: tAgents, tChat, format },
-          confirmation,
-          record,
-          saved,
-        );
-  const { pressed, busy, failed, containerRef, decide, clearFailure } =
-    useDecisionSend<Pressed>({
-      onDecide,
-      decided: outcome !== null,
-    });
+    brief === null &&
+    record === null &&
+    steps === null &&
+    allowsInConversation(confirmation);
+  const { pressed, busy, failed, decide, clearFailure } =
+    useDecisionSend<Pressed>(onDecide);
   const [emptyQuestion, setEmptyQuestion] = useState(false);
   const { draft, setDraft, fieldRef, editButtonRef, start, cancel, onKeyDown } =
     useCardEdit<BriefText>({
@@ -627,7 +487,7 @@ export function DecisionCard({
         setEmptyQuestion(false);
       },
     });
-  const editing = draft !== null && outcome === null;
+  const editing = draft !== null;
   const fieldId = useId();
 
   const launchDecision = (text: BriefText): DecisionRequest =>
@@ -635,7 +495,11 @@ export function DecisionCard({
       ? APPROVE
       : {
           approve: true,
-          args: { deepAgent: brief.deepAgent, ...pickText(text) },
+          args: {
+            deepAgent: brief.deepAgent,
+            ...(brief.files !== undefined && { files: brief.files }),
+            ...pickText(text),
+          },
         };
 
   const startEdit = (): void => {
@@ -669,69 +533,74 @@ export function DecisionCard({
           tool: recordHeadingText ?? toolName,
         });
 
-  const header = (
-    <CardHeader outcome={outcome} createdAt={confirmation.createdAt} />
-  );
-
-  const errorLine = failed && outcome === null && (
+  const errorLine = failed && (
     <ErrorLine>{tAgents('decision.sendFailed')}</ErrorLine>
   );
 
   let body: ReactNode;
-  let actions: ReactNode = null;
+  let actions: ReactNode;
 
-  if (record !== null) {
+  if (steps !== null) {
+    body = (
+      <>
+        <OriginLabel confirmation={confirmation} byChat={byChat} />
+        <StepsBody title={toolName} steps={steps} />
+      </>
+    );
+    actions = (
+      <>
+        <DecisionButton
+          label={tAgents('actionPlan.approve')}
+          variant="default"
+          pressed={pressed === 'approve'}
+          busy={busy}
+          onClick={() => void decide('approve', APPROVE)}
+        />
+        <DecisionButton
+          label={tAgents('decision.reject')}
+          variant="outline"
+          pressed={pressed === 'reject'}
+          busy={busy}
+          onClick={() => void decide('reject', REJECT)}
+        />
+      </>
+    );
+  } else if (record !== null) {
+    const primary = {
+      create: 'recordCard.createButton',
+      edit: 'recordCard.saveButton',
+      delete: 'recordCard.deleteButton',
+    } as const;
     body = (
       <>
         <h3 className="text-base font-semibold break-words">
           {recordHeadingText}
         </h3>
         <RecordBody view={record} />
-        {record.action !== 'delete' &&
-          outcome?.kind === 'approved' &&
-          saved?.outcome === 'success' && <RecordDoneActions view={record} />}
       </>
     );
-    if (outcome === null) {
-      const primary = {
-        create: 'recordCard.createButton',
-        edit: 'recordCard.saveButton',
-        delete: 'recordCard.deleteButton',
-      } as const;
-      actions = (
-        <>
-          <DecisionButton
-            label={tAgents(primary[record.action])}
-            variant={record.action === 'delete' ? 'destructive' : 'default'}
-            pressed={pressed === 'approve'}
-            busy={busy}
-            onClick={() => void decide('approve', APPROVE)}
-          />
-          <DecisionButton
-            label={tAgents('decision.reject')}
-            variant="outline"
-            pressed={pressed === 'reject'}
-            busy={busy}
-            onClick={() => void decide('reject', REJECT)}
-          />
-        </>
-      );
-    }
+    actions = (
+      <>
+        <DecisionButton
+          label={tAgents(primary[record.action])}
+          variant={record.action === 'delete' ? 'destructive' : 'default'}
+          pressed={pressed === 'approve'}
+          busy={busy}
+          onClick={() => void decide('approve', APPROVE)}
+        />
+        <DecisionButton
+          label={tAgents('decision.reject')}
+          variant="outline"
+          pressed={pressed === 'reject'}
+          busy={busy}
+          onClick={() => void decide('reject', REJECT)}
+        />
+      </>
+    );
   } else if (brief === null) {
     body = (
       <>
-        <CardSource
-          confirmation={confirmation}
-          byChat={byChat}
-          phrase={(link) =>
-            byChat
-              ? tAgents('decision.byChat')
-              : tAgents.rich('decision.byAgent', {
-                  description: confirmation.description,
-                  link,
-                })
-          }
-        />
+        <OriginLabel confirmation={confirmation} byChat={byChat} />
         <div className="flex min-w-0 flex-col">
           <p className="flex min-w-0 items-baseline gap-1.5">
             <span className="text-foreground min-w-0 text-sm leading-5 font-medium break-words">
@@ -759,37 +628,35 @@ export function DecisionCard({
         {canCall !== null && <CanCallList items={canCall} />}
       </>
     );
-    if (outcome === null) {
-      // IM-04: with the third answer "Reject" steps down to `ghost`, "Approve" stays the default.
-      actions = (
-        <>
+    // IM-04: with the third answer "Reject" steps down to `ghost`, "Approve" stays the default.
+    actions = (
+      <>
+        <DecisionButton
+          label={tAgents('decision.approve')}
+          variant="default"
+          pressed={pressed === 'approve'}
+          busy={busy}
+          onClick={() => void decide('approve', APPROVE)}
+        />
+        {thirdAnswer && (
           <DecisionButton
-            label={tAgents('decision.approve')}
-            variant="default"
-            pressed={pressed === 'approve'}
+            label={tAgents('decision.allowInConversation')}
+            variant="outline"
+            pressed={pressed === 'allow'}
             busy={busy}
-            onClick={() => void decide('approve', APPROVE)}
+            onClick={() => void decide('allow', ALLOW_IN_CONVERSATION)}
           />
-          {thirdAnswer && (
-            <DecisionButton
-              label={tAgents('decision.allowInConversation')}
-              variant="outline"
-              pressed={pressed === 'allow'}
-              busy={busy}
-              onClick={() => void decide('allow', ALLOW_IN_CONVERSATION)}
-            />
-          )}
-          <DecisionButton
-            label={tAgents('decision.reject')}
-            variant={thirdAnswer ? 'ghost' : 'outline'}
-            pressed={pressed === 'reject'}
-            busy={busy}
-            onClick={() => void decide('reject', REJECT)}
-          />
-        </>
-      );
-    }
-  } else if (editing && draft !== null) {
+        )}
+        <DecisionButton
+          label={tAgents('decision.reject')}
+          variant={thirdAnswer ? 'ghost' : 'outline'}
+          pressed={pressed === 'reject'}
+          busy={busy}
+          onClick={() => void decide('reject', REJECT)}
+        />
+      </>
+    );
+  } else if (editing) {
     const values = draft;
     const errorId = `${fieldId}-question-error`;
     body = (
@@ -867,70 +734,56 @@ export function DecisionCard({
         </dl>
       </>
     );
-    if (outcome === null) {
-      actions = (
-        <>
-          <DecisionButton
-            label={tAgents('decision.launch')}
-            variant="default"
-            pressed={pressed === 'launch'}
-            busy={busy}
-            onClick={() => void decide('launch', launchDecision(brief.text))}
-          />
-          <DecisionButton
-            label={tAgents('decision.edit')}
-            variant="outline"
-            pressed={false}
-            busy={busy}
-            onClick={startEdit}
-            buttonRef={(element) => {
-              editButtonRef.current = element;
-            }}
-          />
-          <DecisionButton
-            label={tAgents('decision.reject')}
-            variant="ghost"
-            pressed={pressed === 'reject'}
-            busy={busy}
-            onClick={() => void decide('reject', REJECT)}
-          />
-        </>
-      );
-    }
+    actions = (
+      <>
+        <DecisionButton
+          label={tAgents('decision.launch')}
+          variant="default"
+          pressed={pressed === 'launch'}
+          busy={busy}
+          onClick={() => void decide('launch', launchDecision(brief.text))}
+        />
+        <DecisionButton
+          label={tAgents('decision.edit')}
+          variant="outline"
+          pressed={false}
+          busy={busy}
+          onClick={startEdit}
+          buttonRef={(element) => {
+            editButtonRef.current = element;
+          }}
+        />
+        <DecisionButton
+          label={tAgents('decision.reject')}
+          variant="ghost"
+          pressed={pressed === 'reject'}
+          busy={busy}
+          onClick={() => void decide('reject', REJECT)}
+        />
+      </>
+    );
   }
 
   return (
-    <div
-      ref={containerRef}
-      role="group"
-      aria-label={groupName}
-      tabIndex={-1}
-      data-slot="decision-card"
-      data-decision-id={confirmation.decisionId}
-      data-state={outcome?.kind ?? (editing ? 'editing' : 'open')}
-      className={frameClass(outcome)}
-    >
-      {header}
-      {body}
-      {/* Mounted here, outside the branches, so editing and back keep the one read; a decided card drops it. */}
-      {brief !== null && outcome === null && (
-        <SelfLearningNote deepAgentName={brief.deepAgent} />
-      )}
-      {errorLine}
-      {actions !== null && (
-        <div
-          className={cn(
-            'flex flex-wrap items-center gap-2',
-            // A record's buttons, and the three answers, stand in a full-width column below 480 px
-            // (decision-card.md, Sizes; UXRD Responsive, the IM-04 card).
-            (record !== null || thirdAnswer) &&
-              'max-[30rem]:flex-col max-[30rem]:items-stretch',
+    <WaitingCard
+      label={groupName}
+      confirmation={confirmation}
+      state={editing ? 'editing' : 'open'}
+      // A record's buttons, and the three answers, stand in a full-width column below 480 px
+      // (decision-card.md, Sizes; UXRD Responsive, the IM-04 card).
+      column={record !== null || thirdAnswer}
+      body={
+        <>
+          {body}
+          {/* Mounted here, outside the branches, so editing and back keep the one read. */}
+          {brief !== null && (
+            <SelfLearningNote deepAgentName={brief.deepAgent} />
           )}
-        >
-          {actions}
-        </div>
-      )}
-    </div>
+          {errorLine}
+        </>
+      }
+      actions={actions}
+    />
   );
 }
 
@@ -991,7 +844,7 @@ const TRAINER_ACTIONS_CLASS =
 const HINT_CLASS = 'text-muted-foreground text-xs leading-4 font-medium';
 
 /** "There is a similar agent" (CT-07, MC-15): the agent found by the trainer; "Create a new one" answers as a message would. */
-export function OfferCard({ data }: { data: OfferPartData }) {
+function OfferCard({ data }: { data: OfferPartData }) {
   const t = useTranslations('chat.testRun.offer');
   const tAgents = useTranslations('agents');
   const tErrors = useTranslations('errors');
@@ -1080,7 +933,7 @@ export function OfferCard({ data }: { data: OfferPartData }) {
 const QUIET = { quiet: true };
 
 /** "Plan" (CT-08, MC-16): the agent the trainer will create and its tests; "Create and test" answers as a message would. */
-export function PlanCard({ data }: { data: PlanPartData }) {
+function PlanCard({ data }: { data: PlanPartData }) {
   const t = useTranslations('chat.testRun.plan');
   const tAgents = useTranslations('agents');
   const format = useFormatter();
@@ -1182,5 +1035,160 @@ export function PlanCard({ data }: { data: PlanPartData }) {
         </>
       )}
     </div>
+  );
+}
+
+/** The trainer's plan in the feed (compact-card.md, «План тренера»): its title, "Trainer's plan" and «Открыть». */
+export function PlanCompact({
+  data,
+  onOpen,
+}: {
+  data: PlanPartData;
+  onOpen: OpenCard;
+}) {
+  const t = useTranslations('chat');
+  return (
+    <CompactCard
+      Icon={ListChecks}
+      name={t('testRun.plan.title', { name: data.name })}
+      line={t('compactCard.trainerPlan')}
+      onOpen={onOpen}
+    />
+  );
+}
+
+/** The similar agent in the feed (compact-card.md, «Похожий агент»): the agent's name, "Similar agent · {author}". */
+export function OfferCompact({
+  data,
+  onOpen,
+}: {
+  data: OfferPartData;
+  onOpen: OpenCard;
+}) {
+  const t = useTranslations('chat');
+  const live = useLiveRecord(data.offer.agentId);
+  const author = live?.author?.name ?? null;
+  return (
+    <CompactCard
+      Icon={UserSearch}
+      name={live?.name ?? t('testRun.offer.title')}
+      line={
+        author === null
+          ? t('compactCard.similarAgentNoAuthor')
+          : t('compactCard.similarAgent', { author })
+      }
+      onOpen={onOpen}
+    />
+  );
+}
+
+/** A trainer's card in a tab: the answer's `seq` and the call (feed-widgets «Вид вкладки»). */
+type TrainerCardKey = { seq: number; callId: string };
+
+type ReadCall = { call: AnswerToolCall; createdAt: string };
+
+/** The trainer's call in its answer of the conversation; null when no such call stands there. */
+async function readCall(
+  threadId: string,
+  { seq, callId }: TrainerCardKey,
+): Promise<ReadCall | null> {
+  const read = await readEntry({ kind: 'thread', threadId }, seq);
+  if (read?.entry.kind !== 'model_answer') return null;
+  const call = read.entry.content.toolCalls.find((c) => c.callId === callId);
+  return call === undefined ? null : { call, createdAt: read.entry.createdAt };
+}
+
+function useTrainerCall(
+  threadId: string | null,
+  key: TrainerCardKey,
+): Resource<ReadCall | null> {
+  return useResource(
+    () => (threadId === null ? Promise.resolve(null) : readCall(threadId, key)),
+    `${threadId ?? ''}|${key.seq}|${key.callId}`,
+    'chat',
+  );
+}
+
+/** The test run's summary of the conversation on screen: the cards' states, live with the feed. */
+const useRun = (): TestRunSummary | null =>
+  useFeedSelector(
+    (state) =>
+      state.view?.kind === 'thread' ? (state.view.training?.run ?? null) : null,
+    null,
+  );
+
+/** A read call joined with the run's live state; null — the item is gone. */
+function joined<T>(
+  read: Resource<ReadCall | null>,
+  join: (call: ReadCall) => T | null,
+): Resource<T | null> {
+  return {
+    ...read,
+    data:
+      read.data === undefined
+        ? undefined
+        : read.data === null
+          ? null
+          : join(read.data),
+  };
+}
+
+function usePlan(
+  threadId: string | null,
+  key: TrainerCardKey,
+): Resource<PlanPartData | null> {
+  const run = useRun();
+  const plan = run?.plans.find((p) => p.callId === key.callId);
+  return joined(useTrainerCall(threadId, key), ({ call, createdAt }) =>
+    plan === undefined
+      ? null
+      : planPart(plan, call, { createdAt, seq: key.seq }),
+  );
+}
+
+/** FW-05: the plan tab — the whole decision card with its buttons; its outcome comes with the conversation (AC-04.4). */
+export function PlanTab({
+  threadId,
+  plan,
+  onClose,
+}: {
+  threadId: string | null;
+  plan: TrainerCardKey;
+  onClose: () => void;
+}) {
+  const read = usePlan(threadId, plan);
+  return (
+    <TabState resource={read} gone="other" onClose={onClose}>
+      {(data) => <PlanCard data={data} />}
+    </TabState>
+  );
+}
+
+function useOffer(
+  threadId: string | null,
+  key: TrainerCardKey,
+): Resource<OfferPartData | null> {
+  const run = useRun();
+  const offer = run?.offer?.callId === key.callId ? run.offer : null;
+  return joined(useTrainerCall(threadId, key), ({ createdAt }) =>
+    offer === null ? null : { offer, createdAt, seq: key.seq },
+  );
+}
+
+/** FW-05: the offer tab — the whole decision card with its buttons (AC-04.4). */
+export function OfferTab({
+  threadId,
+  offer,
+  onClose,
+}: {
+  threadId: string | null;
+  offer: TrainerCardKey;
+  onClose: () => void;
+}) {
+  const read = useOffer(threadId, offer);
+  return (
+    <TabState resource={read} gone="other" onClose={onClose}>
+      {(data) => <OfferCard data={data} />}
+    </TabState>
   );
 }

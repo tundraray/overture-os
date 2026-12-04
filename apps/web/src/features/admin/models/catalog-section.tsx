@@ -170,7 +170,10 @@ export function CatalogSection({
       </span>,
       providerCell(model),
       model.purpose === 'chat'
-        ? t('dialog.chat')
+        ? t('catalog.chatPurpose', {
+            reasoning: model.reasoning ? 'yes' : 'no',
+            vision: model.vision ? 'yes' : 'no',
+          })
         : t('catalog.embeddingPurpose', { dimensions: model.dimensions }),
       ...(model.purpose === 'chat'
         ? priceCells(format, model.prices)

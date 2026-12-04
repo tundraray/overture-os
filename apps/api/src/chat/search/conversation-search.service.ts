@@ -48,6 +48,7 @@ function toMatch(row: ConversationSearchRow): ConversationMatch {
     callId: row.callId,
     titleMarks: inTitle ? parseHeadline(row.headline ?? '').marks : [],
     snippet: inTitle ? null : snippetOf(row),
+    archivedAt: row.rootArchivedAt,
   };
 }
 
@@ -69,10 +70,13 @@ export class ConversationSearchService {
     this.logger = logger.child({ service: 'chat.search' });
   }
 
-  /** A malformed cursor → 400 `INVALID_CURSOR`; the owner is always the session's (KD-4). */
+  /**
+   * A malformed cursor → 400 `INVALID_CURSOR`; the owner is always the session's (KD-4). `archived` keeps only the
+   * places of archived conversations, in the strict and the loose query alike (history-organisation KD-3).
+   */
   async search(
     ownerId: string,
-    { q, cursor }: ConversationSearchQuery,
+    { q, cursor, archived }: ConversationSearchQuery,
   ): Promise<ConversationSearchResponse> {
     const position =
       cursor === undefined
@@ -86,6 +90,7 @@ export class ConversationSearchService {
       after: position && { at: new Date(position.u), key: position.i },
       limit: SEARCH_PAGE_SIZE,
       loose: position?.l === true,
+      archived: archived === 'true',
     };
     let rows = await this.rows.search(input);
     let loose = input.loose;

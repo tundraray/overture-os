@@ -9,9 +9,15 @@ export type AnnouncementKey = MessageKeys<Messages, NestedKeyOf<Messages>>;
 /** A built-in tool's name as a value: `Announcer` shows its title from the `tools` catalogue (UXRD MC-9). */
 export type BuiltinToolValue = { builtinTool: string };
 
+/** Another catalogue phrase as a value: `Announcer` translates it first (a waiting card's title in feed-widgets MC-7). */
+export type MessageValue = {
+  message: AnnouncementKey;
+  values?: TranslationValues;
+};
+
 export type AnnouncementValues = Record<
   string,
-  TranslationValues[string] | BuiltinToolValue
+  TranslationValues[string] | BuiltinToolValue | MessageValue
 >;
 
 /** A phrase as data: `Announcer` translates it when it shows it, so it follows the interface language (KD-5). */

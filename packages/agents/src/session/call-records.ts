@@ -4,6 +4,7 @@ import {
   type CallKey,
 } from '@overture-os/db';
 import {
+  type FileSummary,
   isCodeRunCall,
   TRY_SCRIPT_TOOL,
   type ToolOutcome,
@@ -40,6 +41,8 @@ export interface CallEnding {
   readonly childTaskId?: string;
   /** The skill and the version a successful `read_skill` call read (plugins design-skills.md, KD-5). */
   readonly skill?: SkillRead;
+  /** The file a `save_file` call saved (conversation-files DC-10). */
+  readonly file?: FileSummary;
   /** When the call went to its tool; the time of its `tool_sent` record wins. */
   readonly startedAt?: Date;
   readonly finishedAt?: Date;
@@ -127,6 +130,7 @@ function resultEntry(
         ? {}
         : { childTaskId: ending.childTaskId }),
       ...(ending.skill === undefined ? {} : { skill: ending.skill }),
+      file: ending.file ?? null,
     },
   };
 }

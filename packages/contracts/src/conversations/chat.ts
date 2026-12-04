@@ -24,8 +24,13 @@ import {
   ThreadListQuerySchema,
   ThreadSummarySchema,
 } from './threads';
-import { ConversationTrackerTaskSchema } from './tracker';
+import { FileSummarySchema } from './files';
+import {
+  ConversationTrackerTaskSchema,
+  TrackerTaskStatusSchema,
+} from './tracker';
 import { TestRunSummarySchema } from '../agents/training';
+import { ModelChoiceSchema, ReasoningLevelSchema } from '../access/access';
 
 /**
  * The chat API of the agent platform (design-chat.md, Contract Definitions): conversations, agents,
@@ -47,6 +52,8 @@ export const LIBRARY_RECORD_CONFIRMATION = 'library.record';
 export const AGENTS_QUESTION_CONFIRMATION = 'agents.question';
 /** Decision kind of a `set_personal_instructions` card: the employee edits and saves his text (agent-guidance KD-8). */
 export const IDENTITY_INSTRUCTIONS_CONFIRMATION = 'identity.instructions';
+/** Decision kind of a `propose_steps` card: the employee approves the order of steps (turn-context KD-4). */
+export const AGENTS_ACTION_PLAN_CONFIRMATION = 'agents.action_plan';
 
 // Limits of a question card (agent-guidance design-server.md).
 export const ASK_USER_QUESTIONS_MAX = 4;
@@ -101,6 +108,23 @@ export const AskUserArgsSchema = z.object({
   questions: z.array(QuestionSchema).min(1).max(ASK_USER_QUESTIONS_MAX),
 });
 export type AskUserArgs = z.infer<typeof AskUserArgsSchema>;
+
+/** Bounds of an order of steps (turn-context design-server.md, «Карточка `agents.action_plan`»). */
+export const ACTION_PLAN_STEPS_MIN = 1;
+export const ACTION_PLAN_STEPS_MAX = 20;
+
+/**
+ * Arguments of `propose_steps` and the content of its `agents.action_plan` card: the steps of the order of actions,
+ * in order.
+ */
+export const ProposeStepsArgsSchema = z.object({
+  steps: z
+    .array(z.string().trim().min(1).describe('One step, a short sentence'))
+    .min(ACTION_PLAN_STEPS_MIN)
+    .max(ACTION_PLAN_STEPS_MAX)
+    .describe('The steps you will take, in order'),
+});
+export type ProposeStepsArgs = z.infer<typeof ProposeStepsArgsSchema>;
 
 /** The employee's answer to one question (form "Reply"); no answer — empty `selected` and `other: null`. */
 export const QuestionAnswerSchema = z.object({
@@ -159,7 +183,138 @@ export const ChatTextSchema = z
   .trim()
   .min(1)
   .max(CHAT_MESSAGE_MAX_LENGTH);
+/** The text of a message that may carry files instead (conversation-files DC-3): it may be empty. */
+const MessageTextSchema = z.string().trim().max(CHAT_MESSAGE_MAX_LENGTH);
 const SeqSchema = z.number().int().nonnegative();
+
+// ---------------------------------------------------------------------------------------------------
+// Mentions (composer-context design-server.md, «Ссылка упоминания», «Упоминание», «Пределы»)
+
+/** At most this many mentions in one message. */
+export const MENTIONS_MAX = 10;
+/** A snapshot longer than this many characters is written as a conversation file (KD-1). */
+export const MENTION_INLINE_MAX_CHARS = 8000;
+
+/**
+ * A mention's reference: the owner's conversation, a document of a conversation's runs (its number as a string and
+ * the conversation it is written in) or the owner's tracker task.
+ */
+export const MentionRefSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('conversation'), id: IdSchema }),
+  z.object({
+    kind: z.literal('document'),
+    id: z.string().min(1).max(20),
+    threadId: IdSchema,
+  }),
+  z.object({ kind: z.literal('task'), id: IdSchema }),
+]);
+export type MentionRef = z.infer<typeof MentionRefSchema>;
+export type MentionKind = MentionRef['kind'];
+
+/** Whether two references name the same thing. */
+export function sameMentionRef(a: MentionRef, b: MentionRef): boolean {
+  return (
+    a.kind === b.kind &&
+    a.id === b.id &&
+    (a.kind !== 'document' ||
+      b.kind !== 'document' ||
+      a.threadId === b.threadId)
+  );
+}
+
+/** The references in their order, each once. */
+export function distinctMentionRefs<Ref extends MentionRef>(
+  refs: readonly Ref[],
+): Ref[] {
+  return refs.filter(
+    (ref, index) =>
+      refs.findIndex((other) => sameMentionRef(other, ref)) === index,
+  );
+}
+
+/** The reference of a mention, without its snapshot. */
+export function mentionRefOf(mention: Mention): MentionRef {
+  return mention.kind === 'document'
+    ? { kind: mention.kind, id: mention.id, threadId: mention.threadId }
+    : { kind: mention.kind, id: mention.id };
+}
+
+/** The mentions of a request: at most `MENTIONS_MAX`, the same reference merged into one. */
+const MentionRefsSchema = z
+  .array(MentionRefSchema)
+  .max(MENTIONS_MAX)
+  .transform(distinctMentionRefs);
+
+/**
+ * A mention as a message carries it: the reference and its snapshot at the time of sending. `title` — `null` when
+ * the mentioned was unavailable and has no snapshot; `text` — the snapshot in the entry, `null` when it is a file or
+ * there is none; `fileId` — the conversation file holding the snapshot, also in the message's `files`.
+ */
+const MentionSnapshotShape = {
+  title: z.string().nullable(),
+  text: z.string().nullable(),
+  fileId: IdSchema.nullable(),
+};
+export const MentionSchema = z.discriminatedUnion('kind', [
+  MentionRefSchema.options[0].extend(MentionSnapshotShape),
+  MentionRefSchema.options[1].extend(MentionSnapshotShape),
+  MentionRefSchema.options[2].extend(MentionSnapshotShape),
+]);
+export type Mention = z.infer<typeof MentionSchema>;
+
+/** At most this many options in each group of GET /api/mentions (UXRD MN-01). */
+export const MENTION_OPTIONS_MAX = 5;
+
+/**
+ * Query of GET /api/mentions: `q` — a fragment of the title, case aside; without it (or blank) the last changed.
+ * `threadId` — the current conversation, never among the options.
+ */
+export const MentionOptionsQuerySchema = z.object({
+  q: z.string().trim().max(200).optional(),
+  threadId: IdSchema.optional(),
+});
+export type MentionOptionsQuery = z.infer<typeof MentionOptionsQuerySchema>;
+
+/**
+ * Response of GET /api/mentions (design-server.md, «Вариант упоминания»): the employee's own live conversations,
+ * documents of their trees and tasks of any status, each group recently changed first. A `null` title — not
+ * titled yet.
+ */
+export const MentionOptionsResponseSchema = z.object({
+  conversations: z
+    .array(
+      z.object({
+        id: IdSchema,
+        title: z.string().min(1).nullable(),
+        updatedAt: z.iso.datetime(),
+      }),
+    )
+    .max(MENTION_OPTIONS_MAX),
+  documents: z
+    .array(
+      z.object({
+        id: MentionRefSchema.options[1].shape.id,
+        threadId: IdSchema,
+        title: z.string(),
+        threadTitle: z.string().min(1).nullable(),
+        updatedAt: z.iso.datetime(),
+      }),
+    )
+    .max(MENTION_OPTIONS_MAX),
+  tasks: z
+    .array(
+      z.object({
+        id: IdSchema,
+        title: z.string(),
+        status: TrackerTaskStatusSchema,
+        updatedAt: z.iso.datetime(),
+      }),
+    )
+    .max(MENTION_OPTIONS_MAX),
+});
+export type MentionOptionsResponse = z.infer<
+  typeof MentionOptionsResponseSchema
+>;
 
 // ---------------------------------------------------------------------------------------------------
 // Requests
@@ -178,16 +333,117 @@ export const SendMessageRequestSchema = z.object({
 export type SendMessageRequest = z.infer<typeof SendMessageRequestSchema>;
 
 /**
+ * Body of POST /threads/:threadId/messages: a send with the conversation's model and reasoning level (turn-context
+ * KD-2). Taken only by the first message: without `model` the start chooses the model as before, `reasoning` is
+ * `off` by default and needs `model`. A running conversation refuses both (400 VALIDATION_FAILED): its choice is
+ * saved by PUT /threads/:threadId/model. `files` — the sender's uploaded files in the order of their tiles
+ * (conversation-files KD-1); `text` may be empty only with files (DC-3).
+ */
+const ThreadMessageBodySchema = SendMessageRequestSchema.extend({
+  text: MessageTextSchema,
+  files: z.array(z.uuid()).optional(),
+  model: ModelChoiceSchema.shape.model.optional(),
+  reasoning: ModelChoiceSchema.shape.reasoning.optional(),
+  /** The message is sent in plan mode: the agent only reads until the employee approves its steps (KD-4). */
+  plan: z.boolean().optional(),
+  /** The message's mentions (composer-context KD-1): references, snapshotted by the send. */
+  mentions: MentionRefsSchema.optional(),
+});
+
+/** A message's text may be empty only with files (conversation-files DC-3). */
+const hasTextOrFiles = (body: {
+  text: string;
+  files?: readonly string[] | undefined;
+}): boolean => body.text !== '' || (body.files?.length ?? 0) > 0;
+const NEEDS_TEXT_OR_FILES = {
+  message: 'A message needs text or files',
+  path: ['text'],
+};
+
+export const SendThreadMessageRequestSchema = ThreadMessageBodySchema.refine(
+  (body) => body.reasoning === undefined || body.model !== undefined,
+  { message: 'reasoning needs model', path: ['reasoning'] },
+).refine(hasTextOrFiles, NEEDS_TEXT_OR_FILES);
+export type SendThreadMessageRequest = z.infer<
+  typeof SendThreadMessageRequestSchema
+>;
+
+/**
+ * Why a delayed message was not sent (composer-context KD-7): the chip is no longer available to the employee, the
+ * conversation does not accept messages, or any other refusal of the send. A model or quota refusal is the turn's.
+ */
+export const DelayedRefusalSchema = z.enum([
+  'agent_unavailable',
+  'conversation_closed',
+  'not_accepted',
+]);
+export type DelayedRefusal = z.infer<typeof DelayedRefusalSchema>;
+
+/**
+ * Body of POST /threads/:threadId/delayed (composer-context Contract Definitions): the message as a send composes it
+ * and `sendAt` — its term, ISO 8601 with an offset.
+ */
+export const DelayMessageRequestSchema = ThreadMessageBodySchema.pick({
+  text: true,
+  files: true,
+  recordId: true,
+  plan: true,
+  mentions: true,
+})
+  .extend({ sendAt: z.iso.datetime({ offset: true }) })
+  .refine(hasTextOrFiles, NEEDS_TEXT_OR_FILES);
+export type DelayMessageRequest = z.infer<typeof DelayMessageRequestSchema>;
+
+/**
+ * A delayed message as the employee composed it, the `message` of its row: the text, the files' summaries, the chip,
+ * the plan mark and the mentions' references — no snapshots, the send at its term takes them (AC-03.4).
+ */
+export const DelayedMessageContentSchema = z.object({
+  text: MessageTextSchema,
+  files: z.array(FileSummarySchema),
+  record: ChipRecordSchema.nullable(),
+  plan: z.boolean(),
+  mentions: z.array(MentionRefSchema),
+});
+export type DelayedMessageContent = z.infer<typeof DelayedMessageContentSchema>;
+
+/**
+ * A delayed message of a conversation (composer-context «Отложенное сообщение»): `sendAt` — its term in UTC;
+ * `refusal` — `null` while it waits, otherwise why its send was refused.
+ */
+export const DelayedMessageSchema = DelayedMessageContentSchema.extend({
+  id: IdSchema,
+  sendAt: z.iso.datetime(),
+  createdAt: z.iso.datetime(),
+  refusal: DelayedRefusalSchema.nullable(),
+});
+export type DelayedMessage = z.infer<typeof DelayedMessageSchema>;
+
+/**
+ * Response of POST /threads/:threadId/delayed/:delayedId/send: `null` — the message was accepted and its row is gone;
+ * a reason — refused, and the row keeps it.
+ */
+export const SendDelayedResponseSchema = z.object({
+  refusal: DelayedRefusalSchema.nullable(),
+});
+export type SendDelayedResponse = z.infer<typeof SendDelayedResponseSchema>;
+
+/**
  * Body of POST /threads/:threadId/fork (improvements design-server.md, KD-6), optional: at most one of `throughSeq` —
  * the message the fork inherits the history through — and `edit` — the employee's message `seq` replaced by `text`
- * (with its chip, as a send). Neither forks the whole conversation.
+ * (with its chip, as a send). Neither forks the whole conversation. The edit carries no files: the fork takes the
+ * edited message's, and its `text` may be empty only when that message has files (conversation-files KD-2), which
+ * the server checks.
  */
 export const ForkRequestSchema = z
   .object({
     throughSeq: z.number().int().min(1).optional(),
     edit: SendMessageRequestSchema.omit({ sendKey: true })
       .extend({
+        text: MessageTextSchema,
         seq: z.number().int().min(1),
+        /** The mentions of the edited text (composer-context DC-4); without them the edit carries none. */
+        mentions: MentionRefsSchema.optional(),
       })
       .optional(),
   })
@@ -308,6 +564,13 @@ export const RunOriginSchema = z.object({
 export type RunOrigin = z.infer<typeof RunOriginSchema>;
 
 /**
+ * Why a queued agent does not start yet (turn-context KD-7): `agent_limit` — its owner already runs as many agents
+ * as `running_agents_settings.perEmployee` allows. Derived when read, never stored.
+ */
+export const AgentWaitReasonSchema = z.enum(['agent_limit']);
+export type AgentWaitReason = z.infer<typeof AgentWaitReasonSchema>;
+
+/**
  * An agent (design-agents.md, AgentView) as the API returns it. `name` is the run's name from its
  * snapshot; `origin` is `null` for a conversation's root; `firstRun` — the owner had no earlier
  * session with this record.
@@ -324,6 +587,8 @@ export const AgentViewSchema = z.object({
   model: z.string().min(1),
   status: AgentStatusSchema,
   failureReason: z.string().nullable(),
+  /** `agent_limit` while the agent is queued and its owner's running agents fill the limit; else `null`. */
+  waitReason: AgentWaitReasonSchema.nullable(),
   forkedFrom: z
     .object({ agentId: z.string().min(1), throughSeq: SeqSchema })
     .nullable(),
@@ -411,7 +676,10 @@ export type ScheduleMark = z.infer<typeof ScheduleMarkSchema>;
  * One entry of an agent's history (design-agents.md, HistoryEntry) as the agents' `history` returns it:
  * a `model_answer` carries its tool calls. A `task` carries a chip only at a conversation's root: its
  * first message becomes the root's task. `schedule` marks a message a schedule sent; `null` for one typed
- * by hand.
+ * by hand. `sentAt` — when the employee sent a `task` or a `user_message`, ISO 8601 in UTC; `null` on a subagent's
+ * `task` (turn-context KD-1). `plan` — `true` on a message sent in plan mode, absent otherwise (KD-4). `files` — the
+ * message's attachments, empty without any (conversation-files KD-2). `mentions` — its mentions with their snapshots,
+ * empty without any (composer-context KD-1).
  */
 export const HistoryEntrySchema = z.discriminatedUnion('kind', [
   entry(
@@ -420,6 +688,10 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       text: z.string(),
       record: ChipRecordSchema.nullable(),
       schedule: ScheduleMarkSchema.nullable(),
+      sentAt: z.iso.datetime().nullable(),
+      plan: z.boolean().optional(),
+      files: z.array(FileSummarySchema),
+      mentions: z.array(MentionSchema),
     }),
   ),
   entry(
@@ -428,6 +700,10 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       text: z.string(),
       record: ChipRecordSchema.nullable(),
       schedule: ScheduleMarkSchema.nullable(),
+      sentAt: z.iso.datetime().nullable(),
+      plan: z.boolean().optional(),
+      files: z.array(FileSummarySchema),
+      mentions: z.array(MentionSchema),
     }),
   ),
   entry('agent_message', z.object({ text: z.string(), agentId: z.string() })),
@@ -446,7 +722,12 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
   ),
   entry(
     'model_answer',
-    z.object({ text: z.string(), toolCalls: z.array(AnswerToolCallSchema) }),
+    z.object({
+      text: z.string(),
+      toolCalls: z.array(AnswerToolCallSchema),
+      /** The model's reasoning text before the answer; `null` when it did not reason or the text is empty (turn-context KD-3). */
+      reasoning: z.string().nullable(),
+    }),
   ),
   entry(
     'tool_result',
@@ -466,6 +747,8 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       recorded: z.array(z.string()).optional(),
       startedAt: z.iso.datetime().nullable(),
       finishedAt: z.iso.datetime().nullable(),
+      /** The file a `save_file` call saved (conversation-files DC-10); `null` for every other call. */
+      file: FileSummarySchema.nullable(),
     }),
   ),
   entry(
@@ -484,11 +767,19 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
 ]);
 export type HistoryEntry = z.infer<typeof HistoryEntrySchema>;
 
-/** A message not yet delivered to the agent, in queue order. */
+/** A message not yet delivered to the agent, in queue order; the employee's carries its files (conversation-files DC-5). */
 export const PendingMessageSchema = z.discriminatedUnion('source', [
   z.object({
     messageId: z.string().min(1),
-    source: z.enum(['user', 'parent']),
+    source: z.literal('user'),
+    text: z.string(),
+    files: z.array(FileSummarySchema),
+    mentions: z.array(MentionSchema),
+    createdAt: z.iso.datetime(),
+  }),
+  z.object({
+    messageId: z.string().min(1),
+    source: z.literal('parent'),
     text: z.string(),
     createdAt: z.iso.datetime(),
   }),
@@ -511,6 +802,7 @@ export const ConfirmationKindSchema = z.enum([
   LIBRARY_RECORD_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
+  AGENTS_ACTION_PLAN_CONFIRMATION,
 ]);
 export type ConfirmationKind = z.infer<typeof ConfirmationKindSchema>;
 
@@ -652,8 +944,14 @@ export const ConversationViewSchema = z.object({
     failureReason: z.string().nullable(),
     /** The conversation's root: its id is the conversation's. */
     rootAgentId: z.string().min(1),
-    /** The root's model. */
+    /** The model of the next turn: the saved choice, else the conversation's model (turn-context KD-2). */
     model: z.string().min(1),
+    /** The reasoning level of the next turn, read like `model`. */
+    reasoning: ReasoningLevelSchema,
+    /** The failed turn may be retried (`isRetryable`, turn-context KD-5). */
+    retryable: z.boolean(),
+    /** The root's `waitReason` (turn-context KD-7). */
+    waitReason: AgentWaitReasonSchema.nullable(),
   }),
   entries: z.array(HistoryEntrySchema).max(HISTORY_PAGE_SIZE),
   nextAfterSeq: NextAfterSeqSchema,
@@ -668,6 +966,12 @@ export const ConversationViewSchema = z.object({
   seenThroughSeq: SeqSchema,
   /** The tracker task the conversation is linked to, with its current title; `null` — none (task-tracker DC-7). */
   trackerTask: ConversationTrackerTaskSchema,
+  /** The mention references of the window the employee cannot open now (composer-context DC-5). */
+  unavailableMentions: z.array(MentionRefSchema),
+  /** The `seq` of the window's messages whose text is starred (composer-context KD-4). */
+  starredSeqs: z.array(SeqSchema),
+  /** The conversation's delayed messages by term, one term by creation (composer-context KD-6). */
+  delayed: z.array(DelayedMessageSchema),
 });
 export type ConversationView = z.infer<typeof ConversationViewSchema>;
 
@@ -783,13 +1087,15 @@ export type AgentTasksView = z.infer<typeof AgentTasksViewSchema>;
 
 /**
  * What changed in a conversation, by what the web rereads for it (live-feed design-server.md, KD-3): an agent's
- * records (`entries`, with `agentId`), the conversation's state, its list row, or its deletion.
+ * records (`entries`, with `agentId`), the conversation's state, its list row, its deletion, or the employee's change of
+ * one of its documents (`documents`, document-coediting).
  */
 export const LiveChangeKindSchema = z.enum([
   'entries',
   'state',
   'summary',
   'deleted',
+  'documents',
 ]);
 export type LiveChangeKind = z.infer<typeof LiveChangeKindSchema>;
 
