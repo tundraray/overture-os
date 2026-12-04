@@ -21,7 +21,7 @@ const LINK =
   'text-primary w-fit text-sm leading-5 font-medium underline-offset-4 hover:underline touch:min-h-10';
 
 /** Starts a training of the record and opens its conversation; a refusal shows its text and calls `onRefused`. */
-export function useStartTraining(id: string, onRefused?: () => void) {
+function useStartTraining(id: string, onRefused?: () => void) {
   const tErrors = useTranslations('errors');
   const router = useRouter();
   const [starting, setStarting] = useState(false);
