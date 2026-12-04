@@ -355,7 +355,10 @@ export type TrainingCardPartData = {
 };
 
 /** The trainer's line with a training's result (trainer-continue KD-5), from the `notice` entry's `trainingRound`. */
-export type TrainingRoundPartData = { createdAt: string; result: TrainingRound };
+export type TrainingRoundPartData = {
+  createdAt: string;
+  result: TrainingRound;
+};
 
 /** The schedule card of a successful `manage_schedule` call (chat-scheduling KD-1), read from the call and its result. */
 export type ScheduleCardPartData = {
