@@ -91,7 +91,7 @@ export async function runCompactionStep(
   // step would offer now (`offeredTools`); the summary calls no tool.
   const step = await stepToolsOf(agent, ctx, turn, view);
   const sessionTools = await offeredTools(agent, ctx, {
-    tools: step.tools,
+    tools: step.offered,
     marks,
   });
   // The task list goes after the summary (design-task-list.md KD-4): the tool results that showed it are

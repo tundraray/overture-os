@@ -18,11 +18,17 @@ import { z } from 'zod';
 import { DeepAgent } from '../deep/deep-agent';
 import { type DeepAgentVersion, subagentStart } from '../deep/deep-definition';
 import { createTaskTool } from '../deep/task-delegation';
+import type { McpTool } from '../mcp/mcp-tool';
+import type { HistoryEntry } from '../session/history-entries';
 import type { Session } from '../session/sessions';
 import type { RunStart } from '../start/run-definition';
 import { TASK_LIST_TOOLS } from '../tools/task-list/task-list-tools';
 import type { AgentTool } from '../tools/tool';
-import { ToolRegistry } from '../tools/tool-registry';
+import {
+  type McpSessionTool,
+  sessionToolOf,
+  ToolRegistry,
+} from '../tools/tool-registry';
 import { Agent } from './agent';
 import type { AgentTask, BaseAgent } from './base-agent';
 import { ChatAgent } from './chat-agent';
@@ -452,5 +458,158 @@ describe("a step reads the owner's list anew and keeps the turn's tools", () => 
       tools: turn.tools.map((tool) => tool.name),
       startAgent: 'Starts: Triage (yours) — Sorts the incidents',
     });
+  });
+});
+
+// deferred-tools design-agents.md KD-2–KD-5 (AC-01.1, AC-01.3, AC-03.2, AC-03.3, AC-02.4, AC-04.2, AC-05.1, AC-06.1):
+// a step shows the model its MCP tools only as the catalogue of `load_tools`, and those a successful `load_tools` of
+// the history the model sees — the fork's prefix included — loaded, at the end, in the order of first loading, each
+// once and only while the step still has them; a call runs from every tool of the step.
+// Catches: the set a call runs from narrowed to the show, the fork's prefix lost, the loaded out of the order of first
+// loading or twice, a tool without a right in the show or the catalogue, `load_tools` without an MCP tool.
+describe('a step shows its MCP tools by the catalogue and the loaded ones, and runs a call of any', () => {
+  function mcpTool(tool: string): McpSessionTool {
+    return {
+      kind: 'external',
+      name: `mcp__logs__${tool}`,
+      description: `${tool} the logs\nDetails.`,
+      inputSchema: { type: 'object', properties: {} },
+      mcp: { server: 'logs', tool, readOnly: true } as McpTool,
+    };
+  }
+  const SEARCH = mcpTool('search');
+  const TAIL = mcpTool('tail');
+  let seq = 0;
+  function loadToolsResult(
+    names: string[],
+    outcome: 'success' | 'refused' = 'success',
+  ): HistoryEntry {
+    seq += 1;
+    return {
+      seq,
+      kind: 'tool_result',
+      createdAt: new Date(0),
+      content: {
+        callId: `call-${seq}`,
+        tool: 'load_tools',
+        server: null,
+        args: { names },
+        outcome,
+        refusalReason: null,
+        refusalDetail: null,
+        text: '',
+        startedAt: null,
+        finishedAt: null,
+        file: null,
+      },
+    };
+  }
+  const RULE_LINES = 3;
+
+  it.each<
+    [
+      string,
+      McpSessionTool[],
+      { prefix?: HistoryEntry[]; entries: HistoryEntry[] },
+      {
+        offered: string[];
+        tools: string[];
+        catalogue: string[] | null;
+      },
+    ]
+  >([
+    [
+      'nothing loaded: the show holds no MCP tool, the catalogue and the run set hold all',
+      [SEARCH, TAIL],
+      { entries: [] },
+      {
+        offered: ['ask_user', 'load_tools'],
+        tools: [
+          'ask_user',
+          'mcp__logs__search',
+          'mcp__logs__tail',
+          'load_tools',
+        ],
+        catalogue: [
+          '- mcp__logs__search — search the logs',
+          '- mcp__logs__tail — tail the logs',
+        ],
+      },
+    ],
+    [
+      'loaded in the fork prefix and the own history, one name twice, a refused load ignored',
+      [SEARCH, TAIL],
+      {
+        prefix: [loadToolsResult(['mcp__logs__tail'])],
+        entries: [
+          loadToolsResult(['mcp__logs__search'], 'refused'),
+          loadToolsResult(['mcp__logs__search', 'mcp__logs__tail']),
+        ],
+      },
+      {
+        offered: [
+          'ask_user',
+          'load_tools',
+          'mcp__logs__tail',
+          'mcp__logs__search',
+        ],
+        tools: [
+          'ask_user',
+          'mcp__logs__search',
+          'mcp__logs__tail',
+          'load_tools',
+        ],
+        catalogue: [
+          '- mcp__logs__search — search the logs',
+          '- mcp__logs__tail — tail the logs',
+        ],
+      },
+    ],
+    [
+      'a loaded name the step no longer has is neither in the catalogue nor in the show',
+      [SEARCH],
+      { entries: [loadToolsResult(['mcp__logs__tail'])] },
+      {
+        offered: ['ask_user', 'load_tools'],
+        tools: ['ask_user', 'mcp__logs__search', 'load_tools'],
+        catalogue: ['- mcp__logs__search — search the logs'],
+      },
+    ],
+    [
+      'no MCP tool: no load_tools',
+      [],
+      { entries: [loadToolsResult(['mcp__logs__tail'])] },
+      { offered: ['ask_user'], tools: ['ask_user'], catalogue: null },
+    ],
+  ])('%s', async (_, mcpTools, history, expected) => {
+    const agent = Object.assign(await CHAT(agentRun()), {
+      library: {
+        listVisible: async () => [],
+        skills: async () => [],
+      } as unknown as BaseAgent['library'],
+    });
+    const declaration = await agent.offeredDeclaration(CTX, []);
+    const turn = {
+      declaration,
+      tools: [
+        sessionToolOf(stubTool('ask_user'), 'own', declaration),
+        ...mcpTools,
+      ],
+    };
+
+    const step = await stepToolsOf(agent, CTX, turn, {
+      ...(history.prefix === undefined
+        ? {}
+        : { forkPrefix: { throughSeq: seq, entries: history.prefix } }),
+      entries: history.entries,
+      lastSeq: seq,
+    });
+
+    const loadTools = step.offered.find((tool) => tool.name === 'load_tools');
+    expect({
+      offered: step.offered.map((tool) => tool.name),
+      tools: step.tools.map((tool) => tool.name),
+      catalogue: loadTools?.description.split('\n').slice(RULE_LINES) ?? null,
+    }).toEqual(expected);
   });
 });

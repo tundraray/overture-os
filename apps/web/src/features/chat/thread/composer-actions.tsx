@@ -50,7 +50,8 @@ import { SendLaterDialog } from '@/features/chat/send-later-dialog';
  * becomes the composer's chip, and the agent
  * commands it shares with `/` put the library's template text or the test-run chip — all stay on this conversation,
  * like "Use in chat" without the move. «My prompts» (composer-context PM-01) opens its dialog, which puts a sent text
- * where the field's selection was; «Send later» opens its dialog, which delays the field's message.
+ * where the field's selection was; «Send later» opens its dialog, which delays the field's message. In a test run's
+ * conversation only «Attach files» and «My prompts» stand.
  */
 export function ComposerActions({ target }: { target: SeedTarget }) {
   const t = useTranslations('chat.composer');
@@ -76,6 +77,11 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
     false,
   );
   const later = useSendLaterState(target, withMessages);
+  // A test run's message goes to the trainer: it takes files and text, not a chip, a command or a delayed send.
+  const testRunDialog = useFeedSelector(
+    (state) => state.view?.training?.run != null,
+    false,
+  );
 
   return (
     <>
@@ -141,72 +147,76 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
             hint={t('prompts.hint')}
             onClick={() => setPromptsOpen(true)}
           />
-          {later !== null && (
-            <ActionRow
-              icon={ClockIcon}
-              name={t('later.name')}
-              hint={t(`later.${later}`)}
-              disabled={later !== 'hint'}
-              onClick={() => setLaterOpen(true)}
-            />
+          {!testRunDialog && (
+            <>
+              {later !== null && (
+                <ActionRow
+                  icon={ClockIcon}
+                  name={t('later.name')}
+                  hint={t(`later.${later}`)}
+                  disabled={later !== 'hint'}
+                  onClick={() => setLaterOpen(true)}
+                />
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>{t('agents')}</DropdownMenuLabel>
+                {agents.length === 0 ? (
+                  <DropdownMenuItem disabled>{t('noAgents')}</DropdownMenuItem>
+                ) : (
+                  agents.map((agent) => (
+                    <ActionRow
+                      key={agent.chip.id}
+                      icon={agent.icon}
+                      name={agent.chip.name}
+                      source={agent.source}
+                      hint={agent.hint}
+                      onClick={() =>
+                        composerSeed.put(target, { record: agent.chip })
+                      }
+                    />
+                  ))
+                )}
+              </DropdownMenuGroup>
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>{t('skills')}</DropdownMenuLabel>
+                {skills.length === 0 ? (
+                  <DropdownMenuItem disabled>{t('noSkills')}</DropdownMenuItem>
+                ) : (
+                  skills.map((skill) => (
+                    <ActionRow
+                      key={skill.chip.id}
+                      icon={skill.icon}
+                      name={skill.chip.name}
+                      source={skill.source}
+                      hint={skill.hint}
+                      // CM-01: a skill agents do not take by themselves says so.
+                      mark={skill.manual ? t('manual') : null}
+                      onClick={() =>
+                        composerSeed.put(target, { record: skill.chip })
+                      }
+                    />
+                  ))
+                )}
+              </DropdownMenuGroup>
+              <DropdownMenuSeparator />
+              {commands.map((command) => (
+                <ActionRow
+                  key={command.key}
+                  icon={command.icon}
+                  name={command.name}
+                  hint={command.hint}
+                  onClick={command.run}
+                />
+              ))}
+              <ActionRow
+                icon={PlugIcon}
+                name={t('connections')}
+                hint={t('connectionsHint')}
+                render={<ShellLink href={ACCOUNT_PATH} />}
+              />
+            </>
           )}
-          <DropdownMenuSeparator />
-          <DropdownMenuGroup>
-            <DropdownMenuLabel>{t('agents')}</DropdownMenuLabel>
-            {agents.length === 0 ? (
-              <DropdownMenuItem disabled>{t('noAgents')}</DropdownMenuItem>
-            ) : (
-              agents.map((agent) => (
-                <ActionRow
-                  key={agent.chip.id}
-                  icon={agent.icon}
-                  name={agent.chip.name}
-                  source={agent.source}
-                  hint={agent.hint}
-                  onClick={() =>
-                    composerSeed.put(target, { record: agent.chip })
-                  }
-                />
-              ))
-            )}
-          </DropdownMenuGroup>
-          <DropdownMenuGroup>
-            <DropdownMenuLabel>{t('skills')}</DropdownMenuLabel>
-            {skills.length === 0 ? (
-              <DropdownMenuItem disabled>{t('noSkills')}</DropdownMenuItem>
-            ) : (
-              skills.map((skill) => (
-                <ActionRow
-                  key={skill.chip.id}
-                  icon={skill.icon}
-                  name={skill.chip.name}
-                  source={skill.source}
-                  hint={skill.hint}
-                  // CM-01: a skill agents do not take by themselves says so.
-                  mark={skill.manual ? t('manual') : null}
-                  onClick={() =>
-                    composerSeed.put(target, { record: skill.chip })
-                  }
-                />
-              ))
-            )}
-          </DropdownMenuGroup>
-          <DropdownMenuSeparator />
-          {commands.map((command) => (
-            <ActionRow
-              key={command.key}
-              icon={command.icon}
-              name={command.name}
-              hint={command.hint}
-              onClick={command.run}
-            />
-          ))}
-          <ActionRow
-            icon={PlugIcon}
-            name={t('connections')}
-            hint={t('connectionsHint')}
-            render={<ShellLink href={ACCOUNT_PATH} />}
-          />
         </DropdownMenuContent>
       </DropdownMenu>
       <MyPromptsDialog

@@ -18,7 +18,7 @@
 //   - NFR-03 (pass period under a minute) is a constant, not tested; NFR-05 (360 px) is checked in a browser during the screens.
 
 import { randomUUID } from 'node:crypto';
-import { createLatch } from '@overture-os/agents/testing';
+import { createLatch, LOAD_TOOLS_TOOL } from '@overture-os/agents/testing';
 import {
   ASK_USER_TOOL,
   type ConversationView,
@@ -1201,9 +1201,15 @@ describe('schedules: due terms trigger one send of the instruction', () => {
         orderId: 'ORD-4102',
         text: 'UC-4: not allowed by code',
       };
+      // Each run first loads the changing tool (deferred-tools KD-2), so its next model call shows what the access level offers
+      const loadNote = {
+        tool: LOAD_TOOLS_TOOL,
+        args: { names: [CREATE_NOTE] },
+      };
       const unallowedScript = harness.model.script(
         { task: unallowed },
         [
+          { calls: [loadNote] },
           {
             calls: [
               { tool: CREATE_NOTE, args: note },
@@ -1230,7 +1236,10 @@ describe('schedules: due terms trigger one send of the instruction', () => {
       const held = createLatch();
       const deletedScript = harness.model.script(
         { task: deleted },
-        [{ latch: held, calls: [{ tool: CREATE_NOTE, args: lateNote }] }],
+        [
+          { calls: [loadNote] },
+          { latch: held, calls: [{ tool: CREATE_NOTE, args: lateNote }] },
+        ],
         { thereafter: { text: 'UC-4: the note needs the owner.' } },
       );
       const gone = await schedules.create(
@@ -1246,7 +1255,7 @@ describe('schedules: due terms trigger one send of the instruction', () => {
       await pass();
       const [emptyRun] = await untilRuns(empty.id, 1);
       const [goneRun] = await untilRuns(gone.id, 1);
-      await deletedScript.called(1);
+      await deletedScript.called(2);
       expect((await anna.raw('delete', `/schedules/${gone.id}`)).status).toBe(
         204,
       );
@@ -1256,13 +1265,17 @@ describe('schedules: due terms trigger one send of the instruction', () => {
         [
           emptyRun!.conversationId!,
           [
+            [LOAD_TOOLS_TOOL, 'success', null],
             ['create_incident_note', 'refused', 'unattended'],
             ['run_code', 'refused', 'unattended'],
           ],
         ],
         [
           goneRun!.conversationId!,
-          [['create_incident_note', 'refused', 'unattended']],
+          [
+            [LOAD_TOOLS_TOOL, 'success', null],
+            ['create_incident_note', 'refused', 'unattended'],
+          ],
         ],
       ] as const) {
         const done = await waitFor(
@@ -1279,9 +1292,9 @@ describe('schedules: due terms trigger one send of the instruction', () => {
       for (const args of [note, codeNote, lateNote])
         expect(notesSent(args)).toEqual([]);
 
-      // What each run's first model call was offered: the `read` run, and the other one while its schedule was still `full`
-      const atRead = unallowedScript.calls[0]!;
-      const atFull = deletedScript.calls[0]!;
+      // What each run's model call after the load was offered: the `read` run, and the other one while its schedule was still `full`
+      const atRead = unallowedScript.calls[1]!;
+      const atFull = deletedScript.calls[1]!;
       const personOnly = [
         MANAGE_SCHEDULE_TOOL,
         ASK_USER_TOOL,

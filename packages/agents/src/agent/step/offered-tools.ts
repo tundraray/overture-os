@@ -98,7 +98,7 @@ function withoutCard(tool: SessionTool): SessionTool {
 }
 
 /**
- * What a model call or a compaction call is offered: the step's tools (`stepToolsOf`) without what could not be
+ * What a model call or a compaction call is offered: what the step shows (`StepTools.offered`) without what could not be
  * called now anyway (`toolOffer`) — by the marks of the root's last message the step read once (`messageMarksOf`) and
  * the schedule's access level read here; the training mark is the caller's. A hidden tool stays in the step's tools,
  * so a call of it is still refused by its own rule.

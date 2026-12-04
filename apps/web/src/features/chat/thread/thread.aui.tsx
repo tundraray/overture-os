@@ -434,8 +434,15 @@ const ThreadRoot: FC<{
   const mark = useFeedSearchMark(feedRef, historyPending);
   const { apiClient } = useShellServices();
   const unread = useSeenMark(useFeed(), apiClient);
-  // conversation-files CF-03: the column takes files only where the seeded composer stands.
+  // conversation-files CF-03: the column takes files where a composer with tiles stands — the seeded one, or a test
+  // run's while it takes a message.
   const attach = useAttachFiles(seedTarget);
+  const takesFiles =
+    !DeletedNotice && (training === null || training.run?.canSend === true);
+  const testRunPlaceholder =
+    training?.run?.phase === 'result'
+      ? 'placeholderResult'
+      : 'placeholderDialog';
   const windowStart = useFeedSelector(
     (state) => (state.view === null ? null : windowStartOf(state.view)),
     null,
@@ -455,9 +462,7 @@ const ThreadRoot: FC<{
   return (
     <SearchMarkProvider value={mark}>
       <NewDividerContext.Provider value={dividerSeq}>
-        <FileDropZone
-          attach={DeletedNotice || training !== null ? null : attach}
-        >
+        <FileDropZone attach={takesFiles ? attach : null}>
           <ThreadPrimitive.Root className="bg-background @container relative flex h-full flex-col">
             {/* KD-5: the viewport owns the feed's scrolling, so the feed takes the page column's fade and class. */}
             <PageFade visible={scrolled} />
@@ -536,15 +541,19 @@ const ThreadRoot: FC<{
                       composer={
                         <>
                           <FeedTray />
-                          <Composer
-                            sendBlocked={historyPending}
-                            placeholder={t(
-                              training.run.phase === 'result'
-                                ? 'placeholderResult'
-                                : 'placeholderDialog',
-                            )}
-                            chip={null}
-                          />
+                          {seedTarget === undefined ? (
+                            <Composer
+                              sendBlocked={historyPending}
+                              placeholder={t(testRunPlaceholder)}
+                              chip={null}
+                            />
+                          ) : (
+                            <TestRunComposer
+                              sendBlocked={historyPending}
+                              placeholder={t(testRunPlaceholder)}
+                              target={seedTarget}
+                            />
+                          )}
                         </>
                       }
                     />
@@ -1314,6 +1323,37 @@ const SeededComposer: FC<{
   );
 };
 
+/**
+ * The composer of a test run's conversation (KD-3): the message goes to the trainer with its files, as in the main
+ * chat — tiles, «+» with «Attach files», paste and drop — and without a chip, the model or plan mode.
+ */
+const TestRunComposer: FC<{
+  sendBlocked: boolean;
+  placeholder: string;
+  target: SeedTarget;
+}> = ({ sendBlocked, placeholder, target }) => {
+  const { composerSeed } = useShellServices();
+  const files = useStore(
+    composerSeed,
+    (state) => state.files.get(target) ?? NO_FILES,
+  );
+  const attach = useAttachFiles(target);
+  return (
+    <Composer
+      sendBlocked={sendBlocked}
+      placeholder={placeholder}
+      chip={null}
+      actions={<ComposerActions target={target} />}
+      files={files}
+      fileRow={
+        <ComposerFileRow target={target} files={files} className="order-2" />
+      }
+      fileLines={<ComposerFileLines target={target} files={files} />}
+      onAttach={attach}
+    />
+  );
+};
+
 /** The composer takes its target's template text once, when it appears (custom-agents KD-5). */
 function useSeedText(target: SeedTarget | undefined): void {
   const aui = useAui();
@@ -1480,7 +1520,7 @@ const Composer: FC<{
   onEmptyBackspace?: () => void;
   /** The action chip stands: the form starts a test run instead of sending a message. */
   testRun?: TestRunStart | null;
-  /** The composer's tiles (conversation-files KD-1): only the seeded composer takes files. */
+  /** The composer's tiles (conversation-files KD-1): the seeded composer's and a test run's. */
   files?: readonly ComposerFile[];
   /** The row of tiles, under the chip and above the text (CF-04). */
   fileRow?: ReactNode;
@@ -1589,7 +1629,7 @@ const Composer: FC<{
       onSubmit={submit}
     >
       {mention?.list}
-      {/* TH-04: one solid box, radius xl, its shadow upward onto the feed. Only the seeded composer takes files (conversation-files KD-2).
+      {/* TH-04: one solid box, radius xl, its shadow upward onto the feed. The seeded composer and a test run's take files (conversation-files KD-2).
           AC-11.1: the field's focus draws the one focus ring (2 px `--ring`, 1 px outside) around the whole box. */}
       <div
         data-slot="aui_composer-shell"

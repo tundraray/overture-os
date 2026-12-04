@@ -75,6 +75,7 @@ import type { LogRecord } from '@overture-os/common';
 import type { RecordTool, Subagent } from '@overture-os/contracts';
 import { conversationTasks } from '@overture-os/db';
 import {
+  availableTools,
   createLatch,
   createLibraryDouble,
   createScriptedModel,
@@ -1737,9 +1738,9 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
         await waitForTaskStatus(harness, allowedId, allowedOwner, 'waiting');
         await waitForTaskStatus(harness, deniedId, deniedOwner, 'waiting');
 
-        // Then: U1's model was offered the `logs` tools (the registry keeps a server's list by tool name) and its
-        // read reached the server once
-        expect(allowed.calls[0]?.toolNames).toEqual([
+        // Then: U1's model was offered the `logs` tools in the `load_tools` catalogue (the registry keeps a server's
+        // list by tool name), and its read of the unloaded tool reached the server once
+        expect(availableTools(allowed.calls[0])).toEqual([
           ...ROOT_TOOLS,
           'read_tool_result',
           'search_tool_result',
@@ -1770,7 +1771,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
         // Then: U2's model was offered no server tool (only the tools every session has); its forced
         // call was refused `tool_not_in_definition` (the turn's tools do not hold it: the registry left out the
         // server the owner may not use), is in its history, and nothing of it reached a server
-        expect(denied.calls[0]?.toolNames).toEqual([
+        expect(availableTools(denied.calls[0])).toEqual([
           ...ROOT_TOOLS,
           'read_tool_result',
           'search_tool_result',

@@ -13,8 +13,8 @@ import { focusShellTarget } from '@/lib/focus';
 export type AttachAction = (files: readonly File[]) => void;
 
 /**
- * «Attach» of the composer of `target` (conversation-files KD-2, Invariant 4): only the seeded composer takes files,
- * and not while the chip «Create and test an agent» stands — then `null`, and the menu item, the paste and the drop
+ * «Attach» of the composer of `target` (conversation-files KD-2, Invariant 4): only a composer with a target takes
+ * files, and not while the chip «Create and test an agent» stands — then `null`, and the menu item, the paste and the drop
  * add nothing; tiles attached before stay for the next message.
  */
 export function useAttachFiles(

@@ -2,6 +2,7 @@ import type { RecordHeader } from '@overture-os/contracts';
 import type { StepContext } from '@overture-os/runtime';
 
 import { runtimeToolsOf } from '../../tools/agents/runtime-tools';
+import { createLoadToolsTool, loadedMcpTools } from '../../tools/load-tools';
 import type { ToolDeclaration } from '../../tools/tool';
 import {
   isMcp,
@@ -76,8 +77,16 @@ export interface StepTools {
    * design-skills.md, KD-2).
    */
   readonly listed: readonly RecordHeader[];
-  /** The turn's list, described from `listed`, and the tools of the loaded skills' scripts. */
+  /**
+   * The step's tools a call runs from (deferred-tools KD-3): the turn's list, described from `listed`, the tools of
+   * the loaded skills' scripts and `load_tools` — every allowed MCP tool, loaded or not.
+   */
   readonly tools: readonly SessionTool[];
+  /**
+   * What the model is shown, before the offer rules (`offeredTools`): `tools` without the MCP tools, then the
+   * loaded MCP tools in the order of first loading (KD-5).
+   */
+  readonly offered: readonly SessionTool[];
   readonly skills: StepSkills;
 }
 
@@ -86,6 +95,8 @@ export interface StepTools {
  * the skill catalogue (`offeredDeclaration`) — and the scripts of the skills the step has loaded: the preloaded ones
  * and those a `read_skill` of the history read, so a skill read in this turn gives its scripts from the next step on
  * (plugins design-skills.md, KD-5). Which tools there are stays the turn's: a description changes, the set does not.
+ * With an MCP tool on the step, `load_tools` carries their catalogue, and the model is shown only the MCP tools a
+ * `load_tools` of the history loaded (deferred-tools KD-2–KD-5); a call still runs from every tool of the step.
  */
 export async function stepToolsOf(
   agent: Pick<
@@ -100,6 +111,24 @@ export async function stepToolsOf(
   const listed = await agent.library.listVisible(agentOwner(ctx));
   const declaration = await agent.offeredDeclaration(ctx, listed);
   const skills = await stepSkills(agent, agent.definition.skills, view, listed);
+  const turnTools = turn.tools.map((tool) =>
+    isMcp(tool) ? tool : sessionToolOf(tool.tool, tool.kind, declaration),
+  );
+  const mcpTools = turnTools.filter(isMcp);
+  const loadTools =
+    mcpTools.length === 0
+      ? []
+      : [sessionToolOf(createLoadToolsTool(mcpTools), 'own', declaration)];
+  const scriptTools = skillScriptToolsOf(
+    agent.ownTools,
+    skillScriptsOf(ctx, skills.loaded),
+    declaration,
+  );
+  // The history the model sees, the fork's prefix included (KD-4).
+  const loaded = loadedMcpTools(
+    [...(view.forkPrefix?.entries ?? []), ...view.entries],
+    mcpTools,
+  );
   ctx.logger.info('step list read', {
     agentId: ctx.taskId,
     rootId: ctx.rootId,
@@ -107,20 +136,19 @@ export async function stepToolsOf(
     stepNo: ctx.stepNo,
     listed: listed.length,
     loadedSkills: skills.loaded.length,
+    catalogueLines: mcpTools.length,
+    loadedTools: loaded.map((tool) => tool.name),
     durationMs: Date.now() - startedAt,
   });
   return {
     listed,
     skills,
-    tools: [
-      ...turn.tools.map((tool) =>
-        isMcp(tool) ? tool : sessionToolOf(tool.tool, tool.kind, declaration),
-      ),
-      ...skillScriptToolsOf(
-        agent.ownTools,
-        skillScriptsOf(ctx, skills.loaded),
-        declaration,
-      ),
+    tools: [...turnTools, ...loadTools, ...scriptTools],
+    offered: [
+      ...turnTools.filter((tool) => !isMcp(tool)),
+      ...loadTools,
+      ...scriptTools,
+      ...loaded,
     ],
   };
 }

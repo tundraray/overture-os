@@ -47,7 +47,10 @@ import {
   createFixtureFiles,
   fixtureCallsOf,
 } from '@overture-os/mcp-fixture';
-import { createScriptedModel } from '@overture-os/agents/testing';
+import {
+  createScriptedModel,
+  LOAD_TOOLS_TOOL,
+} from '@overture-os/agents/testing';
 import { describe, expect, it } from 'vitest';
 import {
   codeCallRowsOf,
@@ -179,7 +182,7 @@ describe('tool-output-shapes / core - the model sees the declared shapes, and a 
   //   AC-05.1 "Given the fixture servers are connected and their tools refreshed, when the agent gets the tool descriptions, then the four named tools have shapes matching
   //   what these tools really return, and at least one fixture tool has no shape."
   // Behavior: the three fixture servers are registered through the registry (their `tools/list` is read again and stored with `outputSchema`) -> an employee's agent with access to
-  //   all three makes its first step on the scripted model -> the recorded model call lists the tools with their descriptions -> `search_tickets`, `search_orders`, `get_order`
+  //   all three loads the tools with `load_tools` in its first step -> the recorded model call of its second step lists the tools with their descriptions -> `search_tickets`, `search_orders`, `get_order`
   //   and `get_trace` descriptions start with the fixture's own description unchanged, then an empty line and the shape block with that tool's top-level field names
   //   (`tickets`, `orders`, `order`, `snapshot`, ... - read the literal field names from the zod result schema of each tool in packages/mcp-fixture/src/tools), the nesting of
   //   the list item, and `null` for the fields the fixture documents as nullable (`nextCursor`, `order`, `closedAt`); `search_logs` (and `aggregate_logs`, `create_incident_note`)
@@ -206,7 +209,20 @@ describe('tool-output-shapes / core - the model sees the declared shapes, and a 
       const ownerId = await newUser();
       const servers = [LOGS_SERVER, BACKOFFICE_SERVER, TRACKER_SERVER];
       const model = createScriptedModel();
+      // The model is shown an MCP tool's description once it loaded it (deferred-tools KD-2): the first answer loads them
+      const loadShown = {
+        tool: LOAD_TOOLS_TOOL,
+        args: {
+          names: [
+            ...SHAPED_TOOLS.map(
+              ({ server, tool }) => `mcp__${server}__${tool}`,
+            ),
+            `mcp__${LOGS_SERVER}__search_logs`,
+          ],
+        },
+      };
       const script = model.script({ task: prompt }, [
+        { calls: [loadShown] },
         { text: 'The tools are in place' },
       ]);
       const harness = await createAgentsHarness({
@@ -223,9 +239,9 @@ describe('tool-output-shapes / core - the model sees the declared shapes, and a 
           prompt,
           description: 'reader',
         });
-        await script.called(1);
+        await script.called(2);
         await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
-        const descriptions = script.calls[0]?.toolDescriptions ?? {};
+        const descriptions = script.calls[1]?.toolDescriptions ?? {};
 
         for (const {
           server,
