@@ -24,6 +24,7 @@ import {
   BuiltinKeySchema,
   BuiltinRoleKindSchema,
   DelayedRefusalSchema,
+  DocumentVersionKindSchema,
   FileKindSchema,
   CALL_RECORD_KINDS,
   GrantEffectSchema,
@@ -36,6 +37,7 @@ import {
   ModelPurposeSchema,
   NotificationLevelSchema,
   ProviderTypeSchema,
+  ReasoningLevelSchema,
   RecordKindSchema,
   ScheduleAccessSchema,
   ScheduleStateSchema,
@@ -303,6 +305,14 @@ describe('E2E-2: migrating an empty database twice creates the app schema once w
           TrackerTaskStatusSchema.options,
         ),
         delayed_messages_refusal_check: sorted(DelayedRefusalSchema.options),
+        conversations_reasoning_check: sorted(ReasoningLevelSchema.options),
+        conversations_next_reasoning_check: sorted(
+          ReasoningLevelSchema.options,
+        ),
+        document_versions_kind_check: sorted(DocumentVersionKindSchema.options),
+        // num_nulls(...) in (0, 4): an integer array, no text domain.
+        documents_proposal_check: [],
+        push_subscriptions_language_check: sorted(LanguageSchema.options),
       });
     });
   });
