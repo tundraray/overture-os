@@ -831,6 +831,77 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
     expect(screen.queryByRole('textbox', { name: 'Message' })).toBeNull();
   });
 
+  // conversation-files CF-01, CF-04 in the test run's composer. Catches: a test run's composer without «Attach files» in
+  //   «+», or one whose message reaches the trainer without its files; «+» putting a chip or a command the composer does
+  //   not show.
+  it('UC-4b: the test run composer attaches a file through «+» and sends it to the trainer with the message', async () => {
+    const FILE_ID = fixtureId(86);
+    const sends: unknown[] = [];
+    server.use(
+      http.get(`${API}/api/auth/me`, () =>
+        HttpResponse.json(currentUser({ trainOwn: true })),
+      ),
+      ...serveConversation(() =>
+        testRunConversation(testRunSummary(), confirmedEntries.slice(0, 1)),
+      ),
+      http.post(`${API}/api/files`, () =>
+        HttpResponse.json(
+          {
+            id: FILE_ID,
+            name: 'errors.log',
+            mediaType: 'text/plain',
+            kind: 'text',
+            size: 12,
+          },
+          { status: 201 },
+        ),
+      ),
+      http.post(
+        `${API}/api/threads/${TEST_RUN_ID}/messages`,
+        async ({ request }) => {
+          sends.push(await request.json());
+          return HttpResponse.json(
+            { messageId: null } satisfies SendMessageResponse,
+            { status: 202 },
+          );
+        },
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithRuntime({ pathname: `/chat/${TEST_RUN_ID}` });
+    const field = await screen.findByRole('textbox', { name: 'Message' });
+
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    const items = (await screen.findAllByRole('menuitem')).map(
+      (item) => item.textContent,
+    );
+    expect(items).toEqual([
+      expect.stringMatching(/^Attach files/),
+      expect.stringMatching(/^My prompts/),
+    ]);
+    await user.keyboard('{Escape}');
+
+    const input = document.querySelector<HTMLInputElement>(
+      'input[name="attach"]',
+    );
+    if (input === null) throw new Error('no file input');
+    await user.upload(
+      input,
+      new File(['line 1\nline 2'], 'errors.log', { type: 'text/plain' }),
+    );
+    await user.type(field, 'Why does this fail?');
+    await user.keyboard('{Enter}');
+    await vi.waitFor(() =>
+      expect(sends).toEqual([
+        {
+          text: 'Why does this fail?',
+          files: [FILE_ID],
+          sendKey: expect.any(String),
+        },
+      ]),
+    );
+  });
+
   // UC-5: AC-10.1, AC-10.2, AC-10.4, AC-08.1, AC-08.2, DC-2, DC-3. Catches: a panel that opens by itself; the activation of another
   //   version than the one chosen; «Run of test» links of a deleted agent.
   it('UC-5: the run tab opens only by «Open» of the card; its rounds and fixes; the activation names the version; a deleted agent has no runs', async () => {
