@@ -157,6 +157,11 @@ const ROOT_TOOLS = [
   'task_list',
   'start_deep_agent',
   'ask_user',
+  'notepad_create',
+  'notepad_append',
+  'notepad_replace',
+  'notepad_read',
+  'notepad_list',
 ];
 
 /** Every built-in tool a record may hold, as the built-in `general-purpose` record has them. */
@@ -606,6 +611,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
           'parentId',
           'rootId',
           'status',
+          'waitReason',
         ]);
       } finally {
         rootRead.release();
