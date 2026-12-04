@@ -1,7 +1,4 @@
-import type {
-  StartRefusedError,
-  TestRunClosedReason,
-} from '@overture-os/contracts';
+import type { StartRefusedError } from '@overture-os/contracts';
 
 /** Error codes of agents operations (design-agents.md, Error handling; design-runtime.md, Error handling). */
 export type AgentsErrorCode =
@@ -17,8 +14,6 @@ export type AgentsErrorCode =
   | 'INVALID_ARGUMENTS'
   /** The start procedure refused the record: `refusal` names the reason and the model. */
   | 'START_REFUSED'
-  /** A test run's conversation takes no message now: `closedReason` says why (design-trainer-dialog.md, KD-2). */
-  | 'TEST_RUN_NOT_ACCEPTING'
   /** The conversation's root is not failed, failed by the quota or a disabled account, or is retried already (turn-context KD-5). */
   | 'RETRY_NOT_AVAILABLE';
 
@@ -40,19 +35,13 @@ export class AgentsError extends Error {
   override readonly name = 'AgentsError';
   /** Set for `START_REFUSED` only. */
   readonly refusal: StartRefusalDetail | null;
-  /** Set for `TEST_RUN_NOT_ACCEPTING` only. */
-  readonly closedReason: TestRunClosedReason | null;
 
   constructor(
     readonly code: AgentsErrorCode,
     message: string,
-    options?: ErrorOptions & {
-      readonly refusal?: StartRefusalDetail;
-      readonly closedReason?: TestRunClosedReason;
-    },
+    options?: ErrorOptions & { readonly refusal?: StartRefusalDetail },
   ) {
     super(message, options);
     this.refusal = options?.refusal ?? null;
-    this.closedReason = options?.closedReason ?? null;
   }
 }

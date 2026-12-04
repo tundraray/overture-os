@@ -1,4 +1,5 @@
 import {
+  type Comparison,
   type DeepAgentContent,
   DeepAgentContentSchema,
 } from '@overture-os/contracts';
@@ -16,6 +17,22 @@ import type { ToolRegistry } from '../tools/tool-registry';
 
 /** The newest past tasks a start and a trainer's read look through. */
 const PAST_TASKS_SCANNED = 50;
+
+/** At most this many past tasks are compared in a round: the start's and each `retrain`'s (design-training.md, KD-2). */
+export const COMPARISONS_MAX = 5;
+
+/** A round's list of comparisons: one element per past task, nothing replayed or judged yet. */
+export function comparisonsOf(
+  pastConversationIds: readonly string[],
+): Comparison[] {
+  return pastConversationIds.map((pastConversationId) => ({
+    pastConversationId,
+    baseReplayId: null,
+    proposedReplayId: null,
+    verdict: null,
+    reason: null,
+  }));
+}
 
 /**
  * The past tasks of the agent, newest first, whose runs called no MCP tool the owner has no right to

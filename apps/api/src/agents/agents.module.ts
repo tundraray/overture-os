@@ -19,7 +19,6 @@ import { McpConnectionsController } from './mcp-connections.controller';
 const AGENTS_VARIABLES = [
   'AGENT_MAX_OUTPUT_TOKENS',
   'AGENT_MAX_DEPTH',
-  'AGENT_COMPACT_AT_TOKENS',
   'MCP_CALL_TIMEOUT_MS',
   'CODE_RUN_TIMEOUT_MS',
   'CODE_RUN_MEMORY_MB',

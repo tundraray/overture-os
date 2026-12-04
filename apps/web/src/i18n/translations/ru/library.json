@@ -311,8 +311,9 @@
     "recommended": "Рекомендована: лучше в {wins, plural, one {# задаче} other {# задачах}}, хуже в {losses}, равны в {equal}.",
     "notRecommended": "Не рекомендована: лучше в {wins, plural, one {# задаче} other {# задачах}}, хуже в {losses}, равны в {equal}.",
     "nothingToImprove": "Тренер не нашёл, что улучшить: {explanation}",
+    "nothingToImproveBare": "Тренер не нашёл, что улучшить.",
     "activate": "Сделать активной",
-    "retrain": "Обучить заново",
+    "continueHint": "Чтобы продолжить, напишите тренеру в беседе — например, «переобучи агента».",
     "activeSince": "Активна с {at}",
     "progress": "Ход обучения",
     "changes": "Что меняет версия {version}",
@@ -349,7 +350,7 @@
     "lastNotRecommended": "· не рекомендована",
     "openResult": "Открыть результат",
     "tab": "Обучение",
-    "started": "{at} · с версии {version}"
+    "started": "{at} · {round, plural, =1 {} other {обучение # · }}с версии {version}"
   },
   "testRun": {
     "tab": "Проверка",

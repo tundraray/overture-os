@@ -89,7 +89,7 @@ function depsOf(run: RunStart): Partial<BaseAgent> {
     history: { visible: async () => [] },
     library: { version: async () => run.version },
     sessionRows: new ConversationsRepository(DB),
-    config: { compactAtTokens: 0, maxDepth: MAX_DEPTH },
+    config: { maxDepth: MAX_DEPTH },
     logger: SILENT,
   } as unknown as Partial<BaseAgent>;
 }

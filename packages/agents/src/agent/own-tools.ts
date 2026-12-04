@@ -46,6 +46,7 @@ import {
   ToolRegistry,
 } from '../tools/tool-registry';
 import { createProposeVersionTool } from '../training/propose-version';
+import { createRetrainTool } from '../training/retrain';
 import { createTrainerTools } from '../training/trainer-tools';
 import { createTryScriptTool } from '../training/try-script';
 
@@ -131,6 +132,15 @@ export class OwnTools {
         trainingRows,
         agentRows,
         sessionTaskRows,
+        logger,
+      }),
+      createRetrainTool({
+        trainingRows,
+        agentRows,
+        conversationRows,
+        sessionTaskRows,
+        access,
+        registry,
         logger,
       }),
       createTryScriptTool({ trainingRows, agentRows, runCode, registry }),

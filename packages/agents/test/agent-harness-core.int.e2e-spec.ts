@@ -89,8 +89,10 @@ import { newUser, waitFor } from '@overture-os/db/testing';
 /** Bound of one in-process test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;
 
-/** `AGENT_COMPACT_AT_TOKENS` of INT-4: far above the default usage of a scripted answer. */
-const COMPACT_AT_TOKENS = 5_000;
+/** Context window of `TEST_MODEL_DEFAULT` in INT-4: a step compacts once the last input reaches 90% of it. */
+const CONTEXT_WINDOW = 5_000;
+/** The compaction threshold of {@link CONTEXT_WINDOW}, ceil(0.9 * 5 000): far above the default usage of a scripted answer. */
+const COMPACT_AT_TOKENS = 4_500;
 
 /** The request that follows the history in a compaction call (`compaction-step.ts`, FR-27). */
 const COMPACTION_REQUEST =
@@ -595,7 +597,7 @@ describe('agent-harness / core - the loop tells the model what went wrong and st
   // ---------------------------------------------------------------------------------------------------------------
   // AC: AC-05.1 "Given the model returned an empty summary when compacting the history, then the agent's task is not finished with an error, the agent's history is not lost, the log writes the empty summary, and the agent takes the next step."
   //   Design: UC-9, KD-7; Flow 5.
-  // Behavior: `AGENT_COMPACT_AT_TOKENS` set low through `variables` (as INT-1 E of agent-platform-agents) -> the scripted agent's first answer reports `usage.inputTokens` at the threshold -> the employee sends a
+  // Behavior: the test model's context window set low through `contextWindows` (as INT-1 E of agent-platform-agents) -> the scripted agent's first answer reports `usage.inputTokens` at the threshold -> the employee sends a
   //   message -> the next step is the compaction call, which the script answers with an empty text -> the step after it is a model call, answered with a normal text (small usage).
   // Rows (one test, literal expected values):
   //   A. the task is not `failed` (no `handler_error`) and ends `waiting`; the history lines are `task`, `model_answer: <first>`, `user_message: <the sent message>` (the message the compaction step
@@ -612,7 +614,7 @@ describe('agent-harness / core - the loop tells the model what went wrong and st
   it(
     'INT-4: a compaction that returns an empty summary keeps the task running with its whole history, writes no compaction entry, and the next step is a model call, not a second compaction',
     async () => {
-      // Given: a root whose first answer reports input tokens at AGENT_COMPACT_AT_TOKENS and whose compaction
+      // Given: a root whose first answer reports input tokens at the threshold of its model's window and whose compaction
       // call returns an empty summary
       const ownerId = await newUser();
       const model = createScriptedModel();
@@ -624,7 +626,7 @@ describe('agent-harness / core - the loop tells the model what went wrong and st
       const harness = await createAgentsHarness({
         model,
         access: {},
-        variables: { AGENT_COMPACT_AT_TOKENS: String(COMPACT_AT_TOKENS) },
+        contextWindows: { [TEST_MODEL_DEFAULT]: CONTEXT_WINDOW },
         root: testRecord('empty-compactor'),
       });
       try {

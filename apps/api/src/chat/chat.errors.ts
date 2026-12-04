@@ -13,7 +13,6 @@ import type {
 import { RuntimeError } from '@overture-os/runtime';
 import { apiError } from '../common/api-error';
 import type { RouteCall, RouteStyle } from '../common/logged-route';
-import { trainingError } from '../training/training.errors';
 
 /**
  * The not-found codes a route answers with; a runtime `TASK_NOT_FOUND` and an agents `AGENT_NOT_FOUND`
@@ -201,13 +200,6 @@ function toHttpError(error: unknown, notFound: NotFoundCode): HttpException {
   ) {
     return startRefused(error.refusal);
   }
-  // 409 with the phase's reason (create-and-test design-trainer-dialog.md).
-  if (
-    error instanceof AgentsError &&
-    error.code === 'TEST_RUN_NOT_ACCEPTING' &&
-    error.closedReason !== null
-  )
-    return trainingError('TEST_RUN_NOT_ACCEPTING', error.closedReason);
   const code = codeOf(error, notFound);
   return code === undefined
     ? new InternalServerErrorException()

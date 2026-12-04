@@ -36,6 +36,7 @@ export function toCatalogModel(row: ModelRow): CatalogModel {
     longContext: longContextOf(row),
     reasoning: row.reasoning,
     vision: row.vision,
+    contextWindowTokens: row.contextWindowTokens,
   };
 }
 
@@ -76,7 +77,7 @@ function longContextOf(row: ModelRow): ChatModel['longContext'] {
 
 /**
  * The columns a write sets, all but the id: an embedding model has its input price, zeros elsewhere, dimensions (KD-4)
- * and no reasoning or vision mark; a chat model's marks are `false` unless set (turn-context «Модель каталога»).
+ * and no reasoning or vision mark or context window; a chat model's marks are `false` unless set (turn-context «Модель каталога»).
  */
 export function modelColumnsOf(model: CreateCatalogModelBody): ModelColumns {
   if (model.purpose === 'embedding')
@@ -95,6 +96,7 @@ export function modelColumnsOf(model: CreateCatalogModelBody): ModelColumns {
       dimensions: model.dimensions,
       reasoning: false,
       vision: false,
+      contextWindowTokens: null,
     };
   const long = model.longContext;
   return {
@@ -109,5 +111,6 @@ export function modelColumnsOf(model: CreateCatalogModelBody): ModelColumns {
     dimensions: null,
     reasoning: model.reasoning ?? false,
     vision: model.vision ?? false,
+    contextWindowTokens: model.contextWindowTokens ?? null,
   };
 }

@@ -276,6 +276,7 @@ CREATE TABLE "app"."models" (
 	"purpose" text DEFAULT 'chat' NOT NULL,
 	"reasoning" boolean DEFAULT false NOT NULL,
 	"vision" boolean DEFAULT false NOT NULL,
+	"context_window_tokens" integer,
 	"dimensions" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -291,6 +292,7 @@ CREATE TABLE "app"."models" (
         or num_nulls("app"."models"."long_context_above_input_tokens", "app"."models"."long_context_input_usd_per_mtok",
           "app"."models"."long_context_output_usd_per_mtok", "app"."models"."long_context_cache_write_usd_per_mtok",
           "app"."models"."long_context_cache_read_usd_per_mtok") = 5),
+	CONSTRAINT "models_context_window_tokens_check" CHECK ("app"."models"."context_window_tokens" > 0),
 	CONSTRAINT "models_purpose_check" CHECK ("app"."models"."purpose" in ('chat', 'embedding')),
 	CONSTRAINT "models_dimensions_check" CHECK (("app"."models"."purpose" = 'embedding'
           and "app"."models"."dimensions" is not null
@@ -446,6 +448,9 @@ CREATE TABLE "app"."trainings" (
 	"base_version_id" uuid,
 	"cap_usd" numeric(18, 9) NOT NULL,
 	"capped_at" timestamp with time zone,
+	"proposed_version_id" uuid,
+	"round" integer DEFAULT 1 NOT NULL,
+	"round_started_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"comparisons" jsonb NOT NULL,
 	"activated_at" timestamp with time zone,
 	"activated_by" uuid,
@@ -644,6 +649,7 @@ ALTER TABLE "app"."files" ADD CONSTRAINT "files_added_by_conversations_id_fk" FO
 ALTER TABLE "app"."trainings" ADD CONSTRAINT "trainings_id_conversations_id_fk" FOREIGN KEY ("id") REFERENCES "app"."conversations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."trainings" ADD CONSTRAINT "trainings_agent_id_agents_id_fk" FOREIGN KEY ("agent_id") REFERENCES "app"."agents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."trainings" ADD CONSTRAINT "trainings_base_version_id_agent_versions_id_fk" FOREIGN KEY ("base_version_id") REFERENCES "app"."agent_versions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "app"."trainings" ADD CONSTRAINT "trainings_proposed_version_id_agent_versions_id_fk" FOREIGN KEY ("proposed_version_id") REFERENCES "app"."agent_versions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."trainings" ADD CONSTRAINT "trainings_activated_by_identity_users_id_fk" FOREIGN KEY ("activated_by") REFERENCES "app"."identity_users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."trainings" ADD CONSTRAINT "trainings_offered_agent_id_agents_id_fk" FOREIGN KEY ("offered_agent_id") REFERENCES "app"."agents"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."trainings" ADD CONSTRAINT "trainings_taken_agent_id_agents_id_fk" FOREIGN KEY ("taken_agent_id") REFERENCES "app"."agents"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
@@ -712,6 +718,7 @@ CREATE INDEX "files_owner_idx" ON "app"."files" USING btree ("owner_id");--> sta
 CREATE INDEX "files_added_by_idx" ON "app"."files" USING btree ("added_by");--> statement-breakpoint
 CREATE INDEX "trainings_agent_idx" ON "app"."trainings" USING btree ("agent_id");--> statement-breakpoint
 CREATE INDEX "trainings_base_version_idx" ON "app"."trainings" USING btree ("base_version_id");--> statement-breakpoint
+CREATE INDEX "trainings_proposed_version_idx" ON "app"."trainings" USING btree ("proposed_version_id");--> statement-breakpoint
 CREATE INDEX "trainings_activated_by_idx" ON "app"."trainings" USING btree ("activated_by");--> statement-breakpoint
 CREATE INDEX "trainings_offered_agent_idx" ON "app"."trainings" USING btree ("offered_agent_id");--> statement-breakpoint
 CREATE INDEX "trainings_taken_agent_idx" ON "app"."trainings" USING btree ("taken_agent_id");--> statement-breakpoint

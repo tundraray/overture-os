@@ -7,6 +7,7 @@ import {
   minutesToHours,
   modelProviderRules,
   modelRules,
+  parseGroupedInteger,
   providerRules,
   quotaRules,
   quotaUsdOf,
@@ -65,6 +66,7 @@ const model: ModelValues = {
   dimensions: '',
   reasoning: false,
   vision: false,
+  contextWindowTokens: '',
 };
 const embedding: ModelValues = {
   ...model,
@@ -83,6 +85,11 @@ const withThreshold = (aboveInputTokens: string): ModelValues => ({
   ...model,
   longContext: { aboveInputTokens, prices },
 });
+/** The window's rule and the number the dialog sends for it. */
+const contextWindow = (contextWindowTokens: string): unknown => [
+  modelRules({ ...model, contextWindowTokens }),
+  parseGroupedInteger(contextWindowTokens),
+];
 const modelProvider = {
   name: 'local-2',
   baseUrl: 'http://vllm.corp:8000/v1',
@@ -95,6 +102,7 @@ const QUOTA = 'Quota — $0.01 to $1,000,000, at most two decimal places';
 const SERVER_NAME =
   'Name — 1 to 32 characters: lowercase Latin letters, digits and hyphens, e.g. sentry-prod';
 const SERVER_URL = 'Enter an address that starts with https://';
+const WINDOW = 'Window — a whole number greater than zero';
 const THRESHOLD = 'Threshold — a whole number greater than zero';
 const PROVIDER_NAME =
   'Name — up to 32 characters: lowercase Latin letters, digits and hyphens, not starting with a hyphen, e.g. local-2';
@@ -401,6 +409,22 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
       { aboveInputTokens: THRESHOLD },
     ],
     ['threshold «200000»', () => modelRules(withThreshold('200000')), {}],
+    // context-window CW-01, AC-01.2: a whole number above zero, digits grouped by three with a space, comma or dot
+    ['no context window', () => modelRules(model), {}],
+    ...['200000', '200 000', '200,000', '200.000'].map(
+      (text): [string, () => unknown, unknown] => [
+        `context window «${text}»`,
+        () => contextWindow(text),
+        [{}, 200000],
+      ],
+    ),
+    ...['0', '-5', '1.5', '200,00', '2,000,0', '200 000,000', 'abc'].map(
+      (text): [string, () => unknown, unknown] => [
+        `context window «${text}»`,
+        () => contextWindow(text),
+        [{ contextWindowTokens: WINDOW }, null],
+      ],
+    ),
     // tool-result-reading R-5
     [
       'tool result threshold «999»',

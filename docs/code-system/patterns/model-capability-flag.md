@@ -29,3 +29,4 @@
 
 - [turn-context/design-server.md](../../features/turn-context/design-server.md) — `reasoning`: уровень рассуждения и возврат частей рассуждения (KD-3)
 - [conversation-files/design-server.md](../../features/conversation-files/design-server.md) — `vision`: байты картинок в вызове (KD-4)
+- [context-window/design-core.md](../../features/context-window/design-core.md) — `contextWindowTokens`: колонка, контракт и правила каталога по этому образцу, но целое nullable; до шага агента окно доходит методом `AccessGate.contextWindow`, а не вердиктом (KD-2)

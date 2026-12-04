@@ -47,8 +47,10 @@ import { newUser, waitFor } from '@overture-os/db/testing';
 /** Bound of one in-process test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;
 
-/** `AGENT_COMPACT_AT_TOKENS` of the test: an answer that reports this many input tokens makes the next step a compaction. */
-const COMPACT_AT_TOKENS = 5_000;
+/** Context window of `TEST_MODEL_DEFAULT` in the test: a step compacts once the last input reaches 90% of it. */
+const CONTEXT_WINDOW = 5_000;
+/** The compaction threshold of {@link CONTEXT_WINDOW}, ceil(0.9 * 5 000): an answer that reports this many input tokens makes the next step a compaction. */
+const COMPACT_AT_TOKENS = 4_500;
 
 /** The fixture's read tool `get_trace` (the `logs` server) as the model names it, and its arguments. */
 const GET_TRACE = `mcp__${LOGS_SERVER}__get_trace`;
@@ -184,7 +186,7 @@ describe('deep-agents / task-list - the list belongs to the session: written wit
         access: { [ownerId]: [LOGS_SERVER] },
         root: testRecord('root'),
         deepAgentStarter: true,
-        variables: { AGENT_COMPACT_AT_TOKENS: String(COMPACT_AT_TOKENS) },
+        contextWindows: { [TEST_MODEL_DEFAULT]: CONTEXT_WINDOW },
       };
       const harnesses: AgentsHarness[] = [];
       try {

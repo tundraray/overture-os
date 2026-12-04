@@ -33,9 +33,9 @@ const ANSWERS: Record<TrainingErrorCode, { status: number; message: string }> =
       status: 409,
       message: 'The test run has no agent to take',
     },
-    TEST_RUN_NOT_ACCEPTING: {
+    TRAINER_NOT_ACCEPTING: {
       status: 409,
-      message: 'The test run takes no message now',
+      message: 'The trainer takes no message now',
     },
   };
 

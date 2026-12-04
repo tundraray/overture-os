@@ -9,7 +9,12 @@ import { and, asc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import type { Db } from '../db';
 import { identityUsers } from '../schema';
 import { containsPattern } from './contains-pattern';
-import { IS_ADMIN } from './identity-columns';
+import {
+  IS_ADMIN,
+  MANAGE_PLUGINS,
+  TRAIN_ANY,
+  TRAIN_OWN,
+} from './identity-columns';
 
 /** A row of `identity_users`. */
 export type IdentityUserRow = typeof identityUsers.$inferSelect;
@@ -120,6 +125,31 @@ export class IdentityUsersRepository {
       .from(identityUsers)
       .where(eq(identityUsers.id, userId));
     return row?.isAdmin ?? false;
+  }
+
+  /**
+   * The employee's admin, training and plugin rights now, by the rule of the session; `undefined` for an unknown one
+   * (trainer-continue design-server.md, KD-1: a revival checks its starter's current roles).
+   */
+  async rights(userId: string): Promise<
+    | {
+        isAdmin: boolean;
+        trainOwn: boolean;
+        trainAny: boolean;
+        managePlugins: boolean;
+      }
+    | undefined
+  > {
+    const [row] = await this.db.client
+      .select({
+        isAdmin: IS_ADMIN,
+        trainOwn: TRAIN_OWN,
+        trainAny: TRAIN_ANY,
+        managePlugins: MANAGE_PLUGINS,
+      })
+      .from(identityUsers)
+      .where(eq(identityUsers.id, userId));
+    return row;
   }
 
   /** Of the employee ids given, those of employees that exist. */

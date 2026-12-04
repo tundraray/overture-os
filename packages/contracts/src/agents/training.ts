@@ -9,7 +9,10 @@ import {
 import { SessionTaskStatusSchema, type TaskStatus } from './runtime';
 import { ApiErrorSchema } from '../conversations/threads';
 
-/** The trainer's own tools (design-training.md); `try_script` is `TRY_SCRIPT_TOOL`. */
+/**
+ * The trainer's own tools (design-training.md); `try_script` is `TRY_SCRIPT_TOOL`. Read by position: a new tool goes
+ * last. `retrain` starts a new round of a training (trainer-continue design-server.md, KD-4).
+ */
 export const TRAINER_TOOLS = [
   'past_tasks',
   'read_past_task',
@@ -17,6 +20,7 @@ export const TRAINER_TOOLS = [
   'agent_memory',
   'agent_definition',
   'propose_version',
+  'retrain',
 ] as const;
 
 /** The tools only the test-run mode of the trainer has (design-trainer-dialog.md). */
@@ -53,6 +57,19 @@ export const ComparisonSchema = z.object({
 });
 export type Comparison = z.infer<typeof ComparisonSchema>;
 
+/**
+ * The outcome of a training round with a version, carried by the `notice` that sums it up (trainer-continue
+ * design-server.md, KD-7): the proposed version's number and the number of pairs with each verdict.
+ */
+export const TrainingRoundSchema = z.object({
+  version: z.number().int().positive(),
+  proposedBetter: z.number().int().nonnegative(),
+  baseBetter: z.number().int().nonnegative(),
+  equal: z.number().int().nonnegative(),
+  notCompared: z.number().int().nonnegative(),
+});
+export type TrainingRound = z.infer<typeof TrainingRoundSchema>;
+
 /** Error codes of the training routes (design-training.md); also RECORD_NOT_FOUND and START_REFUSED. */
 export const TrainingErrorCode = {
   TRAINING_FORBIDDEN: 'TRAINING_FORBIDDEN',
@@ -64,7 +81,7 @@ export const TrainingErrorCode = {
   TRAINING_BASE_CHANGED: 'TRAINING_BASE_CHANGED',
   TEST_RUN_RUNNING: 'TEST_RUN_RUNNING',
   TEST_RUN_NO_OFFER: 'TEST_RUN_NO_OFFER',
-  TEST_RUN_NOT_ACCEPTING: 'TEST_RUN_NOT_ACCEPTING',
+  TRAINER_NOT_ACCEPTING: 'TRAINER_NOT_ACCEPTING',
 } as const;
 export type TrainingErrorCode =
   (typeof TrainingErrorCode)[keyof typeof TrainingErrorCode];
@@ -137,7 +154,10 @@ const PoolSchema = z.array(
 export const TrainingViewSchema = z.object({
   agent: z.object({ id: z.uuid(), name: z.string() }),
   startedBy: z.string(),
+  /** The start of the latest round; the training's start in round 1. */
   startedAt: z.iso.datetime(),
+  /** The number of the latest round, from 1 (trainer-continue design-server.md, KD-4). */
+  round: z.number().int().positive(),
   baseVersion: z.number().int().positive(),
   status: TrainingStatusSchema,
   failureReason: z.string().nullable(),
@@ -315,19 +335,15 @@ export function testRunPhase(state: {
 }
 
 /**
- * Why a test run's conversation takes no message now (design-trainer-dialog.md): the reason of 409
- * `TEST_RUN_NOT_ACCEPTING`; the last two only in the result phase.
+ * Why a trainer's conversation — a training's or a test run's — takes no message now (trainer-continue
+ * design-server.md, KD-1): the reason of 409 `TRAINER_NOT_ACCEPTING`; none — it takes one.
  */
-export const TestRunClosedReasonSchema = z.enum([
+export const TrainerClosedReasonSchema = z.enum([
   'working',
-  'capped',
-  'stopped',
-  'failed',
   'taken',
-  'training_running',
   'agent_deleted',
 ]);
-export type TestRunClosedReason = z.infer<typeof TestRunClosedReasonSchema>;
+export type TrainerClosedReason = z.infer<typeof TrainerClosedReasonSchema>;
 
 /** A test's result in one round of the view: the verdict and the run's numbers. */
 const TestResultSchema = ReplaySchema.extend({
@@ -407,12 +423,6 @@ export const TestRunSummarySchema = z.object({
   phase: TestRunPhaseSchema,
   status: TrainingStatusSchema,
   capped: z.boolean(),
-  canSend: z.boolean(),
-  /** Why the composer is closed; `null` while `canSend`. */
-  closedReason: TestRunClosedReasonSchema.exclude([
-    'training_running',
-    'agent_deleted',
-  ]).nullable(),
   /** The subject of the pool's task in progress. */
   step: z.string().nullable(),
   agent: z

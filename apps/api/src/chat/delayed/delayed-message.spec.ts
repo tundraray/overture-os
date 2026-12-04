@@ -2,6 +2,7 @@ import { AgentsError } from '@overture-os/agents';
 import type { DelayedRefusal } from '@overture-os/contracts';
 import { RuntimeError } from '@overture-os/runtime';
 import { libraryError } from '../../library/library.errors';
+import { trainingError } from '../../training/training.errors';
 import { httpError, threadNotFound } from '../chat.errors';
 import { claimSends, type ClaimSource, refusalOf } from './delayed-message';
 
@@ -79,8 +80,8 @@ describe('refusalOf', () => {
       expected: 'conversation_closed',
     },
     {
-      name: 'a test run takes no more messages',
-      error: new AgentsError('TEST_RUN_NOT_ACCEPTING', 'closed'),
+      name: 'a trainer takes no message now',
+      error: trainingError('TRAINER_NOT_ACCEPTING', 'working'),
       expected: 'conversation_closed',
     },
     {

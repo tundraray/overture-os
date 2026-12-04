@@ -25,11 +25,13 @@ import {
   AnswerRefusedLine,
   EventLine,
   QueuedLine,
+  TrainingRoundLine,
 } from '@/features/chat/cards/event-line';
 import { InstructionsCard } from '@/features/chat/cards/instructions-card';
 import { DocumentCompact } from '@/features/chat/cards/notepad-document';
 import { QuestionCard } from '@/features/chat/cards/question-card';
 import { RunCard, TestRunCompact } from '@/features/chat/cards/run-card';
+import { TrainingCompact } from '@/features/chat/cards/training-card';
 import { ScheduleCard } from '@/features/schedules/schedule-card';
 import {
   ShellActionsContext,
@@ -60,6 +62,7 @@ export const FEED_WIDGETS = {
   [FEED_PART.event]: { class: 'row', Row: EventLine },
   [FEED_PART.answerRefused]: { class: 'row', Row: AnswerRefusedLine },
   [FEED_PART.queued]: { class: 'row', Row: QueuedLine },
+  [FEED_PART.trainingRound]: { class: 'row', Row: TrainingRoundLine },
   [FEED_PART.report]: {
     class: 'card',
     Compact: ReportCompact,
@@ -103,6 +106,12 @@ export const FEED_WIDGETS = {
   [FEED_PART.testRunCard]: {
     class: 'card',
     Compact: TestRunCompact,
+    tab: () => ({ kind: 'run' }),
+  },
+  // The conversation's one tab «Training»: every training card selects it, and it shows the latest training.
+  [FEED_PART.trainingCard]: {
+    class: 'card',
+    Compact: TrainingCompact,
     tab: () => ({ kind: 'run' }),
   },
   [FEED_PART.scheduleCard]: {

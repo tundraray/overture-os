@@ -22,7 +22,6 @@ describe('agents configuration refuses to start naming the variable', () => {
     const expected: AgentsConfig = {
       maxOutputTokens: 16_000,
       maxDepth: 3,
-      compactAtTokens: 200_000,
       mcpCallTimeoutMs: 60_000,
       allowHttpUrls: true,
       codeRun: {

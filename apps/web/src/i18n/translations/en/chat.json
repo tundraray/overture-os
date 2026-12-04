@@ -90,11 +90,19 @@
   },
   "sendFailed": "Couldn't send the message. Try again.",
   "training": {
-    "readOnly": "The training conversation is read-only.",
+    "readOnly": "Past-task replay — read-only.",
     "testRunReadOnly": "A test run — read-only.",
-    "ended": "The training is over. The outcome is on the “Training” tab.",
+    "placeholder": "Ask the trainer about the training or ask it to retrain the agent…",
+    "agentDeleted": "Agent “{name}” was deleted — this conversation can't be continued.",
+    "endedAnnouncement": "Training finished: {status}",
     "stop": "Stop",
-    "stopFailed": "Couldn't stop the training. Try again."
+    "stopFailed": "Couldn't stop the training. Try again.",
+    "roundResult": "Result of version {version} — {recommendation}",
+    "card": {
+      "title": "{number, plural, =1 {Training “{name}”} other {Training # · “{name}”}}",
+      "now": "Now: {task}",
+      "nothingToImprove": "The trainer found nothing to improve"
+    }
   },
   "testRun": {
     "endedAnnouncement": "The test is over: {status}",
@@ -102,7 +110,6 @@
     "placeholderDialog": "Answer the trainer…",
     "placeholderResult": "Ask to fix the agent or ask about the test…",
     "working": "The trainer is working — you can write after the result.",
-    "closed": "The test is over: {status}. You can no longer write here.",
     "taken": "You chose the agent “{name}”. No new one was created.",
     "takenLink": "{fork, select, yes {Open the conversation with it} other {Start a conversation with it}}",
     "stopFailed": "Couldn't stop the test. Try again.",
@@ -195,6 +202,7 @@
       },
       "hint": "The higher the level, the longer and costlier the answer.",
       "running": "The agent finishes this answer on the previous model — your choice applies from the next answer.",
+      "trainerHint": "This is the trainer's model. Past-task replays and tests run on the agent's model.",
       "off": "Off",
       "quota": "quota used up",
       "unavailableItem": "{name}, {reason}"

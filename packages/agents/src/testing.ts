@@ -726,6 +726,11 @@ export interface AccessGateDoubleOptions {
   /** The default chat model; `null` (no model chosen) by default. */
   readonly defaultChatModel?: string | null;
   /**
+   * `{ <model>: <tokens> }`: the context window of a catalogue model (context-window KD-2); a model not listed
+   * has none (`null`). Read on every question, so a test may change a window mid-run.
+   */
+  readonly contextWindows?: Readonly<Record<string, number>>;
+  /**
    * What `embedding` answers an owner that is not refused; `model_not_configured` by default. Asked on every
    * question, so a test may switch the embedding model, or take it away, mid-run.
    */
@@ -779,6 +784,9 @@ export function createAccessGateDouble(
     },
     async defaultChatModel() {
       return options.defaultChatModel ?? null;
+    },
+    async contextWindow(model) {
+      return options.contextWindows?.[model] ?? null;
     },
     async embedding(ownerId) {
       if (ownerId !== null && disabled(ownerId))

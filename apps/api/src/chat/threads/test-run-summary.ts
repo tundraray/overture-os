@@ -9,7 +9,6 @@ import {
 } from '@overture-os/contracts';
 import type { TrainingRow } from '@overture-os/db';
 import {
-  closedReason,
   messageAfter,
   type PoolTask,
   requestedRound,
@@ -35,9 +34,9 @@ type CallEntry = HistoryEntry & { readonly callId: string };
 
 /**
  * The summary of a test run in its conversation's view (create-and-test design-trainer-dialog.md, KD-9; pure-decision.md):
- * the phase and why the composer is closed, the task in progress, the agent, the rounds with the call that started
- * each, and the outcome of the offer and of every plan — all derived from the row, the pool, the run's versions, the
- * spend and the trainer's whole history.
+ * the phase, the task in progress, the agent, the rounds with the call that started
+ * each, and the outcome of the offer and of every plan — all derived from the row, the pool, the run's versions and the
+ * trainer's whole history.
  */
 export function testRunSummary(run: {
   readonly row: TrainingRow;
@@ -48,7 +47,6 @@ export function testRunSummary(run: {
   readonly pool: readonly PoolTask[];
   /** The versions the run proposed, version 1 not included. */
   readonly proposed: number;
-  readonly spentUsd: number;
   /** The created agent's row, deleted or not; `undefined` without one. */
   readonly agent:
     { readonly name: string; readonly deletedAt: Date | null } | undefined;
@@ -62,15 +60,12 @@ export function testRunSummary(run: {
     pool,
     proposed: run.proposed,
   });
-  const reason = closedReason(state, run.spentUsd >= row.capUsd);
   const [created] = successfulCalls(entries, CREATE_AGENT_TOOL);
   const plans = successfulCalls(entries, PROPOSE_PLAN_TOOL);
   return {
     phase: state.phase,
     status: trainingStatus(root.status),
     capped: row.cappedAt !== null,
-    canSend: reason === null,
-    closedReason: reason,
     step:
       pool.filter((task) => task.status === 'in_progress').at(-1)?.subject ??
       null,

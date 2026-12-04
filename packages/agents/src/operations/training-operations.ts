@@ -38,7 +38,11 @@ import { History } from '../session/history';
 import { Sessions } from '../session/sessions';
 import { ToolRegistry } from '../tools/tool-registry';
 import { POOL_TASKS, TEST_RUN_POOL_TASKS } from '../training/pool';
-import { pastTaskIds } from '../training/training-reads';
+import {
+  COMPARISONS_MAX,
+  comparisonsOf,
+  pastTaskIds,
+} from '../training/training-reads';
 import {
   copyHistory,
   type CopyHistoryDeps,
@@ -49,9 +53,6 @@ import {
   createAgent,
   createLogged,
 } from './operation-support';
-
-/** At most this many past tasks are compared (design-training.md, KD-2). */
-const COMPARISONS_MAX = 5;
 
 /** What the start of a training takes: who starts it, the agent, its active version and the cap from the settings. */
 export interface TrainingStartRequest {
@@ -217,13 +218,7 @@ export class TrainingOperations {
               agentId,
               baseVersionId: baseVersion.id,
               capUsd,
-              comparisons: compared.map((pastConversationId) => ({
-                pastConversationId,
-                baseReplayId: null,
-                proposedReplayId: null,
-                verdict: null,
-                reason: null,
-              })),
+              comparisons: comparisonsOf(compared),
             });
           },
         });

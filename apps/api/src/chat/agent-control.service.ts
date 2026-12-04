@@ -51,6 +51,7 @@ import {
   trainingOf,
 } from './threads/conversation-view';
 import { toThreadSummary } from './threads/thread-summary';
+import { TrainingService } from '../training/training.service';
 import {
   decodeThreadCursor,
   selectThreadPage,
@@ -90,6 +91,8 @@ export class AgentControlService {
     @Inject(AgentsRepository)
     private readonly agents: AgentsRepository,
     @Inject(SendKeysRepository) private readonly sendKeys: SendKeysRepository,
+    /** The closing reason of a training tree's root for the agent page (trainer-continue KD-1). */
+    private readonly training: TrainingService,
     @Inject(LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'chat.agent-control' });
@@ -179,9 +182,13 @@ export class AgentControlService {
       training: trainingOf(
         training,
         agentId,
-        training?.agentId != null &&
-          (await this.agents.exists(training.agentId)),
+        training?.agentId == null
+          ? undefined
+          : await this.agents.findAny(training.agentId),
         null,
+        training === undefined
+          ? null
+          : await this.training.closedReason(training),
       ),
     };
   }

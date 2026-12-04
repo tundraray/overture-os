@@ -19,7 +19,6 @@ const positiveInteger = (fallback: number) =>
 const AgentsEnvSchema = z.object({
   AGENT_MAX_OUTPUT_TOKENS: positiveInteger(16_000),
   AGENT_MAX_DEPTH: positiveInteger(3),
-  AGENT_COMPACT_AT_TOKENS: positiveInteger(200_000),
   MCP_CALL_TIMEOUT_MS: positiveInteger(60_000),
   // design-code-execution.md, Runtime settings.
   CODE_RUN_TIMEOUT_MS: positiveInteger(30_000),
@@ -35,8 +34,6 @@ export interface AgentsConfig {
   readonly maxOutputTokens: number;
   /** `AGENT_MAX_DEPTH`: the largest depth of an agent; a conversation is at depth 0. */
   readonly maxDepth: number;
-  /** `AGENT_COMPACT_AT_TOKENS`: input tokens of the previous call that start compaction. */
-  readonly compactAtTokens: number;
   /** `MCP_CALL_TIMEOUT_MS`: limit of one MCP call. */
   readonly mcpCallTimeoutMs: number;
   /** `NODE_ENV` is not `production`: `http` server and authorization addresses pass the address rule. */
@@ -78,7 +75,6 @@ export function parseAgentsConfig(
   return {
     maxOutputTokens: env.AGENT_MAX_OUTPUT_TOKENS,
     maxDepth: env.AGENT_MAX_DEPTH,
-    compactAtTokens: env.AGENT_COMPACT_AT_TOKENS,
     mcpCallTimeoutMs: env.MCP_CALL_TIMEOUT_MS,
     allowHttpUrls: env.NODE_ENV !== 'production',
     codeRun: {

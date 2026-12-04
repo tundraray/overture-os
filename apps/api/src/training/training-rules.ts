@@ -1,6 +1,8 @@
 import type {
   Comparison,
   TaskStatus,
+  TestRunPhase,
+  TrainerClosedReason,
   TrainingStatus,
 } from '@overture-os/contracts';
 
@@ -45,4 +47,28 @@ export function recommendation(
   const count = (verdict: Comparison['verdict']) =>
     comparisons.filter((comparison) => comparison.verdict === verdict).length;
   return count('proposed_better') > count('base_better');
+}
+
+/**
+ * Why a trainer's conversation takes no message or retry now, `null` when it takes one (trainer-continue
+ * design-server.md, KD-1; pure-decision.md): one rule for a training and a test run. Closed only while the trainer
+ * works — a training's root has not finished, a test run is in its working phase — and for good once a test run's
+ * agent is taken or the trained or created agent is deleted. A finished trainer, at the cap, stopped or failed
+ * included, takes a message: it revives.
+ */
+export function trainerClosedReason(facts: {
+  readonly rootStatus: TaskStatus;
+  /** The test run's phase; `null` for a training. */
+  readonly testRunPhase: TestRunPhase | null;
+  /** The trained agent, or the one the test run created, is deleted. */
+  readonly agentDeleted: boolean;
+}): TrainerClosedReason | null {
+  const { testRunPhase } = facts;
+  if (testRunPhase === 'taken') return 'taken';
+  if (facts.agentDeleted) return 'agent_deleted';
+  const working =
+    testRunPhase === null
+      ? trainingStatus(facts.rootStatus) === 'running'
+      : testRunPhase === 'working';
+  return working ? 'working' : null;
 }

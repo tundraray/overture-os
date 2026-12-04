@@ -7,7 +7,6 @@ import {
   type SessionTaskStatus,
   type TaskStatus,
   type TestRunPlan,
-  type TestRunSummary,
 } from '@overture-os/contracts';
 import type { TrainingRow } from '@overture-os/db';
 import { z } from 'zod';
@@ -105,16 +104,6 @@ export function runPhase(run: {
         task.status === SessionTaskStatusSchema.enum.in_progress,
     ),
   });
-}
-
-/** Why the conversation takes no message now (UXRD MC-4), or `null`: the dialog and the result below the cap take one. */
-export function closedReason(
-  state: ReturnType<typeof testRunPhase>,
-  overCap: boolean,
-): TestRunSummary['closedReason'] {
-  if (state.phase === 'ended') return state.reason;
-  if (state.phase === 'working' || state.phase === 'taken') return state.phase;
-  return overCap ? 'capped' : null;
 }
 
 /** Round `round` was asked for by the employee: the pool holds the task it adds (KD-7, plan Notes 3.7). */

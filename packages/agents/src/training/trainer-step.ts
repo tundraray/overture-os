@@ -2,11 +2,12 @@ import {
   type Comparison,
   type SessionTaskStatus,
   SessionTaskStatusSchema,
+  type TrainingRound,
 } from '@overture-os/contracts';
 import type {
   AgentTrainingRow,
-  AgentVersionRow,
   SessionTasksWrite,
+  TrainingRow,
 } from '@overture-os/db';
 import {
   isFinished,
@@ -18,11 +19,12 @@ import {
 
 import { agentOwner, type SessionHistory } from '../agent/agent-state';
 import type { Trainer } from './trainer';
-import { entriesOf, reportOf } from '../agent/step/deliver';
+import { entriesOf, reportOf, startsTurn } from '../agent/step/deliver';
 import { withPrelude } from '../agent/step/prelude';
 import type { StepPrelude } from '../agent/step/step-common';
 import {
   auditStartRefusal,
+  chainModel,
   resolveStart,
   type StartRefusal,
 } from '../start/resolve-start';
@@ -30,12 +32,14 @@ import type { RunStart } from '../start/run-definition';
 import { startChild } from '../tools/agents/start-child';
 import { judgePair, type Decision } from './judge';
 import { POOL_TASKS } from './pool';
+import { type RunStatuses, withStoppedPairsReset } from './stopped-runs';
 import { reAsksOf } from './training-reads';
 
 /** The pool's task the model ends its work with: the proposal (design-training.md). */
 export const PROPOSAL_TASK = 4;
 const REPLAY_TASK = 5;
-const SUMMARY_TASK = 6;
+/** The pool's last task, closed by the code that sums the round up. */
+export const SUMMARY_TASK = 6;
 const PAST_DELETED = 'The past task was deleted.';
 
 const { completed, in_progress: inProgress } = SessionTaskStatusSchema.enum;
@@ -114,20 +118,81 @@ export function lastAnswerText(view: SessionHistory): string {
   return answer?.kind === 'model_answer' ? answer.content.text : '';
 }
 
-/** The summary of a training whose pairs are all decided: the counts of the verdicts. */
+/** Who does a training's next step (trainer-continue design-server.md, KD-5). */
+export type TrainingMove = 'model' | 'code';
+
+/**
+ * The hand-over of a training between the model and code (KD-5): code only while the round's code part runs — the
+ * review ended (a version proposed or task 4 closed), task 6 is open and no message of the employee came after the
+ * round's version: none delivered by this step and none in the history table after the successful
+ * `propose_version`. Otherwise the model.
+ */
+export function trainingMove(state: {
+  readonly versionProposed: boolean;
+  readonly proposalClosed: boolean;
+  readonly summaryClosed: boolean;
+  /** The step delivers a message of the employee. */
+  readonly messageDelivered: boolean;
+  /** In the history table, `propose_version` succeeded after the employee's last message. */
+  readonly proposedSinceLastMessage: boolean;
+}): TrainingMove {
+  if (state.summaryClosed || state.messageDelivered) return 'model';
+  if (!state.versionProposed && !state.proposalClosed) return 'model';
+  if (state.versionProposed && !state.proposedSinceLastMessage) return 'model';
+  return 'code';
+}
+
+/** The outcome of a round with a version: its number and the number of pairs with each verdict (KD-7). */
+function roundOf(
+  version: number,
+  comparisons: readonly Comparison[],
+): TrainingRound {
+  const count = (verdict: Comparison['verdict']) =>
+    comparisons.filter((comparison) => comparison.verdict === verdict).length;
+  return {
+    version,
+    proposedBetter: count('proposed_better'),
+    baseBetter: count('base_better'),
+    equal: count('equal'),
+    notCompared: count('not_compared'),
+  };
+}
+
+/** The summary of a round whose pairs are all decided: the counts of the verdicts. */
 function summaryOf(
   version: number,
   comparisons: readonly Comparison[],
 ): string {
-  const count = (verdict: Comparison['verdict']) =>
-    comparisons.filter((comparison) => comparison.verdict === verdict).length;
-  return `Version ${version} proposed. Compared on ${comparisons.length} past tasks: better ${count('proposed_better')}, worse ${count('base_better')}, equal ${count('equal')}, not compared ${count('not_compared')}.`;
+  const round = roundOf(version, comparisons);
+  return `Version ${version} proposed. Compared on ${comparisons.length} past tasks: better ${round.proposedBetter}, worse ${round.baseBetter}, equal ${round.equal}, not compared ${round.notCompared}.`;
+}
+
+/**
+ * The `notice` that sums a round with a version up in the trainer's history (KD-7): for the model, the summary and
+ * each pair's verdict with its reason; for the feed, `trainingRound`.
+ */
+function roundNotice(version: number, comparisons: readonly Comparison[]) {
+  return {
+    kind: 'notice' as const,
+    content: {
+      text: [
+        summaryOf(version, comparisons),
+        ...comparisons.map(
+          (comparison, index) =>
+            `Past task ${index + 1}: ${comparison.verdict} — ${comparison.reason ?? ''}`,
+        ),
+      ].join('\n'),
+      trainingRound: roundOf(version, comparisons),
+    },
+  };
 }
 
 /**
  * The trainer's step once the model proposed a version or closed the proposal task (design-training.md, KD-3,
  * KD-4, Flow 2): code only, no call of the trainer's model.
  *
+ * - A step that delivers a `retry` first resets every pair a stop cut off (`withStoppedPairsReset`, trainer-continue
+ *   KD-3): its two replays start again in this step.
  * - No version proposed → tasks 5 and 6 completed, the trainer completes with the model's last answer.
  * - Otherwise, before the commit: the two replays of every element not started yet — the base and the proposed
  *   version, the past run's name and task, the version's model or else the past run's, one `resolveStart` on
@@ -145,17 +210,34 @@ function summaryOf(
 export async function runTrainerStep(
   trainer: Trainer,
   ctx: StepContext,
-  version: AgentVersionRow | undefined,
+  row: TrainingRow,
   view: SessionHistory,
   prelude: StepPrelude | undefined,
 ): Promise<StepResult> {
-  const row = await trainer.trainingRows.find(ctx.rootId);
-  if (row === undefined)
-    throw new Error(`Trainer ${ctx.taskId} has no training row`);
+  const version =
+    row.proposedVersionId === null
+      ? undefined
+      : await trainer.agentRows.findVersion(row.proposedVersionId);
+  if (row.proposedVersionId !== null && version === undefined)
+    throw new Error(
+      `Training ${row.id} lost its version ${row.proposedVersionId}`,
+    );
   const { agentId, baseVersionId } = row;
   if (agentId === null || baseVersionId === null)
     throw new Error(`Training ${row.id} has no agent`);
-  const training = { ...row, agentId, baseVersionId };
+  // A training's code step starts a turn only with a `retry`: a message of the employee hands the turn to the model.
+  const statuses = startsTurn(ctx.messages)
+    ? await replayStatuses(trainer, ctx, row.comparisons)
+    : new Map<string, never>();
+  const training = {
+    ...row,
+    agentId,
+    baseVersionId,
+    comparisons: withStoppedPairsReset(row.comparisons, statuses),
+  };
+  const restarted = training.comparisons.filter(
+    (comparison, index) => comparison !== row.comparisons[index],
+  ).length;
   const delivered = await entriesOf(trainer, ctx);
   const close = { turns: 0, closed: true };
 
@@ -196,7 +278,11 @@ export async function runTrainerStep(
   const commit = async (effects: StepEffects) => {
     await trainer.history.append(ctx.taskId, delivered);
     const fresh = (await trainer.trainingRows.find(training.id))!;
-    const comparisons = withVerdicts(fresh.comparisons, starts, judged);
+    const comparisons = withVerdicts(
+      withStoppedPairsReset(fresh.comparisons, statuses),
+      starts,
+      judged,
+    );
     for (const [index, comparison] of comparisons.entries()) {
       const start = needsStart(comparison) ? starts.get(index) : undefined;
       if (start?.kind !== 'start') continue;
@@ -255,13 +341,18 @@ export async function runTrainerStep(
             ],
       ),
     );
-    if (done) await trainer.sessionRows.update(ctx.taskId, close);
+    if (!done) return;
+    await trainer.history.append(ctx.taskId, [
+      roundNotice(version.number, comparisons),
+    ]);
+    await trainer.sessionRows.update(ctx.taskId, close);
   };
 
   const count = (kind: ReplayStart['kind']) =>
     [...starts.values()].filter((start) => start.kind === kind).length;
   ctx.logger.info('trainer step', {
     trainingId: training.id,
+    pairsRestarted: restarted,
     replaysStarted: count('start'),
     startsRefused: count('refused'),
     pastDeleted: count('deleted'),
@@ -286,6 +377,25 @@ export async function runTrainerStep(
     { outcome: moreReady ? 'continue' : 'wait', commit },
     prelude,
   );
+}
+
+/** The statuses of the replays of the pairs without a verdict, read for the reset of the pairs a stop cut off (KD-3). */
+async function replayStatuses(
+  trainer: Pick<Trainer, 'tasks'>,
+  ctx: StepContext,
+  comparisons: readonly Comparison[],
+): Promise<RunStatuses> {
+  const ids = comparisons.flatMap((comparison) =>
+    comparison.verdict === null
+      ? [comparison.baseReplayId, comparison.proposedReplayId].filter(
+          (id): id is string => id !== null,
+        )
+      : [],
+  );
+  const tasks = await Promise.all(
+    ids.map((id) => trainer.tasks.get(id, agentOwner(ctx))),
+  );
+  return new Map(tasks.map((task) => [task.taskId, task.status]));
 }
 
 /**
@@ -398,7 +508,7 @@ async function judgeNext(
                 rootId: ctx.rootId,
                 taskId: ctx.taskId,
                 agentName: trainer.definition.name,
-                model: trainer.caller.run.model,
+                model: await judgeModel(trainer),
                 // A judgement is a structured answer, not a turn of the conversation: it does not reason.
                 reasoning: 'off',
                 streamsText: false,
@@ -416,6 +526,23 @@ async function judgeNext(
     judged = { index, decision };
   }
   return { judged, moreReady: false };
+}
+
+/**
+ * The judge's model (trainer-continue design-server.md, KD-6): the model of the version the trainer started on, or
+ * else the default chat model — the chain its start chose by — never the model the employee chose in its conversation.
+ */
+export async function judgeModel(
+  trainer: Pick<Trainer, 'caller' | 'startDeps'>,
+): Promise<string> {
+  const model = await chainModel({
+    versionModel: trainer.caller.run.version.content.model,
+    callerModel: null,
+    defaultChatModel: () => trainer.startDeps.access.defaultChatModel(),
+  });
+  if (model === null)
+    throw new Error(`Trainer ${trainer.caller.agentId} has no judge model`);
+  return model;
 }
 
 /** A run's report document — the newest marked report since its start (design-notepad.md KD-4) — if it has one. */

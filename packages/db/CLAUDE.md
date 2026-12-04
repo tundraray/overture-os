@@ -12,6 +12,7 @@ The one database of the backend: pool, Drizzle client, the `app` schema, migrati
 - A repository imports only drizzle, `Db`, the schema and `@overture-os/contracts`.
 - Row types (`RuntimeTaskRow` and the like) are exported from here; packages above use them and declare none of their own.
 - `src/db.module.ts` is the only NestJS file: `DbModule` builds `Db` and every class of `REPOSITORIES` with a factory provider and hands them what the constructor takes. Other packages inject a repository by its class.
+- Recreating a database with its data kept: dump, drop, create, migrate, then a data-only restore that skips the built-in rows the migration already wrote, maps rows that point to an old built-in row (a role's members and grants) to the new row's id by name, and sets every sequence to its column's maximum.
 - The server never applies migrations at start, it only checks that none are pending. Migrations are applied by `pnpm db:migrate`.
 
 ## Check your work

@@ -302,7 +302,9 @@ async function agentOver(access: AccessGate, session: Session) {
     tasks: { get: notCalled, listTree: async () => [] },
     inbox: { listPending: async () => [] },
     signals: { notify: async () => undefined },
-    config: { compactAtTokens: 100_000, maxDepth: 3 },
+    // The step reads the session model's window from the same gate (context-window KD-2).
+    accessGate: access,
+    config: { maxDepth: 3 },
     library: { ...createLibraryDouble(), version: async () => RUN.version },
     logger,
   } as object);

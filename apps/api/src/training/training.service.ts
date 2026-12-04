@@ -1,11 +1,14 @@
-import { Injectable } from '@nestjs/common';
+import { HttpException, Inject, Injectable } from '@nestjs/common';
+import { LOGGER, type Logger } from '@overture-os/common';
 import {
   reportOf,
   taskQuestion,
   TrainingOperations,
 } from '@overture-os/agents';
 import {
+  type TaskStatus,
   TaskStatusSchema,
+  type TrainerClosedReason,
   type TrainingActivated,
   type TrainingStarted,
   type TrainingState,
@@ -29,14 +32,39 @@ import { TaskControl } from '@overture-os/runtime';
 import { AuditLog } from '../audit/audit-log';
 import { isUuid } from '../common/is-uuid';
 import type { AuthUser } from '../identity/auth-user';
-import { IdentityDirectory } from '../identity/identity-directory';
+import {
+  type EmployeeRights,
+  IdentityDirectory,
+} from '../identity/identity-directory';
 import { AUDIT_OBJECT_TYPE } from '../library/records/library-records';
 import { LibraryService } from '../library/library.service';
-import type { TrainingTarget } from '../library/library.types';
+import type { LibraryActor, TrainingTarget } from '../library/library.types';
 import { SettingsService } from '../settings/settings.service';
 import { runNumbers, sum, versionTexts } from './run-numbers';
-import { canTrain, recommendation, trainingStatus } from './training-rules';
+import { runPhase } from './test-run-rules';
+import {
+  canTrain,
+  recommendation,
+  trainerClosedReason,
+  trainingStatus,
+} from './training-rules';
 import { startRefused, testRunRunning, trainingError } from './training.errors';
+
+/** The machine code of a refusal for the log: an API answer's `errorCode`, else the error's name. */
+function errorCodeOf(error: unknown): string {
+  if (error instanceof HttpException) {
+    const body = error.getResponse();
+    if (typeof body === 'object' && 'errorCode' in body)
+      return String(body.errorCode);
+  }
+  return error instanceof Error ? error.name : 'unknown';
+}
+
+/** Who acts on a training: the employee of a request, or a trainer's starter read by his id. */
+type TrainingActor = LibraryActor & EmployeeRights;
+
+/** What reaches a trainer's root: a message or a retry of its failed turn. */
+type TrainerDelivery = 'message' | 'retry';
 
 /**
  * The training routes (self-learning design-training.md, KD-7, KD-8, Flow 1, Flow 4): every route first finds
@@ -45,6 +73,8 @@ import { startRefused, testRunRunning, trainingError } from './training.errors';
  */
 @Injectable()
 export class TrainingService {
+  private readonly logger: Logger;
+
   constructor(
     private readonly db: Db,
     private readonly library: LibraryService,
@@ -60,7 +90,10 @@ export class TrainingService {
     private readonly messages: MessagesRepository,
     private readonly modelCalls: RuntimeModelCallsRepository,
     private readonly conversations: ConversationsRepository,
-  ) {}
+    @Inject(LOGGER) logger: Logger,
+  ) {
+    this.logger = logger.child({ service: 'training' });
+  }
 
   /** GET /api/library/:id/training. 404 RECORD_NOT_FOUND. */
   async state(actor: AuthUser, recordId: string): Promise<TrainingState> {
@@ -93,17 +126,7 @@ export class TrainingService {
 
   /** POST /api/library/:id/training (Flow 1). 404, 403, 409 TEST_RUN_RUNNING, SELF_LEARNING_OFF, TRAINING_RUNNING, TRAINING_NO_PAST_TASKS, START_REFUSED. */
   async start(actor: AuthUser, recordId: string): Promise<TrainingStarted> {
-    const target = await this.allowedTarget(actor, recordId);
-    // Before the flag: the agent of a running test run has it off (design-test-run.md, DC-6).
-    const testRun = await this.trainings.running(target.agentId);
-    if (testRun?.description != null)
-      throw testRunRunning(
-        testRun.id,
-        (await this.conversations.find(testRun.id))?.title ?? '',
-      );
-    // A default agent never learns; its flag is off by the library's rules.
-    if (target.builtinKey !== null || !target.selfLearning)
-      throw trainingError('SELF_LEARNING_OFF');
+    const { target } = await this.startableTarget(actor, recordId);
     const result = await this.operations.start({
       ownerId: actor.id,
       agentId: target.agentId,
@@ -140,7 +163,7 @@ export class TrainingService {
     const livePast = await this.livePastTasks(training);
     const [base, proposed, pool, startedBy, spent, texts] = await Promise.all([
       this.agents.findVersion(training.baseVersionId),
-      this.agents.findTrainingVersion(training.id),
+      this.proposedOf(training),
       this.sessionTasks.list(training.id),
       this.nameOf(ownerId),
       this.modelCalls.sumTree(training.id),
@@ -173,7 +196,9 @@ export class TrainingService {
     return {
       agent: { id: target.agentId, name: target.name },
       startedBy,
-      startedAt: root.createdAt.toISOString(),
+      // The latest round's start: the training's in round 1 (trainer-continue design-server.md, KD-4).
+      startedAt: training.roundStartedAt.toISOString(),
+      round: training.round,
       baseVersion: base.number,
       status,
       failureReason:
@@ -236,7 +261,7 @@ export class TrainingService {
     if (ownerId !== actor.id) throw trainingError('TRAINING_FORBIDDEN');
     // 409 TRAINING_NOT_ACTIVATABLE while it runs, without a version or once activated.
     const [version, base] = await Promise.all([
-      this.agents.findTrainingVersion(training.id),
+      this.proposedOf(training),
       this.agents.findVersion(training.baseVersionId),
     ]);
     if (
@@ -308,9 +333,140 @@ export class TrainingService {
     });
   }
 
+  /**
+   * Why the trainer's conversation of `row` takes no message or retry now, `null` when it takes one (trainer-continue
+   * design-server.md, KD-1): the rule over the root's status, a test run's phase and the agent's deletion.
+   */
+  async closedReason(row: TrainingRow): Promise<TrainerClosedReason | null> {
+    return this.closedReasonAt(row, await this.rootStatus(row.id));
+  }
+
+  /**
+   * The check of a message or a retry to a trainer's conversation before anything is written (trainer-continue
+   * design-server.md, KD-1, KD-2, Flows 1–3): 409 TRAINER_NOT_ACCEPTING with the closing reason; a delivery that
+   * revives a finished root passes the start's checks with the starter's current rights — 403 TRAINING_FORBIDDEN,
+   * 409 SELF_LEARNING_OFF, TRAINING_RUNNING, TEST_RUN_RUNNING —, and a message that revives opens a new spend window:
+   * the tree's spend now plus the settings' cap, with the cap mark cleared. It writes in the caller's transaction, so
+   * the window commits with the message. A message to a waiting root whose tree spent its cap opens a window too; a
+   * retry, and a message to a root still within its cap, leave the cap as it is.
+   */
+  async admit(
+    row: TrainingRow,
+    ownerId: string,
+    delivery: TrainerDelivery,
+  ): Promise<void> {
+    const rootStatus = await this.rootStatus(row.id);
+    const fields = {
+      trainingId: row.id,
+      agentId: row.agentId,
+      ownerId,
+      delivery,
+      testRun: row.description !== null,
+    };
+    const reason = await this.closedReasonAt(row, rootStatus);
+    if (reason !== null) {
+      this.logger.info('trainer delivery refused', { ...fields, reason });
+      throw trainingError('TRAINER_NOT_ACCEPTING', reason);
+    }
+    const unfinished = trainingStatus(rootStatus) === 'running';
+    if (!unfinished) {
+      try {
+        await this.revivalChecks(row, ownerId);
+      } catch (error) {
+        this.logger.info('trainer revival refused', {
+          ...fields,
+          reason: errorCodeOf(error),
+        });
+        throw error;
+      }
+    }
+    if (delivery === 'retry') return;
+    const spentUsd = Number(await this.modelCalls.sumTree(row.id));
+    // The call that crossed the cap may have finished and left the root waiting: without a new window the message
+    // would be refused at its model call and get no answer.
+    if (unfinished && !(rootStatus === 'waiting' && spentUsd >= row.capUsd))
+      return;
+    const capUsd = spentUsd + (await this.capUsd());
+    await this.trainings.openWindow(row.id, capUsd);
+    this.logger.info('trainer spend window opened', { ...fields, capUsd });
+  }
+
+  /** The start's checks for a revival of `row` by its starter (KD-1), with his rights read now. */
+  private async revivalChecks(
+    row: TrainingRow,
+    ownerId: string,
+  ): Promise<void> {
+    const actor: TrainingActor = {
+      id: ownerId,
+      ...(await this.identity.rightsOf(ownerId)),
+    };
+    if (row.description === null) {
+      if (row.agentId === null)
+        throw new Error(`Training ${row.id} has no agent`);
+      const { running } = await this.startableTarget(actor, row.agentId);
+      if (running !== undefined) throw trainingError('TRAINING_RUNNING');
+      return;
+    }
+    if (!actor.trainOwn) throw trainingError('TRAINING_FORBIDDEN');
+    const testRun = await this.trainings.runningTestRun(ownerId);
+    if (testRun !== undefined)
+      throw testRunRunning(testRun.id, testRun.title ?? '');
+    if (
+      row.agentId !== null &&
+      (await this.trainings.running(row.agentId)) !== undefined
+    )
+      throw trainingError('TRAINING_RUNNING');
+  }
+
+  /**
+   * The start's checks of a training before its start (Flow 1): the agent the actor may train, no running test run of
+   * it, self-learning on; with the agent's running training, which the start refuses by its own exclusive key.
+   */
+  private async startableTarget(
+    actor: TrainingActor,
+    recordId: string,
+  ): Promise<{ target: TrainingTarget; running: TrainingRow | undefined }> {
+    const target = await this.allowedTarget(actor, recordId);
+    // Before the flag: the agent of a running test run has it off (design-test-run.md, DC-6).
+    const running = await this.trainings.running(target.agentId);
+    if (running?.description != null)
+      throw testRunRunning(
+        running.id,
+        (await this.conversations.find(running.id))?.title ?? '',
+      );
+    // A default agent never learns; its flag is off by the library's rules.
+    if (target.builtinKey !== null || !target.selfLearning)
+      throw trainingError('SELF_LEARNING_OFF');
+    return { target, running };
+  }
+
+  /** The closing reason of `row` with its root's status read (KD-1). */
+  private async closedReasonAt(
+    row: TrainingRow,
+    rootStatus: TaskStatus,
+  ): Promise<TrainerClosedReason | null> {
+    const testRun = row.description !== null;
+    const [agent, pool, proposed] = await Promise.all([
+      row.agentId === null ? undefined : this.agents.findAny(row.agentId),
+      testRun ? this.sessionTasks.list(row.id) : [],
+      testRun ? this.agents.trainingVersions(row.id) : [],
+    ]);
+    return trainerClosedReason({
+      rootStatus,
+      testRunPhase: testRun
+        ? runPhase({ row, rootStatus, pool, proposed: proposed.length }).phase
+        : null,
+      agentDeleted: agent !== undefined && agent.deletedAt !== null,
+    });
+  }
+
+  private async rootStatus(trainingId: string): Promise<TaskStatus> {
+    return TaskStatusSchema.parse((await this.rootRow(trainingId)).status);
+  }
+
   /** The agent for the actor, when the rule lets them train it; 404 RECORD_NOT_FOUND, 403 TRAINING_FORBIDDEN. */
   private async allowedTarget(
-    actor: AuthUser,
+    actor: TrainingActor,
     recordId: string,
   ): Promise<TrainingTarget> {
     const target = await this.library.trainingTarget(actor, recordId);
@@ -379,7 +535,7 @@ export class TrainingService {
   ): Promise<TrainingState['lastFinished']> {
     const [root, version] = await Promise.all([
       this.rootRow(training.id),
-      this.agents.findTrainingVersion(training.id),
+      this.proposedOf(training),
     ]);
     if (root.ownerId !== actorId) return null;
     const status = trainingStatus(TaskStatusSchema.parse(root.status));
@@ -395,6 +551,19 @@ export class TrainingService {
         training.comparisons,
       ),
     };
+  }
+
+  /** The version the training's latest round proposed (trainer-continue design-server.md, KD-4). */
+  private async proposedOf(
+    training: TrainingRow,
+  ): Promise<AgentVersionRow | undefined> {
+    if (training.proposedVersionId === null) return undefined;
+    const version = await this.agents.findVersion(training.proposedVersionId);
+    if (version === undefined)
+      throw new Error(
+        `Training ${training.id} lost its version ${training.proposedVersionId}`,
+      );
+    return version;
   }
 
   /** The root task of a training the repository found through it. */

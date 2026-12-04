@@ -73,6 +73,11 @@ export interface AccessGate {
   model(ownerId: string, model: string): Promise<ModelVerdict>;
   /** The id of the default chat model, or `null` while none is chosen. */
   defaultChatModel(): Promise<string | null>;
+  /**
+   * The context window of a catalogue model in tokens, or `null` when it has none or is not in the catalogue
+   * (context-window KD-2). No right and no quota is read.
+   */
+  contextWindow(model: string): Promise<number | null>;
   /** `ownerId` `null` — the platform's own call, written to the ledger with no owner. */
   embedding(ownerId: string | null): Promise<EmbeddingVerdict>;
 }

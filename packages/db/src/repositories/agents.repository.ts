@@ -436,13 +436,6 @@ export class AgentsRepository {
     return this.versionsWhere(inArray(agentVersions.id, [...ids]));
   }
 
-  /** The version a training proposed (`training_id`), if it proposed one. */
-  findTrainingVersion(
-    trainingId: string,
-  ): Promise<AgentVersionRow | undefined> {
-    return this.versionWhere(eq(agentVersions.trainingId, trainingId));
-  }
-
   /** The versions a test run proposed, by number ascending (design-trainer-dialog.md, KD-7). */
   trainingVersions(trainingId: string): Promise<AgentVersionRow[]> {
     return this.versionsWhere(eq(agentVersions.trainingId, trainingId));

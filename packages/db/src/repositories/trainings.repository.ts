@@ -12,6 +12,7 @@ import {
   isNotNull,
   isNull,
   notInArray,
+  sql,
 } from 'drizzle-orm';
 import type { Db } from '../db';
 import { conversations, runtimeTasks, trainings } from '../schema';
@@ -109,6 +110,40 @@ export class TrainingsRepository {
       .where(eq(trainings.id, id));
   }
 
+  /** Records the version a training's round proposed, once per round; false when the round has one already. */
+  async setProposedVersion(id: string, versionId: string): Promise<boolean> {
+    const changed = await this.db.client
+      .update(trainings)
+      .set({ proposedVersionId: versionId })
+      .where(and(eq(trainings.id, id), isNull(trainings.proposedVersionId)))
+      .returning({ id: trainings.id });
+    return changed.length > 0;
+  }
+
+  /**
+   * Starts a training's next round (trainer-continue design-server.md, KD-4): the new base and list of comparisons,
+   * no proposed version and no activation, the round's number one up and its start now.
+   */
+  async startRound(
+    id: string,
+    round: {
+      readonly baseVersionId: string;
+      readonly comparisons: Comparison[];
+    },
+  ): Promise<void> {
+    await this.db.client
+      .update(trainings)
+      .set({
+        ...round,
+        proposedVersionId: null,
+        activatedAt: null,
+        activatedBy: null,
+        round: sql`${trainings.round} + 1`,
+        roundStartedAt: sql`now()`,
+      })
+      .where(eq(trainings.id, id));
+  }
+
   /** Sets a test run's agent once; false when it already had one. */
   async setAgent(
     id: string,
@@ -177,6 +212,17 @@ export class TrainingsRepository {
       .where(and(eq(trainings.id, id), isNull(trainings.cappedAt)))
       .returning({ id: trainings.id });
     return changed.length > 0;
+  }
+
+  /**
+   * Opens a new spend window (trainer-continue design-server.md, KD-2): the new cap and an empty cap mark, written by
+   * the message that revives the trainer.
+   */
+  async openWindow(id: string, capUsd: number): Promise<void> {
+    await this.db.client
+      .update(trainings)
+      .set({ capUsd, cappedAt: null })
+      .where(eq(trainings.id, id));
   }
 
   /** Records who switched the proposed version on and when, once; false when it was already on. */

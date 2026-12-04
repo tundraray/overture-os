@@ -29,7 +29,7 @@ const CLOSED_CODES: ReadonlySet<string> = new Set([
   'THREAD_NOT_FOUND',
   'AGENT_NOT_FOUND',
   'TASK_NOT_FOUND',
-  'TEST_RUN_NOT_ACCEPTING',
+  'TRAINER_NOT_ACCEPTING',
 ]);
 
 /** The machine code of a send's error: of `agents`, of `runtime`, or of an API answer (`errorCode`). */

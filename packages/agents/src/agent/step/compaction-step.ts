@@ -38,18 +38,46 @@ const COMPACTION_REQUEST =
   'their sources, the agents you started and their results, and what is left to do. ' +
   'Answer with the summary text only; do not call tools.';
 
+/** The compaction threshold, in tenths of the model's context window (context-window KD-3): 90%. */
+const THRESHOLD_TENTHS_OF_WINDOW = 9;
+
+/** The compaction threshold of a model with no context window (context-window KD-3). */
+const THRESHOLD_WITHOUT_WINDOW = 200_000;
+
+/**
+ * The compaction threshold of a model (context-window KD-3): 90% of its context window rounded up to a whole
+ * token — `last_input_tokens` is whole and the forced compaction writes the threshold into it (KD-4) — or
+ * 200 000 tokens when the model has no window. Integer arithmetic keeps `0.9 * 70` from becoming 63.000…01.
+ */
+export function compactionThreshold(window: number | null): number {
+  return window === null
+    ? THRESHOLD_WITHOUT_WINDOW
+    : Math.ceil((window * THRESHOLD_TENTHS_OF_WINDOW) / 10);
+}
+
 /**
  * Whether the next step compacts the history (KD-7, step choice d2): the input tokens
- * of the last model call reached `AGENT_COMPACT_AT_TOKENS`.
+ * of the last model call reached the step's compaction threshold.
  */
 export function compactionDue(
   session: Pick<Session, 'lastInputTokens'>,
-  compactAtTokens: number,
+  threshold: number,
 ): boolean {
   return (
-    session.lastInputTokens !== null &&
-    session.lastInputTokens >= compactAtTokens
+    session.lastInputTokens !== null && session.lastInputTokens >= threshold
   );
+}
+
+/** What the compaction step's log record names besides the agent and the conversation (context-window NFR-01). */
+function thresholdOf(
+  agent: Pick<BaseAgent, 'compaction'>,
+  session: Pick<Session, 'model'>,
+): Record<string, unknown> {
+  return {
+    model: session.model,
+    contextWindowTokens: agent.compaction.window,
+    compactionThreshold: agent.compaction.threshold,
+  };
 }
 
 /**
@@ -225,6 +253,7 @@ export async function runCompactionStep(
       model: session.model,
     });
     logStep(ctx, STEP_KIND, startedAt, 'continue', {
+      ...thresholdOf(agent, session),
       emptySummary: true,
       turns,
     });
@@ -248,6 +277,7 @@ export async function runCompactionStep(
     .filter((part) => part !== null)
     .join('\n\n');
   logStep(ctx, STEP_KIND, startedAt, 'continue', {
+    ...thresholdOf(agent, session),
     tasks: tasks !== null,
     files: files !== null,
     compactedInputTokens: session.lastInputTokens,

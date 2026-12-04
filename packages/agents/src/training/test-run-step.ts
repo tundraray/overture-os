@@ -20,7 +20,7 @@ import {
 
 import { agentOwner, type SessionHistory } from '../agent/agent-state';
 import type { Trainer } from './trainer';
-import { entriesOf, reportOf } from '../agent/step/deliver';
+import { entriesOf, reportOf, startsTurn } from '../agent/step/deliver';
 import { withPrelude } from '../agent/step/prelude';
 import type { StepPrelude } from '../agent/step/step-common';
 import { briefJson } from '../start/brief';
@@ -31,8 +31,9 @@ import {
 } from '../start/resolve-start';
 import { startChild } from '../tools/agents/start-child';
 import { judgeAnswer } from './judge';
+import { type RunStatuses, withStoppedTestsReset } from './stopped-runs';
 import { FIX_TASK, TEST_RUN_POOL_TASKS, testRunPoolWrite } from './pool';
-import { lastAnswerText, reportDocument } from './trainer-step';
+import { judgeModel, lastAnswerText, reportDocument } from './trainer-step';
 
 const FIRST_ROUND_TASK = 2;
 const SUMMARY_TASK = 4;
@@ -217,6 +218,9 @@ function roundTaskWrite(
  *   with a notice of the round or, with no failure, skips it and completes; the last verdict of the automatic fix
  *   closes tasks 3 and 4 and completes; that of a requested round closes the task it added and completes.
  *
+ * A step that delivers a message of the employee or a `retry` first resets every test of the round a stop cut off
+ * (`withStoppedTestsReset`, trainer-continue KD-3): its run starts again in this step.
+ *
  * A step lost before its commit is repeated from the start and starts or judges nothing twice.
  */
 export async function runTestRunStep(
@@ -260,10 +264,20 @@ export async function runTestRunStep(
   }
 
   const { round, requested } = move;
+  const statuses = startsTurn(ctx.messages)
+    ? await runStatuses(trainer, ctx, row.tests, round)
+    : new Map<string, never>();
+  const current = {
+    ...row,
+    tests: withStoppedTestsReset(row.tests, round, statuses),
+  };
+  const restarted = current.tests.filter(
+    (test, index) => test !== row.tests[index],
+  ).length;
   const agent = await trainer.agentRows.findAny(row.agentId!);
   if (agent === undefined)
     throw new Error(`Test run ${row.id} has no agent ${row.agentId}`);
-  const resolution = row.tests.some(
+  const resolution = current.tests.some(
     (test) => test.rounds[round - 1] === undefined,
   )
     ? await roundStart(
@@ -278,14 +292,14 @@ export async function runTestRunStep(
   const next = await judgeNext(
     trainer,
     ctx,
-    row,
+    current,
     round,
     row.description || agent.description,
   );
   if (next === undefined) return { outcome: 'continue' };
   const { judged, moreReady } = next;
 
-  const settled = withVerdicts(row.tests, round, refusal, judged);
+  const settled = withVerdicts(current.tests, round, refusal, judged);
   const done = roundJudged(settled, round);
   const failed = roundFailed(settled, 1);
   const first = round === 1;
@@ -298,7 +312,18 @@ export async function runTestRunStep(
   const commit = async (effects: StepEffects) => {
     await trainer.history.append(ctx.taskId, delivered);
     const fresh = (await trainer.trainingRows.find(row.id))!;
-    const tests = withVerdicts(fresh.tests, round, refusal, judged);
+    const tests = withVerdicts(
+      withStoppedTestsReset(fresh.tests, round, statuses),
+      round,
+      refusal,
+      judged,
+    );
+    if (restarted > 0)
+      ctx.logger.info('test run stopped tests restarted', {
+        trainingId: row.id,
+        round,
+        restarted,
+      });
     if (resolution?.kind === 'started') {
       for (const [index, test] of tests.entries()) {
         if (test.rounds[round - 1] !== undefined) continue;
@@ -413,6 +438,23 @@ export async function runTestRunStep(
   );
 }
 
+/** The statuses of the round's runs without a verdict, read for the reset of the tests a stop cut off (KD-3). */
+async function runStatuses(
+  trainer: Pick<Trainer, 'tasks'>,
+  ctx: StepContext,
+  tests: readonly TestRunTest[],
+  round: number,
+): Promise<RunStatuses> {
+  const ids = tests.flatMap((test) => {
+    const slot = test.rounds[round - 1];
+    return slot?.runId == null || slot.verdict !== null ? [] : [slot.runId];
+  });
+  const runs = await Promise.all(
+    ids.map((id) => trainer.tasks.get(id, agentOwner(ctx))),
+  );
+  return new Map(runs.map((run) => [run.taskId, run.status]));
+}
+
 /**
  * The start of the round's runs: the round's version under the agent's name, on the version's model or else the
  * default chat model, as a run already resolved on behalf of the starter.
@@ -477,7 +519,7 @@ async function judgeNext(
               rootId: ctx.rootId,
               taskId: ctx.taskId,
               agentName: trainer.definition.name,
-              model: trainer.caller.run.model,
+              model: await judgeModel(trainer),
               // A judgement is a structured answer, not a turn of the conversation: it does not reason.
               reasoning: 'off',
               streamsText: false,

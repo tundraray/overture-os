@@ -48,7 +48,12 @@ import {
 } from '@/features/chat/composer-seed';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
 import { canInterrupt } from '@/features/chat/feed/to-feed';
-import { choiceFor, isWorking, menuRows } from '@/features/chat/model-choice';
+import {
+  choiceFor,
+  isWorking,
+  menuRows,
+  pickerPlace,
+} from '@/features/chat/model-choice';
 import { useShellServices } from '@/features/shell/shell-actions';
 import { useResource } from '@/hooks/use-resource';
 import { formatModel } from '@/lib/agent-format';
@@ -60,12 +65,23 @@ const BUTTON =
 /** A row being saved: which group and which value (model-picker.md, «Saving»). */
 type Pending = { group: 'model' | 'level'; value: string } | null;
 
+const SKELETON = <Skeleton className="h-4 w-20" />;
+
 /**
  * TC-01: the conversation's model and reasoning level in the composer's action row, and the menu that changes them
  * (turn-context KD-1, model-picker.md). A started conversation shows only what its view says and saves each choice at
- * once through the feed store; a new one holds the choice in `composerSeed` until its first message takes it.
+ * once through the feed store; a new one holds the choice in `composerSeed` until its first message takes it. A
+ * started conversation's button stands only where the employee writes, its skeleton only while the view is unread
+ * (trainer-continue KD-4).
  */
 export function ModelPicker({ target }: { target: SeedTarget }) {
+  const place = useFeedSelector(pickerPlace, pickerPlace(null));
+  if (target !== NEW_THREAD_TARGET && place !== 'button')
+    return place === 'skeleton' ? SKELETON : null;
+  return <ModelMenu target={target} />;
+}
+
+function ModelMenu({ target }: { target: SeedTarget }) {
   const t = useTranslations('chat.composer.model');
   const tErrors = useTranslations('errors');
   const fresh = target === NEW_THREAD_TARGET;
@@ -76,6 +92,12 @@ export function ModelPicker({ target }: { target: SeedTarget }) {
     null,
   );
   const running = useFeedSelector((state) => canInterrupt(state.view), false);
+  // The variant «Trainer's conversation» (trainer-continue KD-4): the root of a training tree.
+  const trainer = useFeedSelector(
+    (state) =>
+      state.view?.kind === 'thread' && state.view.training?.isRoot === true,
+    false,
+  );
   const seeded = useStore(
     composerSeed,
     (state) => state.choices.get(target) ?? null,
@@ -86,6 +108,7 @@ export function ModelPicker({ target }: { target: SeedTarget }) {
   const [failure, setFailure] = useState<string | null>(null);
   const hintId = useId();
   const runningId = useId();
+  const trainerId = useId();
 
   const models = list.data?.models;
   const current: ModelChoice | null = fresh
@@ -97,9 +120,8 @@ export function ModelPicker({ target }: { target: SeedTarget }) {
       ? null
       : { model: chat.model, reasoning: chat.reasoning };
 
-  if (models === undefined && list.status !== 'error')
-    return <Skeleton className="h-4 w-20" />;
-  if (!fresh && current === null) return <Skeleton className="h-4 w-20" />;
+  if (models === undefined && list.status !== 'error') return SKELETON;
+  if (!fresh && current === null) return SKELETON;
 
   const known = models ?? [];
   const row = known.find((model) => model.model === current?.model);
@@ -120,14 +142,14 @@ export function ModelPicker({ target }: { target: SeedTarget }) {
       {down && (
         <TriangleAlertIcon className="size-3.5 text-warning" aria-hidden />
       )}
-      <span className="max-w-40 truncate max-[30rem]:max-w-24">{name}</span>
+      <span className="max-w-40 truncate @max-[30rem]:max-w-24">{name}</span>
       {levelWord !== null && (
         <span className="inline-flex items-center gap-1">
-          <span aria-hidden className="max-[30rem]:hidden">
+          <span aria-hidden className="@max-[30rem]:hidden">
             ·
           </span>
           <BrainIcon className="size-3.5" aria-hidden />
-          <span className="max-[30rem]:hidden">{levelWord}</span>
+          <span className="@max-[30rem]:hidden">{levelWord}</span>
         </span>
       )}
     </>
@@ -201,7 +223,11 @@ export function ModelPicker({ target }: { target: SeedTarget }) {
     });
   };
 
-  const describedBy = [reasons && hintId, !fresh && running && runningId]
+  const describedBy = [
+    reasons && hintId,
+    trainer && trainerId,
+    !fresh && running && runningId,
+  ]
     .filter(Boolean)
     .join(' ');
 
@@ -286,6 +312,14 @@ export function ModelPicker({ target }: { target: SeedTarget }) {
               {t('hint')}
             </p>
           </>
+        )}
+        {trainer && (
+          <p
+            id={trainerId}
+            className="px-2 py-[0.3125rem] text-xs text-muted-foreground"
+          >
+            {t('trainerHint')}
+          </p>
         )}
         {((!fresh && running) || failure !== null) && <DropdownMenuSeparator />}
         {!fresh && running && (

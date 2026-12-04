@@ -1,5 +1,5 @@
 {
-  "id": "4b7e05ee-2e02-4e38-85ad-93f7fd741576",
+  "id": "76a023d4-65c9-46e8-b7cf-9b485290ed36",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -2453,6 +2453,12 @@
           "notNull": true,
           "default": false
         },
+        "context_window_tokens": {
+          "name": "context_window_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "dimensions": {
           "name": "dimensions",
           "type": "integer",
@@ -2510,6 +2516,10 @@
         "models_long_context_check": {
           "name": "models_long_context_check",
           "value": "num_nulls(\"app\".\"models\".\"long_context_above_input_tokens\", \"app\".\"models\".\"long_context_input_usd_per_mtok\",\n          \"app\".\"models\".\"long_context_output_usd_per_mtok\", \"app\".\"models\".\"long_context_cache_write_usd_per_mtok\",\n          \"app\".\"models\".\"long_context_cache_read_usd_per_mtok\") = 0\n        or num_nulls(\"app\".\"models\".\"long_context_above_input_tokens\", \"app\".\"models\".\"long_context_input_usd_per_mtok\",\n          \"app\".\"models\".\"long_context_output_usd_per_mtok\", \"app\".\"models\".\"long_context_cache_write_usd_per_mtok\",\n          \"app\".\"models\".\"long_context_cache_read_usd_per_mtok\") = 5"
+        },
+        "models_context_window_tokens_check": {
+          "name": "models_context_window_tokens_check",
+          "value": "\"app\".\"models\".\"context_window_tokens\" > 0"
         },
         "models_purpose_check": {
           "name": "models_purpose_check",
@@ -4037,6 +4047,26 @@
           "primaryKey": false,
           "notNull": false
         },
+        "proposed_version_id": {
+          "name": "proposed_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "round": {
+          "name": "round",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "round_started_at": {
+          "name": "round_started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
         "comparisons": {
           "name": "comparisons",
           "type": "jsonb",
@@ -4114,6 +4144,21 @@
           "columns": [
             {
               "expression": "base_version_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "trainings_proposed_version_idx": {
+          "name": "trainings_proposed_version_idx",
+          "columns": [
+            {
+              "expression": "proposed_version_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -4221,6 +4266,20 @@
           "schemaTo": "app",
           "columnsFrom": [
             "base_version_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "trainings_proposed_version_id_agent_versions_id_fk": {
+          "name": "trainings_proposed_version_id_agent_versions_id_fk",
+          "tableFrom": "trainings",
+          "tableTo": "agent_versions",
+          "schemaTo": "app",
+          "columnsFrom": [
+            "proposed_version_id"
           ],
           "columnsTo": [
             "id"

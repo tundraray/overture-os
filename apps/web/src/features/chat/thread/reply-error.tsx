@@ -7,13 +7,24 @@ import {
   TriangleAlertIcon,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useRef, useState, type FC } from 'react';
-import { ThreadsErrorCodeSchema } from '@overture-os/contracts';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FC,
+  type ReactNode,
+} from 'react';
+import {
+  ThreadsErrorCodeSchema,
+  TrainingErrorCode,
+} from '@overture-os/contracts';
 
 import { Button } from '@/components/ui/button';
 import { replyFailureText } from '@/features/admin/access-texts';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
 import { useShellServices } from '@/features/shell/shell-actions';
+import { describeLibraryError } from '@/features/library/library-errors';
 import type { ErrorsTranslator } from '@/i18n/catalog';
 import { isApiRequestError } from '@/lib/api/api-request';
 
@@ -26,8 +37,12 @@ function replyErrorText(t: ErrorsTranslator, error: unknown): string {
   return replyFailureText(t, typeof reason === 'string' ? reason : null, null);
 }
 
-/** The retry states of turn-context DD §State Transitions; `idle` is «can retry» while the server offers it. */
-type RetryState = 'idle' | 'retrying' | 'started' | 'movedOn' | 'failed';
+/**
+ * The retry states of turn-context DD §State Transitions; `idle` is «can retry» while the server offers it. `refused` —
+ * a trainer's conversation refused the retry with a reason (trainer-continue MC-3); the button stays.
+ */
+type RetryState =
+  'idle' | 'retrying' | 'started' | 'movedOn' | 'failed' | 'refused';
 
 /**
  * TH-08 under a failed reply: a fixed text by the root's failure reason (MC-11) — never the server or model error
@@ -50,7 +65,12 @@ export const ReplyErrorBlock: FC = () => {
     (state) => state.view?.kind === 'thread' && state.view.chat.retryable,
     false,
   );
+  const agentName = useFeedSelector(
+    (state) => state.view?.training?.agentName ?? null,
+    null,
+  );
   const [state, setState] = useState<RetryState>('idle');
+  const [refusal, setRefusal] = useState<ReactNode>(null);
   const textRef = useRef<HTMLParagraphElement>(null);
   const textId = useId();
 
@@ -62,7 +82,8 @@ export const ReplyErrorBlock: FC = () => {
   const offered = isLast && retryable;
   const showButton =
     state === 'retrying' ||
-    (offered && (state === 'idle' || state === 'failed'));
+    (offered &&
+      (state === 'idle' || state === 'failed' || state === 'refused'));
 
   const retry = async (): Promise<void> => {
     if (feed === null || state === 'retrying') return;
@@ -73,12 +94,22 @@ export const ReplyErrorBlock: FC = () => {
       await feed.retry();
       setState('started');
     } catch (cause) {
-      setState(
-        isApiRequestError(cause) &&
-          cause.code === ThreadsErrorCodeSchema.enum.RETRY_NOT_AVAILABLE
-          ? 'movedOn'
-          : 'failed',
-      );
+      const code = isApiRequestError(cause) ? cause.code : undefined;
+      // trainer-continue Flow 2: a closed trainer's conversation — the store re-read the view, the button leaves with it.
+      if (code === TrainingErrorCode.TRAINER_NOT_ACCEPTING) {
+        setState('idle');
+        return;
+      }
+      if (code === ThreadsErrorCodeSchema.enum.RETRY_NOT_AVAILABLE) {
+        setState('movedOn');
+        return;
+      }
+      const refused = describeLibraryError(t, cause, {
+        where: 'retry',
+        ...(agentName !== null && { name: agentName }),
+      });
+      setRefusal(refused?.text ?? null);
+      setState(refused === null ? 'failed' : 'refused');
     }
   };
 
@@ -128,6 +159,11 @@ export const ReplyErrorBlock: FC = () => {
         {state === 'failed' && showButton && (
           <p role="alert" className="text-destructive text-xs">
             {tChat('replyRetry.failed')}
+          </p>
+        )}
+        {state === 'refused' && showButton && (
+          <p role="alert" className="text-destructive text-xs">
+            {refusal}
           </p>
         )}
       </div>

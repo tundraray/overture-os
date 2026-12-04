@@ -11,6 +11,7 @@ import {
   ArchiveIcon,
   FileTextIcon,
   FileUpIcon,
+  FlaskConical,
   GitBranchIcon,
   HistoryIcon,
   type LucideIcon,
@@ -38,7 +39,9 @@ import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import type {
   EventPartData,
   AnswerRefusedPartData,
+  TrainingRoundPartData,
 } from '@/features/chat/feed/to-feed';
+import { useRecommendationText } from '@/features/chat/cards/training-card';
 import { logger } from '@/lib/logger';
 import { threadPath } from '@/lib/shell-route';
 import { cn } from '@/lib/utils';
@@ -223,6 +226,20 @@ export function AnswerRefusedLine({ data }: { data: AnswerRefusedPartData }) {
   const tAgents = useTranslations('agents');
   const text = tAgents('event.reportMissing', { name: data.missingReport });
   return <MarkLine Icon={FileTextIcon} text={text} at={data.createdAt} />;
+}
+
+/**
+ * A training's result in its conversation (trainer-continue KD-5, AC-03.5): the trainer's line with the version and its
+ * recommendation, from the `notice` entry's `trainingRound`; it stays in the feed after the next training.
+ */
+export function TrainingRoundLine({ data }: { data: TrainingRoundPartData }) {
+  const t = useTranslations('chat.training');
+  const recommendation = useRecommendationText();
+  const text = t('roundResult', {
+    version: data.result.version,
+    recommendation: recommendation(data.result),
+  });
+  return <MarkLine Icon={FlaskConical} text={text} at={data.createdAt} />;
 }
 
 /**

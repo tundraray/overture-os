@@ -8,6 +8,7 @@ import {
   MentionSchema,
   ScheduleMarkSchema,
   ToolRefusalReasonSchema,
+  TrainingRoundSchema,
   type HistoryEntryKind,
 } from '@overture-os/contracts';
 import { z } from 'zod';
@@ -194,6 +195,8 @@ export const HistoryContentSchemas = {
     text: z.string(),
     /** The final subagent whose completed report the notice asks for, when its absence is the reason (deep-agents AC-05.1). */
     missingReport: z.string().min(1).optional(),
+    /** The outcome of a training round with a version (trainer-continue design-server.md, KD-7). */
+    trainingRound: TrainingRoundSchema.optional(),
   }),
   /** A lifecycle event; `failed` carries its reason. */
   event: z.object({ event: HistoryEventSchema, reason: z.string().nullable() }),
