@@ -68,7 +68,11 @@ import type { ModelPrice } from '@overture-os/runtime';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { registerServer, removeServer } from '@overture-os/agents/testing';
+import {
+  LOAD_TOOLS_TOOL,
+  registerServer,
+  removeServer,
+} from '@overture-os/agents/testing';
 import {
   type AgentsHarness,
   createAgentsHarness,
@@ -467,8 +471,9 @@ describe('model-providers / core - agents integration (real Postgres, provider f
   }, TEST_TIMEOUT_MS);
 
   /**
-   * Runs the reader on `kind`'s provider: the fake streams a text in two parts with a `get_trace` call, then, after
-   * the tool result, a closing text in two parts. Asserts what rows A-C share — the stream, the tool call returning
+   * Runs the reader on `kind`'s provider: the fake streams a text in two parts with a `load_tools` call of `get_trace`
+   * (deferred-tools KD-2: its schema is in the request from the next step on), then a text in two parts with the
+   * `get_trace` call, then, after the tool result, a closing text in two parts. Asserts what rows A-C share — the stream, the tool call returning
    * to the agent, one ledger row per call at the catalogue price, every request on this kind's fake only with the
    * stored key in its header and nowhere else, no key in the log — and returns this kind's requests.
    */
@@ -486,6 +491,11 @@ describe('model-providers / core - agents integration (real Postgres, provider f
     }).length;
     fake.reply({
       kind: 'answer',
+      text: ['Loading ', 'the tool'],
+      toolCall: { name: LOAD_TOOLS_TOOL, args: { names: [GET_TRACE] } },
+    });
+    fake.reply({
+      kind: 'answer',
       text: ['Reading ', 'the trace'],
       toolCall: { name: GET_TRACE, args: TRACE },
     });
@@ -501,6 +511,8 @@ describe('model-providers / core - agents integration (real Postgres, provider f
 
     // The answer reached the hook in the parts the provider streamed (AC-03.1)
     expect(textPartsOf(agentId)).toEqual([
+      'Loading ',
+      'the tool',
       'Reading ',
       'the trace',
       'The trace ',
@@ -509,6 +521,8 @@ describe('model-providers / core - agents integration (real Postgres, provider f
     // The tool call went to the server and its result back to the agent
     expect(historyLines(await historyOf(harness, agentId, ownerId))).toEqual([
       'task: Read the trace',
+      'model_answer: Loading the tool [load_tools]',
+      'tool_result: load_tools success',
       `model_answer: Reading the trace [${SCHEMA_SERVER}/get_trace]`,
       'tool_result: get_trace success',
       'model_answer: The trace is read []',
@@ -523,15 +537,16 @@ describe('model-providers / core - agents integration (real Postgres, provider f
     expect(await ledgerOf(harness.db, ownerId)).toEqual([
       answeredCallRow(row.model),
       answeredCallRow(row.model),
+      answeredCallRow(row.model),
     ]);
-    // Both requests went to this kind's fake, at the turn path, with the stored key; no other fake got one (AC-03.3)
+    // The three requests went to this kind's fake, at the turn path, with the stored key; no other fake got one (AC-03.3)
     const requests = sent();
     const turn = `${row.turnPath} ${row.sentKey(row.key)}`;
     expect(
       byKind((other) =>
         requests[other].map((request) => `${request.url} ${request.key}`),
       ),
-    ).toEqual(byKind((other) => (other === kind ? [turn, turn] : [])));
+    ).toEqual(byKind((other) => (other === kind ? [turn, turn, turn] : [])));
     expect(
       requests[kind].filter((request) =>
         keyOutsideItsHeader(request, fake.keyHeader, row.key),
@@ -596,10 +611,10 @@ describe('model-providers / core - agents integration (real Postgres, provider f
   it(
     'INT-1 B: on a `gemini` provider the reader streams, calls its tool and costs the cache split; the tool schemas carry none of the keywords Gemini rejects, `const` goes as `enum`, and no cache mark',
     async () => {
-      const [first] = await readTraceOn('gemini');
+      const [first, afterLoad] = await readTraceOn('gemini');
 
-      // DC-4, the request half of AC-04.1
-      const { tools } = GeminiRequestSchema.parse(first?.body);
+      // DC-4, the request half of AC-04.1: the request after `load_tools` carries `get_trace` with its schema
+      const { tools } = GeminiRequestSchema.parse(afterLoad?.body);
       expect(
         GEMINI_REJECTED_KEYWORDS.filter((keyword) =>
           keysIn(tools).has(keyword),
@@ -627,6 +642,7 @@ describe('model-providers / core - agents integration (real Postgres, provider f
       const requests = await readTraceOn('openai_compatible');
 
       expect(requests.map((request) => request.url)).toEqual([
+        ROWS.openai_compatible.turnPath,
         ROWS.openai_compatible.turnPath,
         ROWS.openai_compatible.turnPath,
       ]);

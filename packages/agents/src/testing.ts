@@ -37,6 +37,7 @@ import { REPORT_DOCUMENT_NOTICE } from './deep/deep-agent';
 import type { AccessGate, EmbeddingVerdict, ModelVerdict } from './access-gate';
 import type { EmbeddingClient } from './model/embeddings/embedding-client';
 import { foldCalls } from './session/call-state';
+import { LOAD_TOOLS_TOOL } from './tools/load-tools';
 import type { AgentsMcp } from './mcp/mcp';
 import { McpError } from './mcp/mcp-errors';
 import type { McpServerWrite } from './mcp/mcp-registry';
@@ -213,6 +214,8 @@ export interface RecordedModelCall {
   readonly toolNames: readonly string[];
   /** The description of each offered tool, by name, exactly as the provider would get it. */
   readonly toolDescriptions: Readonly<Record<string, string>>;
+  /** The argument schema of each offered tool, by name, exactly as the provider would get it. */
+  readonly toolSchemas: Readonly<Record<string, unknown>>;
   /** Ids the double gave the tool calls of its answer, in order; empty until it answered. */
   readonly toolCallIds: string[];
 }
@@ -471,6 +474,9 @@ export function createScriptedModel(): ScriptedModel {
         toolDescriptions: Object.fromEntries(
           call.tools.map((tool) => [tool.name, tool.description]),
         ),
+        toolSchemas: Object.fromEntries(
+          call.tools.map((tool) => [tool.name, tool.inputSchema]),
+        ),
         toolCallIds: [],
       };
       calls.push(recorded);
@@ -653,6 +659,27 @@ export function employeeText(
   content: Extract<AgentTurnMessage, { role: 'user' }>['content'],
 ): string {
   return userText(content).replace(LEADING_SENT_LINE, '');
+}
+
+export { LOAD_TOOLS_TOOL };
+
+/** The MCP tool names the `load_tools` catalogue of a call lists, in its order (deferred-tools KD-5); none without `load_tools`. */
+export function catalogueOf(call: RecordedModelCall): string[] {
+  return (call.toolDescriptions[LOAD_TOOLS_TOOL] ?? '')
+    .split('\n')
+    .filter((line) => line.startsWith('- '))
+    .map((line) => line.slice(2).split(' — ')[0] ?? '');
+}
+
+/**
+ * The tools the model of a call can reach: the names it is shown, with `load_tools` in place of the MCP tools its
+ * catalogue lists — what an access test compares, whether an MCP tool is loaded or only listed.
+ */
+export function availableTools(call: RecordedModelCall | undefined): string[] {
+  if (call === undefined) return [];
+  return call.toolNames.flatMap((name) =>
+    name === LOAD_TOOLS_TOOL ? catalogueOf(call) : [name],
+  );
 }
 
 /**

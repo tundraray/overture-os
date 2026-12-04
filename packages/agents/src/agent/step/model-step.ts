@@ -221,9 +221,10 @@ export async function runModelStep(
   // written above, so the schedule mark read here is this turn's.
   const marks = await messageMarksOf(agent, ctx);
   const context = await readTurnContext(agent, ctx, marks.scheduleId);
-  // The model gets the step's tools without what this turn could not call anyway (`offeredTools`).
+  // The model gets what the step shows (deferred-tools KD-3) without what this turn could not call anyway
+  // (`offeredTools`); a call is still matched against every tool of the step below.
   const shownTools = await offeredTools(agent, ctx, {
-    tools: step.tools,
+    tools: step.offered,
     marks,
   });
   const result = await callUnlessAborted(ctx, () =>

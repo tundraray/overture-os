@@ -267,6 +267,30 @@ describe('createMastraTurnClient streams a turn (KD-3)', () => {
     ]);
   });
 
+  // FR-06, AC-06.1–06.2 (deferred-tools design-agents.md): an MCP tool not yet loaded is absent from the request,
+  // and the model's call of it must still reach the tool step instead of failing the turn.
+  it('returns a call of a tool the request did not list, with its arguments', async () => {
+    const run = runTurn([
+      {
+        name: 'load_tools',
+        description: 'Load tool schemas',
+        inputSchema: z.object({ names: z.array(z.string()) }),
+      },
+    ]);
+    const generation = await run.result;
+
+    expect(run.bodies[0]?.tools.map((tool) => tool.name)).toEqual([
+      'load_tools',
+    ]);
+    expect(generation.toolCalls).toEqual([
+      {
+        toolCallId: 'toolu_probe',
+        toolName: 'mcp__logs__search_logs',
+        args: { query: 'errors' },
+      },
+    ]);
+  });
+
   it('rejects with the provider error', async () => {
     const run = runTurn([SEARCH_LOGS], overloaded);
 

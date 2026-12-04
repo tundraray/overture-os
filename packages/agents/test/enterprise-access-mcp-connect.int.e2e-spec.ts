@@ -39,6 +39,7 @@
 
 import type { AgentHistoryEntry } from '@overture-os/agents';
 import {
+  availableTools,
   createScriptedModel,
   type RecordedModelCall,
   type ReplyFromInput,
@@ -421,8 +422,12 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
             [AFTER_DISCONNECT]: TURN_DONE,
           },
         });
-        expect(anyaAgent.script.calls[0]?.toolNames).toEqual(SESSION_TOOLS);
-        expect(borisAgent.script.calls[0]?.toolNames).toEqual(SESSION_TOOLS);
+        expect(availableTools(anyaAgent.script.calls[0])).toEqual(
+          SESSION_TOOLS,
+        );
+        expect(availableTools(borisAgent.script.calls[0])).toEqual(
+          SESSION_TOOLS,
+        );
 
         // 2. AC-12.5 / AC-13.1: the admin registers `logs` with the shared token; at the next model call both sets
         //    hold its tools (no restart); both calls reach the server with the shared identity, and each audit row
@@ -433,14 +438,12 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           mode: 'shared',
           sharedToken: FIXTURE_SHARED_TOKEN,
         });
-        expect((await turn(harness, anyaAgent, READ_LOGS)).toolNames).toEqual([
-          ...SESSION_TOOLS,
-          ...LOGS_TOOLS,
-        ]);
-        expect((await turn(harness, borisAgent, READ_LOGS)).toolNames).toEqual([
-          ...SESSION_TOOLS,
-          ...LOGS_TOOLS,
-        ]);
+        expect(
+          availableTools(await turn(harness, anyaAgent, READ_LOGS)),
+        ).toEqual([...SESSION_TOOLS, ...LOGS_TOOLS]);
+        expect(
+          availableTools(await turn(harness, borisAgent, READ_LOGS)),
+        ).toEqual([...SESSION_TOOLS, ...LOGS_TOOLS]);
         expect(journalLines(fixture.callLog)).toEqual([
           'logs shared get_trace',
           'logs shared get_trace',
@@ -488,7 +491,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           'search_orders',
         ]);
         expect(
-          (await turn(harness, anyaAgent, LOOK_AT_BACKOFFICE)).toolNames,
+          availableTools(await turn(harness, anyaAgent, LOOK_AT_BACKOFFICE)),
         ).toEqual([...SESSION_TOOLS, ...LOGS_TOOLS]);
         expect(
           (await harness.sessions.get(anyaAgent.agentId, anya)).status,
@@ -536,7 +539,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           "Anna's back-office call to reach the fixture",
         );
         expect(
-          (await turn(harness, borisAgent, READ_BACKOFFICE)).toolNames,
+          availableTools(await turn(harness, borisAgent, READ_BACKOFFICE)),
         ).toEqual([...SESSION_TOOLS, ...BACKOFFICE_TOOLS, ...LOGS_TOOLS]);
         expect(
           (await harness.runtime.tasks.get(anyaAgent.agentId, anya)).status,
@@ -544,11 +547,9 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
         anyaHeld.release();
         await turnEnded(harness, anyaAgent, anyaCallsBefore + 2);
         fixture.setFaults([]);
-        expect(anyaAgent.script.calls[anyaCallsBefore]?.toolNames).toEqual([
-          ...SESSION_TOOLS,
-          ...BACKOFFICE_TOOLS,
-          ...LOGS_TOOLS,
-        ]);
+        expect(availableTools(anyaAgent.script.calls[anyaCallsBefore])).toEqual(
+          [...SESSION_TOOLS, ...BACKOFFICE_TOOLS, ...LOGS_TOOLS],
+        );
         const anyaOrders = fixtureCallsOf(fixture.callLog, {
           tool: 'search_orders',
           args: ORDERS_ANYA,
@@ -589,7 +590,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
         //    Boris's set and status are unchanged
         await harness.agents.mcp.disconnect(anya, BACKOFFICE_SERVER);
         expect(
-          (await turn(harness, anyaAgent, AFTER_DISCONNECT)).toolNames,
+          availableTools(await turn(harness, anyaAgent, AFTER_DISCONNECT)),
         ).toEqual([...SESSION_TOOLS, ...LOGS_TOOLS]);
         expect(
           (await harness.agents.mcp.connections(anya)).map(
@@ -602,7 +603,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           ),
         ).toEqual([`${BACKOFFICE_SERVER} connected`]);
         expect(
-          (await turn(harness, borisAgent, AFTER_DISCONNECT)).toolNames,
+          availableTools(await turn(harness, borisAgent, AFTER_DISCONNECT)),
         ).toEqual([...SESSION_TOOLS, ...BACKOFFICE_TOOLS, ...LOGS_TOOLS]);
 
         // 6. DC-2 / UC-E4: Gleb, who may use no server, asks for a `logs` and a `backoffice` tool directly and the
@@ -643,7 +644,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
         });
         await glebScript.called(2);
         await waitForTaskStatus(harness, glebAgentId, gleb, 'waiting');
-        expect(glebScript.calls[0]?.toolNames).toEqual(SESSION_TOOLS);
+        expect(availableTools(glebScript.calls[0])).toEqual(SESSION_TOOLS);
         const glebRunId = glebScript.calls[0]?.toolCallIds[2] ?? '';
         expect(await auditOf(harness, glebAgentId)).toEqual([
           `${gleb} ${GET_TRACE} refused tool_not_in_definition`,
@@ -688,7 +689,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           [],
         ]);
         expect(
-          (await turn(harness, anyaAgent, AFTER_REFRESH)).toolNames,
+          availableTools(await turn(harness, anyaAgent, AFTER_REFRESH)),
         ).toEqual([
           ...SESSION_TOOLS,
           `mcp__${LOGS_SERVER}__aggregate_logs`,
@@ -702,7 +703,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
         ]);
         const journalBeforeDisabled = readFixtureLog(fixture.callLog).length;
         expect(
-          (await turn(harness, anyaAgent, AFTER_DISABLE)).toolNames,
+          availableTools(await turn(harness, anyaAgent, AFTER_DISABLE)),
         ).toEqual(SESSION_TOOLS);
         expect((await auditOf(harness, anyaAgent.agentId)).at(-1)).toBe(
           `${anya} ${GET_TRACE} refused tool_not_in_definition`,
@@ -963,11 +964,9 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
         expect(await connectionLines(harness, anya)).toEqual([
           `${BACKOFFICE_SERVER} needs_auth`,
         ]);
-        expect((await turn(harness, anyaFirst, AFTER_LOSS)).toolNames).toEqual([
-          ...SESSION_TOOLS,
-          ...LOGS_TOOLS,
-          ...TRACKER_TOOLS,
-        ]);
+        expect(
+          availableTools(await turn(harness, anyaFirst, AFTER_LOSS)),
+        ).toEqual([...SESSION_TOOLS, ...LOGS_TOOLS, ...TRACKER_TOOLS]);
         expect(await connectionLines(harness, boris)).toEqual([
           `${BACKOFFICE_SERVER} connected`,
         ]);

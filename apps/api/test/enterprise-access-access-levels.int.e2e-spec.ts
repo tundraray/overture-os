@@ -16,9 +16,10 @@
 //   rule (UC-2, `packages/contracts/src/access/access-levels.spec.ts`).
 
 import { randomUUID } from 'node:crypto';
-import type {
-  RecordedModelCall,
-  ScriptedToolCall,
+import {
+  availableTools,
+  type RecordedModelCall,
+  type ScriptedToolCall,
 } from '@overture-os/agents/testing';
 import {
   AGENTS_TOOL_CONFIRMATION,
@@ -147,12 +148,12 @@ async function chatter(session: Session): Promise<Session> {
   return session;
 }
 
-/** The tools of `server` a model call was offered, sorted. */
+/** The tools of `server` a model call was offered or lists in the `load_tools` catalogue, sorted. */
 function offeredOf(
   call: RecordedModelCall | undefined,
   server: string,
 ): string[] {
-  return (call?.toolNames ?? [])
+  return availableTools(call)
     .filter((name) => name.startsWith(`mcp__${server}__`))
     .sort();
 }
