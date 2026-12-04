@@ -99,8 +99,9 @@ describe('deferred-tools / agents - MCP tools are shown as a catalogue and loade
         );
         expect(loadResult).toContain(`Tool ${GET_TRACE}\n`);
         expect(loadResult).toContain('Arguments (JSON Schema): {');
+        // The result reaches the model inside a data block, where quotes are escaped.
         expect(loadResult).toContain(
-          `There is no tool "${GET_ORDER}" among the tools available to you.`,
+          `There is no tool &quot;${GET_ORDER}&quot; among the tools available to you.`,
         );
 
         // Then (AC-03.1): the next request offers the loaded tool with its schema, the catalogue unchanged, and nothing of `backoffice`
