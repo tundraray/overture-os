@@ -10,6 +10,7 @@ changed=$(while read -r _ local_sha _ remote_sha; do
 done)
 printf '%s\n' "$changed" | has_code || exit 0
 
+# Only the packages the branch changed against origin/main; CI checks the whole repository.
 # One task at a time: in parallel the type checker and the linter run out of memory on a laptop.
-pnpm turbo lint typecheck build test --concurrency=1
+TURBO_SCM_BASE=origin/main pnpm turbo lint typecheck build test --concurrency=1 --affected
 pnpm format:check
