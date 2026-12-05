@@ -347,11 +347,15 @@ export function useChatAgents(): ChatAgent[] {
     .map(({ chip, icon, hint, source }) => ({ chip, icon, hint, source }));
 }
 
-/** The rows of "Skills" (plugins CM-01): every skill the employee sees, whatever its auto-invocation. */
-function useChatSkills(): ChatRecordRow[] {
+/**
+ * The rows of "Skills" in «+» and in the `/` list (plugins CM-01): every skill the employee sees, whatever its
+ * auto-invocation.
+ */
+export function useChatSkills(): ChatRecordRow[] {
   return useChatRecords().filter((row) => row.chip.kind === 'skill');
 }
 
+/** A library record usable in chat; `manual` — agents do not take it by themselves (CM-01). */
 type ChatRecordRow = ChatAgent & { manual: boolean };
 
 /** The library's records usable in chat, with the name in the interface's language. */

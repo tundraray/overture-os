@@ -18,6 +18,7 @@ import type { MentionOptionsResponse } from '@overture-os/contracts';
 import {
   useAgentCommands,
   useChatAgents,
+  useChatSkills,
   type ComposerCommand,
 } from '@/features/chat/thread/composer-actions';
 import {
@@ -26,6 +27,7 @@ import {
 } from '@/features/chat/thread/mention-pill';
 import { threadsApiClient } from '@/features/chat/threads-api-client';
 import { useShellServices } from '@/features/shell/shell-actions';
+import { StateBadge } from '@/components/state-badge';
 import {
   NEW_THREAD_TARGET,
   type Pill,
@@ -59,18 +61,21 @@ function mentionAt(text: string, caret: number): Mention | null {
   return { sign: '@', start: caret - query.length - 1, query };
 }
 
-/** The groups of the `@` list in their order (UXRD MN-01). */
-type Group = 'agents' | 'conversations' | 'documents' | 'tasks';
+/** The groups of the `@` list (UXRD MN-01) and of the `/` list, each in its order. */
+type Group =
+  'agents' | 'conversations' | 'documents' | 'tasks' | 'commands' | 'skills';
 
-const GROUPS: readonly Group[] = [
+const MENTION_GROUPS: readonly Group[] = [
   'agents',
   'conversations',
   'documents',
   'tasks',
 ];
 
+const SLASH_GROUPS: readonly Group[] = ['commands', 'skills'];
+
 /**
- * A row of the list — an agent of «+», a conversation, document or task to mention, or a command. Choosing it removes
+ * A row of the list — an agent or skill of «+», a conversation, document or task to mention, or a command. Choosing it removes
  * the typed sign, puts `inserted` in its place and runs `run`.
  */
 type Row = Omit<ComposerCommand, 'run'> & {
@@ -78,14 +83,18 @@ type Row = Omit<ComposerCommand, 'run'> & {
   source?: string | null;
   inserted?: string;
   run?: () => void;
-  /** The `@` list's group; a command has none. */
-  group?: Group;
+  group: Group;
+  /** A skill agents do not take by themselves says so, as in «+» (CM-01). */
+  mark?: string | null;
   /** The option's accessible name when its text is not it: «{name}, {kind}» of a mention (mention.md). */
   label?: string;
 };
 
 /** A mention's row: choosing it puts its pill. */
-type MentionRow = Row & { group: Exclude<Group, 'agents'>; pill: Pill };
+type MentionRow = Row & {
+  group: 'conversations' | 'documents' | 'tasks';
+  pill: Pill;
+};
 
 /** Where the read of the mentions stands for the text as it is now typed. */
 type MentionStatus = 'searching' | 'ready' | 'error';
@@ -123,7 +132,8 @@ export type AgentMention = {
  * takes the combobox role while the list is open; focus never leaves it. A choice removes the sign with what was typed
  * after it: an agent puts the same chip as «+», replacing the previous one; a conversation, document or task puts its
  * pill after the field's pills (MC-4); "Schedule" starts the phrase "Schedule: " and keeps the chip; the other commands
- * do what their «+» item does. Nothing is sent.
+ * do what their «+» item does; a skill of "Skills", the group after "Commands", puts the same chip as «+». Nothing is
+ * sent.
  */
 export function useAgentMention(target: SeedTarget): AgentMention {
   const t = useTranslations('chat.composer');
@@ -131,6 +141,8 @@ export function useAgentMention(target: SeedTarget): AgentMention {
   const { composerSeed, announcer } = useShellServices();
   const agents = useChatAgents();
   const agentCommands = useAgentCommands(target);
+  const skills = useChatSkills();
+  const tMention = useTranslations('chat.mention');
   const text = useAuiState((state) => state.composer.text);
   const listId = useId();
   const field = useRef<HTMLTextAreaElement | null>(null);
@@ -167,10 +179,24 @@ export function useAgentMention(target: SeedTarget): AgentMention {
               icon: ClockIcon,
               name: t('commands.schedule'),
               hint: t('commands.scheduleHint'),
+              group: 'commands',
               // Only a phrase, through `setText`: a text seed would drop the agent chip (KD-6).
               inserted: t('commands.scheduleText'),
             },
-            ...agentCommands,
+            ...agentCommands.map((command) => ({
+              ...command,
+              group: 'commands' as const,
+            })),
+            ...skills.map((skill) => ({
+              key: skill.chip.id,
+              icon: skill.icon,
+              name: skill.chip.name,
+              hint: skill.hint,
+              source: skill.source,
+              mark: skill.manual ? t('manual') : null,
+              group: 'skills' as const,
+              run: () => composerSeed.put(target, { record: skill.chip }),
+            })),
           ],
           mention.query,
         )
@@ -287,15 +313,25 @@ export function useAgentMention(target: SeedTarget): AgentMention {
         className="bg-popover text-popover-foreground ring-foreground/10 absolute bottom-full left-0 z-20 mb-2 max-h-80 w-max max-w-full min-w-80 overflow-y-auto rounded-lg p-1 shadow-lg ring-1 max-[480px]:w-full max-[480px]:min-w-0"
       >
         {mention.sign === '/' ? (
-          shown.length === 0 ? (
-            <ListLine>{t('commands.none')}</ListLine>
-          ) : (
-            shown.map(optionOf)
-          )
+          <MentionGroups
+            groups={SLASH_GROUPS}
+            rows={shown}
+            line={shown.length === 0 ? t('commands.none') : null}
+            optionOf={optionOf}
+          />
         ) : (
           <MentionGroups
+            groups={MENTION_GROUPS}
             rows={shown}
-            status={options.status}
+            line={
+              options.status === 'searching'
+                ? tMention('searching')
+                : options.status === 'error'
+                  ? tMention('loadFailed')
+                  : shown.length === 0
+                    ? tMention('nothingFound')
+                    : null
+            }
             optionOf={optionOf}
           />
         )}
@@ -395,35 +431,39 @@ function useMentionRows(data: MentionOptionsResponse | null): MentionRow[] {
   ];
 }
 
+/** The heading of each group: agents, commands and skills keep the titles of «+». */
+const GROUP_TITLE = {
+  agents: 'composer.agents',
+  commands: 'composer.commands.label',
+  skills: 'composer.skills',
+  conversations: 'mention.groups.conversations',
+  documents: 'mention.groups.documents',
+  tasks: 'mention.groups.tasks',
+} as const satisfies Record<Group, string>;
+
 /**
- * UXRD MN-01: the rows of `@` in groups, a group without rows not shown; «Searching…» or the error line under the
- * agents until the other groups come; «Nothing found» when no group has a row.
+ * UXRD MN-01: the rows of the list in `groups`, a group without rows not shown; `line` — searching, the error or
+ * nothing found — stands under the first group.
  */
 function MentionGroups({
+  groups,
   rows,
-  status,
+  line,
   optionOf,
 }: {
+  groups: readonly Group[];
   rows: readonly Row[];
-  status: MentionStatus;
+  line: string | null;
   optionOf: (row: Row, index: number) => ReactNode;
 }) {
   const t = useTranslations('chat');
   const groupId = useId();
-  const [agents, ...mentions] = GROUPS.map((group) => ({
+  const [first, ...rest] = groups.map((group) => ({
     group,
     rows: rows.flatMap((row, index) =>
       row.group === group ? [{ row, index }] : [],
     ),
   }));
-  const line =
-    status === 'searching'
-      ? t('mention.searching')
-      : status === 'error'
-        ? t('mention.loadFailed')
-        : rows.length === 0
-          ? t('mention.nothingFound')
-          : null;
   const groupOf = ({
     group,
     rows: grouped,
@@ -438,18 +478,16 @@ function MentionGroups({
           role="presentation"
           className="text-muted-foreground px-1.5 pt-1.5 pb-1 text-xs leading-4"
         >
-          {group === 'agents'
-            ? t('composer.agents')
-            : t(`mention.groups.${group}`)}
+          {t(GROUP_TITLE[group])}
         </div>
         {grouped.map(({ row, index }) => optionOf(row, index))}
       </div>
     );
   return (
     <>
-      {agents !== undefined && groupOf(agents)}
+      {first !== undefined && groupOf(first)}
       {line !== null && <ListLine>{line}</ListLine>}
-      {mentions.map(groupOf)}
+      {rest.map(groupOf)}
     </>
   );
 }
@@ -493,7 +531,7 @@ function Option({
         aria-hidden
         className="text-muted-foreground mt-0.5 size-4 shrink-0"
       />
-      <span className="flex min-w-0 flex-col">
+      <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 gap-1">
           <span className="truncate">{row.name}</span>
           {row.source != null && (
@@ -510,6 +548,7 @@ function Option({
           {row.hint}
         </span>
       </span>
+      {row.mark != null && <StateBadge variant="source">{row.mark}</StateBadge>}
     </div>
   );
 }
