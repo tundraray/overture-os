@@ -65,6 +65,12 @@
     "yes": "да",
     "no": "нет"
   },
+  "taskCard": {
+    "delete": "Удалить задачу",
+    "delegate": "Поручить задачу",
+    "subtasks": "Удалятся подзадачи",
+    "chatAgent": "агент чата"
+  },
   "valueRows": {
     "showJson": "Показать как JSON",
     "hideJson": "Скрыть JSON"

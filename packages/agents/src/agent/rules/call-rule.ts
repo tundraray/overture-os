@@ -129,7 +129,10 @@ export const ATTENDED_ONLY_REFUSAL = unattended(PERSON_ONLY_TEXT);
 export interface OfferFacts {
   /** The kind of the card the tool's calls ask for (`agents.tool_confirmation` for a changing MCP tool); `null` — none. */
   readonly cardKind: string | null;
-  /** Only the calls with certain arguments need the card (`ToolConfirmation.required`): the rest run without it. */
+  /**
+   * Only the calls with certain arguments need the card, and the rest only read (`ToolConfirmation.withoutCard`):
+   * those run without it where no card can be asked.
+   */
   readonly cardByArgs: boolean;
   /** `AgentTool.attendedOnly`. */
   readonly attendedOnly: boolean;

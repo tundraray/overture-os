@@ -190,7 +190,10 @@
       "dueDate": "Due date",
       "addLabels": "Add labels",
       "removeLabels": "Remove labels",
-      "comment": "Comment"
+      "comment": "Comment",
+      "forward": "Send to the agent",
+      "agentId": "Agent",
+      "note": "Note"
     }
   },
   "read_file": {

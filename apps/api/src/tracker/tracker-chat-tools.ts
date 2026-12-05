@@ -1,12 +1,19 @@
 import { HttpException } from '@nestjs/common';
-import type { InCommitAgentTool } from '@overture-os/agents';
+import { AgentsError, type InCommitAgentTool } from '@overture-os/agents';
 import type { Logger } from '@overture-os/common';
 import {
+  AGENTS_TOOL_CONFIRMATION,
   ApiErrorSchema,
+  CHAT_BUILTIN_KEY,
+  type Language,
   LIST_TASKS_TOOL,
+  type RecordHeader,
   type ListTasksArgs,
   ListTasksArgsSchema,
   MANAGE_TASK_TOOL,
+  type TaskConfirmationContent,
+  type TaskDone,
+  taskDoneLine,
   type TaskToolArgs,
   TaskToolArgsSchema,
   TRACKER_LABELS_MAX,
@@ -15,7 +22,10 @@ import {
   type TrackerTaskView,
   taskLine,
   type ToolRefusalReason,
+  TRAINER_BUILTIN_KEY,
 } from '@overture-os/contracts';
+import type { Db } from '@overture-os/db';
+import { inSavepoint } from '@overture-os/runtime';
 import type { TrackerService } from './tracker.service';
 
 // ---------- Descriptions ----------
@@ -32,11 +42,14 @@ const LIST_DESCRIPTION = [
 ].join('\n');
 
 const MANAGE_DESCRIPTION = [
-  'Create, change or comment on a task of the employee in the Overture OS tracker "Tasks". It is done at once, without a confirmation: call it only when the employee asks for it in their message.',
+  'Create, change, comment on, delete or delegate a task of the employee in the Overture OS tracker "Tasks". Call it only when the employee asks for it in their message.',
+  'create, change and comment are done at once, without a confirmation. delete and delegate first ask the employee on a confirmation card and run only when they confirm.',
   'It is not the tracker of an MCP server: tools of an external tracker are other tools.',
   'To report on your own work in a conversation opened for a task, use tracker_report, not this tool.',
   'create takes a title, a description and a parentId; set priority, due date and labels of the new task with a change and the id from the result.',
   'change: pass taskId and only the fields that change; addLabels and removeLabels keep the other labels.',
+  'comment: the comment also goes to the agent working on the task; pass forward: false only when the employee says not to send it to the agent.',
+  'delete removes the task with its subtasks. delegate starts an agent on the task in a new conversation: take agentId from list_records, and leave it out when the employee names no agent, which gives the task to the chat agent.',
   "A due date is YYYY-MM-DD, counted from today's date in the context of this turn.",
   NOT_STEPS,
   'The result starts with "Task <id>: <title>"; tell the employee the task by its title.',
@@ -70,6 +83,13 @@ function mergedLabels(
   return [...new Set([...kept, ...add])];
 }
 
+/** What the tool reads of its caller: the employee, the call's conversation and the records he may choose. */
+type Caller = {
+  readonly ownerId: string;
+  readonly rootId: string;
+  readonly listed: readonly RecordHeader[];
+};
+
 // ---------- Refusals ----------
 
 type Refused = {
@@ -78,11 +98,19 @@ type Refused = {
   readonly text: string;
 };
 
-const refused = (text: string): Refused => ({
-  kind: 'refused',
-  reason: 'invalid_arguments',
-  text,
-});
+const refused = (
+  text: string,
+  reason: ToolRefusalReason = 'invalid_arguments',
+): Refused => ({ kind: 'refused', reason, text });
+
+const AGENT_NOT_VISIBLE_TEXT =
+  'agentId: there is no such agent among the agents the employee can choose in the chat';
+
+/** The errorCode of an API error's body; undefined for anything else. */
+function errorCodeOf(error: unknown): string | undefined {
+  if (!(error instanceof HttpException)) return undefined;
+  return ApiErrorSchema.safeParse(error.getResponse()).data?.errorCode;
+}
 
 /**
  * The refusal of a service error (KD-3, «Отказы manage_task»): a missing, foreign and malformed id answer with one
@@ -90,9 +118,7 @@ const refused = (text: string): Refused => ({
  */
 function refusalOf(error: unknown, args: TaskToolArgs): Refused {
   if (!(error instanceof HttpException)) throw error;
-  const code = TrackerErrorCodeSchema.parse(
-    ApiErrorSchema.parse(error.getResponse()).errorCode,
-  );
+  const code = TrackerErrorCodeSchema.parse(errorCodeOf(error));
   const field = args.action === 'create' ? 'parentId' : 'taskId';
   switch (code) {
     case 'TRACKER_TASK_NOT_FOUND':
@@ -107,13 +133,71 @@ function refusalOf(error: unknown, args: TaskToolArgs): Refused {
   }
 }
 
+/**
+ * The refusal of a delegation's send (design-extras.md, «Отказы manage_task»): a chip out of the employee's reach is
+ * `agent_not_visible`, a start refused is its own reason; the tracker's errors as `refusalOf`.
+ */
+export function delegationRefusalOf(
+  error: unknown,
+  args: TaskToolArgs,
+): Refused {
+  if (errorCodeOf(error) === 'RECORD_NOT_FOUND')
+    return refused(AGENT_NOT_VISIBLE_TEXT, 'agent_not_visible');
+  if (
+    error instanceof AgentsError &&
+    error.code === 'START_REFUSED' &&
+    error.refusal !== null
+  ) {
+    const { reason, model } = error.refusal;
+    return refused(
+      `agentId: the agent cannot start work on the task: ${reason}${model === null ? '' : ` (model ${model})`}`,
+      reason,
+    );
+  }
+  return refusalOf(error, args);
+}
+
+/**
+ * Whether a comment goes to the agent (design-extras.md KD-3): the employee did not keep it on the task, the task has
+ * a live conversation, and that conversation is not the one the employee asked in.
+ */
+function forwards(
+  args: TaskToolArgs,
+  task: TrackerTaskView,
+  caller: Pick<Caller, 'rootId'>,
+): boolean {
+  return (
+    args.forward !== false &&
+    task.forwardTo !== null &&
+    task.forwardTo.conversationId !== caller.rootId
+  );
+}
+
+/** An agent or a deep agent the employee may choose in the chat's «+» menu, by id; undefined — none. */
+function visibleAgent(
+  caller: Pick<Caller, 'listed'>,
+  agentId: string,
+): RecordHeader | undefined {
+  return caller.listed.find(
+    (header) =>
+      header.id === agentId &&
+      (header.kind === 'agent' || header.kind === 'deep_agent') &&
+      header.builtinKey !== CHAT_BUILTIN_KEY &&
+      header.builtinKey !== TRAINER_BUILTIN_KEY,
+  );
+}
+
 // ---------- Tools ----------
 
 export interface TrackerChatToolsOptions {
   readonly tracker: Pick<
     TrackerService,
-    'list' | 'get' | 'create' | 'update' | 'comment'
+    'list' | 'get' | 'create' | 'update' | 'comment' | 'delete' | 'delegate'
   >;
+  /** The delegation runs in a savepoint of the step's commit (design-extras.md KD-4). */
+  readonly db: Pick<Db, 'savepoint'>;
+  /** The language of the employee's profile, `en` while none is chosen: the delegation's start message (KD-4). */
+  languageOf(ownerId: string): Promise<Language>;
   readonly logger: Logger;
 }
 
@@ -125,7 +209,7 @@ export interface TrackerChatToolsOptions {
  * a label or a comment.
  */
 export function createTrackerChatTools(options: TrackerChatToolsOptions) {
-  const { tracker } = options;
+  const { tracker, db } = options;
   const logger = options.logger.child({ service: 'tracker.chat_tools' });
 
   function logOutcome(
@@ -139,6 +223,9 @@ export function createTrackerChatTools(options: TrackerChatToolsOptions) {
       readonly taskId?: string | null;
       readonly outcome: string;
       readonly reason?: string;
+      readonly delegateAgentId?: string | null;
+      readonly sentTo?: string | null;
+      readonly subtasks?: number;
     },
   ): void {
     logger.info('tracker tool call', {
@@ -151,6 +238,9 @@ export function createTrackerChatTools(options: TrackerChatToolsOptions) {
       taskId: fields.taskId ?? null,
       outcome: fields.outcome,
       reason: fields.reason ?? null,
+      delegateAgentId: fields.delegateAgentId ?? null,
+      sentTo: fields.sentTo ?? null,
+      subtasks: fields.subtasks ?? null,
     });
   }
 
@@ -217,11 +307,69 @@ export function createTrackerChatTools(options: TrackerChatToolsOptions) {
     });
   }
 
-  /** Runs the action through the service; the result's first line names the task, the second what was done. */
-  async function act(
+  /** What a call did: the task its first line names, the second line, and what the log adds. */
+  type Acted = {
+    readonly task: { readonly id: string; readonly title: string };
+    readonly done: TaskDone;
+    readonly sentTo?: string | null;
+  };
+
+  /** A comment, sent to the agent when the tool decides so (KD-3). */
+  async function comment(
+    taskId: string,
+    args: TaskToolArgs,
+    caller: Caller,
+  ): Promise<Acted> {
+    if (args.comment === undefined)
+      throw new Error('comment arguments passed the schema without a comment');
+    const before = await tracker.get(taskId, caller.ownerId);
+    const forward = forwards(args, before, caller);
+    const view = await tracker.comment(taskId, caller.ownerId, {
+      text: args.comment,
+      forward,
+    });
+    return {
+      task: view,
+      done: { action: 'comment', forwarded: forward, status: view.status },
+      sentTo: forward ? (before.forwardTo?.conversationId ?? null) : null,
+    };
+  }
+
+  /** The delegation in its own savepoint, so a refused send leaves none of its rows in the step's commit (KD-4). */
+  async function delegate(
+    taskId: string,
     args: TaskToolArgs,
     ownerId: string,
-  ): Promise<(TrackerTaskView & { done: string }) | Refused> {
+  ): Promise<Acted | Refused> {
+    const agentId = args.agentId ?? null;
+    const language = await options.languageOf(ownerId);
+    const sent = await inSavepoint(db, () =>
+      tracker.delegate(taskId, ownerId, {
+        agentId,
+        language,
+        ...(args.note === undefined ? {} : { note: args.note }),
+      }),
+    );
+    if (!sent.ok) return delegationRefusalOf(sent.error, args);
+    const { task, conversationId } = sent.value;
+    const link = task.conversations.find((c) => c.id === conversationId);
+    return {
+      task,
+      done: {
+        action: 'delegate',
+        agent: agentId === null ? null : (link?.agent?.name ?? null),
+        status: task.status,
+      },
+      sentTo: conversationId,
+    };
+  }
+
+  /** Runs the action through the service. */
+  async function act(
+    args: TaskToolArgs,
+    caller: Caller,
+  ): Promise<Acted | Refused> {
+    const { ownerId } = caller;
     if (args.action === 'create') {
       if (args.title === undefined)
         throw new Error('create arguments passed the schema without a title');
@@ -230,24 +378,73 @@ export function createTrackerChatTools(options: TrackerChatToolsOptions) {
         description: args.description ?? '',
         ...(args.parentId === undefined ? {} : { parentId: args.parentId }),
       });
-      return { ...view, done: 'Created' };
+      return { task: view, done: { action: 'create', status: view.status } };
     }
     const { taskId } = args;
     if (taskId === undefined)
       throw new Error(
         `${args.action} arguments passed the schema without taskId`,
       );
-    if (args.action === 'change') {
-      const changed = await change(taskId, ownerId, args);
-      return 'kind' in changed ? changed : { ...changed, done: 'Changed' };
+    switch (args.action) {
+      case 'change': {
+        const changed = await change(taskId, ownerId, args);
+        return 'kind' in changed
+          ? changed
+          : {
+              task: changed,
+              done: { action: 'change', status: changed.status },
+            };
+      }
+      case 'comment':
+        return comment(taskId, args, caller);
+      case 'delete': {
+        const task = await tracker.get(taskId, ownerId);
+        const subtasks = await tracker.delete(taskId, ownerId);
+        return { task, done: { action: 'delete', subtasks } };
+      }
+      case 'delegate':
+        return delegate(taskId, args, ownerId);
     }
-    if (args.comment === undefined)
-      throw new Error('comment arguments passed the schema without a comment');
-    const view = await tracker.comment(taskId, ownerId, {
-      text: args.comment,
-      forward: false,
-    });
-    return { ...view, done: 'Comment added' };
+  }
+
+  /**
+   * The check before the card of a delete or a delegation (KD-1): the employee's task and the agent he may choose,
+   * read outside any transaction; either missing refuses the call, and nobody is asked.
+   */
+  async function review(
+    args: TaskToolArgs,
+    caller: Caller,
+  ): Promise<
+    | Refused
+    | { readonly kind: 'card'; readonly content: TaskConfirmationContent }
+  > {
+    if (args.taskId === undefined)
+      throw new Error(
+        `${args.action} arguments passed the schema without taskId`,
+      );
+    const task = await tracker
+      .get(args.taskId, caller.ownerId)
+      .catch((error: unknown) => refusalOf(error, args));
+    if ('kind' in task) return task;
+    if (args.action === 'delete') {
+      const content: TaskConfirmationContent = {
+        action: 'delete',
+        title: task.title,
+        subtasks: task.subtasks.length,
+      };
+      return { kind: 'card', content };
+    }
+    const agentId = args.agentId ?? null;
+    const agent = agentId === null ? null : visibleAgent(caller, agentId);
+    if (agent === undefined)
+      return refused(AGENT_NOT_VISIBLE_TEXT, 'agent_not_visible');
+    const content: TaskConfirmationContent = {
+      action: 'delegate',
+      title: task.title,
+      agent: agent?.name ?? null,
+      note: args.note ?? null,
+    };
+    return { kind: 'card', content };
   }
 
   const manageTask: InCommitAgentTool<TaskToolArgs> = {
@@ -258,6 +455,18 @@ export function createTrackerChatTools(options: TrackerChatToolsOptions) {
     rootOnly: true,
     // AC-06.2: a schedule's run changes no task; the tools step refuses its call `unattended` before `execute`.
     attendedOnly: true,
+    // KD-1, KD-2: a delete and a delegation wait for the employee's card; without `withoutCard` plan mode hides the
+    // tool, since its other calls change the task too.
+    confirmation: {
+      kind: AGENTS_TOOL_CONFIRMATION,
+      required: (args) =>
+        args.action === 'delete' || args.action === 'delegate',
+      editableArgs: false,
+      content() {
+        throw new Error(`${MANAGE_TASK_TOOL} builds its card in review`);
+      },
+      review,
+    },
     // Titles, descriptions, labels and comments are the employee's text: only what names the call goes to the log.
     loggedArgs: (args) => ({
       action: args.action,
@@ -268,10 +477,13 @@ export function createTrackerChatTools(options: TrackerChatToolsOptions) {
       dueDate: args.dueDate,
       addLabels: args.addLabels?.length,
       removeLabels: args.removeLabels?.length,
+      agentId: args.agentId,
+      forward: args.forward,
+      note: args.note !== undefined,
     }),
     async execute(input) {
       const { args, caller } = input;
-      const result = await act(args, caller.ownerId).catch((error: unknown) =>
+      const result = await act(args, caller).catch((error: unknown) =>
         refusalOf(error, args),
       );
       if ('kind' in result) {
@@ -280,21 +492,24 @@ export function createTrackerChatTools(options: TrackerChatToolsOptions) {
           taskId: args.taskId ?? null,
           outcome: 'refused',
           reason: result.reason,
+          delegateAgentId: args.agentId,
         });
         return result;
       }
       logOutcome(input, MANAGE_TASK_TOOL, {
         action: args.action,
-        taskId: result.id,
+        taskId: result.task.id,
         outcome: 'success',
+        delegateAgentId: args.agentId,
+        sentTo: result.sentTo,
+        ...(result.done.action === 'delete'
+          ? { subtasks: result.done.subtasks }
+          : {}),
       });
       return {
         kind: 'done',
         outcome: 'success',
-        text: [
-          taskLine(result),
-          `${result.done}. Status: ${result.status}.`,
-        ].join('\n'),
+        text: [taskLine(result.task), taskDoneLine(result.done)].join('\n'),
       };
     },
   };

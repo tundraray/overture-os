@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { parseTaskLine, TrackerLabelsSchema, taskLine } from './tracker';
+import {
+  parseTaskDoneLine,
+  parseTaskLine,
+  type TaskDone,
+  taskDoneLine,
+  TrackerLabelsSchema,
+  taskLine,
+} from './tracker';
 
 // AC-02.2, DC-3 (tracker-extras): case and edge spaces never make a second label, the first occurrence keeps its
 // place, and the count limit is taken after duplicates are dropped. A control character, which would fake a line in
@@ -54,5 +61,40 @@ describe('the first line of a manage_task result names its task', () => {
     },
   ])('$name', ({ result, expected }) => {
     expect(parseTaskLine(result)).toEqual(expected);
+  });
+});
+
+// design-extras KD-5: the web's task card reads what the tool did from the second line the tool wrote. Catches the
+// writer and the reader drifting apart, an agent name with a quote or a dot cut short, and a plain comment read as
+// forwarded.
+describe('the second line of a manage_task result reads back as written', () => {
+  it.each<{ name: string; done: TaskDone; expected: unknown }>([
+    {
+      name: 'delegated to an agent whose name has a quote and a dot',
+      done: {
+        action: 'delegate',
+        agent: 'Log "v2". analyst',
+        status: 'in_progress',
+      },
+      expected: { forwarded: false, agent: 'Log "v2". analyst' },
+    },
+    {
+      name: 'delegated to the chat agent',
+      done: { action: 'delegate', agent: null, status: 'in_progress' },
+      expected: { forwarded: false, agent: null },
+    },
+    {
+      name: 'a forwarded comment',
+      done: { action: 'comment', forwarded: true, status: 'todo' },
+      expected: { forwarded: true },
+    },
+    {
+      name: 'a comment kept on the task',
+      done: { action: 'comment', forwarded: false, status: 'todo' },
+      expected: { forwarded: false },
+    },
+  ])('$name', ({ done, expected }) => {
+    const result = `${taskLine({ id: 't-1', title: 'Alerts' })}\n${taskDoneLine(done)}`;
+    expect(parseTaskDoneLine(result)).toEqual(expected);
   });
 });

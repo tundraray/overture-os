@@ -1,6 +1,15 @@
-/** An `agents` message a row value reads as: the yes/no of a boolean, a code run's class in words. */
+/**
+ * An `agents` message a row value reads as: the yes/no of a boolean, a code run's class in words, a task card's action
+ * and its chat agent.
+ */
 export type RowValueKey =
-  'values.yes' | 'values.no' | 'runCode.class.read' | 'runCode.class.write';
+  | 'values.yes'
+  | 'values.no'
+  | 'runCode.class.read'
+  | 'runCode.class.write'
+  | 'taskCard.delete'
+  | 'taskCard.delegate'
+  | 'taskCard.chatAgent';
 
 /**
  * A value as a row shows it: plain text, compact JSON in the monospace style on its own line, or a word of

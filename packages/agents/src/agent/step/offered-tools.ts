@@ -58,7 +58,8 @@ export async function scheduleAccessOf(
 /**
  * What `toolOffer` reads of a tool — the same facts its calls are ruled by (`ToolRunner.needsConfirmation` and
  * `confirmationRequest`, `planRefusal`): a changing MCP tool asks `agents.tool_confirmation` on every call, a
- * registered tool the card of its `confirmation`.
+ * registered tool the card of its `confirmation`. Only a tool that says how it reads without its card (`withoutCard`)
+ * has its card by arguments: its calls without the card only read (tracker-chat design-extras.md KD-2).
  */
 export function toolFactsOf(
   tool: SessionTool,
@@ -78,7 +79,7 @@ export function toolFactsOf(
   const { confirmation, attendedOnly, readOnly, name } = tool.tool;
   return {
     cardKind: confirmation?.kind ?? null,
-    cardByArgs: confirmation?.required !== undefined,
+    cardByArgs: confirmation?.withoutCard !== undefined,
     attendedOnly: attendedOnly === true,
     readOnly: readOnly === true,
     proposesSteps: name === PROPOSE_STEPS_TOOL,

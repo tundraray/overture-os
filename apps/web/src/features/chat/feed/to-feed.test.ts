@@ -954,6 +954,58 @@ describe('toFeed', () => {
     });
   });
 
+  // tracker-chat design-extras KD-5, AC-09.2: a delegated task's card names its agent from the result's second line,
+  // not from the call's arguments, which hold only the agent's id.
+  it("a delegated task's card carries the agent the result names", () => {
+    const view = conversationView({
+      entries: [
+        task,
+        historyEntry({
+          kind: 'model_answer',
+          seq: 2,
+          content: {
+            text: 'Reply',
+            toolCalls: [
+              {
+                callId: 'c1',
+                tool: 'manage_task',
+                server: null,
+                args: { action: 'delegate', taskId: 't-1', agentId: 'a-1' },
+                state: 'done' as const,
+              },
+            ],
+          },
+        }),
+        historyEntry({
+          kind: 'tool_result',
+          seq: 3,
+          content: {
+            callId: 'c1',
+            tool: 'manage_task',
+            server: null,
+            outcome: 'success',
+            text: 'Task t-1: Alerts\nDelegated to agent "Log analyst". Status: in_progress.',
+          },
+        }),
+      ],
+    });
+
+    const card = toFeed(feedViewOf(view), null, [])
+      .flatMap((message) =>
+        typeof message.content === 'string' ? [] : message.content,
+      )
+      .find((part) => part.type === 'data-task-card');
+
+    expect(card).toMatchObject({
+      data: {
+        taskId: 't-1',
+        action: 'delegate',
+        forwarded: false,
+        agent: 'Log analyst',
+      },
+    });
+  });
+
   // The `delta` rule, per kind (model-catalogue KD-5, AC-20.1): a part delivered twice or after a gap neither doubles
   // nor loses text, and the answer's first part keeps the reasoning before it.
   it.each<{

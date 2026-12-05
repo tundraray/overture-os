@@ -65,6 +65,12 @@
     "yes": "yes",
     "no": "no"
   },
+  "taskCard": {
+    "delete": "Delete the task",
+    "delegate": "Delegate the task",
+    "subtasks": "Subtasks deleted with it",
+    "chatAgent": "the chat agent"
+  },
   "valueRows": {
     "showJson": "Show as JSON",
     "hideJson": "Hide JSON"
