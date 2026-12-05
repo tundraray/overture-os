@@ -318,7 +318,8 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
   // AC-05.1, AC-05.2, DC-4, DC-5, DC-13, DC-14 (KD-4, KD-6, Flow 1; MC-2, MC-4). Catches: a request over the limit; a live change
   //   that overwrites the draft or shows no MC-4 line; «Save» under a change that sends at once; «Keep mine» that sends the
   //   version the edit started from or the one the choice opened on instead of the newest; «Take current» that keeps the draft
-  //   or leaves «Save» available; «Show difference» that does not replace the field.
+  //   or leaves «Save» available; «Show difference» that does not replace the field, stays beside the comparison or does not get
+  //   focus back.
   it('DC-4, DC-5, DC-13, DC-14: the limit stops a save without a request; a change under the edit asks which text stays and «Keep mine» saves over the newest version', async () => {
     const conversation = serveConversation([
       document({ id: 7, title: 'Plan' }),
@@ -376,9 +377,15 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
     expect(
       within(tabBody()).queryByRole('textbox', { name: 'Document text' }),
     ).toBeNull();
+    expect(
+      within(tabBody()).queryByRole('button', { name: 'Show difference' }),
+    ).toBeNull();
     await user.click(
       within(tabBody()).getByRole('button', { name: 'Back to editing' }),
     );
+    expect(
+      within(tabBody()).getByRole('button', { name: 'Show difference' }),
+    ).toHaveFocus();
 
     // DC-14: a second change while the choice is open; «Keep mine» saves over the newest version
     conversation.set(7, {
