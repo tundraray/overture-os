@@ -171,10 +171,16 @@ function TaskLists({
     <PageContainer variant={view === 'board' ? 'full' : 'wide'}>
       <PageHeader title={t('list.title')}>
         <ViewSegments value={view} onChange={changeView} />
-        {view === 'list' && (
-          <FilterSelect value={filter} onChange={setFilter} />
-        )}
-        <SortSelect value={sort} onChange={setSort} />
+        {/*
+         * Below 768 px the selects are items of the header's actions line; from 768 px they stand beside the title,
+         * and when the sidebar leaves too little room the order goes under the filter, so neither value is cut short.
+         */}
+        <div className="flex min-w-0 gap-2 max-md:contents md:flex-wrap md:justify-end">
+          {view === 'list' && (
+            <FilterSelect value={filter} onChange={setFilter} />
+          )}
+          <SortSelect value={sort} onChange={setSort} />
+        </div>
       </PageHeader>
       <div className={cn('flex flex-col gap-4', view === 'board' && 'flex-1')}>
         {label !== null && (
@@ -206,8 +212,8 @@ function TaskLists({
 }
 
 /**
- * Below 768 px the filter and the order share the line under the title (UXRD, Responsive Behavior); from 768 px they
- * stand at their width beside the title and narrow, their value cut short, when the sidebar leaves too little room.
+ * Below 768 px the filter and the order share the line under the title (UXRD, Responsive Behavior); from 768 px each
+ * stands at its width and narrows, its value cut short, only when even a line of its own is too narrow for it.
  */
 const HEADER_SELECT = 'min-w-0 flex-1 md:flex-initial';
 

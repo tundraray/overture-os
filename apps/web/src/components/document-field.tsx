@@ -10,6 +10,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import { RadioGroup as RadioGroupPrimitive } from '@base-ui/react/radio-group';
 import { Radio as RadioPrimitive } from '@base-ui/react/radio';
@@ -112,12 +113,14 @@ function ModeSwitch({
 
 /**
  * The choice when «Save» finds the saved text changed under the edit (document-coediting DE-04): «Keep mine»,
- * «Take current» and «Show difference», which puts the comparison in place of the field.
+ * «Take current» and «Show difference», which puts the comparison in place of the field and is gone while it is
+ * there — «Back to editing» returns the field.
  */
 function SaveChoice({
   changedUnder,
   onKeepMine,
   onTakeCurrent,
+  comparing,
   onCompare,
   compareRef,
   saving,
@@ -125,6 +128,7 @@ function SaveChoice({
   changedUnder: ChangedUnder;
   onKeepMine: () => void;
   onTakeCurrent: () => void;
+  comparing: boolean;
   onCompare: () => void;
   compareRef: RefObject<HTMLButtonElement | null>;
   saving: boolean;
@@ -153,16 +157,18 @@ function SaveChoice({
       >
         {t('takeCurrent')}
       </Button>
-      <Button
-        ref={compareRef}
-        type="button"
-        variant="outline"
-        size="sm"
-        className="max-md:h-9"
-        onClick={onCompare}
-      >
-        {t('showDifference')}
-      </Button>
+      {!comparing && (
+        <Button
+          ref={compareRef}
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="max-md:h-9"
+          onClick={onCompare}
+        >
+          {t('showDifference')}
+        </Button>
+      )}
     </FormChoice>
   );
 }
@@ -251,7 +257,8 @@ export function DocumentField({
           title={tDocument('compareTitle')}
           backLabel={tDocument('backToEditing')}
           onBack={() => {
-            setComparing(false);
+            // The button comes back with the field: it is drawn before focus returns to it.
+            flushSync(() => setComparing(false));
             compareRef.current?.focus();
           }}
         />
@@ -309,6 +316,7 @@ export function DocumentField({
             setComparing(false);
             onTakeCurrent();
           }}
+          comparing={comparing}
           onCompare={() => setComparing(true)}
           compareRef={compareRef}
           saving={saving}
