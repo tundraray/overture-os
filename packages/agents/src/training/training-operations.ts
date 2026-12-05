@@ -37,22 +37,18 @@ import {
 import { History } from '../session/history';
 import { Sessions } from '../session/sessions';
 import { ToolRegistry } from '../tools/tool-registry';
-import { POOL_TASKS, TEST_RUN_POOL_TASKS } from '../training/pool';
-import {
-  COMPARISONS_MAX,
-  comparisonsOf,
-  pastTaskIds,
-} from '../training/training-reads';
+import { POOL_TASKS, TEST_RUN_POOL_TASKS } from './pool';
+import { COMPARISONS_MAX, comparisonsOf, pastTaskIds } from './training-reads';
 import {
   copyHistory,
   type CopyHistoryDeps,
   readForkRefusal,
-} from './fork-history';
+} from '../operations/fork-history';
 import {
   type AgentCreationDeps,
   createAgent,
   createLogged,
-} from './operation-support';
+} from '../operations/operation-support';
 
 /** What the start of a training takes: who starts it, the agent, its active version and the cap from the settings. */
 export interface TrainingStartRequest {
@@ -119,7 +115,7 @@ export class TrainingOperations {
       'create' | 'get' | 'listTree' | 'stop'
     >,
     /** Writes the session of a started trainer or thread in the transaction that creates its task. */
-    @Inject(Sessions) sessions: Sessions,
+    @Inject(Sessions) private readonly sessions: Sessions,
     @Inject(ConversationsRepository)
     private readonly conversationRows: ConversationsRepository,
     @Inject(ConversationTasksRepository)
@@ -156,7 +152,7 @@ export class TrainingOperations {
       messageRows,
       toolResultRows,
       sessionTaskRows,
-      sessionRows: conversationRows,
+      sessions,
       logger: this.logger,
     };
   }
@@ -329,9 +325,10 @@ export class TrainingOperations {
               ownerId,
               title,
             );
-            await this.conversationRows.update(taskId, {
-              titleSetByHand: origin?.titleSetByHand ?? false,
-            });
+            await this.sessions.titleMarkCopied(
+              taskId,
+              origin?.titleSetByHand ?? false,
+            );
             await this.sessionTaskRows.write(taskId, {
               written: TEST_RUN_POOL_TASKS,
               deleted: [],
@@ -474,9 +471,10 @@ export class TrainingOperations {
           fork.title,
         );
         // The source's hand mark goes with its title; a deleted source gives neither.
-        await this.conversationRows.update(taskId, {
-          titleSetByHand: fork.title !== '' && source?.titleSetByHand === true,
-        });
+        await this.sessions.titleMarkCopied(
+          taskId,
+          fork.title !== '' && source?.titleSetByHand === true,
+        );
         await this.trainingRows.setTakenThread(testRunId, taskId);
       },
     });

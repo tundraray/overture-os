@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { LOGGER, type Logger, rememberSecret } from '@overture-os/common';
-import { ViewOperations } from '@overture-os/agents';
+import { ConversationOperations } from '@overture-os/agents';
 import {
   levelAllows,
   NotificationLevelSchema,
@@ -47,7 +47,8 @@ export class PushService {
     private readonly subscriptions: PushSubscriptionsRepository,
     private readonly sender: PushSender,
     private readonly users: IdentityUsersRepository,
-    @Inject(ViewOperations) private readonly views: ViewOperations,
+    @Inject(ConversationOperations)
+    private readonly conversationOps: ConversationOperations,
     @Inject(LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'push' });
@@ -134,7 +135,7 @@ export class PushService {
       });
     const subscriptions = await this.subscriptions.listByUser(ownerId);
     if (subscriptions.length === 0) return skipped('no_subscription');
-    const root = await this.views.root(threadId, ownerId);
+    const root = await this.conversationOps.root(threadId, ownerId);
     if (root === undefined) return skipped('no_conversation');
     const user = await this.users.findById(ownerId);
     if (user === undefined) return skipped('no_user');

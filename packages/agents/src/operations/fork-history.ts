@@ -7,7 +7,6 @@ import {
   WaitReasonSchema,
 } from '@overture-os/contracts';
 import type {
-  ConversationsRepository,
   ConversationTasksRepository,
   MessagesRepository,
   ToolResultsRepository,
@@ -18,6 +17,7 @@ import { openCalls } from '../session/call-state';
 import type { HistoryEntry } from '../session/history-entries';
 import { interruptedResults } from '../session/call-records';
 import type { History } from '../session/history';
+import type { Sessions } from '../session/sessions';
 import { isQuestion } from '../session/task-tree';
 import type { ForkBoundary } from './agent-sessions';
 import { agentNotFound } from './operation-support';
@@ -92,7 +92,7 @@ export interface CopyHistoryDeps {
   readonly messageRows: Pick<MessagesRepository, 'lastSeq' | 'copy'>;
   readonly toolResultRows: Pick<ToolResultsRepository, 'copy'>;
   readonly sessionTaskRows: Pick<ConversationTasksRepository, 'copy'>;
-  readonly sessionRows: Pick<ConversationsRepository, 'find' | 'update'>;
+  readonly sessions: Pick<Sessions, 'get' | 'forkMarked'>;
   readonly logger: Logger;
 }
 
@@ -126,7 +126,7 @@ export interface InheritedTail {
  * event and the number of calls closed.
  */
 export async function endInheritedHistory(
-  deps: Pick<CopyHistoryDeps, 'history' | 'sessionRows'>,
+  deps: Pick<CopyHistoryDeps, 'history' | 'sessions'>,
   {
     targetId,
     forkedFromId,
@@ -148,7 +148,7 @@ export async function endInheritedHistory(
   ]);
   const eventSeq = appended.at(-1)!.seq;
   // The fork starts read through its last entry (improvements design-server.md, Data Model).
-  await deps.sessionRows.update(targetId, {
+  await deps.sessions.forkMarked(targetId, {
     forkedFromId,
     forkedThroughSeq: throughSeq,
     seenThroughSeq: eventSeq,
@@ -191,8 +191,7 @@ export async function copyHistory(
     reason: FORKED_REASON,
     ...(withTasks
       ? {
-          lastInputTokens: (await deps.sessionRows.find(sourceId))
-            ?.lastInputTokens,
+          lastInputTokens: (await deps.sessions.get(sourceId))?.lastInputTokens,
         }
       : {}),
   });

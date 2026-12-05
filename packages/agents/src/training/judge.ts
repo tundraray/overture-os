@@ -3,11 +3,11 @@ import type { StepContext } from '@overture-os/runtime';
 import { z } from 'zod';
 
 import { callUnlessAborted } from '../agent/step/step-common';
+import type { BaseAgent } from '../agent/base-agent';
 import type {
   ModelAnswer,
   ModelCallRequest,
   ModelCallResult,
-  ModelClient,
 } from '../model/model-client';
 import type { AgentTurnMessage } from '../model/mastra-turn';
 import { envelope, MODEL_AUTHOR } from '../model/provider-messages';
@@ -77,7 +77,7 @@ type Round<T> =
  * `undefined` — the step was cut off.
  */
 async function toolAnswer<T>(
-  modelClient: Pick<ModelClient, 'call'>,
+  agent: Pick<BaseAgent, 'callModel'>,
   ctx: StepContext,
   request: Omit<ModelCallRequest, 'messages' | 'tools'>,
   tool: {
@@ -90,7 +90,7 @@ async function toolAnswer<T>(
   const messages: AgentTurnMessage[] = [{ role: 'user', content: message }];
   for (let attempt = 1; ; attempt += 1) {
     const result = await callUnlessAborted(ctx, () =>
-      modelClient.call({
+      agent.callModel({
         ...request,
         messages,
         tools: [
@@ -179,7 +179,7 @@ export interface TestAnswer {
  * `undefined` — the step was cut off, nothing is decided.
  */
 export async function judgeAnswer(
-  modelClient: Pick<ModelClient, 'call'>,
+  agent: Pick<BaseAgent, 'callModel'>,
   ctx: StepContext,
   request: Omit<ModelCallRequest, 'messages' | 'tools' | 'instructions'>,
   test: TestAnswer,
@@ -195,7 +195,7 @@ export async function judgeAnswer(
     envelope('answer', MODEL_AUTHOR, cut(test.answer)),
   ].join('\n\n');
   const round = await toolAnswer(
-    modelClient,
+    agent,
     ctx,
     { ...request, instructions: ANSWER_INSTRUCTIONS },
     ANSWER_JUDGE_TOOL,
@@ -244,7 +244,7 @@ export function verdictOf(
  * answer decide the pair `not_compared`. `undefined` — the step was cut off, nothing is decided.
  */
 export async function judgePair(
-  modelClient: Pick<ModelClient, 'call'>,
+  agent: Pick<BaseAgent, 'callModel'>,
   ctx: StepContext,
   request: Omit<ModelCallRequest, 'messages' | 'tools' | 'instructions'>,
   pair: Pair,
@@ -269,7 +269,7 @@ export async function judgePair(
     envelope('answer 2', MODEL_AUTHOR, cut(second)),
   ].join('\n\n');
   const round = await toolAnswer(
-    modelClient,
+    agent,
     ctx,
     { ...request, instructions: INSTRUCTIONS },
     JUDGE_TOOL,

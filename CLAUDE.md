@@ -38,6 +38,7 @@ Applies to requirements, PRDs, designs, plans and code.
 
 - One database, one place for it: `packages/db` holds the schema and every repository. No table query lives anywhere else.
 - A repository only reads and writes rows in the caller's transaction. A service holds the logic of an operation, opens the transaction and maps rows into domain objects.
+- Everything that belongs to a domain lives in that domain's folder, in every package: its tools, rules, budgets, prompts and services. Training, for example, lives in `training/` in `packages/agents` and in `apps/api`. Other folders call into the domain; they do not hold its code.
 - Services are NestJS `@Injectable` classes. Repositories are plain classes that take `Db` in the constructor; `DbModule` builds them. Everything is wired by modules in `apps/api`, `packages/db`, `packages/runtime` and `packages/agents`; no hand-written composition functions.
 - Pure rules and data stay plain functions and values; do not turn them into providers.
 - `packages/common`, `packages/contracts` and `packages/code-runner` stay free of NestJS.

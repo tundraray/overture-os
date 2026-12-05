@@ -64,7 +64,7 @@ import {
   failureName,
   transportFailureReason,
 } from './mcp-failure';
-import { enabledTools, isPersonalServer, usableServer } from './mcp-tool';
+import { allowedServerTools, isPersonalServer, usableServer } from './mcp-tool';
 import { checkServerUrl } from './server-url';
 
 /** A token closer than this to its end is refreshed before the call (Runtime settings). */
@@ -727,12 +727,9 @@ export class McpAccounts {
    */
   async usableTools(ownerId: string): Promise<UsableMcpServer[]> {
     const { rows, access } = await this.usableServers(ownerId);
-    if (access.kind === 'owner_disabled') return [];
     return rows.map((row) => ({
       server: row.name,
-      tools: enabledTools(row)
-        .filter((tool) => access.allows(tool))
-        .map((tool) => tool.tool),
+      tools: allowedServerTools(row, access).map((tool) => tool.tool),
     }));
   }
 

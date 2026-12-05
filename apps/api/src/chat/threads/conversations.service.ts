@@ -16,6 +16,7 @@ import {
   type RootSession,
   signalConversation,
   ViewOperations,
+  ConversationOperations,
   ControlOperations,
   StartOperations,
 } from '@overture-os/agents';
@@ -278,6 +279,8 @@ export class ConversationsService {
     /** The rule of the starred: which messages of the window are (composer-context KD-4). */
     private readonly prompts: PromptsService,
     @Inject(ViewOperations) private readonly views: ViewOperations,
+    @Inject(ConversationOperations)
+    private readonly conversationOps: ConversationOperations,
     @Inject(ControlOperations) private readonly control: ControlOperations,
     @Inject(StartOperations) private readonly starts: StartOperations,
     @Inject(TaskControl) private readonly tasks: TaskControl,
@@ -331,7 +334,7 @@ export class ConversationsService {
    */
   async list(ownerId: string, cursor?: string): Promise<ThreadListResponse> {
     const { page, nextCursor } = pageOf(
-      await this.views.datePage({ ownerId, ...pageRequest(cursor) }),
+      await this.conversationOps.datePage({ ownerId, ...pageRequest(cursor) }),
       (root) => root.updatedAt,
     );
     if (cursor !== undefined) {
@@ -343,7 +346,7 @@ export class ConversationsService {
         nextCursor,
       };
     }
-    const placed = await this.views.placedRoots(ownerId);
+    const placed = await this.conversationOps.placedRoots(ownerId);
     const sections = await this.sectionRows.list(ownerId);
     const item = await this.listItems([...page, ...placed]);
     return {
@@ -365,7 +368,10 @@ export class ConversationsService {
    */
   async archive(ownerId: string, cursor?: string): Promise<ArchiveResponse> {
     const { page, nextCursor } = pageOf(
-      await this.views.archivePage({ ownerId, ...pageRequest(cursor) }),
+      await this.conversationOps.archivePage({
+        ownerId,
+        ...pageRequest(cursor),
+      }),
       archivedAtOf,
     );
     return { threads: page.map(toThreadSummary), nextCursor };
@@ -437,7 +443,7 @@ export class ConversationsService {
       edit === undefined
         ? undefined
         : await this.mentions.snapshots(ownerId, edit.mentions ?? []);
-    const forked = await this.starts.fork({
+    const forked = await this.conversationOps.fork({
       threadId,
       ownerId,
       ...(edit !== undefined
@@ -465,7 +471,7 @@ export class ConversationsService {
   /** The owner's live forks of the conversation, newest first. */
   async forks(threadId: string, ownerId: string): Promise<ThreadForksResponse> {
     await this.owned(threadId, ownerId);
-    const forks = await this.views.forks(threadId, ownerId);
+    const forks = await this.conversationOps.forks(threadId, ownerId);
     return { threads: forks.map(toThreadSummary) };
   }
 
@@ -478,7 +484,7 @@ export class ConversationsService {
     ownerId: string,
   ): Promise<ThreadOutlineResponse> {
     await this.owned(threadId, ownerId);
-    const entries = await this.views.outline(threadId);
+    const entries = await this.conversationOps.outline(threadId);
     return {
       rows: entries.map((entry) => ({
         seq: entry.seq,
@@ -498,7 +504,7 @@ export class ConversationsService {
     threadId: string,
     ownerId: string,
   ): Promise<Extract<ConversationExport, { kind: 'file' }>> {
-    const exported = await this.views.exportFile(
+    const exported = await this.conversationOps.exportFile(
       await this.owned(threadId, ownerId),
     );
     if (exported.kind === 'too_large') throw exportTooLarge(exported.limitMb);
@@ -521,7 +527,7 @@ export class ConversationsService {
     readonly documents: number;
     readonly files: number;
   }> {
-    const imported = await this.starts.importConversation({
+    const imported = await this.conversationOps.importConversation({
       ownerId,
       text: file.toString('utf8'),
       titleSuffix,
@@ -548,7 +554,7 @@ export class ConversationsService {
     title: string,
   ): Promise<ThreadSummary> {
     const root = isUuid(threadId)
-      ? await this.control.renameRoot(threadId, ownerId, title)
+      ? await this.conversationOps.renameRoot(threadId, ownerId, title)
       : undefined;
     if (root === undefined) throw threadNotFound();
     return toThreadSummary(root);
@@ -701,7 +707,7 @@ export class ConversationsService {
     readonly created: boolean;
     readonly untitled: boolean;
   }> {
-    const existing = await this.views.root(threadId, ownerId);
+    const existing = await this.conversationOps.root(threadId, ownerId);
     if (opening.choice !== undefined) {
       if (existing !== undefined) throw httpError('VALIDATION_FAILED');
       await this.checkChoice(ownerId, opening.choice);
@@ -721,7 +727,7 @@ export class ConversationsService {
         await this.training.admit(trainingRow, ownerId, 'message');
       return this.control.send({ agentId: threadId, ownerId, text, ...chip });
     });
-    await this.control.touchRoot(threadId, ownerId);
+    await this.conversationOps.touchRoot(threadId, ownerId);
     return { messageId, created: false, untitled: root.title === '' };
   }
 
@@ -756,7 +762,7 @@ export class ConversationsService {
     ownerId: string,
     model: string,
   ): Promise<ReasoningLevel> {
-    const verdict = await this.access.model(ownerId, model);
+    const verdict = await this.access.model(ownerId, model, ownerId);
     return verdict.kind === 'allowed'
       ? recommendedReasoningLevel(verdict.reasoningLevels)
       : 'off';
@@ -963,7 +969,7 @@ export class ConversationsService {
    */
   async delete(threadId: string, ownerId: string): Promise<void> {
     await this.owned(threadId, ownerId);
-    await this.control.deleteRoot(threadId, ownerId);
+    await this.conversationOps.deleteRoot(threadId, ownerId);
   }
 
   /**
@@ -1084,7 +1090,7 @@ export class ConversationsService {
     const [[facts], answered, delegating] = await Promise.all([
       this.conversations.stateFacts([threadId], QUESTION_TASK_TYPE),
       this.messageRows.answeredSinceCompaction(threadId),
-      this.views.openDelegation(threadId),
+      this.conversationOps.openDelegation(threadId),
     ]);
     if (facts === undefined)
       throw new Error(`Conversation ${threadId} has no state facts`);
@@ -1385,6 +1391,6 @@ export class ConversationsService {
 
   /** The owner's conversation; a malformed, missing or foreign id is `THREAD_NOT_FOUND`. */
   private owned(threadId: string, ownerId: string): Promise<RootSession> {
-    return ownedRoot(this.views, threadId, ownerId);
+    return ownedRoot(this.conversationOps, threadId, ownerId);
   }
 }

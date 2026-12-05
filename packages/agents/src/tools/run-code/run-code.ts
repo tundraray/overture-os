@@ -639,11 +639,12 @@ function createRunCodeTool(
 
 /**
  * The one code run, with one set of run places, and the tools over it: `run_code` and the tool of a saved script or a
- * skill's script under a name. They are the agent's own tools (`OwnTools`); the trainer's `try_script` runs the same.
+ * skill's script under a name. They are the agent's own tools (`OwnTools`); any other code tool goes through `codeRun`.
  */
 @Injectable()
 export class RunCodeTool {
-  private readonly codeRun: CodeRun;
+  /** The one code run every code tool goes through: one set of run places. */
+  readonly codeRun: CodeRun;
   /** `run_code`, in every agent's list (code-execution KD-3). */
   readonly runCodeTool: AgentTool;
 
@@ -674,14 +675,6 @@ export class RunCodeTool {
   /** The tool of a saved script or a skill's script under `name`. */
   scriptTool(script: SkillScript, name: string): AgentTool {
     return createScriptTool(script, name, this.codeRun);
-  }
-
-  /** The same code run `run_code` and the scripts use, for the trainer's `try_script`: one set of run places. */
-  run(
-    request: CodeRunRequest,
-    call: OutsideToolInput<unknown>,
-  ): Promise<ToolRunResult> {
-    return this.codeRun(request, call);
   }
 }
 

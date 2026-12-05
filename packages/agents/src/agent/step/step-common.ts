@@ -202,7 +202,7 @@ export async function signalAttention(
  * continuation (KD-1). A root's failure also sends `attention` `failure` (live-feed KD-4).
  */
 export function failResult(input: {
-  readonly agent: Pick<BaseAgent, 'history' | 'sessionRows' | 'attention'>;
+  readonly agent: Pick<BaseAgent, 'history' | 'sessions' | 'attention'>;
   readonly ctx: StepContext;
   readonly reason: string;
   /** The model of the failed call (the session's); the `failed` event names it. */
@@ -225,12 +225,7 @@ export function failResult(input: {
         ...entries,
         failedEvent(reason, input.model),
       ]);
-      await agent.sessionRows.update(ctx.taskId, {
-        ...input.patch,
-        turns: 0,
-        closed: true,
-        overflowed: false,
-      });
+      await agent.sessions.failed(ctx.taskId, input.patch);
       if (ctx.parentId === null) await agent.attention(ctx, 'failure');
     },
   };
@@ -242,7 +237,7 @@ export function failResult(input: {
  * KD-1); `last_input_tokens` stays the provider's count. No turn is counted, the step continues.
  */
 export function overflowResult(input: {
-  readonly agent: Pick<BaseAgent, 'history' | 'sessionRows'>;
+  readonly agent: Pick<BaseAgent, 'history' | 'sessions'>;
   readonly ctx: StepContext;
   readonly stepKind: string;
   readonly startedAt: number;
@@ -272,10 +267,7 @@ export function overflowResult(input: {
     outcome: 'continue',
     commit: async () => {
       await agent.history.append(ctx.taskId, await input.writeEntries());
-      await agent.sessionRows.update(ctx.taskId, {
-        ...input.patch,
-        overflowed: true,
-      });
+      await agent.sessions.overflowed(ctx.taskId, input.patch);
     },
   };
 }
@@ -286,7 +278,7 @@ export function overflowResult(input: {
  * written to the audit first (KD-6, plan Notes 3): a failing hook rejects, and the runtime repeats the step.
  */
 export async function refusedResult(input: {
-  readonly agent: Pick<BaseAgent, 'history' | 'sessionRows' | 'attention'>;
+  readonly agent: Pick<BaseAgent, 'history' | 'sessions' | 'attention'>;
   readonly ctx: StepContext;
   readonly stepKind: string;
   readonly startedAt: number;

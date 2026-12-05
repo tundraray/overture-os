@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { inRootLaunchSet, ViewOperations } from '@overture-os/agents';
+import { inRootLaunchSet, ConversationOperations } from '@overture-os/agents';
 import {
   isStartable,
   type Language,
@@ -117,7 +117,8 @@ export class SchedulesService {
     @Inject(IdentityUsersRepository)
     private readonly users: IdentityUsersRepository,
     private readonly library: LibraryService,
-    @Inject(ViewOperations) private readonly views: ViewOperations,
+    @Inject(ConversationOperations)
+    private readonly conversationOps: ConversationOperations,
     private readonly triggers: ScheduleTriggersService,
     private readonly auditLog: AuditLog,
     @Inject(CLOCK) private readonly clock: Clock,
@@ -455,7 +456,7 @@ export class SchedulesService {
     conversationId: string,
     ownerId: string,
   ): Promise<void> {
-    if (!(await isLiveChat(this.views, conversationId, ownerId)))
+    if (!(await isLiveChat(this.conversationOps, conversationId, ownerId)))
       throw schedulesError('THREAD_NOT_FOUND');
   }
 

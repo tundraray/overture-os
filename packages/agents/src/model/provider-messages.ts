@@ -3,8 +3,7 @@ import {
   MEMORY_TOOLS,
   NOTEPAD_TOOLS,
   READ_RUN_TOOL,
-  TEST_RUN_TOOLS,
-  TRAINER_TOOLS,
+  TRAINING_TOOLS,
   type HistoryEvent,
   type ReasoningLevel,
 } from '@overture-os/contracts';
@@ -148,8 +147,7 @@ function toolResultOf(
         ([
           ...MEMORY_TOOLS,
           ...NOTEPAD_TOOLS,
-          ...TRAINER_TOOLS,
-          ...TEST_RUN_TOOLS,
+          ...TRAINING_TOOLS,
           READ_RUN_TOOL,
         ].some((tool) => tool === result.tool)
           ? MODEL_AUTHOR

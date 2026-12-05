@@ -8,7 +8,6 @@ import {
 import {
   McpAccountsRepository,
   McpServersRepository,
-  ConversationsRepository,
   type Database,
   Db,
 } from '@overture-os/db';
@@ -17,7 +16,6 @@ import { z } from 'zod';
 
 import { DeepAgent } from '../deep/deep-agent';
 import { type DeepAgentVersion, subagentStart } from '../deep/deep-definition';
-import { createTaskTool } from '../deep/task-delegation';
 import type { McpTool } from '../mcp/mcp-tool';
 import type { HistoryEntry } from '../session/history-entries';
 import type { Session } from '../session/sessions';
@@ -87,10 +85,9 @@ function depsOf(run: RunStart): Partial<BaseAgent> {
     forkedThroughSeq: null,
   } as unknown as Session;
   return {
-    sessions: { get: async () => session },
+    sessions: { get: async () => session, recordCounts: async () => [] },
     history: { visible: async () => [] },
     library: { version: async () => run.version },
-    sessionRows: new ConversationsRepository(DB),
     config: { maxDepth: MAX_DEPTH },
     logger: SILENT,
   } as unknown as Partial<BaseAgent>;
@@ -215,10 +212,7 @@ async function toolsOf(agentOf: AgentOf, run: RunStart) {
       maxDepth: MAX_DEPTH,
     },
     ownTools: {
-      named: [
-        ...[...NOTEPAD_TOOLS, 'ask_user'].map((name) => stubTool(name)),
-        createTaskTool(),
-      ],
+      named: [...NOTEPAD_TOOLS, 'ask_user'].map((name) => stubTool(name)),
       reading: [],
       files: [],
       codeRun: {

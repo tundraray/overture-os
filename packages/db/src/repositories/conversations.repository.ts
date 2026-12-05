@@ -411,16 +411,6 @@ export class ConversationsRepository {
       .groupBy(agentVersions.agentId);
   }
 
-  /** The root of the agent's tree, from its task; `undefined` when the agent has no conversation. */
-  async rootIdOf(taskId: string): Promise<string | undefined> {
-    const [row] = await this.db.client
-      .select({ rootId: runtimeTasks.rootId })
-      .from(conversations)
-      .innerJoin(runtimeTasks, eq(runtimeTasks.taskId, conversations.id))
-      .where(eq(conversations.id, taskId));
-    return row?.rootId;
-  }
-
   /** Writes the given fields of the session; an empty patch writes nothing. */
   async update(taskId: string, patch: SessionPatch): Promise<void> {
     if (Object.values(patch).every((value) => value === undefined)) return;

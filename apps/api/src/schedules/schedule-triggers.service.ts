@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { ViewOperations } from '@overture-os/agents';
+import { ConversationOperations } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import { ScheduleRuleSchema } from '@overture-os/contracts';
 import {
@@ -25,12 +25,12 @@ export const ruleInput = (row: ScheduleRow): RuleInput => ({
 
 /** The id is the owner's live root of a chat (`forkable` marks a chat root, not a trainer or a test run). */
 export async function isLiveChat(
-  views: Pick<ViewOperations, 'root'>,
+  conversationOps: Pick<ConversationOperations, 'root'>,
   conversationId: string,
   ownerId: string,
 ): Promise<boolean> {
   if (!isUuid(conversationId)) return false;
-  const root = await views.root(conversationId, ownerId);
+  const root = await conversationOps.root(conversationId, ownerId);
   return root?.forkable === true;
 }
 
@@ -66,7 +66,8 @@ export class ScheduleTriggersService {
     @Inject(SchedulesRepository)
     private readonly schedules: SchedulesRepository,
     private readonly conversations: ConversationsService,
-    @Inject(ViewOperations) private readonly views: ViewOperations,
+    @Inject(ConversationOperations)
+    private readonly conversationOps: ConversationOperations,
     private readonly identity: IdentityDirectory,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(LOGGER) logger: Logger,
@@ -277,7 +278,11 @@ export class ScheduleTriggersService {
     if (schedule.target !== 'this_conversation') return true;
     return (
       schedule.conversationId !== null &&
-      isLiveChat(this.views, schedule.conversationId, schedule.ownerId)
+      isLiveChat(
+        this.conversationOps,
+        schedule.conversationId,
+        schedule.ownerId,
+      )
     );
   }
 }

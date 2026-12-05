@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { ViewOperations } from '@overture-os/agents';
+import { ConversationOperations } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   type HistoryEntry,
@@ -76,7 +76,8 @@ export class PromptsService {
     @Inject(MessageStarsRepository)
     private readonly stars: MessageStarsRepository,
     @Inject(MessagesRepository) private readonly messages: MessagesRepository,
-    @Inject(ViewOperations) private readonly views: ViewOperations,
+    @Inject(ConversationOperations)
+    private readonly conversationOps: ConversationOperations,
     @Inject(LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'chat.prompts' });
@@ -97,7 +98,8 @@ export class PromptsService {
         : decodeCursor(cursor, PromptCursorSchema, () =>
             httpError('INVALID_CURSOR'),
           );
-    if (threadId !== undefined) await ownedRoot(this.views, threadId, ownerId);
+    if (threadId !== undefined)
+      await ownedRoot(this.conversationOps, threadId, ownerId);
     const query = q === undefined || q === '' ? undefined : q;
     const input: SentTextInput = {
       ownerId,
@@ -181,7 +183,7 @@ export class PromptsService {
     ownerId: string,
     seqParam: string,
   ): Promise<{ seq: number; text: string }> {
-    await ownedRoot(this.views, threadId, ownerId);
+    await ownedRoot(this.conversationOps, threadId, ownerId);
     const seq = seqOf(seqParam);
     const text =
       seq === undefined

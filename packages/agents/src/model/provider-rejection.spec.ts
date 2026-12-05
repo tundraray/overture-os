@@ -120,7 +120,7 @@ function createModelClient(deps: {
   providers: ModelClientArgs[4];
   audit: ModelClientArgs[5];
   clock?: Clock;
-  onTextDelta?: ModelClientArgs[9];
+  onTextDelta?: ModelClientArgs[8];
 }): ModelClient {
   return new ModelClient(
     deps.turnClient,
@@ -130,7 +130,6 @@ function createModelClient(deps: {
     deps.providers,
     deps.audit,
     deps.clock ?? systemClock,
-    { check: async () => 'allowed' as const },
     { bytesOf: async () => undefined },
     deps.onTextDelta,
   );
@@ -416,8 +415,7 @@ describe('a provider rejection is a named reason after one request, with its led
       tools: [],
       streamsText: false,
       reasoning: 'off',
-      training: false,
-      platformSpend: false,
+      payerId: 'owner-1',
       signal: new AbortController().signal,
       logger,
     });

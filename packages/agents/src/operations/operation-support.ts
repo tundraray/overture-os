@@ -7,13 +7,23 @@ import {
 } from '@overture-os/runtime';
 import { z } from 'zod';
 
+import type { AccessAudit, AccessGate } from '../access-gate';
 import { AgentsError } from '../errors';
+import type { AgentsProviders } from '../model/providers/provider-registry';
 import type {
   AgentTaskInput,
   Sessions,
   SessionStart,
 } from '../session/sessions';
 import { isQuestion } from '../session/task-tree';
+import type { RecordLibrary } from '../start/record-library';
+import {
+  auditStartRefusal,
+  resolveStart,
+  type StartSource,
+} from '../start/resolve-start';
+import type { RunStart } from '../start/run-definition';
+import { logStart } from '../tools/agents/start-child';
 
 /** The part of a confirmation request (`ToolRunner.confirmationRequest`) the operations read. */
 export const ConfirmationPayloadSchema = z.object({
@@ -153,4 +163,67 @@ export async function createAgent(
     await after?.(taskId);
     return { agentId: taskId };
   });
+}
+
+/** What `startRun` resolves and logs a start with. */
+export interface StartRunDeps {
+  readonly library: RecordLibrary;
+  readonly access: AccessGate;
+  /** `resolveStart` asks it whether the model of a start has a ready provider (model-providers KD-2). */
+  readonly providers: Pick<AgentsProviders, 'connection'>;
+  readonly audit: AccessAudit;
+  readonly logger: Logger;
+}
+
+/**
+ * The version, name and model of a start by `resolveStart` on behalf of the owner (KD-2), and the log of the
+ * start once its agent exists; a refusal is logged and is `START_REFUSED` with its reason and model, and no
+ * agent is made. Only a refusal of the access gate writes an `access_denied` record.
+ */
+export async function startRun(
+  deps: StartRunDeps,
+  ownerId: string,
+  source: StartSource,
+  place: {
+    readonly parentId: string | null;
+    readonly callerModel: string | null;
+  },
+): Promise<{
+  run: RunStart;
+  done: (agentId: string, rootId: string) => void;
+}> {
+  const startedAt = Date.now();
+  const { parentId, callerModel } = place;
+  const resolution = await resolveStart(
+    { ownerId, source, callerModel },
+    { library: deps.library, access: deps.access, providers: deps.providers },
+  );
+  const entry = {
+    ownerId,
+    parentId,
+    source: source.kind,
+    resolution,
+    startedAt,
+  };
+  if (resolution.kind === 'refused') {
+    await auditStartRefusal(deps.audit, resolution);
+    logStart(deps.logger, {
+      ...entry,
+      rootId: null,
+      agentId: null,
+      refusal: resolution.reason,
+    });
+    throw new AgentsError(
+      'START_REFUSED',
+      `A start from source ${source.kind} is refused: ${resolution.reason}`,
+      {
+        refusal: { reason: resolution.reason, model: resolution.model },
+      },
+    );
+  }
+  return {
+    run: resolution.run,
+    done: (agentId, rootId) =>
+      logStart(deps.logger, { ...entry, rootId, agentId, refusal: null }),
+  };
 }

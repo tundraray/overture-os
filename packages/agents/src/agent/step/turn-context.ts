@@ -1,8 +1,3 @@
-import type { StepContext } from '@overture-os/runtime';
-
-import type { BaseAgent } from '../base-agent';
-import { agentOwner } from '../agent-state';
-
 /** Where the zone of a turn comes from (turn-context design-server.md KD-1). */
 type ZoneSource = 'schedule' | 'employee' | 'system';
 
@@ -68,39 +63,3 @@ export function sentLine(sentAt: string, timeZone: string): string {
 
 /** A `sentLine` and its line break at the start of a message text, as the model reads it. */
 export const LEADING_SENT_LINE = /^\[Sent \d{4}-\d{2}-\d{2} \d{2}:\d{2}\]\n/;
-
-/**
- * The turn context of a step, read before its model call (KD-1, NFR-02): by the owner of the step's task only — his
- * name and zone, and the zone of `scheduleId`, the schedule whose mark the root's last message carries
- * (`messageMarksOf`, read once by the step); a deleted schedule's turn takes the employee's zone.
- */
-export async function readTurnContext(
-  agent: Pick<BaseAgent, 'scheduleRows' | 'userRows' | 'clock'>,
-  ctx: StepContext,
-  scheduleId: string | null,
-): Promise<TurnContext> {
-  const ownerId = agentOwner(ctx);
-  const profile = await agent.userRows.turnProfile(ownerId);
-  if (profile === undefined)
-    throw new Error(`Agent task ${ctx.taskId} has an unknown owner ${ownerId}`);
-  const schedule =
-    scheduleId === null
-      ? undefined
-      : await agent.scheduleRows.findOwned(scheduleId, ownerId);
-  const context = turnContextOf({
-    now: agent.clock.now(),
-    scheduleZone: schedule?.schedule.timeZone ?? null,
-    employeeZone: profile.timeZone,
-    systemZone: Temporal.Now.timeZoneId(),
-    name: profile.name,
-  });
-  ctx.logger.info('turn context read', {
-    agentId: ctx.taskId,
-    rootId: ctx.rootId,
-    ownerId,
-    stepNo: ctx.stepNo,
-    timeZone: context.timeZone,
-    zoneSource: context.zoneSource,
-  });
-  return context;
-}

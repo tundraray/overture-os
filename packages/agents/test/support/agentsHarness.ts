@@ -8,6 +8,7 @@ import {
   type AuditRecord,
   CODE_RUNNER,
   ControlOperations,
+  ConversationOperations,
   EMBEDDING_CLIENT,
   type EmbeddingVerdict,
   type InCommitAgentTool,
@@ -492,7 +493,7 @@ export interface HarnessAgents {
   readonly providers: AgentsProviders;
 }
 
-/** The agent operations the tests call, over the three operation services. */
+/** The agent operations the tests call, over the four operation services. */
 export type HarnessSessions = Pick<StartOperations, 'start' | 'restart'> &
   Pick<
     ControlOperations,
@@ -507,8 +508,8 @@ export type HarnessSessions = Pick<StartOperations, 'start' | 'restart'> &
     | 'confirmations'
     | 'taskList'
     | 'run'
-    | 'roots'
-  >;
+  > &
+  Pick<ConversationOperations, 'roots'>;
 
 export interface AgentsHarness {
   readonly runtime: HarnessRuntime;
@@ -709,6 +710,7 @@ export async function createAgentsHarness(
   const starts = app.get(StartOperations);
   const control = app.get(ControlOperations);
   const views = app.get(ViewOperations);
+  const conversations = app.get(ConversationOperations);
   const sessions: HarnessSessions = {
     start: (request) => starts.start(request),
     restart: (request) => starts.restart(request),
@@ -723,7 +725,7 @@ export async function createAgentsHarness(
     confirmations: (rootId, ownerId) => views.confirmations(rootId, ownerId),
     taskList: (agentId, ownerId) => views.taskList(agentId, ownerId),
     run: (agentId, ownerId) => views.run(agentId, ownerId),
-    roots: (request) => views.roots(request),
+    roots: (request) => conversations.roots(request),
   };
   // Before `init`: the tools library closes in `onApplicationBootstrap`.
   if (options.deepAgentStarter === true) {

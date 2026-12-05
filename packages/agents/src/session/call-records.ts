@@ -2,6 +2,8 @@ import {
   CodeCallsRepository,
   ConversationsRepository,
   type CallKey,
+  type StoredToolResult,
+  ToolResultsRepository,
 } from '@overture-os/db';
 import {
   type FileSummary,
@@ -184,7 +186,18 @@ export class CallRecords {
     private readonly codeCallRows: CodeCallsRepository,
     @Inject(ConversationsRepository)
     private readonly conversationRows: ConversationsRepository,
+    @Inject(ToolResultsRepository)
+    private readonly toolResultRows: ToolResultsRepository,
   ) {}
+
+  /** Writes the full result of a closed call, which the reading tools page through (tool-result-reading R-1). */
+  storeResult(
+    taskId: string,
+    callId: string,
+    stored: StoredToolResult,
+  ): Promise<void> {
+    return this.toolResultRows.insert({ taskId, callId, ...stored });
+  }
 
   /**
    * Closes the call with its result and returns the appended `tool_result`; `undefined` when the call

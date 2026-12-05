@@ -45,7 +45,6 @@ import {
   AgentsProviders,
   type ProviderConnection,
 } from './providers/provider-registry';
-import { TrainingBudget } from '../training/training-budget';
 import {
   type AgentToolCall,
   type AgentToolDefinition,
@@ -139,13 +138,11 @@ export interface ModelCallRequest {
   /** The step's signal: a cancel ends the call with an exception. */
   readonly signal: AbortSignal;
   readonly logger: Logger;
-  /** The caller is in a training tree (`ToolCaller.training`): the training budget is asked first (KD-5). */
-  readonly training: boolean;
   /**
-   * The platform pays for the call (`ToolCaller.platformSpend`, a nightly review): the employee's rights are checked,
-   * his quota is not, and the ledger row has no owner.
+   * The owner of the call's ledger row (`ToolCaller.payerId`); `null` — the platform pays (a nightly review): the
+   * employee's rights are checked, his quota is not, and the ledger row has no owner.
    */
-  readonly platformSpend: boolean;
+  readonly payerId: string | null;
 }
 
 /** A one-off text of the model outside any task, such as a conversation title. */
@@ -513,9 +510,6 @@ export class ModelClient {
     @Inject(ACCESS_AUDIT) private readonly audit: AccessAudit,
     /** Times the request for the logs. */
     @Inject(CLOCK) private readonly clock: Clock,
-    /** Asked before every call of a training tree, and only then (self-learning design-training.md KD-5). */
-    @Inject(TrainingBudget)
-    private readonly budget: Pick<TrainingBudget, 'check'>,
     /** Reads the bytes of the attachments the rule of kind sends (conversation-files KD-4). */
     @Inject(ConversationFiles)
     private readonly files: Pick<ConversationFiles, 'bytesOf'>,
@@ -535,15 +529,6 @@ export class ModelClient {
    * output is not.
    */
   async call(request: ModelCallRequest): Promise<ModelCallResult> {
-    // At the cap the budget has already stopped the tree and cut off the calling step, which leaves without writes.
-    if (request.training && (await this.budget.check(request)) === 'capped') {
-      request.logger.warn('model call refused: training cap reached', {
-        rootId: request.rootId,
-        taskId: request.taskId,
-        model: request.model,
-      });
-      throw new Error(`Training ${request.rootId} reached its spending cap`);
-    }
     const verdict = await this.verdictOf(
       request,
       request.logger.child({ agentId: request.taskId, taskId: request.taskId }),
@@ -585,7 +570,7 @@ export class ModelClient {
         record: (usage) =>
           this.ledger.record({
             // The platform's spend has no owner: no employee's month counts it.
-            ownerId: request.platformSpend ? null : request.ownerId,
+            ownerId: request.payerId,
             taskId: request.taskId,
             model: request.model,
             price: verdict.price,
@@ -654,7 +639,7 @@ export class ModelClient {
       throw new ModelNotConfiguredError();
     }
     const verdict = await this.verdictOf(
-      { ownerId: request.ownerId, model, platformSpend: false },
+      { ownerId: request.ownerId, model, payerId: request.ownerId },
       logger,
     );
     if (verdict.kind === 'refused') {
@@ -780,16 +765,16 @@ export class ModelClient {
     {
       ownerId,
       model,
-      platformSpend,
-    }: Pick<ModelCallRequest, 'ownerId' | 'model' | 'platformSpend'>,
+      payerId,
+    }: Pick<ModelCallRequest, 'ownerId' | 'model' | 'payerId'>,
     logger: Logger,
   ): Promise<ModelVerdict> {
-    const verdict = await this.access.model(ownerId, model, platformSpend);
+    const verdict = await this.access.model(ownerId, model, payerId);
     if (verdict.kind === 'refused') {
       logger.warn('access gate refused a model call', {
         ownerId,
         model,
-        platformSpend,
+        payerId,
         ...refusalFields(verdict),
       });
     }

@@ -111,7 +111,7 @@ describe('UC-N1: the check before a model call stays in its budget for an employ
         const durationsMs: number[] = [];
         for (let call = 1; call <= WARM_UP_CALLS + TIMED_CALLS; call += 1) {
           const startedAt = performance.now();
-          const verdict = await access.model(owner.id, MODEL);
+          const verdict = await access.model(owner.id, MODEL, owner.id);
           const durationMs = performance.now() - startedAt;
           expect(verdict.kind).toBe('allowed');
           if (call > WARM_UP_CALLS) durationsMs.push(durationMs);

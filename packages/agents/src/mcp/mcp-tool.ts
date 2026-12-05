@@ -96,15 +96,23 @@ export function isPersonalServer(row: McpServerRow): boolean {
   return row.mode !== McpServerModeSchema.enum.shared;
 }
 
-/** The tools of the server's list the admin has not switched off (access-levels KD-2). */
-export function enabledTools(row: McpServerTools): McpTool[] {
-  return (storedMcpTools(row) ?? []).filter((tool) => tool.enabled);
+/**
+ * The one rule of a server's usable tools (access-levels KD-2): the tools of the row's list the admin left on and
+ * the gate allows the owner, in the list's order; none for a switched-off server or a disabled owner.
+ */
+export function allowedServerTools(
+  row: McpServerRow,
+  access: ToolAccess,
+): McpTool[] {
+  if (!row.enabled || access.kind === 'owner_disabled') return [];
+  return (storedMcpTools(row) ?? []).filter(
+    (tool) => tool.enabled && access.allows(tool),
+  );
 }
 
-/** An enabled server the employee may use: the gate allows him at least one enabled tool of its list. */
+/** A server the employee may use: at least one of its allowed tools (`allowedServerTools`). */
 export function usableServer(row: McpServerRow, access: ToolAccess): boolean {
-  if (!row.enabled || access.kind === 'owner_disabled') return false;
-  return enabledTools(row).some((tool) => access.allows(tool));
+  return allowedServerTools(row, access).length > 0;
 }
 
 /**

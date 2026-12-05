@@ -26,7 +26,7 @@ const DESCRIPTION = [
  */
 export function createTryScriptTool(
   deps: Pick<TrainerToolsDeps, 'trainingRows' | 'agentRows'> & {
-    readonly runCode: Pick<RunCodeTool, 'run'>;
+    readonly runCode: Pick<RunCodeTool, 'codeRun'>;
     readonly registry: Pick<ToolRegistry, 'declaredMcpTools'>;
   },
 ): OutsideAgentTool<TryScriptArgs> {
@@ -81,7 +81,7 @@ export function createTryScriptTool(
       const { args, caller } = input;
       const servers = await ownerServers(caller, args.owner);
       if ('kind' in servers) return servers;
-      return deps.runCode.run(
+      return deps.runCode.codeRun(
         {
           code: args.code,
           runClass: args.class,

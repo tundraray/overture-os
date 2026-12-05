@@ -90,11 +90,14 @@ export type EmbeddingVerdict =
  */
 export interface AccessGate {
   tools(ownerId: string): Promise<ToolAccess>;
-  /** `platformSpend` — the platform pays (a nightly review): the rights are checked, the employee's quota is not. */
+  /**
+   * `payerId` — who pays for the call (`ModelCallRequest.payerId`); `null` — the platform (a nightly review): the
+   * rights are checked, the employee's quota is not.
+   */
   model(
     ownerId: string,
     model: string,
-    platformSpend?: boolean,
+    payerId: string | null,
   ): Promise<ModelVerdict>;
   /** The id of the default chat model, or `null` while none is chosen. */
   defaultChatModel(): Promise<string | null>;

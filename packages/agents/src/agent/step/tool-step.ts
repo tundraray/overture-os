@@ -47,6 +47,7 @@ import { hasOpenQuestion, isQuestion } from '../../session/task-tree';
 import { agentOwner, type AgentState } from '../agent-state';
 import {
   ATTENDED_ONLY_REFUSAL,
+  NOBODY_ATTENDS_REFUSAL,
   callRule,
   type CallRuling,
   type PastCall,
@@ -58,7 +59,7 @@ import {
 import type { BaseAgent } from '../base-agent';
 import type { CallClosing, DelegatedCall } from './delegation';
 import { type ChildWaitingPayload, entriesOf, waitsForOf } from './deliver';
-import { messageMarksOf, scheduleAccessOf, toolFactsOf } from './offered-tools';
+import { attendanceOf, messageMarksOf, toolFactsOf } from './offered-tools';
 import { logStep, refusedResult } from './step-common';
 import { stepToolsOf, type TurnTools } from './turn-tools';
 
@@ -166,27 +167,27 @@ function pairOf(resolved: ResolvedCall): ToolPair | null {
 }
 
 /**
- * Reads the facts of the call rule now and asks it (improvements design-server.md KD-1, KD-2): the schedule mark
- * the step put in the caller (chat-scheduling KD-4); with one — that schedule's access level, read by its id and the
- * caller's owner (`read` for a deleted or another's one, KD-3); without one — the pairs allowed to the conversation.
+ * Reads the facts of the call rule now and asks it (improvements design-server.md KD-1, KD-2): in a schedule's run
+ * (chat-scheduling KD-4) its mark and its access level, which the step read with the caller's attendance; in the
+ * employee's own turn the pairs allowed to the conversation.
  */
 async function ruleOn(
-  agent: Pick<BaseAgent, 'scheduleRows' | 'sessionRows'>,
+  agent: Pick<BaseAgent, 'sessions'>,
   resolved: ResolvedCall,
   cardKind: string,
 ): Promise<RuledCall> {
   const { caller } = resolved;
   const pair = pairOf(resolved);
-  const { scheduleId } = caller;
+  const { attendance } = caller;
+  const scheduleId =
+    attendance.kind === 'schedule' ? attendance.scheduleId : null;
   // Without a mark the level is not read by the rule: `read` stands in for it.
   const scheduleAccess =
-    scheduleId === null
-      ? ScheduleAccessSchema.enum.read
-      : await scheduleAccessOf(agent, scheduleId, caller.ownerId);
+    attendance.kind === 'schedule'
+      ? attendance.access
+      : ScheduleAccessSchema.enum.read;
   const conversationPairs =
-    scheduleId === null
-      ? await agent.sessionRows.grantedTools(caller.rootId)
-      : [];
+    scheduleId === null ? await agent.sessions.grantedTools(caller.rootId) : [];
   return {
     ruling: callRule({
       rootId: caller.rootId,
@@ -287,10 +288,7 @@ async function closeAll(
  * this step closes and of the question it answers.
  */
 function commitOf(
-  agent: Pick<
-    BaseAgent,
-    'history' | 'sessions' | 'messageRows' | 'tasks' | 'attention'
-  >,
+  agent: Pick<BaseAgent, 'history' | 'sessions' | 'tasks' | 'attention'>,
   ctx: StepContext,
   closings: readonly CallClosing[],
   closedChildren: ReadonlySet<string>,
@@ -416,7 +414,11 @@ export async function runToolStep(
   // mark (chat-scheduling KD-4) from the caller of this step, plan mode rules the calls below (turn-context KD-4);
   // `read_skill` and a start by name read the step's list.
   const { scheduleId, planMode } = await messageMarksOf(agent, ctx);
-  const caller: ToolCaller = { ...agent.caller, scheduleId, listed };
+  const caller: ToolCaller = {
+    ...agent.caller,
+    attendance: await attendanceOf(agent, scheduleId),
+    listed,
+  };
   const argsOf = (call: CallState): unknown =>
     loggedArgsOf(sessionTools, { name: requestedName(call), args: call.args });
   const closings: CallClosing[] = [];
@@ -479,11 +481,11 @@ export async function runToolStep(
       execution.kind === 'done' &&
       execution.stored !== undefined
     ) {
-      await agent.toolResultRows.insert({
-        taskId: ctx.taskId,
-        callId: call.callId,
-        ...execution.stored,
-      });
+      await agent.callRecords.storeResult(
+        ctx.taskId,
+        call.callId,
+        execution.stored,
+      );
     }
     return closed;
   };
@@ -709,7 +711,7 @@ export async function runToolStep(
       // A tool of the employee's own turn in a schedule's run (chat-scheduling KD-4): it builds no card, so the
       // call rule never sees it. The model step does not offer it there; this is the call that came anyway.
       if (
-        caller.scheduleId !== null &&
+        caller.attendance.kind === 'schedule' &&
         !isMcp(resolved.tool) &&
         resolved.tool.tool.attendedOnly === true
       ) {
@@ -717,7 +719,7 @@ export async function runToolStep(
           callId: call.callId,
           agentId: ctx.taskId,
           rootId: caller.rootId,
-          scheduleId: caller.scheduleId,
+          scheduleId: caller.attendance.scheduleId,
           tool: call.tool,
         });
         refuse(ATTENDED_ONLY_REFUSAL.reason, ATTENDED_ONLY_REFUSAL.text);
@@ -729,10 +731,13 @@ export async function runToolStep(
         continue;
       }
 
-      // A training tree asks nobody (KD-3, place 1): its MCP call goes the usual way, a changing one ends `recorded`.
+      // A training tree asks nobody (KD-3, place 1): its MCP call goes the usual way, and `callMcp` ends a changing
+      // one `recorded`. Only there is a card skipped; where nobody attends outside training the card is refused.
+      const trainingUnasked =
+        caller.attendance.kind === 'nobody' && caller.training;
       if (
         runner.needsConfirmation(resolved) &&
-        !(caller.training && isMcp(resolved.tool))
+        !(trainingUnasked && isMcp(resolved.tool))
       ) {
         const callDecision =
           decision?.callId === call.callId ? decision : undefined;
@@ -755,9 +760,21 @@ export async function runToolStep(
             continue;
           }
           const { request } = card;
-          if (caller.training) {
-            // The card's content is the decision, written by no one; the intent goes alone (KD-3, place 1).
-            ctx.logger.info('confirmation skipped in training tree', {
+          if (caller.attendance.kind === 'nobody' && !trainingUnasked) {
+            ctx.logger.info('tool call refused: nobody attends', {
+              callId: call.callId,
+              agentId: ctx.taskId,
+              rootId: caller.rootId,
+              tool: call.tool,
+              server: call.server,
+            });
+            refuse(NOBODY_ATTENDS_REFUSAL.reason, NOBODY_ATTENDS_REFUSAL.text);
+            continue;
+          }
+          if (trainingUnasked) {
+            // In a training tree the card's content is the decision, written by no one; the intent goes alone (KD-3,
+            // place 1).
+            ctx.logger.info('confirmation skipped: nobody attends', {
               callId: call.callId,
               tool: call.tool,
               server: call.server,

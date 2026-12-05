@@ -3,6 +3,7 @@ import { LOGGER, type Logger } from '@overture-os/common';
 import {
   AgentsError,
   ViewOperations,
+  ConversationOperations,
   ControlOperations,
   StartOperations,
   type AgentView as AgentsAgentView,
@@ -82,6 +83,8 @@ export class AgentControlService {
   constructor(
     private readonly db: Db,
     @Inject(ViewOperations) private readonly views: ViewOperations,
+    @Inject(ConversationOperations)
+    private readonly conversationOps: ConversationOperations,
     @Inject(ControlOperations) private readonly control: ControlOperations,
     @Inject(StartOperations) private readonly starts: StartOperations,
     @Inject(Inbox) private readonly inbox: Inbox,
@@ -106,7 +109,7 @@ export class AgentControlService {
   async page(ownerId: string, cursor?: string): Promise<AgentListPage> {
     const position =
       cursor === undefined ? undefined : decodeThreadCursor(cursor);
-    const roots = await this.views.roots({ ownerId });
+    const roots = await this.conversationOps.roots({ ownerId });
     const perConversation = await Promise.all(
       roots.map(async (root) => this.topAgentsOf(root, ownerId)),
     );
@@ -123,7 +126,7 @@ export class AgentControlService {
 
   /** NV-01: open decision requests across all the owner's conversations. */
   async awaiting(ownerId: string): Promise<AwaitingCount> {
-    const roots = await this.views.roots({ ownerId });
+    const roots = await this.conversationOps.roots({ ownerId });
     const counts = await Promise.all(
       roots.map(async ({ rootId }) => {
         const confirmations = await unlessDeleted(
@@ -144,7 +147,7 @@ export class AgentControlService {
     query: HistoryQuery,
   ): Promise<AgentPageView> {
     const view = await this.agent(agentId, ownerId);
-    const conversation = await this.views.root(view.rootId, ownerId);
+    const conversation = await this.conversationOps.root(view.rootId, ownerId);
     if (conversation === undefined) throw agentNotFound();
     const [views, window, messages, confirmations, training] =
       await Promise.all([

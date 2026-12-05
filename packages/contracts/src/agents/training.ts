@@ -33,6 +33,12 @@ export const TEST_RUN_TOOLS = [
   'test_results',
 ] as const;
 
+/** The trainer's own tools and those of its test run: their results are the platform's, not an outside server's. */
+export const TRAINING_TOOLS: readonly string[] = [
+  ...TRAINER_TOOLS,
+  ...TEST_RUN_TOOLS,
+];
+
 /** Limits of a test run: the employee's description (UXRD MC-3), the number of tests and each test text. */
 export const TEST_RUN_DESCRIPTION_MAX = 4000;
 export const TEST_RUN_TESTS_MAX = 5;

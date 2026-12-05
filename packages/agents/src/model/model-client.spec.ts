@@ -108,7 +108,7 @@ function createModelClient(deps: {
   providers: ModelClientArgs[4];
   audit: ModelClientArgs[5];
   clock?: Clock;
-  onTextDelta?: ModelClientArgs[9];
+  onTextDelta?: ModelClientArgs[8];
 }): ModelClient {
   return new ModelClient(
     deps.turnClient,
@@ -118,7 +118,6 @@ function createModelClient(deps: {
     deps.providers,
     deps.audit,
     deps.clock ?? systemClock,
-    { check: async () => 'allowed' as const },
     { bytesOf: async () => undefined },
     deps.onTextDelta,
   );
@@ -307,8 +306,7 @@ describe('ModelClient streams text parts with running offsets, records a failed 
               tools: [],
               streamsText: true,
               reasoning: 'off',
-              training: false,
-              platformSpend: row.platformSpend ?? false,
+              payerId: row.platformSpend === true ? null : 'owner-1',
               signal: new AbortController().signal,
               logger,
             })
@@ -388,8 +386,7 @@ describe('ModelClient instructions', () => {
       tools: [],
       streamsText: false,
       reasoning: 'off',
-      training: false,
-      platformSpend: false,
+      payerId: 'owner-1',
       signal: new AbortController().signal,
       logger,
     });
@@ -591,8 +588,7 @@ describe("the model verdict comes before the request: a refusal makes no call, e
               tools: [],
               streamsText: false,
               reasoning: 'off',
-              training: false,
-              platformSpend: false,
+              payerId: 'owner-1',
               signal: cancel.signal,
               logger,
             })
@@ -684,8 +680,7 @@ describe('ModelClient marks an answer cut off at the length limit', () => {
       tools: [],
       streamsText: false,
       reasoning: 'off',
-      training: false,
-      platformSpend: false,
+      payerId: 'owner-1',
       signal: new AbortController().signal,
       logger,
     });

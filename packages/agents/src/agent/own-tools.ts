@@ -1,30 +1,21 @@
 import type { Logger } from '@overture-os/common';
 import {
+  READ_FILE_TOOL,
+  RUN_CODE_TOOL,
+  SAVE_FILE_TOOL,
   scriptToolName,
   type SkillScript,
   skillScriptToolName,
 } from '@overture-os/contracts';
 import {
-  AgentsRepository,
-  ConversationsRepository,
-  ConversationTasksRepository,
   DocumentsRepository,
-  MemoriesRepository,
   SettingsRepository,
   ToolResultsRepository,
-  TrainingsRepository,
 } from '@overture-os/db';
 import { TaskControl } from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
 
-import type { AccessGate } from '../access-gate';
-import {
-  ACCESS_GATE,
-  AGENTS_LOGGER,
-  MASK_SECRETS,
-  RECORD_LIBRARY,
-} from '../agents.tokens';
-import { createTaskTool } from '../deep/task-delegation';
+import { AGENTS_LOGGER, MASK_SECRETS, RECORD_LIBRARY } from '../agents.tokens';
 import { ConversationFiles } from '../files/conversation-files';
 import { History } from '../session/history';
 import type { RecordLibrary } from '../start/record-library';
@@ -46,26 +37,28 @@ import {
   declaredTools,
   type SessionTool,
   sessionToolOf,
-  ToolRegistry,
 } from '../tools/tool-registry';
-import { createReadRunTool } from '../review/read-run';
-import { createProposeVersionTool } from '../training/propose-version';
-import { createRetrainTool } from '../training/retrain';
-import { createTrainerTools } from '../training/trainer-tools';
-import { createTryScriptTool } from '../training/try-script';
+
+/** The file tools and `run_code` a kind declares (`BaseAgent.kindTools`): every kind but the nightly review. */
+export const FILES_AND_CODE: readonly string[] = [
+  READ_FILE_TOOL,
+  SAVE_FILE_TOOL,
+  RUN_CODE_TOOL,
+];
 
 /**
- * The agents' own tools (tool-declaration.md): they work over the agent's own state and come with its class — its
- * declaration names them (`BaseAgent.kindTools`, the definition's tools); no role rights apply to
- * them. Built once; each tool reads its caller from the call.
+ * The common own tools of the agents (tool-declaration.md): they work over the agent's own state and come with its
+ * class — its declaration names them (`BaseAgent.kindTools`, the definition's tools); no role rights apply to them.
+ * A kind's own tools (the trainer's, `read_run`, `task`) are built by its class (`BaseAgent.kindOwnTools`). Built
+ * once; each tool reads its caller from the call.
  */
 @Injectable()
 export class OwnTools {
-  /** The tools a declaration names: `ask_user`, `read_skill`, memory, notepad, `task`, the trainer's, `read_run`. */
+  /** The common tools a declaration names: `ask_user`, `read_skill`, `propose_steps`, memory, notepad. */
   readonly named: readonly AgentTool[];
   /** `read_tool_result` and `search_tool_result` (tool-result-reading R-2): every agent has them. */
   readonly reading: readonly AgentTool[];
-  /** `read_file` and `save_file` (conversation-files KD-5): every agent but the nightly review has them. */
+  /** `read_file` and `save_file` (conversation-files KD-5): given when the declaration names them (`FILES_AND_CODE`). */
   readonly files: readonly AgentTool[];
   /** `run_code` (every agent's, code-execution KD-3) and the tools of scripts, over the one code run. */
   readonly codeRun: Pick<RunCodeTool, 'runCodeTool' | 'scriptTool'>;
@@ -78,21 +71,13 @@ export class OwnTools {
     @Inject(History) history: History,
     @Inject(ToolResultsRepository) toolResultRows: ToolResultsRepository,
     @Inject(SettingsRepository) settingsRows: SettingsRepository,
-    @Inject(ConversationTasksRepository)
-    sessionTaskRows: ConversationTasksRepository,
-    @Inject(MemoriesRepository) memoryRows: MemoriesRepository,
     @Inject(MemoryRecords) memoryRecords: MemoryRecords,
     @Inject(DocumentsRepository) documentRows: DocumentsRepository,
     @Inject(NotepadDocuments) documents: NotepadDocuments,
-    @Inject(TrainingsRepository) trainingRows: TrainingsRepository,
-    @Inject(AgentsRepository) agentRows: AgentsRepository,
-    @Inject(ConversationsRepository) conversationRows: ConversationsRepository,
-    @Inject(ToolRegistry) registry: Pick<ToolRegistry, 'declaredMcpTools'>,
     @Inject(RunCodeTool) runCode: RunCodeTool,
     @Inject(ConversationFiles) files: ConversationFiles,
     @Inject(TaskControl) tasks: Pick<TaskControl, 'get' | 'listTree'>,
     @Inject(RECORD_LIBRARY) library: RecordLibrary,
-    @Inject(ACCESS_GATE) access: AccessGate,
     @Inject(MASK_SECRETS) maskSecrets: (text: string) => string,
     @Inject(McpAccounts) accounts: McpAccounts,
     @Inject(AGENTS_LOGGER) logger: Logger,
@@ -122,50 +107,6 @@ export class OwnTools {
         settingsRows,
         logger,
       }),
-      // A deep agent's `task` (deep-agents/design-task.md KD-6).
-      createTaskTool(),
-      // Declared by the trainer only (design-training.md KD-1); `test_results` by its test-run mode.
-      ...createTrainerTools({
-        trainingRows,
-        agentRows,
-        conversationRows,
-        memoryRows,
-        documentRows,
-        settingsRows,
-        history,
-        tasks,
-        access,
-        registry,
-        library,
-        maskSecrets,
-        logger,
-      }),
-      createProposeVersionTool({
-        trainingRows,
-        agentRows,
-        sessionTaskRows,
-        logger,
-      }),
-      createRetrainTool({
-        trainingRows,
-        agentRows,
-        conversationRows,
-        sessionTaskRows,
-        access,
-        registry,
-        logger,
-      }),
-      createTryScriptTool({ trainingRows, agentRows, runCode, registry }),
-      // Declared by the nightly review only (daily-learning KD-7).
-      createReadRunTool({
-        conversationRows,
-        documentRows,
-        history,
-        tasks,
-        settingsRows,
-        maskSecrets,
-        logger,
-      }),
     ];
   }
 
@@ -176,28 +117,29 @@ export class OwnTools {
 }
 
 /**
- * The own tools of an agent's turn: those its declaration names, in its order, then the reading tools and — unless
- * the declaration has no `filesAndCode` (the nightly review, daily-learning KD-5) — the file tools, `run_code` and
- * the tool of each script the declaration owns (self-learning scripts KD-4).
+ * The own tools of an agent's turn: those its declaration names among the common ones and its kind's
+ * (`kindOwnTools`), in its order, then the reading tools, then the file tools and `run_code` it names, with the tool
+ * of each script the declaration owns while it names `run_code` (self-learning scripts KD-4).
  */
 export function ownToolsOf(
   own: Pick<OwnTools, 'named' | 'reading' | 'files' | 'codeRun'>,
+  kindOwn: readonly AgentTool[],
   declaration: ToolDeclaration,
 ): SessionTool[] {
+  const named = (tool: AgentTool) => declaration.tools.includes(tool.name);
+  const code = named(own.codeRun.runCodeTool)
+    ? [
+        own.codeRun.runCodeTool,
+        ...declaration.scripts.map((script) =>
+          own.codeRun.scriptTool(script, scriptToolName(script.name)),
+        ),
+      ]
+    : [];
   return [
-    ...declaredTools(own.named, declaration, 'own'),
-    ...[
-      ...own.reading,
-      ...(declaration.filesAndCode
-        ? [
-            ...own.files,
-            own.codeRun.runCodeTool,
-            ...declaration.scripts.map((script) =>
-              own.codeRun.scriptTool(script, scriptToolName(script.name)),
-            ),
-          ]
-        : []),
-    ].map((tool) => sessionToolOf(tool, 'own', declaration)),
+    ...declaredTools([...own.named, ...kindOwn], declaration, 'own'),
+    ...[...own.reading, ...own.files.filter(named), ...code].map((tool) =>
+      sessionToolOf(tool, 'own', declaration),
+    ),
   ];
 }
 

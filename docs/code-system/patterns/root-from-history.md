@@ -6,7 +6,7 @@
 
 ## Shape
 
-- **Запуск** — как у любого корня ([agent-launch.md](./agent-launch.md)): до транзакции версия и модель выбираются в `StartOperations`, в транзакции `TaskControl.create` создаёт задачу с ожиданием сообщения, `Sessions.ensureSession` пишет строку сессии и первую запись `task`, а работа `after` той же транзакции кладёт историю. Модель при создании не вызывается.
+- **Запуск** — как у любого корня ([agent-launch.md](./agent-launch.md)): до транзакции версия и модель выбираются в `ConversationOperations`, в транзакции `TaskControl.create` создаёт задачу с ожиданием сообщения, `Sessions.ensureSession` пишет строку сессии и первую запись `task`, а работа `after` той же транзакции кладёт историю. Модель при создании не вызывается.
 - **Первая запись** — её текст, вложения, отметки и время отправки идут в запуск сессии из исходной первой записи.
 - **Записи 2…N** ложатся со своими номерами `seq`, видом и временем, а не через `History.append`: сводка сжатия ссылается на номер записи. Id вызова записи выводится из её содержимого (`callIdOf`), как у `History.append`. Полные результаты вызовов (`tool_results`) идут рядом.
 - **Хвост** — один для всех путей, функции рядом с `copyHistory`: неоконченные вызовы закрываются прерванными результатами, дописывается событие `forked` с причиной для агента, `forked_through_seq` ставится на последнюю пришедшую запись, отметка «прочитано» — на событие.
@@ -16,7 +16,7 @@
 ## Reference
 
 - `packages/agents/src/operations/fork-history.ts` — `copyHistory` и хвост ответвления
-- `packages/agents/src/operations/start-operations.ts` — `StartOperations.fork`
+- `packages/agents/src/operations/conversation-operations.ts` — `ConversationOperations.fork`
 
 ## Not For
 

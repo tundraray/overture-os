@@ -11,6 +11,7 @@ import type { AccessGate, ToolAccess } from '../access-gate';
 import { ACCESS_GATE } from '../agents.tokens';
 import {
   type McpTool,
+  allowedServerTools,
   isPersonalServer,
   storedMcpTools,
   usableServer,
@@ -271,12 +272,13 @@ export class ToolRegistry {
     return {
       tools: [
         ...registered,
-        ...allowedTools(
-          rows.filter(
-            (row) => !isPersonalServer(row) || connected.has(row.name),
+        ...rows
+          .filter((row) => !isPersonalServer(row) || connected.has(row.name))
+          .flatMap((row) =>
+            allowedServerTools(row, access).map((mcp) =>
+              mcpSessionToolOf(row, mcp),
+            ),
           ),
-          access,
-        ),
       ],
       connectable: connectableServers(rows, connected, access),
     };
@@ -290,7 +292,9 @@ export class ToolRegistry {
   async declaredMcpTools(
     servers: readonly string[],
   ): Promise<McpSessionTool[]> {
-    return mcpToolsOf(await this.enabledServers(servers));
+    return (await this.enabledServers(servers)).flatMap((row) =>
+      (storedMcpTools(row) ?? []).map((mcp) => mcpSessionToolOf(row, mcp)),
+    );
   }
 
   /** Enabled registry servers among the declared ones; a name the registry does not hold gives nothing (DC-11). */
@@ -314,26 +318,13 @@ export class ToolRegistry {
   }
 }
 
-/** The MCP tools of the given servers the admin left on and the gate allows the owner; none for a disabled owner. */
-function allowedTools(
-  rows: readonly McpServerRow[],
-  access: ToolAccess,
-): McpSessionTool[] {
-  if (access.kind === 'owner_disabled') return [];
-  return mcpToolsOf(rows).filter(
-    (tool) => tool.mcp.enabled && access.allows(tool.mcp),
-  );
-}
-
-function mcpToolsOf(rows: readonly McpServerRow[]): McpSessionTool[] {
-  return rows.flatMap((row) =>
-    (storedMcpTools(row) ?? []).map((mcp): McpSessionTool => ({
-      kind: 'external',
-      name: mcp.name,
-      description: mcpToolDescription(mcp),
-      inputSchema: mcp.inputSchema,
-      mcp,
-      serverNote: row.note,
-    })),
-  );
+function mcpSessionToolOf(row: McpServerRow, mcp: McpTool): McpSessionTool {
+  return {
+    kind: 'external',
+    name: mcp.name,
+    description: mcpToolDescription(mcp),
+    inputSchema: mcp.inputSchema,
+    mcp,
+    serverNote: row.note,
+  };
 }

@@ -4,6 +4,7 @@ import {
   type AgentHistoryEntry,
   ConversationFiles,
   ViewOperations,
+  ConversationOperations,
 } from '@overture-os/agents';
 import {
   type FileSummary,
@@ -51,6 +52,8 @@ export class MentionsService {
 
   constructor(
     @Inject(ViewOperations) private readonly views: ViewOperations,
+    @Inject(ConversationOperations)
+    private readonly conversationOps: ConversationOperations,
     @Inject(DocumentsRepository)
     private readonly documents: DocumentsRepository,
     @Inject(TrackerTasksRepository)
@@ -121,7 +124,11 @@ export class MentionsService {
     const filter = titleFragment === undefined ? {} : { titleFragment };
     const [roots, documents, tasks] = await Promise.all([
       // One more: the current conversation may be among them.
-      this.views.roots({ ownerId, limit: MENTION_OPTIONS_MAX + 1, ...filter }),
+      this.conversationOps.roots({
+        ownerId,
+        limit: MENTION_OPTIONS_MAX + 1,
+        ...filter,
+      }),
       this.documents.listOwned({
         ownerId,
         limit: MENTION_OPTIONS_MAX,
@@ -177,7 +184,7 @@ export class MentionsService {
   private async opens(ownerId: string, ref: MentionRef): Promise<boolean> {
     switch (ref.kind) {
       case 'conversation':
-        return (await this.views.root(ref.id, ownerId)) !== undefined;
+        return (await this.conversationOps.root(ref.id, ownerId)) !== undefined;
       case 'document':
         return (
           (await this.documentRow(ownerId, ref.threadId, ref.id)) !== undefined
@@ -208,7 +215,7 @@ export class MentionsService {
     ownerId: string,
     threadId: string,
   ): Promise<Mentioned | undefined> {
-    const root = await this.views.root(threadId, ownerId);
+    const root = await this.conversationOps.root(threadId, ownerId);
     if (root === undefined) return undefined;
     const entries: AgentHistoryEntry[] = [];
     for (;;) {
@@ -240,7 +247,7 @@ export class MentionsService {
     documentId: string,
   ) {
     // The rows are bound to the tree only: the root is checked first, as the document route does.
-    if ((await this.views.root(threadId, ownerId)) === undefined)
+    if ((await this.conversationOps.root(threadId, ownerId)) === undefined)
       return undefined;
     const id = documentNumber(documentId);
     return id === undefined

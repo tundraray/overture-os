@@ -13,6 +13,7 @@ import {
 } from '@overture-os/contracts';
 
 import type { SendGrant } from '../../session/call-records';
+import type { Attendance } from '../../tools/tool';
 
 /** What the rule decides on, read by the step before it (improvements design-server.md KD-1, KD-2). */
 export interface CallRuleFacts {
@@ -132,6 +133,17 @@ export function callRule(facts: CallRuleFacts): CallRuling {
  */
 export const ATTENDED_ONLY_REFUSAL = unattended(PERSON_ONLY_TEXT);
 
+/** What the model reads for a card refused where nobody attends outside a training tree: a nightly review. */
+const NOBODY_ATTENDS_TEXT =
+  'Nobody attends this run to decide this, so the call was not made. ' +
+  'Finish without it and say in your answer that this needs the employee.';
+
+/**
+ * The refusal of a call that needs a card where nobody attends and the tree is not a training (a nightly review):
+ * nobody answers the card and nothing records the call, so it is refused `unattended` as in a schedule's run.
+ */
+export const NOBODY_ATTENDS_REFUSAL = unattended(NOBODY_ATTENDS_TEXT);
+
 /** What the offer of a tool to the model is decided on, read once per step before the model is called. */
 export interface OfferFacts {
   /** The kind of the card the tool's calls ask for (`agents.tool_confirmation` for a changing MCP tool); `null` — none. */
@@ -149,10 +161,8 @@ export interface OfferFacts {
   readonly proposesSteps: boolean;
   /** The step is the root's own, and its last message is in plan mode with no approved order of steps after it. */
   readonly planMode: boolean;
-  /** The access level of the schedule whose run the step is; `null` — the employee's own turn. */
-  readonly scheduleAccess: ScheduleAccess | null;
-  /** The agent's tree is a training: nobody is asked there. */
-  readonly training: boolean;
+  /** Who answers the step's cards: the employee, a schedule at its level, or nobody. */
+  readonly attendance: Attendance;
 }
 
 /** Whether the model is offered a tool: whole, only as it reads without its card (`without_card`), or not at all. */
@@ -224,7 +234,7 @@ function planOffer(facts: OfferFacts): ToolOffer | null {
  * by, so the two cannot differ: `cardRefusalText` of `callRule`, and `attendedOnly` of `ATTENDED_ONLY_REFUSAL`.
  *
  * - A card only the employee answers himself — a question (`ask_user`), a connection (`connect_server`) — where
- *   nobody can answer, a schedule's run or a training tree: hidden (personal-token KD-3).
+ *   nobody can answer, a schedule's run, a training tree or a nightly review: hidden (personal-token KD-3).
  * - Plan mode (`planOffer`): only reading tools, `run_code` without its card and `propose_steps`, which is hidden
  *   outside plan mode.
  * - In a schedule's run: an `attendedOnly` tool is hidden; a tool whose card the run refuses is hidden when every
@@ -233,18 +243,21 @@ function planOffer(facts: OfferFacts): ToolOffer | null {
  *   stays the call's.
  */
 export function toolOffer(facts: OfferFacts): ToolOffer {
-  const { cardKind, scheduleAccess } = facts;
+  const { cardKind, attendance } = facts;
   if (
     cardKind !== null &&
     ANSWERED_BY_THE_EMPLOYEE.includes(cardKind) &&
-    (facts.training || scheduleAccess !== null)
+    attendance.kind !== 'employee'
   )
     return { kind: 'hidden', reason: 'nobody_to_answer' };
   const plan = planOffer(facts);
   if (plan !== null) return plan;
-  if (scheduleAccess === null) return { kind: 'offered' };
+  if (attendance.kind !== 'schedule') return { kind: 'offered' };
   if (facts.attendedOnly) return { kind: 'hidden', reason: 'unattended' };
-  if (cardKind === null || cardRefusalText(cardKind, scheduleAccess) === null)
+  if (
+    cardKind === null ||
+    cardRefusalText(cardKind, attendance.access) === null
+  )
     return { kind: 'offered' };
   return facts.cardByArgs
     ? { kind: 'without_card' }

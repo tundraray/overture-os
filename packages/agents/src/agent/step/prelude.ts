@@ -132,7 +132,7 @@ export function preludeOf(
  * transaction. A step abandoned without a commit stays so.
  */
 export function withPrelude(
-  agent: Pick<BaseAgent, 'history' | 'sessionRows'>,
+  agent: Pick<BaseAgent, 'history' | 'sessions'>,
   ctx: StepContext,
   result: StepResult,
   prelude: StepPrelude | undefined,
@@ -143,7 +143,7 @@ export function withPrelude(
     ...result,
     commit: async (effects) => {
       await agent.history.append(ctx.taskId, await prelude.write());
-      await agent.sessionRows.update(ctx.taskId, prelude.patch);
+      await agent.sessions.written(ctx.taskId, prelude.patch);
       await inner(effects);
     },
   };
@@ -154,7 +154,7 @@ export function withPrelude(
  * event, the session marked "interrupted" with its turn counter reset; the agent waits for a message.
  */
 export function interruptWait(
-  agent: Pick<BaseAgent, 'history' | 'sessionRows'>,
+  agent: Pick<BaseAgent, 'history' | 'sessions'>,
   ctx: StepContext,
   prelude: StepPrelude,
   startedAt: number,
@@ -165,11 +165,7 @@ export function interruptWait(
     commit: async () => {
       // The step's only messages are `interrupt`s: they add no entry of their own.
       await agent.history.append(ctx.taskId, await prelude.write());
-      await agent.sessionRows.update(ctx.taskId, {
-        ...prelude.patch,
-        interrupted: true,
-        turns: 0,
-      });
+      await agent.sessions.interrupted(ctx.taskId, prelude.patch);
     },
   };
 }

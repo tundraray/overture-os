@@ -40,6 +40,7 @@ export async function assembleTurnTools(
     | 'registry'
     | 'runtimeTools'
     | 'ownTools'
+    | 'kindOwnTools'
     | 'caller'
     | 'offeredDeclaration'
   >,
@@ -50,7 +51,7 @@ export async function assembleTurnTools(
   const declaration = await agent.offeredDeclaration(ctx, listed);
   const { caller } = agent;
   const runtime = runtimeToolsOf(agent.runtimeTools, declaration, caller);
-  const own = ownToolsOf(agent.ownTools, declaration);
+  const own = ownToolsOf(agent.ownTools, agent.kindOwnTools, declaration);
   const external = await agent.registry.toolsFor(agentOwner(ctx), declaration);
   const tools = [...runtime, ...own, ...external.tools];
   ctx.logger.info('turn tools assembled', {

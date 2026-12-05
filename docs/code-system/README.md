@@ -78,6 +78,7 @@ flowchart TB
 9. **Sentry импортируют только приложения**; лог пишет обёртка из `common` ([logging.md](./patterns/logging.md)).
 10. **Mastra импортирует только `agents`**: lint запрещает `@mastra/*` остальным пакетам и `apps/api`. Зависимости `apps/api` всё же перечисляют `@mastra/core`: сборщик кладёт код пакетов workspace в бандл приложения, а их сторонние зависимости берёт при запуске из зависимостей `apps/api`.
 11. **Шаги задач исполняет один процесс** и между шагами ничего о задаче не держит; объект агента живёт один шаг ([ADR-0023](../adr/ADR-0023-live-task-objects-one-stepping-process.md), [step-handler.md](./patterns/step-handler.md)).
+12. **Код области живёт в её папке**, другие папки зовут его и своей логики этой области не держат. Пример — обучение в `packages/agents/src/training/` ([packages/agents.md](./packages/agents.md), Слои).
 
 ## Module Boundaries
 
@@ -85,7 +86,7 @@ flowchart TB
 |---|---|---|
 | `db` | `DbModule`: `Db` — вход в базу с транзакциями, все репозитории и типы строк, функции миграций | все модули бэкенда |
 | `runtime` | `RuntimeModule`: сервисы задач и сообщений, реестры крючков конца задачи и фоновых проходов, журнала токенов и контракт обработчика шага | `agents`, `apps/api` |
-| `agents` | `AgentsModule`: операции агентов (`StartOperations`, `ControlOperations`, `ViewOperations`), реестр инструментов, сервисы MCP, провайдеров моделей, эмбеддингов и больших результатов; интерфейсы и токены портов, которые реализует `apps/api` | `apps/api` |
+| `agents` | `AgentsModule`: операции агентов (`StartOperations`, `ControlOperations`, `ViewOperations`) и бесед (`ConversationOperations`), реестр инструментов, сервисы MCP, провайдеров моделей, эмбеддингов и больших результатов; интерфейсы и токены портов, которые реализует `apps/api` | `apps/api` |
 | `code-runner` | `createCodeRunner` и операция `CodeRunner.run` | только `agents` |
 | `common` | логгер, токен `LOGGER`, маска и память секретов | все |
 | `contracts` | zod-схемы и наборы значений | все, включая `apps/web` |

@@ -199,15 +199,16 @@ export class AccessService implements AccessGate {
   }
 
   /**
-   * Whether the employee may call the model now, with its price (design-access.md); the platform's spend (a nightly
-   * review) skips only his quota.
+   * Whether the employee may call the model now, with its price (design-access.md); when the platform pays
+   * (`payerId` `null`, a nightly review) only his quota is skipped.
    */
   async model(
     ownerId: string,
     model: string,
-    platformSpend = false,
+    payerId: string | null,
   ): Promise<ModelVerdict> {
     const startedAt = Date.now();
+    const platformSpend = payerId === null;
     const month = monthOf(this.clock.now());
     // One after another: inside a caller's transaction (a schedule's start) every read shares one client.
     const active = await this.identity.isActive(ownerId);
@@ -371,7 +372,7 @@ export class AccessService implements AccessGate {
     readinessOf: ProviderReadinessOf,
   ): Promise<ModelRefusedReason | null> {
     const provider = modelProvider(choice.model);
-    const verdict = await this.model(ownerId, choice.model);
+    const verdict = await this.model(ownerId, choice.model, ownerId);
     const readiness = (await readinessOf([provider])).get(provider);
     if (readiness === undefined)
       throw new Error(`no readiness of provider ${provider}`);

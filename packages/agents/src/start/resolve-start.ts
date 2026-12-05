@@ -10,7 +10,6 @@ import {
   type ResolvedRecord,
   type StartableKind,
   type StartRefusedError,
-  TRAINER_BUILTIN_KEY,
 } from '@overture-os/contracts';
 
 import {
@@ -25,6 +24,7 @@ import { providerReadiness } from '../model/providers/provider-readiness';
 import type { AgentsProviders } from '../model/providers/provider-registry';
 import type { RecordLibrary } from './record-library';
 import type { RunStart } from './run-definition';
+import { isTrainerRecord } from '../training/training-tree';
 
 /**
  * Where a start takes its version (data-model design-agents.md). Only
@@ -199,7 +199,7 @@ function chosenHeader({
   const header = listed.find((candidate) => candidate.id === chip.id);
   return header?.kind === kind &&
     header.builtinKey !== CHAT_BUILTIN_KEY &&
-    header.builtinKey !== TRAINER_BUILTIN_KEY
+    !isTrainerRecord(header)
     ? header
     : null;
 }
@@ -330,7 +330,7 @@ async function modelRefusal(
   model: string,
   access: AccessGate,
 ): Promise<StartRefusal | undefined> {
-  const verdict = await access.model(ownerId, model);
+  const verdict = await access.model(ownerId, model, ownerId);
   if (verdict.kind === 'allowed' || verdict.reason === 'quota_exhausted')
     return undefined;
   if (verdict.reason === 'owner_disabled')

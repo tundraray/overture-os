@@ -30,11 +30,13 @@ import { McpRegistry } from './mcp/mcp-registry';
 import { createMastraTurnClient } from './model/mastra-turn';
 import { ModelClient } from './model/model-client';
 import { ControlOperations } from './operations/control-operations';
+import { ConversationOperations } from './operations/conversation-operations';
 import { StartOperations } from './operations/start-operations';
 import { ReviewOperations } from './operations/review-operations';
-import { TrainingOperations } from './operations/training-operations';
+import { TrainingOperations } from './training/training-operations';
 import { ViewOperations } from './operations/view-operations';
 import { AgentsProviders } from './model/providers/provider-registry';
+import { PromptBlocks } from './agent/prompt-blocks';
 import { CallRecords } from './session/call-records';
 import { History } from './session/history';
 import { ConversationFiles } from './files/conversation-files';
@@ -45,6 +47,8 @@ import { RuntimeTools } from './tools/agents/runtime-tools';
 import { RunCodeTool } from './tools/run-code/run-code';
 import { ToolRegistry } from './tools/tool-registry';
 import { ToolRunner } from './tools/tool-runner';
+import { ReviewTools } from './review/review-tools';
+import { TrainerTools } from './training/trainer-tool-set';
 import { TrainingBudget } from './training/training-budget';
 
 /**
@@ -68,6 +72,8 @@ const PUBLIC_SERVICES = [
   StartOperations,
   ControlOperations,
   ViewOperations,
+  // The operations on a conversation as a whole.
+  ConversationOperations,
   // The start of a training (self-learning design-training.md, KD-1).
   TrainingOperations,
   // The start of a nightly review of one pair (daily-learning KD-4).
@@ -133,6 +139,8 @@ export class AgentsModule {
         Sessions,
         History,
         CallRecords,
+        // The data of the blocks of every model and compaction call (step-prompt-block.md).
+        PromptBlocks,
         McpClient,
         ConnectRequests,
         McpAccounts,
@@ -143,6 +151,9 @@ export class AgentsModule {
         // The runtime tools and the agents' own tools (tool-declaration.md).
         RuntimeTools,
         OwnTools,
+        // The own tools of the trainer and of the nightly review, given by their classes (`kindOwnTools`).
+        TrainerTools,
+        ReviewTools,
         // Builds an agent for each step; the agents' own `@Inject` properties are filled from this module (agent-launch.md).
         AgentFactory,
         AgentsRegistration,

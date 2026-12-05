@@ -70,6 +70,10 @@ export type {
   HistoryWindow,
 } from './operations/agent-sessions';
 export { ControlOperations } from './operations/control-operations';
+export {
+  type ConversationExport,
+  ConversationOperations,
+} from './operations/conversation-operations';
 export { StartOperations } from './operations/start-operations';
 export {
   CONVERSATION_CHANGE_CHANNEL,
@@ -86,7 +90,7 @@ export {
   type TrainingStart,
   type TrainingStartRequest,
   TrainingOperations,
-} from './operations/training-operations';
+} from './training/training-operations';
 export {
   FIX_TASK,
   requestedRoundSubject,
@@ -107,10 +111,7 @@ export {
   fileLimitBytes,
 } from './files/file-rules';
 export { type RootSession, rootDescription } from './session/sessions';
-export {
-  type ConversationExport,
-  ViewOperations,
-} from './operations/view-operations';
+export { ViewOperations } from './operations/view-operations';
 export type { DeepAgentRun } from './deep/deep-agent-run';
 export type { EmbeddingInputType } from './model/providers/adapters';
 export {
