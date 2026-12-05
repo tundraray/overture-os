@@ -57,6 +57,17 @@ export const AgentTaskInputSchema = z.object({
    * start and never removed; a fork and a restart start without it.
    */
   trackerTask: z.literal(true).optional(),
+  /**
+   * A nightly review root (daily-learning KD-4, KD-7): the runs of its list — the only runs its `read_run` reads —,
+   * whether the administrator's button started it, and the start of the review it belongs to, for its log.
+   */
+  memoryReview: z
+    .object({
+      runs: z.array(z.uuid()).min(1),
+      manual: z.boolean(),
+      startedAt: z.iso.datetime(),
+    })
+    .optional(),
 });
 export type AgentTaskInput = z.infer<typeof AgentTaskInputSchema>;
 

@@ -589,7 +589,7 @@ CREATE TABLE "app"."settings" (
 	"value" jsonb NOT NULL,
 	"updated_at" timestamp with time zone,
 	"updated_by" uuid,
-	CONSTRAINT "settings_key_check" CHECK ("app"."settings"."key" in ('sign_in_settings', 'library_settings', 'tool_result_settings', 'model_defaults', 'self_learning_settings', 'organisation_instructions', 'appearance_settings', 'running_agents_settings', 'file_settings', 'web_push_keys'))
+	CONSTRAINT "settings_key_check" CHECK ("app"."settings"."key" in ('sign_in_settings', 'library_settings', 'tool_result_settings', 'model_defaults', 'self_learning_settings', 'organisation_instructions', 'appearance_settings', 'running_agents_settings', 'file_settings', 'web_push_keys', 'nightly_review_state'))
 );
 --> statement-breakpoint
 CREATE TABLE "app"."audit_events" (

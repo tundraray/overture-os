@@ -291,6 +291,7 @@ async function agentOver(access: AccessGate, session: Session) {
     ownTools: {
       named: [],
       reading: [],
+      files: [],
       codeRun: { runCodeTool: notTool, scriptTool: () => notTool },
     },
     registry,

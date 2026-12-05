@@ -87,10 +87,13 @@ export class MemoriesRepository {
 
   /**
    * Descriptions of the live records visible to a run — the agent's and the employee's, the agent's only without
-   * an employee — most recently changed first, stable order.
+   * an employee, the employee's only without the agent (a nightly review, daily-learning KD-5) — most recently
+   * changed first, stable order.
    */
   index(
-    visible: { agentId: string; userId: string | null },
+    visible:
+      | { agentId: string; userId: string | null }
+      | { agentId: null; userId: string },
     limit: number,
   ): Promise<Pick<MemoryRow, 'agentId' | 'userId' | 'description'>[]> {
     return this.db.client
@@ -104,7 +107,9 @@ export class MemoriesRepository {
       .where(
         and(
           or(
-            eq(memories.agentId, visible.agentId),
+            visible.agentId === null
+              ? undefined
+              : eq(memories.agentId, visible.agentId),
             visible.userId === null
               ? undefined
               : eq(memories.userId, visible.userId),

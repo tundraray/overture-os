@@ -51,6 +51,20 @@ export class SettingsRepository {
     return { ...row, key };
   }
 
+  /**
+   * Writes the key's row without changing it and returns it fresh: the first write of a claim, so claims of one
+   * key go one after the other (the nightly review's claim of `nightly_review_state`, daily-learning KD-1).
+   */
+  async hold(key: SettingsKey): Promise<SettingsRow> {
+    const [row] = await this.db.client
+      .update(settings)
+      .set({ key: sql`${settings.key}` })
+      .where(eq(settings.key, key))
+      .returning(rowColumns);
+    if (row === undefined) throw new Error(`settings row ${key} is missing`);
+    return { ...row, key };
+  }
+
   /** Writes the administrator's value with the time and the author; returns the row after it. */
   async write({ key, value, actorId }: SettingsWrite): Promise<SettingsRow> {
     const [row] = await this.db.client

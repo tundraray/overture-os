@@ -37,7 +37,6 @@ import {
   previewEntries,
   providerMessagesOf,
   refusedResult,
-  signalAttention,
   type StepPrelude,
   withStepBlocks,
 } from './step-common';
@@ -217,7 +216,7 @@ export async function runModelStep(
   // Memory is live data read beside the version on every step (design-memory.md KD-3); a failed read fails the step.
   const memory = await memoryBlock(agent, agent.caller, ctx.logger);
   // The two instructions are live data too (agent-guidance KD-4): a change reaches the next step.
-  const instructions = await instructionBlocks(agent, ctx);
+  const instructions = await agent.instructionBlocks(ctx);
   // The date, zone and name of the turn, read for every call (turn-context KD-1); the send times follow its zone.
   // The marks of the root's last message, read once for the turn context and the offer. The delivered message is
   // written above, so the schedule mark read here is this turn's.
@@ -342,7 +341,7 @@ export async function runModelStep(
   // An answer that ends the root's turn calls the employee (live-feed KD-4); a subagent's answer does not.
   const writeTurnEnd = async (patch: SessionPatch): Promise<void> => {
     await writeAnswer([], patch);
-    if (ctx.parentId === null) await signalAttention(agent, ctx, 'answer');
+    if (ctx.parentId === null) await agent.attention(ctx, 'answer');
   };
 
   if (result.toolCalls.length > 0) {
@@ -434,7 +433,7 @@ function block(heading: string, text: string): string | null {
  * (ADR-0023): the key `organisation_instructions` and the owner's `instructions` — the employee the run is for,
  * not the version's author (AC-04.2). The log carries lengths only.
  */
-async function instructionBlocks(
+export async function readInstructionBlocks(
   agent: {
     readonly settingsRows: Pick<SettingsRepository, 'read'>;
     readonly userRows: Pick<IdentityUsersRepository, 'instructions'>;

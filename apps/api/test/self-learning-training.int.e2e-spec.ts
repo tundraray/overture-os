@@ -791,6 +791,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
           apiRequest(harness.app, admin, 'put', settingsPath, {
             memoryIndexTokens: settings.memoryIndexTokens,
             trainingCapUsd,
+            nightlyReview: settings.nightlyReview,
           }),
           200,
           SelfLearningSettingsSchema,

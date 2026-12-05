@@ -81,6 +81,7 @@ export const SettingsKeySchema = z.enum([
   'running_agents_settings',
   'file_settings',
   'web_push_keys',
+  'nightly_review_state',
 ]);
 export type SettingsKey = z.infer<typeof SettingsKeySchema>;
 
@@ -175,6 +176,15 @@ export const WebPushKeysSchema = z
   });
 export type WebPushKeys = z.infer<typeof WebPushKeysSchema>;
 
+/**
+ * The value of `nightly_review_state` (daily-learning KD-1): the start of the last nightly review, ISO 8601, `null`
+ * before the first. Only the review's claim writes it, through `replaceIf`; the key has no route.
+ */
+export const NightlyReviewStateSchema = z.strictObject({
+  lastStartedAt: z.iso.datetime().nullable(),
+});
+export type NightlyReviewState = z.infer<typeof NightlyReviewStateSchema>;
+
 /** The schema of each key's value; a new key comes with its schema here and its default row in the migration. */
 export const SETTINGS_VALUE_SCHEMAS = {
   sign_in_settings: UpdateSignInSettingsBodySchema,
@@ -187,6 +197,7 @@ export const SETTINGS_VALUE_SCHEMAS = {
   running_agents_settings: UpdateRunningAgentsSettingsBodySchema,
   file_settings: UpdateFileSettingsBodySchema,
   web_push_keys: WebPushKeysSchema,
+  nightly_review_state: NightlyReviewStateSchema,
 } satisfies Record<SettingsKey, z.ZodType>;
 
 /** The value of a key as its schema gives it. */

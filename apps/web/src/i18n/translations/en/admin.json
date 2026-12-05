@@ -455,6 +455,12 @@
       "memoryIndexTokensHint": "How much room the description lines of memory records take in each step of a run; when the records don't fit, the most recently changed ones go first.",
       "trainingCapUsd": "Spend cap of one training, $",
       "trainingCapUsdHint": "On reaching the cap, the training stops.",
+      "nightlyReview": "Nightly run review",
+      "nightlyReviewHint": "Every night at 00:00 server time, each deep agent with self-learning reads the runs finished since the last review and updates the memory of the employees who ran them.",
+      "lastReview": "Last review started {at}",
+      "noReview": "No review yet",
+      "runNow": "Run now",
+      "runNowStarting": "Starting…",
       "save": "Save",
       "saved": "Self-learning settings saved",
       "loadFailed": "Couldn't load the settings"

@@ -38,3 +38,4 @@
 - [turn-context/design-server.md](../../features/turn-context/design-server.md) — лимит запущенных агентов в ключе `running_agents_settings`, его читает транзакция захвата шага (KD-7)
 - [conversation-files/design-server.md](../../features/conversation-files/design-server.md) — предел размера файла в ключе `file_settings`; его читают маршрут загрузки и `save_file` на каждую запись, сотрудник видит его в `GET /api/auth/me` (KD-3)
 - [attention-push/design-server.md](../../features/attention-push/design-server.md) — ключи VAPID в ключе `web_push_keys`, созданные при первой нужде; закрытый ключ в поле `privateKey` (KD-4)
+- [daily-learning/design-core.md](../../features/daily-learning/design-core.md) — переключатель `nightlyReview` ключа `self_learning_settings`; отметка прошлого разбора в ключе `nightly_review_state`, который пишет только служба через `hold` и `replaceIf` (KD-1)

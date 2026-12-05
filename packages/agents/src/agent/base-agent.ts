@@ -1,6 +1,7 @@
 import {
   AgentMessageKindSchema,
   ASK_USER_TOOL,
+  type AttentionEvent,
   type ModelChoice,
   READ_SKILL_TOOL,
   type RecordHeader,
@@ -95,11 +96,13 @@ import type {
 } from './step/delegation';
 import {
   childrenInFlight,
+  type InstructionBlocks,
+  readInstructionBlocks,
   runModelStep,
   type TurnAnswer,
   type TurnEnd,
 } from './step/model-step';
-import type { StepPrelude } from './step/step-common';
+import { signalAttention, type StepPrelude } from './step/step-common';
 import { readStateMessage } from './step/state-message';
 import { runToolStep } from './step/tool-step';
 import { assembleTurnTools, type TurnTools } from './step/turn-tools';
@@ -171,9 +174,10 @@ interface Launch {
  * descriptions read from it (`stepToolsOf`), the memory block, the task list and the children in flight are read on
  * every step.
  *
- * The class is abstract and holds what every agent does. Its four subclasses, one task type each: `Agent`
+ * The class is abstract and holds what every agent does. Its five subclasses, one task type each: `Agent`
  * (`agent.ts`) — an agent's record and a deep agent's subagent; `ChatAgent` (`chat-agent.ts`) — a conversation's
- * root; `DeepAgent` (`deep/deep-agent.ts`); `Trainer` (`training/trainer.ts`) — a training's root. The methods
+ * root; `DeepAgent` (`deep/deep-agent.ts`); `Trainer` (`training/trainer.ts`) — a training's root; `MemoryReview`
+ * (`review/memory-review.ts`) — a nightly review's root. The methods
  * below the stages are the points they override; their bodies here are the ordinary agent's: it declares the tools of its version, delegates nothing, ends its turn
  * with its own answer. What a version hands the model — prompt, tools, flags —
  * is data: `runDefinition`. An agent never picks its tools: it declares them (`declaration`), across the three groups
@@ -218,7 +222,7 @@ export abstract class BaseAgent {
   @Inject(RuntimeTools)
   readonly runtimeTools!: Pick<RuntimeTools, 'tools' | 'maxDepth'>;
   @Inject(OwnTools)
-  readonly ownTools!: Pick<OwnTools, 'named' | 'reading' | 'codeRun'>;
+  readonly ownTools!: Pick<OwnTools, 'named' | 'reading' | 'files' | 'codeRun'>;
   @Inject(ToolRegistry) readonly registry!: Pick<ToolRegistry, 'toolsFor'>;
   @Inject(ToolRunner) readonly runner!: ToolRunner;
   /**
@@ -358,7 +362,7 @@ export abstract class BaseAgent {
 
   private launchOf(run: RunStart, training: boolean): Launch {
     const { task } = this;
-    const definition = runDefinition(run);
+    const definition = this.definitionOf(run);
     return {
       run,
       definition,
@@ -373,6 +377,7 @@ export abstract class BaseAgent {
         servers: definition.servers,
         training,
         fixedTasks: this.fixedTasks,
+        employeeMemoryOnly: this.employeeMemoryOnly,
         scheduleId: null,
         listed: [],
       },
@@ -385,8 +390,40 @@ export abstract class BaseAgent {
         skills: [],
         listDelegation: definition.listDelegation,
         scripts: definition.scripts,
+        filesAndCode: this.filesAndCode,
       },
     };
+  }
+
+  /** What the run's version hands the model (`runDefinition`). Overridden by `MemoryReview`. */
+  protected definitionOf(run: RunStart): RunDefinition {
+    return runDefinition(run);
+  }
+
+  /** `ToolCaller.employeeMemoryOnly`: `false`, the run's memory rule as it is. Overridden by `MemoryReview`. */
+  protected get employeeMemoryOnly(): boolean {
+    return false;
+  }
+
+  /** `ToolDeclaration.filesAndCode`: every agent has the file tools and `run_code`. Overridden by `MemoryReview`. */
+  protected get filesAndCode(): boolean {
+    return true;
+  }
+
+  /**
+   * The organisation's and the task owner's instruction blocks of a model step (agent-guidance KD-4). Overridden by
+   * `MemoryReview`, whose system text is its prompt and its memory block only.
+   */
+  instructionBlocks(ctx: StepContext): Promise<InstructionBlocks> {
+    return readInstructionBlocks(this, ctx);
+  }
+
+  /**
+   * Sends an `attention` event about the conversation in the step's commit (live-feed design-server.md KD-4).
+   * Overridden by `MemoryReview`, which calls nobody.
+   */
+  attention(ctx: StepContext, event: AttentionEvent): Promise<void> {
+    return signalAttention(this, ctx, event);
   }
 
   /** The agent is a conversation's root. Overridden by `ChatAgent`. */

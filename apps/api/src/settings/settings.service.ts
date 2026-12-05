@@ -62,6 +62,14 @@ export class SettingsService {
     return storedOf(key, await this.rows.read(key));
   }
 
+  /**
+   * Holds the key's row as the first write of the caller's transaction and returns it fresh, so claims of one key
+   * go one after the other (the nightly review's claim, daily-learning KD-1).
+   */
+  async hold<K extends SettingsKey>(key: K): Promise<StoredSettings<K>> {
+    return storedOf(key, await this.rows.hold(key));
+  }
+
   /** Checks the value by the key's schema, replaces the row and writes its `admin_change`, all in one transaction. */
   async write<K extends SettingsKey>(
     key: K,

@@ -89,6 +89,7 @@ const CALLER: ToolCaller = {
   servers: [],
   training: false,
   fixedTasks: null,
+  employeeMemoryOnly: false,
   scheduleId: null,
   listed: [],
 };
@@ -255,6 +256,7 @@ function checkRunCode(runClass: 'read' | 'write', script: string): Gate {
     skills: [],
     listDelegation: false,
     scripts: [],
+    filesAndCode: true,
   });
   return kindOf(
     checkCall({

@@ -216,6 +216,7 @@ async function toolsOf(agentOf: AgentOf, run: RunStart) {
         createTaskTool(),
       ],
       reading: [],
+      files: [],
       codeRun: {
         runCodeTool: stubTool('run_code'),
         scriptTool: (_script: unknown, name: string) => stubTool(name),
@@ -442,6 +443,7 @@ describe("a step reads the owner's list anew and keeps the turn's tools", () => 
       ownTools: {
         named: [],
         reading: [],
+        files: [],
         codeRun: {
           runCodeTool: stubTool('run_code'),
           scriptTool: () => stubTool('script'),

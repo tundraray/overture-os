@@ -773,6 +773,8 @@ export function selfLearningSettings(): SelfLearningSettings {
   return SelfLearningSettingsSchema.parse({
     memoryIndexTokens: MEMORY_INDEX_TOKENS_DEFAULT,
     trainingCapUsd: TRAINING_CAP_USD_DEFAULT,
+    nightlyReview: false,
+    lastReviewStartedAt: null,
     updatedAt: null,
   });
 }

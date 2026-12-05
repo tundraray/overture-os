@@ -74,6 +74,11 @@ export {
   signalConversation,
 } from './session/conversation-signal';
 export {
+  type ReviewStart,
+  type ReviewStartRequest,
+  ReviewOperations,
+} from './operations/review-operations';
+export {
   type TestRunStart,
   type TestRunTake,
   type TrainingStart,

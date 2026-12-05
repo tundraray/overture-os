@@ -15,6 +15,9 @@ import type { History } from '../session/history';
 import type { ToolCaller } from '../tools/tool';
 import type { ToolRegistry } from '../tools/tool-registry';
 
+/** The options of `ConversationsRepository.pastTasks`. */
+type PastTasksOptions = Parameters<ConversationsRepository['pastTasks']>[1];
+
 /** The newest past tasks a start and a trainer's read look through. */
 const PAST_TASKS_SCANNED = 50;
 
@@ -39,7 +42,9 @@ export function comparisonsOf(
  * (design-training.md, KD-2): the comparison of a start and every trainer's read take them by this one rule.
  * A past call names only its server and tool, so the gate is asked of the tool in the server's current list;
  * a tool gone from the list, of a switched-off server, or switched off is not available (access-levels KD-4).
- * With `conversationId`, only that conversation when it is one.
+ * `filter` narrows the scan (`ConversationsRepository.pastTasks`): only that conversation when it is one, only the
+ * runs of one owner, only the runs that ended in a window (daily-learning KD-6). The trainer gives no owner and no
+ * window.
  */
 export async function pastTaskIds(
   deps: {
@@ -52,12 +57,12 @@ export async function pastTaskIds(
   },
   ownerId: string,
   agentId: string,
-  conversationId?: string,
+  filter: Omit<PastTasksOptions, 'limit'> = {},
 ): Promise<string[]> {
   const past = (
     await deps.conversationRows.pastTasks(agentId, {
       limit: PAST_TASKS_SCANNED,
-      ...(conversationId === undefined ? {} : { conversationId }),
+      ...filter,
     })
   ).map((row) => row.id);
   const [access, calls] = await Promise.all([

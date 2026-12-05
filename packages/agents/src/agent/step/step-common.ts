@@ -202,7 +202,7 @@ export async function signalAttention(
  * continuation (KD-1). A root's failure also sends `attention` `failure` (live-feed KD-4).
  */
 export function failResult(input: {
-  readonly agent: Pick<BaseAgent, 'history' | 'sessionRows' | 'signals'>;
+  readonly agent: Pick<BaseAgent, 'history' | 'sessionRows' | 'attention'>;
   readonly ctx: StepContext;
   readonly reason: string;
   /** The model of the failed call (the session's); the `failed` event names it. */
@@ -231,7 +231,7 @@ export function failResult(input: {
         closed: true,
         overflowed: false,
       });
-      if (ctx.parentId === null) await signalAttention(agent, ctx, 'failure');
+      if (ctx.parentId === null) await agent.attention(ctx, 'failure');
     },
   };
 }
@@ -286,7 +286,7 @@ export function overflowResult(input: {
  * written to the audit first (KD-6, plan Notes 3): a failing hook rejects, and the runtime repeats the step.
  */
 export async function refusedResult(input: {
-  readonly agent: Pick<BaseAgent, 'history' | 'sessionRows' | 'signals'>;
+  readonly agent: Pick<BaseAgent, 'history' | 'sessionRows' | 'attention'>;
   readonly ctx: StepContext;
   readonly stepKind: string;
   readonly startedAt: number;

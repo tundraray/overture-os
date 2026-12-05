@@ -43,6 +43,11 @@ export interface ToolDeclaration {
   readonly listDelegation: boolean;
   /** The saved scripts the agent owns: each is a `script__<name>` tool of its own (self-learning scripts KD-4). */
   readonly scripts: DeepAgentContent['scripts'];
+  /**
+   * The agent has `read_file`, `save_file` and `run_code`, as every agent but the nightly review, which reads its runs
+   * and writes memory only (daily-learning KD-5).
+   */
+  readonly filesAndCode: boolean;
 }
 
 /** How a tool reads for the agent that declares it. */
@@ -77,6 +82,11 @@ export interface ToolCaller {
    * list.
    */
   readonly fixedTasks: readonly number[] | null;
+  /**
+   * The caller is a nightly review (daily-learning KD-5): its memory is the employee's only — its index lists his
+   * records, and scope agent is refused.
+   */
+  readonly employeeMemoryOnly: boolean;
   /**
    * The schedule mark of the root's last message as the tool step read it (chat-scheduling KD-4): the call rule
    * knows a schedule's run by it. `null` — the employee wrote it, and in the agent's own caller, which no step has

@@ -141,6 +141,7 @@ function callerOf(preloaded: readonly string[]): ToolCaller {
     servers: [],
     training: false,
     fixedTasks: null,
+    employeeMemoryOnly: false,
     scheduleId: null,
     listed: LISTED,
   };

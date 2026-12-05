@@ -315,6 +315,7 @@ export function fileSettingsRules({
 export type SelfLearningSettingsValues = {
   memoryIndexTokens: string;
   trainingCapUsd: string;
+  nightlyReview: boolean;
 };
 
 /** "Memory index size, tokens" — a whole number, "Spend cap of one training, $" — a sum, within the contract's bounds. */

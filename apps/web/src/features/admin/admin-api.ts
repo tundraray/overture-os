@@ -28,6 +28,7 @@ import {
   RoleSummarySchema,
   RunningAgentsSettingsSchema,
   SelfLearningSettingsSchema,
+  NightlyReviewStartedSchema,
   ServerAccessSchema,
   SignInSettingsSchema,
   ToolResultSettingsSchema,
@@ -70,6 +71,7 @@ import {
   type SaveUserLevelsBody,
   type RunningAgentsSettings,
   type SelfLearningSettings,
+  type NightlyReviewStarted,
   type ServerAccess,
   type SignInSettings,
   type ToolResultSettings,
@@ -495,6 +497,13 @@ const selfLearning = {
       method: 'PUT',
       body,
       schema: SelfLearningSettingsSchema,
+    }),
+  /** Starts the nightly review at once, whatever the switch says (daily-learning FR-06). */
+  runReview: (): Promise<NightlyReviewStarted> =>
+    apiRequest({
+      path: apiPath('self-learning', 'review'),
+      method: 'POST',
+      schema: NightlyReviewStartedSchema,
     }),
 };
 

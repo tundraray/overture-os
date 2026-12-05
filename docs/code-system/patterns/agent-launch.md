@@ -35,3 +35,4 @@
 - [design-task.md](../../features/deep-agents/design-task.md) — сабагенты `task` как ждущие дети с сессией в коммите шага
 - [design-training.md](../../features/self-learning/design-training.md) — повторы тренера в коммите его шага
 - [conversation-files/design-server.md](../../features/conversation-files/design-server.md) — сводки переданных файлов в первой записи `task` ребёнка; перезапуск переносит их с текстом (KD-6)
+- [daily-learning/design-core.md](../../features/daily-learning/design-core.md) — корень разбора пары `memory_review` от имени сотрудника в транзакции захвата, вне списка бесед (KD-4)

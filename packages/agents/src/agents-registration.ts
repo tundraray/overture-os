@@ -1,7 +1,15 @@
 import type { Logger } from '@overture-os/common';
-import { AGENT_TASK_TYPES } from '@overture-os/contracts';
+import {
+  AGENT_TASK_TYPES,
+  MEMORY_REVIEW_TASK_TYPE,
+} from '@overture-os/contracts';
+import {
+  ConversationsRepository,
+  RuntimeModelCallsRepository,
+} from '@overture-os/db';
 import {
   HandlerRegistry,
+  TaskControl,
   TaskEndHooks,
   TaskInterruptHooks,
 } from '@overture-os/runtime';
@@ -20,16 +28,20 @@ import type { AgentsConfig } from './config';
 import { ModelClient } from './model/model-client';
 import { History } from './session/history';
 import { AgentTaskInputSchema } from './session/sessions';
+import { logReviewSummary } from './review/review-summary';
 import { ToolRegistry } from './tools/tool-registry';
 
 /**
  * Registers the package in the runtime (plan Notes 8): the agents (`ChatAgent`, `Agent`, `DeepAgent`, `Trainer`)
  * as the task handlers of `AGENT_TASK_TYPES` — each step runs on an agent `AgentFactory` builds for it — and the partial
- * answer (runtime-fixes KD-1) as the interrupt hook and as a task end hook that acts only on a `stopped` end.
+ * answer (runtime-fixes KD-1) as the interrupt hook and as a task end hook that acts only on a `stopped` end, and
+ * the summary of a nightly review (daily-learning NFR-01) as a task end hook of `memory_review` tasks.
  * Once every module has registered its external tools it closes the registry.
  */
 /** The name of the partial answer's hooks in the runtime. */
 const PARTIAL_ANSWER_HOOK = 'agents.partial-answer';
+/** The name of the nightly review's summary hook. */
+const REVIEW_SUMMARY_HOOK = 'agents.review-summary';
 
 @Injectable()
 export class AgentsRegistration
@@ -50,6 +62,11 @@ export class AgentsRegistration
     private readonly endHooks: Pick<TaskEndHooks, 'register'>,
     @Inject(ModelClient) private readonly modelClient: ModelClient,
     @Inject(History) private readonly history: History,
+    @Inject(TaskControl) private readonly tasks: Pick<TaskControl, 'get'>,
+    @Inject(ConversationsRepository)
+    private readonly sessionRows: Pick<ConversationsRepository, 'find'>,
+    @Inject(RuntimeModelCallsRepository)
+    private readonly modelCalls: Pick<RuntimeModelCallsRepository, 'sumTree'>,
   ) {}
 
   onModuleInit(): void {
@@ -64,6 +81,17 @@ export class AgentsRegistration
     this.endHooks.register(PARTIAL_ANSWER_HOOK, async (end) => {
       if (end.status === 'stopped')
         await writePartialAnswer(partialAnswer, end, 'stop');
+    });
+    const reviewSummary = {
+      tasks: this.tasks,
+      history: this.history,
+      sessionRows: this.sessionRows,
+      modelCalls: this.modelCalls,
+      logger: this.logger.child({ service: 'agents.review' }),
+    };
+    this.endHooks.register(REVIEW_SUMMARY_HOOK, async (end) => {
+      if (end.type === MEMORY_REVIEW_TASK_TYPE)
+        await logReviewSummary(reviewSummary, end);
     });
     // The agent task types the runtime runs: every step builds and starts the task's agent anew (`AgentFactory`).
     for (const type of AGENT_TASK_TYPES) {

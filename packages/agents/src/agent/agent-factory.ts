@@ -2,6 +2,7 @@ import {
   AGENT_TASK_TYPE,
   CHAT_TASK_TYPE,
   DEEP_AGENT_TASK_TYPE,
+  MEMORY_REVIEW_TASK_TYPE,
   TRAINER_TASK_TYPE,
 } from '@overture-os/contracts';
 import type { Logger } from '@overture-os/common';
@@ -11,6 +12,7 @@ import { ModuleRef } from '@nestjs/core';
 
 import { AGENTS_LOGGER } from '../agents.tokens';
 import { DeepAgent } from '../deep/deep-agent';
+import { MemoryReview } from '../review/memory-review';
 import { Trainer } from '../training/trainer';
 import { Agent } from './agent';
 import type { BaseAgent } from './base-agent';
@@ -22,6 +24,7 @@ const AGENT_CLASSES: Readonly<Record<string, Type<BaseAgent>>> = {
   [AGENT_TASK_TYPE]: Agent,
   [DEEP_AGENT_TASK_TYPE]: DeepAgent,
   [TRAINER_TASK_TYPE]: Trainer,
+  [MEMORY_REVIEW_TASK_TYPE]: MemoryReview,
 };
 
 /**
