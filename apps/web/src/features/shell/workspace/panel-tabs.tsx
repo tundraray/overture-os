@@ -42,6 +42,8 @@ import {
   DocumentsTab,
 } from '@/features/chat/cards/notepad-document';
 import { SessionTaskList } from '@/features/chat/cards/session-task-list';
+import { fileKindIcon } from '@/features/chat/conversation-file';
+import { FileTab } from '@/features/chat/file-tab';
 import { FilesTab } from '@/features/chat/files-tab';
 import { ReportTab } from '@/features/chat/cards/agent-report';
 import { OfferTab, PlanTab } from '@/features/chat/cards/decision-card';
@@ -253,6 +255,15 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
       <ScheduleTab scheduleId={tab.scheduleId} onClose={onClose} />
     ),
   },
+  file: {
+    // The pill shows the file's own kind icon (PillIcon); this one stands for the kind.
+    Icon: FileText,
+    Label: ItemName,
+    Body: ({ tab, onClose }) => (
+      // Another file's tab starts a fresh read and a fresh image state.
+      <FileTab key={tab.fileId} tab={tab} onClose={onClose} />
+    ),
+  },
   task: {
     Icon: TRACKER_ICON,
     Label: ItemName,
@@ -273,6 +284,13 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
 /** TypeScript does not pair a tab's kind with its entry; the registry's type does. */
 const viewOf = (tab: PanelTab): AnyTabView =>
   PANEL_TABS[tab.kind] as AnyTabView;
+
+/** A file's pill shows its kind's icon (file-preview FP-04); any other tab its kind's. */
+function PillIcon({ tab }: { tab: PanelTab }) {
+  const Icon = tab.kind === 'file' ? fileKindIcon(tab.name) : viewOf(tab).Icon;
+  // eslint-disable-next-line react-hooks/static-components -- fileKindIcon only selects module-level icon components.
+  return <Icon aria-hidden />;
+}
 
 /** The views of the conversation the menu «+» offers, in its order (UXRD FW-01); the palette lists the same ones. */
 export function menuViews({
@@ -507,7 +525,7 @@ function Pill({
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
   onClose: () => void;
 }) {
-  const { Icon, Label } = viewOf(tab);
+  const { Label } = viewOf(tab);
   const nameRef = useRef<HTMLSpanElement>(null);
   const [truncated, setTruncated] = useState(false);
   // The name arrives after its first read and may cross the 160 px limit: measured on every change of its text or size.
@@ -546,7 +564,7 @@ function Pill({
             />
           }
         >
-          <Icon aria-hidden />
+          <PillIcon tab={tab} />
           <span ref={nameRef}>
             <Label tab={tab} />
           </span>

@@ -84,7 +84,7 @@ import {
   type ThreadSummary,
   type FileSummary,
 } from '@overture-os/contracts';
-import { apiRequest, downloadFile } from '@/lib/api/api-request';
+import { apiRequest, downloadFile, readFileBytes } from '@/lib/api/api-request';
 
 const threadRoute = (threadId: string): string =>
   `/api/threads/${encodeURIComponent(threadId)}`;
@@ -696,6 +696,33 @@ function downloadThreadFile(
   });
 }
 
+/** The bytes of a file's text the panel shows (file-preview AC-04.2): 200 KB. */
+export const TEXT_PREVIEW_BYTES = 204_800;
+
+/**
+ * The text of a file's first `TEXT_PREVIEW_BYTES` (file-preview KD-3): the rest is not transferred. A character cut by
+ * the limit is left out rather than shown as a replacement mark.
+ */
+async function readThreadFileText(
+  threadId: string,
+  fileId: string,
+): Promise<string> {
+  const bytes = await readFileBytes({
+    path: threadFileUrl(threadId, fileId),
+    limit: TEXT_PREVIEW_BYTES,
+  });
+  // A streaming decode holds back an unfinished last character instead of replacing it.
+  return new TextDecoder().decode(bytes, { stream: true });
+}
+
+/** A file's whole bytes (file-preview KD-2: a PDF for a new browser tab). */
+function readThreadFile(
+  threadId: string,
+  fileId: string,
+): Promise<Uint8Array<ArrayBuffer>> {
+  return readFileBytes({ path: threadFileUrl(threadId, fileId) });
+}
+
 /**
  * The conversation's export file, saved by the browser under `name` (history-organisation KD-7): the API sends it
  * without a name. 422 `EXPORT_TOO_LARGE` carries the limit.
@@ -782,6 +809,8 @@ export const threadsApiClient = {
   restartAgent,
   decide,
   downloadThreadFile,
+  readThreadFileText,
+  readThreadFile,
   getSpend,
 };
 

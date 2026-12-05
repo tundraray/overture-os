@@ -37,25 +37,37 @@ export function TabState<T>({
   const missing =
     (status === 'ready' && data === null) ||
     (status === 'error' && isNotFound(error));
-  if (missing) {
-    return (
-      <div
-        role="status"
-        className="flex flex-1 flex-col items-center justify-center gap-3 py-10 text-center"
-      >
-        <FileX aria-hidden className="text-muted-foreground size-6" />
-        <p className="text-foreground text-sm leading-5">
-          {t('gone', { item: gone })}
-        </p>
-        <Button variant="outline" size="sm" onClick={onClose}>
-          {t('closeTab')}
-        </Button>
-      </div>
-    );
-  }
+  if (missing)
+    return <TabClosed text={t('gone', { item: gone })} onClose={onClose} />;
   if (data === undefined || data === null)
     return <TabError text={t('loadError')} onRetry={reload} />;
   return children(data);
+}
+
+/**
+ * A tab that has nothing to show and only closes: `text` and "Close tab" in the middle of the body — an item that no
+ * longer exists (FW-03), a file that did not open (file-preview KD-6).
+ */
+export function TabClosed({
+  text,
+  onClose,
+}: {
+  text: string;
+  onClose: () => void;
+}) {
+  const t = useTranslations('shell.panel');
+  return (
+    <div
+      role="status"
+      className="flex flex-1 flex-col items-center justify-center gap-3 py-10 text-center"
+    >
+      <FileX aria-hidden className="text-muted-foreground size-6" />
+      <p className="text-foreground text-sm leading-5">{text}</p>
+      <Button variant="outline" size="sm" onClick={onClose}>
+        {t('closeTab')}
+      </Button>
+    </div>
+  );
 }
 
 /** A tab's read failed: `text` and "Try again", which reads it again. */

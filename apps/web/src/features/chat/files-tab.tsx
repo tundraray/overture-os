@@ -13,6 +13,24 @@ import { formatFileSize, formatListTime } from '@/i18n/formats';
 
 const NO_FILES: ThreadFilesResponse = { files: [] };
 
+/** The line about a file (conversation-files MC-9): «{size} · {who} · {time}», in the list and on its tab. */
+export function useFileLine(): (file: ThreadFile) => string {
+  const t = useTranslations('chat.files.list');
+  const tFormats = useTranslations('formats');
+  const format = useFormatter();
+  return (file) =>
+    t('row', {
+      size: formatFileSize(tFormats, file.size),
+      who:
+        file.addedBy === null
+          ? t('you')
+          : file.addedBy.chat
+            ? t('chat')
+            : file.addedBy.name,
+      time: formatListTime(format, file.createdAt),
+    });
+}
+
 /**
  * The conversation's files (conversation-files KD-6), read again on its live changes, so a file an agent saves while
  * the view is open stands first; a null `threadId` reads as none, without a request.
@@ -40,8 +58,7 @@ function useThreadFiles(
  */
 export function FilesTab({ threadId }: { threadId: string | null }) {
   const t = useTranslations('chat.files.list');
-  const tFormats = useTranslations('formats');
-  const format = useFormatter();
+  const lineOf = useFileLine();
   const files = useThreadFiles(threadId);
   const [retried, setRetried] = useState(false);
   const listRef = useRef<HTMLUListElement>(null);
@@ -50,7 +67,10 @@ export function FilesTab({ threadId }: { threadId: string | null }) {
 
   useEffect(() => {
     if (!retried || read === undefined) return;
-    (listRef.current?.querySelector('a') ?? emptyRef.current)?.focus();
+    (
+      listRef.current?.querySelector<HTMLElement>('a, button') ??
+      emptyRef.current
+    )?.focus();
     // The focus moves once per "Try again".
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setRetried(false);
@@ -86,8 +106,6 @@ export function FilesTab({ threadId }: { threadId: string | null }) {
       </div>
     );
 
-  const who = ({ addedBy }: ThreadFile): string =>
-    addedBy === null ? t('you') : addedBy.chat ? t('chat') : addedBy.name;
   return (
     <ul
       ref={listRef}
@@ -97,15 +115,7 @@ export function FilesTab({ threadId }: { threadId: string | null }) {
     >
       {read.files.map((file) => (
         <li key={file.id}>
-          <FileListRow
-            file={file}
-            threadId={threadId}
-            info={t('row', {
-              size: formatFileSize(tFormats, file.size),
-              who: who(file),
-              time: formatListTime(format, file.createdAt),
-            })}
-          />
+          <FileListRow file={file} threadId={threadId} info={lineOf(file)} />
         </li>
       ))}
     </ul>

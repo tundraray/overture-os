@@ -141,8 +141,8 @@ type ApiRequestInput<T> = {
 
 /**
  * The web's client of the API: session cookie, JSON body, schema-checked answer. A `FormData` body goes as it is, with
- * the part boundary from the browser (history-organisation KD-7). A conversation file's bytes go through `uploadFile`
- * and `downloadFile` below, which share its error building.
+ * the part boundary from the browser (history-organisation KD-7). A conversation file's bytes go through `uploadFile`,
+ * `readFileBytes` and `downloadFile` below, which share its error building.
  */
 export function apiRequest<T>(
   input: ApiRequestInput<T> & { schema: ZodType<T> },
@@ -350,12 +350,66 @@ export function uploadFile({
 export const isAbortError = (error: unknown): boolean =>
   error instanceof DOMException && error.name === 'AbortError';
 
+/**
+ * GET of a file's bytes (file-preview KD-3): the one `fetch` of a file's bytes. Without `limit` it reads the whole
+ * body; with it, it reads chunks until it holds `limit` bytes, cancels the rest of the transfer and returns exactly
+ * the first `limit` bytes — the route ignores `Range`, so the stream is cut here. Errors are `ApiRequestError`s, as
+ * `apiRequest` gives.
+ */
+export async function readFileBytes({
+  path,
+  limit,
+}: {
+  path: string;
+  limit?: number;
+}): Promise<Uint8Array<ArrayBuffer>> {
+  const where = { method: 'GET' as const, path };
+  try {
+    const response = await fetch(path, { credentials: 'include' });
+    if (!response.ok)
+      throw failureOf(response.status, await bodyOf(response), where);
+    if (limit === undefined || response.body === null)
+      return new Uint8Array(await response.arrayBuffer());
+    return await readUpTo(response.body, limit);
+  } catch (error) {
+    if (isApiRequestError(error)) throw error;
+    throw new ApiRequestError({ kind: 'network', ...where });
+  }
+}
+
+/** The first `limit` bytes of the stream; a stream that goes on past them is cancelled. */
+async function readUpTo(
+  body: ReadableStream<Uint8Array>,
+  limit: number,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (total < limit) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    total += value.byteLength;
+  }
+  // The bytes held are final: the cancel stops the transfer, and its completion is not waited for — a fetch layer may
+  // settle it only when the source closes.
+  if (total >= limit) void reader.cancel();
+  const bytes = new Uint8Array(Math.min(total, limit));
+  let at = 0;
+  for (const chunk of chunks) {
+    const part = chunk.subarray(0, bytes.byteLength - at);
+    bytes.set(part, at);
+    at += part.byteLength;
+  }
+  return bytes;
+}
+
 /** How long a downloaded file's object URL lives. */
 const OBJECT_URL_LIFETIME_MS = 5_000;
 
 /**
- * GET of a file's bytes, saved by the browser under `name` (conversation-files KD-4): a `fetch` into a `Blob` rather
- * than a link with `download`, so a failure reaches the screen. Errors are `ApiRequestError`s, as `apiRequest` gives.
+ * A file's bytes, saved by the browser under `name` (conversation-files KD-4): read by `readFileBytes` into a `Blob`
+ * rather than a link with `download`, so a failure reaches the screen.
  */
 export async function downloadFile({
   path,
@@ -364,18 +418,8 @@ export async function downloadFile({
   path: string;
   name: string;
 }): Promise<void> {
-  const where = { method: 'GET' as const, path };
-  let blob: Blob;
-  try {
-    const response = await fetch(path, { credentials: 'include' });
-    if (!response.ok)
-      throw failureOf(response.status, await bodyOf(response), where);
-    blob = await response.blob();
-  } catch (error) {
-    if (isApiRequestError(error)) throw error;
-    throw new ApiRequestError({ kind: 'network', ...where });
-  }
-  const url = URL.createObjectURL(blob);
+  const bytes = await readFileBytes({ path });
+  const url = URL.createObjectURL(new Blob([bytes]));
   const link = document.createElement('a');
   link.href = url;
   link.download = name;

@@ -1,7 +1,6 @@
 'use client';
 
-import { useContext, type ComponentType, type FC } from 'react';
-import { usePathname } from 'next/navigation';
+import type { ComponentType, FC } from 'react';
 import type { DataMessagePartComponent } from '@assistant-ui/react';
 import {
   AGENTS_ACTION_PLAN_CONFIRMATION,
@@ -34,13 +33,8 @@ import { RunCard, TestRunCompact } from '@/features/chat/cards/run-card';
 import { TrainingCompact } from '@/features/chat/cards/training-card';
 import { ScheduleCard } from '@/features/schedules/schedule-card';
 import { TaskCard } from '@/features/tracker/task-card';
-import {
-  ShellActionsContext,
-  useShellServices,
-} from '@/features/shell/shell-actions';
 import type { PanelTab } from '@/features/shell/workspace/panel-store';
-import { parseShellRoute, threadPath } from '@/lib/shell-route';
-import { useFeedSelector } from './feed-context';
+import { useFeedSelector, useOpenTab } from './feed-context';
 import { sourceOfKey, viewSourceKeyOf, type FeedSource } from './feed-store';
 import {
   FEED_PART,
@@ -129,7 +123,8 @@ export const FEED_WIDGETS = {
     Compact: TaskCard,
     tab: (data, name) => ({ kind: 'task', taskId: data.taskId, name }),
   },
-  // A file has no full view in the product: its card downloads it, no tab (conversation-files KD-5).
+  // A file's card opens it by its kind itself — a panel tab, a new browser tab or the download — so the registry builds
+  // no tab for it (file-preview KD-5).
   [FEED_PART.file]: { class: 'card', Compact: FileCompact, tab: () => null },
   [AGENTS_TOOL_CONFIRMATION]: { waiting: DecisionCard },
   [AGENTS_BRIEF_CONFIRMATION]: { waiting: DecisionCard },
@@ -159,28 +154,6 @@ type AnyCardEntry = {
   Compact: FC<{ data: unknown; onOpen: OpenCard }>;
   tab: (data: unknown, name: string, feed: CardFeed) => PanelTab | null;
 };
-
-/**
- * Opening a tab from the feed (feed-widgets KD-6, FW-08, FW-09): in a conversation and its nested feeds the tab opens
- * in the panel of the conversation on screen; on an agent page it goes into the agent's conversation, and the employee
- * follows it there — only a conversation has the panel. Null — the feed has nowhere to open it.
- */
-export function useOpenTab():
-  ((tab: PanelTab, button: HTMLElement) => void) | null {
-  const { panel } = useShellServices();
-  // A bare thread outside the shell has no way to leave the page: an agent page there opens nothing.
-  const actions = useContext(ShellActionsContext);
-  const route = parseShellRoute(usePathname());
-  const threadId = useFeedSelector((state) => feedThreadIdOf(state.view), null);
-  if (route.kind === 'chat')
-    return (tab, button) => panel.open(panel.getState().threadId, tab, button);
-  if (route.kind !== 'agent' || threadId === null || actions === null)
-    return null;
-  return (tab) => {
-    panel.open(threadId, tab);
-    actions.leaveTo(threadPath(threadId));
-  };
-}
 
 /** A content card's part: its compact view, with «Открыть» opening the tab its entry names. */
 function cardPart(entry: AnyCardEntry): DataMessagePartComponent {
