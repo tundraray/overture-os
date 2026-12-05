@@ -3,6 +3,7 @@ import {
   ASK_USER_TOOL,
   PROPOSE_STEPS_TOOL,
   READ_SKILL_TOOL,
+  MANAGE_TASK_TOOL,
   type RecordHeader,
   TRACKER_REPORT_TOOL,
 } from '@overture-os/contracts';
@@ -41,7 +42,7 @@ export class ChatAgent extends BaseAgent {
    * `ask_user` and `read_skill`, which a turn keeps only while its list holds a skill (agent-guidance KD-1;
    * plugins design-skills.md, KD-3); `propose_steps`, offered only in plan mode (turn-context KD-4); the notepad over
    * the whole conversation, without past documents (document-coediting KD-6); in a conversation a tracker delegation
-   * opened, `tracker_report` too (task-tracker KD-4).
+   * opened, `tracker_report` too (task-tracker KD-4), and outside one `manage_task` (tracker-chat design-extras.md).
    */
   protected override get kindTools(): readonly string[] {
     return [
@@ -49,7 +50,7 @@ export class ChatAgent extends BaseAgent {
       READ_SKILL_TOOL,
       PROPOSE_STEPS_TOOL,
       ...NOTEPAD_TOOLS_WITHOUT_PAST,
-      ...(this.input.trackerTask === true ? [TRACKER_REPORT_TOOL] : []),
+      this.input.trackerTask === true ? TRACKER_REPORT_TOOL : MANAGE_TASK_TOOL,
     ];
   }
 

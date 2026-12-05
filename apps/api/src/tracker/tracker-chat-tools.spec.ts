@@ -161,9 +161,8 @@ describe('manage_task refuses an id that is not among the employee tasks with on
 });
 
 // design-extras KD-3, AC-11.1, AC-11.3 – AC-11.5: the tool sends the comment to the agent only when the task has a
-// live conversation, it is not the conversation the employee asked in, and he did not keep the comment on the task.
-// Catches a comment that fails on a task with no live conversation, echoes into the asking conversation, or ignores
-// forward: false.
+// live conversation and he did not keep the comment on the task. Catches a comment that fails on a task with no live
+// conversation, or ignores forward: false.
 describe('manage_task decides whether a comment goes to the agent', () => {
   it.each<{
     name: string;
@@ -179,11 +178,6 @@ describe('manage_task decides whether a comment goes to the agent', () => {
     {
       name: 'no live conversation: stays on the task',
       forwardTo: null,
-      secondLine: 'Comment added. Status: todo.',
-    },
-    {
-      name: 'the live conversation is the one asking: not forwarded',
-      forwardTo: ROOT,
       secondLine: 'Comment added. Status: todo.',
     },
     {

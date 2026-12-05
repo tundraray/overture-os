@@ -45,7 +45,6 @@ const MANAGE_DESCRIPTION = [
   'Create, change, comment on, delete or delegate a task of the employee in the Overture OS tracker "Tasks". Call it only when the employee asks for it in their message.',
   'create, change and comment are done at once, without a confirmation. delete and delegate first ask the employee on a confirmation card and run only when they confirm.',
   'It is not the tracker of an MCP server: tools of an external tracker are other tools.',
-  'To report on your own work in a conversation opened for a task, use tracker_report, not this tool.',
   'create takes a title, a description and a parentId; set priority, due date and labels of the new task with a change and the id from the result.',
   'change: pass taskId and only the fields that change; addLabels and removeLabels keep the other labels.',
   'comment: the comment also goes to the agent working on the task; pass forward: false only when the employee says not to send it to the agent.',
@@ -158,19 +157,11 @@ export function delegationRefusalOf(
 }
 
 /**
- * Whether a comment goes to the agent (design-extras.md KD-3): the employee did not keep it on the task, the task has
- * a live conversation, and that conversation is not the one the employee asked in.
+ * Whether a comment goes to the agent (design-extras.md KD-3): the employee did not keep it on the task, and the task
+ * has a live conversation. A task's own conversation has no `manage_task`, so it is never the asking one.
  */
-function forwards(
-  args: TaskToolArgs,
-  task: TrackerTaskView,
-  caller: Pick<Caller, 'rootId'>,
-): boolean {
-  return (
-    args.forward !== false &&
-    task.forwardTo !== null &&
-    task.forwardTo.conversationId !== caller.rootId
-  );
+function forwards(args: TaskToolArgs, task: TrackerTaskView): boolean {
+  return args.forward !== false && task.forwardTo !== null;
 }
 
 /** An agent or a deep agent the employee may choose in the chat's «+» menu, by id; undefined — none. */
@@ -202,8 +193,9 @@ export interface TrackerChatToolsOptions {
 }
 
 /**
- * `list_tasks` and `manage_task` of the main chat (tracker-chat design-core.md, KD-1 – KD-3): built-in, `rootOnly` and
- * `in_commit`, so the task's rows commit with the call's result and the step. Each is a thin adapter over
+ * `list_tasks` and `manage_task` of the main chat (tracker-chat design-core.md, KD-1 – KD-3): built-in and `in_commit`,
+ * so the task's rows commit with the call's result and the step. `list_tasks` is `rootOnly`; `manage_task` is named by `ChatAgent` outside a
+ * tracker task's conversation (design-extras.md). Each is a thin adapter over
  * `TrackerService`, the methods the tracker's routes call, for `caller.ownerId` only. The log names the employee, the
  * agent, the conversation, the call, the action, the task, the outcome and the reason; never a title, a description,
  * a label or a comment.
@@ -323,7 +315,7 @@ export function createTrackerChatTools(options: TrackerChatToolsOptions) {
     if (args.comment === undefined)
       throw new Error('comment arguments passed the schema without a comment');
     const before = await tracker.get(taskId, caller.ownerId);
-    const forward = forwards(args, before, caller);
+    const forward = forwards(args, before);
     const view = await tracker.comment(taskId, caller.ownerId, {
       text: args.comment,
       forward,
@@ -452,7 +444,7 @@ export function createTrackerChatTools(options: TrackerChatToolsOptions) {
     description: MANAGE_DESCRIPTION,
     argsSchema: TaskToolArgsSchema,
     mode: 'in_commit',
-    rootOnly: true,
+    // Not `rootOnly`: `ChatAgent` names it, and not in a tracker task's own conversation (design-extras.md).
     // AC-06.2: a schedule's run changes no task; the tools step refuses its call `unattended` before `execute`.
     attendedOnly: true,
     // KD-1, KD-2: a delete and a delegation wait for the employee's card; without `withoutCard` plan mode hides the
