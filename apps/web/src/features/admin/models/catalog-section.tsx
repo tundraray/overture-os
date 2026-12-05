@@ -1,5 +1,6 @@
 'use client';
 
+import { settingsHeading } from '@/lib/focus';
 import { useId, useState } from 'react';
 import { BoxIcon, PlusIcon } from 'lucide-react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
@@ -323,7 +324,11 @@ export function CatalogSection({
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
       {/* Below 768 px the button goes on its own line under the heading. */}
       <div className="flex flex-col items-start gap-2 md:flex-row md:items-center md:justify-between">
-        <h2 id={headingId} className="text-base leading-6 font-semibold">
+        <h2
+          id={headingId}
+          {...settingsHeading('model-catalog')}
+          className="text-base leading-6 font-semibold outline-none"
+        >
           {t('catalogTitle')}
         </h2>
         <Button

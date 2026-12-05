@@ -354,7 +354,8 @@
       "general": "Общие",
       "views": "Открыть вид беседы",
       "goTo": "Перейти",
-      "conversations": "Беседы"
+      "conversations": "Беседы",
+      "settings": "Настройки"
     },
     "commands": {
       "pin": "Закрепить беседу",
@@ -372,7 +373,8 @@
       "expand-list": "Развернуть список бесед",
       "open-panel": "Открыть панель",
       "hide-panel": "Скрыть панель",
-      "shortcuts": "Горячие клавиши"
+      "shortcuts": "Горячие клавиши",
+      "reopen-tab": "Вернуть закрытую вкладку"
     },
     "steps": {
       "findSection": "Найти раздел…",
@@ -387,7 +389,27 @@
     "nothingFound": "Ничего не нашлось",
     "searchFailed": "Не удалось найти беседы",
     "retry": "Повторить",
-    "commandName": "{name}, {shortcut}"
+    "commandName": "{name}, {shortcut}",
+    "settings": {
+      "connections": "Подключения",
+      "myModels": "Модели и расход",
+      "memory": "Моя память",
+      "password": "Пароль",
+      "theme": "Тема интерфейса",
+      "language": "Язык интерфейса",
+      "notifications": "Уведомления",
+      "signIn": "Настройки входа",
+      "toolResults": "Большие результаты инструментов",
+      "modelDefaults": "Модели по умолчанию",
+      "modelProviders": "Провайдеры моделей",
+      "modelCatalog": "Каталог моделей",
+      "conversationFiles": "Файлы в беседах",
+      "newRecords": "Настройки новых записей",
+      "agentRuns": "Запуск агентов",
+      "selfLearning": "Самообучение глубоких агентов",
+      "instructions": "Инструкции для агентов",
+      "organizationTheme": "Тема организации"
+    }
   },
   "shortcuts": {
     "title": "Горячие клавиши",

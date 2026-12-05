@@ -1,4 +1,9 @@
 import { logger } from '@/lib/logger';
+import {
+  SETTINGS_ANCHORS,
+  THEME_SECTION_ID,
+  type SettingsAnchor,
+} from '@/lib/shell-route';
 
 /**
  * Where focus lands after a shell transition (UXRD 7.4). 'aside-composer' is the side chat's own field: a search
@@ -9,7 +14,7 @@ export type FocusTarget =
   | 'aside-composer'
   | 'page-title'
   | 'theme-picker'
-  | 'notifications-heading';
+  | `heading:${SettingsAnchor}`;
 
 /** Frames to wait for the target of the new view to render before giving up (about half a second). */
 const MAX_FRAMES = 30;
@@ -21,7 +26,7 @@ const SETTLE_FRAMES = 300;
 export const isFinePointer = (): boolean =>
   window.matchMedia('(pointer: fine)').matches;
 
-/** 'composer' → [data-shell-focus="composer"] (ComposerPrimitive.Input), the same for 'aside-composer', 'page-title' → [data-shell-focus="page-title"] (h1, tabIndex -1), 'theme-picker' → the checked theme card on "My access", 'notifications-heading' → the heading of its "Notifications" section (tabIndex -1). */
+/** 'composer' → [data-shell-focus="composer"] (ComposerPrimitive.Input), the same for 'aside-composer', 'page-title' → [data-shell-focus="page-title"] (h1, tabIndex -1), 'theme-picker' → the checked theme card on "My access", 'heading:<anchor>' → the heading of a setting group (`settingsHeading`). */
 export const shellTargetElement = (target: FocusTarget): HTMLElement | null =>
   document.querySelector<HTMLElement>(`[data-shell-focus="${target}"]`);
 
@@ -60,6 +65,20 @@ export function focusShellTarget(target: FocusTarget): void {
       requestAnimationFrame(() => watch(element));
   };
   requestAnimationFrame(() => search(MAX_FRAMES));
+}
+
+/** What makes a setting group's heading the focus target of its anchor; with `outline-none`, as the page title. */
+export const settingsHeading = (anchor: SettingsAnchor) =>
+  ({ tabIndex: -1, 'data-shell-focus': `heading:${anchor}` }) as const;
+
+/** Where an anchor of a setting group leads focus: the checked theme card for "Theme" (TP-02), else the group's heading. */
+export const anchorFocusTarget = (anchor: SettingsAnchor): FocusTarget =>
+  anchor === THEME_SECTION_ID ? 'theme-picker' : `heading:${anchor}`;
+
+/** The focus target of a page address's hash (`#theme`); null for no hash or one that is no setting group's. */
+export function hashFocusTarget(hash: string): FocusTarget | null {
+  const anchor = SETTINGS_ANCHORS.find((candidate) => `#${candidate}` === hash);
+  return anchor === undefined ? null : anchorFocusTarget(anchor);
 }
 
 /** "New chat" and the cases that follow its pointer rule: the composer with a fine pointer, HD-03 otherwise. */

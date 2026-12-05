@@ -1,5 +1,6 @@
 'use client';
 
+import { settingsHeading } from '@/lib/focus';
 import { useId, useRef, useState } from 'react';
 import { PlugIcon, PlusIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -398,7 +399,11 @@ export function ModelProvidersTable({
     >
       {/* Below 768 px the button goes on its own line under the heading. */}
       <div className="flex flex-col items-start gap-2 md:flex-row md:items-center md:justify-between">
-        <h2 id={headingId} className="text-base leading-6 font-semibold">
+        <h2
+          id={headingId}
+          {...settingsHeading('model-providers')}
+          className="text-base leading-6 font-semibold outline-none"
+        >
           {t('providersTitle')}
         </h2>
         <Button

@@ -1,5 +1,6 @@
 'use client';
 
+import { settingsHeading } from '@/lib/focus';
 import { useEffect, useId, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -93,7 +94,11 @@ export function LanguageSection({
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
-      <h2 id={headingId} className="text-base leading-6 font-semibold">
+      <h2
+        id={headingId}
+        {...settingsHeading('language')}
+        className="text-base leading-6 font-semibold outline-none"
+      >
         {t('heading')}
       </h2>
       <div className="flex flex-col gap-1.5">

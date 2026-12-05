@@ -6,7 +6,6 @@ import {
   NotificationLevelSchema,
   type NotificationLevel,
 } from '@overture-os/contracts';
-import { NOTIFICATIONS_SECTION_ID } from '@/features/account/notifications-section';
 import {
   DropdownMenuItem,
   DropdownMenuRadioGroup,
@@ -18,7 +17,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useMediaQuery } from '@/features/shell/use-media-query';
 import type { NotificationPermissionState } from '@/features/shell/notifications/notifications-store';
-import { ACCOUNT_PATH } from '@/lib/shell-route';
+import { ACCOUNT_PATH, NOTIFICATIONS_SECTION_ID } from '@/lib/shell-route';
 import { ShellLink } from '@/components/shell-link';
 
 /** What a row's submenu needs from the shell: the employee's default, the browser's state and the two actions. */

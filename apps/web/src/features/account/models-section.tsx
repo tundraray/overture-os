@@ -1,5 +1,6 @@
 'use client';
 
+import { settingsHeading } from '@/lib/focus';
 import { Fragment, useEffect, useId, useState } from 'react';
 import { RotateCwIcon, TriangleAlert } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -97,7 +98,11 @@ export function ModelsSection() {
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
-      <h2 id={headingId} className="text-base leading-6 font-semibold">
+      <h2
+        id={headingId}
+        {...settingsHeading('models')}
+        className="text-base leading-6 font-semibold outline-none"
+      >
         {title}
       </h2>
 

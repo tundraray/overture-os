@@ -67,7 +67,7 @@ const threadIdOf = (state: FeedState): string | null =>
   selectThreadId(state.view);
 
 /** The answer's history number when it is an answer without tool calls, the only boundary a side chat takes (KD-3). */
-const toolFreeSeqOf = (s: AssistantState): number | null => {
+export const toolFreeSeqOf = (s: AssistantState): number | null => {
   const custom = s.message.metadata.custom;
   return custom['kind'] === 'answer' && custom['toolFree'] === true
     ? feedSeqOf(s.message.id)

@@ -54,6 +54,8 @@ export type ShellActions = {
   openAdjacentThread: (direction: 'previous' | 'next') => Promise<void>;
   /** Alt+[ / Alt+] in a conversation (AC-11.4): the tab round the row, announced by its visible name (MC-16). */
   selectAdjacentTab: (step: 1 | -1) => void;
+  /** The palette in a conversation: the panel's last closed tab comes back. */
+  reopenClosedTab: () => void;
   /** The button by "New chat" and the palette (HO-10): the file choice; the imported conversation then opens. */
   importFromFile: () => void;
 };
@@ -182,6 +184,10 @@ export function ShellActionsProvider({
               .getState()
               .announce('announce.tabSelected', { name });
         });
+      },
+      reopenClosedTab: () => {
+        if (parseShellRoute(pathname).kind === 'chat')
+          services.panel.reopenClosed();
       },
       importFromFile: () => importInput.current?.click(),
     }),

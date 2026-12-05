@@ -42,6 +42,10 @@ import {
   AskAsideSelectionAction,
 } from './workspace/aside-chat';
 import {
+  BranchFromAnswerButton,
+  BranchFromMessageButton,
+} from './workspace/branch-from-here';
+import {
   useShellActions,
   useShellServices,
   useShellStatus,
@@ -94,17 +98,33 @@ export function useConversationFeed(): FeedStore | null {
   );
 }
 
+/** The star (composer-context PH-02) and "Branch from here" after "Copy" of the employee's own message. */
+const UserTrailingActions = () => (
+  <>
+    <MessageStar />
+    <BranchFromMessageButton />
+  </>
+);
+
+/** "Ask aside" and "Branch from here" after "Copy" of an answer without tool calls. */
+const AssistantActions = () => (
+  <>
+    <AskAsideButton />
+    <BranchFromAnswerButton />
+  </>
+);
+
 /**
- * improvements IM-13, IM-05: a conversation's own messages get "Edit" and the star (composer-context PH-02), its answers
- * "Ask aside"; an agent page none.
+ * improvements IM-13, IM-05: a conversation's own messages get "Edit", the star and "Branch from here", its answers
+ * "Ask aside" and "Branch from here"; an agent page none.
  */
 const THREAD_COMPONENTS: ThreadComponents = {
   Welcome: ShellWelcome,
   UserActions: EditMessageButton,
   MessageLink: MessageLinkButton,
   ArchivedNotice: ArchivedStrip,
-  UserTrailingActions: MessageStar,
-  AssistantActions: AskAsideButton,
+  UserTrailingActions,
+  AssistantActions,
   UserMessageBody: EditableUserMessage,
   SelectionAction: AskAsideSelectionAction,
 };

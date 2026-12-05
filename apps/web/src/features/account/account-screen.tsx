@@ -7,24 +7,18 @@ import type { CurrentUserStore } from '@/features/auth/current-user';
 import { accessApi } from '@/features/admin/access-api';
 import { MemoryTable } from '@/features/library/memory/memory-table';
 import { useResource } from '@/hooks/use-resource';
-import { focusShellTarget, type FocusTarget } from '@/lib/focus';
-import { THEME_SECTION_ID } from '@/lib/shell-route';
+import {
+  focusShellTarget,
+  hashFocusTarget,
+  settingsHeading,
+} from '@/lib/focus';
 import { ConnectionsSection } from './connections-section';
 import { LanguageSection } from './language-section';
 import { ModelsSection } from './models-section';
-import {
-  NOTIFICATIONS_SECTION_ID,
-  NotificationsSection,
-} from './notifications-section';
+import { NotificationsSection } from './notifications-section';
 import { PasswordSection } from './password-section';
 import { ThemeSection } from './theme-section';
 import { PageContainer } from '@/components/page-container';
-
-/** The anchors of "My access" that lead focus past the page title. */
-const HASH_TARGET: Partial<Record<string, FocusTarget>> = {
-  [`#${THEME_SECTION_ID}`]: 'theme-picker',
-  [`#${NOTIFICATIONS_SECTION_ID}`]: 'notifications-heading',
-};
 
 /**
  * Screen 3 "My access" (UXRD): sections one under another in the feed column (chat-shell UXRD, D-01);
@@ -43,11 +37,11 @@ export function AccountScreen({
     currentUser.load();
   }, [currentUser]);
 
-  // UXRD, focus order: after the move to the page, focus lands on its title; the menu's "Theme: …" leads
-  // to the checked theme card instead (theming UXRD, TP-02), a click on the test notification to the heading of
-  // "Notifications" (attention-push DC-8), and the focus scrolls the page to it.
+  // UXRD, focus order: after the move to the page, focus lands on its title; a section's anchor leads to the section
+  // instead — the menu's "Theme: …" to the checked theme card (theming UXRD, TP-02), a click on the test notification
+  // and the palette's «Settings» to the section's heading (attention-push DC-8) — and the focus scrolls the page to it.
   useEffect(() => {
-    focusShellTarget(HASH_TARGET[window.location.hash] ?? 'page-title');
+    focusShellTarget(hashFocusTarget(window.location.hash) ?? 'page-title');
   }, []);
 
   return (
@@ -71,7 +65,11 @@ function MemorySection() {
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
-      <h2 id={headingId} className="text-base leading-6 font-semibold">
+      <h2
+        id={headingId}
+        {...settingsHeading('memory')}
+        className="text-base leading-6 font-semibold outline-none"
+      >
         {t('title')}
       </h2>
       <MemoryTable

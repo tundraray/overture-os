@@ -1,5 +1,6 @@
 'use client';
 
+import { settingsHeading } from '@/lib/focus';
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { LoaderCircle, RotateCwIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -147,7 +148,11 @@ export function ConnectionsSection() {
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 id={headingId} className="text-base leading-6 font-semibold">
+        <h2
+          id={headingId}
+          {...settingsHeading('connections')}
+          className="text-base leading-6 font-semibold outline-none"
+        >
           {t('connections.title')}
         </h2>
         <p className="text-sm leading-5 text-muted-foreground">

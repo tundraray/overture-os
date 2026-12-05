@@ -442,5 +442,8 @@
     "restore": "Restore",
     "region": "Archived conversation",
     "restoreName": "Restore conversation from archive"
+  },
+  "branch": {
+    "fromHere": "Branch from here"
   }
 }

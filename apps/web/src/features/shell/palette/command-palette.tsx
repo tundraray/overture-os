@@ -31,7 +31,9 @@ import {
   PencilIcon,
   PinIcon,
   PinOffIcon,
+  RotateCcwIcon,
   SearchIcon,
+  SettingsIcon,
   SquarePenIcon,
   SquareStackIcon,
   type LucideIcon,
@@ -94,7 +96,7 @@ const GROUP_LABEL =
   'flex h-7 items-center px-2 text-xs font-medium text-muted-foreground';
 
 const COMMAND_ICONS: Readonly<
-  Record<Exclude<PaletteCommand['kind'], 'view' | 'go'>, LucideIcon>
+  Record<Exclude<PaletteCommand['kind'], 'view' | 'go' | 'setting'>, LucideIcon>
 > = {
   pin: PinIcon,
   unpin: PinOffIcon,
@@ -111,15 +113,22 @@ const COMMAND_ICONS: Readonly<
   'expand-list': PanelLeftOpenIcon,
   'open-panel': PanelRightIcon,
   'hide-panel': PanelRightIcon,
+  'reopen-tab': RotateCcwIcon,
   shortcuts: KeyboardIcon,
 };
 
-const iconOf = (command: PaletteCommand): LucideIcon =>
-  command.kind === 'view'
-    ? SquareStackIcon
-    : command.kind === 'go'
-      ? ArrowRightIcon
-      : COMMAND_ICONS[command.kind];
+const iconOf = (command: PaletteCommand): LucideIcon => {
+  switch (command.kind) {
+    case 'view':
+      return SquareStackIcon;
+    case 'go':
+      return ArrowRightIcon;
+    case 'setting':
+      return SettingsIcon;
+    default:
+      return COMMAND_ICONS[command.kind];
+  }
+};
 
 type PaletteProps = {
   /** The conversation on screen's store: whether it is archived and its run, for its commands and views. */
@@ -257,7 +266,12 @@ function PaletteBody({ chatTasks, step, onStep, onRun }: PaletteBodyProps) {
         : { pinned: pinnedIds.includes(remoteId), archived },
     panel:
       route.kind === 'chat'
-        ? { open: panelOpen, views: views.map((view) => view.kind) }
+        ? {
+            open: panelOpen,
+            views: views.map((view) => view.kind),
+            // Read as the palette opens: the window closes before any change to the stack.
+            hasClosedTab: services.panel.hasClosedTab(),
+          }
         : null,
     sidebarOpen,
     admin,
@@ -288,6 +302,8 @@ function PaletteBody({ chatTasks, step, onStep, onRun }: PaletteBodyProps) {
           ? t('userMenu.myAccess')
           : t(`sidebar.${target}`);
       }
+      case 'setting':
+        return t(`palette.settings.${command.label}`);
       default:
         return t(`palette.commands.${command.kind}`);
     }

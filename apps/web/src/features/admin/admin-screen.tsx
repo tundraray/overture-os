@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect } from 'react';
-import { focusShellTarget } from '@/lib/focus';
+import { useEffect, useRef } from 'react';
+import { focusShellTarget, hashFocusTarget } from '@/lib/focus';
 import type { AdminPage, AdminSection } from '@/lib/shell-route';
 import { AppearanceSection } from './appearance-section';
 import { InstructionsSection } from './instructions-section';
@@ -17,14 +17,23 @@ type AdminScreenProps = { section: AdminSection; page: AdminPage };
 /**
  * The section screen of a panel address; mounted by `AdminGate` for an administrator only. Every panel page
  * opened — from the menu, the sidebar, a row, a form or a deleted record — gets the focus on its `h1` (UXRD
- * Accessibility), here and nowhere else.
+ * Accessibility), or on a setting form's heading its address names, here and nowhere else.
  */
 export function AdminScreen({ section, page }: AdminScreenProps) {
   const pageKey =
     page.kind === 'record' || page.kind === 'memory' ? page.key : null;
+  const focusedFor = useRef<string | null>(null);
+  // Runs after every render: a move to another anchor while the screen stays mounted (a library tab to
+  // `/admin/library#library-settings`) changes no prop the focus depends on. The hash is read here, not in render:
+  // the router writes the address after the render, before effects.
   useEffect(() => {
-    focusShellTarget('page-title');
-  }, [section, page.kind, pageKey]);
+    const hash = window.location.hash;
+    const at = [section, page.kind, pageKey, hash].join('|');
+    if (focusedFor.current === at) return;
+    focusedFor.current = at;
+    // A setting form's anchor (the palette's «Settings») leads focus to the form's heading instead.
+    focusShellTarget(hashFocusTarget(hash) ?? 'page-title');
+  });
 
   switch (section) {
     case 'users':
