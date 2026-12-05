@@ -363,6 +363,45 @@ describe('toFeed', () => {
       tray: [],
     },
     {
+      // tracker-chat KD-4, AC-07.1, AC-07.5: a successful manage_task is its task card; a refused one keeps its row.
+      name: 'a successful manage_task call is its task card, a refused one stays a row',
+      view: conversationView({
+        entries: [
+          task,
+          historyEntry({
+            kind: 'model_answer',
+            seq: 2,
+            content: {
+              text: 'Reply',
+              toolCalls: ['c1', 'c2'].map((callId) => ({
+                callId,
+                tool: 'manage_task',
+                server: null,
+                args: { action: 'change' },
+                state: 'done' as const,
+              })),
+            },
+          }),
+          historyEntry({
+            kind: 'tool_result',
+            seq: 3,
+            content: {
+              callId: 'c1',
+              tool: 'manage_task',
+              server: null,
+              outcome: 'success',
+              text: 'Task t-1: Alerts: prod\nChanged. Status: done.',
+            },
+          }),
+          result(4, 'c2', 'manage_task', 'refused'),
+        ],
+      }),
+      draft: null,
+      optimistic: [],
+      feed: ['seq-1', 'seq-2 tool:manage_task#c2', 'task-c1 data-task-card'],
+      tray: [],
+    },
+    {
       // feed-widgets KD-5: the trainer's plan call is its plan card, not a call row.
       name: "a trainer's plan call is its plan card",
       view: conversationView({

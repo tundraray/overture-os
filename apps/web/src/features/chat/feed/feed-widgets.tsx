@@ -33,6 +33,7 @@ import { QuestionCard } from '@/features/chat/cards/question-card';
 import { RunCard, TestRunCompact } from '@/features/chat/cards/run-card';
 import { TrainingCompact } from '@/features/chat/cards/training-card';
 import { ScheduleCard } from '@/features/schedules/schedule-card';
+import { TaskCard } from '@/features/tracker/task-card';
 import {
   ShellActionsContext,
   useShellServices,
@@ -122,6 +123,11 @@ export const FEED_WIDGETS = {
       scheduleId: data.scheduleId,
       name,
     }),
+  },
+  [FEED_PART.taskCard]: {
+    class: 'card',
+    Compact: TaskCard,
+    tab: (data, name) => ({ kind: 'task', taskId: data.taskId, name }),
   },
   // A file has no full view in the product: its card downloads it, no tab (conversation-files KD-5).
   [FEED_PART.file]: { class: 'card', Compact: FileCompact, tab: () => null },

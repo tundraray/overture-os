@@ -24,7 +24,9 @@ import {
   type ConversationView,
   CREATE_RECORD_TOOL,
   LIST_SCHEDULES_TOOL,
+  LIST_TASKS_TOOL,
   MANAGE_SCHEDULE_TOOL,
+  MANAGE_TASK_TOOL,
   RUN_CODE_TOOL,
   type ScheduleBody,
   ScheduleListResponseSchema,
@@ -1297,21 +1299,21 @@ describe('schedules: due terms trigger one send of the instruction', () => {
       const atFull = deletedScript.calls[1]!;
       const personOnly = [
         MANAGE_SCHEDULE_TOOL,
+        MANAGE_TASK_TOOL,
         ASK_USER_TOOL,
         SET_PERSONAL_INSTRUCTIONS_TOOL,
       ];
       const changing = [CREATE_NOTE, CREATE_RECORD_TOOL];
+      // tracker-chat AC-06.2: a schedule's run reads the employee's tasks and changes none.
+      const reading = [LIST_SCHEDULES_TOOL, LIST_TASKS_TOOL];
       const offeredOf = (names: readonly string[]) =>
-        [...personOnly, ...changing, LIST_SCHEDULES_TOOL, RUN_CODE_TOOL].filter(
-          (name) => names.includes(name),
+        [...personOnly, ...changing, ...reading, RUN_CODE_TOOL].filter((name) =>
+          names.includes(name),
         );
-      expect(offeredOf(atRead.toolNames)).toEqual([
-        LIST_SCHEDULES_TOOL,
-        RUN_CODE_TOOL,
-      ]);
+      expect(offeredOf(atRead.toolNames)).toEqual([...reading, RUN_CODE_TOOL]);
       expect(offeredOf(atFull.toolNames)).toEqual([
         ...changing,
-        LIST_SCHEDULES_TOOL,
+        ...reading,
         RUN_CODE_TOOL,
       ]);
       expect(atRead.toolDescriptions[RUN_CODE_TOOL]).toContain(

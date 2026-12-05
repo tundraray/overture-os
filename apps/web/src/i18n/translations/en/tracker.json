@@ -7,6 +7,16 @@
     "done": "Done",
     "cancelled": "Cancelled"
   },
+  "chatCard": {
+    "create": "Created",
+    "change": "Changed",
+    "comment": "Comment added",
+    "deleted": "Task deleted",
+    "openLabel": "Open the task “{name}”"
+  },
+  "tab": {
+    "details": "Details"
+  },
   "list": {
     "title": "Tasks",
     "filter": "Show",

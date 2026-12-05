@@ -179,6 +179,26 @@
       "timeZone": "Часовой пояс"
     }
   },
+  "list_tasks": {
+    "title": "Список задач",
+    "args": { "status": "Статус", "label": "Метка" }
+  },
+  "manage_task": {
+    "title": "Задача",
+    "args": {
+      "action": "Действие",
+      "taskId": "Задача",
+      "title": "Название",
+      "description": "Описание",
+      "parentId": "Родительская задача",
+      "status": "Статус",
+      "priority": "Приоритет",
+      "dueDate": "Срок",
+      "addLabels": "Добавить метки",
+      "removeLabels": "Снять метки",
+      "comment": "Комментарий"
+    }
+  },
   "read_file": {
     "title": "Прочитать файл",
     "args": { "fileId": "Файл", "offset": "Со строки", "limit": "Строк" }

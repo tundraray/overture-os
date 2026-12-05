@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TrackerLabelsSchema } from './tracker';
+import { parseTaskLine, TrackerLabelsSchema, taskLine } from './tracker';
 
 // AC-02.2, DC-3 (tracker-extras): case and edge spaces never make a second label, the first occurrence keeps its
 // place, and the count limit is taken after duplicates are dropped. A control character, which would fake a line in
@@ -33,5 +33,26 @@ describe('the labels of a task are normalized and limited', () => {
     const result = TrackerLabelsSchema.safeParse(input);
     if (expected === 'refused') expect(result.success).toBe(false);
     else expect(result.data).toEqual(expected);
+  });
+});
+
+// tracker-chat KD-4: the web reads the task's card from the first line of a manage_task result; a title with a colon
+// keeps it, and a result that names no task stays the call's row.
+describe('the first line of a manage_task result names its task', () => {
+  const id = '0b6d1f2e-5c3a-4e8b-9f10-2a3b4c5d6e7f';
+
+  it.each<{ name: string; result: string; expected: unknown }>([
+    {
+      name: 'a title with a colon, a second line',
+      result: `${taskLine({ id, title: 'Alerts: prod' })}\nChanged. Status: done.`,
+      expected: { id, title: 'Alerts: prod' },
+    },
+    {
+      name: 'a result that names no task',
+      result: 'Schedule 1: Alerts',
+      expected: null,
+    },
+  ])('$name', ({ result, expected }) => {
+    expect(parseTaskLine(result)).toEqual(expected);
   });
 });

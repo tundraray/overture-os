@@ -46,6 +46,7 @@ import { FilesTab } from '@/features/chat/files-tab';
 import { ReportTab } from '@/features/chat/cards/agent-report';
 import { OfferTab, PlanTab } from '@/features/chat/cards/decision-card';
 import { ScheduleTab } from '@/features/schedules/schedule-card';
+import { TaskTab } from '@/features/tracker/task-card';
 import { VisualizationTab } from '@/features/chat/inline-vis/visualization-tab';
 import { RunTab } from '@/features/library/run-tab';
 import { TooltipIconButton } from '@/components/tooltip-icon-button';
@@ -65,6 +66,7 @@ import {
 import type { Resource } from '@/hooks/use-resource';
 import { cn } from '@/lib/utils';
 import { isHeld } from '../leave-guard';
+import { TRACKER_ICON } from '../nav-rail';
 import { useShellServices } from '../shell-actions';
 import { AsideChatTab } from './aside-chat';
 import { OutlineTab } from './outline-tab';
@@ -250,6 +252,21 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
     Body: ({ tab, onClose }) => (
       <ScheduleTab scheduleId={tab.scheduleId} onClose={onClose} />
     ),
+  },
+  task: {
+    Icon: TRACKER_ICON,
+    Label: ItemName,
+    Body: function TaskTabBody({ tab, onClose }) {
+      return (
+        <TaskTab
+          // Another task's tab starts a fresh read, without the previous task's state.
+          key={tab.taskId}
+          taskId={tab.taskId}
+          conversationId={usePanelData().threadId}
+          onClose={onClose}
+        />
+      );
+    },
   },
 };
 
