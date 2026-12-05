@@ -129,6 +129,8 @@ describe('threadsApiClient: successful responses', () => {
           sectionId: null,
           archivedAt: null,
           state: null,
+          answered: false,
+          titleSetByHand: false,
         },
       ],
       pinned: [],

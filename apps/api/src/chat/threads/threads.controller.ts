@@ -68,6 +68,7 @@ import { chatRoute, type Command, httpError } from '../chat.errors';
 import { receiveForm } from '../receive-form';
 import { PromptsService } from '../prompts/prompts.service';
 import { ConversationsService } from './conversations.service';
+import { TitleService } from './title.service';
 
 /**
  * `Content-Disposition` of a download: always an attachment, the name in UTF-8 (RFC 6266) with an ASCII fallback for
@@ -96,6 +97,7 @@ export class ThreadsController {
   constructor(
     private readonly conversations: ConversationsService,
     private readonly prompts: PromptsService,
+    private readonly titles: TitleService,
     @Inject(LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'chat.threads' });
@@ -459,7 +461,10 @@ export class ThreadsController {
     });
   }
 
-  /** Raises the «seen through» mark of the conversation (improvements design-server.md, Flow 4). */
+  /**
+   * Raises the «seen through» mark of the conversation (improvements design-server.md, Flow 4); without a number — to
+   * its last entry (read-marks KD-1).
+   */
   @Put(':threadId/seen')
   @HttpCode(204)
   markSeen(
@@ -470,9 +475,39 @@ export class ThreadsController {
     const ownerId = req.user.id;
     return this.run({
       route: 'PUT /threads/:threadId/seen',
-      fields: { ownerId, threadId, throughSeq: body.throughSeq },
+      fields: { ownerId, threadId, throughSeq: body.throughSeq ?? null },
       work: () =>
         this.conversations.markSeen(threadId, ownerId, body.throughSeq),
+    });
+  }
+
+  /** Lowers the «seen through» mark to just before the main agent's last answer (read-marks KD-2). */
+  @Put(':threadId/unread')
+  @HttpCode(204)
+  markUnread(
+    @Param('threadId') threadId: string,
+    @Req() req: AuthedRequest,
+  ): Promise<void> {
+    const ownerId = req.user.id;
+    return this.run({
+      route: 'PUT /threads/:threadId/unread',
+      fields: { ownerId, threadId },
+      work: () => this.conversations.markUnread(threadId, ownerId),
+    });
+  }
+
+  /** A new title by the employee's last messages, written as a rename (read-marks KD-5). */
+  @Post(':threadId/title')
+  @HttpCode(200)
+  retitle(
+    @Param('threadId') threadId: string,
+    @Req() req: AuthedRequest,
+  ): Promise<ThreadSummary> {
+    const ownerId = req.user.id;
+    return this.run({
+      route: 'POST /threads/:threadId/title',
+      fields: { ownerId, threadId },
+      work: () => this.titles.retitle(threadId, ownerId),
     });
   }
 

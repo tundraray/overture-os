@@ -215,13 +215,33 @@ async function forkThread(
   });
 }
 
-/** 204: the conversation's «seen through» mark rose to `throughSeq` (improvements KD-4); it never goes down. */
-async function markSeen(threadId: string, throughSeq: number): Promise<void> {
-  const body: MarkSeenRequest = { throughSeq };
+/**
+ * 204: the conversation's «seen through» mark rose to `throughSeq` (improvements KD-4), or without it to the root's last
+ * entry (read-marks KD-1); it never goes down.
+ */
+async function markSeen(threadId: string, throughSeq?: number): Promise<void> {
+  const body: MarkSeenRequest = throughSeq === undefined ? {} : { throughSeq };
   await apiRequest({
     path: `${threadRoute(threadId)}/seen`,
     method: 'PUT',
     body,
+  });
+}
+
+/** 204: the mark stands before the main agent's last answer, never higher than it was (read-marks KD-2). */
+async function markUnread(threadId: string): Promise<void> {
+  await apiRequest({ path: `${threadRoute(threadId)}/unread`, method: 'PUT' });
+}
+
+/**
+ * 200: the conversation with a title the model made from the employee's last messages (read-marks KD-5). 409
+ * `TITLE_SET_BY_HAND`, 502 `TITLE_NOT_GENERATED`; the title stays as it was.
+ */
+async function regenerateTitle(threadId: string): Promise<ThreadSummary> {
+  return apiRequest({
+    path: `${threadRoute(threadId)}/title`,
+    method: 'POST',
+    schema: ThreadSummarySchema,
   });
 }
 
@@ -769,6 +789,8 @@ export const threadsApiClient = {
   exportThread,
   importThread,
   markSeen,
+  markUnread,
+  regenerateTitle,
   setNotificationLevel,
   placeThread,
   setThreadArchived,

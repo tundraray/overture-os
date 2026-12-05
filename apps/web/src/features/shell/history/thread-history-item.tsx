@@ -5,16 +5,22 @@ import { flushSync } from 'react-dom';
 import {
   ArchiveIcon,
   BellOffIcon,
+  CheckIcon,
   FileUpIcon,
   FolderInputIcon,
   FolderMinusIcon,
   FolderPlusIcon,
   GitBranchIcon,
   LinkIcon,
+  MailIcon,
+  MailOpenIcon,
   MoreHorizontalIcon,
   PencilIcon,
   PinIcon,
   PinOffIcon,
+  SparklesIcon,
+  SquareCheckIcon,
+  SquareMinusIcon,
   Trash2Icon,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -67,6 +73,7 @@ import {
 import { ThreadTitleField } from '../thread-title-field';
 import { copyLink } from '../copy-link';
 import { ExportThreadItem } from './export-thread';
+import type { Mark, MarkItems } from './mark-items';
 
 /** Marks a thread link: ↑/↓/Home/End of the list move focus between these elements. */
 export const THREAD_LINK_ATTRIBUTE = 'data-thread-link';
@@ -88,6 +95,15 @@ export type RowPlace = {
   onPlace: (request: ThreadPlaceRequest) => void;
   /** "New section": the list opens the new section's field for this conversation. */
   onNewSection: () => void;
+};
+
+/**
+ * The row's part in the selection (read-marks KD-6): Ctrl/⌘-click and "Select" toggle it, Shift-click adds the rows
+ * from the last selected one.
+ */
+export type RowSelection = {
+  selected: boolean;
+  onSelect: (mode: 'toggle' | 'range') => void;
 };
 
 /** Hover time before the full-title tooltip opens (UXRD 6.5 Truncated). */
@@ -114,6 +130,12 @@ export type ThreadHistoryItemProps = {
   place: RowPlace;
   /** The row is being dragged onto a section (HO-04): it fades to 50 %. */
   dragged?: boolean;
+  /** The mark items the menu offers (read-marks KD-7); a pick does not open the conversation. */
+  marks: MarkItems;
+  onMark: (mark: Mark) => void;
+  /** "Update title": the list asks the server for a title from the last messages (read-marks KD-5). */
+  onUpdateTitle: () => void;
+  selection: RowSelection;
 };
 
 /**
@@ -134,6 +156,10 @@ export function ThreadHistoryItem({
   notifications,
   place,
   dragged = false,
+  marks,
+  onMark,
+  onUpdateTitle,
+  selection,
 }: ThreadHistoryItemProps) {
   const t = useTranslations('shell.thread');
   const { isMobile, setOpenMobile } = useSidebar();
@@ -172,7 +198,13 @@ export function ThreadHistoryItem({
 
   // UXRD 7.4: a click with a fine pointer focuses the composer; a tap or a pick from the drawer focuses HD-03;
   // Enter on the link (`detail === 0`) leaves focus on the link.
+  // read-marks KD-6: a click with Ctrl, ⌘ or Shift selects the row instead of opening it, here or in a new tab.
   const onLinkClick = (event: MouseEvent<HTMLAnchorElement>): void => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) {
+      event.preventDefault();
+      selection.onSelect(event.shiftKey ? 'range' : 'toggle');
+      return;
+    }
     if (isMobile) {
       setOpenMobile(false);
       focusShellTarget('page-title');
@@ -192,6 +224,8 @@ export function ThreadHistoryItem({
         href={threadPath(entry.remoteId)}
         aria-current={isActive ? 'page' : undefined}
         onClick={onLinkClick}
+        // Shift-click would select the text between the rows.
+        onMouseDown={(event) => event.shiftKey && event.preventDefault()}
       />
     );
 
@@ -223,13 +257,24 @@ export function ThreadHistoryItem({
       >
         <SidebarMenuButton
           isActive={isActive}
+          // The Checked row (SB-06) keeps its fill under the pointer and over the open conversation's fill.
+          className={cn(
+            selection.selected &&
+              'bg-state-checked hover:bg-state-checked data-active:bg-state-checked data-active:hover:bg-state-checked',
+          )}
           render={<TooltipTrigger delay={TOOLTIP_DELAY_MS} render={target} />}
         >
-          {entry.origin === 'fork' && (
-            <GitBranchIcon aria-hidden className="text-muted-foreground" />
-          )}
-          {entry.origin === 'import' && (
-            <FileUpIcon aria-hidden className="text-muted-foreground" />
+          {selection.selected ? (
+            <CheckIcon aria-hidden className="text-foreground" />
+          ) : (
+            <>
+              {entry.origin === 'fork' && (
+                <GitBranchIcon aria-hidden className="text-muted-foreground" />
+              )}
+              {entry.origin === 'import' && (
+                <FileUpIcon aria-hidden className="text-muted-foreground" />
+              )}
+            </>
           )}
           {/* Fills the row so the state mark sits at its end, just before «⋯» (IM-09); the mark ", notifications
               off" follows the title, which is cut earlier by its width (live-feed LF-06). */}
@@ -262,6 +307,9 @@ export function ThreadHistoryItem({
                 label={t(`state.${state}`)}
               />
             </>
+          )}
+          {selection.selected && (
+            <span className="sr-only">{t('selectedMark')}</span>
           )}
         </SidebarMenuButton>
         <TooltipContent side="right" align="center">
@@ -308,6 +356,12 @@ export function ThreadHistoryItem({
             <PencilIcon aria-hidden />
             {t('rename')}
           </DropdownMenuItem>
+          {entry.remoteId !== undefined && !entry.titleSetByHand && (
+            <DropdownMenuItem className={MENU_ROW} onClick={onUpdateTitle}>
+              <SparklesIcon aria-hidden />
+              {t('updateTitle')}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             className={MENU_ROW}
             onClick={() =>
@@ -345,6 +399,37 @@ export function ThreadHistoryItem({
             level={entry.notificationLevel}
             notifications={notifications}
           />
+          {marks.read && (
+            <DropdownMenuItem
+              className={MENU_ROW}
+              onClick={() => onMark('read')}
+            >
+              <MailOpenIcon aria-hidden />
+              {t('markRead')}
+            </DropdownMenuItem>
+          )}
+          {marks.unread && (
+            <DropdownMenuItem
+              className={MENU_ROW}
+              onClick={() => onMark('unread')}
+            >
+              <MailIcon aria-hidden />
+              {t('markUnread')}
+            </DropdownMenuItem>
+          )}
+          {entry.remoteId !== undefined && (
+            <DropdownMenuItem
+              className={MENU_ROW}
+              onClick={() => selection.onSelect('toggle')}
+            >
+              {selection.selected ? (
+                <SquareMinusIcon aria-hidden />
+              ) : (
+                <SquareCheckIcon aria-hidden />
+              )}
+              {selection.selected ? t('deselect') : t('select')}
+            </DropdownMenuItem>
+          )}
           {entry.remoteId !== undefined && (
             <>
               <CopyThreadLinkItem threadId={entry.remoteId} />

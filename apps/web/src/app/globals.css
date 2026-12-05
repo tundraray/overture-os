@@ -37,6 +37,7 @@
   --color-border-hairline: var(--border-hairline);
   --color-state-hover: var(--state-hover);
   --color-state-active: var(--state-active);
+  --color-state-checked: var(--state-checked);
   --color-surface-recessed: var(--surface-recessed);
   --color-surface-raised: var(--surface-raised);
   --color-surface-scrim: var(--surface-scrim);
@@ -177,6 +178,11 @@
     var(--foreground) var(--mix-state-active),
     transparent
   );
+  --state-checked: color-mix(
+    in oklab,
+    var(--foreground) var(--mix-state-checked),
+    transparent
+  );
   --surface-recessed: color-mix(in oklab, var(--foreground) 5%, transparent);
   --surface-raised: color-mix(in oklab, var(--foreground) 3%, transparent);
   --surface-scrim: color-mix(in oklab, var(--background) 90%, transparent);
@@ -221,6 +227,7 @@
 [data-theme] {
   --mix-state-hover: 5%;
   --mix-state-active: 10%;
+  --mix-state-checked: 16%;
   --mix-surface-selected: 14%;
   --mix-border-seam: 8%;
   --mix-border-hairline: 13%;
@@ -240,6 +247,7 @@
 [data-theme].dark {
   --mix-state-hover: 8%;
   --mix-state-active: 14%;
+  --mix-state-checked: 20%;
   --mix-surface-selected: 18%;
   --mix-border-seam: 12%;
   --mix-border-hairline: 18%;

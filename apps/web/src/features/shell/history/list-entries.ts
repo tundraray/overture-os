@@ -87,6 +87,8 @@ export function listEntriesOf({
         forkable: custom?.forkable === true,
         origin: originOf(custom?.origin),
         state: conversationStateOf(custom?.state),
+        answered: custom?.answered === true,
+        titleSetByHand: custom?.titleSetByHand === true,
         notificationLevel: rowLevel(
           listedLevel,
           item.remoteId === undefined ? undefined : savedLevels[item.remoteId],

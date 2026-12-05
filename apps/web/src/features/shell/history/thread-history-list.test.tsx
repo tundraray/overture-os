@@ -28,9 +28,13 @@ const entry = (
   forkable: true,
   origin: null,
   state: null,
+  answered: false,
+  titleSetByHand: false,
   notificationLevel: null,
   ...overrides,
 });
+
+const NO_MARKS = { read: false, unread: false };
 
 const NOTIFICATIONS: RowNotifications = {
   defaultLevel: 'all',
@@ -81,8 +85,21 @@ const renderItem: ThreadHistoryListViewProps['renderItem'] = (item, row) => (
     onArchive={row.onArchive}
     notifications={NOTIFICATIONS}
     place={row.place}
+    marks={NO_MARKS}
+    onMark={vi.fn()}
+    onUpdateTitle={vi.fn()}
+    selection={row.selection}
   />
 );
+
+/** No selection action is exercised here: the actions are inert. */
+const SELECTION_ACTIONS: ThreadHistoryListViewProps['selectionActions'] = {
+  marksOf: () => NO_MARKS,
+  archive: vi.fn(),
+  restore: vi.fn(),
+  delete: vi.fn(),
+  mark: vi.fn(),
+};
 
 /** No archive is exercised here: the actions are inert. */
 const ARCHIVING: ThreadHistoryListViewProps['archiving'] = {
@@ -120,6 +137,10 @@ function renderView(
       onArchive={row.onArchive}
       notifications={NOTIFICATIONS}
       place={row.place}
+      marks={NO_MARKS}
+      onMark={vi.fn()}
+      onUpdateTitle={vi.fn()}
+      selection={row.selection}
     />
   );
   render(
@@ -129,6 +150,7 @@ function renderView(
       renderItem={renderActiveItem}
       places={PLACES}
       archiving={ARCHIVING}
+      selectionActions={SELECTION_ACTIONS}
       openThreadId={props.activeThreadId}
       onDelete={vi.fn()}
     />,
@@ -150,6 +172,7 @@ function DeletableList({
       renderItem={renderItem}
       places={PLACES}
       archiving={ARCHIVING}
+      selectionActions={SELECTION_ACTIONS}
       openThreadId={undefined}
       onDelete={(deleted) => {
         onDelete(deleted);

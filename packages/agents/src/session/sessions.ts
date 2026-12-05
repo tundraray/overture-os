@@ -157,6 +157,8 @@ export interface RootSession {
   readonly ownerId: string;
   /** Empty until a title is written. */
   readonly title: string;
+  /** The owner set the title by hand: no generated title replaces it (read-marks). */
+  readonly titleSetByHand: boolean;
   readonly createdAt: Date;
   /** The last change, in milliseconds: the key of the owner's list. */
   readonly updatedAt: Date;
@@ -194,6 +196,7 @@ export function toRootSession(row: RootConversationRow): RootSession {
     rootId: row.rootId,
     ownerId: row.ownerId,
     title: row.title,
+    titleSetByHand: row.titleSetByHand,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     forkable: row.type === CHAT_TASK_TYPE,

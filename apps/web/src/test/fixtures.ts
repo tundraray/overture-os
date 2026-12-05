@@ -122,15 +122,27 @@ export function threadSummary(
   });
 }
 
-/** Body of GET /api/threads; validated by ThreadListResponseSchema. A thread without `state` is read and idle. */
+/**
+ * Body of GET /api/threads; validated by ThreadListResponseSchema. A thread without `state` is read and idle, without
+ * `answered` not answered yet, without `titleSetByHand` titled by the model.
+ */
 export function threadList(
-  threads: (ThreadSummary & {
-    state?: ThreadListResponse['threads'][number]['state'];
-  })[],
+  threads: (ThreadSummary &
+    Partial<
+      Pick<
+        ThreadListResponse['threads'][number],
+        'state' | 'answered' | 'titleSetByHand'
+      >
+    >)[],
   nextCursor: string | null = null,
 ): ThreadListResponse {
   return ThreadListResponseSchema.parse({
-    threads: threads.map((thread) => ({ state: null, ...thread })),
+    threads: threads.map((thread) => ({
+      state: null,
+      answered: false,
+      titleSetByHand: false,
+      ...thread,
+    })),
     pinned: [],
     sections: [],
     nextCursor,

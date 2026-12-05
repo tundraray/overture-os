@@ -68,7 +68,12 @@ function firstPage({
   pinned?: ThreadSummary[];
   sections?: (Section & { threads: ThreadSummary[] })[];
 }): ThreadListResponse {
-  const item = (thread: ThreadSummary) => ({ ...thread, state: null });
+  const item = (thread: ThreadSummary) => ({
+    ...thread,
+    state: null,
+    answered: false,
+    titleSetByHand: false,
+  });
   return {
     threads: dates.map(item),
     pinned: pinned.map(item),

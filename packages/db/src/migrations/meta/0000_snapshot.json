@@ -1,5 +1,5 @@
 {
-  "id": "21d674de-964a-4ef7-9f7b-32a8a73cd5e5",
+  "id": "8fbe812a-ff18-433d-ac8a-5fd42c66c989",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -592,6 +592,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "title_set_by_hand": {
+          "name": "title_set_by_hand",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "updated_at": {
           "name": "updated_at",

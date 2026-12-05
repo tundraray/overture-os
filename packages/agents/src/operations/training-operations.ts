@@ -329,6 +329,9 @@ export class TrainingOperations {
               ownerId,
               title,
             );
+            await this.conversationRows.update(taskId, {
+              titleSetByHand: origin?.titleSetByHand ?? false,
+            });
             await this.sessionTaskRows.write(taskId, {
               written: TEST_RUN_POOL_TASKS,
               deleted: [],
@@ -470,6 +473,10 @@ export class TrainingOperations {
           ownerId,
           fork.title,
         );
+        // The source's hand mark goes with its title; a deleted source gives neither.
+        await this.conversationRows.update(taskId, {
+          titleSetByHand: fork.title !== '' && source?.titleSetByHand === true,
+        });
         await this.trainingRows.setTakenThread(testRunId, taskId);
       },
     });
@@ -485,13 +492,18 @@ export class TrainingOperations {
   private async originOf(
     originThreadId: string,
     ownerId: string,
-  ): Promise<{ readonly first: FirstEntry; readonly title: string }> {
+  ): Promise<{
+    readonly first: FirstEntry;
+    readonly title: string;
+    readonly titleSetByHand: boolean;
+  }> {
     const source = await this.conversationRows.root(originThreadId, ownerId);
     if (source === undefined)
       throw new Error(`Conversation ${originThreadId} has no root row`);
     return {
       first: await this.firstEntry(originThreadId),
       title: source.title ?? '',
+      titleSetByHand: source.titleSetByHand,
     };
   }
 

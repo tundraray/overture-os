@@ -506,7 +506,7 @@ function createTestRunTools(deps: {
       if (
         (await deps.conversationRows.find(caller.rootId))?.forkedFromId ==
           null &&
-        (await deps.conversationRows.renameRoot(
+        (await deps.conversationRows.retitleRoot(
           caller.rootId,
           caller.ownerId,
           `Testing "${args.name}"`,

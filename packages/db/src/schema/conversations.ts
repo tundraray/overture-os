@@ -53,6 +53,11 @@ export const conversations = app.table(
      * and its last change, the key of the owner's list. Null on every other conversation.
      */
     title: text('title'),
+    /**
+     * The owner set the root's title by hand (a rename): no generated title replaces it (read-marks, owner's
+     * decision). A column, as no other record tells where a title came from. False on every other conversation.
+     */
+    titleSetByHand: boolean('title_set_by_hand').notNull().default(false),
     updatedAt: timestamp('updated_at', { withTimezone: true }),
     /**
      * The version the conversation started on (data-model design-agents.md, KD-6): the one copy of its

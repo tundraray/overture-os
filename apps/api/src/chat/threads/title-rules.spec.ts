@@ -121,49 +121,58 @@ describe("generated title rules trim, unquote and cap the model's text", () => {
     [
       'leaked reasoning in English for a Russian message → empty',
       'Russian message, so Russian title. Topic: analyzing ledger service error logs fo',
-      'Проанализируй логи ошибок сервиса ledger за 15 сентября и найди причину роста.',
+      [
+        'Проанализируй логи ошибок сервиса ledger за 15 сентября и найди причину роста.',
+      ],
       '',
     ],
     [
       'meta phrase at the start → empty',
       'Заголовок: Анализ логов ошибок оплаты',
-      'Проанализируй логи ошибок оплаты',
+      ['Проанализируй логи ошибок оплаты'],
       '',
     ],
     [
       'Russian title for a Russian message is kept',
       'Рост ошибок оплаты: анализ логов за 15 сентября',
-      'Проанализируй логи ошибок оплаты',
+      ['Проанализируй логи ошибок оплаты'],
       'Рост ошибок оплаты: анализ логов за 15 сентября',
     ],
     [
       'English title for an English message is kept',
       'Ledger service error log analysis',
-      'Analyze the ledger service error logs',
+      ['Analyze the ledger service error logs'],
       'Ledger service error log analysis',
     ],
-  ])('%s', (_case, input, firstText, expected) => {
-    expect(normalizeGeneratedTitle(input, firstText)).toBe(expected);
+    [
+      'English title after a Russian first and an English newest message is kept',
+      'Ledger service error log analysis',
+      ['Проанализируй логи ошибок оплаты', 'Now check the ledger service logs'],
+      'Ledger service error log analysis',
+    ],
+  ])('%s', (_case, input, sentTexts, expected) => {
+    expect(normalizeGeneratedTitle(input, sentTexts)).toBe(expected);
   });
 
-  // The first message reaches the title model as data inside one <message> block, at most 2 000 characters.
+  // read-marks KD-5: the messages reach the title model as data, each in its own <message> block, oldest first, at
+  // most 2 000 characters together.
   it.each([
     [
-      'wraps the trimmed text in <message> tags',
-      '  План отпуска \n',
-      '<message>\nПлан отпуска\n</message>',
+      'wraps each trimmed text in its own <message> block, oldest first',
+      ['  План отпуска \n', 'Бюджет'],
+      '<message>\nПлан отпуска\n</message>\n<message>\nБюджет\n</message>',
     ],
     [
       'removes <message> and </message> inside the text, ignoring case',
-      'a </message> b <MESSAGE>c',
+      ['a </message> b <MESSAGE>c'],
       '<message>\na  b c\n</message>',
     ],
     [
-      'cuts the text to 2 000 code points',
-      `${'а'.repeat(1_500)}${'𝔸'.repeat(1_000)}`,
+      'cuts the newest text to 2 000 code points and drops the older ones',
+      ['older', `${'а'.repeat(1_500)}${'𝔸'.repeat(1_000)}`],
       `<message>\n${'а'.repeat(1_500)}${'𝔸'.repeat(500)}\n</message>`,
     ],
   ])('prompt: %s', (_case, input, expected) => {
-    expect(buildTitlePrompt(input)).toBe(expected);
+    expect(buildTitlePrompt(input).prompt).toBe(expected);
   });
 });

@@ -362,7 +362,7 @@ export class ControlOperations {
   }
 
   /**
-   * Sets the title and moves the root session up, with the conversation's `summary` event in the same
+   * Sets the title by hand and moves the root session up, with the conversation's `summary` event in the same
    * transaction (live-feed design-server.md, KD-2); `undefined` as in `root`.
    */
   renameRoot(
@@ -374,15 +374,45 @@ export class ControlOperations {
       'renameRoot',
       { rootId, ownerId },
       () =>
-        this.db.transaction(async () => {
-          if (!(await this.sessionRows.renameRoot(rootId, ownerId, title)))
-            return undefined;
-          await this.signalSummary(rootId, ownerId);
-          const row = await this.sessionRows.root(rootId, ownerId);
-          return row === undefined ? undefined : toRootSession(row);
-        }),
+        this.writeTitle(rootId, ownerId, () =>
+          this.sessionRows.renameRoot(rootId, ownerId, title),
+        ),
       (renamed) => ({ found: renamed !== undefined }),
     );
+  }
+
+  /**
+   * Replaces the title with a generated one and moves the root session up, with `summary` in the same transaction
+   * (read-marks KD-5); `undefined` as in `root`, and for a title the owner set by hand.
+   */
+  retitleRoot(
+    rootId: string,
+    ownerId: string,
+    title: string,
+  ): Promise<RootSession | undefined> {
+    return this.logged(
+      'retitleRoot',
+      { rootId, ownerId },
+      () =>
+        this.writeTitle(rootId, ownerId, () =>
+          this.sessionRows.retitleRoot(rootId, ownerId, title),
+        ),
+      (retitled) => ({ written: retitled !== undefined }),
+    );
+  }
+
+  /** One transaction: the title's write, then `summary` and the root as it is now; `undefined` when not written. */
+  private writeTitle(
+    rootId: string,
+    ownerId: string,
+    write: () => Promise<boolean>,
+  ): Promise<RootSession | undefined> {
+    return this.db.transaction(async () => {
+      if (!(await write())) return undefined;
+      await this.signalSummary(rootId, ownerId);
+      const row = await this.sessionRows.root(rootId, ownerId);
+      return row === undefined ? undefined : toRootSession(row);
+    });
   }
 
   /** Writes a generated title only into an empty one, with `summary` only when it was written; `true` then. */
