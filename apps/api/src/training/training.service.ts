@@ -153,9 +153,13 @@ export class TrainingService {
     trainingId: string,
   ): Promise<TrainingView> {
     const target = await this.allowedTarget(actor, recordId);
+    // The tree before the training row: the cap's stop and its mark commit together, so a root read as stopped
+    // is always followed by a row that carries the mark.
+    const tree = isUuid(trainingId)
+      ? await this.tasks.listTree(trainingId, actor.id)
+      : [];
     const { training, ownerId } = await this.trainingOf(target, trainingId);
     if (ownerId !== actor.id) throw trainingError('TRAINING_NOT_FOUND');
-    const tree = await this.tasks.listTree(training.id, ownerId);
     const root = tree.find((task) => task.taskId === training.id);
     if (root === undefined) throw trainingError('TRAINING_NOT_FOUND');
     const status = trainingStatus(root.status);
