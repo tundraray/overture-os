@@ -34,6 +34,8 @@ export const mcpServers = app.table(
     oauthClientId: text('oauth_client_id'),
     /** Null when the authorization server issued no secret. */
     oauthClientSecret: text('oauth_client_secret'),
+    /** The administrator's note on the server as a source (mcp-source-notes KD-1); empty when there is none. */
+    note: text('note').notNull().default(''),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()

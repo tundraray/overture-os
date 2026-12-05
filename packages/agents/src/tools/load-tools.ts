@@ -33,6 +33,21 @@ function catalogueLine(tool: McpSessionTool): string {
   return firstLine === '' ? `- ${name}` : `- ${name} — ${firstLine}`;
 }
 
+/**
+ * The catalogue's lines (mcp-source-notes KD-3): before the first tool of a server with a note, the line
+ * `Server <name> — <note>`, the note on one line; the registry gives a server's tools together. A server
+ * without a note adds nothing.
+ */
+function catalogueLines(mcpTools: readonly McpSessionTool[]): string[] {
+  return mcpTools.flatMap((tool, index) => {
+    const note = descriptionLine(tool.serverNote);
+    const firstOfServer = mcpTools[index - 1]?.mcp.server !== tool.mcp.server;
+    return firstOfServer && note !== ''
+      ? [`Server ${tool.mcp.server} — ${note}`, catalogueLine(tool)]
+      : [catalogueLine(tool)];
+  });
+}
+
 /** A loaded tool as the result reads it: its name, its description and its argument schema, as the model is shown them. */
 function toolReading(tool: McpSessionTool): string {
   return [
@@ -54,7 +69,7 @@ export function createLoadToolsTool(
   return {
     name: LOAD_TOOLS_TOOL,
     readOnly: true,
-    description: [LOAD_RULE, ...mcpTools.map(catalogueLine)].join('\n'),
+    description: [LOAD_RULE, ...catalogueLines(mcpTools)].join('\n'),
     argsSchema: LoadToolsArgsSchema,
     mode: 'outside',
     async execute({ args, caller, callId, logger }) {

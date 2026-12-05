@@ -26,6 +26,11 @@ export type McpSessionTool = OfferedTool & {
   readonly kind: 'external';
   readonly inputSchema: JsonSchemaObject;
   readonly mcp: McpTool;
+  /**
+   * The administrator's note on the tool's server, read from the same row as the tool (mcp-source-notes KD-2): the
+   * `load_tools` catalogue puts it above the server's tools; empty when there is none.
+   */
+  readonly serverNote: string;
 };
 
 /**
@@ -281,6 +286,7 @@ function mcpToolsOf(rows: readonly McpServerRow[]): McpSessionTool[] {
       description: mcpToolDescription(mcp),
       inputSchema: mcp.inputSchema,
       mcp,
+      serverNote: row.note,
     })),
   );
 }

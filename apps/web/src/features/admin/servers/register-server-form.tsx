@@ -50,6 +50,8 @@ type RegisterValues = {
   /** A ready OAuth client for a server that does not register clients itself; only the OAuth mode sends it. */
   oauthClientId: string;
   oauthClientSecret: string | undefined;
+  /** The administrator's note on the server (mcp-source-notes KD-5); empty — none. */
+  note: string;
 };
 
 const INITIAL: RegisterValues = {
@@ -59,6 +61,7 @@ const INITIAL: RegisterValues = {
   sharedToken: '',
   oauthClientId: '',
   oauthClientSecret: '',
+  note: '',
 };
 
 /** The return address is read this long after the last change of the name, not on every key. */
@@ -66,7 +69,7 @@ const REDIRECT_URI_DELAY_MS = 300;
 
 /**
  * The `POST` body: the token goes only with the shared mode, a ready OAuth client only with the OAuth mode and
- * only when its id is typed, as the contract's two shapes require.
+ * only when its id is typed, as the contract's two shapes require; the note only when one is typed.
  */
 function registerBodyOf({
   name,
@@ -75,14 +78,19 @@ function registerBodyOf({
   sharedToken,
   oauthClientId,
   oauthClientSecret,
+  note,
 }: RegisterValues): RegisterMcpServerBody {
-  if (mode === 'shared')
-    return { name, url: url.trim(), mode, sharedToken: sharedToken ?? '' };
-  const clientId = oauthClientId.trim();
-  if (clientId === '') return { name, url: url.trim(), mode };
-  return {
+  const server = {
     name,
     url: url.trim(),
+    ...(note.trim() === '' ? {} : { note }),
+  };
+  if (mode === 'shared')
+    return { ...server, mode, sharedToken: sharedToken ?? '' };
+  const clientId = oauthClientId.trim();
+  if (clientId === '') return { ...server, mode };
+  return {
+    ...server,
     mode,
     oauthClientId: clientId,
     ...(oauthClientSecret ? { oauthClientSecret } : {}),
@@ -208,6 +216,15 @@ export function RegisterServerForm() {
                 <RedirectUri name={form.values.name} />
               </>
             )}
+            <AdminTextField
+              {...form.field('note')}
+              label={t('note')}
+              optional={t('optional')}
+              hint={t('noteHint')}
+              multiline
+              value={form.values.note}
+              onChange={(value) => form.set('note', value)}
+            />
           </>
         )}
       </AdminForm>

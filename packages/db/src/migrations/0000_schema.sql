@@ -160,6 +160,7 @@ CREATE TABLE "app"."mcp_servers" (
 	"oauth_server" jsonb,
 	"oauth_client_id" text,
 	"oauth_client_secret" text,
+	"note" text DEFAULT '' NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "mcp_servers_mode_check" CHECK ("app"."mcp_servers"."mode" in ('shared', 'oauth')),

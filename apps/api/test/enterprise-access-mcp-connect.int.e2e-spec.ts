@@ -532,6 +532,7 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
         sharedTokenSet: true,
         oauthClientId: null,
         oauthClientSecretSet: false,
+        note: '',
         tools: LOGS_TOOLS,
       });
       expect(
@@ -551,6 +552,7 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
             mode: 'shared',
             enabled: true,
             tools: LOGS_TOOL_NAMES,
+            note: '',
             sharedToken: 'secret_changed',
           },
           outcome: 'ok',
@@ -597,6 +599,7 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
           mode: 'shared',
           enabled: true,
           tools: LOGS_TOOL_NAMES,
+          note: '',
         },
         {
           name: LOGS_SERVER,
@@ -604,6 +607,7 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
           mode: 'shared',
           enabled: true,
           tools: LOGS_TOOL_NAMES,
+          note: '',
           sharedToken: 'secret_changed',
         },
       ]);

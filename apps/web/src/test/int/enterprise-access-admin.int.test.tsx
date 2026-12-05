@@ -2956,7 +2956,10 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
         'To change the address or mode, delete the server and register it again.',
       ),
     ).toBeInTheDocument();
-    expect(screen.queryAllByRole('textbox')).toEqual([]);
+    expect(screen.queryAllByRole('textbox')).toEqual([
+      // mcp-source-notes KD-5: the note is the page's one text field
+      screen.getByLabelText('Note for agents'),
+    ]);
     expect(screen.queryAllByRole('radio')).toEqual([]);
     expect(
       screen.queryByDisplayValue('https://gitlab.corp.example/mcp'),

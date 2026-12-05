@@ -8,6 +8,8 @@ const MCP_SERVER_URL_MAX_LENGTH = 2048;
 const MCP_SHARED_TOKEN_MAX_LENGTH = 4096;
 /** Bound of a ready OAuth client's id and secret. */
 const MCP_OAUTH_CLIENT_MAX_LENGTH = 1024;
+/** Bound of the administrator's note on a server, counted without leading and trailing whitespace (AC-01.3). */
+export const MCP_SERVER_NOTE_MAX_LENGTH = 500;
 
 /** Error codes of the mcp-connect part (`errorCode` of ApiErrorSchema). */
 export const McpErrorCode = {
@@ -48,6 +50,12 @@ const McpServerUrlSchema = z
   .max(MCP_SERVER_URL_MAX_LENGTH);
 
 const SharedTokenSchema = z.string().min(1).max(MCP_SHARED_TOKEN_MAX_LENGTH);
+
+/**
+ * The administrator's note on a server (mcp-source-notes KD-1): what the server holds and when to use it. Trimmed
+ * before the bound is checked; an empty text is no note.
+ */
+const McpServerNoteSchema = z.string().trim().max(MCP_SERVER_NOTE_MAX_LENGTH);
 
 export const McpServerModeSchema = z.enum(['shared', 'oauth']);
 export type McpServerMode = z.infer<typeof McpServerModeSchema>;
@@ -125,12 +133,18 @@ export const McpServerViewSchema = McpServerSummarySchema.extend({
   sharedTokenSet: z.boolean(),
   oauthClientId: z.string().nullable(),
   oauthClientSecretSet: z.boolean(),
+  /** The administrator's note as saved, line breaks kept; empty when there is none. */
+  note: z.string(),
   /** By name. */
   tools: z.array(McpToolViewSchema),
 });
 export type McpServerView = z.infer<typeof McpServerViewSchema>;
 
-const registerFields = { name: McpServerNameSchema, url: McpServerUrlSchema };
+const registerFields = {
+  name: McpServerNameSchema,
+  url: McpServerUrlSchema,
+  note: McpServerNoteSchema.optional(),
+};
 
 /**
  * Body of POST /api/admin/mcp-servers: the shared token is required for `shared` and absent for `oauth`.
@@ -178,17 +192,19 @@ export type RegisterMcpServerBody = z.infer<typeof RegisterMcpServerBodySchema>;
 export const McpCallbackUrlSchema = z.object({ url: z.string() });
 export type McpCallbackUrl = z.infer<typeof McpCallbackUrlSchema>;
 
-/** Body of PATCH /api/admin/mcp-servers/:name. Name, address and mode never change. */
+/** Body of PATCH /api/admin/mcp-servers/:name. Name, address and mode never change; an empty `note` erases it. */
 export const UpdateMcpServerBodySchema = z
   .strictObject({
     enabled: z.boolean().optional(),
     sharedToken: SharedTokenSchema.optional(),
+    note: McpServerNoteSchema.optional(),
   })
   .refine(
-    (body) => body.enabled !== undefined || body.sharedToken !== undefined,
-    {
-      message: 'enabled or sharedToken is required',
-    },
+    (body) =>
+      body.enabled !== undefined ||
+      body.sharedToken !== undefined ||
+      body.note !== undefined,
+    { message: 'enabled, sharedToken or note is required' },
   );
 export type UpdateMcpServerBody = z.infer<typeof UpdateMcpServerBodySchema>;
 

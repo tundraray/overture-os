@@ -16,7 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
 import { isNotFound, rereadOnNotFound } from '@/lib/admin-errors';
-import { sharedTokenRules } from '@/lib/form-rules';
+import { serverNoteRules, sharedTokenRules } from '@/lib/form-rules';
 import { isApiRequestError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 import { takeAdminConnectReturn } from '@/features/admin/connect-return';
@@ -29,6 +29,7 @@ import {
 import { cn } from '@/lib/utils';
 import {
   AdminForm,
+  AdminTextField,
   CAPTION,
   describeRefusal,
   FormError,
@@ -220,6 +221,15 @@ export function ServerPage({
             onSaved={server.reload}
           />
         )}
+        <NoteForm
+          // A saved note opens the block anew: a note of whitespace only reads back as an empty field (DC-1).
+          key={data.note}
+          saved={data.note}
+          onSave={(note) =>
+            change(() => adminApi.servers.update(name, { note }))
+          }
+          onSaved={server.reload}
+        />
         {data.status === 'disabled' && (
           <p
             className={cn(
@@ -391,6 +401,48 @@ function SharedTokenForm({ isSet, onSave, onSaved }: SharedTokenFormProps) {
           isSet={isSet}
           value={form.values.sharedToken}
           onChange={(value) => form.set('sharedToken', value)}
+        />
+      )}
+    </AdminForm>
+  );
+}
+
+type NoteFormProps = {
+  /** The note as the server holds it; empty — none. */
+  saved: string;
+  /** Sends the note in a `PATCH` with `note` only; it never reaches the MCP server (DC-3). */
+  onSave: (note: string) => Promise<unknown>;
+  /** Reads the server again after a kept note. */
+  onSaved: () => void;
+};
+
+/**
+ * mcp-source-notes KD-5: the administrator's note with its own "Save", on a server of any mode. Unlike the token,
+ * the note is read back, so the field opens with it, and "Save" is available only when the text differs from it.
+ */
+function NoteForm({ saved, onSave, onSaved }: NoteFormProps) {
+  const t = useTranslations('admin.servers');
+  return (
+    <AdminForm<{ note: string }>
+      variant="page"
+      initialValues={{ note: saved }}
+      hasChange={({ note }) => note.trim() !== saved}
+      validate={serverNoteRules}
+      onSubmit={async ({ note }) => {
+        await onSave(note);
+      }}
+      submitLabel={t('page.saveNote')}
+      onSaved={onSaved}
+      logEvent="admin: server note"
+    >
+      {(form) => (
+        <AdminTextField
+          {...form.field('note')}
+          label={t('note')}
+          hint={t('noteHint')}
+          multiline
+          value={form.values.note}
+          onChange={(value) => form.set('note', value)}
         />
       )}
     </AdminForm>
