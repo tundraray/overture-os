@@ -20,12 +20,20 @@ const CONTINUATION_PATCH: SessionPatch = { turns: 0, closed: false };
 
 const CONTINUED_EVENT: NewHistoryEntry = {
   kind: 'event',
-  content: { event: HistoryEventSchema.enum.continued, reason: null },
+  content: {
+    event: HistoryEventSchema.enum.continued,
+    reason: null,
+    model: null,
+  },
 };
 
 const INTERRUPTED_EVENT: NewHistoryEntry = {
   kind: 'event',
-  content: { event: HistoryEventSchema.enum.interrupted, reason: null },
+  content: {
+    event: HistoryEventSchema.enum.interrupted,
+    reason: null,
+    model: null,
+  },
 };
 
 /** What the step found in its messages and its session before choosing the kind of work. */

@@ -770,7 +770,12 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
   ),
   entry(
     'event',
-    z.object({ event: HistoryEventSchema, reason: z.string().nullable() }),
+    z.object({
+      event: HistoryEventSchema,
+      reason: z.string().nullable(),
+      /** The model of the failed call on `failed`; `null` on every other event (turn-context KD-8). */
+      model: z.string().nullable(),
+    }),
   ),
   entry(
     'compaction',

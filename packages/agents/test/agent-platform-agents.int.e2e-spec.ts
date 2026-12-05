@@ -794,8 +794,8 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
         await harness.sessions.send({ agentId, ownerId, text: 'try again' });
         await waitForTaskStatus(harness, agentId, ownerId, 'completed');
 
-        // Then: the same session, the whole history and the message last, a full limit again (two more calls),
-        // and a second notice to the parent
+        // Then: the same session, the whole history without the `failed` and `continued` events (turn-context KD-5)
+        // and the message last, a full limit again (two more calls), and a second notice to the parent
         expect(limited.calls).toHaveLength(4);
         expect(inputLines(limited.calls[2]?.messages ?? [])).toEqual([
           'user: Limited task',
@@ -803,8 +803,6 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
           'tool: list_agents',
           'assistant:  [list_agents]',
           'tool: list_agents',
-          'user: [event] failed: turn_limit',
-          'user: [event] continued',
           'user: try again',
         ]);
         expect(
@@ -1220,7 +1218,6 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
         expect(inputLines(child.calls[1]?.messages ?? [])).toEqual([
           'user: Last step task',
           'assistant: first report []',
-          'user: [event] continued',
           'user: late message',
         ]);
         expect(

@@ -143,7 +143,7 @@ export async function endInheritedHistory(
     ...closing,
     {
       kind: 'event',
-      content: { event: HistoryEventSchema.enum.forked, reason },
+      content: { event: HistoryEventSchema.enum.forked, reason, model: null },
     },
   ]);
   const eventSeq = appended.at(-1)!.seq;

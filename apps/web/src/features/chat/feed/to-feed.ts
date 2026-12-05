@@ -409,14 +409,11 @@ export type ScheduleCardPartData = {
   /** The result's second line is `SCHEDULE_ACCESS_DROPPED_LINE`: the change took full access away. */
   accessDropped: boolean;
 };
+/** The event's `model` is the model of a `failed` event's call, which QS-01 and the provider line name (turn-context KD-8). */
 export type EventPartData = Extract<
   HistoryEntry,
   { kind: 'event' }
->['content'] & {
-  createdAt: string;
-  /** The model of the agent whose feed this is (the conversation's root or the page's agent); QS-01 names it. */
-  model: string;
-};
+>['content'] & { createdAt: string };
 
 /**
  * An agent's refused answer (uxrd.md MC-15), from the `notice` entry: the final subagent whose completed report
@@ -453,10 +450,14 @@ export type FeedPartData = {
 };
 
 /**
- * `error` of the reply error block TH-08: the root's failure reason (MC-11). No model: the conversation's model
- * is the next turn's, not necessarily the one that failed.
+ * `error` of the reply error block TH-08: the root's failure reason (MC-11) and the model of the failed call from
+ * the `failed` event (turn-context KD-8) — the conversation's model is the next turn's, not necessarily the one that
+ * failed; `null` reads without the name.
  */
-export type ReplyErrorData = { reason: ChatFailureReason };
+export type ReplyErrorData = {
+  reason: ChatFailureReason;
+  model: string | null;
+};
 
 /** `artifact` of a `tool-call` part: what tool-call.md shows besides arguments and result. */
 export type ToolCallArtifact = {
@@ -922,7 +923,7 @@ function entryMessage(
       return partsMessage(id, entry.createdAt, parts);
     }
     case 'event': {
-      const { event, reason } = entry.content;
+      const { event, reason, model } = entry.content;
       // A copied `forked` marks the source's own fork: only this conversation's boundary is a divider (KD-9).
       if (event === 'forked' && entry.seq <= inheritedThrough) return null;
       // TH-08: a model failure of the conversation's root, or its model refused by access (MC-11), is the
@@ -932,7 +933,7 @@ function entryMessage(
         event === 'failed' &&
         isChatFailureReason(reason)
       ) {
-        const error: ReplyErrorData = { reason };
+        const error: ReplyErrorData = { reason, model };
         return {
           id,
           role: 'assistant',
@@ -947,12 +948,11 @@ function entryMessage(
           }),
         };
       }
-      const model = view.kind === 'thread' ? view.chat.model : view.agent.model;
       const data: EventPartData = {
         event,
         reason,
-        createdAt: entry.createdAt,
         model,
+        createdAt: entry.createdAt,
       };
       return dataMessage(id, entry.createdAt, FEED_PART.event, data);
     }

@@ -36,7 +36,11 @@ function failure(seq: number): HistoryEntry {
     seq,
     kind: 'event',
     createdAt,
-    content: { event: 'compaction_failed', reason: 'empty_summary' },
+    content: {
+      event: 'compaction_failed',
+      reason: 'empty_summary',
+      model: null,
+    },
   };
 }
 
@@ -45,7 +49,7 @@ function compacted(seq: number): HistoryEntry {
     seq,
     kind: 'event',
     createdAt,
-    content: { event: 'compacted', reason: null },
+    content: { event: 'compacted', reason: null, model: null },
   };
 }
 

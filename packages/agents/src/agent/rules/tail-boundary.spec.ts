@@ -70,7 +70,7 @@ function continued(seq: number): HistoryEntry {
     seq,
     kind: 'event',
     createdAt,
-    content: { event: 'continued', reason: null },
+    content: { event: 'continued', reason: null, model: null },
   };
 }
 

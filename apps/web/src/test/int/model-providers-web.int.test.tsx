@@ -1257,9 +1257,10 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     const user = userEvent.setup({ delay: null });
     const api = trackRequests(server);
     const DISABLED =
-      "The model's provider is turned off. Contact your Overture OS administrator.";
+      "The Haiku model's provider is turned off. Contact your Overture OS administrator.";
+    // turn-context KD-8: the block names the model of the failed call, not the conversation's next-turn model.
     const UNAVAILABLE =
-      "The model's provider isn't responding. Try again later or choose another model.";
+      "The Sonnet model's provider isn't responding. Try again later or choose another model.";
     const NOT_CONFIGURED =
       'No chat model is set up. Contact your Overture OS administrator.';
 
@@ -1279,11 +1280,11 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
 
     // Arrange (row A): conversation `a`, its root on `anthropic/claude-haiku-5-5`; the first run ended `provider_disabled`
     const THREAD = threadSummary({ id: 'a', title: 'Shift summary' });
-    const failed = (seq: number, reason: string): HistoryEntry =>
+    const failed = (seq: number, reason: string, model: string): HistoryEntry =>
       historyEntry({
         kind: 'event',
         seq,
-        content: { event: 'failed', reason },
+        content: { event: 'failed', reason, model },
       });
     const firstRun = [
       historyEntry({
@@ -1291,7 +1292,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
         seq: 1,
         content: { text: 'Overnight incident summary' },
       }),
-      failed(2, 'provider_disabled'),
+      failed(2, 'provider_disabled', 'anthropic/claude-haiku-5-5'),
     ];
     const viewOf = (entries: HistoryEntry[], failureReason: string) =>
       conversationView({
@@ -1347,7 +1348,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
           seq: 3,
           content: { text: 'Try again' },
         }),
-        failed(4, 'provider_unavailable'),
+        failed(4, 'provider_unavailable', 'anthropic/claude-sonnet-5-5'),
       ],
       'provider_unavailable',
     );

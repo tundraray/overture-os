@@ -100,6 +100,7 @@ export async function overflowAfterCompaction(
     agent,
     ctx,
     reason: FAILURE_REASONS.context_overflow,
+    model: session.model,
     message: `Agent ${ctx.taskId}: the history does not fit the context window of ${session.model} even after its compaction`,
     writeEntries: async () => [
       ...(prelude === undefined ? [] : await prelude.write()),
@@ -123,7 +124,11 @@ function coveredEntries(
 function failureEvent(reason: CompactionFailureReason): NewHistoryEntry {
   return {
     kind: 'event',
-    content: { event: HistoryEventSchema.enum.compaction_failed, reason },
+    content: {
+      event: HistoryEventSchema.enum.compaction_failed,
+      reason,
+      model: null,
+    },
   };
 }
 
@@ -292,6 +297,7 @@ export async function runCompactionStep(
       agent,
       ctx,
       reason: result.reason,
+      model: session.model,
       message: modelErrorMessage(session.model, result),
       writeEntries: writeOwedEntries,
       patch: { ...prelude?.patch },
@@ -352,7 +358,11 @@ export async function runCompactionStep(
         },
         {
           kind: 'event',
-          content: { event: HistoryEventSchema.enum.compacted, reason: null },
+          content: {
+            event: HistoryEventSchema.enum.compacted,
+            reason: null,
+            model: null,
+          },
         },
         ...delivered,
       ]);
@@ -409,6 +419,7 @@ function failedCompaction(input: {
       agent,
       ctx,
       reason: FAILURE_REASONS.compaction_failed,
+      model: session.model,
       message: `Agent ${ctx.taskId}: the history could not be compacted (${reason}, failure ${failuresSinceCompaction + 1} in a row${forced ? ', forced compaction' : ''})`,
       writeEntries,
       patch: input.patch,
