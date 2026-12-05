@@ -1,8 +1,10 @@
 import {
+  HistoryEventSchema,
   MEMORY_TOOLS,
   NOTEPAD_TOOLS,
   TEST_RUN_TOOLS,
   TRAINER_TOOLS,
+  type HistoryEvent,
   type ReasoningLevel,
 } from '@overture-os/contracts';
 
@@ -155,6 +157,12 @@ function toolResultOf(
   };
 }
 
+/** The events the model does not see (turn-context KD-5). */
+const STATE_EVENTS: ReadonlySet<HistoryEvent> = new Set([
+  HistoryEventSchema.enum.failed,
+  HistoryEventSchema.enum.continued,
+]);
+
 function eventText(event: HistoryContent<'event'>): string {
   return event.reason === null
     ? `[event] ${event.event}`
@@ -281,6 +289,9 @@ function answerCalls(
  * The provider messages of a history (KD-1, Invariant 3): a model answer is followed by the results of all
  * its calls in one `tool` message, and a message written while some calls of the answer were still open
  * goes after the answer's last result, so no message stands between a call and its result.
+ * Records of state are not messages: the model sees a call and its result, not the call's state records, and
+ * not the `failed` and `continued` events (a retry, a continue after a stop or a failure), which it would answer instead of the employee's
+ * message (turn-context KD-5).
  */
 export function buildProviderMessages(
   input: ProviderMessagesInput,
@@ -302,6 +313,8 @@ export function buildProviderMessages(
   for (const segment of visibleSegments(input)) {
     const calls = answerCalls(segment);
     for (const entry of segment) {
+      if (entry.kind === 'event' && STATE_EVENTS.has(entry.content.event))
+        continue;
       switch (entry.kind) {
         case 'model_answer': {
           closeAnswer();
@@ -321,7 +334,6 @@ export function buildProviderMessages(
           openCalls.delete(entry.content.callId);
           if (openCalls.size === 0) closeAnswer();
           break;
-        // The state records of a call are not messages: the model sees the call and its result.
         case 'tool_confirmation':
         case 'tool_decision':
         case 'tool_sent':

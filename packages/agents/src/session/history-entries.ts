@@ -198,8 +198,12 @@ export const HistoryContentSchemas = {
     /** The outcome of a training round (trainer-continue design-server.md, KD-7); `null` — it ended without a version. */
     trainingRound: TrainingRoundSchema.nullable().optional(),
   }),
-  /** A lifecycle event; `failed` carries its reason. */
-  event: z.object({ event: HistoryEventSchema, reason: z.string().nullable() }),
+  /** A lifecycle event; `failed` carries its reason and the model of the failed call (turn-context KD-8), others `model: null`. */
+  event: z.object({
+    event: HistoryEventSchema,
+    reason: z.string().nullable(),
+    model: z.string().nullable(),
+  }),
   /** A summary that replaces for the model every entry through `throughSeq` (KD-7). */
   compaction: z.object({
     summary: z.string(),

@@ -190,6 +190,43 @@ describe("history becomes provider messages with every message after its answer'
       ],
     ],
     [
+      // turn-context KD-5: after «Try again» the model answers the employee's message, not the failure's events.
+      'a retried turn hides its failed and continued events; other events stay',
+      {
+        entries: [
+          task(1, 'find the incident'),
+          {
+            seq: 2,
+            kind: 'event',
+            createdAt: AT,
+            content: {
+              event: 'failed',
+              reason: 'provider_unavailable',
+              model: 'anthropic/claude-haiku-5-5',
+            },
+          },
+          {
+            seq: 3,
+            kind: 'event',
+            createdAt: AT,
+            content: { event: 'continued', reason: null, model: null },
+          },
+          answer(4, 'searching'),
+          {
+            seq: 5,
+            kind: 'event',
+            createdAt: AT,
+            content: { event: 'interrupted', reason: null, model: null },
+          },
+        ],
+      },
+      [
+        { role: 'user', content: 'find the incident' },
+        { role: 'assistant', content: 'searching', toolCalls: [] },
+        { role: 'user', content: '[event] interrupted' },
+      ],
+    ],
+    [
       // DC-44: the model reads why a child failed — its reason and the failure's text — not only the reason.
       'a failed child’s report carries the failure’s text',
       {

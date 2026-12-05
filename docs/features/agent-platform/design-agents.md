@@ -777,7 +777,7 @@ sequenceDiagram
 - `model_answer` — текст и вызовы инструментов этого ответа.
 - `tool_result` — результат одного вызова: `callId`, инструмент, сервер, аргументы, исход, причина отказа, модель отказа `refusalDetail`, текст результата, время начала и конца; у `run_code` ещё вывод скрипта ([design-code-execution.md](../code-execution/design-code-execution.md#contract-definitions)).
 - `notice` — сообщение кода модели.
-- `event` — `interrupted`, `stopped`, `stopped_with_parent`, `continued`, `failed` с причиной, `compacted`.
+- `event` — `interrupted`, `stopped`, `stopped_with_parent`, `continued`, `failed` с причиной, `compacted`, `compaction_failed`, `forked`; у каждого события обязательное поле `model` — модель упавшего вызова у `failed`, `null` у остальных ([turn-context design-server.md, KD-8](../turn-context/design-server.md#kd-8-событие-истории-называет-модель-вызова-и-блок-ошибки-берёт-её-из-события-failed)).
 - `compaction` — сводка и номер последней записи, которую она заменяет для модели.
 
 Исходы вызова (`ToolOutcome`): `success`, `empty`, `tool_error`, `transport_failure`, `refused`, `rejected`, `interrupted`, `unknown`, `auth_required` (у сервера с личным OAuth нет аккаунта сотрудника или токен отвергнут — [design-mcp-connect.md](../enterprise-access/design-mcp-connect.md), KD-5). Каждый вызов в `model_answer` несёт состояние: открытый — `requested`, `awaiting_confirmation` или `sending`, закрытый — `done`. `history` выводит состояние из записей вызова, а сами записи `tool_confirmation`, `tool_decision`, `tool_sent` и `run_attempt` в страницы не попадают.

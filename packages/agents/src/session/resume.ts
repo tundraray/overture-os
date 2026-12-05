@@ -69,5 +69,5 @@ export function stopEvent(
   const event = withParent
     ? HistoryEventSchema.enum.stopped_with_parent
     : HistoryEventSchema.enum.stopped;
-  return { kind: 'event', content: { event, reason: null } };
+  return { kind: 'event', content: { event, reason: null, model: null } };
 }

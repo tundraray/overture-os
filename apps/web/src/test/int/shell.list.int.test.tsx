@@ -281,7 +281,7 @@ describe('create-and-test / chat-web — branches from the list', () => {
               historyEntry({
                 kind: 'event',
                 seq: 3,
-                content: { event: 'forked', reason: null },
+                content: { event: 'forked', reason: null, model: null },
               }),
             ],
           }),

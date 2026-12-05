@@ -28,13 +28,19 @@ import { describeLibraryError } from '@/features/library/library-errors';
 import type { ErrorsTranslator } from '@/i18n/catalog';
 import { isApiRequestError } from '@/lib/api/api-request';
 
-/** The text of a reply error: MC-11 without a model name by the `ReplyErrorData` toFeed puts on the message, or the generic one. */
+/**
+ * The text of a reply error: MC-11 naming the failed call's model by the `ReplyErrorData` toFeed puts on the message
+ * (turn-context KD-8), the form without the name when it has none, or the generic one.
+ */
 function replyErrorText(t: ErrorsTranslator, error: unknown): string {
-  const reason: unknown =
-    typeof error === 'object' && error !== null
-      ? Reflect.get(error, 'reason')
-      : null;
-  return replyFailureText(t, typeof reason === 'string' ? reason : null, null);
+  const field = (name: string): string | null => {
+    const value: unknown =
+      typeof error === 'object' && error !== null
+        ? Reflect.get(error, name)
+        : null;
+    return typeof value === 'string' ? value : null;
+  };
+  return replyFailureText(t, field('reason'), field('model'));
 }
 
 /**

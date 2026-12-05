@@ -63,7 +63,8 @@ export const isChatFailureReason = (
 
 /**
  * MC-11 by the reason, "Couldn't get a reply." for a model error (chat-shell TH-08) and for any
- * other error of a reply; `model` is the root's model ID, null only while the conversation has no root.
+ * other error of a reply; `model` is the model ID of the failed call, null when none is known (the reply error
+ * block of a `failed` event with `model: null`, turn-context KD-8).
  * A provider reason names the model by its ID label (model-providers design-web.md).
  */
 export function replyFailureText(
@@ -79,7 +80,6 @@ export function replyFailureText(
           model: formatModel(model),
         });
   }
-  // MC-8: the reply error block has no model (`ReplyErrorData`), so these two read without the name there.
   if (reason === 'model_disabled' || reason === 'tools_not_supported') {
     return model === null
       ? t(`replyFailure.unnamed.${reason}`)

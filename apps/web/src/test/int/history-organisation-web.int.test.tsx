@@ -445,7 +445,7 @@ describe('history-organisation / web - the list, the archive, links, the outline
               historyEntry({
                 kind: 'event',
                 seq: 3,
-                content: { event: 'forked', reason: null },
+                content: { event: 'forked', reason: null, model: null },
               }),
             ],
           }),

@@ -610,7 +610,7 @@ describe('Agent platform web: the queue tray and "Interrupt" (UC-2)', () => {
             historyEntry({
               kind: 'event',
               seq: 4,
-              content: { event: 'interrupted', reason: null },
+              content: { event: 'interrupted', reason: null, model: null },
             }),
           ],
         };
@@ -1180,7 +1180,7 @@ describe('Agent platform web: tree, agent page and controls (UC-4)', () => {
             historyEntry({
               kind: 'event',
               seq: 4,
-              content: { event: 'stopped', reason: null },
+              content: { event: 'stopped', reason: null, model: null },
             }),
           ],
         });

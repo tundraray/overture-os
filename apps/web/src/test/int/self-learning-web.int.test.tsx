@@ -477,7 +477,7 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
               historyEntry({
                 kind: 'event',
                 seq: 3,
-                content: { event: 'forked', reason: null },
+                content: { event: 'forked', reason: null, model: null },
               }),
             ],
             fork,

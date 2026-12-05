@@ -280,19 +280,22 @@ type QuotaRead =
   | { status: 'ready'; row: MyModel | null; month: string };
 
 /**
- * QS-01 (enterprise-access UXRD, KD-4): the quota failure with the model, the spend and the quota of the
- * month from the employee's row of that model, read when the line is shown (one read for the lines of a
- * feed shown together), and the hint under it.
- * Without the row, or when the read fails, the line reads "Failed: quota used up". The line announces
- * itself politely where it stands (MC-17), once the text is known.
+ * QS-01 (enterprise-access UXRD, KD-4): the quota failure with the model of the failed call (turn-context KD-8),
+ * the spend and the quota of the month from the employee's row of that model, read when the line is shown (one
+ * read for the lines of a feed shown together), and the hint under it.
+ * Without the event's model or the row, or when the read fails, the line reads "Failed: quota used up". The line
+ * announces itself politely where it stands (MC-17), once the text is known.
  */
 function QuotaFailureLine({ data }: { data: EventPartData }) {
   const { createdAt, model } = data;
   const format = useFormatter();
   const t = useTranslations('errors');
-  const [read, setRead] = useState<QuotaRead>({ status: 'loading' });
+  const [fetched, setFetched] = useState<QuotaRead>({ status: 'loading' });
+  const read: QuotaRead =
+    model === null ? { status: 'ready', row: null, month: '' } : fetched;
 
   useEffect(() => {
+    if (model === null) return;
     let current = true;
     accessApi.modelsForFeed().then(
       (models) => {
@@ -303,7 +306,7 @@ function QuotaFailureLine({ data }: { data: EventPartData }) {
             model,
             at: createdAt,
           });
-        setRead({ status: 'ready', row, month: models.month });
+        setFetched({ status: 'ready', row, month: models.month });
       },
       (error: unknown) => {
         if (!current) return;
@@ -311,7 +314,7 @@ function QuotaFailureLine({ data }: { data: EventPartData }) {
           model,
           ...describeApiError(error),
         });
-        setRead({ status: 'ready', row: null, month: '' });
+        setFetched({ status: 'ready', row: null, month: '' });
       },
     );
     return () => {
@@ -343,7 +346,8 @@ type NamesRead =
 /**
  * A provider failure (model-providers UXRD MP-09, MC-9, MC-10): "Failed: {reason}" naming the model by its
  * title from the employee's models (the same read as the quota lines), the hint under it, and the polite
- * announcement once the text is known. Until the read settles, and when it fails, the model reads by its ID label.
+ * announcement once the text is known. Until the read settles, and when it fails, the model reads by its ID label;
+ * an event without the failed call's model (turn-context KD-8) reads without the name.
  */
 function ProviderFailureLine({
   data,
@@ -378,10 +382,10 @@ function ProviderFailureLine({
     };
   }, [model, reason]);
 
-  const label = formatModel(
-    model,
-    read.status === 'ready' ? read.names : undefined,
-  );
+  const label =
+    model === null
+      ? undefined
+      : formatModel(model, read.status === 'ready' ? read.names : undefined);
   const text = providerFailureText(t, reason, label);
   return (
     <div data-slot="provider-failure" className="flex min-w-0 flex-col">

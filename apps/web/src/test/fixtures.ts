@@ -305,7 +305,7 @@ const ENTRY_CONTENT: { [K in FixtureEntryKind]: EntryContent<K> } = {
     finishedAt: fixtureTime(1),
     file: null,
   },
-  event: { event: 'interrupted', reason: null },
+  event: { event: 'interrupted', reason: null, model: null },
 };
 
 /** A history entry of `kind` at `seq`, stamped `seq` seconds after FIXTURE_TIME; `content` overrides the defaults. */

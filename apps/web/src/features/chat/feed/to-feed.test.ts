@@ -34,6 +34,7 @@ import {
   type DraftPart,
   type OptimisticEntry,
   type AnswerRefusedPartData,
+  type EventPartData,
   type TrainingCardPartData,
   type TrainingRoundPartData,
 } from './to-feed';
@@ -1660,5 +1661,83 @@ describe('isOwnTextMessage', () => {
     },
   ])('$name', ({ custom, text, tracked, expected }) => {
     expect(isOwnTextMessage({ text, custom }, tracked)).toBe(expected);
+  });
+});
+
+// turn-context KD-8: the reply error block and the QS-01 line name the model of the failed call from the `failed`
+// event, never the conversation's model (the next turn's) or the agent's.
+describe('a failed event carries the model of the failed call', () => {
+  const failed = (reason: string, model: string | null) =>
+    historyEntry({
+      kind: 'event',
+      seq: 2,
+      content: { event: 'failed', reason, model },
+    });
+  it.each([
+    {
+      name: 'a provider failure of the root is a reply error with the event model',
+      view: feedViewOf(
+        conversationView({
+          entries: [
+            task,
+            failed('provider_unavailable', 'anthropic/claude-sonnet-5-5'),
+          ],
+        }),
+      ),
+      expected: {
+        error: {
+          reason: 'provider_unavailable',
+          model: 'anthropic/claude-sonnet-5-5',
+        },
+      },
+    },
+    {
+      name: 'a failure without a model is a reply error without the name',
+      view: feedViewOf(
+        conversationView({
+          entries: [task, failed('model_disabled', null)],
+        }),
+      ),
+      expected: { error: { reason: 'model_disabled', model: null } },
+    },
+    {
+      name: 'a quota failure is an event line with the event model',
+      view: feedViewOf(
+        conversationView({
+          entries: [
+            task,
+            failed('quota_exhausted', 'anthropic/claude-sonnet-5-5'),
+          ],
+        }),
+      ),
+      expected: { line: 'anthropic/claude-sonnet-5-5' },
+    },
+    {
+      name: "a quota failure on an agent page names the event model, not the agent's",
+      view: feedViewOf(
+        agentPageView({
+          entries: [
+            task,
+            failed('quota_exhausted', 'anthropic/claude-sonnet-5-5'),
+          ],
+        }),
+      ),
+      expected: { line: 'anthropic/claude-sonnet-5-5' },
+    },
+  ])('$name', ({ view, expected }) => {
+    const message = toFeed(view, null, []).find(
+      (candidate) => candidate.id === 'seq-2',
+    );
+    const status = message?.status;
+    const part =
+      typeof message?.content === 'string' ? undefined : message?.content?.[0];
+    const line =
+      part?.type === 'data-event'
+        ? (part.data as EventPartData).model
+        : undefined;
+    expect({
+      ...(status?.type === 'incomplete' && { error: status.error }),
+      ...(line !== undefined && { line }),
+    }).toEqual(expected);
   });
 });

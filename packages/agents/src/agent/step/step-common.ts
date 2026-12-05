@@ -164,11 +164,11 @@ export function providerMessagesOf(
   });
 }
 
-/** The `failed` event the history shows before the step fails. */
-function failedEvent(reason: string): NewHistoryEntry {
+/** The `failed` event the history shows before the step fails, naming the model of the failed call (turn-context KD-8). */
+function failedEvent(reason: string, model: string): NewHistoryEntry {
   return {
     kind: 'event',
-    content: { event: HistoryEventSchema.enum.failed, reason },
+    content: { event: HistoryEventSchema.enum.failed, reason, model },
   };
 }
 
@@ -205,6 +205,8 @@ export function failResult(input: {
   readonly agent: Pick<BaseAgent, 'history' | 'sessionRows' | 'signals'>;
   readonly ctx: StepContext;
   readonly reason: string;
+  /** The model of the failed call (the session's); the `failed` event names it. */
+  readonly model: string;
   readonly message: string;
   /** Writes the entries before the event and returns them. */
   readonly writeEntries: (
@@ -219,7 +221,10 @@ export function failResult(input: {
     message,
     commit: async (effects) => {
       const entries = await input.writeEntries(effects);
-      await agent.history.append(ctx.taskId, [...entries, failedEvent(reason)]);
+      await agent.history.append(ctx.taskId, [
+        ...entries,
+        failedEvent(reason, input.model),
+      ]);
       await agent.sessionRows.update(ctx.taskId, {
         ...input.patch,
         turns: 0,
@@ -306,6 +311,7 @@ export async function refusedResult(input: {
     agent: input.agent,
     ctx,
     reason: refusal.reason,
+    model,
     message: `Agent ${ctx.taskId}: ${modelRefusalMessage(agentOwner(ctx), model, refusal)}`,
     writeEntries: input.writeEntries,
     patch: input.patch,
