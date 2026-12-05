@@ -110,10 +110,13 @@ function withVerdicts(
   });
 }
 
-/** The text of the model's last answer — the one that carries its closing call: its explanation when it proposed no version. */
+/**
+ * The text of the model's last answer with text: its explanation when it proposed no version. The answer that carries
+ * the closing call often holds only that call, its explanation written in the answer before it.
+ */
 export function lastAnswerText(view: SessionHistory): string {
   const answer = view.entries.findLast(
-    (entry) => entry.kind === 'model_answer',
+    (entry) => entry.kind === 'model_answer' && entry.content.text !== '',
   );
   return answer?.kind === 'model_answer' ? answer.content.text : '';
 }
@@ -193,7 +196,8 @@ function roundNotice(version: number, comparisons: readonly Comparison[]) {
  *
  * - A step that delivers a `retry` first resets every pair a stop cut off (`withStoppedPairsReset`, trainer-continue
  *   KD-3): its two replays start again in this step.
- * - No version proposed → tasks 5 and 6 completed, the trainer completes with the model's last answer.
+ * - No version proposed → tasks 5 and 6 completed, a `notice` with `trainingRound: null` (the feed's line "nothing to
+ *   improve"), the trainer completes with the model's last answer.
  * - Otherwise, before the commit: the two replays of every element not started yet — the base and the proposed
  *   version, the past run's name and task, the version's model or else the past run's, one `resolveStart` on
  *   behalf of the starter for both; a past task deleted meanwhile is not replayed — and one judge call for one
@@ -253,7 +257,16 @@ export async function runTrainerStep(
         outcome: 'complete',
         result: { report: lastAnswerText(view), document: null },
         commit: async () => {
-          await trainer.history.append(ctx.taskId, delivered);
+          await trainer.history.append(ctx.taskId, [
+            ...delivered,
+            {
+              kind: 'notice',
+              content: {
+                text: 'The training ended without a new version.',
+                trainingRound: null,
+              },
+            },
+          ]);
           await trainer.sessionTaskRows.write(
             ctx.taskId,
             poolWrite([

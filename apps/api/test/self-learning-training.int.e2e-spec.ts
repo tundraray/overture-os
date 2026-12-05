@@ -700,7 +700,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
       expect((await getRecord(harness.app, anya, record.id)).version).toBe(3);
       expect(
         (await api.history(trainingId)).entries.flatMap((entry) =>
-          entry.kind === 'notice' && entry.content.trainingRound !== undefined
+          entry.kind === 'notice' && entry.content.trainingRound
             ? [entry.content.trainingRound.version]
             : [],
         ),
@@ -710,7 +710,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
   );
 
   // Ordering case of the pool: the trainer closes its proposal task without a version; its first model call fails and is retried.
-  // Catches: a training that waits forever or starts replays without a version; an explanation that is not the closing answer's text;
+  // Catches: a training that waits forever or starts replays without a version; an explanation that is not the closing answer's text; no feed line for it;
   //   (trainer-continue AC-02.1, KD-1) a failed trainer whose retry is refused or not offered.
   it(
     'TR-2: the trainer fails -> its retry is taken -> task 4 closed without a version -> done at once, no replays, the explanation is the text of that answer',
@@ -749,6 +749,13 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
       expect(await chatApi(harness.app, anya).threadAgents(trainingId)).toEqual(
         [],
       );
+      // The feed's line of a training without a version.
+      expect(
+        (await api.history(trainingId)).entries.filter(
+          (entry) =>
+            entry.kind === 'notice' && entry.content.trainingRound === null,
+        ),
+      ).toHaveLength(1);
     },
     TEST_TIMEOUT_MS,
   );

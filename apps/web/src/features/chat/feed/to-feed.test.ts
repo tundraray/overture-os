@@ -1231,7 +1231,7 @@ describe('toFeed', () => {
         }
         if (part?.type === 'data-training-round')
           return [
-            `result:${(part.data as TrainingRoundPartData).result.version}`,
+            `result:${(part.data as TrainingRoundPartData).result?.version ?? 'none'}`,
           ];
         return [String(message.id)];
       });
@@ -1276,6 +1276,20 @@ describe('toFeed', () => {
           'card:2:Payments:true:-',
           'seq-9',
         ],
+      },
+      {
+        name: 'a training that ended without a version leaves its line',
+        view: trainingView([
+          task,
+          answer(2),
+          {
+            seq: 3,
+            kind: 'notice',
+            createdAt: fixtureTime(3),
+            content: { text: 'No version', trainingRound: null },
+          },
+        ]),
+        feed: ['card:1:Payments:true:-', 'seq-1', 'seq-2', 'result:none'],
       },
       {
         name: 'three cards number 1, 2, 3 back from training.round; the name survives the agent',
