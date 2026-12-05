@@ -495,7 +495,7 @@ describe('custom-agents / runtime - agents package (real runtime + Postgres, scr
 
         // Then: the second child runs on version 2; the run origins say 1 and 2
         expect(secondDigest.calls.map(lineOf)).toEqual([
-          `Digest prompt, version 2. | ${TEST_MODEL_CHOSEN} | list_agents, task_create, task_update, task_get, task_list, ask_user, read_tool_result, search_tool_result, read_file, save_file, run_code`,
+          `Digest prompt, version 2. | ${TEST_MODEL_CHOSEN} | list_agents, read_agent_history, task_create, task_update, task_get, task_list, ask_user, read_tool_result, search_tool_result, read_file, save_file, run_code`,
         ]);
         const firstView = await restarted.sessions.get(firstChildId, boris);
         const secondView = await restarted.sessions.get(secondChildId, boris);
@@ -528,7 +528,7 @@ describe('custom-agents / runtime - agents package (real runtime + Postgres, scr
 
         // Then: a new agent under the same root on version 2, asked of the library for Boris
         expect(lineOf(digest.calls[3])).toBe(
-          `Digest prompt, version 2. | ${TEST_MODEL_CHOSEN} | list_agents, task_create, task_update, task_get, task_list, ask_user, read_tool_result, search_tool_result, read_file, save_file, run_code`,
+          `Digest prompt, version 2. | ${TEST_MODEL_CHOSEN} | list_agents, read_agent_history, task_create, task_update, task_get, task_list, ask_user, read_tool_result, search_tool_result, read_file, save_file, run_code`,
         );
         expect(inputLines(digest.calls[3]?.messages ?? [])).toEqual([
           'user: Digest task',

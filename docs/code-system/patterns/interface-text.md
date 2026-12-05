@@ -33,3 +33,4 @@
 - [design-notepad.md](../../features/self-learning/design-notepad.md) — подписи инструментов блокнота в каталоге переводов и тексты документа (Contract Definitions, «Веб»)
 - [design-schedules.md](../../features/schedules-search-memory/design-schedules.md) — день в заголовке новой беседы на языке из тела запроса (KD-6)
 - [attention-push/design-server.md](../../features/attention-push/design-server.md) — тексты push на языке, который вкладка передала с подпиской (KD-6)
+- [mcp-source-notes/design-core.md](../../features/mcp-source-notes/design-core.md) — подпись, подсказка и сообщение о пределе заметки сервера в `admin.json`

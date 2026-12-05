@@ -139,7 +139,7 @@ export function pageOf(
   const banner =
     lastLine < total
       ? `[partial view: lines ${request.offset}-${lastLine} of ${total}; next page at offset ${lastLine + 1}. Do not answer from this page alone.]`
-      : `[lines ${request.offset}-${total} of ${total}: end of the stored result.]`;
+      : `[lines ${request.offset}-${total} of ${total}: end of the text.]`;
   return {
     kind: 'page',
     text: `${banner}\n${body}`,

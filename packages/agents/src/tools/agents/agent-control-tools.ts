@@ -8,7 +8,11 @@ import { z } from 'zod';
 import { agentStatus } from '../../session/agent-view';
 import { messagePayload } from '../../session/resume';
 import type { Sessions } from '../../session/sessions';
-import { descendantsOf, hasOpenQuestion } from '../../session/task-tree';
+import {
+  descendantOf,
+  descendantsOf,
+  hasOpenQuestion,
+} from '../../session/task-tree';
 import type { InCommitAgentTool, OutsideAgentTool, ToolCaller } from '../tool';
 
 /** The task operations the built-in tools use. */
@@ -115,9 +119,7 @@ export function createMessageAgentTool(deps: {
     mode: 'in_commit',
     async execute({ args, caller, effects }) {
       const tree = await deps.tasks.listTree(caller.rootId, caller.ownerId);
-      const target = descendantsOf(tree, caller.agentId).find(
-        (task) => task.taskId === args.agentId,
-      );
+      const target = descendantOf(tree, caller.agentId, args.agentId);
       if (target === undefined)
         return { kind: 'refused', reason: 'unknown_agent' };
       const targetParent =
@@ -163,10 +165,8 @@ export function createStopAgentTool(deps: {
     mode: 'outside',
     async execute({ args, caller }) {
       const tree = await deps.tasks.listTree(caller.rootId, caller.ownerId);
-      const isDescendant = descendantsOf(tree, caller.agentId).some(
-        (task) => task.taskId === args.agentId,
-      );
-      if (!isDescendant) return { kind: 'refused', reason: 'unknown_agent' };
+      if (descendantOf(tree, caller.agentId, args.agentId) === undefined)
+        return { kind: 'refused', reason: 'unknown_agent' };
       const stopped = await deps.tasks.stop(args.agentId, caller.ownerId);
       return {
         kind: 'done',

@@ -8,6 +8,10 @@
     "args": { "agentId": "Agent", "message": "Message" }
   },
   "list_agents": { "title": "List agents", "args": {} },
+  "read_agent_history": {
+    "title": "Read agent history",
+    "args": { "agentId": "Agent", "offset": "From line", "limit": "Lines" }
+  },
   "stop_agent": { "title": "Stop agent", "args": { "agentId": "Agent" } },
   "run_code": {
     "title": "Run code",
@@ -29,11 +33,16 @@
   },
   "read_tool_result": {
     "title": "Read saved result",
-    "args": { "callId": "Call", "offset": "From line", "limit": "Lines" }
+    "args": {
+      "callId": "Call",
+      "agentId": "Agent",
+      "offset": "From line",
+      "limit": "Lines"
+    }
   },
   "search_tool_result": {
     "title": "Search saved result",
-    "args": { "callId": "Call", "pattern": "Search for" }
+    "args": { "callId": "Call", "agentId": "Agent", "pattern": "Search for" }
   },
   "start_deep_agent": {
     "title": "Start deep agent",

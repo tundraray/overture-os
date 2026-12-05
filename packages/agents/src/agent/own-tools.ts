@@ -91,7 +91,7 @@ export class OwnTools {
   ) {
     this.codeRun = runCode;
     this.reading = [
-      ...createToolResultTools({ toolResultRows, settingsRows }),
+      ...createToolResultTools({ toolResultRows, settingsRows, tasks }),
       ...createFileTools({ files, settingsRows, logger }),
     ];
     this.named = [

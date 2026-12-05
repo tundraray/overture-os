@@ -92,3 +92,4 @@ flowchart LR
 - [composer-context/design-server.md](../../features/composer-context/design-server.md) — `message_stars` и `delayed_messages`; снимки упоминаний и файл снимка в транзакции отправки (KD-1, KD-6)
 - [attention-push/design-server.md](../../features/attention-push/design-server.md) — `PushSubscriptionsRepository`; удаление подписок в транзакции отключения сотрудника (KD-2, KD-3)
 - [tracker-extras/design-server.md](../../features/tracker-extras/design-server.md) — список задач одним запросом с фильтром, порядком, родителем и счётом подзадач; удаление с подзадачами каскадом в транзакции службы (KD-3, KD-4)
+- [mcp-source-notes/design-core.md](../../features/mcp-source-notes/design-core.md) — колонка `note` у `mcp_servers`; `McpRegistry` пишет заметку при регистрации и в `PATCH` (KD-1, KD-4)

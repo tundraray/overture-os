@@ -39,3 +39,4 @@
 - [composer-context/design-web.md](../../features/composer-context/design-web.md) — варианты списка после `@` по введённому тексту и страницы окна «Мои промпты» (KD-2, KD-7)
 - [document-coediting/design-web.md](../../features/document-coediting/design-web.md) — вкладка документа перечитывается на каждое изменение беседы, включая `documents`, и показывает ответ операции до следующего чтения; виды «Версии» и «Версия» (KD-3, KD-4)
 - [tracker-extras/design-web.md](../../features/tracker-extras/design-web.md) — ключ «Задач» из вида, статуса, метки и порядка (KD-1); ожидающий статус карточки доски (KD-3) и ожидающая правка экрана задачи (KD-5)
+- [mcp-source-notes/design-core.md](../../features/mcp-source-notes/design-core.md) — блок заметки на странице сервера панели (KD-5)

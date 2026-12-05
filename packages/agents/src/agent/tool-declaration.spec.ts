@@ -203,6 +203,7 @@ async function toolsOf(agentOf: AgentOf, run: RunStart) {
           'start_agent',
           'message_agent',
           'list_agents',
+          'read_agent_history',
           'stop_agent',
         ].map((name) => stubTool(name)),
         stubTool('start_deep_agent', true),
@@ -235,6 +236,7 @@ describe('the root alone gets the root tools; every kind has the task tools', ()
       [
         'start_agent',
         'list_agents',
+        'read_agent_history',
         ...TASK_LIST_TOOLS,
         'start_deep_agent',
         'ask_user',
@@ -254,6 +256,7 @@ describe('the root alone gets the root tools; every kind has the task tools', ()
       [
         'start_agent',
         'list_agents',
+        'read_agent_history',
         ...TASK_LIST_TOOLS,
         'ask_user',
         'run_code',
@@ -263,7 +266,13 @@ describe('the root alone gets the root tools; every kind has the task tools', ()
       'a child agent at the depth limit: no start tool',
       AGENT_AT_LIMIT,
       agentRun(),
-      ['list_agents', ...TASK_LIST_TOOLS, 'ask_user', 'run_code'],
+      [
+        'list_agents',
+        'read_agent_history',
+        ...TASK_LIST_TOOLS,
+        'ask_user',
+        'run_code',
+      ],
     ],
     // design-notepad.md KD-3: a subagent writes in its deep agent's notepad, without the past documents.
     [
