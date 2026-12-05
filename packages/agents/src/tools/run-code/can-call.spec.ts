@@ -25,6 +25,7 @@ function mcpTool(server: string, tool: string, readOnly: boolean): SessionTool {
       isNew: false,
       display: {},
     },
+    serverNote: '',
   };
 }
 

@@ -684,6 +684,7 @@ export function mcpServerView(
     sharedTokenSet = false,
     oauthClientId = null,
     oauthClientSecretSet = false,
+    note = '',
     ...summary
   } = overrides;
   return McpServerViewSchema.parse({
@@ -691,6 +692,7 @@ export function mcpServerView(
     sharedTokenSet,
     oauthClientId,
     oauthClientSecretSet,
+    note,
     tools,
   });
 }

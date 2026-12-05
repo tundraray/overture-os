@@ -24,13 +24,18 @@ const SEARCH_SCHEMA = {
   required: ['query'],
 } as const;
 
-function mcpTool(server: string, tool: string): McpSessionTool {
+function mcpTool(
+  server: string,
+  tool: string,
+  serverNote = '',
+): McpSessionTool {
   return {
     kind: 'external',
     name: `mcp__${server}__${tool}`,
     description: `Search the ${server} logs\nReturns matching lines.`,
     inputSchema: SEARCH_SCHEMA,
     mcp: { server, tool, readOnly: true } as McpTool,
+    serverNote,
   };
 }
 
@@ -76,5 +81,39 @@ describe('load_tools gives the schemas of the step MCP tools only', () => {
     });
 
     expect(result).toEqual({ kind: 'done', outcome: 'success', text });
+  });
+});
+
+// mcp-source-notes KD-3 (AC-02.1, AC-02.3, DC-4): a server with a note gets one line `Server <name> — <note>` right
+// before its first tool, the note on one line; a server without a note, or with whitespace only, adds no line.
+// Catches: the note repeated per tool, a note's line break forging a catalogue line, a line for a server without a note.
+describe('the load_tools catalogue puts a note line before its server tools', () => {
+  const RULE_LINES = 3;
+  const TRACKER_NOTE = 'Support tickets.\n\n  Use for  history.';
+
+  it.each<[string, McpSessionTool[], string[]]>([
+    [
+      'a server with a multi-line note, then one without',
+      [
+        mcpTool('tracker', 'search', TRACKER_NOTE),
+        mcpTool('tracker', 'get', TRACKER_NOTE),
+        mcpTool('wiki', 'search'),
+      ],
+      [
+        'Server tracker — Support tickets. Use for history.',
+        '- mcp__tracker__search — Search the tracker logs',
+        '- mcp__tracker__get — Search the tracker logs',
+        '- mcp__wiki__search — Search the wiki logs',
+      ],
+    ],
+    [
+      'a whitespace-only note is no note',
+      [mcpTool('wiki', 'search', ' \n ')],
+      ['- mcp__wiki__search — Search the wiki logs'],
+    ],
+  ])('%s', (_, mcpTools, catalogue) => {
+    const tool = createLoadToolsTool(mcpTools);
+
+    expect(tool.description.split('\n').slice(RULE_LINES)).toEqual(catalogue);
   });
 });

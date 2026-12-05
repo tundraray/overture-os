@@ -14,6 +14,7 @@ import {
   MODEL_PROVIDER_NAME_MAX_LENGTH,
   ModelIdSchema,
   MAX_FILE_MB_MAX,
+  MCP_SERVER_NOTE_MAX_LENGTH,
   ModelProviderNameSchema,
   PROVIDER_NAME_MAX_LENGTH,
   RECORD_MAX_TURNS_MAX,
@@ -68,6 +69,7 @@ const FIELD_RULE_VALUES = {
   apiKeyMin: String(MODEL_PROVIDER_API_KEY_MIN_LENGTH),
   apiKeyMax: String(MODEL_PROVIDER_API_KEY_MAX_LENGTH),
   maxFileMbMax: String(MAX_FILE_MB_MAX),
+  serverNoteMax: String(MCP_SERVER_NOTE_MAX_LENGTH),
 } as const;
 
 /** The text of a field error in the page's language. */
@@ -435,9 +437,11 @@ export type ServerValues = {
   /** A ready OAuth client of the `oauth` mode; both empty when the server registers clients itself. */
   oauthClientId: string;
   oauthClientSecret: string;
+  /** The administrator's note on the server; empty — none. */
+  note: string;
 };
 
-type ServerField = 'name' | 'url' | 'sharedToken' | 'oauthClientId';
+type ServerField = 'name' | 'url' | 'sharedToken' | 'oauthClientId' | 'note';
 
 export function serverRules({
   name,
@@ -446,6 +450,7 @@ export function serverRules({
   sharedToken,
   oauthClientId,
   oauthClientSecret,
+  note,
 }: ServerValues): FieldErrors<ServerField> {
   const errors: FieldErrors<ServerField> = {};
   if (name === '' || !McpServerNameSchema.safeParse(name).success)
@@ -459,7 +464,22 @@ export function serverRules({
     oauthClientId.trim() === ''
   )
     errors.oauthClientId = 'oauthClientId';
+  Object.assign(errors, serverNoteRules({ note }));
   return errors;
+}
+
+/**
+ * The server's note, at registration and on its page (mcp-source-notes KD-5, AC-01.3): the contract's bound,
+ * counted as the API counts it, without leading and trailing whitespace.
+ */
+export function serverNoteRules({
+  note,
+}: {
+  note: string;
+}): FieldErrors<'note'> {
+  return note.trim().length <= MCP_SERVER_NOTE_MAX_LENGTH
+    ? {}
+    : { note: 'serverNote' };
 }
 
 /** The shared token, at registration and when it is replaced (DC-10): 1–4096 characters. */

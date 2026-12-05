@@ -21,7 +21,7 @@ const oauth = { name: 'github', url: 'https://mcp.example/mcp', mode: 'oauth' };
 
 // INT-3 (provenAt: unit), DD Security Considerations / Input Validation: the schema is the boundary
 // that keeps an invalid registry body from reaching the service.
-describe('admin bodies: kebab name, http(s) url, a token only and always for shared, an update of status or token only', () => {
+describe('admin bodies: kebab name, http(s) url, a token only and always for shared, an update of status, token or note only, a note within its bound', () => {
   it.each<Row>([
     {
       label: 'shared with a token',
@@ -118,6 +118,31 @@ describe('admin bodies: kebab name, http(s) url, a token only and always for sha
       label: 'update with mode',
       schema: update,
       body: { enabled: true, mode: 'oauth' },
+      valid: false,
+    },
+    // mcp-source-notes AC-01.3, DC-2: the bound is counted without surrounding whitespace.
+    {
+      label: 'register with a 500-character note in whitespace',
+      schema: register,
+      body: { ...oauth, note: ` \n${'x'.repeat(500)}\n ` },
+      valid: true,
+    },
+    {
+      label: 'register with a 501-character note',
+      schema: register,
+      body: { ...shared, note: 'x'.repeat(501) },
+      valid: false,
+    },
+    {
+      label: 'update of the note only',
+      schema: update,
+      body: { note: '' },
+      valid: true,
+    },
+    {
+      label: 'update with a 501-character note',
+      schema: update,
+      body: { note: 'x'.repeat(501) },
       valid: false,
     },
   ])('$label -> valid: $valid', ({ schema, body, valid }) => {

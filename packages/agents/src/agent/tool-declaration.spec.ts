@@ -475,6 +475,7 @@ describe('a step shows its MCP tools by the catalogue and the loaded ones, and r
       description: `${tool} the logs\nDetails.`,
       inputSchema: { type: 'object', properties: {} },
       mcp: { server: 'logs', tool, readOnly: true } as McpTool,
+      serverNote: '',
     };
   }
   const SEARCH = mcpTool('search');

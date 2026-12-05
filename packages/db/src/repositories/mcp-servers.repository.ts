@@ -15,7 +15,7 @@ export type NewMcpServerRow = Omit<
 export type McpServerPatch = Partial<
   Pick<
     McpServerRow,
-    'enabled' | 'tools' | 'sharedToken' | 'toolSettings' | 'newTools'
+    'enabled' | 'tools' | 'sharedToken' | 'toolSettings' | 'newTools' | 'note'
   >
 >;
 

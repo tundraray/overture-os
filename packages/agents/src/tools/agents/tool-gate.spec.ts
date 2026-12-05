@@ -111,6 +111,7 @@ const MCP_TOOL: McpSessionTool = {
     isNew: false,
     display: {},
   },
+  serverNote: '',
 };
 
 const START_AGENT_ARGS = z.object({

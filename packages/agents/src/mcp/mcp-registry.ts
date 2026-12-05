@@ -68,6 +68,8 @@ export interface McpServerAuditState {
   readonly enabled: boolean;
   /** Names of the listed tools; `null` while the server has no list. */
   readonly tools: readonly string[] | null;
+  /** The administrator's note; empty when there is none (mcp-source-notes KD-4). */
+  readonly note: string;
   readonly sharedToken?: typeof SECRET_MARK;
 }
 
@@ -243,6 +245,7 @@ function viewOf(row: McpServerRow): McpServerView {
     sharedTokenSet: row.sharedToken !== null,
     oauthClientId: row.oauthClientId,
     oauthClientSecretSet: row.oauthClientSecret !== null,
+    note: row.note,
     tools: (tools ?? []).map(toolViewOf),
   };
 }
@@ -257,6 +260,7 @@ function auditStateOf(
     mode: row.mode,
     enabled: row.enabled,
     tools: storedMcpTools(row)?.map((tool) => tool.tool) ?? null,
+    note: row.note,
     ...(tokenChanged ? { sharedToken: SECRET_MARK } : {}),
   };
 }
@@ -384,9 +388,10 @@ export class McpRegistry {
         server: input.name,
         mode: input.mode,
         readyOAuthClient: input.oauthClientId !== undefined,
+        noteLength: input.note?.length ?? 0,
       },
       async () => {
-        const { name, url, mode } = input;
+        const { name, url, mode, note = '' } = input;
         if ((await this.mcpServerRows.find(name)) !== undefined)
           throw nameTaken(name);
         this.requireSecureUrl(url);
@@ -396,6 +401,7 @@ export class McpRegistry {
                 name,
                 url,
                 mode,
+                note,
                 enabled: true,
                 tools: await this.listChecked(
                   name,
@@ -408,6 +414,7 @@ export class McpRegistry {
                 name,
                 url,
                 mode,
+                note,
                 ...(await this.oauthClientOf(input)),
               };
         const inserted = await this.mcpServerRows.insert(row);
@@ -421,12 +428,17 @@ export class McpRegistry {
     );
   }
 
-  /** Switches the server on or off and replaces its shared token; a new token is checked first (DC-6, DC-7). */
+  /**
+   * Switches the server on or off, replaces its shared token and writes its note; a new token is checked first
+   * (DC-6, DC-7). A note alone never reaches the MCP server and is written in any mode and status (mcp-source-notes
+   * DC-3). The log carries the note's length, never its text.
+   */
   update(name: string, patch: UpdateMcpServerBody): Promise<McpServerWrite> {
     const fields = {
       server: name,
       enabled: patch.enabled,
       sharedTokenReplaced: patch.sharedToken !== undefined,
+      noteLength: patch.note?.length,
     };
     return this.logged('mcp server update', fields, async () => {
       const row = await this.rowOf(name);

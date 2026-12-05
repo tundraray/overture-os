@@ -49,6 +49,7 @@ const oauthServer = {
   sharedToken: '',
   oauthClientId: '',
   oauthClientSecret: '',
+  note: '',
 } as const;
 const prices = {
   inputUsdPerMTok: '1',
@@ -305,6 +306,17 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
         oauthClientId:
           "Enter the Client ID: a Client Secret doesn't work without it",
       },
+    ],
+    // mcp-source-notes AC-01.3, DC-2: the bound without surrounding whitespace, the message names it
+    [
+      'a server note of 500 characters in whitespace',
+      () => serverRules({ ...oauthServer, note: `  ${'n'.repeat(500)}  ` }),
+      {},
+    ],
+    [
+      'a server note of 501 characters',
+      () => serverRules({ ...oauthServer, note: 'n'.repeat(501) }),
+      { note: 'Note — up to 500 characters' },
     ],
     // model-providers DC-1, MC-4
     [

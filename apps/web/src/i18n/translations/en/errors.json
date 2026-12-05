@@ -278,6 +278,7 @@
       "serverUrl": "Enter an address that starts with https://",
       "sharedToken": "Enter a token — up to 4096 characters",
       "oauthClientId": "Enter the Client ID: a Client Secret doesn't work without it",
+      "serverNote": "Note — up to {serverNoteMax} characters",
       "modelNameLength": "Name — 1 to 80 characters",
       "thresholdRule": "Threshold — a whole number greater than zero",
       "priceRule": "Enter a price — a number from 0",

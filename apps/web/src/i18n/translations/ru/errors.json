@@ -278,6 +278,7 @@
       "serverUrl": "Введите адрес, который начинается с https://",
       "sharedToken": "Введите токен — до 4096 знаков",
       "oauthClientId": "Введите Client ID: Client Secret без него не работает",
+      "serverNote": "Заметка — до {serverNoteMax} знаков",
       "modelNameLength": "Название — от 1 до 80 знаков",
       "thresholdRule": "Порог — целое число больше нуля",
       "priceRule": "Введите цену — число от 0",

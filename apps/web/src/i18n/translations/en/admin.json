@@ -492,6 +492,8 @@
     "oauthClientSecret": "Client Secret",
     "oauthClientHint": "Needed only when the server doesn't let clients register themselves — GitHub, for example. Create an app on the server's side and paste its data here.",
     "oauthRedirectUri": "Redirect URI — set it in the app",
+    "note": "Note for agents",
+    "noteHint": "Agents see this next to the server's tools: what the server holds and when to use it.",
     "optional": "(optional)",
     "checking": "Checking the server…",
     "registration": {
@@ -510,6 +512,7 @@
       "connect": "Connect my account",
       "readOnlyHint": "To change the address or mode, delete the server and register it again.",
       "save": "Save",
+      "saveNote": "Save note",
       "remove": "Delete",
       "removeTitle": "Delete the “{server}” server?",
       "removeBody": "Agents lose its tools at once. This can't be undone. Employees' connected accounts on this server will be deleted.",
