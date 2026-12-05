@@ -761,8 +761,11 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       text: z.string(),
       /** The final subagent whose completed report a deep agent's refused answer lacked (MC-15); absent for other notices. */
       missingReport: z.string().min(1).optional(),
-      /** The outcome of a training round with a version (trainer-continue design-server.md, KD-7); absent for other notices. */
-      trainingRound: TrainingRoundSchema.optional(),
+      /**
+       * The outcome of a training round (trainer-continue design-server.md, KD-7): its version's counts, or `null` when
+       * the training ended without a version; absent for other notices.
+       */
+      trainingRound: TrainingRoundSchema.nullable().optional(),
     }),
   ),
   entry(

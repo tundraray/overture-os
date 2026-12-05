@@ -230,15 +230,19 @@ export function AnswerRefusedLine({ data }: { data: AnswerRefusedPartData }) {
 
 /**
  * A training's result in its conversation (trainer-continue KD-5, AC-03.5): the trainer's line with the version and its
- * recommendation, from the `notice` entry's `trainingRound`; it stays in the feed after the next training.
+ * recommendation, or "nothing to improve" for a training that ended without a version, from the `notice` entry's
+ * `trainingRound`; it stays in the feed after the next training.
  */
 export function TrainingRoundLine({ data }: { data: TrainingRoundPartData }) {
   const t = useTranslations('chat.training');
   const recommendation = useRecommendationText();
-  const text = t('roundResult', {
-    version: data.result.version,
-    recommendation: recommendation(data.result),
-  });
+  const text =
+    data.result === null
+      ? t('card.nothingToImprove')
+      : t('roundResult', {
+          version: data.result.version,
+          recommendation: recommendation(data.result),
+        });
   return <MarkLine Icon={FlaskConical} text={text} at={data.createdAt} />;
 }
 
