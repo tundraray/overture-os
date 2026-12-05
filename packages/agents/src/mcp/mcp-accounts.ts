@@ -4,12 +4,18 @@ import {
   rememberSecret,
 } from '@overture-os/common';
 import {
+  AGENTS_CONNECT_CONFIRMATION,
+  McpConnectCardSchema,
+  McpPersonalModeSchema,
   McpServerModeSchema,
+  type McpConnectCard,
   type McpConnection,
 } from '@overture-os/contracts';
 import {
+  Db,
   McpAccountsRepository,
   McpServersRepository,
+  RuntimeTasksRepository,
   type McpAccountRow,
   type McpServerRow,
   type McpTokens,
@@ -27,10 +33,24 @@ import {
   type OAuthClientInformationMixed,
   type OAuthTokens,
 } from '@modelcontextprotocol/client';
+import { QUESTION_TASK_TYPE, TaskControl } from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
+import { z } from 'zod';
 
-import type { AccessGate, ToolAccess } from '../access-gate';
-import { ACCESS_GATE, AGENTS_CONFIG, AGENTS_LOGGER } from '../agents.tokens';
+import {
+  type AccessAudit,
+  type AccessGate,
+  type McpTokenChangedEntry,
+  SYSTEM_ACTOR,
+  SECRET_MARK,
+  type ToolAccess,
+} from '../access-gate';
+import {
+  ACCESS_AUDIT,
+  ACCESS_GATE,
+  AGENTS_CONFIG,
+  AGENTS_LOGGER,
+} from '../agents.tokens';
 import type { AgentsConfig } from '../config';
 import {
   type ConnectRequest,
@@ -38,16 +58,28 @@ import {
   type ConnectTarget,
 } from './connect-requests';
 import { type McpAuth, deadlineFetch } from './mcp-client';
+import { notFound } from './mcp-errors';
 import {
   type McpFailure,
   failureName,
   transportFailureReason,
 } from './mcp-failure';
-import { type McpTool, storedMcpTools } from './mcp-tool';
-import { checkServerUrl } from './mcp-registry';
+import { enabledTools, isPersonalServer, usableServer } from './mcp-tool';
+import { checkServerUrl } from './server-url';
 
 /** A token closer than this to its end is refreshed before the call (Runtime settings). */
 const REFRESH_BEFORE_EXPIRY_MS = 60 * 1000;
+
+/** Where a personal token came from, for the log: the employee's list, a connection card or the admin's registration. */
+export type McpTokenSource = 'list' | 'card' | 'registration';
+
+/** A personal token to store for the pair «employee — server» (personal-token KD-1); never logged. */
+export interface McpTokenSave {
+  readonly ownerId: string;
+  readonly server: string;
+  readonly token: string;
+  readonly source: McpTokenSource;
+}
 
 /** A server the employee may use and the names of its tools he has the right to (deep-agents KD-3). */
 export interface UsableMcpServer {
@@ -59,14 +91,22 @@ export interface McpConnectBegin {
   readonly ownerId: string;
   readonly server: string;
   readonly target: ConnectTarget;
+  /**
+   * The id of the connection card the employee connects from (personal-token KD-4): when it names his open
+   * `agents.connect` card for this server, the return leads to the card's conversation; otherwise it does nothing.
+   */
+  readonly decision?: string;
   /** The server's own return address, `<public address>/api/mcp/oauth/callback/<server>`, built by the controller (ADR-0014). */
   readonly redirectUrl: string;
 }
 
-/** Where the browser goes: to the authorization server, or back with `connect_failed`. */
+/**
+ * Where the browser goes: to the authorization server, or back with `connect_failed` — to the conversation of the
+ * connection card it came from (`conversationId`), otherwise to "My access".
+ */
 export type McpConnectStart =
   | { readonly kind: 'redirect'; readonly authorizationUrl: URL }
-  | { readonly kind: 'refused' };
+  | { readonly kind: 'refused'; readonly conversationId: string | null };
 
 /** The return from the authorization server, as the callback received it, with the session's employee. */
 export interface McpConnectReturn {
@@ -90,6 +130,8 @@ export interface McpConnectFinish {
   readonly request: {
     readonly server: string;
     readonly target: ConnectTarget;
+    /** The conversation of the connection card the request was begun from; `null` — from the list. */
+    readonly conversationId: string | null;
   } | null;
 }
 
@@ -142,15 +184,37 @@ function isOAuthServer(row: McpServerRow | undefined): row is McpServerRow {
   return row !== undefined && row.mode === McpServerModeSchema.enum.oauth;
 }
 
-/** The tools of the server's list the admin has not switched off (access-levels KD-2). */
-function enabledTools(row: McpServerRow): McpTool[] {
-  return (storedMcpTools(row) ?? []).filter((tool) => tool.enabled);
+function isTokenServer(row: McpServerRow | undefined): row is McpServerRow {
+  return row !== undefined && row.mode === McpServerModeSchema.enum.token;
 }
 
-/** An enabled server the employee may use: the gate allows him at least one enabled tool of its list. */
-function usableServer(row: McpServerRow, access: ToolAccess): boolean {
-  if (!row.enabled || access.kind === 'owner_disabled') return false;
-  return enabledTools(row).some((tool) => access.allows(tool));
+/** An open question's input as an `agents.connect` card stores it: the card's content, or `undefined` for another. */
+const ConnectQuestionSchema = z.object({
+  kind: z.literal(AGENTS_CONNECT_CONFIRMATION),
+  payload: z.object({ content: McpConnectCardSchema }),
+});
+
+function connectCardOf(input: unknown): McpConnectCard | undefined {
+  const parsed = ConnectQuestionSchema.safeParse(input);
+  return parsed.success ? parsed.data.payload.content : undefined;
+}
+
+/** The audit record of a personal token that was there before or not, and is there now or not (DC-5). */
+function tokenChanged(
+  actor: string,
+  server: string,
+  change: { readonly before: boolean; readonly after: boolean },
+): McpTokenChangedEntry {
+  const mark = { token: SECRET_MARK } as const;
+  return {
+    kind: 'mcp_token_changed',
+    actor,
+    objectType: 'mcp_server',
+    objectId: server,
+    before: change.before ? mark : null,
+    after: change.after ? mark : null,
+    outcome: change.after ? 'saved' : 'removed',
+  };
 }
 
 /**
@@ -211,9 +275,11 @@ function isExchangeFailure(error: unknown): boolean {
 }
 
 /**
- * Accounts of employees on `oauth` servers (KD-4, KD-5, KD-6): the connection by OAuth with PKCE, the token
- * read from the database at the moment of the call and refreshed before it, and the account deleted when it
- * can no longer be refreshed. Tokens live in `mcp_accounts` only; in process memory are the connection
+ * Accounts of employees on `oauth` and `token` servers (KD-4, KD-5, KD-6; personal-token KD-1, KD-5): the
+ * connection by OAuth with PKCE or by a personal token the employee pastes, the token read from the database at
+ * the moment of the call and an OAuth one refreshed before it, and the account deleted when it can no longer be
+ * refreshed or the server rejected a personal token. Every change of a personal token is audited as
+ * `mcp_token_changed` through `ACCESS_AUDIT`, in the transaction of the change. Tokens live in `mcp_accounts` only; in process memory are the connection
  * requests and the refreshes in flight (ADR-0001). The authorization server is called outside any
  * transaction (repository-over-transaction.md). No operation returns a token, and none is logged.
  */
@@ -228,13 +294,19 @@ export class McpAccounts {
   private readonly allowHttp: boolean;
 
   constructor(
+    @Inject(Db) private readonly db: Db,
     @Inject(McpServersRepository)
     private readonly mcpServerRows: McpServersRepository,
     @Inject(McpAccountsRepository)
     private readonly mcpAccountRows: McpAccountsRepository,
     @Inject(ConnectRequests) private readonly requests: ConnectRequests,
+    /** The owner's open questions: the connection cards an account write closes (personal-token KD-3). */
+    @Inject(RuntimeTasksRepository)
+    private readonly taskRows: RuntimeTasksRepository,
+    @Inject(TaskControl) private readonly tasks: Pick<TaskControl, 'answer'>,
     /** The one access check (Contract, for `access`): the same as in the turn's tool set and a call from code. */
     @Inject(ACCESS_GATE) private readonly access: Pick<AccessGate, 'tools'>,
+    @Inject(ACCESS_AUDIT) private readonly audit: AccessAudit,
     @Inject(AGENTS_LOGGER) logger: Logger,
     @Inject(AGENTS_CONFIG)
     config: Pick<AgentsConfig, 'mcpCallTimeoutMs' | 'allowHttpUrls'>,
@@ -245,12 +317,12 @@ export class McpAccounts {
   }
 
   /**
-   * Enabled `oauth` servers with at least one tool the gate allows the employee, by name, with his account
-   * status (AC-14.1, AC-14.6); none for a disabled employee.
+   * Enabled `oauth` and `token` servers with at least one tool the gate allows the employee, by name, with their
+   * mode and his account status (AC-14.1, AC-14.6, AC-41.1); none for a disabled employee.
    */
   async connections(ownerId: string): Promise<McpConnection[]> {
     const servers = (await this.usableServers(ownerId)).rows.filter(
-      isOAuthServer,
+      isPersonalServer,
     );
     if (servers.length === 0) return [];
     const connected = new Set(
@@ -261,8 +333,137 @@ export class McpAccounts {
     return servers.map((row) => ({
       server: row.name,
       url: row.url,
+      mode: McpPersonalModeSchema.parse(row.mode),
       status: connected.has(row.name) ? 'connected' : 'needs_auth',
     }));
+  }
+
+  /**
+   * Saves or replaces the employee's own token on an enabled `token` server he may use (AC-41.2, KD-1): the token
+   * is not checked. A server that is missing, switched off, in another mode or not allowed to him is the same
+   * `MCP_SERVER_NOT_FOUND`, and nothing is stored.
+   */
+  async saveToken(input: McpTokenSave): Promise<readonly string[]> {
+    rememberSecret(input.token);
+    const row = await this.mcpServerRows.find(input.server);
+    if (
+      !isTokenServer(row) ||
+      !usableServer(row, await this.access.tools(input.ownerId))
+    ) {
+      this.logger.warn('mcp token not saved', {
+        server: input.server,
+        ownerId: input.ownerId,
+        source: input.source,
+        outcome: 'not_found',
+      });
+      throw notFound(input.server);
+    }
+    return this.storeToken(input);
+  }
+
+  /**
+   * The content of a connection card for the server (AC-42.6, DC-1): an enabled `oauth` or `token` server with at
+   * least one tool the gate allows the employee; `undefined` otherwise. The account is not read: a server connected
+   * after the step's list was built gets its card, and the answer replaces the token.
+   */
+  async connectCard(
+    ownerId: string,
+    server: string,
+  ): Promise<McpConnectCard | undefined> {
+    const row = await this.mcpServerRows.find(server);
+    if (
+      row === undefined ||
+      !isPersonalServer(row) ||
+      !usableServer(row, await this.access.tools(ownerId))
+    )
+      return undefined;
+    return {
+      server: row.name,
+      url: row.url,
+      mode: McpPersonalModeSchema.parse(row.mode),
+    };
+  }
+
+  /**
+   * Writes the pair's account with the token as its access token — no refresh token, no end — its
+   * `mcp_token_changed` record and `{ approve: true }` to every open connection card of the pair, in the transaction
+   * open here or in its own (DC-2). Returns the ids of the cards it closed. The caller has decided the employee may
+   * hold the token: `saveToken` by the right, the registration as the admin's own account (KD-6).
+   */
+  async storeToken(input: McpTokenSave): Promise<readonly string[]> {
+    const { ownerId, server, token, source } = input;
+    rememberSecret(token);
+    const { replaced, closed } = await this.db.transaction(async () => {
+      const before = await this.mcpAccountRows.find(server, ownerId);
+      await this.mcpAccountRows.upsert({
+        ownerId,
+        server,
+        accessToken: token,
+        refreshToken: null,
+        expiresAt: null,
+      });
+      await this.audit(
+        tokenChanged(ownerId, server, {
+          before: before !== undefined,
+          after: true,
+        }),
+      );
+      return {
+        replaced: before !== undefined,
+        closed: await this.closeConnectCards(ownerId, server),
+      };
+    });
+    this.logger.info('mcp token saved', {
+      server,
+      ownerId,
+      source,
+      outcome: replaced ? 'replaced' : 'saved',
+      closedCards: closed,
+    });
+    return closed;
+  }
+
+  /**
+   * Answers `{ approve: true }` to every open `agents.connect` card of the employee for the server, in the
+   * transaction open here: the card leaves the stack once the server is connected by any path (DC-2, Invariant 2).
+   * Returns the ids of the cards this answer closed.
+   */
+  private async closeConnectCards(
+    ownerId: string,
+    server: string,
+  ): Promise<string[]> {
+    const open = await this.taskRows.listWaitingOfType(
+      ownerId,
+      QUESTION_TASK_TYPE,
+    );
+    const closed: string[] = [];
+    for (const question of open) {
+      if (connectCardOf(question.input)?.server !== server) continue;
+      const outcome = await this.tasks.answer(question.taskId, ownerId, {
+        approve: true,
+      });
+      if (outcome === 'answered') closed.push(question.taskId);
+    }
+    return closed;
+  }
+
+  /**
+   * The conversation of the employee's open connection card for the server, named by `decision`; `null` for any
+   * other id — not a uuid, another's, closed, another kind or another server (DC-4).
+   */
+  private async cardConversation(
+    ownerId: string,
+    server: string,
+    decision: string | undefined,
+  ): Promise<string | null> {
+    if (decision === undefined || !z.uuid().safeParse(decision).success)
+      return null;
+    const question = await this.taskRows.findOwned(decision, ownerId);
+    return question?.type === QUESTION_TASK_TYPE &&
+      question.status === 'waiting' &&
+      connectCardOf(question.input)?.server === server
+      ? question.rootId
+      : null;
   }
 
   /**
@@ -271,10 +472,16 @@ export class McpAccounts {
    * server in any status. Otherwise `refused`, and the authorization server gets nothing.
    */
   async begin(input: McpConnectBegin): Promise<McpConnectStart> {
+    const conversationId = await this.cardConversation(
+      input.ownerId,
+      input.server,
+      input.decision,
+    );
     const fields = {
       ownerId: input.ownerId,
       server: input.server,
       target: input.target,
+      decisionId: conversationId === null ? null : input.decision,
     };
     const row = await this.mcpServerRows.find(input.server);
     if (!isOAuthServer(row) || !(await this.mayBegin(input, row))) {
@@ -282,7 +489,7 @@ export class McpAccounts {
         ...fields,
         outcome: 'refused',
       });
-      return { kind: 'refused' };
+      return { kind: 'refused', conversationId };
     }
     const { url, metadata, client } = oauthServerOf(row);
     const { authorizationUrl, codeVerifier } = await startAuthorization(
@@ -302,12 +509,13 @@ export class McpAccounts {
         outcome: 'refused',
         reason: 'insecure_url',
       });
-      return { kind: 'refused' };
+      return { kind: 'refused', conversationId };
     }
     const { id, state } = this.requests.open({
       ownerId: input.ownerId,
       server: input.server,
       target: input.target,
+      conversationId,
       codeVerifier,
       redirectUrl: input.redirectUrl,
       issuer: metadata.issuer,
@@ -350,7 +558,11 @@ export class McpAccounts {
       details: LogFields = {},
     ): McpConnectFinish => {
       if (outcome === 'connected')
-        this.logger.info('mcp connect returned', { ...fields, outcome });
+        this.logger.info('mcp connect returned', {
+          ...fields,
+          ...details,
+          outcome,
+        });
       else
         this.logger.warn('mcp connect returned', {
           ...fields,
@@ -360,7 +572,11 @@ export class McpAccounts {
         });
       return {
         outcome,
-        request: { server: request.server, target: request.target },
+        request: {
+          server: request.server,
+          target: request.target,
+          conversationId: request.conversationId,
+        },
       };
     };
     // Each server has its own return address: a code that came back at another server's is not this request's.
@@ -385,12 +601,15 @@ export class McpAccounts {
     });
     if (exchanged === undefined)
       return ended('connect_failed', 'exchange_failed');
-    await this.mcpAccountRows.upsert({
-      ownerId: request.ownerId,
-      server: request.server,
-      ...exchanged,
+    const closedCards = await this.db.transaction(async () => {
+      await this.mcpAccountRows.upsert({
+        ownerId: request.ownerId,
+        server: request.server,
+        ...exchanged,
+      });
+      return this.closeConnectCards(request.ownerId, request.server);
     });
-    return ended('connected');
+    return ended('connected', undefined, { closedCards });
   }
 
   /**
@@ -434,10 +653,25 @@ export class McpAccounts {
         ownerId,
         outcome: 'auth_required',
         reason: 'no_account',
+        use,
       });
       return { kind: 'auth_required' };
     }
     rememberTokens(account);
+    if (row.mode === McpServerModeSchema.enum.token) {
+      this.logger.info('mcp token issued', {
+        server,
+        ownerId,
+        outcome: 'issued',
+        source: 'personal_token',
+        use,
+      });
+      return this.tokenCredentials(
+        row.url,
+        { server, ownerId },
+        account.accessToken,
+      );
+    }
     let accessToken = account.accessToken;
     if (expiresSoon(account)) {
       try {
@@ -460,9 +694,21 @@ export class McpAccounts {
     return this.oauthCredentials(row.url, { server, ownerId }, accessToken);
   }
 
-  /** Removes the employee's account on the server; no account is a success too (AC-14.4). */
+  /**
+   * Removes the employee's account on the server; no account is a success too (AC-14.4). A personal token removed
+   * is audited in the same transaction (DC-5).
+   */
   async disconnect(ownerId: string, server: string): Promise<void> {
-    const removed = await this.mcpAccountRows.delete(server, ownerId);
+    const row = await this.mcpServerRows.find(server);
+    const removed = await this.db.transaction(async () => {
+      const deleted = await this.mcpAccountRows.delete(server, ownerId);
+      if (deleted && isTokenServer(row)) {
+        await this.audit(
+          tokenChanged(ownerId, server, { before: true, after: false }),
+        );
+      }
+      return deleted;
+    });
     this.logger.info('mcp account disconnected', {
       ownerId,
       server,
@@ -573,6 +819,39 @@ export class McpAccounts {
           server,
           ownerId,
           reason: 'unauthorized_after_refresh',
+        });
+      },
+    };
+  }
+
+  /**
+   * A `token` call's auth: the employee's token as stored, never refreshed. A 401 loses the account (KD-5): the
+   * row is deleted only while it still holds the token that was sent, and the loss is audited from `system`.
+   */
+  private tokenCredentials(
+    url: string,
+    { server, ownerId }: { readonly server: string; readonly ownerId: string },
+    token: string,
+  ): McpCredentials {
+    return {
+      kind: 'ready',
+      url,
+      auth: { mode: 'token', token: () => Promise.resolve(token) },
+      rejected: async () => {
+        const removed = await this.db.transaction(async () => {
+          const account = await this.mcpAccountRows.find(server, ownerId);
+          if (account?.accessToken !== token) return false;
+          await this.mcpAccountRows.delete(server, ownerId);
+          await this.audit(
+            tokenChanged(SYSTEM_ACTOR, server, { before: true, after: false }),
+          );
+          return true;
+        });
+        this.logger.warn('mcp account lost', {
+          server,
+          ownerId,
+          reason: 'token_rejected',
+          outcome: removed ? 'removed' : 'replaced_meanwhile',
         });
       },
     };

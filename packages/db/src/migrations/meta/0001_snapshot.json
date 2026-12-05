@@ -1,6 +1,6 @@
 {
-  "id": "37e724dc-cd0f-4d1b-add2-f61e758289eb",
-  "prevId": "8fbe812a-ff18-433d-ac8a-5fd42c66c989",
+  "id": "27304a97-b571-43ec-9759-cf3f976e6261",
+  "prevId": "997e7cb9-7d05-46a7-82ea-43f06aba08f5",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1634,7 +1634,7 @@
       "checkConstraints": {
         "mcp_servers_mode_check": {
           "name": "mcp_servers_mode_check",
-          "value": "\"app\".\"mcp_servers\".\"mode\" in ('shared', 'oauth')"
+          "value": "\"app\".\"mcp_servers\".\"mode\" in ('shared', 'oauth', 'token')"
         },
         "mcp_servers_shared_token_check": {
           "name": "mcp_servers_shared_token_check",

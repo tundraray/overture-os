@@ -13,11 +13,13 @@ const API = 'http://api.test';
 const SENTRY: McpConnection = {
   server: 'sentry',
   url: 'https://mcp.sentry.dev/mcp',
+  mode: 'oauth',
   status: 'needs_auth',
 };
 const JIRA: McpConnection = {
   server: 'jira',
   url: 'https://jira.example.com/mcp',
+  mode: 'oauth',
   status: 'connected',
 };
 

@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type Ref } from 'react';
 import { useTranslations } from 'next-intl';
 import { cn } from 'cn';
 import { NO_PASSWORD_MANAGER, RevealInput } from '@/components/password-field';
 import { StateBadge } from '@/components/state-badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
   Field,
   FieldDescription,
@@ -167,6 +168,82 @@ export function SecretField({
         )}
       </div>
       {hintText}
+      <FieldError id={errorId} className={CAPTION}>
+        {error}
+      </FieldError>
+    </Field>
+  );
+}
+
+export type TokenFieldProps = {
+  id: string;
+  /** The visible label. */
+  label: string;
+  /** The accessible name when it says more than the label (“Personal token {server}”); it contains the label. */
+  name?: string;
+  hint: string;
+  placeholder?: string;
+  value: string;
+  onChange: (value: string) => void;
+  error?: string;
+  disabled?: boolean;
+  /** Enter sends the block the field stands in — the row's form or the card — never the conversation. */
+  onEnter?: () => void;
+  inputRef?: Ref<HTMLInputElement>;
+};
+
+/**
+ * design-system secret-field, variant «Token»: an employee's own token, pasted and never shown — no reveal, no
+ * badge; the block it stands in sends it and empties it at that moment (KD-14).
+ */
+export function TokenField({
+  id,
+  label,
+  name,
+  hint,
+  placeholder,
+  value,
+  onChange,
+  error,
+  disabled,
+  onEnter,
+  inputRef,
+}: TokenFieldProps) {
+  const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
+  return (
+    <Field data-invalid={error !== undefined} className="gap-1.5">
+      <FieldLabel htmlFor={id} className="text-sm font-medium text-foreground">
+        {label}
+      </FieldLabel>
+      <Input
+        {...NO_PASSWORD_MANAGER}
+        ref={inputRef}
+        id={id}
+        name={id}
+        type="password"
+        autoComplete="off"
+        spellCheck={false}
+        placeholder={placeholder}
+        className="font-mono text-code"
+        aria-label={name}
+        aria-invalid={error !== undefined}
+        aria-describedby={error === undefined ? hintId : `${hintId} ${errorId}`}
+        disabled={disabled}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' || onEnter === undefined) return;
+          event.preventDefault();
+          onEnter();
+        }}
+      />
+      <FieldDescription
+        id={hintId}
+        className={cn(CAPTION, 'text-muted-foreground')}
+      >
+        {hint}
+      </FieldDescription>
       <FieldError id={errorId} className={CAPTION}>
         {error}
       </FieldError>

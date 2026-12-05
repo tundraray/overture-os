@@ -1,4 +1,6 @@
-import { loggedArgsOf } from './tool-registry';
+import type { McpServerRow } from '@overture-os/db';
+
+import { connectableServers, loggedArgsOf } from './tool-registry';
 
 // Security review: a call to a tool the agent's list does not hold must not put its raw arguments in the log.
 it('the logged arguments of a tool outside the list are its keys only', () => {
@@ -8,4 +10,110 @@ it('the logged arguments of a tool outside the list are its keys only', () => {
       args: { kind: 'agent', prompt: 'the whole record' },
     }),
   ).toStrictEqual({ keys: ['kind', 'prompt'] });
+});
+
+// personal-token DC-1, AC-42.6: the servers `connect_server` names are the declared enabled ones (the registry reads
+// only those) in a personal mode, without the owner's account, with at least one tool the admin left on that the gate
+// allows him; a disabled owner gets none.
+// Catches: a shared server, a connected one, or one without a right offered for connection.
+describe('the servers an owner may connect', () => {
+  const ALLOWED = 'search';
+  function server(
+    name: string,
+    mode: string,
+    tools: { tool: string; enabled?: boolean }[],
+  ): McpServerRow {
+    return {
+      name,
+      url: `https://${name}.test/mcp`,
+      mode,
+      enabled: true,
+      tools: tools.map(({ tool }) => ({
+        name: `mcp__${name}__${tool}`,
+        server: name,
+        tool,
+        description: '',
+        inputSchema: { type: 'object' },
+        readOnly: true,
+        display: {},
+      })),
+      toolSettings: Object.fromEntries(
+        tools
+          .filter(({ enabled }) => enabled === false)
+          .map(({ tool }) => [tool, { enabled: false }]),
+      ),
+      newTools: [],
+      sharedToken: null,
+      oauthServer: null,
+      oauthClientId: null,
+      oauthClientSecret: null,
+      note: '',
+      createdAt: new Date(0),
+      updatedAt: new Date(0),
+    };
+  }
+  const allows = {
+    kind: 'allowed' as const,
+    allows: (tool: { tool: string }) => tool.tool === ALLOWED,
+  };
+
+  it.each<[string, McpServerRow, string[], boolean, string[]]>([
+    [
+      'a token server without an account',
+      server('t', 'token', [{ tool: ALLOWED }]),
+      [],
+      true,
+      ['t'],
+    ],
+    [
+      'an oauth server without an account',
+      server('o', 'oauth', [{ tool: ALLOWED }]),
+      [],
+      true,
+      ['o'],
+    ],
+    [
+      'a shared server',
+      server('s', 'shared', [{ tool: ALLOWED }]),
+      [],
+      true,
+      [],
+    ],
+    [
+      'a connected server',
+      server('t', 'token', [{ tool: ALLOWED }]),
+      ['t'],
+      true,
+      [],
+    ],
+    [
+      'a server whose only tool is not allowed',
+      server('t', 'token', [{ tool: 'delete' }]),
+      [],
+      true,
+      [],
+    ],
+    [
+      'a server whose allowed tool the admin switched off',
+      server('t', 'token', [{ tool: ALLOWED, enabled: false }]),
+      [],
+      true,
+      [],
+    ],
+    [
+      'a disabled owner',
+      server('t', 'token', [{ tool: ALLOWED }]),
+      [],
+      false,
+      [],
+    ],
+  ])('%s', (_, row, connected, ownerActive, expected) => {
+    const servers = connectableServers(
+      [row],
+      new Set(connected),
+      ownerActive ? allows : { kind: 'owner_disabled' },
+    );
+
+    expect(servers.map(({ server: name }) => name)).toEqual(expected);
+  });
 });

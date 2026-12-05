@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { memo, type ReactNode } from 'react';
+import { memo, useSyncExternalStore, type ReactNode } from 'react';
 import { useFormatter, useMessages, useTranslations } from 'next-intl';
 import {
   BanIcon,
@@ -22,6 +22,7 @@ import {
 } from '@assistant-ui/react';
 import {
   ChipRecordSchema,
+  CONNECT_SERVER_TOOL,
   IdSchema,
   LIST_RECORDS_TOOL,
   MEMORY_TOOLS,
@@ -38,6 +39,7 @@ import {
   ToolRefusalReasonSchema,
   type ChatRecordTool,
   type ChipRecord,
+  type McpConnection,
   type RecordKind,
   type ToolOutcome,
   type ToolRefusalReason,
@@ -56,6 +58,7 @@ import { Button } from '@/components/ui/button';
 import { ValueRows } from '@/features/chat/cards/value-rows';
 import { ShellLink } from '@/components/shell-link';
 import { refusalText } from '@/features/admin/access-texts';
+import { mcpApi } from '@/features/admin/mcp-api';
 import { NO_RUN_VALUE, runCodeView } from '@/features/chat/cards/run-code';
 import { flatRows, valueRows } from '@/features/chat/cards/value-row-format';
 import {
@@ -95,10 +98,11 @@ import {
 
 /**
  * The outcomes of tool-call.md: the finished ones, two of an open call, and the web's `approved` — a successful
- * `propose_steps`, which the server ends `success` (turn-context KD-3).
+ * `propose_steps`, which the server ends `success` (turn-context KD-3) — and `connected`, a successful
+ * `connect_server` (personal-token CC-02).
  */
 type CallOutcome =
-  ToolOutcome | 'running' | 'awaiting_confirmation' | 'approved';
+  ToolOutcome | 'running' | 'awaiting_confirmation' | 'approved' | 'connected';
 
 type OutcomeLook = { Icon: LucideIcon; tone: string; showsResult: boolean };
 
@@ -107,6 +111,11 @@ const OUTCOME_LOOK: Record<CallOutcome, OutcomeLook> = {
   running: { ...agentStatusGlyph('working'), showsResult: false },
   success: { Icon: CircleCheckIcon, tone: 'text-success', showsResult: true },
   approved: {
+    Icon: CircleCheckIcon,
+    tone: 'text-success',
+    showsResult: false,
+  },
+  connected: {
     Icon: CircleCheckIcon,
     tone: 'text-success',
     showsResult: false,
@@ -221,11 +230,33 @@ function outcomeOf(artifact: unknown, toolName: string): CallOutcome {
     return 'unknown';
   }
   const builtin = field(artifact, 'server') === null;
-  return outcome.data === 'success' &&
-    builtin &&
-    toolName === PROPOSE_STEPS_TOOL
-    ? 'approved'
-    : outcome.data;
+  if (outcome.data !== 'success' || !builtin) return outcome.data;
+  if (toolName === PROPOSE_STEPS_TOOL) return 'approved';
+  if (toolName === CONNECT_SERVER_TOOL) return 'connected';
+  return outcome.data;
+}
+
+const ConnectArgsSchema = z.object({ server: z.string() });
+
+/** The server a `connect_server` call asks for; null for any other call. */
+function connectServerOf(
+  toolName: string,
+  server: string | null,
+  args: unknown,
+): string | null {
+  if (server !== null || toolName !== CONNECT_SERVER_TOOL) return null;
+  return ConnectArgsSchema.safeParse(args).data?.server ?? null;
+}
+
+const NO_CONNECTIONS: readonly McpConnection[] = [];
+
+/** The connections the shell last read (the menu reads them): the feed reads no list of its own (personal-token C3 web). */
+function useKnownConnections(): readonly McpConnection[] {
+  return useSyncExternalStore(
+    mcpApi.onConnectionsRead,
+    mcpApi.lastRead,
+    () => NO_CONNECTIONS,
+  );
 }
 
 const RefusalDetailSchema = z.object({ model: z.string() });
@@ -423,14 +454,25 @@ function reasonLine(
     server,
     toolName,
     result,
+    tokenServer,
   }: {
     outcome: CallOutcome;
     artifact: unknown;
     server: string;
     toolName: string;
     result: unknown;
+    /** The call's MCP server works with personal tokens: a rejected token reads MC-45 instead of MC-10. */
+    tokenServer: boolean;
   },
 ): ReasonLine | null {
+  // CC-03: a `connect_server` refusal names who could not answer, or the server the employee has no access to.
+  if (outcome === 'refused' && toolName === CONNECT_SERVER_TOOL) {
+    const reason = refusalReasonOf(artifact);
+    if (reason === 'unattended')
+      return { content: tChat('tool.connectUnattended') };
+    if (reason === 'no_access')
+      return { content: tChat('tool.connectNoAccess') };
+  }
   // A schedule's run had no one to confirm the change: MC-2 for a record tool too, nothing was attempted (IM-03).
   if (outcome === 'refused' && refusalReasonOf(artifact) === 'unattended') {
     return refusalOf(t, artifact);
@@ -446,14 +488,17 @@ function reasonLine(
   if (outcome === 'refused') return refusalOf(t, artifact);
   if (outcome === 'auth_required') {
     return {
-      content: tChat.rich('tool.authRequired', {
-        server,
-        link: (chunks) => (
-          <Link href={ACCOUNT_PATH} className={LINK_CLASS}>
-            {chunks}
-          </Link>
-        ),
-      }),
+      content: tChat.rich(
+        tokenServer ? 'tool.tokenRejected' : 'tool.authRequired',
+        {
+          server,
+          link: (chunks) => (
+            <Link href={ACCOUNT_PATH} className={LINK_CLASS}>
+              {chunks}
+            </Link>
+          ),
+        },
+      ),
     };
   }
   return null;
@@ -535,6 +580,13 @@ function ToolBlock({
   const look = OUTCOME_LOOK[outcome];
   const outcomeText = tChat(`tool.outcome.${outcome}`);
   const server = textField(artifact, 'server');
+  const connections = useKnownConnections();
+  const connectServer = connectServerOf(toolName, server, args);
+  /** CC-02: the expanded row shows the asked server's address beside its name, when the shell knows it. */
+  const connectUrl =
+    connectServer === null
+      ? undefined
+      : connections.find((row) => row.server === connectServer)?.url;
   const scriptName = scriptNameOf(toolName, server);
   const trial = server === null && toolName === TRY_SCRIPT_TOOL;
   const toolTitle =
@@ -587,6 +639,7 @@ function ToolBlock({
     memoryDescription ??
     documentTitle ??
     textField(artifact, 'fileName') ??
+    connectServer ??
     technicalName;
   const at =
     textField(artifact, 'startedAt') ??
@@ -603,6 +656,11 @@ function ToolBlock({
         server: server ?? toolName,
         toolName,
         result,
+        tokenServer:
+          server !== null &&
+          connections.some(
+            (row) => row.server === server && row.mode === 'token',
+          ),
       });
   /** A code run that returned nothing shows «—» in place of its end (KD-5). */
   const shownResult =
@@ -657,7 +715,8 @@ function ToolBlock({
             title={detail}
             className={cn(
               'text-subtle-foreground min-w-0 shrink-[2] truncate text-xs',
-              (detail === technicalName || trial) && 'font-mono',
+              (detail === technicalName || detail === connectServer || trial) &&
+                'font-mono',
             )}
           >
             {detail}
@@ -694,7 +753,15 @@ function ToolBlock({
         <div className={DETAIL_BLOCK_CLASS}>
           <ValueRows
             label={tChat('tool.arguments')}
-            rows={runCode?.rows ?? valueRows(args, labels)}
+            rows={
+              runCode?.rows ??
+              valueRows(
+                connectUrl === undefined
+                  ? args
+                  : { server: connectServer, url: connectUrl },
+                labels,
+              )
+            }
             script={runCode?.script}
             raw={argsText}
             disclosure

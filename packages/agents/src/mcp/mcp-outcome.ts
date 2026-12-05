@@ -70,7 +70,7 @@ function isEmpty(result: CallToolResult): boolean {
 
 /** What the model reads when the owner has no usable account on the server (KD-5). */
 function authRequiredText(server: string): string {
-  return `An account of ${server} must be connected on the page My access`;
+  return `Access to ${server} is not connected, or the server rejected it. The employee connects it on the page My access, or you ask them to with connect_server.`;
 }
 
 /**

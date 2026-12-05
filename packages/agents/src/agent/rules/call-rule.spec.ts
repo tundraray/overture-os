@@ -1,6 +1,7 @@
 import {
   AGENTS_ACTION_PLAN_CONFIRMATION,
   AGENTS_BRIEF_CONFIRMATION,
+  AGENTS_CONNECT_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
@@ -128,6 +129,19 @@ describe('the call rule of a call that needs a card', () => {
       }),
       unattended,
     ],
+    // personal-token KD-3: nobody connects a server in a schedule's run, at any level.
+    ...(['read', 'full'] as const).map(
+      (scheduleAccess): [string, CallRuleFacts, CallRuling] => [
+        `a ${scheduleAccess} schedule's run refuses a connection card`,
+        facts({
+          scheduleId: SCHEDULE,
+          scheduleAccess,
+          pair: null,
+          cardKind: AGENTS_CONNECT_CONFIRMATION,
+        }),
+        unattended,
+      ],
+    ),
   ])('%s', (_, given, expected) => {
     expect(callRule(given)).toEqual(expected);
   });
@@ -164,6 +178,10 @@ const WRITE_SCRIPT = CHANGING_MCP;
 const RECORD_WRITE = { cardKind: LIBRARY_RECORD_CONFIRMATION };
 const SET_INSTRUCTIONS = { cardKind: IDENTITY_INSTRUCTIONS_CONFIRMATION };
 const ASK_USER = { cardKind: AGENTS_QUESTION_CONFIRMATION, readOnly: true };
+const CONNECT_SERVER = {
+  cardKind: AGENTS_CONNECT_CONFIRMATION,
+  readOnly: true,
+};
 const START_DEEP_AGENT = { cardKind: AGENTS_BRIEF_CONFIRMATION };
 const RUN_CODE = { cardKind: AGENTS_TOOL_CONFIRMATION, cardByArgs: true };
 const MANAGE_SCHEDULE = { attendedOnly: true };
@@ -240,6 +258,18 @@ describe('the offer of a tool to the model', () => {
       offer({ ...ASK_USER, training: true }),
       nobodyToAnswer,
     ],
+    // personal-token KD-3: only the employee connects a server himself.
+    [
+      'a read run hides a connection card',
+      offer({ ...CONNECT_SERVER, scheduleAccess: 'read' }),
+      nobodyToAnswer,
+    ],
+    [
+      'a training tree hides a connection card',
+      offer({ ...CONNECT_SERVER, training: true }),
+      nobodyToAnswer,
+    ],
+    ['a human turn offers a connection card', offer(CONNECT_SERVER), offered],
     [
       'a training tree offers a changing MCP tool',
       offer({ ...CHANGING_MCP, training: true }),

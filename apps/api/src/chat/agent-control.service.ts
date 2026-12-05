@@ -35,6 +35,7 @@ import {
   TrainingsRepository,
 } from '@overture-os/db';
 import { Inbox, monthOf, TokenLedger } from '@overture-os/runtime';
+import { mcpAnswer } from '../agents/mcp.errors';
 import { apiError } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
 import { httpError } from './chat.errors';
@@ -292,7 +293,9 @@ export class AgentControlService {
   /**
    * Flow 4: a decision on a request of any agent of the owner; edited arguments (a brief's too) pass unchanged.
    * «Allow in this conversation» on a card that is not a changing MCP tool's is 400, and the card stays open
-   * (improvements design-server.md Flow 2).
+   * (improvements design-server.md Flow 2). A token goes only on a connection card of a `token` server, and such a
+   * card is approved only with one (personal-token DC-3): 400 `connect_mismatch` otherwise; a server gone or no
+   * longer his answers the registry's 404 `MCP_SERVER_NOT_FOUND`.
    */
   async decide(
     decisionId: string,
@@ -300,16 +303,21 @@ export class AgentControlService {
     decision: DecisionRequest,
   ): Promise<DecisionResponse> {
     if (!isUuid(decisionId)) throw httpError('DECISION_NOT_FOUND');
-    const outcome = await this.control.resolveConfirmation({
-      decisionId,
-      ownerId,
-      approve: decision.approve,
-      ...(decision.args === undefined ? {} : { args: decision.args }),
-      ...(decision.allowInConversation === true
-        ? { allowInConversation: true }
-        : {}),
-      ...(decision.answers === undefined ? {} : { answers: decision.answers }),
-    });
+    const outcome = await mcpAnswer(
+      this.control.resolveConfirmation({
+        decisionId,
+        ownerId,
+        approve: decision.approve,
+        ...(decision.args === undefined ? {} : { args: decision.args }),
+        ...(decision.allowInConversation === true
+          ? { allowInConversation: true }
+          : {}),
+        ...(decision.answers === undefined
+          ? {}
+          : { answers: decision.answers }),
+        ...(decision.token === undefined ? {} : { token: decision.token }),
+      }),
+    );
     if (outcome === 'not_mcp_card') throw httpError('VALIDATION_FAILED');
     if (outcome === 'answers_mismatch')
       throw apiError(
@@ -317,6 +325,13 @@ export class AgentControlService {
         'VALIDATION_FAILED',
         'Answers do not match the questions of the card',
         'answers_mismatch',
+      );
+    if (outcome === 'connect_mismatch')
+      throw apiError(
+        400,
+        'VALIDATION_FAILED',
+        'The decision does not match the connection card',
+        'connect_mismatch',
       );
     return { outcome };
   }

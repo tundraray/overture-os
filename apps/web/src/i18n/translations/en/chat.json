@@ -276,6 +276,7 @@
       "rejected": "rejected",
       "recorded": "recorded, not executed",
       "interrupted": "interrupted",
+      "connected": "connected",
       "unknown": "outcome unknown"
     },
     "trigger": "{tool}: {outcome}, {time}",
@@ -284,7 +285,10 @@
     "result": "Result",
     "scriptOutput": "Script output",
     "savedScript": "agent script · {description}",
-    "recordedLine": "Not executed, only recorded:"
+    "recordedLine": "Not executed, only recorded:",
+    "connectUnattended": "No one to answer: this run goes on without you",
+    "connectNoAccess": "No access to the server",
+    "tokenRejected": "{server} rejected the token — enter a new one in “<link>My access</link>”"
   },
   "files": {
     "download": "Download “{name}”, {size}",

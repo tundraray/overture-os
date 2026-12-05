@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import {
@@ -27,7 +27,7 @@ import {
 } from '@/components/admin-form';
 import { useAdminTitles } from '@/components/admin-header';
 import { CopyValue } from '@/components/copy-value';
-import { SecretField } from '@/components/secret-field';
+import { SecretField, TokenField } from '@/components/secret-field';
 import { serverModeLabel } from './server-list';
 import type { ServersTranslator } from '@/i18n/catalog';
 
@@ -35,7 +35,7 @@ import type { ServersTranslator } from '@/i18n/catalog';
 const modes = (
   t: ServersTranslator,
 ): readonly AdminRadioOption<McpServerMode>[] =>
-  (['shared', 'oauth'] as const).map((mode) => ({
+  (['shared', 'oauth', 'token'] as const).map((mode) => ({
     value: mode,
     label: serverModeLabel(t, mode),
     hint: t(`modeHint.${mode}`),
@@ -68,18 +68,22 @@ const INITIAL: RegisterValues = {
 const REDIRECT_URI_DELAY_MS = 300;
 
 /**
- * The `POST` body: the token goes only with the shared mode, a ready OAuth client only with the OAuth mode and
- * only when its id is typed, as the contract's two shapes require; the note only when one is typed.
+ * The `POST` body: the shared token goes only with the shared mode, the admin's own token only with the personal-token
+ * mode, a ready OAuth client only with the OAuth mode and only when its id is typed, as the contract's three shapes
+ * require; the note only when one is typed.
  */
-function registerBodyOf({
-  name,
-  url,
-  mode,
-  sharedToken,
-  oauthClientId,
-  oauthClientSecret,
-  note,
-}: RegisterValues): RegisterMcpServerBody {
+function registerBodyOf(
+  {
+    name,
+    url,
+    mode,
+    sharedToken,
+    oauthClientId,
+    oauthClientSecret,
+    note,
+  }: RegisterValues,
+  token: string,
+): RegisterMcpServerBody {
   const server = {
     name,
     url: url.trim(),
@@ -87,6 +91,7 @@ function registerBodyOf({
   };
   if (mode === 'shared')
     return { ...server, mode, sharedToken: sharedToken ?? '' };
+  if (mode === 'token') return { ...server, mode, token };
   const clientId = oauthClientId.trim();
   if (clientId === '') return { ...server, mode };
   return {
@@ -98,18 +103,24 @@ function registerBodyOf({
 }
 
 /**
- * UXRD AD-09: registers a server. A shared-account server opens its page; a personal-OAuth server is saved
- * waiting for the administrator's account, so the tab goes straight to the connection (Flow 2) — a page
- * navigation, because the connect route answers with a redirect to the authorization server.
+ * UXRD AD-09: registers a server. A shared-account or personal-token server opens its page; a personal-OAuth server
+ * is saved waiting for the administrator's account, so the tab goes straight to the connection (Flow 2) — a page
+ * navigation, because the connect route answers with a redirect to the authorization server. The admin's own token
+ * lives in this form's state, outside the form's values, and leaves it the moment the form sends (KD-14).
  */
 export function RegisterServerForm() {
   const titles = useAdminTitles();
   const t = useTranslations('admin.servers');
   const router = useRouter();
   const { navigate } = useShellServices();
+  const [token, setToken] = useState('');
 
   const register = async (values: RegisterValues): Promise<void> => {
-    const server = await adminApi.servers.register(registerBodyOf(values));
+    const sent = token;
+    setToken('');
+    const server = await adminApi.servers.register(
+      registerBodyOf(values, sent),
+    );
     if (server.status === 'awaiting_admin_account') {
       logger.info('admin: server register: connecting the admin account', {
         server: server.name,
@@ -134,13 +145,14 @@ export function RegisterServerForm() {
           serverRules({
             ...values,
             sharedToken: sharedToken ?? '',
+            token,
             oauthClientSecret: oauthClientSecret ?? '',
           })
         }
         onSubmit={register}
         submitLabel={t('registration.submit')}
         savingLabel={({ mode }) =>
-          mode === 'shared' ? t('checking') : undefined
+          mode === 'oauth' ? undefined : t('checking')
         }
         savedText={null}
         onCancel={() => router.push(adminPath('servers'))}
@@ -178,6 +190,8 @@ export function RegisterServerForm() {
                 form.set('sharedToken', '');
                 form.set('oauthClientId', '');
                 form.set('oauthClientSecret', '');
+                setToken('');
+                form.clearError('token');
               }}
             />
             {form.values.mode === 'shared' && (
@@ -187,6 +201,18 @@ export function RegisterServerForm() {
                 isSet={false}
                 value={form.values.sharedToken}
                 onChange={(value) => form.set('sharedToken', value ?? '')}
+              />
+            )}
+            {form.values.mode === 'token' && (
+              <TokenField
+                {...form.field('token')}
+                label={t('ownToken')}
+                hint={t('ownTokenHint')}
+                value={token}
+                onChange={(value) => {
+                  setToken(value);
+                  form.clearError('token');
+                }}
               />
             )}
             {form.values.mode === 'oauth' && (

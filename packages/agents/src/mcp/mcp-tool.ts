@@ -1,6 +1,8 @@
+import { McpServerModeSchema } from '@overture-os/contracts';
 import type { McpServerRow } from '@overture-os/db';
 import type { Tool } from '@modelcontextprotocol/client';
 import { z } from 'zod';
+import type { ToolAccess } from '../access-gate';
 import type { JsonSchemaObject } from '../model/mastra-turn';
 import type { ToolDisplay } from '../tools/tool';
 
@@ -87,6 +89,22 @@ export function storedMcpTools(row: McpServerTools): McpTool[] | null {
       isNew,
     };
   });
+}
+
+/** A server each employee connects with his own account: personal OAuth or a personal token. */
+export function isPersonalServer(row: McpServerRow): boolean {
+  return row.mode !== McpServerModeSchema.enum.shared;
+}
+
+/** The tools of the server's list the admin has not switched off (access-levels KD-2). */
+export function enabledTools(row: McpServerTools): McpTool[] {
+  return (storedMcpTools(row) ?? []).filter((tool) => tool.enabled);
+}
+
+/** An enabled server the employee may use: the gate allows him at least one enabled tool of its list. */
+export function usableServer(row: McpServerRow, access: ToolAccess): boolean {
+  if (!row.enabled || access.kind === 'owner_disabled') return false;
+  return enabledTools(row).some((tool) => access.allows(tool));
 }
 
 /**

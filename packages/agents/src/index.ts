@@ -41,6 +41,8 @@ export type {
   McpConnectBegin,
   McpConnectReturn,
   McpConnectStart,
+  McpTokenSave,
+  McpTokenSource,
   UsableMcpServer,
 } from './mcp/mcp-accounts';
 export { McpError, type McpRefusalCode } from './mcp/mcp-errors';

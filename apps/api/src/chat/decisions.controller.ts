@@ -53,6 +53,7 @@ export class DecisionsController {
           decisionOutcome: answer.outcome,
           approve: body.approve,
           withArgs: body.args !== undefined,
+          withToken: body.token !== undefined,
         }),
       },
       chatRoute('DECISION_NOT_FOUND'),

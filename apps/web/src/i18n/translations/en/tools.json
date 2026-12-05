@@ -155,6 +155,10 @@
   },
   "read_skill": { "title": "Reading a skill", "args": { "name": "Skill" } },
   "load_tools": { "title": "Loading tools", "args": { "names": "Tools" } },
+  "connect_server": {
+    "title": "Server connection",
+    "args": { "server": "Server", "url": "Address" }
+  },
   "set_personal_instructions": {
     "title": "Personal instruction",
     "args": { "text": "Text" }

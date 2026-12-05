@@ -5,6 +5,7 @@ import type { DataMessagePartComponent } from '@assistant-ui/react';
 import {
   AGENTS_ACTION_PLAN_CONFIRMATION,
   AGENTS_BRIEF_CONFIRMATION,
+  AGENTS_CONNECT_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
@@ -26,6 +27,7 @@ import {
   QueuedLine,
   TrainingRoundLine,
 } from '@/features/chat/cards/event-line';
+import { ConnectCard } from '@/features/chat/cards/connect-card';
 import { InstructionsCard } from '@/features/chat/cards/instructions-card';
 import { DocumentCompact } from '@/features/chat/cards/notepad-document';
 import { QuestionCard } from '@/features/chat/cards/question-card';
@@ -133,6 +135,8 @@ export const FEED_WIDGETS = {
   [IDENTITY_INSTRUCTIONS_CONFIRMATION]: { waiting: InstructionsCard },
   // The order of steps (turn-context KD-3): DecisionCard picks its «Proposed steps» variant by the kind.
   [AGENTS_ACTION_PLAN_CONFIRMATION]: { waiting: DecisionCard },
+  // A server the agent needs connected (personal-token KD-3, CC-01).
+  [AGENTS_CONNECT_CONFIRMATION]: { waiting: ConnectCard },
 } satisfies {
   [K in FeedPartName]:
     | { class: 'row'; Row: FC<{ data: FeedPartData[K] }> }

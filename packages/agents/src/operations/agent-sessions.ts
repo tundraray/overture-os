@@ -177,6 +177,8 @@ export interface ResolveConfirmationRequest {
   readonly allowInConversation?: true;
   /** The employee's answers, one per question: only on an `agents.question` card (agent-guidance KD-1). */
   readonly answers?: readonly QuestionAnswer[];
+  /** The employee's own token: only on an `agents.connect` card of a `token` server (personal-token DC-3). */
+  readonly token?: string;
 }
 
 /** One tool call of a model answer as `history` shows it; an open call carries its state. */

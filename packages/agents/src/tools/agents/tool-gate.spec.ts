@@ -615,7 +615,11 @@ describe("a call from code is admitted only when the gate allows its server–to
             ctx,
             { entries: [], lastSeq: 0, session: SESSION, calls: [OPEN_PURGE] },
             [OPEN_PURGE],
-            { declaration: agent.declaration, tools: [MCP_TOOL] },
+            {
+              declaration: agent.declaration,
+              tools: [MCP_TOOL],
+              connectable: [],
+            },
           );
           return result.outcome;
         }),

@@ -1,4 +1,5 @@
 import * as Sentry from '@sentry/nextjs';
+import { SENTRY_DATA_COLLECTION } from '@overture-os/common';
 
 import { SENTRY_DSN_COOKIE } from '@/sentry-dsn-cookie';
 
@@ -15,4 +16,7 @@ function dsnFromCookie(): string | undefined {
   return value || undefined;
 }
 
-Sentry.init({ dsn: dsnFromCookie() });
+Sentry.init({
+  dsn: dsnFromCookie(),
+  dataCollection: SENTRY_DATA_COLLECTION,
+});

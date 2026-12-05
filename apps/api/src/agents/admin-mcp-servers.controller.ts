@@ -63,7 +63,10 @@ export class AdminMcpServersController {
     return mcpAnswer(this.mcp.list());
   }
 
-  /** 201 `McpServerView`; 409 MCP_SERVER_NAME_TAKEN, 422 MCP_SERVER_CHECK_FAILED with `reason`. */
+  /**
+   * 201 `McpServerView`; 409 MCP_SERVER_NAME_TAKEN, 422 MCP_SERVER_CHECK_FAILED with `reason`. A `token` server is
+   * checked with the admin's own token, which becomes his account on it (personal-token KD-6).
+   */
   @Post()
   async register(
     @Body(new ZodValidationPipe(RegisterMcpServerBodySchema))
@@ -75,7 +78,9 @@ export class AdminMcpServersController {
       await this.settings.publicUrlFor(),
       body.name,
     );
-    const write = await mcpAnswer(this.mcp.register({ ...body, redirectUrl }));
+    // Every mode gets the admin; only a `token` server uses him, as the owner of its first account.
+    const registration = { ...body, redirectUrl, adminId: actor };
+    const write = await mcpAnswer(this.mcp.register(registration));
     await recordServerChange(this.auditLog, {
       actor,
       server: body.name,

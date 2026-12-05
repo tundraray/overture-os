@@ -35,6 +35,7 @@ import {
   TrainingRoundSchema,
 } from '../agents/training';
 import { ModelChoiceSchema, ReasoningLevelSchema } from '../access/access';
+import { McpTokenSchema } from '../access/mcp';
 
 /**
  * The chat API of the agent platform (design-chat.md, Contract Definitions): conversations, agents,
@@ -54,6 +55,11 @@ export const AGENTS_BRIEF_CONFIRMATION = 'agents.brief';
 export const LIBRARY_RECORD_CONFIRMATION = 'library.record';
 /** Decision kind of an `ask_user` card: the employee answers the agent's questions (agent-guidance KD-1). */
 export const AGENTS_QUESTION_CONFIRMATION = 'agents.question';
+/**
+ * Decision kind of a `connect_server` card: the employee connects his own account on a server (personal-token KD-3);
+ * its resolution is only `approve`, the token goes in the decision's body and never into the card.
+ */
+export const AGENTS_CONNECT_CONFIRMATION = 'agents.connect';
 /** Decision kind of a `set_personal_instructions` card: the employee edits and saves his text (agent-guidance KD-8). */
 export const IDENTITY_INSTRUCTIONS_CONFIRMATION = 'identity.instructions';
 /** Decision kind of a `propose_steps` card: the employee approves the order of steps (turn-context KD-4). */
@@ -480,7 +486,8 @@ export type AgentListQuery = z.infer<typeof AgentListQuerySchema>;
  * Body of POST /decisions/:decisionId: `args` are the tool's full arguments when edited. `allowInConversation`
  * («allow in this conversation») also allows the card's MCP pair to the conversation; only with `approve: true`.
  * `answers` — the employee's answers to an `agents.question` card, one per question; without them every question
- * stays unanswered (agent-guidance KD-1).
+ * stays unanswered (agent-guidance KD-1). `token` — the employee's own token on an `agents.connect` card of a `token`
+ * server (personal-token KD-3): it goes to his account, never into the card's resolution.
  */
 export const DecisionRequestSchema = z
   .object({
@@ -491,6 +498,7 @@ export const DecisionRequestSchema = z
       .array(QuestionAnswerSchema)
       .max(ASK_USER_QUESTIONS_MAX)
       .optional(),
+    token: McpTokenSchema.optional(),
   })
   .refine((body) => body.approve || body.allowInConversation === undefined, {
     message: 'allowInConversation needs approve: true',
@@ -828,6 +836,7 @@ export const ConfirmationKindSchema = z.enum([
   AGENTS_QUESTION_CONFIRMATION,
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
   AGENTS_ACTION_PLAN_CONFIRMATION,
+  AGENTS_CONNECT_CONFIRMATION,
 ]);
 export type ConfirmationKind = z.infer<typeof ConfirmationKindSchema>;
 

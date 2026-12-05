@@ -164,7 +164,7 @@ CREATE TABLE "app"."mcp_servers" (
 	"note" text DEFAULT '' NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "mcp_servers_mode_check" CHECK ("app"."mcp_servers"."mode" in ('shared', 'oauth')),
+	CONSTRAINT "mcp_servers_mode_check" CHECK ("app"."mcp_servers"."mode" in ('shared', 'oauth', 'token')),
 	CONSTRAINT "mcp_servers_shared_token_check" CHECK (("app"."mcp_servers"."mode" = 'shared') = ("app"."mcp_servers"."shared_token" is not null)),
 	CONSTRAINT "mcp_servers_enabled_tools_check" CHECK (not "app"."mcp_servers"."enabled" or "app"."mcp_servers"."tools" is not null),
 	CONSTRAINT "mcp_servers_oauth_client_check" CHECK ("app"."mcp_servers"."mode" <> 'oauth' or "app"."mcp_servers"."oauth_client_id" is not null)

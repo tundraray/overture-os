@@ -1,4 +1,8 @@
-import type { LogFields, Logger } from '@overture-os/common';
+import {
+  type LogFields,
+  type Logger,
+  rememberSecret,
+} from '@overture-os/common';
 import {
   McpErrorCode,
   McpServerModeSchema,
@@ -33,6 +37,7 @@ import {
 } from '@modelcontextprotocol/client';
 import { Inject, Injectable } from '@nestjs/common';
 
+import { SECRET_MARK } from '../access-gate';
 import { AGENTS_CONFIG, AGENTS_LOGGER } from '../agents.tokens';
 import type { AgentsConfig } from '../config';
 import {
@@ -41,7 +46,8 @@ import {
   McpClient,
   deadlineFetch,
 } from './mcp-client';
-import { McpError } from './mcp-errors';
+import { McpAccounts } from './mcp-accounts';
+import { McpError, notFound } from './mcp-errors';
 import {
   type McpFailureReason,
   failureName,
@@ -55,10 +61,8 @@ import {
   storedMcpTools,
   toMcpTool,
 } from './mcp-tool';
+import { checkServerUrl } from './server-url';
 import { shapeBlockOf } from './tool-shape';
-
-/** Stands in for the shared token in the before/after: `AuditLog` writes `secret_changed` for its field name. */
-const SECRET_MARK = 'changed';
 
 /** The server as an audit entry keeps it: no secret value, only the mark of a token set or replaced. */
 export interface McpServerAuditState {
@@ -107,10 +111,16 @@ export interface McpServerRemoval {
   readonly after: null;
 }
 
-/** Registration as the admin sent it, with the server's own OAuth return address the controller built. */
-export type McpServerRegistration = RegisterMcpServerBody & {
-  readonly redirectUrl: string;
-};
+/**
+ * Registration as the admin sent it, with the server's own OAuth return address the controller built and the
+ * admin, whose own account a `token` server gets (personal-token KD-6).
+ */
+export type McpServerRegistration = (
+  | Exclude<RegisterMcpServerBody, { readonly mode: 'token' }>
+  | (Extract<RegisterMcpServerBody, { readonly mode: 'token' }> & {
+      readonly adminId: string;
+    })
+) & { readonly redirectUrl: string };
 
 /**
  * After the admin connected his account: the list was read and stored, the server still waits for it
@@ -154,13 +164,6 @@ function checkFailed(reason: McpCheckFailureReason): McpError {
     McpErrorCode.MCP_SERVER_CHECK_FAILED,
     `MCP server check failed: ${reason}`,
     reason,
-  );
-}
-
-export function notFound(name: string): McpError {
-  return new McpError(
-    McpErrorCode.MCP_SERVER_NOT_FOUND,
-    `MCP server ${name} is not registered`,
   );
 }
 
@@ -358,6 +361,7 @@ export class McpRegistry {
     @Inject(McpServersRepository)
     private readonly mcpServerRows: McpServersRepository,
     @Inject(McpClient) private readonly client: McpClient,
+    @Inject(McpAccounts) private readonly accounts: McpAccounts,
     @Inject(AGENTS_LOGGER) logger: Logger,
     @Inject(AGENTS_CONFIG)
     config: Pick<AgentsConfig, 'mcpCallTimeoutMs' | 'allowHttpUrls'>,
@@ -379,7 +383,8 @@ export class McpRegistry {
   /**
    * Registers a checked server (DC-6): `shared` — enabled with the tools its token lists; `oauth` — the
    * platform's OAuth client registered at the server's authorization server, or the ready client the admin
-   * entered, waiting for the admin's account (DC-7). A failed check stores nothing.
+   * entered, waiting for the admin's account (DC-7); `token` — enabled with the tools the admin's own token lists,
+   * stored with his account in one transaction (personal-token KD-6, Flow 4). A failed check stores nothing.
    */
   register(input: McpServerRegistration): Promise<McpServerWrite> {
     return this.logged(
@@ -395,6 +400,7 @@ export class McpRegistry {
         if ((await this.mcpServerRows.find(name)) !== undefined)
           throw nameTaken(name);
         this.requireSecureUrl(url);
+        if (input.mode === 'token') return this.registerWithToken(input);
         const row: NewMcpServerRow =
           input.mode === 'shared'
             ? {
@@ -426,6 +432,38 @@ export class McpRegistry {
         };
       },
     );
+  }
+
+  /** A `token` server checked with the admin's token, then stored enabled together with his account. */
+  private async registerWithToken(
+    input: Extract<McpServerRegistration, { readonly mode: 'token' }>,
+  ): Promise<McpServerWrite> {
+    const { name, url, mode, note = '', token, adminId } = input;
+    rememberSecret(token);
+    const tools = await this.listChecked(name, url, bearer('token', token));
+    const inserted = await this.db.transaction(async () => {
+      const row = await this.mcpServerRows.insert({
+        name,
+        url,
+        mode,
+        note,
+        enabled: true,
+        tools,
+      });
+      if (row === undefined) throw nameTaken(name);
+      await this.accounts.storeToken({
+        ownerId: adminId,
+        server: name,
+        token,
+        source: 'registration',
+      });
+      return row;
+    });
+    return {
+      view: viewOf(inserted),
+      before: null,
+      after: auditStateOf(inserted, false),
+    };
   }
 
   /**
@@ -850,30 +888,4 @@ export class McpRegistry {
       throw error;
     }
   }
-}
-
-/** Result of the address rule; `insecure_url` is the reason of a failed server check. */
-export type ServerUrlCheck = 'ok' | 'insecure_url';
-
-export interface ServerUrlRule {
-  /** Development only: plain `http` is accepted too (`http://localhost` servers and fixtures). */
-  readonly allowHttp: boolean;
-}
-
-/**
- * The rule for an MCP server address and the addresses from its authorization-server metadata
- * (Security Considerations): `https` always, `http` only when allowed, anything else never.
- */
-export function checkServerUrl(
-  url: string | URL,
-  rule: ServerUrlRule,
-): ServerUrlCheck {
-  if (!URL.canParse(url)) {
-    return 'insecure_url';
-  }
-  const { protocol } = new URL(url);
-  if (protocol === 'https:' || (protocol === 'http:' && rule.allowHttp)) {
-    return 'ok';
-  }
-  return 'insecure_url';
 }

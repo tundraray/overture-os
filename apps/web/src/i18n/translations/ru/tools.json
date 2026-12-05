@@ -157,6 +157,10 @@
     "args": { "questions": "Вопросы" }
   },
   "read_skill": { "title": "Чтение скилла", "args": { "name": "Скилл" } },
+  "connect_server": {
+    "title": "Подключение сервера",
+    "args": { "server": "Сервер", "url": "Адрес" }
+  },
   "load_tools": {
     "title": "Загрузка инструментов",
     "args": { "names": "Инструменты" }

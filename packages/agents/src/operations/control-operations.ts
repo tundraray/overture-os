@@ -1,11 +1,13 @@
 import type { Logger } from '@overture-os/common';
 import {
+  AGENTS_CONNECT_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
   AgentMessageKindSchema,
   AskUserArgsSchema,
   answersMismatch,
   isRetryable,
+  McpConnectCardSchema,
   type QuestionAnswer,
   type DecisionResponse,
   TaskStatusSchema,
@@ -29,6 +31,8 @@ import type { z } from 'zod';
 
 import { AGENTS_LOGGER } from '../agents.tokens';
 import { AgentsError } from '../errors';
+import { McpAccounts } from '../mcp/mcp-accounts';
+import { connectMismatch } from '../tools/connect-server';
 import { hasOpenDelegation } from '../session/call-state';
 import { signalConversation } from '../session/conversation-signal';
 import { History } from '../session/history';
@@ -133,6 +137,9 @@ export class ControlOperations {
       MessagesRepository,
       'answeredSinceCompaction'
     >,
+    /** The employee's token from a connection card goes to his account (personal-token DC-3). */
+    @Inject(McpAccounts)
+    private readonly accounts: Pick<McpAccounts, 'saveToken'>,
   ) {
     this.logger = logger.child({ service: 'agents.sessions' });
     this.logged = createLogged(this.logger);
@@ -348,8 +355,12 @@ export class ControlOperations {
     args,
     allowInConversation,
     answers,
+    token,
   }: ResolveConfirmationRequest): Promise<
-    DecisionResponse['outcome'] | 'not_mcp_card' | 'answers_mismatch'
+    | DecisionResponse['outcome']
+    | 'not_mcp_card'
+    | 'answers_mismatch'
+    | 'connect_mismatch'
   > {
     return this.logged(
       'resolveConfirmation',
@@ -360,22 +371,31 @@ export class ControlOperations {
         withArgs: args !== undefined,
         allowInConversation: allowInConversation === true,
         answers: answers?.length ?? null,
+        withToken: token !== undefined,
       },
       async () => {
         // The decision is the answer to a question task (data-model/design-runtime.md, KD-3). The edit is
         // checked only against an open question of this owner. For any other task `tasks.answer` answers
         // `already_answered` (answered or stopped) or `TASK_NOT_FOUND` (missing, another owner's, deleted or
         // not a question) and writes nothing; `TASK_NOT_FOUND` passes through as the runtime's error.
-        const question =
-          args === undefined &&
-          allowInConversation !== true &&
-          answers === undefined
-            ? undefined
-            : await this.tasks.get(decisionId, ownerId);
+        // The question is read on every decision: a connection card is approved only with a token (DC-3).
+        const question = await this.tasks.get(decisionId, ownerId);
         const card =
           question !== undefined && isQuestion(question)
             ? QuestionInputSchema.parse(question.input)
             : undefined;
+        // A token on a card that is already closed is still saved (DC-2), so the card's status is not read here.
+        const connect =
+          card !== undefined
+            ? await this.connectDecision(
+                decisionId,
+                ownerId,
+                card,
+                approve,
+                token,
+              )
+            : undefined;
+        if (connect !== undefined) return connect;
         // The third answer allows a pair, so only a changing MCP tool's card takes it (improvements
         // design-server.md, Contract Definitions «POST /api/decisions/:decisionId»); nothing is written otherwise.
         if (
@@ -417,6 +437,48 @@ export class ControlOperations {
       },
       (outcome) => ({ outcome }),
     );
+  }
+
+  /**
+   * A decision that brings a token or answers a connection card, open or closed (personal-token DC-2, DC-3): a
+   * decision that does not fit the card is `connect_mismatch`; an approval with a token saves it to the employee's
+   * account, which closes his open cards of the server in the same transaction — this one among them while it is
+   * open, else `already_resolved`. `undefined` — any other decision (a refusal among them), answered as before; the
+   * token never goes into the card's resolution.
+   */
+  private async connectDecision(
+    decisionId: string,
+    ownerId: string,
+    card: z.infer<typeof QuestionInputSchema>,
+    approve: boolean,
+    token: string | undefined,
+  ): Promise<'resolved' | 'already_resolved' | 'connect_mismatch' | undefined> {
+    const isConnect = card.kind === AGENTS_CONNECT_CONFIRMATION;
+    if (!isConnect && token === undefined) return undefined;
+    const content = isConnect
+      ? McpConnectCardSchema.parse(card.payload.content)
+      : undefined;
+    const mismatch = connectMismatch(
+      { kind: card.kind, mode: content?.mode ?? null },
+      { approve, withToken: token !== undefined },
+    );
+    if (mismatch !== null) {
+      this.logger.info('decision token rejected', {
+        decisionId,
+        ownerId,
+        reason: mismatch,
+      });
+      return 'connect_mismatch';
+    }
+    if (!approve || content === undefined || token === undefined)
+      return undefined;
+    const closed = await this.accounts.saveToken({
+      ownerId,
+      server: content.server,
+      token,
+      source: 'card',
+    });
+    return closed.includes(decisionId) ? 'resolved' : 'already_resolved';
   }
 
   /** Moves the owner's root session to the top of the list. */

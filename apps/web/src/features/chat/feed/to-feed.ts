@@ -1,6 +1,7 @@
 import {
   AGENTS_ACTION_PLAN_CONFIRMATION,
   AGENTS_BRIEF_CONFIRMATION,
+  AGENTS_CONNECT_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
   AskUserArgsSchema,
@@ -1925,6 +1926,14 @@ export function waitingTitleOf(decision: Confirmation): WaitingTitle {
     }
     case IDENTITY_INSTRUCTIONS_CONFIRMATION:
       return { message: 'agents.instructions.title' };
+    // MC-44: "Connect {server}"; the card's `server` is the server it asks for.
+    case AGENTS_CONNECT_CONFIRMATION:
+      return decision.server === null
+        ? tool
+        : {
+            message: 'agents.connect.title',
+            values: { server: decision.server },
+          };
   }
 }
 
@@ -1947,6 +1956,15 @@ export function waitingSourceOf(
     case AGENTS_ACTION_PLAN_CONFIRMATION:
       return {
         key: 'agents.actionPlan.source',
+        values: {
+          who: byChat ? 'chat' : 'agent',
+          description: decision.description,
+        },
+      };
+    // MC-44: "The chat asks you to connect:", "Agent “{description}” asks you to connect:".
+    case AGENTS_CONNECT_CONFIRMATION:
+      return {
+        key: 'agents.connect.source',
         values: {
           who: byChat ? 'chat' : 'agent',
           description: decision.description,

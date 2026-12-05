@@ -26,6 +26,7 @@ import {
 import { FixtureAuthorizationServer } from './authorization-server';
 import { handleControl, type ControlTargets } from './controls';
 import { answerWithFault, type HttpAnswer } from './http-faults';
+import { PersonalTokens } from './personal-tokens';
 
 /**
  * The constant bearer token of every `/<source>/mcp` path. A fixture constant for development and tests,
@@ -33,8 +34,11 @@ import { answerWithFault, type HttpAnswer } from './http-faults';
  */
 export const FIXTURE_SHARED_TOKEN = 'overture-os-fixture-shared-token';
 
-/** `/<source>/mcp` (shared token) and `/<source>/oauth/mcp` (tokens of the fixture's authorization server). */
-const MCP_PATH = /^\/(logs|backoffice|tracker)\/(oauth\/)?mcp$/;
+/**
+ * `/<source>/mcp` (shared token), `/<source>/oauth/mcp` (tokens of the fixture's authorization server) and
+ * `/<source>/token/mcp` (personal tokens issued by `/_control/personal-token`).
+ */
+const MCP_PATH = /^\/(logs|backoffice|tracker)\/(?:(oauth|token)\/)?mcp$/;
 const PROTECTED_RESOURCE_PREFIX = '/.well-known/oauth-protected-resource';
 const CONTROL_PREFIX = '/_control/';
 
@@ -69,6 +73,7 @@ export function createFixtureHttpServer(options: FixtureHttpOptions): Server {
     auth: new FixtureAuthorizationServer(),
     sources,
     revokedShared: new Set(),
+    personalTokens: new PersonalTokens(),
   };
   const log =
     options.callLogPath === undefined
@@ -100,13 +105,15 @@ export function createFixtureHttpServer(options: FixtureHttpOptions): Server {
     }
     const source = FixtureSourceSchema.parse(match[1]);
     const caller =
-      match[2] === undefined
-        ? sharedCaller(request, source, targets.revokedShared)
-        : await oauthCaller(
+      match[2] === 'oauth'
+        ? await oauthCaller(
             request,
             `${issuer}${PROTECTED_RESOURCE_PREFIX}${path}`,
             targets.auth,
-          );
+          )
+        : match[2] === 'token'
+          ? personalCaller(request, targets.personalTokens)
+          : sharedCaller(request, source, targets.revokedShared);
     if (caller instanceof Response) {
       return caller;
     }
@@ -139,7 +146,7 @@ function protectedResourceMetadata(
   issuer: string,
 ): Response {
   const match = MCP_PATH.exec(resourcePath);
-  if (match === null || match[2] === undefined) {
+  if (match === null || match[2] !== 'oauth') {
     return new Response(null, { status: 404 });
   }
   return Response.json({
@@ -161,11 +168,27 @@ function sharedCaller(
   ) {
     return { account: 'shared', tokenId: null };
   }
+  return invalidToken('missing, wrong or revoked shared token');
+}
+
+/** The account of a live personal token; 401 without OAuth metadata otherwise. */
+function personalCaller(
+  request: Request,
+  tokens: PersonalTokens,
+): Caller | Response {
+  const header = request.headers.get('authorization') ?? '';
+  const account = header.startsWith('Bearer ')
+    ? tokens.accountOf(header.slice('Bearer '.length))
+    : undefined;
+  if (account === undefined) {
+    return invalidToken('missing, unknown or revoked personal token');
+  }
+  return { account, tokenId: null };
+}
+
+function invalidToken(description: string): Response {
   return Response.json(
-    {
-      error: 'invalid_token',
-      error_description: 'missing, wrong or revoked shared token',
-    },
+    { error: 'invalid_token', error_description: description },
     {
       status: 401,
       headers: { 'www-authenticate': 'Bearer error="invalid_token"' },

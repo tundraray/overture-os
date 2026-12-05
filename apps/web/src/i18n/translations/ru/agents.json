@@ -127,6 +127,24 @@
     "hint": "Каждое изменение агент всё равно спросит отдельно, если вы не разрешили его в беседе. Чтобы поменять порядок, отклоните его и напишите, что поправить.",
     "approve": "Одобрить"
   },
+  "connect": {
+    "source": "{who, select, chat {Чат просит подключить:} other {Агент «<link>{description}</link>» просит подключить:}}",
+    "title": "Подключить {server}",
+    "explainToken": "Агенту нужны инструменты {server}. Создайте личный токен в профиле {server} и вставьте его сюда.",
+    "explainOauth": "Агенту нужны инструменты {server}. Войдите в {server} своим аккаунтом — потом вы вернётесь в эту беседу.",
+    "tokenLabel": "Личный токен",
+    "tokenName": "Личный токен {server}",
+    "tokenPlaceholder": "Вставьте токен",
+    "tokenHint": "Токен увидит только {server} — не агент и не беседа.",
+    "connect": "Подключить",
+    "connecting": "Подключаем…",
+    "signIn": "Войти в {server}",
+    "signingIn": "Переходим в {server}…",
+    "notNow": "Не сейчас",
+    "unavailable": "Вставьте токен",
+    "failed": "Не удалось подключить {server}. Вставьте токен ещё раз.",
+    "connected": "{server} подключён"
+  },
   "question": {
     "source": "{who, select, chat {Чат спрашивает:} other {Агент «<link>{description}</link>» спрашивает:}}",
     "group": "{who, select, chat {Вопрос от чата} other {Вопрос от агента «{description}»}}",

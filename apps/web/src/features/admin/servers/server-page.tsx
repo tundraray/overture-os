@@ -21,6 +21,7 @@ import { isApiRequestError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 import { takeAdminConnectReturn } from '@/features/admin/connect-return';
 import {
+  ACCOUNT_PATH,
   adminPath,
   adminRecordPath,
   adminRecordTabPath,
@@ -37,6 +38,7 @@ import {
 } from '@/components/admin-form';
 import { RecordPlaceholder, useAdminTitles } from '@/components/admin-header';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { ShellLink } from '@/components/shell-link';
 import { ActionsMenu } from '@/components/data-table';
 import { ChangedDot } from '../levels/level-select';
 import { SavingSwitch } from '@/components/saving-switch';
@@ -47,6 +49,16 @@ import { ServerToolsTab } from './server-tools-tab';
 
 const isAccountRequired = (error: unknown): boolean =>
   isApiRequestError(error) && error.code === McpErrorCode.MCP_ACCOUNT_REQUIRED;
+
+/** MC-43: "My access" inside a personal-token line, a link to the page where the admin's own token is. */
+const myAccessLink = (chunks: ReactNode): ReactNode => (
+  <ShellLink
+    href={ACCOUNT_PATH}
+    className="text-foreground underline underline-offset-2"
+  >
+    {chunks}
+  </ShellLink>
+);
 
 /** "Tools" lives at the server's own address, "Access" after it (access-levels C3 web, addresses). */
 export type ServerTab = 'tools' | AdminRecordTab<'servers'>;
@@ -155,6 +167,14 @@ export function ServerPage({
       server.reload();
       access.read.reload();
     } catch (error) {
+      if (isAccountRequired(error) && data.mode === 'token') {
+        // personal-token KD-6: the admin's own token is entered in "My access", not here (MC-43).
+        logger.info('admin: server tools refresh: no own token', {
+          server: name,
+        });
+        setToolsError(t.rich('noOwnToken', { link: myAccessLink }));
+        return;
+      }
       if (isAccountRequired(error)) {
         // DC-11: the administrator has no account on the server yet — the tab goes to connect it.
         logger.info(
@@ -312,6 +332,11 @@ function ServerAddress({ server }: { server: McpServerView }) {
         </span>
         <span>{serverModeLabel(t, server.mode)}</span>
       </p>
+      {server.mode === 'token' && (
+        <p className="text-sm text-foreground">
+          {t.rich('page.ownTokenLine', { link: myAccessLink })}
+        </p>
+      )}
       {server.mode === 'oauth' && server.oauthClientId !== null && (
         <OAuthClient
           clientId={server.oauthClientId}

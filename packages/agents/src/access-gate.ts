@@ -132,10 +132,35 @@ export interface ToolCallRefusedEntry {
   readonly reason: 'invalid_arguments' | 'repeated_call';
 }
 
-/** A record the agents write to the audit. */
-export type AuditRecord = AccessDeniedEntry | ToolCallRefusedEntry;
+/** Stands in for a secret (a token, a key) in an audit before/after: `AuditLog` writes `secret_changed` for its field name. */
+export const SECRET_MARK = 'changed';
 
-/** Writes an audit record of a refused call; supplied by the upper part together with the gate. */
+/** The audit actor of a change no employee made: a token the server rejected. */
+export const SYSTEM_ACTOR = 'system';
+
+/**
+ * A personal token saved, replaced or removed (personal-token KD-5, DC-5): `actor` is the employee or `system` after
+ * the server rejected it; `before`/`after` is `null` when there was no token or there is none now.
+ */
+export interface McpTokenChangedEntry {
+  readonly kind: 'mcp_token_changed';
+  readonly actor: string;
+  readonly objectType: 'mcp_server';
+  /** The server's name. */
+  readonly objectId: string;
+  readonly before: { readonly token: typeof SECRET_MARK } | null;
+  readonly after: { readonly token: typeof SECRET_MARK } | null;
+  readonly outcome: 'saved' | 'removed';
+}
+
+/** A record the agents write to the audit. */
+export type AuditRecord =
+  AccessDeniedEntry | ToolCallRefusedEntry | McpTokenChangedEntry;
+
+/**
+ * Writes an audit record; supplied by the upper part together with the gate. A refusal is written on its own,
+ * a token change joins the transaction open around it.
+ */
 export type AccessAudit = (entry: AuditRecord) => Promise<void>;
 
 /** A model or tool call stopped because the owner is disabled or unknown; the call does not start. */

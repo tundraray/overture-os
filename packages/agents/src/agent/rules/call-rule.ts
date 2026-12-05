@@ -1,5 +1,6 @@
 import {
   AGENTS_BRIEF_CONFIRMATION,
+  AGENTS_CONNECT_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
   LIBRARY_RECORD_CONFIRMATION,
@@ -62,6 +63,12 @@ function hasPair(pairs: readonly ToolPair[], pair: ToolPair): boolean {
 const UNASKED_IN_SCHEDULE: readonly string[] = [
   AGENTS_BRIEF_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
+];
+
+/** Cards only the employee himself answers: not offered where nobody can answer (`toolOffer`). */
+const ANSWERED_BY_THE_EMPLOYEE: readonly string[] = [
+  AGENTS_QUESTION_CONFIRMATION,
+  AGENTS_CONNECT_CONFIRMATION,
 ];
 
 /** The changing kinds of cards (chat-scheduling Terms): a `full` schedule's run sends them without a card. */
@@ -216,7 +223,8 @@ function planOffer(facts: OfferFacts): ToolOffer | null {
  * reason known before the model is called is not offered at all. Decided from the same tables the calls are ruled
  * by, so the two cannot differ: `cardRefusalText` of `callRule`, and `attendedOnly` of `ATTENDED_ONLY_REFUSAL`.
  *
- * - A question card (`ask_user`) where nobody can answer — a schedule's run, a training tree: hidden.
+ * - A card only the employee answers himself — a question (`ask_user`), a connection (`connect_server`) — where
+ *   nobody can answer, a schedule's run or a training tree: hidden (personal-token KD-3).
  * - Plan mode (`planOffer`): only reading tools, `run_code` without its card and `propose_steps`, which is hidden
  *   outside plan mode.
  * - In a schedule's run: an `attendedOnly` tool is hidden; a tool whose card the run refuses is hidden when every
@@ -227,7 +235,8 @@ function planOffer(facts: OfferFacts): ToolOffer | null {
 export function toolOffer(facts: OfferFacts): ToolOffer {
   const { cardKind, scheduleAccess } = facts;
   if (
-    cardKind === AGENTS_QUESTION_CONFIRMATION &&
+    cardKind !== null &&
+    ANSWERED_BY_THE_EMPLOYEE.includes(cardKind) &&
     (facts.training || scheduleAccess !== null)
   )
     return { kind: 'hidden', reason: 'nobody_to_answer' };

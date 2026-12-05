@@ -21,6 +21,7 @@ import {
 } from '@overture-os/db';
 import { Inject, Injectable } from '@nestjs/common';
 
+import { SECRET_MARK } from '../../access-gate';
 import { AGENTS_LOGGER } from '../../agents.tokens';
 import { PROVIDER_KINDS } from './provider-kinds';
 import {
@@ -36,9 +37,6 @@ import {
 } from './model-list';
 
 export type { ProviderModelView } from './model-list';
-
-/** Stands in for the key in the before/after: `AuditLog` writes `secret_changed` for its field name. */
-const SECRET_MARK = 'changed';
 
 /** A provider as the registry shows it; the controller adds `catalogModels` from `AccessService`. */
 export type ProviderRegistryView = Omit<ModelProviderView, 'catalogModels'>;

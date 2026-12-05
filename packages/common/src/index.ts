@@ -14,4 +14,9 @@ export {
   type Logger,
   type LoggerOptions,
 } from './logger';
-export { consoleSink, sentrySink, type SentrySdk } from './sinks';
+export {
+  consoleSink,
+  SENTRY_DATA_COLLECTION,
+  sentrySink,
+  type SentrySdk,
+} from './sinks';

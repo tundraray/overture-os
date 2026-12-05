@@ -225,7 +225,10 @@ export abstract class BaseAgent {
   @Inject(RuntimeTools)
   readonly runtimeTools!: Pick<RuntimeTools, 'tools' | 'maxDepth'>;
   @Inject(OwnTools)
-  readonly ownTools!: Pick<OwnTools, 'named' | 'reading' | 'files' | 'codeRun'>;
+  readonly ownTools!: Pick<
+    OwnTools,
+    'named' | 'reading' | 'files' | 'codeRun' | 'connectServer'
+  >;
   @Inject(ToolRegistry) readonly registry!: Pick<ToolRegistry, 'toolsFor'>;
   @Inject(ToolRunner) readonly runner!: ToolRunner;
   /**

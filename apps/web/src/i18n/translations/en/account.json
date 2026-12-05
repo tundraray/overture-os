@@ -79,7 +79,21 @@
     "empty": "Nothing to connect yet",
     "emptyCaption": "When an administrator gives you access to a server with personal sign-in, it will appear here.",
     "loadFailed": "Couldn't load connections",
-    "disconnectFailed": "Couldn't disconnect the {server} account. Try again."
+    "disconnectFailed": "Couldn't disconnect the {server} account. Try again.",
+    "tokenSuffix": " · personal token",
+    "enterToken": "Enter token",
+    "replaceToken": "Replace token",
+    "tokenLabel": "Personal token",
+    "tokenName": "Personal token {server}",
+    "tokenPlaceholder": "Paste the token",
+    "tokenHint": "Create a token in your {server} profile. Once it's saved, nobody can see it — not you, not the admin.",
+    "save": "Save",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "tokenUnavailable": "Paste a token first",
+    "tokenSaved": "{server} token saved",
+    "tokenRemoved": "{server} token removed",
+    "tokenSaveFailed": "Couldn't save the {server} token. Paste it again."
   },
   "models": {
     "title": "Models and spending for {month}",

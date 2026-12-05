@@ -28,7 +28,9 @@ import { createTaskTool } from '../deep/task-delegation';
 import { ConversationFiles } from '../files/conversation-files';
 import { History } from '../session/history';
 import type { RecordLibrary } from '../start/record-library';
+import { McpAccounts } from '../mcp/mcp-accounts';
 import { createAskUserTool } from '../tools/ask-user';
+import { createConnectServerTool } from '../tools/connect-server';
 import { createFileTools } from '../tools/files/file-tools';
 import { createProposeStepsTool } from '../tools/propose-steps';
 import { MemoryRecords } from '../tools/memory/memory-records';
@@ -40,6 +42,7 @@ import { createToolResultTools } from '../tools/results/tool-result-tools';
 import { RunCodeTool } from '../tools/run-code/run-code';
 import type { AgentTool, ToolDeclaration } from '../tools/tool';
 import {
+  type ConnectableServer,
   declaredTools,
   type SessionTool,
   sessionToolOf,
@@ -66,6 +69,10 @@ export class OwnTools {
   readonly files: readonly AgentTool[];
   /** `run_code` (every agent's, code-execution KD-3) and the tools of scripts, over the one code run. */
   readonly codeRun: Pick<RunCodeTool, 'runCodeTool' | 'scriptTool'>;
+  /** `connect_server` of a step over the servers its owner may connect (personal-token KD-2). */
+  readonly connectServer: (
+    connectable: readonly [ConnectableServer, ...ConnectableServer[]],
+  ) => AgentTool;
 
   constructor(
     @Inject(History) history: History,
@@ -87,9 +94,12 @@ export class OwnTools {
     @Inject(RECORD_LIBRARY) library: RecordLibrary,
     @Inject(ACCESS_GATE) access: AccessGate,
     @Inject(MASK_SECRETS) maskSecrets: (text: string) => string,
+    @Inject(McpAccounts) accounts: McpAccounts,
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {
     this.codeRun = runCode;
+    this.connectServer = (connectable) =>
+      createConnectServerTool({ connectable, accounts, logger });
     this.reading = createToolResultTools({
       toolResultRows,
       settingsRows,

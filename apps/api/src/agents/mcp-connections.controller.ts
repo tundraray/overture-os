@@ -1,10 +1,12 @@
 import {
+  Body,
   Controller,
   Delete,
   Get,
   HttpCode,
   Inject,
   Param,
+  Put,
   Query,
   Req,
   Res,
@@ -15,9 +17,14 @@ import {
   type McpNewToolsAuditState,
   type McpServerAuditState,
 } from '@overture-os/agents';
-import type { McpConnection } from '@overture-os/contracts';
+import {
+  SaveMcpTokenBodySchema,
+  type McpConnection,
+  type SaveMcpTokenBody,
+} from '@overture-os/contracts';
 import type { Response } from 'express';
 import { AuditLog } from '../audit/audit-log';
+import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import type { AuthedRequest } from '../identity/auth-user';
 import { identityError } from '../identity/identity.errors';
 import { IdentitySettings } from '../identity/sign-in/identity-settings';
@@ -76,6 +83,24 @@ export function adminServerPage(
   return `${frontendOrigin()}/admin/servers/${encodeURIComponent(server)}?${new URLSearchParams(query).toString()}`;
 }
 
+/** The web's page of a conversation with the outcome of a connection begun from its card (personal-token DC-4). */
+function conversationPage(
+  conversationId: string,
+  query: Record<string, string>,
+): string {
+  return `${frontendOrigin()}/chat/${encodeURIComponent(conversationId)}?${new URLSearchParams(query).toString()}`;
+}
+
+/** Where a failed connection of an employee leads: the card's conversation, otherwise "My access". */
+function employeeFailurePage(
+  server: string,
+  conversationId: string | null,
+): string {
+  return conversationId === null
+    ? employeeConnectFailed(server)
+    : conversationPage(conversationId, { error: 'connect_failed', server });
+}
+
 /** `/account?error=connect_failed&server=<name>` (the server is left out when the return matched no request). */
 function employeeConnectFailed(server: string | null): string {
   return accountPage(
@@ -86,11 +111,19 @@ function employeeConnectFailed(server: string | null): string {
 }
 
 /** Where the browser goes after the return, by the outcome and the target (design-mcp-connect.md, Contract Definitions). */
-function returnPage({ outcome, server, target }: McpConnectResult): string {
-  if (target !== 'admin' || server === null) {
-    return outcome === 'connected' && server !== null
+function returnPage({
+  outcome,
+  server,
+  target,
+  conversationId,
+}: McpConnectResult): string {
+  if (server === null) return employeeConnectFailed(null);
+  if (target !== 'admin') {
+    if (outcome !== 'connected')
+      return employeeFailurePage(server, conversationId);
+    return conversationId === null
       ? accountPage({ connected: server })
-      : employeeConnectFailed(server);
+      : conversationPage(conversationId, { connected: server });
   }
   switch (outcome) {
     case 'connected':
@@ -132,39 +165,46 @@ export class McpConnectionsController {
     private readonly auditLog: AuditLog,
   ) {}
 
-  /** Enabled `oauth` servers the employee may use, by name, with his account status. */
+  /** Enabled `oauth` and `token` servers the employee may use, by name, with their mode and his account status. */
   @Get('connections')
   connections(@Req() req: AuthedRequest): Promise<McpConnection[]> {
     const ownerId = req.user.id;
     return mcpAnswer(this.mcp.connections(ownerId));
   }
 
-  /** 302 to the authorization server, or to `/account?error=connect_failed&server=<name>`. */
+  /**
+   * 302 to the authorization server, or to `/account?error=connect_failed&server=<name>`. With `decision` — the id of
+   * the employee's open connection card for this server — the return and a refusal lead to the card's conversation
+   * instead (personal-token DC-4); any other `decision` does nothing.
+   */
   @Get('connections/:server/connect')
   async connect(
     @Param('server') server: string,
+    @Query() query: Record<string, unknown>,
     @Req() req: AuthedRequest,
     @Res() res: Response,
   ): Promise<void> {
     refuseCrossSite(req);
     const ownerId = req.user.id;
     const publicUrl = await this.settings.savedPublicUrl();
+    const decision = single(query.decision);
     const started =
       publicUrl === null
-        ? ({ kind: 'refused' } as const)
+        ? ({ kind: 'refused', conversationId: null } as const)
         : await mcpAnswer(
             this.mcp.beginConnect({
               ownerId,
               server,
               target: 'employee',
               redirectUrl: mcpCallbackUrl(publicUrl, server),
+              ...(decision === undefined ? {} : { decision }),
             }),
           );
     res.redirect(
       302,
       started.kind === 'redirect'
         ? started.authorizationUrl.href
-        : employeeConnectFailed(server),
+        : employeeFailurePage(server, started.conversationId),
     );
   }
 
@@ -211,6 +251,28 @@ export class McpConnectionsController {
       });
     }
     res.redirect(302, returnPage(result));
+  }
+
+  /**
+   * 204: the employee's own token saved or replaced, unchecked (personal-token KD-1); 404 MCP_SERVER_NOT_FOUND alike
+   * for a server that is missing, switched off, not in mode `token` or not allowed to him. The body is never logged.
+   */
+  @Put('connections/:server/token')
+  @HttpCode(204)
+  async saveToken(
+    @Param('server') server: string,
+    @Body(new ZodValidationPipe(SaveMcpTokenBodySchema)) body: SaveMcpTokenBody,
+    @Req() req: AuthedRequest,
+  ): Promise<void> {
+    const ownerId = req.user.id;
+    await mcpAnswer(
+      this.mcp.saveToken({
+        ownerId,
+        server,
+        token: body.token,
+        source: 'list',
+      }),
+    );
   }
 
   /** 204, also when the employee has no account on the server. */

@@ -64,6 +64,10 @@ import { NestedFeedContext } from '@/features/chat/cards/run-card';
 import { QueueTray } from '@/features/chat/cards/queue-tray';
 import { DelayedTray } from '@/features/chat/cards/delayed-tray';
 import {
+  ConnectReturnProvider,
+  useChatConnectReturn,
+} from '@/features/chat/cards/connect-card';
+import {
   useWaitingStack,
   WaitingStack,
 } from '@/features/chat/cards/waiting-stack';
@@ -1454,6 +1458,7 @@ const FeedTrayArea: FC = () => {
   const tray = useMemo(() => trayEntries(view, optimistic), [view, optimistic]);
   const decisions = useMemo(() => waitingDecisions(view), [view]);
   const stack = useWaitingStack(decisions, area);
+  const connectFailed = useChatConnectReturn();
   const mobile = useIsMobile();
   const earliest = decisions[0]?.decisionId;
   const delayed = view?.kind === 'thread' ? view.delayed : NO_DELAYED;
@@ -1471,7 +1476,9 @@ const FeedTrayArea: FC = () => {
           earliest === undefined ? null : () => stack.reveal(earliest)
         }
       />
-      <WaitingStack view={view} stack={stack} />
+      <ConnectReturnProvider value={connectFailed}>
+        <WaitingStack view={view} stack={stack} />
+      </ConnectReturnProvider>
     </div>
   );
 };
