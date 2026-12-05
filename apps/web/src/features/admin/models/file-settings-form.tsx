@@ -1,5 +1,6 @@
 'use client';
 
+import { settingsHeading } from '@/lib/focus';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -100,7 +101,11 @@ export function FileSettingsForm() {
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h2 id={headingId} className="text-base leading-6 font-semibold">
+      <h2
+        id={headingId}
+        {...settingsHeading('file-settings')}
+        className="text-base leading-6 font-semibold outline-none"
+      >
         {t('title')}
       </h2>
       {data === undefined ? (

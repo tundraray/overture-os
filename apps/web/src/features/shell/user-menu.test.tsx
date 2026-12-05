@@ -31,6 +31,7 @@ const actions: ShellActions = {
   closeShellDialog: vi.fn(),
   openAdjacentThread: vi.fn(),
   selectAdjacentTab: vi.fn(),
+  reopenClosedTab: vi.fn(),
   importFromFile: vi.fn(),
 };
 

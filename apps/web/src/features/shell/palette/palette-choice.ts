@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import type { ConversationMatch } from '@overture-os/contracts';
 import { useSidebar } from '@/components/ui/sidebar';
 import { matchHref } from '@/features/search/search-result';
@@ -11,9 +12,11 @@ import {
 } from '@/features/shell/history/use-archive-thread';
 import { useRestoreFromArchive } from '@/features/shell/history/use-restore-from-archive';
 import type { PanelTab } from '@/features/shell/workspace/panel-store';
+import { anchorFocusTarget, focusShellTarget } from '@/lib/focus';
 import { archivePath } from '@/lib/shell-route';
 import { useShellActions, useShellServices } from '../shell-actions';
 import { goTargetPath, type PaletteCommand } from './palette-commands';
+import { SETTINGS_INDEX, settingsHref } from './settings-index';
 
 /** The second step of a command (HO-11, «Второй шаг»): a choice of section or a name to type. */
 export type PaletteStep = 'move' | 'section-name' | 'rename';
@@ -62,6 +65,7 @@ export function usePaletteChoice({
   const restore = useRestoreFromArchive();
   const copyThreadLink = useCopyThreadLink();
   const exportThread = useExportThread();
+  const pathname = usePathname();
 
   const runCommand = (command: PaletteCommand): void => {
     const thread = remoteId;
@@ -124,9 +128,29 @@ export function usePaletteChoice({
           if (tab !== undefined) services.panel.open(panelThreadId, tab);
           return;
         }
+        case 'reopen-tab':
+          actions.reopenClosedTab();
+          return;
         case 'go':
           actions.leaveTo(goTargetPath(command.target));
           return;
+        case 'setting': {
+          const entry = SETTINGS_INDEX.find(
+            (candidate) => candidate.label === command.label,
+          );
+          if (entry === undefined) return;
+          // Another page focuses the group from its address once it opens; on its own page the group is focused here.
+          if (pathname !== entry.path) {
+            actions.leaveTo(settingsHref(entry));
+            return;
+          }
+          focusShellTarget(
+            entry.anchor === null
+              ? 'page-title'
+              : anchorFocusTarget(entry.anchor),
+          );
+          return;
+        }
         default:
           return;
       }

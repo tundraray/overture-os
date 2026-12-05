@@ -1,5 +1,6 @@
 'use client';
 
+import { settingsHeading } from '@/lib/focus';
 import { useId } from 'react';
 import { useTranslations } from 'next-intl';
 import { useResource } from '@/hooks/use-resource';
@@ -39,7 +40,11 @@ export function SelfLearningSettingsForm() {
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h2 id={headingId} className="text-base leading-6 font-semibold">
+      <h2
+        id={headingId}
+        {...settingsHeading('self-learning')}
+        className="text-base leading-6 font-semibold outline-none"
+      >
         {t('title')}
       </h2>
       {data === undefined ? (

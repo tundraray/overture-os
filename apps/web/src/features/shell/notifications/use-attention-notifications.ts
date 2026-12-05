@@ -10,8 +10,12 @@ import { focusShellTarget } from '@/lib/focus';
 import type { LiveAttention } from '@/lib/live/live-store';
 import { logger } from '@/lib/logger';
 import type { NotificationPermissionState } from '@/features/shell/notifications/notifications-store';
-import { NOTIFICATIONS_SECTION_ID } from '@/features/account/notifications-section';
-import { ACCOUNT_PATH, parseShellRoute, threadPath } from '@/lib/shell-route';
+import {
+  ACCOUNT_PATH,
+  NOTIFICATIONS_SECTION_ID,
+  parseShellRoute,
+  threadPath,
+} from '@/lib/shell-route';
 import { leaveThenGo, useShellServices } from '../shell-actions';
 
 /** The message `/sw.js` posts to a window when its notification is clicked (attention-push KD-3, DC-8). */
@@ -112,7 +116,7 @@ export function useAttentionNotifications(): void {
       window.focus();
       leaveThenGo(leaveGuard, () => {
         routerRef.current.push(`${ACCOUNT_PATH}#${NOTIFICATIONS_SECTION_ID}`);
-        focusShellTarget('notifications-heading');
+        focusShellTarget(`heading:${NOTIFICATIONS_SECTION_ID}`);
       });
     };
 

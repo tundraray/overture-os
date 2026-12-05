@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { sourceKeyOf, type FeedSource } from '@/features/chat/feed/feed-store';
+import { focusShellTarget } from '@/lib/focus';
 import type { logger as appLogger } from '@/lib/logger';
 
 const SourceSchema = z.discriminatedUnion('kind', [
@@ -226,7 +227,12 @@ export type PanelStore = StoreApi<PanelState> & {
   select: (key: string) => void;
   /** Alt+[ / Alt+]: the previous or next tab round the row, shown even from a hidden panel; false without tabs. */
   selectAdjacent: (step: 1 | -1) => boolean;
+  /** Closes the tab and remembers it, for this browser tab only, for `reopenClosed`. */
   close: (key: string) => void;
+  /** Whether the conversation on screen has a closed tab to reopen. */
+  hasClosedTab: () => boolean;
+  /** Reopens the conversation's last closed tab, or selects the open tab with its key, params unchanged. */
+  reopenClosed: () => void;
   /** Opens or hides the panel of the conversation on screen; the tabs stay. */
   toggle: () => void;
   /** The button that opened the tab in this tab session, while it is still in the page. */
@@ -252,6 +258,8 @@ export function createPanelStore({
     focusPending: false,
   }));
   const openers = new Map<string, HTMLElement>();
+  /** The closed tabs of each conversation, the last closed at the end; never saved, so a reload forgets them. */
+  const closed = new Map<string, readonly PanelTab[]>();
 
   const read = (threadId: string): SavedPanel => {
     try {
@@ -302,6 +310,23 @@ export function createPanelStore({
   const openerKey = (threadId: string | null, key: string): string =>
     `${threadId ?? ''}|${key}`;
 
+  const open = (
+    threadId: string | null,
+    tab: PanelTab,
+    opener?: HTMLElement | null,
+  ): void => {
+    const key = tabKey(tab);
+    if (opener != null) openers.set(openerKey(threadId, key), opener);
+    const state = store.getState();
+    if (threadId !== state.threadId) {
+      if (threadId !== null) write(threadId, withTab(read(threadId), tab));
+      return;
+    }
+    change((panel) => withTab(panel, tab));
+    // The side chat takes focus into its own field (improvements UXRD Accessibility).
+    if (tab.kind !== 'aside') store.setState({ focusPending: true });
+  };
+
   return Object.assign(store, {
     showThread: (threadId: string | null, itemId: string): void => {
       const state = store.getState();
@@ -322,22 +347,7 @@ export function createPanelStore({
         itemId,
       });
     },
-    open: (
-      threadId: string | null,
-      tab: PanelTab,
-      opener?: HTMLElement | null,
-    ): void => {
-      const key = tabKey(tab);
-      if (opener != null) openers.set(openerKey(threadId, key), opener);
-      const state = store.getState();
-      if (threadId !== state.threadId) {
-        if (threadId !== null) write(threadId, withTab(read(threadId), tab));
-        return;
-      }
-      change((panel) => withTab(panel, tab));
-      // The side chat takes focus into its own field (improvements UXRD Accessibility).
-      if (tab.kind !== 'aside') store.setState({ focusPending: true });
-    },
+    open,
     select: (key: string): void =>
       change((panel) =>
         panel.tabs.some((tab) => tabKey(tab) === key)
@@ -349,7 +359,32 @@ export function createPanelStore({
       change((panel) => withAdjacentTab(panel, step));
       return true;
     },
-    close: (key: string): void => change((panel) => withoutTab(panel, key)),
+    close: (key: string): void => {
+      const { threadId, tabs } = store.getState();
+      const tab = tabs.find((candidate) => tabKey(candidate) === key);
+      if (threadId !== null && tab !== undefined)
+        closed.set(threadId, [...(closed.get(threadId) ?? []), tab]);
+      change((panel) => withoutTab(panel, key));
+    },
+    hasClosedTab: (): boolean => {
+      const { threadId } = store.getState();
+      return threadId !== null && (closed.get(threadId)?.length ?? 0) > 0;
+    },
+    reopenClosed: (): void => {
+      const { threadId, tabs } = store.getState();
+      const stack = threadId === null ? undefined : closed.get(threadId);
+      const tab = stack?.at(-1);
+      if (threadId === null || stack === undefined || tab === undefined) return;
+      closed.set(threadId, stack.slice(0, -1));
+      const key = tabKey(tab);
+      // The open tab keeps its params: a side chat opened since is not swapped for the closed one.
+      if (tabs.some((other) => tabKey(other) === key)) {
+        change((panel) => ({ ...panel, selected: key, open: true }));
+        return;
+      }
+      open(threadId, tab);
+      if (tab.kind === 'aside') focusShellTarget('aside-composer');
+    },
     toggle: (): void => change((panel) => ({ ...panel, open: !panel.open })),
     openerOf: (key: string): HTMLElement | null => {
       const opener = openers.get(openerKey(store.getState().threadId, key));

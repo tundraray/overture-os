@@ -11,6 +11,7 @@ import {
 } from '@/lib/shell-route';
 import { foldForMatch } from '@/lib/fold-for-match';
 import type { Shortcut } from '@/lib/keyboard-shortcuts';
+import { SETTINGS_INDEX, type SettingsLabel } from './settings-index';
 
 /** A page of the group "Go to": a rail section, "My access" or a section of the admin panel. */
 export type GoTarget =
@@ -42,11 +43,14 @@ export type PaletteCommand =
   | { kind: 'expand-list' }
   | { kind: 'open-panel' }
   | { kind: 'hide-panel' }
+  | { kind: 'reopen-tab' }
   | { kind: 'shortcuts' }
   | { kind: 'view'; view: PanelTabKind }
-  | { kind: 'go'; target: GoTarget };
+  | { kind: 'go'; target: GoTarget }
+  | { kind: 'setting'; label: SettingsLabel };
 
-export type PaletteGroupId = 'thread' | 'general' | 'views' | 'goTo';
+export type PaletteGroupId =
+  'thread' | 'general' | 'views' | 'goTo' | 'settings';
 
 export type PaletteGroup = {
   id: PaletteGroupId;
@@ -57,8 +61,15 @@ export type PaletteGroup = {
 export type PaletteContext = {
   /** The conversation on screen with its place; null without one. An archived one keeps its place until restored. */
   thread: { pinned: boolean; archived: boolean } | null;
-  /** A conversation's screen with the panel: "Open panel"/"Hide panel" and the views of the menu «+». */
-  panel: { open: boolean; views: readonly PanelTabKind[] } | null;
+  /**
+   * A conversation's screen with the panel: "Open panel"/"Hide panel", the views of the menu «+» and whether a closed
+   * tab can be reopened.
+   */
+  panel: {
+    open: boolean;
+    views: readonly PanelTabKind[];
+    hasClosedTab: boolean;
+  } | null;
   sidebarOpen: boolean;
   admin: boolean;
 };
@@ -66,6 +77,7 @@ export type PaletteContext = {
 /** One key per command: the palette's option value and the test's name for it. */
 export function commandKey(command: PaletteCommand): string {
   if (command.kind === 'view') return `view:${command.view}`;
+  if (command.kind === 'setting') return `setting:${command.label}`;
   if (command.kind === 'go')
     return `go:${typeof command.target === 'string' ? command.target : `admin:${command.target.admin}`}`;
   return command.kind;
@@ -145,6 +157,7 @@ export function paletteGroups({
     ...(panel === null
       ? []
       : [{ kind: panel.open ? 'hide-panel' : 'open-panel' } as const]),
+    ...(panel?.hasClosedTab === true ? [{ kind: 'reopen-tab' } as const] : []),
     { kind: 'shortcuts' },
   ];
   const views: PaletteCommand[] =
@@ -157,11 +170,15 @@ export function paletteGroups({
         )
       : []),
   ];
+  const settings: PaletteCommand[] = SETTINGS_INDEX.filter(
+    (entry) => admin || !entry.admin,
+  ).map((entry) => ({ kind: 'setting', label: entry.label }));
   const groups: PaletteGroup[] = [
     { id: 'thread', commands: threadCommands },
     { id: 'general', commands: general },
     { id: 'views', commands: views },
     { id: 'goTo', commands: goTo },
+    { id: 'settings', commands: settings },
   ];
   return groups.filter((group) => group.commands.length > 0);
 }

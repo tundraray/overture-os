@@ -240,6 +240,73 @@ describe('panel store', () => {
         open: true,
       },
     },
+    // «Reopen closed tab»: red when a closed tab is lost, duplicated, leaks into another conversation or an open tab has its params swapped.
+    {
+      name: 'reopen brings the closed tabs back, the last closed first',
+      act: (store) => {
+        store.open(A, { kind: 'schema' });
+        store.open(A, DOC_1);
+        store.open(A, DOC_2);
+        store.close('document:thread-a:1');
+        store.close('document:thread-a:2');
+        store.reopenClosed();
+        store.reopenClosed();
+        expect(store.hasClosedTab()).toBe(false);
+        return store;
+      },
+      panel: {
+        tabs: ['schema', 'document:thread-a:2', 'document:thread-a:1'],
+        selected: 'document:thread-a:1',
+        open: true,
+      },
+    },
+    {
+      name: 'reopen of a tab open again selects it and adds no second one',
+      act: (store) => {
+        store.open(A, DOC_1);
+        store.close('document:thread-a:1');
+        store.open(A, DOC_1);
+        store.open(A, DOC_2);
+        store.reopenClosed();
+        return store;
+      },
+      panel: {
+        tabs: ['document:thread-a:1', 'document:thread-a:2'],
+        selected: 'document:thread-a:1',
+        open: true,
+      },
+    },
+    {
+      name: 'reopen of a closed side chat keeps the side chat open since',
+      act: (store) => {
+        store.open(A, ASIDE_1);
+        store.close('aside');
+        store.open(A, ASIDE_2);
+        store.open(A, DOC_1);
+        store.reopenClosed();
+        expect(asideTabOf(store.getState())).toEqual(ASIDE_2);
+        return store;
+      },
+      panel: {
+        tabs: ['aside', 'document:thread-a:1'],
+        selected: 'aside',
+        open: true,
+      },
+    },
+    {
+      name: 'closed tabs of A are not reopened in B',
+      act: (store) => {
+        store.open(A, DOC_1);
+        store.close('document:thread-a:1');
+        store.showThread(B, 'item-b');
+        expect(store.hasClosedTab()).toBe(false);
+        store.reopenClosed();
+        store.showThread(A, 'item-a');
+        expect(store.hasClosedTab()).toBe(true);
+        return store;
+      },
+      panel: { tabs: [], selected: null, open: false },
+    },
     {
       name: 'without tabs nothing happens',
       act: (store) => {

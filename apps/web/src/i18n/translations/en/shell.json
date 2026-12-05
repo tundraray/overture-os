@@ -354,7 +354,8 @@
       "general": "General",
       "views": "Open conversation view",
       "goTo": "Go to",
-      "conversations": "Conversations"
+      "conversations": "Conversations",
+      "settings": "Settings"
     },
     "commands": {
       "pin": "Pin conversation",
@@ -372,7 +373,8 @@
       "expand-list": "Expand conversation list",
       "open-panel": "Open panel",
       "hide-panel": "Hide panel",
-      "shortcuts": "Keyboard shortcuts"
+      "shortcuts": "Keyboard shortcuts",
+      "reopen-tab": "Reopen closed tab"
     },
     "steps": {
       "findSection": "Find a section…",
@@ -387,7 +389,27 @@
     "nothingFound": "Nothing found",
     "searchFailed": "Couldn't find conversations",
     "retry": "Try again",
-    "commandName": "{name}, {shortcut}"
+    "commandName": "{name}, {shortcut}",
+    "settings": {
+      "connections": "Connections",
+      "myModels": "Models and spending",
+      "memory": "My memory",
+      "password": "Password",
+      "theme": "Interface theme",
+      "language": "Interface language",
+      "notifications": "Notifications",
+      "signIn": "Sign-in settings",
+      "toolResults": "Large tool results",
+      "modelDefaults": "Default models",
+      "modelProviders": "Model providers",
+      "modelCatalog": "Model catalog",
+      "conversationFiles": "Files in conversations",
+      "newRecords": "New record settings",
+      "agentRuns": "Agent runs",
+      "selfLearning": "Deep agent self-learning",
+      "instructions": "Agent instructions",
+      "organizationTheme": "Organization theme"
+    }
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",

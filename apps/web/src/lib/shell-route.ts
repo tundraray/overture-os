@@ -4,9 +4,45 @@ const ARCHIVE_PATH = `${CHAT_PATH_PREFIX}archive`;
 export const AGENTS_PATH = '/agents';
 /** "My access" (UXRD Screen 3). */
 export const ACCOUNT_PATH = '/account';
-/** The anchor of the section "Theme" on "My access" (theming UXRD, TP-02); the route compares the path only. */
-export const THEME_SECTION_ID = 'theme';
+/**
+ * The sections of "My access", each with its anchor — the section's `id` — that leads focus to it; the route compares
+ * the path only.
+ */
+export const ACCOUNT_SECTION_IDS = [
+  'connections',
+  'models',
+  'memory',
+  'password',
+  'theme',
+  'language',
+  'notifications',
+] as const;
+export type AccountSectionId = (typeof ACCOUNT_SECTION_IDS)[number];
+/** The setting forms of the panel's pages with an anchor of their own, each the form's section `id`. */
+export const ADMIN_FORM_IDS = [
+  'sign-in-settings',
+  'tool-results',
+  'model-defaults',
+  'model-providers',
+  'model-catalog',
+  'file-settings',
+  'library-settings',
+  'running-agents',
+  'self-learning',
+] as const;
+export type AdminFormId = (typeof ADMIN_FORM_IDS)[number];
+/** An anchor of a setting group: a section of "My access" or a form of the panel. */
+export type SettingsAnchor = AccountSectionId | AdminFormId;
+export const SETTINGS_ANCHORS: readonly SettingsAnchor[] = [
+  ...ACCOUNT_SECTION_IDS,
+  ...ADMIN_FORM_IDS,
+];
+/** The anchor of the section "Theme" on "My access" (theming UXRD, TP-02). */
+export const THEME_SECTION_ID = 'theme' satisfies AccountSectionId;
 export const ACCOUNT_THEME_PATH = `${ACCOUNT_PATH}#${THEME_SECTION_ID}`;
+/** The anchor of the section "Notifications" on "My access" (attention-push DC-8). */
+export const NOTIFICATIONS_SECTION_ID =
+  'notifications' satisfies AccountSectionId;
 
 const AGENT_PATH_PREFIX = `${AGENTS_PATH}/`;
 const LIBRARY_PATH = '/library';

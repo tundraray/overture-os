@@ -1,5 +1,6 @@
 'use client';
 
+import { settingsHeading } from '@/lib/focus';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { CircleX, LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -95,7 +96,11 @@ export function PasswordSection({ hasPassword }: { hasPassword: boolean }) {
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
-      <h2 id={headingId} className="text-base leading-6 font-semibold">
+      <h2
+        id={headingId}
+        {...settingsHeading('password')}
+        className="text-base leading-6 font-semibold outline-none"
+      >
         {t('heading')}
       </h2>
       {/* settings-form: the fields stand at the column's left edge, no wider than 600 px. */}

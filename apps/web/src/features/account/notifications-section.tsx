@@ -24,11 +24,10 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { describeApiError } from '@/lib/api/api-request';
 import { authApi } from '@/features/auth/auth-api';
 import type { CurrentUserStore } from '@/features/auth/current-user';
+import { settingsHeading } from '@/lib/focus';
 import { logger } from '@/lib/logger';
+import { NOTIFICATIONS_SECTION_ID } from '@/lib/shell-route';
 import { deviceLine, type BrowserTraits } from './device-line';
-
-/** The section's anchor: MC-8 in a conversation's submenu leads here (live-feed UXRD LF-05). */
-export const NOTIFICATIONS_SECTION_ID = 'notifications';
 
 /** MC-4: "Off" has no hint. */
 const LEVEL_HINT = {
@@ -177,8 +176,7 @@ export function NotificationsSection({
     >
       <h2
         id={headingId}
-        tabIndex={-1}
-        data-shell-focus="notifications-heading"
+        {...settingsHeading(NOTIFICATIONS_SECTION_ID)}
         className="text-base leading-6 font-semibold outline-none"
       >
         {t('heading')}

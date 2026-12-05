@@ -13,7 +13,9 @@ import {
 const namesFrom =
   (catalogue: typeof enShell) =>
   (command: PaletteCommand): string =>
-    command.kind === 'view' || command.kind === 'go'
+    command.kind === 'view' ||
+    command.kind === 'go' ||
+    command.kind === 'setting'
       ? commandKey(command)
       : catalogue.palette.commands[command.kind];
 
@@ -22,7 +24,7 @@ const shape = (groups: ReturnType<typeof paletteGroups>) =>
 
 const IN_CONVERSATION: PaletteContext = {
   thread: { pinned: false, archived: false },
-  panel: { open: false, views: ['schema', 'files'] },
+  panel: { open: false, views: ['schema', 'files'], hasClosedTab: false },
   sidebarOpen: true,
   admin: false,
 };
@@ -34,6 +36,17 @@ const GO_TO = [
   'go:library',
   'go:schedules',
   'go:account',
+];
+
+/** «Settings» of an employee: the sections of "My access" only. */
+const SETTINGS = [
+  'setting:connections',
+  'setting:myModels',
+  'setting:memory',
+  'setting:password',
+  'setting:theme',
+  'setting:language',
+  'setting:notifications',
 ];
 
 const GENERAL_IN_CONVERSATION = [
@@ -61,14 +74,15 @@ describe('paletteGroups — the commands of where the palette was opened', () =>
         ['general', GENERAL_IN_CONVERSATION],
         ['views', ['view:schema', 'view:files']],
         ['goTo', GO_TO],
+        ['settings', SETTINGS],
       ],
     },
     {
-      name: 'a pinned conversation, the panel open, the list collapsed',
+      name: 'a pinned conversation, the panel open with a closed tab, the list collapsed',
       context: {
         ...IN_CONVERSATION,
         thread: { pinned: true, archived: false },
-        panel: { open: true, views: ['schema'] },
+        panel: { open: true, views: ['schema'], hasClosedTab: true },
         sidebarOpen: false,
       },
       expected: [
@@ -84,11 +98,13 @@ describe('paletteGroups — the commands of where the palette was opened', () =>
             'open-archive',
             'expand-list',
             'hide-panel',
+            'reopen-tab',
             'shortcuts',
           ],
         ],
         ['views', ['view:schema']],
         ['goTo', GO_TO],
+        ['settings', SETTINGS],
       ],
     },
     {
@@ -102,6 +118,7 @@ describe('paletteGroups — the commands of where the palette was opened', () =>
         ['general', GENERAL_IN_CONVERSATION],
         ['views', ['view:schema', 'view:files']],
         ['goTo', GO_TO],
+        ['settings', SETTINGS],
       ],
     },
     {
@@ -113,6 +130,7 @@ describe('paletteGroups — the commands of where the palette was opened', () =>
           ['new-chat', 'import', 'open-archive', 'collapse-list', 'shortcuts'],
         ],
         ['goTo', GO_TO],
+        ['settings', SETTINGS],
       ],
     },
     {
@@ -135,6 +153,23 @@ describe('paletteGroups — the commands of where the palette was opened', () =>
             'go:admin:library',
             'go:admin:instructions',
             'go:admin:appearance',
+          ],
+        ],
+        [
+          'settings',
+          [
+            ...SETTINGS,
+            'setting:signIn',
+            'setting:toolResults',
+            'setting:modelDefaults',
+            'setting:modelProviders',
+            'setting:modelCatalog',
+            'setting:conversationFiles',
+            'setting:newRecords',
+            'setting:agentRuns',
+            'setting:selfLearning',
+            'setting:instructions',
+            'setting:organizationTheme',
           ],
         ],
       ],
