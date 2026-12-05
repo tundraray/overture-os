@@ -303,6 +303,12 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     expect(screen.queryByRole('button', { name: 'Use in chat' })).toBeNull();
     expect(screen.getByRole('note')).toHaveTextContent(RECIPIENT_NOTE);
     expect(screen.queryByRole('textbox')).toBeNull();
+    // The page reads `choices` on open (model names); let that read start so it is not counted against the dialog below
+    await waitFor(() =>
+      expect(libraryRequestsSince(tracked.requests, 0)).toContain(
+        'GET /api/library/choices',
+      ),
+    );
 
     // Act (row 2): «Copy to yourself» opens the dialog naming Jira; nothing is sent before «Copy»
     const beforeCopy = tracked.requests.length;
