@@ -121,6 +121,7 @@ function startCall(
     streamsText: options.streamsText,
     reasoning: 'off',
     training: false,
+    platformSpend: false,
     signal: options.signal,
     logger: loggerDouble(),
   });

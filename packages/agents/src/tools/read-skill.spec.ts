@@ -142,6 +142,7 @@ function callerOf(preloaded: readonly string[]): ToolCaller {
     training: false,
     fixedTasks: null,
     employeeMemoryOnly: false,
+    platformSpend: false,
     scheduleId: null,
     listed: LISTED,
   };

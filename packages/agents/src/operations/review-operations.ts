@@ -47,9 +47,11 @@ export interface ReviewStartRequest {
   readonly manual: boolean;
 }
 
-/** Why a pair gets no review: the start's refusals, a spent quota and a disabled employee. */
-type ReviewRefusalReason =
-  StartRefusal['reason'] | 'quota_exhausted' | 'owner_disabled';
+/**
+ * Why a pair gets no review: the start's refusals and a disabled employee. A spent quota is not one: the review is
+ * the platform's spend.
+ */
+type ReviewRefusalReason = StartRefusal['reason'] | 'owner_disabled';
 
 /** How the start of a pair's review ends. */
 export type ReviewStart =
@@ -98,7 +100,7 @@ export class ReviewOperations {
    * In the caller's transaction (daily-learning KD-3): the employee's runs of the agent in the window by the
    * trainer's rule of past tasks, the newest `REVIEW_RUNS_MAX` — none, no review; the start on the employee's behalf
    * on the agent's active version — its model, else the newest run's — with his rights to the version and the model
-   * and his month's quota — a refusal writes nothing; then the `memory_review` root, owned by the employee, and its
+   * — a refusal writes nothing; then the `memory_review` root, owned by the employee, and its
    * session with an empty title and the list of runs as its `task` entry.
    */
   start(request: ReviewStartRequest): Promise<ReviewStart> {
@@ -166,7 +168,7 @@ export class ReviewOperations {
     );
   }
 
-  /** The start of the agent on the employee's behalf, then his month's quota of its model. */
+  /** The start of the agent on the employee's behalf. */
   private async resolved(ownerId: string, agentId: string, runModel: string) {
     try {
       const resolution = await resolveStart(
@@ -187,10 +189,6 @@ export class ReviewOperations {
           reason: resolution.reason,
           model: resolution.model,
         };
-      const { model } = resolution.run;
-      const verdict = await this.access.model(ownerId, model);
-      if (verdict.kind === 'refused' && verdict.reason === 'quota_exhausted')
-        return { kind: 'refused' as const, reason: verdict.reason, model };
       return resolution;
     } catch (error) {
       // A disabled employee is a refusal of his pair, not a failure of the review.

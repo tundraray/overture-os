@@ -90,6 +90,7 @@ const CALLER: ToolCaller = {
   training: false,
   fixedTasks: null,
   employeeMemoryOnly: false,
+  platformSpend: false,
   scheduleId: null,
   listed: [],
 };

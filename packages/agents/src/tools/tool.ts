@@ -88,6 +88,11 @@ export interface ToolCaller {
    */
   readonly employeeMemoryOnly: boolean;
   /**
+   * The caller's model calls are the platform's spend (a nightly review, daily-learning): the employee's quota is not
+   * checked and the ledger rows have no owner.
+   */
+  readonly platformSpend: boolean;
+  /**
    * The schedule mark of the root's last message as the tool step read it (chat-scheduling KD-4): the call rule
    * knows a schedule's run by it. `null` — the employee wrote it, and in the agent's own caller, which no step has
    * read.

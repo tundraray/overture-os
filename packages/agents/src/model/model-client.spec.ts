@@ -143,6 +143,8 @@ interface Row {
   readonly deltas: readonly Pick<TextDelta, 'kind' | 'offset' | 'text'>[];
   readonly ledgerRows: readonly ModelCallRecord[];
   readonly hookWarnings: number;
+  /** The call is the platform's spend (a nightly review); absent — the employee's. */
+  readonly platformSpend?: boolean;
 }
 
 const TURN_ROW = {
@@ -195,6 +197,20 @@ describe('ModelClient streams text parts with running offsets, records a failed 
           },
         ],
         hookWarnings: 0,
+      },
+    ],
+    [
+      // daily-learning: the nightly review's spend is the platform's, so no employee's month counts its row.
+      "the platform's spend is a ledger row without an owner",
+      {
+        act: 'call',
+        attempts: [{ parts: ['ok'] }],
+        hookFails: false,
+        text: 'ok',
+        deltas: [{ kind: 'text', offset: 0, text: 'ok' }],
+        ledgerRows: [{ ...TURN_ROW, ownerId: null, usage: LEDGER_USAGE }],
+        hookWarnings: 0,
+        platformSpend: true,
       },
     ],
     [
@@ -292,6 +308,7 @@ describe('ModelClient streams text parts with running offsets, records a failed 
               streamsText: true,
               reasoning: 'off',
               training: false,
+              platformSpend: row.platformSpend ?? false,
               signal: new AbortController().signal,
               logger,
             })
@@ -372,6 +389,7 @@ describe('ModelClient instructions', () => {
       streamsText: false,
       reasoning: 'off',
       training: false,
+      platformSpend: false,
       signal: new AbortController().signal,
       logger,
     });
@@ -574,6 +592,7 @@ describe("the model verdict comes before the request: a refusal makes no call, e
               streamsText: false,
               reasoning: 'off',
               training: false,
+              platformSpend: false,
               signal: cancel.signal,
               logger,
             })
@@ -666,6 +685,7 @@ describe('ModelClient marks an answer cut off at the length limit', () => {
       streamsText: false,
       reasoning: 'off',
       training: false,
+      platformSpend: false,
       signal: new AbortController().signal,
       logger,
     });

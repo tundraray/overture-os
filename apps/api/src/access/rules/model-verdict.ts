@@ -10,7 +10,9 @@ export interface ModelVerdictInput {
   readonly catalogued: CatalogModel | undefined;
   /** `effectiveAccess` of the employee's grants. */
   readonly access: EffectiveAccess;
-  /** The employee's spend on the model this month (`monthOf`). */
+  /** The platform pays for the call (a nightly review, daily-learning): the employee's quota is not checked. */
+  readonly platformSpend: boolean;
+  /** The employee's spend on the model this month (`monthOf`); not read for the platform's spend. */
   readonly spentUsd: number;
   /** UTC month `YYYY-MM` of `spentUsd`. */
   readonly month: string;
@@ -33,7 +35,8 @@ function priceOf(
 
 /**
  * Whether the employee may call the model (design-access.md): enabled, a chat model in the catalogue, the model
- * enabled and calling tools (model-catalogue KD-4, KD-5), allowed and not denied, spend below the quota — in this order. An
+ * enabled and calling tools (model-catalogue KD-4, KD-5), allowed and not denied, spend below the quota unless the
+ * platform pays — in this order. An
  * allowed call carries the catalogue price (KD-3), the reasoning levels, the vision and PDF marks and the answer limit (model-catalogue KD-1, KD-7). An embedding model is not connected for a call: it
  * goes through `AccessGate.embedding` (model-providers design-core.md).
  */
@@ -55,6 +58,7 @@ export function modelVerdict(input: ModelVerdictInput): ModelVerdict {
     return { kind: 'refused', reason };
   }
   if (
+    !input.platformSpend &&
     access.quotaUsd !== null &&
     quotaExhausted(input.spentUsd, access.quotaUsd)
   ) {

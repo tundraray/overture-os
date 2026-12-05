@@ -42,7 +42,8 @@ const NO_INSTRUCTIONS: InstructionBlocks = {
  * of its past runs with one employee, on the agent's active version, on his behalf. It takes the version's model,
  * reasoning and turn limit, but not its prompt, tools, servers, scripts, skills or subagents: its system text is the
  * review prompt and the memory block, its tools are `read_run`, the large-result reading, the memory tools on the
- * employee's memory only and the task list. Its end calls nobody: the employee is not notified.
+ * employee's memory only and the task list. Its model calls are the platform's spend, not the employee's. Its end
+ * calls nobody: the employee is not notified.
  */
 export class MemoryReview extends BaseAgent {
   protected override definitionOf(run: RunStart): RunDefinition {
@@ -64,6 +65,10 @@ export class MemoryReview extends BaseAgent {
   }
 
   protected override get employeeMemoryOnly(): boolean {
+    return true;
+  }
+
+  protected override get platformSpend(): boolean {
     return true;
   }
 

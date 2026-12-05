@@ -141,6 +141,11 @@ export interface ModelCallRequest {
   readonly logger: Logger;
   /** The caller is in a training tree (`ToolCaller.training`): the training budget is asked first (KD-5). */
   readonly training: boolean;
+  /**
+   * The platform pays for the call (`ToolCaller.platformSpend`, a nightly review): the employee's rights are checked,
+   * his quota is not, and the ledger row has no owner.
+   */
+  readonly platformSpend: boolean;
 }
 
 /** A one-off text of the model outside any task, such as a conversation title. */
@@ -540,8 +545,7 @@ export class ModelClient {
       throw new Error(`Training ${request.rootId} reached its spending cap`);
     }
     const verdict = await this.verdictOf(
-      request.ownerId,
-      request.model,
+      request,
       request.logger.child({ agentId: request.taskId, taskId: request.taskId }),
     );
     if (verdict.kind === 'refused') return { kind: 'not_started', verdict };
@@ -580,7 +584,8 @@ export class ModelClient {
         ...receivers,
         record: (usage) =>
           this.ledger.record({
-            ownerId: request.ownerId,
+            // The platform's spend has no owner: no employee's month counts it.
+            ownerId: request.platformSpend ? null : request.ownerId,
             taskId: request.taskId,
             model: request.model,
             price: verdict.price,
@@ -648,7 +653,10 @@ export class ModelClient {
       });
       throw new ModelNotConfiguredError();
     }
-    const verdict = await this.verdictOf(request.ownerId, model, logger);
+    const verdict = await this.verdictOf(
+      { ownerId: request.ownerId, model, platformSpend: false },
+      logger,
+    );
     if (verdict.kind === 'refused') {
       if (verdict.reason === 'owner_disabled')
         throw new OwnerDisabledError(request.ownerId);
@@ -769,15 +777,19 @@ export class ModelClient {
 
   /** The gate's verdict for one call, asked once before the request; a refusal is logged. */
   private async verdictOf(
-    ownerId: string,
-    model: string,
+    {
+      ownerId,
+      model,
+      platformSpend,
+    }: Pick<ModelCallRequest, 'ownerId' | 'model' | 'platformSpend'>,
     logger: Logger,
   ): Promise<ModelVerdict> {
-    const verdict = await this.access.model(ownerId, model);
+    const verdict = await this.access.model(ownerId, model, platformSpend);
     if (verdict.kind === 'refused') {
       logger.warn('access gate refused a model call', {
         ownerId,
         model,
+        platformSpend,
         ...refusalFields(verdict),
       });
     }

@@ -417,6 +417,7 @@ describe('a provider rejection is a named reason after one request, with its led
       streamsText: false,
       reasoning: 'off',
       training: false,
+      platformSpend: false,
       signal: new AbortController().signal,
       logger,
     });

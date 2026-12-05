@@ -378,6 +378,7 @@ export abstract class BaseAgent {
         training,
         fixedTasks: this.fixedTasks,
         employeeMemoryOnly: this.employeeMemoryOnly,
+        platformSpend: this.platformSpend,
         scheduleId: null,
         listed: [],
       },
@@ -402,6 +403,11 @@ export abstract class BaseAgent {
 
   /** `ToolCaller.employeeMemoryOnly`: `false`, the run's memory rule as it is. Overridden by `MemoryReview`. */
   protected get employeeMemoryOnly(): boolean {
+    return false;
+  }
+
+  /** `ToolCaller.platformSpend`: `false`, the employee pays for the run's calls. Overridden by `MemoryReview`. */
+  protected get platformSpend(): boolean {
     return false;
   }
 

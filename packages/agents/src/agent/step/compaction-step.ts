@@ -242,6 +242,7 @@ export async function runCompactionStep(
       signal: ctx.signal,
       logger: ctx.logger,
       training: agent.caller.training,
+      platformSpend: agent.caller.platformSpend,
     }),
   );
   if (result === undefined) return { outcome: 'continue' };
