@@ -69,6 +69,12 @@ const TabSchema = z.discriminatedUnion('kind', [
     scheduleId: z.string(),
     name: z.string(),
   }),
+  /** A tracker task from its card in the feed (tracker-chat KD-5). */
+  z.object({
+    kind: z.literal('task'),
+    taskId: z.string(),
+    name: z.string(),
+  }),
 ]);
 
 export type PanelTab = z.infer<typeof TabSchema>;
@@ -101,6 +107,8 @@ export function tabKey(tab: PanelTab): string {
       return `${tab.kind}:${tab.seq}:${tab.callId}`;
     case 'schedule':
       return `schedule:${tab.scheduleId}`;
+    case 'task':
+      return `task:${tab.taskId}`;
     default:
       return tab.kind;
   }

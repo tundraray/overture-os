@@ -332,3 +332,133 @@ export const TrackerErrorCodeSchema = z.enum([
   'VALIDATION_FAILED',
 ]);
 export type TrackerErrorCode = z.infer<typeof TrackerErrorCodeSchema>;
+
+/** The main chat's tool that reads the employee's tracker tasks (tracker-chat KD-1). */
+export const LIST_TASKS_TOOL = 'list_tasks';
+/** The main chat's tool that creates, changes or comments on a tracker task at once (tracker-chat KD-1). */
+export const MANAGE_TASK_TOOL = 'manage_task';
+
+/** Arguments of `list_tasks`: the fields of the list's query, without its order. */
+export const ListTasksArgsSchema = z.object({
+  status: TrackerTaskListQuerySchema.shape.status.describe(
+    'One status, or all; without it the list holds every task but done and cancelled',
+  ),
+  label: TrackerLabelSchema.optional().describe(
+    'Only the tasks with this label',
+  ),
+});
+export type ListTasksArgs = z.infer<typeof ListTasksArgsSchema>;
+
+/** What `manage_task` does; the web card reads it from the call's `args.action`. */
+export const TaskToolActionSchema = z.enum(['create', 'change', 'comment']);
+export type TaskToolAction = z.infer<typeof TaskToolActionSchema>;
+
+/** A task id as `list_tasks` names it; not checked as a UUID here: the service answers a malformed id as a missing task. */
+const TaskIdArgSchema = z.string().min(1).max(36);
+
+/** The fields only `change` takes; it needs at least one of them or `title`, `description`. */
+const CHANGE_ONLY_FIELDS = [
+  'status',
+  'priority',
+  'dueDate',
+  'addLabels',
+  'removeLabels',
+] as const;
+const CHANGE_FIELDS = ['title', 'description', ...CHANGE_ONLY_FIELDS] as const;
+
+/**
+ * Arguments of `manage_task` (tracker-chat design-core.md, «manage_task»): `create` takes a title, a description and a
+ * parent; `change` takes `taskId` and at least one field to change; `comment` takes `taskId` and `comment`. A field the
+ * action does not take is refused with its name, so the model learns which one to drop.
+ */
+export const TaskToolArgsSchema = z
+  .object({
+    action: TaskToolActionSchema,
+    taskId: TaskIdArgSchema.optional().describe(
+      'The id of the task, as list_tasks or an earlier manage_task result names it; required for change and comment, not for create',
+    ),
+    title: TitleSchema.optional().describe(
+      'The title of the task; required for create',
+    ),
+    description: DescriptionSchema.optional().describe(
+      'The description of the task',
+    ),
+    parentId: TaskIdArgSchema.optional().describe(
+      'create only: the id of a top-level task the new one is a subtask of',
+    ),
+    status: TrackerTaskStatusSchema.optional().describe('change only'),
+    priority: TrackerTaskPrioritySchema.optional().describe('change only'),
+    dueDate: DueDateSchema.nullable()
+      .optional()
+      .describe('change only: a date YYYY-MM-DD; null removes the due date'),
+    addLabels: z
+      .array(TrackerLabelSchema)
+      .optional()
+      .describe('change only: labels to add; the task keeps its other labels'),
+    removeLabels: z
+      .array(TrackerLabelSchema)
+      .optional()
+      .describe('change only: labels to remove'),
+    comment: CommentTextSchema.optional().describe(
+      "comment only: the text of the employee's comment",
+    ),
+  })
+  .superRefine((args, ctx) => {
+    const refuse = (field: string, message: string) =>
+      ctx.addIssue({ code: 'custom', path: [field], message });
+    if (args.action === 'create') {
+      if (args.taskId !== undefined)
+        refuse('taskId', 'create makes a new task and takes no taskId');
+      if (args.title === undefined)
+        refuse('title', 'title is required to create a task');
+    } else {
+      if (args.taskId === undefined)
+        refuse('taskId', `taskId is required to ${args.action} a task`);
+      if (args.parentId !== undefined)
+        refuse('parentId', 'only create takes parentId');
+    }
+    if (args.action === 'comment') {
+      if (args.comment === undefined)
+        refuse('comment', 'comment is required to comment on a task');
+      for (const field of CHANGE_FIELDS)
+        if (args[field] !== undefined)
+          refuse(field, 'comment takes only taskId and comment');
+      return;
+    }
+    if (args.comment !== undefined)
+      refuse('comment', 'only the comment action takes comment');
+    if (args.action === 'create') {
+      for (const field of CHANGE_ONLY_FIELDS)
+        if (args[field] !== undefined)
+          refuse(
+            field,
+            `create takes no ${field}: set it with change and the id from the result`,
+          );
+      return;
+    }
+    if (CHANGE_FIELDS.every((field) => args[field] === undefined))
+      ctx.addIssue({
+        code: 'custom',
+        message: `change needs at least one of ${CHANGE_FIELDS.join(', ')}`,
+      });
+  });
+export type TaskToolArgs = z.infer<typeof TaskToolArgsSchema>;
+
+/** The first line of a successful `manage_task` result (tracker-chat KD-4): the web builds the task's card from it. */
+export function taskLine(task: {
+  readonly id: string;
+  readonly title: string;
+}): string {
+  return `Task ${task.id}: ${task.title}`;
+}
+
+const TASK_LINE = /^Task (\S+): (.+)$/;
+
+/** The task a `manage_task` result names in its first line; null — the result names none. */
+export function parseTaskLine(
+  result: string,
+): { readonly id: string; readonly title: string } | null {
+  const match = TASK_LINE.exec(result.split('\n')[0] ?? '');
+  if (match === null) return null;
+  return { id: match[1] ?? '', title: match[2] ?? '' };
+}

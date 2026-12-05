@@ -1,6 +1,12 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useRouter } from 'next/navigation';
 import { MoreHorizontalIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -67,12 +73,13 @@ const REREAD_INTERVAL_MS = 1000;
 const ANNOUNCED_TEXT_LENGTH = 120;
 
 /**
- * The task screen `/tasks/<id>` (TT-05 – TT-09): read on open, after every own change and on the changes of its own
- * conversations — the root's records, their state, row and deletion — and on every reconnect (KD-2, Flow 5), so an
- * agent's report shows while the screen is open. A failed re-read keeps the last task on screen; the read logs it.
- * Any 404 — a foreign, deleted or missing task — is TT-12, which names nothing of the task.
+ * The task as both frames show it (tracker-chat KD-5): read on open, after every own change and on the changes of
+ * its own conversations — the root's records, their state, row and deletion — and on every reconnect (KD-2, Flow 5),
+ * so an agent's report shows while it is open. `conversationId` — the conversation whose panel shows the task: its new
+ * records re-read it too, so a change the chat made in words shows. A failed re-read keeps the last task (`shown`);
+ * the read logs it.
  */
-export function TaskScreen({ id }: { id: string }) {
+export function useLiveTask(id: string, conversationId: string | null) {
   const { libraryIndex } = useShellServices();
   const resource = useResource(() => trackerApi.get(id), id, 'tracker');
   const [shown, setShown] = useState<TrackerTaskView | undefined>(undefined);
@@ -84,8 +91,20 @@ export function TaskScreen({ id }: { id: string }) {
   useEffect(() => {
     void libraryIndex.refresh();
   }, [libraryIndex]);
-  useReloadOnOwnConversations(shown, resource.reload);
+  useReloadOnOwnConversations(shown, conversationId, resource.reload);
   useAnnounceAgentComments(shown);
+  return { resource, shown, agents };
+}
+
+/**
+ * The task screen `/tasks/<id>` (TT-05 – TT-09), the page frame of the task's body (tracker-chat KD-5): its header
+ * goes to the shell's header and titles the window, focus lands on the title, and a deletion leads to the parent or
+ * the list. Any 404 — a foreign, deleted or missing task — is TT-12, which names nothing of the task.
+ */
+export function TaskScreen({ id }: { id: string }) {
+  const t = useTranslations('tracker');
+  const router = useRouter();
+  const { resource, shown, agents } = useLiveTask(id, null);
 
   if (isNotFound(resource.error))
     return <ThreadNotice variant="task-not-found" />;
@@ -96,15 +115,56 @@ export function TaskScreen({ id }: { id: string }) {
       {shown === undefined ? (
         <TaskSkeleton />
       ) : (
-        <TaskPage task={shown} agents={agents} onChanged={resource.reload} />
+        <TaskBody
+          task={shown}
+          agents={agents}
+          onChanged={resource.reload}
+          // TX-09, TX-10: a subtask's deletion leads to its parent, whose screen focuses its `h1`; a task's to "Tasks".
+          onDeleted={(parentId) =>
+            router.push(
+              parentId === null ? trackerPath() : trackerTaskPath(parentId),
+            )
+          }
+          header={(parts) => (
+            <PageTaskHeader
+              {...parts}
+              parents={[{ title: t('list.title'), href: trackerPath() }]}
+            />
+          )}
+        />
       )}
     </PageContainer>
+  );
+}
+
+/** The page's header: the shell's `PageHeader`; once the task is on screen, focus lands on its title (UXRD). */
+function PageTaskHeader({
+  taskId,
+  title,
+  titleField,
+  badge,
+  actions,
+  parents,
+}: TaskHeaderParts & { parents: { title: string; href: string }[] }) {
+  useEffect(() => {
+    focusShellTarget('page-title');
+  }, [taskId]);
+  return (
+    <PageHeader
+      title={title}
+      parents={parents}
+      titleField={titleField}
+      badge={badge}
+    >
+      {actions}
+    </PageHeader>
   );
 }
 
 /** KD-2: the own conversations' `entries` of their root, `state`, `summary`, `deleted`, and `ready`, coalesced. */
 function useReloadOnOwnConversations(
   task: TrackerTaskView | undefined,
+  conversationId: string | null,
   reload: () => void,
 ): void {
   const { live } = useShellServices();
@@ -112,8 +172,10 @@ function useReloadOnOwnConversations(
   useLayoutEffect(() => {
     reloadRef.current = reload;
   });
-  const conversationIds =
-    task?.conversations.map((conversation) => conversation.id).join(' ') ?? '';
+  const conversationIds = [
+    ...(task?.conversations.map((conversation) => conversation.id) ?? []),
+    ...(conversationId === null ? [] : [conversationId]),
+  ].join(' ');
   useEffect(() => {
     // `reload` only starts reads; it never rejects, so the runner never hands a rejection on.
     const runner = createCoalescedRunner(
@@ -173,20 +235,38 @@ function useAnnounceAgentComments(task: TrackerTaskView | undefined): void {
   }, [task, announcer, tAgent]);
 }
 
-function TaskPage({
+/** What the task's body gives its frame's header (tracker-chat KD-5): the title, its rename field, status, actions. */
+export type TaskHeaderParts = {
+  taskId: string;
+  title: string;
+  /** Stands in the title's place while renaming. */
+  titleField: ReactNode | undefined;
+  badge: ReactNode;
+  actions: ReactNode;
+};
+
+/**
+ * The task's body, shared by the page and the panel tab (tracker-chat KD-5): properties, description, subtasks, the
+ * task's conversations, its feed and the delegation and deletion dialogs. The frame draws the header from `header`
+ * and decides where a deletion leads (`onDeleted`, with the parent's id).
+ */
+export function TaskBody({
   task,
   agents,
   onChanged,
+  onDeleted,
+  header,
 }: {
   task: TrackerTaskView;
   agents: readonly ChipRecord[];
   onChanged: () => void;
+  onDeleted: (parentId: string | null) => void;
+  header: (parts: TaskHeaderParts) => ReactNode;
 }) {
   const t = useTranslations('tracker');
   const tErrors = useTranslations('errors');
   const { announcer } = useShellServices();
   const format = useFormatter();
-  const router = useRouter();
   const menuRef = useRef<HTMLButtonElement>(null);
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -198,11 +278,6 @@ function TaskPage({
   const shown: TrackerTaskView =
     current === null ? task : { ...task, ...current.fields };
   const saving = new Set<EditedField>(current?.saving);
-
-  // UXRD, focus order: once the task is on screen, focus lands on its title.
-  useEffect(() => {
-    focusShellTarget('page-title');
-  }, [taskId]);
 
   async function patch(
     body: TrackerTaskPatchBody,
@@ -286,7 +361,7 @@ function TaskPage({
     await patch({ title }, 'save');
   }
 
-  /** TX-09, TX-10: a subtask's deletion leads to its parent, whose screen focuses its `h1`; a task's to "Tasks". */
+  /** The frame decides where a deletion leads (`onDeleted`). */
   async function remove(): Promise<void> {
     const durationMs = startTimer();
     const fields = () => ({ taskId, parentId, durationMs: durationMs() });
@@ -301,67 +376,68 @@ function TaskPage({
     }
     logger.info('tracker: task deleted', fields());
     toast.success(t('task.deleted'));
-    router.push(parentId === null ? trackerPath() : trackerTaskPath(parentId));
+    onDeleted(parentId);
   }
 
   return (
     <>
-      <PageHeader
-        title={task.title}
-        parents={[{ title: t('list.title'), href: trackerPath() }]}
-        titleField={
-          renaming ? (
-            <div className="min-w-16 flex-1">
-              <ThreadTitleField
-                label={t('task.titleLabel')}
-                initialTitle={task.title}
-                onSave={(title) => void rename(title)}
-                onCancel={() => {
-                  setRenaming(false);
-                  menuRef.current?.focus();
-                }}
-              />
-            </div>
-          ) : undefined
-        }
-        badge={
+      {header({
+        taskId,
+        title: task.title,
+        titleField: renaming ? (
+          <div className="min-w-16 flex-1">
+            <ThreadTitleField
+              label={t('task.titleLabel')}
+              initialTitle={task.title}
+              onSave={(title) => void rename(title)}
+              onCancel={() => {
+                setRenaming(false);
+                menuRef.current?.focus();
+              }}
+            />
+          </div>
+        ) : undefined,
+        badge: (
           <TrackerStatusSelect
             status={shown.status}
             saving={saving.has('status')}
             onSelect={(status) => void changeStatus(status)}
           />
-        }
-      >
-        <Button
-          size="sm"
-          className="flex-1 md:flex-none"
-          onClick={() => setDelegating(true)}
-        >
-          {t('task.delegate')}
-        </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            ref={menuRef}
-            render={
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t('task.actions')}
-              />
-            }
-          >
-            <MoreHorizontalIcon aria-hidden />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-auto min-w-40">
-            <DropdownMenuItem onClick={() => setRenaming(true)}>
-              {t('task.rename')}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setDeleting(true)}>
-              {t('task.delete')}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </PageHeader>
+        ),
+        actions: (
+          <>
+            <Button
+              size="sm"
+              className="flex-1 md:flex-none"
+              onClick={() => setDelegating(true)}
+            >
+              {t('task.delegate')}
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                ref={menuRef}
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={t('task.actions')}
+                  />
+                }
+              >
+                <MoreHorizontalIcon aria-hidden />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-auto min-w-40">
+                <DropdownMenuItem onClick={() => setRenaming(true)}>
+                  {t('task.rename')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setDeleting(true)}>
+                  {t('task.delete')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
+        ),
+      })}
       <div className={TASK_GRID}>
         <div className={PROPERTIES_PLACE}>
           <TaskProperties

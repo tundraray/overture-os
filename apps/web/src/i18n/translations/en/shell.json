@@ -255,7 +255,7 @@
     "addView": "Open conversation view",
     "empty": "Cards from the conversation and views from “+” open here as tabs.",
     "loading": "Loading…",
-    "gone": "{item, select, schedule {This schedule no longer exists} document {This document no longer exists} other {This no longer exists}}",
+    "gone": "{item, select, schedule {This schedule no longer exists} document {This document no longer exists} task {This task no longer exists} other {This no longer exists}}",
     "closeTab": "Close tab",
     "loadError": "Couldn't load.",
     "retry": "Try again",

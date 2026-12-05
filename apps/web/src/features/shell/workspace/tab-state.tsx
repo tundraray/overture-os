@@ -14,7 +14,7 @@ export const SKELETON_DELAY_MS = 150;
 const SKELETON_ROWS = ['w-11/12', 'w-2/3', 'w-5/6', 'w-1/2', 'w-3/4', 'w-2/5'];
 
 /** What «Больше нет» names (MC-5). */
-export type GoneItem = 'schedule' | 'document' | 'other';
+export type GoneItem = 'schedule' | 'document' | 'task' | 'other';
 
 /**
  * FW-03, the states of every item tab: loading, «no longer exists» with "Close tab" — a 404 or `null` where the key

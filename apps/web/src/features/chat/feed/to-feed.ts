@@ -12,6 +12,7 @@ import {
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
   LibraryRecordCardSchema,
   MANAGE_SCHEDULE_TOOL,
+  MANAGE_TASK_TOOL,
   NOTEPAD_CREATE_TOOL,
   PROPOSE_STEPS_TOOL,
   READ_FILE_TOOL,
@@ -20,6 +21,7 @@ import {
   ScheduleToolActionSchema,
   START_AGENT_TOOL,
   START_DEEP_AGENT_TOOL,
+  TaskToolActionSchema,
   type AgentNode,
   type AgentPageView,
   type AgentStatus,
@@ -40,6 +42,7 @@ import {
   type PendingMessage,
   type ScheduleMark,
   type ScheduleToolAction,
+  type TaskToolAction,
   type TestRunSummary,
   type ToolCallState,
   type TrainingRound,
@@ -48,6 +51,7 @@ import {
   type ToolRefusalReason,
   mentionRefOf,
   parseDocumentLine,
+  parseTaskLine,
   sameMentionRef,
 } from '@overture-os/contracts';
 import type { ThreadMessageLike } from '@assistant-ui/react';
@@ -306,6 +310,7 @@ export const FEED_PART = {
   trainingCard: 'training-card',
   trainingRound: 'training-round',
   scheduleCard: 'schedule-card',
+  taskCard: 'task-card',
   queued: 'queued',
   file: 'file',
 } as const;
@@ -409,6 +414,14 @@ export type ScheduleCardPartData = {
   /** The result's second line is `SCHEDULE_ACCESS_DROPPED_LINE`: the change took full access away. */
   accessDropped: boolean;
 };
+/** The task card of a successful `manage_task` call (tracker-chat KD-4), read from the call and its result. */
+export type TaskCardPartData = {
+  /** The task of the call: the first line of its result, `Task <id>: <title>`. */
+  taskId: string;
+  title: string;
+  /** The call's `args.action`: the card's result word. */
+  action: TaskToolAction;
+};
 /** The event's `model` is the model of a `failed` event's call, which QS-01 and the provider line name (turn-context KD-8). */
 export type EventPartData = Extract<
   HistoryEntry,
@@ -445,6 +458,7 @@ export type FeedPartData = {
   [FEED_PART.trainingCard]: TrainingCardPartData;
   [FEED_PART.trainingRound]: TrainingRoundPartData;
   [FEED_PART.scheduleCard]: ScheduleCardPartData;
+  [FEED_PART.taskCard]: TaskCardPartData;
   [FEED_PART.queued]: QueuedPartData;
   [FEED_PART.file]: FilePartData;
 };
@@ -695,6 +709,28 @@ function scheduleCardOf(
 }
 
 /**
+ * The task card of a `manage_task` call (tracker-chat KD-4); null for any other call, before the result, for a call
+ * that did not succeed and for a result whose first line names no task — those stay the call's row.
+ */
+function taskCardOf(
+  call: AnswerToolCall,
+  result: ToolResult | undefined,
+): TaskCardPartData | null {
+  if (
+    call.tool !== MANAGE_TASK_TOOL ||
+    call.server !== null ||
+    result?.outcome !== 'success'
+  )
+    return null;
+  const named = parseTaskLine(result.text ?? '');
+  const action = TaskToolActionSchema.safeParse(
+    stringField(call.args, 'action'),
+  );
+  if (named === null || !action.success) return null;
+  return { taskId: named.id, title: named.title, action: action.data };
+}
+
+/**
  * The document card of the chat agent's `notepad_create` call (document-coediting KD-7); null for any other call,
  * before the result, for a call that did not succeed and for a result whose first line names no document — those
  * stay the call's row. Subagent and deep agent feeds build no such card: their document comes under the report.
@@ -716,8 +752,8 @@ function documentCardOf(
 }
 
 /**
- * Every call has its row, a waiting one too (feed-widgets KD-5, Invariant 5), except the four a card stands for:
- * a successful start, a schedule's call, the chat agent's new document and a trainer's offer or plan.
+ * Every call has its row, a waiting one too (feed-widgets KD-5, Invariant 5), except the five a card stands for:
+ * a successful start, a schedule's call, a task's call, the chat agent's new document and a trainer's offer or plan.
  */
 function isDrawnCall(
   call: AnswerToolCall,
@@ -726,6 +762,7 @@ function isDrawnCall(
 ): boolean {
   if (context.cardCalls.has(call.callId)) return false;
   if (scheduleCardOf(call, result) !== null) return false;
+  if (taskCardOf(call, result) !== null) return false;
   if (documentCardOf(call, result, context) !== null) return false;
   return !(STARTS.has(call.tool) && result?.outcome === 'success');
 }
@@ -1257,21 +1294,33 @@ function documentCards(
   });
 }
 
-/** The schedule cards of the calls in one answer, in call order (chat-scheduling KD-1): each call has its own card. */
-function scheduleCards(
+/**
+ * The schedule and task cards of the calls in one answer, in call order (chat-scheduling KD-1, tracker-chat KD-4):
+ * each call has its own card.
+ */
+function scheduleAndTaskCards(
   entry: HistoryEntry,
   results: ReadonlyMap<string, ToolResult>,
 ): ThreadMessageLike[] {
   if (entry.kind !== 'model_answer') return [];
   return entry.content.toolCalls.flatMap((call) => {
-    const data = scheduleCardOf(call, results.get(call.callId));
-    return data === null
+    const result = results.get(call.callId);
+    const schedule = scheduleCardOf(call, result);
+    if (schedule !== null)
+      return dataMessage(
+        `schedule-${call.callId}`,
+        entry.createdAt,
+        FEED_PART.scheduleCard,
+        schedule,
+      );
+    const task = taskCardOf(call, result);
+    return task === null
       ? []
       : dataMessage(
-          `schedule-${call.callId}`,
+          `task-${call.callId}`,
           entry.createdAt,
-          FEED_PART.scheduleCard,
-          data,
+          FEED_PART.taskCard,
+          task,
         );
   });
 }
@@ -1539,7 +1588,7 @@ export function toFeed(
       : [trainingCardMessage(-1, entries[0].createdAt, startCard)]),
     ...(anchored.get(-1) ?? []),
   ];
-  // The trainer's cards and the schedule cards wait for the end of the turn: the agent's text, often in a later
+  // The trainer's cards and the schedule and task cards wait for the end of the turn: the agent's text, often in a later
   // answer, explains them first, so a card stands under the reply.
   let turnCards: ThreadMessageLike[] = [];
   entries.forEach((entry, index) => {
@@ -1577,7 +1626,7 @@ export function toFeed(
         }),
       });
     if (run !== null) turnCards.push(...runParts(run, entry));
-    turnCards.push(...scheduleCards(entry, results));
+    turnCards.push(...scheduleAndTaskCards(entry, results));
     messages.push(...(anchored.get(index) ?? []));
   });
   messages.push(...turnCards);
