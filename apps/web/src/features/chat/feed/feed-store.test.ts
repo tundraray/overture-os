@@ -141,6 +141,7 @@ describe('feed-store - queue announcement (turn-context FR-11)', () => {
             model: 'claude-haiku-4-5',
             reasoning: 'off',
             retryable: false,
+            compactable: false,
             waitReason,
           },
         });
@@ -170,13 +171,21 @@ describe('feed-store - re-read after a closed trainer conversation (trainer-cont
   // AC: trainer-continue DC-7, §Risks (the first): the agent was deleted in another tab, the screen still shows the field.
   // Catches: a refusal TRAINER_NOT_ACCEPTING that leaves the footer as it was until the next live event, or a re-read on
   //   every refusal.
+  // context-compaction KD-10, §Risks "Экран отстал от сервера": a compact refused with COMPACT_NOT_AVAILABLE shows no error
+  //   and re-reads the view once, so the command disappears.
   it.each([
-    { command: 'send', code: 'TRAINER_NOT_ACCEPTING', reads: 1 },
-    { command: 'retry', code: 'TRAINER_NOT_ACCEPTING', reads: 1 },
-    { command: 'send', code: 'TRAINING_FORBIDDEN', reads: 0 },
+    { command: 'send', code: 'TRAINER_NOT_ACCEPTING', reads: 1, shown: true },
+    { command: 'retry', code: 'TRAINER_NOT_ACCEPTING', reads: 1, shown: true },
+    { command: 'send', code: 'TRAINING_FORBIDDEN', reads: 0, shown: true },
+    {
+      command: 'compact',
+      code: 'COMPACT_NOT_AVAILABLE',
+      reads: 1,
+      shown: false,
+    },
   ] as const)(
     'a refused $command with $code re-reads the view $reads time(s)',
-    async ({ command, code, reads }) => {
+    async ({ command, code, reads, shown }) => {
       const refusal = new ApiRequestError({
         kind: 'http',
         method: 'POST',
@@ -188,6 +197,7 @@ describe('feed-store - re-read after a closed trainer conversation (trainer-cont
       const api = {
         sendThreadMessage: vi.fn(() => Promise.reject(refusal)),
         retryThread: vi.fn(() => Promise.reject(refusal)),
+        compactThread: vi.fn(() => Promise.reject(refusal)),
         getConversation: vi.fn(() => Promise.resolve(conversationView())),
       } as unknown as ThreadsApiClient;
       const store = createFeedStore({
@@ -197,9 +207,13 @@ describe('feed-store - re-read after a closed trainer conversation (trainer-cont
         logger: { info: vi.fn(), warn: vi.fn() },
       });
 
-      await expect(
-        command === 'send' ? store.send('continue') : store.retry(),
-      ).rejects.toBe(refusal);
+      const run = {
+        send: () => store.send('continue'),
+        retry: store.retry,
+        compact: store.compact,
+      }[command]();
+      if (shown) await expect(run).rejects.toBe(refusal);
+      else await expect(run).resolves.toBeUndefined();
 
       expect(api.getConversation).toHaveBeenCalledTimes(reads);
     },

@@ -5,7 +5,7 @@ import type {
   TaskStatus,
   WaitReason,
 } from '@overture-os/contracts';
-import { chatStatus, conversationState } from './chat-status';
+import { chatStatus, conversationState, isCompactable } from './chat-status';
 
 type Row = {
   name: string;
@@ -147,5 +147,34 @@ describe('conversation state', () => {
     },
   ])('conversation state: $name', ({ facts, expected }) => {
     expect(conversationState({ ...IDLE_READ, ...facts })).toBe(expected);
+  });
+});
+
+// context-compaction KD-10, AC-07.1, AC-07.2: the command shows only in an idle conversation whose root did not fail,
+// outside a training, with a model answer after the last compaction (or any answer without one) and no open `task` call.
+describe('the compact command is offered', () => {
+  const idle = {
+    state: null,
+    rootStatus: 'waiting',
+    training: false,
+    answered: true,
+    delegating: false,
+  } as const;
+  it.each<[string, Partial<Parameters<typeof isCompactable>[0]>, boolean]>([
+    ['idle with an answer since the compaction', {}, true],
+    ['an unread answer is idle too', { state: 'new_answer' }, true],
+    ['a stopped root with an answer', { rootStatus: 'stopped' }, true],
+    ['working', { state: 'working', rootStatus: 'running' }, false],
+    ['waiting for the employee', { state: 'waiting_for_you' }, false],
+    ['the root failed', { state: 'failed', rootStatus: 'failed' }, false],
+    ['a training', { training: true }, false],
+    ['no answer since the compaction', { answered: false }, false],
+    [
+      'a stopped root with an open task call',
+      { rootStatus: 'stopped', delegating: true },
+      false,
+    ],
+  ])('%s', (_, change, expected) => {
+    expect(isCompactable({ ...idle, ...change })).toBe(expected);
   });
 });

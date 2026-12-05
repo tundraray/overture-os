@@ -368,6 +368,34 @@ export class MessagesRepository {
     return row !== undefined;
   }
 
+  /**
+   * Whether the session has a `model_answer` after its last `compaction` entry, or any one when it has none
+   * (context-compaction KD-10, the view's `compactable`).
+   */
+  async answeredSinceCompaction(taskId: string): Promise<boolean> {
+    const lastCompactionSeq = this.db.client
+      .select({ seq: sql<number>`coalesce(max(${messages.seq}), 0)` })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.conversationId, taskId),
+          eq(messages.kind, 'compaction'),
+        ),
+      );
+    const [row] = await this.db.client
+      .select({ seq: messages.seq })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.conversationId, taskId),
+          eq(messages.kind, 'model_answer'),
+          sql`${messages.seq} > (${lastCompactionSeq})`,
+        ),
+      )
+      .limit(1);
+    return row !== undefined;
+  }
+
   /** The records of the given calls, in order: only call records carry a `call_id`. */
   async callRecords(
     taskId: string,

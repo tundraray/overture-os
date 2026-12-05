@@ -41,6 +41,10 @@ const MessagePayloadSchemas = {
     fromAgentId: z.string(),
     resume: ResumeMarkSchema.optional(),
   }),
+  /** The employee's command to compact the root's history (context-compaction KD-8): only the `resume` mark. */
+  compact: z.object({
+    resume: ResumeMarkSchema.optional(),
+  }),
   /** A subagent waits for the employee (turn-context KD-6): which one and what its first open card asks. */
   child_waiting: z.object({
     agentId: z.string(),
@@ -96,16 +100,20 @@ const {
   agent_message: agentMessage,
   interrupt,
   retry,
+  compact,
   child_waiting: childWaiting,
 } = AgentMessageKindSchema.enum;
 
-/** The `resume` mark of a message, if it carries one; other kinds never do. */
+/** The `resume` mark of a message, if it carries one: a message of the employee, of an agent or a `compact`. */
 export function resumeMarkOf(message: StepMessage): ResumeMark | undefined {
   if (message.kind === userMessage) {
     return MessagePayloadSchemas.user_message.parse(message.payload).resume;
   }
   if (message.kind === agentMessage) {
     return MessagePayloadSchemas.agent_message.parse(message.payload).resume;
+  }
+  if (message.kind === compact) {
+    return MessagePayloadSchemas.compact.parse(message.payload).resume;
   }
   return undefined;
 }
@@ -145,11 +153,12 @@ async function childReport(
  * description, tool call count, duration and the failure's text cut for the model (data-model
  * design-runtime.md). An `interrupt` writes nothing here: the step writes the
  * `interrupted` event (KD-3); nor does a `retry`, which only wakes a failed root to run its turn again (turn-context
- * KD-5); nor does the `child_finished` of a child whose `task` call this step closes
+ * KD-5); nor does a `compact`, the employee's command the step carries out by compacting (context-compaction KD-9);
+ * nor does the `child_finished` of a child whose `task` call this step closes
  * (`closedChildren`): the call's result already carries it; nor that of a question (KD-3): the tool step
  * reads the answer, and a stopped question has none. A subagent's `child_waiting` is a `notice` naming it and what
  * it waits for (turn-context KD-6). A question has no session, so only a child without
- * one is read from the runtime. Any other kind throws: the queue of an agent holds only these six.
+ * one is read from the runtime. Any other kind throws: the queue of an agent holds only these seven.
  */
 export async function entriesOf(
   agent: Pick<BaseAgent, 'sessions' | 'messageRows' | 'tasks'>,
@@ -228,7 +237,11 @@ export async function entriesOf(
         kind: 'notice',
         content: { text: childWaitingText(notice, description) },
       });
-    } else if (message.kind !== interrupt && message.kind !== retry) {
+    } else if (
+      message.kind !== interrupt &&
+      message.kind !== retry &&
+      message.kind !== compact
+    ) {
       throw new Error(
         `Unknown message kind "${message.kind}" in the queue of an agent`,
       );
@@ -239,14 +252,15 @@ export async function entriesOf(
 
 /**
  * Whether the step's messages hold more than an `interrupt`: a question's `child_finished` is no more than it
- * (the tool step reads the answer), so an interrupt with it still only closes the calls and waits.
+ * (the tool step reads the answer), so an interrupt with it still only closes the calls and waits. Nor is a
+ * `compact`, a command and not a message to the agent (context-compaction KD-8): it leaves the `interrupted` mark.
  */
 export async function hasOtherMessages(
   agent: Pick<BaseAgent, 'tasks'>,
   ctx: Pick<StepContext, 'taskId' | 'ownerId' | 'messages'>,
 ): Promise<boolean> {
   for (const message of ctx.messages) {
-    if (message.kind === interrupt) continue;
+    if (message.kind === interrupt || message.kind === compact) continue;
     if (message.kind !== CHILD_FINISHED_KIND) return true;
     const { taskId } = ChildFinishedPayloadSchema.parse(message.payload);
     if (!isQuestion(await agent.tasks.get(taskId, agentOwner(ctx))))
@@ -257,7 +271,7 @@ export async function hasOtherMessages(
 
 /**
  * Whether the step's messages start a turn (DC-1, turn-context KD-2): a message of the employee — a `user_message` —
- * or the employee's `retry` of a failed turn.
+ * or the employee's `retry` of a failed turn; a `compact` starts none (context-compaction KD-9).
  */
 export function startsTurn(messages: readonly StepMessage[]): boolean {
   return messages.some(

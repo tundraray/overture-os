@@ -1,4 +1,5 @@
 import {
+  ThreadsErrorCodeSchema,
   TrainingErrorCode,
   type ChipRecord,
   type ConversationView,
@@ -189,6 +190,12 @@ export type FeedStore = StoreApi<FeedState> & {
    * Flow 3). Rejects when the server did not take it: 409 `RETRY_NOT_AVAILABLE`, or another failure.
    */
   retry: () => Promise<void>;
+  /**
+   * Compacts the conversation root's history for the model, then re-reads the view (context-compaction KD-10, Flow 4).
+   * A 409 `COMPACT_NOT_AVAILABLE` means the screen is behind the server: no error, the re-read hides the command.
+   * Rejects on another failure.
+   */
+  compact: () => Promise<void>;
   /** Stops the agent's work; a message is never part of it. Rejects when the server did not take it. */
   interrupt: () => Promise<void>;
   /** `allowInConversation` — "Allow in this conversation" on an MCP tool's card (KD-6). */
@@ -909,6 +916,19 @@ export function createFeedStore({
         throw new Error('retry is a conversation command');
       const { threadId } = source;
       await command('retry', () => api.retryThread(threadId));
+      await reads.request();
+    },
+    compact: async () => {
+      const threadId = threadOnly('compact');
+      try {
+        await command('compact', () => api.compactThread(threadId));
+      } catch (error) {
+        if (
+          !isApiRequestError(error) ||
+          error.code !== ThreadsErrorCodeSchema.enum.COMPACT_NOT_AVAILABLE
+        )
+          throw error;
+      }
       await reads.request();
     },
     interrupt: async () => {

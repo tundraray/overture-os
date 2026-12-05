@@ -8,11 +8,11 @@ import type {
 } from '@overture-os/contracts';
 import { useFormatter, useTranslations } from 'next-intl';
 import {
-  ArchiveIcon,
   ArchiveXIcon,
   FileTextIcon,
   FileUpIcon,
   FlaskConical,
+  FoldVerticalIcon,
   GitBranchIcon,
   HistoryIcon,
   type LucideIcon,
@@ -65,7 +65,7 @@ const EVENT_STATUS: Record<StatusEvent, AgentStatusValue> = {
  */
 const MARK_ICON: Record<MarkEvent, LucideIcon> = {
   continued: HistoryIcon,
-  compacted: ArchiveIcon,
+  compacted: FoldVerticalIcon,
   compaction_failed: ArchiveXIcon,
 };
 

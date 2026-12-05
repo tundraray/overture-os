@@ -394,7 +394,8 @@
       "open-panel": "Open panel",
       "hide-panel": "Hide panel",
       "shortcuts": "Keyboard shortcuts",
-      "reopen-tab": "Reopen closed tab"
+      "reopen-tab": "Reopen closed tab",
+      "compact": "Compact context"
     },
     "steps": {
       "findSection": "Find a section…",

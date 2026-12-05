@@ -14,6 +14,7 @@ import {
 import {
   ConversationsRepository,
   Db,
+  MessagesRepository,
   RuntimeTasksRepository,
 } from '@overture-os/db';
 import {
@@ -28,7 +29,9 @@ import type { z } from 'zod';
 
 import { AGENTS_LOGGER } from '../agents.tokens';
 import { AgentsError } from '../errors';
+import { hasOpenDelegation } from '../session/call-state';
 import { signalConversation } from '../session/conversation-signal';
+import { History } from '../session/history';
 import { messagePayload } from '../session/resume';
 import { type RootSession, toRootSession } from '../session/sessions';
 import { OwnTools } from '../agent/own-tools';
@@ -51,11 +54,12 @@ import {
 import { isQuestion } from '../session/task-tree';
 import { inTrainingTree } from '../training/training-tree';
 
-const { waiting, stopped } = TaskStatusSchema.enum;
+const { waiting, stopped, failed } = TaskStatusSchema.enum;
 const {
   user_message: userMessage,
   interrupt,
   retry,
+  compact,
 } = AgentMessageKindSchema.enum;
 
 /** The card of a changing MCP tool: the plain tool confirmation with a server. */
@@ -123,6 +127,12 @@ export class ControlOperations {
     /** The sender of the conversation's own events (`signalConversation`). */
     @Inject(RuntimeTasksRepository)
     private readonly signals: Pick<RuntimeTasksRepository, 'notify'>,
+    @Inject(History) private readonly history: Pick<History, 'visible'>,
+    @Inject(MessagesRepository)
+    private readonly messageRows: Pick<
+      MessagesRepository,
+      'answeredSinceCompaction'
+    >,
   ) {
     this.logger = logger.child({ service: 'agents.sessions' });
     this.logged = createLogged(this.logger);
@@ -226,6 +236,61 @@ export class ControlOperations {
                 status: held.status,
                 failureReason: failure?.reason ?? null,
               })
+            )
+              throw notAvailable();
+          },
+        ),
+      ),
+    );
+  }
+
+  /**
+   * Puts the employee's command to compact the history in the queue of a conversation's root (context-compaction
+   * KD-8, Flow 4): the `compact` message with `revive` wakes the root as a new message would and writes no history
+   * entry; to a stopped root it carries the `resume` mark, as the employee's message does. `COMPACT_NOT_AVAILABLE`
+   * unless the message woke the root and the row its insert held was not `failed`: a working root, one waiting on a
+   * card, or one a message woke first stays as it is, and the whole transaction rolls back with the message. Nor
+   * when the root has no model answer since its last compaction or a sent `task` call still open.
+   * In a training tree only its root takes it, as on `send`.
+   */
+  compact({ agentId, ownerId }: AgentRef): Promise<void> {
+    const notAvailable = (): AgentsError =>
+      new AgentsError(
+        'COMPACT_NOT_AVAILABLE',
+        `The history of ${agentId} cannot be compacted now`,
+      );
+    return this.logged('compact', { agentId, ownerId }, () =>
+      asAgent(
+        withTxRetry(
+          {
+            db: this.db,
+            logger: this.logger,
+            operation: 'agents.compact',
+            taskId: agentId,
+          },
+          async () => {
+            const root = await agentTask(this.tasks, agentId, ownerId);
+            if (await trainingTreeMember(this.tasks, root))
+              throw agentNotFound(agentId);
+            // A root has no parent: the mark says only that the root was stopped.
+            const { resume } = messagePayload('', root);
+            const { held, woken } = await this.inbox.insertMessage({
+              recipientId: agentId,
+              ownerId,
+              kind: compact,
+              payload: resume === undefined ? {} : { resume },
+              revive: true,
+            });
+            // The mark is read before the row is held: a root stopped in between would get the message unmarked.
+            const markHolds =
+              (held.status === stopped) === (resume !== undefined);
+            if (!woken || held.status === failed || !markHolds)
+              throw notAvailable();
+            // Read after the hold: a step cannot add an answer or a `task` call in between. A root waiting for its
+            // subagents' `task` call would close the call and resume the turn instead of compacting.
+            if (
+              !(await this.messageRows.answeredSinceCompaction(agentId)) ||
+              hasOpenDelegation(await this.history.visible(agentId))
             )
               throw notAvailable();
           },

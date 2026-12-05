@@ -44,6 +44,21 @@ function failure(seq: number): HistoryEntry {
   };
 }
 
+/** The failure of a compaction the employee asked for (context-compaction KD-9). */
+function manualFailure(seq: number): HistoryEntry {
+  return {
+    seq,
+    kind: 'event',
+    createdAt,
+    content: {
+      event: 'compaction_failed',
+      reason: 'call_failed',
+      model: null,
+      manual: true,
+    },
+  };
+}
+
 function compacted(seq: number): HistoryEntry {
   return {
     seq,
@@ -231,6 +246,14 @@ describe('the step chooses a model call, a compaction or a failure', () => {
       [answer(1), failure(2), answer(3)],
       'compaction',
     ],
+    // KD-9: a manual failure is in no fact, so it does not keep the next step on the whole history.
+    [
+      'a manual failure since the last answer: compacts',
+      900,
+      false,
+      [answer(1), manualFailure(2)],
+      'compaction',
+    ],
   ])('%s', (_, estimate, overflowed, entries, work) => {
     expect(
       stepWork({
@@ -263,6 +286,13 @@ describe('a failed compaction writes its event or ends the agent', () => {
     [
       'failures before the last compaction do not count',
       [failure(1), failure(2), compaction(3), answer(4)],
+      false,
+      'event',
+    ],
+    // KD-9, AC-07.4: an ordinary, a manual and an ordinary failure are two in a row, not three.
+    [
+      'a manual failure between two ordinary ones does not count',
+      [compaction(1), failure(2), answer(3), manualFailure(4), answer(5)],
       false,
       'event',
     ],

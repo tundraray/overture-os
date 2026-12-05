@@ -20,6 +20,7 @@ import {
   CheckIcon,
   FileDownIcon,
   FileUpIcon,
+  FoldVerticalIcon,
   FolderInputIcon,
   FolderMinusIcon,
   FolderPlusIcon,
@@ -106,6 +107,8 @@ const COMMAND_ICONS: Readonly<
   rename: PencilIcon,
   export: FileDownIcon,
   'copy-link': LinkIcon,
+  // The icon of the feed's compaction line (event-line.tsx).
+  compact: FoldVerticalIcon,
   'new-chat': SquarePenIcon,
   import: FileUpIcon,
   'open-archive': ArchiveIcon,
@@ -230,6 +233,10 @@ function PaletteBody({ chatTasks, step, onStep, onRun }: PaletteBodyProps) {
     false,
   );
   const runOfThread = useFeedSelector(selectRun, null);
+  const compactable = useFeedSelector(
+    (state) => state.view?.kind === 'thread' && state.view.chat.compactable,
+    false,
+  );
   const panelThreadId = useStore(services.panel, (state) => state.threadId);
   const panelOpen = useStore(services.panel, (state) => state.open);
   const documents = useThreadDocuments(panelThreadId);
@@ -263,7 +270,7 @@ function PaletteBody({ chatTasks, step, onStep, onRun }: PaletteBodyProps) {
     thread:
       remoteId === undefined
         ? null
-        : { pinned: pinnedIds.includes(remoteId), archived },
+        : { pinned: pinnedIds.includes(remoteId), archived, compactable },
     panel:
       route.kind === 'chat'
         ? {

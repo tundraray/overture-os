@@ -152,6 +152,7 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
               model: 'anthropic/claude-haiku-4-5',
               reasoning: 'off',
               retryable: false,
+              compactable: false,
               waitReason: null,
             },
             training: {
@@ -279,6 +280,7 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
         model: 'anthropic/claude-haiku-4-5',
         reasoning: 'off',
         retryable: false,
+        compactable: false,
         waitReason: null,
       },
       entries,
@@ -1115,6 +1117,7 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
             model: 'anthropic/claude-haiku-4-5',
             reasoning: 'off',
             retryable: false,
+            compactable: false,
             waitReason: null,
           },
           training: {

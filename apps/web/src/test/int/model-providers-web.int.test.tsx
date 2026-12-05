@@ -1304,6 +1304,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
           model: 'anthropic/claude-haiku-5-5',
           reasoning: 'off',
           retryable: false,
+          compactable: false,
           waitReason: null,
         },
         entries,

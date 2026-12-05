@@ -709,6 +709,21 @@ export class ThreadsController {
     });
   }
 
+  /** Compacts the root's history at the employee's command (context-compaction KD-8, Flow 4); no body either way. */
+  @Post(':threadId/compact')
+  @HttpCode(202)
+  compact(
+    @Param('threadId') threadId: string,
+    @Req() req: AuthedRequest,
+  ): Promise<void> {
+    const ownerId = req.user.id;
+    return this.run({
+      route: 'POST /threads/:threadId/compact',
+      fields: { ownerId, threadId },
+      work: () => this.conversations.compact(threadId, ownerId),
+    });
+  }
+
   /** Stars the employee's message (composer-context KD-4, Flow 4); a repeat changes nothing. */
   @Put(':threadId/messages/:seq/star')
   @HttpCode(204)

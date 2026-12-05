@@ -36,6 +36,7 @@ export type PaletteCommand =
   | { kind: 'rename' }
   | { kind: 'export' }
   | { kind: 'copy-link' }
+  | { kind: 'compact' }
   | { kind: 'new-chat' }
   | { kind: 'import' }
   | { kind: 'open-archive' }
@@ -59,8 +60,11 @@ export type PaletteGroup = {
 
 /** Where the palette was opened (HO-11): it decides which commands the groups hold. */
 export type PaletteContext = {
-  /** The conversation on screen with its place; null without one. An archived one keeps its place until restored. */
-  thread: { pinned: boolean; archived: boolean } | null;
+  /**
+   * The conversation on screen with its place; null without one. An archived one keeps its place until restored.
+   * `compactable` — the view offers "Compact context" (context-compaction KD-10).
+   */
+  thread: { pinned: boolean; archived: boolean; compactable: boolean } | null;
   /**
    * A conversation's screen with the panel: "Open panel"/"Hide panel", the views of the menu «+» and whether a closed
    * tab can be reopened.
@@ -148,6 +152,7 @@ export function paletteGroups({
           { kind: 'rename' },
           { kind: 'export' },
           { kind: 'copy-link' },
+          ...(thread.compactable ? [{ kind: 'compact' } as const] : []),
         ];
   const general: PaletteCommand[] = [
     { kind: 'new-chat' },

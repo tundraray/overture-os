@@ -72,3 +72,26 @@ export function conversationState(
   if (Math.max(answer, failure) <= facts.seenThroughSeq) return null;
   return failure > answer ? 'failed' : 'new_answer';
 }
+
+/**
+ * Whether the «Compact context» command is offered (context-compaction KD-10): the conversation is idle — neither
+ * `working` nor `waiting_for_you` by {@link conversationState} — its root is not `failed`, it is not a training, and the
+ * root has a model answer after its last compaction, or any answer without one (`answered`), and no sent `task` call
+ * of the root is still open (`delegating`).
+ */
+export function isCompactable(input: {
+  readonly state: ConversationState | null;
+  readonly rootStatus: TaskStatus;
+  readonly training: boolean;
+  readonly answered: boolean;
+  readonly delegating: boolean;
+}): boolean {
+  return (
+    input.state !== 'working' &&
+    input.state !== 'waiting_for_you' &&
+    input.rootStatus !== 'failed' &&
+    !input.training &&
+    input.answered &&
+    !input.delegating
+  );
+}

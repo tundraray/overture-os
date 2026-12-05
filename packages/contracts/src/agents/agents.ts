@@ -73,10 +73,14 @@ export const HistoryEventSchema = z.enum([
 ]);
 export type HistoryEvent = z.infer<typeof HistoryEventSchema>;
 
-/** Why a summary was not taken (context-compaction KD-7): empty text, or a section heading missing or out of place. */
+/**
+ * Why a compaction compacted nothing (context-compaction KD-7, KD-9): empty text, a section heading missing or out of
+ * place, or — only for a manual compaction — the summary call gave no text (a provider error or a refusal).
+ */
 export const CompactionFailureReasonSchema = z.enum([
   'empty_summary',
   'missing_sections',
+  'call_failed',
 ]);
 export type CompactionFailureReason = z.infer<
   typeof CompactionFailureReasonSchema
@@ -364,6 +368,8 @@ export const AgentMessageKindSchema = z.enum([
   'interrupt',
   /** Wakes a failed root to run its turn again; writes no history entry (turn-context KD-5). */
   'retry',
+  /** Wakes an idle root to compact its history at the employee's command; writes no history entry (context-compaction KD-8). */
+  'compact',
   /**
    * A subagent opened its first card: it waits for the employee. Sent to its direct parent, written there as a
    * `notice` (turn-context KD-6).

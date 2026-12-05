@@ -183,7 +183,9 @@
       "none": "No commands found",
       "schedule": "Schedule",
       "scheduleHint": "The agent does the task by itself at the set time",
-      "scheduleText": "Schedule: "
+      "scheduleText": "Schedule: ",
+      "compact": "Compact context",
+      "compactHint": "Compact the conversation history for the model"
     },
     "model": {
       "label": "Conversation model",

@@ -37,7 +37,7 @@ import { reportOf } from '../agent/step/deliver';
 import { ConfirmationResolutionSchema } from '../agent/step/tool-step';
 import { AGENTS_LOGGER, RECORD_LIBRARY } from '../agents.tokens';
 import { type DeepAgentRun, readDeepAgentRun } from '../deep/deep-agent-run';
-import { foldCalls, openCalls } from '../session/call-state';
+import { foldCalls, hasOpenDelegation, openCalls } from '../session/call-state';
 import type { RecordLibrary } from '../start/record-library';
 import {
   History,
@@ -644,6 +644,19 @@ export class ViewOperations {
       { rootId },
       () => this.messageRows.outline(rootId),
       (rows) => ({ rows: rows.length }),
+    );
+  }
+
+  /**
+   * Whether a root the caller has already checked as the owner's has a sent `task` call still open: its history
+   * cannot be compacted then (context-compaction KD-10).
+   */
+  openDelegation(rootId: string): Promise<boolean> {
+    return this.logged(
+      'openDelegation',
+      { rootId },
+      async () => hasOpenDelegation(await this.entries.visible(rootId)),
+      (open) => ({ open }),
     );
   }
 

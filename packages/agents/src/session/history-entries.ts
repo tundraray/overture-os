@@ -203,6 +203,8 @@ export const HistoryContentSchemas = {
     event: HistoryEventSchema,
     reason: z.string().nullable(),
     model: z.string().nullable(),
+    /** `true` on the `compaction_failed` of a manual compaction; absent on every other event (context-compaction KD-9). */
+    manual: z.literal(true).optional(),
   }),
   /** A summary that replaces for the model every entry through `throughSeq` (KD-7). */
   compaction: z.object({

@@ -401,6 +401,7 @@ const {
   agent_message: agentMessage,
   interrupt,
   retry,
+  compact,
   child_waiting: childWaiting,
 } = AgentMessageKindSchema.enum;
 
@@ -408,10 +409,11 @@ const {
  * Undelivered messages of an agent in queue order: the employee's message, the parent's message, and
  * a child's end as a report with the child's description and status. An `interrupt` is left out: it
  * carries nothing to show, the agent's status already reads "Interrupted"; so is a `retry` (turn-context KD-5), which
- * shows only as the turn running again; so is a subagent's `child_waiting` (turn-context KD-6), which its
+ * shows only as the turn running again; so is a `compact` (context-compaction KD-8), a command the history's row
+ * shows done; so is a subagent's `child_waiting` (turn-context KD-6), which its
  * card shows; so is the end of a question (data-model/design-runtime.md): the decision shows it. `confirmations` —
  * the tree's confirmations, whose ids are the question tasks. Any other kind throws: an agent's queue
- * holds only these six.
+ * holds only these seven.
  */
 export function toPending(
   messages: readonly StepMessage[],
@@ -432,6 +434,7 @@ export function toPending(
       (message) =>
         message.kind !== interrupt &&
         message.kind !== retry &&
+        message.kind !== compact &&
         message.kind !== childWaiting &&
         !isQuestionEnd(message),
     )

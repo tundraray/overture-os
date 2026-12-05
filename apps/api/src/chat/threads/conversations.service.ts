@@ -69,6 +69,7 @@ import {
   Db,
   DelayedMessagesRepository,
   DocumentsRepository,
+  MessagesRepository,
   type RootPosition,
   type FileRow,
   RuntimeTasksRepository,
@@ -90,7 +91,7 @@ import { apiError } from '../../common/api-error';
 import { isUuid } from '../../common/is-uuid';
 import { libraryError } from '../../library/library.errors';
 import { LibraryService } from '../../library/library.service';
-import { chatStatus, conversationState } from './chat-status';
+import { chatStatus, conversationState, isCompactable } from './chat-status';
 import {
   exportTooLarge,
   forkRefused,
@@ -311,6 +312,9 @@ export class ConversationsService {
     /** The sender of the conversation's own events (`signalConversation`). */
     @Inject(RuntimeTasksRepository)
     private readonly signals: RuntimeTasksRepository,
+    /** Whether the root answered since its last compaction (context-compaction KD-10). */
+    @Inject(MessagesRepository)
+    private readonly messageRows: MessagesRepository,
     /** The rule of a trainer's conversation: whether it takes a message or a retry (trainer-continue KD-1). */
     private readonly training: TrainingService,
     @Inject(LOGGER) logger: Logger,
@@ -941,6 +945,19 @@ export class ConversationsService {
   }
 
   /**
+   * POST /threads/:threadId/compact (context-compaction KD-8, Flow 4): puts the employee's command to compact the
+   * history in the root's queue. A malformed, missing, deleted or foreign id is `THREAD_NOT_FOUND`; a training is 409
+   * `COMPACT_NOT_AVAILABLE` before anything is written; so is a root the message did not wake or that failed, checked
+   * by `ControlOperations.compact` in the transaction that writes the message.
+   */
+  async compact(threadId: string, ownerId: string): Promise<void> {
+    await this.owned(threadId, ownerId);
+    if ((await this.trainings.find(threadId)) !== undefined)
+      throw httpError('COMPACT_NOT_AVAILABLE');
+    await this.control.compact({ agentId: threadId, ownerId });
+  }
+
+  /**
    * Flow 6: the root's tree is stopped and marked deleted together with the root session, in one
    * transaction; the rows stay. A conversation deleted meanwhile is `AGENT_NOT_FOUND` of `agents`.
    */
@@ -998,14 +1015,21 @@ export class ConversationsService {
     const rootDecisions = decisions.filter(
       (decision) => decision.agentId === threadId,
     );
-    const [focusEntries, run, unavailableMentions, starredSeqs, closedReason] =
-      await Promise.all([
-        this.selection(threadId, ownerId, focusTools(rootDecisions)),
-        this.runSummary(threadId, ownerId, training, task),
-        this.mentions.unavailable(ownerId, mentionRefsOf(window.entries)),
-        this.prompts.starredSeqs(threadId, ownerId, window.entries),
-        training === undefined ? null : this.training.closedReason(training),
-      ]);
+    const [
+      focusEntries,
+      run,
+      unavailableMentions,
+      starredSeqs,
+      closedReason,
+      compactable,
+    ] = await Promise.all([
+      this.selection(threadId, ownerId, focusTools(rootDecisions)),
+      this.runSummary(threadId, ownerId, training, task),
+      this.mentions.unavailable(ownerId, mentionRefsOf(window.entries)),
+      this.prompts.starredSeqs(threadId, ownerId, window.entries),
+      training === undefined ? null : this.training.closedReason(training),
+      this.compactable(threadId, task, training !== undefined),
+    ]);
     return {
       thread,
       chat: {
@@ -1015,6 +1039,7 @@ export class ConversationsService {
         ...nextTurnOf(conversation),
         // A trainer's failed turn is retried while its conversation takes one; the rights come with the answer.
         retryable: closedReason === null && isRetryable(root),
+        compactable,
         waitReason: root.waitReason,
       },
       ...toWindowFields(window, query),
@@ -1044,6 +1069,32 @@ export class ConversationsService {
       starredSeqs,
       delayed: delayed.map(toDelayedMessage),
     };
+  }
+
+  /**
+   * The view's `compactable` (context-compaction KD-10): the conversation's state by the list's rule, the root's
+   * status, whether it is a training, whether the root answered since its last compaction, and whether a sent `task`
+   * call of the root is still open.
+   */
+  private async compactable(
+    threadId: string,
+    root: Task,
+    training: boolean,
+  ): Promise<boolean> {
+    const [[facts], answered, delegating] = await Promise.all([
+      this.conversations.stateFacts([threadId], QUESTION_TASK_TYPE),
+      this.messageRows.answeredSinceCompaction(threadId),
+      this.views.openDelegation(threadId),
+    ]);
+    if (facts === undefined)
+      throw new Error(`Conversation ${threadId} has no state facts`);
+    return isCompactable({
+      state: conversationState(facts),
+      rootStatus: root.status,
+      training,
+      answered,
+      delegating,
+    });
   }
 
   /**

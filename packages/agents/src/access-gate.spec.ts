@@ -314,6 +314,7 @@ async function agentOver(access: AccessGate, session: Session) {
       outputRoom: 100,
       estimate: 0,
       facts: historyFacts([]),
+      manual: false,
     },
   } as object);
   await agent.start(ctx);

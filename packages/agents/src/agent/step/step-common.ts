@@ -300,9 +300,7 @@ export async function refusedResult(input: {
   readonly patch: SessionPatch;
 }): Promise<StepResult> {
   const { ctx, model, refusal } = input;
-  if (refusal.reason !== FAILURE_REASONS.owner_disabled) {
-    await input.audit(modelDeniedEntry(agentOwner(ctx), model, refusal));
-  }
+  await auditRefusal(input.audit, ctx, model, refusal);
   logStep(ctx, input.stepKind, input.startedAt, 'fail', {
     model,
     ...refusalFields(refusal),
@@ -316,6 +314,17 @@ export async function refusedResult(input: {
     writeEntries: input.writeEntries,
     patch: input.patch,
   });
+}
+
+/** Audits a refused model call; a disabled account's refusal is not audited. */
+export async function auditRefusal(
+  audit: AccessAudit,
+  ctx: StepContext,
+  model: string,
+  refusal: ModelRefusal,
+): Promise<void> {
+  if (refusal.reason === FAILURE_REASONS.owner_disabled) return;
+  await audit(modelDeniedEntry(agentOwner(ctx), model, refusal));
 }
 
 /** Logs the end of a step (rule 3 of the plan). */
