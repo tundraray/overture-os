@@ -112,7 +112,11 @@ function TextSkeleton() {
   );
 }
 
-function Markdown({ text }: { text: string }) {
+/**
+ * A notepad document's Markdown: the answer's look, images only as their fallback link, the visualization code languages
+ * (file-preview KD-7: a `.md` file shows through it too).
+ */
+export function DocumentMarkdown({ text }: { text: string }) {
   return (
     <TextMessagePartProvider text={text}>
       <MarkdownText
@@ -415,7 +419,7 @@ export function DocumentTab({
               showAnswer(answer);
               announcer.getState().announce('announce.versionRestored', { at });
             }}
-            renderText={(text) => <Markdown text={text} />}
+            renderText={(text) => <DocumentMarkdown text={text} />}
           />
         ) : draft === undefined ? (
           <article aria-label={data.title} className="flex flex-col gap-1">
@@ -458,7 +462,7 @@ export function DocumentTab({
               onReview={() => setView({ name: 'proposal' })}
             />
             <div className="mt-2">
-              <Markdown text={data.text} />
+              <DocumentMarkdown text={data.text} />
             </div>
           </article>
         ) : (
@@ -473,7 +477,7 @@ export function DocumentTab({
               draftKey={draftKey}
               draft={draft}
               fieldRef={fieldRef}
-              preview={<Markdown text={draft.text} />}
+              preview={<DocumentMarkdown text={draft.text} />}
               onSaved={(answer) => {
                 focusNext.current = 'first';
                 setAnswered({ over: document.data, document: answer });

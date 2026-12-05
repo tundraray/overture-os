@@ -2,7 +2,7 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { threadList, threadSummary } from '@/test/fixtures';
 import { server } from '@/test/msw-server';
-import { threadsApiClient } from './threads-api-client';
+import { TEXT_PREVIEW_BYTES, threadsApiClient } from './threads-api-client';
 import { ApiRequestError } from '@/lib/api/api-request';
 
 const API = 'http://api.test';
@@ -146,5 +146,36 @@ describe('threadsApiClient: successful responses', () => {
     );
 
     await expect(threadsApiClient.deleteThread('a')).resolves.toBeUndefined();
+  });
+});
+
+// file-preview AC-04.1, AC-04.2, DC-4 (KD-3): a text up to 200 KB shows whole; a longer one shows its first 200 KB
+// without a cut last character. Catches a read past the limit, a replacement mark at the cut, or a short file's lost
+// tail. That the cut stops the transfer is a browser fact (KD-3): the test server buffers the body whatever is read.
+describe('readThreadFileText: the first 200 KB of a file', () => {
+  const twoByteLetter = String.fromCodePoint(0x436);
+  it.each([
+    {
+      name: 'a short text whole, its last two-byte letter included',
+      body: `line one\nline two ${twoByteLetter}`,
+      expected: `line one\nline two ${twoByteLetter}`,
+    },
+    {
+      name: 'a long text cut at the limit inside a two-byte letter, without the letter',
+      body: `${'a'.repeat(TEXT_PREVIEW_BYTES - 1)}${twoByteLetter}${'b'.repeat(1_000_000)}`,
+      expected: 'a'.repeat(TEXT_PREVIEW_BYTES - 1),
+    },
+  ])('$name', async ({ body, expected }) => {
+    server.use(
+      http.get(
+        `${API}/api/threads/t1/files/f1`,
+        () => new HttpResponse(new TextEncoder().encode(body)),
+      ),
+    );
+
+    const text = await threadsApiClient.readThreadFileText('t1', 'f1');
+
+    // Compared as a flag: a 200 KB diff would bury the report.
+    expect(text === expected).toBe(true);
   });
 });

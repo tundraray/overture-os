@@ -8,11 +8,13 @@ import {
   feedThreadIdOf,
   type FilePartData,
 } from '@/features/chat/feed/to-feed';
+import { useOpenFile } from '@/features/chat/open-file';
 import { formatFileSize } from '@/i18n/formats';
 
 /**
  * The file an agent saved, in the feed (compact-card.md, «Файл»; conversation-files CF-07): its kind icon, name and
- * «{size} · {EXTENSION}», and «Скачать» from the feed's conversation — the file has no tab.
+ * «{size} · {EXTENSION}», and «Скачать» from the feed's conversation; an image, a PDF or a text also gets «Открыть»,
+ * which opens it by its kind (file-preview FP-02). The registry builds no tab for it: the card opens the file itself.
  */
 export function FileCompact({
   data,
@@ -21,6 +23,8 @@ export function FileCompact({
   onOpen: OpenCard;
 }) {
   const t = useTranslations('chat.files.card');
+  const tFiles = useTranslations('chat.files');
+  const { routeOf, open } = useOpenFile();
   const tFormats = useTranslations('formats');
   const threadId = useFeedSelector((state) => feedThreadIdOf(state.view), null);
   const { file } = data;
@@ -31,14 +35,31 @@ export function FileCompact({
       ? t('lineNoExtension', { size })
       : t('line', { size, extension: extension.toUpperCase() });
   const Icon = fileKindIcon(file.name);
-  return threadId === null ? (
-    <CompactCard Icon={Icon} name={file.name} line={line} onOpen={null} />
+  if (threadId === null)
+    return (
+      <CompactCard Icon={Icon} name={file.name} line={line} onOpen={null} />
+    );
+  const route = routeOf(file);
+  return route === 'download' ? (
+    <CompactCard
+      Icon={Icon}
+      name={file.name}
+      line={line}
+      download={{ file, threadId }}
+    />
   ) : (
     <CompactCard
       Icon={Icon}
       name={file.name}
       line={line}
       download={{ file, threadId }}
+      onOpen={(button) => open(threadId, file, button)}
+      opensInPanel={route === 'panel'}
+      openLabel={
+        route === 'newTab'
+          ? tFiles('openInNewTab', { name: file.name })
+          : undefined
+      }
     />
   );
 }

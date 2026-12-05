@@ -20,16 +20,16 @@ import {
   XIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import { z } from 'zod';
+import { useStore } from 'zustand';
 import { useAuiState, type AssistantState } from '@assistant-ui/react';
 import { FileSummarySchema, type FileSummary } from '@overture-os/contracts';
 import type { ComposerFile } from '@/features/chat/composer-seed';
 import { threadFileUrl } from '@/features/chat/threads-api-client';
+import { useFileDownload, useOpenFile } from '@/features/chat/open-file';
 import { useShellServices } from '@/features/shell/shell-actions';
+import { WORKSPACE_ID } from '@/features/shell/workspace/workspace-panel';
 import { formatFileSize } from '@/i18n/formats';
-import { describeApiError } from '@/lib/api/api-request';
-import { logger } from '@/lib/logger';
 import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import {
   Tooltip,
@@ -123,10 +123,13 @@ function useObjectUrl(file: File, wanted: boolean): string | undefined {
 }
 
 /** The name on one line, cut in the middle so the extension always shows (Anatomy 3). */
-export const FileName: FC<{ name: string }> = ({ name }) => {
+export const FileName: FC<{ name: string; className?: string }> = ({
+  name,
+  className = 'text-sm',
+}) => {
   const { base, extension } = splitName(name);
   return (
-    <span className="text-foreground flex min-w-0 text-sm">
+    <span className={cn('text-foreground flex min-w-0', className)}>
       <span className="truncate">{base}</span>
       <span className="shrink-0">{extension}</span>
     </span>
@@ -283,37 +286,6 @@ export const ComposerFileTile: FC<{
 };
 
 /**
- * Downloads a conversation file (conversation-files KD-4); a failure — 404, network or any other — is logged and shown
- * as the MC-5 notice, and what was pressed stays as it was (DC-8).
- */
-export function useFileDownload(): (
-  threadId: string,
-  file: FileSummary,
-) => void {
-  const { apiClient } = useShellServices();
-  const t = useTranslations('chat.files');
-  return (threadId, file) => {
-    const fields = {
-      threadId,
-      fileId: file.id,
-      name: file.name,
-      kind: file.kind,
-      size: file.size,
-    };
-    apiClient.downloadThreadFile(threadId, file).then(
-      () => logger.info('[web-files] file downloaded', fields),
-      (error: unknown) => {
-        logger.warn('[web-files] file download failed', {
-          ...fields,
-          ...describeApiError(error),
-        });
-        toast.error(t('downloadFailed', { name: file.name }));
-      },
-    );
-  };
-}
-
-/**
  * The link that downloads a conversation file, with the name and size in its tooltip (MC-5): the press is caught and
  * downloads the file under its name; the address stays a link, so it opens in a new tab too.
  */
@@ -354,9 +326,65 @@ const FileDownloadLink: FC<{
 };
 
 /**
+ * What a press on a file's tile or row does (file-preview FP-01, FP-03; MC-1): an image or a text opens its panel tab,
+ * a PDF a new browser tab — a button named for where it goes — and any other file stays the download link.
+ */
+const FileOpenTarget: FC<{
+  file: FileSummary;
+  threadId: string;
+  className: string;
+  children: ReactNode;
+}> = ({ file, threadId, className, children }) => {
+  const t = useTranslations('chat.files');
+  const tFormats = useTranslations('formats');
+  const { panel } = useShellServices();
+  const panelOpen = useStore(panel, (s) => s.open);
+  const { routeOf, open } = useOpenFile();
+  const route = routeOf(file);
+  if (route === 'download')
+    return (
+      <FileDownloadLink file={file} threadId={threadId} className={className}>
+        {children}
+      </FileDownloadLink>
+    );
+  return (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <button
+              type="button"
+              aria-label={t(
+                route === 'panel' ? 'openInPanel' : 'openInNewTab',
+                {
+                  name: file.name,
+                },
+              )}
+              aria-controls={
+                route === 'panel' && panelOpen ? WORKSPACE_ID : undefined
+              }
+              onClick={(event) => open(threadId, file, event.currentTarget)}
+              className={cn('text-start', className)}
+            />
+          }
+        >
+          {children}
+        </TooltipTrigger>
+        <TooltipContent side="top">
+          {t('tooltip', {
+            name: file.name,
+            size: formatFileSize(tFormats, file.size),
+          })}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+};
+
+/**
  * A file of a sent message (conversation-file.md, variant «In a message»): an image is its preview fitted into
  * 240 × 160 px, any other file — or an image whose preview did not load («No preview») — a file tile with the name and
- * size. The whole tile is a link that downloads the file; the name is text, never markup.
+ * size. The whole tile opens the file by its kind (file-preview FP-01); the name is text, never markup.
  */
 const MessageFileTile: FC<{ file: FileSummary; threadId: string }> = ({
   file,
@@ -367,7 +395,7 @@ const MessageFileTile: FC<{ file: FileSummary; threadId: string }> = ({
   const image = file.kind === 'image';
   const preview = image && !previewFailed;
   return (
-    <FileDownloadLink
+    <FileOpenTarget
       file={file}
       threadId={threadId}
       className={cn(
@@ -393,49 +421,78 @@ const MessageFileTile: FC<{ file: FileSummary; threadId: string }> = ({
           info={formatFileSize(tFormats, file.size)}
         />
       )}
-    </FileDownloadLink>
+    </FileOpenTarget>
   );
 };
 
+const ROW_CLASS =
+  'group hover:bg-state-hover flex min-h-12 items-center gap-2 rounded-md px-2 py-1.5 max-md:min-h-14';
+
 /**
- * A row of the view «Files» (conversation-file.md, variant «List row»; CF-08): a 32 px thumbnail of an image or the
- * kind icon, the name and «{size} · {who} · {time}», the download icon at the end. The whole row downloads the file.
+ * A row of the view «Files» (conversation-file.md, variant «List row»; CF-08, file-preview FP-03): a 32 px thumbnail
+ * of an image or the kind icon, the name and «{size} · {who} · {time}». The row of an image, a PDF or a text opens it
+ * and its download icon is a button of its own; the row of any other file downloads it, the icon only marking that.
  */
 export const FileListRow: FC<{
   file: FileSummary;
   threadId: string;
   info: string;
 }> = ({ file, threadId, info }) => {
+  const t = useTranslations('chat.files.card');
+  const download = useFileDownload();
+  const { routeOf } = useOpenFile();
   const [previewFailed, setPreviewFailed] = useState(false);
   const preview = file.kind === 'image' && !previewFailed;
+  const text = (
+    <FileTileText
+      icon={file.kind === 'image' ? ImageIcon : fileKindIcon(file.name)}
+      name={file.name}
+      info={info}
+      lead={
+        preview ? (
+          // The file's address on the API: next/image cannot fetch it with the session.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={threadFileUrl(threadId, file.id)}
+            alt=""
+            onError={() => setPreviewFailed(true)}
+            className="size-8 shrink-0 rounded-md object-cover"
+          />
+        ) : undefined
+      }
+    />
+  );
+  if (routeOf(file) === 'download')
+    return (
+      <FileOpenTarget file={file} threadId={threadId} className={ROW_CLASS}>
+        {text}
+        <DownloadIcon
+          aria-hidden
+          className="text-subtle-foreground group-hover:text-foreground size-4 shrink-0"
+        />
+      </FileOpenTarget>
+    );
   return (
-    <FileDownloadLink
-      file={file}
-      threadId={threadId}
-      className="group hover:bg-state-hover flex min-h-12 items-center gap-2 rounded-md px-2 py-1.5 max-md:min-h-14"
-    >
-      <FileTileText
-        icon={file.kind === 'image' ? ImageIcon : fileKindIcon(file.name)}
-        name={file.name}
-        info={info}
-        lead={
-          preview ? (
-            // The file's address on the API: next/image cannot fetch it with the session.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={threadFileUrl(threadId, file.id)}
-              alt=""
-              onError={() => setPreviewFailed(true)}
-              className="size-8 shrink-0 rounded-md object-cover"
-            />
-          ) : undefined
-        }
-      />
-      <DownloadIcon
-        aria-hidden
-        className="text-subtle-foreground group-hover:text-foreground size-4 shrink-0"
-      />
-    </FileDownloadLink>
+    <div className="flex items-center gap-1">
+      <FileOpenTarget
+        file={file}
+        threadId={threadId}
+        className={cn(ROW_CLASS, 'min-w-0 flex-1')}
+      >
+        {text}
+      </FileOpenTarget>
+      <TooltipIconButton
+        tooltip={t('download')}
+        aria-label={t('downloadLabel', { name: file.name })}
+        type="button"
+        variant="ghost"
+        side="top"
+        onClick={() => download(threadId, file)}
+        className="text-subtle-foreground hover:text-foreground size-7 shrink-0 p-0 max-md:size-9 touch:size-9"
+      >
+        <DownloadIcon aria-hidden className="size-4" />
+      </TooltipIconButton>
+    </div>
   );
 };
 

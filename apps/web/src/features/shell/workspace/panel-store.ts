@@ -69,6 +69,16 @@ const TabSchema = z.discriminatedUnion('kind', [
     scheduleId: z.string(),
     name: z.string(),
   }),
+  /**
+   * A conversation file (file-preview KD-4): the conversation it is read through and the name for the pill. One tab
+   * per file, whichever feed or list opened it.
+   */
+  z.object({
+    kind: z.literal('file'),
+    fileId: z.string(),
+    threadId: z.string(),
+    name: z.string(),
+  }),
   /** A tracker task from its card in the feed (tracker-chat KD-5). */
   z.object({
     kind: z.literal('task'),
@@ -109,6 +119,8 @@ export function tabKey(tab: PanelTab): string {
       return `schedule:${tab.scheduleId}`;
     case 'task':
       return `task:${tab.taskId}`;
+    case 'file':
+      return `file:${tab.fileId}`;
     default:
       return tab.kind;
   }

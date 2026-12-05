@@ -6,8 +6,15 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-
+import { usePathname } from 'next/navigation';
+import {
+  ShellActionsContext,
+  useShellServices,
+} from '@/features/shell/shell-actions';
+import type { PanelTab } from '@/features/shell/workspace/panel-store';
+import { parseShellRoute, threadPath } from '@/lib/shell-route';
 import type { FeedState, FeedStore } from './feed-store';
+import { feedThreadIdOf } from './to-feed';
 
 const FeedContext = createContext<FeedStore | null>(null);
 
@@ -55,4 +62,26 @@ export function useFeedStoreSelector<T>(
     read,
     read,
   );
+}
+
+/**
+ * Opening a tab from the feed (feed-widgets KD-6, FW-08, FW-09): in a conversation and its nested feeds the tab opens
+ * in the panel of the conversation on screen; on an agent page it goes into the agent's conversation, and the employee
+ * follows it there — only a conversation has the panel. Null — the feed has nowhere to open it.
+ */
+export function useOpenTab():
+  ((tab: PanelTab, button: HTMLElement) => void) | null {
+  const { panel } = useShellServices();
+  // A bare thread outside the shell has no way to leave the page: an agent page there opens nothing.
+  const actions = useContext(ShellActionsContext);
+  const route = parseShellRoute(usePathname());
+  const threadId = useFeedSelector((state) => feedThreadIdOf(state.view), null);
+  if (route.kind === 'chat')
+    return (tab, button) => panel.open(panel.getState().threadId, tab, button);
+  if (route.kind !== 'agent' || threadId === null || actions === null)
+    return null;
+  return (tab) => {
+    panel.open(threadId, tab);
+    actions.leaveTo(threadPath(threadId));
+  };
 }

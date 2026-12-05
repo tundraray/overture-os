@@ -68,10 +68,7 @@ import {
   WaitingStack,
 } from '@/features/chat/cards/waiting-stack';
 import { useIsMobile } from '@/hooks/use-mobile';
-import {
-  FEED_PART_COMPONENTS,
-  useOpenTab,
-} from '@/features/chat/feed/feed-widgets';
+import { FEED_PART_COMPONENTS } from '@/features/chat/feed/feed-widgets';
 import { sourceOfKey, viewSourceKeyOf } from '@/features/chat/feed/feed-store';
 import { Chip, RecordLabel } from '@/features/library/record-label';
 import { TooltipIconButton } from '@/components/tooltip-icon-button';
@@ -79,7 +76,11 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { selectMainItem } from '@/features/shell/main-thread';
 import { useShellServices } from '@/features/shell/shell-actions';
-import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
+import {
+  useFeed,
+  useFeedSelector,
+  useOpenTab,
+} from '@/features/chat/feed/feed-context';
 import { useSeenMark } from '@/features/chat/feed/use-seen-mark';
 import { useFeedRuntime } from '@/features/chat/feed/use-feed-runtime';
 import {

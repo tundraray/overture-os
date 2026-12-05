@@ -288,6 +288,15 @@
     "download": "Скачать «{name}», {size}",
     "tooltip": "{name} · {size}",
     "downloadFailed": "Не удалось скачать «{name}». Попробуйте ещё раз.",
+    "openInPanel": "Открыть «{name}» в панели",
+    "openInNewTab": "Открыть «{name}» в новой вкладке",
+    "openFailed": "Не удалось открыть файл.",
+    "tab": {
+      "name": "Файл «{name}»",
+      "opening": "Открываем файл…",
+      "truncated": "Показаны первые 200 КБ из {size}. Чтобы прочитать весь файл, скачайте его.",
+      "text": "Текст файла «{name}»"
+    },
     "card": {
       "download": "Скачать",
       "downloadLabel": "Скачать «{name}»",

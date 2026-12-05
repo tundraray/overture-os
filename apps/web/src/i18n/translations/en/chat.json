@@ -288,6 +288,15 @@
     "download": "Download “{name}”, {size}",
     "tooltip": "{name} · {size}",
     "downloadFailed": "Couldn't download “{name}”. Try again.",
+    "openInPanel": "Open “{name}” in panel",
+    "openInNewTab": "Open “{name}” in a new tab",
+    "openFailed": "Couldn't open the file.",
+    "tab": {
+      "name": "File “{name}”",
+      "opening": "Opening file…",
+      "truncated": "Showing the first 200 KB of {size}. Download the file to read all of it.",
+      "text": "Text of “{name}”"
+    },
     "card": {
       "download": "Download",
       "downloadLabel": "Download “{name}”",

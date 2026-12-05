@@ -1,12 +1,19 @@
 'use client';
 
 import { useId } from 'react';
-import { Hand, LoaderCircle, type LucideIcon } from 'lucide-react';
+import {
+  DownloadIcon,
+  Hand,
+  LoaderCircle,
+  type LucideIcon,
+} from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
 import type { FileSummary } from '@overture-os/contracts';
+import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import { Button } from '@/components/ui/button';
-import { FileName, useFileDownload } from '@/features/chat/conversation-file';
+import { FileName } from '@/features/chat/conversation-file';
+import { useFileDownload } from '@/features/chat/open-file';
 import { useShellServices } from '@/features/shell/shell-actions';
 import { WORKSPACE_ID } from '@/features/shell/workspace/workspace-panel';
 import { cn } from '@/lib/utils';
@@ -24,7 +31,10 @@ export type OpenCard = ((button: HTMLElement, name: string) => void) | null;
 /** «Скачать» of a file card (conversation-files KD-5): the file and the conversation it downloads from. */
 export type DownloadCard = { file: FileSummary; threadId: string };
 
-/** The card's one action: «Открыть» of an item with a tab, or «Скачать» of a file. */
+/**
+ * The card's actions: «Открыть» of an item with a tab; or «Скачать» of a file, alone, or as an icon before «Открыть»
+ * of a file that opens (file-preview KD-5).
+ */
 type CardAction =
   | {
       /** «Открыть»: opens the item's tab; null — the card has no «Открыть» (in a branch). */
@@ -32,8 +42,15 @@ type CardAction =
       /** A kind's own name of «Открыть» (schedule-card.md, Accessibility); MC-6 otherwise. */
       openLabel?: string;
       download?: never;
+      opensInPanel?: never;
     }
-  | { download: DownloadCard; onOpen?: never; openLabel?: never };
+  | {
+      download: DownloadCard;
+      onOpen?: OpenCard;
+      openLabel?: string;
+      /** «Открыть» of the file opens a panel tab, not a new browser tab (file-preview MC-1). */
+      opensInPanel?: boolean;
+    };
 
 export type CompactCardProps = {
   Icon: LucideIcon;
@@ -45,8 +62,8 @@ export type CompactCardProps = {
 
 /**
  * The compact card (compact-card.md; feed-widgets FW-04): the kind's icon, the item's name and one line about it, and
- * «Открыть», which opens the full view as a tab of the panel — or, for a file, «Скачать», which downloads it. Two
- * lines, one height whatever the state.
+ * «Открыть», which opens the full view as a tab of the panel — or, for a file, «Скачать», which downloads it, as an icon
+ * before «Открыть» when the file opens. Two lines, one height whatever the state.
  */
 export function CompactCard({
   Icon,
@@ -56,6 +73,7 @@ export function CompactCard({
   onOpen,
   openLabel,
   download,
+  opensInPanel,
 }: CompactCardProps) {
   const t = useTranslations('chat.compactCard');
   const tFiles = useTranslations('chat.files');
@@ -64,6 +82,7 @@ export function CompactCard({
   const downloadFile = useFileDownload();
   const lineId = useId();
   const muted = state === 'gone';
+  const opens = onOpen !== undefined && onOpen !== null;
   return (
     <div
       role="group"
@@ -91,7 +110,19 @@ export function CompactCard({
             <FileName name={name} />
           </span>
         )}
-        {download !== undefined && (
+        {download !== undefined && opens && (
+          <TooltipIconButton
+            tooltip={tFiles('card.download')}
+            aria-label={tFiles('card.downloadLabel', { name })}
+            variant="ghost"
+            side="top"
+            onClick={() => downloadFile(download.threadId, download.file)}
+            className="text-muted-foreground hover:text-foreground size-7 shrink-0 p-0 touch:size-9"
+          >
+            <DownloadIcon aria-hidden className="size-3.5" />
+          </TooltipIconButton>
+        )}
+        {download !== undefined && !opens && (
           <Button
             variant="outline"
             size="sm"
@@ -102,13 +133,17 @@ export function CompactCard({
             {tFiles('card.download')}
           </Button>
         )}
-        {onOpen !== undefined && onOpen !== null && (
+        {opens && (
           <Button
             variant="outline"
             size="sm"
             className="h-7 shrink-0 touch:h-9"
             aria-label={openLabel ?? t('openLabel', { name })}
-            aria-controls={panelOpen ? WORKSPACE_ID : undefined}
+            aria-controls={
+              panelOpen && (download === undefined || opensInPanel === true)
+                ? WORKSPACE_ID
+                : undefined
+            }
             onClick={(event) => onOpen(event.currentTarget, name)}
           >
             {t('open')}
