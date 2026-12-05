@@ -100,12 +100,12 @@ describe('a stored result is replaced by the wrapper and read in exact parts', (
       },
     ],
     [
-      'the last page says the result ends',
+      'the last page says the text ends',
       FOUR_LINES,
       { offset: 3, maxTokens: 100 },
       {
         kind: 'page',
-        text: '[lines 3-4 of 4: end of the stored result.]\nc\nd\n',
+        text: '[lines 3-4 of 4: end of the text.]\nc\nd\n',
         lastLine: 4,
         totalLines: 4,
       },
@@ -116,7 +116,7 @@ describe('a stored result is replaced by the wrapper and read in exact parts', (
       { offset: 1, maxTokens: 100 },
       {
         kind: 'page',
-        text: '[lines 1-1 of 1: end of the stored result.]\nonly',
+        text: '[lines 1-1 of 1: end of the text.]\nonly',
         lastLine: 1,
         totalLines: 1,
       },

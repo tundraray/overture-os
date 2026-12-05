@@ -29,3 +29,4 @@
 
 - [design-notepad.md](../../features/self-learning/design-notepad.md) — `notepad_read` по документу блокнота
 - [conversation-files/design-server.md](../../features/conversation-files/design-server.md) — `read_file` по тексту файла беседы (KD-5)
+- [descendant-history/design-core.md](../../features/descendant-history/design-core.md) — `read_agent_history` по тексту истории потомка; `agentId` у `read_tool_result` и `search_tool_result` (KD-2, KD-3)

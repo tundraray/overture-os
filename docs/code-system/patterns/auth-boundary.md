@@ -42,3 +42,4 @@
 - [conversation-files/design-server.md](../../features/conversation-files/design-server.md) — загрузка пишет владельцем сотрудника сеанса; список и скачивание файлов идут через `owned()` беседы, чужой и неизвестный файл отвечают 404 `FILE_NOT_FOUND` (KD-1, KD-3)
 - [attention-push/design-server.md](../../features/attention-push/design-server.md) — подписка пишется за сотрудником сеанса, чужой endpoint тестовой отправки отвечает как отсутствующий; открытый выход удаляет подписку по endpoint (KD-3)
 - [tracker-extras/design-server.md](../../features/tracker-extras/design-server.md) — родительская задача подзадачи читается с условием владельца сеанса, чужая отвечает тем же 404, что отсутствующая (KD-2)
+- [mcp-source-notes/design-core.md](../../features/mcp-source-notes/design-core.md) — заметка сервера правится маршрутами реестра под `@AdminOnly()` без изменений

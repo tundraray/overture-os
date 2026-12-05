@@ -42,3 +42,4 @@
 - [attention-push/design-web.md](../../features/attention-push/design-web.md) — функции `/api/push` рядом со стором уведомлений; тело `pushEndpoint` в `authApi.signOut` (KD-7)
 - [history-organisation/design-web.md](../../features/history-organisation/design-web.md) — KD-7: загрузка беседы формой `FormData` через `apiRequest`, выгрузка через скачивание с именем от веба; `fileName` у `ApiRequestError`
 - [document-coediting/design-web.md](../../features/document-coediting/design-web.md) — сохранение, версии, возврат, принятие и отклонение документа в `threadsApiClient`
+- [mcp-source-notes/design-core.md](../../features/mcp-source-notes/design-core.md) — поле заметки в форме регистрации сервера, предел по константе `contracts`

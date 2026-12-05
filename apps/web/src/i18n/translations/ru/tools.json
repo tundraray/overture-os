@@ -8,6 +8,10 @@
     "args": { "agentId": "Агент", "message": "Сообщение" }
   },
   "list_agents": { "title": "Показать агентов", "args": {} },
+  "read_agent_history": {
+    "title": "Прочитать историю агента",
+    "args": { "agentId": "Агент", "offset": "Со строки", "limit": "Строк" }
+  },
   "stop_agent": {
     "title": "Остановить агента",
     "args": { "agentId": "Агент" }
@@ -32,11 +36,16 @@
   },
   "read_tool_result": {
     "title": "Прочитать сохранённый результат",
-    "args": { "callId": "Вызов", "offset": "Со строки", "limit": "Строк" }
+    "args": {
+      "callId": "Вызов",
+      "agentId": "Агент",
+      "offset": "Со строки",
+      "limit": "Строк"
+    }
   },
   "search_tool_result": {
     "title": "Найти в сохранённом результате",
-    "args": { "callId": "Вызов", "pattern": "Что найти" }
+    "args": { "callId": "Вызов", "agentId": "Агент", "pattern": "Что найти" }
   },
   "start_deep_agent": {
     "title": "Запустить глубокого агента",

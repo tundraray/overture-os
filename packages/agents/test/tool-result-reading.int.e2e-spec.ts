@@ -355,7 +355,7 @@ describe('INT-1: a large result - the wrapper, the pages, the search, readResult
         const history = await historyOf(harness, agentId, ownerId);
         const smallRead = toolCallIdOf(script, 1, 0);
         expect(resultOf(history, smallRead).text).toBe(
-          `[lines 1-1 of 1: end of the stored result.]\n${smallText}`,
+          `[lines 1-1 of 1: end of the text.]\n${smallText}`,
         );
 
         // Then: following the banners, the pages' bodies join into exactly the stored text; each page but the last says
@@ -385,7 +385,7 @@ describe('INT-1: a large result - the wrapper, the pages, the search, readResult
             page.offset + Math.ceil(page.body.length / LINE_CHARS) - 1;
           expect(page.banner).toBe(
             index === pages.length - 1
-              ? `[lines ${page.offset}-${totalLines} of ${totalLines}: end of the stored result.]`
+              ? `[lines ${page.offset}-${totalLines} of ${totalLines}: end of the text.]`
               : `[partial view: lines ${page.offset}-${lastLine} of ${totalLines}; next page at offset ${lastLine + 1}. Do not answer from this page alone.]`,
           );
           expect(tokensOf(page.body)).toBeLessThanOrEqual(

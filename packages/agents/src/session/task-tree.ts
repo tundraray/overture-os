@@ -42,3 +42,12 @@ export function descendantsOf(tree: readonly Task[], agentId: string): Task[] {
   }
   return descendants;
 }
+
+/** The agent `targetId` when it is a descendant of `callerId`, else undefined. */
+export function descendantOf(
+  tree: readonly Task[],
+  callerId: string,
+  targetId: string,
+): Task | undefined {
+  return descendantsOf(tree, callerId).find((task) => task.taskId === targetId);
+}
