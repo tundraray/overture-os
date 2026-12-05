@@ -25,4 +25,5 @@
 
 ## Used In
 
+- [model-catalogue/design-catalogue.md](../../features/model-catalogue/design-catalogue.md) — загрузка списка моделей: запрос проверки со страницами, один таймаут проверки на все страницы, исход проверки (KD-2)
 - [attention-push/design-server.md](../../features/attention-push/design-server.md) — `PushSender` над библиотекой `web-push`: таймаут 5 секунд, исход `sent`, `gone`, `unreachable`, шов — провайдер (KD-7)

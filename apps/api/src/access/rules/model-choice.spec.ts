@@ -13,27 +13,32 @@ const PRICE = {
   cacheReadUsdPerMTok: 0.1,
 };
 
-/** An allowed verdict on a model the catalogue marks as reasoning. */
+/** An allowed verdict on a model with reasoning levels. */
 const MARKED: ModelVerdict = {
   kind: 'allowed',
   price: PRICE,
-  reasoning: true,
+  reasoningLevels: ['low', 'medium', 'high'],
   vision: false,
+  pdfInput: false,
+  maxOutputTokens: null,
 };
 
-/** An allowed verdict on a model without the reasoning mark. */
+/** An allowed verdict on a model with an empty list of reasoning levels. */
 const UNMARKED: ModelVerdict = {
   kind: 'allowed',
   price: PRICE,
-  reasoning: false,
+  reasoningLevels: [],
   vision: false,
+  pdfInput: false,
+  maxOutputTokens: null,
 };
 
 const refused = (
   reason: Exclude<ModelVerdict, { kind: 'allowed' }>['reason'],
 ) => ({ kind: 'refused', reason }) satisfies ModelVerdict;
 
-// AC-02.4, AC-02.5, NFR-01: a refusal keeps its reason, and a level above `off` needs the model's reasoning mark.
+// AC-02.4, AC-02.5, NFR-01: a refusal keeps its reason; model-catalogue AC-09.1, AC-18.5: the level is one of the
+// model's levels, or `off` on a model without levels.
 describe('modelChoiceRefusal', () => {
   it.each<
     [
@@ -89,14 +94,28 @@ describe('modelChoiceRefusal', () => {
     ],
     ['a missing provider', MARKED, 'missing', 'off', 'provider_missing'],
     [
-      'a level above off without the mark',
+      'a level above off on a model with no reasoning levels',
       UNMARKED,
       'ready',
       'medium',
       'reasoning_not_supported',
     ],
-    ['off without the mark', UNMARKED, 'ready', 'off', null],
-    ['a level on a marked model', MARKED, 'ready', 'high', null],
+    ['off on a model with no reasoning levels', UNMARKED, 'ready', 'off', null],
+    [
+      'a level the reasoning model does not have',
+      MARKED,
+      'ready',
+      'max',
+      'reasoning_not_supported',
+    ],
+    [
+      'off on a model with reasoning levels',
+      MARKED,
+      'ready',
+      'off',
+      'reasoning_not_supported',
+    ],
+    ['a level on a model with reasoning levels', MARKED, 'ready', 'high', null],
   ])('%s', (_, verdict, readiness, reasoning, expected) => {
     expect(modelChoiceRefusal({ verdict, readiness, reasoning })).toBe(
       expected,

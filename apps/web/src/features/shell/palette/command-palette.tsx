@@ -57,6 +57,7 @@ import {
   type ChatTasks,
 } from '@/features/shell/workspace/schema-panel';
 import { matchShortcut } from '@/lib/keyboard-shortcuts';
+import { foldForMatch } from '@/lib/fold-for-match';
 import { plainLine } from '@/lib/plain-line';
 import { parseShellRoute } from '@/lib/shell-route';
 import { cn } from '@/lib/utils';
@@ -71,7 +72,6 @@ import {
   commandKey,
   commandShortcut,
   filterGroups,
-  foldForMatch,
   paletteGroups,
   type PaletteCommand,
   type PaletteGroupId,

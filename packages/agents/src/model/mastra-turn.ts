@@ -1,8 +1,9 @@
-import type { FileSummary } from '@overture-os/contracts';
+import type { FileSummary, ReasoningLevel } from '@overture-os/contracts';
 import type { CallUsage } from '@overture-os/runtime';
 import { Agent } from '@mastra/core/agent';
 import type { MastraModelConfig } from '@mastra/core/llm';
 import { noopLogger } from '@mastra/core/logger';
+import type { ChunkType } from '@mastra/core/stream';
 import { createTool } from '@mastra/core/tools';
 import type { z } from 'zod';
 
@@ -50,13 +51,6 @@ export interface AgentToolResult {
   readonly toolName: string;
   readonly output: JsonValue;
 }
-
-/**
- * How much the model reasons before it answers. `off` sends no reasoning setting, so the request is the
- * provider's default (a model that thinks by default still thinks, with an empty text); the other levels
- * go to the AI SDK's one `reasoning` setting, and the provider adapter turns it into its own form (KD-3).
- */
-export type ReasoningLevel = 'off' | 'low' | 'medium' | 'high';
 
 /** Provider metadata as the AI SDK hands it: per provider, its JSON values (Anthropic's thinking signature). */
 export type ProviderMetadata = Readonly<
@@ -147,6 +141,11 @@ export interface AgentTurnCall {
   readonly messages: readonly SentTurnMessage[];
   readonly tools: readonly AgentToolDefinition[];
   readonly maxOutputTokens: number;
+  /**
+   * How much the model reasons before it answers. `off` sends no reasoning setting, so the request is the
+   * provider's default; the other levels go to the AI SDK's one `reasoning` setting, and the provider adapter
+   * turns it into its own form (KD-3).
+   */
   readonly reasoning: ReasoningLevel;
 }
 
@@ -162,10 +161,31 @@ export interface AgentTurnGeneration {
   readonly usage: CallUsage;
 }
 
-/** How a streamed turn is watched: its cancel and the receiver of each text part, in order (KD-3). */
+/**
+ * How a streamed turn is watched: its cancel, the receiver of each part of the answer's text and the receiver of
+ * each part of the reasoning text, in stream order (KD-3, model-catalogue KD-6).
+ */
 export interface StreamTurnOptions {
   readonly signal: AbortSignal;
   readonly onText: (text: string) => void;
+  /** None: the reasoning parts go nowhere while the turn runs; they still come back with the generation. */
+  readonly onReasoning?: (text: string) => void;
+}
+
+/**
+ * A turn that failed after the provider reported its usage (model-catalogue KD-5): the original error is `cause`,
+ * which the caller reads the reason from, and `usage` is what the provider counted.
+ */
+export class ReportedUsageError extends Error {
+  constructor(
+    cause: unknown,
+    readonly usage: CallUsage,
+  ) {
+    super('model call failed after the provider reported its usage', {
+      cause,
+    });
+    this.name = 'ReportedUsageError';
+  }
 }
 
 /**
@@ -305,14 +325,31 @@ function turnTools(
   );
 }
 
-/** Hands every non-empty part of the text stream to `onText`, in order, until the stream ends. */
-async function readTextParts(
-  textStream: AsyncIterable<string>,
-  onText: (text: string) => void,
+/**
+ * Hands every non-empty text part of the full stream to `onText` and every non-empty reasoning part to
+ * `onReasoning`, in order, until the stream ends; the other parts are read from the output's promises.
+ */
+async function readParts(
+  fullStream: AsyncIterable<ChunkType>,
+  { onText, onReasoning }: Pick<StreamTurnOptions, 'onText' | 'onReasoning'>,
 ): Promise<void> {
-  for await (const part of textStream) {
-    if (part !== '') onText(part);
+  for await (const part of fullStream) {
+    if (part.type === 'text-delta' && part.payload.text !== '')
+      onText(part.payload.text);
+    else if (part.type === 'reasoning-delta' && part.payload.text !== '')
+      onReasoning?.(part.payload.text);
   }
+}
+
+/** Whether the provider reported any token: a request rejected before the stream reports none. */
+function hasTokens(usage: CallUsage): boolean {
+  return (
+    usage.inputTokens +
+      usage.outputTokens +
+      usage.cacheReadTokens +
+      usage.cacheWriteTokens >
+    0
+  );
 }
 
 /**
@@ -321,18 +358,19 @@ async function readTextParts(
  * its tool calls come back as data (ADR-0001, KD-3, KD-6). `errorProcessorDefaults: false` drops
  * Mastra's default error processors, which retry a provider error on their own, so a provider error ends
  * the call after one request (improvements KD-5). `noopLogger` silences Mastra's console line on a provider error, which carries the request
- * body with the prompt. Each part of `textStream` goes to `onText`; the text, tool calls and usage come
- * from the output's promises. A provider error ends `textStream` without an exception: Mastra keeps it
- * as the output's `error` (what `generate` throws after reading the whole stream), so it is thrown here
- * and `ModelClient` reads its reason. A cancel ends the stream the same quiet way, with the finish reason
- * `aborted` and no usage, so it is thrown too. The model and the cache mark come from the adapter of the
+ * body with the prompt. Each text part of `fullStream` goes to `onText` and each reasoning part to `onReasoning`;
+ * the text, tool calls and usage come from the output's promises. A provider error ends `fullStream` without an
+ * exception: Mastra keeps it as the output's `error` (what `generate` throws after reading the whole stream), so it
+ * is thrown here — inside `ReportedUsageError` when the provider reported usage before it — and `ModelClient`
+ * reads its reason. A cancel ends the stream the same quiet way, with the finish reason
+ * `aborted` and no usage, so it is thrown too. The model, the cache mark and the reasoning options come from the adapter of the
  * connection's kind, built per call from the connection's address and key (KD-1, KD-3); the client reads
  * no settings. When the adapter gives a mark, the system block carries it, so the tools and instructions
  * before it are cached.
  */
 export function createMastraTurnClient(): AgentTurnModelClient {
   return {
-    async streamTurn(call, { signal, onText }) {
+    async streamTurn(call, { signal, onText, onReasoning }) {
       const adapter = providerAdapter(call.connection.kind);
       const agent = new Agent({
         id: `agent-${call.agentName}`,
@@ -357,11 +395,25 @@ export function createMastraTurnClient(): AgentTurnModelClient {
             maxOutputTokens: call.maxOutputTokens,
             ...(call.reasoning === 'off' ? {} : { reasoning: call.reasoning }),
           },
+          // The kind's options of a call with a level (model-catalogue KD-2); a call without one sends none.
+          ...(call.reasoning === 'off' || adapter.reasoningOptions === null
+            ? {}
+            : { providerOptions: adapter.reasoningOptions }),
           abortSignal: signal,
         },
       );
-      await readTextParts(output.textStream, onText);
-      if (output.error !== undefined) throw output.error;
+      await readParts(output.fullStream, { onText, onReasoning });
+      if (output.error !== undefined) {
+        // Mastra still gives the usage the provider reported before the failure (build check A, model-catalogue KD-5).
+        // A usage that fails too is just absent: the provider's error is what the turn reports.
+        const usage = await Promise.resolve(output.usage).then(
+          callUsage,
+          () => null,
+        );
+        throw usage !== null && hasTokens(usage)
+          ? new ReportedUsageError(output.error, usage)
+          : output.error;
+      }
       const [text, reasoning, toolCalls, usage, finishReason] =
         await Promise.all([
           output.text,

@@ -22,13 +22,15 @@ import { logger } from '@/lib/logger';
 import { cn } from '@/lib/utils';
 import { CAPTION } from '@/components/admin-form';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { SavingSwitch } from '@/components/saving-switch';
 import {
   DataTable,
   resourceTableState,
   type DataTableColumn,
   type DataTableRow,
 } from '@/components/data-table';
-import { ModelDialog, PRICES } from './model-dialog';
+import { ModelDialog } from './model-dialog';
+import { PRICES } from './model-fields';
 import type { ModelsTranslator } from '@/i18n/catalog';
 
 const priceCells = (format: Formatter, prices: PriceRates): string[] =>
@@ -78,6 +80,17 @@ function Truncated({ text }: { text: string }) {
   );
 }
 
+/** MK-05, MC-5: what turning off a default model stops; `null` — the model is no default. */
+function offConsequence(
+  t: ModelsTranslator,
+  model: CatalogModel,
+  defaults: ModelDefaults | undefined,
+): string | null {
+  if (defaults?.chatModel === model.id) return t('catalog.offChat');
+  if (defaults?.embeddingModel === model.id) return t('catalog.offEmbedding');
+  return null;
+}
+
 /** A dialog keeps its model while it closes, so its content does not change during the exit animation. */
 type DialogState = { open: boolean; model: CatalogModel | null };
 
@@ -110,6 +123,7 @@ export function CatalogSection({
   const needsProviderId = useId();
   const [editing, setEditing] = useState<DialogState>(CLOSED);
   const [removing, setRemoving] = useState<DialogState>(CLOSED);
+  const [turningOff, setTurningOff] = useState<DialogState>(CLOSED);
   const noProviders = providers !== undefined && providers.length === 0;
 
   const removeModel = async (model: CatalogModel): Promise<void> => {
@@ -129,6 +143,18 @@ export function CatalogSection({
     toast.success(t('catalog.removed'));
   };
 
+  /** MK-05: one field saved in place; the section is read again after the answer, a refusal stays at the switch. */
+  const saveField = async (
+    model: CatalogModel,
+    body: { main: boolean } | { enabled: boolean },
+  ): Promise<void> => {
+    try {
+      await adminApi.models.update(model.id, body);
+    } finally {
+      reloadAll();
+    }
+  };
+
   const providerCell = (model: CatalogModel) => {
     const missing =
       providers !== undefined &&
@@ -143,27 +169,62 @@ export function CatalogSection({
     );
   };
 
-  /** CW-02, MC-2: the window in the page's number format; «not set» without one; «—» for an embedding model. */
-  const windowCell = (model: CatalogModel) => {
-    if (model.purpose !== 'chat') return '—';
-    if (model.contextWindowTokens === null)
+  /**
+   * CW-02, MC-2, MK-05: the window or the output limit in the page's number format; «not set» without one; «—» for
+   * an embedding model.
+   */
+  const tokensCell = (key: string, tokens: number | null | undefined) => {
+    if (tokens === undefined) return '—';
+    if (tokens === null)
       return (
-        <span key="window" className="text-muted-foreground">
+        <span key={key} className="text-muted-foreground">
           {t('catalog.noWindow')}
         </span>
       );
-    return format.number(model.contextWindowTokens);
+    return format.number(tokens);
   };
+
+  /** MK-05: «Main» for a chat model, «—» for an embedding model; «On» for every model, asking first for a default one. */
+  const switchCells = (model: CatalogModel) => [
+    model.purpose === 'chat' ? (
+      <SavingSwitch
+        key="main"
+        label={t('catalog.mainSwitch', { model: model.name })}
+        labelHidden
+        checked={model.main}
+        onSave={(main) => saveField(model, { main })}
+        logEvent="admin: model main"
+      />
+    ) : (
+      '—'
+    ),
+    <SavingSwitch
+      key="enabled"
+      label={t('catalog.enabledSwitch', { model: model.name })}
+      labelHidden
+      checked={model.enabled}
+      onSave={(enabled) => saveField(model, { enabled })}
+      logEvent="admin: model enable"
+      confirmOff={
+        offConsequence(t, model, defaults) === null
+          ? undefined
+          : () => setTurningOff({ open: true, model })
+      }
+    />,
+  ];
 
   const columns: readonly DataTableColumn[] = [
     { header: t('catalog.model') },
     { header: t('dialog.provider') },
     { header: t('dialog.purpose') },
     { header: t('catalog.window'), align: 'end' },
+    { header: t('catalog.output'), align: 'end' },
     ...PRICES.map((field) => ({
       header: tPrice(field),
       align: 'end' as const,
     })),
+    { header: t('catalog.main') },
+    { header: t('catalog.enabled') },
   ];
 
   const toRow = (model: CatalogModel): DataTableRow => ({
@@ -184,14 +245,24 @@ export function CatalogSection({
       providerCell(model),
       model.purpose === 'chat'
         ? t('catalog.chatPurpose', {
-            reasoning: model.reasoning ? 'yes' : 'no',
+            reasoning: model.reasoningLevels.length > 0 ? 'yes' : 'no',
             vision: model.vision ? 'yes' : 'no',
+            pdf: model.pdfInput ? 'yes' : 'no',
+            tools: model.toolCalling ? 'yes' : 'no',
           })
         : t('catalog.embeddingPurpose', { dimensions: model.dimensions }),
-      windowCell(model),
+      tokensCell(
+        'window',
+        model.purpose === 'chat' ? model.contextWindowTokens : undefined,
+      ),
+      tokensCell(
+        'output',
+        model.purpose === 'chat' ? model.maxOutputTokens : undefined,
+      ),
       ...(model.purpose === 'chat'
         ? priceCells(format, model.prices)
         : embeddingPriceCells(format, model.inputUsdPerMTok)),
+      ...switchCells(model),
     ],
     nested:
       model.purpose !== 'chat' || model.longContext === null
@@ -211,7 +282,10 @@ export function CatalogSection({
                 '',
                 '',
                 '',
+                '',
                 ...priceCells(format, model.longContext.prices),
+                '',
+                '',
               ],
             },
           ],
@@ -243,6 +317,7 @@ export function CatalogSection({
   );
 
   const removed = removing.model;
+  const offModel = turningOff.model;
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
@@ -292,6 +367,19 @@ export function CatalogSection({
         defaults={defaults}
         reloadAll={reloadAll}
       />
+      {offModel !== null && (
+        <ConfirmDialog
+          open={turningOff.open}
+          onOpenChange={(open) =>
+            setTurningOff((current) => ({ ...current, open }))
+          }
+          title={t('catalog.offTitle', { model: offModel.name })}
+          body={offConsequence(t, offModel, defaults) ?? ''}
+          confirmLabel={t('catalog.off')}
+          onConfirm={() => saveField(offModel, { enabled: false })}
+          logEvent="admin: model enable"
+        />
+      )}
       {removed !== null && (
         <ConfirmDialog
           open={removing.open}

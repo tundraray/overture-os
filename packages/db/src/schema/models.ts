@@ -2,6 +2,8 @@ import {
   EMBEDDING_DIMENSIONS_MAX,
   EMBEDDING_DIMENSIONS_MIN,
   ModelPurposeSchema,
+  ModelReasoningLevelSchema,
+  type ModelReasoningLevel,
 } from '@overture-os/contracts';
 import { sql } from 'drizzle-orm';
 import {
@@ -47,12 +49,28 @@ export const models = app.table(
     ),
     /** Never changes after the model is added. */
     purpose: text('purpose').notNull().default(ModelPurposeSchema.enum.chat),
-    /** The chat model can reason: an employee may choose a level above `off` for it (turn-context KD-2). */
-    reasoning: boolean('reasoning').notNull().default(false),
+    /** The reasoning levels the chat model supports, ascending; empty — it does not reason (model-catalogue KD-1). */
+    reasoningLevels: text('reasoning_levels')
+      .array()
+      .$type<ModelReasoningLevel[]>()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     /** The chat model sees images: image bytes go into its calls (conversation-files KD-4). */
     vision: boolean('vision').notNull().default(false),
     /** Context window of a chat model in tokens; null — not set (context-window KD-1). */
     contextWindowTokens: integer('context_window_tokens'),
+    /** The longest answer of a chat model in tokens; null — not set (model-catalogue KD-7). */
+    maxOutputTokens: integer('max_output_tokens'),
+    /** The chat model can call tools (model-catalogue KD-5). */
+    toolCalling: boolean('tool_calling').notNull().default(true),
+    /** The chat model reads PDF files. */
+    pdfInput: boolean('pdf_input').notNull().default(false),
+    /** The model's description for an employee; null — none. */
+    description: text('description'),
+    /** The model may be called (model-catalogue KD-4). */
+    enabled: boolean('enabled').notNull().default(true),
+    /** A main chat model (model-catalogue KD-6). */
+    main: boolean('main').notNull().default(false),
     /** Vector length of an embedding model; null for a chat model. */
     dimensions: integer('dimensions'),
     createdAt: createdAt(),
@@ -90,6 +108,19 @@ export const models = app.table(
     check(
       'models_context_window_tokens_check',
       sql`${t.contextWindowTokens} > 0`,
+    ),
+    check('models_max_output_tokens_check', sql`${t.maxOutputTokens} > 0`),
+    /** `<@` keeps the CHECK out of `= ANY`: the levels are a subset of the model levels. */
+    check(
+      'models_reasoning_levels_check',
+      sql`${t.reasoningLevels} <@ array[${sql.join(
+        ModelReasoningLevelSchema.options.map(literal),
+        sql`, `,
+      )}]::text[]`,
+    ),
+    check(
+      'models_main_check',
+      sql`not ${t.main} or ${t.purpose} = ${literal(ModelPurposeSchema.enum.chat)}`,
     ),
     check(
       'models_purpose_check',

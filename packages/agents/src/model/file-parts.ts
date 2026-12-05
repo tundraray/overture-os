@@ -2,14 +2,13 @@ import type { FileSummary } from '@overture-os/contracts';
 
 /**
  * What a provider kind takes in one call (conversation-files design-server.md, «Как модель получает вложение»):
- * the image formats, the largest image, the bytes of all images and PDFs together, and whether it reads PDF. Sizes
- * count the base64 the request carries, not the raw bytes.
+ * the image formats, the largest image and the bytes of all images and PDFs together. Sizes count the base64 the
+ * request carries, not the raw bytes. Whether a PDF goes is the model's mark, not the kind's (model-catalogue KD-7).
  */
 export interface FileThresholds {
   readonly imageTypes: readonly string[];
   readonly maxImageBytes: number;
   readonly maxCallBytes: number;
-  readonly pdf: boolean;
 }
 
 /** Why the model gets a file's line without its bytes. */
@@ -31,19 +30,23 @@ export function base64Size(bytes: number): number {
   return 4 * Math.ceil(bytes / 3);
 }
 
-/** The delivery of one file by its kind, the model's vision mark and the provider's thresholds, the call total aside. */
-function deliveryByKind(
-  file: FileSummary,
-  vision: boolean,
-  limits: FileThresholds,
-): FileDelivery {
+/** What the rule asks of the call's model: its vision and PDF marks and the thresholds of its provider's kind. */
+export interface FileModel {
+  readonly vision: boolean;
+  readonly pdf: boolean;
+  readonly limits: FileThresholds;
+}
+
+/** The delivery of one file by its kind, the model's marks and the provider's thresholds, the call total aside. */
+function deliveryByKind(file: FileSummary, model: FileModel): FileDelivery {
+  const { vision, pdf, limits } = model;
   switch (file.kind) {
     case 'text':
       return { kind: 'read_file' };
     case 'other':
       return { kind: 'withheld', reason: 'not_readable' };
     case 'pdf':
-      return limits.pdf
+      return pdf
         ? { kind: 'bytes' }
         : { kind: 'withheld', reason: 'pdf_not_accepted' };
     case 'image':
@@ -63,11 +66,11 @@ function deliveryByKind(
  */
 export function fileDeliveries(
   files: readonly FileSummary[],
-  model: { readonly vision: boolean; readonly limits: FileThresholds },
+  model: FileModel,
 ): FileDelivery[] {
   const decided = files.map((file) => ({
     size: base64Size(file.size),
-    delivery: deliveryByKind(file, model.vision, model.limits),
+    delivery: deliveryByKind(file, model),
   }));
   let left = model.limits.maxCallBytes;
   for (const one of [...decided].reverse()) {
@@ -81,7 +84,7 @@ export function fileDeliveries(
 
 const REASON_TEXT: Readonly<Record<WithheldReason, string>> = {
   no_vision: 'this model does not see images',
-  pdf_not_accepted: 'the provider does not accept PDF',
+  pdf_not_accepted: 'this model does not read PDF',
   image_format_not_accepted: 'the provider does not accept this image format',
   too_large: 'larger than the provider accepts',
   not_readable: 'the file cannot be read',

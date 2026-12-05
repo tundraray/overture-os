@@ -24,6 +24,10 @@ function SelectValue({ className, ...props }: SelectPrimitive.Value.Props) {
   );
 }
 
+/** The closed field of a choice; a field that opens another list (`ModelList` with search) looks the same. */
+export const SELECT_TRIGGER =
+  "flex w-fit items-center justify-between gap-1.5 rounded-md border border-input bg-transparent pr-2 pl-3 text-sm whitespace-nowrap select-none control-transition hover:bg-state-hover data-popup-open:bg-state-active disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive data-placeholder:text-muted-foreground touch:h-10 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
+
 const TRIGGER_SIZE = { default: 'h-9', sm: 'h-8' } as const;
 
 function SelectTrigger({
@@ -37,11 +41,7 @@ function SelectTrigger({
   return (
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
-      className={cn(
-        "flex w-fit items-center justify-between gap-1.5 rounded-md border border-input bg-transparent pr-2 pl-3 text-sm whitespace-nowrap select-none control-transition hover:bg-state-hover data-popup-open:bg-state-active disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive data-placeholder:text-muted-foreground touch:h-10 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        TRIGGER_SIZE[size],
-        className,
-      )}
+      className={cn(SELECT_TRIGGER, TRIGGER_SIZE[size], className)}
       {...props}
     >
       {children}

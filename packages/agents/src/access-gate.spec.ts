@@ -24,7 +24,7 @@ import {
   type StepResult,
   systemClock,
 } from '@overture-os/runtime';
-import type { AgentVersion } from '@overture-os/contracts';
+import type { AgentVersion, ReasoningLevel } from '@overture-os/contracts';
 import { z } from 'zod';
 
 import type {
@@ -38,7 +38,6 @@ import { ModelClient } from './model/model-client';
 import { CallRecords } from './session/call-records';
 import { History } from './session/history';
 import type { RunStart } from './start/run-definition';
-import type { ReasoningLevel } from './model/mastra-turn';
 import {
   type AgentTaskInput,
   type Session,
@@ -261,7 +260,6 @@ async function agentOver(access: AccessGate, session: Session) {
   const modelClient = new ModelClient(
     model.turnClient,
     { record: async () => ({ callId: 'model-call-1', costUsd: 0 }) },
-    { maxOutputTokens: 100 },
     logger,
     access,
     createProviderRegistryDouble({ anthropic: 'ready' }),
@@ -284,7 +282,7 @@ async function agentOver(access: AccessGate, session: Session) {
   const agent = Object.assign(new ChatAgent(), {
     ...stores,
     // The start reads the session and its version.
-    sessions: Object.assign(new Sessions(sessionRows, systemClock), {
+    sessions: Object.assign(new Sessions(sessionRows, systemClock, access), {
       get: async () => session,
     }),
     // The specs hand the steps an empty turn: no group is read.

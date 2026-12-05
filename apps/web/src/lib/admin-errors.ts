@@ -116,6 +116,8 @@ export function describeAdminError(
       const invalid = ModelDefaultInvalidReasonSchema.safeParse(reason);
       if (!invalid.success || typeof error.model !== 'string') break;
       const model = formatModel(error.model);
+      if (invalid.data === 'tools_not_supported')
+        return form(t('library.modelNoTools', { model }));
       return form(
         invalid.data === 'model_unknown'
           ? t('admin.defaultModel.model_unknown', { model })

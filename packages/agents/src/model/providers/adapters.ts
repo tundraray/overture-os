@@ -2,6 +2,13 @@ import { MEGABYTE, type ModelProviderKind } from '@overture-os/contracts';
 import type { FileThresholds } from '../file-parts';
 import type { JsonValue, TurnModel } from '../mastra-turn';
 import type { ProviderConnection } from './provider-registry';
+import {
+  field,
+  type ModelsPage,
+  readAnthropicPage,
+  readGeminiPage,
+  readOpenAICompatiblePage,
+} from './model-list';
 import { createAnthropic } from '@ai-sdk/anthropic';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import {
@@ -42,13 +49,18 @@ export interface ProviderEmbeddings {
 
 /**
  * Everything that depends on the provider's kind (KD-3): the AI SDK model on the connection's address and
- * key, the cache mark, the embeddings, the «tools not accepted» and context overflow markers of an error body and the check
- * request. Building a model touches no network; the key is read from the connection on every call (KD-1).
+ * key, the cache mark, the embeddings, the «tools not accepted» and context overflow markers of an error body, the check
+ * request and the reading of the model list. Building a model touches no network; the key is read from the connection on every call (KD-1).
  */
 export interface ProviderAdapter {
   languageModel(connection: ProviderConnection, modelName: string): TurnModel;
   /** The «cache up to here» mark of a message, or `null` when the provider caches the request's start itself. */
   readonly cacheMark: ProviderOptions | null;
+  /**
+   * The provider options of a call with a reasoning level, or `null` when the kind needs none: the AI SDK turns the
+   * level into the provider's fields itself (model-catalogue KD-2).
+   */
+  readonly reasoningOptions: ProviderOptions | null;
   /** `null` when the kind serves no embedding models. */
   readonly embeddings: ProviderEmbeddings | null;
   /** Whether a rejection is about the request's tools (design-core.md). */
@@ -59,7 +71,14 @@ export interface ProviderAdapter {
    */
   contextOverflow(statusCode: number, body: string): boolean;
   checkRequest(connection: ProviderConnection): CheckRequest;
-  /** What the kind takes of images and PDFs in one call (conversation-files DD §Risks). */
+  /** The request of one page of the model list: the check request with the page parameters (model-catalogue KD-2). */
+  modelsPageRequest(
+    connection: ProviderConnection,
+    cursor: string | null,
+  ): CheckRequest;
+  /** One page of the model list, or `null` when the body is not a model list of the kind. */
+  readModelsPage(body: unknown, provider: string): ModelsPage | null;
+  /** What the kind takes of images and PDFs in one call (conversation-files DD §Risks); the PDF mark is the model's. */
   readonly files: FileThresholds;
 }
 
@@ -102,12 +121,6 @@ export interface ProviderErrorText {
   readonly type: string;
   readonly code: string;
   readonly errorType: string;
-}
-
-function field(value: unknown, name: string): unknown {
-  return typeof value === 'object' && value !== null
-    ? Reflect.get(value, name)
-    : undefined;
 }
 
 function textField(value: unknown, name: string): string {
@@ -155,6 +168,21 @@ function overflowText(
   return statusCode === CONTEXT_OVERFLOW_STATUS ? errorText(body) : null;
 }
 
+/** The check request with the query parameters of a page; a `null` parameter is not sent. */
+function pageRequest(
+  check: CheckRequest,
+  parameters: Readonly<Record<string, string | null>>,
+): CheckRequest {
+  const url = new URL(check.url);
+  for (const [name, value] of Object.entries(parameters)) {
+    if (value !== null) url.searchParams.set(name, value);
+  }
+  return { url: url.toString(), headers: check.headers };
+}
+
+/** The largest page Anthropic and Gemini give. */
+const MODELS_PAGE_SIZE = '1000';
+
 /** The Messages API version the check request asks for. */
 const ANTHROPIC_VERSION = '2023-06-01';
 
@@ -170,6 +198,8 @@ const anthropicAdapter: ProviderAdapter = {
     })(modelName);
   },
   cacheMark: { anthropic: { cacheControl: { type: 'ephemeral' } } },
+  // Adaptive reasoning sends its text by itself.
+  reasoningOptions: null,
   embeddings: null,
   toolsRejected(statusCode, body) {
     return (
@@ -193,11 +223,17 @@ const anthropicAdapter: ProviderAdapter = {
       },
     };
   },
+  modelsPageRequest(connection, cursor) {
+    return pageRequest(anthropicAdapter.checkRequest(connection), {
+      limit: MODELS_PAGE_SIZE,
+      after_id: cursor,
+    });
+  },
+  readModelsPage: readAnthropicPage,
   files: {
     imageTypes: IMAGE_TYPES,
     maxImageBytes: 5 * MEGABYTE,
     maxCallBytes: 32 * MEGABYTE,
-    pdf: true,
   },
 };
 
@@ -224,6 +260,8 @@ const geminiAdapter: ProviderAdapter = {
     return geminiProvider(connection)(modelName);
   },
   cacheMark: null,
+  // Gemini sends the text of its reasoning only when asked; the AI SDK sets the level but does not ask (AC-11.1).
+  reasoningOptions: { google: { thinkingConfig: { includeThoughts: true } } },
   embeddings: {
     model(connection, modelName) {
       return geminiProvider(connection).embeddingModel(modelName);
@@ -255,12 +293,18 @@ const geminiAdapter: ProviderAdapter = {
       headers: keyHeader('x-goog-api-key', connection.apiKey),
     };
   },
+  modelsPageRequest(connection, cursor) {
+    return pageRequest(geminiAdapter.checkRequest(connection), {
+      pageSize: MODELS_PAGE_SIZE,
+      pageToken: cursor,
+    });
+  },
+  readModelsPage: readGeminiPage,
   // GIF is not among Gemini's documented formats and was not checked on a request.
   files: {
     imageTypes: IMAGE_TYPES.filter((type) => type !== 'image/gif'),
     maxImageBytes: 20 * MEGABYTE,
     maxCallBytes: 20 * MEGABYTE,
-    pdf: true,
   },
 };
 
@@ -283,6 +327,8 @@ const openAICompatibleAdapter: ProviderAdapter = {
     return openAICompatibleProvider(connection).chatModel(modelName);
   },
   cacheMark: null,
+  // The server sends the reasoning text by itself.
+  reasoningOptions: null,
   embeddings: {
     model(connection, modelName) {
       return openAICompatibleProvider(connection).embeddingModel(modelName);
@@ -321,10 +367,14 @@ const openAICompatibleAdapter: ProviderAdapter = {
       ),
     };
   },
+  // The whole list in one request.
+  modelsPageRequest(connection) {
+    return openAICompatibleAdapter.checkRequest(connection);
+  },
+  readModelsPage: readOpenAICompatiblePage,
   files: {
     imageTypes: IMAGE_TYPES,
     maxImageBytes: 20 * MEGABYTE,
     maxCallBytes: 20 * MEGABYTE,
-    pdf: false,
   },
 };

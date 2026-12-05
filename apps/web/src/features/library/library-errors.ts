@@ -167,7 +167,7 @@ const refusedModel = (error: ApiRequestError): string | null =>
 
 /**
  * model-providers MC-12 of a refused start: "{Reason} — the {kind} didn't start" for a start refused for the
- * model's provider or for no default chat model; `null` — another reason. `model` is null only on
+ * model's provider, a disabled model, a model without tools or no default chat model; `null` — another reason. `model` is null only on
  * `model_not_configured`, or when the refusal names no model.
  */
 function providerNotStarted(
@@ -178,11 +178,14 @@ function providerNotStarted(
 ): string | null {
   if (reason === 'model_not_configured')
     return t('library.providerNotStarted.model_not_configured', { kind });
-  const provider = ModelUnavailableReasonSchema.safeParse(reason);
-  if (!provider.success) return null;
+  const known =
+    reason === 'tools_not_supported'
+      ? reason
+      : ModelUnavailableReasonSchema.safeParse(reason).data;
+  if (known === undefined) return null;
   return model === null
-    ? t(`library.providerNotStarted.unnamed.${provider.data}`, { kind })
-    : t(`library.providerNotStarted.named.${provider.data}`, {
+    ? t(`library.providerNotStarted.unnamed.${known}`, { kind })
+    : t(`library.providerNotStarted.named.${known}`, {
         kind,
         model: formatModel(model),
       });
@@ -214,7 +217,10 @@ function firstMessageRefused(
   const model = refusedModel(error);
   if (error.reason === 'model_not_configured')
     return at({ at: 'composer' }, t('library.chatModelNotConfigured'));
-  if (ModelUnavailableReasonSchema.safeParse(error.reason).success) {
+  if (
+    ModelUnavailableReasonSchema.safeParse(error.reason).success ||
+    error.reason === 'tools_not_supported'
+  ) {
     return at(
       { at: 'composer' },
       replyFailureText(t, error.reason ?? null, model),
@@ -278,6 +284,13 @@ function rejected(
         context.model === undefined
           ? fallback
           : t('library.modelNotAllowed', { model: formatModel(context.model) }),
+      );
+    case 'tools_not_supported':
+      return at(
+        { at: 'field', field: 'model' },
+        context.model === undefined
+          ? fallback
+          : t('library.modelNoTools', { model: formatModel(context.model) }),
       );
     case 'agent_not_visible':
       return at({ at: 'field', field: 'agents' }, fallback);
@@ -580,7 +593,9 @@ export function describeRefusal(
     case 'model_not_configured':
     case 'provider_missing':
     case 'provider_disabled':
-    case 'provider_key_missing': {
+    case 'provider_key_missing':
+    case 'model_disabled':
+    case 'tools_not_supported': {
       const text = providerNotStarted(t, reason, model, kind);
       return text === null ? null : { text, action: open };
     }

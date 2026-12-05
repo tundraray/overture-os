@@ -2,7 +2,7 @@ import type { ModelVerdict } from '@overture-os/agents';
 import type { CatalogModel } from '@overture-os/contracts';
 import { effectiveAccess } from './effective-access';
 import type { GrantRow } from './grant-rows';
-import { modelVerdict } from './model-verdict';
+import { embeddingVerdict, modelVerdict } from './model-verdict';
 
 const A = 'anthropic/a';
 const B = 'anthropic/b';
@@ -28,19 +28,26 @@ const MODEL_A = {
   provider: 'anthropic',
   prices: PRICES,
   longContext: null,
-  reasoning: false,
+  reasoningLevels: [],
   vision: false,
   contextWindowTokens: null,
+  maxOutputTokens: null,
+  toolCalling: true,
+  pdfInput: false,
+  description: null,
+  main: false,
+  enabled: true,
 } satisfies CatalogModel;
 /** An embedding model of the catalogue under an allow (model-providers design-core.md, `AccessGate.model`). */
-const EMBEDDING: CatalogModel = {
+const EMBEDDING = {
   id: 'google/e',
   name: 'E',
   purpose: 'embedding',
   provider: 'google',
   inputUsdPerMTok: 0.15,
   dimensions: 768,
-};
+  enabled: true,
+} satisfies CatalogModel;
 const ROLE = { kind: 'role', id: 'r1' } as const;
 const allowEmbedding: GrantRow = {
   id: 'g5',
@@ -52,8 +59,10 @@ const allowEmbedding: GrantRow = {
 const ALLOWED: ModelVerdict = {
   kind: 'allowed',
   price: PRICES,
-  reasoning: false,
+  reasoningLevels: [],
   vision: false,
+  pdfInput: false,
+  maxOutputTokens: null,
 };
 
 const allowA20: GrantRow = {
@@ -123,6 +132,24 @@ describe('the model verdict checks the employee, the catalogue, the rights and t
       expected: { kind: 'refused', reason: 'model_not_connected' },
     },
     {
+      // model-catalogue AC-04.3: the model's property goes before the rights.
+      name: 'a disabled model is refused as disabled, even without a right to it',
+      active: true,
+      catalogued: { ...MODEL_A, enabled: false, toolCalling: false },
+      grants: [allowB],
+      spentUsd: 0,
+      expected: { kind: 'refused', reason: 'model_disabled' },
+    },
+    {
+      // model-catalogue AC-06.2: an agent standing on a model without tool calling fails its step.
+      name: 'an enabled model without tool calling is refused before the rights',
+      active: true,
+      catalogued: { ...MODEL_A, toolCalling: false },
+      grants: [allowB],
+      spentUsd: 0,
+      expected: { kind: 'refused', reason: 'tools_not_supported' },
+    },
+    {
       name: 'no model allowed at all',
       active: true,
       catalogued: MODEL_A,
@@ -188,22 +215,31 @@ describe('the model verdict checks the employee, the catalogue, the rights and t
       expected: {
         kind: 'allowed',
         price: { ...PRICES, above: { ...LONG_PRICES, inputTokens: 200_000 } },
-        reasoning: false,
+        reasoningLevels: [],
         vision: false,
+        pdfInput: false,
+        maxOutputTokens: null,
       },
     },
     {
-      // turn-context KD-3: without the mark in the verdict the call goes without reasoning.
-      name: 'an allowed call carries the reasoning mark of the catalogue',
+      // model-catalogue KD-1, KD-7: the call reads the levels, the PDF mark and the answer limit only from the verdict.
+      name: 'an allowed call carries the reasoning levels, the PDF mark and the answer limit of the catalogue',
       active: true,
-      catalogued: { ...MODEL_A, reasoning: true },
+      catalogued: {
+        ...MODEL_A,
+        reasoningLevels: ['low', 'high'],
+        pdfInput: true,
+        maxOutputTokens: 64_000,
+      },
       grants: [allowANoQuota],
       spentUsd: 0,
       expected: {
         kind: 'allowed',
         price: PRICES,
-        reasoning: true,
+        reasoningLevels: ['low', 'high'],
         vision: false,
+        pdfInput: true,
+        maxOutputTokens: 64_000,
       },
     },
     {
@@ -216,8 +252,10 @@ describe('the model verdict checks the employee, the catalogue, the rights and t
       expected: {
         kind: 'allowed',
         price: PRICES,
-        reasoning: false,
+        reasoningLevels: [],
         vision: true,
+        pdfInput: false,
+        maxOutputTokens: null,
       },
     },
   ])('$name', ({ active, catalogued, grants, spentUsd, expected }) => {
@@ -229,5 +267,42 @@ describe('the model verdict checks the employee, the catalogue, the rights and t
       month: MONTH,
     });
     expect(verdict).toEqual(expected);
+  });
+});
+
+// model-providers design-core.md KD-6; model-catalogue AC-04.5: no right and no quota is read.
+describe('the embedding verdict checks the employee, the chosen default and whether it is enabled', () => {
+  it.each<{
+    name: string;
+    input: Parameters<typeof embeddingVerdict>[0];
+    expected: unknown;
+  }>([
+    {
+      name: 'a disabled employee',
+      input: { active: false, model: EMBEDDING },
+      expected: { kind: 'refused', reason: 'owner_disabled' },
+    },
+    {
+      name: 'no default embedding model chosen',
+      input: { active: true, model: undefined },
+      expected: { kind: 'refused', reason: 'model_not_configured' },
+    },
+    {
+      name: 'AC-04.5: a disabled default embedding model',
+      input: { active: true, model: { ...EMBEDDING, enabled: false } },
+      expected: { kind: 'refused', reason: 'model_disabled' },
+    },
+    {
+      name: 'an enabled default carries its id, price and dimensions',
+      input: { active: true, model: EMBEDDING },
+      expected: {
+        kind: 'allowed',
+        model: 'google/e',
+        inputUsdPerMTok: 0.15,
+        dimensions: 768,
+      },
+    },
+  ])('$name', ({ input, expected }) => {
+    expect(embeddingVerdict(input)).toEqual(expected);
   });
 });

@@ -122,6 +122,9 @@ export const ToolRefusalReasonSchema = z.enum([
   'model_not_connected',
   'model_not_allowed',
   'model_not_configured',
+  /** The catalogue model is disabled, or cannot call tools (model-catalogue KD-4, KD-5). */
+  'model_disabled',
+  'tools_not_supported',
   'provider_missing',
   'provider_disabled',
   'provider_key_missing',
@@ -180,6 +183,9 @@ export const AgentFailureReasonSchema = z.enum([
   'model_not_connected',
   'model_not_allowed',
   'no_models_allowed',
+  /** The catalogue model is disabled, or cannot call tools; a retry after the catalogue is fixed goes on (model-catalogue KD-4, KD-5). */
+  'model_disabled',
+  'tools_not_supported',
 ]);
 export type AgentFailureReason = z.infer<typeof AgentFailureReasonSchema>;
 

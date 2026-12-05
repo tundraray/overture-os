@@ -60,6 +60,7 @@ import {
   type AgentPageView,
   type AgentView,
   type CatalogModel,
+  type MyModel,
   type Confirmation,
   type ConversationMatch,
   type ConversationSearchResponse,
@@ -694,6 +695,16 @@ export function mcpServerView(
   });
 }
 
+/** What a chat model added without capabilities shows in "My access" (model-catalogue `MyModel`). */
+export const PLAIN_MY_MODEL = {
+  reasoningLevels: [],
+  vision: false,
+  toolCalling: true,
+  contextWindowTokens: null,
+  description: null,
+  main: false,
+} satisfies Partial<MyModel>;
+
 /** Row of GET /api/admin/models: a chat model with one price, no long-context rates. */
 export function catalogModel(
   overrides: Partial<CatalogModel> & Pick<CatalogModel, 'id'>,
@@ -701,9 +712,15 @@ export function catalogModel(
   return CatalogModelSchema.parse({
     name: 'Claude Sonnet 4.5',
     purpose: 'chat',
-    reasoning: false,
+    reasoningLevels: [],
     vision: false,
     contextWindowTokens: null,
+    maxOutputTokens: null,
+    toolCalling: true,
+    pdfInput: false,
+    description: null,
+    main: false,
+    enabled: true,
     provider: modelProvider(overrides.id),
     prices: {
       inputUsdPerMTok: 3,

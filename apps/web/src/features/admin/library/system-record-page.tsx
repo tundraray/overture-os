@@ -1,12 +1,13 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import type { CatalogModel, ModelProviderView } from '@overture-os/contracts';
 import { RecordPlaceholder } from '@/components/admin-header';
 import { DeepAgentCard } from '@/features/library/deep-agent-card';
 import { RecordEditor } from '@/features/library/record-editor';
 import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
-import { modelUnavailableReason } from '@/features/admin/model-providers';
+import { catalogueReadiness } from '@/features/admin/model-providers';
 import { libraryApi } from '@/features/library/library-api';
 import type {
   EditorRecord,
@@ -27,6 +28,27 @@ export function SystemRecordPage({
   if (record.kind === 'deep_agent')
     return <DeepAgentCard mode="system" record={record} />;
   return <SystemEditor record={record} created={created} />;
+}
+
+/** The catalogue's chat models as the editor's: off by their switch or provider, never with a quota (MK-07). */
+function editorModels(
+  catalogue: readonly CatalogModel[],
+  providers: readonly ModelProviderView[],
+) {
+  const readiness = catalogueReadiness(catalogue, providers);
+  return catalogue.flatMap((model) =>
+    model.purpose === 'chat'
+      ? [
+          {
+            model: model.id,
+            name: model.name,
+            unavailableReason: readiness(model.id),
+            toolCalling: model.toolCalling,
+            exhausted: false,
+          },
+        ]
+      : [],
+  );
 }
 
 /**
@@ -74,18 +96,9 @@ function SystemEditor({
         servers: servers.data.map((server) => server.name),
         // Readiness by the providers' list (KD-5); the field waits for both reads, so no model shows as broken meanwhile.
         models:
-          providerList === undefined
+          providerList === undefined || models.data === undefined
             ? undefined
-            : models.data
-                ?.filter((model) => model.purpose === 'chat')
-                .map((model) => ({
-                  model: model.id,
-                  name: model.name,
-                  unavailableReason: modelUnavailableReason(
-                    model.id,
-                    providerList,
-                  ),
-                })),
+            : editorModels(models.data, providerList),
       }}
     />
   );

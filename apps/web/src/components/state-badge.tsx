@@ -7,6 +7,7 @@ import {
   CircleX,
   Info,
   KeyRound,
+  TriangleAlert,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from 'cn';
@@ -14,10 +15,18 @@ import { cn } from 'cn';
 /**
  * States of the state variant (design-system state-badge): `ok` good, `action` action needed,
  * `closed` closed, `off` "Off", `neutral` neutral, `worse` worse, `info` info,
- * `failed` failed.
+ * `failed` failed, `warning` a warning.
  */
 export type StateBadgeState =
-  'ok' | 'action' | 'closed' | 'off' | 'neutral' | 'worse' | 'info' | 'failed';
+  | 'ok'
+  | 'action'
+  | 'closed'
+  | 'off'
+  | 'neutral'
+  | 'worse'
+  | 'info'
+  | 'failed'
+  | 'warning';
 
 const STATES: Record<StateBadgeState, { icon: LucideIcon; className: string }> =
   {
@@ -29,6 +38,7 @@ const STATES: Record<StateBadgeState, { icon: LucideIcon; className: string }> =
     worse: { icon: CircleArrowDown, className: 'text-warning' },
     info: { icon: Info, className: 'text-info' },
     failed: { icon: CircleX, className: 'text-destructive' },
+    warning: { icon: TriangleAlert, className: 'text-warning' },
   };
 
 export type StateBadgeProps = { children: string } & (

@@ -40,14 +40,14 @@ const withheld = (
   reason: Extract<FileDelivery, { kind: 'withheld' }>['reason'],
 ): FileDelivery => ({ kind: 'withheld', reason });
 
-// conversation-files AC-02.1–AC-02.7, DC-7: bytes go only where the rule lets them, a withheld file keeps its reason,
+// conversation-files AC-02.1–AC-02.7, DC-7, model-catalogue AC-14.1, AC-14.2: bytes go only where the rule lets them, a withheld file keeps its reason,
 // and the call total goes to the newest files first.
 describe('the rule of kind decides how the model gets each attachment', () => {
   it.each<
     [
       string,
       ModelProviderKind,
-      boolean,
+      { readonly vision: boolean; readonly pdf: boolean },
       ReturnType<typeof file>[],
       FileDelivery[],
     ]
@@ -55,68 +55,91 @@ describe('the rule of kind decides how the model gets each attachment', () => {
     [
       'an image to a model that sees images',
       'anthropic',
-      true,
+      { vision: true, pdf: true },
       [PNG_1MB],
       [BYTES],
     ],
     [
       'an image to a model without the vision mark',
       'anthropic',
-      false,
+      { vision: false, pdf: true },
       [PNG_1MB],
       [withheld('no_vision')],
     ],
-    ['a PDF to Anthropic', 'anthropic', false, [PDF_1MB], [BYTES]],
-    ['a PDF to Gemini', 'gemini', false, [PDF_1MB], [BYTES]],
     [
-      'a PDF to an OpenAI-compatible provider',
+      'a PDF to a model marked for PDF',
       'openai_compatible',
-      true,
+      { vision: false, pdf: true },
+      [PDF_1MB],
+      [BYTES],
+    ],
+    [
+      'a PDF to a model without the PDF mark',
+      'anthropic',
+      { vision: true, pdf: false },
       [PDF_1MB],
       [withheld('pdf_not_accepted')],
     ],
     [
       'a GIF to Gemini',
       'gemini',
-      true,
+      { vision: true, pdf: true },
       [GIF_1MB],
       [withheld('image_format_not_accepted')],
     ],
-    ['a GIF to Anthropic', 'anthropic', true, [GIF_1MB], [BYTES]],
+    [
+      'a GIF to Anthropic',
+      'anthropic',
+      { vision: true, pdf: true },
+      [GIF_1MB],
+      [BYTES],
+    ],
     [
       'an image past the provider image limit',
       'anthropic',
-      true,
+      { vision: true, pdf: true },
       [PNG_4MB],
       [withheld('too_large')],
     ],
     [
       'the same image within a larger limit',
       'gemini',
-      true,
+      { vision: true, pdf: true },
       [PNG_4MB],
       [BYTES],
     ],
     [
       'two PDFs past the call total: the newer as bytes, the older withheld',
       'anthropic',
-      true,
+      { vision: true, pdf: true },
       [PDF_13MB_OLD, PDF_13MB_NEW],
       [withheld('too_large'), BYTES],
     ],
     [
       'a withheld image takes nothing of the call total',
       'anthropic',
-      false,
+      { vision: false, pdf: true },
       [PDF_13MB_OLD, PNG_15MB],
       [BYTES, withheld('no_vision')],
     ],
-    ['a text file', 'anthropic', true, [CSV], [{ kind: 'read_file' }]],
-    ['another kind', 'anthropic', true, [DOCX], [withheld('not_readable')]],
-  ])('%s', (_, provider, vision, files, expected) => {
+    [
+      'a text file',
+      'anthropic',
+      { vision: true, pdf: true },
+      [CSV],
+      [{ kind: 'read_file' }],
+    ],
+    [
+      'another kind',
+      'anthropic',
+      { vision: true, pdf: true },
+      [DOCX],
+      [withheld('not_readable')],
+    ],
+  ])('%s', (_, provider, marks, files, expected) => {
     expect(
       fileDeliveries(files, {
-        vision,
+        ...marks,
         limits: providerAdapter(provider).files,
       }),
     ).toEqual(expected);

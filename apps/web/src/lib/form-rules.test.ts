@@ -64,9 +64,13 @@ const model: ModelValues = {
   prices,
   longContext: null,
   dimensions: '',
-  reasoning: false,
+  description: '',
+  toolCalling: true,
   vision: false,
+  pdfInput: false,
+  reasoningLevels: [],
   contextWindowTokens: '',
+  maxOutputTokens: '',
 };
 const embedding: ModelValues = {
   ...model,
@@ -425,6 +429,17 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
         [{ contextWindowTokens: WINDOW }, null],
       ],
     ),
+    // model-catalogue AC-03.2, MC-4: the output limit is empty or a whole number above zero, grouped like the window
+    [
+      'output limit «64 000»',
+      () => modelRules({ ...model, maxOutputTokens: '64 000' }),
+      {},
+    ],
+    [
+      'output limit «0»',
+      () => modelRules({ ...model, maxOutputTokens: '0' }),
+      { maxOutputTokens: 'Output limit — a whole number greater than zero' },
+    ],
     // tool-result-reading R-5
     [
       'tool result threshold «999»',

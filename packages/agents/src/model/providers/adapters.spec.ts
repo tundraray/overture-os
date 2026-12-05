@@ -12,7 +12,9 @@ import {
 import {
   type CheckFetch,
   checkProvider,
+  loadProviderModels,
   type ProviderConnection,
+  type ProviderModelView,
 } from './provider-registry';
 import { PROVIDER_KINDS } from './provider-kinds';
 
@@ -168,5 +170,355 @@ describe('provider adapters', () => {
     });
     expect(unanswered.result).toBe('unreachable');
     expect(unanswered.message).not.toBeNull();
+  });
+});
+
+/** A connection of the kind on its default address, named `local`. */
+function connectionOf(kind: ModelProviderKind): ProviderConnection {
+  return {
+    name: 'local',
+    kind,
+    baseUrl: PROVIDER_KINDS[kind].defaultBaseUrl,
+    apiKey: KEY,
+    enabled: true,
+  };
+}
+
+/** A provider that answers each known address with its page and 404 any other, recording the addresses asked. */
+function paged(
+  pages: Readonly<Record<string, unknown>>,
+  sent: string[],
+): CheckFetch {
+  return async (url) => {
+    sent.push(url);
+    const page = pages[url];
+    return page === undefined
+      ? new Response('no such page', { status: 404 })
+      : new Response(JSON.stringify(page), { status: 200 });
+  };
+}
+
+/** A model the provider reported nothing about but its id. */
+function unreported(id: string): ProviderModelView {
+  return {
+    id,
+    purpose: 'chat',
+    name: null,
+    contextWindowTokens: null,
+    maxOutputTokens: null,
+    reasoningLevels: [],
+    toolCalling: true,
+    vision: false,
+    pdfInput: false,
+    description: null,
+    prices: {
+      inputUsdPerMTok: null,
+      outputUsdPerMTok: null,
+      cacheWriteUsdPerMTok: null,
+      cacheReadUsdPerMTok: null,
+    },
+  };
+}
+
+const LONG_NAME = 'N'.repeat(100);
+const LONG_DESCRIPTION = 'D'.repeat(600);
+
+interface ListRow {
+  readonly kind: ModelProviderKind;
+  readonly url: string;
+  readonly page: unknown;
+  readonly models: readonly ProviderModelView[];
+}
+
+// model-catalogue KD-2, AC-01.3, AC-01.4, DD «Как адаптер читает список каждого вида»: one sample page per kind —
+// each field from its own place, `null` and the default marks for what is not reported, Gemini's `embedContent`
+// model is an embedding model with no chat fields, an unknown level is dropped, a negative price is `null`, a price
+// per token becomes a price per million, a long name and description are cut; Anthropic and OpenAI-compatible
+// models come newest first, Gemini's in the answer's order.
+const LIST_ROWS: readonly ListRow[] = [
+  {
+    kind: 'anthropic',
+    url: 'https://api.anthropic.com/v1/models?limit=1000',
+    page: {
+      data: [
+        {
+          type: 'model',
+          id: 'claude-old',
+          display_name: 'Old',
+          created_at: '2025-01-01T00:00:00Z',
+          max_input_tokens: 200_000,
+          max_tokens: 64_000,
+          capabilities: {
+            effort: {
+              supported: true,
+              low: { supported: true },
+              medium: { supported: false },
+              high: { supported: true },
+              max: { supported: true },
+              xhigh: null,
+              ultra: { supported: true },
+            },
+            thinking: { supported: true },
+            image_input: { supported: true },
+            pdf_input: { supported: true },
+          },
+        },
+        {
+          type: 'model',
+          id: 'claude-new',
+          display_name: LONG_NAME,
+          created_at: '2026-01-01T00:00:00Z',
+          max_input_tokens: null,
+          max_tokens: null,
+          capabilities: {
+            effort: { supported: false },
+            thinking: { supported: true },
+            image_input: { supported: false },
+            pdf_input: { supported: false },
+          },
+        },
+        {
+          type: 'model',
+          id: 'claude-plain',
+          created_at: '2024-01-01T00:00:00Z',
+          capabilities: null,
+        },
+      ],
+      has_more: false,
+      last_id: 'claude-plain',
+    },
+    models: [
+      {
+        ...unreported('local/claude-new'),
+        name: 'N'.repeat(80),
+        reasoningLevels: ['low', 'medium', 'high'],
+      },
+      {
+        ...unreported('local/claude-old'),
+        name: 'Old',
+        contextWindowTokens: 200_000,
+        maxOutputTokens: 64_000,
+        reasoningLevels: ['low', 'high', 'max'],
+        vision: true,
+        pdfInput: true,
+      },
+      unreported('local/claude-plain'),
+    ],
+  },
+  {
+    kind: 'gemini',
+    url: 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000',
+    page: {
+      models: [
+        {
+          name: 'models/gemini-pro',
+          displayName: 'Gemini Pro',
+          description: LONG_DESCRIPTION,
+          inputTokenLimit: 1_048_576,
+          outputTokenLimit: 65_536,
+          supportedGenerationMethods: ['generateContent', 'countTokens'],
+          thinking: true,
+        },
+        {
+          name: 'models/text-embedding',
+          displayName: 'Embedding',
+          description: 'Embeds texts',
+          inputTokenLimit: 2048,
+          outputTokenLimit: 1,
+          supportedGenerationMethods: ['embedContent'],
+        },
+      ],
+    },
+    models: [
+      {
+        ...unreported('local/gemini-pro'),
+        name: 'Gemini Pro',
+        contextWindowTokens: 1_048_576,
+        maxOutputTokens: 65_536,
+        reasoningLevels: ['low', 'medium', 'high'],
+        description: 'D'.repeat(500),
+      },
+      {
+        ...unreported('local/text-embedding'),
+        purpose: 'embedding',
+        name: 'Embedding',
+        toolCalling: false,
+      },
+    ],
+  },
+  {
+    kind: 'openai_compatible',
+    url: 'https://api.openai.com/v1/models',
+    page: {
+      object: 'list',
+      data: [
+        {
+          id: 'vendor/router-model',
+          name: 'Router',
+          created: 1_700_000_000,
+          context_length: 128_000,
+          top_provider: { max_completion_tokens: 16_000 },
+          supported_parameters: ['tools', 'reasoning'],
+          reasoning: { supported_efforts: ['minimal', 'high', 'turbo'] },
+          architecture: { input_modalities: ['text', 'image', 'file'] },
+          description: 'Routed',
+          pricing: {
+            prompt: '0.000003',
+            completion: '0.000015',
+            input_cache_write: '-1',
+            input_cache_read: '0.0000003',
+          },
+        },
+        {
+          id: 'served-model',
+          created: 1_800_000_000,
+          max_input_tokens: 32_000,
+          max_output_tokens: 4000,
+          tool_call: false,
+          reasoning: true,
+        },
+        { id: 'gpt-plain', object: 'model', created: 1_600_000_000 },
+      ],
+    },
+    models: [
+      {
+        ...unreported('local/served-model'),
+        contextWindowTokens: 32_000,
+        maxOutputTokens: 4000,
+        reasoningLevels: ['low', 'medium', 'high'],
+        toolCalling: false,
+      },
+      {
+        ...unreported('local/vendor/router-model'),
+        name: 'Router',
+        contextWindowTokens: 128_000,
+        maxOutputTokens: 16_000,
+        reasoningLevels: ['minimal', 'high'],
+        vision: true,
+        pdfInput: true,
+        description: 'Routed',
+        prices: {
+          inputUsdPerMTok: 3,
+          outputUsdPerMTok: 15,
+          cacheWriteUsdPerMTok: null,
+          cacheReadUsdPerMTok: 0.3,
+        },
+      },
+      unreported('local/gpt-plain'),
+    ],
+  },
+];
+
+/** A provider whose every page answers after `delayMs`, unless the request is aborted first. */
+function slowPages(
+  pages: Readonly<Record<string, unknown>>,
+  delayMs: number,
+): CheckFetch {
+  return (url, init) =>
+    new Promise((resolve, reject) => {
+      const timer = setTimeout(
+        () =>
+          resolve(new Response(JSON.stringify(pages[url]), { status: 200 })),
+        delayMs,
+      );
+      init.signal?.addEventListener('abort', () => {
+        clearTimeout(timer);
+        reject(init.signal?.reason);
+      });
+    });
+}
+
+const ANTHROPIC_PAGES = {
+  'https://api.anthropic.com/v1/models?limit=1000': {
+    data: [{ id: 'claude-a', created_at: '2025-01-01T00:00:00Z' }],
+    has_more: true,
+    last_id: 'claude-a',
+  },
+  'https://api.anthropic.com/v1/models?limit=1000&after_id=claude-a': {
+    data: [{ id: 'claude-b', created_at: '2026-01-01T00:00:00Z' }],
+    has_more: false,
+    last_id: 'claude-b',
+  },
+};
+
+describe('provider model list load', () => {
+  it.each(LIST_ROWS)('$kind reads its page', async (row) => {
+    const sent: string[] = [];
+    await expect(
+      loadProviderModels(connectionOf(row.kind), {
+        fetch: paged({ [row.url]: row.page }, sent),
+      }),
+    ).resolves.toEqual({ result: 'works', models: row.models });
+    expect(sent).toEqual([row.url]);
+  });
+
+  // AC-01.2, KD-2: the models of every page, by the kind's cursor; Anthropic's newest first across pages.
+  it.each([
+    {
+      kind: 'anthropic' as const,
+      pages: ANTHROPIC_PAGES,
+      ids: ['local/claude-b', 'local/claude-a'],
+    },
+    {
+      kind: 'gemini' as const,
+      pages: {
+        'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000':
+          {
+            models: [{ name: 'models/gemini-a' }],
+            nextPageToken: 'page-2',
+          },
+        'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&pageToken=page-2':
+          { models: [{ name: 'models/gemini-b' }] },
+      },
+      ids: ['local/gemini-a', 'local/gemini-b'],
+    },
+  ])('$kind reads every page', async ({ kind, pages, ids }) => {
+    const sent: string[] = [];
+    const load = await loadProviderModels(connectionOf(kind), {
+      fetch: paged(pages, sent),
+    });
+    expect(sent).toEqual(Object.keys(pages));
+    expect(
+      load.result === 'works' ? load.models.map((model) => model.id) : load,
+    ).toEqual(ids);
+  });
+
+  // AC-01.5, KD-2, NFR-02: a refusal is the check's; a 2xx that is no model list and a provider slower than one
+  // timeout over all pages (each page alone is in time) are `unreachable`.
+  it.each([
+    {
+      name: '401',
+      kind: 'gemini' as const,
+      fetch: answering(401, 'invalid key', []),
+      timeoutMs: undefined,
+      result: 'key_rejected',
+    },
+    {
+      name: '2xx with {}',
+      kind: 'anthropic' as const,
+      fetch: answering(200, '{}', []),
+      timeoutMs: undefined,
+      result: 'unreachable',
+    },
+    {
+      name: '2xx that is not JSON',
+      kind: 'openai_compatible' as const,
+      fetch: answering(200, '<html>', []),
+      timeoutMs: undefined,
+      result: 'unreachable',
+    },
+    {
+      name: 'two pages slower together than the timeout',
+      kind: 'anthropic' as const,
+      fetch: slowPages(ANTHROPIC_PAGES, 60),
+      timeoutMs: 90,
+      result: 'unreachable',
+    },
+  ])('$name gives $result', async ({ kind, fetch, timeoutMs, result }) => {
+    const load = await loadProviderModels(connectionOf(kind), {
+      fetch,
+      timeoutMs,
+    });
+    expect(load).toEqual({ result, message: expect.stringMatching(/\S/) });
   });
 });

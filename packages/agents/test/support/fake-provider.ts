@@ -29,7 +29,9 @@ export interface FakeToolCall {
 
 /**
  * What the fake answers one model request: `answer` streams the text parts in order, then the tool call if any, then
- * the finish with {@link FAKE_USAGE}; `hold` streams one text part and leaves the stream open until the client aborts.
+ * the finish with {@link FAKE_USAGE}; `hold` streams one text part and leaves the stream open until the client aborts;
+ * `reasoning_cut` (Anthropic only) streams only reasoning parts and finishes at the output limit, with no text and no
+ * tool call, reporting {@link FAKE_USAGE}.
  */
 export type FakeReply =
   | {
@@ -37,7 +39,8 @@ export type FakeReply =
       readonly text: readonly string[];
       readonly toolCall?: FakeToolCall;
     }
-  | { readonly kind: 'hold'; readonly text: string };
+  | { readonly kind: 'hold'; readonly text: string }
+  | { readonly kind: 'reasoning_cut'; readonly reasoning: readonly string[] };
 
 /** One request as the fake got it. */
 export interface FakeProviderRequest {
@@ -79,8 +82,15 @@ interface WireFormat {
 }
 
 /** The text parts a reply streams. */
-function textParts(reply: FakeReply): readonly string[] {
+function textParts(
+  reply: Exclude<FakeReply, { readonly kind: 'reasoning_cut' }>,
+): readonly string[] {
   return reply.kind === 'hold' ? [reply.text] : reply.text;
+}
+
+/** The kinds whose wire format the fake has no reasoning for. */
+function noReasoningCut(kind: ModelProviderKind): never {
+  throw new Error(`fake ${kind} provider has no reasoning_cut reply`);
 }
 
 function sseData(data: unknown): string {
@@ -91,24 +101,52 @@ function sseData(data: unknown): string {
 function anthropicEvents(reply: FakeReply, callId: string): string[] {
   const event = (data: { readonly type: string } & Record<string, unknown>) =>
     `event: ${data.type}\n${sseData(data)}`;
-  const opening = [
-    event({
-      type: 'message_start',
-      message: {
-        id: 'msg_fake',
-        type: 'message',
-        role: 'assistant',
-        model: 'fake',
-        content: [],
-        stop_reason: null,
-        usage: {
-          input_tokens: FAKE_USAGE.inputTokens - FAKE_USAGE.cacheReadTokens,
-          cache_read_input_tokens: FAKE_USAGE.cacheReadTokens,
-          cache_creation_input_tokens: 0,
-          output_tokens: 1,
-        },
+  const messageStart = event({
+    type: 'message_start',
+    message: {
+      id: 'msg_fake',
+      type: 'message',
+      role: 'assistant',
+      model: 'fake',
+      content: [],
+      stop_reason: null,
+      usage: {
+        input_tokens: FAKE_USAGE.inputTokens - FAKE_USAGE.cacheReadTokens,
+        cache_read_input_tokens: FAKE_USAGE.cacheReadTokens,
+        cache_creation_input_tokens: 0,
+        output_tokens: 1,
       },
+    },
+  });
+  const finish = (stopReason: string) => [
+    event({
+      type: 'message_delta',
+      delta: { stop_reason: stopReason, stop_sequence: null },
+      usage: { output_tokens: FAKE_USAGE.outputTokens },
     }),
+    event({ type: 'message_stop' }),
+  ];
+  if (reply.kind === 'reasoning_cut') {
+    return [
+      messageStart,
+      event({
+        type: 'content_block_start',
+        index: 0,
+        content_block: { type: 'thinking', thinking: '' },
+      }),
+      ...reply.reasoning.map((thinking) =>
+        event({
+          type: 'content_block_delta',
+          index: 0,
+          delta: { type: 'thinking_delta', thinking },
+        }),
+      ),
+      event({ type: 'content_block_stop', index: 0 }),
+      ...finish('max_tokens'),
+    ];
+  }
+  const opening = [
+    messageStart,
     event({
       type: 'content_block_start',
       index: 0,
@@ -152,20 +190,13 @@ function anthropicEvents(reply: FakeReply, callId: string): string[] {
     ...opening,
     event({ type: 'content_block_stop', index: 0 }),
     ...tool,
-    event({
-      type: 'message_delta',
-      delta: {
-        stop_reason: toolCall === undefined ? 'end_turn' : 'tool_use',
-        stop_sequence: null,
-      },
-      usage: { output_tokens: FAKE_USAGE.outputTokens },
-    }),
-    event({ type: 'message_stop' }),
+    ...finish(toolCall === undefined ? 'end_turn' : 'tool_use'),
   ];
 }
 
 /** Gemini reports the whole prompt and its cached part. */
 function geminiEvents(reply: FakeReply): string[] {
+  if (reply.kind === 'reasoning_cut') return noReasoningCut('gemini');
   const candidate = (fields: Record<string, unknown>) =>
     sseData({ candidates: [{ index: 0, ...fields }] });
   const opening = textParts(reply).map((text) =>
@@ -203,6 +234,8 @@ function geminiEvents(reply: FakeReply): string[] {
 
 /** OpenAI streams the usage in a last chunk without choices (`stream_options.include_usage`). */
 function openAIEvents(reply: FakeReply, callId: string): string[] {
+  if (reply.kind === 'reasoning_cut')
+    return noReasoningCut('openai_compatible');
   const chunk = (fields: Record<string, unknown>) =>
     sseData({
       id: 'chatcmpl-fake',
@@ -352,7 +385,7 @@ export async function startFakeProvider(
     });
     for (const event of wire.events(reply, `fake_${answered}`))
       response.write(event);
-    if (reply.kind === 'answer') response.end();
+    if (reply.kind !== 'hold') response.end();
   }
 
   const server = createServer((request, response) => {

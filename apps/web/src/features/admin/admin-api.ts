@@ -13,6 +13,7 @@ import {
   McpToolViewSchema,
   ModelDefaultsSchema,
   ModelProviderCheckSchema,
+  ProviderModelsLoadSchema,
   ModelProviderViewSchema,
   OrganisationInstructionsSchema,
   AppearanceSettingsSchema,
@@ -35,7 +36,7 @@ import {
   type AdminUserPage,
   type AdminUserSummary,
   type CatalogModel,
-  type CreateCatalogModelBody,
+  type CreateCatalogModelsBody,
   type CreateGrantBody,
   type CreateLocalUserBody,
   type CreateModelProviderBody,
@@ -50,6 +51,7 @@ import {
   type McpToolView,
   type ModelDefaults,
   type ModelProviderCheck,
+  type ProviderModelsLoad,
   type ModelProviderView,
   type OrganisationInstructions,
   type AppearanceSettings,
@@ -369,12 +371,13 @@ const models = {
       path: apiPath('models'),
       schema: z.array(CatalogModelSchema),
     }),
-  create: (body: CreateCatalogModelBody): Promise<CatalogModel> =>
+  /** Adds the models in one transaction (model-catalogue KD-3); the answer lists them in the order of the body. */
+  create: (body: CreateCatalogModelsBody): Promise<CatalogModel[]> =>
     apiRequest({
       path: apiPath('models'),
       method: 'POST',
       body,
-      schema: CatalogModelSchema,
+      schema: z.array(CatalogModelSchema),
     }),
   update: (id: string, body: UpdateCatalogModelBody): Promise<CatalogModel> =>
     apiRequest({
@@ -420,6 +423,12 @@ const modelProviders = {
       path: apiPath('model-providers', name, 'check'),
       method: 'POST',
       schema: ModelProviderCheckSchema,
+    }),
+  /** The provider's model list as it answers now (model-catalogue KD-3); a refusal of the provider is its `result`. */
+  models: (name: string): Promise<ProviderModelsLoad> =>
+    apiRequest({
+      path: apiPath('model-providers', name, 'models'),
+      schema: ProviderModelsLoadSchema,
     }),
 };
 

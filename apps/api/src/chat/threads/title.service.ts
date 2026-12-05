@@ -16,10 +16,13 @@ import {
   type TitleSource,
 } from './title-rules';
 
-/** Output budget of the title call: a title is at most 80 characters. */
+/** Output budget of the title call without reasoning: a title is at most 80 characters. */
 const TITLE_MAX_OUTPUT_TOKENS = 64;
-/** The title call is abandoned after this; the next send tries again (DC-2). */
-const TITLE_TIMEOUT_MS = 8_000;
+/**
+ * The title call is abandoned after this; the next send tries again (DC-2). Long enough for a reasoning model to
+ * write the title after its lowest level of reasoning (model-catalogue KD-4).
+ */
+const TITLE_TIMEOUT_MS = 30_000;
 
 export type EnsureTitleRequest = {
   /** The conversation: the id of its root session. */

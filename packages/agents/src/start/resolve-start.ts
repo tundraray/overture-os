@@ -17,6 +17,7 @@ import {
   type AccessAudit,
   type AccessDeniedEntry,
   type AccessGate,
+  type ModelRefusalReason,
   OwnerDisabledError,
 } from '../access-gate';
 import { modelDeniedEntry } from '../model/model-client';
@@ -336,13 +337,17 @@ async function modelRefusal(
     throw new OwnerDisabledError(ownerId);
   return {
     kind: 'refused',
-    reason:
-      verdict.reason === 'model_not_connected'
-        ? 'model_not_connected'
-        : 'model_not_allowed',
+    reason: startReasonOf(verdict.reason),
     model,
     denied: modelDeniedEntry(ownerId, model, verdict),
   };
+}
+
+/** The start's reason of a model refusal: the rights' two reasons are one `model_not_allowed` to the starter. */
+function startReasonOf(
+  reason: Exclude<ModelRefusalReason, 'owner_disabled' | 'quota_exhausted'>,
+): StartRefusedError['reason'] {
+  return reason === 'no_models_allowed' ? 'model_not_allowed' : reason;
 }
 
 /**

@@ -29,6 +29,7 @@ import {
   UpdateToolResultSettingsBodySchema,
   type McpServerMode,
   type ModelPurpose,
+  type ModelReasoningLevel,
   type PriceRates,
   type UpdateToolResultSettingsBody,
 } from '@overture-os/contracts';
@@ -524,12 +525,20 @@ export type ModelValues = {
   longContext: { aboveInputTokens: string; prices: PriceTexts } | null;
   /** Embeddings only. */
   dimensions: string;
-  /** Chat only: "Can reason" (turn-context TC-06); `false` for an embedding model. */
-  reasoning: boolean;
+  /** Chat only: the line for employees under the model's name (model-catalogue MK-04); `''` — none. */
+  description: string;
+  /** Chat only: "Calls tools"; `true` for a new chat model. */
+  toolCalling: boolean;
   /** Chat only: "Sees images" (conversation-files CF-09); `false` for an embedding model. */
   vision: boolean;
+  /** Chat only: "Reads PDFs". */
+  pdfInput: boolean;
+  /** Chat only: the levels the model accepts, ascending; none — it does not reason. */
+  reasoningLevels: ModelReasoningLevel[];
   /** Chat only: the context window (context-window CW-01); `''` — no window. */
   contextWindowTokens: string;
+  /** Chat only: the longest answer in tokens (model-catalogue MK-04); `''` — not set. */
+  maxOutputTokens: string;
 };
 
 type ModelField =
@@ -538,6 +547,7 @@ type ModelField =
   | 'name'
   | 'dimensions'
   | 'contextWindowTokens'
+  | 'maxOutputTokens'
   | PriceField
   | 'aboveInputTokens'
   | `long.${PriceField}`;
@@ -583,6 +593,7 @@ export function modelRules({
   longContext,
   dimensions,
   contextWindowTokens,
+  maxOutputTokens,
 }: ModelValues): FieldErrors<ModelField> {
   const errors: FieldErrors<ModelField> = {};
   if (provider === null) errors.provider = 'modelProviderRequired';
@@ -601,6 +612,11 @@ export function modelRules({
     parseGroupedInteger(contextWindowTokens) === null
   )
     errors.contextWindowTokens = 'contextWindowRule';
+  if (
+    !isBlank(maxOutputTokens) &&
+    parseGroupedInteger(maxOutputTokens) === null
+  )
+    errors.maxOutputTokens = 'maxOutputTokensRule';
   for (const field of PRICE_FIELDS) {
     if (!isPrice(prices[field])) errors[field] = 'priceRule';
   }

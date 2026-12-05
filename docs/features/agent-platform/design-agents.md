@@ -801,9 +801,8 @@ sequenceDiagram
 
 **Runtime settings**
 
-Переменные читает `apps/api` и передаёт в `parseAgentsConfig`. Провайдеры моделей, их ключи и модели по умолчанию, реестр MCP-серверов и права живут в базе и в панели администратора, а не в окружении ([model-providers/design-core.md](../model-providers/design-core.md), KD-1, KD-5; [design-mcp-connect.md](../enterprise-access/design-mcp-connect.md), KD-1; [design-access.md](../enterprise-access/design-access.md), KD-1). Пороги больших результатов инструментов — строка `agent_tool_result_settings`.
+Переменные читает `apps/api` и передаёт в `parseAgentsConfig`. Провайдеры моделей, их ключи и модели по умолчанию, реестр MCP-серверов и права живут в базе и в панели администратора, а не в окружении ([model-providers/design-core.md](../model-providers/design-core.md), KD-1, KD-5; [design-mcp-connect.md](../enterprise-access/design-mcp-connect.md), KD-1; [design-access.md](../enterprise-access/design-access.md), KD-1). Пороги больших результатов инструментов — строка `agent_tool_result_settings`. Предел ответа модели — поле `maxOutputTokens` модели в каталоге; у модели без предела вызов берёт 16 000 токенов ([model-catalogue/design-runtime.md](../model-catalogue/design-runtime.md)).
 
-- `AGENT_MAX_OUTPUT_TOKENS` — default `16000`; предел ответа модели.
 - `AGENT_MAX_DEPTH` — default `3`; наибольшая глубина агента, у беседы 0.
 - `MCP_CALL_TIMEOUT_MS` — default `60000`; предел одного MCP-вызова вместе с рукопожатием.
 - `NODE_ENV` — всё, кроме `production`, разрешает адреса `http` у MCP-серверов и серверов авторизации ([design-mcp-connect.md](../enterprise-access/design-mcp-connect.md)).

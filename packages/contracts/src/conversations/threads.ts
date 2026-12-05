@@ -390,6 +390,8 @@ export const StartRefusedErrorSchema = ApiErrorSchema.extend({
     'model_not_connected',
     'model_not_allowed',
     'model_not_configured',
+    'model_disabled',
+    'tools_not_supported',
     'provider_missing',
     'provider_disabled',
     'provider_key_missing',

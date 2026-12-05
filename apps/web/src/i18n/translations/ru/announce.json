@@ -32,5 +32,8 @@
   "versionRestored": "Версия от {at} возвращена",
   "proposalArrived": "{agent} предлагает изменения в документе «{title}»",
   "changesAccepted": "Изменения приняты",
-  "changesRejected": "Изменения отклонены"
+  "changesRejected": "Изменения отклонены",
+  "modelsFound": "Найдено моделей: {count}",
+  "modelsNotFound": "Ничего не нашлось",
+  "modelsLoaded": "Загружено моделей: {count}"
 }

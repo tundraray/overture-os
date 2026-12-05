@@ -1,6 +1,6 @@
 {
-  "id": "c02ca090-8141-43ca-91c6-1176f438f1cf",
-  "prevId": "76a023d4-65c9-46e8-b7cf-9b485290ed36",
+  "id": "d8f14473-6770-45a6-9886-8d9d1d05298b",
+  "prevId": "76a9c725-8dcf-406f-88d9-f7accf06d444",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -989,11 +989,11 @@
         },
         "conversations_reasoning_check": {
           "name": "conversations_reasoning_check",
-          "value": "\"app\".\"conversations\".\"reasoning\" in ('off', 'low', 'medium', 'high')"
+          "value": "\"app\".\"conversations\".\"reasoning\" in ('off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max')"
         },
         "conversations_next_reasoning_check": {
           "name": "conversations_next_reasoning_check",
-          "value": "\"app\".\"conversations\".\"next_reasoning\" in ('off', 'low', 'medium', 'high')"
+          "value": "\"app\".\"conversations\".\"next_reasoning\" in ('off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max')"
         },
         "conversations_next_choice_check": {
           "name": "conversations_next_choice_check",
@@ -1339,7 +1339,7 @@
         },
         "code_calls_refusal_reason_check": {
           "name": "code_calls_refusal_reason_check",
-          "value": "\"app\".\"code_calls\".\"refusal_reason\" in ('tool_not_in_definition', 'no_access', 'tool_disabled', 'not_allowed', 'depth_limit', 'model_not_connected', 'model_not_allowed', 'model_not_configured', 'provider_missing', 'provider_disabled', 'provider_key_missing', 'unknown_agent', 'invalid_arguments', 'not_callable_from_code', 'changing_in_read_run', 'not_in_confirmed_script', 'record_unavailable', 'run_limit', 'read_only', 'repeated_call', 'builtin', 'name_taken', 'system_name', 'server_not_allowed', 'all_servers_not_allowed', 'agent_not_visible', 'version_conflict', 'looks_like_secret', 'looks_like_instruction', 'memory_changed', 'unattended', 'plan_not_approved')"
+          "value": "\"app\".\"code_calls\".\"refusal_reason\" in ('tool_not_in_definition', 'no_access', 'tool_disabled', 'not_allowed', 'depth_limit', 'model_not_connected', 'model_not_allowed', 'model_not_configured', 'model_disabled', 'tools_not_supported', 'provider_missing', 'provider_disabled', 'provider_key_missing', 'unknown_agent', 'invalid_arguments', 'not_callable_from_code', 'changing_in_read_run', 'not_in_confirmed_script', 'record_unavailable', 'run_limit', 'read_only', 'repeated_call', 'builtin', 'name_taken', 'system_name', 'server_not_allowed', 'all_servers_not_allowed', 'agent_not_visible', 'version_conflict', 'looks_like_secret', 'looks_like_instruction', 'memory_changed', 'unattended', 'plan_not_approved')"
         }
       },
       "isRLSEnabled": false
@@ -2439,12 +2439,12 @@
           "notNull": true,
           "default": "'chat'"
         },
-        "reasoning": {
-          "name": "reasoning",
-          "type": "boolean",
+        "reasoning_levels": {
+          "name": "reasoning_levels",
+          "type": "text[]",
           "primaryKey": false,
           "notNull": true,
-          "default": false
+          "default": "'{}'::text[]"
         },
         "vision": {
           "name": "vision",
@@ -2458,6 +2458,46 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": false
+        },
+        "max_output_tokens": {
+          "name": "max_output_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tool_calling": {
+          "name": "tool_calling",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "pdf_input": {
+          "name": "pdf_input",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "main": {
+          "name": "main",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "dimensions": {
           "name": "dimensions",
@@ -2520,6 +2560,18 @@
         "models_context_window_tokens_check": {
           "name": "models_context_window_tokens_check",
           "value": "\"app\".\"models\".\"context_window_tokens\" > 0"
+        },
+        "models_max_output_tokens_check": {
+          "name": "models_max_output_tokens_check",
+          "value": "\"app\".\"models\".\"max_output_tokens\" > 0"
+        },
+        "models_reasoning_levels_check": {
+          "name": "models_reasoning_levels_check",
+          "value": "\"app\".\"models\".\"reasoning_levels\" <@ array['minimal', 'low', 'medium', 'high', 'xhigh', 'max']::text[]"
+        },
+        "models_main_check": {
+          "name": "models_main_check",
+          "value": "not \"app\".\"models\".\"main\" or \"app\".\"models\".\"purpose\" = 'chat'"
         },
         "models_purpose_check": {
           "name": "models_purpose_check",

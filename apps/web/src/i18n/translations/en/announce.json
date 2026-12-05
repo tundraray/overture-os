@@ -32,5 +32,8 @@
   "versionRestored": "Version from {at} restored",
   "proposalArrived": "{agent} suggests changes to “{title}”",
   "changesAccepted": "Changes accepted",
-  "changesRejected": "Changes rejected"
+  "changesRejected": "Changes rejected",
+  "modelsFound": "Models found: {count}",
+  "modelsNotFound": "Nothing found",
+  "modelsLoaded": "Models loaded: {count}"
 }

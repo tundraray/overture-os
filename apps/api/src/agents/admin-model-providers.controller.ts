@@ -24,6 +24,7 @@ import {
   type ModelProviderCheck,
   type ModelProviderErrorCode,
   type ModelProviderView,
+  type ProviderModelsLoad,
   type UpdateModelProviderBody,
 } from '@overture-os/contracts';
 import { AccessService } from '../access/access.service';
@@ -182,6 +183,25 @@ export class AdminModelProvidersController {
   @HttpCode(200)
   check(@Param('name') name: string): Promise<ModelProviderCheck> {
     return providerAnswer(this.providers.check(name));
+  }
+
+  /**
+   * The provider's model list with the stored address and key, each model marked `inCatalogue` (model-catalogue
+   * KD-2, Flow 1). Nothing is written, neither a row nor an audit entry; a refusal of the provider comes in
+   * `result`. 404 MODEL_PROVIDER_NOT_FOUND.
+   */
+  @Get(':name/models')
+  async models(@Param('name') name: string): Promise<ProviderModelsLoad> {
+    const load = await providerAnswer(this.providers.loadModels(name));
+    if (load.result !== 'works') return load;
+    const catalogue = await this.access.modelIdsOfProvider(name);
+    return {
+      result: 'works',
+      models: load.models.map((model) => ({
+        ...model,
+        inCatalogue: catalogue.has(model.id),
+      })),
+    };
   }
 
   private async withCatalogModels(

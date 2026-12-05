@@ -28,6 +28,7 @@
 - [design-library.md](../../features/custom-agents/design-library.md) — правила сохранения, аудитории и замены в копии
 - [design-runtime.md](../../features/custom-agents/design-runtime.md) — `gateStart` и список чата `chatListing`
 - [design-memory.md](../../features/self-learning/design-memory.md) — отказ `decideSave` флажку самообучения у агента по умолчанию (KD-4)
+- [model-catalogue/design-runtime.md](../../features/model-catalogue/design-runtime.md) — уровень запроса по уровням модели в `agents` и `recommendedReasoningLevel` в `contracts` (KD-1, KD-3)
 - [design-core.md](../../features/agent-harness/design-core.md) — обрезанный ответ в `endOfTurn` и правило повтора одинаковых вызовов (KD-3, KD-5)
 - [design-agent-types.md](../../features/deep-agents/design-agent-types.md) — путь в отказе `decideSave`, запрет запуска глубокого агента в `gateStart` (KD-2, KD-4)
 - [design-task.md](../../features/deep-agents/design-task.md) — проверка вызова `task` и таблица ответов; поля ответа и финальный сабагент из `task` в `endOfTurn`; ветки команды в `gateStart` нет (KD-5, KD-6, KD-7)
@@ -38,3 +39,4 @@
 - [design-steps.md](../../features/runtime-fixes/design-steps.md) — правило переполнения в адаптерах провайдеров (KD-4)
 - [attention-push/design-server.md](../../features/attention-push/design-server.md) — правило уровня уведомлений `levelAllows` в `contracts` для вкладки и push (KD-5)
 - [tracker-extras/design-server.md](../../features/tracker-extras/design-server.md) — текст задачи чата с приоритетом, сроком, метками, родителем и подзадачами для стартового сообщения и снимка упоминания (KD-5)
+- [context-compaction/design-core.md](../../features/context-compaction/design-core.md) — выбор работы шага, граница хвоста и разбор сводки по заголовкам (KD-1, KD-4, KD-5)

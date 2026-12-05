@@ -115,18 +115,16 @@ type ModelClientArgs = ConstructorParameters<typeof ModelClient>;
 function createModelClient(deps: {
   turnClient: ModelClientArgs[0];
   ledger: ModelClientArgs[1];
-  config: ModelClientArgs[2];
-  logger: ModelClientArgs[3];
-  access: ModelClientArgs[4];
-  providers: ModelClientArgs[5];
-  audit: ModelClientArgs[6];
+  logger: ModelClientArgs[2];
+  access: ModelClientArgs[3];
+  providers: ModelClientArgs[4];
+  audit: ModelClientArgs[5];
   clock?: Clock;
-  onTextDelta?: ModelClientArgs[10];
+  onTextDelta?: ModelClientArgs[9];
 }): ModelClient {
   return new ModelClient(
     deps.turnClient,
     deps.ledger,
-    deps.config,
     deps.logger,
     deps.access,
     deps.providers,
@@ -385,7 +383,6 @@ describe('a provider rejection is a named reason after one request, with its led
           return { callId: 'model-call-1', costUsd: 0 };
         },
       },
-      config: { maxOutputTokens: 100 },
       logger,
       access: {
         model: async (_ownerId, model) => {
@@ -393,8 +390,10 @@ describe('a provider rejection is a named reason after one request, with its led
           return {
             kind: 'allowed',
             price: PRICE,
-            reasoning: false,
+            reasoningLevels: [],
             vision: false,
+            pdfInput: false,
+            maxOutputTokens: null,
           };
         },
         defaultChatModel: async () => row.model,
@@ -444,14 +443,15 @@ describe('a provider rejection is a named reason after one request, with its led
     const client = createModelClient({
       turnClient: seamDouble([{ usage: USAGE }], calls),
       ledger: { record: async () => ({ callId: 'model-call-1', costUsd: 0 }) },
-      config: { maxOutputTokens: 100 },
       logger: loggerDouble(),
       access: {
         model: async () => ({
           kind: 'allowed',
           price: PRICE,
-          reasoning: false,
+          reasoningLevels: [],
           vision: false,
+          pdfInput: false,
+          maxOutputTokens: null,
         }),
         defaultChatModel: async () => null,
       },

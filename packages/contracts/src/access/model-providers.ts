@@ -8,7 +8,8 @@ export const MODEL_PROVIDER_NAME_MAX_LENGTH = 32;
 export const MODEL_PROVIDER_API_KEY_MIN_LENGTH = 8;
 export const MODEL_PROVIDER_API_KEY_MAX_LENGTH = 512;
 const MODEL_PROVIDER_BASE_URL_MAX_LENGTH = 2048;
-const MODEL_PROVIDER_CHECK_MESSAGE_MAX_LENGTH = 500;
+/** The bound of a provider's answer text in a check or a model list load. */
+export const MODEL_PROVIDER_CHECK_MESSAGE_MAX_LENGTH = 500;
 
 /** Error codes of the model provider registry (`errorCode` of ApiErrorSchema). */
 export const ModelProviderErrorCode = {
@@ -117,6 +118,8 @@ export type UpdateModelProviderBody = z.infer<
 /** Why an embeddings call gave no vectors. */
 export const EmbeddingFailureReasonSchema = z.enum([
   'model_not_configured',
+  /** The default embedding model is disabled (model-catalogue KD-4). */
+  'model_disabled',
   'owner_disabled',
   'provider_missing',
   'provider_disabled',

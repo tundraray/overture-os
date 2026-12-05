@@ -58,6 +58,8 @@ export interface SaveInput {
     readonly system: readonly string[];
   };
   readonly choices: SaveChoices;
+  /** Chat models of the catalogue without tool calling: none becomes a record's new model (model-catalogue KD-5). */
+  readonly toolLessModels: readonly string[];
 }
 
 /**
@@ -83,7 +85,8 @@ export type SaveDecision =
 /**
  * Whether the author may save the record (KD-4, Flow 1; DC-8–DC-10, AC-06.1, AC-06.2, AC-07.1–AC-07.3).
  * Only what the author added is checked against their choices: a server they lost stays in the record.
- * The model is checked whole, and only when the employee has an allowed model at all. Rights stay
+ * The model is checked whole, and only when the employee has an allowed model at all; a new model must call
+ * tools (model-catalogue KD-5). Rights stay
  * with `AccessGate` at every call; this keeps the record in step with the editor. A refusal names the
  * first part of the record that breaks the rule and the values that break it.
  */
@@ -127,6 +130,7 @@ function contentRefusal({
   body,
   previous,
   choices,
+  toolLessModels,
 }: SaveInput): ContentRefusal | null {
   // Only a catalogue deep agent learns: a default agent's version also runs temporary agents (self-learning KD-4).
   if (
@@ -171,6 +175,15 @@ function contentRefusal({
     modelBreaks(choices, keptModels),
   );
   if (modelRefusal) return modelRefusal;
+  // A model already in the record stays: its agent's step is refused by the verdict instead (model-catalogue KD-5).
+  const toolLess = new Set(toolLessModels);
+  const toolsRefusal = refusedIn(
+    parts,
+    'model',
+    'tools_not_supported',
+    (model) => !keptModels.has(model) && toolLess.has(model),
+  );
+  if (toolsRefusal) return toolsRefusal;
 
   const keptAgents = new Set(previous ? contentAgents(previous.body) : []);
   const hiddenAgents = contentAgents(body).filter(

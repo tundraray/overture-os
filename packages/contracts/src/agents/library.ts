@@ -118,6 +118,8 @@ export const LibraryRejectReasonSchema = z.enum([
   'server_not_allowed',
   'all_servers_not_allowed',
   'model_not_allowed',
+  /** A model new to the record cannot call tools (model-catalogue KD-5). */
+  'tools_not_supported',
   'agent_not_visible',
   'skill_not_visible',
   'holder_not_found',

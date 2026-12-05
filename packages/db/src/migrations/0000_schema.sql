@@ -84,8 +84,8 @@ CREATE TABLE "app"."conversations" (
 	CONSTRAINT "conversations_root_check" CHECK (("app"."conversations"."title" is not null) = ("app"."conversations"."parent_id" is null) and ("app"."conversations"."updated_at" is not null) = ("app"."conversations"."parent_id" is null) and ("app"."conversations"."parent_id" is null or ("app"."conversations"."pinned_at" is null and "app"."conversations"."section_id" is null and "app"."conversations"."archived_at" is null))),
 	CONSTRAINT "conversations_place_check" CHECK ("app"."conversations"."pinned_at" is null or "app"."conversations"."section_id" is null),
 	CONSTRAINT "conversations_fork_check" CHECK ("app"."conversations"."forked_from_id" is null or ("app"."conversations"."parent_id" is null and "app"."conversations"."forked_through_seq" is not null)),
-	CONSTRAINT "conversations_reasoning_check" CHECK ("app"."conversations"."reasoning" in ('off', 'low', 'medium', 'high')),
-	CONSTRAINT "conversations_next_reasoning_check" CHECK ("app"."conversations"."next_reasoning" in ('off', 'low', 'medium', 'high')),
+	CONSTRAINT "conversations_reasoning_check" CHECK ("app"."conversations"."reasoning" in ('off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max')),
+	CONSTRAINT "conversations_next_reasoning_check" CHECK ("app"."conversations"."next_reasoning" in ('off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max')),
 	CONSTRAINT "conversations_next_choice_check" CHECK (("app"."conversations"."next_model" is null) = ("app"."conversations"."next_reasoning" is null) and ("app"."conversations"."next_model" is null or "app"."conversations"."parent_id" is null)),
 	CONSTRAINT "conversations_notification_level_check" CHECK ("app"."conversations"."notification_level" in ('all', 'decisions_and_failures', 'off'))
 );
@@ -124,7 +124,7 @@ CREATE TABLE "app"."code_calls" (
 	"finished_at" timestamp with time zone,
 	CONSTRAINT "code_calls_conversation_id_run_call_id_attempt_seq_pk" PRIMARY KEY("conversation_id","run_call_id","attempt","seq"),
 	CONSTRAINT "code_calls_outcome_check" CHECK ("app"."code_calls"."outcome" in ('success', 'empty', 'tool_error', 'transport_failure', 'refused', 'rejected', 'interrupted', 'unknown', 'auth_required', 'recorded')),
-	CONSTRAINT "code_calls_refusal_reason_check" CHECK ("app"."code_calls"."refusal_reason" in ('tool_not_in_definition', 'no_access', 'tool_disabled', 'not_allowed', 'depth_limit', 'model_not_connected', 'model_not_allowed', 'model_not_configured', 'provider_missing', 'provider_disabled', 'provider_key_missing', 'unknown_agent', 'invalid_arguments', 'not_callable_from_code', 'changing_in_read_run', 'not_in_confirmed_script', 'record_unavailable', 'run_limit', 'read_only', 'repeated_call', 'builtin', 'name_taken', 'system_name', 'server_not_allowed', 'all_servers_not_allowed', 'agent_not_visible', 'version_conflict', 'looks_like_secret', 'looks_like_instruction', 'memory_changed', 'unattended', 'plan_not_approved'))
+	CONSTRAINT "code_calls_refusal_reason_check" CHECK ("app"."code_calls"."refusal_reason" in ('tool_not_in_definition', 'no_access', 'tool_disabled', 'not_allowed', 'depth_limit', 'model_not_connected', 'model_not_allowed', 'model_not_configured', 'model_disabled', 'tools_not_supported', 'provider_missing', 'provider_disabled', 'provider_key_missing', 'unknown_agent', 'invalid_arguments', 'not_callable_from_code', 'changing_in_read_run', 'not_in_confirmed_script', 'record_unavailable', 'run_limit', 'read_only', 'repeated_call', 'builtin', 'name_taken', 'system_name', 'server_not_allowed', 'all_servers_not_allowed', 'agent_not_visible', 'version_conflict', 'looks_like_secret', 'looks_like_instruction', 'memory_changed', 'unattended', 'plan_not_approved'))
 );
 --> statement-breakpoint
 CREATE TABLE "app"."conversation_tasks" (
@@ -274,9 +274,15 @@ CREATE TABLE "app"."models" (
 	"long_context_cache_write_usd_per_mtok" numeric(18, 9),
 	"long_context_cache_read_usd_per_mtok" numeric(18, 9),
 	"purpose" text DEFAULT 'chat' NOT NULL,
-	"reasoning" boolean DEFAULT false NOT NULL,
+	"reasoning_levels" text[] DEFAULT '{}'::text[] NOT NULL,
 	"vision" boolean DEFAULT false NOT NULL,
 	"context_window_tokens" integer,
+	"max_output_tokens" integer,
+	"tool_calling" boolean DEFAULT true NOT NULL,
+	"pdf_input" boolean DEFAULT false NOT NULL,
+	"description" text,
+	"enabled" boolean DEFAULT true NOT NULL,
+	"main" boolean DEFAULT false NOT NULL,
 	"dimensions" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -293,6 +299,9 @@ CREATE TABLE "app"."models" (
           "app"."models"."long_context_output_usd_per_mtok", "app"."models"."long_context_cache_write_usd_per_mtok",
           "app"."models"."long_context_cache_read_usd_per_mtok") = 5),
 	CONSTRAINT "models_context_window_tokens_check" CHECK ("app"."models"."context_window_tokens" > 0),
+	CONSTRAINT "models_max_output_tokens_check" CHECK ("app"."models"."max_output_tokens" > 0),
+	CONSTRAINT "models_reasoning_levels_check" CHECK ("app"."models"."reasoning_levels" <@ array['minimal', 'low', 'medium', 'high', 'xhigh', 'max']::text[]),
+	CONSTRAINT "models_main_check" CHECK (not "app"."models"."main" or "app"."models"."purpose" = 'chat'),
 	CONSTRAINT "models_purpose_check" CHECK ("app"."models"."purpose" in ('chat', 'embedding')),
 	CONSTRAINT "models_dimensions_check" CHECK (("app"."models"."purpose" = 'embedding'
           and "app"."models"."dimensions" is not null

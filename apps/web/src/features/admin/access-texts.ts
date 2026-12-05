@@ -50,6 +50,8 @@ export const CHAT_FAILURE_REASONS = [
   'model_not_allowed',
   'model_not_connected',
   'no_models_allowed',
+  'model_disabled',
+  'tools_not_supported',
   ...PROVIDER_FAILURE_REASONS,
 ] as const;
 export type ChatFailureReason = (typeof CHAT_FAILURE_REASONS)[number];
@@ -76,6 +78,12 @@ export function replyFailureText(
       : t(`replyFailure.provider.named.${reason}`, {
           model: formatModel(model),
         });
+  }
+  // MC-8: the reply error block has no model (`ReplyErrorData`), so these two read without the name there.
+  if (reason === 'model_disabled' || reason === 'tools_not_supported') {
+    return model === null
+      ? t(`replyFailure.unnamed.${reason}`)
+      : t(`replyFailure.${reason}`, { model: formatModel(model) });
   }
   if (model === null) return t('replyFailed');
   if (reason === 'model_not_allowed' || reason === 'model_not_connected') {
@@ -143,6 +151,10 @@ function modelRefusedKey(
       return 'quota';
     case 'reasoning_not_supported':
       return 'reasoning';
+    case 'model_disabled':
+      return 'disabled';
+    case 'tools_not_supported':
+      return 'tools';
     case 'model_not_connected':
     case 'provider_missing':
     case 'provider_disabled':

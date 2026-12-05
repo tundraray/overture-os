@@ -1,4 +1,4 @@
-import type { ModelVerdict } from '@overture-os/agents';
+import type { EmbeddingVerdict, ModelVerdict } from '@overture-os/agents';
 import type { CatalogModel } from '@overture-os/contracts';
 import type { ModelPrice } from '@overture-os/runtime';
 import type { EffectiveAccess } from './effective-access';
@@ -32,15 +32,20 @@ function priceOf(
 }
 
 /**
- * Whether the employee may call the model (design-access.md): enabled,
- * a chat model in the catalogue, allowed and not denied, spend below the quota — in this order. An
- * allowed call carries the catalogue price (KD-3) and the reasoning mark (turn-context KD-3) and the vision mark (conversation-files KD-4). An embedding model is not connected for a call: it
+ * Whether the employee may call the model (design-access.md): enabled, a chat model in the catalogue, the model
+ * enabled and calling tools (model-catalogue KD-4, KD-5), allowed and not denied, spend below the quota — in this order. An
+ * allowed call carries the catalogue price (KD-3), the reasoning levels, the vision and PDF marks and the answer limit (model-catalogue KD-1, KD-7). An embedding model is not connected for a call: it
  * goes through `AccessGate.embedding` (model-providers design-core.md).
  */
 export function modelVerdict(input: ModelVerdictInput): ModelVerdict {
   if (!input.active) return { kind: 'refused', reason: 'owner_disabled' };
   if (input.catalogued === undefined || input.catalogued.purpose !== 'chat')
     return { kind: 'refused', reason: 'model_not_connected' };
+  // A property of the model goes before the rights: the employee sees why the model is off, not "no right" (model-catalogue KD-4, KD-5).
+  if (!input.catalogued.enabled)
+    return { kind: 'refused', reason: 'model_disabled' };
+  if (!input.catalogued.toolCalling)
+    return { kind: 'refused', reason: 'tools_not_supported' };
   const access = input.access.model(input.catalogued.id);
   if (!access.allowed) {
     const reason =
@@ -64,8 +69,37 @@ export function modelVerdict(input: ModelVerdictInput): ModelVerdict {
   return {
     kind: 'allowed',
     price: priceOf(input.catalogued),
-    reasoning: input.catalogued.reasoning,
+    reasoningLevels: input.catalogued.reasoningLevels,
     vision: input.catalogued.vision,
+    pdfInput: input.catalogued.pdfInput,
+    maxOutputTokens: input.catalogued.maxOutputTokens,
+  };
+}
+
+export interface EmbeddingVerdictInput {
+  /** The employee is enabled; `true` for the platform's own call. */
+  readonly active: boolean;
+  /** The default embedding model's catalogue row; `undefined` while none is chosen. */
+  readonly model: Extract<CatalogModel, { purpose: 'embedding' }> | undefined;
+}
+
+/**
+ * Whether a call of the default embedding model may run (model-providers design-core.md KD-6): the employee is
+ * enabled, a default is chosen and it is enabled (model-catalogue KD-4). No right and no quota is read.
+ */
+export function embeddingVerdict(
+  input: EmbeddingVerdictInput,
+): EmbeddingVerdict {
+  if (!input.active) return { kind: 'refused', reason: 'owner_disabled' };
+  if (input.model === undefined)
+    return { kind: 'refused', reason: 'model_not_configured' };
+  if (!input.model.enabled)
+    return { kind: 'refused', reason: 'model_disabled' };
+  return {
+    kind: 'allowed',
+    model: input.model.id,
+    inputUsdPerMTok: input.model.inputUsdPerMTok,
+    dimensions: input.model.dimensions,
   };
 }
 

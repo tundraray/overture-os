@@ -7,6 +7,7 @@ import {
   ModelProviderErrorCode,
   RoleListSchema,
   type CreateCatalogModelBody,
+  type CreateCatalogModelsBody,
   type ModelProviderKind,
   type UpdateModelDefaultsBody,
 } from '@overture-os/contracts';
@@ -37,6 +38,18 @@ const GEMINI_EMBEDDING_INPUT_USD_PER_MTOK = 0.15;
 /** Context window of the developer's chat models, tokens; the owner confirms it against the provider's model pages. */
 const CHAT_CONTEXT_WINDOW_TOKENS = 200_000;
 
+/**
+ * What the developer's chat models can do: the answer limit in tokens, the reasoning levels, tools and PDF; the owner
+ * confirms the numbers against the provider's model pages.
+ */
+const CHAT_CAPABILITIES = {
+  contextWindowTokens: CHAT_CONTEXT_WINDOW_TOKENS,
+  maxOutputTokens: 64_000,
+  reasoningLevels: ['low', 'medium', 'high'],
+  toolCalling: true,
+  pdfInput: true,
+} satisfies Partial<CreateCatalogModelBody>;
+
 /** The developer's chat models and prices of local runs; the built-in role is allowed each of them. */
 const CHAT_MODELS: CreateCatalogModelBody[] = [
   {
@@ -58,7 +71,7 @@ const CHAT_MODELS: CreateCatalogModelBody[] = [
         cacheReadUsdPerMTok: 0.05,
       },
     },
-    contextWindowTokens: CHAT_CONTEXT_WINDOW_TOKENS,
+    ...CHAT_CAPABILITIES,
   },
   {
     id: 'anthropic/claude-sonnet-5-5',
@@ -71,7 +84,7 @@ const CHAT_MODELS: CreateCatalogModelBody[] = [
       cacheReadUsdPerMTok: 0.1,
     },
     longContext: null,
-    contextWindowTokens: CHAT_CONTEXT_WINDOW_TOKENS,
+    ...CHAT_CAPABILITIES,
   },
 ];
 
@@ -206,12 +219,13 @@ async function seedModelDefaults(session: AdminSession): Promise<void> {
   });
 }
 
-/** Adds the model; a taken id (409) is skipped, so a repeated run changes nothing. */
+/** Adds the model as a list of one; a taken id (409) is skipped, so a repeated run changes nothing. */
 async function seedModel(
   session: AdminSession,
   model: CreateCatalogModelBody,
 ): Promise<void> {
-  const answer = await session.request('POST', '/api/admin/models', model);
+  const body: CreateCatalogModelsBody = { models: [model] };
+  const answer = await session.request('POST', '/api/admin/models', body);
   if (
     answer.status !== 201 &&
     answer.error?.errorCode !== AccessErrorCode.MODEL_ID_TAKEN

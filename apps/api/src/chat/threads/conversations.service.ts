@@ -40,6 +40,8 @@ import {
   mentionRefOf,
   isRetryable,
   type ModelChoice,
+  type ReasoningLevel,
+  recommendedReasoningLevel,
   type NotificationLevel,
   type AcceptProposalBody,
   type RevertDocumentBody,
@@ -549,7 +551,7 @@ export class ConversationsService {
    * is a repeat: `messageId` null and nothing is created. A refusal rolls the key back with the rest, so a send after
    * it runs anew. The title starts after the commit, for a new send only (DC-2). A first message may carry the model
    * and level of the new conversation (turn-context KD-2): a refused choice is 409 `MODEL_REFUSED`, and nothing is
-   * created.
+   * created. A model without a level gets the model's recommended level (model-catalogue runtime KD-7).
    */
   async send(
     threadId: string,
@@ -559,7 +561,11 @@ export class ConversationsService {
     const choice: ModelChoice | undefined =
       model === undefined
         ? undefined
-        : { model, reasoning: reasoning ?? 'off' };
+        : {
+            model,
+            reasoning:
+              reasoning ?? (await this.recommendedLevel(ownerId, model)),
+          };
     const sent = await this.db.transaction(async () =>
       (await this.sendKeys.claim(ownerId, sendKey))
         ? this.sendWithoutKey(
@@ -731,6 +737,20 @@ export class ConversationsService {
       reasoning: choice.reasoning,
     });
     return choice;
+  }
+
+  /**
+   * The recommended level of the model by the employee's verdict (model-catalogue runtime KD-3); `off` on a refusal,
+   * which the choice check then answers with its reason.
+   */
+  private async recommendedLevel(
+    ownerId: string,
+    model: string,
+  ): Promise<ReasoningLevel> {
+    const verdict = await this.access.model(ownerId, model);
+    return verdict.kind === 'allowed'
+      ? recommendedReasoningLevel(verdict.reasoningLevels)
+      : 'off';
   }
 
   /** A choice the employee may not make is 409 `MODEL_REFUSED` with the reason (NFR-01). */

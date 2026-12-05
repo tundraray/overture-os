@@ -201,6 +201,8 @@ export class TrainingOperations {
             run: resolution.run,
             prompt: `Train the agent "${agentName}": the base is its version ${baseVersion.number}. Follow your task list.`,
             description: title,
+            // The trainer reasons at the model's lowest level; its agents inherit it (model-catalogue runtime KD-3).
+            reasoning: 'off',
           },
           after: async (trainingId) => {
             await this.conversationRows.titleRootIfEmpty(
@@ -295,6 +297,8 @@ export class TrainingOperations {
             run: resolution.run,
             prompt: origin?.first.text ?? description,
             description: title,
+            // As a training root (model-catalogue runtime KD-3).
+            reasoning: 'off',
             ...(record === null ? {} : { record }),
           },
           after: async (taskId) => {
