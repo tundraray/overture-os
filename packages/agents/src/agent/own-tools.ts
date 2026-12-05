@@ -45,6 +45,7 @@ import {
   sessionToolOf,
   ToolRegistry,
 } from '../tools/tool-registry';
+import { createReadRunTool } from '../review/read-run';
 import { createProposeVersionTool } from '../training/propose-version';
 import { createRetrainTool } from '../training/retrain';
 import { createTrainerTools } from '../training/trainer-tools';
@@ -57,13 +58,12 @@ import { createTryScriptTool } from '../training/try-script';
  */
 @Injectable()
 export class OwnTools {
-  /** The tools a declaration names: `ask_user`, `read_skill`, memory, notepad, `task`, the trainer's. */
+  /** The tools a declaration names: `ask_user`, `read_skill`, memory, notepad, `task`, the trainer's, `read_run`. */
   readonly named: readonly AgentTool[];
-  /**
-   * `read_tool_result` and `search_tool_result` (tool-result-reading R-2), `read_file` and `save_file`
-   * (conversation-files KD-5): every agent has them.
-   */
+  /** `read_tool_result` and `search_tool_result` (tool-result-reading R-2): every agent has them. */
   readonly reading: readonly AgentTool[];
+  /** `read_file` and `save_file` (conversation-files KD-5): every agent but the nightly review has them. */
+  readonly files: readonly AgentTool[];
   /** `run_code` (every agent's, code-execution KD-3) and the tools of scripts, over the one code run. */
   readonly codeRun: Pick<RunCodeTool, 'runCodeTool' | 'scriptTool'>;
 
@@ -90,10 +90,12 @@ export class OwnTools {
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {
     this.codeRun = runCode;
-    this.reading = [
-      ...createToolResultTools({ toolResultRows, settingsRows, tasks }),
-      ...createFileTools({ files, settingsRows, logger }),
-    ];
+    this.reading = createToolResultTools({
+      toolResultRows,
+      settingsRows,
+      tasks,
+    });
+    this.files = createFileTools({ files, settingsRows, logger });
     this.named = [
       // `read_skill` of a version with skills and of the chat (agent-guidance KD-6), `ask_user` of every kind but the
       // trainer (KD-1).
@@ -144,6 +146,16 @@ export class OwnTools {
         logger,
       }),
       createTryScriptTool({ trainingRows, agentRows, runCode, registry }),
+      // Declared by the nightly review only (daily-learning KD-7).
+      createReadRunTool({
+        conversationRows,
+        documentRows,
+        history,
+        tasks,
+        settingsRows,
+        maskSecrets,
+        logger,
+      }),
     ];
   }
 
@@ -154,21 +166,27 @@ export class OwnTools {
 }
 
 /**
- * The own tools of an agent's turn: those its declaration names, in its order, then the reading tools, `run_code`
- * and the tool of each script the declaration owns (self-learning scripts KD-4).
+ * The own tools of an agent's turn: those its declaration names, in its order, then the reading tools and — unless
+ * the declaration has no `filesAndCode` (the nightly review, daily-learning KD-5) — the file tools, `run_code` and
+ * the tool of each script the declaration owns (self-learning scripts KD-4).
  */
 export function ownToolsOf(
-  own: Pick<OwnTools, 'named' | 'reading' | 'codeRun'>,
+  own: Pick<OwnTools, 'named' | 'reading' | 'files' | 'codeRun'>,
   declaration: ToolDeclaration,
 ): SessionTool[] {
   return [
     ...declaredTools(own.named, declaration, 'own'),
     ...[
       ...own.reading,
-      own.codeRun.runCodeTool,
-      ...declaration.scripts.map((script) =>
-        own.codeRun.scriptTool(script, scriptToolName(script.name)),
-      ),
+      ...(declaration.filesAndCode
+        ? [
+            ...own.files,
+            own.codeRun.runCodeTool,
+            ...declaration.scripts.map((script) =>
+              own.codeRun.scriptTool(script, scriptToolName(script.name)),
+            ),
+          ]
+        : []),
     ].map((tool) => sessionToolOf(tool, 'own', declaration)),
   ];
 }

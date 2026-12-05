@@ -1,7 +1,6 @@
 import type { Logger } from '@overture-os/common';
 import {
   DocumentRefSchema,
-  MEMORY_TOOLS,
   roundJudged,
   TEST_RUN_TOOLS,
   TRAINER_TOOLS,
@@ -19,22 +18,22 @@ import type { TaskControl } from '@overture-os/runtime';
 import { z } from 'zod';
 
 import type { AccessGate } from '../access-gate';
-import { reportOf } from '../agent/step/deliver';
-import { taskQuestion } from '../start/brief';
 import { listedSkills, type RecordLibrary } from '../start/record-library';
 import type { History } from '../session/history';
-import {
-  maskValue,
-  pageOf,
-  wrapperText,
-  readToolResultSettings,
-} from '../tools/results/large-result';
+import { pageOf, readToolResultSettings } from '../tools/results/large-result';
 import type {
   OutsideAgentTool,
   ToolCaller,
   ToolRunResult,
 } from '../tools/tool';
 import type { ToolRegistry } from '../tools/tool-registry';
+import {
+  firstPhrase,
+  pastRun,
+  readPastRun,
+  runsOf,
+  storedAnswer as storedAnswerOf,
+} from './past-run';
 import { reportDocument } from './trainer-step';
 import {
   pastTaskIds,
@@ -54,9 +53,6 @@ const TEST_RESULTS_TOOL = TEST_RUN_TOOLS[5];
 
 /** The most past tasks the list shows, newest first (design-training.md). */
 const PAST_TASKS_MAX = 20;
-/** The most characters of a task's first phrase in the list. */
-const FIRST_PHRASE_MAX = 200;
-
 const NO_SUCH_TASK = 'There is no such past task.';
 
 export interface TrainerToolsDeps {
@@ -83,36 +79,6 @@ export interface TrainerToolsDeps {
   readonly library: Pick<RecordLibrary, 'skills' | 'listVisible'>;
   readonly maskSecrets: (text: string) => string;
   readonly logger: Logger;
-}
-
-/**
- * A memory call not of the agent's scope — the employee's, or a missing or invalid one: its record's description
- * and text never reach the trainer (KD-2).
- */
-function hidesRecord(call: {
-  readonly tool: string;
-  readonly server: string | null;
-  readonly args: unknown;
-}): boolean {
-  const { args } = call;
-  return (
-    call.server === null &&
-    MEMORY_TOOLS.some((tool) => tool === call.tool) &&
-    !(
-      typeof args === 'object' &&
-      args !== null &&
-      'scope' in args &&
-      args.scope === 'agent'
-    )
-  );
-}
-
-/** The first phrase of a task text, on one line and cut. */
-function firstPhrase(text: string): string {
-  const [first = ''] = taskQuestion(text)
-    .trim()
-    .split(/(?<=[.!?])\s|\n/u);
-  return first.slice(0, FIRST_PHRASE_MAX);
 }
 
 const ConversationArgsSchema = z.object({
@@ -154,26 +120,11 @@ const NoArgsSchema = z.object({});
  */
 export function createTrainerTools(deps: TrainerToolsDeps) {
   const logger = deps.logger.child({ service: 'agents.trainer-tools' });
-  const { history, tasks, conversationRows, documentRows, maskSecrets } = deps;
+  const { history, documentRows, maskSecrets } = deps;
 
   /** A read's answer: the value masked and stored whole, the model's text a wrapper past the stored threshold. */
-  async function storedAnswer(
-    callId: string,
-    value: unknown,
-  ): Promise<ToolRunResult> {
-    const masked = maskValue(value, maskSecrets);
-    const text = JSON.stringify(masked, null, 1);
-    const settings = await readToolResultSettings(deps.settingsRows);
-    return {
-      kind: 'done',
-      outcome: 'success',
-      text:
-        text.length <= settings.storeFromChars
-          ? text
-          : wrapperText({ callId, text, previewChars: settings.previewChars }),
-      stored: { value: masked, text },
-    };
-  }
+  const storedAnswer = (callId: string, value: unknown) =>
+    storedAnswerOf(deps, callId, value);
 
   /** A read tool: its call gets the training and is logged with its ids and the length of the answer. */
   function readTool<Args extends Record<string, unknown>>(tool: {
@@ -220,70 +171,10 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
     training: AgentTrainingRow,
     conversation: string,
   ): Promise<boolean> {
-    const found = await pastTaskIds(
-      deps,
-      caller.ownerId,
-      training.agentId,
-      conversation,
-    );
-    return found.length > 0;
-  }
-
-  /** A past task's run row and task, read by its own owner: the trainer reads every employee's runs (KD-2). */
-  async function pastRun(conversation: string) {
-    const row = await conversationRows.find(conversation);
-    if (row === undefined)
-      throw new Error(`Past task ${conversation} has no conversation`);
-    const task = await tasks.get(conversation, row.ownerId);
-    return { row, task };
-  }
-
-  /**
-   * The tool calls of one run with their outcomes; a memory call of the employee's scope without its record, and one
-   * refused by the check without the rejected description and text (its refusal text is fixed and echoes neither).
-   */
-  async function callsOf(runId: string) {
-    const entries = await history.after(runId, 0);
-    return entries.flatMap((entry) => {
-      if (entry.kind !== 'tool_result') return [];
-      const { tool, server, args, outcome, refusalReason, text } =
-        entry.content;
-      const hidden = hidesRecord({ tool, server, args });
-      const rejected =
-        refusalReason === 'looks_like_secret' ||
-        refusalReason === 'looks_like_instruction';
-      return [
-        {
-          tool,
-          server,
-          args: hidden
-            ? { scope: 'user' }
-            : rejected
-              ? { scope: 'agent' }
-              : args,
-          outcome,
-          refusalReason,
-          text: hidden ? null : text,
-        },
-      ];
+    const found = await pastTaskIds(deps, caller.ownerId, training.agentId, {
+      conversationId: conversation,
     });
-  }
-
-  /** A run and the runs under it, each with its name and its tool calls. */
-  async function runsOf(runId: string, rootId: string, ownerId: string) {
-    const tree = await tasks.listTree(rootId, ownerId);
-    const runIds = [runId];
-    for (const candidate of tree) {
-      if (candidate.parentId !== null && runIds.includes(candidate.parentId))
-        runIds.push(candidate.taskId);
-    }
-    const runRows = await conversationRows.findMany(runIds);
-    return Promise.all(
-      runIds.map(async (id) => ({
-        name: runRows.find((run) => run.id === id)?.name ?? null,
-        calls: await callsOf(id),
-      })),
-    );
+    return found.length > 0;
   }
 
   const pastTasks = readTool({
@@ -296,7 +187,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
       ).slice(0, PAST_TASKS_MAX);
       const listed = await Promise.all(
         ids.map(async (id) => {
-          const { row, task } = await pastRun(id);
+          const { row, task } = await pastRun(deps, id);
           return {
             conversation: id,
             date: task.createdAt.toISOString(),
@@ -325,30 +216,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
           reason: 'invalid_arguments',
           text: NO_SUCH_TASK,
         };
-      const { row, task } = await pastRun(conversation);
-      const value = {
-        conversation,
-        task: await history.taskText(conversation),
-        status: task.status,
-        answer:
-          task.status === 'completed'
-            ? reportOf(task.result)
-            : (task.failure?.message ?? null),
-        runs: await runsOf(conversation, task.rootId, row.ownerId),
-        reAsks:
-          row.parentId === null
-            ? []
-            : await reAsksOf(history, row.parentId, conversation),
-        documents: (
-          await documentRows.listNotepad({ runId: conversation })
-        ).map((document) => ({
-          id: document.id,
-          title: document.title,
-          description: document.description,
-          report: document.report,
-          chars: document.chars,
-        })),
-      };
+      const value = await readPastRun(deps, conversation);
       return storedAnswer(callId, value);
     },
   });
@@ -478,7 +346,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
             runs:
               slot?.runId == null
                 ? []
-                : await runsOf(slot.runId, caller.rootId, caller.ownerId),
+                : await runsOf(deps, slot.runId, caller.rootId, caller.ownerId),
             report:
               slot?.runId == null
                 ? null

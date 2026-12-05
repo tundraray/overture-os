@@ -198,8 +198,15 @@ export class AccessService implements AccessGate {
     };
   }
 
-  /** Whether the employee may call the model now, with its price (design-access.md). */
-  async model(ownerId: string, model: string): Promise<ModelVerdict> {
+  /**
+   * Whether the employee may call the model now, with its price (design-access.md); the platform's spend (a nightly
+   * review) skips only his quota.
+   */
+  async model(
+    ownerId: string,
+    model: string,
+    platformSpend = false,
+  ): Promise<ModelVerdict> {
     const startedAt = Date.now();
     const month = monthOf(this.clock.now());
     // One after another: inside a caller's transaction (a schedule's start) every read shares one client.
@@ -207,7 +214,8 @@ export class AccessService implements AccessGate {
     const catalogued = await this.findModel(model);
     const access = await this.accessOf(ownerId);
     const modelAccess = access.model(model);
-    const quotaUsd = modelAccess.allowed ? modelAccess.quotaUsd : null;
+    const quotaUsd =
+      modelAccess.allowed && !platformSpend ? modelAccess.quotaUsd : null;
     const spentUsd =
       active && catalogued !== undefined && quotaUsd !== null
         ? await this.spentOn(ownerId, model, month)
@@ -216,6 +224,7 @@ export class AccessService implements AccessGate {
       active,
       catalogued,
       access,
+      platformSpend,
       spentUsd,
       month,
     });
@@ -223,6 +232,7 @@ export class AccessService implements AccessGate {
       ownerId,
       model,
       verdict: verdict.kind === 'allowed' ? 'allowed' : verdict.reason,
+      platformSpend,
       spentUsd,
       quotaUsd,
       grantIds: modelAccess.allowed

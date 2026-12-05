@@ -63,7 +63,7 @@ flowchart LR
 
 **Метка группы.** Каждый инструмент списка хода несёт свою группу в поле `SessionTool.kind`: `runtime`, `own` или `external` (тип `ToolGroup`). Метку ставит `declaredTools(tools, declaration, kind)`, когда выбирает инструменты группы по объявлению; инструмент MCP всегда `external`. Метку читает метод агента `delegates`, которым шаг инструментов узнаёт делегируемый вызов: глубокий агент делегирует только свой инструмент `task` группы `own`.
 
-**`run_code` и скрипты — свои инструменты агента.** Их набор от прав не зависит: `run_code` есть у каждого агента, скрипты — это скрипты версии агента и скрипты скиллов, которые агент сам загрузил. Права проверяет каждый вызов MCP, который делает скрипт: внутри запуска кода, через `AccessGate`, против инструментов объявленных серверов.
+**`run_code` и скрипты — свои инструменты агента.** Их набор от прав не зависит: `run_code` есть у каждого агента, кроме разбора памяти `memory_review`, которому скрипты запрещены ([daily-learning design-core.md](../../features/daily-learning/design-core.md), KD-5); скрипты — это скрипты версии агента и скрипты скиллов, которые агент сам загрузил. Права проверяет каждый вызов MCP, который делает скрипт: внутри запуска кода, через `AccessGate`, против инструментов объявленных серверов.
 
 **Объявление** — простые данные (`ToolDeclaration`): серверы MCP, имена инструментов по порядку (`tools`), признак корня, строки «кого можно запустить», флажок `listDelegation`, скрипты. Его строит `BaseAgent.start` из определения версии (`runDefinition`), а читают через геттер `declaration`. Для хода объявление дополняет `offeredDeclaration` — каталогом скиллов и строками «кого можно запустить», — и это объявление хода лежит в `TurnTools.declaration`. Объявление выбирает инструменты агента во всех трёх группах. Инструмент, чьё описание или схема зависят от агента, строит их функцией `describe(declaration)`.
 
@@ -109,3 +109,4 @@ flowchart LR
 - [deferred-tools/design-agents.md](../../features/deferred-tools/design-agents.md) — каталог MCP в `load_tools`, показ отдельно от набора исполнения (KD-2, KD-3)
 - [descendant-history/design-core.md](../../features/descendant-history/design-core.md) — `read_agent_history` в группе runtime вместе с `list_agents` (KD-1)
 - [mcp-source-notes/design-core.md](../../features/mcp-source-notes/design-core.md) — `McpSessionTool` несёт заметку своего сервера; строка сервера с заметкой перед его инструментами в каталоге `load_tools` (KD-2, KD-3)
+- [daily-learning/design-core.md](../../features/daily-learning/design-core.md) — объявление разбора памяти строит класс, а не версия; без `run_code`, память только сотрудника (KD-5)

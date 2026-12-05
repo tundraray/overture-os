@@ -1,6 +1,6 @@
 {
-  "id": "996f4564-c051-4a3f-b076-9809d05f1283",
-  "prevId": "847b5f63-7062-451f-a64f-59ff76dad383",
+  "id": "d2cefb63-f0da-4b1c-8b53-9fbe2d69c9c3",
+  "prevId": "21d674de-964a-4ef7-9f7b-32a8a73cd5e5",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -5661,7 +5661,7 @@
       "checkConstraints": {
         "settings_key_check": {
           "name": "settings_key_check",
-          "value": "\"app\".\"settings\".\"key\" in ('sign_in_settings', 'library_settings', 'tool_result_settings', 'model_defaults', 'self_learning_settings', 'organisation_instructions', 'appearance_settings', 'running_agents_settings', 'file_settings', 'web_push_keys')"
+          "value": "\"app\".\"settings\".\"key\" in ('sign_in_settings', 'library_settings', 'tool_result_settings', 'model_defaults', 'self_learning_settings', 'organisation_instructions', 'appearance_settings', 'running_agents_settings', 'file_settings', 'web_push_keys', 'nightly_review_state')"
         }
       },
       "isRLSEnabled": false

@@ -528,6 +528,7 @@ async function judgeNext(
                 signal: ctx.signal,
                 logger: ctx.logger,
                 training: true,
+                platformSpend: false,
               },
               {
                 ...past,

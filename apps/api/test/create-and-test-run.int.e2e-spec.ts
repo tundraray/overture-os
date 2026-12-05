@@ -363,6 +363,7 @@ async function startedUnderCap(
       apiRequest(harness.app, admin, 'put', settingsPath, {
         memoryIndexTokens: settings.memoryIndexTokens,
         trainingCapUsd,
+        nightlyReview: settings.nightlyReview,
       }),
       200,
       SelfLearningSettingsSchema,

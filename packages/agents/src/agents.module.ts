@@ -31,6 +31,7 @@ import { createMastraTurnClient } from './model/mastra-turn';
 import { ModelClient } from './model/model-client';
 import { ControlOperations } from './operations/control-operations';
 import { StartOperations } from './operations/start-operations';
+import { ReviewOperations } from './operations/review-operations';
 import { TrainingOperations } from './operations/training-operations';
 import { ViewOperations } from './operations/view-operations';
 import { AgentsProviders } from './model/providers/provider-registry';
@@ -69,6 +70,8 @@ const PUBLIC_SERVICES = [
   ViewOperations,
   // The start of a training (self-learning design-training.md, KD-1).
   TrainingOperations,
+  // The start of a nightly review of one pair (daily-learning KD-4).
+  ReviewOperations,
   // The MCP registry and the employees' connections: the only MCP entry point of `apps/api` (ADR-0014).
   AgentsMcp,
   // The model provider registry: the only entry point of `apps/api` to `model_providers` (ADR-0019).

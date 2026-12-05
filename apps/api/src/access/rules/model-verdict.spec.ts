@@ -101,6 +101,8 @@ type Row = {
   catalogued: CatalogModel | null;
   grants: GrantRow[];
   spentUsd: number;
+  /** `true` — the platform pays (a nightly review); absent — the employee. */
+  platformSpend?: boolean;
   expected: ModelVerdict;
 };
 
@@ -178,6 +180,26 @@ describe('the model verdict checks the employee, the catalogue, the rights and t
         quotaUsd: 20,
         month: MONTH,
       },
+    },
+    {
+      // daily-learning: the nightly review is platform spend, so a spent quota does not stop it.
+      name: 'spend over the quota when the platform pays',
+      active: true,
+      catalogued: MODEL_A,
+      grants: [allowA20],
+      spentUsd: 25,
+      platformSpend: true,
+      expected: ALLOWED,
+    },
+    {
+      // daily-learning: the platform's spend still needs the employee's right to the model.
+      name: 'another model allowed when the platform pays',
+      active: true,
+      catalogued: MODEL_A,
+      grants: [allowB],
+      spentUsd: 0,
+      platformSpend: true,
+      expected: { kind: 'refused', reason: 'model_not_allowed' },
     },
     {
       name: 'spend a cent below the quota',
@@ -258,16 +280,20 @@ describe('the model verdict checks the employee, the catalogue, the rights and t
         maxOutputTokens: null,
       },
     },
-  ])('$name', ({ active, catalogued, grants, spentUsd, expected }) => {
-    const verdict = modelVerdict({
-      active,
-      catalogued: catalogued ?? undefined,
-      access: effectiveAccess(grants),
-      spentUsd,
-      month: MONTH,
-    });
-    expect(verdict).toEqual(expected);
-  });
+  ])(
+    '$name',
+    ({ active, catalogued, grants, spentUsd, platformSpend, expected }) => {
+      const verdict = modelVerdict({
+        active,
+        catalogued: catalogued ?? undefined,
+        access: effectiveAccess(grants),
+        platformSpend: platformSpend ?? false,
+        spentUsd,
+        month: MONTH,
+      });
+      expect(verdict).toEqual(expected);
+    },
+  );
 });
 
 // model-providers design-core.md KD-6; model-catalogue AC-04.5: no right and no quota is read.

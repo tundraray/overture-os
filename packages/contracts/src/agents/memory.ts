@@ -3,6 +3,9 @@ import { z } from 'zod';
 /** Model tools of a run with memory (self-learning design-memory.md KD-2). */
 export const MEMORY_TOOLS = ['remember', 'read_memory', 'forget'] as const;
 
+/** The nightly review's tool that reads one run of its list (daily-learning design-core.md, KD-7). */
+export const READ_RUN_TOOL = 'read_run';
+
 /** What a version of a memory record did to it (memory-hygiene KD-1); only `deleted` has no text. */
 export const MemoryVersionKindSchema = z.enum([
   'created',
@@ -94,6 +97,8 @@ const selfLearningSettingsFields = {
     .number()
     .min(TRAINING_CAP_USD_MIN)
     .max(TRAINING_CAP_USD_MAX),
+  /** The nightly review of runs into the employees' memory (daily-learning KD-2): off by default. */
+  nightlyReview: z.boolean(),
 };
 
 /** Body of PUT /api/admin/self-learning/settings: the key `self_learning_settings` of `settings`. */
@@ -104,9 +109,19 @@ export type UpdateSelfLearningSettingsBody = z.infer<
   typeof UpdateSelfLearningSettingsBodySchema
 >;
 
-/** Response of GET/PUT /api/admin/self-learning/settings. `updatedAt: null` while the defaults stand. */
+/**
+ * Response of GET/PUT /api/admin/self-learning/settings. `lastReviewStartedAt` — the start of the last nightly review
+ * from the key `nightly_review_state`, `null` before the first; `updatedAt: null` while the defaults stand.
+ */
 export const SelfLearningSettingsSchema = z.object({
   ...selfLearningSettingsFields,
+  lastReviewStartedAt: z.iso.datetime().nullable(),
   updatedAt: z.iso.datetime().nullable(),
 });
 export type SelfLearningSettings = z.infer<typeof SelfLearningSettingsSchema>;
+
+/** Response of POST /api/admin/self-learning/review: the start of the review it began (daily-learning KD-3). */
+export const NightlyReviewStartedSchema = z.object({
+  startedAt: z.iso.datetime(),
+});
+export type NightlyReviewStarted = z.infer<typeof NightlyReviewStartedSchema>;

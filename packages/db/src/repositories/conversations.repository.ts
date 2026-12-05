@@ -4,10 +4,12 @@ import {
   desc,
   eq,
   getTableColumns,
+  gt,
   ilike,
   inArray,
   isNotNull,
   isNull,
+  lte,
   ne,
   or,
   sql,
@@ -17,6 +19,7 @@ import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import {
   CHAT_TASK_TYPE,
   DEEP_AGENT_TASK_TYPE,
+  MEMORY_REVIEW_TASK_TYPE,
   HistoryEntryKindSchema,
   HistoryEventSchema,
   TaskStatusSchema,
@@ -67,6 +70,15 @@ export type NewConversationRow = Pick<
   | 'firstRun'
   | 'forkedThroughSeq'
 >;
+
+/**
+ * A window of run ends (daily-learning KD-6): after `after`, excluded — `null`, no lower bound — and not later than
+ * `through`, included.
+ */
+export interface FinishedWindow {
+  readonly after: Date | null;
+  readonly through: Date;
+}
 
 /**
  * The columns of a root session's row its owner lists it by. `title` and `updatedAt` are set on every root
@@ -176,6 +188,12 @@ const isRoot = isNull(conversations.parentId);
  */
 const isLive = isNull(runtimeTasks.deletedAt);
 
+/**
+ * A root the owner sees in his lists: not a nightly review's root, which works on his behalf and is opened only by
+ * its id (daily-learning KD-4, AC-05.2).
+ */
+const listedRoot = and(isRoot, ne(runtimeTasks.type, MEMORY_REVIEW_TASK_TYPE));
+
 const ownedRoot = (rootId: string, ownerId: string) =>
   and(eq(conversations.id, rootId), eq(conversations.ownerId, ownerId), isRoot);
 
@@ -252,6 +270,27 @@ const placedOutsideArchive = and(
   isNull(conversations.archivedAt),
   or(isNotNull(conversations.pinnedAt), isNotNull(conversations.sectionId)),
 );
+
+/** The parent task of a past task's run. */
+const pastParent = alias(runtimeTasks, 'parent');
+
+/**
+ * A past task of `pastTasks`, with `pastParent` joined: a `deep_agent` task directly under a chat, ended with an
+ * answer or an error, not deleted.
+ */
+const isPastTask = and(
+  eq(runtimeTasks.type, DEEP_AGENT_TASK_TYPE),
+  eq(pastParent.type, CHAT_TASK_TYPE),
+  inArray(runtimeTasks.status, [completed, failed]),
+  isLive,
+);
+
+/** The runs that ended after `after` (none — no lower bound) and not later than `through` (daily-learning KD-6). */
+const finishedIn = ({ after, through }: FinishedWindow) =>
+  and(
+    after === null ? undefined : gt(runtimeTasks.finishedAt, after),
+    lte(runtimeTasks.finishedAt, through),
+  );
 
 const UNFINISHED = sql`(${sql.join(
   [queued, running, waiting].map((status) => sql`${status}`),
@@ -446,7 +485,7 @@ export class ConversationsRepository {
     return this.rootsPage(
       and(
         eq(conversations.ownerId, ownerId),
-        isRoot,
+        listedRoot,
         isLive,
         page.titleFragment === undefined
           ? undefined
@@ -462,7 +501,7 @@ export class ConversationsRepository {
    */
   datePage(ownerId: string, page: RootsPage): Promise<RootConversationRow[]> {
     return this.rootsPage(
-      and(eq(conversations.ownerId, ownerId), isRoot, isLive, inDates),
+      and(eq(conversations.ownerId, ownerId), listedRoot, isLive, inDates),
       page,
     );
   }
@@ -478,7 +517,7 @@ export class ConversationsRepository {
     return this.rootsPage(
       and(
         eq(conversations.ownerId, ownerId),
-        isRoot,
+        listedRoot,
         isLive,
         isNotNull(conversations.archivedAt),
       ),
@@ -496,7 +535,7 @@ export class ConversationsRepository {
       .where(
         and(
           eq(conversations.ownerId, ownerId),
-          isRoot,
+          listedRoot,
           isLive,
           placedOutsideArchive,
         ),
@@ -679,16 +718,21 @@ export class ConversationsRepository {
   }
 
   /**
-   * The past tasks of an agent across every owner, newest first (self-learning design-training.md, KD-2): the
-   * conversations of `deep_agent` tasks on the agent's versions directly under a chat, ended with an answer or an
-   * error, not deleted. A training's and a replay's conversations are never among them: their root is no chat.
-   * At most `limit`; with `conversationId`, only that conversation when it is one.
+   * The past tasks of an agent, newest first (self-learning design-training.md, KD-2): the conversations of
+   * `deep_agent` tasks on the agent's versions directly under a chat, ended with an answer or an error, not deleted.
+   * A training's and a replay's conversations are never among them: their root is no chat. At most `limit`; with
+   * `conversationId`, only that conversation when it is one; with `ownerId`, only that employee's runs; with
+   * `finished`, only the runs that ended in that window (daily-learning KD-6).
    */
   pastTasks(
     agentId: string,
-    options: { readonly limit: number; readonly conversationId?: string },
+    options: {
+      readonly limit: number;
+      readonly conversationId?: string;
+      readonly ownerId?: string;
+      readonly finished?: FinishedWindow;
+    },
   ): Promise<{ id: string }[]> {
-    const parent = alias(runtimeTasks, 'parent');
     return this.db.client
       .select({ id: conversations.id })
       .from(conversations)
@@ -697,21 +741,58 @@ export class ConversationsRepository {
         eq(agentVersions.id, conversations.agentVersionId),
       )
       .innerJoin(runtimeTasks, eq(runtimeTasks.taskId, conversations.id))
-      .innerJoin(parent, eq(parent.taskId, runtimeTasks.parentId))
+      .innerJoin(pastParent, eq(pastParent.taskId, runtimeTasks.parentId))
       .where(
         and(
           eq(agentVersions.agentId, agentId),
-          eq(runtimeTasks.type, DEEP_AGENT_TASK_TYPE),
-          eq(parent.type, CHAT_TASK_TYPE),
-          inArray(runtimeTasks.status, [completed, failed]),
-          isLive,
+          isPastTask,
           options.conversationId === undefined
             ? undefined
             : eq(conversations.id, options.conversationId),
+          options.ownerId === undefined
+            ? undefined
+            : eq(conversations.ownerId, options.ownerId),
+          options.finished === undefined
+            ? undefined
+            : finishedIn(options.finished),
         ),
       )
       .orderBy(desc(runtimeTasks.createdSeq))
       .limit(options.limit);
+  }
+
+  /**
+   * The pairs of the nightly review (daily-learning KD-6): an agent not deleted whose active version is a deep agent
+   * with self-learning on, and an employee with past tasks of the agent that ended in the window, by the rule of
+   * `pastTasks`.
+   */
+  reviewPairs(
+    finished: FinishedWindow,
+  ): Promise<{ agentId: string; ownerId: string }[]> {
+    const active = alias(agentVersions, 'active');
+    return this.db.client
+      .selectDistinct({
+        agentId: agentVersions.agentId,
+        ownerId: conversations.ownerId,
+      })
+      .from(conversations)
+      .innerJoin(
+        agentVersions,
+        eq(agentVersions.id, conversations.agentVersionId),
+      )
+      .innerJoin(agents, eq(agents.id, agentVersions.agentId))
+      .innerJoin(active, eq(active.id, agents.activeVersionId))
+      .innerJoin(runtimeTasks, eq(runtimeTasks.taskId, conversations.id))
+      .innerJoin(pastParent, eq(pastParent.taskId, runtimeTasks.parentId))
+      .where(
+        and(
+          isNull(agents.deletedAt),
+          eq(agents.kind, 'deep_agent'),
+          sql`${active.content} @> '{"selfLearning": true}'::jsonb`,
+          isPastTask,
+          finishedIn(finished),
+        ),
+      );
   }
 
   /**

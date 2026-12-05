@@ -2,6 +2,7 @@ import {
   HistoryEventSchema,
   MEMORY_TOOLS,
   NOTEPAD_TOOLS,
+  READ_RUN_TOOL,
   TEST_RUN_TOOLS,
   TRAINER_TOOLS,
   type HistoryEvent,
@@ -149,6 +150,7 @@ function toolResultOf(
           ...NOTEPAD_TOOLS,
           ...TRAINER_TOOLS,
           ...TEST_RUN_TOOLS,
+          READ_RUN_TOOL,
         ].some((tool) => tool === result.tool)
           ? MODEL_AUTHOR
           : PACKAGE_AUTHOR),

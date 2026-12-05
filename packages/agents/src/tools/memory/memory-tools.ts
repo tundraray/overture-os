@@ -23,21 +23,39 @@ const [REMEMBER_TOOL, READ_MEMORY_TOOL, FORGET_TOOL] = MEMORY_TOOLS;
 /**
  * The one rule of whose memory a run sees (KD-4): a deep agent's version with self-learning on, the deep agent
  * and each of its subagents alike; `null` — the run has no memory. The block and all three tools ask it. A training
- * tree has no employee and changes nothing: it reads the agent's memory only (design-training.md KD-3, place 4).
+ * tree has no employee and changes nothing: it reads the agent's memory only (design-training.md KD-3, place 4). A
+ * nightly review has the employee's memory only, with writes (daily-learning KD-5).
  */
-function memoryOf(caller: Pick<ToolCaller, 'run' | 'ownerId' | 'training'>): {
+function memoryOf(
+  caller: Pick<
+    ToolCaller,
+    'run' | 'ownerId' | 'training' | 'employeeMemoryOnly'
+  >,
+): {
   /** The catalogue agent of the run's version: a subagent shares its deep agent's memory. */
   readonly agentId: string;
   /** The employee who owns the run's task; `null` in a training tree. */
   readonly userId: string | null;
   readonly writes: boolean;
+  /** The run sees the agent's records (scope agent); a nightly review does not. */
+  readonly agentScope: boolean;
 } | null {
   const { version } = caller.run;
   if (version.kind !== 'deep_agent' || !version.content.selfLearning)
     return null;
   if (caller.training)
-    return { agentId: version.agentId, userId: null, writes: false };
-  return { agentId: version.agentId, userId: caller.ownerId, writes: true };
+    return {
+      agentId: version.agentId,
+      userId: null,
+      writes: false,
+      agentScope: true,
+    };
+  return {
+    agentId: version.agentId,
+    userId: caller.ownerId,
+    writes: true,
+    agentScope: !caller.employeeMemoryOnly,
+  };
 }
 
 const SHARED_AGENT_MEMORY =
@@ -129,6 +147,13 @@ const NO_MEMORY: ToolRunResult = {
   kind: 'refused',
   reason: 'not_allowed',
   text: 'This run has no memory it may change.',
+};
+
+/** The refusal of scope agent in a nightly review (daily-learning DD, Contract Definitions). */
+const NO_AGENT_SCOPE: ToolRunResult = {
+  kind: 'refused',
+  reason: 'not_allowed',
+  text: "only the employee's memory (scope user) is available in this review",
 };
 
 const NO_RECORD: ToolRunResult = {
@@ -229,6 +254,10 @@ export function createMemoryTools(deps: {
     if (memory === null) {
       logger.info('memory call refused', fields);
       return NO_MEMORY;
+    }
+    if (args.scope === 'agent' && !memory.agentScope) {
+      logger.info('memory call refused', fields);
+      return NO_AGENT_SCOPE;
     }
     const description = maskSecrets(args.description);
     if (trainingText !== null && !memory.writes) {
@@ -391,7 +420,10 @@ export async function memoryBlock(
     readonly memoryRows: Pick<MemoriesRepository, 'index'>;
     readonly settingsRows: Pick<SettingsRepository, 'read'>;
   },
-  caller: Pick<ToolCaller, 'agentId' | 'run' | 'ownerId' | 'training'>,
+  caller: Pick<
+    ToolCaller,
+    'agentId' | 'run' | 'ownerId' | 'training' | 'employeeMemoryOnly'
+  >,
   logger: Logger,
 ): Promise<string | null> {
   const memory = memoryOf(caller);
@@ -404,9 +436,12 @@ export async function memoryBlock(
     row.value,
   );
   const { agentId, userId } = memory;
-  // Every line costs at least a token: no more rows than can fit are read. A training tree has no employee.
+  // Every line costs at least a token: no more rows than can fit are read. A training tree has no employee, a
+  // nightly review sees no agent's record.
   const rows = await deps.memoryRows.index(
-    { agentId, userId },
+    memory.agentScope || userId === null
+      ? { agentId, userId }
+      : { agentId: null, userId },
     memoryIndexTokens,
   );
   const lines: string[] = [];

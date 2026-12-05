@@ -29,3 +29,4 @@
 
 - [schedules-search-memory/design-schedules.md](../../features/schedules-search-memory/design-schedules.md) — срок расписания (KD-1, KD-3)
 - [composer-context/design-server.md](../../features/composer-context/design-server.md) — отложенное сообщение (KD-6)
+- [daily-learning/design-core.md](../../features/daily-learning/design-core.md) — ночной разбор: одна строка-отметка в ключе `settings`, срок выводится из отметки и полуночи; захват создаёт задачи всех пар одним коммитом (KD-1 – KD-3)

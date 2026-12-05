@@ -59,7 +59,7 @@ import type { BaseAgent } from '../base-agent';
 import type { CallClosing, DelegatedCall } from './delegation';
 import { type ChildWaitingPayload, entriesOf, waitsForOf } from './deliver';
 import { messageMarksOf, scheduleAccessOf, toolFactsOf } from './offered-tools';
-import { logStep, refusedResult, signalAttention } from './step-common';
+import { logStep, refusedResult } from './step-common';
 import { stepToolsOf, type TurnTools } from './turn-tools';
 
 /** The step kind in the step log. */
@@ -289,7 +289,7 @@ async function closeAll(
 function commitOf(
   agent: Pick<
     BaseAgent,
-    'history' | 'sessions' | 'messageRows' | 'tasks' | 'signals'
+    'history' | 'sessions' | 'messageRows' | 'tasks' | 'attention'
   >,
   ctx: StepContext,
   closings: readonly CallClosing[],
@@ -334,7 +334,7 @@ function commitOf(
       ...(await entriesOf(agent, ctx, closedChildren)),
     ]);
     // A question in any agent of the tree opens a decision of the root conversation (live-feed KD-4).
-    if (questionId !== undefined) await signalAttention(agent, ctx, 'decision');
+    if (questionId !== undefined) await agent.attention(ctx, 'decision');
   };
 }
 

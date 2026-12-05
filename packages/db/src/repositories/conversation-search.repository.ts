@@ -2,6 +2,7 @@ import { and, sql, type SQL } from 'drizzle-orm';
 import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import {
   MatchPlaceSchema,
+  MEMORY_REVIEW_TASK_TYPE,
   START_AGENT_TOOL,
   START_DEEP_AGENT_TOOL,
   TASK_TOOL,
@@ -136,6 +137,12 @@ const entry = alias(messages, 'entry');
 const record = alias(messages, 'record');
 const result = alias(toolResults, 'result');
 
+/**
+ * The place is not a nightly review's root: it works on the employee's behalf and stays out of his search and his
+ * sent texts (daily-learning KD-4, AC-05.2). A review starts no sub-agents, so its root is its only place.
+ */
+const notReview = sql`${task.type} <> ${literal(MEMORY_REVIEW_TASK_TYPE)}`;
+
 /** The shortest stem a loose query also matches by a shorter start. */
 const LOOSE_MIN_LENGTH = 6;
 const LOOSE_CUT = 2;
@@ -193,7 +200,7 @@ export class ConversationSearchRepository {
    */
   private pageQuery(input: ConversationSearchInput): SQL {
     const query = WORDS_QUERY;
-    const live = sql`${task.taskId} = ${place.id} and ${task.deletedAt} is null and ${place.ownerId} = ${input.ownerId}`;
+    const live = sql`${task.taskId} = ${place.id} and ${task.deletedAt} is null and ${place.ownerId} = ${input.ownerId} and ${notReview}`;
     /** A built-in start tool (an MCP tool of the same name has a server and is searched). */
     const notStartTool = (content: AnyPgColumn) =>
       sql`not ((${content} ->> 'server') is null and (${content} ->> 'tool') in (${sql.join(START_TOOLS.map(literal), sql`, `)}))`;
@@ -334,6 +341,7 @@ export class ConversationSearchRepository {
           and ${isOneOf(entry.kind, EMPLOYEE_MESSAGE_KINDS)}
           and ${place.id} = ${entry.conversationId} and ${place.parentId} is null
           and ${task.taskId} = ${place.id} and ${task.deletedAt} is null and ${place.ownerId} = ${input.ownerId}
+          and ${notReview}
           ${inThread}
           and ${messageText(entry.content)} <> ''
           and jsonb_typeof(${entry.content} -> 'schedule') is distinct from 'object'

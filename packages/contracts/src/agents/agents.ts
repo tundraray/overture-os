@@ -14,6 +14,11 @@ export const CHAT_TASK_TYPE = 'chat';
 export const DEEP_AGENT_TASK_TYPE = 'deep_agent';
 /** Task type of a training's root: the trainer of one agent (self-learning design-training.md, KD-1). */
 export const TRAINER_TASK_TYPE = 'trainer';
+/**
+ * Task type of a nightly review root: one agent reviews its past runs with one employee into his memory, on his
+ * behalf (daily-learning design-core.md, KD-4).
+ */
+export const MEMORY_REVIEW_TASK_TYPE = 'memory_review';
 
 /** Every task type that is an agent: such a task has a session and a snapshot in its input. */
 export const AGENT_TASK_TYPES: readonly string[] = [
@@ -21,6 +26,7 @@ export const AGENT_TASK_TYPES: readonly string[] = [
   CHAT_TASK_TYPE,
   DEEP_AGENT_TASK_TYPE,
   TRAINER_TASK_TYPE,
+  MEMORY_REVIEW_TASK_TYPE,
 ];
 
 /** Decision kind of a tool call that waits for the employee's confirmation. */
