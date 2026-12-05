@@ -23,7 +23,7 @@ const shape = (groups: ReturnType<typeof paletteGroups>) =>
   groups.map((group) => [group.id, group.commands.map(commandKey)]);
 
 const IN_CONVERSATION: PaletteContext = {
-  thread: { pinned: false, archived: false },
+  thread: { pinned: false, archived: false, compactable: false },
   panel: { open: false, views: ['schema', 'files'], hasClosedTab: false },
   sidebarOpen: true,
   admin: false,
@@ -81,7 +81,7 @@ describe('paletteGroups — the commands of where the palette was opened', () =>
       name: 'a pinned conversation, the panel open with a closed tab, the list collapsed',
       context: {
         ...IN_CONVERSATION,
-        thread: { pinned: true, archived: false },
+        thread: { pinned: true, archived: false, compactable: false },
         panel: { open: true, views: ['schema'], hasClosedTab: true },
         sidebarOpen: false,
       },
@@ -108,10 +108,36 @@ describe('paletteGroups — the commands of where the palette was opened', () =>
       ],
     },
     {
+      // context-compaction AC-07.1, AC-07.2: red when "Compact context" stands without `compactable`.
+      name: 'a conversation the view calls compactable: "Compact context" ends "This conversation"',
+      context: {
+        ...IN_CONVERSATION,
+        thread: { pinned: false, archived: false, compactable: true },
+      },
+      expected: [
+        [
+          'thread',
+          [
+            'pin',
+            'move',
+            'archive',
+            'rename',
+            'export',
+            'copy-link',
+            'compact',
+          ],
+        ],
+        ['general', GENERAL_IN_CONVERSATION],
+        ['views', ['view:schema', 'view:files']],
+        ['goTo', GO_TO],
+        ['settings', SETTINGS],
+      ],
+    },
+    {
       name: 'an archived conversation: no pin and no section',
       context: {
         ...IN_CONVERSATION,
-        thread: { pinned: false, archived: true },
+        thread: { pinned: false, archived: true, compactable: false },
       },
       expected: [
         ['thread', ['restore', 'rename', 'export', 'copy-link']],

@@ -1,4 +1,5 @@
 import {
+  AgentMessageKindSchema,
   type CompactionFailureReason,
   HistoryEventSchema,
 } from '@overture-os/contracts';
@@ -15,6 +16,7 @@ import { messageMarksOf, offeredTools } from './offered-tools';
 import { stepToolsOf, type TurnTools } from './turn-tools';
 import { readToolResultSettings } from '../../tools/results/large-result';
 import {
+  auditRefusal,
   callUnlessAborted,
   FAILURE_REASONS,
   failResult,
@@ -32,6 +34,8 @@ import { compactionFailureOutcome } from '../rules/compaction-rules';
 import { SUMMARY_SECTIONS, summaryCheck } from '../rules/summary-sections';
 import { tailBoundary } from '../rules/tail-boundary';
 import type { HistoryEntry } from '../../session/history-entries';
+
+const { compact } = AgentMessageKindSchema.enum;
 
 /** The step kind in the step log. */
 const STEP_KIND = 'compaction';
@@ -121,7 +125,9 @@ function coveredEntries(
 }
 
 /** The `compaction_failed` event of a summary not taken (KD-7). */
-function failureEvent(reason: CompactionFailureReason): NewHistoryEntry {
+function failureEvent(
+  reason: CompactionFailureReason,
+): Extract<NewHistoryEntry, { kind: 'event' }> {
   return {
     kind: 'event',
     content: {
@@ -146,6 +152,9 @@ function failureEvent(reason: CompactionFailureReason): NewHistoryEntry {
  * With the session's overflow mark set the call shows tool results longer than `previewChars` by their start
  * (runtime-fixes KD-5); a first overflow of this call sets the mark and the next step compacts by it, with the mark
  * it fails.
+ * A manual compaction (the employee's `compact`, context-compaction KD-9, Flow 5) commits a success the same way;
+ * any failure of it — an unusable summary, a provider error, an overflow included, or a refusal — is
+ * `manualFailure`. With no message but `compact` the step then waits.
  */
 export async function runCompactionStep(
   agent: BaseAgent,
@@ -246,6 +255,12 @@ export async function runCompactionStep(
     }),
   );
   if (result === undefined) return { outcome: 'continue' };
+  const { manual } = agent.compaction;
+  // A manual compaction ends in a wait unless the step delivers something else (KD-9).
+  const outcome =
+    manual && ctx.messages.every((message) => message.kind === compact)
+      ? 'wait'
+      : 'continue';
 
   // The compaction call is not a turn (DC-1).
   const turns = agent.turnsAfterDelivery(
@@ -260,6 +275,28 @@ export async function runCompactionStep(
     ...(await writePrelude()),
     ...delivered,
   ];
+  if (manual && result.kind !== 'answer') {
+    if (result.kind === 'not_started')
+      await auditRefusal(audit, ctx, session.model, result.verdict);
+    return manualFailure({
+      agent,
+      ctx,
+      startedAt,
+      outcome,
+      reason: 'call_failed',
+      detail:
+        result.kind === 'not_started'
+          ? { refusal: result.verdict.reason }
+          : {
+              error: result.reason,
+              provider: result.provider,
+              statusCode: result.statusCode,
+            },
+      writePrelude,
+      delivered,
+      patch: { ...prelude?.patch, turns },
+    });
+  }
   if (result.kind === 'not_started') {
     return refusedResult({
       agent,
@@ -306,6 +343,19 @@ export async function runCompactionStep(
   }
 
   const checked = summaryCheck(result.text);
+  if (checked.kind === 'failed' && manual) {
+    return manualFailure({
+      agent,
+      ctx,
+      startedAt,
+      outcome,
+      reason: checked.reason,
+      detail: { missingSections: checked.missingSections },
+      writePrelude,
+      delivered,
+      patch: { ...prelude?.patch, turns },
+    });
+  }
   if (checked.kind === 'failed') {
     return failedCompaction({
       agent,
@@ -332,8 +382,9 @@ export async function runCompactionStep(
     lastInputTokens: null,
     overflowed: false,
   };
-  logStep(ctx, STEP_KIND, startedAt, 'continue', {
+  logStep(ctx, STEP_KIND, startedAt, outcome, {
     ...thresholdOf(agent, session),
+    manual,
     compactedInputTokens: session.lastInputTokens,
     turns,
     afterOverflow: session.overflowed,
@@ -343,7 +394,7 @@ export async function runCompactionStep(
     tailPreviewChars,
   });
   return {
-    outcome: 'continue',
+    outcome,
     commit: async () => {
       // The prelude is numbered as the call showed it (`previewEntries`), so the boundary stands in it as chosen.
       await history.append(ctx.taskId, [
@@ -438,6 +489,53 @@ function failedCompaction(input: {
         ...input.patch,
         overflowed: false,
       });
+    },
+  };
+}
+
+/**
+ * A manual compaction compacted nothing (context-compaction KD-9, Flow 5; AC-07.4): the prelude, the
+ * `compaction_failed` event with `manual` and the delivered messages are written, and nothing else changes — the
+ * agent does not fail, `last_input_tokens` and the overflow mark stay, so no forced compaction follows, and the event
+ * counts in no fact of the rule. The log names the reason, never the summary's text.
+ */
+function manualFailure(input: {
+  readonly agent: BaseAgent;
+  readonly ctx: StepContext;
+  readonly startedAt: number;
+  readonly outcome: 'wait' | 'continue';
+  readonly reason: CompactionFailureReason;
+  /** What the log adds: the missing headings, the provider error or the refusal. */
+  readonly detail: Record<string, unknown>;
+  readonly writePrelude: () => Promise<readonly NewHistoryEntry[]>;
+  readonly delivered: readonly NewHistoryEntry[];
+  /** The prelude's fields and the turn counter: never `last_input_tokens` or the overflow mark. */
+  readonly patch: SessionPatch;
+}): StepResult {
+  const { agent, ctx, reason } = input;
+  ctx.logger.warn('manual compaction failed', {
+    agentId: ctx.taskId,
+    rootId: ctx.rootId,
+    ownerId: ctx.ownerId,
+    stepNo: ctx.stepNo,
+    reason,
+    ...input.detail,
+  });
+  logStep(ctx, STEP_KIND, input.startedAt, input.outcome, {
+    compactionFailed: reason,
+    manual: true,
+  });
+  return {
+    outcome: input.outcome,
+    commit: async () => {
+      const event = failureEvent(reason);
+      await agent.history.append(ctx.taskId, [
+        ...(await input.writePrelude()),
+        // A manual compaction's failure carries `manual` (KD-9).
+        { ...event, content: { ...event.content, manual: true } },
+        ...input.delivered,
+      ]);
+      await agent.sessionRows.update(ctx.taskId, input.patch);
     },
   };
 }

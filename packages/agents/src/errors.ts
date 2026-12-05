@@ -15,7 +15,9 @@ export type AgentsErrorCode =
   /** The start procedure refused the record: `refusal` names the reason and the model. */
   | 'START_REFUSED'
   /** The conversation's root is not failed, failed by the quota or a disabled account, or is retried already (turn-context KD-5). */
-  | 'RETRY_NOT_AVAILABLE';
+  | 'RETRY_NOT_AVAILABLE'
+  /** The conversation's root was not idle, or failed, when the compact message came (context-compaction KD-8). */
+  | 'COMPACT_NOT_AVAILABLE';
 
 /**
  * Why a start was refused (409 `START_REFUSED`): `model` is the refused model on a model or provider

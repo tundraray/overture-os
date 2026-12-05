@@ -145,3 +145,8 @@ export function foldCalls(entries: readonly HistoryEntry[]): CallState[] {
 export function openCalls(entries: readonly HistoryEntry[]): CallState[] {
   return foldCalls(entries).filter((call) => call.state !== done);
 }
+
+/** Whether a sent `task` call is still open: the agent waits for its subagents and its next step closes the call. */
+export function hasOpenDelegation(entries: readonly HistoryEntry[]): boolean {
+  return openCalls(entries).some(isDelegated);
+}

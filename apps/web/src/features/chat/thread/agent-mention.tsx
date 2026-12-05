@@ -13,7 +13,7 @@ import {
 } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useAui, useAuiState } from '@assistant-ui/react';
-import { ClockIcon } from 'lucide-react';
+import { ClockIcon, FoldVerticalIcon } from 'lucide-react';
 import type { MentionOptionsResponse } from '@overture-os/contracts';
 import {
   useAgentCommands,
@@ -26,6 +26,7 @@ import {
   mentionKey,
 } from '@/features/chat/thread/mention-pill';
 import { threadsApiClient } from '@/features/chat/threads-api-client';
+import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
 import { useShellServices } from '@/features/shell/shell-actions';
 import { StateBadge } from '@/components/state-badge';
 import {
@@ -131,7 +132,8 @@ export type AgentMention = {
  * the field's first character opens "Commands" (chat-scheduling SL-01, KD-6). The field stays assistant-ui's input and
  * takes the combobox role while the list is open; focus never leaves it. A choice removes the sign with what was typed
  * after it: an agent puts the same chip as «+», replacing the previous one; a conversation, document or task puts its
- * pill after the field's pills (MC-4); "Schedule" starts the phrase "Schedule: " and keeps the chip; the other commands
+ * pill after the field's pills (MC-4); "Schedule" starts the phrase "Schedule: " and keeps the chip; "Compact context",
+ * offered while the view says `compactable`, compacts the history at once (context-compaction KD-10); the other commands
  * do what their «+» item does; a skill of "Skills", the group after "Commands", puts the same chip as «+». Nothing is
  * sent.
  */
@@ -142,6 +144,11 @@ export function useAgentMention(target: SeedTarget): AgentMention {
   const agents = useChatAgents();
   const agentCommands = useAgentCommands(target);
   const skills = useChatSkills();
+  const feed = useFeed();
+  const compactable = useFeedSelector(
+    (state) => state.view?.kind === 'thread' && state.view.chat.compactable,
+    false,
+  );
   const tMention = useTranslations('chat.mention');
   const text = useAuiState((state) => state.composer.text);
   const listId = useId();
@@ -183,6 +190,22 @@ export function useAgentMention(target: SeedTarget): AgentMention {
               // Only a phrase, through `setText`: a text seed would drop the agent chip (KD-6).
               inserted: t('commands.scheduleText'),
             },
+            // context-compaction KD-10: puts nothing in the field and compacts at once (the exception to FR-08).
+            ...(feed !== null && compactable
+              ? [
+                  {
+                    key: 'compact',
+                    icon: FoldVerticalIcon,
+                    name: t('commands.compact'),
+                    hint: t('commands.compactHint'),
+                    group: 'commands' as const,
+                    run: () => {
+                      // A failure is logged by the store; 409 re-reads the view and the row goes.
+                      feed.compact().catch(() => undefined);
+                    },
+                  },
+                ]
+              : []),
             ...agentCommands.map((command) => ({
               ...command,
               group: 'commands' as const,

@@ -315,6 +315,7 @@ export const ThreadsErrorCodeSchema = z.enum([
   'FORK_REFUSED',
   'MODEL_REFUSED',
   'RETRY_NOT_AVAILABLE',
+  'COMPACT_NOT_AVAILABLE',
   'FILE_NOT_FOUND',
   'FILE_TOO_LARGE',
   'MESSAGE_NOT_FOUND',

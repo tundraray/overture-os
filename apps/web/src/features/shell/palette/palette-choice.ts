@@ -3,6 +3,7 @@
 import { usePathname } from 'next/navigation';
 import type { ConversationMatch } from '@overture-os/contracts';
 import { useSidebar } from '@/components/ui/sidebar';
+import { useFeed } from '@/features/chat/feed/feed-context';
 import { matchHref } from '@/features/search/search-result';
 import { useCopyThreadLink } from '@/features/shell/history/thread-history-item';
 import { useExportThread } from '@/features/shell/history/export-thread';
@@ -66,6 +67,7 @@ export function usePaletteChoice({
   const copyThreadLink = useCopyThreadLink();
   const exportThread = useExportThread();
   const pathname = usePathname();
+  const feed = useFeed();
 
   const runCommand = (command: PaletteCommand): void => {
     const thread = remoteId;
@@ -102,6 +104,10 @@ export function usePaletteChoice({
           return;
         case 'copy-link':
           if (thread !== undefined) void copyThreadLink(thread);
+          return;
+        case 'compact':
+          // A failure is logged by the store; 409 re-reads the view and the command goes (context-compaction KD-10).
+          feed?.compact().catch(() => undefined);
           return;
         case 'new-chat':
           actions.newChat();

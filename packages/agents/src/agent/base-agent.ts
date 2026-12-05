@@ -76,6 +76,7 @@ import {
   type HistoryFacts,
   historyFacts,
   requestEstimate,
+  type StepWork,
   stepWork,
 } from './rules/compaction-rules';
 import {
@@ -109,7 +110,7 @@ import { assembleTurnTools, type TurnTools } from './step/turn-tools';
 import { endOfTurn } from './rules/turn-rules';
 import { OwnTools } from './own-tools';
 
-const { interrupt } = AgentMessageKindSchema.enum;
+const { interrupt, compact } = AgentMessageKindSchema.enum;
 const { done } = ToolCallStateSchema.enum;
 
 /**
@@ -148,6 +149,8 @@ export interface CompactionInput {
   readonly outputRoom: number;
   readonly estimate: number;
   readonly facts: HistoryFacts;
+  /** The employee asked for the compaction (`compact`): it neither fails the agent nor counts (context-compaction KD-9). */
+  readonly manual: boolean;
 }
 
 /** What the agent's start finds from its session: the run and what follows from it. */
@@ -468,7 +471,8 @@ export abstract class BaseAgent {
    * 4. The work: open calls → the tool step; otherwise one rule (`stepWork`, context-compaction KD-1) chooses by
    *    the request estimate with the answer room against the threshold of the session's model (its limits, read
    *    here), the overflow mark and the history: the compaction step, the model step (its turn limit check is d3)
-   *    or the `context_overflow` failure.
+   *    or the `context_overflow` failure. A `compact` closes the open calls like a stop and goes to the compaction
+   *    step without the rule, logged as `manual` (context-compaction KD-9).
    */
   async step(ctx: StepContext): Promise<StepResult> {
     const startedAt = Date.now();
@@ -482,6 +486,7 @@ export abstract class BaseAgent {
     const plan: StepPlan = {
       continuation: continuationOf({ session, messages: ctx.messages }),
       interrupted: ctx.messages.some((message) => message.kind === interrupt),
+      compact: ctx.messages.some((message) => message.kind === compact),
       otherMessages: await hasOtherMessages(this, ctx),
       open: state.calls.filter((call) => call.state !== done),
       choice,
@@ -528,14 +533,18 @@ export abstract class BaseAgent {
       outputRoom,
       estimate,
       facts: historyFacts(state.entries),
+      manual: plan.compact,
     };
     this.stepCompaction = compaction;
-    const work = stepWork({
-      estimate,
-      threshold: compaction.threshold,
-      overflowed: session.overflowed,
-      ...compaction.facts,
-    });
+    // The employee's `compact` goes to the compaction without the rule: no threshold, no overflow failure (KD-9).
+    const work: StepWork | 'manual' = compaction.manual
+      ? 'manual'
+      : stepWork({
+          estimate,
+          threshold: compaction.threshold,
+          overflowed: session.overflowed,
+          ...compaction.facts,
+        });
     // context-compaction NFR-01: every decision, with what it was taken by; sizes only, never history text.
     ctx.logger.info('compaction decision', {
       agentId: ctx.taskId,
@@ -556,6 +565,7 @@ export abstract class BaseAgent {
     switch (work) {
       case 'overflow':
         return overflowAfterCompaction(this, ctx, session, prelude);
+      case 'manual':
       case 'compaction':
         return this.compactionStep(ctx, session, state, turn, prelude);
       case 'model':

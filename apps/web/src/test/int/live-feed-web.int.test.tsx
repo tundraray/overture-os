@@ -81,6 +81,7 @@ describe('live-feed web (FR-06, FR-07, FR-10)', () => {
               model: 'claude-haiku-4-5',
               reasoning: 'off',
               retryable: false,
+              compactable: false,
               waitReason: null,
             },
             entries: entries.filter((entry) => entry.seq > afterSeq),

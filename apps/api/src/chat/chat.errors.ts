@@ -52,6 +52,7 @@ const ANSWERS: Record<ThreadsErrorCode, { status: number; message: string }> = {
   FORK_REFUSED: { status: 409, message: 'Fork refused' },
   MODEL_REFUSED: { status: 409, message: 'Model refused' },
   RETRY_NOT_AVAILABLE: { status: 409, message: 'Retry not available' },
+  COMPACT_NOT_AVAILABLE: { status: 409, message: 'Compact not available' },
   FILE_NOT_FOUND: { status: 404, message: 'File not found' },
   FILE_TOO_LARGE: { status: 413, message: 'File too large' },
   MESSAGE_NOT_FOUND: { status: 404, message: 'Message not found' },
@@ -169,6 +170,7 @@ function codeOf(
       case 'INVALID_ARGUMENTS':
       case 'RUN_NOT_FOUND':
       case 'RETRY_NOT_AVAILABLE':
+      case 'COMPACT_NOT_AVAILABLE':
         return error.code;
       default:
         return undefined;

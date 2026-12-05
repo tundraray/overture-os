@@ -41,6 +41,8 @@ export interface StepPlan {
   readonly continuation: Continuation | undefined;
   /** The step took an `interrupt` message (KD-3). */
   readonly interrupted: boolean;
+  /** The step took a `compact` message: it compacts the history at once (context-compaction KD-9). */
+  readonly compact: boolean;
   /** A message of another kind than `interrupt` is delivered: the `interrupted` mark goes (KD-3). */
   readonly otherMessages: boolean;
   /** Open calls of the agent before the step. */
@@ -61,9 +63,16 @@ export function turnChoiceOf(
   return startsTurn(messages) ? session.nextChoice : null;
 }
 
-/** A stop or an interrupt closes the open calls in the prelude: they are never run. */
+/**
+ * A stop, an interrupt or a `compact` closes the open calls in the prelude: they are never run, so a manual
+ * compaction summarizes whole steps (context-compaction KD-8, KD-9).
+ */
 export function closesOpen(plan: StepPlan): boolean {
-  return plan.interrupted || (plan.continuation?.stop ?? null) !== null;
+  return (
+    plan.interrupted ||
+    plan.compact ||
+    (plan.continuation?.stop ?? null) !== null
+  );
 }
 
 /**

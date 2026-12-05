@@ -17,6 +17,8 @@ describe('the turn counter after delivery', () => {
     ],
     ['a chat resets on a retry', [message('retry', {})], 0],
     ['a chat keeps the counter on an interrupt', [message('interrupt', {})], 3],
+    // context-compaction KD-9: a compaction the employee asked for starts no turn.
+    ['a chat keeps the counter on a compact', [message('compact', {})], 3],
     ['a chat keeps the counter without messages', [], 3],
   ])('%s', (_name, messages, expected) => {
     expect(chatTurns(3, messages)).toBe(expected);

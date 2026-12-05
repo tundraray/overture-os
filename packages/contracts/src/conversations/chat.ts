@@ -775,6 +775,8 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       reason: z.string().nullable(),
       /** The model of the failed call on `failed`; `null` on every other event (turn-context KD-8). */
       model: z.string().nullable(),
+      /** `true` on the `compaction_failed` of a manual compaction; absent on every other event (context-compaction KD-9). */
+      manual: z.literal(true).optional(),
     }),
   ),
   entry(
@@ -982,6 +984,8 @@ export const ConversationViewSchema = z.object({
     reasoning: ReasoningLevelSchema,
     /** The failed turn may be retried (`isRetryable`, turn-context KD-5). */
     retryable: z.boolean(),
+    /** The «Compact context» command is offered (context-compaction KD-10). */
+    compactable: z.boolean(),
     /** The root's `waitReason` (turn-context KD-7). */
     waitReason: AgentWaitReasonSchema.nullable(),
   }),

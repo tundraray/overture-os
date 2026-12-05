@@ -572,6 +572,14 @@ async function retryThread(threadId: string): Promise<void> {
   await apiRequest({ path: `${threadRoute(threadId)}/retry`, method: 'POST' });
 }
 
+/** 202 without a body: the root compacts its history (context-compaction Flow 4); 409 `COMPACT_NOT_AVAILABLE`, 404 `THREAD_NOT_FOUND`. */
+async function compactThread(threadId: string): Promise<void> {
+  await apiRequest({
+    path: `${threadRoute(threadId)}/compact`,
+    method: 'POST',
+  });
+}
+
 async function interruptThread(threadId: string): Promise<InterruptResponse> {
   return apiRequest({
     path: `${threadRoute(threadId)}/interrupt`,
@@ -818,6 +826,7 @@ export const threadsApiClient = {
   deleteDelayed,
   setThreadModel,
   retryThread,
+  compactThread,
   interruptThread,
   listAgents,
   getAwaitingCount,

@@ -32,16 +32,18 @@ export interface HistoryFacts {
    * delivered message, no child report, no notice), so a second compaction would free no room.
    */
   readonly nothingNewSinceCompaction: boolean;
-  /** A `compaction_failed` event after the last model answer. */
+  /** A `compaction_failed` event after the last model answer; a manual one does not count (KD-9). */
   readonly failedSinceAnswer: boolean;
-  /** `compaction_failed` events after the last compaction entry: the failures in a row. */
+  /** `compaction_failed` events after the last compaction entry, manual ones aside: the failures in a row. */
   readonly failuresSinceCompaction: number;
 }
 
+/** A failed compaction the facts count: a manual one is in none of them (context-compaction KD-9). */
 function isCompactionFailure(entry: HistoryEntry): boolean {
   return (
     entry.kind === 'event' &&
-    entry.content.event === HistoryEventSchema.enum.compaction_failed
+    entry.content.event === HistoryEventSchema.enum.compaction_failed &&
+    entry.content.manual !== true
   );
 }
 

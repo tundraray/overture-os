@@ -415,6 +415,7 @@ export function conversationView(
       model: FIXTURE_MODEL,
       reasoning: 'off',
       retryable: false,
+      compactable: false,
       waitReason: null,
     },
     entries: [],
