@@ -8,7 +8,7 @@ import type { BaseAgent } from './base-agent';
 export interface SessionHistory {
   /** The parent's part of a fork's history, until the fork's first compaction: a summary covers it too (KD-7). */
   readonly forkPrefix?: ForkPrefix;
-  /** The own entries from the last compaction on, in `seq` order. */
+  /** The own entries after the last compaction's boundary (its tail, the compaction, what follows), in `seq` order. */
   readonly entries: readonly HistoryEntry[];
   /** `seq` of the last own entry; 0 for an empty history. */
   readonly lastSeq: number;
@@ -25,7 +25,7 @@ export interface AgentState extends SessionHistory {
 }
 
 /**
- * The state of the agent as the database holds it: its session, its entries from the last compaction on
+ * The state of the agent as the database holds it: its session, its entries after the last compaction's boundary
  * (`history.visible`) and, for a fork that has not compacted yet, the parent's entries through the fork point.
  * Every agent task has its session from its creation on (KD-8): one without it is a defect and throws.
  */

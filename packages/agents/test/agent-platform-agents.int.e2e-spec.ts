@@ -76,11 +76,14 @@ import type { RecordTool, Subagent } from '@overture-os/contracts';
 import { conversationTasks } from '@overture-os/db';
 import {
   availableTools,
+  COMPACTION_REQUEST,
   createLatch,
   createLibraryDouble,
   createScriptedModel,
   inputLines,
   type ScriptedToolCall,
+  scriptedSummary,
+  SUMMARY_HEADING,
 } from '@overture-os/agents/testing';
 import {
   argsHash,
@@ -129,16 +132,14 @@ const INCIDENT_NOTE = { orderId: 'ORD-1001', text: 'Customer charged twice' };
 /** A built-in call that needs no server: the agent's descendants. */
 const LIST_AGENTS: ScriptedToolCall = { tool: 'list_agents', args: {} };
 
-/** Context window of `TEST_MODEL_DEFAULT` in INT-1 E: a step compacts once the last input reaches 90% of it. */
+/** Context window of `TEST_MODEL_DEFAULT` in INT-1 E: a step compacts once its request estimate reaches 90% of it. */
 const CONTEXT_WINDOW = 5_000;
 /** The compaction threshold of {@link CONTEXT_WINDOW}, ceil(0.9 * 5 000): far above the default usage of a scripted answer. */
 const COMPACT_AT_TOKENS = 4_500;
-/** The request that follows the history in a compaction call (`compaction-step.ts`, FR-27). */
-const COMPACTION_REQUEST =
-  'The conversation above is getting too long. Write a summary of it that replaces it for you from now on. ' +
-  'Keep the task, what the employee and other agents asked, every decision made, the facts found with ' +
-  'their sources, the agents you started and their results, and what is left to do. ' +
-  'Answer with the summary text only; do not call tools.';
+/** The answer limit of `TEST_MODEL_DEFAULT`: the answer room of the request estimate, small beside the window (context-compaction KD-2, KD-3). */
+const MAX_OUTPUT_TOKENS = 100;
+/** The compactor's summary under the six headings (context-compaction KD-4); the step stores it as it is. */
+const TALK_SUMMARY = scriptedSummary('the talk so far');
 
 /** A `start_agent` call of a scripted answer: `agent` is a record id, a subagent's name or `fork`. */
 function startAgent(args: {
@@ -1028,13 +1029,18 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
       ]);
       const compactor = model.script({ agent: 'compactor' }, [
         { text: 'first answer', usage: { inputTokens: COMPACT_AT_TOKENS } },
-        { text: 'summary of the talk' },
+        { text: TALK_SUMMARY },
         { text: 'answer after compaction' },
       ]);
       const harness = await createAgentsHarness({
         model,
         access: {},
-        contextWindows: { [TEST_MODEL_DEFAULT]: CONTEXT_WINDOW },
+        contextLimits: {
+          [TEST_MODEL_DEFAULT]: {
+            contextWindowTokens: CONTEXT_WINDOW,
+            maxOutputTokens: MAX_OUTPUT_TOKENS,
+          },
+        },
         root: testRecord('forker', { tools: ['start_agent'] }),
       });
       try {
@@ -1121,7 +1127,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
           `user: ${COMPACTION_REQUEST}`,
         ]);
         expect(inputLines(compactor.calls[2]?.messages ?? [])).toEqual([
-          'user: <data source="summary of the earlier history" author="agents">\nsummary of the talk\n</data>',
+          `user: ${SUMMARY_HEADING}\n<data source="summary of the earlier history" author="agents">\n${TALK_SUMMARY}\n</data>`,
           'user: [event] compacted',
           'user: next question',
         ]);
@@ -1129,7 +1135,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
         expect(historyLines(compactorHistory)).toEqual([
           'task: Compact me',
           'model_answer: first answer []',
-          'compaction: summary of the talk',
+          `compaction: ${TALK_SUMMARY}`,
           'event: compacted',
           'user_message: next question',
           'model_answer: answer after compaction []',

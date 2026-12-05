@@ -37,6 +37,14 @@ export function envelope(source: string, author: string, data: string): string {
 /** The author of what the package itself produced: a built-in tool's result, a compaction summary. */
 const PACKAGE_AUTHOR = 'agents';
 
+/**
+ * The platform's line before the summary's envelope (context-compaction DD §AC FR-02): the summary is the model's
+ * own account of the earlier conversation, so its goal, constraints and agreements still bind it.
+ */
+export const SUMMARY_HEADING =
+  'This is your own summary of the earlier part of this conversation; it replaces that part for you. ' +
+  'The goal, constraints and agreements in it still apply.';
+
 /** The author of memory records, notepad documents and the trainer's reads of past work and tests: text a model or an outside system wrote, not the platform. */
 export const MODEL_AUTHOR = 'agent model';
 
@@ -53,9 +61,36 @@ export interface ProviderMessagesInput {
   /**
    * Set by the compaction step while the overflow mark stands (runtime-fixes design-steps.md, KD-5): every tool
    * result longer than this many characters is shown by its start with the cut count; a stored result's
-   * wrapper is already short and stays whole. The history itself is not changed.
+   * wrapper is already short and stays whole. The history itself is not changed. Without it the tail of the last
+   * compaction is cut so by its `tailPreviewChars` (context-compaction KD-5, AC-03.3).
    */
   readonly toolResultPreviewChars?: number;
+}
+
+function lastCompactionOf(
+  entries: readonly HistoryEntry[],
+): Extract<HistoryEntry, { kind: 'compaction' }> | undefined {
+  return entries.findLast(
+    (entry): entry is Extract<HistoryEntry, { kind: 'compaction' }> =>
+      entry.kind === 'compaction',
+  );
+}
+
+/**
+ * The preview length of a tool result entry: the step's own when set, else the last compaction's for its tail —
+ * the entries between its boundary and the compaction entry; the entries after the compaction go whole. The
+ * request estimate sizes the tail by the same rule (context-compaction KD-2, KD-5).
+ */
+export function previewCharsOf(
+  input: Pick<ProviderMessagesInput, 'entries' | 'toolResultPreviewChars'>,
+): (entry: HistoryEntry) => number | undefined {
+  if (input.toolResultPreviewChars !== undefined)
+    return () => input.toolResultPreviewChars;
+  const compaction = lastCompactionOf(input.entries);
+  const tailPreviewChars = compaction?.content.tailPreviewChars ?? null;
+  if (compaction === undefined || tailPreviewChars === null)
+    return () => undefined;
+  return (entry) => (entry.seq < compaction.seq ? tailPreviewChars : undefined);
 }
 
 function childReportText(report: HistoryContent<'child_report'>): string {
@@ -78,7 +113,10 @@ function childReportText(report: HistoryContent<'child_report'>): string {
 }
 
 /** A result's text as the model sees it: its start when a preview length is set and the text is a plain, longer result. */
-function resultText(text: string, previewChars: number | undefined): string {
+export function resultText(
+  text: string,
+  previewChars: number | undefined,
+): string {
   return previewChars === undefined || text.startsWith(STORED_RESULT_MARK)
     ? text
     : cutText(text, previewChars);
@@ -189,11 +227,11 @@ function messageOf(entry: MessageEntry): AgentTurnMessage {
     case 'compaction':
       return {
         role: 'user',
-        content: envelope(
+        content: `${SUMMARY_HEADING}\n${envelope(
           'summary of the earlier history',
           PACKAGE_AUTHOR,
           entry.content.summary,
-        ),
+        )}`,
       };
   }
 }
@@ -202,12 +240,7 @@ function messageOf(entry: MessageEntry): AgentTurnMessage {
 function visibleSegments(
   input: ProviderMessagesInput,
 ): (readonly HistoryEntry[])[] {
-  const lastCompaction = [...input.entries]
-    .reverse()
-    .find(
-      (entry): entry is Extract<HistoryEntry, { kind: 'compaction' }> =>
-        entry.kind === 'compaction',
-    );
+  const lastCompaction = lastCompactionOf(input.entries);
   if (lastCompaction !== undefined) {
     // The summary covers the fork prefix too: it was made from what the model saw before it.
     const { throughSeq } = lastCompaction.content;
@@ -256,6 +289,7 @@ export function buildProviderMessages(
   let openCalls = new Set<string>();
   let results: AgentToolResult[] = [];
   let deferred: AgentTurnMessage[] = [];
+  const previewChars = previewCharsOf(input);
 
   const closeAnswer = (): void => {
     if (results.length > 0) messages.push({ role: 'tool', results });
@@ -283,9 +317,7 @@ export function buildProviderMessages(
           break;
         }
         case 'tool_result':
-          results.push(
-            toolResultOf(entry.content, input.toolResultPreviewChars),
-          );
+          results.push(toolResultOf(entry.content, previewChars(entry)));
           openCalls.delete(entry.content.callId);
           if (openCalls.size === 0) closeAnswer();
           break;

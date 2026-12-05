@@ -464,10 +464,10 @@ interface AgentsHarnessSettings {
   /** Runtime settings over the harness defaults (workers on, 6 slots, short polls). */
   readonly runtimeConfig?: Partial<RuntimeConfig>;
   /**
-   * `{ <model>: <tokens> }`: catalogue context windows of the access gate double; a step compacts once the last
-   * input reaches ceil(0.9 * window). No model has a window by default.
+   * `{ <model>: <limits> }`: catalogue context windows and answer limits of the access gate double. No model has
+   * either by default.
    */
-  readonly contextWindows?: AccessGateDoubleOptions['contextWindows'];
+  readonly contextLimits?: AccessGateDoubleOptions['contextLimits'];
   /** Catalogue prices of the test's own models, next to the harness's two; the access gate double answers them. */
   readonly prices?: Readonly<Record<string, ModelPrice>>;
   /** Gets every text part of an agent's answer (the `ON_TEXT_DELTA` port); none by default. */
@@ -657,9 +657,9 @@ export async function createAgentsHarness(
     ...(options.ownerModelRefusals === undefined
       ? {}
       : { ownerModelRefusals: options.ownerModelRefusals }),
-    ...(options.contextWindows === undefined
+    ...(options.contextLimits === undefined
       ? {}
-      : { contextWindows: options.contextWindows }),
+      : { contextLimits: options.contextLimits }),
   });
   let builder = Test.createTestingModule({
     imports: [

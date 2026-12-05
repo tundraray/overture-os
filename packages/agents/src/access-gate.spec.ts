@@ -33,6 +33,7 @@ import type {
   AuditRecord,
   ModelVerdict,
 } from './access-gate';
+import { historyFacts } from './agent/rules/compaction-rules';
 import { ChatAgent } from './agent/chat-agent';
 import { ModelClient } from './model/model-client';
 import { CallRecords } from './session/call-records';
@@ -305,6 +306,14 @@ async function agentOver(access: AccessGate, session: Session) {
     config: { maxDepth: 3 },
     library: { ...createLibraryDouble(), version: async () => RUN.version },
     logger,
+    // The compaction step reads what `step` chose its work by; the spec calls the step directly.
+    stepCompaction: {
+      window: null,
+      threshold: 1000,
+      outputRoom: 100,
+      estimate: 0,
+      facts: historyFacts([]),
+    },
   } as object);
   await agent.start(ctx);
   return {

@@ -87,8 +87,11 @@ export const CODE_RULE = [
  */
 const DEFAULT_MAX_OUTPUT_TOKENS = 16_000;
 
-/** The output limit of the model by its verdict, or the default for a model without one (KD-4). */
-function outputLimitOf(verdict: {
+/**
+ * The output limit of the model by its verdict or its catalogue limits, or the default for a model without one
+ * (KD-4); the compaction step's answer room is this limit (context-compaction KD-3).
+ */
+export function outputLimitOf(verdict: {
   readonly maxOutputTokens: number | null;
 }): number {
   return verdict.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS;

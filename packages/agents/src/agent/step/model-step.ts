@@ -42,6 +42,7 @@ import {
   withStepBlocks,
 } from './step-common';
 import { preloadBlock } from './skill-block';
+import { readStateMessage } from './state-message';
 import { readTurnContext } from './turn-context';
 import {
   type EndOfTurn,
@@ -145,8 +146,8 @@ export async function childrenInFlight(
  *   (`endOfTurn`), as is the turn counter after the delivered
  *   messages (`turnsAfterDelivery`).
  * - The first provider overflow (`context_overflow` with the session's mark clear) → `continue`: the commit sets
- *   the mark and raises `last_input_tokens` to the threshold, so the next step compacts with previews; with the
- *   mark set it fails like any `model_error` (runtime-fixes KD-5).
+ *   the mark, so the next step compacts with previews (context-compaction KD-1), or fails with `context_overflow`
+ *   when a compaction had no answer after it; with the mark set it fails like any `model_error` (runtime-fixes KD-5).
  * - Every commit writes the turn counter and `last_input_tokens` of the call (KD-7), and clears the overflow mark.
  */
 export async function runModelStep(
@@ -227,6 +228,9 @@ export async function runModelStep(
     tools: step.offered,
     marks,
   });
+  // The tasks, files and descendants, read anew for every call and sent last, never written to the history
+  // (context-compaction KD-6): at the end of the request a change does not reset the provider's cache.
+  const state = await readStateMessage(agent, ctx);
   const result = await callUnlessAborted(ctx, () =>
     modelClient.call({
       ownerId: agentOwner(ctx),
@@ -241,9 +245,10 @@ export async function runModelStep(
         memory,
         turn: context.block,
       }),
-      messages: providerMessagesOf(view, shown, {
-        timeZone: context.timeZone,
-      }),
+      messages: [
+        ...providerMessagesOf(view, shown, { timeZone: context.timeZone }),
+        ...(state === null ? [] : [{ role: 'user' as const, content: state }]),
+      ],
       tools: shownTools,
       streamsText: true,
       signal: ctx.signal,

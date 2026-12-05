@@ -204,6 +204,8 @@ export const HistoryContentSchemas = {
   compaction: z.object({
     summary: z.string(),
     throughSeq: z.number().int().nonnegative(),
+    /** The preview length of the tail's tool results, or `null` when the tail is shown verbatim (context-compaction KD-5). */
+    tailPreviewChars: z.number().int().min(1).nullable(),
   }),
 } as const satisfies Record<HistoryEntryKind, z.ZodType>;
 

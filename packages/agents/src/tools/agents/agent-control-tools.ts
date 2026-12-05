@@ -1,4 +1,7 @@
-import { AgentMessageKindSchema } from '@overture-os/contracts';
+import {
+  AgentMessageKindSchema,
+  type AgentStatus,
+} from '@overture-os/contracts';
 import type { TaskControl } from '@overture-os/runtime';
 import { z } from 'zod';
 
@@ -6,7 +9,7 @@ import { agentStatus } from '../../session/agent-view';
 import { messagePayload } from '../../session/resume';
 import type { Sessions } from '../../session/sessions';
 import { descendantsOf, hasOpenQuestion } from '../../session/task-tree';
-import type { InCommitAgentTool, OutsideAgentTool } from '../tool';
+import type { InCommitAgentTool, OutsideAgentTool, ToolCaller } from '../tool';
 
 /** The task operations the built-in tools use. */
 export type BuiltinTasks = Pick<TaskControl, 'listTree' | 'stop'>;
@@ -15,8 +18,51 @@ const ListAgentsArgsSchema = z.object({});
 type ListAgentsArgs = z.infer<typeof ListAgentsArgsSchema>;
 
 export interface ListAgentsDeps {
-  readonly tasks: BuiltinTasks;
-  readonly sessions: Sessions;
+  readonly tasks: Pick<TaskControl, 'listTree'>;
+  readonly sessions: Pick<Sessions, 'getMany'>;
+}
+
+/** A descendant of an agent as `list_agents` and the state message show it (context-compaction KD-6). */
+export interface AgentSnapshot {
+  readonly agentId: string;
+  readonly description: string;
+  readonly name: string;
+  readonly model: string;
+  readonly status: AgentStatus;
+}
+
+/**
+ * The agent's descendants — the agents it started and the agents they started — with their status, read now; the one
+ * snapshot of `list_agents` and of the state message of every model call (context-compaction KD-6).
+ */
+export async function agentsSnapshot(
+  deps: ListAgentsDeps,
+  caller: Pick<ToolCaller, 'rootId' | 'ownerId' | 'agentId'>,
+): Promise<AgentSnapshot[]> {
+  const tree = await deps.tasks.listTree(caller.rootId, caller.ownerId);
+  const descendants = descendantsOf(tree, caller.agentId);
+  const sessionsById = await deps.sessions.getMany(
+    descendants.map((task) => task.taskId),
+  );
+  return descendants.flatMap((task) => {
+    const session = sessionsById.get(task.taskId);
+    if (session === undefined) return [];
+    return [
+      {
+        agentId: task.taskId,
+        description: session.description,
+        name: session.name,
+        model: session.model,
+        status: agentStatus({
+          taskStatus: task.status,
+          waitReason: task.waitReason,
+          pendingInterrupt: false,
+          sessionInterrupted: session.interrupted,
+          openQuestion: hasOpenQuestion(tree, task.taskId),
+        }),
+      },
+    ];
+  });
 }
 
 /** `list_agents` (design-agents.md): the caller's descendants — id, description, name, model, status. */
@@ -32,30 +78,7 @@ export function createListAgentsTool(
     argsSchema: ListAgentsArgsSchema,
     mode: 'outside',
     async execute({ caller }) {
-      const tree = await deps.tasks.listTree(caller.rootId, caller.ownerId);
-      const descendants = descendantsOf(tree, caller.agentId);
-      const sessionsById = await deps.sessions.getMany(
-        descendants.map((task) => task.taskId),
-      );
-      const agents = descendants.flatMap((task) => {
-        const session = sessionsById.get(task.taskId);
-        if (session === undefined) return [];
-        return [
-          {
-            agentId: task.taskId,
-            description: session.description,
-            name: session.name,
-            model: session.model,
-            status: agentStatus({
-              taskStatus: task.status,
-              waitReason: task.waitReason,
-              pendingInterrupt: false,
-              sessionInterrupted: session.interrupted,
-              openQuestion: hasOpenQuestion(tree, task.taskId),
-            }),
-          },
-        ];
-      });
+      const agents = await agentsSnapshot(deps, caller);
       return agents.length === 0
         ? {
             kind: 'done',

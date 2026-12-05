@@ -52,8 +52,8 @@ export const HistoryEntryKindSchema = z.enum([
 export type HistoryEntryKind = z.infer<typeof HistoryEntryKindSchema>;
 
 /**
- * Event recorded in history as an entry of kind `event`; `failed` carries its reason. `forked` follows the
- * history a fork copied from its source.
+ * Event recorded in history as an entry of kind `event`; `failed` carries its reason, `compaction_failed` its
+ * `CompactionFailureReason`. `forked` follows the history a fork copied from its source.
  */
 export const HistoryEventSchema = z.enum([
   'interrupted',
@@ -62,9 +62,19 @@ export const HistoryEventSchema = z.enum([
   'continued',
   'failed',
   'compacted',
+  'compaction_failed',
   'forked',
 ]);
 export type HistoryEvent = z.infer<typeof HistoryEventSchema>;
+
+/** Why a summary was not taken (context-compaction KD-7): empty text, or a section heading missing or out of place. */
+export const CompactionFailureReasonSchema = z.enum([
+  'empty_summary',
+  'missing_sections',
+]);
+export type CompactionFailureReason = z.infer<
+  typeof CompactionFailureReasonSchema
+>;
 
 /**
  * Kinds that record the state of one tool call and are keyed by its `callId`. A call is the item of a
@@ -166,7 +176,8 @@ export type ToolPair = z.infer<typeof ToolPairSchema>;
 /**
  * Why an agent failed by itself (`failureReason` of its view): its turn limit, the provider, or a refusal
  * of the access gate. `provider_*` name a provider state or rejection; `context_overflow` — the history does
- * not fit the model's context window even after compaction; `model_error` is any other provider error. The runtime's own reasons are `RuntimeFailureReason`.
+ * not fit the model's context window even after compaction; `compaction_failed` — the history could not be
+ * compacted (context-compaction KD-7); `model_error` is any other provider error. The runtime's own reasons are `RuntimeFailureReason`.
  */
 export const AgentFailureReasonSchema = z.enum([
   'turn_limit',
@@ -178,6 +189,7 @@ export const AgentFailureReasonSchema = z.enum([
   'provider_unavailable',
   'provider_tools_rejected',
   'context_overflow',
+  'compaction_failed',
   'owner_disabled',
   'quota_exhausted',
   'model_not_connected',

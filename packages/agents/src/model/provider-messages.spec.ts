@@ -5,6 +5,7 @@ import type { AgentTurnMessage, ReasoningPart } from './mastra-turn';
 import {
   buildProviderMessages,
   envelope,
+  SUMMARY_HEADING,
   type ProviderMessagesInput,
   withReasoningOf,
 } from './provider-messages';
@@ -87,7 +88,7 @@ const compaction = (
   seq,
   kind: 'compaction',
   createdAt: AT,
-  content: { summary, throughSeq },
+  content: { summary, throughSeq, tailPreviewChars: null },
 });
 /** The state records of a confirmed call, in the order a step writes them. */
 const confirmation = (seq: number, callId: string): HistoryEntry => ({
@@ -263,11 +264,11 @@ describe("history becomes provider messages with every message after its answer'
       [
         {
           role: 'user',
-          content: envelope(
+          content: `${SUMMARY_HEADING}\n${envelope(
             'summary of the earlier history',
             'agents',
             'the incident is in the logs',
-          ),
+          )}`,
         },
         { role: 'user', content: 'what next?' },
       ],

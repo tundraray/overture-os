@@ -329,7 +329,7 @@ function withInheritedTranscript(view: SessionHistory): SessionHistory {
         seq: last.seq,
         kind: 'compaction',
         createdAt: last.createdAt,
-        content: { summary, throughSeq: last.seq },
+        content: { summary, throughSeq: last.seq, tailPreviewChars: null },
       },
       ...view.entries.slice(forked),
     ],

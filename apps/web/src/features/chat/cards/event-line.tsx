@@ -9,6 +9,7 @@ import type {
 import { useFormatter, useTranslations } from 'next-intl';
 import {
   ArchiveIcon,
+  ArchiveXIcon,
   FileTextIcon,
   FileUpIcon,
   FlaskConical,
@@ -46,7 +47,9 @@ import { logger } from '@/lib/logger';
 import { threadPath } from '@/lib/shell-route';
 import { cn } from '@/lib/utils';
 
-type StatusEvent = Exclude<HistoryEvent, 'continued' | 'compacted' | 'forked'>;
+/** Events that mark a moment rather than a status. */
+type MarkEvent = 'continued' | 'compacted' | 'compaction_failed';
+type StatusEvent = Exclude<HistoryEvent, MarkEvent | 'forked'>;
 
 /** The status an event leaves the agent in: the icon and colour of its line. */
 const EVENT_STATUS: Record<StatusEvent, AgentStatusValue> = {
@@ -60,9 +63,10 @@ const EVENT_STATUS: Record<StatusEvent, AgentStatusValue> = {
  * Lines that mark a moment rather than a status: a static muted icon, so a past "Continued with history"
  * does not spin in the feed after the agent has finished.
  */
-const MARK_ICON: Record<'continued' | 'compacted', LucideIcon> = {
+const MARK_ICON: Record<MarkEvent, LucideIcon> = {
   continued: HistoryIcon,
   compacted: ArchiveIcon,
+  compaction_failed: ArchiveXIcon,
 };
 
 /**
@@ -76,7 +80,11 @@ export function EventLine({ data }: { data: EventPartData }) {
 
   if (event === 'forked') return <ForkDivider at={createdAt} />;
 
-  if (event === 'continued' || event === 'compacted') {
+  if (
+    event === 'continued' ||
+    event === 'compacted' ||
+    event === 'compaction_failed'
+  ) {
     return (
       <MarkLine
         Icon={MARK_ICON[event]}

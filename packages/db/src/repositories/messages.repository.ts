@@ -133,19 +133,20 @@ export class MessagesRepository {
       .returning(ENTRY_COLUMNS);
   }
 
-  /** The entries from the last `compaction` on, in order, or all of them before the first one. */
+  /**
+   * The entries after the boundary of the last `compaction` — its `throughSeq` — in order, or all of them before the
+   * first one: the tail, the compaction entry itself and what follows it (context-compaction KD-5).
+   */
   visible(taskId: string): Promise<MessageRow[]> {
-    const lastCompaction = sql`coalesce((
-      select max(m.seq) from ${messages} m
-       where m.conversation_id = ${taskId} and m.kind = 'compaction'), 0)`;
+    const boundary = sql`coalesce((
+      select (m.content ->> 'throughSeq')::integer from ${messages} m
+       where m.conversation_id = ${taskId} and m.kind = 'compaction'
+       order by m.seq desc limit 1), 0)`;
     return this.db.client
       .select(ENTRY_COLUMNS)
       .from(messages)
       .where(
-        and(
-          eq(messages.conversationId, taskId),
-          gte(messages.seq, lastCompaction),
-        ),
+        and(eq(messages.conversationId, taskId), gt(messages.seq, boundary)),
       )
       .orderBy(asc(messages.seq));
   }

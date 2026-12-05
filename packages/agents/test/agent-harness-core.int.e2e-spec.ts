@@ -63,6 +63,7 @@
 // - NFR-01 (no values in the new records): INT-1 row C
 
 import {
+  COMPACTION_REQUEST,
   createLibraryDouble,
   createScriptedModel,
   inputLines,
@@ -89,17 +90,12 @@ import { newUser, waitFor } from '@overture-os/db/testing';
 /** Bound of one in-process test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;
 
-/** Context window of `TEST_MODEL_DEFAULT` in INT-4: a step compacts once the last input reaches 90% of it. */
+/** Context window of `TEST_MODEL_DEFAULT` in INT-4: a step compacts once its request estimate reaches 90% of it. */
 const CONTEXT_WINDOW = 5_000;
 /** The compaction threshold of {@link CONTEXT_WINDOW}, ceil(0.9 * 5 000): far above the default usage of a scripted answer. */
 const COMPACT_AT_TOKENS = 4_500;
-
-/** The request that follows the history in a compaction call (`compaction-step.ts`, FR-27). */
-const COMPACTION_REQUEST =
-  'The conversation above is getting too long. Write a summary of it that replaces it for you from now on. ' +
-  'Keep the task, what the employee and other agents asked, every decision made, the facts found with ' +
-  'their sources, the agents you started and their results, and what is left to do. ' +
-  'Answer with the summary text only; do not call tools.';
+/** The answer limit of `TEST_MODEL_DEFAULT` in INT-4: the answer room of the request estimate, small beside the window. */
+const MAX_OUTPUT_TOKENS = 100;
 
 /**
  * `MCP_CALL_TIMEOUT_MS` of INT-2: the hung calls end after it; long enough for the fixture's handshake and the
@@ -151,7 +147,7 @@ describe('agent-harness / core - the loop tells the model what went wrong and st
   //   C. the journal (AC-07.1, AC-07.2, NFR-01): the `agent step finished` record of step 1 carries `toolsShown` = the number of tools in the recorded model call (`script.calls[0].toolDescriptions`, taken
   //      independently of the implementation), `toolNamesShown` = those names, `toolsChosen` = `['mcp__<LOGS_SERVER>__get_trace', 'mcp__<LOGS_SERVER>__get_trace']`, `directCalls` 2, `runCodeCalls` 0,
   //      `cutOff` false; the `tool call finished` record of step 2's call carries `resultChars` equal to the length of the text the model read for it (`toolOutputOf(...).length`, the result is short
-  //      and not wrapped). Over `harness.logs`, no record named `agent step finished`, `tool call finished`, `tool arguments not checked` or `compaction returned an empty summary` contains
+  //      and not wrapped). Over `harness.logs`, no record named `agent step finished`, `tool call finished`, `tool arguments not checked` or `compaction failed: the summary was not taken` contains
   //      SECRET_MARK anywhere in its JSON (the argument error text may repeat the value and goes to the model and the history only).
   // Catches: (1) a refused call that still reaches the MCP server because the argument check sits after the send, or does not run for a schema read from the stored tool list (the unit test of `check`
   //   starts from a schema it is given and cannot see this); (2) a refusal that is audited twice, or not at all, or as `access_denied` (the port accepts the new entry but the step does not write it, or writes
@@ -327,7 +323,7 @@ describe('agent-harness / core - the loop tells the model what went wrong and st
             'agent step finished',
             'tool call finished',
             'tool arguments not checked',
-            'compaction returned an empty summary',
+            'compaction failed: the summary was not taken',
           ].includes(record.message),
         );
         expect(journal.length).toBeGreaterThan(0);
@@ -593,26 +589,28 @@ describe('agent-harness / core - the loop tells the model what went wrong and st
   );
 
   // ---------------------------------------------------------------------------------------------------------------
-  // INT-4: an empty compaction summary does not fail the task, writes no compaction, and the next step is the model over the whole history
+  // INT-4: an empty compaction summary is a failed compaction: the task goes on, nothing is compacted, and the next step is the model over the whole history
   // ---------------------------------------------------------------------------------------------------------------
   // AC: AC-05.1 "Given the model returned an empty summary when compacting the history, then the agent's task is not finished with an error, the agent's history is not lost, the log writes the empty summary, and the agent takes the next step."
-  //   Design: UC-9, KD-7; Flow 5.
-  // Behavior: the test model's context window set low through `contextWindows` (as INT-1 E of agent-platform-agents) -> the scripted agent's first answer reports `usage.inputTokens` at the threshold -> the employee sends a
-  //   message -> the next step is the compaction call, which the script answers with an empty text -> the step after it is a model call, answered with a normal text (small usage).
+  //   Design: UC-9, KD-7; Flow 5; context-compaction KD-7, Flow 2 (the `compaction_failed` event, `last_input_tokens` kept).
+  // Behavior: the test model's context window and answer limit set low through `contextLimits` (as INT-1 E of agent-platform-agents) -> the scripted agent's first answer reports `usage.inputTokens` at
+  //   the threshold -> the employee sends a message -> the request estimate is at the threshold, the next step is the compaction call, which the script answers with an empty text -> the step
+  //   writes the `compaction_failed` event -> the step after it is a model call (a failed compaction since the last answer), answered with a normal text (small usage).
   // Rows (one test, literal expected values):
-  //   A. the task is not `failed` (no `handler_error`) and ends `waiting`; the history lines are `task`, `model_answer: <first>`, `user_message: <the sent message>` (the message the compaction step
-  //      delivered is there), `model_answer: <last>`: no `compaction:` line, no `event: compacted`.
-  //   B. the third scripted call is a model call over the whole history, not a second compaction: its input ends with the sent message, not with the compaction request (the same literal `COMPACTION_REQUEST` text of
+  //   A. the task is not `failed` (no `handler_error`) and ends `waiting`; the history lines are `task`, `model_answer: <first>`, `event: compaction_failed empty_summary`, `user_message: <the sent
+  //      message>` (the message the compaction step delivered is there), `model_answer: <last>`: no `compaction:` line, no `event: compacted`.
+  //   B. the third scripted call is a model call over the whole history, not a second compaction: its input ends with the sent message, not with the compaction request (`COMPACTION_REQUEST` of `@overture-os/agents/testing`, as in
   //      agent-platform-agents); the script was called exactly three times.
-  //   C. the log has one `compaction returned an empty summary` warn record with the agent id, the step number and the model (no summary text); the compaction call is in the ledger and the turn counter is not advanced by it.
-  // Catches: the step still throwing on an empty summary (the whole task dies with `handler_error` - today's behaviour); the step returning `continue` but leaving `lastInputTokens` above the threshold, so the
-  //   next step compacts again and the agent loops on paid empty summaries (row B); the delivered message lost because the commit of the empty-summary branch writes no continuation. A unit test of
-  //   the pure helpers cannot see the commit; the happy-path compaction test (INT-1 E of agent-platform-agents) never reaches this branch.
+  //   C. the log has one `compaction failed: the summary was not taken` warn record with the agent id, the step number, the model, the reason and the failure's number in a row (no summary text); the
+  //      compaction call is in the ledger and the turn counter is not advanced by it.
+  // Catches: the step still throwing on an empty summary (the whole task dies with `handler_error`); the failure not written as an event, so the next step compacts again and the agent loops on paid
+  //   empty summaries (row B); the delivered message lost because the commit of the failure branch writes no continuation. A unit test of the pure rules cannot see the commit; the happy-path
+  //   compaction test (INT-1 E of agent-platform-agents) never reaches this branch.
   // @category: edge-case
   // @dependency: compaction step (step-handler commit), step handler order, runtime ledger, logger, Postgres, ScriptedModel
   // @complexity: medium
   it(
-    'INT-4: a compaction that returns an empty summary keeps the task running with its whole history, writes no compaction entry, and the next step is a model call, not a second compaction',
+    'INT-4: a compaction that returns an empty summary keeps the task running with its whole history, writes a compaction_failed event and no compaction entry, and the next step is a model call, not a second compaction',
     async () => {
       // Given: a root whose first answer reports input tokens at the threshold of its model's window and whose compaction
       // call returns an empty summary
@@ -626,7 +624,12 @@ describe('agent-harness / core - the loop tells the model what went wrong and st
       const harness = await createAgentsHarness({
         model,
         access: {},
-        contextWindows: { [TEST_MODEL_DEFAULT]: CONTEXT_WINDOW },
+        contextLimits: {
+          [TEST_MODEL_DEFAULT]: {
+            contextWindowTokens: CONTEXT_WINDOW,
+            maxOutputTokens: MAX_OUTPUT_TOKENS,
+          },
+        },
         root: testRecord('empty-compactor'),
       });
       try {
@@ -646,12 +649,13 @@ describe('agent-harness / core - the loop tells the model what went wrong and st
         await compactor.called(3);
         await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
 
-        // Then (A): the task did not fail; the history keeps the delivered message and has no compaction
+        // Then (A): the task did not fail; the history keeps the delivered message, the failure event and no compaction
         expect(
           historyLines(await historyOf(harness, agentId, ownerId)),
         ).toEqual([
           'task: Compact me',
           'model_answer: first answer []',
+          'event: compaction_failed empty_summary',
           'user_message: next question',
           'model_answer: answer after the empty summary []',
         ]);
@@ -666,21 +670,28 @@ describe('agent-harness / core - the loop tells the model what went wrong and st
         expect(inputLines(compactor.calls[2]?.messages ?? [])).toEqual([
           'user: Compact me',
           'assistant: first answer []',
+          'user: [event] compaction_failed: empty_summary',
           'user: next question',
         ]);
 
-        // Then (C): one warn with the agent, the step and the model; the compaction call is a ledger row but
-        // not a turn (the message reset the root's counter, the last model call made it 1)
+        // Then (C): one warn with the agent, the step, the model, the reason and the failure's number; the
+        // compaction call is a ledger row but not a turn (the message reset the root's counter, the last model call made it 1)
         const warns = harness.logs.filter(
-          (record) => record.message === 'compaction returned an empty summary',
+          (record) =>
+            record.message === 'compaction failed: the summary was not taken',
         );
         expect(
           warns.map(({ level, fields }) => [
             level,
             fields.agentId,
             fields.model,
+            fields.reason,
+            fields.missingSections,
+            fields.failureInARow,
           ]),
-        ).toEqual([['warn', agentId, TEST_MODEL_DEFAULT]]);
+        ).toEqual([
+          ['warn', agentId, TEST_MODEL_DEFAULT, 'empty_summary', [], 1],
+        ]);
         expect(typeof warns[0]?.fields.stepNo).toBe('number');
         expect(await ledgerRowsOf(harness.db, ownerId, agentId)).toHaveLength(
           3,

@@ -161,6 +161,7 @@
     "stopped_with_parent": "Stopped with its parent",
     "continued": "Continued with history",
     "compacted": "History compacted for the model",
+    "compaction_failed": "Couldn't compact the history for the model",
     "reportMissing": "Answer not accepted: waiting for the report from “{name}”"
   },
   "queue": {
