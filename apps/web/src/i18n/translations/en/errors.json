@@ -14,7 +14,8 @@
     "create_subtask": "Couldn't create the subtask: <server>{text}</server>",
     "status": "Couldn't change the status: <server>{text}</server>",
     "move": "Couldn't move: <server>{text}</server>",
-    "delegate": "Couldn't delegate: <server>{text}</server>"
+    "delegate": "Couldn't delegate: <server>{text}</server>",
+    "add_models": "Couldn't add the models: <server>{text}</server>"
   },
   "noConnection": {
     "save": "Couldn't save: no connection to the server",
@@ -31,7 +32,8 @@
     "create_subtask": "Couldn't create the subtask: no connection to the server",
     "status": "Couldn't change the status: no connection to the server",
     "move": "Couldn't move: no connection to the server",
-    "delegate": "Couldn't delegate: no connection to the server"
+    "delegate": "Couldn't delegate: no connection to the server",
+    "add_models": "Couldn't add the models: no connection to the server"
   },
   "agentUnavailable": "The agent “{name}” is not available to you — choose another one.",
   "schedules": {
@@ -55,6 +57,7 @@
     "nameTakenInPlugin": "The plugin already has {kind, select, agent {an agent} skill {a skill} other {a deep agent}} “{name}”",
     "serverNotAllowed": "No access to the {server} system — remove it",
     "modelNotAllowed": "The {model} model isn't available to you — choose another",
+    "modelNoTools": "Couldn't save: the {model} model can't call tools",
     "chatModelNotConfigured": "No chat model is set up. Contact your Overture OS administrator.",
     "chatNotStarted": "The {model} model isn't available to you — the chat didn't start",
     "notStarted": {
@@ -68,12 +71,16 @@
       "named": {
         "provider_missing": "The {model} model's provider isn't set up — the {kind, select, agent {agent} other {deep agent}} didn't start",
         "provider_disabled": "The {model} model's provider is turned off — the {kind, select, agent {agent} other {deep agent}} didn't start",
-        "provider_key_missing": "The {model} model's provider has no key — the {kind, select, agent {agent} other {deep agent}} didn't start"
+        "provider_key_missing": "The {model} model's provider has no key — the {kind, select, agent {agent} other {deep agent}} didn't start",
+        "model_disabled": "The {model} model is off — the {kind, select, agent {agent} other {deep agent}} didn't start",
+        "tools_not_supported": "The {model} model can't call tools — the {kind, select, agent {agent} other {deep agent}} didn't start"
       },
       "unnamed": {
         "provider_missing": "The model's provider isn't set up — the {kind, select, agent {agent} other {deep agent}} didn't start",
         "provider_disabled": "The model's provider is turned off — the {kind, select, agent {agent} other {deep agent}} didn't start",
-        "provider_key_missing": "The model's provider has no key — the {kind, select, agent {agent} other {deep agent}} didn't start"
+        "provider_key_missing": "The model's provider has no key — the {kind, select, agent {agent} other {deep agent}} didn't start",
+        "model_disabled": "The model is off — the {kind, select, agent {agent} other {deep agent}} didn't start",
+        "tools_not_supported": "The model can't call tools — the {kind, select, agent {agent} other {deep agent}} didn't start"
       }
     },
     "runLimit": "Call limit reached",
@@ -106,6 +113,8 @@
     "unattended": "The schedule isn't allowed to do this — there was no one to approve it",
     "model_not_allowed": "Model not allowed",
     "model_not_connected": "Model not connected",
+    "model_disabled": "Model is off",
+    "tools_not_supported": "Model can't call tools",
     "tool_not_in_definition": "The tool isn't in the agent's set",
     "depth_limit": "Nesting limit reached",
     "not_allowed": "The template doesn't allow this call",
@@ -137,6 +146,12 @@
   "replyFailure": {
     "model_not_allowed": "You aren't allowed the {model} model. Contact your Overture OS administrator.",
     "model_not_connected": "The {model} model isn't connected. Contact your Overture OS administrator.",
+    "model_disabled": "The {model} model is off. Contact your Overture OS administrator.",
+    "tools_not_supported": "The {model} model can't call tools. Choose another model or contact your Overture OS administrator.",
+    "unnamed": {
+      "model_disabled": "The model is off. Contact your Overture OS administrator.",
+      "tools_not_supported": "The model can't call tools. Choose another model or contact your Overture OS administrator."
+    },
     "provider": {
       "named": {
         "provider_missing": "The {model} model's provider isn't set up. Contact your Overture OS administrator.",
@@ -168,7 +183,9 @@
     "quota_exhausted": "quota used up",
     "model_not_allowed": "model not allowed",
     "model_not_connected": "model not connected",
-    "no_models_allowed": "no models allowed"
+    "no_models_allowed": "no models allowed",
+    "model_disabled": "model is off",
+    "tools_not_supported": "model can't call tools"
   },
   "providerReason": {
     "named": {
@@ -195,7 +212,9 @@
   "providerNotStarting": {
     "provider_missing": "The {model} model's provider isn't set up — the {kind, select, agent {agent} other {deep agent}} won't start",
     "provider_disabled": "The {model} model's provider is turned off — the {kind, select, agent {agent} other {deep agent}} won't start",
-    "provider_key_missing": "The {model} model's provider has no key — the {kind, select, agent {agent} other {deep agent}} won't start"
+    "provider_key_missing": "The {model} model's provider has no key — the {kind, select, agent {agent} other {deep agent}} won't start",
+    "model_disabled": "The {model} model is off — the {kind, select, agent {agent} other {deep agent}} won't start",
+    "tools_not_supported": "The {model} model can't call tools — the {kind, select, agent {agent} other {deep agent}} won't start"
   },
   "quota": {
     "failure": "Failed: {model} quota used up — {spent} of {quota} for {month}",
@@ -280,7 +299,10 @@
       "modelProviderRequired": "Choose a provider",
       "modelNameAtProviderRequired": "Enter the model name",
       "dimensionsRule": "Dimensions — a whole number greater than zero",
-      "contextWindowRule": "Window — a whole number greater than zero"
+      "contextWindowRule": "Window — a whole number greater than zero",
+      "maxOutputTokensRule": "Output limit — a whole number greater than zero",
+      "priceRequired": "Enter a price",
+      "dimensionsRequired": "Enter the dimensions"
     }
   },
   "modelChoice": {
@@ -288,7 +310,9 @@
       "notAllowed": "model not allowed for you",
       "provider": "model's provider isn't ready",
       "quota": "model quota used up",
-      "reasoning": "model can't reason"
+      "reasoning": "the model has no such depth",
+      "disabled": "the model is off",
+      "tools": "the model can't call tools"
     },
     "refused": "Couldn't choose: {reason}",
     "failed": "Couldn't save your choice. Try again.",

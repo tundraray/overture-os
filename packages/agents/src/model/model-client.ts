@@ -1,8 +1,11 @@
 import type { Logger } from '@overture-os/common';
 import {
   type AgentFailureReason,
+  type DeltaKind,
   type FileSummary,
   modelProvider,
+  type ReasoningLevel,
+  sentReasoningLevel,
 } from '@overture-os/contracts';
 import {
   type CallUsage,
@@ -25,18 +28,16 @@ import {
   ACCESS_AUDIT,
   ACCESS_GATE,
   AGENT_TURN_CLIENT,
-  AGENTS_CONFIG,
   AGENTS_LOGGER,
   ON_TEXT_DELTA,
 } from '../agents.tokens';
-import type { AgentsConfig } from '../config';
 import { ConversationFiles } from '../files/conversation-files';
 import {
   base64Size,
   type FileDelivery,
   fileDeliveries,
+  type FileModel,
   fileLine,
-  type FileThresholds,
 } from './file-parts';
 import { providerAdapter } from './providers/adapters';
 import { providerReadiness } from './providers/provider-readiness';
@@ -45,17 +46,18 @@ import {
   type ProviderConnection,
 } from './providers/provider-registry';
 import { TrainingBudget } from '../training/training-budget';
-import type {
-  AgentToolCall,
-  AgentToolDefinition,
-  AgentTurnCall,
-  AgentTurnGeneration,
-  AgentTurnMessage,
-  AgentTurnModelClient,
-  ReasoningLevel,
-  ReasoningPart,
-  SentTurnMessage,
-  UserContentPart,
+import {
+  type AgentToolCall,
+  type AgentToolDefinition,
+  type AgentTurnCall,
+  type AgentTurnGeneration,
+  type AgentTurnMessage,
+  type AgentTurnModelClient,
+  type ReasoningPart,
+  ReportedUsageError,
+  type SentTurnMessage,
+  type StreamTurnOptions,
+  type UserContentPart,
 } from './mastra-turn';
 import { DATA_PREAMBLE, withReasoningOf } from './provider-messages';
 import {
@@ -81,13 +83,27 @@ export const CODE_RULE = [
 ].join('\n');
 
 /**
- * One text part of an agent's model call (KD-3): `offset` — where the part starts in the text of the
- * call. Parts are not stored anywhere.
+ * The output limit of a call to a model the catalogue gives no limit (model-catalogue PRD Constraints, KD-4).
+ */
+const DEFAULT_MAX_OUTPUT_TOKENS = 16_000;
+
+/** The output limit of the model by its verdict, or the default for a model without one (KD-4). */
+function outputLimitOf(verdict: {
+  readonly maxOutputTokens: number | null;
+}): number {
+  return verdict.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS;
+}
+
+/**
+ * One text part of an agent's model call (KD-3): `kind` — the answer's text or the reasoning (model-catalogue
+ * KD-6), `offset` — where the part starts in the text of its kind in the call; each kind counts from 0. Parts are
+ * not stored anywhere.
  */
 export interface TextDelta {
   readonly ownerId: string;
   readonly rootId: string;
   readonly agentId: string;
+  readonly kind: DeltaKind;
   readonly offset: number;
   readonly text: string;
 }
@@ -131,6 +147,10 @@ export interface CompleteTextRequest {
   readonly system: string;
   /** The one user message. */
   readonly prompt: string;
+  /**
+   * The output limit of an answer without reasoning; a call that reasons takes the model's limit instead, as the
+   * reasoning shares it with the answer (KD-4).
+   */
   readonly maxOutputTokens: number;
   /** A cancel ends the call with an exception. */
   readonly signal: AbortSignal;
@@ -225,6 +245,10 @@ export function modelRefusalMessage(
       return `Model ${model} is not allowed to owner ${ownerId}`;
     case 'no_models_allowed':
       return `Owner ${ownerId} has no models allowed`;
+    case 'model_disabled':
+      return `Model ${model} is disabled in the model catalogue`;
+    case 'tools_not_supported':
+      return `Model ${model} cannot call tools`;
   }
 }
 
@@ -261,12 +285,14 @@ interface Connected {
   readonly connection: ProviderConnection;
 }
 
-/** What one model request sends; `onText` gets its text parts. */
-interface SentRequest {
+/** The receivers of the text and reasoning parts of one request. */
+type PartReceivers = Pick<StreamTurnOptions, 'onText' | 'onReasoning'>;
+
+/** What one model request sends; `onText` gets its text parts, `onReasoning` its reasoning parts. */
+interface SentRequest extends PartReceivers {
   readonly call: AgentTurnCall;
   readonly signal: AbortSignal;
   readonly logger: Logger;
-  readonly onText: (text: string) => void;
   /** Writes the ledger row of the request at the verdict's price. */
   readonly record: (usage: CallUsage) => Promise<{ readonly callId: string }>;
 }
@@ -342,9 +368,7 @@ function fileRefsOf(messages: readonly AgentTurnMessage[]): FileSummary[] {
  */
 async function resolveFiles(
   files: readonly FileSummary[],
-  rule: {
-    readonly vision: boolean;
-    readonly limits: FileThresholds;
+  rule: FileModel & {
     readonly read: (fileId: string) => Promise<Uint8Array | undefined>;
   },
 ): Promise<ResolvedFile[]> {
@@ -451,7 +475,8 @@ function isBilled(cut: {
  * lost. An answered request is recorded with the provider's usage; one cut by a cancel, or by a failure
  * after its answer began, with an estimate, so a call interrupted before its answer ends still counts
  * against the quota. A request the provider rejected before any output is not billed and leaves no row
- * (`isBilled`). Each text part of an agent's answer goes to `onTextDelta` with its running `offset`, and the
+ * (`isBilled`); a failed request whose provider reported usage is recorded with it (model-catalogue KD-5). Each
+ * text and reasoning part of an agent's answer goes to `onTextDelta` with its kind and its running `offset`, and the
  * text of the running answer is held by task until the call ends (`textOf`, runtime-fixes KD-2).
  */
 @Injectable()
@@ -466,8 +491,6 @@ export class ModelClient {
     @Inject(AGENT_TURN_CLIENT)
     private readonly turnClient: AgentTurnModelClient,
     @Inject(TokenLedger) private readonly ledger: Pick<TokenLedger, 'record'>,
-    @Inject(AGENTS_CONFIG)
-    private readonly config: Pick<AgentsConfig, 'maxOutputTokens'>,
     @Inject(AGENTS_LOGGER) logger: Logger,
     /**
      * Asked once before every call: a refused call does not start (KD-4). `completeText`
@@ -521,13 +544,22 @@ export class ModelClient {
     if (verdict.kind === 'refused') return { kind: 'not_started', verdict };
     const connected = await this.connectionOf(request.model, request.logger);
     if (connected.kind === 'model_error') return connected;
-    // Without the catalogue's mark the call goes without reasoning; the conversation's level stays (turn-context KD-3).
-    const reasoning = verdict.reasoning ? request.reasoning : 'off';
+    // The stored level stays; the call goes on a level of the model (model-catalogue runtime KD-1).
+    const reasoning = sentReasoningLevel(
+      request.reasoning,
+      verdict.reasoningLevels,
+    );
+    const maxOutputTokens = outputLimitOf(verdict);
     const messages = await this.withFiles(
       withReasoningOf(request.messages, { model: request.model, reasoning }),
-      { request, vision: verdict.vision, connection: connected.connection },
+      {
+        request,
+        vision: verdict.vision,
+        pdf: verdict.pdfInput,
+        connection: connected.connection,
+      },
     );
-    const result = await this.holdingText(request, (onText) =>
+    const result = await this.holdingText(request, (receivers) =>
       this.generate({
         call: {
           purpose: 'agent_turn',
@@ -537,12 +569,12 @@ export class ModelClient {
           instructions: `${request.instructions}\n\n${DATA_PREAMBLE}\n\n${CODE_RULE}`,
           messages,
           tools: request.tools,
-          maxOutputTokens: this.config.maxOutputTokens,
+          maxOutputTokens,
           reasoning,
         },
         signal: request.signal,
         logger: request.logger,
-        onText,
+        ...receivers,
         record: (usage) =>
           this.ledger.record({
             ownerId: request.ownerId,
@@ -563,6 +595,7 @@ export class ModelClient {
       provider: connected.connection.name,
       reasoning,
       requestedReasoning: request.reasoning,
+      maxOutputTokens,
       reasoningParts: generation.reasoning.length,
       callId,
       ...usage,
@@ -625,6 +658,11 @@ export class ModelClient {
     const connected = await this.connectionOf(model, logger);
     if (connected.kind === 'model_error')
       throw new Error(modelErrorMessage(model, connected));
+    // A text completion asks for no reasoning; the rule lifts it to the model's lowest level (runtime KD-3).
+    const reasoning = sentReasoningLevel('off', verdict.reasoningLevels);
+    // Reasoning shares the limit with the answer, so a call that reasons takes the model's limit (KD-4).
+    const maxOutputTokens =
+      reasoning === 'off' ? request.maxOutputTokens : outputLimitOf(verdict);
     const result = await this.generate({
       call: {
         purpose: 'complete_text',
@@ -634,8 +672,8 @@ export class ModelClient {
         instructions: request.system,
         messages: [{ role: 'user', content: request.prompt }],
         tools: [],
-        maxOutputTokens: request.maxOutputTokens,
-        reasoning: 'off',
+        maxOutputTokens,
+        reasoning,
       },
       signal: request.signal,
       logger,
@@ -653,6 +691,9 @@ export class ModelClient {
     logger.info('model text completed', {
       model,
       provider: connected.connection.name,
+      reasoning,
+      requestedReasoning: 'off',
+      maxOutputTokens,
       callId: result.callId,
       ...result.generation.usage,
       durationMs: result.durationMs,
@@ -661,21 +702,23 @@ export class ModelClient {
   }
 
   /**
-   * The call's messages with their file references resolved by the rule of kind, on the vision mark of this call's
-   * verdict and the thresholds of the provider's kind (conversation-files KD-4); the log names each file and how it
-   * goes, never its bytes (NFR-01).
+   * The call's messages with their file references resolved by the rule of kind, on the vision and PDF marks of this
+   * call's verdict and the thresholds of the provider's kind (conversation-files KD-4, model-catalogue KD-7); the log
+   * names each file and how it goes, never its bytes (NFR-01).
    */
   private async withFiles(
     messages: readonly AgentTurnMessage[],
     call: {
       readonly request: ModelCallRequest;
       readonly vision: boolean;
+      readonly pdf: boolean;
       readonly connection: ProviderConnection;
     },
   ): Promise<SentTurnMessage[]> {
-    const { request, vision, connection } = call;
+    const { request, vision, pdf, connection } = call;
     const resolved = await resolveFiles(fileRefsOf(messages), {
       vision,
+      pdf,
       limits: providerAdapter(connection.kind).files,
       read: (fileId) => this.files.bytesOf(fileId, request.ownerId),
     });
@@ -685,6 +728,7 @@ export class ModelClient {
         model: request.model,
         provider: connection.name,
         vision,
+        pdf,
         files: resolved.map(({ file, delivery }) => ({
           id: file.id,
           name: file.name,
@@ -739,7 +783,9 @@ export class ModelClient {
 
   /**
    * Sends the one request: an answer, the provider's error, or a cancel (thrown). An answered request
-   * leaves one ledger row, an unfinished one only when `isBilled` says so.
+   * leaves one ledger row. A failed one leaves a row with the usage the provider reported, or without it an
+   * estimate when `isBilled` says so, or none (model-catalogue KD-5); the failure's reason is read from the
+   * original error either way.
    */
   private async generate(sent: SentRequest): Promise<Generated> {
     const sentBytes = requestBytes(sent.call);
@@ -751,27 +797,39 @@ export class ModelClient {
     try {
       generation = await this.turnClient.streamTurn(sent.call, {
         signal: sent.signal,
+        // Only the answer's text counts as a begun answer; reasoning parts do not (KD-5).
         onText: (text) => {
           streamedBytes += utf8Bytes(text);
           sent.onText(text);
         },
+        ...(sent.onReasoning === undefined
+          ? {}
+          : { onReasoning: sent.onReasoning }),
       });
-    } catch (error) {
+    } catch (thrown) {
+      const reported = thrown instanceof ReportedUsageError ? thrown : null;
+      const error = reported === null ? thrown : reported.cause;
       const providerError = classifyRejection(
         error,
         providerAdapter(connection.kind),
       );
       const { aborted } = sent.signal;
-      if (isBilled({ streamedBytes, aborted, providerError })) {
-        const usage = estimatedUsage(sentBytes, streamedBytes);
+      const usage =
+        reported?.usage ??
+        (isBilled({ streamedBytes, aborted, providerError })
+          ? estimatedUsage(sentBytes, streamedBytes)
+          : null);
+      if (usage !== null) {
         const { callId } = await sent.record(usage);
         sent.logger.warn(
-          'unfinished model request recorded with estimated usage',
+          reported === null
+            ? 'unfinished model request recorded with estimated usage'
+            : 'failed model request recorded with reported usage',
           {
             model: sent.call.model,
             callId,
             ...usage,
-            estimated: true,
+            estimated: reported === null,
             aborted,
             durationMs: this.clock.now().getTime() - startedAt,
           },
@@ -827,22 +885,25 @@ export class ModelClient {
   }
 
   /**
-   * Runs one request of an agent call with its text parts going to the feed and, when the call streams its
-   * text (`streamsText`), held by task until the call ends in any way (KD-2). A call of a cut-off step that ends
-   * after the task's next call began releases only its own text.
+   * Runs one request of an agent call with its text and reasoning parts going to the feed and, when the call
+   * streams its text (`streamsText`), its answer's text held by task until the call ends in any way (KD-2). A call
+   * of a cut-off step that ends after the task's next call began releases only its own text.
    */
   private async holdingText<T>(
     request: ModelCallRequest,
-    send: (onText: (text: string) => void) => Promise<T>,
+    send: (receivers: PartReceivers) => Promise<T>,
   ): Promise<T> {
-    const feed = this.deltaReceiver(request);
+    const feed = this.deltaReceivers(request);
     if (!request.streamsText) return send(feed);
     const held: HeldText = { text: '', signal: request.signal };
     this.heldTexts.set(request.taskId, held);
     try {
-      return await send((text) => {
-        held.text += text;
-        feed(text);
+      return await send({
+        ...feed,
+        onText: (text) => {
+          held.text += text;
+          feed.onText(text);
+        },
       });
     } finally {
       if (this.heldTexts.get(request.taskId) === held)
@@ -850,22 +911,30 @@ export class ModelClient {
     }
   }
 
-  /** The text parts of an agent's call, with offsets from 0, to the hook. */
-  private deltaReceiver(request: ModelCallRequest): (text: string) => void {
+  /**
+   * The text and reasoning parts of an agent's call to the hook, each kind with its own offsets from 0
+   * (model-catalogue KD-6); a call that does not stream its text gives the hook neither kind.
+   */
+  private deltaReceivers(request: ModelCallRequest): PartReceivers {
     const onTextDelta = this.onTextDelta;
-    if (onTextDelta === undefined || !request.streamsText) return () => {};
-    let offset = 0;
-    return (text) => {
-      const delta: TextDelta = {
-        ownerId: request.ownerId,
-        rootId: request.rootId,
-        agentId: request.taskId,
-        offset,
-        text,
+    if (onTextDelta === undefined || !request.streamsText)
+      return { onText: () => {}, onReasoning: () => {} };
+    const receiver = (kind: DeltaKind) => {
+      let offset = 0;
+      return (text: string) => {
+        const delta: TextDelta = {
+          ownerId: request.ownerId,
+          rootId: request.rootId,
+          agentId: request.taskId,
+          kind,
+          offset,
+          text,
+        };
+        offset += text.length;
+        deliver(onTextDelta, delta, request.logger);
       };
-      offset += text.length;
-      deliver(onTextDelta, delta, request.logger);
     };
+    return { onText: receiver('text'), onReasoning: receiver('reasoning') };
   }
 }
 

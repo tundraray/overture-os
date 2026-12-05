@@ -52,9 +52,10 @@
 
 import {
   AccessErrorCode,
-  CreateCatalogModelBodySchema,
+  CreateCatalogModelsBodySchema,
   CreateModelProviderBodySchema,
   LibraryErrorCode,
+  ProviderModelSchema,
   ModelProviderErrorCode,
   UpdateModelProviderBodySchema,
   type CatalogModel,
@@ -65,6 +66,7 @@ import {
   type ModelProviderView,
   type ModelUnavailableReason,
   type MyModel,
+  type ProviderModel,
 } from '@overture-os/contracts';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -85,6 +87,7 @@ import {
   historyEntry,
   modelDefaults,
   modelProviderView,
+  PLAIN_MY_MODEL,
   recordDetail,
   roleDetail,
   threadList,
@@ -161,6 +164,12 @@ function bodyKeys(sent: Sent | undefined): string[] {
   return typeof body === 'object' && body !== null
     ? Object.keys(body).sort()
     : [];
+}
+
+/** The property names of the one model a `POST /api/admin/models` sent, sorted (model-catalogue KD-3: a list of one). */
+function createdModelKeys(sent: Sent | undefined): string[] {
+  const body = sent?.body as { models?: unknown[] } | undefined;
+  return bodyKeys(sent && { ...sent, body: body?.models?.[0] });
 }
 
 const apiError = (
@@ -291,14 +300,41 @@ function providerCells(table: HTMLElement, name: string): string[] {
   ).slice(0, 4);
 }
 
-/** The cells of the catalogue row `id` as their text, the «⋯» cell aside: model and id, provider, purpose, four prices. */
+/**
+ * The cells of the catalogue row `id` as their text, the switches and the «⋯» cell aside: model and id, provider,
+ * purpose, window, output limit, four prices.
+ */
 function catalogCells(table: HTMLElement, id: string): string[] {
   const row = table.querySelector(`tr[data-row-key="${id}"]`);
   if (row === null) throw new Error(`no catalogue row «${id}»`);
   return Array.from(
     row.querySelectorAll('td'),
     (cell) => cell.textContent ?? '',
-  ).slice(0, 8);
+  ).slice(0, 9);
+}
+
+/** A model of a provider's list (`GET /api/admin/model-providers/:name/models`): a chat model with every price reported. */
+function providerModel(
+  overrides: Partial<ProviderModel> & Pick<ProviderModel, 'id' | 'name'>,
+): ProviderModel {
+  return ProviderModelSchema.parse({
+    purpose: 'chat',
+    contextWindowTokens: 200_000,
+    maxOutputTokens: 64_000,
+    reasoningLevels: [],
+    toolCalling: true,
+    vision: false,
+    pdfInput: false,
+    description: null,
+    prices: {
+      inputUsdPerMTok: 1,
+      outputUsdPerMTok: 5,
+      cacheWriteUsdPerMTok: 1.25,
+      cacheReadUsdPerMTok: 0.1,
+    },
+    inCatalogue: false,
+    ...overrides,
+  });
 }
 
 describe('model-providers / web - integration (jsdom + MSW)', () => {
@@ -629,9 +665,9 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     ];
     const backend = modelsBackend(providers);
     const createModel = http.post(`${API}/api/admin/models`, ({ request }) =>
-      withBody(request, CreateCatalogModelBodySchema, (body) => {
-        const created = catalogModel(body);
-        backend.store.models.push(created);
+      withBody(request, CreateCatalogModelsBodySchema, (body) => {
+        const created = body.models.map((model) => catalogModel(model));
+        backend.store.models.push(...created);
         return HttpResponse.json(created, { status: 201 });
       }),
     );
@@ -716,28 +752,36 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
         method: 'POST',
         path: '/api/admin/models',
         body: {
-          id: 'google/gemini-2.5-flash',
-          name: 'Gemini 2.5 Flash',
-          purpose: 'chat',
-          prices: {
-            inputUsdPerMTok: 0.3,
-            outputUsdPerMTok: 2.5,
-            cacheWriteUsdPerMTok: 1,
-            cacheReadUsdPerMTok: 0.03,
-          },
-          longContext: null,
-          reasoning: false,
-          vision: false,
+          models: [
+            {
+              id: 'google/gemini-2.5-flash',
+              name: 'Gemini 2.5 Flash',
+              purpose: 'chat',
+              prices: {
+                inputUsdPerMTok: 0.3,
+                outputUsdPerMTok: 2.5,
+                cacheWriteUsdPerMTok: 1,
+                cacheReadUsdPerMTok: 0.03,
+              },
+              longContext: null,
+              reasoningLevels: [],
+              vision: false,
+              toolCalling: true,
+              pdfInput: false,
+            },
+          ],
         },
       },
     ]);
-    expect(bodyKeys(changesSince(api, mark)[0])).toEqual([
+    expect(createdModelKeys(changesSince(api, mark)[0])).toEqual([
       'id',
       'longContext',
       'name',
+      'pdfInput',
       'prices',
       'purpose',
-      'reasoning',
+      'reasoningLevels',
+      'toolCalling',
       'vision',
     ]);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -772,15 +816,19 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
         method: 'POST',
         path: '/api/admin/models',
         body: {
-          id: 'google/gemini-embedding-001',
-          name: 'Gemini Embedding 001',
-          purpose: 'embedding',
-          inputUsdPerMTok: 0.15,
-          dimensions: 768,
+          models: [
+            {
+              id: 'google/gemini-embedding-001',
+              name: 'Gemini Embedding 001',
+              purpose: 'embedding',
+              inputUsdPerMTok: 0.15,
+              dimensions: 768,
+            },
+          ],
         },
       },
     ]);
-    expect(bodyKeys(changesSince(api, mark)[0])).toEqual([
+    expect(createdModelKeys(changesSince(api, mark)[0])).toEqual([
       'dimensions',
       'id',
       'inputUsdPerMTok',
@@ -799,6 +847,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
         'google',
         'Embeddings · 768',
         '—',
+        '—',
         '$0.15',
         '—',
         '—',
@@ -809,6 +858,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
       'Gemini 2.5 Flashgoogle/gemini-2.5-flash',
       'google',
       'Chat',
+      'not set',
       'not set',
       '$0.3',
       '$2.5',
@@ -915,7 +965,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
       quotaUsd: null,
       remainingUsd: null,
       exhausted: false,
-      reasoning: false,
+      ...PLAIN_MY_MODEL,
     });
 
     /** The bodies of the `PUT` of the record since request number `from`. */
@@ -1015,12 +1065,12 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     // Assert (AC-14.1, MP-08): the record's own model first, not choosable, with provider and reason; then the working model with its provider
     let options = await modelOptionsShown();
     expect(options.map((option) => option.textContent)).toEqual([
-      'Gemini 2.5 Flashgoogleprovider off',
+      'Gemini 2.5 Flashprovider off',
       'Claude Haiku 4.5anthropic',
     ]);
     expect(options.map((option) => option.getAttribute('aria-label'))).toEqual([
-      'Gemini 2.5 Flash, provider google, provider off',
-      'Claude Haiku 4.5, provider anthropic',
+      'Gemini 2.5 Flash, google, provider off',
+      'Claude Haiku 4.5, anthropic',
     ]);
     expect(options[0]).toHaveAttribute('aria-disabled', 'true');
     expect(options[1]).not.toHaveAttribute('aria-disabled', 'true');
@@ -1175,7 +1225,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     await waitFor(() =>
       expect(
         screen.getAllByRole('option').map((option) => option.textContent),
-      ).toEqual(['Claude Haiku 4.5 · anthropic', 'Qwen 3 · local']),
+      ).toEqual(['Claude Haiku 4.5anthropic', 'Qwen 3local']),
     );
     await user.keyboard('{Escape}');
     await user.keyboard('{Escape}');
@@ -1371,5 +1421,161 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
         )
         .map((request) => request.body),
     ).toEqual([{ text: TYPED, sendKey: expect.any(String) }]);
+  });
+
+  // model-catalogue / web: the load window (docs/features/model-catalogue/design-web.md; plan web, Notes «Входы для тестов»)
+  // AC: model-catalogue AC-16.1 (the provider's list, models ticked), AC-16.2 (a model already in the catalogue cannot be ticked),
+  //   AC-16.3 (a required field left empty blocks the request and names the model and the field), AC-16.4 (a refused add names
+  //   the model and keeps every edit), AC-02.1 / KD-3 (one `POST /api/admin/models` with the list), KD-1 (the catalogue is read again).
+  // Catches: a request sent with an empty price (the server would refuse the whole list, or a free model lands in the catalogue),
+  //   a 409 that wipes the administrator's typed prices or closes the window, a model already in the catalogue ticked into the list,
+  //   and an added list the catalogue table does not show until a reload. The rules of the rows are unit tables
+  //   (provider-models.test.ts); the server's all-or-none is the api spec's.
+  // @category: core-functionality
+  it('model-catalogue AC-16: the load window blocks an empty price, keeps the edits on a 409 that names the model, and adds the rest in one request', async () => {
+    const OLD = providerModel({
+      id: 'anthropic/claude-old',
+      name: 'Claude Old',
+      inCatalogue: true,
+    });
+    const FULL = providerModel({
+      id: 'anthropic/claude-full',
+      name: 'Claude Full',
+    });
+    const PRICELESS = providerModel({
+      id: 'anthropic/claude-priceless',
+      name: 'Claude Priceless',
+      prices: {
+        inputUsdPerMTok: null,
+        outputUsdPerMTok: 4,
+        cacheWriteUsdPerMTok: 1,
+        cacheReadUsdPerMTok: 0.08,
+      },
+    });
+    const backend = modelsBackend(
+      [modelProviderView({ catalogModels: 1 })],
+      [catalogModel({ id: OLD.id, name: 'Claude Old' })],
+    );
+    /** The bodies `POST /api/admin/models` got; the first answer is the 409 of a model added meanwhile. */
+    const posted: { id: string; input: number | null }[][] = [];
+    server.use(
+      ...backend.handlers,
+      http.get(`${API}/api/admin/model-providers/anthropic/models`, () =>
+        HttpResponse.json({ result: 'works', models: [OLD, FULL, PRICELESS] }),
+      ),
+      http.post(`${API}/api/admin/models`, ({ request }) =>
+        withBody(request, CreateCatalogModelsBodySchema, (body) => {
+          posted.push(
+            body.models.map((model) => ({
+              id: model.id,
+              input:
+                model.purpose === 'chat' ? model.prices.inputUsdPerMTok : null,
+            })),
+          );
+          if (posted.length === 1)
+            return apiError(
+              409,
+              AccessErrorCode.MODEL_ID_TAKEN,
+              'Model id is taken',
+              { model: PRICELESS.id },
+            );
+          const created = body.models.map((model) => catalogModel(model));
+          backend.store.models.push(...created);
+          return HttpResponse.json(created, { status: 201 });
+        }),
+      ),
+    );
+    const api = trackRequests(server);
+    const user = userEvent.setup({ delay: null });
+    renderWithRuntime({ pathname: '/admin/models' });
+    await screen.findByRole('table', { name: 'Providers' });
+
+    // Act: «Load models» of `anthropic`
+    await user.click(
+      await screen.findByRole('button', { name: 'Load models: anthropic' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Models of anthropic',
+    });
+
+    // Assert (AC-16.2): the model already in the catalogue is shown and cannot be ticked
+    const old = await within(dialog).findByRole('checkbox', {
+      name: 'Claude Old',
+    });
+    await user.click(old);
+    expect(old).not.toBeChecked();
+    expect(
+      within(dialog).getByText('Claude Old').closest('tr')?.textContent,
+    ).toContain('in catalog');
+
+    // Act: tick the other two, «Next», then «Add» with the input price of `Claude Priceless` empty
+    await user.click(
+      within(dialog).getByRole('checkbox', { name: 'Claude Full' }),
+    );
+    await user.click(
+      within(dialog).getByRole('checkbox', { name: 'Claude Priceless' }),
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+    await user.click(
+      await within(dialog).findByRole('button', { name: 'Add 2 models' }),
+    );
+
+    // Assert (AC-16.3): no request, the window names the model and the field
+    expect(
+      await within(dialog).findByText(
+        'No model was added: Claude Priceless has no “Input”.',
+      ),
+    ).toBeInTheDocument();
+    expect(posted).toEqual([]);
+
+    // Act: type the price and add; the server answers 409 for `Claude Priceless`
+    const pricelessInput = within(dialog).getByRole('textbox', {
+      name: 'Input: Claude Priceless',
+    });
+    await user.type(pricelessInput, '0,8');
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Add 2 models' }),
+    );
+
+    // Assert (AC-16.4, KD-3): one request with both models; the window stays, names the model and keeps the typed price
+    expect(
+      await within(dialog).findByText(
+        'No model was added: Claude Priceless is already in the catalog.',
+      ),
+    ).toBeInTheDocument();
+    expect(posted).toEqual([
+      [
+        { id: FULL.id, input: 1 },
+        { id: PRICELESS.id, input: 0.8 },
+      ],
+    ]);
+    expect(
+      within(dialog).getByRole('textbox', { name: 'Input: Claude Priceless' }),
+    ).toHaveValue('0,8');
+
+    // Act: remove `Claude Priceless` from the list and add the rest
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: 'Remove from list: Claude Priceless',
+      }),
+    );
+    const mark = api.requests.length;
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Add 1 model' }),
+    );
+
+    // Assert (AC-16.1, KD-1): one more request with the one model, the window closes, the three resources are read again
+    // and the catalogue table shows the added model
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(posted.at(-1)).toEqual([{ id: FULL.id, input: 1 }]);
+    await waitFor(() =>
+      expect(sectionReadsSince(api, mark)).toEqual(SECTION_READS),
+    );
+    const catalogue = await screen.findByRole('table', {
+      name: 'Model catalog',
+    });
+    await waitFor(() =>
+      expect(catalogCells(catalogue, FULL.id)[0]).toContain('Claude Full'),
+    );
   });
 });

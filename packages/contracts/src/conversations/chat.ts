@@ -1135,6 +1135,10 @@ const LiveAttentionEventSchema = z.object({
   }),
 });
 
+/** What a text part of a running model call is: the answer's text or the model's reasoning (model-catalogue KD-6). */
+export const DeltaKindSchema = z.enum(['text', 'reasoning']);
+export type DeltaKind = z.infer<typeof DeltaKindSchema>;
+
 /** An event of GET /events: `type` is the SSE event name, `data` its JSON body. */
 export const LiveEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('ready'), data: z.object({}) }),
@@ -1144,6 +1148,8 @@ export const LiveEventSchema = z.discriminatedUnion('type', [
     type: z.literal('delta'),
     data: z.object({
       agentId: z.string().min(1),
+      kind: DeltaKindSchema,
+      /** Where the part starts in the text of its kind in the current model call; each kind counts from 0. */
       offset: z.number().int().nonnegative(),
       text: z.string(),
     }),

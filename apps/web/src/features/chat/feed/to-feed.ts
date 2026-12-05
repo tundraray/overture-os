@@ -31,6 +31,7 @@ import {
   type ChipRecord,
   type Confirmation,
   type ConversationView,
+  type DeltaKind,
   type FileSummary,
   type HistoryEntry,
   type LibraryRecordCard,
@@ -213,27 +214,64 @@ export type OptimisticEntry = {
   createdAt: string;
 };
 
-/** A text part of `delta`: `offset` is the length of the text before it. */
-export type DraftPart = { offset: number; text: string };
+/** A part of `delta`: `offset` is the length of its kind's text before it, `at` — when it came (ms). */
+export type DraftPart = {
+  kind: DeltaKind;
+  offset: number;
+  text: string;
+  at: number;
+};
 
 /**
- * `offset` 0 starts the draft anew, an `offset` equal to its length appends, any other part is
- * dropped — a part delivered twice or after a gap neither doubles nor loses text.
+ * The observed model call as its parts arrive (model-catalogue KD-5): the answer's text and the reasoning, each with
+ * the time its first part came — the reasoning row's duration until the step is stored.
+ */
+export type Draft = {
+  text: string;
+  reasoning: string;
+  textAt: number | null;
+  reasoningAt: number | null;
+};
+
+const EMPTY_DRAFT: Draft = {
+  text: '',
+  reasoning: '',
+  textAt: null,
+  reasoningAt: null,
+};
+
+/**
+ * For each kind on its own: `offset` 0 starts that kind anew, an `offset` equal to its length appends, any other
+ * part is dropped — a part delivered twice or after a gap neither doubles nor loses text, and the answer's first
+ * part keeps the reasoning before it.
  */
 export function applyDraftPart(
-  draft: string | null,
+  draft: Draft | null,
   part: DraftPart,
-): string | null {
-  if (part.offset === 0) return part.text;
-  const current = draft ?? '';
-  return part.offset === current.length ? current + part.text : draft;
+): Draft | null {
+  const current = draft ?? EMPTY_DRAFT;
+  if (part.kind === 'text') {
+    if (part.offset === 0)
+      return { ...current, text: part.text, textAt: part.at };
+    return part.offset === current.text.length
+      ? { ...current, text: current.text + part.text }
+      : draft;
+  }
+  if (part.offset === 0)
+    return { ...current, reasoning: part.text, reasoningAt: part.at };
+  return part.offset === current.reasoning.length
+    ? { ...current, reasoning: current.reasoning + part.text }
+    : draft;
 }
+
+const sameDraft = (a: Draft | null, b: Draft | null): boolean =>
+  a?.text === b?.text && a?.reasoning === b?.reasoning;
 
 /**
  * The draft after a successful read: new entries replace it, and a view whose agent is not `working`
  * says no model step is in flight, so a draft the read found (a `delta` that came after its stored
- * answer) is a leftover. A draft that changed while the read was on the way belongs to a step that
- * started after the server built the view, and stays.
+ * answer) is a leftover. A draft whose answer or reasoning changed while the read was on the way belongs to a step
+ * that started after the server built the view, and stays.
  */
 export function draftAfterRead({
   draftAtStart,
@@ -241,15 +279,15 @@ export function draftAfterRead({
   added,
   view,
 }: {
-  draftAtStart: string | null;
-  draft: string | null;
+  draftAtStart: Draft | null;
+  draft: Draft | null;
   added: number;
   view: FeedView;
-}): string | null {
+}): Draft | null {
   if (added > 0) return null;
   const status: ChatStatus | AgentStatus =
     view.kind === 'thread' ? view.chat.status : view.agent.status;
-  return status !== 'working' && draft === draftAtStart ? null : draft;
+  return status !== 'working' && sameDraft(draft, draftAtStart) ? null : draft;
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -1377,13 +1415,26 @@ function optimisticMessage(entry: OptimisticEntry): ThreadMessageLike {
 
 /**
  * The draft is complete for assistant-ui on purpose: a `running` last message makes the library
- * derive `isRunning` and disable "Send" (spike S-1, b2), while FR-16 keeps sending open.
+ * derive `isRunning` and disable "Send" (spike S-1, b2), while FR-16 keeps sending open. So the reasoning row cannot
+ * learn from the part's status that it is still going; the feed reads that from a draft without answer text (model-catalogue KD-5).
+ * The reasoning stands before the answer; it ends when the answer's first part came after it.
  */
-function draftMessage(draft: string): ThreadMessageLike {
+function draftMessage(draft: Draft): ThreadMessageLike {
+  const content: LikePart[] = [];
+  if (draft.reasoning !== '' && draft.reasoningAt !== null)
+    content.push({
+      type: 'reasoning',
+      text: draft.reasoning,
+      timing:
+        draft.textAt !== null && draft.textAt >= draft.reasoningAt
+          ? { startedAt: draft.reasoningAt, completedAt: draft.textAt }
+          : { startedAt: draft.reasoningAt },
+    });
+  if (draft.text !== '') content.push({ type: 'text', text: draft.text });
   return {
     id: 'draft',
     role: 'assistant',
-    content: [{ type: 'text', text: draft }],
+    content,
     status: { type: 'complete', reason: 'unknown' },
     metadata: meta({ kind: 'draft' }),
   };
@@ -1419,7 +1470,7 @@ const OPENS_TURN = new Set<HistoryEntry['kind']>([
  */
 export function toFeed(
   view: FeedView,
-  draft: string | null,
+  draft: Draft | null,
   optimistic: readonly OptimisticEntry[],
 ): ThreadMessageLike[] {
   const entries = [...view.entries].sort((a, b) => a.seq - b.seq);
@@ -1532,7 +1583,8 @@ export function toFeed(
   for (const entry of optimistic) {
     if (entry.place === 'feed') messages.push(optimisticMessage(entry));
   }
-  if (draft !== null && draft !== '') messages.push(draftMessage(draft));
+  if (draft !== null && (draft.text !== '' || draft.reasoning !== ''))
+    messages.push(draftMessage(draft));
   else if (view.kind === 'thread' && view.chat.waitReason === 'agent_limit')
     messages.push(queuedMessage());
   return messages;

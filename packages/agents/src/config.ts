@@ -17,7 +17,6 @@ const positiveInteger = (fallback: number) =>
  * default models live in the database, never here (model-providers FR-02).
  */
 const AgentsEnvSchema = z.object({
-  AGENT_MAX_OUTPUT_TOKENS: positiveInteger(16_000),
   AGENT_MAX_DEPTH: positiveInteger(3),
   MCP_CALL_TIMEOUT_MS: positiveInteger(60_000),
   // design-code-execution.md, Runtime settings.
@@ -31,7 +30,6 @@ const AgentsEnvSchema = z.object({
 });
 
 export interface AgentsConfig {
-  readonly maxOutputTokens: number;
   /** `AGENT_MAX_DEPTH`: the largest depth of an agent; a conversation is at depth 0. */
   readonly maxDepth: number;
   /** `MCP_CALL_TIMEOUT_MS`: limit of one MCP call. */
@@ -73,7 +71,6 @@ export function parseAgentsConfig(
     'Invalid agents settings',
   );
   return {
-    maxOutputTokens: env.AGENT_MAX_OUTPUT_TOKENS,
     maxDepth: env.AGENT_MAX_DEPTH,
     mcpCallTimeoutMs: env.MCP_CALL_TIMEOUT_MS,
     allowHttpUrls: env.NODE_ENV !== 'production',

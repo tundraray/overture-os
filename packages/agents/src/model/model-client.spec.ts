@@ -21,8 +21,12 @@ import { createProviderRegistryDouble } from '../testing';
 import { CODE_RULE, ModelClient, type TextDelta } from './model-client';
 import { DATA_PREAMBLE } from './provider-messages';
 
-/** One attempt of the port: its text parts, then the provider status it fails with or the cancel that cuts it, if any. */
+/**
+ * One attempt of the port: its reasoning parts, its text parts, then the provider status it fails with or the cancel
+ * that cuts it, if any.
+ */
 interface PortAttempt {
+  readonly reasoningParts?: readonly string[];
   readonly parts: readonly string[];
   readonly failWith?: number;
   readonly cancelled?: true;
@@ -48,8 +52,10 @@ const ALLOWING_GATE: Pick<AccessGate, 'model' | 'defaultChatModel'> = {
   model: async () => ({
     kind: 'allowed',
     price: VERDICT_PRICE,
-    reasoning: false,
+    reasoningLevels: [],
     vision: false,
+    pdfInput: false,
+    maxOutputTokens: null,
   }),
   defaultChatModel: async () => 'anthropic/claude-default',
 };
@@ -64,11 +70,12 @@ function portDouble(
 ): AgentTurnModelClient {
   let calls = 0;
   return {
-    async streamTurn(_call, { onText, signal }) {
+    async streamTurn(_call, { onText, onReasoning, signal }) {
       const attempt = attempts[calls];
       calls += 1;
       if (attempt === undefined)
         throw new Error(`No attempt ${calls} in the port double`);
+      for (const part of attempt.reasoningParts ?? []) onReasoning?.(part);
       for (const part of attempt.parts) onText(part);
       if (attempt.cancelled) {
         cancel();
@@ -96,18 +103,16 @@ type ModelClientArgs = ConstructorParameters<typeof ModelClient>;
 function createModelClient(deps: {
   turnClient: ModelClientArgs[0];
   ledger: ModelClientArgs[1];
-  config: ModelClientArgs[2];
-  logger: ModelClientArgs[3];
-  access: ModelClientArgs[4];
-  providers: ModelClientArgs[5];
-  audit: ModelClientArgs[6];
+  logger: ModelClientArgs[2];
+  access: ModelClientArgs[3];
+  providers: ModelClientArgs[4];
+  audit: ModelClientArgs[5];
   clock?: Clock;
-  onTextDelta?: ModelClientArgs[10];
+  onTextDelta?: ModelClientArgs[9];
 }): ModelClient {
   return new ModelClient(
     deps.turnClient,
     deps.ledger,
-    deps.config,
     deps.logger,
     deps.access,
     deps.providers,
@@ -135,7 +140,7 @@ interface Row {
   readonly attempts: readonly PortAttempt[];
   readonly hookFails: boolean;
   readonly text: string;
-  readonly deltas: readonly Pick<TextDelta, 'offset' | 'text'>[];
+  readonly deltas: readonly Pick<TextDelta, 'kind' | 'offset' | 'text'>[];
   readonly ledgerRows: readonly ModelCallRecord[];
   readonly hookWarnings: number;
 }
@@ -157,9 +162,9 @@ describe('ModelClient streams text parts with running offsets, records a failed 
         hookFails: false,
         text: 'Hello, world',
         deltas: [
-          { offset: 0, text: 'Hel' },
-          { offset: 3, text: 'lo, ' },
-          { offset: 7, text: 'world' },
+          { kind: 'text', offset: 0, text: 'Hel' },
+          { kind: 'text', offset: 3, text: 'lo, ' },
+          { kind: 'text', offset: 7, text: 'world' },
         ],
         ledgerRows: [{ ...TURN_ROW, usage: LEDGER_USAGE }],
         hookWarnings: 0,
@@ -170,14 +175,14 @@ describe('ModelClient streams text parts with running offsets, records a failed 
       {
         act: 'call',
         attempts: [
-          { parts: ['Старт'], failWith: 503 },
+          { parts: ['Go — on'], failWith: 503 },
           { parts: ['Fresh', ' answer'] },
         ],
         hookFails: false,
         text: 'model_error 503',
-        deltas: [{ offset: 0, text: 'Старт' }],
+        deltas: [{ kind: 'text', offset: 0, text: 'Go — on' }],
         // The request failed after its answer began, so it is a row: the request as input (an estimate),
-        // the 5 streamed Cyrillic characters as 10 bytes — 3 tokens, not the 2 of a character count.
+        // the 7 streamed characters, the dash of three bytes, as 9 bytes — 3 tokens, not the 2 of a character count.
         ledgerRows: [
           {
             ...TURN_ROW,
@@ -200,11 +205,28 @@ describe('ModelClient streams text parts with running offsets, records a failed 
         hookFails: true,
         text: 'ab',
         deltas: [
-          { offset: 0, text: 'a' },
-          { offset: 1, text: 'b' },
+          { kind: 'text', offset: 0, text: 'a' },
+          { kind: 'text', offset: 1, text: 'b' },
         ],
         ledgerRows: [{ ...TURN_ROW, usage: LEDGER_USAGE }],
         hookWarnings: 2,
+      },
+    ],
+    [
+      'only reasoning parts, then a failure without reported usage — model_error and no ledger row (model-catalogue AC-15.2)',
+      {
+        act: 'call',
+        attempts: [
+          { reasoningParts: ['Let me ', 'think'], parts: [], failWith: 503 },
+        ],
+        hookFails: false,
+        text: 'model_error 503',
+        deltas: [
+          { kind: 'reasoning', offset: 0, text: 'Let me ' },
+          { kind: 'reasoning', offset: 7, text: 'think' },
+        ],
+        ledgerRows: [],
+        hookWarnings: 0,
       },
     ],
     [
@@ -244,7 +266,6 @@ describe('ModelClient streams text parts with running offsets, records a failed 
           return { callId: 'model-call-1', costUsd: 0 };
         },
       },
-      config: { maxOutputTokens: 100 },
       providers: READY_PROVIDERS,
       logger,
       access: ALLOWING_GATE,
@@ -290,7 +311,11 @@ describe('ModelClient streams text parts with running offsets, records a failed 
 
     expect(text).toBe(row.text);
     expect(
-      deltas.map(({ offset, text: part }) => ({ offset, text: part })),
+      deltas.map(({ kind, offset, text: part }) => ({
+        kind,
+        offset,
+        text: part,
+      })),
     ).toEqual(row.deltas);
     for (const delta of deltas) {
       expect(delta).toMatchObject({
@@ -329,7 +354,6 @@ describe('ModelClient instructions', () => {
         },
       },
       ledger: { record: async () => ({ callId: 'model-call-1', costUsd: 0 }) },
-      config: { maxOutputTokens: 100 },
       providers: READY_PROVIDERS,
       logger,
       access: ALLOWING_GATE,
@@ -433,11 +457,13 @@ describe("the model verdict comes before the request: a refusal makes no call, e
         verdict: {
           kind: 'allowed',
           price: OTHER_PRICE,
-          reasoning: false,
+          reasoningLevels: [],
           vision: false,
+          pdfInput: false,
+          maxOutputTokens: null,
         },
-        // 12 characters, 23 bytes: 6 tokens, where a character count would give 3.
-        attempts: [{ parts: ['половина', ' отв'], cancelled: true }],
+        // 12 characters, 22 bytes (quotes and ellipses take three each): 6 tokens, where a character count would give 3.
+        attempts: [{ parts: ['“Half…”', ' “an…'], cancelled: true }],
         outcome: 'rejects',
         providerCalls: 1,
         ledgerRows: [{ price: OTHER_PRICE, estimatedOutputTokens: 6 }],
@@ -451,8 +477,10 @@ describe("the model verdict comes before the request: a refusal makes no call, e
         verdict: {
           kind: 'allowed',
           price: OTHER_PRICE,
-          reasoning: false,
+          reasoningLevels: [],
           vision: false,
+          pdfInput: false,
+          maxOutputTokens: null,
         },
         attempts: [{ parts: ['ok'] }],
         outcome: 'answer',
@@ -510,7 +538,6 @@ describe("the model verdict comes before the request: a refusal makes no call, e
           return { callId: 'model-call-1', costUsd: 0 };
         },
       },
-      config: { maxOutputTokens: 100 },
       providers: READY_PROVIDERS,
       logger,
       access: {
@@ -621,7 +648,6 @@ describe('ModelClient marks an answer cut off at the length limit', () => {
         },
       },
       ledger: { record: async () => ({ callId: 'model-call-1', costUsd: 0 }) },
-      config: { maxOutputTokens: 100 },
       providers: READY_PROVIDERS,
       logger,
       access: ALLOWING_GATE,

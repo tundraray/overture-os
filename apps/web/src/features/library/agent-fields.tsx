@@ -55,24 +55,16 @@ import {
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import {
-  modelOptionName,
+  modelListRow,
   modelOptions,
-  unavailableShortText,
   type ModelOption,
 } from '@/features/admin/model-providers';
+import { ModelList } from '@/components/model-list';
 import { formatModel, formatRecordModel } from '@/lib/agent-format';
-import type { FormatsTranslator, ModelsTranslator } from '@/i18n/catalog';
 import type { Locale } from '@/i18n/pick-locale';
 import type {
   AgentDefinition,
@@ -181,7 +173,11 @@ export type EditorChoices = {
 type EditorModel = {
   model: string;
   name: string;
+  /** The provider or the model's own switch; `null` — both work. */
   unavailableReason: ModelUnavailableReason | null;
+  toolCalling: boolean;
+  /** The author's quota on it is used up; never for a catalogue row. */
+  exhausted: boolean;
 };
 
 /** What a new record starts with (`GET /api/library/choices`). */
@@ -301,9 +297,13 @@ export function blankAgent({
   };
 }
 
-/** The author's models as options of a chat model choice, each with its readiness (model-providers KD-5). */
+/**
+ * The author's models as options of «Model» (model-catalogue MK-07): an agent's model, so a model without tools or with
+ * the quota used up stays unavailable; one whose provider does not work or which is off only as the record's own.
+ */
 function chatOptions(
   models: readonly EditorModel[],
+  selected: string | null,
   locale: Locale,
 ): ModelOption[] {
   const reasons = new Map(
@@ -314,31 +314,28 @@ function chatOptions(
       id: row.model,
       name: row.name,
       purpose: 'chat' as const,
+      toolCalling: row.toolCalling,
+      exhausted: row.exhausted,
     })),
     purpose: 'chat',
+    place: 'agent',
     readinessOf: (modelId) => reasons.get(modelId) ?? null,
+    selected,
     locale,
   });
 }
 
-/** Only models whose provider works are offered (AC-14.3). */
-const offeredOptions = (
-  models: readonly EditorModel[],
-  locale: Locale,
-): ModelOption[] =>
-  chatOptions(models, locale).filter(
-    (option) => option.unavailableReason === null,
-  );
-
 /**
- * The model a lost or broken one is replaced with: the default chat model when it is offered, otherwise the
- * first offered option; `null` — nothing works, the banner stands without an action.
+ * The model a lost or broken one is replaced with: the default chat model when it can be chosen, otherwise the
+ * first that can; `null` — nothing works, the banner stands without an action.
  */
 function replacementModel(
   choices: EditorChoices,
   locale: Locale,
 ): string | null {
-  const offered = offeredOptions(choices.models ?? [], locale);
+  const offered = chatOptions(choices.models ?? [], null, locale).filter(
+    (option) => option.unavailableReason === null,
+  );
   if (offered.some((option) => option.value === choices.defaultModel))
     return choices.defaultModel;
   return offered[0]?.value ?? null;
@@ -944,10 +941,10 @@ function ServersField({
 }
 
 /**
- * The record's model does not work for the author, in two ways: no right to it (custom-agents MC-9, a save
- * is refused) or its provider does not work (model-providers MC-12, a save goes through). With an offered
- * model one press puts the replacement; with none, the banner stands without an action. Nothing shows until
- * the models are read.
+ * The record's model does not work for the author: no right to it (custom-agents MC-9, a save is refused), or its
+ * provider does not work, it is off or it calls no tools (model-providers MC-12, model-catalogue MC-7; a save goes
+ * through). With an offered model one press puts the replacement; with none, the banner stands without an action.
+ * Nothing shows until the models are read.
  */
 function ModelBanner({
   model,
@@ -964,11 +961,16 @@ function ModelBanner({
   // `null` is the default chat model, never one the author lost.
   if (model === null || choices.models === undefined) return null;
   const row = choices.models.find((option) => option.model === model);
-  if (row !== undefined && row.unavailableReason === null) return null;
+  const reason =
+    row === undefined
+      ? null
+      : (row.unavailableReason ??
+        (row.toolCalling ? null : 'tools_not_supported'));
+  if (row !== undefined && reason === null) return null;
   const replacement = replacementModel(choices, locale);
   const text =
-    row !== undefined && row.unavailableReason !== null
-      ? tErrors(`providerNotStarting.${row.unavailableReason}`, {
+    reason !== null
+      ? tErrors(`providerNotStarting.${reason}`, {
           model: formatModel(model, { models: choices.models }),
           kind: 'agent',
         })
@@ -1009,103 +1011,39 @@ type ModelFieldProps = {
   onChange: (model: string) => void;
 };
 
-/** One row of "Model": an offered model, or the record's own one that comes first. */
-type FieldOption = {
-  /** `null` — the record runs on the default chat model. */
-  value: string | null;
-  /** The closed field's text. */
-  label: string;
-  /** The row's title; the label itself for the default model and a model without a right. */
-  name: string;
-  provider: string | null;
-  accessibleName: string | undefined;
-  /** The "Off" badge's words; such a row cannot be chosen. */
-  mark: string | null;
-};
-
-const fieldOptionOf = (
-  tModels: ModelsTranslator,
-  option: ModelOption,
-): FieldOption => ({
-  value: option.value,
-  label: option.label,
-  name: option.name,
-  provider: option.provider,
-  accessibleName: modelOptionName(tModels, option),
-  mark: null,
-});
-
 /**
- * The record's own model when it is not one of the offered (model-providers MP-08): no own model — the
- * default chat model; no right — custom-agents' mark; its provider does not work — the MC-8 short reason.
- */
-function ownOption(
-  t: FormatsTranslator,
-  tModels: ModelsTranslator,
-  unavailable: string,
-  model: string | null,
-  choices: EditorChoices,
-  options: readonly ModelOption[],
-): FieldOption | null {
-  const models = choices.models ?? [];
-  if (model === null) {
-    const label = formatRecordModel(t, null, {
-      models,
-      defaultModel: choices.defaultModel,
-    });
-    return {
-      value: null,
-      label,
-      name: label,
-      provider: null,
-      accessibleName: undefined,
-      mark: null,
-    };
-  }
-  const own = options.find((option) => option.value === model);
-  if (own === undefined) {
-    const label = formatModel(model);
-    return {
-      value: model,
-      label,
-      name: label,
-      provider: null,
-      accessibleName: undefined,
-      mark: unavailable,
-    };
-  }
-  if (own.unavailableReason === null) return null;
-  return {
-    ...fieldOptionOf(tModels, own),
-    mark: unavailableShortText(tModels, own.unavailableReason),
-  };
-}
-
-/**
- * "Model": the author's chat models whose provider works, by provider and title. The record's own model,
- * when it is not offered, comes first: a model without a right or of a broken provider stays chosen with its
- * mark; a record without its own model shows the default chat model, and choosing another gives it its own.
+ * "Model" (model-catalogue MK-07, model-providers MP-08): the author's chat models in `ModelList`. The record's own
+ * model that cannot be chosen comes first with its mark: off, of a broken provider, or without a right at all; a
+ * record without its own model shows the default chat model as the pinned row, and choosing another gives it its own.
  */
 function ModelField({ id, model, choices, error, onChange }: ModelFieldProps) {
   const t = useTranslations('formats');
   const tLibrary = useTranslations('library');
   const tModels = useTranslations('admin.models');
   const locale = useLocale();
-  const all = chatOptions(choices.models ?? [], locale);
-  const own = ownOption(
-    t,
-    tModels,
-    tLibrary('agentFields.unavailable'),
-    model,
-    choices,
-    all,
-  );
-  const options = [
-    ...(own === null ? [] : [own]),
-    ...all
-      .filter((option) => option.unavailableReason === null)
-      .map((option) => fieldOptionOf(tModels, option)),
-  ];
+  const models = choices.models;
+  const options = chatOptions(models ?? [], model, locale);
+  const rows = options.map((option) => modelListRow(tModels, option));
+  if (
+    model !== null &&
+    models !== undefined &&
+    !options.some((option) => option.value === model)
+  )
+    rows.unshift({
+      model,
+      name: formatModel(model),
+      detail: null,
+      unavailable: tLibrary('agentFields.unavailable'),
+    });
+  const pinned =
+    model === null
+      ? {
+          label: formatRecordModel(t, null, {
+            models: models ?? [],
+            defaultModel: choices.defaultModel,
+          }),
+        }
+      : null;
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   return (
@@ -1113,49 +1051,25 @@ function ModelField({ id, model, choices, error, onChange }: ModelFieldProps) {
       <FieldLabel htmlFor={id} className={LABEL}>
         {tLibrary('fields.model')}
       </FieldLabel>
-      <Select
-        value={model}
-        onValueChange={(next) => {
-          if (typeof next === 'string') onChange(next);
-        }}
-        items={options.map((option) => ({
-          value: option.value,
-          label: option.label,
-        }))}
-      >
-        <SelectTrigger
+      <div className="w-full max-w-90">
+        <ModelList
+          variant="field"
           id={id}
-          className="w-full max-w-90"
-          aria-invalid={error !== undefined}
-          aria-describedby={describedBy(
+          rows={rows}
+          selected={model}
+          pinned={pinned}
+          onSelect={(next) => {
+            if (next !== null) onChange(next);
+          }}
+          state={models === undefined ? 'loading' : 'ready'}
+          disabled={false}
+          invalid={error !== undefined}
+          describedBy={describedBy(
             hintId,
             error === undefined ? null : errorId,
           )}
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map((option) => (
-            <SelectItem
-              key={option.value ?? ''}
-              value={option.value}
-              disabled={option.mark !== null}
-              aria-label={option.accessibleName}
-            >
-              {/* The provider sits to the right of the title, and under it on a narrow screen (MP-08). */}
-              <span className="flex min-w-0 flex-1 flex-col md:flex-row md:items-baseline md:justify-between md:gap-3">
-                <span>{option.name}</span>
-                {option.provider !== null && (
-                  <span className={HINT}>{option.provider}</span>
-                )}
-              </span>
-              {option.mark !== null && (
-                <StateBadge state="off">{option.mark}</StateBadge>
-              )}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        />
+      </div>
       <FieldDescription id={hintId} className={HINT}>
         {tLibrary('agentFields.modelHint')}
       </FieldDescription>

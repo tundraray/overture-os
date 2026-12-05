@@ -451,6 +451,13 @@ export class LibraryRecords {
       .map((model) => model.id);
   }
 
+  /** Chat models of the catalogue that cannot call tools: none becomes a record's new model (model-catalogue KD-5). */
+  async toolLessModelIds(): Promise<string[]> {
+    return (await this.access.listModels())
+      .filter((model) => model.purpose === 'chat' && !model.toolCalling)
+      .map((model) => model.id);
+  }
+
   /** The record rows with their holders; the order of the records stays. */
   private async stored(
     rows: readonly AgentRecordRow[],

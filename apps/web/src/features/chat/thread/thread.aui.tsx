@@ -1900,6 +1900,7 @@ const AssistantMessage: FC = () => {
   const t = useTranslations('chat');
   const groupBy = TaskGroupComponent ? taskAwareGroupBy : messageGroupBy;
   const isBlank = useAuiState(isBlankReply);
+  const isDraftReasoning = useAuiState(reasonsInDraft);
   const caption = useSourceCaption();
   const markProps = useMessageMarkProps();
 
@@ -1953,7 +1954,8 @@ const AssistantMessage: FC = () => {
                         <ReasoningGroup group={part}>{children}</ReasoningGroup>
                       );
                     }
-                    const running = part.status.type === 'running';
+                    const running =
+                      part.status.type === 'running' || isDraftReasoning;
                     return (
                       <ReasoningRoot streaming={running}>
                         <ReasoningTrigger
@@ -2032,6 +2034,11 @@ const hasVisibleText = (s: AssistantState) =>
   s.message.parts.some(
     (part) => part.type === 'text' && part.text.trim() !== '',
   );
+
+/** The feed's draft is `complete` for the library, so its reasoning is going while the answer has no text (model-catalogue KD-5). */
+const reasonsInDraft = (s: AssistantState) =>
+  feedKindOf(s) === 'draft' &&
+  !s.message.parts.some((part) => part.type === 'text');
 
 // The feed's draft is `complete` for the library (so "Send" stays open) and is still being written.
 const isGeneratingReply = (s: AssistantState) =>

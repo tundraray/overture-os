@@ -19,7 +19,7 @@ export interface DeltaPublisherDeps {
   readonly logger: Logger;
 }
 
-/** The parts of one agent waiting for the window's timer. */
+/** The parts of one agent and kind waiting for the window's timer. */
 interface AgentWindow {
   pending: TextDelta | null;
   cancel: CancelTimer;
@@ -27,10 +27,11 @@ interface AgentWindow {
 
 /**
  * The receiver of the agents' text parts, `ON_TEXT_DELTA` (design-chat.md KD-3, C3): publishes an
- * agent's text parts to NOTIFY. A part opening an answer (`offset` 0) or arriving after a pause goes at
- * once and opens a 100 ms window; the parts arriving within the window go out as one coalesced part
- * with the offset of its first part, and that opens the next window. A part with `offset` 0 (a retry)
- * drops the unsent parts of the earlier attempt. Parts live only in this buffer (ADR-0001): a lost one
+ * agent's text and reasoning parts to NOTIFY, each kind in its own window (model-catalogue KD-6). A part
+ * opening its text (`offset` 0) or arriving after a pause goes at once and opens a 100 ms window; the parts of
+ * the same agent and kind arriving within the window go out as one coalesced part with the offset of its first
+ * part, and that opens the next window. A part with `offset` 0 (a new call) drops the unsent parts of its kind
+ * from the earlier call. Parts live only in this buffer (ADR-0001): a lost one
  * is healed by the reader rereading the history, so a failed send is a `warn` and nothing more.
  */
 export class DeltaPublisher implements OnModuleDestroy {
@@ -41,11 +42,12 @@ export class DeltaPublisher implements OnModuleDestroy {
   constructor(private readonly deps: DeltaPublisherDeps) {}
 
   publish(delta: TextDelta): void {
-    const window = this.windows.get(delta.agentId);
+    const key = `${delta.agentId}:${delta.kind}`;
+    const window = this.windows.get(key);
     if (window === undefined || delta.offset === 0) {
       window?.cancel();
       this.send(delta);
-      this.openWindow(delta.agentId);
+      this.openWindow(key);
       return;
     }
     window.pending =
@@ -59,22 +61,22 @@ export class DeltaPublisher implements OnModuleDestroy {
     this.windows.clear();
   }
 
-  private openWindow(agentId: string): void {
+  private openWindow(key: string): void {
     const window: AgentWindow = { pending: null, cancel: () => {} };
     window.cancel = this.deps.clock.setTimer(COALESCE_MS, () =>
-      this.closeWindow(agentId, window),
+      this.closeWindow(key, window),
     );
-    this.windows.set(agentId, window);
+    this.windows.set(key, window);
   }
 
-  private closeWindow(agentId: string, window: AgentWindow): void {
-    if (this.windows.get(agentId) !== window) return;
+  private closeWindow(key: string, window: AgentWindow): void {
+    if (this.windows.get(key) !== window) return;
     if (window.pending === null) {
-      this.windows.delete(agentId);
+      this.windows.delete(key);
       return;
     }
     this.send(window.pending);
-    this.openWindow(agentId);
+    this.openWindow(key);
   }
 
   private send(delta: TextDelta): void {
@@ -87,6 +89,7 @@ export class DeltaPublisher implements OnModuleDestroy {
       .catch((error: unknown) => {
         this.deps.logger.warn('text delta notify failed', {
           agentId: delta.agentId,
+          kind: delta.kind,
           error,
         });
       });
@@ -94,7 +97,7 @@ export class DeltaPublisher implements OnModuleDestroy {
 }
 
 /**
- * The NOTIFY payloads of one part: JSON `{ownerId, rootId, agentId, offset, text}` of at most
+ * The NOTIFY payloads of one part: JSON `{ownerId, rootId, agentId, kind, offset, text}` of at most
  * `MAX_PAYLOAD_BYTES` UTF-8 bytes each. A longer part is split between code points, so a surrogate
  * pair is never cut; each piece carries its own offset. An empty part sends nothing.
  */
@@ -133,6 +136,7 @@ function payload(delta: TextDelta, offset: number, text: string): string {
     ownerId: delta.ownerId,
     rootId: delta.rootId,
     agentId: delta.agentId,
+    kind: delta.kind,
     offset,
     text,
   });

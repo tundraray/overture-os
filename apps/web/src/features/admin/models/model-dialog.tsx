@@ -1,37 +1,29 @@
 'use client';
 
-import { useId, useRef } from 'react';
+import { useRef } from 'react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import {
   AccessErrorCode,
   type CatalogModel,
-  type CreateCatalogModelBody,
   type ModelDefaults,
   type ModelProviderView,
   type ModelPurpose,
   type PriceRates,
   type UpdateCatalogModelBody,
 } from '@overture-os/contracts';
-import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Field, FieldDescription, FieldLabel } from '@/components/ui/field';
 import { adminApi } from '@/features/admin/admin-api';
-import {
-  fieldErrorText,
-  modelRules,
-  parseDecimal,
-  parseGroupedInteger,
-  type ModelValues,
-} from '@/lib/form-rules';
+import { fieldErrorText, modelRules, type ModelValues } from '@/lib/form-rules';
 import { providerKindText } from '@/features/admin/model-providers';
 import { isApiRequestError } from '@/lib/api/api-request';
 import type { Formatter } from '@/i18n/formats';
+import type { ModelsTranslator } from '@/i18n/catalog';
 import { cn } from '@/lib/utils';
 import {
   AdminForm,
@@ -41,37 +33,22 @@ import {
   CAPTION,
   type AdminFormApi,
 } from '@/components/admin-form';
+import {
+  ChatModelFields,
+  ChatPrices,
+  EmbeddingPrice,
+  NEW_CHAT_FIELDS,
+  NO_PRICES,
+  chatFieldsOf,
+  createBodyOf,
+  embeddingPriceOf,
+  priceText,
+  setPurpose,
+  tokensText,
+} from './model-fields';
 import { MODEL_DEFAULT_FIELD_ID } from './model-defaults-form';
 
-type PriceField = keyof PriceRates;
-type PriceTexts = ModelValues['prices'];
-
-/**
- * UXRD MC-30: the four prices in the order of the catalogue's columns and the dialog's fields; each one's label
- * is `admin.models.dialog.price.{field}`.
- */
-export const PRICES: readonly PriceField[] = [
-  'inputUsdPerMTok',
-  'outputUsdPerMTok',
-  'cacheWriteUsdPerMTok',
-  'cacheReadUsdPerMTok',
-];
-
-/** MP-06: an embedding model is priced by its input only. */
-const EMBEDDING_PRICES = PRICES.filter((field) => field === 'inputUsdPerMTok');
-
-const NO_PRICES: PriceTexts = {
-  inputUsdPerMTok: '',
-  outputUsdPerMTok: '',
-  cacheWriteUsdPerMTok: '',
-  cacheReadUsdPerMTok: '',
-};
-
-/** A stored price as the field shows it: every significant digit up to nine decimals, the page's decimal mark. */
-const priceText = (format: Formatter, usd: number): string =>
-  format.number(usd, { useGrouping: false, maximumFractionDigits: 9 });
-
-const textsOf = (format: Formatter, prices: PriceRates): PriceTexts => ({
+const textsOf = (format: Formatter, prices: PriceRates) => ({
   inputUsdPerMTok: priceText(format, prices.inputUsdPerMTok),
   outputUsdPerMTok: priceText(format, prices.outputUsdPerMTok),
   cacheWriteUsdPerMTok: priceText(format, prices.cacheWriteUsdPerMTok),
@@ -88,9 +65,7 @@ function newModel(providers: readonly ModelProviderView[]): ModelValues {
     prices: NO_PRICES,
     longContext: null,
     dimensions: '',
-    reasoning: false,
-    vision: false,
-    contextWindowTokens: '',
+    ...NEW_CHAT_FIELDS,
   };
 }
 
@@ -111,9 +86,7 @@ function valuesOf(format: Formatter, model: CatalogModel): ModelValues {
       },
       longContext: null,
       dimensions: String(model.dimensions),
-      reasoning: false,
-      vision: false,
-      contextWindowTokens: '',
+      ...NEW_CHAT_FIELDS,
     };
   }
   return {
@@ -128,283 +101,54 @@ function valuesOf(format: Formatter, model: CatalogModel): ModelValues {
             prices: textsOf(format, model.longContext.prices),
           },
     dimensions: '',
-    reasoning: model.reasoning,
+    description: model.description ?? '',
+    toolCalling: model.toolCalling,
     vision: model.vision,
-    // CW-01: digits only, like the long-request threshold.
-    contextWindowTokens:
-      model.contextWindowTokens === null
-        ? ''
-        : String(model.contextWindowTokens),
+    pdfInput: model.pdfInput,
+    reasoningLevels: model.reasoningLevels,
+    contextWindowTokens: tokensText(model.contextWindowTokens),
+    maxOutputTokens: tokensText(model.maxOutputTokens),
   };
 }
-
-/** A number the field rule already accepted; a `null` here is a defect of the rule, not of the input. */
-function numberOf(text: string): number {
-  const value = parseDecimal(text);
-  if (value === null)
-    throw new Error(
-      `model form: «${text}» passed the field rule but is not a number`,
-    );
-  return value;
-}
-
-const ratesOf = (prices: PriceTexts): PriceRates => ({
-  inputUsdPerMTok: numberOf(prices.inputUsdPerMTok),
-  outputUsdPerMTok: numberOf(prices.outputUsdPerMTok),
-  cacheWriteUsdPerMTok: numberOf(prices.cacheWriteUsdPerMTok),
-  cacheReadUsdPerMTok: numberOf(prices.cacheReadUsdPerMTok),
-});
-
-/** CW-01: the window the field rule accepted; `null` for an empty field. */
-function windowOf(text: string): number | null {
-  if (text.trim() === '') return null;
-  const tokens = parseGroupedInteger(text);
-  if (tokens === null)
-    throw new Error(
-      `model form: «${text}» passed the field rule but is not a window`,
-    );
-  return tokens;
-}
-
-/** A chat model's prices; `longContext: null` while the checkbox is off. */
-const chatPricesOf = ({ prices, longContext }: ModelValues) => ({
-  prices: ratesOf(prices),
-  longContext:
-    longContext === null
-      ? null
-      : {
-          aboveInputTokens: numberOf(longContext.aboveInputTokens),
-          prices: ratesOf(longContext.prices),
-        },
-});
 
 /**
- * DC-2: the whole id `{provider}/{name at the provider}` and only the fields of the purpose — the server refuses a
- * field of the other purpose.
+ * An edit sends the name and the fields of the model's own purpose that changed; `null` erases a description, a
+ * window or an output limit (MK-04). Prices and levels are built in the contract's key order, so their JSON compares them.
  */
-function createBodyOf(values: ModelValues): CreateCatalogModelBody {
-  if (values.provider === null)
-    throw new Error('model form: no provider passed the field rule');
-  const id = `${values.provider}/${values.modelName.trim()}`;
-  const name = values.name.trim();
-  if (values.purpose === 'embedding') {
-    return {
-      id,
-      name,
-      purpose: 'embedding',
-      inputUsdPerMTok: numberOf(values.prices.inputUsdPerMTok),
-      dimensions: numberOf(values.dimensions),
-    };
-  }
-  const contextWindowTokens = windowOf(values.contextWindowTokens);
-  return {
-    id,
-    name,
-    purpose: 'chat',
-    ...chatPricesOf(values),
-    reasoning: values.reasoning,
-    vision: values.vision,
-    // A new model without a window sends no field: its absence means no window.
-    ...(contextWindowTokens === null ? {} : { contextWindowTokens }),
-  };
-}
-
-/** An edit changes the name and the fields of the model's own purpose. */
 function updateBodyOf(
   model: CatalogModel,
   values: ModelValues,
 ): UpdateCatalogModelBody {
   const name = values.name.trim();
   if (model.purpose === 'embedding')
-    return { name, inputUsdPerMTok: numberOf(values.prices.inputUsdPerMTok) };
+    return { name, inputUsdPerMTok: embeddingPriceOf(values) };
+  const next = chatFieldsOf(values);
+  const same = (a: unknown, b: unknown): boolean =>
+    JSON.stringify(a) === JSON.stringify(b);
   return {
     name,
-    ...chatPricesOf(values),
-    reasoning: values.reasoning,
-    vision: values.vision,
-    // An empty field removes the window (AC-01.3).
-    contextWindowTokens: windowOf(values.contextWindowTokens),
+    ...(same(next.prices, model.prices) ? {} : { prices: next.prices }),
+    ...(same(next.longContext, model.longContext)
+      ? {}
+      : { longContext: next.longContext }),
+    ...(same(next.reasoningLevels, model.reasoningLevels)
+      ? {}
+      : { reasoningLevels: next.reasoningLevels }),
+    ...(next.vision === model.vision ? {} : { vision: next.vision }),
+    ...(next.contextWindowTokens === model.contextWindowTokens
+      ? {}
+      : { contextWindowTokens: next.contextWindowTokens }),
+    ...(next.maxOutputTokens === model.maxOutputTokens
+      ? {}
+      : { maxOutputTokens: next.maxOutputTokens }),
+    ...(next.toolCalling === model.toolCalling
+      ? {}
+      : { toolCalling: next.toolCalling }),
+    ...(next.pdfInput === model.pdfInput ? {} : { pdfInput: next.pdfInput }),
+    ...(next.description === model.description
+      ? {}
+      : { description: next.description }),
   };
-}
-
-type PriceGroupProps = {
-  /** The group's name: the unit, and for the second group what its prices are for. */
-  legend: string;
-  form: AdminFormApi<ModelValues>;
-  fields: typeof PRICES;
-  prices: PriceTexts;
-  /** `''` for the ordinary prices, `long.` for the long-request ones: the error keys of `modelRules`. */
-  errorPrefix: '' | 'long.';
-  onChange: (prices: PriceTexts) => void;
-};
-
-/** Prices of a model, ordinary or for long requests: one group of fields under the unit. */
-function PriceGroup({
-  legend,
-  form,
-  fields,
-  prices,
-  errorPrefix,
-  onChange,
-}: PriceGroupProps) {
-  const t = useTranslations('admin.models.dialog.price');
-  return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className={cn(CAPTION, 'mb-2 text-muted-foreground')}>
-        {legend}
-      </legend>
-      <div className="grid grid-cols-2 gap-4">
-        {fields.map((field) => {
-          const key = `${errorPrefix}${field}`;
-          return (
-            <AdminTextField
-              key={key}
-              {...form.field(key)}
-              label={t(field)}
-              value={prices[field]}
-              inputMode="decimal"
-              onChange={(value) => {
-                onChange({ ...prices, [field]: value });
-                form.clearError(key);
-              }}
-            />
-          );
-        })}
-      </div>
-    </fieldset>
-  );
-}
-
-const LONG_ERROR_KEYS = [
-  'aboveInputTokens',
-  ...PRICES.map((field) => `long.${field}`),
-];
-
-/** The error keys of the purpose-specific fields, cleared when the purpose changes along with their values. */
-const PURPOSE_ERROR_KEYS = [
-  ...PRICES,
-  'dimensions',
-  'contextWindowTokens',
-  ...LONG_ERROR_KEYS,
-];
-
-function ChatPrices({ form }: { form: AdminFormApi<ModelValues> }) {
-  const t = useTranslations('admin.models.dialog');
-  const checkboxId = useId();
-  const { values } = form;
-  const long = values.longContext;
-
-  const toggleLong = (on: boolean): void => {
-    form.set(
-      'longContext',
-      on ? { aboveInputTokens: '', prices: NO_PRICES } : null,
-    );
-    if (!on) LONG_ERROR_KEYS.forEach(form.clearError);
-  };
-
-  return (
-    <>
-      <PriceGroup
-        legend={t('priceUnit')}
-        form={form}
-        fields={PRICES}
-        prices={values.prices}
-        errorPrefix=""
-        onChange={(prices) => form.set('prices', prices)}
-      />
-      <Field orientation="horizontal" className="gap-2">
-        <Checkbox
-          id={checkboxId}
-          checked={long !== null}
-          disabled={form.saving}
-          onCheckedChange={(checked) => toggleLong(checked)}
-        />
-        <FieldLabel
-          htmlFor={checkboxId}
-          className="text-sm font-normal text-foreground"
-        >
-          {t('longContext')}
-        </FieldLabel>
-      </Field>
-      {long !== null && (
-        <>
-          <AdminTextField
-            {...form.field('aboveInputTokens')}
-            label={t('threshold')}
-            value={long.aboveInputTokens}
-            inputMode="numeric"
-            onChange={(value) => {
-              form.set('longContext', { ...long, aboveInputTokens: value });
-              form.clearError('aboveInputTokens');
-            }}
-          />
-          <PriceGroup
-            legend={t('longPriceUnit')}
-            form={form}
-            fields={PRICES}
-            prices={long.prices}
-            errorPrefix="long."
-            onChange={(prices) => form.set('longContext', { ...long, prices })}
-          />
-        </>
-      )}
-    </>
-  );
-}
-
-/**
- * A chat model's capability with its hint: "Can reason" (turn-context TC-06, MC-9) — employees then choose a
- * reasoning level for it; "Sees images" (conversation-files CF-09, MC-10) — its calls get the conversation's images.
- */
-function CapabilityMark({
-  form,
-  mark,
-}: {
-  form: AdminFormApi<ModelValues>;
-  mark: 'reasoning' | 'vision';
-}) {
-  const t = useTranslations('admin.models.dialog');
-  const checkboxId = useId();
-  const hintId = useId();
-  return (
-    <Field orientation="horizontal" className="items-start gap-2">
-      <Checkbox
-        id={checkboxId}
-        checked={form.values[mark]}
-        disabled={form.saving}
-        aria-describedby={hintId}
-        onCheckedChange={(checked) => form.set(mark, checked)}
-      />
-      <div className="flex flex-col gap-1">
-        <FieldLabel
-          htmlFor={checkboxId}
-          className="text-sm font-normal text-foreground"
-        >
-          {t(mark)}
-        </FieldLabel>
-        <FieldDescription
-          id={hintId}
-          className={cn(CAPTION, 'text-muted-foreground')}
-        >
-          {t(`${mark}Hint`)}
-        </FieldDescription>
-      </div>
-    </Field>
-  );
-}
-
-function EmbeddingPrice({ form }: { form: AdminFormApi<ModelValues> }) {
-  const t = useTranslations('admin.models.dialog');
-  return (
-    <PriceGroup
-      legend={t('priceUnit')}
-      form={form}
-      fields={EMBEDDING_PRICES}
-      prices={form.values.prices}
-      errorPrefix=""
-      onChange={(prices) => form.set('prices', prices)}
-    />
-  );
 }
 
 /** MP-06, adding: provider, purpose, the name at the provider with the id it makes. */
@@ -426,15 +170,7 @@ function NewModelHead({
   const embeddings = chosen?.servesEmbeddings ?? true;
 
   const choosePurpose = (purpose: ModelPurpose): void => {
-    if (purpose === values.purpose) return;
-    form.set('purpose', purpose);
-    form.set('prices', NO_PRICES);
-    form.set('longContext', null);
-    form.set('dimensions', '');
-    form.set('reasoning', false);
-    form.set('vision', false);
-    form.set('contextWindowTokens', '');
-    PURPOSE_ERROR_KEYS.forEach(form.clearError);
+    if (purpose !== values.purpose) setPurpose(form, purpose);
   };
 
   const chooseProvider = (name: string): void => {
@@ -542,23 +278,7 @@ function ModelFields({ form, model, providers }: ModelFieldsProps) {
         value={values.name}
         onChange={(value) => form.set('name', value)}
       />
-      {values.purpose === 'chat' && (
-        <>
-          <CapabilityMark form={form} mark="reasoning" />
-          <CapabilityMark form={form} mark="vision" />
-          <AdminTextField
-            {...form.field('contextWindowTokens')}
-            label={t('contextWindow')}
-            optional={t('optional')}
-            value={values.contextWindowTokens}
-            inputMode="numeric"
-            hint={t('contextWindowHint')}
-            // Holds «1 000 000» whole and does not stretch across the dialog.
-            inputClassName="w-32"
-            onChange={(value) => form.set('contextWindowTokens', value)}
-          />
-        </>
-      )}
+      {values.purpose === 'chat' && <ChatModelFields form={form} />}
       {values.purpose === 'chat' ? (
         <ChatPrices form={form} />
       ) : (
@@ -598,6 +318,36 @@ const DEFAULT_OF: Readonly<Record<ModelPurpose, keyof ModelDefaults>> = {
 };
 
 /**
+ * The notice after models were added (MP-06, MK-03): "Make default" when a purpose of them has no default model yet,
+ * the chat first; the MP-01 form holds the value, so the action only takes the admin to its field.
+ */
+export function notifyAdded(
+  t: ModelsTranslator,
+  text: string,
+  purposes: readonly ModelPurpose[],
+  defaults: ModelDefaults | undefined,
+): void {
+  const unset = (['chat', 'embedding'] as const).find(
+    (purpose) =>
+      purposes.includes(purpose) &&
+      defaults !== undefined &&
+      defaults[DEFAULT_OF[purpose]] === null,
+  );
+  toast.success(
+    text,
+    unset === undefined
+      ? undefined
+      : {
+          action: {
+            label: t('dialog.chooseDefault'),
+            onClick: () =>
+              document.getElementById(MODEL_DEFAULT_FIELD_ID[unset])?.focus(),
+          },
+        },
+  );
+}
+
+/**
  * UXRD MP-06: "Add model" and "Edit" — one dialog form. A taken id is the error of the field
  * "Model name at the provider"; a provider gone meanwhile or one that serves no embeddings is the form's error
  * (`describeAdminError`); a model removed meanwhile (`MODEL_NOT_FOUND`) re-reads the section.
@@ -618,7 +368,7 @@ export function ModelDialog({
   const submit = async (values: ModelValues): Promise<void> => {
     if (model === null) {
       addedPurpose.current = values.purpose;
-      await adminApi.models.create(createBodyOf(values));
+      await adminApi.models.create({ models: [createBodyOf(values)] });
       return;
     }
     try {
@@ -636,25 +386,8 @@ export function ModelDialog({
   const saved = (): void => {
     onOpenChange(false);
     reloadAll();
-    if (!adding) return;
-    const purpose = addedPurpose.current;
-    const offerDefault =
-      defaults !== undefined && defaults[DEFAULT_OF[purpose]] === null;
-    toast.success(
-      t('dialog.added'),
-      offerDefault
-        ? {
-            action: {
-              label: t('dialog.chooseDefault'),
-              // The MP-01 form holds the value: the action only takes the admin to the field.
-              onClick: () =>
-                document
-                  .getElementById(MODEL_DEFAULT_FIELD_ID[purpose])
-                  ?.focus(),
-            },
-          }
-        : undefined,
-    );
+    if (adding)
+      notifyAdded(t, t('dialog.added'), [addedPurpose.current], defaults);
   };
 
   return (

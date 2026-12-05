@@ -16,6 +16,7 @@ import {
   type ToolCallState,
   type ToolOutcome,
   type ToolRefusalReason,
+  type ReasoningLevel,
 } from '@overture-os/contracts';
 import {
   agents,
@@ -52,7 +53,6 @@ import type {
   AgentTurnGeneration,
   AgentTurnMessage,
   AgentTurnModelClient,
-  ReasoningLevel,
   StreamTurnOptions,
 } from './model/mastra-turn';
 
@@ -719,7 +719,7 @@ export interface AccessGateDoubleOptions {
   readonly ownerModelRefusals?: Readonly<
     Record<string, Readonly<Record<string, ModelRefusal>>>
   >;
-  /** Models the catalogue marks as reasoning (turn-context KD-3); none by default. */
+  /** Models with the reasoning levels `low`, `medium`, `high` in the catalogue (model-catalogue KD-1); none by default. */
   readonly reasoningModels?: readonly string[];
   /** Models the catalogue marks as seeing images (conversation-files KD-4); none by default. */
   readonly visionModels?: readonly string[];
@@ -778,8 +778,13 @@ export function createAccessGateDouble(
         : {
             kind: 'allowed',
             price,
-            reasoning: options.reasoningModels?.includes(model) === true,
+            reasoningLevels:
+              options.reasoningModels?.includes(model) === true
+                ? ['low', 'medium', 'high']
+                : [],
             vision: options.visionModels?.includes(model) === true,
+            pdfInput: false,
+            maxOutputTokens: null,
           };
     },
     async defaultChatModel() {

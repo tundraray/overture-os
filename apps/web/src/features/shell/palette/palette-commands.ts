@@ -9,6 +9,7 @@ import {
   trackerPath,
   type AdminSection,
 } from '@/lib/shell-route';
+import { foldForMatch } from '@/lib/fold-for-match';
 import type { Shortcut } from '@/lib/keyboard-shortcuts';
 
 /** A page of the group "Go to": a rail section, "My access" or a section of the admin panel. */
@@ -164,14 +165,6 @@ export function paletteGroups({
   ];
   return groups.filter((group) => group.commands.length > 0);
 }
-
-// Cyrillic yo (U+0451) and ie (U+0435): the filter does not tell them apart, as people type either.
-const YO = new RegExp(String.fromCodePoint(0x451), 'g');
-const IE = String.fromCodePoint(0x435);
-
-/** Case and yo/ie folded away, so typed text matches a name however it was written. */
-export const foldForMatch = (text: string): string =>
-  text.toLocaleLowerCase().replace(YO, IE);
 
 /**
  * The commands whose name holds the typed text (command-palette.md, «Ввод»); a group left empty goes. An empty query

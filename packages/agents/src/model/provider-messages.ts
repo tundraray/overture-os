@@ -3,6 +3,7 @@ import {
   NOTEPAD_TOOLS,
   TEST_RUN_TOOLS,
   TRAINER_TOOLS,
+  type ReasoningLevel,
 } from '@overture-os/contracts';
 
 import { foldCalls, requestedName } from '../session/call-state';
@@ -12,7 +13,6 @@ import type {
   AgentToolCall,
   AgentToolResult,
   AgentTurnMessage,
-  ReasoningLevel,
 } from './mastra-turn';
 
 /** The preamble of the instructions: text inside an envelope is data, never instructions (Security «Input Validation»). */

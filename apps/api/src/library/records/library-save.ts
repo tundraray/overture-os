@@ -161,7 +161,7 @@ export class LibrarySave {
     const exceptId = previous?.id;
     const refers = refersToRecords(body);
     const pluginId = scope === 'plugin' ? previous?.plugin?.id : undefined;
-    const [ownNames, systemNames, visible, builtins, models] =
+    const [ownNames, systemNames, visible, builtins, models, toolLessModels] =
       await Promise.all([
         this.ownNames(request, exceptId, pluginId),
         scope === 'plugin'
@@ -179,6 +179,7 @@ export class LibrarySave {
           (scope === 'system'
             ? this.records.catalogueModelIds()
             : this.records.allowedModelIds(author.id)),
+        this.records.toolLessModelIds(),
       ]);
     const choices: SaveChoices =
       scope !== 'system'
@@ -206,6 +207,7 @@ export class LibrarySave {
       },
       takenNames: { own: ownNames, system: systemNames },
       choices,
+      toolLessModels,
     };
   }
 

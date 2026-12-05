@@ -1,10 +1,7 @@
 import fc from 'fast-check';
 import type { AnswerCall, HistoryEntry } from '../session/history-entries';
-import type {
-  AgentTurnMessage,
-  ReasoningLevel,
-  ReasoningPart,
-} from './mastra-turn';
+import type { ReasoningLevel } from '@overture-os/contracts';
+import type { AgentTurnMessage, ReasoningPart } from './mastra-turn';
 import {
   buildProviderMessages,
   envelope,

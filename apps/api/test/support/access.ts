@@ -122,7 +122,7 @@ export interface EmbeddingModelInput {
  * Adds a model to the catalogue through `POST /api/admin/models`: a chat model unless `purpose: 'embedding'`; the name
  * is the id unless given. The model's provider must be registered (`useRunModels` registers the run's).
  */
-export function addModel(
+export async function addModel(
   app: TestApp,
   admin: Session,
   model: ChatModelInput | EmbeddingModelInput,
@@ -144,11 +144,14 @@ export function addModel(
           prices: model.prices,
           longContext: model.longContext ?? null,
         };
-  return expectBody(
-    apiRequest(app, admin, 'post', '/admin/models', body),
+  const [created] = await expectBody(
+    apiRequest(app, admin, 'post', '/admin/models', { models: [body] }),
     201,
-    CatalogModelSchema,
+    z.array(CatalogModelSchema).length(1),
   );
+  if (created === undefined)
+    throw new Error('POST /admin/models added no model');
+  return created;
 }
 
 /** `GET /api/admin/models`, 200: the ids of the catalogue. */

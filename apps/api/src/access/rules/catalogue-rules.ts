@@ -1,15 +1,18 @@
 import { PROVIDER_KINDS } from '@overture-os/agents';
-import type {
-  CatalogModel,
-  CreateCatalogModelBody,
-  ModelDefaultInvalidReason,
-  ModelProviderInvalidReason,
-  ModelProviderKind,
-  ModelPurpose,
-  UpdateCatalogModelBody,
+import {
+  ModelReasoningLevelSchema,
+  modelProvider,
+  type CatalogModel,
+  type CreateCatalogModelBody,
+  type ModelDefaultInvalidReason,
+  type ModelProviderInvalidReason,
+  type ModelProviderKind,
+  type ModelPurpose,
+  type ModelReasoningLevel,
+  type UpdateCatalogModelBody,
 } from '@overture-os/contracts';
 
-/** The fields of an update body that belong to each purpose (design-core.md, `PATCH /api/admin/models/:id`). */
+/** The fields of an update body that belong to each purpose (model-catalogue design-catalogue.md, `PATCH /api/admin/models/:id`). */
 const FIELDS_OF: Readonly<
   Record<ModelPurpose, readonly (keyof UpdateCatalogModelBody)[]>
 > = {
@@ -17,22 +20,71 @@ const FIELDS_OF: Readonly<
     'name',
     'prices',
     'longContext',
-    'reasoning',
+    'reasoningLevels',
     'vision',
     'contextWindowTokens',
+    'maxOutputTokens',
+    'toolCalling',
+    'pdfInput',
+    'description',
+    'main',
+    'enabled',
   ],
-  embedding: ['name', 'inputUsdPerMTok'],
+  embedding: ['name', 'inputUsdPerMTok', 'enabled'],
 };
 
 const UPDATE_FIELDS: readonly (keyof UpdateCatalogModelBody)[] = [
-  'name',
-  'prices',
-  'longContext',
-  'inputUsdPerMTok',
-  'reasoning',
-  'vision',
-  'contextWindowTokens',
+  ...new Set([...FIELDS_OF.chat, ...FIELDS_OF.embedding]),
 ];
+
+/** The levels in the platform's ascending order (model-catalogue FR-03). */
+function ascending(
+  levels: readonly ModelReasoningLevel[],
+): ModelReasoningLevel[] {
+  return ModelReasoningLevelSchema.options.filter((level) =>
+    levels.includes(level),
+  );
+}
+
+/**
+ * A model of POST /api/admin/models as the catalogue keeps it (model-catalogue KD-1, AC-03.4, AC-04.6): enabled and
+ * not main; a chat model calls tools, reads no PDF and does not reason unless the body says so, its levels ascending.
+ */
+export function newCatalogModel(body: CreateCatalogModelBody): CatalogModel {
+  const provider = modelProvider(body.id);
+  if (body.purpose === 'embedding')
+    return {
+      id: body.id,
+      name: body.name,
+      purpose: body.purpose,
+      inputUsdPerMTok: body.inputUsdPerMTok,
+      dimensions: body.dimensions,
+      enabled: true,
+      provider,
+    };
+  return {
+    id: body.id,
+    name: body.name,
+    purpose: body.purpose,
+    prices: body.prices,
+    longContext: body.longContext,
+    reasoningLevels: ascending(body.reasoningLevels ?? []),
+    vision: body.vision ?? false,
+    contextWindowTokens: body.contextWindowTokens ?? null,
+    maxOutputTokens: body.maxOutputTokens ?? null,
+    toolCalling: body.toolCalling ?? true,
+    pdfInput: body.pdfInput ?? false,
+    description: body.description ?? null,
+    main: false,
+    enabled: true,
+    provider,
+  };
+}
+
+/** The new value of a nullable field: `null` erases it, absence keeps the old one. */
+function nullableChange<T>(change: T | null | undefined, before: T | null) {
+  return change === undefined ? before : change;
+}
 
 export type ModelAdditionResult =
   | { readonly kind: 'ok' }
@@ -76,7 +128,7 @@ export type ModelDefaultsResult =
 
 /**
  * Whether the chosen default models may stand (AC-06.2, Invariants 3, 4): each is in the catalogue and of
- * its purpose. The first wrong choice is the answer; a `null` value is not a choice and is not passed.
+ * its purpose, and the chat model calls tools (model-catalogue KD-5); whether it is enabled is not looked at. The first wrong choice is the answer; a `null` value is not a choice and is not passed.
  */
 export function modelDefaultsRule(
   choices: readonly DefaultChoice[],
@@ -90,6 +142,9 @@ export function modelDefaultsRule(
         reason: purpose === 'chat' ? 'not_chat' : 'not_embedding',
         model,
       };
+    // A disabled model may stay the default (AC-04.2); one without tool calling may not become it (KD-5).
+    if (catalogued.purpose === 'chat' && !catalogued.toolCalling)
+      return { kind: 'invalid', reason: 'tools_not_supported', model };
   }
   return { kind: 'ok' };
 }
@@ -103,9 +158,8 @@ export type ModelUpdateResult =
     };
 
 /**
- * The catalogue row after an update (PATCH /api/admin/models/:id): the purpose and id never change, a chat
- * model takes `name`, `prices`, `longContext`, `reasoning`, `vision` and `contextWindowTokens`, an embedding model `name` and `inputUsdPerMTok`; a field
- * of the other purpose refuses the whole update.
+ * The catalogue row after an update (PATCH /api/admin/models/:id): the purpose and id never change, each purpose
+ * takes only its fields (`FIELDS_OF`), and a field of the other purpose refuses the whole update.
  */
 export function modelUpdateRule(
   before: CatalogModel,
@@ -123,6 +177,7 @@ export function modelUpdateRule(
         ...before,
         name: change.name ?? before.name,
         inputUsdPerMTok: change.inputUsdPerMTok ?? before.inputUsdPerMTok,
+        enabled: change.enabled ?? before.enabled,
       },
     };
   return {
@@ -131,16 +186,24 @@ export function modelUpdateRule(
       ...before,
       name: change.name ?? before.name,
       prices: change.prices ?? before.prices,
-      longContext:
-        change.longContext === undefined
-          ? before.longContext
-          : change.longContext,
-      reasoning: change.reasoning ?? before.reasoning,
+      longContext: nullableChange(change.longContext, before.longContext),
+      reasoningLevels: ascending(
+        change.reasoningLevels ?? before.reasoningLevels,
+      ),
       vision: change.vision ?? before.vision,
-      contextWindowTokens:
-        change.contextWindowTokens === undefined
-          ? before.contextWindowTokens
-          : change.contextWindowTokens,
+      contextWindowTokens: nullableChange(
+        change.contextWindowTokens,
+        before.contextWindowTokens,
+      ),
+      maxOutputTokens: nullableChange(
+        change.maxOutputTokens,
+        before.maxOutputTokens,
+      ),
+      toolCalling: change.toolCalling ?? before.toolCalling,
+      pdfInput: change.pdfInput ?? before.pdfInput,
+      description: nullableChange(change.description, before.description),
+      main: change.main ?? before.main,
+      enabled: change.enabled ?? before.enabled,
     },
   };
 }

@@ -449,9 +449,15 @@ describe('Agent platform web: the conversation feed, live and after a re-read (U
     live.emit('ready', {});
     await waitFor(() => expect(conversation.served).toBe(2));
     const draftHead = 'Started the research, ';
-    live.emit('delta', { agentId: 'root', offset: 0, text: draftHead });
     live.emit('delta', {
       agentId: 'root',
+      kind: 'text',
+      offset: 0,
+      text: draftHead,
+    });
+    live.emit('delta', {
+      agentId: 'root',
+      kind: 'text',
       offset: draftHead.length,
       text: 'waiting for the report.',
     });
@@ -1386,6 +1392,7 @@ describe('Agent platform web: the stream drops and comes back (UC-E1)', () => {
     // Act: the root's answer starts streaming, then the stream errors and closes itself
     live.emit('delta', {
       agentId: 'root',
+      kind: 'text',
       offset: 0,
       text: 'Preparing the result',
     });

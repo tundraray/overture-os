@@ -2,6 +2,7 @@ import { render, screen, within } from '@/test/render';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import type { MyModels } from '@overture-os/contracts';
+import { PLAIN_MY_MODEL } from '@/test/fixtures';
 import { server } from '@/test/msw-server';
 import { ModelsSection } from './models-section';
 
@@ -33,7 +34,7 @@ describe('«Models and spending» (MA-02)', () => {
           quotaUsd: null,
           remainingUsd: null,
           exhausted: false,
-          reasoning: false,
+          ...PLAIN_MY_MODEL,
         },
         {
           model: 'anthropic/opus',
@@ -43,7 +44,7 @@ describe('«Models and spending» (MA-02)', () => {
           quotaUsd: 50,
           remainingUsd: 37.5,
           exhausted: false,
-          reasoning: false,
+          ...PLAIN_MY_MODEL,
         },
         {
           model: 'anthropic/sonnet',
@@ -53,7 +54,7 @@ describe('«Models and spending» (MA-02)', () => {
           quotaUsd: 100,
           remainingUsd: 0,
           exhausted: true,
-          reasoning: false,
+          ...PLAIN_MY_MODEL,
         },
       ],
       startModel: null,

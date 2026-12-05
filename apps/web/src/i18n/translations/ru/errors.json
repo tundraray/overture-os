@@ -14,7 +14,8 @@
     "create_subtask": "Не удалось создать подзадачу: <server>{text}</server>",
     "status": "Не удалось сменить статус: <server>{text}</server>",
     "move": "Не удалось перенести: <server>{text}</server>",
-    "delegate": "Не удалось поручить: <server>{text}</server>"
+    "delegate": "Не удалось поручить: <server>{text}</server>",
+    "add_models": "Не удалось добавить модели: <server>{text}</server>"
   },
   "noConnection": {
     "save": "Не удалось сохранить: нет связи с сервером",
@@ -31,7 +32,8 @@
     "create_subtask": "Не удалось создать подзадачу: нет связи с сервером",
     "status": "Не удалось сменить статус: нет связи с сервером",
     "move": "Не удалось перенести: нет связи с сервером",
-    "delegate": "Не удалось поручить: нет связи с сервером"
+    "delegate": "Не удалось поручить: нет связи с сервером",
+    "add_models": "Не удалось добавить модели: нет связи с сервером"
   },
   "agentUnavailable": "Агент «{name}» вам недоступен — выберите другого.",
   "schedules": {
@@ -55,6 +57,7 @@
     "nameTakenInPlugin": "В плагине уже есть {kind, select, agent {агент} skill {скилл} other {глубокий агент}} «{name}»",
     "serverNotAllowed": "Нет доступа к системе {server} — уберите её",
     "modelNotAllowed": "Модель {model} вам недоступна — выберите другую",
+    "modelNoTools": "Не удалось сохранить: модель {model} не умеет вызывать инструменты",
     "chatModelNotConfigured": "Модель для чата не настроена. Обратитесь к администратору Overture OS.",
     "chatNotStarted": "Модель {model} вам недоступна — чат не запустился",
     "notStarted": {
@@ -68,12 +71,16 @@
       "named": {
         "provider_missing": "Провайдер модели {model} не настроен — {kind, select, agent {агент} other {глубокий агент}} не запустился",
         "provider_disabled": "Провайдер модели {model} выключен — {kind, select, agent {агент} other {глубокий агент}} не запустился",
-        "provider_key_missing": "У провайдера модели {model} нет ключа — {kind, select, agent {агент} other {глубокий агент}} не запустился"
+        "provider_key_missing": "У провайдера модели {model} нет ключа — {kind, select, agent {агент} other {глубокий агент}} не запустился",
+        "model_disabled": "Модель {model} выключена — {kind, select, agent {агент} other {глубокий агент}} не запустился",
+        "tools_not_supported": "Модель {model} не умеет вызывать инструменты — {kind, select, agent {агент} other {глубокий агент}} не запустился"
       },
       "unnamed": {
         "provider_missing": "Провайдер модели не настроен — {kind, select, agent {агент} other {глубокий агент}} не запустился",
         "provider_disabled": "Провайдер модели выключен — {kind, select, agent {агент} other {глубокий агент}} не запустился",
-        "provider_key_missing": "У провайдера модели нет ключа — {kind, select, agent {агент} other {глубокий агент}} не запустился"
+        "provider_key_missing": "У провайдера модели нет ключа — {kind, select, agent {агент} other {глубокий агент}} не запустился",
+        "model_disabled": "Модель выключена — {kind, select, agent {агент} other {глубокий агент}} не запустился",
+        "tools_not_supported": "Модель не умеет вызывать инструменты — {kind, select, agent {агент} other {глубокий агент}} не запустился"
       }
     },
     "runLimit": "Предел вызовов исчерпан",
@@ -106,6 +113,8 @@
     "unattended": "Расписанию это не разрешено — подтвердить было некому",
     "model_not_allowed": "Модель не разрешена",
     "model_not_connected": "Модель не подключена",
+    "model_disabled": "Модель выключена",
+    "tools_not_supported": "Модель не умеет вызывать инструменты",
     "tool_not_in_definition": "Инструмент не входит в набор агента",
     "depth_limit": "Достигнут предел вложенности",
     "not_allowed": "Шаблон не разрешает этот вызов",
@@ -137,6 +146,12 @@
   "replyFailure": {
     "model_not_allowed": "Модель {model} вам не разрешена. Обратитесь к администратору Overture OS.",
     "model_not_connected": "Модель {model} не подключена. Обратитесь к администратору Overture OS.",
+    "model_disabled": "Модель {model} выключена. Обратитесь к администратору Overture OS.",
+    "tools_not_supported": "Модель {model} не умеет вызывать инструменты. Выберите другую модель или обратитесь к администратору Overture OS.",
+    "unnamed": {
+      "model_disabled": "Модель выключена. Обратитесь к администратору Overture OS.",
+      "tools_not_supported": "Модель не умеет вызывать инструменты. Выберите другую модель или обратитесь к администратору Overture OS."
+    },
     "provider": {
       "named": {
         "provider_missing": "Провайдер модели {model} не настроен. Обратитесь к администратору Overture OS.",
@@ -168,7 +183,9 @@
     "quota_exhausted": "квота исчерпана",
     "model_not_allowed": "модель не разрешена",
     "model_not_connected": "модель не подключена",
-    "no_models_allowed": "не разрешена ни одна модель"
+    "no_models_allowed": "не разрешена ни одна модель",
+    "model_disabled": "модель выключена",
+    "tools_not_supported": "модель не умеет вызывать инструменты"
   },
   "providerReason": {
     "named": {
@@ -195,7 +212,9 @@
   "providerNotStarting": {
     "provider_missing": "Провайдер модели {model} не настроен — {kind, select, agent {агент} other {глубокий агент}} не запустится",
     "provider_disabled": "Провайдер модели {model} выключен — {kind, select, agent {агент} other {глубокий агент}} не запустится",
-    "provider_key_missing": "У провайдера модели {model} нет ключа — {kind, select, agent {агент} other {глубокий агент}} не запустится"
+    "provider_key_missing": "У провайдера модели {model} нет ключа — {kind, select, agent {агент} other {глубокий агент}} не запустится",
+    "model_disabled": "Модель {model} выключена — {kind, select, agent {агент} other {глубокий агент}} не запустится",
+    "tools_not_supported": "Модель {model} не умеет вызывать инструменты — {kind, select, agent {агент} other {глубокий агент}} не запустится"
   },
   "quota": {
     "failure": "Сбой: квота {model} исчерпана — {spent} из {quota} за {month}",
@@ -280,7 +299,10 @@
       "modelProviderRequired": "Выберите провайдера",
       "modelNameAtProviderRequired": "Введите имя модели",
       "dimensionsRule": "Размерность — целое число больше нуля",
-      "contextWindowRule": "Окно — целое число больше нуля"
+      "contextWindowRule": "Окно — целое число больше нуля",
+      "maxOutputTokensRule": "Предел ответа — целое число больше нуля",
+      "priceRequired": "Введите цену",
+      "dimensionsRequired": "Введите размерность"
     }
   },
   "modelChoice": {
@@ -288,7 +310,9 @@
       "notAllowed": "модель вам не разрешена",
       "provider": "провайдер модели не готов",
       "quota": "квота на модель исчерпана",
-      "reasoning": "модель не умеет рассуждать"
+      "reasoning": "у модели нет такой глубины",
+      "disabled": "модель выключена",
+      "tools": "модель не умеет вызывать инструменты"
     },
     "refused": "Не удалось выбрать: {reason}",
     "failed": "Не удалось сохранить выбор. Попробуйте ещё раз.",

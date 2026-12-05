@@ -1,8 +1,4 @@
-import {
-  modelProvider,
-  type CatalogModel,
-  type CreateCatalogModelBody,
-} from '@overture-os/contracts';
+import { modelProvider, type CatalogModel } from '@overture-os/contracts';
 import type { ModelColumns, ModelRow } from '@overture-os/db';
 
 type ChatModel = Extract<CatalogModel, { purpose: 'chat' }>;
@@ -12,6 +8,7 @@ export function toCatalogModel(row: ModelRow): CatalogModel {
   const common = {
     id: row.id,
     name: row.name,
+    enabled: row.enabled,
     provider: modelProvider(row.id),
   };
   if (row.purpose === 'embedding') {
@@ -34,9 +31,14 @@ export function toCatalogModel(row: ModelRow): CatalogModel {
       cacheReadUsdPerMTok: row.cacheReadUsdPerMTok,
     },
     longContext: longContextOf(row),
-    reasoning: row.reasoning,
+    reasoningLevels: row.reasoningLevels,
     vision: row.vision,
     contextWindowTokens: row.contextWindowTokens,
+    maxOutputTokens: row.maxOutputTokens,
+    toolCalling: row.toolCalling,
+    pdfInput: row.pdfInput,
+    description: row.description,
+    main: row.main,
   };
 }
 
@@ -77,9 +79,9 @@ function longContextOf(row: ModelRow): ChatModel['longContext'] {
 
 /**
  * The columns a write sets, all but the id: an embedding model has its input price, zeros elsewhere, dimensions (KD-4)
- * and no reasoning or vision mark or context window; a chat model's marks are `false` unless set (turn-context «Модель каталога»).
+ * and empty or `false` chat fields (model-catalogue «Data Model»); `newCatalogModel` gives a new model its defaults.
  */
-export function modelColumnsOf(model: CreateCatalogModelBody): ModelColumns {
+export function modelColumnsOf(model: CatalogModel): ModelColumns {
   if (model.purpose === 'embedding')
     return {
       name: model.name,
@@ -94,9 +96,15 @@ export function modelColumnsOf(model: CreateCatalogModelBody): ModelColumns {
       longContextCacheWriteUsdPerMTok: null,
       longContextCacheReadUsdPerMTok: null,
       dimensions: model.dimensions,
-      reasoning: false,
+      reasoningLevels: [],
       vision: false,
       contextWindowTokens: null,
+      maxOutputTokens: null,
+      toolCalling: false,
+      pdfInput: false,
+      description: null,
+      main: false,
+      enabled: model.enabled,
     };
   const long = model.longContext;
   return {
@@ -109,8 +117,14 @@ export function modelColumnsOf(model: CreateCatalogModelBody): ModelColumns {
     longContextCacheWriteUsdPerMTok: long?.prices.cacheWriteUsdPerMTok ?? null,
     longContextCacheReadUsdPerMTok: long?.prices.cacheReadUsdPerMTok ?? null,
     dimensions: null,
-    reasoning: model.reasoning ?? false,
-    vision: model.vision ?? false,
-    contextWindowTokens: model.contextWindowTokens ?? null,
+    reasoningLevels: model.reasoningLevels,
+    vision: model.vision,
+    contextWindowTokens: model.contextWindowTokens,
+    maxOutputTokens: model.maxOutputTokens,
+    toolCalling: model.toolCalling,
+    pdfInput: model.pdfInput,
+    description: model.description,
+    main: model.main,
+    enabled: model.enabled,
   };
 }

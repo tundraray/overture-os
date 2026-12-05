@@ -64,5 +64,12 @@
     "keepCurrent": "Keep current",
     "acceptFailed": "Couldn't accept the changes",
     "rejectFailed": "Couldn't reject the changes"
+  },
+  "modelList": {
+    "find": "Find a model…",
+    "nothing": "Nothing found",
+    "loadFailed": "Couldn't load models",
+    "retry": "Retry",
+    "row": "{name}, {provider}{reason, select, none {} other {, {reason}}}"
   }
 }

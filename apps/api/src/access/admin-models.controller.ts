@@ -12,11 +12,11 @@ import {
 } from '@nestjs/common';
 import { AgentsProviders } from '@overture-os/agents';
 import {
-  CreateCatalogModelBodySchema,
+  CreateCatalogModelsBodySchema,
   UpdateCatalogModelBodySchema,
   modelProvider,
   type CatalogModel,
-  type CreateCatalogModelBody,
+  type CreateCatalogModelsBody,
   type UpdateCatalogModelBody,
 } from '@overture-os/contracts';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
@@ -44,15 +44,20 @@ export class AdminModelsController {
     return this.access.listModels();
   }
 
-  /** 201 `CatalogModel`; 409 MODEL_ID_TAKEN, 422 MODEL_PROVIDER_INVALID with `reason`. */
+  /**
+   * 201 the added models in the order of the body, all or none (model-catalogue KD-3); 409 MODEL_ID_TAKEN,
+   * 422 MODEL_PROVIDER_INVALID with `reason`, both with the model in `model`.
+   */
   @Post()
   async create(
-    @Body(new ZodValidationPipe(CreateCatalogModelBodySchema))
-    body: CreateCatalogModelBody,
+    @Body(new ZodValidationPipe(CreateCatalogModelsBodySchema))
+    body: CreateCatalogModelsBody,
     @Req() req: AuthedRequest,
-  ): Promise<CatalogModel> {
-    const providerKind = await this.providers.kindOf(modelProvider(body.id));
-    return this.access.createModel(req.user.id, body, providerKind);
+  ): Promise<CatalogModel[]> {
+    const kinds = await this.providers.kindsOf([
+      ...new Set(body.models.map((model) => modelProvider(model.id))),
+    ]);
+    return this.access.createModels(req.user.id, body, kinds);
   }
 
   /** The new price counts from the next call. 404 MODEL_NOT_FOUND. */

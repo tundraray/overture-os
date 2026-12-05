@@ -187,24 +187,34 @@
     },
     "model": {
       "label": "Conversation model",
-      "name": "Conversation model: {model}{level, select, none {} other {, reasoning: {level}}}{down, select, yes {, not working} other {}}",
-      "reasoning": "Reasoning",
+      "name": "Conversation model: {model}{level, select, none {} other {, depth: {level}}}{down, select, yes {, not working} other {}}",
       "levels": {
-        "off": "Off",
+        "minimal": "Minimal",
         "low": "Low",
         "medium": "Medium",
-        "high": "High"
+        "high": "High",
+        "xhigh": "Extra high",
+        "max": "Max"
       },
       "levelWords": {
+        "minimal": "minimal",
         "low": "low",
         "medium": "medium",
-        "high": "high"
+        "high": "high",
+        "xhigh": "extra high",
+        "max": "max"
       },
-      "hint": "The higher the level, the longer and costlier the answer.",
+      "depth": "Depth",
+      "depthHint": "The deeper the model reasons, the more careful the answer — and the slower and costlier it is.",
+      "depthItem": "Depth: {depth}",
+      "recommended": "recommended",
+      "costliest": "costliest",
+      "more": "More models",
+      "moreSelected": "More models, selected {model}",
+      "back": "Back",
       "running": "The agent finishes this answer on the previous model — your choice applies from the next answer.",
       "trainerHint": "This is the trainer's model. Past-task replays and tests run on the agent's model.",
       "off": "Off",
-      "quota": "quota used up",
       "unavailableItem": "{name}, {reason}"
     },
     "attach": {

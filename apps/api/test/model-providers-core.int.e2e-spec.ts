@@ -112,6 +112,13 @@ const INT5_SONNET = runModel('mp-sonnet5');
 /** INT-7: the default chat model before and after the change. */
 const INT7_HAIKU = runModel('mp-haiku7');
 const INT7_SONNET = runModel('mp-sonnet7');
+/** model-catalogue AC-02: three models added in one request, and the model already in the catalogue that refuses the first try. */
+const BATCH_MODELS = [
+  runModel('mc-batch-a'),
+  runModel('mc-batch-b'),
+  runModel('mc-batch-c'),
+];
+const BATCH_TAKEN_MODEL = runModel('mc-batch-taken');
 const CASE_PROVIDERS = [
   KEYED_PROVIDER,
   OTHER_INSTANCE_PROVIDER,
@@ -132,6 +139,8 @@ const CASE_MODELS = [
   INT5_SONNET,
   INT7_HAIKU,
   INT7_SONNET,
+  ...BATCH_MODELS,
+  BATCH_TAKEN_MODEL,
 ];
 
 /**
@@ -681,16 +690,22 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         },
         { method: 'delete', path: provider },
         { method: 'post', path: `${provider}/check` },
+        // model-catalogue AC-01.7: loading the provider's model list
+        { method: 'get', path: `${provider}/models` },
         { method: 'get', path: '/admin/models' },
         {
           method: 'post',
           path: '/admin/models',
           body: {
-            purpose: 'chat',
-            id: EMPLOYEE_MODEL,
-            name: EMPLOYEE_MODEL,
-            prices: HAIKU_TEST_PRICES.prices,
-            longContext: null,
+            models: [
+              {
+                purpose: 'chat',
+                id: EMPLOYEE_MODEL,
+                name: EMPLOYEE_MODEL,
+                prices: HAIKU_TEST_PRICES.prices,
+                longContext: null,
+              },
+            ],
           },
         },
         {
@@ -755,6 +770,87 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         'key_rejected',
         [INT3_GUARD_KEY],
       ]);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // model-catalogue AC-02: a list of models is added all or none
+  // ---------------------------------------------------------------------------------------------------------------
+  // AC: model-catalogue AC-02.1 "three models added at once are all in the catalogue, and the audit records each addition as a
+  //   manual one"; AC-02.3 "a model already in the catalogue among the added ones: none is added, the answer names it".
+  //   Design: design-catalogue.md KD-3 (`POST /api/admin/models` takes a list in one transaction). The field rows of AC-02.2
+  //   are contract-schema rows (`CreateCatalogModelsBodySchema`).
+  // Catches: a list whose last model fails leaving the models before it in the catalogue and in the audit (half a load the
+  //   administrator does not see), a conflict answer that does not name the model, and a list write that skips the audit.
+  // @category: core-functionality
+  // @dependency: AdminModelsController, AccessService.createModels, ModelsRepository, AuditLog, Postgres
+  it(
+    'model-catalogue AC-02: a list with a taken id adds no model and names it; the same list without it adds all three, each audited',
+    async () => {
+      const { app } = harness;
+      const chatModel = (id: string) => ({
+        purpose: 'chat',
+        id,
+        name: id,
+        prices: HAIKU_TEST_PRICES.prices,
+        longContext: null,
+      });
+      const addedIds = [...BATCH_MODELS, BATCH_TAKEN_MODEL];
+      const auditedIds = async () => {
+        const { rows } = await database.pool.query<{ objectId: string }>(
+          `SELECT object_id AS "objectId" FROM app.audit_events
+            WHERE kind = 'admin_change' AND object_type = 'model' AND actor = $1 AND object_id = ANY($2)`,
+          [admin.id, addedIds],
+        );
+        // The rows of one transaction share its time: compared as a sorted list.
+        return rows.map((row) => row.objectId).sort();
+      };
+      const catalogueIds = async () => {
+        const catalogue = await expectBody(
+          apiRequest(app, admin, 'get', '/admin/models'),
+          200,
+          z.array(CatalogModelSchema),
+        );
+        return catalogue
+          .map((model) => model.id)
+          .filter((id) => addedIds.includes(id));
+      };
+      // Given: one model already in the catalogue
+      await addModel(app, admin, {
+        id: BATCH_TAKEN_MODEL,
+        ...HAIKU_TEST_PRICES,
+      });
+
+      // When: the administrator adds three models with the taken one last
+      const refused = await apiRequest(app, admin, 'post', '/admin/models', {
+        models: [...BATCH_MODELS.slice(0, 2), BATCH_TAKEN_MODEL].map(chatModel),
+      });
+
+      // Then: 409 naming the taken model, and neither model before it is in the catalogue or the audit
+      expect([refused.status, refused.body]).toEqual([
+        409,
+        expect.objectContaining({
+          errorCode: 'MODEL_ID_TAKEN',
+          model: BATCH_TAKEN_MODEL,
+        }),
+      ]);
+      expect(await catalogueIds()).toEqual([BATCH_TAKEN_MODEL]);
+      expect(await auditedIds()).toEqual([BATCH_TAKEN_MODEL]);
+
+      // When: the administrator adds three free models
+      const added = await expectBody(
+        apiRequest(app, admin, 'post', '/admin/models', {
+          models: BATCH_MODELS.map(chatModel),
+        }),
+        201,
+        z.array(CatalogModelSchema),
+      );
+
+      // Then: all three, in the order of the request, are in the catalogue, each with one admin_change
+      expect(added.map((model) => model.id)).toEqual(BATCH_MODELS);
+      expect((await catalogueIds()).sort()).toEqual([...addedIds].sort());
+      expect(await auditedIds()).toEqual([...addedIds].sort());
     },
     TEST_TIMEOUT_MS,
   );

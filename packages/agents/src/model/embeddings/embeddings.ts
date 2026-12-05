@@ -68,7 +68,7 @@ export interface EmbedUnavailable {
 
 export type EmbedResult = EmbedVectors | EmbedUnavailable;
 
-/** The default embedding model now, or `model_not_configured`. */
+/** The default embedding model now, or why none may be called: none chosen, or the chosen one is disabled. */
 export type EmbeddingModelChoice =
   | {
       readonly kind: 'model';
@@ -77,7 +77,7 @@ export type EmbeddingModelChoice =
     }
   | {
       readonly kind: 'unavailable';
-      readonly reason: 'model_not_configured';
+      readonly reason: 'model_not_configured' | 'model_disabled';
       readonly model: null;
       readonly message: string;
     };
@@ -107,6 +107,16 @@ const TIMED_OUT: ProviderError = {
 };
 
 const NOT_CONFIGURED_MESSAGE = 'No default embedding model is chosen';
+const DISABLED_MESSAGE = 'The default embedding model is disabled';
+
+/** The message of a default embedding model that may not be called. */
+function modelUnavailableMessage(
+  reason: 'model_not_configured' | 'model_disabled',
+): string {
+  return reason === 'model_disabled'
+    ? DISABLED_MESSAGE
+    : NOT_CONFIGURED_MESSAGE;
+}
 
 function totalBytes(texts: readonly string[]): number {
   return texts.reduce((bytes, text) => bytes + utf8Bytes(text), 0);
@@ -237,11 +247,16 @@ export class AgentsEmbeddings {
         dimensions: verdict.dimensions,
       };
     }
+    // A platform call has no owner, so only the model can be the reason.
+    const reason =
+      verdict.reason === 'model_disabled'
+        ? verdict.reason
+        : 'model_not_configured';
     return {
       kind: 'unavailable',
-      reason: 'model_not_configured',
+      reason,
       model: null,
-      message: NOT_CONFIGURED_MESSAGE,
+      message: modelUnavailableMessage(reason),
     };
   }
 
@@ -389,7 +404,7 @@ export class AgentsEmbeddings {
       const message =
         verdict.reason === 'owner_disabled'
           ? `Owner ${owner} is disabled or unknown`
-          : NOT_CONFIGURED_MESSAGE;
+          : modelUnavailableMessage(verdict.reason);
       return unavailable(verdict.reason, null, message);
     }
     const { model, dimensions } = verdict;

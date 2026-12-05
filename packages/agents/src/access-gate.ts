@@ -1,3 +1,4 @@
+import type { ModelReasoningLevel } from '@overture-os/contracts';
 import type { ModelPrice } from '@overture-os/runtime';
 
 /** A tool the gate is asked about: its server, its name and its effective class (access-levels KD-4). */
@@ -24,19 +25,27 @@ export type ModelRefusalReason =
   | 'quota_exhausted'
   | 'model_not_connected'
   | 'model_not_allowed'
-  | 'no_models_allowed';
+  | 'no_models_allowed'
+  /** The catalogue model is disabled, or cannot call tools (model-catalogue KD-4, KD-5). */
+  | 'model_disabled'
+  | 'tools_not_supported';
 
 /**
- * Whether the employee may call the model now: an allowed call carries the catalogue price and the catalogue's
- * reasoning mark — without it the call goes without reasoning (turn-context KD-3).
+ * Whether the employee may call the model now: an allowed call carries the catalogue price and what the model can
+ * do — a model without reasoning levels goes without reasoning (model-catalogue KD-1).
  */
 export type ModelVerdict =
   | {
       readonly kind: 'allowed';
       readonly price: ModelPrice;
-      readonly reasoning: boolean;
+      /** The reasoning levels the model supports, ascending; empty — it does not reason. */
+      readonly reasoningLevels: readonly ModelReasoningLevel[];
       /** The model sees images: image bytes go into the call (conversation-files KD-4). */
       readonly vision: boolean;
+      /** The model reads PDF files. */
+      readonly pdfInput: boolean;
+      /** The longest answer in tokens; `null` — not set (model-catalogue KD-7). */
+      readonly maxOutputTokens: number | null;
     }
   | {
       readonly kind: 'refused';
@@ -60,7 +69,9 @@ export type EmbeddingVerdict =
     }
   | {
       readonly kind: 'refused';
-      readonly reason: 'owner_disabled' | 'model_not_configured';
+      /** `model_disabled` — the default embedding model is disabled (model-catalogue KD-4). */
+      readonly reason:
+        'owner_disabled' | 'model_not_configured' | 'model_disabled';
     };
 
 /**

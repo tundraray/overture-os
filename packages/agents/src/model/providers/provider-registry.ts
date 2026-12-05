@@ -6,6 +6,7 @@ import {
 } from '@overture-os/common';
 import {
   type CreateModelProviderBody,
+  MODEL_PROVIDER_CHECK_MESSAGE_MAX_LENGTH,
   type ModelProviderCheck,
   type ModelProviderKind,
   ModelProviderKindSchema,
@@ -28,6 +29,13 @@ import {
   providerState,
 } from './provider-readiness';
 import { providerAdapter } from './adapters';
+import {
+  type ListedModel,
+  newestFirst,
+  type ProviderModelView,
+} from './model-list';
+
+export type { ProviderModelView } from './model-list';
 
 /** Stands in for the key in the before/after: `AuditLog` writes `secret_changed` for its field name. */
 const SECRET_MARK = 'changed';
@@ -55,6 +63,11 @@ export interface ModelProviderRemoval {
   readonly before: ModelProviderAuditState;
   readonly after: null;
 }
+
+/** A model list load as the registry gives it; the controller adds `inCatalogue` to each model. */
+export type RegistryModelsLoad =
+  | { readonly result: 'works'; readonly models: ProviderModelView[] }
+  | CheckRefusal;
 
 /** Removal of a provider with the number of its catalogue models, read by the controller (AC-01.3). */
 export interface ModelProviderRemove {
@@ -221,10 +234,15 @@ export class AgentsProviders {
     );
   }
 
-  /** The provider's kind, or `null` when it is not registered. */
-  async kindOf(name: string): Promise<ModelProviderKind | null> {
-    const row = remembered(await this.providerRows.find(name));
-    return row === undefined ? null : kindOf(row);
+  /** The kind of each named provider, `null` when it is not registered, in one query. */
+  async kindsOf(
+    names: readonly string[],
+  ): Promise<ReadonlyMap<string, ModelProviderKind | null>> {
+    const rows = await this.providerRows.findMany(names);
+    const byName = new Map(
+      rows.map((row) => [row.name, kindOf(remembered(row))]),
+    );
+    return new Map(names.map((name) => [name, byName.get(name) ?? null]));
   }
 
   /** Readiness of each named provider, in one query. */
@@ -253,6 +271,22 @@ export class AgentsProviders {
       { provider: name },
       async () => checkProvider(connectionOf(await this.rowOf(name))),
       (check) => ({ result: check.result, message: check.message }),
+    );
+  }
+
+  /**
+   * The provider's model list with the stored address and key, all pages under the check's one timeout; nothing
+   * is stored (model-catalogue KD-2, AC-01.6). One log record: provider, result, number of models, duration.
+   */
+  loadModels(name: string): Promise<RegistryModelsLoad> {
+    return this.logged(
+      'model provider models load',
+      { provider: name },
+      async () => loadProviderModels(connectionOf(await this.rowOf(name))),
+      (load) => ({
+        result: load.result,
+        models: load.result === 'works' ? load.models.length : 0,
+      }),
     );
   }
 
@@ -303,9 +337,6 @@ export class AgentsProviders {
 /** No answer within this time is «the address is unreachable» (DC-12). */
 const CHECK_TIMEOUT_MS = 10_000;
 
-/** The bound of `ModelProviderCheck.message` in `contracts`, which does not export it. */
-const MESSAGE_MAX_LENGTH = 500;
-
 const UNAUTHORIZED = 401;
 const FORBIDDEN = 403;
 
@@ -316,16 +347,40 @@ interface ProviderCheckOptions {
   readonly timeoutMs?: number;
 }
 
-/** What a provider's non-2xx answer to the check means: the key is refused, or the address does not work. */
-function rejectedCheckResult(status: number): ModelProviderCheck['result'] {
-  return status === UNAUTHORIZED || status === FORBIDDEN
-    ? 'key_rejected'
-    : 'unreachable';
+/** A failed check or model list load: what went wrong and the provider's text through the secret mask. */
+export interface CheckRefusal {
+  readonly result: 'key_rejected' | 'unreachable';
+  readonly message: string;
 }
 
 /** The message of a failed check: masked by the secret memory, cut to the contract's bound. */
 function checkMessage(text: string): string {
-  return createSecretMasker([])(text).slice(0, MESSAGE_MAX_LENGTH);
+  return createSecretMasker([])(text).slice(
+    0,
+    MODEL_PROVIDER_CHECK_MESSAGE_MAX_LENGTH,
+  );
+}
+
+/** A provider's non-2xx answer: 401 and 403 — the key is refused, any other status — the address does not work. */
+async function refusalOf(response: Response): Promise<CheckRefusal> {
+  const body = await response.text();
+  return {
+    result:
+      response.status === UNAUTHORIZED || response.status === FORBIDDEN
+        ? 'key_rejected'
+        : 'unreachable',
+    message: checkMessage(`${response.status} ${body}`),
+  };
+}
+
+/** A network error or the timeout. */
+function unreachableOf(error: unknown): CheckRefusal {
+  return {
+    result: 'unreachable',
+    message: checkMessage(
+      error instanceof Error ? error.message : String(error),
+    ),
+  };
 }
 
 /**
@@ -348,20 +403,66 @@ export async function checkProvider(
       headers: request.headers,
       signal: AbortSignal.timeout(timeoutMs),
     });
-    if (response.ok) return { result: 'works', message: null };
-    const body = await response.text();
-    return {
-      result: rejectedCheckResult(response.status),
-      message: checkMessage(`${response.status} ${body}`),
-    };
+    return response.ok
+      ? { result: 'works', message: null }
+      : await refusalOf(response);
   } catch (error) {
-    return {
-      result: 'unreachable',
-      message: checkMessage(
-        error instanceof Error ? error.message : String(error),
-      ),
-    };
+    return unreachableOf(error);
   }
+}
+
+function parsedJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Loads the provider's model list (model-catalogue KD-2, Flow 1): the check's request with the page parameters of
+ * the kind, page after page while the provider gives a cursor, all under one timeout of the check (NFR-02). A
+ * refusal, a network error and the timeout are laid out as by `checkProvider`; a 2xx body that is not a model list
+ * of the kind is `unreachable`. Newest first when the provider dates its models. It logs nothing: the requests
+ * carry the key.
+ */
+export async function loadProviderModels(
+  connection: ProviderConnection,
+  {
+    fetch = globalThis.fetch,
+    timeoutMs = CHECK_TIMEOUT_MS,
+  }: ProviderCheckOptions = {},
+): Promise<RegistryModelsLoad> {
+  const adapter = providerAdapter(connection.kind);
+  const signal = AbortSignal.timeout(timeoutMs);
+  const listed: ListedModel[] = [];
+  let cursor: string | null = null;
+  try {
+    do {
+      const request = adapter.modelsPageRequest(connection, cursor);
+      const response = await fetch(request.url, {
+        method: 'GET',
+        headers: request.headers,
+        signal,
+      });
+      if (!response.ok) return await refusalOf(response);
+      const page = adapter.readModelsPage(
+        parsedJson(await response.text()),
+        connection.name,
+      );
+      if (page === null) {
+        return {
+          result: 'unreachable',
+          message: `${response.status} the answer is not a list of models`,
+        };
+      }
+      listed.push(...page.models);
+      cursor = page.next;
+    } while (cursor !== null);
+  } catch (error) {
+    return unreachableOf(error);
+  }
+  return { result: 'works', models: newestFirst(listed) };
 }
 
 /**

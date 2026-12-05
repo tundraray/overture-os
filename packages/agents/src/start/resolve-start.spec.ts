@@ -382,6 +382,20 @@ describe('resolveStart', () => {
       audited: [HAIKU],
     },
     {
+      // model-catalogue Flow 3, START_REFUSED: the catalogue's reason reaches the starter, not "no right".
+      case: 'a disabled model refuses the start with its own reason and the model',
+      source: (ids) => ({ kind: 'restart', run: ownRun(ids, HAIKU) }),
+      callerModel: HAIKU,
+      gate: {
+        ownerModelRefusals: {
+          [STARTER]: { [HAIKU]: { kind: 'refused', reason: 'model_disabled' } },
+        },
+      },
+      expected: `refused model_disabled ${HAIKU}`,
+      resolved: () => [],
+      audited: [HAIKU],
+    },
+    {
       case: 'a model out of the catalogue is not connected',
       source: (ids) => ({
         kind: 'record',

@@ -11,7 +11,7 @@ import { LOGGER, type Logger } from '@overture-os/common';
 import {
   modelProvider,
   type CatalogModel,
-  type CreateCatalogModelBody,
+  type CreateCatalogModelsBody,
   type CreateGrantBody,
   type Grant,
   type ModelDefaults,
@@ -40,15 +40,12 @@ import {
   settingsResponse,
   type StoredSettings,
 } from '../settings/settings.service';
-import {
-  accessError,
-  foreignFieldsError,
-  modelDefaultError,
-} from './access.errors';
+import { accessError, foreignFieldsError, modelError } from './access.errors';
 import {
   modelAdditionRule,
   modelDefaultsRule,
   modelUpdateRule,
+  newCatalogModel,
   type DefaultChoice,
 } from './rules/catalogue-rules';
 import {
@@ -70,7 +67,11 @@ import {
   toCatalogModelOrUndefined,
 } from './rules/model-rows';
 import { modelChoiceRefusal, unavailableReasonOf } from './rules/model-choice';
-import { modelVerdict, quotaExhausted } from './rules/model-verdict';
+import {
+  embeddingVerdict,
+  modelVerdict,
+  quotaExhausted,
+} from './rules/model-verdict';
 
 /** The readiness of the named providers; given by the controller from `AgentsProviders.readiness`. */
 export type ProviderReadinessOf = (
@@ -249,8 +250,7 @@ export class AccessService implements AccessGate {
   }
 
   /**
-   * Whether a call of the default embedding model may run (KD-6): the employee, when named, is enabled,
-   * and a default embedding model is chosen. No right and no quota is read; `null` is the platform's call.
+   * Whether a call of the default embedding model may run (KD-6, `embeddingVerdict`); `null` is the platform's call.
    */
   async embedding(ownerId: string | null): Promise<EmbeddingVerdict> {
     const startedAt = Date.now();
@@ -260,16 +260,7 @@ export class AccessService implements AccessGate {
     ]);
     if (model !== undefined && model.purpose !== 'embedding')
       throw new Error(`default embedding model ${model.id} is a chat model`);
-    const verdict: EmbeddingVerdict = !active
-      ? { kind: 'refused', reason: 'owner_disabled' }
-      : model === undefined
-        ? { kind: 'refused', reason: 'model_not_configured' }
-        : {
-            kind: 'allowed',
-            model: model.id,
-            inputUsdPerMTok: model.inputUsdPerMTok,
-            dimensions: model.dimensions,
-          };
+    const verdict = embeddingVerdict({ active, model });
     this.logger.info('embedding access checked', {
       ownerId,
       model: model?.id ?? null,
@@ -280,8 +271,9 @@ export class AccessService implements AccessGate {
   }
 
   /**
-   * "My access": the chat models allowed to the employee now, by name, with the month's spend (DC-9), whether their
-   * provider is ready (`unavailableReason`) and their reasoning mark; embedding models are never listed (DC-5).
+   * "My access": the chat models allowed to the employee now, by name, with the month's spend (DC-9), whether the
+   * model may be called now (`unavailableReason`: a disabled model, then its provider's readiness, model-catalogue
+   * KD-4) and what it can do; embedding models are never listed (DC-5).
    * `startModel` — the model a new conversation starts on without a choice, by the chain of a start with the model
    * of the `chat` agent's active version (`chatModel`, read by the controller) and no caller (turn-context KD-2).
    */
@@ -317,13 +309,20 @@ export class AccessService implements AccessGate {
       return {
         model: model.id,
         name: model.name,
-        unavailableReason: unavailableReasonOf(providerReadiness),
+        unavailableReason: model.enabled
+          ? unavailableReasonOf(providerReadiness)
+          : 'model_disabled',
         spentUsd,
         quotaUsd,
         remainingUsd:
           quotaUsd === null ? null : Math.max(0, quotaUsd - spentUsd),
         exhausted: quotaUsd !== null && quotaExhausted(spentUsd, quotaUsd),
-        reasoning: model.reasoning,
+        reasoningLevels: model.reasoningLevels,
+        vision: model.vision,
+        toolCalling: model.toolCalling,
+        contextWindowTokens: model.contextWindowTokens,
+        description: model.description,
+        main: model.main,
       };
     });
     const startModel = await chainModel({
@@ -397,37 +396,68 @@ export class AccessService implements AccessGate {
     return this.models.countByProvider(name);
   }
 
+  /** The ids of the provider's catalogue models: the «already in the catalogue» mark of a loaded list (model-catalogue KD-2). */
+  async modelIdsOfProvider(name: string): Promise<ReadonlySet<string>> {
+    const catalogue = await this.models.list();
+    return new Set(
+      catalogue.filter((row) => row.provider === name).map((row) => row.id),
+    );
+  }
+
   /**
-   * `providerKind` — the kind of the provider the id names, `null` when none is registered; the
-   * controller reads it from `AgentsProviders.kindOf`. 422 MODEL_PROVIDER_INVALID (AC-05.2, AC-05.3),
-   * 409 MODEL_ID_TAKEN.
+   * Adds the models in one transaction, each with its `admin_change` record; the first refusal rolls all back
+   * (model-catalogue KD-3, Flow 2). `providerKinds` — the kind of each provider the ids name, `null` when none is
+   * registered; the controller reads them from `AgentsProviders.kindsOf`. 422 MODEL_PROVIDER_INVALID (AC-05.2,
+   * AC-05.3) and 409 MODEL_ID_TAKEN, a repeat within the list included, name the model in `model`.
    */
-  async createModel(
+  async createModels(
     actorId: string,
-    body: CreateCatalogModelBody,
-    providerKind: ModelProviderKind | null,
-  ): Promise<CatalogModel> {
-    const rule = modelAdditionRule({ purpose: body.purpose, providerKind });
-    if (rule.kind === 'invalid') {
-      this.logger.info('access change refused', {
-        actorId,
-        objectType: 'model',
-        objectId: body.id,
-        action: 'create',
-        providerKind,
-        outcome: 'refused',
-        reason: rule.reason,
-      });
-      throw accessError('MODEL_PROVIDER_INVALID', rule.reason);
-    }
+    body: CreateCatalogModelsBody,
+    providerKinds: ReadonlyMap<string, ModelProviderKind | null>,
+  ): Promise<CatalogModel[]> {
     const created = await this.db.transaction(async () => {
-      const row = await this.models.insert(body.id, modelColumnsOf(body));
-      if (row === undefined) throw accessError('MODEL_ID_TAKEN');
-      const model = toCatalogModel(row);
-      await this.audit(actorId, 'model', model.id, null, model);
-      return model;
+      const models: CatalogModel[] = [];
+      for (const added of body.models) {
+        const providerKind = providerKinds.get(modelProvider(added.id)) ?? null;
+        const rule = modelAdditionRule({
+          purpose: added.purpose,
+          providerKind,
+        });
+        if (rule.kind === 'invalid') {
+          this.logger.info('access change refused', {
+            actorId,
+            objectType: 'model',
+            objectId: added.id,
+            action: 'create',
+            providerKind,
+            outcome: 'refused',
+            reason: rule.reason,
+          });
+          throw modelError('MODEL_PROVIDER_INVALID', added.id, rule.reason);
+        }
+        const row = await this.models.insert(
+          added.id,
+          modelColumnsOf(newCatalogModel(added)),
+        );
+        if (row === undefined) {
+          this.logger.info('access change refused', {
+            actorId,
+            objectType: 'model',
+            objectId: added.id,
+            action: 'create',
+            outcome: 'refused',
+            reason: 'id_taken',
+          });
+          throw modelError('MODEL_ID_TAKEN', added.id);
+        }
+        const model = toCatalogModel(row);
+        await this.audit(actorId, 'model', model.id, null, model);
+        models.push(model);
+      }
+      return models;
     });
-    this.logChange(actorId, 'model', created.id, 'create');
+    for (const model of created)
+      this.logChange(actorId, 'model', model.id, 'create');
     return created;
   }
 
@@ -494,7 +524,7 @@ export class AccessService implements AccessGate {
           reason: rule.reason,
           model: rule.model,
         });
-        throw modelDefaultError(rule.reason, rule.model);
+        throw modelError('MODEL_DEFAULT_INVALID', rule.model, rule.reason);
       }
       return this.settings.write(MODEL_DEFAULTS, body, actorId);
     });

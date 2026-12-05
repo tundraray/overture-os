@@ -78,7 +78,6 @@ function modelClientOver(turnClient: AgentTurnModelClient): ModelClient {
   return new ModelClient(
     turnClient,
     { record: async () => ({ callId: 'model-call-1', costUsd: 0 }) },
-    { maxOutputTokens: 100 },
     logger,
     {
       model: async () => ({
@@ -89,8 +88,10 @@ function modelClientOver(turnClient: AgentTurnModelClient): ModelClient {
           cacheReadUsdPerMTok: 0.3,
           cacheWriteUsdPerMTok: 3.75,
         },
-        reasoning: false,
+        reasoningLevels: [],
         vision: false,
+        pdfInput: false,
+        maxOutputTokens: null,
       }),
       defaultChatModel: async () => 'anthropic/claude-default',
     },

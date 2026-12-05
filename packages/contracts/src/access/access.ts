@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
 import { AgentFailureReasonSchema } from '../agents/agents';
-import { ModelProviderNameSchema } from './model-providers';
+import {
+  MODEL_PROVIDER_CHECK_MESSAGE_MAX_LENGTH,
+  ModelProviderNameSchema,
+} from './model-providers';
 import { ApiErrorSchema } from '../conversations/threads';
 
 /**
@@ -9,7 +12,10 @@ import { ApiErrorSchema } from '../conversations/threads';
  * model-providers, Contract Definitions).
  */
 
-const MODEL_NAME_MAX_LENGTH = 80;
+export const MODEL_NAME_MAX_LENGTH = 80;
+export const MODEL_DESCRIPTION_MAX_LENGTH = 500;
+/** The most models one POST /api/admin/models adds. */
+const CATALOG_MODELS_PER_CREATE_MAX = 1000;
 export const EMBEDDING_DIMENSIONS_MIN = 1;
 export const EMBEDDING_DIMENSIONS_MAX = 4096;
 
@@ -45,11 +51,12 @@ export type ModelProviderInvalidReason = z.infer<
   typeof ModelProviderInvalidReasonSchema
 >;
 
-/** `reason` of a 422 MODEL_DEFAULT_INVALID. */
+/** `reason` of a 422 MODEL_DEFAULT_INVALID; `tools_not_supported` — a chat model that cannot call tools (model-catalogue KD-5). */
 export const ModelDefaultInvalidReasonSchema = z.enum([
   'model_unknown',
   'not_chat',
   'not_embedding',
+  'tools_not_supported',
 ]);
 export type ModelDefaultInvalidReason = z.infer<
   typeof ModelDefaultInvalidReasonSchema
@@ -65,6 +72,23 @@ export type ModelDefaultInvalidError = z.infer<
   typeof ModelDefaultInvalidErrorSchema
 >;
 
+/** 409 MODEL_ID_TAKEN of POST /api/admin/models; `model` is the taken id (model-catalogue KD-3). */
+export const ModelIdTakenErrorSchema = ApiErrorSchema.extend({
+  errorCode: z.literal(AccessErrorCode.MODEL_ID_TAKEN),
+  model: z.string().min(1),
+});
+export type ModelIdTakenError = z.infer<typeof ModelIdTakenErrorSchema>;
+
+/** 422 MODEL_PROVIDER_INVALID of POST /api/admin/models; `model` is the refused id (model-catalogue KD-3). */
+export const ModelProviderInvalidErrorSchema = ApiErrorSchema.extend({
+  errorCode: z.literal(AccessErrorCode.MODEL_PROVIDER_INVALID),
+  reason: ModelProviderInvalidReasonSchema,
+  model: z.string().min(1),
+});
+export type ModelProviderInvalidError = z.infer<
+  typeof ModelProviderInvalidErrorSchema
+>;
+
 /** `reason` of a 422 GRANT_TARGET_UNKNOWN. */
 export const GrantTargetUnknownReasonSchema = z.enum(['model_unknown']);
 export type GrantTargetUnknownReason = z.infer<
@@ -73,18 +97,25 @@ export type GrantTargetUnknownReason = z.infer<
 
 // ---------- Model catalogue ----------
 
+/** The longest model id: a provider's model list is foreign data, and the id travels in paths and tool texts. */
+const MODEL_ID_MAX_LENGTH = 200;
+
 /**
  * Model ID `<provider>/<name at the provider>`, split at the first slash (ADR-0018). The name is
- * non-empty, has no whitespace and may hold slashes, as `local/Qwen/Qwen3-32B`.
+ * non-empty, has no whitespace or other control character and may hold slashes, as `local/Qwen/Qwen3-32B`.
  */
-export const ModelIdSchema = z.string().refine((id) => {
-  const slash = id.indexOf('/');
-  return (
-    slash > 0 &&
-    ModelProviderNameSchema.safeParse(id.slice(0, slash)).success &&
-    /^\S+$/.test(id.slice(slash + 1))
-  );
-}, 'expected <provider>/<model name>');
+export const ModelIdSchema = z
+  .string()
+  .max(MODEL_ID_MAX_LENGTH)
+  .refine((id) => {
+    const slash = id.indexOf('/');
+    return (
+      slash > 0 &&
+      ModelProviderNameSchema.safeParse(id.slice(0, slash)).success &&
+      // oxlint-disable-next-line no-control-regex -- the C0 and C1 controls (Unicode Cc) as a range, as in the name patterns
+      /^[^\s\u0000-\u001F\u007F-\u009F]+$/.test(id.slice(slash + 1))
+    );
+  }, 'expected <provider>/<model name>');
 
 /** Provider of a valid model id: its part before the first slash. */
 export function modelProvider(modelId: string): string {
@@ -136,10 +167,96 @@ const chatModelFields = {
 };
 
 /**
- * The model can reason, and an employee may choose a reasoning level for it (turn-context design-server.md, «Модель
- * каталога»); `false` by default. An embedding model has no such field.
+ * The reasoning level of a conversation's calls, ascending (model-catalogue KD-1); `off` sends no reasoning setting.
+ * The one platform set: the levels a model supports are the same values without `off`.
  */
-const ReasoningMarkSchema = z.boolean();
+export const ReasoningLevelSchema = z.enum([
+  'off',
+  'minimal',
+  'low',
+  'medium',
+  'high',
+  'xhigh',
+  'max',
+]);
+export type ReasoningLevel = z.infer<typeof ReasoningLevelSchema>;
+
+/** A reasoning level a model supports: a platform level other than `off` (model-catalogue KD-1). */
+export const ModelReasoningLevelSchema = ReasoningLevelSchema.exclude(['off']);
+export type ModelReasoningLevel = z.infer<typeof ModelReasoningLevelSchema>;
+
+const levelRank = (level: ReasoningLevel): number =>
+  ReasoningLevelSchema.options.indexOf(level);
+
+/** The model levels, lowest first. */
+function ascending(
+  levels: readonly ModelReasoningLevel[],
+): ModelReasoningLevel[] {
+  return [...levels].sort((a, b) => levelRank(a) - levelRank(b));
+}
+
+/**
+ * The level a call goes on (model-catalogue runtime KD-1): `off` (no reasoning setting) for a model
+ * without levels; the requested level when the model has it; else the nearest model level below it,
+ * or the model's lowest level when none is below. `off` is below every level.
+ */
+export function sentReasoningLevel(
+  requested: ReasoningLevel,
+  levels: readonly ModelReasoningLevel[],
+): ReasoningLevel {
+  const sorted = ascending(levels);
+  const lowest = sorted[0];
+  if (lowest === undefined) return 'off';
+  const below = sorted.filter(
+    (level) => levelRank(level) <= levelRank(requested),
+  );
+  return below.at(-1) ?? lowest;
+}
+
+/**
+ * The level a new conversation starts on (model-catalogue runtime KD-3): `medium` when the model has
+ * it, else its lowest level; `off` for a model without levels.
+ */
+export function recommendedReasoningLevel(
+  levels: readonly ModelReasoningLevel[],
+): ReasoningLevel {
+  if (levels.includes('medium')) return 'medium';
+  return ascending(levels)[0] ?? 'off';
+}
+
+/** The levels a chat model supports, all different; empty — the model does not reason (model-catalogue KD-1). */
+const ReasoningLevelsSchema = z
+  .array(ModelReasoningLevelSchema)
+  .refine((levels) => new Set(levels).size === levels.length, {
+    message: 'levels must be different',
+  });
+
+/** The longest answer of a chat model in tokens; `null` — not set (model-catalogue KD-7). */
+const MaxOutputTokensSchema = z
+  .number()
+  .int()
+  .positive()
+  .max(INT4_MAX)
+  .nullable();
+
+/** The chat model can call tools (model-catalogue KD-5); `true` by default. */
+const ToolCallingMarkSchema = z.boolean();
+
+/** The chat model reads PDF files; `false` by default. */
+const PdfInputMarkSchema = z.boolean();
+
+/** The model's description for an employee; `null` — none. */
+const ModelDescriptionSchema = z
+  .string()
+  .min(1)
+  .max(MODEL_DESCRIPTION_MAX_LENGTH)
+  .nullable();
+
+/** A main chat model: the employee's menu shows it first (model-catalogue KD-6). */
+const MainMarkSchema = z.boolean();
+
+/** The model may be called; a disabled model is refused by the access verdict (model-catalogue KD-4). */
+const EnabledMarkSchema = z.boolean();
 
 /**
  * The model sees images: image bytes go into its calls (conversation-files design-server.md, KD-4); `false` by
@@ -166,34 +283,76 @@ const embeddingModelFields = {
   dimensions: DimensionsSchema,
 };
 
-/** Body of POST /api/admin/models: the whole id, and the fields of the model's purpose. */
+/**
+ * One model of POST /api/admin/models: the whole id, and the fields of the model's purpose. A new model is enabled
+ * and not main.
+ */
 export const CreateCatalogModelBodySchema = z.discriminatedUnion('purpose', [
   z.object({
     ...chatModelFields,
-    reasoning: ReasoningMarkSchema.optional(),
+    reasoningLevels: ReasoningLevelsSchema.optional(),
     vision: VisionMarkSchema.optional(),
     contextWindowTokens: ContextWindowTokensSchema.optional(),
+    maxOutputTokens: MaxOutputTokensSchema.optional(),
+    toolCalling: ToolCallingMarkSchema.optional(),
+    pdfInput: PdfInputMarkSchema.optional(),
+    description: ModelDescriptionSchema.optional(),
   }),
   z.object({
     ...embeddingModelFields,
-    /** Present only to refuse it: the embedding branch otherwise drops unknown keys silently (AC-01.4). */
+    /**
+     * Present only to refuse them: the embedding branch otherwise drops unknown keys silently (model-catalogue
+     * AC-03.5, context-window AC-01.4).
+     */
+    reasoningLevels: z.never().optional(),
+    vision: z.never().optional(),
     contextWindowTokens: z.never().optional(),
+    maxOutputTokens: z.never().optional(),
+    toolCalling: z.never().optional(),
+    pdfInput: z.never().optional(),
+    description: z.never().optional(),
+    main: z.never().optional(),
   }),
 ]);
 export type CreateCatalogModelBody = z.infer<
   typeof CreateCatalogModelBodySchema
 >;
 
+/**
+ * Body of POST /api/admin/models: the models added in one transaction, all or none (model-catalogue KD-3). An
+ * error names its model by the path `models.<index>.<field>`.
+ */
+export const CreateCatalogModelsBodySchema = z.object({
+  models: z
+    .array(CreateCatalogModelBodySchema)
+    .min(1)
+    .max(CATALOG_MODELS_PER_CREATE_MAX),
+});
+export type CreateCatalogModelsBody = z.infer<
+  typeof CreateCatalogModelsBodySchema
+>;
+
 /** Row of GET /api/admin/models (by name); `provider` is the first part of the id. */
 export const CatalogModelSchema = z.discriminatedUnion('purpose', [
   z.object({
     ...chatModelFields,
-    reasoning: ReasoningMarkSchema,
+    /** Ascending. */
+    reasoningLevels: z.array(ModelReasoningLevelSchema),
     vision: VisionMarkSchema,
     contextWindowTokens: ContextWindowTokensSchema,
+    maxOutputTokens: MaxOutputTokensSchema,
+    toolCalling: ToolCallingMarkSchema,
+    pdfInput: PdfInputMarkSchema,
+    description: ModelDescriptionSchema,
+    main: MainMarkSchema,
+    enabled: EnabledMarkSchema,
     provider: ModelProviderNameSchema,
   }),
-  z.object({ ...embeddingModelFields, provider: ModelProviderNameSchema }),
+  z.object({
+    ...embeddingModelFields,
+    enabled: EnabledMarkSchema,
+    provider: ModelProviderNameSchema,
+  }),
 ]);
 export type CatalogModel = z.infer<typeof CatalogModelSchema>;
 
@@ -207,28 +366,73 @@ export const UpdateCatalogModelBodySchema = z
     prices: PriceRatesSchema.optional(),
     longContext: LongContextFieldSchema.optional(),
     inputUsdPerMTok: UsdPerMTokSchema.optional(),
-    reasoning: ReasoningMarkSchema.optional(),
+    reasoningLevels: ReasoningLevelsSchema.optional(),
     vision: VisionMarkSchema.optional(),
     /** `null` erases the window, absence keeps it. */
     contextWindowTokens: ContextWindowTokensSchema.optional(),
+    /** `null` erases the limit, absence keeps it. */
+    maxOutputTokens: MaxOutputTokensSchema.optional(),
+    toolCalling: ToolCallingMarkSchema.optional(),
+    pdfInput: PdfInputMarkSchema.optional(),
+    /** `null` erases the description, absence keeps it. */
+    description: ModelDescriptionSchema.optional(),
+    main: MainMarkSchema.optional(),
+    enabled: EnabledMarkSchema.optional(),
   })
-  .refine(
-    (body) =>
-      body.name !== undefined ||
-      body.prices !== undefined ||
-      body.longContext !== undefined ||
-      body.inputUsdPerMTok !== undefined ||
-      body.reasoning !== undefined ||
-      body.vision !== undefined ||
-      body.contextWindowTokens !== undefined,
-    {
-      message:
-        'name, prices, longContext, inputUsdPerMTok, reasoning, vision or contextWindowTokens is required',
-    },
-  );
+  .refine((body) => Object.values(body).some((value) => value !== undefined), {
+    message: 'at least one field is required',
+  });
 export type UpdateCatalogModelBody = z.infer<
   typeof UpdateCatalogModelBodySchema
 >;
+
+/** A price the provider reported, in dollars per million tokens; `null` — not reported. */
+const ReportedPriceSchema = UsdPerMTokSchema.nullable();
+
+/**
+ * One model of a provider's list (model-catalogue KD-2): what the provider reported, in the catalogue's fields. A
+ * value it did not report is `null`; the marks and levels are then those of a model added by hand.
+ */
+export const ProviderModelSchema = z.object({
+  /** `<provider>/<name at the provider>`. */
+  id: ModelIdSchema,
+  purpose: ModelPurposeSchema,
+  name: ModelNameSchema.nullable(),
+  contextWindowTokens: ContextWindowTokensSchema,
+  maxOutputTokens: MaxOutputTokensSchema,
+  /** Ascending; empty when the provider did not report levels. */
+  reasoningLevels: z.array(ModelReasoningLevelSchema),
+  toolCalling: ToolCallingMarkSchema,
+  vision: VisionMarkSchema,
+  pdfInput: PdfInputMarkSchema,
+  description: ModelDescriptionSchema,
+  prices: z.object({
+    inputUsdPerMTok: ReportedPriceSchema,
+    outputUsdPerMTok: ReportedPriceSchema,
+    cacheWriteUsdPerMTok: ReportedPriceSchema,
+    cacheReadUsdPerMTok: ReportedPriceSchema,
+  }),
+  /** A catalogue model has this id. */
+  inCatalogue: z.boolean(),
+});
+export type ProviderModel = z.infer<typeof ProviderModelSchema>;
+
+/**
+ * Response of GET /api/admin/model-providers/:name/models. `works` — the models of every page, newest first when
+ * the provider reports when each appeared, else in its order. A refusal is the check's: the provider's status and
+ * text through the secret mask; a 2xx answer that is not a model list is `unreachable`.
+ */
+export const ProviderModelsLoadSchema = z.discriminatedUnion('result', [
+  z.object({
+    result: z.literal('works'),
+    models: z.array(ProviderModelSchema),
+  }),
+  z.object({
+    result: z.enum(['key_rejected', 'unreachable']),
+    message: z.string().max(MODEL_PROVIDER_CHECK_MESSAGE_MAX_LENGTH),
+  }),
+]);
+export type ProviderModelsLoad = z.infer<typeof ProviderModelsLoadSchema>;
 
 // ---------- Model defaults ----------
 
@@ -326,11 +530,15 @@ export type UpdateGrantBody = z.infer<typeof UpdateGrantBodySchema>;
 
 // ---------- Employee: my access ----------
 
-/** Why a chat model's provider is not ready (`unavailableReason` of "My access"). */
+/**
+ * Why a chat model may not be called now (`unavailableReason` of "My access"): its provider is not ready, or the
+ * model is disabled (model-catalogue KD-4).
+ */
 export const ModelUnavailableReasonSchema = z.enum([
   'provider_missing',
   'provider_disabled',
   'provider_key_missing',
+  'model_disabled',
 ]);
 export type ModelUnavailableReason = z.infer<
   typeof ModelUnavailableReasonSchema
@@ -349,8 +557,13 @@ export const MyModelSchema = z.object({
   remainingUsd: z.number().nonnegative().nullable(),
   /** Spend is not below the quota. */
   exhausted: z.boolean(),
-  /** The catalogue's reasoning mark: a level above `off` may be chosen for the model. */
-  reasoning: ReasoningMarkSchema,
+  /** The levels the model supports, ascending; empty — the model does not reason. */
+  reasoningLevels: z.array(ModelReasoningLevelSchema),
+  vision: VisionMarkSchema,
+  toolCalling: ToolCallingMarkSchema,
+  contextWindowTokens: ContextWindowTokensSchema,
+  description: ModelDescriptionSchema,
+  main: MainMarkSchema,
 });
 export type MyModel = z.infer<typeof MyModelSchema>;
 
@@ -370,10 +583,6 @@ export type MyModels = z.infer<typeof MyModelsSchema>;
 
 // ---------- Model and reasoning of a conversation ----------
 
-/** The reasoning level of a conversation's calls (turn-context KD-3); `off` sends no reasoning setting. */
-export const ReasoningLevelSchema = z.enum(['off', 'low', 'medium', 'high']);
-export type ReasoningLevel = z.infer<typeof ReasoningLevelSchema>;
-
 /** Body and response of PUT /api/threads/:threadId/model: the model and level of the conversation's next turn. */
 export const ModelChoiceSchema = z.object({
   model: ModelIdSchema,
@@ -383,7 +592,7 @@ export type ModelChoice = z.infer<typeof ModelChoiceSchema>;
 
 /**
  * Why a model choice is refused (`reason` of 409 MODEL_REFUSED): the `AccessGate` verdict on the model, the
- * provider's `unavailableReason`, or a level above `off` for a model without the reasoning mark.
+ * `unavailableReason` (`model_disabled` among them), or a level the model does not have (model-catalogue runtime KD-7).
  */
 export const ModelRefusedReasonSchema = z.enum([
   ...AgentFailureReasonSchema.extract([
@@ -392,6 +601,7 @@ export const ModelRefusedReasonSchema = z.enum([
     'model_not_connected',
     'quota_exhausted',
     'owner_disabled',
+    'tools_not_supported',
   ]).options,
   ...ModelUnavailableReasonSchema.options,
   'reasoning_not_supported',

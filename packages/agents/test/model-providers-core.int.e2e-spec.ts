@@ -64,7 +64,7 @@ import type { TextDelta } from '@overture-os/agents';
 import type { ModelProviderKind } from '@overture-os/contracts';
 import { type Database, runtimeModelCalls } from '@overture-os/db';
 import { FIXTURE_SHARED_TOKEN, fixtureCallsOf } from '@overture-os/mcp-fixture';
-import type { ModelPrice } from '@overture-os/runtime';
+import { type ModelPrice, monthOf } from '@overture-os/runtime';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -774,6 +774,60 @@ describe('model-providers / core - agents integration (real Postgres, provider f
       expect(byKind((other) => sent()[other].length)).toEqual(
         byKind((other) => (other === kind ? 1 : 0)),
       );
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // model-catalogue / runtime FR-15: a failed call whose provider reported usage is in the ledger and the month's spend
+  // ---------------------------------------------------------------------------------------------------------------
+  // AC: model-catalogue AC-15.1 (docs/features/model-catalogue/design-runtime.md, FR-15, KD-5, Risks "usage after an
+  //   error unavailable in another Mastra version"): the provider streams only reasoning, finishes at the output limit
+  //   and reports usage; Mastra ends the call with an error, and the ledger has the call's row with that usage at the
+  //   catalogue price, which the employee's month spend includes. AC-15.2 (no row without reported usage before the
+  //   first answer text) is a row of packages/agents/src/model/model-client.spec.ts.
+  // Catches: a failed call that spent the output limit on reasoning leaving no ledger row (unbilled spend past the
+  //   quota), the reasoning parts counted as a begun answer and billed as an estimate instead of the reported usage,
+  //   and a Mastra upgrade that no longer gives the usage after the error.
+  // @category: core-functionality
+  // @dependency: ModelClient, createMastraTurnClient, ReportedUsageError, Anthropic adapter, TokenLedger, Postgres, fake provider
+  it(
+    'model-catalogue AC-15.1: a call that only reasons up to the output limit fails, and its reported usage is one ledger row at the catalogue price in the month spend',
+    async () => {
+      const { harness, fakes } = opened();
+      const row = ROWS.anthropic;
+      const ownerId = await newUser();
+      const sent = requestsFromNow(fakes);
+      fakes.anthropic.reply({
+        kind: 'reasoning_cut',
+        reasoning: ['Let me ', 'think'],
+      });
+      await setRootRecord(harness.library, readerRecord('anthropic'));
+
+      const { agentId } = await harness.sessions.start({
+        ownerId,
+        prompt: 'Think it over',
+        description: 'reader',
+      });
+      await waitForTaskStatus(harness, agentId, ownerId, 'failed');
+
+      // Then: one request, no retry; the call's row carries the reported usage, not an estimate
+      expect(sent().anthropic).toHaveLength(1);
+      const [logged, ...moreLogged] = harness.logs.filter(
+        (record) =>
+          record.message ===
+            'failed model request recorded with reported usage' &&
+          record.fields.model === row.model,
+      );
+      expect(moreLogged).toEqual([]);
+      expect(logged?.fields).toMatchObject({ estimated: false });
+      expect(await ledgerOf(harness.db, ownerId)).toEqual([
+        { ...answeredCallRow(row.model), callId: logged?.fields.callId },
+      ]);
+      // Then: the employee's month spend includes it
+      expect(
+        await harness.runtime.ledger.monthSpend(ownerId, monthOf(new Date())),
+      ).toEqual({ costUsd: ANSWERED_CALL_COST_USD, calls: 1 });
     },
     TEST_TIMEOUT_MS,
   );

@@ -8,20 +8,24 @@ import type {
   ModelProviderView,
   ModelPurpose,
 } from '@overture-os/contracts';
-import { StateBadge } from '@/components/state-badge';
+import { ModelList } from '@/components/model-list';
+import type { ModelListRow } from '@/components/model-list-view';
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from '@/components/ui/field';
 import type { Resource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
 import {
+  catalogueReadiness,
+  modelListRow,
   modelOptions,
-  modelUnavailableReason,
-  unavailableShortText,
   type ModelOption,
 } from '@/features/admin/model-providers';
-import {
-  AdminForm,
-  AdminSelectField,
-  type AdminSelectOption,
-} from '@/components/admin-form';
+import { AdminForm, CAPTION, FormWarning } from '@/components/admin-form';
+import { cn } from '@/lib/utils';
 import { DataTable, type DataTableState } from '@/components/data-table';
 import type { ModelsTranslator } from '@/i18n/catalog';
 
@@ -32,65 +36,6 @@ export const MODEL_DEFAULT_FIELD_ID = {
 } as const satisfies Record<ModelPurpose, string>;
 
 type DefaultsValues = { chat: string | null; embedding: string | null };
-
-/** The "Not chosen" option; a model id always holds «/», so it never collides with one. */
-const NONE = 'none';
-
-/** The open list: the title, then the provider (and the dimension), and the badge of a model that does not work (MC-8). */
-function optionContent(t: ModelsTranslator, option: ModelOption) {
-  const details =
-    option.dimensions === null
-      ? option.provider
-      : `${option.provider} · ${option.dimensions}`;
-  return (
-    <span className="flex flex-col">
-      <span>{option.name}</span>
-      <span className="text-xs leading-4 text-muted-foreground">{details}</span>
-      {option.unavailableReason !== null && (
-        <StateBadge state="off">
-          {t('defaults.offBadge', {
-            reason: unavailableShortText(t, option.unavailableReason),
-          })}
-        </StateBadge>
-      )}
-    </span>
-  );
-}
-
-/**
- * UXRD MP-08: only working models are offered; a chosen model that does not work stays first, not selectable,
- * with the "Off" words (the closed field takes text only, so they follow the title there).
- */
-function selectOptions(
-  t: ModelsTranslator,
-  options: readonly ModelOption[],
-  chosen: ModelOption | undefined,
-): AdminSelectOption[] {
-  const working = options.filter((option) => option.unavailableReason === null);
-  const stuck =
-    chosen !== undefined && chosen.unavailableReason !== null
-      ? [
-          {
-            value: chosen.value,
-            label: t('defaults.offLabel', {
-              label: chosen.label,
-              reason: unavailableShortText(t, chosen.unavailableReason),
-            }),
-            content: optionContent(t, chosen),
-            disabled: true,
-          },
-        ]
-      : [];
-  return [
-    ...stuck,
-    { value: NONE, label: t('defaults.none') },
-    ...working.map((option) => ({
-      value: option.value,
-      label: option.label,
-      content: optionContent(t, option),
-    })),
-  ];
-}
 
 function warningOf(
   t: ModelsTranslator,
@@ -148,20 +93,21 @@ export function ModelDefaultsForm({
   const ready =
     saved !== undefined && providerList !== undefined && models !== undefined;
 
-  const optionsOf = (purpose: ModelPurpose): ModelOption[] =>
+  // MK-07: a chat model without tools is unavailable; the chosen model that is off or broken stays first.
+  const optionsOf = (
+    purpose: ModelPurpose,
+    selected: string | null,
+  ): ModelOption[] =>
     ready
       ? modelOptions({
           models,
           purpose,
-          readinessOf: (modelId) =>
-            modelUnavailableReason(modelId, providerList),
+          place: 'default',
+          readinessOf: catalogueReadiness(models, providerList),
+          selected,
           locale,
         })
       : [];
-  const options: Record<ModelPurpose, ModelOption[]> = {
-    chat: optionsOf('chat'),
-    embedding: optionsOf('embedding'),
-  };
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
@@ -179,7 +125,7 @@ export function ModelDefaultsForm({
       ) : (
         // KD-1: remounted only when the saved values change, so a change in another block keeps an unsaved choice.
         <AdminForm<DefaultsValues>
-          key={`${saved.chatModel ?? NONE}|${saved.embeddingModel ?? NONE}`}
+          key={`${saved.chatModel}|${saved.embeddingModel}`}
           variant="page"
           initialValues={{
             chat: saved.chatModel,
@@ -200,23 +146,19 @@ export function ModelDefaultsForm({
           {(form) =>
             (['chat', 'embedding'] as const).map((purpose) => {
               const value = form.values[purpose];
-              const chosen = options[purpose].find(
-                (option) => option.value === value,
-              );
-              const nothingToChoose = options[purpose].every(
+              const options = optionsOf(purpose, value);
+              const chosen = options.find((option) => option.value === value);
+              const nothingToChoose = options.every(
                 (option) => option.unavailableReason !== null,
               );
               return (
-                <AdminSelectField
+                <DefaultModelField
                   key={purpose}
                   id={MODEL_DEFAULT_FIELD_ID[purpose]}
                   label={t(`defaults.${purpose}.label`)}
                   value={value}
-                  emptyText={t('defaults.none')}
-                  options={selectOptions(t, options[purpose], chosen)}
-                  onChange={(next) =>
-                    form.set(purpose, next === NONE ? null : next)
-                  }
+                  rows={options.map((option) => modelListRow(t, option))}
+                  onChange={(next) => form.set(purpose, next)}
                   error={form.field(purpose).error}
                   hint={t(
                     nothingToChoose
@@ -233,5 +175,77 @@ export function ModelDefaultsForm({
         </AdminForm>
       )}
     </section>
+  );
+}
+
+type DefaultModelFieldProps = {
+  id: string;
+  label: string;
+  /** `null` — not chosen: the pinned row «Not chosen». */
+  value: string | null;
+  rows: readonly ModelListRow[];
+  onChange: (value: string | null) => void;
+  error: string | undefined;
+  hint: string;
+  /** settings-form warning under the field: the consequence of the choice; it does not block saving. */
+  warning: string | undefined;
+  disabled: boolean;
+};
+
+/** MP-01, MK-07: a default model in `ModelList`, «Not chosen» pinned above the models; hint, warning, field error. */
+function DefaultModelField({
+  id,
+  label,
+  value,
+  rows,
+  onChange,
+  error,
+  hint,
+  warning,
+  disabled,
+}: DefaultModelFieldProps) {
+  const t = useTranslations('admin.models');
+  const hintId = `${id}-hint`;
+  const warningId = `${id}-warning`;
+  const errorId = `${id}-error`;
+  const describedBy = [
+    hintId,
+    warning !== undefined ? warningId : null,
+    error !== undefined ? errorId : null,
+  ]
+    .filter((part) => part !== null)
+    .join(' ');
+  return (
+    <Field data-invalid={error !== undefined} className="gap-2">
+      <FieldLabel htmlFor={id} className="font-medium text-foreground">
+        {label}
+      </FieldLabel>
+      <ModelList
+        variant="field"
+        id={id}
+        rows={rows}
+        selected={value}
+        pinned={{ label: t('defaults.none') }}
+        onSelect={onChange}
+        state="ready"
+        disabled={disabled}
+        invalid={error !== undefined}
+        describedBy={describedBy}
+      />
+      <FieldDescription
+        id={hintId}
+        className={cn(CAPTION, '-mt-1 text-muted-foreground')}
+      >
+        {hint}
+      </FieldDescription>
+      {warning !== undefined && (
+        <div id={warningId}>
+          <FormWarning>{warning}</FormWarning>
+        </div>
+      )}
+      <FieldError id={errorId} className={cn(CAPTION, '-mt-1')}>
+        {error}
+      </FieldError>
+    </Field>
   );
 }

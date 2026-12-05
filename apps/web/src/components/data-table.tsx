@@ -74,6 +74,8 @@ export type DataTableAction = {
   pending?: boolean;
   /** Unavailable while another action of the screen runs; in the «⋯» menu only this item is unavailable. */
   disabled?: boolean;
+  /** With the «⋯» menu: a button in the row before the menu, not a menu item (model-catalogue MK-01). */
+  inline?: boolean;
 };
 
 export type DataTableRow = {
@@ -744,15 +746,45 @@ function RowActions({
   actions: readonly DataTableAction[];
   actionsAs: 'buttons' | 'menu';
 }) {
-  const t = useTranslations('admin.table');
   if (actions.length === 0) return null;
-  if (actionsAs === 'menu')
-    return <ActionsMenu name={name} actions={actions} />;
+  if (actionsAs === 'menu') {
+    const menu = actions.filter((action) => action.inline !== true);
+    return (
+      <>
+        {actions
+          .filter((action) => action.inline === true)
+          .map((action) => (
+            <ActionButton
+              key={action.label}
+              name={name}
+              action={action}
+              busy={action.pending === true}
+            />
+          ))}
+        {menu.length > 0 && <ActionsMenu name={name} actions={menu} />}
+      </>
+    );
+  }
 
   const busy = actions.some((action) => action.pending === true);
   return actions.map((action) => (
+    <ActionButton key={action.label} name={name} action={action} busy={busy} />
+  ));
+}
+
+/** An action as an `outline` 28 px button named "{action}: {record}"; a pending one shows its spinner. */
+function ActionButton({
+  name,
+  action,
+  busy,
+}: {
+  name: string;
+  action: DataTableAction;
+  busy: boolean;
+}) {
+  const t = useTranslations('admin.table');
+  return (
     <Button
-      key={action.label}
       variant="outline"
       size="sm"
       className="h-7 touch:h-9"
@@ -763,7 +795,7 @@ function RowActions({
       {action.pending === true && <Spinner />}
       {action.label}
     </Button>
-  ));
+  );
 }
 
 /** The «⋯» menu of a record's actions: in a table row and in a record page's header. */

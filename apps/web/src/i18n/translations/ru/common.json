@@ -64,5 +64,12 @@
     "keepCurrent": "Оставить текущее",
     "acceptFailed": "Не удалось принять изменения",
     "rejectFailed": "Не удалось отклонить изменения"
+  },
+  "modelList": {
+    "find": "Найти модель…",
+    "nothing": "Ничего не нашлось",
+    "loadFailed": "Не удалось загрузить модели",
+    "retry": "Повторить",
+    "row": "{name}, {provider}{reason, select, none {} other {, {reason}}}"
   }
 }

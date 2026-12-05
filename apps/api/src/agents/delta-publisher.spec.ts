@@ -11,6 +11,7 @@ interface Published {
   ownerId: string;
   rootId: string;
   agentId: string;
+  kind: string;
   offset: number;
   text: string;
 }
@@ -52,6 +53,7 @@ function part(offset: number, text: string) {
     ownerId: OWNER_ID,
     rootId: ROOT_ID,
     agentId: AGENT_ID,
+    kind: 'text' as const,
     offset,
     text,
   };
@@ -170,6 +172,7 @@ describe('DeltaPublisher', () => {
 
     expect(warn).toHaveBeenCalledWith('text delta notify failed', {
       agentId: AGENT_ID,
+      kind: 'text',
       error: new Error('connection lost'),
     });
     expect(sent.map((payload) => JSON.parse(payload) as Published)).toEqual([

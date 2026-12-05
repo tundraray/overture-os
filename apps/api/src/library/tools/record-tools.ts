@@ -261,6 +261,11 @@ export function refusalOf(refusal: ChatRefusal): {
         reason: 'model_not_allowed',
         text: `${path}: ${values.join(', ')} — models you may not choose`,
       };
+    case 'tools_not_supported':
+      return {
+        reason: 'tools_not_supported',
+        text: `${path}: ${values.join(', ')} — the model can't call tools; choose another model`,
+      };
     case 'agent_not_visible':
       return {
         reason: 'agent_not_visible',

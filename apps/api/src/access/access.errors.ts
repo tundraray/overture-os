@@ -34,20 +34,27 @@ const ANSWERS: Record<AccessErrorCode, { status: number; message: string }> = {
 export function accessError(
   code: AccessErrorCode,
   reason?:
-    GrantInvalidReason | GrantTargetUnknownReason | ModelProviderInvalidReason,
+    | GrantInvalidReason
+    | GrantTargetUnknownReason
+    | ModelProviderInvalidReason
+    | ModelDefaultInvalidReason,
 ): HttpException {
   const { status, message } = ANSWERS[code];
   return apiError(status, code, message, reason);
 }
 
-/** 422 MODEL_DEFAULT_INVALID, body `ModelDefaultInvalidErrorSchema`: the reason and the rejected id in `model`. */
-export function modelDefaultError(
-  reason: ModelDefaultInvalidReason,
+/**
+ * An access error that names the refused model id in `model`: 409 MODEL_ID_TAKEN, 422 MODEL_PROVIDER_INVALID
+ * (model-catalogue KD-3) and 422 MODEL_DEFAULT_INVALID, each with its `reason` when it has one.
+ */
+export function modelError(
+  code: 'MODEL_ID_TAKEN' | 'MODEL_PROVIDER_INVALID' | 'MODEL_DEFAULT_INVALID',
   model: string,
+  reason?: ModelProviderInvalidReason | ModelDefaultInvalidReason,
 ): HttpException {
-  const answer = accessError('MODEL_DEFAULT_INVALID');
+  const answer = accessError(code, reason);
   return new HttpException(
-    { ...(answer.getResponse() as object), reason, model },
+    { ...(answer.getResponse() as object), model },
     answer.getStatus(),
   );
 }

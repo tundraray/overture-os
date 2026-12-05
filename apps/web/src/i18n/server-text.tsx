@@ -26,6 +26,8 @@ export type FailedAction =
   | 'status'
   | 'move'
   | 'delegate'
+  /** Models added together from a provider's list (model-catalogue MC-3). */
+  | 'add_models'
   /** An action that names itself on its button: "Couldn't do it: …". */
   | 'action';
 

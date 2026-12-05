@@ -135,6 +135,15 @@ import {
 
 /** Bound of one case; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 180_000;
+/** What a chat model added without capabilities can do, as "My access" lists it (model-catalogue `MyModel`). */
+const PLAIN_CHAT_MODEL = {
+  reasoningLevels: [],
+  vision: false,
+  toolCalling: true,
+  contextWindowTokens: null,
+  description: null,
+  main: false,
+};
 const PASSWORD = 'e2e-password-12';
 
 /** The model of the file's built-in records (`pointBuiltinsAt`): every chat runs on it. 1 USD input and 5 USD output per million tokens. */
@@ -1577,7 +1586,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
           quotaUsd: 0.04,
           remainingUsd: 0.04,
           exhausted: false,
-          reasoning: false,
+          ...PLAIN_CHAT_MODEL,
           unavailableReason: null,
         },
         {
@@ -1587,7 +1596,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
           quotaUsd: 1,
           remainingUsd: 1,
           exhausted: false,
-          reasoning: false,
+          ...PLAIN_CHAT_MODEL,
           unavailableReason: null,
         },
       ]);
@@ -1729,7 +1738,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
           quotaUsd: 0.04,
           remainingUsd: 0,
           exhausted: true,
-          reasoning: false,
+          ...PLAIN_CHAT_MODEL,
           unavailableReason: null,
         },
         {
@@ -1739,7 +1748,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
           quotaUsd: 1,
           remainingUsd: 0.995497,
           exhausted: false,
-          reasoning: false,
+          ...PLAIN_CHAT_MODEL,
           unavailableReason: null,
         },
       ]);
@@ -1766,7 +1775,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
           quotaUsd: 0.01,
           remainingUsd: 0.009998,
           exhausted: false,
-          reasoning: false,
+          ...PLAIN_CHAT_MODEL,
           unavailableReason: null,
         },
       ]);
@@ -1805,7 +1814,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         quotaUsd: 0.04,
         remainingUsd: 0,
         exhausted: true,
-        reasoning: false,
+        ...PLAIN_CHAT_MODEL,
         unavailableReason: null,
       });
 
@@ -1855,7 +1864,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
           quotaUsd: 1.01,
           remainingUsd: 0.968495,
           exhausted: false,
-          reasoning: false,
+          ...PLAIN_CHAT_MODEL,
           unavailableReason: null,
         },
         {
@@ -1865,7 +1874,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
           quotaUsd: 1,
           remainingUsd: 0.995497,
           exhausted: false,
-          reasoning: false,
+          ...PLAIN_CHAT_MODEL,
           unavailableReason: null,
         },
       ]);

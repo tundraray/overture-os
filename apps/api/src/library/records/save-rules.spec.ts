@@ -81,6 +81,7 @@ function save(fields: Partial<SaveInput>): SaveInput {
     previous: null,
     takenNames: { own: [], system: [] },
     choices: employee,
+    toolLessModels: [],
     ...fields,
   };
 }
@@ -196,6 +197,24 @@ describe('save rule: names unique per owner and against system records, only add
       input: save({
         body: agent({ model: SONNET }),
         choices: { ...employee, allowedModels: [] },
+      }),
+      expected: allowed,
+    },
+    {
+      name: 'model-catalogue AC-06.1: a new model without tool calling is refused by its path',
+      input: save({
+        body: deepAgent([['sentry']], SONNET),
+        choices: admin,
+        toolLessModels: [SONNET],
+      }),
+      expected: refused('tools_not_supported', 'subagents.0.model', [SONNET]),
+    },
+    {
+      name: 'model-catalogue AC-06.2: a model without tool calling already in the record stays',
+      input: save({
+        body: agent({ model: HAIKU, prompt: 'New prompt' }),
+        previous: { name: 'payment review', body: agent(), builtinKey: null },
+        toolLessModels: [HAIKU],
       }),
       expected: allowed,
     },

@@ -9,6 +9,7 @@ import {
   type RunOrigin,
   type ReasoningLevel,
   ReasoningLevelSchema,
+  recommendedReasoningLevel,
   type ScheduleMark,
   StartableKindSchema,
 } from '@overture-os/contracts';
@@ -21,6 +22,8 @@ import { CLOCK, type Clock } from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
+import type { AccessGate } from '../access-gate';
+import { ACCESS_GATE } from '../agents.tokens';
 import type { RunStart } from '../start/run-definition';
 
 /** A field of the answer a `task` call asks its subagent for (deep-agents/design-task.md KD-7). */
@@ -90,7 +93,10 @@ export interface SessionStart {
   readonly sentAt?: string;
   /** An imported conversation: the time of its first entry in the export file; otherwise now (history-organisation KD-6). */
   readonly firstEntryAt?: Date;
-  /** At a conversation's root, the reasoning level of its model (turn-context KD-2); `off` when absent. */
+  /**
+   * At a conversation's root, the reasoning level of its model (turn-context KD-2); absent — the model's
+   * recommended level (model-catalogue runtime KD-3). A subagent takes its parent's level instead.
+   */
   readonly reasoning?: ReasoningLevel;
   /** The files of the first message (conversation-files KD-2); none when absent. */
   readonly files?: readonly FileSummary[];
@@ -264,14 +270,14 @@ export class Sessions {
     @Inject(ConversationsRepository)
     private readonly rows: ConversationsRepository,
     @Inject(CLOCK) private readonly clock: Pick<Clock, 'now'>,
+    @Inject(ACCESS_GATE) private readonly access: Pick<AccessGate, 'model'>,
   ) {}
 
   /**
    * Creates the session and its `task` entry with `seq` 1 unless the session exists (plan Notes 11): every
    * starter calls it in the transaction that creates the task (KD-8); `ON CONFLICT DO NOTHING` keeps a repeat
-   * of that transaction safe. The version, the name, the team member, the model and a root's reasoning level come
-   * from the start (any other session reasons `off`), the
-   * parent and the root from the task; `first_run` is set when the owner had no earlier conversation with the
+   * of that transaction safe. The version, the name, the team member and the model come from the start, the
+   * reasoning level from `startLevel`, the parent and the root from the task; `first_run` is set when the owner had no earlier conversation with the
    * version's agent. A root session starts with an empty title and its list time. The root's `task` entry is sent
    * at the start's time; a subagent's has no send time (turn-context KD-1).
    */
@@ -291,7 +297,7 @@ export class Sessions {
         name: run.name,
         description: start.description,
         model: run.model,
-        reasoning: start.reasoning ?? ReasoningLevelSchema.enum.off,
+        reasoning: await this.startLevel(task, start),
         agentVersionId: run.version.id,
         subagent: run.subagent,
         firstRun,
@@ -309,6 +315,30 @@ export class Sessions {
       },
       start.firstEntryAt,
     );
+  }
+
+  /**
+   * The level a session starts on (model-catalogue runtime KD-3): a subagent's is its parent's stored level; a
+   * root's is the start's level, else the recommended level of its model's verdict, `off` on a refusal (the
+   * step ends on that refusal anyway). The verdict is read in the caller's transaction.
+   */
+  private async startLevel(
+    task: SessionTask,
+    start: SessionStart,
+  ): Promise<ReasoningLevel> {
+    if (task.parentId !== null) {
+      const parent = await this.rows.find(task.parentId);
+      if (parent === undefined)
+        throw new Error(
+          `Session ${task.taskId} has no parent ${task.parentId}`,
+        );
+      return ReasoningLevelSchema.parse(parent.reasoning);
+    }
+    if (start.reasoning !== undefined) return start.reasoning;
+    const verdict = await this.access.model(task.ownerId, start.run.model);
+    return verdict.kind === 'allowed'
+      ? recommendedReasoningLevel(verdict.reasoningLevels)
+      : ReasoningLevelSchema.enum.off;
   }
 
   /** The session of the agent; `undefined` when it has none yet. */

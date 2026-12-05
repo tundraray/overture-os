@@ -38,6 +38,7 @@ import {
   lacksTask,
   waitingDecisions,
   waitingTitleOf,
+  type Draft,
   type DraftPart,
   type FeedView,
   type OptimisticEntry,
@@ -97,8 +98,8 @@ export type FeedState = {
   lastSeq: number;
   /** The last load of an earlier window failed: the feed shows MC-1 with "Retry" in place of the button (KD-2). */
   earlierFailed: boolean;
-  /** The observed agent's answer assembled from `delta` parts. */
-  draft: string | null;
+  /** The observed agent's answer and reasoning assembled from `delta` parts. */
+  draft: Draft | null;
   optimistic: readonly OptimisticEntry[];
   /** The first read succeeded, or the conversation was created in this tab and has nothing to load. */
   loaded: boolean;
@@ -142,7 +143,7 @@ export type FeedStore = StoreApi<FeedState> & {
    * the end (live-feed KD-4); never rejects: a failure is logged and keeps the feed.
    */
   openAt: (seq: number) => Promise<void>;
-  applyDelta: (part: DraftPart) => void;
+  applyDelta: (part: Omit<DraftPart, 'at'>) => void;
   /**
    * Rejects when the server did not accept the message. `record` — the composer's chip: the message
    * carries its id (KD-5, Invariant 4); an agent page has no chip. `quiet` — a card's button sent it: a refusal
@@ -783,8 +784,13 @@ export function createFeedStore({
     load: () => reads.request(),
     loadEarlier: () => inQueue(readEarlier),
     openAt: (seq: number) => inQueue(() => readAround(seq)),
-    applyDelta: (part: DraftPart) => {
-      const draft = applyDraftPart(get().draft, part);
+    applyDelta: ({ kind, offset, text }: Omit<DraftPart, 'at'>) => {
+      const draft = applyDraftPart(get().draft, {
+        kind,
+        offset,
+        text,
+        at: Date.now(),
+      });
       if (draft !== get().draft) set({ draft });
     },
     send: (text: string, record?: ChipRecord, options: SendOptions = {}) => {

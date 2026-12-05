@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MyModel, MyModels } from '@overture-os/contracts';
+import { PLAIN_MY_MODEL } from '@/test/fixtures';
 import { testFormatter, testTranslator } from '@/test/intl';
 
 // Intl separates a Russian amount and its currency sign with U+00A0.
@@ -20,7 +21,7 @@ const SONNET: MyModel = {
   quotaUsd: 100,
   remainingUsd: 0,
   exhausted: true,
-  reasoning: false,
+  ...PLAIN_MY_MODEL,
 };
 
 describe('access texts (MC-10, MC-11, MC-14, QS-01)', () => {
@@ -91,6 +92,12 @@ describe('access texts (MC-10, MC-11, MC-14, QS-01)', () => {
       where: 'chat reply error',
       text: replyFailureText(t, 'model_error', 'anthropic/claude-sonnet-5-5'),
       expected: "Couldn't get a reply.",
+    },
+    // model-catalogue MK-09, MC-8: the reply error block has no model and still reads the model reason.
+    {
+      where: 'chat reply error without the model',
+      text: replyFailureText(t, 'model_disabled', null),
+      expected: 'The model is off. Contact your Overture OS administrator.',
     },
     // model-providers AC-09.1–AC-09.5, AC-04.2, MC-11: each provider reason of the root is its own reply error.
     {

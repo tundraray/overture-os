@@ -563,6 +563,21 @@ describe('describeLibraryError, describeRefusal and isHiddenFromViewer (design-w
       },
     ],
     [
+      'refusal tools_not_supported → MC-12 with «Open»',
+      () =>
+        describeRefusal(t, 'tools_not_supported', {
+          tool: 'start_agent',
+          kind: 'agent',
+          model: 'anthropic/claude-haiku-5-5',
+          recordId: 'r1',
+          own: true,
+        }),
+      {
+        text: "The Haiku model can't call tools — the agent didn't start",
+        action: { label: 'Open', recordId: 'r1' },
+      },
+    ],
+    [
       'refusal run_limit',
       () =>
         describeRefusal(t, 'run_limit', {

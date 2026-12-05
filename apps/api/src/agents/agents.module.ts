@@ -17,7 +17,6 @@ import { McpConnectionsController } from './mcp-connections.controller';
 
 /** The variables of Runtime settings (design-agents.md) that `parseAgentsConfig` checks. */
 const AGENTS_VARIABLES = [
-  'AGENT_MAX_OUTPUT_TOKENS',
   'AGENT_MAX_DEPTH',
   'MCP_CALL_TIMEOUT_MS',
   'CODE_RUN_TIMEOUT_MS',

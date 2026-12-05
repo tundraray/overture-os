@@ -13,21 +13,16 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { ModelList, type ModelListState } from '@/components/model-list';
+import type { ModelListRow } from '@/components/model-list-view';
 import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
 import { grantRules, quotaUsdOf, type GrantValues } from '@/lib/form-rules';
 import {
+  catalogueReadiness,
+  modelListRow,
   modelOptions,
-  modelUnavailableReason,
 } from '@/features/admin/model-providers';
-import { cn } from '@/lib/utils';
 import { AdminForm, AdminTextField, CAPTION } from '@/components/admin-form';
 
 export type GrantHolderRef =
@@ -104,6 +99,7 @@ function GrantForm({
   onSaved,
 }: Omit<GrantDialogProps, 'open' | 'onOpenChange'>) {
   const t = useTranslations('admin.grants');
+  const tModels = useTranslations('admin.models');
   const locale = useLocale();
   const models = useResource(adminApi.models.list, 'models');
   const providers = useResource(
@@ -111,14 +107,27 @@ function GrantForm({
     'model-providers',
   );
   const held = heldModels(grants, effect);
-  // UXRD MP-08: only chat models whose provider works; until the providers are read, none.
-  const modelChoices = modelOptions({
+  // MK-07: chat models that work, a model without tools too (AC-06.3); one already held cannot be chosen (MC-20).
+  const modelRows = modelOptions({
     models: models.data ?? [],
     purpose: 'chat',
-    readinessOf: (modelId) =>
-      modelUnavailableReason(modelId, providers.data ?? []),
+    place: 'grant',
+    readinessOf: catalogueReadiness(models.data ?? [], providers.data ?? []),
+    selected: null,
     locale,
-  }).filter((option) => option.unavailableReason === null);
+  }).map((option) => ({
+    ...modelListRow(tModels, option),
+    unavailable: held.has(option.value) ? t('dialog.held') : null,
+  }));
+  const failed = [models, providers].filter(
+    (resource) => resource.status === 'error',
+  );
+  const listState: ModelListState =
+    failed.length > 0
+      ? 'error'
+      : models.data === undefined || providers.data === undefined
+        ? 'loading'
+        : 'ready';
   const initialValues: GrantValues = {
     model: '',
     quota: effect === 'allow' ? '' : null,
@@ -139,16 +148,15 @@ function GrantForm({
     >
       {(form) => (
         <>
-          <SelectField
+          <ModelField
             {...form.field('model')}
             label={t('dialog.model')}
             value={form.values.model}
             onChange={(model) => form.set('model', model)}
-            options={modelChoices.map((option) => ({
-              value: option.value,
-              label: option.label,
-              held: held.has(option.value),
-            }))}
+            rows={modelRows}
+            state={listState}
+            onRetry={() => failed.forEach((resource) => resource.reload())}
+            disabled={form.saving}
           />
           {form.values.quota !== null && (
             <AdminTextField
@@ -166,72 +174,50 @@ function GrantForm({
   );
 }
 
-type SelectOption = {
-  value: string;
-  label: string;
-  /** Cannot be chosen: the holder already has it ("already given"). */
-  held: boolean;
-};
-
-type SelectFieldProps = {
+type ModelFieldProps = {
   id: string;
   label: string;
   error: string | undefined;
+  /** `''` — nothing chosen yet. */
   value: string;
   onChange: (value: string) => void;
-  options: readonly SelectOption[];
+  rows: readonly ModelListRow[];
+  state: ModelListState;
+  onRetry: () => void;
+  disabled: boolean;
 };
 
-/** A drop-down field of the form (settings-form, shadcn `select`): label, 28 px trigger, field error. */
-function SelectField({
+/** «Model» of the grant (enterprise-access GR-01, model-catalogue MK-07): label, `ModelList` in a form field, field error. */
+function ModelField({
   id,
   label,
   error,
   value,
   onChange,
-  options,
-}: SelectFieldProps) {
-  const t = useTranslations('admin.grants');
+  rows,
+  state,
+  onRetry,
+  disabled,
+}: ModelFieldProps) {
   const errorId = `${id}-error`;
   return (
     <Field data-invalid={error !== undefined} className="gap-1.5">
       <FieldLabel htmlFor={id} className="text-sm font-medium text-foreground">
         {label}
       </FieldLabel>
-      <Select
-        value={value === '' ? null : value}
-        onValueChange={(next) => onChange(next ?? '')}
-        items={options.map((option) => ({
-          value: option.value,
-          label: option.label,
-        }))}
-      >
-        <SelectTrigger
-          id={id}
-          size="sm"
-          className={cn('w-full', 'text-sm')}
-          aria-invalid={error !== undefined}
-          aria-describedby={error !== undefined ? errorId : undefined}
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map((option) => (
-            <SelectItem
-              key={option.value}
-              value={option.value}
-              disabled={option.held}
-            >
-              <span className="text-sm">{option.label}</span>
-              {option.held && (
-                <span className={cn(CAPTION, 'text-muted-foreground')}>
-                  {t('dialog.held')}
-                </span>
-              )}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <ModelList
+        variant="field"
+        id={id}
+        rows={rows}
+        selected={value === '' ? null : value}
+        pinned={null}
+        onSelect={(next) => onChange(next ?? '')}
+        state={state}
+        onRetry={onRetry}
+        disabled={disabled}
+        invalid={error !== undefined}
+        describedBy={error !== undefined ? errorId : undefined}
+      />
       <FieldError id={errorId} className={CAPTION}>
         {error}
       </FieldError>

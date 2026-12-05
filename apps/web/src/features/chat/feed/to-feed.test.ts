@@ -30,6 +30,7 @@ import {
   toFeed,
   trayEntries,
   waitingDecisions,
+  type Draft,
   type DraftPart,
   type OptimisticEntry,
   type AnswerRefusedPartData,
@@ -180,13 +181,21 @@ const sentLocally: OptimisticEntry = {
   createdAt: fixtureTime(9),
 };
 
+/** A draft with only the answer's text, as a text part at offset 0 makes it. */
+const answerDraft = (text: string): Draft => ({
+  text,
+  reasoning: '',
+  textAt: 0,
+  reasoningAt: null,
+});
+
 describe('toFeed', () => {
   // KD-3, KD-4, Invariants 2 and 3 (the rule): order and content of the feed and the tray. `toolFree` — the answers
   // «Ask aside» may cut after (improvements KD-3), checked where the row names them.
   it.each<{
     name: string;
     view: ReturnType<typeof conversationView>;
-    draft: string | null;
+    draft: Draft | null;
     optimistic: OptimisticEntry[];
     feed: string[];
     tray: string[];
@@ -424,7 +433,7 @@ describe('toFeed', () => {
           pendingMessage({ messageId: 'm2', text: 'One more' }),
         ],
       }),
-      draft: 'Writing the answer',
+      draft: answerDraft('Writing the answer'),
       optimistic: [sentLocally],
       feed: ['seq-1', 'seq-2', 'local-o1', 'draft'],
       tray: ['m2'],
@@ -464,7 +473,7 @@ describe('toFeed', () => {
         },
         entries: [task, answer(2)],
       }),
-      draft: 'Writing the answer',
+      draft: answerDraft('Writing the answer'),
       optimistic: [],
       feed: ['seq-1', 'seq-2', 'draft'],
       tray: [],
@@ -905,47 +914,118 @@ describe('toFeed', () => {
     });
   });
 
-  // The `delta` rule: a part delivered twice or after a gap neither doubles nor loses text.
+  // The `delta` rule, per kind (model-catalogue KD-5, AC-20.1): a part delivered twice or after a gap neither doubles
+  // nor loses text, and the answer's first part keeps the reasoning before it.
   it.each<{
     name: string;
-    draft: string | null;
-    part: DraftPart;
-    expected: string | null;
+    draft: Draft | null;
+    part: Omit<DraftPart, 'at'>;
+    expected: Draft | null;
   }>([
     {
-      name: 'offset 0 in the middle of a draft starts it anew',
-      draft: 'Hello',
-      part: { offset: 0, text: 'Again' },
-      expected: 'Again',
+      name: 'offset 0 in the middle of an answer starts it anew',
+      draft: answerDraft('Hello'),
+      part: { kind: 'text', offset: 0, text: 'Again' },
+      expected: { text: 'Again', reasoning: '', textAt: 7, reasoningAt: null },
     },
     {
       name: 'offset equal to the length appends',
-      draft: 'Hello',
-      part: { offset: 5, text: ', world' },
-      expected: 'Hello, world',
+      draft: answerDraft('Hello'),
+      part: { kind: 'text', offset: 5, text: ', world' },
+      expected: answerDraft('Hello, world'),
     },
     {
       name: 'a repeated part is dropped',
-      draft: 'Hello',
-      part: { offset: 2, text: 'llo' },
-      expected: 'Hello',
+      draft: answerDraft('Hello'),
+      part: { kind: 'text', offset: 2, text: 'llo' },
+      expected: answerDraft('Hello'),
     },
     {
       name: 'a part after a gap is dropped',
-      draft: 'Hello',
-      part: { offset: 9, text: 'there' },
-      expected: 'Hello',
+      draft: answerDraft('Hello'),
+      part: { kind: 'text', offset: 9, text: 'there' },
+      expected: answerDraft('Hello'),
     },
     {
       name: 'a part without a start is dropped',
       draft: null,
-      part: { offset: 4, text: 'world' },
+      part: { kind: 'text', offset: 4, text: 'world' },
       expected: null,
+    },
+    {
+      name: 'reasoning at offset 0 starts the draft with the reasoning',
+      draft: null,
+      part: { kind: 'reasoning', offset: 0, text: 'Check the logs' },
+      expected: {
+        text: '',
+        reasoning: 'Check the logs',
+        textAt: null,
+        reasoningAt: 7,
+      },
+    },
+    {
+      name: "the answer's first part keeps the reasoning",
+      draft: {
+        text: '',
+        reasoning: 'Check the logs',
+        textAt: null,
+        reasoningAt: 3,
+      },
+      part: { kind: 'text', offset: 0, text: 'Found' },
+      expected: {
+        text: 'Found',
+        reasoning: 'Check the logs',
+        textAt: 7,
+        reasoningAt: 3,
+      },
+    },
+    {
+      name: 'new reasoning at offset 0 starts only the reasoning',
+      draft: {
+        text: 'Found',
+        reasoning: 'Check the logs',
+        textAt: 4,
+        reasoningAt: 3,
+      },
+      part: { kind: 'reasoning', offset: 0, text: 'Now metrics' },
+      expected: {
+        text: 'Found',
+        reasoning: 'Now metrics',
+        textAt: 4,
+        reasoningAt: 7,
+      },
+    },
+    {
+      name: 'reasoning at its own length appends while the answer has text',
+      draft: { text: 'Found', reasoning: 'Check', textAt: 4, reasoningAt: 3 },
+      part: { kind: 'reasoning', offset: 5, text: ' the logs' },
+      expected: {
+        text: 'Found',
+        reasoning: 'Check the logs',
+        textAt: 4,
+        reasoningAt: 3,
+      },
+    },
+    {
+      name: "reasoning after a gap in its own kind is dropped, even at the answer's length",
+      draft: {
+        text: 'Found it',
+        reasoning: 'Check',
+        textAt: 4,
+        reasoningAt: 3,
+      },
+      part: { kind: 'reasoning', offset: 8, text: 'logs' },
+      expected: {
+        text: 'Found it',
+        reasoning: 'Check',
+        textAt: 4,
+        reasoningAt: 3,
+      },
     },
   ])(
     'draft parts follow the offset rule: $name',
     ({ draft, part, expected }) => {
-      expect(applyDraftPart(draft, part)).toBe(expected);
+      expect(applyDraftPart(draft, { ...part, at: 7 })).toEqual(expected);
     },
   );
 
@@ -1039,8 +1119,28 @@ describe('toFeed', () => {
     expect(summary(toFeed(view, null, []))).toEqual(feed);
   });
 
-  // KD-2: a `delta` that arrives after its stored answer was read leaves no draft behind the answer.
-  it('a late delta after the stored answer is dropped by the next read that finds the chat idle', () => {
+  // KD-2: a `delta` that arrives after its stored answer was read leaves no draft behind the answer; a draft whose
+  // answer or reasoning changed while the read was on the way belongs to the next step and stays (model-catalogue
+  // KD-5).
+  it.each<{ name: string; atStart: Draft; atEnd: Draft; feed: string[] }>([
+    {
+      name: 'a late delta after the stored answer is dropped by the next read that finds the chat idle',
+      atStart: answerDraft('Note '),
+      atEnd: answerDraft('Note '),
+      feed: ['seq-1', 'seq-2'],
+    },
+    {
+      name: 'a draft whose reasoning alone changed during the read stays',
+      atStart: { text: '', reasoning: 'Check', textAt: null, reasoningAt: 3 },
+      atEnd: {
+        text: '',
+        reasoning: 'Check the logs',
+        textAt: null,
+        reasoningAt: 3,
+      },
+      feed: ['seq-1', 'seq-2', 'draft reasoning'],
+    },
+  ])('the read replaces the draft: $name', ({ atStart, atEnd, feed }) => {
     const view = feedViewOf(
       conversationView({
         chat: {
@@ -1055,16 +1155,15 @@ describe('toFeed', () => {
         entries: [task, answer(2)],
       }),
     );
-    const late = applyDraftPart(null, { offset: 0, text: 'Note ' });
 
     const draft = draftAfterRead({
-      draftAtStart: late,
-      draft: late,
+      draftAtStart: atStart,
+      draft: atEnd,
       added: 0,
       view,
     });
 
-    expect(summary(toFeed(view, draft, []))).toEqual(['seq-1', 'seq-2']);
+    expect(summary(toFeed(view, draft, []))).toEqual(feed);
   });
 
   // trainer-continue KD-5, DC-3, AC-03.5, AC-08.4, Invariant 4: a card per training of the read window — the first at

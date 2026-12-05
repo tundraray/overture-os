@@ -9,6 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   ConversationChangeSignalSchema,
+  DeltaKindSchema,
   type LiveEvent,
   RuntimeTreeSignalSchema,
 } from '@overture-os/contracts';
@@ -49,6 +50,7 @@ const TextDeltaSchema = z.object({
   ownerId: z.string().min(1),
   rootId: z.string().min(1),
   agentId: z.string().min(1),
+  kind: DeltaKindSchema,
   offset: z.number().int().nonnegative(),
   text: z.string(),
 });
@@ -275,7 +277,12 @@ export class LiveHub
     const delta = TextDeltaSchema.parse(JSON.parse(payload));
     const event = messageEvent({
       type: 'delta',
-      data: { agentId: delta.agentId, offset: delta.offset, text: delta.text },
+      data: {
+        agentId: delta.agentId,
+        kind: delta.kind,
+        offset: delta.offset,
+        text: delta.text,
+      },
     });
     for (const stream of deltaTargets(delta, this.streams))
       stream.subscriber.next(event);

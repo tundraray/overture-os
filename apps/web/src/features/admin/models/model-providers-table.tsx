@@ -44,6 +44,7 @@ import {
 } from '@/components/data-table';
 import { SavingSwitch } from '@/components/saving-switch';
 import { ModelProviderDialog } from './model-provider-dialog';
+import { ProviderModelsDialog } from './provider-models-dialog';
 import type { ModelsTranslator } from '@/i18n/catalog';
 
 const CHECK_EVENT = 'admin: model provider check';
@@ -173,7 +174,7 @@ type ModelProvidersTableProps = {
 
 /**
  * UXRD MP-02, MP-05, MP-07: the model providers in the server's order with key, models count and "On";
- * the «⋯» menu edits, checks the connection and removes. A check's outcome is this table's state for as long as
+ * "Load models" opens the provider's model list (MK-01); the «⋯» menu edits, checks the connection and removes. A check's outcome is this table's state for as long as
  * the page is open, and re-reads nothing.
  */
 export function ModelProvidersTable({
@@ -191,6 +192,8 @@ export function ModelProvidersTable({
   const [turningOff, setTurningOff] = useState<DialogState>(CLOSED);
   const [blocked, setBlocked] = useState<DialogState>(CLOSED);
   const [removing, setRemoving] = useState<DialogState>(CLOSED);
+  // MK-01: the provider whose model list is open; its "Load models" waits until the window closes.
+  const [loading, setLoading] = useState<DialogState>(CLOSED);
   const [results, setResults] = useState<
     Readonly<Record<string, DataTableResult>>
   >({});
@@ -343,6 +346,12 @@ export function ModelProvidersTable({
       ],
       actions: [
         {
+          label: t('load.button'),
+          inline: true,
+          pending: loading.open && loading.provider?.name === provider.name,
+          onSelect: () => setLoading({ open: true, provider }),
+        },
+        {
           label: t('providers.edit'),
           onSelect: () => setEditing({ open: true, provider }),
         },
@@ -379,6 +388,7 @@ export function ModelProvidersTable({
   const offProvider = turningOff.provider;
   const blockedProvider = blocked.provider;
   const removedProvider = removing.provider;
+  const loadedProvider = loading.provider;
 
   return (
     <section
@@ -414,6 +424,17 @@ export function ModelProvidersTable({
         reloadAll={reloadAll}
         checkConnection={checkFromNotice}
       />
+      {loadedProvider !== null && (
+        <ProviderModelsDialog
+          open={loading.open}
+          onOpenChange={(open) =>
+            setLoading((current) => ({ ...current, open }))
+          }
+          provider={loadedProvider}
+          defaults={defaults}
+          reloadAll={reloadAll}
+        />
+      )}
       {offProvider !== null && (
         <ConfirmDialog
           open={turningOff.open}
