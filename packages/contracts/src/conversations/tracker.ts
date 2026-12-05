@@ -335,7 +335,10 @@ export type TrackerErrorCode = z.infer<typeof TrackerErrorCodeSchema>;
 
 /** The main chat's tool that reads the employee's tracker tasks (tracker-chat KD-1). */
 export const LIST_TASKS_TOOL = 'list_tasks';
-/** The main chat's tool that creates, changes or comments on a tracker task at once (tracker-chat KD-1). */
+/**
+ * The main chat's tool over the employee's tracker tasks (tracker-chat KD-1): it creates, changes or comments at once,
+ * and deletes or delegates after the employee's confirmation (tracker-chat design-extras.md KD-1).
+ */
 export const MANAGE_TASK_TOOL = 'manage_task';
 
 /** Arguments of `list_tasks`: the fields of the list's query, without its order. */
@@ -350,7 +353,13 @@ export const ListTasksArgsSchema = z.object({
 export type ListTasksArgs = z.infer<typeof ListTasksArgsSchema>;
 
 /** What `manage_task` does; the web card reads it from the call's `args.action`. */
-export const TaskToolActionSchema = z.enum(['create', 'change', 'comment']);
+export const TaskToolActionSchema = z.enum([
+  'create',
+  'change',
+  'comment',
+  'delete',
+  'delegate',
+]);
 export type TaskToolAction = z.infer<typeof TaskToolActionSchema>;
 
 /** A task id as `list_tasks` names it; not checked as a UUID here: the service answers a malformed id as a missing task. */
@@ -366,16 +375,20 @@ const CHANGE_ONLY_FIELDS = [
 ] as const;
 const CHANGE_FIELDS = ['title', 'description', ...CHANGE_ONLY_FIELDS] as const;
 
+/** The fields only `delegate` takes. */
+const DELEGATE_FIELDS = ['agentId', 'note'] as const;
+
 /**
- * Arguments of `manage_task` (tracker-chat design-core.md, «manage_task»): `create` takes a title, a description and a
- * parent; `change` takes `taskId` and at least one field to change; `comment` takes `taskId` and `comment`. A field the
- * action does not take is refused with its name, so the model learns which one to drop.
+ * Arguments of `manage_task` (tracker-chat design-core.md, «manage_task»; design-extras.md, «Аргументы manage_task»):
+ * `create` takes a title, a description and a parent; `change` takes `taskId` and at least one field to change;
+ * `comment` takes `taskId`, `comment` and `forward`; `delete` takes `taskId`; `delegate` takes `taskId`, `agentId` and
+ * `note`. A field the action does not take is refused with its name, so the model learns which one to drop.
  */
 export const TaskToolArgsSchema = z
   .object({
     action: TaskToolActionSchema,
     taskId: TaskIdArgSchema.optional().describe(
-      'The id of the task, as list_tasks or an earlier manage_task result names it; required for change and comment, not for create',
+      'The id of the task, as list_tasks or an earlier manage_task result names it; required for every action but create',
     ),
     title: TitleSchema.optional().describe(
       'The title of the task; required for create',
@@ -402,6 +415,24 @@ export const TaskToolArgsSchema = z
     comment: CommentTextSchema.optional().describe(
       "comment only: the text of the employee's comment",
     ),
+    forward: z
+      .boolean()
+      .optional()
+      .describe(
+        'comment only: false keeps the comment on the task without sending it to the agent working on it; pass false only when the employee says so',
+      ),
+    agentId: z
+      .string()
+      .min(1)
+      .max(36)
+      .nullable()
+      .optional()
+      .describe(
+        'delegate only: the id of the agent or deep agent, as list_records names it; leave it out for the chat agent',
+      ),
+    note: CommentTextSchema.optional().describe(
+      'delegate only: what the employee adds to the assignment',
+    ),
   })
   .superRefine((args, ctx) => {
     const refuse = (field: string, message: string) =>
@@ -417,12 +448,26 @@ export const TaskToolArgsSchema = z
       if (args.parentId !== undefined)
         refuse('parentId', 'only create takes parentId');
     }
+    if (args.action !== 'delegate')
+      for (const field of DELEGATE_FIELDS)
+        if (args[field] !== undefined)
+          refuse(field, `only delegate takes ${field}`);
+    if (args.action !== 'comment' && args.forward !== undefined)
+      refuse('forward', 'only the comment action takes forward');
+    if (args.action === 'delete' || args.action === 'delegate') {
+      const takes =
+        args.action === 'delete' ? 'taskId' : 'taskId, agentId and note';
+      for (const field of [...CHANGE_FIELDS, 'comment'] as const)
+        if (args[field] !== undefined)
+          refuse(field, `${args.action} takes only ${takes}`);
+      return;
+    }
     if (args.action === 'comment') {
       if (args.comment === undefined)
         refuse('comment', 'comment is required to comment on a task');
       for (const field of CHANGE_FIELDS)
         if (args[field] !== undefined)
-          refuse(field, 'comment takes only taskId and comment');
+          refuse(field, 'comment takes only taskId, comment and forward');
       return;
     }
     if (args.comment !== undefined)
@@ -462,3 +507,84 @@ export function parseTaskLine(
   if (match === null) return null;
   return { id: match[1] ?? '', title: match[2] ?? '' };
 }
+
+/** What a successful `manage_task` call did, as its result's second line says (tracker-chat design-extras.md KD-5). */
+export type TaskDone =
+  | {
+      readonly action: 'create' | 'change';
+      readonly status: TrackerTaskStatus;
+    }
+  | {
+      readonly action: 'comment';
+      readonly forwarded: boolean;
+      readonly status: TrackerTaskStatus;
+    }
+  | { readonly action: 'delete'; readonly subtasks: number }
+  | {
+      readonly action: 'delegate';
+      /** The agent's name; `null` — the chat agent. */
+      readonly agent: string | null;
+      readonly status: TrackerTaskStatus;
+    };
+
+const DONE_WORD = { create: 'Created', change: 'Changed' } as const;
+const FORWARDED_WORD = 'Comment added and forwarded to the agent';
+const CHAT_AGENT_WORD = 'Delegated to the chat agent';
+
+/** The second line of a successful `manage_task` result (design-extras.md, «Вторая строка итога»). */
+export function taskDoneLine(done: TaskDone): string {
+  switch (done.action) {
+    case 'create':
+    case 'change':
+      return `${DONE_WORD[done.action]}. Status: ${done.status}.`;
+    case 'comment':
+      return `${done.forwarded ? FORWARDED_WORD : 'Comment added'}. Status: ${done.status}.`;
+    case 'delete':
+      return `Deleted with ${done.subtasks} subtasks.`;
+    case 'delegate':
+      return `${done.agent === null ? CHAT_AGENT_WORD : `Delegated to agent "${done.agent}"`}. Status: ${done.status}.`;
+  }
+}
+
+const DELEGATED_LINE = /^Delegated to agent "(.+)"\. Status: \S+\.$/;
+
+/**
+ * What the web's task card reads of a `manage_task` result's second line: whether the comment went to the agent, and
+ * the agent of a delegation — its name, `null` for the chat agent, absent for any other line. A line that does not
+ * read is neither forwarded nor delegated.
+ */
+export function parseTaskDoneLine(result: string): {
+  readonly forwarded: boolean;
+  readonly agent?: string | null;
+} {
+  const line = result.split('\n')[1] ?? '';
+  if (line.startsWith(`${FORWARDED_WORD}.`)) return { forwarded: true };
+  if (line.startsWith(`${CHAT_AGENT_WORD}.`))
+    return { forwarded: false, agent: null };
+  const delegated = DELEGATED_LINE.exec(line);
+  return delegated === null
+    ? { forwarded: false }
+    : { forwarded: false, agent: delegated[1] ?? '' };
+}
+
+/**
+ * `content` of the confirmation card of a `manage_task` delete or delegation (design-extras.md, «Содержимое карточки
+ * подтверждения»): the task's title, and the count of its subtasks of every status or the agent (`null` — the chat
+ * agent) and the note.
+ */
+export const TaskConfirmationContentSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('delete'),
+    title: z.string().min(1),
+    subtasks: z.number().int().nonnegative(),
+  }),
+  z.object({
+    action: z.literal('delegate'),
+    title: z.string().min(1),
+    agent: z.string().min(1).nullable(),
+    note: z.string().min(1).nullable(),
+  }),
+]);
+export type TaskConfirmationContent = z.infer<
+  typeof TaskConfirmationContentSchema
+>;

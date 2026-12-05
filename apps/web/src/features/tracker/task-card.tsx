@@ -13,9 +13,25 @@ import { trackerApi } from './tracker-api';
 import { TaskBody, useLiveTask, type TaskHeaderParts } from './task-screen';
 
 /**
+ * The card's result word (design-extras.md, «Карточка задачи»): a delegation names its agent, a comment says it went
+ * to the agent; any other action is its own word.
+ */
+function actionWord(
+  t: ReturnType<typeof useTranslations<'tracker'>>,
+  { action, forwarded, agent }: TaskCardPartData,
+): string {
+  if (action === 'delegate')
+    return agent == null
+      ? t('chatCard.delegatedChat')
+      : t('chatCard.delegatedTo', { name: agent });
+  if (action === 'comment' && forwarded) return t('chatCard.forwarded');
+  return t(`chatCard.${action}`);
+}
+
+/**
  * The card of a successful `manage_task` call (tracker-chat KD-4, AC-07.1 – AC-07.4): the task as it is now, read on
- * show, under it "action · status". A 404 reads as "Task deleted" with the title from the call; «Открыть» still opens
- * the tab, which says the task is gone.
+ * show, under it "action · status". A 404 reads as "Task deleted" with the title from the call — a deleted task's card
+ * too; «Открыть» still opens the tab, which says the task is gone.
  */
 export function TaskCard({
   data,
@@ -24,7 +40,7 @@ export function TaskCard({
   data: TaskCardPartData;
   onOpen: OpenCard;
 }) {
-  const { taskId, title, action } = data;
+  const { taskId, title } = data;
   const t = useTranslations('tracker');
   const read = useResource(() => trackerApi.get(taskId), taskId, 'tracker');
   const task = read.data ?? null;
@@ -34,7 +50,7 @@ export function TaskCard({
     ? t('chatCard.deleted')
     : task === null
       ? null
-      : `${t(`chatCard.${action}`)} · ${t(`status.${task.status}`)}`;
+      : `${actionWord(t, data)} · ${t(`status.${task.status}`)}`;
   return (
     <CompactCard
       Icon={TRACKER_ICON}

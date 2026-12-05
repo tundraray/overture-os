@@ -14,7 +14,9 @@ import {
   AGENTS_TOOL_CONFIRMATION,
   isCodeRunCall,
   LIBRARY_RECORD_CONFIRMATION,
+  MANAGE_TASK_TOOL,
   ProposeStepsArgsSchema,
+  TaskConfirmationContentSchema,
   type AnswerToolCall,
   type Confirmation,
   type DecisionRequest,
@@ -56,7 +58,10 @@ import { BRIEF_PARTS } from '@/lib/agent-format';
 import { builtinName, toolCallLabels } from '@/i18n/builtin-name';
 import { formatListTime } from '@/i18n/formats';
 import { runCodeView } from '@/features/chat/cards/run-code';
-import { valueRows } from '@/features/chat/cards/value-row-format';
+import {
+  valueRows,
+  type ValueRow,
+} from '@/features/chat/cards/value-row-format';
 import { describeApiError } from '@/lib/api/api-request';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
 import {
@@ -99,6 +104,59 @@ function canCallOf(confirmation: Confirmation): CanCall | null {
     return null;
   }
   return content.data.canCall;
+}
+
+/**
+ * A `manage_task` delete or delegation as rows (tracker-chat design-extras.md, «Содержимое карточки подтверждения»):
+ * the action, the task, the count of its subtasks or the agent and the note, from the content its `review` gave. Null
+ * for any other request and for content outside the contract: the card then shows the raw arguments.
+ */
+function taskRowsOf(
+  confirmation: Confirmation,
+  labels: Readonly<Record<string, string>>,
+  subtasksLabel: string,
+): ValueRow[] | null {
+  if (confirmation.tool !== MANAGE_TASK_TOOL || confirmation.server !== null)
+    return null;
+  const content = TaskConfirmationContentSchema.safeParse(confirmation.content);
+  if (!content.success) {
+    logger.warn('[web-feed] task confirmation outside the contract', {
+      decisionId: confirmation.decisionId,
+    });
+    return null;
+  }
+  const card = content.data;
+  const text = (key: string, label: string, value: string): ValueRow => ({
+    key,
+    label,
+    value: { kind: 'text', text: value },
+  });
+  const head: ValueRow[] = [
+    {
+      key: 'action',
+      label: labels.action ?? 'action',
+      value: { kind: 'message', key: `taskCard.${card.action}` },
+    },
+    text('taskId', labels.taskId ?? 'taskId', card.title),
+  ];
+  if (card.action === 'delete')
+    return card.subtasks === 0
+      ? head
+      : [...head, text('subtasks', subtasksLabel, String(card.subtasks))];
+  return [
+    ...head,
+    {
+      key: 'agentId',
+      label: labels.agentId ?? 'agentId',
+      value:
+        card.agent === null
+          ? { kind: 'message', key: 'taskCard.chatAgent' }
+          : { kind: 'text', text: card.agent },
+    },
+    ...(card.note === null
+      ? []
+      : [text('note', labels.note ?? 'note', card.note)]),
+  ];
 }
 
 /**
@@ -523,6 +581,11 @@ export function DecisionCard({
   };
 
   const runCode = brief === null ? runCodeView(confirmation, tools) : null;
+  const taskRows = taskRowsOf(
+    confirmation,
+    argLabels ?? {},
+    tAgents('taskCard.subtasks'),
+  );
   const canCall = canCallOf(confirmation);
   const recordHeadingText =
     record === null ? null : recordHeading(tAgents, record);
@@ -619,7 +682,7 @@ export function DecisionCard({
         </div>
         <ValueRows
           label={tChat('tool.arguments')}
-          rows={runCode?.rows ?? valueRows(args, argLabels)}
+          rows={runCode?.rows ?? taskRows ?? valueRows(args, argLabels)}
           script={runCode?.script}
           raw={typeof args === 'string' ? args : JSON.stringify(args, null, 2)}
           disclosure

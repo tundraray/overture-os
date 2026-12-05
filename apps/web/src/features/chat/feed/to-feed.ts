@@ -51,6 +51,7 @@ import {
   type ToolRefusalReason,
   mentionRefOf,
   parseDocumentLine,
+  parseTaskDoneLine,
   parseTaskLine,
   sameMentionRef,
 } from '@overture-os/contracts';
@@ -421,6 +422,10 @@ export type TaskCardPartData = {
   title: string;
   /** The call's `args.action`: the card's result word. */
   action: TaskToolAction;
+  /** The result's second line says the comment went to the agent too (tracker-chat design-extras.md KD-5). */
+  forwarded: boolean;
+  /** The agent of a delegation by the result's second line: its name, `null` — the chat agent; absent otherwise. */
+  agent?: string | null;
 };
 /** The event's `model` is the model of a `failed` event's call, which QS-01 and the provider line name (turn-context KD-8). */
 export type EventPartData = Extract<
@@ -727,7 +732,12 @@ function taskCardOf(
     stringField(call.args, 'action'),
   );
   if (named === null || !action.success) return null;
-  return { taskId: named.id, title: named.title, action: action.data };
+  return {
+    taskId: named.id,
+    title: named.title,
+    action: action.data,
+    ...parseTaskDoneLine(result.text ?? ''),
+  };
 }
 
 /**

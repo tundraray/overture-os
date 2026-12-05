@@ -11,6 +11,10 @@
     "create": "Created",
     "change": "Changed",
     "comment": "Comment added",
+    "forwarded": "Comment sent to the agent",
+    "delete": "Deleted",
+    "delegatedTo": "Delegated to “{name}”",
+    "delegatedChat": "Delegated to the chat agent",
     "deleted": "Task deleted",
     "openLabel": "Open the task “{name}”"
   },

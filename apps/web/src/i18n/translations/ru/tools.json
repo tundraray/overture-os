@@ -196,7 +196,10 @@
       "dueDate": "Срок",
       "addLabels": "Добавить метки",
       "removeLabels": "Снять метки",
-      "comment": "Комментарий"
+      "comment": "Комментарий",
+      "forward": "Передать агенту",
+      "agentId": "Агент",
+      "note": "Уточнение"
     }
   },
   "read_file": {

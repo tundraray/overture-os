@@ -172,7 +172,9 @@ export interface ToolConfirmation<Args> {
   required?(args: Args): boolean;
   /**
    * How a tool with `required` reads for the model where no call that needs the card can be made — a schedule's run
-   * that refuses the card (`toolOffer`): the description and the schema of the calls that still run.
+   * that refuses the card, plan mode (`toolOffer`): the description and the schema of the calls that still run.
+   * Declared only by a tool whose calls without the card only read; a tool without it waits for its card, or for the
+   * approved order of steps, on every call (tracker-chat design-extras.md KD-2).
    */
   readonly withoutCard?: ToolDescription<Args>;
   /** What the employee is shown; JSON. `tools` are the step's tools (code-execution KD-10). */
