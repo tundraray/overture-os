@@ -30,6 +30,8 @@ function entry(id: string, activityAt: Date | number): ThreadListEntry {
     forkable: true,
     origin: null,
     state: null,
+    answered: false,
+    titleSetByHand: false,
     notificationLevel: null,
   };
 }

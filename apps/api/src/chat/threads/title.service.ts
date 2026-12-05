@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { type HttpException, Inject, Injectable } from '@nestjs/common';
 import {
   ControlOperations,
   ViewOperations,
@@ -8,6 +8,10 @@ import {
   OwnerDisabledError,
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
+import type { ThreadSummary } from '@overture-os/contracts';
+import { httpError } from '../chat.errors';
+import { ownedRoot } from './owned-root';
+import { toThreadSummary } from './thread-summary';
 import {
   buildTitlePrompt,
   normalizeGeneratedTitle,
@@ -23,6 +27,8 @@ const TITLE_MAX_OUTPUT_TOKENS = 64;
  * write the title after its lowest level of reasoning (model-catalogue KD-4).
  */
 const TITLE_TIMEOUT_MS = 30_000;
+/** How many of the employee's last messages a new title follows (read-marks KD-5). */
+const RETITLE_MESSAGES = 5;
 
 export type EnsureTitleRequest = {
   /** The conversation: the id of its root session. */
@@ -37,6 +43,12 @@ function refusalReason(error: unknown): string | undefined {
   if (error instanceof OwnerDisabledError) return 'owner_disabled';
   if (error instanceof ModelRefusedError) return error.reason;
   return undefined;
+}
+
+/** Why the title call gave no title, for the log of a new title (read-marks, Security Considerations). */
+function failureReason(error: unknown): string {
+  if (error instanceof ModelNotConfiguredError) return error.reason;
+  return refusalReason(error) ?? 'model_failed';
 }
 
 /**
@@ -87,7 +99,8 @@ export class TitleService {
         return;
       }
       const title =
-        fileNamesTitle(source) ?? (await this.modelTitle(ownerId, source.text));
+        fileNamesTitle(source) ??
+        (await this.modelTitle(ownerId, [source.text]));
       if (title === '') {
         this.logger.warn('thread title not generated', {
           threadId,
@@ -135,16 +148,100 @@ export class TitleService {
     }
   }
 
-  /** The title model's answer over the first message's text, normalized; `''` when no usable title remains. */
-  private async modelTitle(ownerId: string, text: string): Promise<string> {
+  /**
+   * POST /threads/:threadId/title (read-marks KD-5): a new title of the owner's conversation by the last five
+   * employee messages of its root, written like a rename — the activity time goes up and `summary` is sent. Messages
+   * without text are titled by the file names of the last one with files. Any failure — no model, a refusal, the
+   * provider, the time limit or nothing usable left — is 502 `TITLE_NOT_GENERATED` and the title stays; a malformed,
+   * missing or foreign id is `THREAD_NOT_FOUND` and a title the owner set by hand 409 `TITLE_SET_BY_HAND`, both
+   * before any model call. A rename by hand during the call wins: the generated title is not written then.
+   */
+  async retitle(threadId: string, ownerId: string): Promise<ThreadSummary> {
+    const owned = await ownedRoot(this.views, threadId, ownerId);
+    if (owned.titleSetByHand) throw this.setByHand(threadId, ownerId);
+    const messages = await this.views.lastMessages(threadId, RETITLE_MESSAGES);
+    const startedAt = Date.now();
+    const title = await this.titleOf(ownerId, messages).catch(
+      (error: unknown) => {
+        const reason = failureReason(error);
+        this.logger.warn('thread title not generated', {
+          threadId,
+          ownerId,
+          reason,
+          ...(reason === 'model_failed' ? { error } : {}),
+          durationMs: Date.now() - startedAt,
+        });
+        throw httpError('TITLE_NOT_GENERATED');
+      },
+    );
+    const durationMs = Date.now() - startedAt;
+    if (title === '') {
+      this.logger.warn('thread title not generated', {
+        threadId,
+        ownerId,
+        reason: 'no_usable_title',
+        durationMs,
+      });
+      throw httpError('TITLE_NOT_GENERATED');
+    }
+    const root = await this.control.retitleRoot(threadId, ownerId, title);
+    if (root === undefined) {
+      await ownedRoot(this.views, threadId, ownerId);
+      throw this.setByHand(threadId, ownerId);
+    }
+    this.logger.info('thread title regenerated', {
+      threadId,
+      ownerId,
+      messages: messages.length,
+      durationMs,
+    });
+    return toThreadSummary(root);
+  }
+
+  /** 409 `TITLE_SET_BY_HAND`, with its log record: the owner's title stays. */
+  private setByHand(threadId: string, ownerId: string): HttpException {
+    this.logger.info('thread title not generated', {
+      threadId,
+      ownerId,
+      reason: 'title_set_by_hand',
+    });
+    return httpError('TITLE_SET_BY_HAND');
+  }
+
+  /**
+   * The title of these messages, oldest first: by the model over those with text, or by the file names of the last
+   * one with files when none has text; `''` when no usable title remains.
+   */
+  private async titleOf(
+    ownerId: string,
+    messages: readonly { readonly content: TitleSource }[],
+  ): Promise<string> {
+    const texts = messages
+      .map(({ content }) => content.text)
+      .filter((text) => text.trim() !== '');
+    if (texts.length > 0) return this.modelTitle(ownerId, texts);
+    const withFiles = messages.findLast(
+      ({ content }) => content.files.length > 0,
+    );
+    return withFiles === undefined
+      ? ''
+      : (fileNamesTitle(withFiles.content) ?? '');
+  }
+
+  /** The title model's answer over the messages' texts, oldest first, normalized; `''` when no usable title remains. */
+  private async modelTitle(
+    ownerId: string,
+    texts: readonly string[],
+  ): Promise<string> {
+    const { prompt, sent } = buildTitlePrompt(texts);
     const answer = await this.model.completeText({
       ownerId,
       system: TITLE_SYSTEM_PROMPT,
-      prompt: buildTitlePrompt(text),
+      prompt,
       maxOutputTokens: TITLE_MAX_OUTPUT_TOKENS,
       signal: AbortSignal.timeout(TITLE_TIMEOUT_MS),
     });
-    return normalizeGeneratedTitle(answer, text);
+    return normalizeGeneratedTitle(answer, sent);
   }
 
   /** The text and files of the root's first entry, its task (Notes 5). */

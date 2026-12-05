@@ -55,6 +55,7 @@ CREATE TABLE "app"."conversations" (
 	"owner_id" uuid NOT NULL,
 	"start_call_id" text,
 	"title" text,
+	"title_set_by_hand" boolean DEFAULT false NOT NULL,
 	"updated_at" timestamp with time zone,
 	"agent_version_id" uuid NOT NULL,
 	"name" text NOT NULL,

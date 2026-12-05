@@ -93,9 +93,15 @@ export const ConversationStateSchema = z.enum([
 ]);
 export type ConversationState = z.infer<typeof ConversationStateSchema>;
 
-/** A conversation of the list with what it is doing; `state: null` — read and idle. */
+/**
+ * A conversation of the list with what it is doing; `state: null` — read and idle. `answered` — the main agent has
+ * answered in it: the root's history holds a `model_answer` without calls (history-organisation read-marks KD-4).
+ * `titleSetByHand` — the employee renamed it, and POST /api/threads/:threadId/title refuses it.
+ */
 export const ThreadListItemSchema = ThreadSummarySchema.extend({
   state: ConversationStateSchema.nullable(),
+  answered: z.boolean(),
+  titleSetByHand: z.boolean(),
 });
 export type ThreadListItem = z.infer<typeof ThreadListItemSchema>;
 
@@ -238,11 +244,12 @@ export const RenameThreadRequestSchema = z.object({
 export type RenameThreadRequest = z.infer<typeof RenameThreadRequestSchema>;
 
 /**
- * Body of PUT /api/threads/:threadId/seen: the last history entry of the root the web has shown. The mark
- * never goes down, and a number past the last entry becomes the last entry.
+ * Body of PUT /api/threads/:threadId/seen: the last history entry of the root the web has shown; without it — the
+ * root's last entry (history-organisation read-marks KD-1). The mark never goes down, and a number past the last entry
+ * becomes the last entry.
  */
 export const MarkSeenRequestSchema = z.object({
-  throughSeq: z.number().int().min(0),
+  throughSeq: z.number().int().min(0).optional(),
 });
 export type MarkSeenRequest = z.infer<typeof MarkSeenRequestSchema>;
 
@@ -317,6 +324,8 @@ export const ThreadsErrorCodeSchema = z.enum([
   'EXPORT_TOO_LARGE',
   'IMPORT_INVALID',
   'IMPORT_FILE_TOO_LARGE',
+  'TITLE_NOT_GENERATED',
+  'TITLE_SET_BY_HAND',
 ]);
 export type ThreadsErrorCode = z.infer<typeof ThreadsErrorCodeSchema>;
 

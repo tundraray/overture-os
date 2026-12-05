@@ -19,8 +19,18 @@ const entry = (title: string | undefined): ThreadListEntry => ({
   forkable: false,
   origin: null,
   state: null,
+  answered: false,
+  titleSetByHand: false,
   notificationLevel: null,
 });
+
+/** The read-marks props of a row no test here exercises. */
+const ROW_EXTRAS = {
+  marks: { read: false, unread: false },
+  onMark: vi.fn(),
+  onUpdateTitle: vi.fn(),
+  selection: { selected: false, onSelect: vi.fn() },
+};
 
 const NOTIFICATIONS: RowNotifications = {
   defaultLevel: 'all',
@@ -47,7 +57,7 @@ function Wrapper({ children }: { children: ReactNode }) {
   );
 }
 
-function renderItem(title: string | undefined) {
+function renderItem(title: string | undefined, selected = false) {
   const onRename = vi.fn<(title: string) => void>();
   render(
     <ThreadHistoryItem
@@ -61,6 +71,8 @@ function renderItem(title: string | undefined) {
       onArchive={vi.fn()}
       notifications={NOTIFICATIONS}
       place={PLACE}
+      {...ROW_EXTRAS}
+      selection={{ selected, onSelect: vi.fn() }}
     />,
     { wrapper: Wrapper },
   );
@@ -108,9 +120,11 @@ describe('ThreadHistoryItem — «⋯» menu (SB-07)', () => {
         .map((item) => item.textContent),
     ).toEqual([
       'Rename',
+      'Update title',
       'Pin',
       'Move to section',
       'Notifications',
+      'Select',
       'Copy link',
       'Export to file',
       'Archive',
@@ -195,6 +209,7 @@ describe('ThreadHistoryItem — rename field (SB-08, AC-05.1–05.3, FR-15)', ()
         onArchive={vi.fn()}
         notifications={NOTIFICATIONS}
         place={PLACE}
+        {...ROW_EXTRAS}
       />
     );
     render(
@@ -334,5 +349,15 @@ describe('ThreadHistoryItem — title (AC-01.6, D-06)', () => {
     await new Promise((resolve) => setTimeout(resolve, 700));
 
     expect(document.querySelector('[data-slot="tooltip-content"]')).toBeNull();
+  });
+});
+
+describe('ThreadHistoryItem — Checked row (SB-06, read-marks KD-6)', () => {
+  it('a row in the selection ends its link name with «, selected»', () => {
+    renderItem('Release plan', true);
+
+    expect(
+      screen.getByRole('link', { name: 'Release plan, selected' }),
+    ).toBeInTheDocument();
   });
 });

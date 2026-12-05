@@ -56,7 +56,10 @@ import {
   THREAD_ROW_ATTRIBUTE,
   ThreadHistoryItem,
   type RowPlace,
+  type RowSelection,
 } from './thread-history-item';
+import { SelectionBar, type SelectionActions } from './selection-bar';
+import { markItemsOf, type Mark } from './mark-items';
 import type { PlacesStore } from './places-store';
 import {
   SECTION_DROP_TARGET_ATTRIBUTE,
@@ -67,7 +70,10 @@ import { ThreadTitleField } from '../thread-title-field';
 import { useShellServices, useShellStatus } from '../shell-actions';
 import { useEnableNotifications } from '../notifications/use-enable-notifications';
 import { useOpenBranch } from '../workspace/use-open-branch';
-import { useRestoreFromArchive } from './use-restore-from-archive';
+import {
+  useRestoreFromArchive,
+  useUnarchiveThread,
+} from './use-restore-from-archive';
 import { useArchivedNotice, useArchiveThread } from './use-archive-thread';
 
 export type ThreadHistoryListState =
@@ -94,6 +100,7 @@ export type RowControls = {
   place: RowPlace;
   /** The row is being dragged onto a section (HO-04). */
   dragged: boolean;
+  selection: RowSelection;
 };
 
 /**
@@ -128,7 +135,37 @@ export type ThreadHistoryListViewProps = {
   openThreadId: string | undefined;
   /** A deletion confirmed in DLG-01. */
   onDelete: (entry: ThreadListEntry) => void;
+  /** The selection panel's actions (read-marks KD-7). */
+  selectionActions: SelectionActions;
 };
+
+/** The selection of rows (read-marks KD-6): entry ids, and the last selected row where a Shift range starts. */
+type Selection = { ids: ReadonlySet<string>; anchor: string | null };
+
+const NO_SELECTION: Selection = { ids: new Set(), anchor: null };
+
+/**
+ * Ctrl/⌘-click or "Select" toggles the row; Shift-click adds the rows from the anchor to it in the list's order — the
+ * order on screen — or toggles it when no anchor is left. A selected row becomes the anchor.
+ */
+function nextSelection(
+  { ids, anchor }: Selection,
+  entryId: string,
+  mode: 'toggle' | 'range',
+  order: readonly string[],
+): Selection {
+  const from = anchor === null ? -1 : order.indexOf(anchor);
+  const to = order.indexOf(entryId);
+  if (mode === 'range' && from !== -1 && to !== -1) {
+    const range = order.slice(Math.min(from, to), Math.max(from, to) + 1);
+    return { ids: new Set([...ids, ...range]), anchor: entryId };
+  }
+  const next = new Set(ids);
+  if (next.delete(entryId))
+    return { ids: next, anchor: anchor === entryId ? null : anchor };
+  next.add(entryId);
+  return { ids: next, anchor: entryId };
+}
 
 /** Whether a group is where a place request puts the conversation. */
 const isPlaceOf =
@@ -229,6 +266,7 @@ export function ThreadHistoryListView({
   archiving,
   openThreadId,
   onDelete,
+  selectionActions,
 }: ThreadHistoryListViewProps) {
   const showArchivedNotice = useArchivedNotice();
   const t = useTranslations('shell');
@@ -254,19 +292,21 @@ export function ThreadHistoryListView({
     deleteSection: places.deleteSection,
   });
 
-  // An archived conversation's neighbour (or the composer) takes focus once its row has left the list (HO-05).
-  const focusWhenArchived = useRef<{
-    entryId: string;
+  // An archived or deleted conversation's neighbour (or the composer) takes focus once their rows have left the list
+  // (HO-05, read-marks KD-7).
+  const focusWhenRemoved = useRef<{
+    entryIds: readonly string[];
     focus: () => void;
   } | null>(null);
   // "Restore" in the notice: the returned row's link takes focus once page 1 is drawn again, else the first link.
   const [restoredEntry, setRestoredEntry] = useState<string | null>(null);
 
   useEffect(() => {
-    const pending = focusWhenArchived.current;
+    const pending = focusWhenRemoved.current;
     if (pending === null || state.kind !== 'ready') return;
-    if (entryIdsOf(state).has(pending.entryId)) return;
-    focusWhenArchived.current = null;
+    const listed = entryIdsOf(state);
+    if (pending.entryIds.some((entryId) => listed.has(entryId))) return;
+    focusWhenRemoved.current = null;
     pending.focus();
   }, [state]);
 
@@ -340,7 +380,7 @@ export function ThreadHistoryListView({
     deleteFinalFocus.current =
       pendingDelete.id === openThreadId || root === null
         ? null
-        : focusTargetAfterRemoval(root, pendingDelete.id);
+        : focusTargetAfterRemoval(root, [pendingDelete.id]);
     onDelete(pendingDelete);
   };
 
@@ -395,26 +435,51 @@ export function ThreadHistoryListView({
     if (await archiving.restore(entry.remoteId)) setRestoredEntry(entry.id);
   };
 
-  // UXRD, «Фокус после действий»: the open conversation keeps the screen, so focus goes to its composer; any other
-  // hands it to a neighbour picked before its row leaves.
-  const archive = async (entry: ThreadListEntry): Promise<void> => {
+  // UXRD, «Фокус после действий»: when the open conversation is among the removed ones it keeps the screen, so focus
+  // goes to its composer; otherwise to the neighbour picked before their rows leave.
+  const focusAfterRemoval = (entries: readonly ThreadListEntry[]): void => {
     const root = rootRef.current;
+    const entryIds = entries.map((entry) => entry.id);
+    const openAmong = entries.some((entry) => entry.id === openThreadId);
     const neighbour =
-      entry.id === openThreadId || root === null
+      openAmong || root === null
         ? null
-        : focusTargetAfterRemoval(root, entry.id);
-    focusWhenArchived.current = {
-      entryId: entry.id,
+        : focusTargetAfterRemoval(root, entryIds);
+    focusWhenRemoved.current = {
+      entryIds,
       focus: () =>
-        entry.id === openThreadId
-          ? focusShellTarget('composer')
-          : neighbour?.focus(),
+        openAmong ? focusShellTarget('composer') : neighbour?.focus(),
     };
+  };
+
+  const archive = async (entry: ThreadListEntry): Promise<void> => {
+    focusAfterRemoval([entry]);
     if (!(await archiving.archive(entry))) return;
     showArchivedNotice(entry.title, () => void restore(entry));
   };
 
   const groups = state.kind === 'ready' ? state.groups : [];
+
+  const [selection, setSelection] = useState(NO_SELECTION);
+  const listed = groups.flatMap((group) => group.entries);
+  // A row gone from the list — deleted, or archived on another device — leaves the selection.
+  const selectedEntries = listed.filter((entry) => selection.ids.has(entry.id));
+  if (state.kind === 'ready' && selectedEntries.length < selection.ids.size)
+    setSelection({
+      ids: new Set(selectedEntries.map((entry) => entry.id)),
+      anchor: selectedEntries.some((entry) => entry.id === selection.anchor)
+        ? selection.anchor
+        : null,
+    });
+  const select = (entryId: string, mode: 'toggle' | 'range'): void =>
+    setSelection((current) =>
+      nextSelection(
+        current,
+        entryId,
+        mode,
+        listed.map((entry) => entry.id),
+      ),
+    );
 
   const { drag, onPointerDown } = useListDrag({ groups, sections, places });
 
@@ -449,6 +514,10 @@ export function ThreadHistoryListView({
   const renderRow = (entry: ThreadListEntry, group: ThreadGroup): ReactNode =>
     renderItem(entry, {
       dragged: drag?.kind === 'thread' && drag.entryId === entry.id,
+      selection: {
+        selected: selection.ids.has(entry.id),
+        onSelect: (mode) => select(entry.id, mode),
+      },
       onRequestDelete: () => requestDelete(entry),
       onArchive: () => void archive(entry),
       place: {
@@ -483,6 +552,15 @@ export function ThreadHistoryListView({
       onKeyDown={moveFocusBetweenLinks}
       onPointerDown={onPointerDown}
     >
+      {selectedEntries.length > 0 && (
+        <SelectionBar
+          entries={selectedEntries}
+          actions={selectionActions}
+          onClear={() => setSelection(NO_SELECTION)}
+          onRemoving={focusAfterRemoval}
+          onRestored={(entry) => setRestoredEntry(entry.id)}
+        />
+      )}
       {state.kind === 'loading' && <ListSkeleton />}
       {state.kind === 'error' && (
         <div className="flex flex-col items-start gap-2 px-4 py-2 text-xs">
@@ -918,6 +996,7 @@ export function ThreadHistoryList() {
   );
 
   const restoreFromArchive = useRestoreFromArchive();
+  const unarchiveThread = useUnarchiveThread();
   const archiveThread = useArchiveThread();
   const archiving = useMemo(
     (): ListArchiving => ({
@@ -926,6 +1005,142 @@ export function ThreadHistoryList() {
     }),
     [archiveThread, restoreFromArchive],
   );
+
+  // The conversation open in the main area or on the side chat's tab: its row shows no "new answer" (KD-5).
+  const isOnScreen = (entry: ThreadListEntry): boolean =>
+    entry.id === mainThreadId ||
+    (entry.remoteId !== undefined && entry.remoteId === asideBranchId);
+  const marksOf = (entry: ThreadListEntry) =>
+    markItemsOf({
+      state: entry.state,
+      answered: entry.answered,
+      onScreen: isOnScreen(entry),
+    });
+
+  // read-marks Flow 1: the live `summary` of the mark re-reads the list; a refusal leaves the row as it was.
+  const markEntry = async (
+    entry: ThreadListEntry,
+    mark: Mark,
+  ): Promise<boolean> => {
+    const remoteId = entry.remoteId;
+    if (remoteId === undefined) return false;
+    try {
+      if (mark === 'read') await services.apiClient.markSeen(remoteId);
+      else await services.apiClient.markUnread(remoteId);
+      logger.info('[web-shell] thread mark saved', {
+        threadId: remoteId,
+        mark,
+      });
+      return true;
+    } catch (error) {
+      logger.error('[web-shell] thread mark failed', {
+        threadId: remoteId,
+        mark,
+        ...describeApiError(error),
+      });
+      return false;
+    }
+  };
+
+  const markFromMenu = async (
+    entry: ThreadListEntry,
+    mark: Mark,
+  ): Promise<void> => {
+    if (!(await markEntry(entry, mark))) toast.error(t('markFailed'));
+  };
+
+  // read-marks Flow 3: the new title comes with the live `summary`. A title the employee set meanwhile (409) is in the
+  // list once page 1 is read again, and the row's menu drops the item.
+  const updateTitle = async (entry: ThreadListEntry): Promise<void> => {
+    const remoteId = entry.remoteId;
+    if (remoteId === undefined) return;
+    const notice = toast.loading(t('titleUpdating'));
+    try {
+      await services.apiClient.regenerateTitle(remoteId);
+      toast.dismiss(notice);
+      logger.info('[web-shell] thread title updated', {
+        threadId: remoteId,
+      });
+    } catch (error) {
+      logger.error('[web-shell] thread title update failed', {
+        threadId: remoteId,
+        ...describeApiError(error),
+      });
+      toast.error(t('titleFailed'), { id: notice });
+      const setByHand =
+        isApiRequestError(error) && error.code === 'TITLE_SET_BY_HAND';
+      if (setByHand && onePageLoaded) void reads.request();
+    }
+  };
+
+  // The library's item runtime: its `delete()` resolves once the server has answered, and a refusal shows the row again.
+  const deleteEntry = async (entry: ThreadListEntry): Promise<boolean> => {
+    if (entry.id === mainThreadId) focusOnRoot.current = true;
+    const item = aui.threads.item({ id: entry.id }).__internal_getRuntime?.();
+    if (item === undefined) {
+      logger.error('[web-shell] thread delete unavailable: no item runtime', {
+        threadId: entry.id,
+      });
+      return false;
+    }
+    try {
+      await item.delete();
+      return true;
+    } catch (error) {
+      // A failed DELETE is already reported by the list adapter (toast, rollback, log).
+      if (!isApiRequestError(error)) {
+        logger.error('[web-shell] thread delete failed', {
+          threadId: entry.id,
+          ...describeApiError(error),
+        });
+      }
+      return false;
+    }
+  };
+
+  // read-marks KD-7: each row goes the way of its menu's action; the adapter keeps quiet and the panel reports once.
+  // A row without an item runtime never reaches the adapter, so it is not marked quiet.
+  const quietly = (entry: ThreadListEntry): void => {
+    const item = aui.threads.item({ id: entry.id }).__internal_getRuntime?.();
+    if (entry.remoteId !== undefined && item !== undefined)
+      services.listAdapter.quiet(entry.remoteId);
+  };
+  const eachOf = async (
+    entries: readonly ThreadListEntry[],
+    act: (entry: ThreadListEntry) => Promise<boolean>,
+  ): Promise<ThreadListEntry[]> => {
+    const done = await Promise.all(entries.map(act));
+    return entries.filter((_, index) => done[index]);
+  };
+  const selectionActions: SelectionActions = {
+    marksOf,
+    archive: (entries) =>
+      eachOf(entries, (entry) => {
+        quietly(entry);
+        return archiveThread(entry);
+      }),
+    restore: async (entries) => {
+      const restored = await eachOf(entries, async (entry) =>
+        entry.remoteId === undefined
+          ? false
+          : await unarchiveThread(entry.remoteId),
+      );
+      // Only the server knows where the conversations return (KD-2); a failed read shows the list's own error.
+      if (restored.length > 0) await aui.threads.reload();
+      return restored;
+    },
+    delete: async (entries) =>
+      entries.length -
+      (
+        await eachOf(entries, (entry) => {
+          quietly(entry);
+          return deleteEntry(entry);
+        })
+      ).length,
+    mark: async (entries, mark) =>
+      entries.length -
+      (await eachOf(entries, (entry) => markEntry(entry, mark))).length,
+  };
 
   const state: ThreadHistoryListState =
     isLoading && !listShown
@@ -947,39 +1162,13 @@ export function ThreadHistoryList() {
       places={places}
       archiving={archiving}
       openThreadId={mainThreadId}
-      onDelete={(entry) => {
-        if (entry.id === mainThreadId) focusOnRoot.current = true;
-        // The store-level `delete()` returns nothing; the item runtime's promise tells a finished deletion.
-        const item = aui.threads
-          .item({ id: entry.id })
-          .__internal_getRuntime?.();
-        if (item === undefined) {
-          logger.error(
-            '[web-shell] thread delete unavailable: no item runtime',
-            { threadId: entry.id },
-          );
-          return;
-        }
-        item.delete().catch((error: unknown) => {
-          // A failed DELETE is already reported by the list adapter (toast, rollback, log).
-          if (!isApiRequestError(error)) {
-            logger.error('[web-shell] thread delete failed', {
-              threadId: entry.id,
-              ...describeApiError(error),
-            });
-          }
-        });
-      }}
+      onDelete={(entry) => void deleteEntry(entry)}
+      selectionActions={selectionActions}
       renderItem={(entry, row) => (
         <ThreadHistoryItem
           key={entry.id}
           entry={entry}
-          state={shownState(entry.state, {
-            onScreen:
-              entry.id === mainThreadId ||
-              (entry.remoteId !== undefined &&
-                entry.remoteId === asideBranchId),
-          })}
+          state={shownState(entry.state, { onScreen: isOnScreen(entry) })}
           isActive={entry.id === mainThreadId}
           titlePending={
             entry.remoteId !== undefined &&
@@ -998,6 +1187,10 @@ export function ThreadHistoryList() {
           }}
           place={row.place}
           dragged={row.dragged}
+          marks={marksOf(entry)}
+          onMark={(mark) => void markFromMenu(entry, mark)}
+          onUpdateTitle={() => void updateTitle(entry)}
+          selection={row.selection}
         />
       )}
     />

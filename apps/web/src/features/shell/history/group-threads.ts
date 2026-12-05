@@ -23,6 +23,10 @@ export type ThreadListEntry = {
   origin: ThreadOrigin | null;
   /** What the conversation is doing (improvements IM-09); `null` — read and idle, no mark. */
   state: ConversationState | null;
+  /** The main agent has answered in it (read-marks KD-4). */
+  answered: boolean;
+  /** The employee titled it by hand: no "Update title" (read-marks KD-5). */
+  titleSetByHand: boolean;
   /** The conversation's own notification level; `null` — as the employee's default (live-feed KD-7). */
   notificationLevel: NotificationLevel | null;
 };

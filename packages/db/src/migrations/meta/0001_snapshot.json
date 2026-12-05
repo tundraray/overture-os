@@ -1,6 +1,6 @@
 {
-  "id": "d2cefb63-f0da-4b1c-8b53-9fbe2d69c9c3",
-  "prevId": "21d674de-964a-4ef7-9f7b-32a8a73cd5e5",
+  "id": "37e724dc-cd0f-4d1b-add2-f61e758289eb",
+  "prevId": "8fbe812a-ff18-433d-ac8a-5fd42c66c989",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -592,6 +592,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "title_set_by_hand": {
+          "name": "title_set_by_hand",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "updated_at": {
           "name": "updated_at",

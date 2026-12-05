@@ -273,12 +273,9 @@ export class MessagesRepository {
       .orderBy(asc(messages.seq));
   }
 
-  /**
-   * The session's last message — its last `task` or `user_message` entry by `seq` — read from the table, whatever
-   * was compacted since; `undefined` for a session without one.
-   */
-  async lastMessage(taskId: string): Promise<MessageRow | undefined> {
-    const [row] = await this.db.client
+  /** The session's last `limit` messages, `task` or `user_message` entries, newest first (read-marks KD-5). */
+  lastMessages(taskId: string, limit: number): Promise<MessageRow[]> {
+    return this.db.client
       .select(ENTRY_COLUMNS)
       .from(messages)
       .where(
@@ -288,8 +285,7 @@ export class MessagesRepository {
         ),
       )
       .orderBy(desc(messages.seq))
-      .limit(1);
-    return row;
+      .limit(limit);
   }
 
   /**

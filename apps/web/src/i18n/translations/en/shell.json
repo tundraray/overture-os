@@ -72,6 +72,7 @@
     "browserBlocked": "Browser doesn't show notifications — details",
     "notificationsFailed": "Couldn't change notifications for this chat. Try again.",
     "silentMark": ", notifications off",
+    "selectedMark": ", selected",
     "state": {
       "working": "Working",
       "waiting_for_you": "Waiting for you",
@@ -99,7 +100,26 @@
     "restore": "Restore",
     "restored": "Conversation “{title}” is back in the list",
     "archiveFailed": "Couldn't archive the conversation. Try again.",
-    "restoreFailed": "Couldn't restore the conversation. Try again."
+    "restoreFailed": "Couldn't restore the conversation. Try again.",
+    "markRead": "Mark as read",
+    "markUnread": "Mark as unread",
+    "select": "Select",
+    "deselect": "Deselect",
+    "updateTitle": "Update title",
+    "markFailed": "Couldn't mark the conversation",
+    "titleUpdating": "Updating title…",
+    "titleFailed": "Couldn't update the title",
+    "selection": {
+      "count": "Selected: {count}",
+      "archive": "Archive",
+      "delete": "Delete",
+      "markRead": "Mark as read",
+      "markUnread": "Mark as unread",
+      "clear": "Clear selection",
+      "deleteTitle": "{count, plural, one {Delete # conversation permanently?} other {Delete # conversations permanently?}}",
+      "archived": "{count, plural, one {# conversation archived} other {# conversations archived}}",
+      "changeFailed": "{count, plural, one {Couldn't change # conversation} other {Couldn't change # conversations}}"
+    }
   },
   "deleteDialog": {
     "title": "Delete chat?",

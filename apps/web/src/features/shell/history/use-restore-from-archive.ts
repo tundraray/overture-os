@@ -7,16 +7,11 @@ import { logger } from '@/lib/logger';
 import { useShellServices } from '../shell-actions';
 
 /**
- * "Restore" from the notice, the row «Archived», the archive screen and the palette (history-organisation KD-2): takes
- * the conversation out of the archive, then re-reads page 1 of the list even when later pages are loaded — only the
- * server knows where it returns. A refusal is logged and shown (MC-5); resolves whether it was restored.
+ * Takes the conversation out of the archive and logs the outcome, with no notice and no re-read: the caller shows the
+ * refusal and re-reads the list. Resolves whether it was restored.
  */
-export function useRestoreFromArchive(): (
-  threadId: string,
-) => Promise<boolean> {
-  const aui = useAui();
+export function useUnarchiveThread(): (threadId: string) => Promise<boolean> {
   const { apiClient } = useShellServices();
-  const t = useTranslations('shell.thread');
   return useCallback(
     async (threadId) => {
       try {
@@ -26,14 +21,36 @@ export function useRestoreFromArchive(): (
           threadId,
           ...describeApiError(error),
         });
-        toast.error(t('restoreFailed'));
         return false;
       }
       logger.info('[web-shell] thread restored', { threadId });
+      return true;
+    },
+    [apiClient],
+  );
+}
+
+/**
+ * "Restore" from the notice, the row «Archived», the archive screen and the palette (history-organisation KD-2): takes
+ * the conversation out of the archive, then re-reads page 1 of the list even when later pages are loaded — only the
+ * server knows where it returns. A refusal is shown (MC-5); resolves whether it was restored.
+ */
+export function useRestoreFromArchive(): (
+  threadId: string,
+) => Promise<boolean> {
+  const aui = useAui();
+  const unarchive = useUnarchiveThread();
+  const t = useTranslations('shell.thread');
+  return useCallback(
+    async (threadId) => {
+      if (!(await unarchive(threadId))) {
+        toast.error(t('restoreFailed'));
+        return false;
+      }
       // A failed read shows the list's own error; the restore itself is done.
       await aui.threads.reload();
       return true;
     },
-    [aui, apiClient, t],
+    [aui, unarchive, t],
   );
 }

@@ -88,6 +88,8 @@ export interface RootConversationRow {
   readonly rootId: string;
   readonly ownerId: string;
   readonly title: string | null;
+  /** The owner set the title by hand (read-marks). */
+  readonly titleSetByHand: boolean;
   readonly createdAt: Date;
   readonly updatedAt: Date | null;
   /** The type of the root's task. */
@@ -160,6 +162,8 @@ export interface SessionPatch {
   readonly forkedFromId?: string;
   readonly forkedThroughSeq?: number;
   readonly seenThroughSeq?: number;
+  /** A fork's copy of its source's hand mark of the title (read-marks): a title typed by hand stays protected. */
+  readonly titleSetByHand?: boolean;
   /**
    * The choice a turn's first step runs on (turn-context KD-2): written into `model` and `reasoning`; the saved
    * choice is cleared only while it is still this one, so a choice saved during the step waits for the next turn.
@@ -196,6 +200,18 @@ const listedRoot = and(isRoot, ne(runtimeTasks.type, MEMORY_REVIEW_TASK_TYPE));
 
 const ownedRoot = (rootId: string, ownerId: string) =>
   and(eq(conversations.id, rootId), eq(conversations.ownerId, ownerId), isRoot);
+
+/** The seq of the conversation's last history entry of `kind` that meets `condition`; `null` — none. */
+const lastSeq = (kind: string, condition: SQL) =>
+  sql<
+    number | null
+  >`(select entry.seq from ${messages} entry where entry.conversation_id = ${conversations.id} and entry.kind = ${kind} and ${condition} order by entry.seq desc limit 1)`;
+
+/** The seq of the conversation's last answer without calls: the main agent's answer on a root (read-marks KD-2). */
+const lastAnswerSeq = lastSeq(
+  HistoryEntryKindSchema.enum.model_answer,
+  sql`jsonb_array_length(entry.content -> 'toolCalls') = 0`,
+);
 
 /** The live root `rootId` of the owner, as a condition an `UPDATE` can carry: the task is read by a subquery. */
 const ownedLiveRoot = (rootId: string, ownerId: string) =>
@@ -239,6 +255,7 @@ const ROOT_COLUMNS = {
   rootId: conversations.id,
   ownerId: conversations.ownerId,
   title: conversations.title,
+  titleSetByHand: conversations.titleSetByHand,
   createdAt: conversations.createdAt,
   updatedAt: conversations.updatedAt,
   type: runtimeTasks.type,
@@ -582,20 +599,13 @@ export class ConversationsRepository {
     questionType: string,
   ): Promise<ConversationStateFactsRow[]> {
     if (rootIds.length === 0) return [];
-    const lastSeq = (kind: string, condition: SQL) =>
-      sql<
-        number | null
-      >`(select entry.seq from ${messages} entry where entry.conversation_id = ${conversations.id} and entry.kind = ${kind} and ${condition} order by entry.seq desc limit 1)`;
     return this.db.client
       .select({
         rootId: conversations.id,
         questionOpen: sql<boolean>`exists (select 1 from ${runtimeTasks} question where question.root_id = ${conversations.id} and question.type = ${questionType} and question.status in ${UNFINISHED})`,
         rootAnswering: sql<boolean>`(${runtimeTasks.status} in ${UNFINISHED} and ${runtimeTasks.waitReason} is distinct from ${WaitReasonSchema.enum.messages})`,
         agentsWorking: sql<boolean>`exists (select 1 from ${runtimeTasks} agent where agent.root_id = ${conversations.id} and agent.task_id <> ${conversations.id} and agent.type <> ${questionType} and agent.status in ${UNFINISHED})`,
-        lastAnswerSeq: lastSeq(
-          HistoryEntryKindSchema.enum.model_answer,
-          sql`jsonb_array_length(entry.content -> 'toolCalls') = 0`,
-        ),
+        lastAnswerSeq,
         lastFailureSeq: lastSeq(
           HistoryEntryKindSchema.enum.event,
           sql`entry.content ->> 'event' = ${HistoryEventSchema.enum.failed}`,
@@ -608,19 +618,38 @@ export class ConversationsRepository {
   }
 
   /**
-   * Raises the owner's live root's «seen through» mark to `throughSeq`, cut to the root's last entry; the mark never
-   * goes down. `false` for a missing or another owner's root.
+   * Raises the owner's live root's «seen through» mark to `throughSeq`, cut to the root's last entry, or without it to
+   * the last entry (read-marks KD-1); the mark never goes down. `false` for a missing or another owner's root.
    */
   async markSeen(
     rootId: string,
     ownerId: string,
-    throughSeq: number,
+    throughSeq: number | undefined,
   ): Promise<boolean> {
     const lastEntry = sql`(select coalesce(max(entry.seq), 0) from ${messages} entry where entry.conversation_id = ${conversations.id})`;
+    const target =
+      throughSeq === undefined
+        ? lastEntry
+        : sql`least(${throughSeq}::int, ${lastEntry})`;
     const rows = await this.db.client
       .update(conversations)
       .set({
-        seenThroughSeq: sql`greatest(${conversations.seenThroughSeq}, least(${throughSeq}::int, ${lastEntry}))`,
+        seenThroughSeq: sql`greatest(${conversations.seenThroughSeq}, ${target})`,
+      })
+      .where(ownedLiveRoot(rootId, ownerId))
+      .returning({ id: conversations.id });
+    return rows.length > 0;
+  }
+
+  /**
+   * Lowers the owner's live root's «seen through» mark to just before the main agent's last answer (read-marks KD-2);
+   * the mark never goes up, and a root without such an answer keeps it. `false` for a missing or another owner's root.
+   */
+  async markUnread(rootId: string, ownerId: string): Promise<boolean> {
+    const rows = await this.db.client
+      .update(conversations)
+      .set({
+        seenThroughSeq: sql`least(${conversations.seenThroughSeq}, coalesce(${lastAnswerSeq} - 1, ${conversations.seenThroughSeq}))`,
       })
       .where(ownedLiveRoot(rootId, ownerId))
       .returning({ id: conversations.id });
@@ -689,7 +718,9 @@ export class ConversationsRepository {
       .where(ownedLiveRoot(rootId, ownerId));
   }
 
-  /** Sets the owner's title and moves the root session up; `false` for a missing or another owner's one. */
+  /**
+   * Sets the owner's title by hand and moves the root session up; `false` for a missing or another owner's one.
+   */
   async renameRoot(
     rootId: string,
     ownerId: string,
@@ -697,8 +728,30 @@ export class ConversationsRepository {
   ): Promise<boolean> {
     const rows = await this.db.client
       .update(conversations)
-      .set({ title, updatedAt: NOW_MS })
+      .set({ title, titleSetByHand: true, updatedAt: NOW_MS })
       .where(ownedLiveRoot(rootId, ownerId))
+      .returning({ id: conversations.id });
+    return rows.length > 0;
+  }
+
+  /**
+   * Replaces the title with a generated one and moves the root session up (read-marks KD-5), unless the owner set it
+   * by hand; `false` then, and for a missing or another owner's root.
+   */
+  async retitleRoot(
+    rootId: string,
+    ownerId: string,
+    title: string,
+  ): Promise<boolean> {
+    const rows = await this.db.client
+      .update(conversations)
+      .set({ title, updatedAt: NOW_MS })
+      .where(
+        and(
+          ownedLiveRoot(rootId, ownerId),
+          eq(conversations.titleSetByHand, false),
+        ),
+      )
       .returning({ id: conversations.id });
     return rows.length > 0;
   }

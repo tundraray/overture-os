@@ -424,6 +424,9 @@ export class StartOperations {
               ownerId,
               source.title ?? '',
             );
+            await this.sessionRows.update(forkId, {
+              titleSetByHand: source.titleSetByHand,
+            });
             if (edit !== undefined && !firstEdited)
               await this.inbox.enqueue({
                 recipientId: forkId,

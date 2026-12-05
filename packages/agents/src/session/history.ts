@@ -37,6 +37,12 @@ export type PageEntry = Exclude<
   { kind: (typeof HIDDEN_KINDS)[number] }
 >;
 
+/** An employee's message: the first one or a later one. */
+export type EmployeeMessageEntry = Extract<
+  HistoryEntry,
+  { kind: 'task' | 'user_message' }
+>;
+
 /** Reads a row back as an entry; the content is checked against the schema of its kind. */
 function toEntry(row: MessageRow): HistoryEntry {
   const kind = HistoryEntryKindSchema.parse(row.kind);
@@ -187,18 +193,22 @@ export class History {
    * The session's last message: its last `task` or `user_message` entry, whatever was compacted since
    * (improvements design-server.md KD-1); `undefined` for a session without one.
    */
-  async lastMessage(
+  async lastMessage(taskId: string): Promise<EmployeeMessageEntry | undefined> {
+    const [last] = await this.lastMessages(taskId, 1);
+    return last;
+  }
+
+  /**
+   * The session's last `limit` messages — `task` or `user_message` entries — oldest first, whatever was compacted
+   * since (read-marks KD-5).
+   */
+  async lastMessages(
     taskId: string,
-  ): Promise<
-    Extract<HistoryEntry, { kind: 'task' | 'user_message' }> | undefined
-  > {
-    const row = await this.rows.lastMessage(taskId);
-    if (row === undefined) return undefined;
+    limit: number,
+  ): Promise<EmployeeMessageEntry[]> {
+    const rows = await this.rows.lastMessages(taskId, limit);
     // The query selects only these two kinds.
-    return toEntry(row) as Extract<
-      HistoryEntry,
-      { kind: 'task' | 'user_message' }
-    >;
+    return rows.reverse().map((row) => toEntry(row) as EmployeeMessageEntry);
   }
 
   /**

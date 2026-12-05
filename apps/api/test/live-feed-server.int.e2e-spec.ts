@@ -437,14 +437,14 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
 
   // INT-2 -------------------------------------------------------------------------------------------------------------
   // AC: AC-01.2 "given the conversation's title or notification level changed, then the signal names the kind "conversation row in the list"; given the conversation is deleted,
-  //   then the signal names the kind "chat deleted"; given the employee read the conversation, then there is no signal."
+  //   then the signal names the kind "chat deleted". Read-marks KD-3: a read mark sends `summary` too, so the employee's other devices see it.
   // AC: AC-01.3 "the signal reaches only A's tabs"
   // Catches: (1) a delete whose event is lost because the hub looks the owner up from the root that is already marked deleted (KD-2), so the other
   //   tabs keep showing the conversation; (2) stop signals of the deleted tree leaking out as `change` after `deleted`; (3) mark-read sending
-  //   `summary`, so every new record of an open tab costs a list read (AC-06.1 of the web part); (4) a rename or a generated title that reaches no
+  //   no `summary`, so another device keeps the old mark (read-marks AC-15.1); (4) a rename or a generated title that reaches no
   //   list; (5) a `summary` or `deleted` handed to another employee's stream.
   it(
-    'INT-2 AC-01.2, AC-01.3: rename and title send summary, delete sends one deleted with no stop noise, mark-read sends nothing',
+    'INT-2 AC-01.2, AC-01.3: rename, title and mark-read send summary, delete sends one deleted with no stop noise',
     async () => {
       const a = await employee();
       const b = await employee();
@@ -464,7 +464,7 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
       await apiA.renameThread(kept, 'LF-INT-2 renamed once');
       for (const one of tabs) await untilLine(one, kept, 'change summary', 2);
 
-      // Row C "mark-read": the mark, then a rename; the next event after the mark is the rename's summary
+      // Row C "mark-read": the mark, then a rename; the mark's summary comes first, then the rename's
       const marks = tabs.map((one) => liveLines(one.events, kept).length);
       expect(
         (await apiA.raw('put', `/threads/${kept}/seen`, { throughSeq: 2 }))
@@ -473,8 +473,9 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
       expect((await apiA.history(kept)).seenThroughSeq).toBe(2);
       await apiA.renameThread(kept, 'LF-INT-2 renamed twice');
       for (const [index, one] of tabs.entries()) {
-        await untilLine(one, kept, 'change summary', 3);
+        await untilLine(one, kept, 'change summary', 4);
         expect(liveLines(one.events, kept).slice(marks[index])).toEqual([
+          'change summary',
           'change summary',
         ]);
       }
@@ -508,7 +509,7 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
         // A later write of the test's own: the stop signals of the deleted tree committed before it
         await apiA.renameThread(kept, 'LF-INT-2 renamed thrice');
         for (const [index, one] of tabs.entries()) {
-          await untilLine(one, kept, 'change summary', 4);
+          await untilLine(one, kept, 'change summary', 5);
           expect(liveLines(one.events, doomed).slice(before[index])).toEqual([
             'change deleted',
           ]);

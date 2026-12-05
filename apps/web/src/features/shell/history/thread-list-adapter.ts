@@ -32,7 +32,10 @@ export type ThreadListAdapterDeps = {
   feeds: { forget: (remoteId: string) => void };
 };
 
-/** Only rows of `GET /api/threads` carry `state`; a single thread read has none and shows no mark. */
+/**
+ * Only rows of `GET /api/threads` carry `state`, `answered` and `titleSetByHand`; a single thread read has none: no
+ * mark, no answer, a model's title.
+ */
 type ReadThread = ThreadSummary | ThreadListResponse['threads'][number];
 
 const customOf = (thread: ReadThread) => ({
@@ -45,6 +48,10 @@ const customOf = (thread: ReadThread) => ({
         ? 'import'
         : 'fork',
   state: 'state' in thread ? thread.state : null,
+  /** The main agent has answered: the row may offer "Mark as unread" (read-marks KD-4). */
+  answered: 'answered' in thread && thread.answered,
+  /** The employee titled it by hand: the row offers no "Update title" (read-marks KD-5). */
+  titleSetByHand: 'titleSetByHand' in thread && thread.titleSetByHand,
   notificationLevel: thread.notificationLevel,
   /** The archive mark (KD-2): the list hides a row that carries it. */
   archivedAt: thread.archivedAt,
@@ -66,6 +73,11 @@ export type ThreadListAdapter = RemoteThreadListAdapter & {
   markEmpty: (remoteId: string) => void;
   /** The `custom` of a thread created in this tab: the library keeps only the remoteId of `initialize()`. */
   createdCustom: (remoteId: string) => ReturnType<typeof customOf> | undefined;
+  /**
+   * The next delete or archive of the conversation shows no notice of its own: an action on the selected conversations
+   * reports its whole outcome once (read-marks KD-7).
+   */
+  quiet: (remoteId: string) => void;
 };
 
 export function createThreadListAdapter({
@@ -77,10 +89,12 @@ export function createThreadListAdapter({
 }: ThreadListAdapterDeps): ThreadListAdapter {
   const empty = new Set<string>();
   const created = new Map<string, ReturnType<typeof customOf>>();
+  const quiet = new Set<string>();
 
   return {
     markEmpty: (remoteId) => void empty.add(remoteId),
     createdCustom: (remoteId) => created.get(remoteId),
+    quiet: (remoteId) => void quiet.add(remoteId),
     async list(params) {
       const isNextPage = params?.after !== undefined;
       try {
@@ -139,6 +153,7 @@ export function createThreadListAdapter({
     },
     async delete(remoteId) {
       const cleanup = empty.delete(remoteId);
+      const silent = quiet.delete(remoteId);
       try {
         await api.deleteThread(remoteId);
       } catch (error) {
@@ -155,7 +170,7 @@ export function createThreadListAdapter({
               remoteId,
               ...describeApiError(error),
             });
-            notify.deleteFailed();
+            if (!silent) notify.deleteFailed();
           }
           throw error;
         }
@@ -167,13 +182,14 @@ export function createThreadListAdapter({
           remoteId,
           outcome: 'deleted',
         });
-      else notify.deleted();
+      else if (!silent) notify.deleted();
     },
     // KD-2: the library's own archive leaves the open conversation (AC-06.2), so "Archive" updates the row's `custom`
     // with `archivedAt` and only that mark goes to the server; a refusal rejects and the library shows the row again.
     archive: () => Promise.reject(new Error('Archive is not supported')),
     async updateCustom(remoteId, custom) {
       const archived = typeof custom?.['archivedAt'] === 'string';
+      const silent = quiet.delete(remoteId);
       try {
         await api.setThreadArchived(remoteId, archived);
         logger.info('[web-shell] thread archive saved', {
@@ -186,7 +202,7 @@ export function createThreadListAdapter({
           archived,
           ...describeApiError(error),
         });
-        notify.archiveFailed();
+        if (!silent) notify.archiveFailed();
         throw error;
       }
     },

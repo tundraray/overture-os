@@ -7,7 +7,7 @@ import { logger } from '@/lib/logger';
 import { useShellServices } from '../shell-actions';
 
 /** How long the archive notice with "Restore" stays (HO-05: as long as an error notice). */
-const ARCHIVE_NOTICE_MS = 6000;
+export const ARCHIVE_NOTICE_MS = 6000;
 
 /** A list row as the archive needs it: the library's item id and the server id. */
 export type ArchivedRow = { id: string; remoteId: string | undefined };

@@ -39,7 +39,11 @@ import { AGENTS_LOGGER, RECORD_LIBRARY } from '../agents.tokens';
 import { type DeepAgentRun, readDeepAgentRun } from '../deep/deep-agent-run';
 import { foldCalls, openCalls } from '../session/call-state';
 import type { RecordLibrary } from '../start/record-library';
-import { History, type PageEntry } from '../session/history';
+import {
+  History,
+  type EmployeeMessageEntry,
+  type PageEntry,
+} from '../session/history';
 import {
   type RootSession,
   type Session,
@@ -640,6 +644,19 @@ export class ViewOperations {
       { rootId },
       () => this.messageRows.outline(rootId),
       (rows) => ({ rows: rows.length }),
+    );
+  }
+
+  /**
+   * The last `limit` employee messages of a root the caller has already checked as the owner's — `task` and
+   * `user_message` entries, those a schedule or the tracker sent included — oldest first (read-marks KD-5).
+   */
+  lastMessages(rootId: string, limit: number): Promise<EmployeeMessageEntry[]> {
+    return this.logged(
+      'lastMessages',
+      { rootId, limit },
+      () => this.entries.lastMessages(rootId, limit),
+      (found) => ({ messages: found.length }),
     );
   }
 

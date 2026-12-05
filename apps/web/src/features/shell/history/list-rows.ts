@@ -23,20 +23,22 @@ const isRowOf = (threadId: string) => (row: HTMLElement) =>
   row.getAttribute(THREAD_ROW_ATTRIBUTE) === threadId;
 
 /**
- * UXRD 7.4, deleting a thread that is not open: the next thread link, else the previous one, else SB-03.
- * Read before the row leaves the list.
+ * UXRD 7.4, removing threads that are not open: the first thread link after the last of them, else the nearest one
+ * before it, skipping the removed rows, else SB-03. Read before the rows leave the list.
  */
 export function focusTargetAfterRemoval(
   root: HTMLElement,
-  threadId: string,
+  threadIds: readonly string[],
 ): HTMLElement | null {
   const rows = rowsOf(root);
-  const index = rows.findIndex(isRowOf(threadId));
+  const removed = (row: HTMLElement): boolean =>
+    threadIds.some((threadId) => isRowOf(threadId)(row));
+  const index = rows.findLastIndex(removed);
   const neighbours =
     index === -1
       ? []
       : [...rows.slice(index + 1), ...rows.slice(0, index).reverse()];
-  for (const row of neighbours) {
+  for (const row of neighbours.filter((row) => !removed(row))) {
     const link = row.querySelector<HTMLElement>(THREAD_LINK_SELECTOR);
     if (link !== null) return link;
   }

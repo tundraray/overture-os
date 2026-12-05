@@ -64,6 +64,8 @@ const ANSWERS: Record<ThreadsErrorCode, { status: number; message: string }> = {
     status: 413,
     message: 'File in the export file too large',
   },
+  TITLE_NOT_GENERATED: { status: 502, message: 'Title not generated' },
+  TITLE_SET_BY_HAND: { status: 409, message: 'Title set by hand' },
 };
 
 /** The HTTP answer of one API error code, body `ApiErrorSchema`. */

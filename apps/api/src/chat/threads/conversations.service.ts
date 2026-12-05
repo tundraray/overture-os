@@ -367,7 +367,10 @@ export class ConversationsService {
     return { threads: page.map(toThreadSummary), nextCursor };
   }
 
-  /** The list items of these conversations: their states' facts are read in one query. */
+  /**
+   * The list items of these conversations: their states' facts are read in one query, and `answered` comes from the
+   * same facts (read-marks KD-4).
+   */
   private async listItems(
     roots: readonly RootSession[],
   ): Promise<(root: RootSession) => ThreadListItem> {
@@ -384,6 +387,8 @@ export class ConversationsService {
       return {
         ...toThreadSummary(root),
         state: rootFacts === undefined ? null : conversationState(rootFacts),
+        answered: rootFacts !== undefined && rootFacts.lastAnswerSeq !== null,
+        titleSetByHand: root.titleSetByHand,
       };
     };
   }
@@ -765,17 +770,44 @@ export class ConversationsService {
   }
 
   /**
-   * Flow 4 of improvements design-server.md: raises the owner's «seen through» mark of the conversation, never down and
-   * never past its last entry. A malformed, missing or foreign id is `THREAD_NOT_FOUND`.
+   * Flow 4 of improvements design-server.md: raises the owner's «seen through» mark of the conversation to
+   * `throughSeq`, or without it to its last entry (read-marks KD-1), never down and never past its last entry. The
+   * same commit sends `summary` (read-marks KD-3). A malformed, missing, deleted or foreign id is `THREAD_NOT_FOUND`.
    */
   async markSeen(
     threadId: string,
     ownerId: string,
-    throughSeq: number,
+    throughSeq: number | undefined,
+  ): Promise<void> {
+    await this.markWithSummary(threadId, ownerId, () =>
+      this.conversations.markSeen(threadId, ownerId, throughSeq),
+    );
+  }
+
+  /**
+   * PUT /threads/:threadId/unread (read-marks KD-2): lowers the owner's «seen through» mark to just before the main
+   * agent's last answer, never up; a conversation without such an answer keeps it. The same commit sends `summary`
+   * (KD-3). A malformed, missing, deleted or foreign id is `THREAD_NOT_FOUND`.
+   */
+  async markUnread(threadId: string, ownerId: string): Promise<void> {
+    await this.markWithSummary(threadId, ownerId, () =>
+      this.conversations.markUnread(threadId, ownerId),
+    );
+  }
+
+  /** One transaction with the mark's write and the conversation's `summary`; nothing is sent for a missing root. */
+  private async markWithSummary(
+    threadId: string,
+    ownerId: string,
+    mark: () => Promise<boolean>,
   ): Promise<void> {
     const marked =
       isUuid(threadId) &&
-      (await this.conversations.markSeen(threadId, ownerId, throughSeq));
+      (await this.db.transaction(async () => {
+        if (!(await mark())) return false;
+        await this.signalSummary(threadId, ownerId);
+        return true;
+      }));
     if (!marked) throw threadNotFound();
   }
 
