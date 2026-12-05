@@ -105,6 +105,8 @@ async function started(
   return agent;
 }
 const CHAT: AgentOf = (run) => started(new ChatAgent(), run);
+const TASK_CHAT: AgentOf = (run) =>
+  started(new ChatAgent(), run, { ...TASK, input: { trackerTask: true } });
 const AGENT: AgentOf = (run) => started(new Agent(), run);
 const AGENT_AT_LIMIT: AgentOf = (run) =>
   started(new Agent(), run, { ...TASK, depth: MAX_DEPTH });
@@ -247,6 +249,29 @@ describe('the root alone gets the root tools; every kind has the task tools', ()
         'notepad_read',
         'notepad_list',
         'run_code',
+        'manage_task',
+        'list_records',
+      ],
+    ],
+    // tracker-chat design-core.md KD-1: a tracker task's conversation reports with tracker_report and manages no task.
+    [
+      "a tracker task's conversation",
+      TASK_CHAT,
+      agentRun(),
+      [
+        'start_agent',
+        'list_agents',
+        'read_agent_history',
+        ...TASK_LIST_TOOLS,
+        'start_deep_agent',
+        'ask_user',
+        'notepad_create',
+        'notepad_append',
+        'notepad_replace',
+        'notepad_read',
+        'notepad_list',
+        'run_code',
+        'tracker_report',
         'list_records',
       ],
     ],
@@ -315,6 +340,8 @@ function registryOfStubs() {
     },
   );
   registry.register(stubTool('list_records', true));
+  registry.register(stubTool('manage_task'));
+  registry.register(stubTool('tracker_report'));
   return registry;
 }
 
