@@ -27,7 +27,9 @@
 //   closures, then the event" is the only new thing and is INT-1 row A
 // - existing, test/agent-platform-agents.int.e2e-spec.ts INT-1 E: compaction by the threshold of the model's context window over the real database; INT-3 here reuses it only as the step
 //   that follows an overflow
-// - existing, test/agent-harness-core.int.e2e-spec.ts INT-4: empty summary resets `last_input_tokens`, the next step is a model call - INT-3 row B relies on it, not repeated
+// - existing, test/agent-harness-core.int.e2e-spec.ts INT-4: an empty summary is a failed compaction, the next step is a model call - not repeated here
+// - unit, packages/agents/src/agent/rules/compaction-rules.spec.ts: the step's choice (an overflow mark compacts; an overflow after a compaction with nothing new
+//   since fails with `context_overflow`) - INT-3 rows A and B are its wiring (context-compaction KD-1, KD-7)
 // - not automated: the error texts `failureReason.context_overflow` (ru, en) in errors.json - a literal; the web rule for the draft (unchanged, KD-3)
 //
 // acProof:
@@ -44,9 +46,12 @@ import {
   createLatch,
   createLibraryDouble,
   createScriptedModel,
+  DEFAULT_USAGE,
   inputLines,
   modelError,
   type ScriptedReply,
+  scriptedSummary,
+  SUMMARY_HEADING,
 } from '@overture-os/agents/testing';
 import { parseSettingsValue } from '@overture-os/contracts';
 import { conversations, settings as settingsTable } from '@overture-os/db';
@@ -73,10 +78,14 @@ import { LOGS_SERVER } from './support/mcp-servers';
 /** Bound of one in-process test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;
 
-/** Context window of `TEST_MODEL_DEFAULT` in INT-3: a step compacts once the last input reaches 90% of it. */
-const CONTEXT_WINDOW = 5_000;
-/** The compaction threshold of {@link CONTEXT_WINDOW}, ceil(0.9 * 5 000): far above the default usage of a scripted answer. */
-const COMPACT_AT_TOKENS = 4_500;
+/**
+ * Context window and answer limit of `TEST_MODEL_DEFAULT` in INT-3: the request estimate of every row stays far below
+ * the threshold, so a compaction comes only from the overflow mark (context-compaction KD-1).
+ */
+const CONTEXT_LIMITS = {
+  contextWindowTokens: 50_000,
+  maxOutputTokens: 1_000,
+} as const;
 
 /** The agents of INT-3's rows A and C: row B's carry their names in the row table. */
 const RECOVER_AGENT = 'int-3 a';
@@ -571,26 +580,27 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
     TEST_TIMEOUT_MS,
   );
 
-  // INT-3  Overflow: the step commits with the mark, the next step compacts with previews and calls the model once more; the second overflow fails the agent
+  // INT-3  Overflow: the step commits with the mark, the next step compacts with previews and calls the model once more; an overflow after the compaction fails the agent
   // AC-02.1: "Given the provider answered a model call with an overflow, when the turn handles the answer, then the history is compacted, the feed shows a compaction mark, the next model call goes with the compacted history, and the turn goes on."
   // AC-02.2: "Given the overflow was caused by tool results below the preview threshold added together, ..., when the forced compaction goes, then the compaction does not overflow, because the model sees the large ones of these results as previews, while the employee sees them whole in the feed."
   // AC-02.3: "Given the forced compaction passed, when a new model call gets an overflow again, then the turn ends with the status 'failed' with a reason saying the history does not fit the model's window even after compaction"
   // AC-02.4: "Given the provider answered with an error that does not speak of an overflow, when the turn handles it, then there is no compaction, and the turn ends the same way as today"
-  // Behavior: the scripted provider answers 400 with a recorded overflow body -> adapter rule -> `model_error context_overflow` -> the model step commits what it owed, sets the session mark and
-  //   raises `last_input_tokens` to the threshold -> the next step is the compaction call, whose input shows every tool result longer than `previewChars` as its start with the cut count ->
-  //   `compacted` event, `last_input_tokens` reset -> the next step calls the model with the summary.
+  // Behavior: the scripted provider answers 400 with a recorded overflow body -> adapter rule -> `model_error context_overflow` -> the model step commits what it owed and sets the session
+  //   mark, `last_input_tokens` keeps the provider's count -> the mark makes the next step the compaction call (context-compaction KD-1), whose input shows every tool result longer than
+  //   `previewChars` as its start with the cut count -> `compacted` event, `last_input_tokens` reset, the mark cleared -> the next step calls the model with the summary.
   // Rows (table, one scripted run each):
   //   A "recovers": history of several tool results each above `previewChars` and below `storeFromChars` -> overflow -> compaction input holds the preview of each (length `previewChars` + the
   //      cut note) while `agents.history` still shows the results whole; the history has a `compaction` entry and `event: compacted`; the new model call input is the summary; the agent
   //      answers and the mark is clear afterwards (a later overflow is again a first one, not a failure)
-  //   B "second overflow": same start, the call after the compaction also overflows -> the agent is `failed` with `failureReason` `context_overflow`, event `failed`, exactly two compaction-
-  //      or-model calls after the first overflow, no third compaction; and a variant where the compaction call itself overflows with the mark set -> the same failure
+  //   B "second overflow": same start, the call after the compaction also overflows and sets the mark again -> the next step, with nothing new since the compaction, fails the agent with
+  //      `failureReason` `context_overflow` and event `failed` without a call (context-compaction KD-7, AC-06.3): exactly two compaction-or-model calls after the first overflow, no
+  //      second compaction; and a variant where the compaction call itself overflows with the mark set -> the same failure
   //   C "another 400": the provider answers 400 with a body that is not an overflow (the `otherBody` of the kind) -> `model_error` as today: no compaction call, no mark, the agent ends as before
   // Catches: (1) the overflow failing the conversation (the original defect); (2) the compaction call overflowing because it carries the same long results (the second trap in the PRD);
   //   (3) a mark that is never cleared, so a later healthy overflow fails at once; or never set, so the agent loops on compaction; (4) preview cutting the stored history instead of the
-  //   model's view; (5) any 400 starting a compaction. The mark, the threshold raise and the preview are only visible across the model step, the compaction step and the real column.
+  //   model's view; (5) any 400 starting a compaction. The mark and the preview are only visible across the model step, the compaction step and the real column.
   // @category: core-functionality
-  // @dependency: ProviderAdapter overflow rule, ModelClient, model step, compaction step, BaseAgent.step (compactionDue), conversations repository (overflow mark, last_input_tokens), ScriptedModel (model_error with body), Postgres
+  // @dependency: ProviderAdapter overflow rule, ModelClient, model step, compaction step, BaseAgent.step (stepWork), conversations repository (overflow mark, last_input_tokens), ScriptedModel (model_error with body), Postgres
   // @complexity: high
   it(
     'INT-3: a provider overflow compacts the history once with previews of long tool results and the agent goes on; a second overflow fails it with context_overflow; another 400 does not compact',
@@ -608,13 +618,16 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
       const model = createScriptedModel();
       const recoverTask = 'INT-3 A: overflow, then recover';
       // After a compaction the model no longer sees the task, so every row is its own agent and its script is keyed by that name.
+      // The summaries are under the six headings (context-compaction KD-4): the step stores them as they are.
+      const summaryA = scriptedSummary('A');
+      const summaryA2 = scriptedSummary('A2');
       const recovering = model.script({ agent: RECOVER_AGENT }, [
         reads,
         overflow(),
-        { text: 'summary A', latch: compactionHeld },
+        { text: summaryA, latch: compactionHeld },
         { text: 'answer after the overflow' },
         overflow(),
-        { text: 'summary A2' },
+        { text: summaryA2 },
         { text: 'answer after the second overflow' },
       ]);
       const rowB: readonly {
@@ -627,7 +640,12 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
         {
           agent: 'int-3 b1',
           task: 'INT-3 B1: the call after the compaction overflows',
-          replies: [reads, overflow(), { text: 'summary B1' }, overflow()],
+          replies: [
+            reads,
+            overflow(),
+            { text: scriptedSummary('B1') },
+            overflow(),
+          ],
           calls: 4,
           compactions: 1,
         },
@@ -650,7 +668,7 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
       const harness = await createAgentsHarness({
         model,
         access: { [ownerId]: [LOGS_SERVER] },
-        contextWindows: { [TEST_MODEL_DEFAULT]: CONTEXT_WINDOW },
+        contextLimits: { [TEST_MODEL_DEFAULT]: CONTEXT_LIMITS },
         root: testRecord(RECOVER_AGENT, { servers: [LOGS_SERVER] }),
       });
       const markOf = async (agentId: string) => {
@@ -690,10 +708,10 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
         const recoverId = await start(RECOVER_AGENT, recoverTask);
         await compactionHeld.reached();
 
-        // Then: the step committed with the mark and the threshold; the conversation goes on
+        // Then: the step committed with the mark and the provider's count of the reads' call; the conversation goes on
         expect(await markOf(recoverId)).toEqual({
           overflowed: true,
-          lastInputTokens: COMPACT_AT_TOKENS,
+          lastInputTokens: DEFAULT_USAGE.inputTokens,
         });
         const texts = resultTexts(await historyOf(harness, recoverId, ownerId));
         expect(texts).toHaveLength(3);
@@ -730,14 +748,14 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
         // Then: the next model call reads the summary, and the answer clears the mark
         expect(inputLines(afterCompaction?.messages ?? []).slice(0, 2)).toEqual(
           [
-            'user: <data source="summary of the earlier history" author="agents">\nsummary A\n</data>',
+            `user: ${SUMMARY_HEADING}\n<data source="summary of the earlier history" author="agents">\n${summaryA}\n</data>`,
             'user: [event] compacted',
           ],
         );
         expect(
           historyLines(await historyOf(harness, recoverId, ownerId)).slice(-3),
         ).toEqual([
-          'compaction: summary A',
+          `compaction: ${summaryA}`,
           'event: compacted',
           'model_answer: answer after the overflow []',
         ]);
@@ -755,7 +773,7 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
           historyLines(await historyOf(harness, recoverId, ownerId)).slice(-4),
         ).toEqual([
           'user_message: one more question',
-          'compaction: summary A2',
+          `compaction: ${summaryA2}`,
           'event: compacted',
           'model_answer: answer after the second overflow []',
         ]);
@@ -771,7 +789,7 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
             'failed',
           );
 
-          // Then: the agent fails with context_overflow after at most one compaction
+          // Then: the agent fails with context_overflow after at most one compaction, with no call after the last overflow
           expect(failed.failure?.reason).toBe('context_overflow');
           expect(failingScripts[index]?.calls).toHaveLength(row.calls);
           const lines = historyLines(

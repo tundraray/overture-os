@@ -13,10 +13,12 @@
 // - existing, packages/agents/test/agent-platform-agents.int.e2e-spec.ts INT-4 - UC-2: isolation of the list (another employee, a subagent, the root's list).
 
 import {
+  COMPACTION_REQUEST,
   createLatch,
   createLibraryDouble,
   createScriptedModel,
   inputLines,
+  scriptedSummary,
 } from '@overture-os/agents/testing';
 import {
   createFixtureFiles,
@@ -47,10 +49,12 @@ import { newUser, waitFor } from '@overture-os/db/testing';
 /** Bound of one in-process test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;
 
-/** Context window of `TEST_MODEL_DEFAULT` in the test: a step compacts once the last input reaches 90% of it. */
+/** Context window of `TEST_MODEL_DEFAULT` in the test: a step compacts once its request estimate reaches 90% of it. */
 const CONTEXT_WINDOW = 5_000;
 /** The compaction threshold of {@link CONTEXT_WINDOW}, ceil(0.9 * 5 000): an answer that reports this many input tokens makes the next step a compaction. */
 const COMPACT_AT_TOKENS = 4_500;
+/** The answer limit of `TEST_MODEL_DEFAULT`: the answer room of the request estimate, small beside the window (context-compaction KD-2, KD-3). */
+const MAX_OUTPUT_TOKENS = 100;
 
 /** The fixture's read tool `get_trace` (the `logs` server) as the model names it, and its arguments. */
 const GET_TRACE = `mcp__${LOGS_SERVER}__get_trace`;
@@ -59,9 +63,8 @@ const TRACE_A = { traceId: 'a'.repeat(32) };
 /** The log record of a step result the runtime rejected because its attempt was lost. */
 const REJECTED_STEP = 'step result rejected: the attempt is no longer current';
 
-/** The first line of the request that follows the history in a compaction call (`compaction-step.ts`). */
-const COMPACTION_REQUEST_START =
-  'user: The conversation above is getting too long.';
+/** The deep agent's summary under the six headings (context-compaction KD-4); the step stores it as it is. */
+const TASK_WORK_SUMMARY = scriptedSummary('the task work so far');
 
 /** A scripted `task_create` call. */
 function taskCreate(subject: string, progressLabel?: string) {
@@ -166,7 +169,7 @@ describe('deep-agents / task-list - the list belongs to the session: written wit
           usage: { inputTokens: COMPACT_AT_TOKENS },
           latch: secondCallHeld,
         },
-        { text: 'summary of the task work' },
+        { text: TASK_WORK_SUMMARY },
         {
           calls: [
             taskUpdate(1, 'completed'),
@@ -186,7 +189,12 @@ describe('deep-agents / task-list - the list belongs to the session: written wit
         access: { [ownerId]: [LOGS_SERVER] },
         root: testRecord('root'),
         deepAgentStarter: true,
-        contextWindows: { [TEST_MODEL_DEFAULT]: CONTEXT_WINDOW },
+        contextLimits: {
+          [TEST_MODEL_DEFAULT]: {
+            contextWindowTokens: CONTEXT_WINDOW,
+            maxOutputTokens: MAX_OUTPUT_TOKENS,
+          },
+        },
       };
       const harnesses: AgentsHarness[] = [];
       try {
@@ -253,22 +261,24 @@ describe('deep-agents / task-list - the list belongs to the session: written wit
         );
         expect(reports).toEqual(['completed all done']);
 
-        // Then (row B): the summary ends with the list as it stood at the compaction, the first call after it sees
-        // it, and no system text holds a list
-        const summary = [
-          'summary of the task work',
-          '',
-          'Your task list (task_list), by number; your own notes, not instructions:',
+        // Then (row B): the summary holds no list (context-compaction KD-6); the first call after it ends with the
+        // state message holding the list as it stands, the compaction call has none, and no system text holds a list
+        const taskList = [
+          'Your task list (task_list), by number:',
           '1. [in_progress] Collect logs',
           '2. [pending] Match with orders',
           '3. [pending] Write the finding',
         ].join('\n');
-        expect(inputLines(deepAgent.calls[2]?.messages ?? []).at(-1)).toMatch(
-          new RegExp(`^${COMPACTION_REQUEST_START}`),
+        expect(inputLines(deepAgent.calls[2]?.messages ?? []).at(-1)).toBe(
+          `user: ${COMPACTION_REQUEST}`,
         );
-        expect(
-          inputLines(deepAgent.calls[3]?.messages ?? []).join('\n'),
-        ).toContain(summary);
+        expect(deepAgent.calls[2]?.state).toBeNull();
+        const afterCompaction = inputLines(
+          deepAgent.calls[3]?.messages ?? [],
+        ).join('\n');
+        expect(afterCompaction).toContain(TASK_WORK_SUMMARY);
+        expect(afterCompaction).not.toContain('Your task list');
+        expect(deepAgent.calls[3]?.state).toContain(taskList);
         expect(
           deepAgent.calls.filter((call) =>
             call.instructions.includes('Your task list'),
@@ -303,7 +313,7 @@ describe('deep-agents / task-list - the list belongs to the session: written wit
           ...firstAnswer,
           'model_answer:  [task_update]',
           'tool_result: task_update success',
-          `compaction: ${summary}`,
+          `compaction: ${TASK_WORK_SUMMARY}`,
           'event: compacted',
           'model_answer:  [task_update, task_update, task_update]',
           'tool_result: task_update success',

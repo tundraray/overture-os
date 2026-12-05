@@ -57,6 +57,15 @@ export type ModelVerdict =
     };
 
 /**
+ * The context window and the longest answer of a catalogue model in tokens (context-compaction KD-3): each `null`
+ * when not set, both `null` for a model not in the catalogue.
+ */
+export interface ContextLimits {
+  readonly contextWindowTokens: number | null;
+  readonly maxOutputTokens: number | null;
+}
+
+/**
  * Whether a call of the default embedding model may run (design-core.md, `AccessGate.embedding`): no right and
  * no quota is read. An allowed call carries the model, its input price and the dimensions of its vectors.
  */
@@ -85,10 +94,10 @@ export interface AccessGate {
   /** The id of the default chat model, or `null` while none is chosen. */
   defaultChatModel(): Promise<string | null>;
   /**
-   * The context window of a catalogue model in tokens, or `null` when it has none or is not in the catalogue
-   * (context-window KD-2). No right and no quota is read.
+   * The context window and the longest answer of a catalogue model (context-window KD-2, context-compaction
+   * KD-3). No right and no quota is read.
    */
-  contextWindow(model: string): Promise<number | null>;
+  contextLimits(model: string): Promise<ContextLimits>;
   /** `ownerId` `null` — the platform's own call, written to the ledger with no owner. */
   embedding(ownerId: string | null): Promise<EmbeddingVerdict>;
 }

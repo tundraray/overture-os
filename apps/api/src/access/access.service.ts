@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   chainModel,
   type AccessGate,
+  type ContextLimits,
   type EmbeddingVerdict,
   type ModelVerdict,
   type ProviderReadiness,
@@ -240,13 +241,17 @@ export class AccessService implements AccessGate {
   }
 
   /**
-   * The context window of a catalogue model, or `null` when it has none or is not in the catalogue
-   * (context-window KD-2); read at each step, no right and no quota is read.
+   * The context window and the longest answer of a catalogue model, each `null` when not set, both for a model not
+   * in the catalogue (context-window KD-2, context-compaction KD-3); read at each step, no right and no quota is read.
    */
-  async contextWindow(model: string): Promise<number | null> {
-    const window = (await this.models.find(model))?.contextWindowTokens ?? null;
-    this.logger.info('model context window read', { model, window });
-    return window;
+  async contextLimits(model: string): Promise<ContextLimits> {
+    const row = await this.models.find(model);
+    const limits: ContextLimits = {
+      contextWindowTokens: row?.contextWindowTokens ?? null,
+      maxOutputTokens: row?.maxOutputTokens ?? null,
+    };
+    this.logger.info('model context limits read', { model, ...limits });
+    return limits;
   }
 
   /**

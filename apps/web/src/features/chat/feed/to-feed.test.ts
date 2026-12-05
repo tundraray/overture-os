@@ -158,7 +158,7 @@ const compaction: HistoryEntry = {
   seq: 3,
   kind: 'compaction',
   createdAt: fixtureTime(3),
-  content: { summary: 'Summary', throughSeq: 2 },
+  content: { summary: 'Summary', throughSeq: 2, tailPreviewChars: null },
 };
 
 const fileSummary = (n: number, name: string): FileSummary => ({

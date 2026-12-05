@@ -37,7 +37,7 @@ import {
 } from '../agents.tokens';
 import type { AgentsConfig } from '../config';
 import { ConversationFiles } from '../files/conversation-files';
-import { ModelClient } from '../model/model-client';
+import { ModelClient, outputLimitOf } from '../model/model-client';
 import { CallRecords } from '../session/call-records';
 import { History } from '../session/history';
 import type { RecordLibrary } from '../start/record-library';
@@ -67,10 +67,16 @@ import {
   agentOwner,
 } from './agent-state';
 import {
-  compactionDue,
-  compactionThreshold,
+  overflowAfterCompaction,
   runCompactionStep,
 } from './step/compaction-step';
+import {
+  compactionThreshold,
+  type HistoryFacts,
+  historyFacts,
+  requestEstimate,
+  stepWork,
+} from './rules/compaction-rules';
 import {
   continuationOf,
   closesOpen,
@@ -80,7 +86,7 @@ import {
   turnChoiceOf,
   withPrelude,
 } from './step/prelude';
-import { hasOtherMessages } from './step/deliver';
+import { entriesOf, hasOtherMessages } from './step/deliver';
 import type {
   CallClosing,
   Delegation,
@@ -94,6 +100,7 @@ import {
   type TurnEnd,
 } from './step/model-step';
 import type { StepPrelude } from './step/step-common';
+import { readStateMessage } from './step/state-message';
 import { runToolStep } from './step/tool-step';
 import { assembleTurnTools, type TurnTools } from './step/turn-tools';
 import { endOfTurn } from './rules/turn-rules';
@@ -127,10 +134,17 @@ export type AgentTask = Pick<
   'taskId' | 'rootId' | 'parentId' | 'ownerId' | 'depth' | 'type' | 'input'
 >;
 
-/** The compaction threshold of a step and the context window it is taken from (`null` — the model has none). */
-export interface CompactionThreshold {
+/**
+ * What a step with no open call chose its work by (context-compaction KD-1 – KD-3): the context window (`null` —
+ * the model has none), the threshold taken from it, the room for the answer, the request estimate with that room,
+ * and the facts of the history.
+ */
+export interface CompactionInput {
   readonly window: number | null;
   readonly threshold: number;
+  readonly outputRoom: number;
+  readonly estimate: number;
+  readonly facts: HistoryFacts;
 }
 
 /** What the agent's start finds from its session: the run and what follows from it. */
@@ -178,7 +192,7 @@ export abstract class BaseAgent {
   /** The full result of a direct MCP call, written with its closing. */
   @Inject(ToolResultsRepository)
   readonly toolResultRows!: ToolResultsRepository;
-  /** The session's task list, read for the task block of every model call. */
+  /** The session's task list, read for the state message of every model call (context-compaction KD-6). */
   @Inject(ConversationTasksRepository)
   readonly sessionTaskRows!: ConversationTasksRepository;
   /** The memory block of every step: the records visible to the run and the size setting (design-memory.md KD-3). */
@@ -219,7 +233,7 @@ export abstract class BaseAgent {
    */
   @Inject(RECORD_LIBRARY) readonly library!: RecordLibrary;
   @Inject(ModelClient) readonly modelClient!: Pick<ModelClient, 'call'>;
-  /** The agent's files: the compaction appends their list to its summary (KD-5), `task` checks the files it hands (DC-11). */
+  /** The agent's files: the state message of every model call lists them (context-compaction KD-6), `task` checks the files it hands (DC-11). */
   @Inject(ConversationFiles)
   readonly files!: Pick<ConversationFiles, 'listOfAgent' | 'ofAgent'>;
   /** Children of the agent: the end of a turn waits for the unfinished ones (DC-3); the root's type marks a training tree. */
@@ -229,9 +243,9 @@ export abstract class BaseAgent {
   /** The sender of the attention events a step commits (live-feed design-server.md KD-4). */
   @Inject(RuntimeTasksRepository)
   readonly signals!: Pick<RuntimeTasksRepository, 'notify'>;
-  /** The catalogue's context window of the session's model: the step's compaction threshold (context-window KD-2). */
+  /** The catalogue's context window and answer limit of the session's model: the step's compaction threshold (context-window KD-2, context-compaction KD-3). */
   @Inject(ACCESS_GATE)
-  readonly accessGate!: Pick<AccessGate, 'contextWindow'>;
+  readonly accessGate!: Pick<AccessGate, 'contextLimits'>;
   @Inject(AGENTS_CONFIG)
   protected readonly config!: Pick<AgentsConfig, 'maxDepth'>;
 
@@ -243,19 +257,16 @@ export abstract class BaseAgent {
   private launch: Launch | undefined = undefined;
   /** The session as `start` read it; `undefined` until then. */
   private state: AgentState | undefined = undefined;
-  /** The step's compaction threshold, set by `step` once no call is open; `undefined` until then. */
-  private stepThreshold: CompactionThreshold | undefined = undefined;
+  /** What the step chose its work by, set by `step` once no call is open; `undefined` until then. */
+  private stepCompaction: CompactionInput | undefined = undefined;
 
-  /**
-   * The compaction threshold of this step's model call (context-window KD-2 – KD-4): its compaction or model step
-   * chooses by it, logs it and raises `last_input_tokens` to it on a first overflow.
-   */
-  get compaction(): CompactionThreshold {
-    if (this.stepThreshold === undefined)
+  /** What this step chose its work by (context-compaction KD-1): the compaction step logs it and counts failures by it. */
+  get compaction(): CompactionInput {
+    if (this.stepCompaction === undefined)
       throw new Error(
-        'The compaction threshold is used before the step chose its work',
+        'The compaction input is used before the step chose its work',
       );
-    return this.stepThreshold;
+    return this.stepCompaction;
   }
 
   /** The task the agent is of: the launch context the runtime gave the step. */
@@ -411,8 +422,10 @@ export abstract class BaseAgent {
    *    closes the open calls and writes `interrupted`; with no other message the agent is marked and waits,
    *    with one the step goes on to its work.
    * 3. The tools of the step, assembled anew (`assembleTurnTools`).
-   * 4. The work: open calls → the tool step; input of the previous call at the threshold of the session's
-   *    model (its context window, read here) → compaction; else the model step (its turn limit check is d3).
+   * 4. The work: open calls → the tool step; otherwise one rule (`stepWork`, context-compaction KD-1) chooses by
+   *    the request estimate with the answer room against the threshold of the session's model (its limits, read
+   *    here), the overflow mark and the history: the compaction step, the model step (its turn limit check is d3)
+   *    or the `context_overflow` failure.
    */
   async step(ctx: StepContext): Promise<StepResult> {
     const startedAt = Date.now();
@@ -449,15 +462,62 @@ export abstract class BaseAgent {
         prelude,
       );
     }
-    // The window is read after the turn's choice is adopted, so the threshold is of the model the step calls
-    // (context-window KD-5); read on every step, so a changed window holds from the next one (AC-02.4).
-    const window = await this.accessGate.contextWindow(session.model);
-    this.stepThreshold = { window, threshold: compactionThreshold(window) };
+    // The limits are read after the turn's choice is adopted, so the threshold and the answer room are of the
+    // model the step calls (context-window KD-5, AC-01.5); read on every step, so a change holds from the next one.
+    const limits = await this.accessGate.contextLimits(session.model);
+    const window = limits.contextWindowTokens;
+    const outputRoom = outputLimitOf(limits);
+    const estimate = requestEstimate({
+      lastInputTokens: session.lastInputTokens,
+      entries: [
+        ...(state.forkPrefix?.entries ?? []),
+        ...state.entries,
+        ...(prelude?.entries ?? []),
+        ...(await entriesOf(this, ctx)),
+      ],
+      // The model step reads it again for its call: a state message read here only sizes the request.
+      stateMessage: await readStateMessage(this, ctx),
+      outputRoom,
+    });
+    const compaction: CompactionInput = {
+      window,
+      threshold: compactionThreshold(window),
+      outputRoom,
+      estimate,
+      facts: historyFacts(state.entries),
+    };
+    this.stepCompaction = compaction;
+    const work = stepWork({
+      estimate,
+      threshold: compaction.threshold,
+      overflowed: session.overflowed,
+      ...compaction.facts,
+    });
+    // context-compaction NFR-01: every decision, with what it was taken by; sizes only, never history text.
+    ctx.logger.info('compaction decision', {
+      agentId: ctx.taskId,
+      rootId: ctx.rootId,
+      ownerId: ctx.ownerId,
+      stepNo: ctx.stepNo,
+      model: session.model,
+      contextWindowTokens: window,
+      lastInputTokens: session.lastInputTokens,
+      estimatedTokens: estimate,
+      outputRoomTokens: outputRoom,
+      compactionThreshold: compaction.threshold,
+      overflowed: session.overflowed,
+      ...compaction.facts,
+      outcome: work,
+    });
     // A compaction is written only here, with no call left open: the state from the last compaction on relies on it.
-    if (compactionDue(session, this.stepThreshold.threshold)) {
-      return this.compactionStep(ctx, session, state, turn, prelude);
+    switch (work) {
+      case 'overflow':
+        return overflowAfterCompaction(this, ctx, session, prelude);
+      case 'compaction':
+        return this.compactionStep(ctx, session, state, turn, prelude);
+      case 'model':
+        return this.modelStep(ctx, session, state, turn, prelude);
     }
-    return this.modelStep(ctx, session, state, turn, prelude);
   }
 
   /**

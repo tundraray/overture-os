@@ -4,7 +4,11 @@ import { describe, expect, it } from 'vitest';
 import type { AnswerCall, HistoryEntry } from '../session/history-entries';
 import { wrapperText } from '../tools/results/large-result';
 import type { AgentTurnMessage } from './mastra-turn';
-import { buildProviderMessages, envelope } from './provider-messages';
+import {
+  buildProviderMessages,
+  envelope,
+  SUMMARY_HEADING,
+} from './provider-messages';
 
 const AT = new Date('2026-11-28T10:00:00.000Z');
 const PREVIEW_CHARS = 10;
@@ -66,7 +70,7 @@ const compaction = (seq: number, summary: string): HistoryEntry => ({
   seq,
   kind: 'compaction',
   createdAt: AT,
-  content: { summary, throughSeq: 0 },
+  content: { summary, throughSeq: 0, tailPreviewChars: null },
 });
 
 const mcp = call('c1', 'search_logs', 'logs');
@@ -154,7 +158,7 @@ describe('with the overflow mark set, the compaction step shows tool results by 
       expected: [
         {
           role: 'user',
-          content: envelope('summary of the earlier history', 'agents', long),
+          content: `${SUMMARY_HEADING}\n${envelope('summary of the earlier history', 'agents', long)}`,
         },
         { role: 'user', content: long },
         {
@@ -182,5 +186,74 @@ describe('with the overflow mark set, the compaction step shows tool results by 
     expect(messages).toEqual(expected);
     // The history the employee reads is not changed by the cut.
     expect(entries).toEqual(before);
+  });
+});
+
+// context-compaction KD-5, AC-03.3: after a compaction whose last step was larger than the tail's room, every call
+// shows the tail's long tool results by their start, and what came after the compaction whole.
+describe('the tail of a compaction with tailPreviewChars shows long tool results by their start', () => {
+  // Catches: the preview not applied to the tail, or applied to the entries written after the compaction.
+  it('cuts a tail result and keeps a result after the compaction whole', () => {
+    const entries: HistoryEntry[] = [
+      answer(4, [mcp]),
+      result(5, mcp, long),
+      {
+        seq: 6,
+        kind: 'compaction',
+        createdAt: AT,
+        content: {
+          summary: 'earlier',
+          throughSeq: 3,
+          tailPreviewChars: PREVIEW_CHARS,
+        },
+      },
+      answer(7, [page]),
+      result(8, page, long),
+    ];
+
+    const messages = buildProviderMessages({ entries });
+
+    expect(messages).toEqual([
+      {
+        role: 'user',
+        content: `${SUMMARY_HEADING}\n${envelope('summary of the earlier history', 'agents', 'earlier')}`,
+      },
+      {
+        role: 'assistant',
+        content: '',
+        toolCalls: [{ toolCallId: 'c1', toolName: mcpName, args: {} }],
+      },
+      {
+        role: 'tool',
+        results: [
+          {
+            toolCallId: 'c1',
+            toolName: mcpName,
+            output: envelope(
+              'tool search_logs',
+              'logs',
+              'abcdefghij\nresult cut by 5 characters',
+            ),
+          },
+        ],
+      },
+      {
+        role: 'assistant',
+        content: '',
+        toolCalls: [
+          { toolCallId: 'c2', toolName: 'read_tool_result', args: {} },
+        ],
+      },
+      {
+        role: 'tool',
+        results: [
+          {
+            toolCallId: 'c2',
+            toolName: 'read_tool_result',
+            output: envelope('tool read_tool_result', 'agents', long),
+          },
+        ],
+      },
+    ]);
   });
 });

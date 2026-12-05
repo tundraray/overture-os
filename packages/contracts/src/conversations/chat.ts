@@ -772,7 +772,16 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
     'event',
     z.object({ event: HistoryEventSchema, reason: z.string().nullable() }),
   ),
-  entry('compaction', z.object({ summary: z.string(), throughSeq: SeqSchema })),
+  entry(
+    'compaction',
+    z.object({
+      summary: z.string(),
+      /** The last entry the summary covers; the entries after it up to the compaction are the tail. */
+      throughSeq: SeqSchema,
+      /** The preview length of the tail's tool results, or `null` when the tail is shown verbatim (context-compaction KD-5). */
+      tailPreviewChars: z.number().int().min(1).nullable(),
+    }),
+  ),
 ]);
 export type HistoryEntry = z.infer<typeof HistoryEntrySchema>;
 

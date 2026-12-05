@@ -33,10 +33,18 @@ import {
 } from '@overture-os/mcp-fixture';
 import type { CallUsage, ModelPrice } from '@overture-os/runtime';
 
+import { COMPACTION_REQUEST } from './agent/step/compaction-step';
+import { STATE_HEADING } from './agent/step/state-message';
 import { LEADING_SENT_LINE } from './agent/step/turn-context';
 import { REPORT_DOCUMENT_NOTICE } from './deep/deep-agent';
-import type { AccessGate, EmbeddingVerdict, ModelVerdict } from './access-gate';
+import type {
+  AccessGate,
+  ContextLimits,
+  EmbeddingVerdict,
+  ModelVerdict,
+} from './access-gate';
 import type { EmbeddingClient } from './model/embeddings/embedding-client';
+import { SUMMARY_HEADING } from './model/provider-messages';
 import { foldCalls } from './session/call-state';
 import { LOAD_TOOLS_TOOL } from './tools/load-tools';
 import type { AgentsMcp } from './mcp/mcp';
@@ -53,6 +61,7 @@ import type {
   AgentTurnGeneration,
   AgentTurnMessage,
   AgentTurnModelClient,
+  SentTurnMessage,
   StreamTurnOptions,
 } from './model/mastra-turn';
 
@@ -208,8 +217,13 @@ export interface RecordedModelCall {
   readonly reasoning: ReasoningLevel;
   /** The system text exactly as the provider would get it: the definition's prompt, the memory block, the standing rules. */
   readonly instructions: string;
-  /** The session's messages exactly as the provider would get them. */
+  /**
+   * The session's messages exactly as the provider would get them, without the state message that ends a model
+   * step's call (`state`): the scripts and the expectations read the history.
+   */
   readonly messages: readonly AgentTurnMessage[];
+  /** The state message the call ends with (context-compaction KD-6); `null` — the call has none. */
+  readonly state: string | null;
   /** Names of the tools offered to the model. */
   readonly toolNames: readonly string[];
   /** The description of each offered tool, by name, exactly as the provider would get it. */
@@ -458,18 +472,21 @@ export function createScriptedModel(): ScriptedModel {
   const turnClient: AgentTurnModelClient = {
     async streamTurn(call, options): Promise<AgentTurnGeneration> {
       if (call.purpose === 'complete_text') return answerText(call, options);
-      const report = reportReply(call);
+      const { messages, stateMessage } = withoutStateMessage(call.messages);
+      const historyCall = { ...call, messages };
+      const report = reportReply(historyCall);
       if (report !== undefined) {
         if (report.text !== '') options.onText(report.text);
         return report;
       }
-      const state = scriptOf(call);
+      const state = scriptOf(historyCall);
       const recorded: RecordedModelCall = {
         agentName: call.agentName,
         model: call.model,
         reasoning: call.reasoning,
         instructions: call.instructions,
-        messages: call.messages,
+        messages,
+        state: stateMessage,
         toolNames: call.tools.map((tool) => tool.name),
         toolDescriptions: Object.fromEntries(
           call.tools.map((tool) => [tool.name, tool.description]),
@@ -491,7 +508,7 @@ export function createScriptedModel(): ScriptedModel {
         );
       }
       const answer =
-        typeof reply === 'function' ? reply(call.messages, recorded) : reply;
+        typeof reply === 'function' ? reply(messages, recorded) : reply;
       if (isModelError(answer)) {
         await answer.latch?.pass(options.signal);
         throw providerError(
@@ -654,6 +671,26 @@ export function userText(
     .join('');
 }
 
+/**
+ * A call's messages without the state message a model step's call ends with (context-compaction KD-6), and that
+ * message's text; `null` — the call has none (a compaction call, or all three lists empty).
+ */
+export function withoutStateMessage<
+  M extends AgentTurnMessage | SentTurnMessage,
+>(
+  messages: readonly M[],
+): {
+  readonly messages: readonly M[];
+  readonly stateMessage: string | null;
+} {
+  const last: AgentTurnMessage | SentTurnMessage | undefined = messages.at(-1);
+  if (last?.role !== 'user') return { messages, stateMessage: null };
+  const text = userText(last.content);
+  return text.startsWith(STATE_HEADING)
+    ? { messages: messages.slice(0, -1), stateMessage: text }
+    : { messages, stateMessage: null };
+}
+
 /** The text of a user message as the employee wrote it: `userText` without the sent line the model reads before it. */
 export function employeeText(
   content: Extract<AgentTurnMessage, { role: 'user' }>['content'],
@@ -662,6 +699,24 @@ export function employeeText(
 }
 
 export { LOAD_TOOLS_TOOL };
+
+/** The request a compaction call ends with and the platform's line before a summary (context-compaction KD-4). */
+export { COMPACTION_REQUEST, SUMMARY_HEADING };
+
+/**
+ * A scripted compaction summary under the six headings (context-compaction KD-4), `done` under `Done` and `None.`
+ * under the rest: the step takes it and stores it unchanged.
+ */
+export function scriptedSummary(done: string): string {
+  return [
+    'Goal\nNone.',
+    'Constraints and agreements\nNone.',
+    `Done\n${done}`,
+    'Not done\nNone.',
+    'Sources\nNone.',
+    'Next step\nNone.',
+  ].join('\n\n');
+}
 
 /** The MCP tool names the `load_tools` catalogue of a call lists, in its order (deferred-tools KD-5); none without `load_tools`. */
 export function catalogueOf(call: RecordedModelCall): string[] {
@@ -726,10 +781,10 @@ export interface AccessGateDoubleOptions {
   /** The default chat model; `null` (no model chosen) by default. */
   readonly defaultChatModel?: string | null;
   /**
-   * `{ <model>: <tokens> }`: the context window of a catalogue model (context-window KD-2); a model not listed
-   * has none (`null`). Read on every question, so a test may change a window mid-run.
+   * `{ <model>: <limits> }`: the context window and the longest answer of a catalogue model (context-compaction
+   * KD-3); a model not listed has neither. Read on every question, so a test may change them mid-run.
    */
-  readonly contextWindows?: Readonly<Record<string, number>>;
+  readonly contextLimits?: Readonly<Record<string, ContextLimits>>;
   /**
    * What `embedding` answers an owner that is not refused; `model_not_configured` by default. Asked on every
    * question, so a test may switch the embedding model, or take it away, mid-run.
@@ -790,8 +845,13 @@ export function createAccessGateDouble(
     async defaultChatModel() {
       return options.defaultChatModel ?? null;
     },
-    async contextWindow(model) {
-      return options.contextWindows?.[model] ?? null;
+    async contextLimits(model) {
+      return (
+        options.contextLimits?.[model] ?? {
+          contextWindowTokens: null,
+          maxOutputTokens: null,
+        }
+      );
     },
     async embedding(ownerId) {
       if (ownerId !== null && disabled(ownerId))

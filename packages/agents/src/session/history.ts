@@ -88,9 +88,9 @@ export class History {
   }
 
   /**
-   * What a step works on: the entries from the last `compaction` on, or all of them before the first
-   * one. The model sees nothing earlier (KD-7), and no open call is earlier: a compaction is written
-   * only when every call is closed.
+   * What a step works on: the entries after the boundary of the last `compaction` — its tail, the compaction
+   * entry and what follows it (context-compaction KD-5) — or all of them before the first one. The model sees
+   * nothing earlier (KD-7), and no open call is earlier: a compaction is written only when every call is closed.
    */
   async visible(taskId: string): Promise<HistoryEntry[]> {
     return (await this.rows.visible(taskId)).map(toEntry);

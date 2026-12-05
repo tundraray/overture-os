@@ -1653,7 +1653,8 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       );
       expect(carrying).toHaveLength(1);
       expect(carrying[0]?.role === 'user' && carrying[0].content).toMatch(
-        /^<data source="summary of the earlier history"/,
+        // After the platform's line that the summary is the model's own (context-compaction DD §AC FR-02)
+        /^[^<\n]+\n<data source="summary of the earlier history"/,
       );
       expect(firstCall!.instructions).not.toContain(tag);
 

@@ -28,10 +28,6 @@
 //   - Process kill and step recovery at the commit boundary: runtime E2E-1 and agents INT-3 row E. Row A here reuses that technique once only to
 //       show the snapshot is in Postgres, not in memory.
 
-import type {
-  AgentTurnMessage,
-  AgentTurnModelClient,
-} from '@overture-os/agents';
 import {
   createLatch,
   createLibraryDouble,
@@ -122,27 +118,18 @@ async function startedChild(
 }
 
 /**
- * The scripted model with each call's system prompt kept beside it: the double records the messages,
- * the model and the tools, and this wrapper of its `turnClient` the instructions, keyed by the call's
- * message list (the double records that very array). `lineOf` gives a call as
- * `<prompt> | <model> | <tool>, …`, the prompt being the record's own text before the package's preamble.
+ * The scripted model with `lineOf`, which gives a call as `<prompt> | <model> | <tool>, …`, the prompt being the
+ * record's own text before the package's preamble.
  */
 function withPrompts(scripted: ScriptedModel): {
   readonly model: ScriptedModel;
   readonly lineOf: (call: RecordedModelCall | undefined) => string;
 } {
-  const prompts = new WeakMap<readonly AgentTurnMessage[], string>();
-  const turnClient: AgentTurnModelClient = {
-    streamTurn(call, options) {
-      prompts.set(call.messages, call.instructions);
-      return scripted.turnClient.streamTurn(call, options);
-    },
-  };
   return {
-    model: { ...scripted, turnClient },
+    model: scripted,
     lineOf: (call) => {
       if (call === undefined) return 'no call';
-      const prompt = (prompts.get(call.messages) ?? '').split('\n\n')[0];
+      const prompt = call.instructions.split('\n\n')[0];
       return `${prompt} | ${call.model} | ${call.toolNames.join(', ')}`;
     },
   };

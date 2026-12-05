@@ -65,18 +65,7 @@ function addedByText(addedBy: ThreadFile['addedBy']): string {
   return addedBy.chat ? 'the chat' : `agent "${addedBy.name}"`;
 }
 
-/**
- * The agent's files after a compaction's summary (KD-5, AC-03.3, DC-8): id, name, kind, size and who added each;
- * `null` without files. The code appends it, so the summary cannot lose a file.
- */
-export function summaryFileList(files: readonly ThreadFile[]): string | null {
-  return files.length === 0
-    ? null
-    : [
-        'Your files (read a text file with read_file), newest first:',
-        ...files.map(
-          (file) =>
-            `- ${file.id} ${JSON.stringify(file.name)}, ${file.kind}, ${file.size} bytes, added by ${addedByText(file.addedBy)}`,
-        ),
-      ].join('\n');
+/** A file as the state message of a model call shows it (context-compaction KD-6): id, name, kind, size and who added it. */
+export function fileLine(file: ThreadFile): string {
+  return `- ${file.id} ${JSON.stringify(file.name)}, ${file.kind}, ${file.size} bytes, added by ${addedByText(file.addedBy)}`;
 }

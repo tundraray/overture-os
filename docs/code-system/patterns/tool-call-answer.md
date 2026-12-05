@@ -21,7 +21,7 @@
 | Looks like | Use instead |
 |---|---|
 | ход агента, где вызовы инструментов — действия | шаг модели и шаг инструментов ([step-handler.md](./step-handler.md)) |
-| свободный текст, который код хранит как есть, например сводка сжатия | вызов `ModelClient.call` без инструментов |
+| свободный текст под заголовками, который код разбирает сам, например сводка сжатия | вызов `ModelClient.call` без инструмента ответа и разбор чистой функцией ([context-compaction/design-core.md](../../features/context-compaction/design-core.md), KD-4) |
 | решение по уже прочитанным данным без модели | [pure-decision.md](./pure-decision.md) |
 
 ## Used In
