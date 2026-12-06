@@ -8,6 +8,7 @@
   },
   "workspaces": {
     ".": {
+      "entry": [".claude/hooks/*.mjs"],
       "ignoreUnresolved": ["vitest/globals"]
     },
     "apps/api": {
