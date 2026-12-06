@@ -18,6 +18,7 @@ import { randomUUID } from 'node:crypto';
 import {
   AdminUserDetailSchema,
   DEEP_AGENT_TASK_TYPE,
+  ThreadListResponseSchema,
   ThreadSummarySchema,
   type ThreadListResponse,
   type ThreadSummary,
@@ -106,9 +107,27 @@ async function createConversations(
  * conversation state works»): an answer without calls at seq 2, written as the step would, since no worker runs here.
  */
 async function answerAndWait(rootId: string): Promise<void> {
+  await entryAndWait(rootId, 'model_answer', { text: 'Done', toolCalls: [] });
+}
+
+/** As {@link answerAndWait}, with the turn's `failed` event at seq 2 instead of an answer. */
+async function failAndWait(rootId: string): Promise<void> {
+  await entryAndWait(rootId, 'event', {
+    event: 'failed',
+    reason: 'model_error',
+    model: null,
+  });
+}
+
+/** One history entry at seq 2, then the root waits for the next message, as the step would leave it. */
+async function entryAndWait(
+  rootId: string,
+  kind: string,
+  content: object,
+): Promise<void> {
   await harness.pool.query(
-    `INSERT INTO app.messages (conversation_id, seq, kind, content) VALUES ($1, 2, 'model_answer', $2)`,
-    [rootId, JSON.stringify({ text: 'Done', toolCalls: [] })],
+    `INSERT INTO app.messages (conversation_id, seq, kind, content) VALUES ($1, 2, $2, $3)`,
+    [rootId, kind, JSON.stringify(content)],
   );
   await harness.pool.query(
     `UPDATE app.runtime_tasks SET status = 'waiting', wait_reason = 'messages' WHERE task_id = $1`,
@@ -369,6 +388,82 @@ describe('agent-platform / chat - the former conversation routes over the root s
       expect(body.errorCode).toBe('VALIDATION_FAILED');
       expect(body.message).toEqual([expect.stringContaining('cursor')]);
     });
+  });
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // GET /threads?filter=attention and PUT /threads/seen - the notification centre
+  // ---------------------------------------------------------------------------------------------------------------
+  // attention-push design-notification-centre.md UC-1 (AC-10.1, AC-10.2, AC-10.4, AC-12.1, AC-12.2, DC-2, DC-6) and
+  // UC-E1 (NFR-05, DC-8). Isolation: the second employee is the super administrator with no conversations of his own,
+  // so his rights give no bypass. The order inside one group and the state rule are the unit tables of
+  // `attention-page.spec.ts` and `chat-status.spec.ts`; here one conversation per group proves the wiring.
+  // Catches: (1) a group missing, out of order, or a working / read conversation listed; an archived or pinned conversation
+  //   left out of the centre; `counts` counted on the page instead of every group, or `pinned` / `sections` sent with the
+  //   filter; (2) mark-all that leaves a new answer or a failure (archived or pinned included) unread, or touches a
+  //   conversation waiting for the employee; (3) the centre read or mark-all without the owner condition: the super
+  //   administrator sees Anna's rows or his mark-all clears them.
+  it('lists the waiting, new-answer and failed conversations with counts, mark-all clears all but the waiting one, and the super administrator neither sees nor marks them', async () => {
+    const anna = await asNewUser();
+    const waiting = await startConversation(anna);
+    const archived = await startConversation(anna);
+    const pinned = await startConversation(anna);
+    await startConversation(anna); // working
+    const read = await startConversation(anna);
+    await openSubagentCard(waiting.id, anna.session.id);
+    await answerAndWait(archived.id);
+    await answerAndWait(read.id);
+    await failAndWait(pinned.id);
+    for (const [path, body] of [
+      [`/threads/${archived.id}/archived`, { archived: true }],
+      [`/threads/${pinned.id}/place`, { place: 'pinned' }],
+      [`/threads/${read.id}/seen`, {}],
+    ] as const)
+      expect((await anna.raw('put', path, body)).status).toBe(204);
+
+    const centre = (api: ChatApi) =>
+      expectBody(
+        api.raw('get', '/threads?filter=attention'),
+        200,
+        ThreadListResponseSchema,
+      );
+    const rowsOf = (page: ThreadListResponse) =>
+      page.threads.map(({ id, state }) => [id, state]);
+
+    const before = await centre(anna);
+    expect({ ...before, threads: rowsOf(before) }).toEqual({
+      threads: [
+        [waiting.id, 'waiting_for_you'],
+        [archived.id, 'new_answer'],
+        [pinned.id, 'failed'],
+      ],
+      pinned: null,
+      sections: null,
+      nextCursor: null,
+      counts: { waitingForYou: 1, newAnswer: 1, failed: 1 },
+    });
+
+    // UC-E1: the super administrator reads an empty centre and his mark-all changes nothing of Anna's.
+    const superAdmin = chatApi(harness.app, admin);
+    expect(await centre(superAdmin)).toEqual({
+      threads: [],
+      pinned: null,
+      sections: null,
+      nextCursor: null,
+      counts: { waitingForYou: 0, newAnswer: 0, failed: 0 },
+    });
+    expect((await superAdmin.raw('put', '/threads/seen')).status).toBe(204);
+    expect(await centre(anna)).toEqual(before);
+
+    // UC-1: Anna's mark-all leaves only the conversation waiting for her; the pinned failure is read in the list too.
+    expect((await anna.raw('put', '/threads/seen')).status).toBe(204);
+    const after = await centre(anna);
+    expect([rowsOf(after), after.counts]).toEqual([
+      [[waiting.id, 'waiting_for_you']],
+      { waitingForYou: 1, newAnswer: 0, failed: 0 },
+    ]);
+    expect(
+      (await anna.listThreads()).pinned?.map(({ id, state }) => [id, state]),
+    ).toEqual([[pinned.id, null]]);
   });
 
   // ---------------------------------------------------------------------------------------------------------------

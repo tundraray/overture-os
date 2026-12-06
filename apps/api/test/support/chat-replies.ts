@@ -3,6 +3,7 @@ import {
   type RecordedModelCall,
   type ScriptedAnswer,
   type ScriptedModel,
+  type ScriptedModelError,
   userText,
 } from '@overture-os/agents/testing';
 import { BUILTIN } from './library';
@@ -12,31 +13,34 @@ export interface ChatReply {
   readonly calls: readonly RecordedModelCall[];
 }
 
+/** One reply of the main chat: an answer, or a provider error that fails the turn. */
+type ChatReplyAnswer = ScriptedAnswer | ScriptedModelError;
+
 /**
  * Answers of the main chat chosen by a marker the employee's message contains, not by its whole text: the model reads
  * a message with its send time, its mention lines and its file references around the text, so a script keyed by the
  * exact text would never match. One fallback script of the main chat's definition answers every call; the latest
  * user message that contains a registered marker picks the replies, the n-th call of a marker gets its n-th reply and
- * `thereafter` past them.
+ * `thereafter` past them. A reply may be a provider error, which fails the turn.
  */
 export function chatReplies(model: ScriptedModel): {
   on(
     marker: string,
-    thereafter: ScriptedAnswer,
-    replies?: readonly ScriptedAnswer[],
+    thereafter: ChatReplyAnswer,
+    replies?: readonly ChatReplyAnswer[],
   ): ChatReply;
 } {
   const routes: {
     marker: string;
-    replies: readonly ScriptedAnswer[];
-    thereafter: ScriptedAnswer;
+    replies: readonly ChatReplyAnswer[];
+    thereafter: ChatReplyAnswer;
     calls: RecordedModelCall[];
   }[] = [];
 
   const answer = (
     messages: readonly AgentTurnMessage[],
     call: RecordedModelCall,
-  ): ScriptedAnswer => {
+  ): ChatReplyAnswer => {
     for (const message of [...messages].reverse()) {
       if (message.role !== 'user') continue;
       const text = userText(message.content);

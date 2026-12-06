@@ -497,7 +497,7 @@ export interface HarnessAgents {
 export type HarnessSessions = Pick<StartOperations, 'start' | 'restart'> &
   Pick<
     ControlOperations,
-    'send' | 'interrupt' | 'stop' | 'resolveConfirmation'
+    'send' | 'interrupt' | 'stop' | 'compact' | 'resolveConfirmation'
   > &
   Pick<
     ViewOperations,
@@ -717,6 +717,7 @@ export async function createAgentsHarness(
     send: (request) => control.send(request),
     interrupt: (request) => control.interrupt(request),
     stop: (request) => control.stop(request),
+    compact: (request) => control.compact(request),
     resolveConfirmation: (request) => control.resolveConfirmation(request),
     version: (agentId, ownerId) => views.version(agentId, ownerId),
     get: (agentId, ownerId) => views.get(agentId, ownerId),

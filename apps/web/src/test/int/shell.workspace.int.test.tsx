@@ -12,7 +12,7 @@
 //   Page address in tests: jsdom url 'http://api.test' (vitest.config.ts); relative `/api/...` requests resolve against it.
 // Mock boundary: network only (MSW, empty list) + next/navigation. ChatShell, WorkspacePanel, ChatHeader,
 //   react-resizable-panels — real. Panel widths (40 %, 360 px / 480 px limits) are NOT asserted here (jsdom has no layout) → L1-1.
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { toast } from 'sonner';
@@ -88,7 +88,7 @@ describe('Shell: workspace panel (FR-11, AC-11.1 / AC-11.3)', () => {
   );
 });
 
-describe('Shell: side chat (improvements FR-09, AC-09.1 / AC-09.3)', () => {
+describe('Shell: the beside conversation (improvements FR-09; feed-widgets FR-11 .. FR-13)', () => {
   const SOURCE = fixtureId(81);
   const BRANCH = fixtureId(82);
   const DESKTOP = { '(min-width: 1024px)': true, '(min-width: 768px)': true };
@@ -208,6 +208,115 @@ describe('Shell: side chat (improvements FR-09, AC-09.1 / AC-09.3)', () => {
     expect(
       screen.getByRole('button', { name: 'Ask aside' }),
     ).toBeInTheDocument();
+  });
+
+  // feed-widgets design-beside.md, Tests: AC-11.1, AC-11.2, AC-12.1, AC-12.2 (KD-1, KD-3, KD-4). Catches: a message from the
+  //   beside tab sent into the main conversation, and an answer's text parts shown in the wrong conversation — the beside
+  //   stream's parts in the main feed, or the main stream's in the tab.
+  it('UC-1: «Open beside» shows B in the tab; its field sends to B; each stream’s parts appear only in their own conversation', async () => {
+    const MAIN = fixtureId(83);
+    const BESIDE = fixtureId(84);
+    const main = threadSummary({ id: MAIN, title: 'Incident analysis' });
+    const beside = threadSummary({ id: BESIDE, title: 'Release notes' });
+    const sent: { threadId: unknown; text: unknown }[] = [];
+    server.use(
+      threadListHandler(() => HttpResponse.json(threadList([main, beside]))),
+      http.get(`${API}/api/threads/${MAIN}`, () => HttpResponse.json(main)),
+      http.get(`${API}/api/threads/${MAIN}/history`, () =>
+        HttpResponse.json(
+          conversationView({
+            thread: main,
+            entries: [
+              historyEntry({
+                kind: 'task',
+                seq: 1,
+                content: { text: 'What failed overnight?' },
+              }),
+            ],
+          }),
+        ),
+      ),
+      http.get(`${API}/api/threads/${BESIDE}/history`, () =>
+        HttpResponse.json(
+          conversationView({
+            thread: beside,
+            entries: [
+              historyEntry({
+                kind: 'task',
+                seq: 1,
+                content: { text: 'Draft the release notes' },
+              }),
+            ],
+          }),
+        ),
+      ),
+      http.post(
+        `${API}/api/threads/:id/messages`,
+        async ({ params, request }) => {
+          const body = (await request.json()) as { text: unknown };
+          sent.push({ threadId: params['id'], text: body.text });
+          return HttpResponse.json({ messageId: 'm-2' }, { status: 202 });
+        },
+      ),
+    );
+    const user = userEvent.setup();
+    const view = renderWithRuntime({
+      pathname: `/chat/${MAIN}`,
+      media: DESKTOP,
+    });
+    await screen.findByText('What failed overnight?');
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Actions for chat “Release notes”',
+      }),
+    );
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Open beside' }),
+    );
+    const panel = await screen.findByRole('tabpanel', {
+      name: 'Release notes',
+    });
+    expect(
+      await within(panel).findByText('Draft the release notes'),
+    ).toBeVisible();
+    expect(within(panel).queryByText('What failed overnight?')).toBeNull();
+
+    // The tab's field sends to B. Focused as the keyboard would: without layout, jsdom gives a pointer press to the
+    // panel's resize handle.
+    const field = within(panel).getByRole('textbox', { name: 'Message' });
+    act(() => field.focus());
+    await user.keyboard('Add the date{Enter}');
+    await waitFor(() =>
+      expect(sent).toEqual([{ threadId: BESIDE, text: 'Add the date' }]),
+    );
+
+    // Each stream’s answer parts: B’s through the beside stream, A’s through the main one
+    const besideStream = `${API}/api/events?watch=thread%3A${BESIDE}`;
+    await waitFor(() =>
+      expect(view.live.current({ url: besideStream })).toBeDefined(),
+    );
+    expect(view.live.current()?.url).toBe(
+      `${API}/api/events?watch=thread%3A${MAIN}`,
+    );
+    view.live.emit(
+      'delta',
+      { agentId: BESIDE, kind: 'text', offset: 0, text: 'Notes for B' },
+      { url: besideStream },
+    );
+    view.live.emit('delta', {
+      agentId: MAIN,
+      kind: 'text',
+      offset: 0,
+      text: 'Findings for A',
+    });
+    expect(await within(panel).findByText('Notes for B')).toBeVisible();
+    expect(screen.getAllByText('Notes for B')).toHaveLength(1);
+    const mainPart = await screen.findByText('Findings for A');
+    expect(screen.getAllByText('Findings for A')).toHaveLength(1);
+    expect(panel.contains(mainPart)).toBe(false);
+
+    expect(view.router.push).not.toHaveBeenCalled();
   });
 
   // improvements UC-4 (b): AC-09.2 (design-web.md KD-7, Flow 1; UXRD IM-06, IM-07, MC-7); feed-widgets AC-11.3. Catches:
