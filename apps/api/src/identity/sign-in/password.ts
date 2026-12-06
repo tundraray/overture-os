@@ -1,6 +1,6 @@
 import { argon2, randomBytes, timingSafeEqual } from 'node:crypto';
 import { IdentityValidationReason } from '@overture-os/contracts';
-import { validationFailed } from '../identity.errors';
+import { httpError } from '../../common/api-error';
 
 /** Password length bounds in characters (KD-5); there is no other strength rule. */
 const PASSWORD_MIN_LENGTH = 12;
@@ -50,7 +50,10 @@ const toBase64 = (bytes: Buffer): string =>
 export function checkNewPassword(password: string): void {
   const length = Array.from(password).length;
   if (length < PASSWORD_MIN_LENGTH || length > PASSWORD_MAX_LENGTH) {
-    throw validationFailed(IdentityValidationReason.WEAK_PASSWORD);
+    throw httpError(
+      'VALIDATION_FAILED',
+      IdentityValidationReason.WEAK_PASSWORD,
+    );
   }
 }
 

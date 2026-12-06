@@ -1,12 +1,11 @@
 import type { Logger } from '@overture-os/common';
 import {
   DeepAgentContentSchema,
-  roundFailed,
-  roundJudged,
   ScriptSchema,
   SessionTaskStatusSchema,
   TRAINER_TOOLS,
 } from '@overture-os/contracts';
+import { roundFailed, roundJudged } from './test-run-phase';
 import type {
   AgentTrainingRow,
   AgentVersionRow,

@@ -22,6 +22,7 @@ import {
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AdminOnly } from '../identity/admin-only.decorator';
 import type { AuthedRequest } from '../identity/auth-user';
+import { AccessAdminService } from './access-admin.service';
 import { AccessService } from './access.service';
 
 /**
@@ -34,14 +35,15 @@ import { AccessService } from './access.service';
 @AdminOnly()
 export class AdminModelsController {
   constructor(
-    private readonly access: AccessService,
+    private readonly access: AccessAdminService,
+    private readonly gate: AccessService,
     @Inject(AgentsProviders) private readonly providers: AgentsProviders,
   ) {}
 
   /** The catalogue by name. */
   @Get()
   list(): Promise<CatalogModel[]> {
-    return this.access.listModels();
+    return this.gate.listModels();
   }
 
   /**

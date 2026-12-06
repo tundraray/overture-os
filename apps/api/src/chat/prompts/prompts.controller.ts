@@ -1,15 +1,18 @@
-import { Controller, Get, Inject, Query, Req } from '@nestjs/common';
-import { LOGGER, type Logger } from '@overture-os/common';
+import { Controller, Get, Query, Req } from '@nestjs/common';
 import {
   PromptHistoryQuerySchema,
   type PromptHistoryQuery,
   type PromptHistoryResponse,
 } from '@overture-os/contracts';
-import { loggedRoute } from '../../common/logged-route';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import type { AuthedRequest } from '../../identity/auth-user';
-import { chatRoute } from '../chat.errors';
 import { PromptsService } from './prompts.service';
+import {
+  RouteOutcome,
+  RouteRequest,
+  validFields,
+  PackageErrors,
+} from '../../common/route-logging.interceptor';
 
 /**
  * GET /api/prompts (composer-context design-server.md, Contract Definitions): the sent texts of the employee of the
@@ -18,15 +21,20 @@ import { PromptsService } from './prompts.service';
  */
 @Controller('prompts')
 export class PromptsController {
-  private readonly logger: Logger;
+  constructor(private readonly prompts: PromptsService) {}
 
-  constructor(
-    private readonly prompts: PromptsService,
-    @Inject(LOGGER) logger: Logger,
-  ) {
-    this.logger = logger.child({ service: 'chat.prompts' });
-  }
-
+  @RouteRequest((_body, query) =>
+    validFields(PromptHistoryQuerySchema, query, ({ threadId, q, cursor }) => ({
+      threadId: threadId ?? null,
+      queryLength: q?.length ?? 0,
+      hasCursor: cursor !== undefined,
+    })),
+  )
+  @RouteOutcome((page: PromptHistoryResponse) => ({
+    count: page.prompts.length,
+    hasNextPage: page.nextCursor !== null,
+  }))
+  @PackageErrors('THREAD_NOT_FOUND')
   @Get()
   page(
     @Query(new ZodValidationPipe(PromptHistoryQuerySchema))
@@ -34,23 +42,6 @@ export class PromptsController {
     @Req() req: AuthedRequest,
   ): Promise<PromptHistoryResponse> {
     const ownerId = req.user.id;
-    return loggedRoute(
-      this.logger,
-      {
-        route: 'GET /prompts',
-        fields: {
-          ownerId,
-          threadId: query.threadId ?? null,
-          queryLength: query.q?.length ?? 0,
-          hasCursor: query.cursor !== undefined,
-        },
-        work: () => this.prompts.page(ownerId, query),
-        outcomeOf: (page) => ({
-          count: page.prompts.length,
-          hasNextPage: page.nextCursor !== null,
-        }),
-      },
-      chatRoute('THREAD_NOT_FOUND'),
-    );
+    return this.prompts.page(ownerId, query);
   }
 }

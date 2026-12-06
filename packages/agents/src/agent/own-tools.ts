@@ -3,10 +3,9 @@ import {
   READ_FILE_TOOL,
   RUN_CODE_TOOL,
   SAVE_FILE_TOOL,
-  scriptToolName,
   type SkillScript,
-  skillScriptToolName,
 } from '@overture-os/contracts';
+import { scriptToolName, skillScriptToolName } from '../tools/script-tool-name';
 import {
   DocumentsRepository,
   SettingsRepository,

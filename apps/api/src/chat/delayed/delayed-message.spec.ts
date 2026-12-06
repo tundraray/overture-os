@@ -1,10 +1,8 @@
 import { AgentsError } from '@overture-os/agents';
 import type { DelayedRefusal } from '@overture-os/contracts';
 import { RuntimeError } from '@overture-os/runtime';
-import { libraryError } from '../../library/library.errors';
-import { trainingError } from '../../training/training.errors';
-import { httpError, threadNotFound } from '../chat.errors';
 import { claimSends, type ClaimSource, refusalOf } from './delayed-message';
+import { httpError } from '../../common/api-error';
 
 // composer-context Invariant 2: a claim never sends a row that is gone, and the pass never sends a refused row —
 // only «send now» does.
@@ -61,12 +59,12 @@ describe('refusalOf', () => {
   it.each<{ name: string; error: unknown; expected: DelayedRefusal }>([
     {
       name: 'the chip is out of reach',
-      error: libraryError('RECORD_NOT_FOUND'),
+      error: httpError('RECORD_NOT_FOUND'),
       expected: 'agent_unavailable',
     },
     {
       name: 'the conversation is missing or deleted',
-      error: threadNotFound(),
+      error: httpError('THREAD_NOT_FOUND'),
       expected: 'conversation_closed',
     },
     {
@@ -81,7 +79,7 @@ describe('refusalOf', () => {
     },
     {
       name: 'a trainer takes no message now',
-      error: trainingError('TRAINER_NOT_ACCEPTING', 'working'),
+      error: httpError('TRAINER_NOT_ACCEPTING', 'working'),
       expected: 'conversation_closed',
     },
     {

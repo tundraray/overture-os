@@ -6,12 +6,7 @@ import {
   AgentsProviders,
   ConversationFiles,
   type ConversationExport,
-  type EmployeeAccept,
-  type EmployeeRead,
-  type EmployeeReject,
-  type EmployeeRevert,
   inRootLaunchSet,
-  NotepadDocuments,
   rootDescription,
   type RootSession,
   signalConversation,
@@ -19,17 +14,12 @@ import {
   ConversationOperations,
   ControlOperations,
   StartOperations,
+  isRetryable,
 } from '@overture-os/agents';
 import {
   type AgentNode,
   type ChipRecord,
   type ConversationView,
-  type Document,
-  type DocumentSummary,
-  type DocumentVersion,
-  type DocumentVersionSummary,
-  DocumentVersionKindSchema,
-  type DocumentVersionsView,
   type FileSummary,
   type ForkRequest,
   HISTORY_PAGE_SIZE,
@@ -39,21 +29,15 @@ import {
   type Mention,
   type MentionRef,
   mentionRefOf,
-  isRetryable,
   type ModelChoice,
   type ReasoningLevel,
   recommendedReasoningLevel,
   type NotificationLevel,
-  type AcceptProposalBody,
-  type RevertDocumentBody,
-  type SaveDocumentBody,
   type ScheduleMark,
   type SendThreadMessageRequest,
   type SendMessageResponse,
   type TestRunSummary,
   THREAD_PAGE_SIZE,
-  type ThreadDocumentsView,
-  type ThreadFilesResponse,
   type ThreadForksResponse,
   type ThreadListItem,
   type ThreadListResponse,
@@ -63,44 +47,29 @@ import {
   type ThreadSummary,
 } from '@overture-os/contracts';
 import {
-  AgentsRepository,
   ConversationSectionsRepository,
   ConversationsRepository,
-  ConversationTasksRepository,
   Db,
   DelayedMessagesRepository,
-  DocumentsRepository,
   MessagesRepository,
   type RootPosition,
-  type FileRow,
   RuntimeTasksRepository,
   SendKeysRepository,
   TrackerTasksRepository,
   type TrainingRow,
-  TrainingsRepository,
 } from '@overture-os/db';
 import {
   Inbox,
-  isFinished,
   QUESTION_TASK_TYPE,
   RuntimeError,
   type Task,
   TaskControl,
 } from '@overture-os/runtime';
 import { AccessService } from '../../access/access.service';
-import { apiError } from '../../common/api-error';
 import { isUuid } from '../../common/is-uuid';
-import { libraryError } from '../../library/library.errors';
 import { LibraryService } from '../../library/library.service';
 import { chatStatus, conversationState, isCompactable } from './chat-status';
-import {
-  exportTooLarge,
-  forkRefused,
-  httpError,
-  importFileTooLarge,
-  modelRefused,
-  threadNotFound,
-} from '../chat.errors';
+import { exportTooLarge, importFileTooLarge } from '../chat.errors';
 import {
   focusOf,
   focusTools,
@@ -109,19 +78,18 @@ import {
   toHistoryEntry,
   toPending,
   toWindowFields,
-  trainingOf,
   nextTurnOf,
 } from './conversation-view';
-import { TEST_RUN_SUMMARY_TOOLS, testRunSummary } from './test-run-summary';
+import { TEST_RUN_SUMMARY_TOOLS } from '../../training/test-run-summary';
 import { decodeThreadCursor, encodeRowCursor } from './thread-cursor';
 import { toThreadSummary } from './thread-summary';
 import { ownedRoot } from './owned-root';
 import { TitleService } from './title.service';
 import { TrainingService } from '../../training/training.service';
-import { documentNumber } from '../mentions/mention-rules';
 import { MentionsService } from '../mentions/mentions.service';
 import { PromptsService } from '../prompts/prompts.service';
 import { toDelayedMessage } from '../delayed/delayed-message';
+import { httpError } from '../../common/api-error';
 
 /**
  * A message as its sender composed it: the text, the chip, the files, the plan mark and the mentions' references
@@ -150,79 +118,6 @@ function mentionRefsOf(entries: readonly AgentHistoryEntry[]): MentionRef[] {
       ? entry.content.mentions.map(mentionRefOf)
       : [],
   );
-}
-
-type TreeDocumentRow = Awaited<
-  ReturnType<DocumentsRepository['listInTree']>
->[number];
-
-type TreeDocumentTextRow = NonNullable<
-  Awaited<ReturnType<DocumentsRepository['findInTree']>>
->;
-
-/**
- * A document row of the conversation's tree `rootId` as the web reads it (design-notepad.md): it is being written while
- * its run works; a root never finishes, so its own documents — the chat agent's and an import's — are never being
- * written (document-coediting KD-7, DC-9).
- */
-function toDocumentSummary(
-  {
-    conversationId,
-    status,
-    updatedAt,
-    proposalWriter,
-    proposalAt,
-    proposalBase,
-    ...row
-  }: TreeDocumentRow,
-  rootId: string,
-): DocumentSummary {
-  return {
-    ...row,
-    agentId: conversationId,
-    writing: conversationId !== rootId && !isFinished(status),
-    updatedAt: updatedAt.toISOString(),
-    // The proposal's fields are set or empty together (DD Data Model); `afterSave` — the current version is newer
-    // than its base (KD-3).
-    proposal:
-      proposalWriter === null || proposalAt === null || proposalBase === null
-        ? null
-        : {
-            writer: proposalWriter,
-            at: proposalAt.toISOString(),
-            afterSave: row.version > proposalBase,
-          },
-  };
-}
-
-/** The whole document of the conversation's tree `rootId` as the web reads it. */
-function toDocument(
-  row: TreeDocumentTextRow,
-  rootId: string,
-  readOnly: boolean,
-): Document {
-  return {
-    ...toDocumentSummary(row, rootId),
-    text: row.text,
-    proposalText: row.proposalText,
-    readOnly,
-  };
-}
-
-type DocumentVersionRow = NonNullable<
-  Awaited<ReturnType<DocumentsRepository['version']>>
->;
-
-function toDocumentVersionSummary({
-  at,
-  kind,
-  ...row
-}: Omit<DocumentVersionRow, 'text'>): DocumentVersionSummary {
-  return {
-    ...row,
-    kind: DocumentVersionKindSchema.parse(kind),
-    at: at.toISOString(),
-  };
 }
 
 /** The request of a page of roots after `cursor` (from the start without it), read one past the page. */
@@ -290,17 +185,7 @@ export class ConversationsService {
     private readonly access: AccessService,
     /** The readiness of a chosen model's provider. */
     @Inject(AgentsProviders) private readonly providers: AgentsProviders,
-    @Inject(DocumentsRepository)
-    private readonly documentRows: DocumentsRepository,
-    /** The rule of changing a document (document-coediting KD-5). */
-    @Inject(NotepadDocuments) private readonly notepad: NotepadDocuments,
     @Inject(ConversationFiles) private readonly files: ConversationFiles,
-    @Inject(TrainingsRepository)
-    private readonly trainings: TrainingsRepository,
-    @Inject(AgentsRepository)
-    private readonly agents: AgentsRepository,
-    @Inject(ConversationTasksRepository)
-    private readonly sessionTasks: ConversationTasksRepository,
     @Inject(ConversationsRepository)
     private readonly conversations: ConversationsRepository,
     /** The employee's sections of the list (history-organisation KD-2). */
@@ -464,7 +349,8 @@ export class ConversationsService {
     });
     if (forked.kind === 'not_a_message' || forked.kind === 'empty_edit')
       throw httpError('VALIDATION_FAILED');
-    if (forked.kind === 'refused') throw forkRefused(forked.reason);
+    if (forked.kind === 'refused')
+      throw httpError('FORK_REFUSED', forked.reason);
     return this.get(forked.threadId, ownerId);
   }
 
@@ -508,6 +394,14 @@ export class ConversationsService {
       await this.owned(threadId, ownerId),
     );
     if (exported.kind === 'too_large') throw exportTooLarge(exported.limitMb);
+    this.logger.info('conversation exported', {
+      ownerId,
+      threadId,
+      bytes: Buffer.byteLength(exported.text, 'utf8'),
+      entries: exported.entries,
+      documents: exported.documents,
+      files: exported.files,
+    });
     return exported;
   }
 
@@ -521,12 +415,7 @@ export class ConversationsService {
     ownerId: string,
     file: Buffer,
     titleSuffix: string,
-  ): Promise<{
-    readonly thread: ThreadSummary;
-    readonly entries: number;
-    readonly documents: number;
-    readonly files: number;
-  }> {
+  ): Promise<ThreadSummary> {
     const imported = await this.conversationOps.importConversation({
       ownerId,
       text: file.toString('utf8'),
@@ -536,12 +425,15 @@ export class ConversationsService {
     if (imported.kind === 'file_too_large')
       throw importFileTooLarge(imported.fileName, imported.limitMb);
     const { threadId, entries, documents, files } = imported;
-    return {
-      thread: await this.get(threadId, ownerId),
+    this.logger.info('conversation imported', {
+      ownerId,
+      threadId,
+      bytes: file.length,
       entries,
       documents,
       files,
-    };
+    });
+    return this.get(threadId, ownerId);
   }
 
   async get(threadId: string, ownerId: string): Promise<ThreadSummary> {
@@ -556,7 +448,7 @@ export class ConversationsService {
     const root = isUuid(threadId)
       ? await this.conversationOps.renameRoot(threadId, ownerId, title)
       : undefined;
-    if (root === undefined) throw threadNotFound();
+    if (root === undefined) throw httpError('THREAD_NOT_FOUND');
     return toThreadSummary(root);
   }
 
@@ -633,7 +525,7 @@ export class ConversationsService {
       readonly choice?: ModelChoice;
     } = {},
   ): Promise<SentMessage> {
-    if (!isUuid(threadId)) throw threadNotFound();
+    if (!isUuid(threadId)) throw httpError('THREAD_NOT_FOUND');
     const { files, record } = await this.checkedParts(ownerId, {
       files: fileIds,
       recordId,
@@ -721,7 +613,7 @@ export class ConversationsService {
     // task that is not their conversation, another employee's included.
     const root = existing ?? (await this.owned(threadId, ownerId));
     // A trainer's conversation (trainer-continue KD-1, KD-2): the check and the spend window commit with the message.
-    const trainingRow = await this.trainings.find(threadId);
+    const trainingRow = await this.training.ofConversation(threadId);
     const { messageId } = await this.db.transaction(async () => {
       if (trainingRow !== undefined)
         await this.training.admit(trainingRow, ownerId, 'message');
@@ -744,7 +636,7 @@ export class ConversationsService {
     await this.owned(threadId, ownerId);
     await this.checkChoice(ownerId, choice);
     if (!(await this.conversations.setNextChoice(threadId, ownerId, choice)))
-      throw threadNotFound();
+      throw httpError('THREAD_NOT_FOUND');
     this.logger.info('conversation model chosen', {
       threadId,
       ownerId,
@@ -776,7 +668,7 @@ export class ConversationsService {
     const refusal = await this.access.modelChoice(ownerId, choice, (names) =>
       this.providers.readiness(names),
     );
-    if (refusal !== null) throw modelRefused(refusal);
+    if (refusal !== null) throw httpError('MODEL_REFUSED', refusal);
   }
 
   /**
@@ -818,7 +710,7 @@ export class ConversationsService {
         await this.signalSummary(threadId, ownerId);
         return true;
       }));
-    if (!marked) throw threadNotFound();
+    if (!marked) throw httpError('THREAD_NOT_FOUND');
   }
 
   /**
@@ -845,7 +737,7 @@ export class ConversationsService {
         await this.signalSummary(threadId, ownerId);
         return true;
       }));
-    if (!written) throw threadNotFound();
+    if (!written) throw httpError('THREAD_NOT_FOUND');
     this.logger.info('conversation notification level set', {
       threadId,
       ownerId,
@@ -863,7 +755,7 @@ export class ConversationsService {
     ownerId: string,
     place: ThreadPlaceRequest,
   ): Promise<void> {
-    if (!isUuid(threadId)) throw threadNotFound();
+    if (!isUuid(threadId)) throw httpError('THREAD_NOT_FOUND');
     const sectionId = place.place === 'section' ? place.sectionId : null;
     const written = await this.db.transaction(async () => {
       if (
@@ -882,7 +774,7 @@ export class ConversationsService {
       await this.signalSummary(threadId, ownerId);
       return true;
     });
-    if (!written) throw threadNotFound();
+    if (!written) throw httpError('THREAD_NOT_FOUND');
     this.logger.info('conversation place set', {
       threadId,
       ownerId,
@@ -910,7 +802,7 @@ export class ConversationsService {
         await this.signalSummary(threadId, ownerId);
         return true;
       }));
-    if (!written) throw threadNotFound();
+    if (!written) throw httpError('THREAD_NOT_FOUND');
     this.logger.info('conversation archive set', {
       threadId,
       ownerId,
@@ -944,7 +836,7 @@ export class ConversationsService {
    */
   async retry(threadId: string, ownerId: string): Promise<void> {
     await this.owned(threadId, ownerId);
-    const trainingRow = await this.trainings.find(threadId);
+    const trainingRow = await this.training.ofConversation(threadId);
     if (trainingRow !== undefined)
       await this.training.admit(trainingRow, ownerId, 'retry');
     await this.control.retry({ agentId: threadId, ownerId });
@@ -958,7 +850,7 @@ export class ConversationsService {
    */
   async compact(threadId: string, ownerId: string): Promise<void> {
     await this.owned(threadId, ownerId);
-    if ((await this.trainings.find(threadId)) !== undefined)
+    if ((await this.training.ofConversation(threadId)) !== undefined)
       throw httpError('COMPACT_NOT_AVAILABLE');
     await this.control.compact({ agentId: threadId, ownerId });
   }
@@ -1007,7 +899,7 @@ export class ConversationsService {
       }),
       this.inbox.listPending(threadId, ownerId),
       this.views.confirmations(threadId, ownerId),
-      this.trainings.find(threadId),
+      this.training.ofConversation(threadId),
       this.trackerTasks.findByConversation(threadId),
       this.conversations.find(threadId),
       this.delayedRows.listOfConversation(threadId, ownerId),
@@ -1057,15 +949,11 @@ export class ConversationsService {
         rootDecisions,
         views.filter((view) => view.parentId === threadId),
       ),
-      training: trainingOf(
-        training,
-        threadId,
-        training?.agentId == null
-          ? undefined
-          : await this.agents.findAny(training.agentId),
+      training: await this.training.conversationTraining(training, {
+        agentId: threadId,
         run,
         closedReason,
-      ),
+      }),
       seenThroughSeq: owned.seenThroughSeq,
       trackerTask:
         tracked === undefined
@@ -1104,8 +992,8 @@ export class ConversationsService {
   }
 
   /**
-   * The test run's summary (KD-9) from its row, root, pool, versions, spend and the selection of the trainer's
-   * history; null — the conversation is not a test run.
+   * The test run's summary (KD-9), read by `TrainingService` with the selection of the trainer's history; null — the
+   * conversation is not a test run.
    */
   private async runSummary(
     threadId: string,
@@ -1114,24 +1002,11 @@ export class ConversationsService {
     root: Task,
   ): Promise<TestRunSummary | null> {
     if (row?.description == null) return null;
-    const [entries, pool, proposed, agent, takenAgent] = await Promise.all([
-      this.selection(threadId, ownerId, TEST_RUN_SUMMARY_TOOLS),
-      this.sessionTasks.list(row.id),
-      this.agents.trainingVersions(row.id),
-      row.agentId === null ? undefined : this.agents.findAny(row.agentId),
-      row.takenAgentId === null
-        ? undefined
-        : this.agents.findAny(row.takenAgentId),
-    ]);
-    return testRunSummary({
+    return this.training.runSummary(
       row,
       root,
-      pool,
-      proposed: proposed.length,
-      agent,
-      takenAgent,
-      entries,
-    });
+      await this.selection(threadId, ownerId, TEST_RUN_SUMMARY_TOOLS),
+    );
   }
 
   /** The successful results of the root's named tools and the employee's first message after each (live-feed KD-6). */
@@ -1149,193 +1024,6 @@ export class ConversationsService {
   async agentsTree(threadId: string, ownerId: string): Promise<AgentNode[]> {
     await this.owned(threadId, ownerId);
     return toAgentTree(await this.views.list(threadId, ownerId), threadId);
-  }
-
-  /** The documents of every run in the conversation, most recently changed first (KD-7). */
-  async documents(
-    threadId: string,
-    ownerId: string,
-  ): Promise<ThreadDocumentsView> {
-    await this.owned(threadId, ownerId);
-    const rows = await this.documentRows.listInTree(threadId);
-    return { documents: rows.map((row) => toDocumentSummary(row, threadId)) };
-  }
-
-  /** One document of the conversation's runs, with whether the employee may write it (DC-1). */
-  async document(
-    threadId: string,
-    ownerId: string,
-    documentId: string,
-  ): Promise<Document> {
-    const row = await this.treeDocument(threadId, ownerId, documentId);
-    return toDocument(row, threadId, await this.readOnly(threadId));
-  }
-
-  /** PUT …/documents/:documentId (Flow 1): the employee's text as a new version from `expectedVersion`. */
-  saveDocument(
-    threadId: string,
-    ownerId: string,
-    documentId: string,
-    body: SaveDocumentBody,
-  ): Promise<Document> {
-    return this.changeDocument(threadId, ownerId, documentId, (read) =>
-      this.notepad.saveByEmployee(read, body.text, body.expectedVersion),
-    );
-  }
-
-  /** POST …/documents/:documentId/revert (FR-04): the text of `body.version` as a new version `reverted`. */
-  revertDocument(
-    threadId: string,
-    ownerId: string,
-    documentId: string,
-    body: RevertDocumentBody,
-  ): Promise<Document> {
-    return this.changeDocument(threadId, ownerId, documentId, (read) =>
-      this.notepad.revertByEmployee(read, body),
-    );
-  }
-
-  /** POST …/documents/:documentId/proposal/accept (Flow 3): the proposal's text as a new version `accepted`. */
-  acceptProposal(
-    threadId: string,
-    ownerId: string,
-    documentId: string,
-    body: AcceptProposalBody,
-  ): Promise<Document> {
-    return this.changeDocument(threadId, ownerId, documentId, (read) =>
-      this.notepad.acceptByEmployee(read, body.expectedVersion),
-    );
-  }
-
-  /** POST …/documents/:documentId/proposal/reject (FR-03): the proposal is gone, the saved text stays. */
-  rejectProposal(
-    threadId: string,
-    ownerId: string,
-    documentId: string,
-  ): Promise<Document> {
-    return this.changeDocument(threadId, ownerId, documentId, (read) =>
-      this.notepad.rejectByEmployee(read),
-    );
-  }
-
-  /** GET …/documents/:documentId/versions: the document's versions, newest first, without texts (FR-04). */
-  async documentVersions(
-    threadId: string,
-    ownerId: string,
-    documentId: string,
-  ): Promise<DocumentVersionsView> {
-    const row = await this.treeDocument(threadId, ownerId, documentId);
-    const versions = await this.documentRows.versions(row.id);
-    return { versions: versions.map(toDocumentVersionSummary) };
-  }
-
-  /** GET …/documents/:documentId/versions/:version: one version with its text; a number it never had is 404. */
-  async documentVersion(
-    threadId: string,
-    ownerId: string,
-    documentId: string,
-    version: string,
-  ): Promise<DocumentVersion> {
-    const row = await this.treeDocument(threadId, ownerId, documentId);
-    const number = documentNumber(version);
-    const found =
-      number === undefined
-        ? undefined
-        : await this.documentRows.version(row.id, number);
-    if (found === undefined) throw httpError('DOCUMENT_NOT_FOUND');
-    return { ...toDocumentVersionSummary(found), text: found.text };
-  }
-
-  /**
-   * A writing operation of the employee on a document (C3 «операция сотрудника»): the conversation, the document in
-   * its tree, the read-only rule, then one transaction with the change, the live `documents` signal (Invariant 5) and
-   * the document read back. 404 → 409 read-only → 409 version → 404 proposal → 400 source.
-   */
-  private async changeDocument(
-    threadId: string,
-    ownerId: string,
-    documentId: string,
-    change: (
-      read: EmployeeRead,
-    ) => Promise<EmployeeRevert | EmployeeAccept | EmployeeReject>,
-  ): Promise<Document> {
-    const row = await this.treeDocument(threadId, ownerId, documentId);
-    if (await this.readOnly(threadId)) throw httpError('DOCUMENT_READ_ONLY');
-    return this.db.transaction(async () => {
-      const outcome = await change(row);
-      if (outcome.kind === 'no_proposal') throw httpError('PROPOSAL_NOT_FOUND');
-      if (outcome.kind === 'changed')
-        throw httpError('DOCUMENT_VERSION_CONFLICT');
-      if (outcome.kind === 'invalid_source')
-        throw apiError(400, 'VALIDATION_FAILED', [
-          'version: the current version or a version the document never had',
-        ]);
-      await signalConversation(this.signals, {
-        ownerId,
-        event: { type: 'change', data: { threadId, kind: 'documents' } },
-      });
-      const written = await this.documentRows.findInTree(threadId, row.id);
-      if (written === undefined)
-        throw new Error(`Document ${row.id} left its tree while written`);
-      return toDocument(written, threadId, false);
-    });
-  }
-
-  /**
-   * The document of the conversation's tree. The rows are bound to the tree only, so the owner check is here; a
-   * number that is not one, or of a document outside this tree, is `DOCUMENT_NOT_FOUND`.
-   */
-  private async treeDocument(
-    threadId: string,
-    ownerId: string,
-    documentId: string,
-  ) {
-    await this.owned(threadId, ownerId);
-    const id = documentNumber(documentId);
-    const row =
-      id === undefined
-        ? undefined
-        : await this.documentRows.findInTree(threadId, id);
-    if (row === undefined) throw httpError('DOCUMENT_NOT_FOUND');
-    return row;
-  }
-
-  /**
-   * The read-only rule of the conversation's documents (document-coediting DC-1): a trainer's conversation while it
-   * takes no message, as the view's `training.closedReason` (trainer-continue KD-1).
-   */
-  private async readOnly(threadId: string): Promise<boolean> {
-    const training = await this.trainings.find(threadId);
-    return (
-      training !== undefined &&
-      (await this.training.closedReason(training)) !== null
-    );
-  }
-
-  /** The files the entries of the conversation's tree refer to, newest first (conversation-files Flow 3). */
-  async fileList(
-    threadId: string,
-    ownerId: string,
-  ): Promise<ThreadFilesResponse> {
-    await this.owned(threadId, ownerId);
-    return { files: await this.files.listInTree(threadId, ownerId) };
-  }
-
-  /**
-   * One file of the conversation with its bytes. An id that is not a UUID, another's, a missing file and one no entry
-   * of the tree refers to (an upload never sent included) are `FILE_NOT_FOUND` (DC-13, DC-14).
-   */
-  async file(
-    threadId: string,
-    ownerId: string,
-    fileId: string,
-  ): Promise<FileRow> {
-    await this.owned(threadId, ownerId);
-    const file = isUuid(fileId)
-      ? await this.files.findInTree(threadId, fileId, ownerId)
-      : undefined;
-    if (file === undefined) throw httpError('FILE_NOT_FOUND');
-    return file;
   }
 
   /**
@@ -1385,7 +1073,7 @@ export class ConversationsService {
       resolved === null ||
       (resolved.kind !== 'skill' && !inRootLaunchSet(resolved))
     )
-      throw libraryError('RECORD_NOT_FOUND');
+      throw httpError('RECORD_NOT_FOUND');
     return { id: resolved.id, kind: resolved.kind, name: resolved.name };
   }
 

@@ -3,11 +3,11 @@ import type {
   DeepAgentContent,
   FileSummary,
   QuestionAnswer,
-  RecordHeader,
   ScheduleAccess,
   ToolOutcome,
   ToolRefusalReason,
 } from '@overture-os/contracts';
+import { type RecordHeader } from '../start/record-library';
 import type { StoredToolResult } from '@overture-os/db';
 import type { StepContext, StepEffects } from '@overture-os/runtime';
 import type { z } from 'zod';

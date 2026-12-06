@@ -9,7 +9,7 @@ import {
 } from '@overture-os/contracts';
 import type { IdentityProviderRow } from '@overture-os/db';
 import { z } from 'zod';
-import { identityError, validationFailed } from '../identity.errors';
+import { httpError } from '../../common/api-error';
 
 /**
  * Settings of a provider as `identity_providers.options` stores them, the client secret as is (KD-7);
@@ -70,7 +70,7 @@ const REQUIRED_FIELDS: Record<ProviderType, (keyof ProviderOptions)[]> = {
 export function parseProviderType(type: string): ProviderType {
   const parsed = ProviderTypeSchema.safeParse(type);
   if (!parsed.success)
-    throw validationFailed(IdentityValidationReason.UNKNOWN_TYPE);
+    throw httpError('VALIDATION_FAILED', IdentityValidationReason.UNKNOWN_TYPE);
   return parsed.data;
 }
 
@@ -148,5 +148,5 @@ function isDiscoveryOf(issuer: string, document: unknown): boolean {
 }
 
 function checkFailed(reason: ProviderCheckFailure): Error {
-  return identityError('PROVIDER_CHECK_FAILED', reason);
+  return httpError('PROVIDER_CHECK_FAILED', reason);
 }

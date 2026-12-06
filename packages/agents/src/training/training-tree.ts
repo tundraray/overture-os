@@ -1,10 +1,10 @@
 import type { Logger } from '@overture-os/common';
 import {
   MEMORY_TOOLS,
-  type RecordHeader,
   TRAINER_BUILTIN_KEY,
   TRAINER_TASK_TYPE,
 } from '@overture-os/contracts';
+import { type RecordHeader } from '../start/record-library';
 import type { StepContext, Task, TaskControl } from '@overture-os/runtime';
 
 import { agentOwner } from '../agent/agent-state';

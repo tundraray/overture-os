@@ -4,9 +4,9 @@ import {
   PROPOSE_STEPS_TOOL,
   READ_SKILL_TOOL,
   MANAGE_TASK_TOOL,
-  type RecordHeader,
   TRACKER_REPORT_TOOL,
 } from '@overture-os/contracts';
+import { type RecordHeader } from '../start/record-library';
 import type { StepContext, StepMessage } from '@overture-os/runtime';
 import { Inject } from '@nestjs/common';
 

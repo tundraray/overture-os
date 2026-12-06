@@ -10,9 +10,9 @@ import {
   SYSTEM_ACTOR,
   type AuditLog,
 } from '../../audit/audit-log';
-import { identityError } from '../identity.errors';
 import { normalizeIdentifier, takenField } from '../identity-fields';
 import { checkNewPassword, hashPassword } from '../sign-in/password';
+import { httpError } from '../../common/api-error';
 
 /** The repositories the command writes through; built with `new` outside Nest. */
 export interface SuperAdminRepositories {
@@ -82,7 +82,7 @@ export async function seedSuperAdmin(
       return { userId: user.id, created: found === undefined };
     })
     .catch((error: unknown) => {
-      if (takenField(error) === 'email') throw identityError('EMAIL_TAKEN');
+      if (takenField(error) === 'email') throw httpError('EMAIL_TAKEN');
       throw error;
     });
 }

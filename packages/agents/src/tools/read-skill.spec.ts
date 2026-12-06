@@ -2,11 +2,11 @@ import { createLogger, type LogRecord } from '@overture-os/common';
 import {
   type AgentVersion,
   type ChipRecord,
-  type RecordHeader,
   type SkillContent,
   type SkillVersion,
-  skillScriptToolName,
 } from '@overture-os/contracts';
+import { type RecordHeader } from '../start/record-library';
+import { skillScriptToolName } from './script-tool-name';
 
 import type { ToolCaller, ToolRunResult } from './tool';
 import { createReadSkillTool, ReadSkillArgsSchema } from './read-skill';

@@ -1,4 +1,5 @@
-import { CHAT_BUILTIN_KEY, type RecordHeader } from '@overture-os/contracts';
+import { CHAT_BUILTIN_KEY } from '@overture-os/contracts';
+import { type RecordHeader } from './record-library';
 
 import {
   CHAT_LISTING_BUDGET,

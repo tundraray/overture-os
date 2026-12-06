@@ -1,12 +1,15 @@
 import { Controller, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
 import { ConversationFiles, FileNameSchema } from '@overture-os/agents';
-import { LOGGER, type Logger } from '@overture-os/common';
 import type { FileSummary } from '@overture-os/contracts';
 import type { Response } from 'express';
-import { loggedRoute } from '../common/logged-route';
 import type { AuthedRequest } from '../identity/auth-user';
-import { chatRoute, httpError } from './chat.errors';
 import { receiveForm } from './receive-form';
+import { httpError } from '../common/api-error';
+import { LOGGER, type Logger } from '@overture-os/common';
+import {
+  RouteOutcome,
+  PackageErrors,
+} from '../common/route-logging.interceptor';
 
 /**
  * Upload of a conversation file (conversation-files design-server.md, KD-1, KD-3, Flow 1): before any message and any
@@ -25,42 +28,33 @@ export class FilesController {
   }
 
   /** 201 with the summary of the file. */
+  @RouteOutcome(({ id, name, kind, size }: FileSummary) => ({
+    fileId: id,
+    name,
+    kind,
+    size,
+  }))
+  @PackageErrors()
   @Post()
   @HttpCode(201)
-  upload(
+  async upload(
     @Req() req: AuthedRequest,
     @Res({ passthrough: true }) res: Response,
   ): Promise<FileSummary> {
     const ownerId = req.user.id;
-    return loggedRoute(
+    const { file } = await receiveForm(
+      req,
+      res,
+      { maxFileMb: await this.files.maxFileMb(), fields: 0 },
       this.logger,
-      {
-        route: 'POST /files',
-        fields: { ownerId },
-        work: async () => {
-          const { file } = await receiveForm(
-            req,
-            res,
-            { maxFileMb: await this.files.maxFileMb(), fields: 0 },
-            this.logger,
-          );
-          const name = FileNameSchema.safeParse(file.originalname);
-          if (!name.success) throw httpError('VALIDATION_FAILED');
-          return this.files.upload({
-            ownerId,
-            name: name.data,
-            bytes: file.buffer,
-            declaredType: file.mimetype,
-          });
-        },
-        outcomeOf: ({ id, name, kind, size }) => ({
-          fileId: id,
-          name,
-          kind,
-          size,
-        }),
-      },
-      chatRoute(),
     );
+    const name = FileNameSchema.safeParse(file.originalname);
+    if (!name.success) throw httpError('VALIDATION_FAILED');
+    return this.files.upload({
+      ownerId,
+      name: name.data,
+      bytes: file.buffer,
+      declaredType: file.mimetype,
+    });
   }
 }

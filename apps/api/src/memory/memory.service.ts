@@ -15,9 +15,8 @@ import {
   type MemoryHistoryRow,
   type MemoryOwner,
 } from '@overture-os/db';
-import { apiError } from '../common/api-error';
+import { apiError, httpError } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
-import { libraryError } from '../library/library.errors';
 import { LibraryService } from '../library/library.service';
 import type { LibraryActor } from '../library/library.types';
 
@@ -125,12 +124,11 @@ export class MemoryService {
     body: RevertMemoryBody,
     authorId: string,
   ): Promise<MemoryHistoryView> {
-    if (!isUuid(memoryId)) throw libraryError('RECORD_NOT_FOUND');
+    if (!isUuid(memoryId)) throw httpError('RECORD_NOT_FOUND');
     return this.db.transaction(async () => {
       const change = await this.records.revert(owner, memoryId, body, authorId);
-      if (change.kind === 'missing') throw libraryError('RECORD_NOT_FOUND');
-      if (change.kind === 'changed')
-        throw libraryError('RECORD_VERSION_CONFLICT');
+      if (change.kind === 'missing') throw httpError('RECORD_NOT_FOUND');
+      if (change.kind === 'changed') throw httpError('RECORD_VERSION_CONFLICT');
       if (change.kind === 'invalid_source')
         throw apiError(400, 'VALIDATION_FAILED', [
           'version: the current version, a deletion or a version the record never had',
@@ -144,9 +142,9 @@ export class MemoryService {
     owner: MemoryOwner,
     memoryId: string,
   ): Promise<MemoryHistoryView> {
-    if (!isUuid(memoryId)) throw libraryError('RECORD_NOT_FOUND');
+    if (!isUuid(memoryId)) throw httpError('RECORD_NOT_FOUND');
     const record = await this.rows.currentById(owner, memoryId);
-    if (record === undefined) throw libraryError('RECORD_NOT_FOUND');
+    if (record === undefined) throw httpError('RECORD_NOT_FOUND');
     return {
       description: record.description,
       versions: versionViewsOf(await this.rows.history(memoryId)),

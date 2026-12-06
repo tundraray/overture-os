@@ -1,5 +1,4 @@
 import {
-  roundJudged,
   TEST_RUN_PLAN_REVISIONS_MAX,
   TEST_RUN_TOOLS,
   TRAINER_TOOLS,
@@ -7,6 +6,7 @@ import {
   type TaskStatus,
   type TestRunSummary,
 } from '@overture-os/contracts';
+import { roundJudged } from '@overture-os/agents';
 import type { TrainingRow } from '@overture-os/db';
 import {
   messageAfter,
@@ -14,8 +14,8 @@ import {
   requestedRound,
   runPhase,
   successfulCalls,
-} from '../../training/test-run-rules';
-import { trainingStatus } from '../../training/training-rules';
+} from './test-run-rules';
+import { trainingStatus } from './training-rules';
 
 const [, OFFER_AGENT_TOOL, , PROPOSE_PLAN_TOOL, CREATE_AGENT_TOOL] =
   TEST_RUN_TOOLS;

@@ -1,5 +1,9 @@
 import { HttpException } from '@nestjs/common';
-import { AgentsError, type InCommitAgentTool } from '@overture-os/agents';
+import {
+  AgentsError,
+  type InCommitAgentTool,
+  type RecordHeader,
+} from '@overture-os/agents';
 import type { Logger } from '@overture-os/common';
 import {
   AGENTS_TOOL_CONFIRMATION,
@@ -7,7 +11,6 @@ import {
   CHAT_BUILTIN_KEY,
   type Language,
   LIST_TASKS_TOOL,
-  type RecordHeader,
   type ListTasksArgs,
   ListTasksArgsSchema,
   MANAGE_TASK_TOOL,
@@ -192,6 +195,39 @@ export interface TrackerChatToolsOptions {
   readonly logger: Logger;
 }
 
+/** The fields of a tracker tool call's log record, shared by every outcome of both tracker tools. */
+function trackerCallFields(
+  input: {
+    readonly caller: { ownerId: string; agentId: string; rootId: string };
+    readonly callId: string;
+  },
+  tool: string,
+  fields: {
+    readonly action?: string;
+    readonly taskId?: string | null;
+    readonly outcome: string;
+    readonly reason?: string;
+    readonly delegateAgentId?: string | null;
+    readonly sentTo?: string | null;
+    readonly subtasks?: number;
+  },
+) {
+  return {
+    ownerId: input.caller.ownerId,
+    agentId: input.caller.agentId,
+    conversationId: input.caller.rootId,
+    callId: input.callId,
+    tool,
+    action: fields.action ?? null,
+    taskId: fields.taskId ?? null,
+    outcome: fields.outcome,
+    reason: fields.reason ?? null,
+    delegateAgentId: fields.delegateAgentId ?? null,
+    sentTo: fields.sentTo ?? null,
+    subtasks: fields.subtasks ?? null,
+  };
+}
+
 /**
  * `list_tasks` and `manage_task` of the main chat (tracker-chat design-core.md, KD-1 – KD-3): built-in and `in_commit`,
  * so the task's rows commit with the call's result and the step. `list_tasks` is `rootOnly`; `manage_task` is named by `ChatAgent` outside a
@@ -203,38 +239,6 @@ export interface TrackerChatToolsOptions {
 export function createTrackerChatTools(options: TrackerChatToolsOptions) {
   const { tracker, db } = options;
   const logger = options.logger.child({ service: 'tracker.chat_tools' });
-
-  function logOutcome(
-    input: {
-      readonly caller: { ownerId: string; agentId: string; rootId: string };
-      readonly callId: string;
-    },
-    tool: string,
-    fields: {
-      readonly action?: string;
-      readonly taskId?: string | null;
-      readonly outcome: string;
-      readonly reason?: string;
-      readonly delegateAgentId?: string | null;
-      readonly sentTo?: string | null;
-      readonly subtasks?: number;
-    },
-  ): void {
-    logger.info('tracker tool call', {
-      ownerId: input.caller.ownerId,
-      agentId: input.caller.agentId,
-      conversationId: input.caller.rootId,
-      callId: input.callId,
-      tool,
-      action: fields.action ?? null,
-      taskId: fields.taskId ?? null,
-      outcome: fields.outcome,
-      reason: fields.reason ?? null,
-      delegateAgentId: fields.delegateAgentId ?? null,
-      sentTo: fields.sentTo ?? null,
-      subtasks: fields.subtasks ?? null,
-    });
-  }
 
   const listTasks: InCommitAgentTool<ListTasksArgs, string> = {
     name: LIST_TASKS_TOOL,
@@ -261,7 +265,10 @@ export function createTrackerChatTools(options: TrackerChatToolsOptions) {
         throw new Error(
           `${LIST_TASKS_TOOL} of agent ${input.caller.agentId} runs without its prepare`,
         );
-      logOutcome(input, LIST_TASKS_TOOL, { outcome: 'success' });
+      logger.info(
+        'tracker tool call',
+        trackerCallFields(input, LIST_TASKS_TOOL, { outcome: 'success' }),
+      );
       return { kind: 'done', outcome: 'success', text: input.prepared };
     },
   };
@@ -479,25 +486,30 @@ export function createTrackerChatTools(options: TrackerChatToolsOptions) {
         refusalOf(error, args),
       );
       if ('kind' in result) {
-        logOutcome(input, MANAGE_TASK_TOOL, {
-          action: args.action,
-          taskId: args.taskId ?? null,
-          outcome: 'refused',
-          reason: result.reason,
-          delegateAgentId: args.agentId,
-        });
+        logger.info(
+          'tracker tool call',
+          trackerCallFields(input, MANAGE_TASK_TOOL, {
+            action: args.action,
+            taskId: args.taskId,
+            outcome: 'refused',
+            reason: result.reason,
+            delegateAgentId: args.agentId,
+          }),
+        );
         return result;
       }
-      logOutcome(input, MANAGE_TASK_TOOL, {
-        action: args.action,
-        taskId: result.task.id,
-        outcome: 'success',
-        delegateAgentId: args.agentId,
-        sentTo: result.sentTo,
-        ...(result.done.action === 'delete'
-          ? { subtasks: result.done.subtasks }
-          : {}),
-      });
+      logger.info(
+        'tracker tool call',
+        trackerCallFields(input, MANAGE_TASK_TOOL, {
+          action: args.action,
+          taskId: result.task.id,
+          outcome: 'success',
+          delegateAgentId: args.agentId,
+          sentTo: result.sentTo,
+          subtasks:
+            result.done.action === 'delete' ? result.done.subtasks : undefined,
+        }),
+      );
       return {
         kind: 'done',
         outcome: 'success',

@@ -11,7 +11,6 @@ import {
 import { IdentityProvidersRepository, Db } from '@overture-os/db';
 import { AuditLog } from '../../audit/audit-log';
 import { isUuid } from '../../common/is-uuid';
-import { identityError } from '../identity.errors';
 import { IdentitySettings } from '../sign-in/identity-settings';
 import { redirectUriOf, SIGN_IN_SCOPES } from '../sign-in/oidc-sign-in';
 import {
@@ -23,6 +22,7 @@ import {
   type Provider,
   type ProviderOptionsInput,
 } from './provider-options';
+import { httpError } from '../../common/api-error';
 
 /**
  * The provider fields an audit entry keeps. The secret appears only when the admin sent a new one,
@@ -45,7 +45,7 @@ function auditState(
 }
 
 /** The log fields of a provider change: never a settings value that could be the secret. */
-function logState(provider: Omit<Provider, 'id'>) {
+function stateFields(provider: Omit<Provider, 'id'>) {
   return {
     name: provider.name,
     enabled: provider.enabled,
@@ -123,7 +123,7 @@ export class ProvidersService {
       objectType: 'provider',
       providerId: provider.id,
       type,
-      ...logState(provider),
+      ...stateFields(provider),
       outcome: 'ok',
       durationMs: Date.now() - startedAt,
     });
@@ -161,7 +161,7 @@ export class ProvidersService {
         outcome: 'rejected',
         reason: 'incomplete',
       });
-      throw identityError('PROVIDER_INCOMPLETE');
+      throw httpError('PROVIDER_INCOMPLETE');
     }
     const publicUrl = await this.settings.publicUrlFor();
     await this.db.transaction(async () => {
@@ -177,8 +177,8 @@ export class ProvidersService {
       actorId,
       objectType: 'provider',
       providerId,
-      before: logState(before),
-      after: logState(after),
+      before: stateFields(before),
+      after: stateFields(after),
       secretReplaced: body.options?.clientSecret !== undefined,
       outcome: 'ok',
       durationMs: Date.now() - startedAt,
@@ -220,9 +220,9 @@ export class ProvidersService {
 
   /** A provider id that is not a UUID answers 404 like a missing one. */
   private async findOr404(providerId: string): Promise<Provider> {
-    if (!isUuid(providerId)) throw identityError('PROVIDER_NOT_FOUND');
+    if (!isUuid(providerId)) throw httpError('PROVIDER_NOT_FOUND');
     const row = await this.providers.find(providerId);
-    if (row === undefined) throw identityError('PROVIDER_NOT_FOUND');
+    if (row === undefined) throw httpError('PROVIDER_NOT_FOUND');
     return toProvider(row);
   }
 }

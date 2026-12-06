@@ -11,7 +11,6 @@ import type { Request } from 'express';
 import { AuditLog } from '../../audit/audit-log';
 import { IS_ADMIN_ONLY } from '../admin-only.decorator';
 import type { AuthedRequest, AuthUser } from '../auth-user';
-import { identityError } from '../identity.errors';
 import { IS_PUBLIC } from '../public.decorator';
 import { frontendOrigin, readSessionToken } from './session-cookie';
 import {
@@ -19,6 +18,7 @@ import {
   type FoundSession,
   SessionStore,
 } from './session.store';
+import { httpError } from '../../common/api-error';
 
 /**
  * Methods that change state: they must come from the web's origin (DC-3), with or without the cookie —
@@ -57,7 +57,7 @@ export class SessionGuard implements CanActivate {
         reason: 'origin_rejected',
         origin: req.headers.origin ?? null,
       });
-      throw identityError('ORIGIN_REJECTED');
+      throw httpError('ORIGIN_REJECTED');
     }
     if (this.marked(context, IS_PUBLIC)) return true;
 
@@ -76,7 +76,7 @@ export class SessionGuard implements CanActivate {
         userId: req.user.id,
         sessionId: req.user.sessionId,
       });
-      throw identityError('ADMIN_REQUIRED');
+      throw httpError('ADMIN_REQUIRED');
     }
     return true;
   }
@@ -96,7 +96,7 @@ export class SessionGuard implements CanActivate {
         sessionId: session?.sessionId ?? null,
         userId: session?.user.id ?? null,
       });
-      throw identityError(
+      throw httpError(
         refusal === ENDED_BY_BLOCK ? 'ACCOUNT_DISABLED' : 'AUTH_REQUIRED',
       );
     }
@@ -166,6 +166,17 @@ function refusalOf(session: FoundSession): string | undefined {
   if (disabled) return ENDED_BY_BLOCK;
   if (session.endedReason !== null) return 'ended';
   return undefined;
+}
+
+/**
+ * The connect routes change state with a GET, which the guard's `Origin` check does not cover: a request the
+ * browser marks `Sec-Fetch-Site: cross-site` is refused as a foreign origin is. A client that sends no such
+ * header (`seed:mcp`) passes.
+ */
+export function refuseCrossSite(req: AuthedRequest): void {
+  if (req.headers['sec-fetch-site'] === 'cross-site') {
+    throw httpError('ORIGIN_REJECTED');
+  }
 }
 
 /** Method and path without the query, for the log and the audit. */

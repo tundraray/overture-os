@@ -1,14 +1,13 @@
-import {
-  READ_SKILL_TOOL,
-  type RecordHeader,
-  type ResolvedSkill,
-  type SkillScript,
-} from '@overture-os/contracts';
+import { READ_SKILL_TOOL, type SkillScript } from '@overture-os/contracts';
 import type { StepContext } from '@overture-os/runtime';
 
 import { descriptionLine } from '../../start/chat-listing';
 import type { HistoryEntry } from '../../session/history-entries';
-import { listedSkills } from '../../start/record-library';
+import {
+  listedSkills,
+  type RecordHeader,
+  type ResolvedSkill,
+} from '../../start/record-library';
 import { skillReading } from '../../tools/read-skill';
 import type { BaseAgent } from '../base-agent';
 import type { SessionHistory } from '../agent-state';

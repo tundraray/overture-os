@@ -2,8 +2,8 @@ import {
   type AgentVersion,
   type DeepAgentContent,
   nameWinners,
-  type RecordHeader,
 } from '@overture-os/contracts';
+import { type RecordHeader } from './record-library';
 
 import { listingLine } from './chat-listing';
 import {

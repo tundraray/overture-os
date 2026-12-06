@@ -13,14 +13,16 @@ import {
   type RecordAudienceBody,
   type RecordBody,
   type RecordDetail,
-  type RecordHeader,
   type RecordSummary,
-  type ResolvedAgent,
-  type ResolvedRecord,
   type RollbackRecordBody,
   type SkillVersion,
   type UpdateLibraryBody,
 } from '@overture-os/contracts';
+import {
+  type RecordHeader,
+  type ResolvedAgent,
+  type ResolvedRecord,
+} from '@overture-os/agents';
 import {
   AgentsRepository,
   Db,
@@ -31,7 +33,6 @@ import { AccessService } from '../access/access.service';
 import { isUuid } from '../common/is-uuid';
 import { parseOrValidationFailed } from '../common/zod-validation.pipe';
 import { IdentityDirectory } from '../identity/identity-directory';
-import { identityError } from '../identity/identity.errors';
 import { SettingsService } from '../settings/settings.service';
 import { decidePluginAudience } from './records/audience-rules';
 import { planCopy, replaceModel } from './records/copy-rules';
@@ -44,7 +45,7 @@ import {
   refersToRecords,
 } from './records/library-records';
 import { LibrarySave } from './records/library-save';
-import { kindChangedError, libraryError } from './library.errors';
+import { kindChangedError } from './library.errors';
 import type {
   MemoryTarget,
   LibraryActor,
@@ -62,6 +63,7 @@ import {
 } from './records/plugin-rules';
 import { recordHeader, resolvedRecord } from './records/record-view';
 import { recordBody } from './records/stored-records';
+import { httpError } from '../common/api-error';
 
 /** A plugin as the library reads it (plugins KD-1). */
 type PluginRecord = LibraryRecord & {
@@ -76,8 +78,8 @@ function isPlugin(record: LibraryRecord): record is PluginRecord {
 function activationRefusal(
   outcome: 'activated' | 'stale' | 'name_taken',
 ): void {
-  if (outcome === 'stale') throw libraryError('RECORD_VERSION_CONFLICT');
-  if (outcome === 'name_taken') throw libraryError('RECORD_NAME_TAKEN', 'own');
+  if (outcome === 'stale') throw httpError('RECORD_VERSION_CONFLICT');
+  if (outcome === 'name_taken') throw httpError('RECORD_NAME_TAKEN', 'own');
 }
 
 /**
@@ -203,7 +205,7 @@ export class LibraryService {
         authorId: author.id,
       });
       if (inserted.outcome === 'name_taken')
-        throw libraryError('RECORD_NAME_TAKEN', 'own');
+        throw httpError('RECORD_NAME_TAKEN', 'own');
       const created = present(
         await this.records.visibleOne(author, inserted.id),
         inserted.id,
@@ -329,7 +331,7 @@ export class LibraryService {
             previous: before.body.content,
           });
           if (decision.kind === 'refused')
-            throw libraryError('RECORD_REJECTED', decision.reason);
+            throw httpError('RECORD_REJECTED', decision.reason);
           // A plugin past 50 records is refused as a body past the schema's bounds; no version is made.
           const content = parseOrValidationFailed(
             PluginContentSchema,
@@ -341,7 +343,7 @@ export class LibraryService {
             authorId: viewer.id,
           });
           if (created.outcome === 'number_taken')
-            throw libraryError('RECORD_VERSION_CONFLICT');
+            throw httpError('RECORD_VERSION_CONFLICT');
           activationRefusal(
             await this.repository.activateVersion({
               agentId: before.id,
@@ -412,7 +414,7 @@ export class LibraryService {
         const after = await this.db.transaction(async () => {
           const before = await this.ledPlugin(actor, viewer, id, 'rollback');
           if (before.version !== version)
-            throw libraryError('RECORD_VERSION_CONFLICT');
+            throw httpError('RECORD_VERSION_CONFLICT');
           const target = rollbackTarget(
             await this.repository.pluginVersions(before.id),
             version,
@@ -466,7 +468,7 @@ export class LibraryService {
           await this.ledPlugin(actor, viewer, row.pluginId, 'restore');
           if (row.deletedAt === null) throw notFound();
           if ((await this.repository.restore(id)) === 'name_taken')
-            throw libraryError('RECORD_NAME_TAKEN', 'own');
+            throw httpError('RECORD_NAME_TAKEN', 'own');
           const restored = present(await this.records.panelOne(id), id);
           await this.records.audit(
             viewer.id,
@@ -562,9 +564,9 @@ export class LibraryService {
             everyoneRoleId,
           });
           if (decision.kind === 'admin_required')
-            throw identityError('ADMIN_REQUIRED');
+            throw httpError('ADMIN_REQUIRED');
           if (decision.kind === 'refused')
-            throw libraryError('RECORD_REJECTED', decision.reason);
+            throw httpError('RECORD_REJECTED', decision.reason);
           await this.repository.replaceHolders(plugin.id, decision.holders);
           const record = present(await this.records.panelOne(id), id);
           await this.records.audit(
@@ -665,7 +667,7 @@ export class LibraryService {
             authorId: viewer.id,
           });
           if (inserted.outcome === 'name_taken')
-            throw libraryError('RECORD_NAME_TAKEN', 'own');
+            throw httpError('RECORD_NAME_TAKEN', 'own');
           const record = present(
             plugin === undefined
               ? await this.records.visibleOne(viewer, inserted.id)
@@ -778,7 +780,7 @@ export class LibraryService {
         if (record === undefined || record.body.kind !== 'deep_agent')
           throw notFound();
         if (!openedByPanel && !isPersonalOf(record, viewer.id))
-          throw libraryError('MEMORY_FORBIDDEN');
+          throw httpError('MEMORY_FORBIDDEN');
         return {
           agentId: record.id,
           selfLearning: record.body.content.selfLearning,

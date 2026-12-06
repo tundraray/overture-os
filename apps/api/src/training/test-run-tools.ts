@@ -2,8 +2,6 @@ import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import {
   AgentsMcp,
   inRootLaunchSet,
-  signalConversation,
-  testRunPoolWrite,
   ToolRegistry,
   type InCommitAgentTool,
   type OutsideAgentTool,
@@ -18,29 +16,20 @@ import {
   IdSchema,
   isStartable,
   RECORD_MAX_TURNS_MIN,
-  SessionTaskStatusSchema,
   TEST_RUN_PLAN_REVISIONS_MAX,
   TEST_RUN_TESTS_MAX,
   TEST_RUN_TOOLS,
   TEST_TEXT_MAX_CHARS,
 } from '@overture-os/contracts';
-import {
-  AgentsRepository,
-  ConversationsRepository,
-  ConversationTasksRepository,
-  MessagesRepository,
-  RuntimeTasksRepository,
-  type TrainingRow,
-  TrainingsRepository,
-} from '@overture-os/db';
+import type { TrainingRow } from '@overture-os/db';
 import { z } from 'zod';
-import { SettingsService } from '../../settings/settings.service';
-import { planAnswered } from '../../training/test-run-rules';
-import { LibraryChatService } from './library-chat.service';
-import { LibraryService } from '../library.service';
-import type { ChatContext, ChatReview } from '../library.types';
-import { recordListText } from '../records/record-listing';
-import { contextOf, refusalOf } from './record-tools';
+import { LibraryService } from '../library/library.service';
+import type { ChatContext, ChatReview } from '../library/library.types';
+import { recordListText } from '../library/records/record-listing';
+import { LibraryChatService } from '../library/tools/library-chat.service';
+import { contextOf, refusalOf } from '../library/tools/record-tools';
+import { SettingsService } from '../settings/settings.service';
+import { TestRunService } from './test-run.service';
 
 const [
   LIBRARY_OVERVIEW_TOOL,
@@ -52,7 +41,6 @@ const [
 
 /** Runs of a subagent within one run of the agent: the code's constant, no setting holds it (KD-3). */
 const SUBAGENT_MAX_RUNS = 3;
-const AGENT_TASK = 1;
 /** The longest reason of an offer: one or two sentences (design-trainer-dialog.md, KD-4). */
 const OFFER_WHY_MAX = 500;
 
@@ -222,31 +210,19 @@ const refused = (text: string): Refusal => ({
  * declared only by the trainer in its test-run mode: `library_overview` reads, `offer_agent` and `take_agent` mark the
  * row, `propose_plan` writes the plan and its tests into it, `create_agent` builds exactly the answered plan. The
  * name and the servers are checked by the rules of `create_record` on behalf of the starter outside the transaction;
- * the plan, the answer to it and the row in the step's commit.
+ * the plan, the answer to it and the row in the step's commit, written by `TestRunService`.
  */
 function createTestRunTools(deps: {
   readonly chatLibrary: LibraryChatService;
   readonly library: LibraryService;
   readonly mcp: AgentsMcp;
   readonly settings: SettingsService;
-  readonly trainingRows: TrainingsRepository;
-  readonly agentRows: AgentsRepository;
-  readonly sessionTaskRows: ConversationTasksRepository;
-  readonly conversationRows: ConversationsRepository;
-  readonly messageRows: MessagesRepository;
-  readonly signals: RuntimeTasksRepository;
+  readonly testRuns: TestRunService;
   readonly logger: Logger;
 }) {
-  const logger = deps.logger.child({ service: 'library.test_run_tools' });
+  const logger = deps.logger.child({ service: 'training.test_run_tools' });
   const contextDeps = { library: deps.chatLibrary, mcp: deps.mcp };
-
-  /** The test run's row of the caller's tree. */
-  async function rowOf(caller: Caller): Promise<TrainingRow> {
-    const row = await deps.trainingRows.find(caller.rootId);
-    if (row === undefined)
-      throw new Error(`Test run ${caller.rootId} has no training row`);
-    return row;
-  }
+  const rowOf = (caller: Caller) => deps.testRuns.toolRow(caller.rootId);
 
   /** The check of a deep agent by the rules of `create_record` on behalf of the starter, without a write. */
   async function review(
@@ -325,7 +301,7 @@ function createTestRunTools(deps: {
       }
       if (
         row.offeredAgentId !== null ||
-        !(await deps.trainingRows.setOffered(row.id, prepared.id))
+        !(await deps.testRuns.offer(row.id, prepared.id))
       ) {
         logger.info('offer refused', { ...call, reason: 'offered_or_planned' });
         return refused(
@@ -351,7 +327,7 @@ function createTestRunTools(deps: {
       if (
         row.offeredAgentId === null ||
         row.plan !== null ||
-        !(await deps.trainingRows.take(row.id))
+        !(await deps.testRuns.markTaken(row.id))
       ) {
         logger.info('take refused', { testRunId: row.id, callId });
         return refused(
@@ -404,12 +380,12 @@ function createTestRunTools(deps: {
         );
       const row = await rowOf(caller);
       const call = { testRunId: row.id, callId };
-      const entries = await deps.messageRows.after(caller.rootId, 0);
       const revision = (row.plan?.revision ?? 0) + 1;
       if (
         row.agentId !== null ||
         revision > TEST_RUN_PLAN_REVISIONS_MAX ||
-        (row.plan !== null && !planAnswered(entries, row.plan))
+        (row.plan !== null &&
+          !(await deps.testRuns.planAnswered(caller.rootId, row.plan)))
       ) {
         logger.info('plan refused', { ...call, revision });
         return refused(
@@ -423,7 +399,7 @@ function createTestRunTools(deps: {
         logger.info('plan refused', { ...call, reason: refusal.reason });
         return { kind: 'refused', ...refusal };
       }
-      await deps.trainingRows.setPlan(
+      await deps.testRuns.setPlan(
         row.id,
         {
           revision,
@@ -485,45 +461,19 @@ function createTestRunTools(deps: {
         logger.info('create agent refused', { ...call, reason: answer.reason });
         return { kind: 'refused', ...answer };
       }
-      const agent = await deps.agentRows.findAny(saved.recordId);
-      if (
-        agent === undefined ||
-        !(await deps.trainingRows.setAgent(row.id, {
-          agentId: agent.id,
-          baseVersionId: agent.versionId,
-        }))
-      )
-        throw new Error(
-          `Test run ${row.id} could not take its new agent ${saved.recordId}`,
-        );
-      await deps.sessionTaskRows.write(
-        caller.agentId,
-        testRunPoolWrite([
-          [AGENT_TASK, SessionTaskStatusSchema.enum.completed],
-        ]),
-      );
-      // A forked run keeps the fork's title (KD-6); a written title tells the owner's list (live-feed KD-2).
-      if (
-        (await deps.conversationRows.find(caller.rootId))?.forkedFromId ==
-          null &&
-        (await deps.conversationRows.retitleRoot(
-          caller.rootId,
-          caller.ownerId,
-          `Testing "${args.name}"`,
-        ))
-      )
-        await signalConversation(deps.signals, {
-          ownerId: caller.ownerId,
-          event: {
-            type: 'change',
-            data: { threadId: caller.rootId, kind: 'summary' },
-          },
-        });
-      logger.info('agent created', { ...call, recordId: agent.id });
+      const agentId = await deps.testRuns.adoptAgent({
+        testRunId: row.id,
+        recordId: saved.recordId,
+        sessionId: caller.agentId,
+        rootId: caller.rootId,
+        ownerId: caller.ownerId,
+        name: args.name,
+      });
+      logger.info('agent created', { ...call, recordId: agentId });
       return {
         kind: 'done',
         outcome: 'success',
-        text: `Created: the deep agent ${agent.id}, version 1. The platform runs the plan's tests now.`,
+        text: `Created: the deep agent ${agentId}, version 1. The platform runs the plan's tests now.`,
       };
     },
   };
@@ -542,7 +492,7 @@ function createTestRunTools(deps: {
     if (plan === null) return 'Send the plan with propose_plan first.';
     if (
       plan.revision !== TEST_RUN_PLAN_REVISIONS_MAX &&
-      !planAnswered(await deps.messageRows.after(caller.rootId, 0), plan)
+      !(await deps.testRuns.planAnswered(caller.rootId, plan))
     )
       return 'Wait for the employee to answer the plan.';
     if (args.name !== plan.name)
@@ -574,12 +524,7 @@ export class TestRunToolsRegistration implements OnModuleInit {
     private readonly chatLibrary: LibraryChatService,
     private readonly library: LibraryService,
     private readonly settings: SettingsService,
-    private readonly trainingRows: TrainingsRepository,
-    private readonly agentRows: AgentsRepository,
-    private readonly sessionTaskRows: ConversationTasksRepository,
-    private readonly conversationRows: ConversationsRepository,
-    private readonly messageRows: MessagesRepository,
-    private readonly signals: RuntimeTasksRepository,
+    private readonly testRuns: TestRunService,
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
@@ -589,12 +534,7 @@ export class TestRunToolsRegistration implements OnModuleInit {
       library: this.library,
       mcp: this.mcp,
       settings: this.settings,
-      trainingRows: this.trainingRows,
-      agentRows: this.agentRows,
-      sessionTaskRows: this.sessionTaskRows,
-      conversationRows: this.conversationRows,
-      messageRows: this.messageRows,
-      signals: this.signals,
+      testRuns: this.testRuns,
       logger: this.logger,
     });
     for (const tool of tools) this.registry.register(tool);

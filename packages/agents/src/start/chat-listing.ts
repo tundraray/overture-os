@@ -1,8 +1,5 @@
-import {
-  CHAT_BUILTIN_KEY,
-  nameWinners,
-  type RecordHeader,
-} from '@overture-os/contracts';
+import { CHAT_BUILTIN_KEY, nameWinners } from '@overture-os/contracts';
+import { type RecordHeader } from './record-library';
 
 import { isTrainerRecord } from '../training/training-tree';
 

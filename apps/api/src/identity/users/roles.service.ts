@@ -19,9 +19,9 @@ import {
 } from '@overture-os/db';
 import { AuditLog } from '../../audit/audit-log';
 import { isUuid } from '../../common/is-uuid';
-import { identityError } from '../identity.errors';
 import { takenField } from '../identity-fields';
 import { roleRefs, UsersService } from './users.service';
+import { httpError } from '../../common/api-error';
 
 /** The role fields an audit entry keeps in `before`/`after`. */
 const roleState = (
@@ -61,7 +61,7 @@ function copiedGrant(grant: AccessGrantRow, roleId: string): NewAccessGrantRow {
 
 /** A unique violation of the role name (ignoring case) is 409 ROLE_NAME_TAKEN; anything else goes up. */
 function roleNameTaken(error: unknown): never {
-  if (takenField(error) === 'roleName') throw identityError('ROLE_NAME_TAKEN');
+  if (takenField(error) === 'roleName') throw httpError('ROLE_NAME_TAKEN');
   throw error;
 }
 
@@ -305,13 +305,13 @@ export class RolesService {
       action,
       outcome: 'rejected',
     });
-    return identityError('BUILTIN_ROLE');
+    return httpError('BUILTIN_ROLE');
   }
 
   /** The role with its employee count, or 404 ROLE_NOT_FOUND: for a missing one and for an id that is not a UUID alike. */
   private async findOr404(roleId: string): Promise<RoleSummaryRow> {
     const [role] = isUuid(roleId) ? await this.roles.summaries(roleId) : [];
-    if (role === undefined) throw identityError('ROLE_NOT_FOUND');
+    if (role === undefined) throw httpError('ROLE_NOT_FOUND');
     return role;
   }
 }

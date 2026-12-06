@@ -29,17 +29,11 @@ import {
   type SpendResponse,
   type StopResponse,
 } from '@overture-os/contracts';
-import {
-  AgentsRepository,
-  Db,
-  SendKeysRepository,
-  TrainingsRepository,
-} from '@overture-os/db';
+import { Db, SendKeysRepository } from '@overture-os/db';
 import { Inbox, monthOf, TokenLedger } from '@overture-os/runtime';
 import { mcpAnswer } from '../agents/mcp.errors';
-import { apiError } from '../common/api-error';
+import { apiError, httpError } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
-import { httpError } from './chat.errors';
 import { AGENT_LIST_PAGE_SIZE } from './chat.tokens';
 import {
   nextAfterSeqOf,
@@ -50,7 +44,6 @@ import {
   toDeepAgentRunView,
   toPending,
   toWindowFields,
-  trainingOf,
 } from './threads/conversation-view';
 import { toThreadSummary } from './threads/thread-summary';
 import { TrainingService } from '../training/training.service';
@@ -90,12 +83,8 @@ export class AgentControlService {
     @Inject(Inbox) private readonly inbox: Inbox,
     @Inject(TokenLedger) private readonly ledger: TokenLedger,
     @Inject(AGENT_LIST_PAGE_SIZE) private readonly pageSize: number,
-    @Inject(TrainingsRepository)
-    private readonly trainings: TrainingsRepository,
-    @Inject(AgentsRepository)
-    private readonly agents: AgentsRepository,
     @Inject(SendKeysRepository) private readonly sendKeys: SendKeysRepository,
-    /** The closing reason of a training tree's root for the agent page (trainer-continue KD-1). */
+    /** The training of a trainer's tree for the agent page and its closing reason (trainer-continue KD-1). */
     private readonly training: TrainingService,
     @Inject(LOGGER) logger: Logger,
   ) {
@@ -160,7 +149,7 @@ export class AgentControlService {
         }),
         this.inbox.listPending(agentId, ownerId),
         this.views.confirmations(view.rootId, ownerId),
-        this.trainings.find(view.rootId),
+        this.training.ofConversation(view.rootId),
       ]);
     // design v1.2 (A-2): the parent's description, unless the parent is the conversation's root.
     const parent = views.find(
@@ -183,17 +172,14 @@ export class AgentControlService {
         .filter((confirmation) => confirmation.agentId === agentId)
         .map((confirmation) => toConfirmation(confirmation, views)),
       children: toAgentTree(views, agentId),
-      training: trainingOf(
-        training,
+      training: await this.training.conversationTraining(training, {
         agentId,
-        training?.agentId == null
-          ? undefined
-          : await this.agents.findAny(training.agentId),
-        null,
-        training === undefined
-          ? null
-          : await this.training.closedReason(training),
-      ),
+        run: null,
+        closedReason:
+          training === undefined
+            ? null
+            : await this.training.closedReason(training),
+      }),
     };
   }
 
@@ -278,7 +264,7 @@ export class AgentControlService {
     const view = await this.views.get(agentId, ownerId);
     if (
       view.parentId === null &&
-      (await this.trainings.find(agentId)) === undefined
+      (await this.training.ofConversation(agentId)) === undefined
     )
       throw agentNotFound();
     return { stopped: await this.control.stop({ agentId, ownerId }) };

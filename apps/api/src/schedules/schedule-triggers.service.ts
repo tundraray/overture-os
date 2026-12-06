@@ -15,7 +15,7 @@ import { SCHEDULE_PASS_BATCH } from '../chat/due-pass';
 import { ConversationsService } from '../chat/threads/conversations.service';
 import { IdentityDirectory } from '../identity/identity-directory';
 import { nextTermAfter, type RuleInput, termsThrough } from './schedule-rule';
-import { schedulesError } from './schedules.errors';
+import { httpError } from '../common/api-error';
 
 export const ruleInput = (row: ScheduleRow): RuleInput => ({
   rule: ScheduleRuleSchema.parse(row.rule),
@@ -122,7 +122,7 @@ export class ScheduleTriggersService {
     const dueAt = this.clock.now();
     return this.db.transaction(async () => {
       const held = await this.schedules.hold(scheduleId);
-      if (held === undefined) throw schedulesError('SCHEDULE_NOT_FOUND');
+      if (held === undefined) throw httpError('SCHEDULE_NOT_FOUND');
       if (!(await this.targetAlive(held))) {
         this.logger.info('schedule run now refused: conversation gone', {
           scheduleId,
@@ -130,7 +130,7 @@ export class ScheduleTriggersService {
           conversationId: held.conversationId,
           dueAt: dueAt.toISOString(),
         });
-        throw schedulesError('SCHEDULE_NOT_RUNNABLE');
+        throw httpError('SCHEDULE_NOT_RUNNABLE');
       }
       return this.trigger(held, { dueAt, manual: true, missed: 0 });
     });

@@ -10,7 +10,6 @@ import {
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import type { ThreadSummary } from '@overture-os/contracts';
-import { httpError } from '../chat.errors';
 import { ownedRoot } from './owned-root';
 import { toThreadSummary } from './thread-summary';
 import {
@@ -20,6 +19,7 @@ import {
   TITLE_SYSTEM_PROMPT,
   type TitleSource,
 } from './title-rules';
+import { httpError } from '../../common/api-error';
 
 /** Output budget of the title call without reasoning: a title is at most 80 characters. */
 const TITLE_MAX_OUTPUT_TOKENS = 64;

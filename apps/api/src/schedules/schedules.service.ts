@@ -47,7 +47,8 @@ import {
   ruleInput,
   ScheduleTriggersService,
 } from './schedule-triggers.service';
-import { invalidSchedule, schedulesError } from './schedules.errors';
+import { invalidSchedule } from './schedules.errors';
+import { httpError } from '../common/api-error';
 
 /** Resumable: not completed and not waiting for an answer in a deleted conversation (DC-4). */
 const resumable = (schedule: ScheduleRow): boolean =>
@@ -77,7 +78,7 @@ function encodeRunCursor(row: ScheduleRunListRow): string {
 /** Parses a cursor of `encodeRunCursor`; anything else → 400 `INVALID_CURSOR`. */
 function decodeRunCursor(cursor: string): { dueAt: Date; id: string } {
   const { d, i } = decodeCursor(cursor, RunCursorSchema, () =>
-    schedulesError('INVALID_CURSOR'),
+    httpError('INVALID_CURSOR'),
   );
   return { dueAt: new Date(d), id: i };
 }
@@ -286,7 +287,7 @@ export class SchedulesService {
    */
   async resume(id: string, ownerId: string): Promise<ScheduleView> {
     const { schedule } = await this.owned(id, ownerId);
-    if (!resumable(schedule)) throw schedulesError('SCHEDULE_NOT_RUNNABLE');
+    if (!resumable(schedule)) throw httpError('SCHEDULE_NOT_RUNNABLE');
     if (schedule.state === 'paused') {
       const next = nextTermAfter(ruleInput(schedule), this.clock.now());
       await this.change(
@@ -303,7 +304,7 @@ export class SchedulesService {
   /** Deletes the schedule with its history; the conversations of its runs stay (AC-02.3). */
   async delete(id: string, ownerId: string): Promise<void> {
     const deleted = isUuid(id) && (await this.schedules.delete(id, ownerId));
-    if (!deleted) throw schedulesError('SCHEDULE_NOT_FOUND');
+    if (!deleted) throw httpError('SCHEDULE_NOT_FOUND');
   }
 
   /** A page of the schedule's history, latest terms first (`SCHEDULE_RUNS_PAGE_SIZE`, `nextCursor`). */
@@ -358,7 +359,7 @@ export class SchedulesService {
     const row = isUuid(id)
       ? await this.schedules.findOwned(id, ownerId)
       : undefined;
-    if (row === undefined) throw schedulesError('SCHEDULE_NOT_FOUND');
+    if (row === undefined) throw httpError('SCHEDULE_NOT_FOUND');
     return row;
   }
 
@@ -387,8 +388,7 @@ export class SchedulesService {
       );
     let conversationId: string | null = null;
     if (body.target === ScheduleTargetSchema.enum.this_conversation) {
-      if (body.conversationId === null)
-        throw schedulesError('THREAD_NOT_FOUND');
+      if (body.conversationId === null) throw httpError('THREAD_NOT_FOUND');
       await this.liveConversation(body.conversationId, ownerId);
       conversationId = body.conversationId;
     }
@@ -457,7 +457,7 @@ export class SchedulesService {
     ownerId: string,
   ): Promise<void> {
     if (!(await isLiveChat(this.conversationOps, conversationId, ownerId)))
-      throw schedulesError('THREAD_NOT_FOUND');
+      throw httpError('THREAD_NOT_FOUND');
   }
 
   /** The chip rule of a message (AC-01.3): an agent the owner's chat may not start is `RECORD_NOT_FOUND`. */
@@ -466,7 +466,7 @@ export class SchedulesService {
     agentId: string | null,
   ): Promise<void> {
     if (agentId !== null && (await this.agentChip(ownerId, agentId)) === null)
-      throw schedulesError('RECORD_NOT_FOUND');
+      throw httpError('RECORD_NOT_FOUND');
   }
 
   /** The schedule's agent: its chip and whether the chip rule passes now (UXRD SH-05). */

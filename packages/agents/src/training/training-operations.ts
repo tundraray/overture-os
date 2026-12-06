@@ -6,8 +6,8 @@ import {
   type ForkRefusalReason,
   TRAINER_BUILTIN_KEY,
   TRAINER_TASK_TYPE,
-  testRunPhase,
 } from '@overture-os/contracts';
+import { testRunPhase } from './test-run-phase';
 import {
   ConversationsRepository,
   ConversationTasksRepository,

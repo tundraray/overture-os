@@ -21,9 +21,9 @@ import {
   decodeCursor,
   encodeCursor,
 } from '../../common/opaque-cursor';
-import { httpError } from '../chat.errors';
 import { parseHeadline } from '../search/search-snippet';
 import { ownedRoot } from '../threads/owned-root';
+import { httpError } from '../../common/api-error';
 
 /**
  * Position of the last row of a page: its group (`s` — starred), its time in ms, its key, and `l` when the pages

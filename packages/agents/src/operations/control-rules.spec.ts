@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isRetryable } from './agents';
+import { isRetryable } from './control-rules';
 
 // turn-context AC-04.3, AC-04.6: the one rule of the retry route and the view's `retryable`.
 describe('isRetryable', () => {

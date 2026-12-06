@@ -3,14 +3,11 @@ import {
   Controller,
   Get,
   HttpCode,
-  Inject,
   Param,
   Post,
   Query,
   Req,
 } from '@nestjs/common';
-import { LOGGER, type Logger } from '@overture-os/common';
-import { loggedRoute } from '../common/logged-route';
 import {
   AgentListQuerySchema,
   HistoryQuerySchema,
@@ -32,49 +29,43 @@ import {
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import type { AuthedRequest } from '../identity/auth-user';
 import { AgentControlService } from './agent-control.service';
-import { chatRoute, type Command } from './chat.errors';
+import {
+  RouteOutcome,
+  PackageErrors,
+} from '../common/route-logging.interceptor';
 
 /**
  * The agent routes (design-chat.md, Contract Definitions). A malformed, missing or foreign `agentId`, and
  * the id of a conversation's root, answer the same 404 `AGENT_NOT_FOUND`; every command is logged once
  * with its route, ids, outcome and duration. `awaiting` is declared before the `:agentId` routes.
  */
+@PackageErrors('AGENT_NOT_FOUND')
 @Controller('agents')
 export class AgentsController {
-  private readonly logger: Logger;
+  constructor(private readonly control: AgentControlService) {}
 
-  constructor(
-    private readonly control: AgentControlService,
-    @Inject(LOGGER) logger: Logger,
-  ) {
-    this.logger = logger.child({ service: 'chat.agents' });
-  }
-
+  @RouteOutcome((page: AgentListPage) => ({ count: page.agents.length }))
   @Get()
   list(
     @Query(new ZodValidationPipe(AgentListQuerySchema)) query: AgentListQuery,
     @Req() req: AuthedRequest,
   ): Promise<AgentListPage> {
     const ownerId = req.user.id;
-    return this.run({
-      route: 'GET /agents',
-      fields: { ownerId },
-      work: () => this.control.page(ownerId, query.cursor),
-      outcomeOf: (page) => ({ count: page.agents.length }),
-    });
+    return this.control.page(ownerId, query.cursor);
   }
 
+  @RouteOutcome((awaiting: AwaitingCount) => ({ count: awaiting.count }))
   @Get('awaiting')
   awaiting(@Req() req: AuthedRequest): Promise<AwaitingCount> {
     const ownerId = req.user.id;
-    return this.run({
-      route: 'GET /agents/awaiting',
-      fields: { ownerId },
-      work: () => this.control.awaiting(ownerId),
-      outcomeOf: (awaiting) => ({ count: awaiting.count }),
-    });
+    return this.control.awaiting(ownerId);
   }
 
+  @RouteOutcome((page: AgentPageView) => ({
+    agentStatus: page.agent.status,
+    entries: page.entries.length,
+    hasOlder: page.hasOlder,
+  }))
   @Get(':agentId/history')
   history(
     @Param('agentId') agentId: string,
@@ -82,18 +73,10 @@ export class AgentsController {
     @Req() req: AuthedRequest,
   ): Promise<AgentPageView> {
     const ownerId = req.user.id;
-    return this.run({
-      route: 'GET /agents/:agentId/history',
-      fields: { ownerId, agentId },
-      work: () => this.control.history(agentId, ownerId, query),
-      outcomeOf: (page) => ({
-        agentStatus: page.agent.status,
-        entries: page.entries.length,
-        hasOlder: page.hasOlder,
-      }),
-    });
+    return this.control.history(agentId, ownerId, query);
   }
 
+  @RouteOutcome((page: InheritedHistory) => ({ entries: page.entries.length }))
   @Get(':agentId/inherited')
   inherited(
     @Param('agentId') agentId: string,
@@ -101,47 +84,35 @@ export class AgentsController {
     @Req() req: AuthedRequest,
   ): Promise<InheritedHistory> {
     const ownerId = req.user.id;
-    return this.run({
-      route: 'GET /agents/:agentId/inherited',
-      fields: { ownerId, agentId },
-      // The inherited part reads from its start without a number.
-      work: () => this.control.inherited(agentId, ownerId, query.afterSeq ?? 0),
-      outcomeOf: (page) => ({ entries: page.entries.length }),
-    });
+    // The inherited part reads from its start without a number.
+    return this.control.inherited(agentId, ownerId, query.afterSeq ?? 0);
   }
 
+  @RouteOutcome((run: DeepAgentRunView) => ({
+    recordId: run.origin.recordId,
+    steps: run.steps.length,
+    limitRefusals: run.limitRefusals.length,
+  }))
   @Get(':agentId/run')
   deepAgentRun(
     @Param('agentId') agentId: string,
     @Req() req: AuthedRequest,
   ): Promise<DeepAgentRunView> {
     const ownerId = req.user.id;
-    return this.run({
-      route: 'GET /agents/:agentId/run',
-      fields: { ownerId, agentId },
-      work: () => this.control.run(agentId, ownerId),
-      outcomeOf: (run) => ({
-        recordId: run.origin.recordId,
-        steps: run.steps.length,
-        limitRefusals: run.limitRefusals.length,
-      }),
-    });
+    return this.control.run(agentId, ownerId);
   }
 
+  @RouteOutcome((list: AgentTasksView) => ({ tasks: list.tasks.length }))
   @Get(':agentId/tasks')
   tasks(
     @Param('agentId') agentId: string,
     @Req() req: AuthedRequest,
   ): Promise<AgentTasksView> {
     const ownerId = req.user.id;
-    return this.run({
-      route: 'GET /agents/:agentId/tasks',
-      fields: { ownerId, agentId },
-      work: () => this.control.tasks(agentId, ownerId),
-      outcomeOf: (list) => ({ tasks: list.tasks.length }),
-    });
+    return this.control.tasks(agentId, ownerId);
   }
 
+  @RouteOutcome((sent: SendMessageResponse) => ({ messageId: sent.messageId }))
   @Post(':agentId/messages')
   @HttpCode(202)
   send(
@@ -151,14 +122,12 @@ export class AgentsController {
     @Req() req: AuthedRequest,
   ): Promise<SendMessageResponse> {
     const ownerId = req.user.id;
-    return this.run({
-      route: 'POST /agents/:agentId/messages',
-      fields: { ownerId, agentId },
-      work: () => this.control.send(agentId, ownerId, body),
-      outcomeOf: (sent) => ({ messageId: sent.messageId }),
-    });
+    return this.control.send(agentId, ownerId, body);
   }
 
+  @RouteOutcome((answer: InterruptResponse) => ({
+    interruptOutcome: answer.outcome,
+  }))
   @Post(':agentId/interrupt')
   @HttpCode(200)
   interrupt(
@@ -166,14 +135,10 @@ export class AgentsController {
     @Req() req: AuthedRequest,
   ): Promise<InterruptResponse> {
     const ownerId = req.user.id;
-    return this.run({
-      route: 'POST /agents/:agentId/interrupt',
-      fields: { ownerId, agentId },
-      work: () => this.control.interrupt(agentId, ownerId),
-      outcomeOf: (answer) => ({ interruptOutcome: answer.outcome }),
-    });
+    return this.control.interrupt(agentId, ownerId);
   }
 
+  @RouteOutcome((answer: StopResponse) => ({ stopped: answer.stopped.length }))
   @Post(':agentId/stop')
   @HttpCode(200)
   stop(
@@ -181,14 +146,10 @@ export class AgentsController {
     @Req() req: AuthedRequest,
   ): Promise<StopResponse> {
     const ownerId = req.user.id;
-    return this.run({
-      route: 'POST /agents/:agentId/stop',
-      fields: { ownerId, agentId },
-      work: () => this.control.stop(agentId, ownerId),
-      outcomeOf: (answer) => ({ stopped: answer.stopped.length }),
-    });
+    return this.control.stop(agentId, ownerId);
   }
 
+  @RouteOutcome((answer: RestartResponse) => ({ restartedAs: answer.agentId }))
   @Post(':agentId/restart')
   @HttpCode(201)
   restart(
@@ -196,15 +157,6 @@ export class AgentsController {
     @Req() req: AuthedRequest,
   ): Promise<RestartResponse> {
     const ownerId = req.user.id;
-    return this.run({
-      route: 'POST /agents/:agentId/restart',
-      fields: { ownerId, agentId },
-      work: () => this.control.restart(agentId, ownerId),
-      outcomeOf: (answer) => ({ restartedAs: answer.agentId }),
-    });
-  }
-
-  private run<T>(command: Command<T>): Promise<T> {
-    return loggedRoute(this.logger, command, chatRoute('AGENT_NOT_FOUND'));
+    return this.control.restart(agentId, ownerId);
   }
 }

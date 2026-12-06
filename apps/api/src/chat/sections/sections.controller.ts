@@ -3,14 +3,12 @@ import {
   Controller,
   Delete,
   HttpCode,
-  Inject,
   Param,
   Patch,
   Post,
   Put,
   Req,
 } from '@nestjs/common';
-import { LOGGER, type Logger } from '@overture-os/common';
 import {
   type Section,
   type SectionNameRequest,
@@ -18,28 +16,27 @@ import {
   type SectionOrderRequest,
   SectionOrderRequestSchema,
 } from '@overture-os/contracts';
-import { loggedRoute } from '../../common/logged-route';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import type { AuthedRequest } from '../../identity/auth-user';
-import { chatRoute, type Command } from '../chat.errors';
 import { SectionsService } from './sections.service';
+import {
+  RouteOutcome,
+  RouteRequest,
+  validFields,
+  PackageErrors,
+} from '../../common/route-logging.interceptor';
 
 /**
  * The employee's sections of his conversation list (history-organisation design-server.md, «Разделы»): its own
  * controller, since a section belongs to no conversation. The employee is the session's; a missing, another's and a
  * malformed id answer the same 404 `SECTION_NOT_FOUND`. The log record carries ids and counts, never a name.
  */
+@PackageErrors('SECTION_NOT_FOUND')
 @Controller('sections')
 export class SectionsController {
-  private readonly logger: Logger;
+  constructor(private readonly sections: SectionsService) {}
 
-  constructor(
-    private readonly sections: SectionsService,
-    @Inject(LOGGER) logger: Logger,
-  ) {
-    this.logger = logger.child({ service: 'chat.sections' });
-  }
-
+  @RouteOutcome((section: Section) => ({ sectionId: section.id }))
   @Post()
   @HttpCode(201)
   create(
@@ -48,14 +45,14 @@ export class SectionsController {
     @Req() req: AuthedRequest,
   ): Promise<Section> {
     const ownerId = req.user.id;
-    return this.run({
-      route: 'POST /sections',
-      fields: { ownerId },
-      work: () => this.sections.create(ownerId, body.name),
-      outcomeOf: (section) => ({ sectionId: section.id }),
-    });
+    return this.sections.create(ownerId, body.name);
   }
 
+  @RouteRequest((body) =>
+    validFields(SectionOrderRequestSchema, body, (request) => ({
+      requested: request.sectionIds.length,
+    })),
+  )
   @Put('order')
   @HttpCode(204)
   reorder(
@@ -64,11 +61,7 @@ export class SectionsController {
     @Req() req: AuthedRequest,
   ): Promise<void> {
     const ownerId = req.user.id;
-    return this.run({
-      route: 'PUT /sections/order',
-      fields: { ownerId, requested: body.sectionIds.length },
-      work: () => this.sections.reorder(ownerId, body.sectionIds),
-    });
+    return this.sections.reorder(ownerId, body.sectionIds);
   }
 
   @Patch(':sectionId')
@@ -79,11 +72,7 @@ export class SectionsController {
     @Req() req: AuthedRequest,
   ): Promise<Section> {
     const ownerId = req.user.id;
-    return this.run({
-      route: 'PATCH /sections/:sectionId',
-      fields: { ownerId, sectionId },
-      work: () => this.sections.rename(sectionId, ownerId, body.name),
-    });
+    return this.sections.rename(sectionId, ownerId, body.name);
   }
 
   @Delete(':sectionId')
@@ -93,14 +82,6 @@ export class SectionsController {
     @Req() req: AuthedRequest,
   ): Promise<void> {
     const ownerId = req.user.id;
-    return this.run({
-      route: 'DELETE /sections/:sectionId',
-      fields: { ownerId, sectionId },
-      work: () => this.sections.remove(sectionId, ownerId),
-    });
-  }
-
-  private run<T>(command: Command<T>): Promise<T> {
-    return loggedRoute(this.logger, command, chatRoute('SECTION_NOT_FOUND'));
+    return this.sections.remove(sectionId, ownerId);
   }
 }

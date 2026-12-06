@@ -2,9 +2,9 @@ import { createLogger } from '@overture-os/common';
 import {
   type AgentVersion,
   type DeepAgentContent,
-  type RecordHeader,
   NOTEPAD_TOOLS,
 } from '@overture-os/contracts';
+import { type RecordHeader } from '../start/record-library';
 import {
   McpAccountsRepository,
   McpServersRepository,

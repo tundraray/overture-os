@@ -1,15 +1,14 @@
-import { Body, Controller, Get, Inject, Put, Req } from '@nestjs/common';
-import { LOGGER, type Logger } from '@overture-os/common';
+import { Body, Controller, Get, Put, Req } from '@nestjs/common';
 import {
   type FileSettings,
   UpdateFileSettingsBodySchema,
   type UpdateFileSettingsBody,
 } from '@overture-os/contracts';
-import { loggedRoute } from '../common/logged-route';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AdminOnly } from '../identity/admin-only.decorator';
 import type { AuthedRequest } from '../identity/auth-user';
 import { SettingsService, settingsResponse } from './settings.service';
+import { RouteOutcome } from '../common/route-logging.interceptor';
 
 const FILE_SETTINGS = 'file_settings';
 
@@ -21,46 +20,24 @@ const FILE_SETTINGS = 'file_settings';
 @Controller('admin/files')
 @AdminOnly()
 export class AdminFilesController {
-  private readonly logger: Logger;
-
-  constructor(
-    private readonly settings: SettingsService,
-    @Inject(LOGGER) logger: Logger,
-  ) {
-    this.logger = logger.child({ service: 'settings.routes' });
-  }
+  constructor(private readonly settings: SettingsService) {}
 
   /** `FileSettings`. */
   @Get()
-  read(@Req() req: AuthedRequest): Promise<FileSettings> {
-    return loggedRoute(this.logger, {
-      route: 'GET /admin/files',
-      fields: { actorId: req.user.id },
-      work: async () =>
-        settingsResponse(await this.settings.read(FILE_SETTINGS)),
-    });
+  async read(): Promise<FileSettings> {
+    return settingsResponse(await this.settings.read(FILE_SETTINGS));
   }
 
   /** `FileSettings` after the change. */
+  @RouteOutcome((after: FileSettings) => ({ maxFileMb: after.maxFileMb }))
   @Put()
-  update(
+  async update(
     @Body(new ZodValidationPipe(UpdateFileSettingsBodySchema))
     body: UpdateFileSettingsBody,
     @Req() req: AuthedRequest,
   ): Promise<FileSettings> {
     const actorId = req.user.id;
-    return loggedRoute(this.logger, {
-      route: 'PUT /admin/files',
-      fields: { actorId },
-      work: async () => {
-        const { after } = await this.settings.write(
-          FILE_SETTINGS,
-          body,
-          actorId,
-        );
-        return settingsResponse(after);
-      },
-      outcomeOf: (after) => ({ maxFileMb: after.maxFileMb }),
-    });
+    const { after } = await this.settings.write(FILE_SETTINGS, body, actorId);
+    return settingsResponse(after);
   }
 }

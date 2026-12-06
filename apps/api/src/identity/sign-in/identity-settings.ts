@@ -9,8 +9,8 @@ import {
   SettingsService,
   settingsResponse,
 } from '../../settings/settings.service';
-import { identityError } from '../identity.errors';
 import { frontendOrigin } from '../session/session-cookie';
+import { httpError } from '../../common/api-error';
 
 const SIGN_IN_SETTINGS = 'sign_in_settings';
 
@@ -48,7 +48,7 @@ export class IdentitySettings {
         outcome: 'rejected',
         reason: 'public_url_required',
       });
-      throw identityError('PUBLIC_URL_REQUIRED');
+      throw httpError('PUBLIC_URL_REQUIRED');
     }
     const saved = await this.settings.replaceIf(SIGN_IN_SETTINGS, value, {
       ...value,

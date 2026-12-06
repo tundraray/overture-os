@@ -18,8 +18,8 @@ import {
   decodeCursor,
   encodeCursor,
 } from '../../common/opaque-cursor';
-import { httpError } from '../chat.errors';
 import { parseHeadline, snippetOf } from './search-snippet';
+import { httpError } from '../../common/api-error';
 
 /**
  * Position of the last place of a page: its time in ms, its key, and `l` when the pages are of the loose query —

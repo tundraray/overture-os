@@ -5,9 +5,6 @@ import {
   isStartable,
   modelProvider,
   nameWinner,
-  type RecordHeader,
-  type ResolvedAgent,
-  type ResolvedRecord,
   type StartableKind,
   type StartRefusedError,
 } from '@overture-os/contracts';
@@ -22,7 +19,12 @@ import {
 import { modelDeniedEntry } from '../model/model-client';
 import { providerReadiness } from '../model/providers/provider-readiness';
 import type { AgentsProviders } from '../model/providers/provider-registry';
-import type { RecordLibrary } from './record-library';
+import {
+  type RecordLibrary,
+  type RecordHeader,
+  type ResolvedAgent,
+  type ResolvedRecord,
+} from './record-library';
 import type { RunStart } from './run-definition';
 import { isTrainerRecord } from '../training/training-tree';
 

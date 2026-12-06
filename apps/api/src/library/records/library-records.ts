@@ -21,7 +21,6 @@ import {
   IdentityDirectory,
   type UserName,
 } from '../../identity/identity-directory';
-import { libraryError } from '../library.errors';
 import type {
   LibraryActor,
   LibraryRecord,
@@ -42,6 +41,7 @@ import {
   toStoredRecords,
   type StoredRecord,
 } from './stored-records';
+import { httpError } from '../../common/api-error';
 
 type ViewScope = ViewContext['scope'];
 
@@ -58,11 +58,11 @@ type LibraryAuditKind =
 export const AUDIT_OBJECT_TYPE = 'library_record';
 
 export function notFound(): HttpException {
-  return libraryError('RECORD_NOT_FOUND');
+  return httpError('RECORD_NOT_FOUND');
 }
 
 export function readOnly(): HttpException {
-  return libraryError('RECORD_READ_ONLY');
+  return httpError('RECORD_READ_ONLY');
 }
 
 /** Whether the content names other records: the agents an agent may start, the skills of its list. */
@@ -510,7 +510,7 @@ export class LibraryRecords {
   async deleteChecked(actorId: string, record: LibraryRecord): Promise<void> {
     const decision = decideDelete(record);
     if (decision.kind === 'refused')
-      throw libraryError('RECORD_REJECTED', decision.reason);
+      throw httpError('RECORD_REJECTED', decision.reason);
     await this.repository.markDeleted(record.id);
     await this.audit(actorId, 'library_delete', record, null);
   }

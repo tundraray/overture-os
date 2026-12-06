@@ -1,4 +1,4 @@
-import type { RecordHeader } from '@overture-os/contracts';
+import { type RecordHeader } from '../../start/record-library';
 import type { StepContext } from '@overture-os/runtime';
 
 import { runtimeToolsOf } from '../../tools/agents/runtime-tools';

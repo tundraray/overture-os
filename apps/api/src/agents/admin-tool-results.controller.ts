@@ -1,5 +1,4 @@
-import { Body, Controller, Get, Inject, Put, Req } from '@nestjs/common';
-import { LOGGER, type Logger } from '@overture-os/common';
+import { Body, Controller, Get, Put, Req } from '@nestjs/common';
 import {
   UpdateToolResultSettingsBodySchema,
   type ToolResultSettings,
@@ -8,11 +7,11 @@ import {
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AdminOnly } from '../identity/admin-only.decorator';
 import type { AuthedRequest } from '../identity/auth-user';
-import { loggedRoute } from '../common/logged-route';
 import {
   SettingsService,
   settingsResponse,
 } from '../settings/settings.service';
+import { RouteOutcome } from '../common/route-logging.interceptor';
 
 const TOOL_RESULT_SETTINGS = 'tool_result_settings';
 
@@ -34,46 +33,28 @@ function settingsValues(settings: ToolResultSettings): Record<string, unknown> {
 @Controller('admin/tool-results')
 @AdminOnly()
 export class AdminToolResultsController {
-  private readonly logger: Logger;
-
-  constructor(
-    private readonly settings: SettingsService,
-    @Inject(LOGGER) logger: Logger,
-  ) {
-    this.logger = logger.child({ service: 'tool-results.routes' });
-  }
+  constructor(private readonly settings: SettingsService) {}
 
   /** `ToolResultSettings`. */
   @Get('settings')
-  read(@Req() req: AuthedRequest): Promise<ToolResultSettings> {
-    return loggedRoute(this.logger, {
-      route: 'GET /admin/tool-results/settings',
-      fields: { actorId: req.user.id },
-      work: async () =>
-        settingsResponse(await this.settings.read(TOOL_RESULT_SETTINGS)),
-    });
+  async read(): Promise<ToolResultSettings> {
+    return settingsResponse(await this.settings.read(TOOL_RESULT_SETTINGS));
   }
 
   /** `ToolResultSettings` after the change. */
+  @RouteOutcome(settingsValues)
   @Put('settings')
-  update(
+  async update(
     @Body(new ZodValidationPipe(UpdateToolResultSettingsBodySchema))
     body: UpdateToolResultSettingsBody,
     @Req() req: AuthedRequest,
   ): Promise<ToolResultSettings> {
     const actorId = req.user.id;
-    return loggedRoute(this.logger, {
-      route: 'PUT /admin/tool-results/settings',
-      fields: { actorId },
-      work: async () => {
-        const { after } = await this.settings.write(
-          TOOL_RESULT_SETTINGS,
-          body,
-          actorId,
-        );
-        return settingsResponse(after);
-      },
-      outcomeOf: settingsValues,
-    });
+    const { after } = await this.settings.write(
+      TOOL_RESULT_SETTINGS,
+      body,
+      actorId,
+    );
+    return settingsResponse(after);
   }
 }

@@ -1,10 +1,9 @@
 import {
-  roundFailed,
-  roundJudged,
   SessionTaskStatusSchema,
   type TestRunTest,
   type TestVerdict,
 } from '@overture-os/contracts';
+import { roundFailed, roundJudged } from './test-run-phase';
 import type {
   AgentVersionRow,
   SessionTask,

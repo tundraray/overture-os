@@ -3,15 +3,14 @@ import {
   type ChipRecord,
   nameWinner,
   READ_SKILL_TOOL,
-  type RecordHeader,
   RecordNameSchema,
   type SkillContent,
-  skillScriptToolName,
 } from '@overture-os/contracts';
+import { skillScriptToolName } from './script-tool-name';
 import { z } from 'zod';
 
 import { descriptionLine } from '../start/chat-listing';
-import type { RecordLibrary } from '../start/record-library';
+import { type RecordLibrary, type RecordHeader } from '../start/record-library';
 import type { History } from '../session/history';
 import type { OutsideAgentTool, ToolCaller } from './tool';
 

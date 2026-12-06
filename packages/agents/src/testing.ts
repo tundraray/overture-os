@@ -9,9 +9,7 @@ import {
   NOTEPAD_CREATE_TOOL,
   type McpServerMode,
   type ModelProviderState,
-  type RecordHeader,
   RecordKindSchema,
-  type ResolvedAgent,
   type StartableBody,
   type ToolCallState,
   type ToolOutcome,
@@ -54,7 +52,11 @@ import { History } from './session/history';
 import type { EmbeddingInputType } from './model/providers/adapters';
 import type { ProviderReadiness } from './model/providers/provider-readiness';
 import type { AgentsProviders } from './model/providers/provider-registry';
-import type { RecordLibrary } from './start/record-library';
+import {
+  type RecordLibrary,
+  type RecordHeader,
+  type ResolvedAgent,
+} from './start/record-library';
 import type {
   AgentToolCall,
   AgentTurnCall,

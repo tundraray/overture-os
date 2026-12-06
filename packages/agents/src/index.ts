@@ -70,6 +70,7 @@ export type {
   HistoryWindow,
 } from './operations/agent-sessions';
 export { ControlOperations } from './operations/control-operations';
+export { isRetryable } from './operations/control-rules';
 export {
   type ConversationExport,
   ConversationOperations,
@@ -96,6 +97,11 @@ export {
   requestedRoundSubject,
   testRunPoolWrite,
 } from './training/pool';
+export {
+  roundFailed,
+  roundJudged,
+  testRunPhase,
+} from './training/test-run-phase';
 export { MemoryRecords } from './tools/memory/memory-records';
 export {
   type EmployeeAccept,
@@ -126,9 +132,15 @@ export {
 } from './model/providers/provider-registry';
 export { PROVIDER_KINDS } from './model/providers/provider-kinds';
 export type { ProviderReadiness } from './model/providers/provider-readiness';
-export type { RecordLibrary } from './start/record-library';
+export type {
+  RecordHeader,
+  RecordLibrary,
+  ResolvedAgent,
+  ResolvedRecord,
+} from './start/record-library';
 export type { StartResolution } from './start/resolve-start';
 export { chainModel } from './start/resolve-start';
 export { WAITING_RULE } from './tools/agents/start-agent';
 export type { InCommitAgentTool, OutsideAgentTool } from './tools/tool';
+export { skillScriptToolName } from './tools/script-tool-name';
 export { ToolRegistry } from './tools/tool-registry';

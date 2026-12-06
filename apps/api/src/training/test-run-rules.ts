@@ -1,8 +1,11 @@
-import { FIX_TASK, requestedRoundSubject } from '@overture-os/agents';
+import {
+  FIX_TASK,
+  requestedRoundSubject,
+  testRunPhase,
+} from '@overture-os/agents';
 import {
   SessionTaskStatusSchema,
   TEST_RUN_TOOLS,
-  testRunPhase,
   ToolOutcomeSchema,
   type SessionTaskStatus,
   type TaskStatus,

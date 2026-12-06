@@ -1,6 +1,5 @@
 import {
   AgentMessageKindSchema,
-  type RecordHeader,
   SessionTaskStatusSchema,
   TEST_RUN_PLAN_REVISIONS_MAX,
   TEST_RUN_TOOLS,
@@ -8,6 +7,7 @@ import {
   TRY_SCRIPT_TOOL,
   HistoryEventSchema,
 } from '@overture-os/contracts';
+import { type RecordHeader } from '../start/record-library';
 import {
   AgentsRepository,
   ConversationsRepository,

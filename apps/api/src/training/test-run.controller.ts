@@ -3,12 +3,10 @@ import {
   Controller,
   Get,
   HttpCode,
-  Inject,
   Param,
   Post,
   Req,
 } from '@nestjs/common';
-import { LOGGER, type Logger } from '@overture-os/common';
 import {
   ActivateTestRunBodySchema,
   type ActivateTestRunBody,
@@ -19,87 +17,80 @@ import {
   type TestRunView,
   type TrainingActivated,
 } from '@overture-os/contracts';
-import { chatRoute } from '../chat/chat.errors';
-import { loggedRoute } from '../common/logged-route';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import type { AuthedRequest } from '../identity/auth-user';
 import { TestRunService } from './test-run.service';
+import {
+  RouteOutcome,
+  RouteRequest,
+  validFields,
+  PackageErrors,
+} from '../common/route-logging.interceptor';
 
 /** The test runs of a new agent (design-test-run.md); no `@AdminOnly` (KD-6). */
 @Controller('test-runs')
 export class TestRunController {
-  private readonly logger: Logger;
-
-  constructor(
-    private readonly testRuns: TestRunService,
-    @Inject(LOGGER) logger: Logger,
-  ) {
-    this.logger = logger.child({ service: 'test_run.routes' });
-  }
+  constructor(private readonly testRuns: TestRunService) {}
 
   /** 201 `{ testRunId }`; 400, 403 TRAINING_FORBIDDEN, 404 THREAD_NOT_FOUND, 409 TEST_RUN_RUNNING, FORK_REFUSED, START_REFUSED. */
+  @RouteRequest((body) =>
+    validFields(
+      StartTestRunBodySchema,
+      body,
+      ({ description, originThreadId }) => ({
+        descriptionChars: description.length,
+        originThreadId: originThreadId ?? null,
+      }),
+    ),
+  )
+  @RouteOutcome((started: TestRunStarted) => ({
+    testRunId: started.testRunId,
+  }))
   @Post()
   start(
     @Body(new ZodValidationPipe(StartTestRunBodySchema))
     body: StartTestRunBody,
     @Req() req: AuthedRequest,
   ): Promise<TestRunStarted> {
-    return loggedRoute(this.logger, {
-      route: 'POST /test-runs',
-      fields: {
-        actorId: req.user.id,
-        descriptionChars: body.description.length,
-        originThreadId: body.originThreadId ?? null,
-      },
-      work: () => this.testRuns.start(req.user, body),
-      outcomeOf: (started) => ({ testRunId: started.testRunId }),
-    });
+    return this.testRuns.start(req.user, body);
   }
 
   /**
    * 200 `TestRunTaken`; 404 TRAINING_NOT_FOUND, RECORD_NOT_FOUND, 409 TEST_RUN_NO_OFFER. The body is not read; a
    * refused start of the new conversation is 409 START_REFUSED.
    */
+  @RouteOutcome((taken: TestRunTaken) => ({
+    agentId: taken.record.id,
+    threadId: taken.threadId,
+  }))
+  @PackageErrors()
   @Post(':testRunId/take')
   @HttpCode(200)
   take(
     @Param('testRunId') testRunId: string,
     @Req() req: AuthedRequest,
   ): Promise<TestRunTaken> {
-    return loggedRoute(
-      this.logger,
-      {
-        route: 'POST /test-runs/:testRunId/take',
-        fields: { actorId: req.user.id, testRunId },
-        work: () => this.testRuns.take(req.user, testRunId),
-        outcomeOf: (taken) => ({
-          agentId: taken.record.id,
-          threadId: taken.threadId,
-        }),
-      },
-      chatRoute(),
-    );
+    return this.testRuns.take(req.user, testRunId);
   }
 
   /** `TestRunView`; 404 TRAINING_NOT_FOUND. */
+  @RouteOutcome((view: TestRunView) => ({
+    status: view.status,
+    agentId: view.agent?.id ?? null,
+    tests: view.tests.length,
+  }))
   @Get(':testRunId')
   view(
     @Param('testRunId') testRunId: string,
     @Req() req: AuthedRequest,
   ): Promise<TestRunView> {
-    return loggedRoute(this.logger, {
-      route: 'GET /test-runs/:testRunId',
-      fields: { actorId: req.user.id, testRunId },
-      work: () => this.testRuns.view(req.user, testRunId),
-      outcomeOf: (view) => ({
-        status: view.status,
-        agentId: view.agent?.id ?? null,
-        tests: view.tests.length,
-      }),
-    });
+    return this.testRuns.view(req.user, testRunId);
   }
 
   /** 200 `{ version, activatedAt }`; 404, 403, 409 TRAINING_NOT_ACTIVATABLE, TRAINING_BASE_CHANGED. */
+  @RouteOutcome((activated: TrainingActivated) => ({
+    version: activated.version,
+  }))
   @Post(':testRunId/activate')
   @HttpCode(200)
   activate(
@@ -108,11 +99,6 @@ export class TestRunController {
     body: ActivateTestRunBody,
     @Req() req: AuthedRequest,
   ): Promise<TrainingActivated> {
-    return loggedRoute(this.logger, {
-      route: 'POST /test-runs/:testRunId/activate',
-      fields: { actorId: req.user.id, testRunId, version: body.version },
-      work: () => this.testRuns.activate(req.user, testRunId, body.version),
-      outcomeOf: (activated) => ({ version: activated.version }),
-    });
+    return this.testRuns.activate(req.user, testRunId, body.version);
   }
 }

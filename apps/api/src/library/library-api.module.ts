@@ -7,23 +7,16 @@ import { LibraryController } from './library.controller';
 import { LibraryModule } from './library.module';
 import { PersonalInstructionsToolRegistration } from './tools/personal-instructions-tool';
 import { RecordToolsRegistration } from './tools/record-tools';
-import { TestRunToolsRegistration } from './tools/test-run-tools';
 
 /**
  * The library's routes (port-module-split.md, design-library.md KD-6): the controllers import
  * `AgentsModule` for the MCP registry and the default model, which `LibraryModule` may not import
  * because the agents import it for the library port. The five record tools of the main chat
- * (deep-agents KD-3) are registered by `RecordToolsRegistration`, the test run's `library_overview`,
- * `offer_agent`, `take_agent`, `propose_plan` and `create_agent` (design-trainer-dialog.md) by `TestRunToolsRegistration`,
- * the main chat's `set_personal_instructions` (agent-guidance KD-8) by `PersonalInstructionsToolRegistration`.
+ * (deep-agents KD-3) are registered by `RecordToolsRegistration`, the main chat's `set_personal_instructions` (agent-guidance KD-8) by `PersonalInstructionsToolRegistration`.
  */
 @Module({
   imports: [LibraryModule, AgentsModule, IdentityModule, SettingsModule],
   controllers: [LibraryController, AdminLibraryController],
-  providers: [
-    RecordToolsRegistration,
-    TestRunToolsRegistration,
-    PersonalInstructionsToolRegistration,
-  ],
+  providers: [RecordToolsRegistration, PersonalInstructionsToolRegistration],
 })
 export class LibraryApiModule {}

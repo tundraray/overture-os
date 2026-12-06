@@ -1,10 +1,10 @@
 import type { Logger } from '@overture-os/common';
 import {
   DocumentRefSchema,
-  roundJudged,
   TEST_RUN_TOOLS,
   TRAINER_TOOLS,
 } from '@overture-os/contracts';
+import { roundJudged } from './test-run-phase';
 import type {
   AgentTrainingRow,
   AgentsRepository,

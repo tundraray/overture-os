@@ -4,7 +4,6 @@ import {
   type AttentionEvent,
   type ModelChoice,
   READ_SKILL_TOOL,
-  type RecordHeader,
   ToolCallStateSchema,
 } from '@overture-os/contracts';
 import { RuntimeTasksRepository } from '@overture-os/db';
@@ -34,7 +33,7 @@ import {
 } from '../model/model-client';
 import { CallRecords } from '../session/call-records';
 import { History } from '../session/history';
-import type { RecordLibrary } from '../start/record-library';
+import { type RecordLibrary, type RecordHeader } from '../start/record-library';
 import { CHAT_LISTING_BUDGET, chatListing } from '../start/chat-listing';
 import { type CallState, isDelegated } from '../session/call-state';
 import {

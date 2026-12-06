@@ -79,5 +79,6 @@ Each app and package has its own `CLAUDE.md` with the rules local to it.
 - The wrapper lives in the shared package `packages/common`, used by both `apps/api` (NestJS) and `apps/web` (Next.js) and by every other package. `packages/common` depends on no other workspace package.
 - Log as much as possible: every step of an agent, workflow and background task, with identifiers (session, agent, run, user, tool call, model), inputs, outcomes, durations and full error details.
 - Never log secrets: credentials, tokens, API keys.
+- Call the logger where the event happens: `this.logger.info('document change', { ... })`. Do not write a helper (`logged`, `logOutcome`, `logChange`, ...) that only forwards its argument to the logger. When several calls log the same fields, a pure function may build those fields; the logger is still called at the place itself.
 
 Project context (problem, users, constraints, conventions): `.claude/skills/project-context/SKILL.md`.

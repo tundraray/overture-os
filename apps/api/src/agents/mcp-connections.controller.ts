@@ -11,76 +11,28 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
-import {
-  AgentsMcp,
-  type McpConnectResult,
-  type McpNewToolsAuditState,
-  type McpServerAuditState,
-} from '@overture-os/agents';
+import { AgentsMcp, type McpConnectResult } from '@overture-os/agents';
 import {
   SaveMcpTokenBodySchema,
   type McpConnection,
   type SaveMcpTokenBody,
 } from '@overture-os/contracts';
 import type { Response } from 'express';
-import { AuditLog } from '../audit/audit-log';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import type { AuthedRequest } from '../identity/auth-user';
-import { identityError } from '../identity/identity.errors';
-import { IdentitySettings } from '../identity/sign-in/identity-settings';
 import { frontendOrigin } from '../identity/session/session-cookie';
+import { refuseCrossSite } from '../identity/session/session.guard';
+import { IdentitySettings } from '../identity/sign-in/identity-settings';
+import {
+  adminServerPage,
+  McpAdminService,
+  mcpCallbackUrl,
+} from './mcp-admin.service';
 import { mcpAnswer } from './mcp.errors';
-
-/** The audit object of a registry server (design-mcp-connect.md). */
-const MCP_SERVER_OBJECT_TYPE = 'mcp_server';
-
-/** A registry write as `admin_change` on `mcp_server`, after the operation; `AuditLog` masks `sharedToken`. */
-export async function recordServerChange(
-  auditLog: AuditLog,
-  {
-    actor,
-    server,
-    change,
-  }: {
-    readonly actor: string;
-    readonly server: string;
-    readonly change: {
-      readonly before: McpServerAuditState | McpNewToolsAuditState | null;
-      readonly after: McpServerAuditState | McpNewToolsAuditState | null;
-    };
-  },
-): Promise<void> {
-  await auditLog.record({
-    kind: 'admin_change',
-    actor,
-    objectType: MCP_SERVER_OBJECT_TYPE,
-    objectId: server,
-    before: change.before === null ? null : { ...change.before },
-    after: change.after === null ? null : { ...change.after },
-    outcome: 'ok',
-  });
-}
-
-/**
- * The OAuth return address of one server, registered with its authorization server:
- * `<public address>/api/mcp/oauth/callback/<server>`. Each server has its own, so a code that an authorization
- * server sends back cannot be presented as another server's.
- */
-export function mcpCallbackUrl(publicUrl: string, server: string): string {
-  return `${publicUrl}/api/mcp/oauth/callback/${encodeURIComponent(server)}`;
-}
 
 /** The web's "My access" page with the outcome of a connection. */
 function accountPage(query: Record<string, string>): string {
   return `${frontendOrigin()}/account?${new URLSearchParams(query).toString()}`;
-}
-
-/** The web's page of a registry server with the outcome of the admin's connection. */
-export function adminServerPage(
-  server: string,
-  query: Record<string, string>,
-): string {
-  return `${frontendOrigin()}/admin/servers/${encodeURIComponent(server)}?${new URLSearchParams(query).toString()}`;
 }
 
 /** The web's page of a conversation with the outcome of a connection begun from its card (personal-token DC-4). */
@@ -135,17 +87,6 @@ function returnPage({
   }
 }
 
-/**
- * The connect routes change state with a GET, which the guard's `Origin` check does not cover: a request the
- * browser marks `Sec-Fetch-Site: cross-site` is refused as a foreign origin is. A client that sends no such
- * header (`seed:mcp`) passes.
- */
-export function refuseCrossSite(req: AuthedRequest): void {
-  if (req.headers['sec-fetch-site'] === 'cross-site') {
-    throw identityError('ORIGIN_REJECTED');
-  }
-}
-
 /** A query parameter as a single string; a repeated or missing one is `undefined`. */
 function single(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
@@ -162,7 +103,7 @@ export class McpConnectionsController {
   constructor(
     @Inject(AgentsMcp) private readonly mcp: AgentsMcp,
     private readonly settings: IdentitySettings,
-    private readonly auditLog: AuditLog,
+    private readonly mcpAdmin: McpAdminService,
   ) {}
 
   /** Enabled `oauth` and `token` servers the employee may use, by name, with their mode and his account status. */
@@ -233,23 +174,7 @@ export class McpConnectionsController {
         error: single(query.error),
       }),
     );
-    if (result.outcome === 'access_denied' && result.server !== null) {
-      await this.auditLog.record({
-        kind: 'access_denied',
-        actor: ownerId,
-        objectType: MCP_SERVER_OBJECT_TYPE,
-        objectId: result.server,
-        outcome: 'rejected',
-        reason: 'admin_required',
-      });
-    }
-    if (result.change !== undefined && result.server !== null) {
-      await recordServerChange(this.auditLog, {
-        actor: ownerId,
-        server: result.server,
-        change: result.change,
-      });
-    }
+    await this.mcpAdmin.auditConnectReturn(ownerId, result);
     res.redirect(302, returnPage(result));
   }
 

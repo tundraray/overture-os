@@ -792,32 +792,16 @@ export const LibrarySettingsSchema = UpdateLibrarySettingsBodySchema.extend({
 });
 export type LibrarySettings = z.infer<typeof LibrarySettingsSchema>;
 
-// ---------- Port for the runtime part ----------
-
-/**
- * Row of `listVisible(viewerId)`; `version` and `versionId` — the number and the id of the active version;
- * `shared` — the record has at least one holder. `listVisible` lists them by name without case, agents of
- * one name earliest created first (the name winner of KD-5 takes the first of several colleagues' agents).
- */
-export type RecordHeader = {
-  id: string;
-  kind: RecordKind;
-  name: string;
-  description: string;
-  version: number;
-  versionId: string;
-  builtinKey: string | null;
-  author: RecordAuthor | null;
-  mine: boolean;
-  shared: boolean;
-  offerInChat: boolean;
-};
+// ---------- The name rule ----------
 
 /** What the name rule (KD-5) reads of a record: a header of `listVisible` or a row of the library list. */
-export type NameCandidate = Pick<
-  RecordHeader,
-  'kind' | 'name' | 'builtinKey' | 'mine' | 'author'
->;
+export type NameCandidate = {
+  kind: RecordKind;
+  name: string;
+  builtinKey: string | null;
+  mine: boolean;
+  author: RecordAuthor | null;
+};
 
 /** The rank of KD-5: the viewer's own agent, then a colleague's, then a system one. */
 function nameRank(record: NameCandidate): number {
@@ -863,13 +847,6 @@ export function nameWinner<T extends NameCandidate>(
   );
   return winner ?? null;
 }
-
-/** Answer of `resolve`: the header and the content of its active version. */
-export type ResolvedRecord = Omit<RecordHeader, 'kind'> & RecordBody;
-/** A resolved record that starts: an agent or a deep agent, never a skill. */
-export type ResolvedAgent = Extract<ResolvedRecord, { kind: StartableKind }>;
-/** A resolved skill: its header and the text of its active version (agent-guidance KD-6). */
-export type ResolvedSkill = Extract<ResolvedRecord, { kind: 'skill' }>;
 
 /** The record starts: every start path answers a skill as a missing record (agent-guidance KD-5). */
 export function isStartable<T extends { readonly kind: RecordKind }>(
