@@ -11,6 +11,7 @@ The HTTP API on NestJS and the composition point of the backend: `AppModule` wir
 - Route logging: `RouteLoggingInterceptor` writes the record of every route; a route adds request fields with `@RouteRequest` (on every record, read through `validFields`, never throwing) and outcome fields with `@RouteOutcome` (on success only); an `@Sse()` route and a `@NoRouteLog()` route (`GET /health`) write none.
 - `SessionGuard` covers the whole API. A route is public only by an explicit mark; another user's object answers exactly like a missing one.
 - Deleting a chat marks only the chat and its nested agent conversations; records created in it (agents, skills and the like) are not touched.
+- A text the API writes in the user's language lives in `src/i18n/en.ts` and `src/i18n/ru.ts`; code reads `TEXTS[language]`.
 - A port declared by a package (`AccessGate`, `AccessAudit`, `RecordLibrary`) is bound here to the app's service with `useExisting`.
 - Packages get their settings from their `forRootAsync` factory, filled here.
 - CLI entry points live in `src/cli/` and are run through the `package.json` scripts.

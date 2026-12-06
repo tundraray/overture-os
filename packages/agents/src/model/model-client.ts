@@ -58,7 +58,11 @@ import {
   type StreamTurnOptions,
   type UserContentPart,
 } from './mastra-turn';
-import { DATA_PREAMBLE, withReasoningOf } from './provider-messages';
+import {
+  DATA_PREAMBLE,
+  LANGUAGE_RULE,
+  withReasoningOf,
+} from './provider-messages';
 import {
   classifyRejection,
   type ProviderError,
@@ -558,7 +562,7 @@ export class ModelClient {
           agentName: request.agentName,
           model: request.model,
           connection: connected.connection,
-          instructions: `${request.instructions}\n\n${DATA_PREAMBLE}\n\n${CODE_RULE}`,
+          instructions: `${request.instructions}\n\n${DATA_PREAMBLE}\n\n${LANGUAGE_RULE}\n\n${CODE_RULE}`,
           messages,
           tools: request.tools,
           maxOutputTokens,

@@ -14,7 +14,7 @@
 // Proven elsewhere and not repeated here:
 // - unit `packages/contracts/src/conversations/tracker.spec.ts`: the label rule (trim, case, duplicates, length, count, control
 //   characters); zod's own refusals of an empty patch, a malformed due date or an unknown priority (library behaviour).
-// - unit `apps/api/src/chat/task-text.spec.ts`: every line of the task text and when it is left out, in both languages.
+// - unit `apps/api/src/chat/task-text.spec.ts`: every line of the task text and when it is left out.
 // - `task-tracker-server.int.e2e-spec.ts`: rights on every task route by id, `tracker_report` rules, a title change's `summary`.
 // - `packages/db/test/migrations.e2e-spec.ts`: the priority CHECK and the parent's cascade.
 // - not automated: a restart in the middle of a delete (AC-04.8: one `DELETE` in one transaction); NFR-01 (timing).

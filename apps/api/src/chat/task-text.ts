@@ -3,6 +3,7 @@ import type {
   TrackerTaskEventRow,
   TrackerTaskLinkListRow,
 } from '@overture-os/db';
+import { TEXTS } from '../i18n/texts';
 
 /** How many of the task's last comments its text carries, the delegation's note included. */
 const TASK_TEXT_COMMENTS = 3;
@@ -38,39 +39,6 @@ export interface TaskTextInput {
   readonly comments: readonly TaskTextComment[];
 }
 
-const TEXTS = {
-  en: {
-    task: 'Task from the tracker',
-    title: 'Title',
-    description: 'Description',
-    status: 'Status',
-    priority: 'Priority',
-    dueDate: 'Due date',
-    labels: 'Labels',
-    parent: 'Parent task',
-    parentDescription: 'Parent task description',
-    subtasks: 'Subtasks',
-    comments: 'Last comments',
-    you: 'you',
-    chat: 'chat',
-  },
-  ru: {
-    task: 'Задача из трекера',
-    title: 'Название',
-    description: 'Описание',
-    status: 'Статус',
-    priority: 'Приоритет',
-    dueDate: 'Срок',
-    labels: 'Метки',
-    parent: 'Родительская задача',
-    parentDescription: 'Описание родительской задачи',
-    subtasks: 'Подзадачи',
-    comments: 'Последние комментарии',
-    you: 'вы',
-    chat: 'чат',
-  },
-} as const;
-
 /**
  * The last comments of the feed, oldest first, each with its author: an agent's under the name its conversation's
  * link keeps; a delegation's `note` goes last.
@@ -103,7 +71,7 @@ export function lastTaskComments(
  * built on it.
  */
 export function taskText(input: TaskTextInput): string {
-  const text = TEXTS[input.language];
+  const text = TEXTS[input.language].task;
   const lines = [
     text.task,
     `${text.title}: ${input.title}`,

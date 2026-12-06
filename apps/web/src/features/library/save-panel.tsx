@@ -119,6 +119,7 @@ export function SavePanel({
                 type="button"
                 variant="ghost"
                 size="sm"
+                className="aria-disabled:opacity-50"
                 aria-disabled={saving}
                 onClick={(event) => {
                   if (!unavailable(event, saving)) onCancel();
@@ -132,6 +133,7 @@ export function SavePanel({
                 type="button"
                 variant="ghost"
                 size="sm"
+                className="aria-disabled:opacity-50"
                 aria-disabled={saving}
                 onClick={(event) => {
                   if (!unavailable(event, saving)) onDiscard();
@@ -149,6 +151,7 @@ export function SavePanel({
               type="submit"
               form={form}
               size="sm"
+              className="aria-disabled:opacity-50"
               aria-disabled={saving || !changed}
               onClick={(event) => unavailable(event, saving || !changed)}
             >

@@ -42,7 +42,7 @@
 
 #### KD-6: Текст уведомления собирает сервер на языке интерфейса, который вкладка передала вместе с подпиской
 
-Тексты лежат в коде `apps/api` таблицей по языку, как стартовое сообщение задачи трекера (`apps/api/src/tracker/start-message.ts`): событие, «Новая беседа» для беседы без названия и тестовое уведомление. Язык — язык интерфейса вкладки, которая последней записала подписку этого браузера. Вкладка уже выбрала его по правилу «выбор сотрудника, иначе язык браузера», а запись подписки при каждом открытии держит его свежим; язык текста, который пишет API, приходит в теле запроса ([interface-text.md](../../code-system/patterns/interface-text.md)). Поле `identity_users.language` не подходит: у сотрудника без выбора оно пустое, а интерфейс говорит на языке браузера (AC-01.1). Так service worker веба только показывает готовые заголовок и текст и не тянет каталог переводов. Значения повторяют тексты вкладки (live-feed UXRD, MC-10) и тест `uxrd.md` MC-7: две копии текста — цена того, что `apps/api` не может импортировать каталог веба. Передавать язык в payload и собирать текст в service worker отвергнуто: каталог переводов пришлось бы собирать в отдельный скрипт.
+Тексты лежат в разделе `push` каталога API (`apps/api/src/i18n`, [interface-text.md](../../code-system/patterns/interface-text.md)): событие, «Новая беседа» для беседы без названия и тестовое уведомление. Язык — язык интерфейса вкладки, которая последней записала подписку этого браузера. Вкладка уже выбрала его по правилу «выбор сотрудника, иначе язык браузера», а запись подписки при каждом открытии держит его свежим; язык текста, который пишет API, приходит в теле запроса ([interface-text.md](../../code-system/patterns/interface-text.md)). Поле `identity_users.language` не подходит: у сотрудника без выбора оно пустое, а интерфейс говорит на языке браузера (AC-01.1). Так service worker веба только показывает готовые заголовок и текст и не тянет каталог переводов. Значения повторяют тексты вкладки (live-feed UXRD, MC-10) и тест `uxrd.md` MC-7: две копии текста — цена того, что `apps/api` не может импортировать каталог веба. Передавать язык в payload и собирать текст в service worker отвергнуто: каталог переводов пришлось бы собирать в отдельный скрипт.
 
 #### KD-7: Отправку делает библиотека `web-push` за службой `PushSender` с таймаутом 5 секунд и исходом `sent`, `gone` или `unreachable`
 
@@ -89,7 +89,7 @@ Follows the [code system](../../code-system/README.md).
 | таблица `push_subscriptions`, `PushSubscriptionsRepository` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | new | `identity_sessions` и `identity_users` не подходят (KD-2) |
 | ключ `web_push_keys` | [keyed-settings.md](../../code-system/patterns/keyed-settings.md) | extended | секрет, который создаёт платформа, в поле с секретным именем (KD-4) |
 | `levelAllows` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | переезжает в `contracts` (KD-5) |
-| тексты уведомлений | [interface-text.md](../../code-system/patterns/interface-text.md) | extended | таблица по языку, как `startMessage` трекера; язык из тела записи подписки (KD-6) |
+| тексты уведомлений | [interface-text.md](../../code-system/patterns/interface-text.md) | extended | раздел `push` каталога API (`apps/api/src/i18n`); язык из тела записи подписки (KD-6) |
 | выход `POST /api/auth/sign-out` | [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | extended | необязательное поле `pushEndpoint` (KD-3) |
 | `UsersService` (выход и отключение) | — | extended | `forgetPushDevice` удаляет подписку endpoint при выходе; отключение удаляет подписки сотрудника в своей транзакции (KD-3) |
 | список секретных имён логгера | [logging.md](../../code-system/patterns/logging.md) | extended | `privateKey`, `p256dh`, `auth` |
@@ -532,3 +532,4 @@ sequenceDiagram
 | 1.2 | 2026-12-02 | По построенному коду: endpoint только на порту по умолчанию, длина полей подписки ограничена; отказ `no_user`; `settledOutcome`; выход удаляет подписку через `UsersService`; типы `web-push` совпали, риск снят |
 | 1.3 | 2026-12-06 | Чистка от устаревших описаний |
 | 1.4 | 2026-12-06 | Сверка с кодом: беседу проверяет `ConversationOperations.root` |
+| 1.5 | 2026-12-06 | Тексты push — в каталоге API `apps/api/src/i18n` (KD-6) |

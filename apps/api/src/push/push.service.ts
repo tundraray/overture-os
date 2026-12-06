@@ -16,9 +16,9 @@ import {
   PushSubscriptionsRepository,
   type PushSubscriptionRow,
 } from '@overture-os/db';
+import { TEXTS } from '../i18n/texts';
 import { SettingsService } from '../settings/settings.service';
 import { PushSender } from './push-sender';
-import { PUSH_TEXTS } from './push-texts';
 
 const WEB_PUSH_KEYS = 'web_push_keys';
 
@@ -96,7 +96,7 @@ export class PushService {
     }
     return this.deliver({
       subscription,
-      payload: { kind: 'test', ...PUSH_TEXTS[subscription.language].test },
+      payload: { kind: 'test', ...TEXTS[subscription.language].push.test },
       keys: await this.keys(),
       log: { message: 'push test sent', userId },
     });
@@ -150,7 +150,7 @@ export class PushService {
     const keys = await this.keys();
     await Promise.all(
       subscriptions.map((subscription) => {
-        const texts = PUSH_TEXTS[subscription.language];
+        const texts = TEXTS[subscription.language].push;
         return this.deliver({
           subscription,
           payload: {

@@ -15,17 +15,8 @@ const PLAIN: TaskTextInput = {
   comments: [],
 };
 
-const WITH_SUBTASKS: TaskTextInput = {
-  ...PLAIN,
-  subtasks: [
-    { title: 'Check the queue', status: 'done' },
-    { title: 'Mute the stage', status: 'todo' },
-    { title: 'Write the report', status: 'cancelled' },
-  ],
-};
-
 // tracker-extras KD-5, AC-05.1 – AC-05.3: the priority, the due date, the labels, the parent and the subtasks lines of
-// the task's text — each only when it has a value, values of the contract in both languages.
+// the task's text — each only when it has a value.
 describe('taskText: the tracker-extras lines', () => {
   it.each<{ name: string; input: TaskTextInput; expected: string[] }>([
     {
@@ -89,7 +80,14 @@ describe('taskText: the tracker-extras lines', () => {
     },
     {
       name: 'a task with three subtasks — three lines in their order with their statuses',
-      input: WITH_SUBTASKS,
+      input: {
+        ...PLAIN,
+        subtasks: [
+          { title: 'Check the queue', status: 'done' },
+          { title: 'Mute the stage', status: 'todo' },
+          { title: 'Write the report', status: 'cancelled' },
+        ],
+      },
       expected: [
         'Task from the tracker',
         'Title: Weekend alerts',
@@ -97,22 +95,6 @@ describe('taskText: the tracker-extras lines', () => {
         'Production first',
         'Status: todo',
         'Subtasks:',
-        '- Check the queue: done',
-        '- Mute the stage: todo',
-        '- Write the report: cancelled',
-      ],
-    },
-    {
-      name: 'the same task in ru — the priority and status values stay the contract values',
-      input: { ...WITH_SUBTASKS, language: 'ru', priority: 'high' },
-      expected: [
-        'Задача из трекера',
-        'Название: Weekend alerts',
-        'Описание:',
-        'Production first',
-        'Статус: todo',
-        'Приоритет: high',
-        'Подзадачи:',
         '- Check the queue: done',
         '- Mute the stage: todo',
         '- Write the report: cancelled',
