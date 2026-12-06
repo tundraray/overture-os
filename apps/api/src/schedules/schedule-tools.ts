@@ -21,19 +21,19 @@ import type { SchedulesService } from './schedules.service';
 // ---------- Descriptions ----------
 
 const LIST_DESCRIPTION = [
-  "List the employee's schedules and the current local date, day of the week and time.",
+  "List the user's schedules and the current local date, day of the week and time.",
   'For each schedule: id, name, state, rule with its time zone, next run, agent, where it replies, access level and instruction.',
-  'Call it before manage_schedule: to find the schedule the employee means, to count dates like "tomorrow" from the local time, and to see whether such a schedule already exists.',
+  'Call it before manage_schedule: to find the schedule the user means, to count dates like "tomorrow" from the local time, and to see whether such a schedule already exists.',
 ].join('\n');
 
 const MANAGE_DESCRIPTION = [
-  "Create, change, pause, resume or delete one of the employee's schedules. It is done at once, without a confirmation.",
+  "Create, change, pause, resume or delete one of the user's schedules. It is done at once, without a confirmation.",
   'Before create, call list_schedules and do not create a schedule the list already has.',
   'A rule is in local time of the schedule\'s time zone: {kind:"once",date:"YYYY-MM-DD",time:"HH:MM"}, {kind:"daily",time}, {kind:"weekdays",days:[1..7, 1 is Monday],time}, {kind:"every_hours",hours}.',
-  'A new schedule takes the time zone list_schedules shows unless the employee named another; a change keeps the zone unless you pass timeZone.',
+  'A new schedule takes the time zone list_schedules shows unless the user named another; a change keeps the zone unless you pass timeZone.',
   'change: pass scheduleId and only the fields that change. pause, resume, delete: pass only scheduleId.',
-  'A schedule made or changed here only reads when it runs: a change it would make is described in its answer. Full access, where a run makes changes without a person, is given only by the employee in the schedule form; a change here sets a schedule back to read.',
-  'The result starts with "Schedule <id>: <name>"; tell the employee the name and the next run.',
+  'A schedule made or changed here only reads when it runs: a change it would make is described in its answer. Full access, where a run makes changes without a person, is given only by the user in the schedule form; a change here sets a schedule back to read.',
+  'The result starts with "Schedule <id>: <name>"; tell the user the name and the next run.',
 ].join('\n');
 
 /** One text for a malformed, missing, another's and deleted id: the chat learns nothing of other schedules. */
@@ -108,7 +108,7 @@ function refusalOf(error: unknown): Refused {
     case 'RECORD_NOT_FOUND':
       return refused(
         'agent_not_visible',
-        'agentId: there is no agent with this id among the agents the employee can choose in «+»',
+        'agentId: there is no agent with this id among the agents the user can choose in «+»',
       );
     case 'THREAD_NOT_FOUND':
       return refused(
@@ -195,7 +195,7 @@ function scheduleCallFields(
  * KD-6): built-in, `rootOnly` and `in_commit`, so the schedule row and the call's result commit together with the
  * step. Each is a thin adapter over `SchedulesService`, the methods the form's routes call: the rule, the agent, the
  * conversation, the zone and the access level are checked there. Both act for `caller.ownerId` only. The log names
- * the employee, the agent, the call, the action, the schedule, the outcome and the reason, never the instruction.
+ * the user, the agent, the call, the action, the schedule, the outcome and the reason, never the instruction.
  */
 export function createScheduleTools(options: ScheduleToolsOptions) {
   const { schedules } = options;
@@ -373,7 +373,7 @@ export function createScheduleTools(options: ScheduleToolsOptions) {
     // KD-4: a schedule's run changes no schedule, at any access level — it is not offered the tool, and the tools
     // step refuses a call it makes anyway before `execute`.
     attendedOnly: true,
-    // The instruction is the employee's text: only what names the call goes to the log.
+    // The instruction is the user's text: only what names the call goes to the log.
     loggedArgs: ({ action, scheduleId, rule, target }) => ({
       action,
       scheduleId,

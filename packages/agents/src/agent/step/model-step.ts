@@ -337,7 +337,7 @@ export async function runModelStep(
     await agent.history.append(ctx.taskId, [answerEntry, ...after]);
     await agent.conversationRows.update(ctx.taskId, patch);
   };
-  // An answer that ends the root's turn calls the employee (live-feed KD-4); a subagent's answer does not.
+  // An answer that ends the root's turn calls the user (live-feed KD-4); a subagent's answer does not.
   const writeTurnEnd = async (patch: SessionPatch): Promise<void> => {
     await writeAnswer([], patch);
     if (ctx.parentId === null) await agent.attention(ctx, 'answer');

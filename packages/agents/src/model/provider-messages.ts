@@ -110,7 +110,7 @@ function childReportText(report: HistoryContent<'child_report'>): string {
   const document =
     report.document === null
       ? ''
-      : `\nReport document: "${report.document.title}" — the employee sees it in the conversation.`;
+      : `\nReport document: "${report.document.title}" — the user sees it in the conversation.`;
   return `${facts}\n${body}${document}`;
 }
 
@@ -185,10 +185,10 @@ type MessageEntry = Extract<
 >;
 
 /**
- * An employee's message as the model sees it: its text, after a reference to each attachment that `ModelClient`
+ * A user's message as the model sees it: its text, after a reference to each attachment that `ModelClient`
  * resolves on the call (conversation-files KD-4); no bytes are read here.
  */
-function employeeMessage(
+function userMessage(
   content: HistoryContent<'task' | 'user_message'>,
 ): AgentTurnMessage {
   if (content.files.length === 0)
@@ -204,12 +204,12 @@ function employeeMessage(
   };
 }
 
-/** A message entry as the model sees it; employee text goes as is, data in the envelope. */
+/** A message entry as the model sees it; user text goes as is, data in the envelope. */
 function messageOf(entry: MessageEntry): AgentTurnMessage {
   switch (entry.kind) {
     case 'task':
     case 'user_message':
-      return employeeMessage(entry.content);
+      return userMessage(entry.content);
     case 'agent_message':
       return {
         role: 'user',
@@ -267,7 +267,7 @@ function visibleSegments(
 
 /**
  * The calls of each answer of a segment as the model made them, by the answer's `seq`: under the name
- * it called, with the arguments the call went out with — the employee's edit when there was one.
+ * it called, with the arguments the call went out with — the user's edit when there was one.
  */
 function answerCalls(
   segment: readonly HistoryEntry[],
@@ -290,7 +290,7 @@ function answerCalls(
  * its calls in one `tool` message, and a message written while some calls of the answer were still open
  * goes after the answer's last result, so no message stands between a call and its result.
  * Records of state are not messages: the model sees a call and its result, not the call's state records, and
- * not the `failed` and `continued` events (a retry, a continue after a stop or a failure), which it would answer instead of the employee's
+ * not the `failed` and `continued` events (a retry, a continue after a stop or a failure), which it would answer instead of the user's
  * message (turn-context KD-5).
  */
 export function buildProviderMessages(

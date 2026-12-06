@@ -181,7 +181,7 @@
     "model_error": "ошибка модели",
     "context_overflow": "история не помещается в окно модели даже после сжатия",
     "compaction_failed": "историю не удалось сжать",
-    "owner_disabled": "сотрудник отключён",
+    "owner_disabled": "пользователь отключён",
     "quota_exhausted": "квота исчерпана",
     "model_not_allowed": "модель не разрешена",
     "model_not_connected": "модель не подключена",
@@ -227,7 +227,7 @@
   "admin": {
     "code": {
       "LOGIN_TAKEN": "Такой логин уже есть",
-      "EMAIL_TAKEN": "Сотрудник с такой почтой уже есть",
+      "EMAIL_TAKEN": "Пользователь с такой почтой уже есть",
       "ROLE_NAME_TAKEN": "Такая роль уже есть",
       "MCP_SERVER_NAME_TAKEN": "Сервер с таким именем уже есть",
       "MODEL_ID_TAKEN": "Модель с таким ID уже есть в каталоге",
@@ -289,7 +289,7 @@
       "absoluteBelowIdle": "Общий срок не может быть меньше срока без активности",
       "defaultMaxTurns": "Введите целое число от {maxTurnsMin} до {maxTurnsMax}",
       "memoryIndexTokens": "Нужно целое число от {memoryIndexMin} до {memoryIndexMax}",
-      "runningAgentsPerEmployee": "Введите целое число: 0 или больше",
+      "runningAgentsPerUser": "Введите целое число: 0 или больше",
       "maxFileMb": "Нужно целое число от 1 до {maxFileMbMax}",
       "trainingCapUsd": "Нужна сумма от 0,1 до 100 $",
       "toolResultStoreFromChars": "Нужно целое число от {storeFromMin} до {storeFromMax}",

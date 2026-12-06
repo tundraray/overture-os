@@ -346,7 +346,7 @@ export function uploadFile({
   });
 }
 
-/** The rejection of a cancelled `uploadFile`: the employee took the file back, nothing failed. */
+/** The rejection of a cancelled `uploadFile`: the user took the file back, nothing failed. */
 export const isAbortError = (error: unknown): boolean =>
   error instanceof DOMException && error.name === 'AbortError';
 

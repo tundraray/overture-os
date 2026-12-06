@@ -48,7 +48,7 @@ export function isTrainerRecord(
 }
 
 /**
- * The memory of a training tree's run (design-training.md KD-3, place 4): it has no employee and changes nothing,
+ * The memory of a training tree's run (design-training.md KD-3, place 4): it has no user and changes nothing,
  * so it reads the agent's memory only.
  */
 export function trainingMemory(agentId: string): MemoryTarget {

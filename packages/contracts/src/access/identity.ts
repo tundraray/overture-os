@@ -73,11 +73,11 @@ const CursorSchema = z.string().min(1).max(512);
 
 // ---------- Sign-in and session (web) ----------
 
-/** The interface languages an employee can choose (i18n design-web.md, KD-4). */
+/** The interface languages a user can choose (i18n design-web.md, KD-4). */
 export const LanguageSchema = z.enum(['en', 'ru']);
 export type Language = z.infer<typeof LanguageSchema>;
 
-/** The cookie the API writes with the employee's language and the Next server reads (i18n design-web.md, KD-2). */
+/** The cookie the API writes with the user's language and the Next server reads (i18n design-web.md, KD-2). */
 export const LOCALE_COOKIE = 'aos_locale';
 
 /** The built-in colour themes in card order (theming design-preference.md, KD-6). */
@@ -88,8 +88,8 @@ export type ThemeId = z.infer<typeof ThemeIdSchema>;
 export const THEME_COOKIE = 'aos_theme';
 
 /**
- * Which events the web notifies the employee about (live-feed design-server.md, KD-7): `all`, decisions and
- * failures only, or none. The employee's default and a conversation's own level take these values.
+ * Which events the web notifies the user about (live-feed design-server.md, KD-7): `all`, decisions and
+ * failures only, or none. The user's default and a conversation's own level take these values.
  */
 export const NotificationLevelSchema = z.enum([
   'all',
@@ -99,7 +99,7 @@ export const NotificationLevelSchema = z.enum([
 export type NotificationLevel = z.infer<typeof NotificationLevelSchema>;
 
 /**
- * Whether an attention event is shown (attention-push KD-5): the conversation's own level beats the employee's
+ * Whether an attention event is shown (attention-push KD-5): the conversation's own level beats the user's
  * default; `off` stays silent, `decisions_and_failures` passes all but the answer. The tab and push call it.
  */
 export function levelAllows({
@@ -118,8 +118,8 @@ export function levelAllows({
 
 /**
  * Response of GET /api/auth/me. `name` is an empty string when there is no name; `language` is null
- * while the employee has not chosen one; `notificationLevel` is the employee's default level; `theme` is null
- * while the employee follows `organizationTheme` (theming design-preference.md, KD-4).
+ * while the user has not chosen one; `notificationLevel` is the user's default level; `theme` is null
+ * while the user follows `organizationTheme` (theming design-preference.md, KD-4).
  */
 export const CurrentUserSchema = z.object({
   id: IdSchema,
@@ -140,11 +140,11 @@ export const CurrentUserSchema = z.object({
   timeZone: z.string().nullable(),
   /** The largest conversation file, in megabytes (conversation-files KD-3). */
   maxFileMb: z.number().int().positive(),
-  /** When the employee was created, ISO 8601 UTC: the web compares the tour's release and entry dates with it (news-and-tour KD-2). */
+  /** When the user was created, ISO 8601 UTC: the web compares the tour's release and entry dates with it (news-and-tour KD-2). */
   createdAt: z.iso.datetime(),
-  /** Id of the newest "What's new" entry the employee has seen; null until the window was opened. */
+  /** Id of the newest "What's new" entry the user has seen; null until the window was opened. */
   newsSeenId: z.string().nullable(),
-  /** Whether the employee finished or skipped the first-run tour. */
+  /** Whether the user finished or skipped the first-run tour. */
   tourDone: z.boolean(),
 });
 export type CurrentUser = z.infer<typeof CurrentUserSchema>;
@@ -165,11 +165,11 @@ export const TimeZoneBodySchema = z.object({
 });
 export type TimeZoneBody = z.infer<typeof TimeZoneBodySchema>;
 
-/** Body of PUT /api/auth/me/theme: the employee's own theme, or null — as in the organisation (KD-1). */
+/** Body of PUT /api/auth/me/theme: the user's own theme, or null — as in the organisation (KD-1). */
 export const ThemeBodySchema = z.object({ theme: ThemeIdSchema.nullable() });
 export type ThemeBody = z.infer<typeof ThemeBodySchema>;
 
-/** Body of PUT /api/auth/me/news-seen: the newest entry the employee has seen; not checked against the list (news-and-tour). */
+/** Body of PUT /api/auth/me/news-seen: the newest entry the user has seen; not checked against the list (news-and-tour). */
 export const NewsSeenBodySchema = z.object({
   newsSeenId: z.string().min(1).max(100),
 });
@@ -179,7 +179,7 @@ export type NewsSeenBody = z.infer<typeof NewsSeenBodySchema>;
 export const LanguageBodySchema = z.object({ language: LanguageSchema });
 export type LanguageBody = z.infer<typeof LanguageBodySchema>;
 
-/** Body of PUT /api/auth/me/notification-level: the employee's default level. */
+/** Body of PUT /api/auth/me/notification-level: the user's default level. */
 export const NotificationLevelBodySchema = z.object({
   level: NotificationLevelSchema,
 });
@@ -244,7 +244,7 @@ export const AdminUserPageSchema = z.object({
 });
 export type AdminUserPage = z.infer<typeof AdminUserPageSchema>;
 
-/** GET /api/admin/users for an employee who is not an administrator: active employees as "Share" picks them. */
+/** GET /api/admin/users for a user who is not an administrator: active users as "Share" picks them. */
 export const ShareUserPageSchema = z.object({
   users: z
     .array(AdminUserSummarySchema.pick({ id: true, name: true, email: true }))
@@ -288,10 +288,10 @@ export type BuiltinRoleKind = z.infer<typeof BuiltinRoleKindSchema>;
 export const RoleSummarySchema = z.object({
   id: IdSchema,
   name: z.string(),
-  /** Null for "All employees": its membership is implicit (access-levels KD-5). */
+  /** Null for "All users": its membership is implicit (access-levels KD-5). */
   memberCount: z.number().int().nonnegative().nullable(),
   isAdmin: z.boolean(),
-  /** The right to train the employee's own agents (KD-8). */
+  /** The right to train the user's own agents (KD-8). */
   trainOwn: z.boolean(),
   /** The right to train any agent of the catalogue or the panel (KD-8). */
   trainAny: z.boolean(),
@@ -316,7 +316,7 @@ export type RoleDetail = z.infer<typeof RoleDetailSchema>;
 
 /**
  * Body of POST /api/admin/roles; `copyFrom` — the id of a role whose levels and model grants the new role copies,
- * without its employees, the admin right or the training rights (access-levels AC-37.8).
+ * without its users, the admin right or the training rights (access-levels AC-37.8).
  */
 export const CreateRoleBodySchema = z.object({
   name: RoleNameSchema,

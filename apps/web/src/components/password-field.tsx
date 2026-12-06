@@ -69,7 +69,7 @@ export type PasswordFieldProps = {
   disabled: boolean;
   onChange: (value: string) => void;
   /**
-   * In the administrator's panel: a password that is another employee's, so no password manager is offered it.
+   * In the administrator's panel: a password that is another user's, so no password manager is offered it.
    */
   panel?: boolean;
 };

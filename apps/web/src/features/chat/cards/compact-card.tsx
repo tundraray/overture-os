@@ -19,7 +19,7 @@ import { WORKSPACE_ID } from '@/lib/shell/panel-store';
 import { cn } from '@/lib/utils';
 
 /**
- * compact-card.md, States: the work is going on, the item is gone, a document's proposal waits for the employee, a
+ * compact-card.md, States: the work is going on, the item is gone, a document's proposal waits for the user, a
  * document stayed in the source conversation.
  */
 export type CompactCardState =

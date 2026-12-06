@@ -14,7 +14,7 @@ import {
 import { toolFreeSeqOf } from './ask-aside';
 import { useOpenBranch } from '@/features/chat/thread/use-open-branch';
 
-/** The history number of the employee's message; null for an answer. */
+/** The history number of the user's message; null for an answer. */
 const userSeqOf = (s: AssistantState): number | null =>
   s.message.role === 'user' ? feedSeqOf(s.message.id) : null;
 
@@ -58,7 +58,7 @@ export const BranchFromAnswerButton: FC = () => (
   <BranchFromHere seq={useAuiState(toolFreeSeqOf)} />
 );
 
-/** On the employee's own message. */
+/** On the user's own message. */
 export const BranchFromMessageButton: FC = () => (
   <BranchFromHere seq={useAuiState(userSeqOf)} />
 );

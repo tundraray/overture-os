@@ -147,7 +147,7 @@ temporary: true
 
 #### Investigation Notes
 - Запрос — `MessagesRepository.outline`: `conversation_id` корня, `kind in (task, user_message, model_answer)`, у ответа — текст не пуст или `toolCalls` пуст; текст — `left(content->>'text', OUTLINE_TEXT_MAX_CHARS)` (200 символов Postgres, не единиц UTF-16, поэтому в схеме строки нет `.max`), имена — `jsonb_path_query_array(content, '$.files[*].name')`, у ответа — `[]`. Выражения считаются только над отобранными строками, поэтому содержимое `tool_result` не разворачивается.
-- `author` (`model_answer` → `agent`, иначе `employee`) и ISO-время ставит `ConversationsService.outline` после `owned()`; строки она читает прямо из `MessagesRepository.outline(rootId)`. Константа и схемы — `OUTLINE_TEXT_MAX_CHARS`, `OutlineRowSchema`, `ThreadOutlineResponseSchema` в `contracts/.../threads.ts`.
+- `author` (`model_answer` → `agent`, иначе `user`) и ISO-время ставит `ConversationsService.outline` после `owned()`; строки она читает прямо из `MessagesRepository.outline(rootId)`. Константа и схемы — `OUTLINE_TEXT_MAX_CHARS`, `OutlineRowSchema`, `ThreadOutlineResponseSchema` в `contracts/.../threads.ts`.
 - Запрос проверен на `overture_os_test` во временной таблице в откатанной транзакции (схемы `app` там пока нет): длинный текст обрезан до 200, ответ только с вызовами отброшен, ответ посреди хода и пустой ответ без вызовов — строки, `tool_result` и `child_report` не попали. План и время на 1 000 сообщений (OV B) — в проходе конца части, после пересоздания баз.
 - Files changed: `packages/contracts/src/conversations/threads.ts`; `packages/db/src/repositories/messages.repository.ts`; `packages/agents/src/operations/view-operations.ts`; `apps/api/src/chat/threads/{conversations.service,threads.controller}.ts`.
 

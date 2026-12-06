@@ -17,7 +17,7 @@ type ResetPasswordDialogProps = {
   onOpenChange: (open: boolean) => void;
   user: { id: string; name: string };
   /**
-   * Runs the reset for the page: the page reads the employee again and handles a 404 itself (Error
+   * Runs the reset for the page: the page reads the user again and handles a 404 itself (Error
    * handling); any other refusal reaches the form, which shows it at the field or above the actions.
    */
   track: (request: () => Promise<unknown>) => Promise<void>;

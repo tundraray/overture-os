@@ -21,7 +21,7 @@ function serveShell(isAdmin: boolean): void {
 describe('NavRail — the admin panel entry (RL-03, shell-layout AC-04.2)', () => {
   it.each([
     { who: 'an administrator', isAdmin: true, inRail: true },
-    { who: 'an employee without the right', isAdmin: false, inRail: false },
+    { who: 'a user without the right', isAdmin: false, inRail: false },
   ])(
     '$who: «Admin panel» in «Sections» = $inRail, never in the user menu',
     async ({ isAdmin, inRail }) => {

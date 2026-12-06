@@ -13,12 +13,12 @@ import { TrackerController } from './tracker.controller';
 import { TrackerService } from './tracker.service';
 
 /**
- * The employee's task tracker (task-tracker design-server.md, C3 api): the routes over `TrackerService`, which sends
+ * The user's task tracker (task-tracker design-server.md, C3 api): the routes over `TrackerService`, which sends
  * delegations and forwarded comments through the chat's `ConversationsService` (`ChatModule`). `ChatModule` does not
  * import this module: the conversation's view reads the link through `TrackerTasksRepository` itself. The chat's
  * `tracker_report` and the main chat's `list_tasks` and `manage_task` (tracker-chat KD-1) register in the tools
  * library of the agents in `onModuleInit`, before the library closes. `manage_task` delegates in the language of the
- * employee's profile (`UsersService`, tracker-chat design-extras.md KD-4).
+ * user's profile (`UsersService`, tracker-chat design-extras.md KD-4).
  */
 @Module({
   imports: [AgentsModule, ChatModule, IdentityModule],

@@ -6,8 +6,8 @@ import { Injectable } from '@nestjs/common';
 const CONNECT_REQUEST_TTL_MS = 10 * 60 * 1000;
 const STATE_BYTES = 32;
 
-/** Whose account the connection makes: an employee's, or the admin's that enables the server (Flow 1). */
-export type ConnectTarget = 'employee' | 'admin';
+/** Whose account the connection makes: a user's, or the admin's that enables the server (Flow 1). */
+export type ConnectTarget = 'user' | 'admin';
 
 /** What a connection is begun with. */
 export interface ConnectRequestInput {
@@ -32,7 +32,7 @@ export interface ConnectRequest extends ConnectRequestInput {
 
 /**
  * Connection requests in process memory (KD-6, ADR-0001: one API process; a restart loses begun
- * connections). A request is taken at most once, within 10 minutes and only by the employee who
+ * connections). A request is taken at most once, within 10 minutes and only by the user who
  * began it (DC-5, Invariant 5).
  */
 @Injectable()
@@ -62,7 +62,7 @@ export class ConnectRequests {
   /**
    * Removes the request of a known `state` whoever presents it — so a foreign attempt with Anna's
    * `state` voids her request, and she begins again — then returns it only when it is still valid
-   * and `ownerId` is its employee.
+   * and `ownerId` is its user.
    */
   take(state: string, ownerId: string, now: Date): ConnectRequest | undefined {
     const request = this.byState.get(state);

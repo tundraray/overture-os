@@ -11,7 +11,7 @@
 //
 // Harness: one `createTestApp()` per file (no runtime workers: a first message only creates the root, nothing
 // answers it), the run's default chat model and role of `conversationsSetup`, real Postgres
-// (`pnpm db:up`), real session check; every case uses its own employee (`createEmployee` of support/session.ts), so rows of one case never meet
+// (`pnpm db:up`), real session check; every case uses its own user (`createUser` of support/session.ts), so rows of one case never meet
 // another's. Response bodies are parsed with the `@overture-os/contracts` schemas.
 
 import { randomUUID } from 'node:crypto';
@@ -35,7 +35,7 @@ import {
 } from './support/library';
 import {
   apiRequest,
-  createEmployee,
+  createUser,
   seedSuperAdmin,
   type Session,
   signInWithPassword,
@@ -54,9 +54,9 @@ const NOT_FOUND_BODY = {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 let harness: TestApp;
-/** The file's administrator: creates the employees. */
+/** The file's administrator: creates the users. */
 let admin: Session;
-/** What the employees need to start a conversation. */
+/** What the users need to start a conversation. */
 let setup: ConversationsSetup | undefined;
 
 beforeAll(async () => {
@@ -85,10 +85,10 @@ afterAll(async () => {
   }
 }, BULK_TEST_TIMEOUT_MS);
 
-/** The API as a fresh employee who may start a conversation. */
+/** The API as a fresh user who may start a conversation. */
 async function asNewUser(): Promise<ChatApi> {
   if (setup === undefined) throw new Error('the suite has no setup');
-  return setup.newEmployee();
+  return setup.newUser();
 }
 
 /** Creates `count` conversations, each by its first message, one after another. */
@@ -135,7 +135,7 @@ async function entryAndWait(
   );
 }
 
-/** A subagent under the root that waits on its own question to the employee: a subagent's card. */
+/** A subagent under the root that waits on its own question to the user: a subagent's card. */
 async function openSubagentCard(
   rootId: string,
   ownerId: string,
@@ -275,15 +275,15 @@ describe('agent-platform / chat - the former conversation routes over the root s
     );
 
     // improvements UC-11 (AC-06.1, AC-06.2, NFR-02): the page's facts reach `state`, a mark from another session of
-    // the same employee clears it, and another employee can neither mark nor see the mark. The order of the states and
+    // the same user clears it, and another user can neither mark nor see the mark. The order of the states and
     // a read failure are rows of the `conversationState` table test (chat-status.spec.ts).
     // Catches: facts read for the wrong conversation or not read at all, a subagent's card shown as plain work, a mark
-    //   that does not clear `state`, goes down or past the last entry, a mark accepted on another employee's conversation.
+    //   that does not clear `state`, goes down or past the last entry, a mark accepted on another user's conversation.
     it('lists new_answer, waiting_for_you and working; a mark from a second session clears the state; Boris gets 404', async () => {
       if (setup === undefined) throw new Error('the suite has no setup');
       const login = `e2e-${randomUUID()}`;
       const password = 'e2e-password-12';
-      const anna = await createEmployee(harness.app, admin, {
+      const anna = await createUser(harness.app, admin, {
         login,
         password,
       });
@@ -394,13 +394,13 @@ describe('agent-platform / chat - the former conversation routes over the root s
   // GET /threads?filter=attention and PUT /threads/seen - the notification centre
   // ---------------------------------------------------------------------------------------------------------------
   // attention-push design-notification-centre.md UC-1 (AC-10.1, AC-10.2, AC-10.4, AC-12.1, AC-12.2, DC-2, DC-6) and
-  // UC-E1 (NFR-05, DC-8). Isolation: the second employee is the super administrator with no conversations of his own,
+  // UC-E1 (NFR-05, DC-8). Isolation: the second user is the super administrator with no conversations of his own,
   // so his rights give no bypass. The order inside one group and the state rule are the unit tables of
   // `attention-page.spec.ts` and `chat-status.spec.ts`; here one conversation per group proves the wiring.
   // Catches: (1) a group missing, out of order, or a working / read conversation listed; an archived or pinned conversation
   //   left out of the centre; `counts` counted on the page instead of every group, or `pinned` / `sections` sent with the
   //   filter; (2) mark-all that leaves a new answer or a failure (archived or pinned included) unread, or touches a
-  //   conversation waiting for the employee; (3) the centre read or mark-all without the owner condition: the super
+  //   conversation waiting for the user; (3) the centre read or mark-all without the owner condition: the super
   //   administrator sees Anna's rows or his mark-all clears them.
   it('lists the waiting, new-answer and failed conversations with counts, mark-all clears all but the waiting one, and the super administrator neither sees nor marks them', async () => {
     const anna = await asNewUser();

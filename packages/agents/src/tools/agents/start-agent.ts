@@ -61,7 +61,7 @@ export type StartAgentArgs = z.infer<typeof StartAgentArgsSchema>;
  * `start_deep_agent`: `resolveNamedStart` starts the chosen record, not the winner of the name.
  */
 export const CHIP_RULE =
-  'When the employee chose a record for the message you are answering, its name starts exactly that record, whoever else has the name.';
+  'When the user chose a record for the message you are answering, its name starts exactly that record, whoever else has the name.';
 
 /**
  * The description of `start_agent` the model sees: the lines of the agents the caller is shown (the chat
@@ -77,7 +77,7 @@ function describeStartAgent(startable: readonly string[]): string {
     `Use agent "${FORK_AGENT}" to start a copy of yourself that sees your history so far.`,
     'Agents you may start, by name:',
     ...lines,
-    "A name not listed here still starts the agent of that name the employee you work for can see — their own first, then a colleague's, then a system one; only a name none of these has starts a temporary general-purpose agent under that name, with your assignment.",
+    "A name not listed here still starts the agent of that name the user you work for can see — their own first, then a colleague's, then a system one; only a name none of these has starts a temporary general-purpose agent under that name, with your assignment.",
     CHIP_RULE,
   ].join('\n');
 }
@@ -119,7 +119,7 @@ interface PreparedStart {
  * `start_agent` (data-model design-agents.md, KD-5, Flow 1). Before the commit,
  * `prepare` asks the start procedure for the child's version and model on behalf of the caller's owner, the
  * caller's model the second link of the chain (KD-3): a fork repeats the caller's start; a name starts the
- * record the employee chose for the message the call answers, when it is the chip's name, else the winner of
+ * record the user chose for the message the call answers, when it is the chip's name, else the winner of
  * the name among the agents the owner sees, else a temporary general-purpose agent under that name.
  * So neither the library nor the gate is asked while the commit transaction is open (ADR-0017). In the
  * commit the refusals go in order: `gateStart` (`not_allowed` for a deep agent's name), then

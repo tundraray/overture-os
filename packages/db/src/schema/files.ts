@@ -18,8 +18,8 @@ const bytea = customType<{ data: Buffer; driverData: Buffer }>({
 });
 
 /**
- * A conversation file (conversation-files design-server.md, KD-1, Data Model): the bytes of an employee's upload or
- * of a file an agent saved. It belongs to the employee and is written once: no row is changed or deleted (Invariant 1).
+ * A conversation file (conversation-files design-server.md, KD-1, Data Model): the bytes of a user's upload or
+ * of a file an agent saved. It belongs to the user and is written once: no row is changed or deleted (Invariant 1).
  * A history entry refers to it by its summary, so which conversations hold it is read from their entries.
  */
 export const files = app.table(
@@ -29,7 +29,7 @@ export const files = app.table(
     ownerId: uuid('owner_id')
       .notNull()
       .references(() => identityUsers.id, { onDelete: 'cascade' }),
-    /** The conversation of the agent that saved the file; null for an employee's upload. */
+    /** The conversation of the agent that saved the file; null for a user's upload. */
     addedBy: uuid('added_by').references(() => conversations.id, {
       onDelete: 'cascade',
     }),
@@ -42,7 +42,7 @@ export const files = app.table(
     createdAt: createdAt(),
   },
   (t) => [
-    /** The cascade from the employee. */
+    /** The cascade from the user. */
     index('files_owner_idx').on(t.ownerId),
     /** The cascade from the saving agent's conversation. */
     index('files_added_by_idx').on(t.addedBy),

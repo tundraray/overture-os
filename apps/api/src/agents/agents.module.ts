@@ -64,7 +64,7 @@ const agentsPackage = AgentsPackageModule.forRootAsync({
  * `onModuleInit`; upper modules register their tools in theirs; the tools library closes in
  * `onApplicationBootstrap`.
  *
- * Its controllers are the HTTP layer of `McpRegistry` and `McpAccounts` (an employee's MCP accounts and the admin's registry),
+ * Its controllers are the HTTP layer of `McpRegistry` and `McpAccounts` (a user's MCP accounts and the admin's registry),
  * of `AgentsProviders` (the admin's model provider registry) and the admin's settings of large tool results
  * (through `SettingsService`).
  */

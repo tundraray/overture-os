@@ -71,7 +71,7 @@ import {
 } from './support/record-tools';
 import {
   apiRequest,
-  createEmployee,
+  createUser,
   seedSuperAdmin,
   type Session,
 } from './support/session';
@@ -101,7 +101,7 @@ const BASE_REPORT = 'Report of the base.';
 const PROPOSED_REPORT = 'Report of the proposed version.';
 const CHANGES = 'A shorter prompt, the same script.';
 const ROUND_2_CHANGES = 'An even shorter prompt.';
-/** A description and a text of the employee's memory the past run writes: the trainer never sees them. */
+/** A description and a text of the user's memory the past run writes: the trainer never sees them. */
 const SECRET_DESCRIPTION = 'Preference of Anya zx81';
 const SECRET_TEXT = 'Anya likes reports as tables qq42';
 
@@ -189,7 +189,7 @@ let admin: Session;
 let ownTrainers: RunRole;
 /** Holders of the right to train any agent in the panel. */
 let anyTrainers: RunRole;
-/** Employees with no training right. */
+/** Users with no training right. */
 let plain: RunRole;
 /** Holders of the right to lead plugins (plugins KD-7), with no training right of their own. */
 let pluginLeads: RunRole;
@@ -197,8 +197,8 @@ let restoreModels: (() => Promise<void>) | undefined;
 let restoreBuiltins: (() => Promise<void>) | undefined;
 const made = { users: [] as string[], roles: [] as string[] };
 
-async function employee(role: RunRole): Promise<Session> {
-  const session = await createEmployee(harness.app, admin);
+async function user(role: RunRole): Promise<Session> {
+  const session = await createUser(harness.app, admin);
   made.users.push(session.id);
   await role.add(session);
   return session;
@@ -455,7 +455,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
   // Main path (UC-5) with the write barrier (UC-1) and the trainer's reads (UC-3, reads half).
   // Catches: a changing call sent from a training tree — directly, from `run_code` of class write, from a `write` script or from
   //   `try_script` — or a question asked in it; a memory record written from it; a replay or judge that never runs or wakes the
-  //   trainer; the employee's own memory reaching the trainer; a read of a conversation that is not the agent's past task;
+  //   trainer; the user's own memory reaching the trainer; a read of a conversation that is not the agent's past task;
   //   an activation that does not move the active version or writes no audit; a message to a replay that is not refused as missing;
   //   (trainer-continue AC-01.1, AC-03.2, AC-05.1, KD-4, KD-7) a message to the finished training refused or answered without a new
   //   spend window; `retrain` that starts no new round, builds on another version than the active one or makes a version of
@@ -463,7 +463,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
   it(
     'TR-1: start -> the trainer closes tasks 2 and 3 and proposes a version -> two replays write nothing outside and report -> the judge decides -> done -> the starter switches the version on -> a message to the finished training -> retrain -> round 2 makes version 4 of the same agent',
     async () => {
-      const anya = await employee(ownTrainers);
+      const anya = await user(ownTrainers);
       const api = chatApi(harness.app, anya);
       const past = await agentWithPastTask(anya, 'main', {
         scripts: [NOTE_SCRIPT],
@@ -536,7 +536,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
               },
             ],
           },
-          // Round 2, after the employee's request
+          // Round 2, after the user's request
           { calls: [{ tool: 'retrain', args: {} }] },
           { calls: [taskUpdate(2, 'completed')] },
           { calls: [taskUpdate(3, 'completed')] },
@@ -623,7 +623,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
         CREATE_NOTE,
       ]);
 
-      // The trainer's reads: the past task without the employee's memory; a conversation that is not one refused
+      // The trainer's reads: the past task without the user's memory; a conversation that is not one refused
       const [read, foreign] = toolResults(trainerEntries, 'read_past_task');
       expect(read?.outcome).toBe('success');
       expect(read?.text).toContain(PAST_REPORT);
@@ -715,7 +715,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
   it(
     'TR-2: the trainer fails -> its retry is taken -> task 4 closed without a version -> done at once, no replays, the explanation is the text of that answer',
     async () => {
-      const anya = await employee(ownTrainers);
+      const anya = await user(ownTrainers);
       const { record } = await agentWithPastTask(anya, 'no-version');
       const explanation = 'Nothing to improve: every past task is solved.';
       harness.model.script({ task: trainerTask(record.name, 2) }, [
@@ -766,7 +766,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
   it(
     'TR-3: the first trainer answer passes the cap -> no further model call in the tree, capped_at set, the training stopped; a message then opens a new window and calls the trainer again',
     async () => {
-      const anya = await employee(ownTrainers);
+      const anya = await user(ownTrainers);
       const { record } = await agentWithPastTask(anya, 'cap');
       const revived = createLatch();
       // 1 000 000 input tokens above the long-context threshold: 0,5 USD, past the lowest cap of 0,1 USD.
@@ -839,13 +839,13 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
 
   // UC-4: one trainer per agent, and the trainer's root as a conversation.
   // Catches: two trainers of one agent from concurrent starts; a trainer that takes a message or a restart; a stop by another
-  //   employee; a key that stays taken after a stop.
+  //   user; a key that stays taken after a stop.
   it(
     'TR-4: two concurrent starts -> one trainer, the other TRAINING_RUNNING; the trainer takes no message or restart; only its starter stops it; a new start then succeeds',
     async () => {
-      const anya = await employee(ownTrainers);
+      const anya = await user(ownTrainers);
       await pluginLeads.add(anya);
-      const boris = await employee(anyTrainers);
+      const boris = await user(anyTrainers);
       // A plugin's agent is in the panel, so Boris, who may train any agent there, may train this one too (plugins KD-7, KD-8).
       const { record } = await agentWithPastTask(anya, 'one', {
         plugin: { recipients: [] },
@@ -913,7 +913,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
 
   // UC-3: rights and isolation at the routes, and the activation guard (scripts DC-2); plugins KD-7: a plugin's agent is trained by
   //   its lead, never by one it was given to.
-  // Catches: a training open to an employee without the right, or to a recipient of a plugin who may train his own agents (the
+  // Catches: a training open to a user without the right, or to a recipient of a plugin who may train his own agents (the
   //   plugin's agent taken for his); a non-starter who reads the result (UC-8, FR-15) or switches the version on; a training read
   //   through another agent's address; an activation over a base the lead has replaced, or one that moves the pointer anyway; a
   //   start with nothing to compare, or one that compares a past task whose run called a tool the starter has no right to
@@ -921,11 +921,11 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
   it(
     "TR-5: the plugin's lead trains its agent, its recipients get 403 even with trainOwn; trainAny opens it in the panel; a non-starter gets 404, no last result and no activation; another agent's training is 404; a stale base is refused and moves nothing; no past tasks, or only ones calling a tool the starter is denied, is 409",
     async () => {
-      const anya = await employee(ownTrainers);
+      const anya = await user(ownTrainers);
       await pluginLeads.add(anya);
-      const boris = await employee(anyTrainers);
-      const gleb = await employee(plain);
-      const dina = await employee(ownTrainers);
+      const boris = await user(anyTrainers);
+      const gleb = await user(plain);
+      const dina = await user(ownTrainers);
       // The only past task called a tool Boris is denied: it is no past task of a training he starts.
       const { record, prompts } = await agentWithPastTask(anya, 'rights', {
         pastCalls: [{ tool: GET_ORDER, args: { orderId: NOTE_ARGS.orderId } }],

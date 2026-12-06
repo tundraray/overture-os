@@ -79,13 +79,13 @@ export function previewEntries(
 function withChip(text: string, record: ChipRecord | null): string {
   if (record === null) return text;
   return record.kind === 'skill'
-    ? `${text}\n\n[The employee chose the skill "${record.name}": read it with read_skill]`
-    : `${text}\n\n[The employee chose a record: ${record.kind} ${record.id} "${record.name}"]`;
+    ? `${text}\n\n[The user chose the skill "${record.name}": read it with read_skill]`
+    : `${text}\n\n[The user chose a record: ${record.kind} ${record.id} "${record.name}"]`;
 }
 
 /** The line after the text of a message sent in plan mode (turn-context KD-4). */
 const PLAN_MODE_LINE =
-  '[Plan mode: changing actions are unavailable until the employee approves. First propose the order of steps with propose_steps; after approval all tools become available. Answer in text if no change is needed]';
+  '[Plan mode: changing actions are unavailable until the user approves. First propose the order of steps with propose_steps; after approval all tools become available. Answer in text if no change is needed]';
 
 /**
  * What the model reads of a message's mention (composer-context DC-3): its kind and title, then its snapshot in the
@@ -94,9 +94,9 @@ const PLAN_MODE_LINE =
  */
 function mentionText(mention: Mention, files: readonly FileSummary[]): string {
   if (mention.title === null)
-    return `[The employee mentioned a ${mention.kind} that is unavailable to them: nothing of it is known]`;
+    return `[The user mentioned a ${mention.kind} that is unavailable to them: nothing of it is known]`;
   const title = escapeData(mention.title);
-  const named = `The employee mentioned the ${mention.kind} "${title}"`;
+  const named = `The user mentioned the ${mention.kind} "${title}"`;
   if (mention.text !== null)
     return `[${named}; its text when the message was sent:]\n${envelope(`mentioned ${mention.kind} "${mention.title}"`, MODEL_AUTHOR, mention.text)}`;
   const file = files.find((candidate) => candidate.id === mention.fileId);

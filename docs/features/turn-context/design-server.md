@@ -556,8 +556,8 @@ sequenceDiagram
 - **`PUT /api/auth/me/time-zone`** — сохраняет пояс браузера сотрудника, тело `{ timeZone }`. Возвращает 204. 400 `VALIDATION_FAILED` — пояс не из базы поясов IANA.
 - **`GET /api/access/models`** — модели, разрешённые сотруднику для чата; у каждой — `reasoningLevels`, в ответе — `startModel`.
 - **`GET /api/admin/models`, `POST /api/admin/models`, `PATCH /api/admin/models/:id`** — у модели назначения `chat` есть поле `reasoningLevels`; правка пишет аудит.
-- **`GET /api/admin/settings/running-agents`** — лимит запущенных агентов: `{ perEmployee, updatedAt }`.
-- **`PUT /api/admin/settings/running-agents`** — задаёт лимит, тело `{ perEmployee }`. Возвращает новое значение с `updatedAt` и пишет `admin_change` с ключом `running_agents_settings`. 400 `VALIDATION_FAILED` — число отрицательное или дробное.
+- **`GET /api/admin/settings/running-agents`** — лимит запущенных агентов: `{ perUser, updatedAt }`.
+- **`PUT /api/admin/settings/running-agents`** — задаёт лимит, тело `{ perUser }`. Возвращает новое значение с `updatedAt` и пишет `admin_change` с ключом `running_agents_settings`. 400 `VALIDATION_FAILED` — число отрицательное или дробное.
 
 **Выбор модели и уровня: поля** (тело `PUT .../model` и поля первого сообщения)
 
@@ -602,7 +602,7 @@ sequenceDiagram
 
 **Runtime settings**
 
-- `running_agents_settings.perEmployee` — по умолчанию `4`; сколько агентов одного сотрудника работают одновременно; `0` — без лимита. Действует со следующего захвата.
+- `running_agents_settings.perUser` — по умолчанию `4`; сколько агентов одного сотрудника работают одновременно; `0` — без лимита. Действует со следующего захвата.
 
 **Модель видит** (тексты для модели на английском; формулировки — у реализации)
 
@@ -668,7 +668,7 @@ stateDiagram-v2
 ## Security Considerations
 
 - **Authentication & Authorization**: новые маршруты стоят под входом сотрудника. Повтор и отправка действуют только на беседу владельца: чужая беседа отвечает `THREAD_NOT_FOUND`. Маршруты лимита и уровни рассуждения модели — под `@AdminOnly()`. Модель и уровень сервер проверяет при каждом выборе и в первом сообщении тем же портом `AccessGate`, что и вызов модели; шаг перед вызовом проверяет модель ещё раз (NFR-01).
-- **Input Validation**: пояс проверяется по базе поясов на записи; уровень — по перечислению и по отметке модели; `perEmployee` — целое не меньше нуля; шаги порядка действий проверяет схема инструмента `propose_steps`.
+- **Input Validation**: пояс проверяется по базе поясов на записи; уровень — по перечислению и по отметке модели; `perUser` — целое не меньше нуля; шаги порядка действий проверяет схема инструмента `propose_steps`.
 - **Sensitive Data Handling**: имя сотрудника и пояс попадают только в промпт шагов его собственных задач (NFR-02). Текст рассуждения хранится в истории беседы владельца и виден только ему. Лог пишет id сотрудника, модель, уровень, вид сообщения и причину отказа; текст сообщений и рассуждения в лог не идёт.
 
 ## Risks and Mitigation

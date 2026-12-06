@@ -23,7 +23,7 @@ export const runtimeTasks = app.table(
   {
     taskId: uuid('task_id').primaryKey(),
     type: text('type').notNull(),
-    /** The employee the tree runs for; null for the platform's own work without an owner, which nobody sees. */
+    /** The user the tree runs for; null for the platform's own work without an owner, which nobody sees. */
     ownerId: uuid('owner_id').references(() => identityUsers.id, {
       onDelete: 'cascade',
     }),

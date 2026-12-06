@@ -299,7 +299,7 @@ describe('custom-agents / runtime - agents package (real runtime + Postgres, scr
   // ---------------------------------------------------------------------------------------------------------------
   // AC: AC-13.1 "Given Boris's agent works on version 1, when Anna saves version 2, then Boris's agent finishes its work on version 1,
   //   and the next start goes on version 2"; AC-13.2 "Given a working agent starts an agent by a record Anna deleted, then the start
-  //   is refused, and the parent gets the reason"; AC-13.3 "Given a conversation was created before the main chat's definition was edited, when the employee writes in
+  //   is refused, and the parent gets the reason"; AC-13.3 "Given a conversation was created before the main chat's definition was edited, when the user writes in
   //   it, then the chat answers by the former copy, and a new conversation by the new version"; AC-14.1 "Given Anna's agent may start her
   //   personal agent 'log collection', when Anna's agent works in Boris's conversation and starts 'log collection', then the start is refused, because
   //   Boris does not see this record"; AC-14.3 "Given Boris was removed from a role, when he or his agent starts a record of this role, then a refusal with

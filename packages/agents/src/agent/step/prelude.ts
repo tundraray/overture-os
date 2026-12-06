@@ -52,7 +52,7 @@ export interface StepPlan {
 }
 
 /**
- * The choice a step adopts (turn-context KD-2, Invariant 2): a root's step that delivers the employee's message or
+ * The choice a step adopts (turn-context KD-2, Invariant 2): a root's step that delivers the user's message or
  * retry starts a turn, and it runs on the saved choice; every other step of the turn runs on the conversation's model
  * and level.
  */

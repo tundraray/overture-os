@@ -51,7 +51,7 @@ export const TEST_RUN_ICON = FlaskConicalIcon;
 
 /**
  * «+» of a conversation's composer: «Attach files» first (conversation-files CF-01) opens the system file picker, and
- * each chosen file becomes a tile of this composer; a library agent usable in chat or any skill the employee sees (plugins CM-01)
+ * each chosen file becomes a tile of this composer; a library agent usable in chat or any skill the user sees (plugins CM-01)
  * becomes the composer's chip, and the agent
  * commands it shares with `/` put the library's template text or the test-run chip — all stay on this conversation,
  * like "Use in chat" without the move. «My prompts» (composer-context PM-01) opens its dialog, which puts a sent text
@@ -67,7 +67,7 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
   const { currentUser } = useShellServices();
   // The field focus returns to: the beside conversation's own inside its tab (feed-widgets design-beside.md, KD-5).
   const field = useComposerFocusTarget();
-  // MC-1: the hint names the limit once the employee is read.
+  // MC-1: the hint names the limit once the user is read.
   const maxFileMb = useStore(currentUser, (state) => state.user?.maxFileMb);
   const picker = useRef<HTMLInputElement>(null);
   // conversation-files KD-2: with the chip «Create and test an agent» the item adds nothing.
@@ -308,7 +308,7 @@ export type ComposerCommand = {
 
 /**
  * The agent commands «+» and `/` share: "Create an agent in chat" puts the library's template text, "Create and test
- * an agent" the test-run chip — the latter only for an employee who may train their own agents.
+ * an agent" the test-run chip — the latter only for a user who may train their own agents.
  */
 export function useAgentCommands(target: SeedTarget): ComposerCommand[] {
   const t = useTranslations('chat.composer');
@@ -357,7 +357,7 @@ export function useChatAgents(): ChatAgent[] {
 }
 
 /**
- * The rows of "Skills" in «+» and in the `/` list (plugins CM-01): every skill the employee sees, whatever its
+ * The rows of "Skills" in «+» and in the `/` list (plugins CM-01): every skill the user sees, whatever its
  * auto-invocation.
  */
 export function useChatSkills(): ChatRecordRow[] {

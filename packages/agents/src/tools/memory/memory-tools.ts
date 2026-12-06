@@ -33,7 +33,7 @@ const [REMEMBER_TOOL, READ_MEMORY_TOOL, FORGET_TOOL] = MEMORY_TOOLS;
 /**
  * The one rule of whose memory a run sees (KD-4), which the agent's kind calls to build `ToolCaller.memory`: a deep
  * agent's version with self-learning on, the deep agent and each of its subagents alike; `null` — the run has no
- * memory. The block and all three tools read its result. A training tree's run has `trainingMemory`. A nightly review has the employee's memory only,
+ * memory. The block and all three tools read its result. A training tree's run has `trainingMemory`. A nightly review has the user's memory only,
  * with writes (daily-learning KD-5): `agentScope` false. A run of a personal record by anyone but its owner reads the
  * memory as it is and writes nothing (plugins AC-15.9): its changes end `recorded`, as in a training tree.
  */
@@ -58,14 +58,14 @@ export function memoryTarget(input: {
 }
 
 const SHARED_AGENT_MEMORY =
-  'Records with scope agent are read by every employee who runs this agent: put there only how to do the work; ' +
-  "never facts about a person, never content or data taken from the employee's systems. Such things, if worth " +
+  'Records with scope agent are read by every user who runs this agent: put there only how to do the work; ' +
+  "never facts about a person, never content or data taken from the user's systems. Such things, if worth " +
   'keeping at all, go to scope user.';
 
 const ScopeSchema = z
   .enum(['agent', 'user'])
   .describe(
-    'user — about the employee, their preferences and circumstances; agent — about your field of work, its tools ' +
+    'user — about the user, their preferences and circumstances; agent — about your field of work, its tools ' +
       `and your way of working. ${SHARED_AGENT_MEMORY}`,
   );
 
@@ -152,7 +152,7 @@ const NO_MEMORY: ToolRunResult = {
 const NO_AGENT_SCOPE: ToolRunResult = {
   kind: 'refused',
   reason: 'not_allowed',
-  text: "only the employee's memory (scope user) is available in this review",
+  text: "only the user's memory (scope user) is available in this review",
 };
 
 const NO_RECORD: ToolRunResult = {
@@ -425,7 +425,7 @@ export async function memoryBlock(
     row.value,
   );
   const { agentId, userId } = memory;
-  // Every line costs at least a token: no more rows than can fit are read. A training tree has no employee, a
+  // Every line costs at least a token: no more rows than can fit are read. A training tree has no user, a
   // nightly review sees no agent's record.
   const rows = await deps.memoryRows.index(
     memory.agentScope || userId === null

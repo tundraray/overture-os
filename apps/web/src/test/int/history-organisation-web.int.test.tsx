@@ -549,7 +549,7 @@ describe('history-organisation / web - the list, the archive, links, the outline
 
   // WEB-4: AC-12.1 "a message link opens the conversation with the message marked and focused". AC-12.2 "a number the
   //   conversation lacks opens it without a mark or an error". DC-12 "`m` is read once and dropped from the address".
-  //   AC-13.1 .. AC-13.3 "the outline lists the employee's messages and the agent's answers in order, with author, text and
+  //   AC-13.1 .. AC-13.3 "the outline lists the user's messages and the agent's answers in order, with author, text and
   //   attachment; the filter keeps one author; a row shows its message in the feed". DC-13 "on a wide screen focus stays on the
   //   row".
   // Catches: (1) `m` ignored, or kept in the address so a reload repeats it; (2) an unknown `m` breaking the page; (3) the outline
@@ -559,7 +559,7 @@ describe('history-organisation / web - the list, the archive, links, the outline
     const thread = threadSummary({ id: fixtureId(405), title: 'Payments' });
     const outlineRow = (
       seq: number,
-      author: 'employee' | 'agent',
+      author: 'user' | 'agent',
       text: string,
       files: string[] = [],
     ) => ({ seq, author, text, files, at: '2026-10-28T10:00:00.000Z' });
@@ -583,9 +583,9 @@ describe('history-organisation / web - the list, the archive, links, the outline
       http.get(`${API}/api/threads/${thread.id}/outline`, () =>
         HttpResponse.json({
           rows: [
-            outlineRow(1, 'employee', 'What failed?', ['logs.txt']),
+            outlineRow(1, 'user', 'What failed?', ['logs.txt']),
             outlineRow(2, 'agent', 'Two payments failed.'),
-            outlineRow(3, 'employee', 'Which ones?'),
+            outlineRow(3, 'user', 'Which ones?'),
             outlineRow(4, 'agent', ''),
           ],
         }),

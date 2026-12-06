@@ -31,13 +31,13 @@ import { RolesService } from './roles.service';
 export class AdminRolesController {
   constructor(private readonly roles: RolesService) {}
 
-  /** The roles by name with the employee count, `isAdmin` and `builtinKind`. */
+  /** The roles by name with the user count, `isAdmin` and `builtinKind`. */
   @Get('roles')
   list(): Promise<RoleList> {
     return this.roles.list();
   }
 
-  /** One role with its employees; 404 ROLE_NOT_FOUND. */
+  /** One role with its users; 404 ROLE_NOT_FOUND. */
   @Get('roles/:id')
   detail(@Param('id') id: string): Promise<RoleDetail> {
     return this.roles.detail(id);
@@ -71,7 +71,7 @@ export class AdminRolesController {
     return this.roles.remove(req.user.id, id);
   }
 
-  /** Assigns the role; returns the employee as `GET users/:id` does. */
+  /** Assigns the role; returns the user as `GET users/:id` does. */
   @Put('users/:id/roles/:roleId')
   assign(
     @Param('id') id: string,
@@ -81,7 +81,7 @@ export class AdminRolesController {
     return this.roles.assign(req.user.id, id, roleId);
   }
 
-  /** Takes the role; returns the employee as `GET users/:id` does. */
+  /** Takes the role; returns the user as `GET users/:id` does. */
   @Delete('users/:id/roles/:roleId')
   unassign(
     @Param('id') id: string,

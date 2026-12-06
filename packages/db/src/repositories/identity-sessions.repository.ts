@@ -18,7 +18,7 @@ const SIGN_IN_SETTINGS: SettingsKey = 'sign_in_settings';
 export class IdentitySessionsRepository {
   constructor(private readonly db: Db) {}
 
-  /** Deletes the employee's sessions created more than `absoluteMinutes` ago. */
+  /** Deletes the user's sessions created more than `absoluteMinutes` ago. */
   async deleteOlderThan(
     userId: string,
     absoluteMinutes: number,
@@ -36,7 +36,7 @@ export class IdentitySessionsRepository {
       );
   }
 
-  /** Inserts a session of the employee under the hash of its token; returns the session id. */
+  /** Inserts a session of the user under the hash of its token; returns the session id. */
   async insert(userId: string, tokenHash: string): Promise<string> {
     const [row] = await this.db.client
       .insert(identitySessions)
@@ -48,7 +48,7 @@ export class IdentitySessionsRepository {
   }
 
   /**
-   * Ends every live session of the employee with the reason given: the rows stay, so a request
+   * Ends every live session of the user with the reason given: the rows stay, so a request
    * with such a cookie can still be told from one without a session.
    */
   async endLive(userId: string, endedReason: string): Promise<void> {
@@ -63,7 +63,7 @@ export class IdentitySessionsRepository {
       );
   }
 
-  /** Deletes every session of the employee (a password reset, a repair by the operator command). */
+  /** Deletes every session of the user (a password reset, a repair by the operator command). */
   async deleteOfUser(userId: string): Promise<void> {
     await this.db.client
       .delete(identitySessions)
@@ -71,7 +71,7 @@ export class IdentitySessionsRepository {
   }
 
   /**
-   * The session of the token hash with its employee, admin, training and plugin rights and the value of the `sign_in_settings` key as
+   * The session of the token hash with its user, admin, training and plugin rights and the value of the `sign_in_settings` key as
    * stored (the caller parses it), in one query.
    */
   async findByTokenHash(tokenHash: string) {

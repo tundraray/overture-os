@@ -38,7 +38,7 @@ import { assembleTurnTools, stepToolsOf } from './step/turn-tools';
 // `start_deep_agent` and a tool `apps/api` registers — go to a session without a parent only; a child agent, a subagent and a deep agent get
 // none of them. deep-agents design-task-list.md KD-2: every kind has the four task tools. tool-declaration.md: at the depth limit
 // an agent gets no start tool. The turn's tools are the three groups in order: runtime, own, external.
-const OWNER = 'employee-1';
+const OWNER = 'user-1';
 const MODEL = 'anthropic/claude-haiku-5-5';
 const SILENT = createLogger({ sinks: [], minLevel: 'error' });
 const CTX = {

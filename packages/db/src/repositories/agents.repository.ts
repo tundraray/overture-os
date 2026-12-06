@@ -77,13 +77,13 @@ export interface AgentVersionRow {
   readonly changes: string | null;
 }
 
-/** A holder row of an agent's audience: exactly one of "everyone", a role and an employee is set. */
+/** A holder row of an agent's audience: exactly one of "everyone", a role and a user is set. */
 export type AgentShareRow = Pick<
   typeof agentShares.$inferSelect,
   'agentId' | 'everyone' | 'roleId' | 'userId'
 >;
 
-/** Who looks: the employee, whether they are enabled, and the roles they are in now. */
+/** Who looks: the user, whether they are enabled, and the roles they are in now. */
 export interface LibraryViewer {
   readonly id: string;
   readonly active: boolean;
@@ -180,7 +180,7 @@ function holderExists(db: Db, agentId: SQLWrapper, holder: SQL): SQL {
 
 /**
  * A holder row naming the viewer: himself, one of his roles, or "everyone" when his roles hold the built-in
- * "All employees" (`IdentityRolesRepository.ofEmployee` decides who does).
+ * "All users" (`IdentityRolesRepository.ofUser` decides who does).
  */
 function viewerHolder(db: Db, viewer: LibraryViewer): SQL {
   if (viewer.roleIds.length === 0) return eq(agentShares.userId, viewer.id);
@@ -357,7 +357,7 @@ export class AgentsRepository {
    * The viewer's list in one read (plugins KD-3), or the one row with this id when it is in the list: the
    * built-in records, his own records and the plugins he owns or holds in their active versions, and the
    * records of the plugins he turned on in the versions their releases name; in {@link NAME_ORDER}. Every
-   * read of the employee routes and of the agents' record operations goes through here (KD-2).
+   * read of the user routes and of the agents' record operations goes through here (KD-2).
    */
   findVisible(viewer: LibraryViewer, id?: string): Promise<VisibleAgentRow[]> {
     return this.db.client
@@ -399,7 +399,7 @@ export class AgentsRepository {
       .orderBy(desc(agentVersions.number));
   }
 
-  /** Turns the plugin on for the employee; a second time changes nothing (plugins KD-5). */
+  /** Turns the plugin on for the user; a second time changes nothing (plugins KD-5). */
   async enablePlugin(userId: string, pluginId: string): Promise<void> {
     await this.db.client
       .insert(pluginEnablements)
@@ -407,7 +407,7 @@ export class AgentsRepository {
       .onConflictDoNothing();
   }
 
-  /** Turns the plugin off for the employee: deletes his enablement row, if there is one (plugins KD-5). */
+  /** Turns the plugin off for the user: deletes his enablement row, if there is one (plugins KD-5). */
   async disablePlugin(userId: string, pluginId: string): Promise<void> {
     await this.db.client
       .delete(pluginEnablements)
@@ -569,7 +569,7 @@ export class AgentsRepository {
   /**
    * Adds a version with the agent's next number; the agent row and its pointer stay (KD-3). `number_taken` —
    * a concurrent write took the number; it comes from the database and aborts the transaction it ran in. The
-   * author is an employee or a training (self-learning design-training.md, KD-6).
+   * author is a user or a training (self-learning design-training.md, KD-6).
    */
   async createVersion(
     version: {

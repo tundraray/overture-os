@@ -376,11 +376,11 @@ export function createScriptedModel(): ScriptedModel {
   const calls: RecordedModelCall[] = [];
   let nextCallId = 0;
 
-  /** The latest user message whose employee text equals a script's task decides; else the definition name; else a defect of the test. */
+  /** The latest user message whose user text equals a script's task decides; else the definition name; else a defect of the test. */
   function scriptOf(call: AgentTurnCall): ScriptState {
     for (const message of [...call.messages].reverse()) {
       if (message.role !== 'user') continue;
-      const text = employeeText(message.content);
+      const text = typedText(message.content);
       const byTask = scripts.find(
         (state) => 'task' in state.key && state.key.task === text,
       );
@@ -693,8 +693,8 @@ export function withoutStateMessage<
     : { messages, stateMessage: null };
 }
 
-/** The text of a user message as the employee wrote it: `userText` without the sent line the model reads before it. */
-export function employeeText(
+/** The text of a user message as the user wrote it: `userText` without the sent line the model reads before it. */
+export function typedText(
   content: Extract<AgentTurnMessage, { role: 'user' }>['content'],
 ): string {
   return userText(content).replace(LEADING_SENT_LINE, '');
@@ -747,7 +747,7 @@ export function inputLines(messages: readonly AgentTurnMessage[]): string[] {
   return messages.map((message) => {
     switch (message.role) {
       case 'user':
-        return `user: ${employeeText(message.content)}`;
+        return `user: ${typedText(message.content)}`;
       case 'assistant':
         return `assistant: ${message.content} [${message.toolCalls.map((call) => call.toolName).join(', ')}]`;
       case 'tool':
@@ -914,9 +914,9 @@ export type LibraryDoubleRecord = StartableBody & {
   readonly ownerId: string | null;
   /** The author's name; the owner id when omitted. */
   readonly ownerName?: string;
-  /** Every employee sees it. */
+  /** Every user sees it. */
   readonly everyone?: boolean;
-  /** Employees besides the owner who see it. */
+  /** Users besides the owner who see it. */
   readonly viewers?: readonly string[];
   /** The record has holders (AC-18.5). */
   readonly shared?: boolean;
@@ -942,7 +942,7 @@ export interface LibraryDoubleEdit {
  * conversation's foreign key on its version holds, and reads a version it does not hold from there — the
  * version another process's double wrote. The agent rows carry a deletion mark and no key: they take no
  * unique name or key of the shared test database, and who sees what is still decided here, in memory. The
- * owner of a row is the record's owner, so it must be a real employee.
+ * owner of a row is the record's owner, so it must be a real user.
  */
 export interface LibraryDouble extends RecordLibrary {
   /** Adds a record at version 1 and returns its id. */

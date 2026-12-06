@@ -66,7 +66,7 @@ export type TrainingStart =
   | { readonly kind: 'refused'; readonly reason: StartRefusal['reason'] };
 
 /**
- * What the start of a test run takes: who starts it, the employee's description — empty only with an origin —,
+ * What the start of a test run takes: who starts it, the user's description — empty only with an origin —,
  * the cap from the settings and the starter's conversation the run forks, if any.
  */
 export interface TestRunStartRequest {
@@ -254,7 +254,7 @@ export class TrainingOperations {
    * The start of a test run (design-trainer-dialog.md, KD-6, KD-8, Flow 1): none of the starter's test runs may be
    * unfinished; with an origin, its fork refusal first; the trainer's start on behalf of the starter; then one
    * transaction: the `trainer` task with `testRun` in its input and no key, its conversation — the origin's first
-   * entry and its history copied without the task list, then the description as the employee's message when it
+   * entry and its history copied without the task list, then the description as the user's message when it
    * is not empty; without an origin the description is the first entry —, the title, the pool and the `trainings`
    * row with neither agent nor base yet.
    */

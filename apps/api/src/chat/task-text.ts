@@ -7,9 +7,9 @@ import type {
 /** How many of the task's last comments its text carries, the delegation's note included. */
 const TASK_TEXT_COMMENTS = 3;
 
-/** A comment of the task's text: the employee's, or an agent's under its name (`null` — the chat agent). */
+/** A comment of the task's text: the user's, or an agent's under its name (`null` — the chat agent). */
 export interface TaskTextComment {
-  readonly author: 'employee' | { readonly agentName: string | null };
+  readonly author: 'user' | { readonly agentName: string | null };
   readonly text: string;
 }
 
@@ -85,15 +85,14 @@ export function lastTaskComments(
   );
   const comments = events.flatMap((row): TaskTextComment[] => {
     if (row.kind !== 'comment' || row.text === null) return [];
-    if (row.author === 'employee')
-      return [{ author: 'employee', text: row.text }];
+    if (row.author === 'user') return [{ author: 'user', text: row.text }];
     const agentName =
       row.conversationId === null
         ? null
         : (nameOf.get(row.conversationId) ?? null);
     return [{ author: { agentName }, text: row.text }];
   });
-  if (note !== undefined) comments.push({ author: 'employee', text: note });
+  if (note !== undefined) comments.push({ author: 'user', text: note });
   return comments.slice(-TASK_TEXT_COMMENTS);
 }
 
@@ -136,7 +135,7 @@ export function taskText(input: TaskTextInput): string {
       `${text.comments}:`,
       ...input.comments.map(({ author, text: comment }) => {
         const name =
-          author === 'employee' ? text.you : (author.agentName ?? text.chat);
+          author === 'user' ? text.you : (author.agentName ?? text.chat);
         return `- ${name}: ${comment}`;
       }),
     );

@@ -33,7 +33,7 @@ export interface ViewContext {
   /** Roles the viewer is in now. */
   readonly roleIds: readonly string[];
   /** `panel` — a route of the admin panel, which shows the whole audience of every record it lists. */
-  readonly scope: 'employee' | 'panel';
+  readonly scope: 'user' | 'panel';
   /** Servers usable to the viewer. */
   readonly usableServers: readonly string[];
   /** Models allowed to the viewer. */

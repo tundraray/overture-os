@@ -9,12 +9,12 @@ import { hasHolders, listedName } from './record-view';
 /**
  * The texts the main chat reads from `list_records` and `read_record` (deep-agents design-agent-types.md,
  * DC-7; pure-decision.md): pure functions over what `LibraryChatService` and
- * `McpAccounts` read for the employee. Nothing here decides who sees what: the records are the ones the
- * library let through, the servers the ones the employee may use with the tools he has a right to.
+ * `McpAccounts` read for the user. Nothing here decides who sees what: the records are the ones the
+ * library let through, the servers the ones the user may use with the tools he has a right to.
  */
 
 /**
- * Whose a record is to the employee: his own, a record of a plugin he turned on, a colleague's he holds
+ * Whose a record is to the user: his own, a record of a plugin he turned on, a colleague's he holds
  * (design-library KD-10), or a system one (plugins KD-3).
  */
 export type RecordOwnership = 'own' | 'plugin' | 'shared_with_you' | 'system';
@@ -35,7 +35,7 @@ export interface ChatRecord {
   readonly body: StartableBody;
 }
 
-/** A server the employee may use and the names of its tools he has a right to call. */
+/** A server the user may use and the names of its tools he has a right to call. */
 export interface UsableServer {
   readonly server: string;
   readonly tools: readonly string[];
@@ -52,7 +52,7 @@ const OWNERSHIP_LABELS: Record<RecordOwnership, string> = {
 };
 
 /**
- * The chat's reading of a stored record the employee may see, a plugin's record under `plugin:name`; a skill and a
+ * The chat's reading of a stored record the user may see, a plugin's record under `plugin:name`; a skill and a
  * plugin are none of the chat's.
  */
 export function chatRecordOf(
@@ -95,7 +95,7 @@ function sharingLabel(shared: boolean): string {
 /**
  * The answer of `list_records` and of the test run's `library_overview` (create-and-test design-trainer-dialog.md,
  * KD-4): one line per record (id, kind, name, whose, shared or not, description),
- * then the servers the employee may use with the tools he has a right to call — a server without such a
+ * then the servers the user may use with the tools he has a right to call — a server without such a
  * tool is not named. Past `maxChars` the lines stop and a note says how many were left out.
  */
 export function recordListText(
@@ -117,7 +117,7 @@ export function recordListText(
   return cutLines(lines, maxChars);
 }
 
-/** The servers the employee may use with the tools he has a right to call; a server without such a tool is not named. */
+/** The servers the user may use with the tools he has a right to call; a server without such a tool is not named. */
 function serverLines(servers: readonly UsableServer[]): string[] {
   const named = servers.filter((server) => server.tools.length > 0);
   return [
@@ -144,7 +144,7 @@ function cutLines(lines: readonly string[], maxChars: number): string {
 }
 
 /**
- * The answer of `read_record`: the whole definition of a record the employee sees — its header, whose it
+ * The answer of `read_record`: the whole definition of a record the user sees — its header, whose it
  * is, its version and its content. The self-learning flag stands on its own line: only a person changes
  * it, so the content an edit sends back holds no flag. The skills are left out: only a person sets them.
  */

@@ -3,10 +3,10 @@
 // Design Doc: docs/features/custom-agents/design-runtime.md, Non-Functional Use Case UC-N1 (NFR-04).
 // Budget: `.claude/skills/project-context/SKILL.md`, «Performance Requirements» — the time to the first token is no worse
 // than before plus 50 ms. The chat listing is what the root's step now does before its model call, so one build of it
-// (`listVisible` of the employee, the count of his sessions per record, `chatListing` within `CHAT_LISTING_BUDGET`) must
+// (`listVisible` of the user, the count of his sessions per record, `chatListing` within `CHAT_LISTING_BUDGET`) must
 // take at most 50 ms (p95).
 //
-// One boot of the real `AppModule` with runtime workers and the real library. One employee owns a hundred records (agents
+// One boot of the real `AppModule` with runtime workers and the real library. One user owns a hundred records (agents
 // and deep agents, each with the longest description, so the listing runs past its budget and drops descriptions) and
 // writes to his chat round after round. The tool registry times every build of the root's listing and logs it
 // (`chat listing built`, `durationMs`); the script reads those records. The model is the scripted double: no provider is
@@ -33,13 +33,13 @@ import {
   pointBuiltinsAt,
   recordName,
 } from '../support/library';
-import { createEmployee, seedSuperAdmin } from '../support/session';
+import { createUser, seedSuperAdmin } from '../support/session';
 
-/** The model of the built-in records and of the employee's records: a model of the run, allowed to him. */
+/** The model of the built-in records and of the user's records: a model of the run, allowed to him. */
 const MODEL = runModel('chat-listing');
 /** «Performance Requirements»: the time to the first token grows by at most this much, p95. */
 const LISTING_P95_BUDGET_MS = 50;
-/** UC-N1: the employee sees a hundred records; a fifth of them are deep agents. */
+/** UC-N1: the user sees a hundred records; a fifth of them are deep agents. */
 const AGENTS = 80;
 const DEEP_AGENTS = 20;
 const WARM_UP_ROUNDS = 5;
@@ -89,7 +89,7 @@ function longDescription(name: string): string {
   return `${name}: `.padEnd(RECORD_DESCRIPTION_MAX_LENGTH, 'x');
 }
 
-describe('UC-N1: the chat listing of an employee who sees a hundred records stays in its budget', () => {
+describe('UC-N1: the chat listing of a user who sees a hundred records stays in its budget', () => {
   it(
     'one build of the root listing (listVisible, the session counts, chatListing) is within the p95 budget',
     async () => {
@@ -99,7 +99,7 @@ describe('UC-N1: the chat listing of an employee who sees a hundred records stay
         captureLog: true,
       });
       let roleId: string | undefined;
-      /** The administrator and the employee; his records go with him. */
+      /** The administrator and the user; his records go with him. */
       const users: string[] = [];
       let restoreBuiltins: (() => Promise<void>) | undefined;
       let restoreModels: (() => Promise<void>) | undefined;
@@ -124,11 +124,11 @@ describe('UC-N1: the chat listing of an employee who sees a hundred records stay
           servers: [],
         });
         roleId = role.id;
-        const owner = await createEmployee(harness.app, admin);
+        const owner = await createUser(harness.app, admin);
         users.push(owner.id);
         await role.add(owner);
 
-        // Given: the employee's hundred records, each with the longest description
+        // Given: the user's hundred records, each with the longest description
         for (let index = 1; index <= AGENTS; index += 1) {
           const name = recordName(`UC-N1 agent ${index}`);
           await createRecord(harness.app, owner, {
@@ -173,7 +173,7 @@ describe('UC-N1: the chat listing of an employee who sees a hundred records stay
         const p95Ms = percentile(durationsMs, 0.95);
         // Straight to stdout: the default reporter hides the logger lines the app writes.
         process.stdout.write(
-          `UC-N1: the chat listing of an employee with a hundred records ${JSON.stringify(
+          `UC-N1: the chat listing of a user with a hundred records ${JSON.stringify(
             {
               builds: TIMED_ROUNDS,
               visible: first?.visible,

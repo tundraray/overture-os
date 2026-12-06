@@ -15,7 +15,7 @@ export interface AudienceInput {
   /** Of the body's roles and users, those that exist. */
   readonly existingRoleIds: readonly string[];
   readonly existingUserIds: readonly string[];
-  /** The built-in "All employees" role. */
+  /** The built-in "All users" role. */
   readonly everyoneRoleId: string;
 }
 
@@ -27,10 +27,10 @@ const sameSet = (a: readonly string[], b: readonly string[]): boolean => {
 
 /**
  * Who a personal record or a plugin is shared with (design-library.md KD-10; plugins KD-6, AC-15.2 – AC-15.5). "All
- * employees" is no holder — it has no membership rows — so choosing it is written as `everyone`. An administrator
- * sets any circle of existing roles and employees; an owner or a lead without that right changes only the
- * employees, "all" and the roles stay as they are (`admin_required`, answered 403 ADMIN_REQUIRED). A role or an
- * employee that does not exist — `holder_not_found`.
+ * users" is no holder — it has no membership rows — so choosing it is written as `everyone`. An administrator
+ * sets any circle of existing roles and users; an owner or a lead without that right changes only the
+ * users, "all" and the roles stay as they are (`admin_required`, answered 403 ADMIN_REQUIRED). A role or a
+ * user that does not exist — `holder_not_found`.
  */
 export function decideAudience(
   input: AudienceInput,

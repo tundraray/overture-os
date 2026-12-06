@@ -36,14 +36,14 @@ import {
 } from './record-tools';
 import {
   apiRequest,
-  createEmployee,
+  createUser,
   seedSuperAdmin,
   type Session,
 } from './session';
 
 /**
  * The memory tests' world (self-learning MEM, memory-hygiene MH): the harness with workers on, its admin, the
- * role every employee is in (the run's model), the role of those who lead plugins, the run's model and the rows
+ * role every user is in (the run's model), the role of those who lead plugins, the run's model and the rows
  * `close` removes.
  */
 export interface MemoryWorld {
@@ -121,9 +121,9 @@ export function memoryCall(
   return { tool, args: { scope, description, ...extra } };
 }
 
-/** A new employee in the world's role. */
-export async function employee(world: MemoryWorld): Promise<Session> {
-  const session = await createEmployee(world.harness.app, world.admin);
+/** A new user in the world's role. */
+export async function memoryUser(world: MemoryWorld): Promise<Session> {
+  const session = await createUser(world.harness.app, world.admin);
   world.made.users.push(session.id);
   await world.role.add(session);
   return session;

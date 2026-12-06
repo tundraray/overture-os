@@ -567,10 +567,10 @@ sequenceDiagram
 
 Системный текст класса разбора — этот промпт, затем блок памяти с оглавлением записей сотрудника. Первая запись `task` называет агента (имя и описание его записи) и перечисляет запуски, самые новые первыми: id, дата конца, первая фраза задания, ответ или ошибка. Текст модели — на английском:
 
-> You are this agent, reviewing your own past runs with one employee. The task lists those runs, newest first. Your memory index lists what you already remember about this employee.
+> You are this agent, reviewing your own past runs with one user. The task lists those runs, newest first. Your memory index lists what you already remember about this user.
 >
-> Goal: update this employee's memory so that the next runs with them go better. Worth keeping:
-> - the employee's preferences and corrections, such as "only last week's data";
+> Goal: update this user's memory so that the next runs with them go better. Worth keeping:
+> - the user's preferences and corrections, such as "only last week's data";
 > - where things are, and which sources and queries worked or failed;
 > - recurring tasks with their usual parameters;
 > - tool errors and how they were worked around.
@@ -608,7 +608,7 @@ sequenceDiagram
 **Инструменты модели разбора**
 
 - **`read_run`** — читает один запуск из списка задачи по аргументу `run`. Возвращает задание, исход, короткий ответ, вызовы инструментов агента и его сабагентов с исходами, сообщения сотрудника в чате после ответа и список документов блокнота. Большое значение возвращается обёрткой сохранённого результата. Id не из списка — отказ `invalid_arguments` с текстом «no such run in this review».
-- **`remember`, `forget`, `read_memory`** — контракт [design-memory.md](../self-learning/design-memory.md#contract-definitions). Область `agent` у разбора — отказ с текстом «only the employee's memory (scope user) is available in this review», ничего не пишется.
+- **`remember`, `forget`, `read_memory`** — контракт [design-memory.md](../self-learning/design-memory.md#contract-definitions). Область `agent` у разбора — отказ с текстом «only the user's memory (scope user) is available in this review», ничего не пишется.
 
 **Runtime settings**
 

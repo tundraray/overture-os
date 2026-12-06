@@ -99,7 +99,7 @@ export class StartOperations {
   }
 
   /**
-   * Starts a conversation's root — a chat, on the employee's choice of model and level when the first message
+   * Starts a conversation's root — a chat, on the user's choice of model and level when the first message
    * carries one (turn-context KD-2). A schedule's start carries its mark, which goes to the root's `task`
    * entry, and the title, written in the transaction that creates the root (schedules KD-5, KD-6). A tracker
    * delegation's start puts its mark into the root's task input (task-tracker KD-4).

@@ -27,8 +27,8 @@ import {
 } from '../../common/route-logging.interceptor';
 
 /**
- * The employee's sections of his conversation list (history-organisation design-server.md, «Разделы»): its own
- * controller, since a section belongs to no conversation. The employee is the session's; a missing, another's and a
+ * The user's sections of his conversation list (history-organisation design-server.md, «Разделы»): its own
+ * controller, since a section belongs to no conversation. The user is the session's; a missing, another's and a
  * malformed id answer the same 404 `SECTION_NOT_FOUND`. The log record carries ids and counts, never a name.
  */
 @PackageErrors('SECTION_NOT_FOUND')

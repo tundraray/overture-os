@@ -76,7 +76,7 @@ export function useCallMarkProps(callId: string) {
 
 /**
  * A disclosure's open state that a new mark opens when it holds the target. The state changes during render, so the
- * target is already drawn when the feed looks for it; the employee can still close it afterwards.
+ * target is already drawn when the feed looks for it; the user can still close it afterwards.
  */
 export function useOpenOnMark(
   holdsTarget: (mark: SearchMark) => boolean,
@@ -255,7 +255,7 @@ export function useFeedSearchMark(
 }
 
 /**
- * Keeps `element` in the feed's upper third (its scroll margin) until the employee scrolls, clicks or types; returns
+ * Keeps `element` in the feed's upper third (its scroll margin) until the user scrolls, clicks or types; returns
  * the stop. A freshly drawn history settles under the scroll: messages with `content-visibility: auto` trade their
  * placeholder height for the real one as they come near the view, and the viewport scrolls itself to the bottom on
  * growth. So the element is aligned at once and again on every resize of the feed (the first callback comes with

@@ -13,7 +13,7 @@ import { type FC } from 'react';
 
 /**
  * MC-9, MC-10 (the task captions — custom-agents MC-21): the caption above a message or an answer. On a conversation the task is the first
- * message with no caption, an employee's message never has one; a message the employee did not write
+ * message with no caption, a user's message never has one; a message the user did not write
  * names its source, and on an agent page the answer that ended a turn is "Report" (AV-04).
  */
 function sourceCaption(

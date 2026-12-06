@@ -53,7 +53,7 @@ function toMatch(row: ConversationSearchRow): ConversationMatch {
 }
 
 /**
- * Search over the employee's live conversations (conversation-search design, C3 api): reads one page of
+ * Search over the user's live conversations (conversation-search design, C3 api): reads one page of
  * found places, turns the headline marks into ranges (KD-6) and the extra row into the next cursor
  * (KD-5). One read, no transaction; a first page the strict query leaves empty is read again by the loose
  * query, and its cursor keeps that mode.

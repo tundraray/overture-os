@@ -7,11 +7,11 @@ import { McpServerStatusSchema, McpToolViewSchema } from './mcp';
 export const RoleLevelSchema = z.enum(['none', 'read', 'all', 'pick']);
 export type RoleLevel = z.infer<typeof RoleLevelSchema>;
 
-/** An employee's personal level: a role's levels and `denied` — no tool, whatever his roles give. */
+/** A user's personal level: a role's levels and `denied` — no tool, whatever his roles give. */
 export const UserLevelSchema = z.enum([...RoleLevelSchema.options, 'denied']);
 export type UserLevel = z.infer<typeof UserLevelSchema>;
 
-/** A tool picked in `pick`: a role's mark always allows, an employee's allows or denies it personally. */
+/** A tool picked in `pick`: a role's mark always allows, a user's allows or denies it personally. */
 export const ToolMarkSchema = z.object({
   tool: z.string().min(1),
   effect: GrantEffectSchema,
@@ -25,7 +25,7 @@ export interface RoleCoverageLevel {
   readonly picked: readonly string[];
 }
 
-/** The employee's personal level on the server of the tool asked about, with his marks. */
+/** The user's personal level on the server of the tool asked about, with his marks. */
 export interface PersonalCoverageLevel {
   readonly level: UserLevel;
   readonly marks: readonly ToolMark[];
@@ -40,7 +40,7 @@ export interface CoverageInput {
     readonly enabled: boolean;
   };
   readonly superAdmin: boolean;
-  /** The levels of the employee's roles, "All employees" included; a role absent here is `none`. */
+  /** The levels of the user's roles, "All users" included; a role absent here is `none`. */
   readonly roles: readonly RoleCoverageLevel[];
   readonly personal: PersonalCoverageLevel;
 }
@@ -102,7 +102,7 @@ export function toolCoverage(input: CoverageInput): ToolCoverage {
   return { state: sources.length === 0 ? 'none' : 'available', sources };
 }
 
-// ---------- Admin: levels of roles, employees and servers (access-levels KD-6) ----------
+// ---------- Admin: levels of roles, users and servers (access-levels KD-6) ----------
 
 /** Error code of the level routes (`errorCode` of ApiErrorSchema). */
 export const AccessLevelsErrorCode = {
@@ -148,7 +148,7 @@ const PickedSchema = z
     message: 'a tool is picked twice',
   });
 
-/** An employee's marks, one per tool. */
+/** A user's marks, one per tool. */
 const MarksSchema = z
   .array(ToolMarkSchema)
   .refine(
@@ -170,7 +170,7 @@ export const RoleLevelsSchema = z.object({
 });
 export type RoleLevels = z.infer<typeof RoleLevelsSchema>;
 
-/** A role with its level on one server, as the employee and server tabs show it. */
+/** A role with its level on one server, as the user and server tabs show it. */
 export const LevelRoleSchema = z.object({
   id: z.uuid(),
   name: z.string(),
@@ -180,14 +180,14 @@ export const LevelRoleSchema = z.object({
 });
 export type LevelRole = z.infer<typeof LevelRoleSchema>;
 
-/** An employee's personal level on one server and the levels of his roles there that are not `none`. */
+/** A user's personal level on one server and the levels of his roles there that are not `none`. */
 export const UserServerLevelSchema = z.object({
   ...levelServerFields,
   personal: z.object({
     level: UserLevelSchema,
     marks: z.array(ToolMarkSchema),
   }),
-  /** "All employees" included. */
+  /** "All users" included. */
   roles: z.array(LevelRoleSchema),
 });
 export type UserServerLevel = z.infer<typeof UserServerLevelSchema>;

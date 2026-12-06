@@ -44,7 +44,7 @@ const customOf = (thread: ReadThread) => ({
   state: 'state' in thread ? thread.state : null,
   /** The main agent has answered: the row may offer "Mark as unread" (read-marks KD-4). */
   answered: 'answered' in thread && thread.answered,
-  /** The employee titled it by hand: the row offers no "Update title" (read-marks KD-5). */
+  /** The user titled it by hand: the row offers no "Update title" (read-marks KD-5). */
   titleSetByHand: 'titleSetByHand' in thread && thread.titleSetByHand,
   notificationLevel: thread.notificationLevel,
   /** The archive mark (KD-2): the list hides a row that carries it. */
@@ -62,7 +62,7 @@ const toRemoteMetadata = (thread: ReadThread): RemoteThreadMetadata => ({
 export type ThreadListAdapter = RemoteThreadListAdapter & {
   /**
    * The conversation was created for a first message the server did not accept: its coming delete is a
-   * cleanup the employee did not ask for — no toast, a failure is only logged.
+   * cleanup the user did not ask for — no toast, a failure is only logged.
    */
   markEmpty: (remoteId: string) => void;
   /** The `custom` of a thread created in this tab: the library keeps only the remoteId of `initialize()`. */

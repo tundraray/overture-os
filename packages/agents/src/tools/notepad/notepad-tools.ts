@@ -56,7 +56,7 @@ const CreateArgsSchema = z.object({
   report: z
     .boolean()
     .default(false)
-    .describe('true — the document is the full result for the employee'),
+    .describe('true — the document is the full result for the user'),
 });
 type CreateArgs = z.infer<typeof CreateArgsSchema>;
 
@@ -88,15 +88,15 @@ const NoArgsSchema = z.object({});
 type NoArgs = z.infer<typeof NoArgsSchema>;
 
 const CREATE_DESCRIPTION = [
-  'Create a document in your notepad, which the employee sees in the conversation and the agents working with you share.',
+  'Create a document in your notepad, which the user sees in the conversation and the agents working with you share.',
   'One answer cannot hold a long text: write a large document in parts, notepad_create with the first part, then notepad_append.',
-  'The full result for the employee is a document with report true.',
+  'The full result for the user is a document with report true.',
   'The answer gives the number and the size of the document, never its text.',
 ].join(' ');
 
-/** How a write behaves once the employee edited the document (KD-3). */
+/** How a write behaves once the user edited the document (KD-3). */
 const PROPOSAL_RULE =
-  'Once the employee has edited a document, a change goes into its proposal, which waits for their decision.';
+  'Once the user has edited a document, a change goes into its proposal, which waits for their decision.';
 
 const APPEND_DESCRIPTION = `Add text to the end of a document of your notepad by its number. The answer gives the new size, never the text. ${PROPOSAL_RULE}`;
 
@@ -112,7 +112,7 @@ const LIST_DESCRIPTION =
   'List the documents of your notepad in the order of creation: number, title, description, report mark, who wrote ' +
   'last, size and a mark of a pending proposal.';
 
-const PAST_DESCRIPTION = `List up to ${PAST_DOCUMENTS_MAX} documents of your earlier runs for this employee, most recently changed first; read one with notepad_read.`;
+const PAST_DESCRIPTION = `List up to ${PAST_DOCUMENTS_MAX} documents of your earlier runs for this user, most recently changed first; read one with notepad_read.`;
 
 /**
  * The notepad the caller works in (design-notepad.md KD-3; document-coediting KD-6): the whole tree for a
@@ -183,7 +183,7 @@ function proposed(
     outcome: 'success',
     text: [
       documentLine(document),
-      "The employee has edited this document, so the change waits in its proposal for the employee's decision; " +
+      "The user has edited this document, so the change waits in its proposal for the user's decision; " +
         'the saved text did not change.',
       `Proposal size: ${sizeOf(text)}`,
     ].join('\n'),
@@ -333,7 +333,7 @@ export function createNotepadTools(deps: {
         ...(proposal === null
           ? []
           : [
-              "This is the text with the pending proposal, which waits for the employee's decision; the saved " +
+              "This is the text with the pending proposal, which waits for the user's decision; the saved " +
                 'text has no proposal.',
             ]),
       ]);
@@ -352,7 +352,7 @@ export function createNotepadTools(deps: {
       const text = rows
         .map(
           (row) =>
-            `${row.id}. ${row.title}${row.report ? ' [report]' : ''}${row.proposalAt === null ? '' : ' [pending proposal]'} — ${row.description} (last written by ${row.writer ?? 'the employee'}, ${row.chars} characters)`,
+            `${row.id}. ${row.title}${row.report ? ' [report]' : ''}${row.proposalAt === null ? '' : ' [pending proposal]'} — ${row.description} (last written by ${row.writer ?? 'the user'}, ${row.chars} characters)`,
         )
         .join('\n');
       return { kind: 'done', outcome: 'success', text };

@@ -547,7 +547,7 @@ CREATE TABLE "app"."tracker_task_events" (
 	"status" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "tracker_task_events_kind_check" CHECK ("app"."tracker_task_events"."kind" in ('comment', 'status')),
-	CONSTRAINT "tracker_task_events_author_check" CHECK ("app"."tracker_task_events"."author" in ('employee', 'agent')),
+	CONSTRAINT "tracker_task_events_author_check" CHECK ("app"."tracker_task_events"."author" in ('user', 'agent')),
 	CONSTRAINT "tracker_task_events_status_check" CHECK ("app"."tracker_task_events"."status" in ('todo', 'in_progress', 'in_review', 'needs_decision', 'done', 'cancelled')),
 	CONSTRAINT "tracker_task_events_content_check" CHECK (("app"."tracker_task_events"."text" is not null) = ("app"."tracker_task_events"."kind" = 'comment') and ("app"."tracker_task_events"."status" is not null) = ("app"."tracker_task_events"."kind" = 'status'))
 );

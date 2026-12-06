@@ -44,7 +44,7 @@ export const Composer: FC<{
   chip: ReactNode;
   /** The start of the action row: «+» where a chip is supported. */
   actions?: ReactNode;
-  /** The start of the row's right group: the model picker, where the employee writes (trainer-continue KD-4). */
+  /** The start of the row's right group: the model picker, where the user writes (trainer-continue KD-4). */
   picker?: ReactNode;
   /** The `@` list of agents (improvements IM-12): where «+» is; elsewhere `@` is a plain character. */
   mention?: AgentMention;

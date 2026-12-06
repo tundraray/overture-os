@@ -11,7 +11,7 @@ import { type OfferFacts, toolOffer } from '../rules/call-rule';
 
 /** The marks of the root's last message as a step reads them (message-mark.md). */
 export interface MessageMarks {
-  /** The schedule that sent the message (chat-scheduling KD-4); `null` — the employee wrote it. Binds the whole tree. */
+  /** The schedule that sent the message (chat-scheduling KD-4); `null` — the user wrote it. Binds the whole tree. */
   readonly scheduleId: string | null;
   /**
    * The step is the root's own, the message is in plan mode and no order of steps was approved after it
@@ -42,7 +42,7 @@ export async function messageMarksOf(
 /**
  * Who answers the step's cards (`Attendance`): nobody when the agent's own caller says so (a training tree, a nightly
  * review), whatever the mark; otherwise a schedule's run at the level read by the mark's id and the owner (`read`
- * for a deleted or another's schedule, chat-scheduling KD-3), or the employee when the message carries no mark.
+ * for a deleted or another's schedule, chat-scheduling KD-3), or the user when the message carries no mark.
  */
 export async function attendanceOf(
   agent: Pick<BaseAgent, 'promptBlocks' | 'caller'>,
@@ -50,7 +50,7 @@ export async function attendanceOf(
 ): Promise<Attendance> {
   const { caller } = agent;
   if (caller.attendance.kind === 'nobody') return caller.attendance;
-  if (scheduleId === null) return { kind: 'employee' };
+  if (scheduleId === null) return { kind: 'user' };
   return {
     kind: 'schedule',
     scheduleId,

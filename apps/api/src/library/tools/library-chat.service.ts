@@ -72,16 +72,16 @@ function chatOutcomeFields(result: ChatReview | ChatSaveResult): LogFields {
     : { outcome: result.outcome };
 }
 
-/** The refusal of a system record created by an employee who is not an administrator; its text names `system`. */
+/** The refusal of a system record created by a user who is not an administrator; its text names `system`. */
 const SYSTEM_CREATE_REFUSAL = chatRefused('admin_only', {
   path: 'system',
   values: [],
 });
 
 /**
- * The record a chat change may change (Invariant 4; plugins design-plugins.md; deep-agents KD-3): the employee's own
+ * The record a chat change may change (Invariant 4; plugins design-plugins.md; deep-agents KD-3): the user's own
  * record, and a system one for an administrator; missing or not seen is `not_found`, a system one for anyone else
- * `admin_only`, any other — a colleague's, a plugin's — `read_only`, the employee's own one with holders — `shared`
+ * `admin_only`, any other — a colleague's, a plugin's — `read_only`, the user's own one with holders — `shared`
  * (design-library KD-10).
  */
 export function chatScope<
@@ -104,8 +104,8 @@ export function chatScope<
 }
 
 /** The scope a chat change of a record saves in: a system record goes through the panel's choices. */
-function saveScopeOf(record: LibraryRecord): 'system' | 'employee' {
-  return record.ownerId === null ? 'system' : 'employee';
+function saveScopeOf(record: LibraryRecord): 'system' | 'user' {
+  return record.ownerId === null ? 'system' : 'user';
 }
 
 /**
@@ -214,7 +214,7 @@ function cardRecordOf(card: LibraryRecordCard): ChatRecordInput | null {
 /**
  * The library for the record tools of the main chat (deep-agents KD-3): the records the chat may read,
  * the check before the card and the save of an approved card. Rights and rules are those of the
- * employee's save (`LibrarySave`).
+ * user's save (`LibrarySave`).
  */
 @Injectable()
 export class LibraryChatService {
@@ -227,19 +227,19 @@ export class LibraryChatService {
   ) {}
 
   /**
-   * The facts a chat call is decided with, read outside any transaction: who the employee is now, the
+   * The facts a chat call is decided with, read outside any transaction: who the user is now, the
    * servers he may use and the models he may choose, and for an administrator the registry and the catalogue
    * a built-in record chooses from. The save runs in the step's transaction, which must not wait on other
    * reads (design-access.md KD-4).
    */
   async chatContext(
-    employeeId: string,
+    userId: string,
     servers: PanelServerFacts,
   ): Promise<ChatContext> {
     const [viewer, allowedModels, { isAdmin }] = await Promise.all([
-      this.records.viewerOf(employeeId),
-      this.records.allowedModelIds(employeeId),
-      this.identity.rightsOf(employeeId),
+      this.records.viewerOf(userId),
+      this.records.allowedModelIds(userId),
+      this.identity.rightsOf(userId),
     ]);
     const catalogueModels = isAdmin
       ? await this.records.catalogueModelIds()
@@ -247,7 +247,7 @@ export class LibraryChatService {
     return { viewer, servers, allowedModels, isAdmin, catalogueModels };
   }
 
-  /** `list_records`: the records the employee sees. */
+  /** `list_records`: the records the user sees. */
   async chatRecords(context: ChatContext): Promise<ChatRecord[]> {
     const { viewer } = context;
     const startedAt = Date.now();
@@ -286,7 +286,7 @@ export class LibraryChatService {
 
   /**
    * The check before the card (Flow 1): the rights to the record and the rules of its content, without a
-   * write. The card names the record — on create the id chosen now — and the version the employee sees.
+   * write. The card names the record — on create the id chosen now — and the version the user sees.
    */
   async reviewChatChange(
     context: ChatContext,
@@ -343,7 +343,7 @@ export class LibraryChatService {
         context,
         null,
         next,
-        system ? 'system' : 'employee',
+        system ? 'system' : 'user',
       );
       const check = await this.saving.checkSave(request);
       if (check.outcome === 'refused') return chatRefusedBy(check, request);
@@ -413,7 +413,7 @@ export class LibraryChatService {
         context,
         null,
         withKeptFields(next, null),
-        system ? 'system' : 'employee',
+        system ? 'system' : 'user',
       );
       return chatSaved(
         await this.saving.save({ ...request, newId: card.recordId }),
@@ -451,7 +451,7 @@ export class LibraryChatService {
   }
 
   /**
-   * The record a chat call names: one the employee sees. Missing, not seen — another employee's private record
+   * The record a chat call names: one the user sees. Missing, not seen — another user's private record
    * among them — a skill, and an id that is not a UUID answer alike, so the chat learns nothing of a record it
    * cannot see (agent-guidance KD-5).
    */
@@ -467,14 +467,14 @@ export class LibraryChatService {
   }
 
   /**
-   * The save request of a chat change: in the `employee` scope the employee's choices, in the `system` one — a system
+   * The save request of a chat change: in the `user` scope the user's choices, in the `system` one — a system
    * record edited, or a create with `system` — the panel's: the MCP registry and the catalogue (`LibraryPanelService`).
    */
   private chatSaveRequest(
     context: ChatContext,
     previous: LibraryRecord | null,
     record: ChatRecordInput,
-    scope: 'system' | 'employee',
+    scope: 'system' | 'user',
   ): SaveRequest {
     const author = context.viewer;
     const body = {
@@ -493,7 +493,7 @@ export class LibraryChatService {
         models: context.catalogueModels,
       };
     return {
-      scope: 'employee',
+      scope: 'user',
       author,
       target,
       body,

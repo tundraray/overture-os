@@ -28,7 +28,7 @@ const CUTOUT_PAD = 4;
 const EDGE = 8;
 
 /**
- * KD-2, KD-6: mounted once in the shell. It opens the tour by itself once per load for an employee the rule admits,
+ * KD-2, KD-6: mounted once in the shell. It opens the tour by itself once per load for a user the rule admits,
  * only while no shell window is open, else after it closes (Invariants 1, 2); the palette opens it through `openTour`.
  * The first close of a tour that opened by itself marks it in the store at once and saves it; a failed save is logged
  * and the tour opens again only after a reload (Invariant 3, DC-4). A tour from the palette sends nothing (DC-3).

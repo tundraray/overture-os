@@ -122,7 +122,7 @@ export type LibraryRowProps = {
  * One record of the library (library-row.md): kind icon, record label, kind and description, the notes of
  * MC-2 and the menu. "Use in chat" follows the web's rule and is absent where the rule says no;
  * "Delete" exists only on the viewer's own record and by its flag (Invariant 3). Text written by other
- * employees is rendered as text only.
+ * users is rendered as text only.
  */
 export function LibraryRow({ record, showSource }: LibraryRowProps) {
   if (record.kind === 'plugin') return <PluginRow record={record} />;

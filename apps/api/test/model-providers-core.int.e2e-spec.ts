@@ -9,11 +9,11 @@
 // Harness (follows enterprise-access-identity.int.e2e-spec.ts, agent-platform-chat.int.e2e-spec.ts and custom-agents-runtime.int.e2e-spec.ts):
 //   one `createTestApp()` against the docker-compose Postgres, the real AppModule with the real SessionGuard, `AccessService` + `AccessGate`,
 //   `Agents.providers`, `Agents.embeddings`, `ModelClient`, `TokenLedger` and `AuditLog`; the seams are the scripted `AGENT_TURN_CLIENT` (the model
-//   of a chat run - the provider check, rights and price above it are real) and the `EmbeddingClient` double. Employees from `createEmployee` /
-//   `insertEmployee` + sessions, the administrator from `seedSuperAdmin`; roles, grants, quotas and catalogue models through the existing admin
+//   of a chat run - the provider check, rights and price above it are real) and the `EmbeddingClient` double. Users from `createUser` /
+//   `insertUser` + sessions, the administrator from `seedSuperAdmin`; roles, grants, quotas and catalogue models through the existing admin
 //   routes (`allowRole`); providers, the catalogue and the defaults through the new admin routes; responses parsed with the schemas of
 //   `@overture-os/contracts` (`ModelProviderView`, `ModelProviderCheck`, `CatalogModel`, `ModelDefaults`, `ApiErrorSchema`). Every case makes its
-//   own employees, roles, provider names (`runName('mp-…')`, so the global teardown removes them too), models and records; `afterAll` gives the
+//   own users, roles, provider names (`runName('mp-…')`, so the global teardown removes them too), models and records; `afterAll` gives the
 //   default models and the `chat` record back and deletes the run's rows. The real `anthropic` provider row is never named.
 //   Harness (test/support, Task 5.3): `createTestApp({ captureLog: true, embeddings })`, `useRunModels` (run providers, models and default
 //   models with their restore), `addModel`. The connection check goes to a provider double on 127.0.0.1 (`startProviderDouble` below): it
@@ -79,7 +79,7 @@ import { runName } from './support/mcp-servers';
 import { databaseUrl, waitFor } from '@overture-os/db/testing';
 import {
   apiRequest,
-  createEmployee,
+  createUser,
   seedSuperAdmin,
   type Method,
   type Session,
@@ -94,11 +94,11 @@ const RUN_EMBEDDING_MODEL = runEmbeddingModel('mp-embed');
 /** INT-2: the provider the administrator keys and re-keys, and the one another instance wrote straight into the table. */
 const KEYED_PROVIDER = runName('mp-key');
 const OTHER_INSTANCE_PROVIDER = runName('mp-other');
-/** INT-3: the provider and the model the employee tries to change, and the names his creations would get. */
+/** INT-3: the provider and the model the user tries to change, and the names his creations would get. */
 const GUARD_PROVIDER = runName('mp-guard');
 const GUARD_MODEL = `${GUARD_PROVIDER}/guard-chat`;
-const EMPLOYEE_PROVIDER = runName('mp-employee');
-const EMPLOYEE_MODEL = `${GUARD_PROVIDER}/employee-chat`;
+const USER_PROVIDER = runName('mp-user');
+const USER_MODEL = `${GUARD_PROVIDER}/user-chat`;
 /** INT-6: the provider with two catalogue models. */
 const DELETE_PROVIDER = runName('mp-delete');
 const DELETE_MODEL_A = `${DELETE_PROVIDER}/chat-a`;
@@ -123,7 +123,7 @@ const CASE_PROVIDERS = [
   KEYED_PROVIDER,
   OTHER_INSTANCE_PROVIDER,
   GUARD_PROVIDER,
-  EMPLOYEE_PROVIDER,
+  USER_PROVIDER,
   DELETE_PROVIDER,
   REFUSE_PROVIDER,
 ];
@@ -131,7 +131,7 @@ const CASE_MODELS = [
   RUN_CHAT_MODEL,
   RUN_EMBEDDING_MODEL,
   GUARD_MODEL,
-  EMPLOYEE_MODEL,
+  USER_MODEL,
   DELETE_MODEL_A,
   DELETE_MODEL_B,
   REFUSE_MODEL,
@@ -151,7 +151,7 @@ const INT2_FIRST_KEY = 'int2-fake-key-first-A1b2';
 const INT2_SECOND_KEY = 'int2-fake-key-second-C3d4';
 const INT2_OTHER_INSTANCE_KEY = 'int2-fake-key-other-instance-E5f6';
 const INT3_GUARD_KEY = 'int3-fake-key-guard-G7h8';
-const INT3_EMPLOYEE_KEY = 'int3-fake-key-employee-J9k0';
+const INT3_USER_KEY = 'int3-fake-key-user-J9k0';
 const INT6_DELETE_KEY = 'int6-fake-key-delete-L1m2';
 const INT4_REFUSE_KEY = 'int4-fake-key-refuse-N3p4';
 
@@ -283,8 +283,8 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
   let database: DatabaseConnection;
   let double: ProviderDouble;
   let admin: Session;
-  /** An employee without the admin right. */
-  let employee: Session;
+  /** A user without the admin right. */
+  let user: Session;
   /** Gives the platform back its default models (`useRunModels`); run in `afterAll` while the app is up. */
   let restoreModels: (() => Promise<void>) | undefined;
   /** Gives the `chat` record back its model; run in `afterAll` while the app is up. */
@@ -306,8 +306,8 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
       `e2e-mp-admin-${randomUUID().slice(0, 8)}`,
     );
     userIds.push(admin.id);
-    employee = await createEmployee(app, admin);
-    userIds.push(employee.id);
+    user = await createUser(app, admin);
+    userIds.push(user.id);
     restoreModels = await useRunModels(app, admin, {
       chat: { id: RUN_CHAT_MODEL, ...HAIKU_TEST_PRICES },
       embedding: {
@@ -335,7 +335,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         roles: roleIds,
         users: userIds,
       });
-      // INT-5 row C: the platform's ledger row belongs to no employee.
+      // INT-5 row C: the platform's ledger row belongs to no user.
       await database.pool.query(
         'DELETE FROM app.runtime_model_calls WHERE owner_id IS NULL AND model = ANY($1::text[])',
         [CASE_MODELS],
@@ -395,8 +395,8 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
       ModelDefaultsSchema,
     );
   };
-  /** A new employee of the case in a new role of the run that allows `models` (no servers). */
-  const employeeAllowed = async (
+  /** A new user of the case in a new role of the run that allows `models` (no servers). */
+  const userAllowed = async (
     role: string,
     models: readonly string[],
   ): Promise<Session> => {
@@ -406,7 +406,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
       servers: [],
     });
     roleIds.push(allowed.id);
-    const session = await createEmployee(harness.app, admin);
+    const session = await createUser(harness.app, admin);
     userIds.push(session.id);
     await allowed.add(session);
     return session;
@@ -628,23 +628,23 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
   // ---------------------------------------------------------------------------------------------------------------
   // INT-3: the provider, catalogue and defaults routes are administrator-only (table-driven)
   // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-01.4 "Given an employee has no administrator right, when they add or change a provider bypassing the panel, then the server refuses".
+  // AC: AC-01.4 "Given a user has no administrator right, when they add or change a provider bypassing the panel, then the server refuses".
   //   Design: UC-E2, Security Considerations ("under `@AdminOnly()`"), auth-boundary pattern.
-  // Behavior: an employee with no admin right calls each new admin route -> 403 `ADMIN_REQUIRED`, nothing changed; the administrator's call of
+  // Behavior: a user with no admin right calls each new admin route -> 403 `ADMIN_REQUIRED`, nothing changed; the administrator's call of
   //   the same request works.
-  // Rows (one request each, literal status and `errorCode`; the employee's session and the administrator's):
+  // Rows (one request each, literal status and `errorCode`; the user's session and the administrator's):
   //   `GET /api/admin/model-providers`, `POST /api/admin/model-providers`, `GET|PATCH|DELETE /api/admin/model-providers/:name`,
   //   `POST /api/admin/model-providers/:name/check`, `GET /api/admin/models`, `POST /api/admin/models`, `PATCH|DELETE /api/admin/models/:id`,
   //   `GET|PUT /api/admin/model-defaults` -> 403 `ADMIN_REQUIRED`; after the writes a read as the administrator shows the provider, the model and
   //   the defaults unchanged; the connection check made no request to the provider
-  // Catches: a new controller (the part adds three route families) shipped without `@AdminOnly` - any employee could read provider addresses, set
+  // Catches: a new controller (the part adds three route families) shipped without `@AdminOnly` - any user could read provider addresses, set
   //   a key, delete a provider or point the platform's default model at another model. The route walk of enterprise-access-identity INT-1 proves
-  //   only "closed without a session" and one admin route; it does not see a new route open to every signed-in employee.
+  //   only "closed without a session" and one admin route; it does not see a new route open to every signed-in user.
   // @category: core-functionality
   // @dependency: SessionGuard, AdminOnly, AdminModelProvidersController, catalogue and defaults controllers, AuditLog, Postgres
   // @complexity: medium
   it(
-    'INT-3: every provider, catalogue and model-defaults route answers an employee without the admin right 403 ADMIN_REQUIRED and changes nothing',
+    'INT-3: every provider, catalogue and model-defaults route answers a user without the admin right 403 ADMIN_REQUIRED and changes nothing',
     async () => {
       const { app } = harness;
       // Given: a keyed provider at the double's address with a catalogue model, as the administrator made them
@@ -677,16 +677,16 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
           method: 'post',
           path: '/admin/model-providers',
           body: {
-            name: EMPLOYEE_PROVIDER,
+            name: USER_PROVIDER,
             kind: 'gemini',
-            apiKey: INT3_EMPLOYEE_KEY,
+            apiKey: INT3_USER_KEY,
           },
         },
         { method: 'get', path: provider },
         {
           method: 'patch',
           path: provider,
-          body: { enabled: false, apiKey: INT3_EMPLOYEE_KEY },
+          body: { enabled: false, apiKey: INT3_USER_KEY },
         },
         { method: 'delete', path: provider },
         { method: 'post', path: `${provider}/check` },
@@ -700,8 +700,8 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
             models: [
               {
                 purpose: 'chat',
-                id: EMPLOYEE_MODEL,
-                name: EMPLOYEE_MODEL,
+                id: USER_MODEL,
+                name: USER_MODEL,
                 prices: HAIKU_TEST_PRICES.prices,
                 longContext: null,
               },
@@ -711,7 +711,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         {
           method: 'patch',
           path: model,
-          body: { name: 'renamed by an employee' },
+          body: { name: 'renamed by a user' },
         },
         { method: 'delete', path: model },
         { method: 'get', path: '/admin/model-defaults' },
@@ -722,12 +722,12 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         },
       ];
 
-      // When: the employee calls every route
+      // When: the user calls every route
       const answered: string[] = [];
       for (const route of routes) {
         const response = await apiRequest(
           app,
-          employee,
+          user,
           route.method,
           route.path,
           route.body,
@@ -746,7 +746,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
           (route) => `${route.method} ${route.path} 403 ADMIN_REQUIRED`,
         ),
       );
-      // And: the administrator reads the provider, the model and the defaults unchanged, and nothing the employee created
+      // And: the administrator reads the provider, the model and the defaults unchanged, and nothing the user created
       expect(await providerView(GUARD_PROVIDER)).toEqual(providerBefore);
       const catalogue = await expectBody(
         apiRequest(app, admin, 'get', '/admin/models'),
@@ -755,9 +755,9 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
       );
       expect([
         catalogue.find((entry) => entry.id === GUARD_MODEL),
-        catalogue.some((entry) => entry.id === EMPLOYEE_MODEL),
+        catalogue.some((entry) => entry.id === USER_MODEL),
       ]).toEqual([modelBefore, false]);
-      expect((await providerNames()).includes(EMPLOYEE_PROVIDER)).toBe(false);
+      expect((await providerNames()).includes(USER_PROVIDER)).toBe(false);
       expect(await modelDefaults()).toEqual(defaultsBefore);
       // And: the refused check sent no request to the provider, while the administrator's same check reaches it
       expect(double.keys.length).toBe(requestsBefore);
@@ -858,13 +858,13 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
   // ---------------------------------------------------------------------------------------------------------------
   // INT-4: a start or a running agent whose provider is not ready gets the named reason - and it is not a rights denial
   // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-02.1 "Given no default chat model is chosen on the deployment, when an employee writes to the chat, then there is no model answer, and the employee sees
+  // AC: AC-02.1 "Given no default chat model is chosen on the deployment, when a user writes to the chat, then there is no model answer, and the user sees
   //   that the model is not set up and they should contact the administrator"; AC-09.1 "Given the provider of a record's model is off, when Anna starts the record from
   //   the chat, then the agent does not start, and Anna sees that the model is unavailable because its provider is off"; AC-09.2 "Given an agent is running, when
   //   the administrator switched off its model's provider, then the next model call does not go out, and the agent gets the status "failed" with the reason "the model's
   //   provider is off""; AC-09.4 "Given a Gemini-kind provider has no key, when an agent calls its model, then the provider gets no request, and
   //   the agent gets the status "failed" with the reason "the model's provider has no key"". Design: UC-E3, KD-2, DC-3, DC-10, Flow 1.
-  // Behavior: an employee writes in chat / starts a record -> `resolveStart` reads the default model and the provider's readiness -> 409
+  // Behavior: a user writes in chat / starts a record -> `resolveStart` reads the default model and the provider's readiness -> 409
   //   `START_REFUSED` with the reason and the model, or the run starts -> a later model call re-checks the provider (`providerReadiness` inside
   //   `ModelClient`) -> the agent ends `failed` with the named reason.
   // Rows:
@@ -877,7 +877,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
   //   3. a run is in progress (the scripted model is held at its second call by a latch); the administrator disables the provider (PATCH
   //      `enabled: false`); the latch is released -> the run ends `failed` with `failureReason` `provider_disabled`, not `model_error`; the
   //      scripted model's second call never happened; then the same with the key removed (`apiKey: null`) -> `provider_key_missing`
-  //   4. across rows 1-3: no `access_denied` audit row for the employee (a provider refusal is not a rights refusal) and the ledger has no row
+  //   4. across rows 1-3: no `access_denied` audit row for the user (a provider refusal is not a rights refusal) and the ledger has no row
   //      for a refused or failed-before-request call
   // Catches: a start that goes on to a model call that cannot be made (a cryptic provider error instead of the named reason), a run that keeps
   //   calling a provider the administrator just switched off (readiness checked only at start, below the seam where tests do not see it), and a
@@ -909,7 +909,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
       // Given: a keyed Gemini provider of the case with a chat model, and Anna allowed that model; the `chat` record is on the default
       await registerProvider();
       await addModel(app, admin, { id: REFUSE_MODEL, ...HAIKU_TEST_PRICES });
-      const anya = await employeeAllowed('mp-int4', [REFUSE_MODEL]);
+      const anya = await userAllowed('mp-int4', [REFUSE_MODEL]);
       const anyaApi = chatApi(app, anya);
       /** The first message of a new conversation, refused 409: the conversation and `[errorCode, reason, model]`. */
       const refusedFirstMessage = async (text: string) => {
@@ -1059,32 +1059,32 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
   );
 
   // ---------------------------------------------------------------------------------------------------------------
-  // INT-5: embeddings are charged to the starter with no grant or quota, refused for a disabled employee, and a call with no employee is platform spend
+  // INT-5: embeddings are charged to the starter with no grant or quota, refused for a disabled user, and a call with no user is platform spend
   // ---------------------------------------------------------------------------------------------------------------
   // AC: AC-08.1 "Given Anna has no grant on the embedding model, when the self-learning of her run asks for vectors, then the vectors are received, and their cost
   //   shows in Anna's monthly spend"; AC-08.2 "Given Anna's Sonnet quota is exhausted, when the self-learning of her run asks for vectors, then the vectors
   //   are received, and Anna's Sonnet spend against the quota did not grow"; AC-08.3 "Given Anna is disabled, when a function asks for vectors on her behalf, then it
-  //   gets "unavailable" with the reason "employee disabled", and the provider gets no request"; AC-07.5 "Given a function recomputes vectors
-  //   after a model change, when it asks for vectors without an employee, then the vectors are received, and their cost is recorded as platform spend and
+  //   gets "unavailable" with the reason "user disabled", and the provider gets no request"; AC-07.5 "Given a function recomputes vectors
+  //   after a model change, when it asks for vectors without a user, then the vectors are received, and their cost is recorded as platform spend and
   //   shows in no one's monthly spend"; AC-07.1 (wiring half: vectors in the order of the texts with the model's id). Design: UC-4, UC-E5, UC-E6,
   //   KD-6, DC-9, Flow 2, Invariant 6.
-  // Behavior: platform code calls `Agents.embeddings.embed` -> the real `AccessGate.embedding` (no right, no quota, only "is the employee active"
+  // Behavior: platform code calls `Agents.embeddings.embed` -> the real `AccessGate.embedding` (no right, no quota, only "is the user active"
   //   and "which embedding model is chosen") -> the `EmbeddingClient` double answers vectors and a token count -> one ledger row per batch.
   // Rows:
   //   A. Anna (no grant on the embedding model, Sonnet quota exhausted), 101 texts: 101 vectors in the texts' order with the model id; two ledger
   //      rows (a batch of 100 and a batch of 1) with Anna as owner, input tokens only, zero rates elsewhere, priced at the catalogue's input
   //      price; her monthly spend rose by exactly their sum; her usage against the Sonnet quota did not move
   //   B. Anna disabled: `unavailable` `owner_disabled`; the embedding double received no request; no ledger row
-  //   C. no employee (`ownerId: null`): vectors returned; one ledger row with the owner `platform`; no employee's monthly spend changed (checked on
-  //      Anna and on a second employee through "My access")
+  //   C. no user (`ownerId: null`): vectors returned; one ledger row with the owner `platform`; no user's monthly spend changed (checked on
+  //      Anna and on a second user through "My access")
   // Catches: embeddings refused for lack of a grant the platform never asks anyone for, charged against a chat model's quota (a starter locked
-  //   out of Sonnet by the platform's own learning), billed to nobody or to a real employee when no one asked, a disabled employee still spending
+  //   out of Sonnet by the platform's own learning), billed to nobody or to a real user when no one asked, a disabled user still spending
   //   money through a background feature, or platform spend that shows up in someone's month.
   // @category: core-functionality
   // @dependency: Agents.embeddings, AccessGate.embedding, AccessService (monthly spend, quota usage), TokenLedger, EmbeddingClient double, catalogue, Postgres
   // @complexity: high
   it(
-    'INT-5: embeddings are charged to the starter without grant or quota, refused for a disabled employee, and recorded as platform spend when no employee is named',
+    'INT-5: embeddings are charged to the starter without grant or quota, refused for a disabled user, and recorded as platform spend when no user is named',
     async () => {
       const { app } = harness;
       const logger = app.get<Logger>(LOGGER);
@@ -1102,7 +1102,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         harness.embeddings.calls
           .slice(start)
           .map((call) => [call.model, call.texts.length, call.dimensions]);
-      /** `GET /api/spend` of the employee: the month's cost. */
+      /** `GET /api/spend` of the user: the month's cost. */
       const monthSpend = async (session: Session) =>
         (await chatApi(app, session).spend()).costUsd;
       /** One ledger row of an embedding batch on the case's model: input tokens only, at 1 USD per million. */
@@ -1128,11 +1128,11 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         dimensions: 4,
       });
       await putDefaults({ embeddingModel: INT5_EMBEDDING_MODEL });
-      // And: Anna has no grant on it, and her Sonnet quota of 0.01 USD is spent by an earlier call; Boris is another employee
+      // And: Anna has no grant on it, and her Sonnet quota of 0.01 USD is spent by an earlier call; Boris is another user
       await addModel(app, admin, { id: INT5_SONNET, ...HAIKU_TEST_PRICES });
-      const anya = await createEmployee(app, admin);
+      const anya = await createUser(app, admin);
       userIds.push(anya.id);
-      const boris = await createEmployee(app, admin);
+      const boris = await createUser(app, admin);
       userIds.push(boris.id);
       await grantTo(
         app,
@@ -1201,7 +1201,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
       );
       expect(await sonnetOfAnya()).toEqual(sonnetBefore);
 
-      // Row C - When: platform code asks vectors of 3 texts with no employee
+      // Row C - When: platform code asks vectors of 3 texts with no user
       const monthsBeforeC = [await monthSpend(anya), await monthSpend(boris)];
       const requestsBeforeC = harness.embeddings.calls.length;
       const platformVectors = await embed(null, ['a', 'bb', 'ccc']);
@@ -1217,7 +1217,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
       expect(await ledgerRows(null, INT5_EMBEDDING_MODEL)).toEqual([
         batchRow(null, 30, 0.00003),
       ]);
-      // And: no employee's month changed - Anna's nor Boris's
+      // And: no user's month changed - Anna's nor Boris's
       expect([await monthSpend(anya), await monthSpend(boris)]).toEqual(
         monthsBeforeC,
       );
@@ -1345,11 +1345,11 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         null,
         RUN_EMBEDDING_MODEL,
       ]);
-      // And: the employee's next conversation start is refused for want of a default chat model (the `chat` record is on the default)
-      const employeeApi = chatApi(app, employee);
-      const { id: thread } = await employeeApi.createThread();
+      // And: the user's next conversation start is refused for want of a default chat model (the `chat` record is on the default)
+      const userApi = chatApi(app, user);
+      const { id: thread } = await userApi.createThread();
       const refusedStart = await expectBody(
-        employeeApi.raw('post', `/threads/${thread}/messages`, {
+        userApi.raw('post', `/threads/${thread}/messages`, {
           text: 'INT-6 row 2: the first message after the default model went',
           sendKey: randomUUID(),
         }),
@@ -1420,7 +1420,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
       // Given: Haiku and Sonnet of the run in the catalogue, Vera allowed both, Haiku the default chat model
       for (const id of [INT7_HAIKU, INT7_SONNET])
         await addModel(app, admin, { id, ...HAIKU_TEST_PRICES });
-      const vera = await employeeAllowed('mp-int7', [INT7_HAIKU, INT7_SONNET]);
+      const vera = await userAllowed('mp-int7', [INT7_HAIKU, INT7_SONNET]);
       const veraApi = chatApi(app, vera);
       await putDefaults({ chatModel: INT7_HAIKU });
       // And: Vera's deep agent record with no model of its own (like a built-in record), and her agent record with Haiku chosen

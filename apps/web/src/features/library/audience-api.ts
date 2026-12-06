@@ -23,16 +23,16 @@ function usersPath({ query, cursor }: UserPageQuery): string {
 }
 
 /**
- * The holders a plugin can be shared with: the roles and the employees of the panel's routes. The share window and
+ * The holders a plugin can be shared with: the roles and the users of the panel's routes. The share window and
  * the panel's lists read them through these functions.
  */
 export const audienceApi = {
   roles: (): Promise<RoleList> =>
     apiRequest({ path: '/api/admin/roles', schema: RoleListSchema }),
-  /** The administrator's full page of employees. */
+  /** The administrator's full page of users. */
   users: (page: UserPageQuery): Promise<AdminUserPage> =>
     apiRequest({ path: usersPath(page), schema: AdminUserPageSchema }),
-  /** What "Share" picks from: an employee who is not an administrator gets only active employees in this shape. */
+  /** What "Share" picks from: a user who is not an administrator gets only active users in this shape. */
   shareUsers: (page: UserPageQuery): Promise<ShareUserPage> =>
     apiRequest({ path: usersPath(page), schema: ShareUserPageSchema }),
 };

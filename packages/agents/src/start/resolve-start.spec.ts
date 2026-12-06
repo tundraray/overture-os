@@ -96,7 +96,7 @@ function deepAgentContent(): DeepAgentContent {
 
 /**
  * The records of a row: the author's agents and deep agent, a colleague's later agent under the name of the
- * author's "Reconcile", and the default agents every employee sees — `chat` on `chatModel`, `general-purpose`
+ * author's "Reconcile", and the default agents every user sees — `chat` on `chatModel`, `general-purpose`
  * without a model and the default deep agent.
  */
 function seed(library: LibraryDouble, chatModel: string | null) {

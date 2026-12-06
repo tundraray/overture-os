@@ -104,7 +104,7 @@ function idsOfKind(
   return rows.filter((row) => row.kind === kind).map((row) => row.id);
 }
 
-/** A role or an employee by id, with the place of its name in the database's order of names. */
+/** A role or a user by id, with the place of its name in the database's order of names. */
 interface Placed<T> {
   readonly row: T;
   readonly place: number;

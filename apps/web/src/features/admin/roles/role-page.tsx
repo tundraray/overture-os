@@ -58,7 +58,7 @@ const isBuiltinRefusal = (error: unknown): boolean =>
 /**
  * UXRD AD-06: a role's page — the header with its «⋯» menu and the tabs "Tools", "Models", "Permissions",
  * "Members". The levels draft lives here, not in its tab, so switching tabs keeps unsaved changes (KD-11).
- * "Super administrator" has no menu; "All employees" has only "Create a copy" (AC-38.2).
+ * "Super administrator" has no menu; "All users" has only "Create a copy" (AC-38.2).
  */
 export function RolePage({ id, tab = 'tools' }: { id: string; tab?: RoleTab }) {
   const titles = useAdminTitles();
@@ -214,7 +214,7 @@ export function RolePage({ id, tab = 'tools' }: { id: string; tab?: RoleTab }) {
 
 /**
  * AD-06 "Permissions": the admin right, the training rights and the plugins right. "Super administrator" has them all, on and unavailable;
- * "All employees" has none and never can (FR-38).
+ * "All users" has none and never can (FR-38).
  */
 function RightsTab({
   role,
@@ -273,7 +273,7 @@ function RightsTab({
   );
 }
 
-/** AD-06 "Members": read only, each name links to the employee's page (KD-7). */
+/** AD-06 "Members": read only, each name links to the user's page (KD-7). */
 function MembersTab({ members }: { members: RoleDetail['members'] }) {
   const t = useTranslations('admin');
   const rows: DataTableRow[] = members.map((member) => ({
@@ -290,7 +290,7 @@ function MembersTab({ members }: { members: RoleDetail['members'] }) {
   return (
     <DataTable
       caption={t('roles.tabs.members')}
-      columns={[{ header: t('users.employee') }]}
+      columns={[{ header: t('users.user') }]}
       state={{
         status: 'ready',
         rows,

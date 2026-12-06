@@ -37,7 +37,7 @@ export function TrainerFooter({
   composer,
 }: {
   training: NonNullable<ConversationTraining>;
-  /** The conversation's `composerSeed` target: the model picker stands only where the employee writes. */
+  /** The conversation's `composerSeed` target: the model picker stands only where the user writes. */
   target: SeedTarget | undefined;
   composer: ReactNode;
 }) {

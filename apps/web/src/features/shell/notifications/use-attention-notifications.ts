@@ -71,7 +71,7 @@ export function useAttentionNotifications(): void {
     routerRef.current = router;
   });
 
-  // A change in the site settings shows when the employee comes back to the tab (UXRD LF-04).
+  // A change in the site settings shows when the user comes back to the tab (UXRD LF-04).
   useEffect(() => {
     const onVisibility = (): void => {
       if (document.visibilityState === 'visible') void notifications.refresh();

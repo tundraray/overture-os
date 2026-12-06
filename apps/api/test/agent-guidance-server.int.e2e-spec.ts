@@ -4,7 +4,7 @@
 // Test type: Integration, run by `pnpm --filter api test:e2e` (never in the default `vitest run`).
 // Run only against a test database (DATABASE_URL): this config migrates it on load.
 //
-// Harness, naming and isolation as in `runtime-fixes-send.int.e2e-spec.ts`: `createTestApp({ workers: true })`, unique employees and
+// Harness, naming and isolation as in `runtime-fixes-send.int.e2e-spec.ts`: `createTestApp({ workers: true })`, unique users and
 // conversations per test, no sleeps (synchronise on rows and the scripted model's calls). The API is the lowest level that holds these
 // defects: `set_personal_instructions`, the library behind `read_skill` and the decision route are wired in `apps/api`.
 //
@@ -13,7 +13,7 @@
 // Proven elsewhere and not repeated here:
 // - unit, `packages/agents/src/agent/rules/call-rule.spec.ts`: in a schedule's run a question card is sent without asking and a card of any other
 //   non-changing kind (so `identity.instructions`) is refused `unattended` (AC-02.1, AC-04.9).
-// - `agent-platform-chat.int.e2e-spec.ts` INT-4: another employee does not see or count the owner's open cards and gets
+// - `agent-platform-chat.int.e2e-spec.ts` INT-4: another user does not see or count the owner's open cards and gets
 //   `DECISION_NOT_FOUND` for a plain decision; INT-1 and INT-2 here add the bodies with `args` and `answers`, which take another path.
 // - contract schemas: the limits of a question, an answer and an instruction (library behaviour of zod).
 // - unit, `packages/agents`: `read-skill.spec.ts` (a part by name, an unknown part, a chip, `<plugin>:<name>`, the preload's name),
@@ -66,7 +66,7 @@ import {
 } from './support/library';
 import {
   apiRequest,
-  createEmployee,
+  createUser,
   seedSuperAdmin,
   type Session,
 } from './support/session';
@@ -78,7 +78,7 @@ const DEFAULT_MODEL = runModel('claude-haiku-5-5');
 /** The lines the step puts before the two instruction texts (KD-3). */
 const ORGANISATION_HEADING =
   "Instructions from your organisation's administrator, for every agent:";
-const PERSONAL_HEADING = 'Instructions from the employee you work for:';
+const PERSONAL_HEADING = 'Instructions from the user you work for:';
 
 /** The body of a skill record, auto-invocation on. */
 function skillBody(
@@ -164,8 +164,8 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
   const users: string[] = [];
   let restoreBuiltins: (() => Promise<void>) | undefined;
   let restoreModels: (() => Promise<void>) | undefined;
-  let employee: () => Promise<Session>;
-  /** An employee who also leads plugins. */
+  let user: () => Promise<Session>;
+  /** A user who also leads plugins. */
   let lead: () => Promise<Session>;
 
   beforeAll(async () => {
@@ -184,8 +184,8 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
       servers: [],
     });
     roleId = role.id;
-    employee = async () => {
-      const session = await createEmployee(harness.app, admin);
+    user = async () => {
+      const session = await createUser(harness.app, admin);
       users.push(session.id);
       await role.add(session);
       return session;
@@ -198,7 +198,7 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
     leadRoleId = leads.id;
     await setRoleRights(harness.app, admin, leads.id, { managePlugins: true });
     lead = async () => {
-      const session = await employee();
+      const session = await user();
       await leads.add(session);
       return session;
     };
@@ -224,7 +224,7 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
     }
   }, TEST_TIMEOUT_MS);
 
-  /** The employee's stored personal instruction, read by the test's own query. */
+  /** The user's stored personal instruction, read by the test's own query. */
   async function instructionsOf(userId: string): Promise<string | undefined> {
     const { rows } = await harness.pool.query<{ instructions: string }>(
       'SELECT instructions FROM app.identity_users WHERE id = $1',
@@ -233,7 +233,7 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
     return rows[0]?.instructions;
   }
 
-  /** Writes a personal instruction straight into the employee's row: the given of a test that only reads it. */
+  /** Writes a personal instruction straight into the user's row: the given of a test that only reads it. */
   async function seedInstructions(userId: string, text: string): Promise<void> {
     await harness.pool.query(
       'UPDATE app.identity_users SET instructions = $2 WHERE id = $1',
@@ -242,27 +242,27 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
   }
 
   // INT-1 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-04.6 the text is saved with the employee's edits only after the confirmation; a declined card changes nothing.
-  // AC: AC-04.8 the tool writes only the calling employee's text. AC-04.3 the text reaches neither the call's audit nor the log.
+  // AC: AC-04.6 the text is saved with the user's edits only after the confirmation; a declined card changes nothing.
+  // AC: AC-04.8 the tool writes only the calling user's text. AC-04.3 the text reaches neither the call's audit nor the log.
   // AC: AC-04.4 an edited text that fails the schema is 400 and the card stays open. AC-04.7 from the next step the block carries the saved text.
   // Business constraints 1-3: rights, isolation between users, exactly one audit record per tool call.
-  // Catches: (1) the text saved when the model calls the tool, before or without the employee's approval; (2) the model's proposal saved
-  //   instead of the text the employee edited; (3) another employee approving the card with a text of his own (the decision's `args` path
-  //   reads the question before the owner check of a plain decision); (4) a write into another employee's row; (5) the instruction text
+  // Catches: (1) the text saved when the model calls the tool, before or without the user's approval; (2) the model's proposal saved
+  //   instead of the text the user edited; (3) another user approving the card with a text of his own (the decision's `args` path
+  //   reads the question before the owner check of a plain decision); (4) a write into another user's row; (5) the instruction text
   //   copied into the result the model reads, the audit table or the log; (6) zero or two result records for one call; (7) a saved text
   //   that does not reach the chat's next model call.
-  // The call's arguments stay in the employee's own conversation history (the answer, the decision and the result record), as the card does.
+  // The call's arguments stay in the user's own conversation history (the answer, the decision and the result record), as the card does.
   it(
     'INT-1 AC-04.3, AC-04.4, AC-04.6, AC-04.7, AC-04.8: a personal instruction is saved only by the owner approval, as edited, into the caller row only, with one result record per call that carries no text',
     async () => {
-      const a = await employee();
-      const b = await employee();
+      const a = await user();
+      const b = await user();
       const apiA = chatApi(harness.app, a);
       const apiB = chatApi(harness.app, b);
       await seedInstructions(b.id, 'AG1-B: answer in German');
       const declined = 'AG1-SECRET proposal one: always answer briefly';
       const proposed = 'AG1-SECRET proposal two: answer in Russian';
-      const edited = 'AG1-SECRET edited by the employee: answer in English';
+      const edited = 'AG1-SECRET edited by the user: answer in English';
       const firstTask = 'AG-INT-1: remember that I like short answers';
       const secondTask = 'AG-INT-1: remember my language';
       const first = harness.model.script(
@@ -295,7 +295,7 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
       );
       const { id: threadId } = await apiA.createThread();
 
-      // The first card: shown with the proposal, nothing saved; another employee cannot decide it; the owner declines
+      // The first card: shown with the proposal, nothing saved; another user cannot decide it; the owner declines
       await apiA.send(threadId, firstTask);
       const firstCard = await openCard(
         apiA,
@@ -307,7 +307,7 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
       const hijack = await expectError(
         apiB.raw('post', `/decisions/${firstCard.decisionId}`, {
           approve: true,
-          args: { text: 'AG1-SECRET written by another employee' },
+          args: { text: 'AG1-SECRET written by another user' },
         }),
         404,
       );
@@ -379,18 +379,18 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
   );
 
   // INT-2 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-01.1 the agent's question reaches the employee as a card with the questions. AC-01.2 the answers reach the model as the call's result.
-  // AC: AC-01.3 the model learns what the employee left unanswered. DC-1 answers that do not match the questions are 400 VALIDATION_FAILED, the
+  // AC: AC-01.1 the agent's question reaches the user as a card with the questions. AC-01.2 the answers reach the model as the call's result.
+  // AC: AC-01.3 the model learns what the user left unanswered. DC-1 answers that do not match the questions are 400 VALIDATION_FAILED, the
   //   card stays open. NFR-02 isolation. AC-01.6 the call is audited like any tool.
   // Catches: (1) a question that opens no card, or a card without the questions; (2) answers that never reach the model, or reach it for the
-  //   wrong question; (3) a skipped card told to the model as "nobody can answer" (or the reverse), so it cannot tell a silent employee from
-  //   an unattended run; (4) answers that do not fit the questions accepted, or closing the card with the error; (5) another employee
+  //   wrong question; (3) a skipped card told to the model as "nobody can answer" (or the reverse), so it cannot tell a silent user from
+  //   an unattended run; (4) answers that do not fit the questions accepted, or closing the card with the error; (5) another user
   //   answering the owner's question; (6) zero or two result records for one question call.
   it(
     'INT-2 AC-01.1, AC-01.2, AC-01.3, AC-01.6, DC-1: a question waits as a card of its owner, wrong answers leave it open, the answers or the skip reach the model',
     async () => {
-      const a = await employee();
-      const b = await employee();
+      const a = await user();
+      const b = await user();
       const apiA = chatApi(harness.app, a);
       const apiB = chatApi(harness.app, b);
       const questions = [
@@ -444,7 +444,7 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
       expect(card.content).toMatchObject({ questions });
       expect((await apiA.awaiting()).count).toBe(1);
 
-      // Another employee's answers are a missing decision; the owner's wrong answers are 400; the card stays open
+      // Another user's answers are a missing decision; the owner's wrong answers are 400; the card stays open
       const foreign = await expectError(
         apiB.raw('post', `/decisions/${card.decisionId}`, {
           approve: true,
@@ -527,15 +527,15 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
 
   // INT-3 -------------------------------------------------------------------------------------------------------------
   // AC: AC-03.1 every agent gets the organisation's text from the next step. AC-03.3, AC-03.4 only the administrator changes the text.
-  // AC: AC-04.1 the employee's agent gets the personal text. AC-04.2 an agent gets the text of the one it works for. NFR-02 isolation.
-  // Catches: (1) a plain employee writing or reading the organisation's instruction; (2) an instruction block that never reaches the model
-  //   call of the chat or of the agent it started; (3) one employee's personal text in another employee's prompt (the owner of the block
+  // AC: AC-04.1 the user's agent gets the personal text. AC-04.2 an agent gets the text of the one it works for. NFR-02 isolation.
+  // Catches: (1) a plain user writing or reading the organisation's instruction; (2) an instruction block that never reaches the model
+  //   call of the chat or of the agent it started; (3) one user's personal text in another user's prompt (the owner of the block
   //   taken from anything but the task's owner).
   it(
-    'INT-3 AC-03.1, AC-03.4, AC-04.1, AC-04.2: only an administrator writes the organisation instruction; it and the task owner personal text reach every model call, another employee text never',
+    'INT-3 AC-03.1, AC-03.4, AC-04.1, AC-04.2: only an administrator writes the organisation instruction; it and the task owner personal text reach every model call, another user text never',
     async () => {
-      const a = await employee();
-      const b = await employee();
+      const a = await user();
+      const b = await user();
       const apiA = chatApi(harness.app, a);
       const apiB = chatApi(harness.app, b);
       const organisation = `AG3-ORG ${randomUUID()}: cite the source of every number`;
@@ -551,7 +551,7 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
         );
       const before = await readOrganisation();
       try {
-        // The administrator writes the text; a plain employee can neither read nor replace it
+        // The administrator writes the text; a plain user can neither read nor replace it
         await expectBody(
           apiRequest(harness.app, admin, 'put', '/admin/instructions', {
             text: organisation,
@@ -657,7 +657,7 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
 
   // INT-4 -------------------------------------------------------------------------------------------------------------
   // AC (plugins design-skills.md, Tests: isolation; prd AC-01.1, AC-01.2, AC-04.1, AC-04.3; agent-guidance DC-3, DC-4): the chat and
-  //   an agent read a skill of the employee's own list and are refused a colleague's private one; the catalogue names only the list's
+  //   an agent read a skill of the user's own list and are refused a colleague's private one; the catalogue names only the list's
   //   skills; a skill's script is a tool from the step after its read and runs; a colleague's private skill cannot be attached by id;
   //   a skill's name starts no skill; a plugin's agent starts by `<plugin>:<name>`, and the skill it preloads that left the plugin is
   //   skipped with a log line, its text never read for the recipient.
@@ -669,8 +669,8 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
   it(
     'INT-4 skills: read_skill, the catalogue and the preload follow the owner list in the chat, an agent and a plugin agent; a foreign skill is neither read nor attached',
     async () => {
-      const a = await employee();
-      const b = await employee();
+      const a = await user();
+      const b = await user();
       const leader = await lead();
       const apiA = chatApi(harness.app, a);
 

@@ -35,7 +35,7 @@ import { LibraryService } from './library.service';
 import { panelServerFacts, serverFacts } from './server-facts';
 
 /**
- * The employee's library (design-library.md, KD-6). The employee is only
+ * The user's library (design-library.md, KD-6). The user is only
  * `req.user`; the facts only the agents package has — usable servers — are read here and handed to
  * `LibraryService`. A number that is not a UUID is answered by the service as 404, so no route
  * parses it. Static paths come before `:id`.
@@ -57,7 +57,7 @@ export class LibraryController {
     );
   }
 
-  /** The servers usable to the employee and the model of a new record. */
+  /** The servers usable to the user and the model of a new record. */
   @Get('choices')
   async choices(@Req() req: AuthedRequest): Promise<LibraryChoices> {
     return this.library.choices(

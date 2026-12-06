@@ -14,7 +14,7 @@ import type { AgentRecordRow, AgentShareRow } from '@overture-os/db';
  * holders come by id: their names live in `identity` and are added by `LibraryRecords`.
  */
 
-/** The audience of a record as stored: "everyone", roles and employees, each in the order of its row's id. */
+/** The audience of a record as stored: "everyone", roles and users, each in the order of its row's id. */
 interface StoredHolders {
   readonly everyone: boolean;
   readonly roleIds: readonly string[];
@@ -61,7 +61,7 @@ export function recordBody(kind: string, content: unknown): RecordBody {
   }
 }
 
-/** The holders of the records, by record id; roles and employees each in the order the holder rows came in. */
+/** The holders of the records, by record id; roles and users each in the order the holder rows came in. */
 function holdersByRecord(
   shares: readonly AgentShareRow[],
 ): Map<string, StoredHolders> {

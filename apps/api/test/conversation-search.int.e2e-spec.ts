@@ -5,7 +5,7 @@
 // Budget: 2 integration (API) of the part's 4; web: conversation-search-thread / conversation-search-sidebar
 //
 // Harness (as create-and-test-fork.int.e2e-spec.ts): one `createTestApp({ workers: true, mcpServers: ['logs'] })`, `seedSuperAdmin` +
-//   `createEmployee` for Anna and Boris. The history is written by the scripted model through the ordinary chat, so the write paths of
+//   `createUser` for Anna and Boris. The history is written by the scripted model through the ordinary chat, so the write paths of
 //   KD-1 are the real ones. A stored tool result comes only from a successful direct MCP call: the sub-agent calls `search_logs` of the
 //   fixture twice, once oversized (fixture fault `oversize`, stored with a wrapper in `messages`) and once short (stored in both places
 //   alike). The fixture has no «timeout payment-service»; the searched word is the service name every record of the filtered query
@@ -39,11 +39,7 @@ import { type ChatApi, chatApi, expectBody, expectError } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import { BUILTIN, pointBuiltinsAt } from './support/library';
 import { LOGS_SERVER } from './support/mcp-servers';
-import {
-  createEmployee,
-  seedSuperAdmin,
-  type Session,
-} from './support/session';
+import { createUser, seedSuperAdmin, type Session } from './support/session';
 
 const TEST_TIMEOUT_MS = 180_000;
 const MODEL = runModel('haiku-search');
@@ -73,8 +69,8 @@ let restoreModels: (() => Promise<void>) | undefined;
 let restoreBuiltins: (() => Promise<void>) | undefined;
 const madeUsers: string[] = [];
 
-async function employee(): Promise<Session> {
-  const session = await createEmployee(harness.app, admin);
+async function user(): Promise<Session> {
+  const session = await createUser(harness.app, admin);
   madeUsers.push(session.id);
   await role.add(session);
   return session;
@@ -311,7 +307,7 @@ describe('Conversation search: everything is found, once, in order (UC-1); only 
   it(
     'UC-1: Anna finds a tool result once, a title-only word, a word form and a second page in order; a bad or empty query answers 400 or an empty list',
     async () => {
-      const api = chatApi(harness.app, await employee());
+      const api = chatApi(harness.app, await user());
 
       // A sub-agent «Разбор логов» stores a long and a short result of the logs
       const logs = await withSubagent(
@@ -425,13 +421,13 @@ describe('Conversation search: everything is found, once, in order (UC-1); only 
   );
 
   // AC-14.1, AC-14.2, DC-5.
-  // Catches: the owner filter missing (another employee's rows on the page); a deleted conversation, its sub-agent or its stored result
+  // Catches: the owner filter missing (another user's rows on the page); a deleted conversation, its sub-agent or its stored result
   //   still found; a foreign cursor opening the other owner's rows.
   it(
     'UC-2: Anna never sees Boris, a deleted conversation and its sub-agents vanish, and a foreign or invented cursor never opens foreign rows',
     async () => {
-      const anna = chatApi(harness.app, await employee());
-      const boris = chatApi(harness.app, await employee());
+      const anna = chatApi(harness.app, await user());
+      const boris = chatApi(harness.app, await user());
 
       // Anna: a conversation with the word, a sub-agent with it in its task, and a stored result
       const doomed = await withSubagent(

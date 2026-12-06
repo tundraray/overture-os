@@ -106,10 +106,10 @@ export {
 } from './training/test-run-phase';
 export { MemoryRecords } from './tools/memory/memory-records';
 export {
-  type EmployeeAccept,
-  type EmployeeRead,
-  type EmployeeReject,
-  type EmployeeRevert,
+  type UserAccept,
+  type UserRead,
+  type UserReject,
+  type UserRevert,
   NotepadDocuments,
 } from './tools/notepad/notepad-documents';
 export { ConversationFiles } from './files/conversation-files';

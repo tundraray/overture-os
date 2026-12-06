@@ -105,7 +105,7 @@
     "launchEdited": "Run with edits",
     "cancelEdit": "Cancel",
     "emptyQuestion": "The question can't be empty",
-    "selfLearning": "The deep agent learns: it remembers what this run finds, and other employees' runs get it."
+    "selfLearning": "The deep agent learns: it remembers what this run finds, and other users' runs get it."
   },
   "recordCard": {
     "create": "{kind, select, agent {Create agent} skill {Create skill} other {Create deep agent}}",

@@ -21,7 +21,7 @@ const customOf = (s: AssistantState): Record<string, unknown> =>
   s.message.metadata.custom;
 
 /**
- * The star in the action bar of the employee's own text message (composer-context PH-02, KD-6, Flow 5): the icon changes
+ * The star in the action bar of the user's own text message (composer-context PH-02, KD-6, Flow 5): the icon changes
  * at once, the feed saves it and re-reads the stars; a refusal turns the icon back and says so (MC-6).
  */
 export const MessageStar: FC = () => {
@@ -34,7 +34,7 @@ export const MessageStar: FC = () => {
     (state) => state.view?.kind === 'thread' && state.view.trackerTask !== null,
     false,
   );
-  // The mark the employee set until the feed's own catches up; null — the feed's.
+  // The mark the user set until the feed's own catches up; null — the feed's.
   const [pressed, setPressed] = useState<boolean | null>(null);
   const seq = feedSeqOf(id);
   if (

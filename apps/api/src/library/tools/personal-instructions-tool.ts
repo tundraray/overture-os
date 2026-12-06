@@ -12,17 +12,17 @@ import { UsersService } from '../../identity/users/users.service';
 
 /** What the model reads of the tool (agent-guidance AC-04.7). */
 const DESCRIPTION = [
-  'Replace the personal instruction of the employee you talk to: the text every agent working for them gets in its system prompt.',
-  'Its current text is in your system prompt after the line "Instructions from the employee you work for:"; without that line it is empty.',
+  'Replace the personal instruction of the user you talk to: the text every agent working for them gets in its system prompt.',
+  'Its current text is in your system prompt after the line "Instructions from the user you work for:"; without that line it is empty.',
   `Pass the whole new text (at most ${INSTRUCTIONS_MAX_LENGTH} characters), the lines to keep included: it replaces the old one. An empty text removes it.`,
-  'The employee sees the text on a card, may edit it, and it is saved only when they confirm.',
+  'The user sees the text on a card, may edit it, and it is saved only when they confirm.',
 ].join('\n');
 
 /**
  * `set_personal_instructions` (agent-guidance design-server.md, KD-8, Flow 5): the main chat's only, `rootOnly`;
- * the card `identity.instructions` shows `{text}`, which the employee may edit. On his approval the step sends the
+ * the card `identity.instructions` shows `{text}`, which the user may edit. On his approval the step sends the
  * call with the arguments of the decision, and the tool writes that text into the caller's own row — no argument
- * names an employee (AC-04.8). Neither the result nor the log carries the text, only its length (AC-04.3); in a
+ * names a user (AC-04.8). Neither the result nor the log carries the text, only its length (AC-04.3); in a
  * schedule's run the call rule refuses it `unattended` before the card.
  */
 function createPersonalInstructionsTool(deps: {

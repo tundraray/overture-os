@@ -55,7 +55,7 @@ describe('level derivation: each kind of rows is one level, and saving the level
       },
     },
     {
-      name: 'tool rows of an employee are pick with allow and deny marks',
+      name: 'tool rows of a user are pick with allow and deny marks',
       rows: [toolRow('create', 'deny'), toolRow('list', 'allow')],
       level: {
         level: 'pick',

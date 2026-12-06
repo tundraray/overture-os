@@ -11,7 +11,7 @@
 // Environment (Design Doc "Test Strategy"):
 // - Postgres 16 from infra/docker-compose.yml (a test database in DATABASE_URL), migrations applied once by the global setup (`test/support/migrate.global-setup.ts`). Real `RuntimeModule` over a real pool; `RUNTIME_WORKERS` on. No mocks of
 //   Postgres or runtime components. The only doubles are test handlers (`TaskHandler`: scripted outcomes, gates and latches) and, for the clock rows, the injected `Clock`. No model is called.
-// - Isolation (project convention, no truncate): a unique owner, a real employee row (`await newUser()`), and a unique task type per test (a worker claims only types in its own `handlers` registry, so another file's workers never touch these
+// - Isolation (project convention, no truncate): a unique owner, a real user row (`await newUser()`), and a unique task type per test (a worker claims only types in its own `handlers` registry, so another file's workers never touch these
 //   rows); each test reads only its own tree. `fileParallelism: false`.
 // - No sleeps for ordering and no latency assertions: tests synchronise on gates the handler waits on and on rows (`runtimeWorkSettled`-style). "Status changed within the command" (NFR-01) is asserted as: the status read right after the command's
 //   response, while the handler is still held: the command writes the status in its own transaction, so no latency is left to measure.
@@ -102,7 +102,7 @@ async function childFinishedOf(parentId: string) {
   return messages.filter((message) => message.kind === 'child_finished');
 }
 
-/** An employee's message of kind `note` to the owner's task, without `revive`. */
+/** A user's message of kind `note` to the owner's task, without `revive`. */
 function note(
   recipientId: string,
   ownerId: string,
@@ -1604,9 +1604,9 @@ describe('agent-platform / runtime - integration (in-process runtime + real Post
   // ---------------------------------------------------------------------------------------------------------------
   // Covers (original statements):
   // AC-02.1: "Given an agent called a model, when the call ended, then the ledger has a record: session, agent, model, input and output tokens, cost in dollars." (the task is the session; the agent's name is the `agents` part's)
-  // AC-02.2: "Given an employee has agents on different models, when their calls are recorded, then each call's cost is computed by its model's price, and the employee's spend for the month equals the sum of these costs."
+  // AC-02.2: "Given a user has agents on different models, when their calls are recorded, then each call's cost is computed by its model's price, and the user's spend for the month equals the sum of these costs."
   // DC-9: "A call record with a model that has no price is rejected, and nothing is written."
-  // DC-10: "The month's spend is the sum of the costs of the employee's rows whose call started in that calendar month in UTC, and it does not change when the task tree is deleted."
+  // DC-10: "The month's spend is the sum of the costs of the user's rows whose call started in that calendar month in UTC, and it does not change when the task tree is deleted."
   // Invariant 8: "Every model call the upper layer reported with `record` is one ledger row with a cost; rows are not changed and not deleted together with the tasks."
   // Use cases: UC-8, UC-E6, UC-E7. EARS: When / If-then. Design flow: Flow 5, KD-5.
   //

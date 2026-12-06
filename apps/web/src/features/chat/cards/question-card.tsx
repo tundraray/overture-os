@@ -273,7 +273,7 @@ function QuestionFields({
 
 /**
  * The card of an `agents.question` decision in the waiting stack (question-card.md, UXRD QC-01 – QC-03, MC-1 – MC-3):
- * the employee answers the agent's questions or skips them. What is marked lives only here (Invariant 2); an answer
+ * the user answers the agent's questions or skips them. What is marked lives only here (Invariant 2); an answer
  * taken here or in another copy takes the card out of the stack with the re-read. "Skip" is `approve: true` without
  * `answers`; the card never sends `approve: false`.
  */

@@ -53,16 +53,16 @@ export const AGENT_PAGE_SIZE = 20;
 export const AGENTS_BRIEF_CONFIRMATION = 'agents.brief';
 /** Decision kind of a record tool's card: create, edit or delete a library record (KD-3). */
 export const LIBRARY_RECORD_CONFIRMATION = 'library.record';
-/** Decision kind of an `ask_user` card: the employee answers the agent's questions (agent-guidance KD-1). */
+/** Decision kind of an `ask_user` card: the user answers the agent's questions (agent-guidance KD-1). */
 export const AGENTS_QUESTION_CONFIRMATION = 'agents.question';
 /**
- * Decision kind of a `connect_server` card: the employee connects his own account on a server (personal-token KD-3);
+ * Decision kind of a `connect_server` card: the user connects his own account on a server (personal-token KD-3);
  * its resolution is only `approve`, the token goes in the decision's body and never into the card.
  */
 export const AGENTS_CONNECT_CONFIRMATION = 'agents.connect';
-/** Decision kind of a `set_personal_instructions` card: the employee edits and saves his text (agent-guidance KD-8). */
+/** Decision kind of a `set_personal_instructions` card: the user edits and saves his text (agent-guidance KD-8). */
 export const IDENTITY_INSTRUCTIONS_CONFIRMATION = 'identity.instructions';
-/** Decision kind of a `propose_steps` card: the employee approves the order of steps (turn-context KD-4). */
+/** Decision kind of a `propose_steps` card: the user approves the order of steps (turn-context KD-4). */
 export const AGENTS_ACTION_PLAN_CONFIRMATION = 'agents.action_plan';
 
 // Limits of a question card (agent-guidance design-server.md).
@@ -88,7 +88,7 @@ export const QuestionSchema = z.object({
           .string()
           .min(1)
           .max(QUESTION_OPTION_LABEL_MAX_LENGTH)
-          .describe('A short answer the employee picks'),
+          .describe('A short answer the user picks'),
         description: z
           .string()
           .min(1)
@@ -106,13 +106,13 @@ export const QuestionSchema = z.object({
   multiSelect: z
     .boolean()
     .default(false)
-    .describe('Whether the employee may pick several options'),
+    .describe('Whether the user may pick several options'),
 });
 export type Question = z.infer<typeof QuestionSchema>;
 
 /**
  * Arguments of `ask_user` and the content of its `agents.question` card (`content` and `args` of the
- * `Confirmation`): one to four questions. The employee can always write his own answer under "Other".
+ * `Confirmation`): one to four questions. The user can always write his own answer under "Other".
  */
 export const AskUserArgsSchema = z.object({
   questions: z.array(QuestionSchema).min(1).max(ASK_USER_QUESTIONS_MAX),
@@ -136,11 +136,11 @@ export const ProposeStepsArgsSchema = z.object({
 });
 export type ProposeStepsArgs = z.infer<typeof ProposeStepsArgsSchema>;
 
-/** The employee's answer to one question (form "Reply"); no answer — empty `selected` and `other: null`. */
+/** The user's answer to one question (form "Reply"); no answer — empty `selected` and `other: null`. */
 export const QuestionAnswerSchema = z.object({
   /** Labels of the chosen options; at most one without `multiSelect`. */
   selected: z.array(z.string().min(1).max(QUESTION_OPTION_LABEL_MAX_LENGTH)),
-  /** The employee's own text from "Other". */
+  /** The user's own text from "Other". */
   other: z.string().min(1).max(ANSWER_OTHER_MAX_LENGTH).nullable(),
 });
 export type QuestionAnswer = z.infer<typeof QuestionAnswerSchema>;
@@ -260,7 +260,7 @@ export const MentionOptionsQuerySchema = z.object({
 export type MentionOptionsQuery = z.infer<typeof MentionOptionsQuerySchema>;
 
 /**
- * Response of GET /api/mentions (design-server.md, «Вариант упоминания»): the employee's own live conversations,
+ * Response of GET /api/mentions (design-server.md, «Вариант упоминания»): the user's own live conversations,
  * documents of their trees and tasks of any status, each group recently changed first. A `null` title — not
  * titled yet.
  */
@@ -307,7 +307,7 @@ export type MentionOptionsResponse = z.infer<
  * Body of POST /threads/:threadId/messages and POST /agents/:agentId/messages. `recordId` is the
  * record chip; it is not checked as a UUID here: the service answers any id it cannot start with the
  * same 404 as an invisible record. `sendKey` is the send's key (runtime-fixes design-send.md, KD-5): one
- * key is one send of the employee, a repeat of it creates nothing.
+ * key is one send of the user, a repeat of it creates nothing.
  */
 export const SendMessageRequestSchema = z.object({
   text: ChatTextSchema,
@@ -328,7 +328,7 @@ const ThreadMessageBodySchema = SendMessageRequestSchema.extend({
   files: z.array(z.uuid()).optional(),
   model: ModelChoiceSchema.shape.model.optional(),
   reasoning: ModelChoiceSchema.shape.reasoning.optional(),
-  /** The message is sent in plan mode: the agent only reads until the employee approves its steps (KD-4). */
+  /** The message is sent in plan mode: the agent only reads until the user approves its steps (KD-4). */
   plan: z.boolean().optional(),
   /** The message's mentions (composer-context KD-1): references, snapshotted by the send. */
   mentions: MentionRefsSchema.optional(),
@@ -353,7 +353,7 @@ export type SendThreadMessageRequest = z.infer<
 >;
 
 /**
- * Why a delayed message was not sent (composer-context KD-7): the chip is no longer available to the employee, the
+ * Why a delayed message was not sent (composer-context KD-7): the chip is no longer available to the user, the
  * conversation does not accept messages, or any other refusal of the send. A model or quota refusal is the turn's.
  */
 export const DelayedRefusalSchema = z.enum([
@@ -379,7 +379,7 @@ export const DelayMessageRequestSchema = ThreadMessageBodySchema.pick({
 export type DelayMessageRequest = z.infer<typeof DelayMessageRequestSchema>;
 
 /**
- * A delayed message as the employee composed it, the `message` of its row: the text, the files' summaries, the chip,
+ * A delayed message as the user composed it, the `message` of its row: the text, the files' summaries, the chip,
  * the plan mark and the mentions' references — no snapshots, the send at its term takes them (AC-03.4).
  */
 export const DelayedMessageContentSchema = z.object({
@@ -414,7 +414,7 @@ export type SendDelayedResponse = z.infer<typeof SendDelayedResponseSchema>;
 
 /**
  * Body of POST /threads/:threadId/fork (improvements design-server.md, KD-6), optional: at most one of `throughSeq` —
- * the message the fork inherits the history through — and `edit` — the employee's message `seq` replaced by `text`
+ * the message the fork inherits the history through — and `edit` — the user's message `seq` replaced by `text`
  * (with its chip, as a send). Neither forks the whole conversation. The edit carries no files: the fork takes the
  * edited message's, and its `text` may be empty only when that message has files (conversation-files KD-2), which
  * the server checks.
@@ -459,8 +459,8 @@ export type AgentListQuery = z.infer<typeof AgentListQuerySchema>;
 /**
  * Body of POST /decisions/:decisionId: `args` are the tool's full arguments when edited. `allowInConversation`
  * («allow in this conversation») also allows the card's MCP pair to the conversation; only with `approve: true`.
- * `answers` — the employee's answers to an `agents.question` card, one per question; without them every question
- * stays unanswered (agent-guidance KD-1). `token` — the employee's own token on an `agents.connect` card of a `token`
+ * `answers` — the user's answers to an `agents.question` card, one per question; without them every question
+ * stays unanswered (agent-guidance KD-1). `token` — the user's own token on an `agents.connect` card of a `token`
  * server (personal-token KD-3): it goes to his account, never into the card's resolution.
  */
 export const DecisionRequestSchema = z
@@ -551,7 +551,7 @@ export type RunOrigin = z.infer<typeof RunOriginSchema>;
 
 /**
  * Why a queued agent does not start yet (turn-context KD-7): `agent_limit` — its owner already runs as many agents
- * as `running_agents_settings.perEmployee` allows. Derived when read, never stored.
+ * as `running_agents_settings.perUser` allows. Derived when read, never stored.
  */
 export const AgentWaitReasonSchema = z.enum(['agent_limit']);
 export type AgentWaitReason = z.infer<typeof AgentWaitReasonSchema>;
@@ -626,7 +626,7 @@ function entry<K extends string, C extends z.ZodType>(kind: K, content: C) {
 }
 
 /**
- * How a tool call reads for the employee: the tool's human title and the labels of its arguments by
+ * How a tool call reads for the user: the tool's human title and the labels of its arguments by
  * key. Absent when the tool, or an argument, has no title: the technical name and the key are shown.
  */
 const ToolDisplayShape = {
@@ -662,7 +662,7 @@ export type ScheduleMark = z.infer<typeof ScheduleMarkSchema>;
  * One entry of an agent's history (design-agents.md, HistoryEntry) as the agents' `history` returns it:
  * a `model_answer` carries its tool calls. A `task` carries a chip only at a conversation's root: its
  * first message becomes the root's task. `schedule` marks a message a schedule sent; `null` for one typed
- * by hand. `sentAt` — when the employee sent a `task` or a `user_message`, ISO 8601 in UTC; `null` on a subagent's
+ * by hand. `sentAt` — when the user sent a `task` or a `user_message`, ISO 8601 in UTC; `null` on a subagent's
  * `task` (turn-context KD-1). `plan` — `true` on a message sent in plan mode, absent otherwise (KD-4). `files` — the
  * message's attachments, empty without any (conversation-files KD-2). `mentions` — its mentions with their snapshots,
  * empty without any (composer-context KD-1).
@@ -774,7 +774,7 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
 ]);
 export type HistoryEntry = z.infer<typeof HistoryEntrySchema>;
 
-/** A message not yet delivered to the agent, in queue order; the employee's carries its files (conversation-files DC-5). */
+/** A message not yet delivered to the agent, in queue order; the user's carries its files (conversation-files DC-5). */
 export const PendingMessageSchema = z.discriminatedUnion('source', [
   z.object({
     messageId: z.string().min(1),
@@ -833,7 +833,7 @@ function libraryRecordCardOf<K extends string, C extends z.ZodType>(
     system: z.boolean(),
     /** The record after the change; `null` on `delete`. */
     next: z.object(text).nullable(),
-    /** The saved record and the version the employee saw; `null` on `create`. */
+    /** The saved record and the version the user saw; `null` on `create`. */
     previous: z.object({ ...text, version: VersionSchema }).nullable(),
   });
 }
@@ -987,7 +987,7 @@ export const ConversationViewSchema = z.object({
   seenThroughSeq: SeqSchema,
   /** The tracker task the conversation is linked to, with its current title; `null` — none (task-tracker DC-7). */
   trackerTask: ConversationTrackerTaskSchema,
-  /** The mention references of the window the employee cannot open now (composer-context DC-5). */
+  /** The mention references of the window the user cannot open now (composer-context DC-5). */
   unavailableMentions: z.array(MentionRefSchema),
   /** The `seq` of the window's messages whose text is starred (composer-context KD-4). */
   starredSeqs: z.array(SeqSchema),
@@ -1108,7 +1108,7 @@ export type AgentTasksView = z.infer<typeof AgentTasksViewSchema>;
 
 /**
  * What changed in a conversation, by what the web rereads for it (live-feed design-server.md, KD-3): an agent's
- * records (`entries`, with `agentId`), the conversation's state, its list row, its deletion, or the employee's change of
+ * records (`entries`, with `agentId`), the conversation's state, its list row, its deletion, or the user's change of
  * one of its documents (`documents`, document-coediting).
  */
 export const LiveChangeKindSchema = z.enum([
@@ -1120,7 +1120,7 @@ export const LiveChangeKindSchema = z.enum([
 ]);
 export type LiveChangeKind = z.infer<typeof LiveChangeKindSchema>;
 
-/** A fact the employee may be told about (KD-4): a decision opened, an answer is ready, a turn failed. */
+/** A fact the user may be told about (KD-4): a decision opened, an answer is ready, a turn failed. */
 export const AttentionEventSchema = z.enum(['decision', 'answer', 'failure']);
 export type AttentionEvent = z.infer<typeof AttentionEventSchema>;
 

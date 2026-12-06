@@ -37,7 +37,7 @@ import {
   ExportFileSchema,
   filesExceedExportLimit,
 } from '../session/export-file';
-import { type EmployeeMessageEntry, History } from '../session/history';
+import { type UserMessageEntry, History } from '../session/history';
 import { callIdOf } from '../session/history-entries';
 import {
   importedEntries,
@@ -203,7 +203,7 @@ export class ConversationOperations {
   }
 
   /**
-   * The owner's root session — the conversation the employee sees; `undefined` for a missing one,
+   * The owner's root session — the conversation the user sees; `undefined` for a missing one,
    * another owner's and a session that is not a root.
    */
   async root(
@@ -239,13 +239,13 @@ export class ConversationOperations {
   }
 
   /**
-   * The last `limit` employee messages of a root the caller has already checked as the owner's — `task` and
+   * The last `limit` user messages of a root the caller has already checked as the owner's — `task` and
    * `user_message` entries, those a schedule or the tracker sent included — oldest first (read-marks KD-5).
    */
   async lastMessages(
     rootId: string,
     limit: number,
-  ): Promise<EmployeeMessageEntry[]> {
+  ): Promise<UserMessageEntry[]> {
     const startedAt = Date.now();
     const found = await this.history.lastMessages(rootId, limit);
     this.logger.info('agents.lastMessages answered', {

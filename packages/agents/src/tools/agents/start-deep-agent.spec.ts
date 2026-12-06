@@ -61,7 +61,7 @@ const requested: StartDeepAgentArgs = {
   boundaries: 'Last 7 days, production only',
   result: 'A short list of causes with numbers',
 };
-/** The employee's edit on the brief card: another deep agent's name and a narrower boundary. */
+/** The user's edit on the brief card: another deep agent's name and a narrower boundary. */
 const confirmed: StartDeepAgentArgs = {
   ...requested,
   deepAgent: EDITED_DEEP_AGENT_NAME,
@@ -137,9 +137,9 @@ describe('start_deep_agent brief card', () => {
   });
 });
 
-// AC-03.1 (rule): the deep agent's version is resolved by the confirmed name on behalf of the employee, and the
+// AC-03.1 (rule): the deep agent's version is resolved by the confirmed name on behalf of the user, and the
 // deep agent starts on it with the confirmed brief as JSON in the order question, boundaries, result; a
-// refused resolution starts nothing. DC-27 (rule): the name of an agent the employee sees is `not_allowed`.
+// refused resolution starts nothing. DC-27 (rule): the name of an agent the user sees is `not_allowed`.
 describe('start_deep_agent on the confirmed brief', () => {
   const confirmedBrief =
     '{"question":"Why did checkout errors rise on Monday?","boundaries":"Last 3 days","result":"A short list of causes with numbers"}';

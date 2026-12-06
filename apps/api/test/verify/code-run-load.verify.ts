@@ -4,10 +4,10 @@
 // Budgets: `.claude/skills/project-context/SKILL.md`, «Performance Requirements» — the conversation list (200 conversations)
 // p95 <= 300 ms, the conversation's messages p95 <= 500 ms, on the local Postgres.
 //
-// One boot of the real `AppModule` with runtime workers (`createTestApp`): the scripted model plays both employees, the
-// code runs go through the real executor processes with the production limits (`CODE_RUN_*` defaults). Employee A keeps
+// One boot of the real `AppModule` with runtime workers (`createTestApp`): the scripted model plays both users, the
+// code runs go through the real executor processes with the production limits (`CODE_RUN_*` defaults). User A keeps
 // two runs at their limits — an endless loop (held until the 30 s time limit) and a growing heap (up to the memory
-// limit, asked again after each failure) — while employee B reads the conversation list and writes to the chat.
+// limit, asked again after each failure) — while user B reads the conversation list and writes to the chat.
 
 import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
@@ -26,15 +26,15 @@ import {
 import { chatApi, type ChatApi } from '../support/api';
 import { createTestApp } from '../support/createTestApp';
 import { pointBuiltinsAt } from '../support/library';
-import { createEmployee, seedSuperAdmin } from '../support/session';
+import { createUser, seedSuperAdmin } from '../support/session';
 
-/** The model of the built-in records (`pointBuiltinsAt`): a model of the run, allowed to both employees through the run's role. */
+/** The model of the built-in records (`pointBuiltinsAt`): a model of the run, allowed to both users through the run's role. */
 const DEFAULT_MODEL = runModel('code-run-load-haiku');
 /** «Performance Requirements»: the conversation list, p95. */
 const LIST_P95_BUDGET_MS = 300;
 /** «Performance Requirements»: the conversation's messages, p95. */
 const MESSAGE_P95_BUDGET_MS = 500;
-/** The list budget holds for an employee with 200 conversations. */
+/** The list budget holds for a user with 200 conversations. */
 const CONVERSATIONS = 200;
 const WARM_UP_ROUNDS = 5;
 const TIMED_ROUNDS = 50;
@@ -115,9 +115,9 @@ function runInFlight(
   );
 }
 
-describe("UC-N3: the server answers in its budgets while another employee's runs are at their limits", () => {
+describe("UC-N3: the server answers in its budgets while another user's runs are at their limits", () => {
   it(
-    'employee B reads the conversation list and writes to the chat within the budgets while employee A runs an endless loop and a growing heap',
+    'user B reads the conversation list and writes to the chat within the budgets while user A runs an endless loop and a growing heap',
     async () => {
       // Given: one app with runtime workers; A's two conversations each ask for one run at its limit, again after
       // every failure; B's chat answers every message with text; B has 200 conversations
@@ -164,25 +164,25 @@ describe("UC-N3: the server answers in its budgets while another employee's runs
           servers: [],
         });
         roleId = role.id;
-        const employee = async () => {
-          const session = await createEmployee(harness.app, admin);
+        const user = async () => {
+          const session = await createUser(harness.app, admin);
           await role.add(session);
           return chatApi(harness.app, session);
         };
-        const employeeA = await employee();
-        const employeeB = await employee();
+        const userA = await user();
+        const userB = await user();
         for (let index = 1; index < CONVERSATIONS; index += 1)
-          await employeeB.createThread();
-        const chat = await employeeB.createThread();
-        await employeeB.send(chat.id, chatTask);
+          await userB.createThread();
+        const chat = await userB.createThread();
+        await userB.send(chat.id, chatTask);
 
         // When: A's two runs are in flight
-        const loop = await employeeA.createThread();
-        const heap = await employeeA.createThread();
-        await employeeA.send(loop.id, loopTask);
-        await employeeA.send(heap.id, heapTask);
-        await runInFlight(employeeA, loop.id, 'the endless loop run');
-        await runInFlight(employeeA, heap.id, 'the growing heap run');
+        const loop = await userA.createThread();
+        const heap = await userA.createThread();
+        await userA.send(loop.id, loopTask);
+        await userA.send(heap.id, heapTask);
+        await runInFlight(userA, loop.id, 'the endless loop run');
+        await runInFlight(userA, heap.id, 'the growing heap run');
 
         // When: B reads the list and writes to the chat, round after round (the first rounds are not timed)
         const listMs: number[] = [];
@@ -192,10 +192,10 @@ describe("UC-N3: the server answers in its budgets while another employee's runs
           round <= WARM_UP_ROUNDS + TIMED_ROUNDS;
           round += 1
         ) {
-          const list = await timed(() => employeeB.raw('get', '/threads'), 200);
+          const list = await timed(() => userB.raw('get', '/threads'), 200);
           const message = await timed(
             () =>
-              employeeB.raw('post', `/threads/${chat.id}/messages`, {
+              userB.raw('post', `/threads/${chat.id}/messages`, {
                 text: `UC-N3: message ${round}`,
                 sendKey: randomUUID(),
               }),
@@ -207,25 +207,22 @@ describe("UC-N3: the server answers in its budgets while another employee's runs
         }
 
         // Then: the loop run was still at its limit when B finished, so every timed request met the load
-        const loopAfter = await employeeA.history(loop.id);
-        const heapAfter = await employeeA.history(heap.id);
+        const loopAfter = await userA.history(loop.id);
+        const heapAfter = await userA.history(heap.id);
         // A's chats stop asking for runs before the app closes
-        await employeeA.interrupt(loop.id);
-        await employeeA.interrupt(heap.id);
-        logger.info(
-          "UC-N3: employee B under employee A's runs at their limits",
-          {
-            rounds: TIMED_ROUNDS,
-            listP95Ms: Math.round(p95(listMs)),
-            listMaxMs: Math.round(Math.max(...listMs)),
-            listBudgetMs: LIST_P95_BUDGET_MS,
-            messageP95Ms: Math.round(p95(messageMs)),
-            messageMaxMs: Math.round(Math.max(...messageMs)),
-            messageBudgetMs: MESSAGE_P95_BUDGET_MS,
-            loopRunsFinished: finishedRuns(loopAfter),
-            heapRunsFinished: finishedRuns(heapAfter),
-          },
-        );
+        await userA.interrupt(loop.id);
+        await userA.interrupt(heap.id);
+        logger.info("UC-N3: user B under user A's runs at their limits", {
+          rounds: TIMED_ROUNDS,
+          listP95Ms: Math.round(p95(listMs)),
+          listMaxMs: Math.round(Math.max(...listMs)),
+          listBudgetMs: LIST_P95_BUDGET_MS,
+          messageP95Ms: Math.round(p95(messageMs)),
+          messageMaxMs: Math.round(Math.max(...messageMs)),
+          messageBudgetMs: MESSAGE_P95_BUDGET_MS,
+          loopRunsFinished: finishedRuns(loopAfter),
+          heapRunsFinished: finishedRuns(heapAfter),
+        });
         expect(hasRunInFlight(loopAfter)).toBe(true);
 
         // Then: B's p95 is within the budgets (NFR-04, AC-10.5)

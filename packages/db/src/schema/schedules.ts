@@ -21,7 +21,7 @@ import { createdAt, isOneOf, literal } from './helpers';
 import { identityUsers } from './identity-users';
 
 /**
- * An employee's schedule (schedules-search-memory design-schedules.md, Data Model): the instruction, the
+ * A user's schedule (schedules-search-memory design-schedules.md, Data Model): the instruction, the
  * agent, the rule in its time zone and where a run answers. The rule is checked by `ScheduleRuleSchema` of
  * `@overture-os/contracts`, which the service parses. The conversation it was created in is a key without
  * cascade: a conversation is deleted by a mark.

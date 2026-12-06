@@ -368,7 +368,7 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
     expect(document.activeElement).not.toBeNull();
   });
 
-  // AC: AC-04.1 "The employee sees the deep agent's plan on its page" (view); AC-23.3 "The employee sees the deep agent's delegations"
+  // AC: AC-04.1 "The user sees the deep agent's plan on its page" (view); AC-23.3 "The user sees the deep agent's delegations"
   //   (view); UXRD DA-04 "The chosen tab lives in the address", DA-09, MC-10, MC-11
   // Behavior: Anna opens the address of the deep agent's tab «Plan» -> the page shows that tab chosen, its tasks with their statuses
   //   in place of the feed, the composer under it, and under the tasks «Delegations · 3» with the summary: «Plan» done with the start of

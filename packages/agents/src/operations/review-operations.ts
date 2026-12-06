@@ -54,7 +54,7 @@ export interface ReviewStartRequest {
 }
 
 /**
- * Why a pair gets no review: the start's refusals and a disabled employee. A spent quota is not one: the review is
+ * Why a pair gets no review: the start's refusals and a disabled user. A spent quota is not one: the review is
  * the platform's spend.
  */
 type ReviewRefusalReason = StartRefusal['reason'] | 'owner_disabled';
@@ -102,10 +102,10 @@ export class ReviewOperations {
   }
 
   /**
-   * In the caller's transaction (daily-learning KD-3): the employee's runs of the agent in the window by the
-   * trainer's rule of past tasks, the newest `REVIEW_RUNS_MAX` — none, no review; the start on the employee's behalf
+   * In the caller's transaction (daily-learning KD-3): the user's runs of the agent in the window by the
+   * trainer's rule of past tasks, the newest `REVIEW_RUNS_MAX` — none, no review; the start on the user's behalf
    * on the agent's active version — its model, else the newest run's — with his rights to the version and the model
-   * — a refusal of the access gate writes its `access_denied` record; then the `memory_review` root, owned by the employee, and its
+   * — a refusal of the access gate writes its `access_denied` record; then the `memory_review` root, owned by the user, and its
    * session with an empty title and the list of runs as its `task` entry.
    */
   async start(request: ReviewStartRequest): Promise<ReviewStart> {
@@ -214,7 +214,7 @@ export class ReviewOperations {
     };
   }
 
-  /** The start of the agent on the employee's behalf. */
+  /** The start of the agent on the user's behalf. */
   private async resolved(ownerId: string, agentId: string, runModel: string) {
     try {
       const resolution = await resolveStart(
@@ -231,7 +231,7 @@ export class ReviewOperations {
       );
       return resolution;
     } catch (error) {
-      // A disabled employee is a refusal of his pair, not a failure of the review.
+      // A disabled user is a refusal of his pair, not a failure of the review.
       if (!(error instanceof OwnerDisabledError)) throw error;
       return {
         kind: 'refused' as const,
@@ -264,7 +264,7 @@ export class ReviewOperations {
         ].join('\n');
       }),
     );
-    // Run text is what employees and models wrote: it reaches the model only inside the data envelope.
+    // Run text is what users and models wrote: it reaches the model only inside the data envelope.
     const data = this.maskSecrets(
       [`Agent: ${name}`, `Description: ${description}`, '', ...lines].join(
         '\n',

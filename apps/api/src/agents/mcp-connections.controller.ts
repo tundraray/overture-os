@@ -47,18 +47,18 @@ function conversationPage(
   return `${frontendOrigin()}/chat/${encodeURIComponent(conversationId)}?${new URLSearchParams(query).toString()}`;
 }
 
-/** Where a failed connection of an employee leads: the card's conversation, otherwise "My access". */
-function employeeFailurePage(
+/** Where a failed connection of a user leads: the card's conversation, otherwise "My access". */
+function userFailurePage(
   server: string,
   conversationId: string | null,
 ): string {
   return conversationId === null
-    ? employeeConnectFailed(server)
+    ? userConnectFailed(server)
     : conversationPage(conversationId, { error: 'connect_failed', server });
 }
 
 /** `/account?error=connect_failed&server=<name>` (the server is left out when the return matched no request). */
-function employeeConnectFailed(server: string | null): string {
+function userConnectFailed(server: string | null): string {
   return accountPage(
     server === null
       ? { error: 'connect_failed' }
@@ -73,10 +73,9 @@ function returnPage({
   target,
   conversationId,
 }: McpConnectResult): string {
-  if (server === null) return employeeConnectFailed(null);
+  if (server === null) return userConnectFailed(null);
   if (target !== 'admin') {
-    if (outcome !== 'connected')
-      return employeeFailurePage(server, conversationId);
+    if (outcome !== 'connected') return userFailurePage(server, conversationId);
     return conversationId === null
       ? accountPage({ connected: server })
       : conversationPage(conversationId, { connected: server });
@@ -97,8 +96,8 @@ function single(value: unknown): string | undefined {
 }
 
 /**
- * An employee's MCP accounts (design-mcp-connect.md, Contract Definitions, KD-6). Every route,
- * the OAuth return included, is closed by the session: the return is bound to the employee who began the
+ * A user's MCP accounts (design-mcp-connect.md, Contract Definitions, KD-6). Every route,
+ * the OAuth return included, is closed by the session: the return is bound to the user who began the
  * request through the one-time `state`. The owner is only `req.user.id`; no route logs or answers a token,
  * a code or `state`.
  */
@@ -111,7 +110,7 @@ export class McpConnectionsController {
     private readonly mcpAdmin: McpAdminService,
   ) {}
 
-  /** Enabled `oauth` and `token` servers the employee may use, by name, with their mode and his account status. */
+  /** Enabled `oauth` and `token` servers the user may use, by name, with their mode and his account status. */
   @Get('connections')
   connections(@Req() req: AuthedRequest): Promise<McpConnection[]> {
     const ownerId = req.user.id;
@@ -120,7 +119,7 @@ export class McpConnectionsController {
 
   /**
    * 302 to the authorization server, or to `/account?error=connect_failed&server=<name>`. With `decision` — the id of
-   * the employee's open connection card for this server — the return and a refusal lead to the card's conversation
+   * the user's open connection card for this server — the return and a refusal lead to the card's conversation
    * instead (personal-token DC-4); any other `decision` does nothing.
    */
   @Get('connections/:server/connect')
@@ -141,7 +140,7 @@ export class McpConnectionsController {
             this.accounts.begin({
               ownerId,
               server,
-              target: 'employee',
+              target: 'user',
               redirectUrl: mcpCallbackUrl(publicUrl, server),
               ...(decision === undefined ? {} : { decision }),
             }),
@@ -150,7 +149,7 @@ export class McpConnectionsController {
       302,
       started.kind === 'redirect'
         ? started.authorizationUrl.href
-        : employeeFailurePage(server, started.conversationId),
+        : userFailurePage(server, started.conversationId),
     );
   }
 
@@ -184,7 +183,7 @@ export class McpConnectionsController {
   }
 
   /**
-   * 204: the employee's own token saved or replaced, unchecked (personal-token KD-1); 404 MCP_SERVER_NOT_FOUND alike
+   * 204: the user's own token saved or replaced, unchecked (personal-token KD-1); 404 MCP_SERVER_NOT_FOUND alike
    * for a server that is missing, switched off, not in mode `token` or not allowed to him. The body is never logged.
    */
   @Put('connections/:server/token')
@@ -205,7 +204,7 @@ export class McpConnectionsController {
     );
   }
 
-  /** 204, also when the employee has no account on the server. */
+  /** 204, also when the user has no account on the server. */
   @Delete('connections/:server')
   @HttpCode(204)
   async disconnect(

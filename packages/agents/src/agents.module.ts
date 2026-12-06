@@ -77,7 +77,7 @@ const PUBLIC_SERVICES = [
   TrainingOperations,
   // The start of a nightly review of one pair (daily-learning KD-4).
   ReviewOperations,
-  // The MCP registry and the employees' connections (ADR-0014).
+  // The MCP registry and the users' connections (ADR-0014).
   McpRegistry,
   McpAccounts,
   // The model provider registry: the only entry point of `apps/api` to `model_providers` (ADR-0019).

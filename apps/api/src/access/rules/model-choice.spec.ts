@@ -78,7 +78,7 @@ describe('modelChoiceRefusal', () => {
       'quota_exhausted',
     ],
     [
-      'a disabled employee',
+      'a disabled user',
       refused('owner_disabled'),
       'ready',
       'off',

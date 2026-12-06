@@ -148,8 +148,8 @@ describe('the call rule of a call that needs a card', () => {
   });
 });
 
-// Who answers the step's cards: the employee's own turn, a schedule's run at each level, and nobody (a training tree).
-const EMPLOYEE: Attendance = { kind: 'employee' };
+// Who answers the step's cards: the user's own turn, a schedule's run at each level, and nobody (a training tree).
+const USER: Attendance = { kind: 'user' };
 const READ_RUN: Attendance = {
   kind: 'schedule',
   scheduleId: SCHEDULE,
@@ -165,7 +165,7 @@ const NOBODY: Attendance = { kind: 'nobody' };
 // The owner's rule: a tool that cannot be called now is not shown to the model. Catches: a tool offered in a run
 // that refuses every call of it (the model spends a step on a refusal), `ask_user` offered where nobody answers,
 // and the opposite — a tool hidden though its calls run (a `full` run's changing tools, a brief, a reading tool,
-// anything in the employee's own turn, a changing MCP tool of a training tree, which ends `recorded`).
+// anything in the user's own turn, a changing MCP tool of a training tree, which ends `recorded`).
 function offer(overrides: Partial<OfferFacts>): OfferFacts {
   return {
     cardKind: null,
@@ -174,7 +174,7 @@ function offer(overrides: Partial<OfferFacts>): OfferFacts {
     readOnly: false,
     proposesSteps: false,
     planMode: false,
-    attendance: EMPLOYEE,
+    attendance: USER,
     ...overrides,
   };
 }
@@ -248,7 +248,7 @@ describe('the offer of a tool to the model', () => {
       hiddenUnattended,
     ],
     [
-      'a full run hides a tool of the employee’s own turn',
+      'a full run hides a tool of the user’s own turn',
       offer({ ...MANAGE_SCHEDULE, attendance: FULL_RUN }),
       hiddenUnattended,
     ],
@@ -272,7 +272,7 @@ describe('the offer of a tool to the model', () => {
       offer({ ...ASK_USER, attendance: NOBODY }),
       nobodyToAnswer,
     ],
-    // personal-token KD-3: only the employee connects a server himself.
+    // personal-token KD-3: only the user connects a server himself.
     [
       'a read run hides a connection card',
       offer({ ...CONNECT_SERVER, attendance: READ_RUN }),
@@ -334,7 +334,7 @@ describe('the offer of a tool to the model', () => {
       RUN_CODE,
       MANAGE_SCHEDULE,
     ].map((tool): [string, OfferFacts, ToolOffer] => [
-      `the employee’s own turn offers ${JSON.stringify(tool)}`,
+      `the user’s own turn offers ${JSON.stringify(tool)}`,
       offer(tool),
       offered,
     ]),

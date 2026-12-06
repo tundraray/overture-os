@@ -405,7 +405,7 @@ export class ConversationsRepository {
   /**
    * How many runs of each agent the owner started, through the versions of their conversations, for the
    * order of the chat listing (KD-4): only runs of the agent itself — a subagent runs on its deep agent's
-   * version and a fork on its source's, so neither counts — and never a root session, which the employee
+   * version and a fork on its source's, so neither counts — and never a root session, which the user
    * starts by writing.
    */
   recordCounts(
@@ -767,7 +767,7 @@ export class ConversationsRepository {
    * The past tasks of an agent, newest first (self-learning design-training.md, KD-2): the conversations of
    * `deep_agent` tasks on the agent's versions directly under a chat, ended with an answer or an error, not deleted.
    * A training's and a replay's conversations are never among them: their root is no chat. At most `limit`; with
-   * `conversationId`, only that conversation when it is one; with `ownerId`, only that employee's runs; with
+   * `conversationId`, only that conversation when it is one; with `ownerId`, only that user's runs; with
    * `finished`, only the runs that ended in that window (daily-learning KD-6).
    */
   pastTasks(
@@ -809,9 +809,9 @@ export class ConversationsRepository {
 
   /**
    * The pairs of the nightly review (daily-learning KD-6): an agent not deleted whose active version is a deep agent
-   * with self-learning on, and an employee with past tasks of the agent that ended in the window, by the rule of
+   * with self-learning on, and a user with past tasks of the agent that ended in the window, by the rule of
    * `pastTasks` — of a personal record only its owner, never its holders (design-library KD-10); a system record
-   * and a record of a plugin pair with every such employee.
+   * and a record of a plugin pair with every such user.
    */
   reviewPairs(
     finished: FinishedWindow,

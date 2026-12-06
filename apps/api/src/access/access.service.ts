@@ -55,8 +55,8 @@ function isChatModel(model: CatalogModel): model is ChatModel {
 
 /**
  * The access gate (design-access.md, C3 api, KD-1..KD-3; model-providers design-core.md KD-4..KD-6, ADR-0015):
- * answers the agents' checks (`tools`, `model`, `defaultChatModel`, `embedding`) and the employee's reads ("My
- * access", the model choice). Every answer reads the employee (`isActive`), his roles with his rights in one query
+ * answers the agents' checks (`tools`, `model`, `defaultChatModel`, `embedding`) and the user's reads ("My
+ * access", the model choice). Every answer reads the user (`isActive`), his roles with his rights in one query
  * and — only for a model with a quota — the month's spend, without a cache; the rules are `effectiveAccess` and
  * `modelVerdict` alone. The admin operations are `AccessAdminService`.
  */
@@ -74,8 +74,8 @@ export class AccessService implements AccessGate {
   ) {}
 
   /**
-   * The employee's tool rights; `owner_disabled` for a disabled or unknown employee. Each tool is answered by
-   * the coverage rule over the levels of his roles, "All employees" included, and his own (access-levels
+   * The user's tool rights; `owner_disabled` for a disabled or unknown user. Each tool is answered by
+   * the coverage rule over the levels of his roles, "All users" included, and his own (access-levels
    * KD-3, KD-4); a super-administrator is a branch of the rule.
    */
   async tools(ownerId: string): Promise<ToolAccess> {
@@ -117,7 +117,7 @@ export class AccessService implements AccessGate {
   }
 
   /**
-   * Whether the employee may call the model now, with its price (design-access.md); when the platform pays
+   * Whether the user may call the model now, with its price (design-access.md); when the platform pays
    * (`payerId` `null`, a nightly review) only his quota is skipped.
    */
   async model(
@@ -205,7 +205,7 @@ export class AccessService implements AccessGate {
   }
 
   /**
-   * "My access": the chat models allowed to the employee now, by name, with the month's spend (DC-9), whether the
+   * "My access": the chat models allowed to the user now, by name, with the month's spend (DC-9), whether the
    * model may be called now (`unavailableReason`: a disabled model, then its provider's readiness, model-catalogue
    * KD-4) and what it can do; embedding models are never listed (DC-5).
    * `startModel` — the model a new conversation starts on without a choice, by the chain of a start with the model
@@ -280,7 +280,7 @@ export class AccessService implements AccessGate {
   }
 
   /**
-   * Why the employee may not choose the model and level for a conversation, `null` when he may (turn-context KD-2,
+   * Why the user may not choose the model and level for a conversation, `null` when he may (turn-context KD-2,
    * NFR-01): the gate's verdict with the quota and the catalogue's reasoning mark, and the readiness of the model's
    * provider, by `modelChoiceRefusal`. The readiness is given by the caller from `AgentsProviders.readiness`.
    */
@@ -309,7 +309,7 @@ export class AccessService implements AccessGate {
   }
 
   /**
-   * The chat models allowed to the employee and in the catalogue, by name then id, quota aside (KD-4): the
+   * The chat models allowed to the user and in the catalogue, by name then id, quota aside (KD-4): the
    * list of "My access", whose top model is "the first allowed" of the model choice.
    */
   async allowedModels(
@@ -327,12 +327,12 @@ export class AccessService implements AccessGate {
 
   // ---------- Reads ----------
 
-  /** The employee's rights now: his roles, then their grants and his own in one query. */
+  /** The user's rights now: his roles, then their grants and his own in one query. */
   private async accessOf(ownerId: string): Promise<EffectiveAccess> {
     return effectiveAccess((await this.grantRowsOf(ownerId)).grants);
   }
 
-  /** The employee's rights and the catalogue chat models they allow, in catalogue order (DC-5). */
+  /** The user's rights and the catalogue chat models they allow, in catalogue order (DC-5). */
   private async allowedOf(
     ownerId: string,
   ): Promise<{ access: EffectiveAccess; catalogue: ChatModel[] }> {
@@ -350,15 +350,15 @@ export class AccessService implements AccessGate {
   }
 
   /**
-   * The grants of the roles the employee holds, "All employees" among them (access-levels KD-5), and his own: the roles first, then the rows in one query (NFR-04). `superAdmin` — he is in the
+   * The grants of the roles the user holds, "All users" among them (access-levels KD-5), and his own: the roles first, then the rows in one query (NFR-04). `superAdmin` — he is in the
    * built-in "Super administrator" role, read from the same roles.
    */
   private async grantRowsOf(
     ownerId: string,
   ): Promise<{ grants: GrantRow[]; superAdmin: boolean }> {
     if (!isUuid(ownerId)) return { grants: [], superAdmin: false };
-    const held = await this.roles.ofEmployee(ownerId);
-    const rows = await this.grants.ofEmployee(
+    const held = await this.roles.ofUser(ownerId);
+    const rows = await this.grants.ofUser(
       held.map((role) => role.id),
       ownerId,
     );

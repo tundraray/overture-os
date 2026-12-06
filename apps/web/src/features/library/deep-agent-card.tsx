@@ -38,7 +38,7 @@ import { RecordLabel } from './record-label';
 export type DeepAgentRecord = Extract<RecordDetail, { kind: 'deep_agent' }>;
 
 export type DeepAgentCardProps = {
-  /** `employee` — the owner in the library; `system` — the administrator on a company deep agent in the panel. */
+  /** `user` — the owner in the library; `system` — the administrator on a company deep agent in the panel. */
   mode: EditorMode;
   record: DeepAgentRecord;
   /** The viewer's models and default chat model; the panel has none, and models are named by their ids there (as AL-03). */

@@ -66,7 +66,7 @@ export function EditorHeaderActions({
 
   return (
     <>
-      {/* The employee's editor has its entry under the "Self-learning" flag instead. */}
+      {/* The user's editor has its entry under the "Self-learning" flag instead. */}
       {system && <MemoryButton record={record} />}
       {system && record.canDelete && (
         <SystemMenu record={record} onDelete={() => setDeleting(true)} />

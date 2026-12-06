@@ -152,7 +152,7 @@ export interface CompactionInput {
   readonly outputRoom: number;
   readonly estimate: number;
   readonly facts: HistoryFacts;
-  /** The employee asked for the compaction (`compact`): it neither fails the agent nor counts (context-compaction KD-9). */
+  /** The user asked for the compaction (`compact`): it neither fails the agent nor counts (context-compaction KD-9). */
   readonly manual: boolean;
 }
 
@@ -410,17 +410,17 @@ export abstract class BaseAgent {
     });
   }
 
-  /** `ToolCaller.payerId`: the employee the task runs for pays for its calls. Overridden by `MemoryReview`. */
+  /** `ToolCaller.payerId`: the user the task runs for pays for its calls. Overridden by `MemoryReview`. */
   protected get payerId(): string | null {
     return agentOwner(this.task);
   }
 
   /**
-   * `ToolCaller.attendance` of the agent's own caller: nobody in a training tree, else the employee (a step reads a
+   * `ToolCaller.attendance` of the agent's own caller: nobody in a training tree, else the user (a step reads a
    * schedule's run from the root's last message). Overridden by `MemoryReview`.
    */
   protected attendanceOf(training: boolean): Attendance {
-    return training ? { kind: 'nobody' } : { kind: 'employee' };
+    return training ? { kind: 'nobody' } : { kind: 'user' };
   }
 
   /**
@@ -558,7 +558,7 @@ export abstract class BaseAgent {
       manual: plan.compact,
     };
     this.stepCompaction = compaction;
-    // The employee's `compact` goes to the compaction without the rule: no threshold, no overflow failure (KD-9).
+    // The user's `compact` goes to the compaction without the rule: no threshold, no overflow failure (KD-9).
     const work: StepWork | 'manual' = compaction.manual
       ? 'manual'
       : stepWork({
@@ -597,7 +597,7 @@ export abstract class BaseAgent {
 
   /**
    * The tool step (KD-1): each open call of the model's last answer in answer order — its check against the
-   * turn's tools, the repeat rule, the employee's confirmation, its run — and the closings in the commit
+   * turn's tools, the repeat rule, the user's confirmation, its run — and the closings in the commit
    * (`tool-step.ts`), with the agent's state: its session, its history and the calls of its entries.
    */
   toolStep(

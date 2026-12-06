@@ -29,7 +29,7 @@ export type NotificationsState = {
   device: PushDeviceState;
   /** «×» of the offer LF-03 was pressed in this browser (cookie `aos_notify_offer`, design-web.md KD-6). */
   offerDismissed: boolean;
-  /** The server accepted the employee's message in this tab: an agent has started work. */
+  /** The server accepted the user's message in this tab: an agent has started work. */
   messageAccepted: boolean;
 };
 
@@ -54,7 +54,7 @@ export type NotificationsStore = StoreApi<NotificationsState> & {
    * or a subscription. A browser error is thrown to the caller.
    */
   endpoint: () => Promise<string | null>;
-  /** Asks the browser; call it only from the employee's click (UXRD KD-3). Resolves with the new state. */
+  /** Asks the browser; call it only from the user's click (UXRD KD-3). Resolves with the new state. */
   ask: () => Promise<NotificationPermissionState>;
   dismissOffer: () => void;
   noteMessageAccepted: () => void;
@@ -127,7 +127,7 @@ function readOfferDismissed(): boolean {
 }
 
 /**
- * The offer LF-03 shows while the browser has not been asked, the employee's default level is not `off`, the
+ * The offer LF-03 shows while the browser has not been asked, the user's default level is not `off`, the
  * offer was not dismissed in this browser and an agent has started work from this tab (design-web.md, C3).
  */
 export function offerShown(

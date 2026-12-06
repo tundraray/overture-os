@@ -117,7 +117,7 @@ const table = SERVER_ROLES_TABLE;
 
 /**
  * UXRD ST-02: access-level-editor, variant for the server's roles — "Super administrator" first with "All" and no choice,
- * then "All employees" when it has access, then the other roles with access by name; "Give roles access" adds roles
+ * then "All users" when it has access, then the other roles with access by name; "Give roles access" adds roles
  * at "Read only", and the save bar sends the changed roles only (UXRD KD-11).
  */
 export function ServerAccessTab({

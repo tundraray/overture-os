@@ -143,7 +143,7 @@ function roleSaved(roleId: string, level: ServerLevel) {
 }
 
 /**
- * Access levels of roles, employees and servers for an administrator (access-levels KD-1, KD-6, Flow 1). A read
+ * Access levels of roles, users and servers for an administrator (access-levels KD-1, KD-6, Flow 1). A read
  * gives what a tab computes from: every server's tools and the stored levels. A save, in one transaction, reads
  * the holder's saved marks, checks every row against them and the registry before any write (DC-2), replaces the
  * holder's MCP grants on each server of the body with the rows of the new level and writes one `admin_change` per
@@ -201,15 +201,15 @@ export class AccessLevelsService {
     return this.roleLevels(role.id);
   }
 
-  /** The employee's personal levels and those of his roles, "All employees" included; 404 USER_NOT_FOUND. */
+  /** The user's personal levels and those of his roles, "All users" included; 404 USER_NOT_FOUND. */
   async userLevels(userId: string): Promise<UserLevels> {
     await this.userOr404(userId);
     const [servers, roles] = await Promise.all([
       this.registry(),
-      this.roles.ofEmployee(userId),
+      this.roles.ofUser(userId),
     ]);
     const rows = (
-      await this.grants.ofEmployee(
+      await this.grants.ofUser(
         roles.map((role) => role.id),
         userId,
       )
@@ -244,7 +244,7 @@ export class AccessLevelsService {
     };
   }
 
-  /** Replaces the employee's personal levels on the servers of the body. 404 USER_NOT_FOUND, 422 LEVELS_INVALID. */
+  /** Replaces the user's personal levels on the servers of the body. 404 USER_NOT_FOUND, 422 LEVELS_INVALID. */
   async saveUserLevels(
     actorId: string,
     userId: string,
@@ -487,7 +487,7 @@ function heldBy(rows: readonly GrantRow[], roleId: string): GrantRow[] {
   );
 }
 
-/** `objectType` and `objectId` of a level's audit entry: the role or the employee. */
+/** `objectType` and `objectId` of a level's audit entry: the role or the user. */
 function holderOf(holder: GrantHolderQuery): ['role' | 'user', string] {
   return 'roleId' in holder ? ['role', holder.roleId] : ['user', holder.userId];
 }

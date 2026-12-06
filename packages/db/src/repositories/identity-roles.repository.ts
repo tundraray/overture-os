@@ -6,7 +6,7 @@ import { identityRoleMembers, identityRoles, identityUsers } from '../schema';
 /** A row of `identity_roles`. */
 export type IdentityRoleRow = typeof identityRoles.$inferSelect;
 
-/** A role with the number of its employees. */
+/** A role with the number of its users. */
 export interface RoleSummaryRow {
   id: string;
   name: string;
@@ -18,7 +18,7 @@ export interface RoleSummaryRow {
   memberCount: number;
 }
 
-/** A role of an employee, with whether it gives the admin right. */
+/** A role of a user, with whether it gives the admin right. */
 export interface MemberRoleRow {
   userId: string;
   id: string;
@@ -27,7 +27,7 @@ export interface MemberRoleRow {
   builtinKind: BuiltinRoleKind | null;
 }
 
-/** A role one employee holds. */
+/** A role one user holds. */
 export type HeldRoleRow = Omit<MemberRoleRow, 'userId'>;
 
 /**
@@ -57,7 +57,7 @@ export class IdentityRolesRepository {
       .onConflictDoNothing();
   }
 
-  /** Takes the role from the employee; taking it again changes nothing. */
+  /** Takes the role from the user; taking it again changes nothing. */
   async removeMember(roleId: string, userId: string): Promise<void> {
     await this.db.client
       .delete(identityRoleMembers)
@@ -69,7 +69,7 @@ export class IdentityRolesRepository {
       );
   }
 
-  /** The roles by name, then id, each with its employee count; only the given role when `roleId` is set. */
+  /** The roles by name, then id, each with its user count; only the given role when `roleId` is set. */
   async summaries(roleId?: string): Promise<RoleSummaryRow[]> {
     return this.db.client
       .select({
@@ -102,7 +102,7 @@ export class IdentityRolesRepository {
       .orderBy(asc(identityRoles.name));
   }
 
-  /** The employees of the role by name, then id. */
+  /** The users of the role by name, then id. */
   async members(
     roleId: string,
   ): Promise<{ id: string; name: string; email: string }[]> {
@@ -122,11 +122,11 @@ export class IdentityRolesRepository {
   }
 
   /**
-   * The roles one employee holds, by name: his assignments and the built-in "All employees", which every employee
-   * holds without an assignment (access-levels KD-5). The one place that says who "All employees" reaches: the
+   * The roles one user holds, by name: his assignments and the built-in "All users", which every user
+   * holds without an assignment (access-levels KD-5). The one place that says who "All users" reaches: the
    * rights check, the levels page and the plugin audience all start from it.
    */
-  async ofEmployee(userId: string): Promise<HeldRoleRow[]> {
+  async ofUser(userId: string): Promise<HeldRoleRow[]> {
     const assigned = this.db.client
       .select({ roleId: identityRoleMembers.roleId })
       .from(identityRoleMembers)
@@ -148,7 +148,7 @@ export class IdentityRolesRepository {
       .orderBy(asc(identityRoles.name), asc(identityRoles.id));
   }
 
-  /** The roles of the employees, by role name. */
+  /** The roles of the users, by role name. */
   async ofUsers(userIds: string[]): Promise<MemberRoleRow[]> {
     if (userIds.length === 0) return [];
     return this.db.client

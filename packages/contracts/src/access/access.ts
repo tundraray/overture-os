@@ -218,14 +218,14 @@ const ToolCallingMarkSchema = z.boolean();
 /** The chat model reads PDF files; `false` by default. */
 const PdfInputMarkSchema = z.boolean();
 
-/** The model's description for an employee; `null` — none. */
+/** The model's description for a user; `null` — none. */
 const ModelDescriptionSchema = z
   .string()
   .min(1)
   .max(MODEL_DESCRIPTION_MAX_LENGTH)
   .nullable();
 
-/** A main chat model: the employee's menu shows it first (model-catalogue KD-6). */
+/** A main chat model: the user's menu shows it first (model-catalogue KD-6). */
 const MainMarkSchema = z.boolean();
 
 /** The model may be called; a disabled model is refused by the access verdict (model-catalogue KD-4). */
@@ -500,7 +500,7 @@ export type CreateGrantBody = z.infer<typeof CreateGrantBodySchema>;
 export const UpdateGrantBodySchema = z.object({ quotaUsd: QuotaUsdBodySchema });
 export type UpdateGrantBody = z.infer<typeof UpdateGrantBodySchema>;
 
-// ---------- Employee: my access ----------
+// ---------- User: my access ----------
 
 /**
  * Why a chat model may not be called now (`unavailableReason` of "My access"): its provider is not ready, or the
@@ -516,7 +516,7 @@ export type ModelUnavailableReason = z.infer<
   typeof ModelUnavailableReasonSchema
 >;
 
-/** A chat model allowed to the employee now, with this month's spend. */
+/** A chat model allowed to the user now, with this month's spend. */
 export const MyModelSchema = z.object({
   model: ModelIdSchema,
   name: z.string(),

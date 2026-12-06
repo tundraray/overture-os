@@ -23,7 +23,7 @@ import { SignInService } from './sign-in/sign-in.service';
 import { UsersService } from './users/users.service';
 
 /**
- * Employees, sign-in and sessions (design-identity.md, C3 api). `SessionGuard` is the global guard
+ * Users, sign-in and sessions (design-identity.md, C3 api). `SessionGuard` is the global guard
  * of the whole API: every route of every module needs a session unless marked `@Public()` (KD-3).
  */
 @Module({

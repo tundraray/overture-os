@@ -9,17 +9,17 @@ import type { TrackerService } from './tracker.service';
 
 /** What the model reads of the tool (KD-4, Risks: told apart from the tools of an MCP server `tracker`). */
 const DESCRIPTION = [
-  "Report on the employee's tracker task this conversation was opened for: it writes to that task only, no other.",
+  "Report on the user's tracker task this conversation was opened for: it writes to that task only, no other.",
   'Pass a comment on how the work goes, a status, or both.',
-  'Status in_review when the work is done; needs_decision when the employee must decide something.',
+  'Status in_review when the work is done; needs_decision when the user must decide something.',
   'When you started an agent for the task, carry its result over to the task with this call.',
 ].join('\n');
 
 const REPORTED_TEXT = 'Written on the task.';
 const DELETED_TEXT =
-  'The employee deleted the task of this conversation, so nothing was written.';
+  'The user deleted the task of this conversation, so nothing was written.';
 const CLOSED_TEXT =
-  'The employee has closed the task, so its status was not changed.';
+  'The user has closed the task, so its status was not changed.';
 
 /**
  * `tracker_report` (task-tracker design-server.md, Flow 2): declared only by the chat

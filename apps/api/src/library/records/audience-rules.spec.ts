@@ -10,7 +10,7 @@ const GHOST_USER = '00000000-0000-4000-8000-0000000000b3';
 
 const NOBODY = { everyone: false, roleIds: [], userIds: [] };
 
-/** A record held by the role SRE; Boris and Dina exist, as do the roles SRE, FINANCE and the built-in all-employees role. */
+/** A record held by the role SRE; Boris and Dina exist, as do the roles SRE, FINANCE and the built-in all-users role. */
 function audience(fields: Partial<AudienceInput>): AudienceInput {
   return {
     isAdmin: false,
@@ -26,14 +26,14 @@ function audience(fields: Partial<AudienceInput>): AudienceInput {
 const allowed = (holders: unknown) => ({ kind: 'allowed', holders });
 
 // design-library.md KD-10; plugins KD-6, AC-15.2 – AC-15.5: an owner or a lead without the admin right (one input,
-// `isAdmin: false`) changes only the employees; an administrator sets any circle of existing holders; the built-in
-// all-employees role is written as "everyone". Catches: a non-administrator who widens a record to a role or to
-// everyone, one refused his own employees, the built-in role written as a holder row it has no members for, a
+// `isAdmin: false`) changes only the users; an administrator sets any circle of existing holders; the built-in
+// all-users role is written as "everyone". Catches: a non-administrator who widens a record to a role or to
+// everyone, one refused his own users, the built-in role written as a holder row it has no members for, a
 // holder that does not exist saved.
 describe('decideAudience: who may give a record to whom', () => {
   it.each<{ name: string; input: AudienceInput; expected: unknown }>([
     {
-      name: 'the owner or lead adds and removes employees, the roles kept',
+      name: 'the owner or lead adds and removes users, the roles kept',
       input: audience({
         current: { everyone: false, roleIds: [SRE], userIds: [DINA] },
         body: { everyone: false, roleIds: [SRE], userIds: [BORIS] },
@@ -60,7 +60,7 @@ describe('decideAudience: who may give a record to whom', () => {
       expected: { kind: 'admin_required' },
     },
     {
-      name: 'the owner or lead names the built-in all-employees role',
+      name: 'the owner or lead names the built-in all-users role',
       input: audience({
         body: { everyone: false, roleIds: [SRE, EVERYONE], userIds: [] },
       }),
@@ -79,7 +79,7 @@ describe('decideAudience: who may give a record to whom', () => {
       }),
     },
     {
-      name: 'the administrator gives the built-in all-employees role: written as everyone, not as a role',
+      name: 'the administrator gives the built-in all-users role: written as everyone, not as a role',
       input: audience({
         isAdmin: true,
         current: NOBODY,
@@ -96,7 +96,7 @@ describe('decideAudience: who may give a record to whom', () => {
       expected: { kind: 'refused', reason: 'holder_not_found' },
     },
     {
-      name: 'the owner or lead names an employee who does not exist',
+      name: 'the owner or lead names a user who does not exist',
       input: audience({
         body: { everyone: false, roleIds: [SRE], userIds: [GHOST_USER] },
       }),

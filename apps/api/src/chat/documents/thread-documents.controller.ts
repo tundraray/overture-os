@@ -32,7 +32,7 @@ import {
 
 /**
  * The documents of a conversation's runs (design-notepad.md, document-coediting): the list, one document, its
- * versions and the employee's writes. A malformed, missing or foreign `threadId` answers 404 `THREAD_NOT_FOUND`.
+ * versions and the user's writes. A malformed, missing or foreign `threadId` answers 404 `THREAD_NOT_FOUND`.
  */
 @PackageErrors('THREAD_NOT_FOUND')
 @Controller('threads')
@@ -65,7 +65,7 @@ export class ThreadDocumentsController {
     return this.documents.document(threadId, ownerId, documentId);
   }
 
-  /** Saves the employee's text as a new version (document-coediting Flow 1); the log holds lengths, never the text. */
+  /** Saves the user's text as a new version (document-coediting Flow 1); the log holds lengths, never the text. */
   @RouteRequest((body) =>
     validFields(SaveDocumentBodySchema, body, (request) => ({
       expectedVersion: request.expectedVersion,

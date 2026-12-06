@@ -161,7 +161,7 @@ export class AuthController {
   }
 
   /**
-   * The employee of the session with his own theme and the organisation's; the `aos_locale` cookie follows his
+   * The user of the session with his own theme and the organisation's; the `aos_locale` cookie follows his
    * choice (i18n KD-2), the theme cookie is the web's to keep (theming KD-3).
    */
   @Get('me')
@@ -213,7 +213,7 @@ export class AuthController {
     };
   }
 
-  /** 204; the employee's other sessions stay (KD-5). 400 VALIDATION_FAILED with `reason`. */
+  /** 204; the user's other sessions stay (KD-5). 400 VALIDATION_FAILED with `reason`. */
   @Post('password/change')
   @HttpCode(204)
   changePassword(
@@ -224,7 +224,7 @@ export class AuthController {
     return this.users.changeOwnPassword(req.user.id, body);
   }
 
-  /** 204 and the new `aos_locale`; only the employee of `req.user` changes (i18n KD-4). */
+  /** 204 and the new `aos_locale`; only the user of `req.user` changes (i18n KD-4). */
   @Put('me/language')
   @HttpCode(204)
   async changeLanguage(
@@ -242,7 +242,7 @@ export class AuthController {
     });
   }
 
-  /** 204 without a body and without a cookie; null — as in the organisation; only the employee of `req.user` changes (theming KD-1). */
+  /** 204 without a body and without a cookie; null — as in the organisation; only the user of `req.user` changes (theming KD-1). */
   @Put('me/theme')
   @HttpCode(204)
   async changeTheme(
@@ -259,7 +259,7 @@ export class AuthController {
   }
 
   /**
-   * 204; the browser's zone of the employee of `req.user` (turn-context KD-1). 400 VALIDATION_FAILED — a name the
+   * 204; the browser's zone of the user of `req.user` (turn-context KD-1). 400 VALIDATION_FAILED — a name the
    * IANA time zone database does not hold.
    */
   @Put('me/time-zone')
@@ -277,7 +277,7 @@ export class AuthController {
     });
   }
 
-  /** 204; only the employee of `req.user` changes (live-feed design-server.md, KD-7). */
+  /** 204; only the user of `req.user` changes (live-feed design-server.md, KD-7). */
   @Put('me/notification-level')
   @HttpCode(204)
   async changeNotificationLevel(
@@ -294,7 +294,7 @@ export class AuthController {
     });
   }
 
-  /** 204; the newest "What's new" entry the employee of `req.user` has seen (news-and-tour KD-1). */
+  /** 204; the newest "What's new" entry the user of `req.user` has seen (news-and-tour KD-1). */
   @Put('me/news-seen')
   @HttpCode(204)
   async markNewsSeen(
@@ -310,7 +310,7 @@ export class AuthController {
     });
   }
 
-  /** 204; the employee of `req.user` finished or skipped the first-run tour, at the time of the request (news-and-tour KD-1). */
+  /** 204; the user of `req.user` finished or skipped the first-run tour, at the time of the request (news-and-tour KD-1). */
   @Put('me/tour-done')
   @HttpCode(204)
   async markTourDone(@Req() req: AuthedRequest): Promise<void> {

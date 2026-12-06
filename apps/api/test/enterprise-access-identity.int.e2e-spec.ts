@@ -8,7 +8,7 @@
 // Design facts the skeletons rest on (v2.2): one API process; login and password is always on (argon2id, one
 //   `INVALID_CREDENTIALS`, no attempt limit); providers are only OIDC-based, `google` (preset issuer) and `oidc` (Okta), led by
 //   `openid-client`, managed under `/api/admin/providers`; the provider's email is trusted as returned, no email -> `no_email`; same email =
-//   same employee; a first provider sign-in creates an account with no roles; there are no IdP groups and no role-to-group mapping: roles
+//   same user; a first provider sign-in creates an account with no roles; there are no IdP groups and no role-to-group mapping: roles
 //   are assigned only by the administrator and a sign-in never gives or takes a role; blocking is the administrator's `POST /api/admin/users/:id/block`:
 //   sessions end at once and a running agent is not stopped from above - at its next model or tool call the access gate (`AccessService`) refuses, the
 //   agent's task ends `failed` with reason `owner_disabled` and the agent's history shows that event; open SSE streams are not closed by a
@@ -23,7 +23,7 @@
 //
 // Harness (follows apps/api/test/support/*, vitest.config.e2e.ts): one `createTestApp({ workers: true })` per file against the docker-compose
 //   Postgres, real AppModule with the real global SessionGuard; only `AGENT_TURN_CLIENT` is the scripted model (as in
-//   agent-platform-chat.int.e2e-spec.ts). Every case uses its own employees. Responses are parsed with `@overture-os/contracts` schemas.
+//   agent-platform-chat.int.e2e-spec.ts). Every case uses its own users. Responses are parsed with `@overture-os/contracts` schemas.
 // Mock boundary: the model (scripted double, with its latch) and the provider (in-process). SessionGuard, AuditLog, password hashing,
 //   AccessService, repositories, Postgres - real. Do NOT mock the guard, the database or the hasher.
 //
@@ -33,7 +33,7 @@
 //   - apps/api/test/threads.e2e-spec.ts case "answers 401 on every /threads route when NODE_ENV=production"
 //       (the config spy no longer means anything; every route is 401 without a session -> INT-1 route walk)
 // Kept, adapted only to the cookie helper (not new tests): INT-4 of agent-platform-chat.int.e2e-spec.ts proves AC-04.3 (another
-//   employee's conversation answers as a missing id).
+//   user's conversation answers as a missing id).
 //
 // NOT here on purpose (lower level, `provenAt: unit`, one table-driven test each, cases as rows):
 //   - password policy 12..256 and the argon2id hash/verify round trip with parameters stored in the string
@@ -89,7 +89,7 @@ import {
   ageSession,
   apiOrigin,
   apiRequest,
-  createEmployee as createUntrackedEmployee,
+  createUser as createUntrackedUser,
   seedSuperAdmin,
   sessionCookieOf,
   signInWithPassword,
@@ -118,38 +118,38 @@ const PUBLIC_ROUTES = [
   'POST /api/auth/sign-out',
 ] as const;
 
-/** The platform's default chat model while the file runs (`useRunModels`), allowed to the employees whose agents run by {@link agentsRole}. */
+/** The platform's default chat model while the file runs (`useRunModels`), allowed to the users whose agents run by {@link agentsRole}. */
 const DEFAULT_MODEL = runModel('identity-haiku');
 
-/** The admin route rows 2 and 3 call as the employee. */
+/** The admin route rows 2 and 3 call as the user. */
 const ADMIN_ROUTE = '/admin/settings/sign-in';
 
 /** The one app, issuer and administrator of the file (INT-1..INT-3). */
 let harness: TestApp;
 let provider: TestProvider;
 let admin: Session;
-/** The run's role with the default model, for the employees whose agents run (INT-2 row 5). */
+/** The run's role with the default model, for the users whose agents run (INT-2 row 5). */
 let agentsRole: RunRole | undefined;
 /** Gives the built-in records their models back (`pointBuiltinsAt`). */
 let restoreBuiltins: (() => Promise<void>) | undefined;
 /** Gives the platform back its default models (`useRunModels`); run in `afterAll` before the run's rows go. */
 let restoreModels: (() => Promise<void>) | undefined;
 
-/** The employees and providers this file created; `afterAll` deletes exactly these rows. */
+/** The users and providers this file created; `afterAll` deletes exactly these rows. */
 const createdUserIds = new Set<string>();
 const createdProviderIds = new Set<string>();
 
-/** Remembers the employee for the cleanup. */
-function tracked<T extends { id: string }>(employee: T): T {
-  createdUserIds.add(employee.id);
-  return employee;
+/** Remembers the user for the cleanup. */
+function tracked<T extends { id: string }>(user: T): T {
+  createdUserIds.add(user.id);
+  return user;
 }
 
-/** `createEmployee` of support/session.ts, remembered for the cleanup. */
-async function createEmployee(
-  ...args: Parameters<typeof createUntrackedEmployee>
+/** `createUser` of support/session.ts, remembered for the cleanup. */
+async function createUser(
+  ...args: Parameters<typeof createUntrackedUser>
 ): Promise<Session> {
-  return tracked(await createUntrackedEmployee(...args));
+  return tracked(await createUntrackedUser(...args));
 }
 
 /** One route as the router holds it. */
@@ -465,7 +465,7 @@ function expectProviderRefusal(
   ).toEqual([]);
 }
 
-/** How many session rows the employee has, live or ended. */
+/** How many session rows the user has, live or ended. */
 async function sessionRowsOf(userId: string): Promise<number> {
   const { rows } = await harness.pool.query<{ count: string }>(
     'SELECT count(*) FROM app.identity_sessions WHERE user_id = $1',
@@ -474,7 +474,7 @@ async function sessionRowsOf(userId: string): Promise<number> {
   return Number(rows[0]?.count);
 }
 
-/** The administrator's view of one employee, roles included. */
+/** The administrator's view of one user, roles included. */
 function userDetail(userId: string) {
   return expectBody(
     apiRequest(harness.app, admin, 'get', `/admin/users/${userId}`),
@@ -545,9 +545,9 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
   // AC: AC-01.4 "a request to the server without a valid session: refused "sign-in required", no data in the answer"; AC-01.6 "a request with the header
   //   `x-user-id` and no session: refused with the reason "sign-in required""; AC-07.1 (API half) "after sign-out the next request gets the sign-in
   //   page"; AC-07.5 "the administrator changed the session lifetime: a request with an older session is refused "sign-in required""; AC-08.1 "without
-  //   the administrator right: refused, the audit has "rights refusal""; AC-08.2 "a role has the administrator right: an employee with this role
-  //   gets the administrator operations"; AC-32.3 "the database has no employee: the usual sign-in page, no account can be
-  //   created from it"; AC-11.1 "the administrator assigned a role to an employee: the audit has a record with the administrator, the time, the employee and the roles before and after"; NFR-03 "without a session only sign-in and the health check are open". Design: DC-1, DC-2, DC-3, DC-11; UC-1 (AC-08.2 and AC-11.1 are listed under UC-5 in the design and asserted here at the lowest level).
+  //   the administrator right: refused, the audit has "rights refusal""; AC-08.2 "a role has the administrator right: a user with this role
+  //   gets the administrator operations"; AC-32.3 "the database has no user: the usual sign-in page, no account can be
+  //   created from it"; AC-11.1 "the administrator assigned a role to a user: the audit has a record with the administrator, the time, the user and the roles before and after"; NFR-03 "without a session only sign-in and the health check are open". Design: DC-1, DC-2, DC-3, DC-11; UC-1 (AC-08.2 and AC-11.1 are listed under UC-5 in the design and asserted here at the lowest level).
   // Behavior: request with some credential -> global SessionGuard / Origin check / @AdminOnly -> status + errorCode (and, for the admin
   //   refusal, an `access_denied` audit row).
   // Rows (one request each, literal expected status and errorCode):
@@ -555,10 +555,10 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
   //      router's own route list, and the allow-list is exactly: `GET /api/health` (200), `GET /api/auth/providers`, `POST
   //      /api/auth/password`, `GET /api/auth/sign-in/:id`, `GET /api/auth/oauth/:id/callback`, `POST /api/auth/sign-out`. No allow-listed
   //      route creates an account (AC-32.3)
-  //   2. employee without the right calls an `@AdminOnly` route -> 403 ADMIN_REQUIRED, audit row `access_denied` with employee and route
-  //   3. the administrator creates a role with `isAdmin: true` and assigns it to that employee (`PUT /api/admin/users/:id/roles/:roleId`);
+  //   2. user without the right calls an `@AdminOnly` route -> 403 ADMIN_REQUIRED, audit row `access_denied` with user and route
+  //   3. the administrator creates a role with `isAdmin: true` and assigns it to that user (`PUT /api/admin/users/:id/roles/:roleId`);
   //      his next request to the same admin route -> 200 with the same cookie, and the audit holds `admin_change` with the administrator, the
-  //      time, the employee and his roles before and after (AC-11.1); the administrator removes the assignment -> his next request is 403
+  //      time, the user and his roles before and after (AC-11.1); the administrator removes the assignment -> his next request is 403
   //      ADMIN_REQUIRED again (AC-08.2)
   //   4. mutating request with a valid cookie and a foreign `Origin`, and with an empty `Origin` -> 403 ORIGIN_REJECTED, nothing changed;
   //      a cookie-less `POST /api/auth/password` with valid credentials and a foreign `Origin` -> 403 ORIGIN_REJECTED, no session opened
@@ -659,15 +659,15 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
       );
       expect(await countUsers()).toBe(usersBefore);
 
-      // Row 2 (AC-08.1) - Given: an employee without the right; When: he calls an @AdminOnly route;
+      // Row 2 (AC-08.1) - Given: a user without the right; When: he calls an @AdminOnly route;
       // Then: 403 ADMIN_REQUIRED and an `access_denied` audit row with him and the route
-      const employee = await createEmployee(app, admin);
+      const user = await createUser(app, admin);
       await expectRefusal(
-        apiRequest(app, employee, 'get', ADMIN_ROUTE),
+        apiRequest(app, user, 'get', ADMIN_ROUTE),
         403,
         'ADMIN_REQUIRED',
       );
-      expect(await auditRows('access_denied', employee.id)).toEqual([
+      expect(await auditRows('access_denied', user.id)).toEqual([
         expect.objectContaining({
           objectType: 'route',
           objectId: `GET /api${ADMIN_ROUTE}`,
@@ -699,7 +699,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
             app,
             admin,
             'put',
-            `/admin/users/${employee.id}/roles/${role.id}`,
+            `/admin/users/${user.id}/roles/${role.id}`,
           ),
           200,
           AdminUserDetailSchema,
@@ -710,9 +710,9 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
         });
         // AC-06.2 (the identity half): the rights check reads the assignment at its next call, no cache.
         const directory = app.get(IdentityDirectory);
-        expect(await directory.rolesOf(employee.id)).toContain(role.id);
+        expect(await directory.rolesOf(user.id)).toContain(role.id);
         await expectBody(
-          apiRequest(app, employee, 'get', ADMIN_ROUTE),
+          apiRequest(app, user, 'get', ADMIN_ROUTE),
           200,
           SignInSettingsSchema,
         );
@@ -722,23 +722,23 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
             app,
             admin,
             'delete',
-            `/admin/users/${employee.id}/roles/${role.id}`,
+            `/admin/users/${user.id}/roles/${role.id}`,
           ),
           200,
           AdminUserDetailSchema,
         );
         await expectRefusal(
-          apiRequest(app, employee, 'get', ADMIN_ROUTE),
+          apiRequest(app, user, 'get', ADMIN_ROUTE),
           403,
           'ADMIN_REQUIRED',
         );
-        expect(await directory.rolesOf(employee.id)).not.toContain(role.id);
+        expect(await directory.rolesOf(user.id)).not.toContain(role.id);
 
-        // The employee's creation is an `admin_change` on him too, with no `before`.
+        // The user's creation is an `admin_change` on him too, with no `before`.
         const roleChanges = (await auditRows('admin_change', admin.id)).filter(
           (row) =>
             row.objectType === 'user' &&
-            row.objectId === employee.id &&
+            row.objectId === user.id &&
             row.before !== null,
         );
         expect(roleChanges).toEqual([
@@ -787,7 +787,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
         login: `e2e-csrf-${randomUUID()}`,
         password: 'e2e-password-12',
       };
-      const target = await createEmployee(app, admin, credentials);
+      const target = await createUser(app, admin, credentials);
       const forged = await requestWithOrigin(
         null,
         'post',
@@ -803,9 +803,9 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
       );
       expect(targetSessions).toHaveLength(1);
 
-      // Row 5 (AC-07.1) - Given: a signed-in employee; When: he signs out; Then: his old cookie gets 401
+      // Row 5 (AC-07.1) - Given: a signed-in user; When: he signs out; Then: his old cookie gets 401
       // AUTH_REQUIRED; a sign-out without a session is still 204
-      const leaving = await createEmployee(app, admin);
+      const leaving = await createUser(app, admin);
       expect(
         (await apiRequest(app, leaving, 'post', '/auth/sign-out')).status,
       ).toBe(204);
@@ -821,9 +821,9 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
       // Row 6 - Given: the default limits and sessions moved past each of them; Then: 401 AUTH_REQUIRED, while
       // a session within both limits still works
       expect(await getSettings()).toMatchObject(DEFAULT_LIMITS);
-      const pastAbsolute = await createEmployee(app, admin);
-      const pastIdle = await createEmployee(app, admin);
-      const withinLimits = await createEmployee(app, admin);
+      const pastAbsolute = await createUser(app, admin);
+      const pastIdle = await createUser(app, admin);
+      const withinLimits = await createUser(app, admin);
       await ageSession(pool, pastAbsolute.cookie, {
         createdMinutesAgo: 1441,
         lastSeenMinutesAgo: 1,
@@ -855,7 +855,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
       // Row 7 (UC-1, AC-07.5) - Given: Anna's session opened 2 h ago, last request 1 h ago; When: the
       // administrator shortens the limits to 30 / 61 min; Then: her next request is refused without a restart
       const previous = await getSettings();
-      const anya = await createEmployee(app, admin, { name: 'Anna' });
+      const anya = await createUser(app, admin, { name: 'Anna' });
       const anyaAge = { createdMinutesAgo: 120, lastSeenMinutesAgo: 60 };
       await ageSession(pool, anya.cookie, anyaAge);
       await expectBody(
@@ -923,12 +923,12 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
   // ---------------------------------------------------------------------------------------------------------------
   // AC: AC-01.2 "the right login and password: their chat opens, and the menu shows their name"; AC-01.3 "the login or the password is wrong: no session opens, one and
   //   the same reason whichever of the two is wrong, the attempt is in the audit"; AC-33.1 "the administrator created an account with an initial password:
-  //   the employee signs in"; AC-33.2 "the administrator reset the password: the old one is refused, the new one passes"; AC-33.3 "the employee gave the current
-  //   password right: the next sign-in only with the new one"; AC-33.4 "gave the current one wrong: the password does not change"; AC-07.2 "the employee has a session open and
+  //   the user signs in"; AC-33.2 "the administrator reset the password: the old one is refused, the new one passes"; AC-33.3 "the user gave the current
+  //   password right: the next sign-in only with the new one"; AC-33.4 "gave the current one wrong: the password does not change"; AC-07.2 "the user has a session open and
   //   an agent running, the administrator blocks them: the next request with their session is refused, and the agent at its next model
-  //   or tool call gets the status "failed" with the reason "employee disabled"; after the block only the calls already
-  //   running finish, there are no new calls on the employee's behalf"; AC-07.3 (password half) "a disabled
-  //   employee: sign-in refused "account disabled""; AC-07.4 "enabled again: sees the earlier conversations"; AC-11.3 "sign-in refused: a record with the
+  //   or tool call gets the status "failed" with the reason "user disabled"; after the block only the calls already
+  //   running finish, there are no new calls on the user's behalf"; AC-07.3 (password half) "a disabled
+  //   user: sign-in refused "account disabled""; AC-07.4 "enabled again: sees the earlier conversations"; AC-11.3 "sign-in refused: a record with the
   //   sign-in method, the time and the reason"; NFR-01 "passwords only as a hash". Design: DC-8, DC-9, DC-16; UC-2, UC-4.
   // Behavior: `POST /api/admin/users`, `POST /api/auth/password`, `POST /api/auth/password/change`, `PUT /api/admin/users/:id/password`,
   //   `POST /api/admin/users/:id/block` and `/unblock` -> status, errorCode, `reason`, session rows, agent state, model call counter,
@@ -939,7 +939,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
   //   2. an unknown login and a wrong password for Boris -> both 401 INVALID_CREDENTIALS with the same body; audit has `sign_in_rejected` with
   //      method `password` and reasons `unknown_login` and `wrong_password` respectively
   //   3. self change: wrong current password -> 400 VALIDATION_FAILED with `reason: wrong_current_password` and the password unchanged; a
-  //      provider-only employee -> 400 `not_local_account`; right current password -> 204, his other open session stays valid, and a later
+  //      provider-only user -> 400 `not_local_account`; right current password -> 204, his other open session stays valid, and a later
   //      sign-in works only with the new password
   //   4. the administrator resets the password (`PUT /api/admin/users/:id/password`) -> 204; every open session of Boris -> 401 AUTH_REQUIRED;
   //      the old password -> INVALID_CREDENTIALS, the new one -> 204
@@ -956,7 +956,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
   //   8. NFR-01: no text column of any `app` table contains any password used above; the stored value is an argon2id string; the audit rows
   //      of create, change and reset carry `password_changed` and none of the values, and neither does the captured log
   // Catches: a wrong login answering differently from a wrong password (account enumeration), a changed password that does not change, a
-  //   reset that leaves the old sessions alive, a blocked employee whose already-running agent keeps calling the model or tools (spend and
+  //   reset that leaves the old sessions alive, a blocked user whose already-running agent keeps calling the model or tools (spend and
   //   data access after dismissal) because the base-agent check is missing or reads a stale status, a blocked account that keeps a working
   //   cookie, a status leaked to someone who does not know the password, an unblock that resurrects old sessions or loses conversations, a
   //   password readable in the database, the audit or the log, an attempt left out of the audit.
@@ -964,7 +964,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
   // @dependency: PasswordSignIn, AdminUsersController, UsersService.disable, AccessService (base-agent check), SessionStore, AuditLog, scripted model, runtime workers, Postgres
   // @complexity: high
   it(
-    "INT-2: the administrator creates, resets and blocks an employee and each takes effect at once - one error for every bad credential, no model call after the agent's next check once blocked, no password left anywhere",
+    "INT-2: the administrator creates, resets and blocks a user and each takes effect at once - one error for every bad credential, no model call after the agent's next check once blocked, no password left anywhere",
     async () => {
       const { app } = harness;
       const login = `e2e-boris-${randomUUID()}`;
@@ -1067,7 +1067,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
         }),
       ]);
 
-      // Row 3 (AC-33.4, AC-33.3) - a wrong current password changes nothing; a provider-only employee has
+      // Row 3 (AC-33.4, AC-33.3) - a wrong current password changes nothing; a provider-only user has
       // no password to change; the right one changes it, his other session stays, and only the new one signs in
       await expect(
         expectError(
@@ -1224,7 +1224,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
         expect(chatScript.calls).toHaveLength(1);
         expect(harness.model.calls).toHaveLength(modelCallsAtBlock);
 
-        // DC-8: an owner nobody knows - no such employee, or an id left by the old stub - is refused
+        // DC-8: an owner nobody knows - no such user, or an id left by the old stub - is refused
         // by the same check as the blocked one
         for (const unknownOwner of [randomUUID(), 'dev-user']) {
           await expect(
@@ -1343,7 +1343,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
   );
 
   // ---------------------------------------------------------------------------------------------------------------
-  // INT-3: OIDC provider sign-in - what the administrator sets is what the employee gets (table-driven over `google` and `oidc`)
+  // INT-3: OIDC provider sign-in - what the administrator sets is what the user gets (table-driven over `google` and `oidc`)
   // ---------------------------------------------------------------------------------------------------------------
   // AC: AC-01.5 "Google and Okta are on: the form and two buttons with the administrator's names"; AC-02.1 "OIDC: the chat opens, the menu has the name and email from
   //   the provider"; AC-02.5 "a provider of any type
@@ -1351,8 +1351,8 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
   //   no button, the attempt is refused"; AC-03.3 "settings changed: sign-in by the new ones without a restart"; AC-03.4 "the public address is not saved: the first
   //   provider save makes it the address the API is reached at"; AC-04.1 "the first sign-in creates an account with the provider's name and email";
   //   AC-04.2 "a local account with the email anna@company.ru, sign-in through Google with the same email: the same conversations"; AC-04.4 "the identifier does not
-  //   start with `system:`"; AC-06.1 "an employee signed in through Okta for the first time: they have no roles, whatever groups they have in Okta"; AC-04.5 "the provider returned no email: sign-in refused "the provider returned no email", no session, the attempt is in the audit";
-  //   AC-07.3 (provider half) "a disabled employee: "account disabled""; AC-11.2 "a secret replaced: "secret changed", no value";
+  //   start with `system:`"; AC-06.1 "a user signed in through Okta for the first time: they have no roles, whatever groups they have in Okta"; AC-04.5 "the provider returned no email: sign-in refused "the provider returned no email", no session, the attempt is in the audit";
+  //   AC-07.3 (provider half) "a disabled user: "account disabled""; AC-11.2 "a secret replaced: "secret changed", no value";
   //   AC-11.3 "sign-in refused: a record with the sign-in method, the time and the reason"; NFR-02 "neither the secret nor the token is in logs, the audit or answers".
   //   Design: DC-4, DC-6; UC-3 (AC-01.5, AC-03.2, AC-03.3 are manual in the design).
   // Behavior: the administrator configures providers through the admin API with known secrets -> a browser starts sign-in
@@ -1379,15 +1379,15 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
   //   7. login request older than 10 minutes (row's expiry moved) -> `failed`
   //   8. an ID token without an email -> `no_email`
   //   9. the provider switched off after the button was shown: the old sign-in link -> `provider_unavailable`
-  //   10. an employee blocked before sign-in (a normal ID token for him) -> `account_disabled`
+  //   10. a user blocked before sign-in (a normal ID token for him) -> `account_disabled`
   //   edit and secrecy:
-  //   11. replace `S1` with `S2` and change `clientId` of «Okta»; an employee signs in through it -> the test issuer saw the new `clientId`
+  //   11. replace `S1` with `S2` and change `clientId` of «Okta»; a user signs in through it -> the test issuer saw the new `clientId`
   //      and secret (no restart); audit has `admin_change` carrying `secret_changed`
   //   12. scan: neither `S1`, `S2` nor any other provider secret appears in any response of this skeleton, the captured process log or any
   //      audit row (the database holds provider secrets as they are, so it is not scanned)
   // Catches: a replayed, stale or foreign-browser answer opening a session; an email-less provider result creating an account;
   //   a provider and the password creating several accounts for one person; a provider sign-in that gives roles from the provider's groups or takes roles away; a
-  //   client-chosen or `system:`-prefixed id; a disabled provider or blocked employee still letting someone in; a provider edit served from
+  //   client-chosen or `system:`-prefixed id; a disabled provider or blocked user still letting someone in; a provider edit served from
   //   the cached old configuration until restart; a provider enabled without complete settings; a provider secret readable in a response, the
   //   log or the audit; a rejection missing from the audit.
   // @category: core-functionality
@@ -1425,7 +1425,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
         providerSessions.push(session);
         return session;
       };
-      /** The `sign_in_rejected` rows written without an employee for one provider. */
+      /** The `sign_in_rejected` rows written without a user for one provider. */
       const anonymousRejections = async (providerId: string) =>
         (await auditRows('sign_in_rejected', 'system')).filter(
           (row) =>
@@ -1558,7 +1558,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
             const email = `e2e-first-${randomUUID()}@example.test`;
             const newcomer = await signIn(
               providerId,
-              { email, name: 'New Employee', groups },
+              { email, name: 'New User', groups },
               next,
             );
             expect(newcomer.id.startsWith('system:')).toBe(false);
@@ -1571,7 +1571,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
             ).resolves.toEqual({
               id: newcomer.id,
               email,
-              name: 'New Employee',
+              name: 'New User',
               isAdmin: false,
               hasPassword: false,
               language: null,
@@ -1611,7 +1611,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
           // through `google` and through `oidc` (the email in capitals); Then: the same account, the same
           // conversations, and the role the administrator gave is still hers
           const anyaEmail = `anna-${randomUUID()}@company.ru`;
-          const anyaLocal = await createEmployee(app, admin, {
+          const anyaLocal = await createUser(app, admin, {
             name: 'Anna',
             email: anyaEmail,
           });
@@ -1780,10 +1780,10 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
             }),
           ]);
 
-          // Row 10 (AC-07.3, provider half) - an employee blocked before he signs in, with a normal ID token
+          // Row 10 (AC-07.3, provider half) - a user blocked before he signs in, with a normal ID token
           // -> `account_disabled`, no session, the refusal audited on him
           const blockedEmail = `e2e-blocked-${randomUUID()}@example.test`;
-          const blocked = await createEmployee(app, admin, {
+          const blocked = await createUser(app, admin, {
             email: blockedEmail,
           });
           await expect(

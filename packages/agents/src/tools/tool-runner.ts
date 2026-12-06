@@ -88,7 +88,7 @@ export type ConfirmationCard =
 /** The step context the runner needs for an outside call; the tool gets it in its input. */
 export type OutsideContext = Pick<StepContext, 'signal' | 'logger' | 'guard'>;
 
-/** The employee's decision a confirmed call is sent with (`sendConfirmed`). */
+/** The user's decision a confirmed call is sent with (`sendConfirmed`). */
 export interface ConfirmedDecision {
   readonly editedArgs?: unknown;
   readonly confirmed?: unknown;
@@ -283,9 +283,9 @@ export class ToolRunner {
   /**
    * Sends a confirmed call once (Flow 5): first the `tool_sent` intent through `ctx.guard`; `fenced`, or a
    * call no longer awaiting confirmation, is not sent (Invariant 2). `editedArgs` are the arguments the
-   * employee edited; they replace the call's. `confirmed` — `content` of the resolved request, given to
+   * user edited; they replace the call's. `confirmed` — `content` of the resolved request, given to
    * the tool in its input, `outside` or `in_commit` (code-execution KD-10; deep-agents KD-3). `answers` — the
-   * employee's answers of the decision, given to an `outside` tool (agent-guidance KD-1). `grant` — the
+   * user's answers of the decision, given to an `outside` tool (agent-guidance KD-1). `grant` — the
    * conversation's, for the third answer «allow in this conversation»: the intent adds the call's pair to the
    * conversation's permission (improvements design-server.md Flow 2).
    */

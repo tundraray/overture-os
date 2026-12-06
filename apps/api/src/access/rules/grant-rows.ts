@@ -10,7 +10,7 @@ import type {
   NewAccessGrantRow,
 } from '@overture-os/db';
 
-/** The holder of a grant: a role, or the employee personally. */
+/** The holder of a grant: a role, or the user personally. */
 export interface GrantHolder {
   readonly kind: 'role' | 'user';
   readonly id: string;
@@ -26,7 +26,7 @@ export type GrantRowTarget =
 /** A target of a server's tools: what an access level is stored as. */
 export type McpGrantRowTarget = Exclude<GrantRowTarget, { kind: 'model' }>;
 
-/** A grant of the employee's roles or a personal one, as `effectiveAccess` and the level derivation read it. */
+/** A grant of the user's roles or a personal one, as `effectiveAccess` and the level derivation read it. */
 export interface GrantRow {
   readonly id: string;
   readonly holder: GrantHolder;
@@ -56,7 +56,7 @@ function targetOf(
   throw new Error(`access_grants row has a broken ${row.targetKind} target`);
 }
 
-/** The holder of a row; the CHECK keeps exactly one of role and employee. */
+/** The holder of a row; the CHECK keeps exactly one of role and user. */
 function holderOf(row: Pick<AccessGrantRow, 'roleId' | 'userId'>): GrantHolder {
   if (row.roleId !== null) return { kind: 'role', id: row.roleId };
   if (row.userId !== null) return { kind: 'user', id: row.userId };

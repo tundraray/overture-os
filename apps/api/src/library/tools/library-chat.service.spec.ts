@@ -8,24 +8,24 @@ import type { LibraryRecords } from '../records/library-records';
 import type { LibrarySave } from '../records/library-save';
 import { chatScope, LibraryChatService } from './library-chat.service';
 
-const EMPLOYEE = 'employee-a';
-const COLLEAGUE = 'employee-b';
+const USER = 'user-a';
+const COLLEAGUE = 'user-b';
 
 const NOBODY = { everyone: false, roles: [], users: [] };
-const BORIS = { id: 'employee-c', name: 'Boris' };
+const BORIS = { id: 'user-c', name: 'Boris' };
 
 const own = {
-  ownerId: EMPLOYEE,
+  ownerId: USER,
   plugin: null,
   body: { kind: 'deep_agent' },
   holders: NOBODY,
 } as const;
 const ownShared = { ...own, holders: { ...NOBODY, users: [BORIS] } };
-// The employee holds the colleague's record: still not his to change.
+// The user holds the colleague's record: still not his to change.
 const colleagues = {
   ...own,
   ownerId: COLLEAGUE,
-  holders: { ...NOBODY, users: [{ id: EMPLOYEE, name: 'Anna' }] },
+  holders: { ...NOBODY, users: [{ id: USER, name: 'Anna' }] },
 };
 const ownInPlugin = { ...own, plugin: { id: 'plugin-1' } };
 const builtin = {
@@ -46,7 +46,7 @@ describe('chatScope', () => {
     ['a built-in record, not an administrator', builtin, false, 'admin_only'],
     ['a built-in record, an administrator', builtin, true, 'allowed'],
   ] as const)('%s', (_case, record, isAdmin, expected) => {
-    const scope = chatScope(record, { isAdmin, viewer: { id: EMPLOYEE } });
+    const scope = chatScope(record, { isAdmin, viewer: { id: USER } });
     expect(scope.outcome === 'refused' ? scope.refusal : scope.outcome).toBe(
       expected,
     );
@@ -87,7 +87,7 @@ const record = {
 
 function contextOf(isAdmin: boolean): ChatContext {
   return {
-    viewer: { id: EMPLOYEE, active: true },
+    viewer: { id: USER, active: true },
     isAdmin,
     servers: { registryServers: [], usableServers: [] },
     allowedModels: [],

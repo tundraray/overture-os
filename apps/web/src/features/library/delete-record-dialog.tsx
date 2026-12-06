@@ -41,7 +41,7 @@ export function DeleteRecordDialog({
   record,
   open,
   onOpenChange,
-  mode = 'employee',
+  mode = 'user',
   leaveToLibrary = false,
   onDeleted,
 }: DeleteRecordDialogProps) {

@@ -154,7 +154,7 @@ function limitsRecord(): TestDeepAgentRecord {
   });
 }
 
-/** One INT-1 conversation: the root's task, its two replies around the employee's follow-up, and the brief it proposes. */
+/** One INT-1 conversation: the root's task, its two replies around the user's follow-up, and the brief it proposes. */
 interface BriefConversation {
   readonly task: string;
   readonly firstReply: string;
@@ -169,7 +169,7 @@ interface BriefConversation {
   readonly deepAgent: string;
 }
 
-/** A root whose `start_deep_agent` call waits for the employee's decision. */
+/** A root whose `start_deep_agent` call waits for the user's decision. */
 interface WaitingBrief {
   readonly rootId: string;
   readonly rootScript: Script;
@@ -177,7 +177,7 @@ interface WaitingBrief {
 }
 
 /**
- * Starts a root with a two-message history before the call: the root replies to its task, the employee
+ * Starts a root with a two-message history before the call: the root replies to its task, the user
  * follows up, and the root's second reply calls `start_deep_agent` with the conversation's brief. Returns
  * once the brief waits for the decision. Every root call after the second answers with a short text.
  */
@@ -476,8 +476,8 @@ describe('deep-agents / agent-types - the brief and the deep agent run (in-proce
   // ---------------------------------------------------------------------------------------------------------------
   // INT-1  The brief: nothing starts before the decision, a confirmed (or corrected) brief is the deep agent's only input, a declined or invalid one starts nothing
   // ---------------------------------------------------------------------------------------------------------------
-  // AC-03.1 (deep-agents): the deep agent starts only through the brief the employee approved, once per request; a decline starts nothing.
-  // Catches: (1) a deep agent that exists before the employee decided, or one started from the model's original arguments after the employee
+  // AC-03.1 (deep-agents): the deep agent starts only through the brief the user approved, once per request; a decline starts nothing.
+  // Catches: (1) a deep agent that exists before the user decided, or one started from the model's original arguments after the user
   //   edited the question; (2) the conversation leaking into the deep agent's input - a first history entry that is not exactly the brief JSON;
   //   (3) two deep agents from one request (a repeated decision that starts a second one); (4) a declined brief that still starts a deep agent,
   //   or an invalid edit (empty question) that is accepted or closes the request; (5) a `start_deep_agent` result without the run id and the
@@ -550,7 +550,7 @@ describe('deep-agents / agent-types - the brief and the deep agent run (in-proce
           ROOT_NAME,
         ]);
 
-        // The employee confirms with the question, boundaries and result edited.
+        // The user confirms with the question, boundaries and result edited.
         expect(
           await harness.sessions.resolveConfirmation({
             decisionId: a.decisionId,
@@ -758,7 +758,7 @@ describe('deep-agents / agent-types - the brief and the deep agent run (in-proce
   //   `maxRuns` not reaching the deep agent through `start_deep_agent` (a second plan allowed); (3) the gather subagents running one after
   //   another; (4) a failed gather subagent that kills the run, hides from the deep agent or leaves it without its answer; (5) the root
   //   getting the deep agent's own closing text instead of the answer subagent's answer; (6) a run view that shows other steps than the deep
-  //   agent's children, loses the brief, or answers for another employee's run or an ordinary agent.
+  //   agent's children, loses the brief, or answers for another user's run or an ordinary agent.
   // Rows: A "run to the report" - the second plan is refused `run_limit`; both gather subagents are inside their work at once (the first in
   //   its read, the second in its model call); the first completes, then the second fails; the failure reaches the deep agent as the
   //   error of its task call, in the one wake with the other gather answer; one run under the root;

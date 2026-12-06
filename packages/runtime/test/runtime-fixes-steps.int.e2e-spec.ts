@@ -118,7 +118,7 @@ describe('runtime-fixes / steps - the interrupt hook of the runtime', () => {
   afterAll(closeRuntimeDb);
 
   // INT-4  The interrupt hook runs in the interrupt transaction after the fence, and a throwing hook does not stop the interrupt
-  // AC-01.1: "Given the model wrote half of a reply, when the employee presses "Interrupt", then the feed shows this text as a plain agent reply, with the line "interrupted" under it" (engine half: the hook's write is in the interrupt's own commit)
+  // AC-01.1: "Given the model wrote half of a reply, when the user presses "Interrupt", then the feed shows this text as a plain agent reply, with the line "interrupted" under it" (engine half: the hook's write is in the interrupt's own commit)
   // Behavior: a test hook registered by name is called by `TaskControl.interrupt` with `taskId`, `rootId`, `ownerId`, task type, after the task's `attempt` was raised -> its write is committed
   //   together with the interrupt; a second registration under another name is refused at start; a hook that throws is logged and its own writes roll back, the interrupt still commits.
   // Rows: A "ordering": the hook reads the task row inside its call: `attempt` already raised, status already `queued` with the interrupt message in the queue as the same transaction sees it;
@@ -126,7 +126,7 @@ describe('runtime-fixes / steps - the interrupt hook of the runtime', () => {
   //   B "throwing hook": the hook writes a row, then throws -> the row is absent, the task is interrupted and queued, one warn record names the hook and the task id.
   //   C "one handler": a second registration under another name rejects the module start (the design allows exactly one handler).
   // Catches: a hook called before the fence (a step that could still commit its full answer then also commits next to the partial one - the duplicate of KD-1), called outside the interrupt
-  //   transaction (partial text committed while the interrupt fails), and a throwing hook that blocks or rolls back the interrupt itself (the employee cannot interrupt). The agents layer cannot
+  //   transaction (partial text committed while the interrupt fails), and a throwing hook that blocks or rolls back the interrupt itself (the user cannot interrupt). The agents layer cannot
   //   see these: it registers a working hook.
   // @category: core-functionality
   // @dependency: TaskControl.interrupt, interrupt hook registry, Tasks.hold (fence), logger, Postgres

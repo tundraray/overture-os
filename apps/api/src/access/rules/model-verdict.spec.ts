@@ -101,16 +101,16 @@ type Row = {
   catalogued: CatalogModel | null;
   grants: GrantRow[];
   spentUsd: number;
-  /** `true` — the platform pays (a nightly review); absent — the employee. */
+  /** `true` — the platform pays (a nightly review); absent — the user. */
   platformSpend?: boolean;
   expected: ModelVerdict;
 };
 
 // design-access.md, UC-5: AC-16.3, AC-20.2, AC-21.4, DC-6, DC-8.
-describe('the model verdict checks the employee, the catalogue, the rights and the quota in this order', () => {
+describe('the model verdict checks the user, the catalogue, the rights and the quota in this order', () => {
   it.each<Row>([
     {
-      name: 'a disabled employee is refused even for a model outside the catalogue',
+      name: 'a disabled user is refused even for a model outside the catalogue',
       active: false,
       catalogued: null,
       grants: [allowA20],
@@ -192,7 +192,7 @@ describe('the model verdict checks the employee, the catalogue, the rights and t
       expected: ALLOWED,
     },
     {
-      // daily-learning: the platform's spend still needs the employee's right to the model.
+      // daily-learning: the platform's spend still needs the user's right to the model.
       name: 'another model allowed when the platform pays',
       active: true,
       catalogued: MODEL_A,
@@ -297,14 +297,14 @@ describe('the model verdict checks the employee, the catalogue, the rights and t
 });
 
 // model-providers design-core.md KD-6; model-catalogue AC-04.5: no right and no quota is read.
-describe('the embedding verdict checks the employee, the chosen default and whether it is enabled', () => {
+describe('the embedding verdict checks the user, the chosen default and whether it is enabled', () => {
   it.each<{
     name: string;
     input: Parameters<typeof embeddingVerdict>[0];
     expected: unknown;
   }>([
     {
-      name: 'a disabled employee',
+      name: 'a disabled user',
       input: { active: false, model: EMBEDDING },
       expected: { kind: 'refused', reason: 'owner_disabled' },
     },

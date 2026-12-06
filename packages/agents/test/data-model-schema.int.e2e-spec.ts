@@ -9,7 +9,7 @@
 // `vitest.config.e2e.ts`; the harness is `test/support/agentsHarness.ts` (as in `agent-platform-agents.int.e2e-spec.ts`).
 //
 // Already proven elsewhere and NOT repeated here (these suites are adapted by the build, not duplicated):
-// - the first message creating one root conversation of the employee, first in the list, and the list's cursor pages without
+// - the first message creating one root conversation of the user, first in the list, and the list's cursor pages without
 //   repeats (DC-1, DC-3): INT-1 A and INT-2 A of `apps/api/test/agent-platform-chat.int.e2e-spec.ts` and `apps/api/test/threads.e2e-spec.ts`.
 //   The stored root row (its owner, no parent, no starting call) is asserted here, not there.
 // - fork point, parent report routing, restart keeping the definition (INT-1 A, C, E of `agent-platform-agents.int.e2e-spec.ts`);
@@ -101,7 +101,7 @@ describe('data-model / schema: a child conversation names its parent and the cal
   // - task (delegation): same assertions
   // - start_deep_agent: same assertions
   // - restart of a finished child: new row carries the restarted child's `start_call_id`
-  // - the chat's own row: `parent_id` null and `start_call_id` null; the owner is a real employee row in `identity_users`
+  // - the chat's own row: `parent_id` null and `start_call_id` null; the owner is a real user row in `identity_users`
   // @category: core-functionality
   // @dependency: AgentStepHandler, start_agent / task / start_deep_agent / restart, ConversationsRepository, RuntimeTasksRepository, Postgres, ScriptedModel
   // @complexity: medium
@@ -110,7 +110,7 @@ describe('data-model / schema: a child conversation names its parent and the cal
   it(
     'DC-2 / DC-1: every starter stores the child conversation with its parent and the starting call id, restart copies the call id, and the root row has neither',
     async () => {
-      // Given: an employee, a plain agent record and a deep agent with one subagent
+      // Given: a user, a plain agent record and a deep agent with one subagent
       const ownerId = await newUser();
       const library = createLibraryDouble();
       library.add(testRecord('helper'));
@@ -213,7 +213,7 @@ describe('data-model / schema: a child conversation names its parent and the cal
           await toolCallRowsOf(harness.db, deepCall.childId)
         ).find((call) => call.tool === 'task')?.callId;
 
-        // Then: the root has the employee as its owner and neither a parent nor a starting call
+        // Then: the root has the user as its owner and neither a parent nor a starting call
         expect(await linkOf(harness, rootId)).toEqual({
           id: rootId,
           ownerId,

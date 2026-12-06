@@ -150,7 +150,7 @@
     "args": { "steps": "Steps" }
   },
   "ask_user": {
-    "title": "Question to the employee",
+    "title": "Question to the user",
     "args": { "questions": "Questions" }
   },
   "read_skill": { "title": "Reading a skill", "args": { "name": "Skill" } },

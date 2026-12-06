@@ -25,7 +25,7 @@ export const FileSummarySchema = z.object({
 export type FileSummary = z.infer<typeof FileSummarySchema>;
 
 /**
- * A line of GET /api/threads/:threadId/files. `addedBy` is `null` for a file the employee attached, otherwise the
+ * A line of GET /api/threads/:threadId/files. `addedBy` is `null` for a file the user attached, otherwise the
  * conversation of the agent that saved it, its run name and `chat: true` for the main agent of a chat.
  */
 export const ThreadFileSchema = FileSummarySchema.extend({

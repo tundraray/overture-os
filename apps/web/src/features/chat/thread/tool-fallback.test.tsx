@@ -122,7 +122,7 @@ describe('ToolFallback', () => {
         toolName,
         args: { steps: ['Create the task'] },
         argsText: '{"steps":["Create the task"]}',
-        result: 'The employee approved these steps.',
+        result: 'The user approved these steps.',
         isError: false,
         artifact: { ...AUTH_REQUIRED, outcome: 'success', server: null },
         status: { type: 'complete' },

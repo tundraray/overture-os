@@ -13,8 +13,8 @@ import { identityUsers } from './identity-users';
 
 /**
  * A browser's push subscription (attention-push design-server.md, Data Model, KD-2): one row per browser, the
- * endpoint unique, so one browser belongs to at most one employee; a write of the endpoint by another employee
- * moves the row to them. Goes with the employee by cascade; not tied to a sign-in session.
+ * endpoint unique, so one browser belongs to at most one user; a write of the endpoint by another user
+ * moves the row to them. Goes with the user by cascade; not tied to a sign-in session.
  */
 export const pushSubscriptions = app.table(
   'push_subscriptions',

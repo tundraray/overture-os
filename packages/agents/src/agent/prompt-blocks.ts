@@ -23,8 +23,8 @@ import { type TurnContext, turnContextOf } from './step/turn-context';
 /** The line before the administrator's text (agent-guidance design-server.md, KD-3): no envelope, it is instructions. */
 const ORGANISATION_HEADING =
   "Instructions from your organisation's administrator, for every agent:";
-/** The line before the text of the employee the task runs for. */
-const PERSONAL_HEADING = 'Instructions from the employee you work for:';
+/** The line before the text of the user the task runs for. */
+const PERSONAL_HEADING = 'Instructions from the user you work for:';
 
 /** The two instruction blocks of a model step, each `null` when its text is empty (AC-03.2, AC-04.7). */
 export interface InstructionBlocks {
@@ -65,7 +65,7 @@ export class PromptBlocks {
 
   /**
    * The organisation's and the task owner's instructions (KD-4): the key `organisation_instructions` and the owner's
-   * `instructions` — the employee the run is for, not the version's author (AC-04.2). The log carries lengths only.
+   * `instructions` — the user the run is for, not the version's author (AC-04.2). The log carries lengths only.
    */
   async instructions(ctx: StepContext): Promise<InstructionBlocks> {
     const ownerId = agentOwner(ctx);
@@ -96,7 +96,7 @@ export class PromptBlocks {
   /**
    * The turn context of a step (KD-1, NFR-02): by the owner of the step's task only — his name and zone, and the zone
    * of `scheduleId`, the schedule whose mark the root's last message carries (`messageMarksOf`, read once by the
-   * step); a deleted schedule's turn takes the employee's zone.
+   * step); a deleted schedule's turn takes the user's zone.
    */
   async turnContext(
     ctx: StepContext,
@@ -115,7 +115,7 @@ export class PromptBlocks {
     const context = turnContextOf({
       now: this.clock.now(),
       scheduleZone: schedule?.schedule.timeZone ?? null,
-      employeeZone: profile.timeZone,
+      userZone: profile.timeZone,
       systemZone: Temporal.Now.timeZoneId(),
       name: profile.name,
     });

@@ -23,7 +23,7 @@ export interface CallRuleFacts {
   readonly pair: ToolPair | null;
   /** The kind of the card the tool built. */
   readonly cardKind: string;
-  /** The schedule mark of the conversation's last message; `null` — the employee wrote it. */
+  /** The schedule mark of the conversation's last message; `null` — the user wrote it. */
   readonly scheduleId: string | null;
   /**
    * The access level of that schedule, read by its id and the caller's owner; `read` for a deleted or another's one
@@ -34,7 +34,7 @@ export interface CallRuleFacts {
   readonly conversationPairs: readonly ToolPair[];
 }
 
-/** What becomes of a call that needs a card and has no decision of the employee. */
+/** What becomes of a call that needs a card and has no decision of the user. */
 export type CallRuling =
   | { readonly kind: 'send'; readonly grant: SendGrant }
   | {
@@ -51,8 +51,8 @@ const READ_ONLY_TEXT =
 
 /** What the model reads for any other card refused in a schedule's run. */
 const PERSON_ONLY_TEXT =
-  'This run was started by a schedule, and only the employee can decide this in the conversation, so the call was not made. ' +
-  'Finish without it and say in your answer that this needs the employee.';
+  'This run was started by a schedule, and only the user can decide this in the conversation, so the call was not made. ' +
+  'Finish without it and say in your answer that this needs the user.';
 
 function hasPair(pairs: readonly ToolPair[], pair: ToolPair): boolean {
   return pairs.some(
@@ -66,8 +66,8 @@ const UNASKED_IN_SCHEDULE: readonly string[] = [
   AGENTS_QUESTION_CONFIRMATION,
 ];
 
-/** Cards only the employee himself answers: not offered where nobody can answer (`toolOffer`). */
-const ANSWERED_BY_THE_EMPLOYEE: readonly string[] = [
+/** Cards only the user himself answers: not offered where nobody can answer (`toolOffer`). */
+const ANSWERED_BY_THE_USER: readonly string[] = [
   AGENTS_QUESTION_CONFIRMATION,
   AGENTS_CONNECT_CONFIRMATION,
 ];
@@ -128,7 +128,7 @@ export function callRule(facts: CallRuleFacts): CallRuling {
 }
 
 /**
- * The refusal of a call of a tool only the employee's own turn makes (`AgentTool.attendedOnly`) in a schedule's run,
+ * The refusal of a call of a tool only the user's own turn makes (`AgentTool.attendedOnly`) in a schedule's run,
  * at any level (chat-scheduling KD-4): the tool builds no card, so the tools step asks this instead of `callRule`.
  */
 export const ATTENDED_ONLY_REFUSAL = unattended(PERSON_ONLY_TEXT);
@@ -136,7 +136,7 @@ export const ATTENDED_ONLY_REFUSAL = unattended(PERSON_ONLY_TEXT);
 /** What the model reads for a card refused where nobody attends outside a training tree: a nightly review. */
 const NOBODY_ATTENDS_TEXT =
   'Nobody attends this run to decide this, so the call was not made. ' +
-  'Finish without it and say in your answer that this needs the employee.';
+  'Finish without it and say in your answer that this needs the user.';
 
 /**
  * The refusal of a call that needs a card where nobody attends and the tree is not a training (a nightly review):
@@ -161,7 +161,7 @@ export interface OfferFacts {
   readonly proposesSteps: boolean;
   /** The step is the root's own, and its last message is in plan mode with no approved order of steps after it. */
   readonly planMode: boolean;
-  /** Who answers the step's cards: the employee, a schedule at its level, or nobody. */
+  /** Who answers the step's cards: the user, a schedule at its level, or nobody. */
   readonly attendance: Attendance;
 }
 
@@ -180,7 +180,7 @@ export type ToolOffer =
 
 /** What the model reads for a changing call refused in plan mode (turn-context FR-03). */
 const PLAN_NOT_APPROVED_TEXT =
-  'The employee asked to agree on the steps first and has not approved any yet, so this call was not made. ' +
+  'The user asked to agree on the steps first and has not approved any yet, so this call was not made. ' +
   'Keep reading, then propose the order of steps with propose_steps, or answer in text if no change is needed.';
 
 /** What of a tool decides it in plan mode: the same facts for its offer and for its calls. */
@@ -233,21 +233,21 @@ function planOffer(facts: OfferFacts): ToolOffer | null {
  * reason known before the model is called is not offered at all. Decided from the same tables the calls are ruled
  * by, so the two cannot differ: `cardRefusalText` of `callRule`, and `attendedOnly` of `ATTENDED_ONLY_REFUSAL`.
  *
- * - A card only the employee answers himself — a question (`ask_user`), a connection (`connect_server`) — where
+ * - A card only the user answers himself — a question (`ask_user`), a connection (`connect_server`) — where
  *   nobody can answer, a schedule's run, a training tree or a nightly review: hidden (personal-token KD-3).
  * - Plan mode (`planOffer`): only reading tools, `run_code` without its card and `propose_steps`, which is hidden
  *   outside plan mode.
  * - In a schedule's run: an `attendedOnly` tool is hidden; a tool whose card the run refuses is hidden when every
  *   call of it needs the card, and offered `without_card` when only some do (`run_code`: its `write` class).
- * - Everything else is offered: what a call's arguments, the employee's rights at the send or the employee decide
+ * - Everything else is offered: what a call's arguments, the user's rights at the send or the user decide
  *   stays the call's.
  */
 export function toolOffer(facts: OfferFacts): ToolOffer {
   const { cardKind, attendance } = facts;
   if (
     cardKind !== null &&
-    ANSWERED_BY_THE_EMPLOYEE.includes(cardKind) &&
-    attendance.kind !== 'employee'
+    ANSWERED_BY_THE_USER.includes(cardKind) &&
+    attendance.kind !== 'user'
   )
     return { kind: 'hidden', reason: 'nobody_to_answer' };
   const plan = planOffer(facts);

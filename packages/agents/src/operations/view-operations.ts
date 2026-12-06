@@ -248,7 +248,7 @@ export class ViewOperations {
   }
 
   /**
-   * A window of the employee's history (live-feed KD-5): the last `limit` shown entries, the `limit` before
+   * A window of the user's history (live-feed KD-5): the last `limit` shown entries, the `limit` before
    * `beforeSeq`, or the page after `afterSeq` as `history` reads it. One more stored entry is read to tell
    * `hasOlder`; the derived stop entries come last, so only a window that reaches the end holds them.
    */
@@ -317,7 +317,7 @@ export class ViewOperations {
   }
 
   /**
-   * The successful results of the named tools of the agent and the employee's first message after each, in order
+   * The successful results of the named tools of the agent and the user's first message after each, in order
    * (live-feed KD-6): the selection the record in focus and a test run's summary read instead of the whole history.
    */
   async successfulResults(
@@ -370,7 +370,7 @@ export class ViewOperations {
     );
   }
 
-  /** Stored entries as the employee reads them: each answer with its calls, each result without the child's id. */
+  /** Stored entries as the user reads them: each answer with its calls, each result without the child's id. */
   private async shown(
     task: Task,
     stored: readonly PageEntry[],
@@ -560,7 +560,7 @@ export class ViewOperations {
   }
 
   /**
-   * Whether a question of the agent waits for the employee (data-model/design-runtime.md); only
+   * Whether a question of the agent waits for the user (data-model/design-runtime.md); only
    * an agent waiting for its children can have one. `tree` — the agent's tree when the caller has read it.
    */
   private async openQuestion(
@@ -586,7 +586,7 @@ export class ViewOperations {
   }
 
   /**
-   * How the given calls read for the employee (`ToolRegistry.displays`), with a saved script's description as
+   * How the given calls read for the user (`ToolRegistry.displays`), with a saved script's description as
    * the `toolTitle` and its code as the `scriptCode` of its call (self-learning scripts): from
    * the version of the calling agent's session, read once per agent; the history never holds them.
    */

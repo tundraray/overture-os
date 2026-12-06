@@ -156,7 +156,7 @@ export const LOST_ANSWER =
 const HISTORY_PAGE = 500;
 
 /**
- * The author of every test record: a real employee of no test, made once per test file — the library double
+ * The author of every test record: a real user of no test, made once per test file — the library double
  * writes its records' rows with their owners (data-model design-agents.md, KD-6), so the owner's foreign key
  * must hold.
  */
@@ -175,7 +175,7 @@ export type TestRecordOverrides = Partial<AgentContent> &
   >;
 
 /**
- * A test agent record: by {@link TEST_AUTHOR_ID}, seen by every employee and offered in the main chat
+ * A test agent record: by {@link TEST_AUTHOR_ID}, seen by every user and offered in the main chat
  * (so a root may start it), with no tools, no servers, no agents, 20 turns and the default model,
  * unless overridden.
  */
@@ -256,7 +256,7 @@ export function testSubagent(
 }
 
 /**
- * A test deep agent record: by {@link TEST_AUTHOR_ID}, seen by every employee and offered in the main chat
+ * A test deep agent record: by {@link TEST_AUTHOR_ID}, seen by every user and offered in the main chat
  * (so a root may start it), unless overridden.
  */
 export function testDeepAgent(
@@ -278,7 +278,7 @@ export function testDeepAgent(
 
 /**
  * Makes `record` the root of the next `sessions.start`: the double's `chat` record (a system record every
- * employee sees) gets its name and content — added on the first call, a new version after it. A run
+ * user sees) gets its name and content — added on the first call, a new version after it. A run
  * already started keeps its version.
  */
 export async function setRootRecord(
@@ -304,7 +304,7 @@ export async function setRootRecord(
 
 /**
  * The default agents a temporary start runs on (data-model design-agents.md, KD-4, KD-5): `agent` and
- * `deep_agent`, system records every employee sees, without a model of their own (the chain gives the
+ * `deep_agent`, system records every user sees, without a model of their own (the chain gives the
  * parent's). Added once per double; the root's `chat` is {@link setRootRecord}'s.
  */
 async function addDefaultAgents(library: LibraryDouble): Promise<void> {
@@ -439,7 +439,7 @@ type HarnessTurnClient =
 export type AgentsHarnessOptions = HarnessTurnClient & AgentsHarnessSettings;
 
 interface AgentsHarnessSettings {
-  /** Server rights of the test: employee id (or `*`) → server names of the run (`mcp-servers.ts`); the access gate double. */
+  /** Server rights of the test: user id (or `*`) → server names of the run (`mcp-servers.ts`); the access gate double. */
   readonly access: Readonly<Record<string, readonly string[]>>;
   /** The library every start asks; shared with a second instance; a fresh double by default. */
   readonly library?: LibraryDouble;

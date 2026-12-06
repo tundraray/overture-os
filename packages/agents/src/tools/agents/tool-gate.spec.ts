@@ -45,7 +45,7 @@ import { ToolRunner } from '../tool-runner';
 // (nobody starts a deep agent's name with start_agent, the refusal says why); design-access.md DC-1, DC-4, AC-16.1,
 // AC-17.1, AC-18.1 (the server–tool pair of a call from code, one audit record per refusal); tool-declaration.md (a
 // call runs only from the turn's tools, with no second check of the gate).
-const OWNER = 'employee-1';
+const OWNER = 'user-1';
 /** No query is made: the specs stop before any table is read. */
 const DB = new Db({} as Database);
 
@@ -94,7 +94,7 @@ const CALLER: ToolCaller = {
   fixedTasks: null,
   memory: null,
   payerId: OWNER,
-  attendance: { kind: 'employee' },
+  attendance: { kind: 'user' },
   listed: [],
 };
 
@@ -285,7 +285,7 @@ const RUN_CLASSES = ['read', 'write'] as const;
 const DEEP_AGENT_NAME: Gate = {
   kind: 'refused',
   reason: 'not_allowed',
-  text: 'This name is a deep agent: only the main chat starts a deep agent, with start_deep_agent, after the employee approves its brief.',
+  text: 'This name is a deep agent: only the main chat starts a deep agent, with start_deep_agent, after the user approves its brief.',
 };
 
 const START: StartTarget = { kind: 'name', recordKind: 'agent' };

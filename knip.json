@@ -4,10 +4,6 @@
   "ignoreIssues": {
     "apps/web/src/components/ui/**": ["exports", "types"],
     "apps/web/src/features/chat/thread/**": ["exports", "types"],
-    "apps/web/src/features/chat/content/{file,image,media-player}.tsx": [
-      "exports",
-      "types"
-    ],
     "apps/web/src/components/surfaces.tsx": ["exports", "types"]
   },
   "workspaces": {

@@ -57,7 +57,7 @@ function offerInChatOf(body: CreateRecordBody): boolean | undefined {
   return body.kind === 'skill' ? body.offerInChat : undefined;
 }
 
-/** The save of a record, shared by the employee's routes, the panel's and the main chat (Flow 1). */
+/** The save of a record, shared by the user's routes, the panel's and the main chat (Flow 1). */
 @Injectable()
 export class LibrarySave {
   constructor(
@@ -67,7 +67,7 @@ export class LibrarySave {
   ) {}
 
   /**
-   * The one save path of POST and PUT (employee and panel) and of the chat's save (Flow 1): visibility →
+   * The one save path of POST and PUT (user and panel) and of the chat's save (Flow 1): visibility →
    * the right to change → the rule → the versioned write and its audit event in one transaction. An edit
    * writes two rows (data-model design-agents.md, KD-2): a new version by the author, and the agent pointed
    * at it with its name and description, only while the version the edit started from is still active. A
@@ -129,7 +129,7 @@ export class LibrarySave {
   }
 
   /**
-   * Whether the author may change the record he found: his own personal record (employee), a built-in one
+   * Whether the author may change the record he found: his own personal record (user), a built-in one
    * (system), a plugin's record of a plugin he leads (plugin, KD-7) — a holder who does not lead it gets
    * `read_only`, anyone else `not_found` (KD-8).
    */
@@ -143,7 +143,7 @@ export class LibrarySave {
       const seen = await this.records.visibleOne(request.author, record.id);
       return seen === undefined ? 'not_found' : 'read_only';
     }
-    if (request.scope === 'employee')
+    if (request.scope === 'user')
       return isPersonalOf(record, request.author.id) ? null : 'read_only';
     // The panel changes only a built-in record; a plugin's is led on the library's routes (plugins KD-8).
     return record.ownerId === null ? null : 'not_found';
@@ -152,7 +152,7 @@ export class LibrarySave {
   /**
    * The input of the save rule: other records' names, the author's choices, the agents he sees. A plugin's
    * record is named within its plugin and names only the plugin's and the built-in records; its servers and
-   * models are the lead's as an employee (plugins KD-2, KD-9).
+   * models are the lead's as a user (plugins KD-2, KD-9).
    */
   private async saveInput(
     request: SaveRequest,
@@ -185,7 +185,7 @@ export class LibrarySave {
     const choices: SaveChoices =
       scope !== 'system'
         ? {
-            scope: 'employee',
+            scope: 'user',
             usableServers: request.servers,
             allowedModels: models,
             visibleAgentIds: visible.agentIds,
@@ -293,7 +293,7 @@ export class LibrarySave {
   }
 
   /**
-   * The one record an employee route (visibility) or a panel route and a plugin's lead (panel condition, plugins
+   * The one record a user route (visibility) or a panel route and a plugin's lead (panel condition, plugins
    * KD-8) may touch.
    */
   private readOne(
@@ -301,7 +301,7 @@ export class LibrarySave {
     viewer: LibraryViewer,
     id: string,
   ): Promise<LibraryRecord | undefined> {
-    return scope === 'employee'
+    return scope === 'user'
       ? this.records.visibleOne(viewer, id)
       : this.records.panelOne(id);
   }

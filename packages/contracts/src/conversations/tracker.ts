@@ -9,7 +9,7 @@ import {
 } from './threads';
 
 /**
- * The task tracker API (task-tracker design-server.md, Contract Definitions): an employee's own tasks,
+ * The task tracker API (task-tracker design-server.md, Contract Definitions): a user's own tasks,
  * their feed of comments and status changes, and the conversations their delegations opened. Every time field is
  * an ISO string.
  */
@@ -68,8 +68,8 @@ export const TrackerLabelsSchema = z
 /** A due date: a calendar day `YYYY-MM-DD`, without time or time zone. */
 const DueDateSchema = z.iso.date();
 
-/** Who wrote a feed entry: the employee, or the chat of a task's conversation. */
-export const TrackerAuthorSchema = z.enum(['employee', 'agent']);
+/** Who wrote a feed entry: the user, or the chat of a task's conversation. */
+export const TrackerAuthorSchema = z.enum(['user', 'agent']);
 
 /** The kind of a stored feed entry; `created` and `delegated` are built from the task and its links. */
 export const TrackerEventKindSchema = z.enum(['comment', 'status']);
@@ -178,7 +178,7 @@ export type TrackerSubtaskCounts = z.infer<typeof TrackerSubtaskCountsSchema>;
 
 /**
  * A row of the list, a task or a subtask. `state` — the state of the task's live conversations that needs the
- * employee first.
+ * user first.
  */
 export const TrackerTaskSummarySchema = z.object({
   id: z.string().min(1),
@@ -215,7 +215,7 @@ export const TrackerTaskConversationSchema = z.object({
     .object({ id: z.string().min(1).nullable(), name: z.string().min(1) })
     .nullable(),
   delegatedAt: z.iso.datetime(),
-  /** Deleted by the employee: then `state` is `null`. */
+  /** Deleted by the user: then `state` is `null`. */
   deleted: z.boolean(),
   state: ConversationStateSchema.nullable(),
 });
@@ -232,7 +232,7 @@ export const TrackerFeedItemSchema = z.discriminatedUnion('kind', [
     conversationId: ThreadIdSchema,
   }),
   /**
-   * An agent's comment names the conversation it came from; an employee's — the conversation it was sent to, or
+   * An agent's comment names the conversation it came from; a user's — the conversation it was sent to, or
    * `null`.
    */
   z.object({
@@ -307,10 +307,10 @@ export const TrackerReportStatusSchema = TrackerTaskStatusSchema.extract([
 export const TrackerReportArgsSchema = z
   .object({
     comment: CommentTextSchema.optional().describe(
-      'What was done or found, for the employee to read on the task',
+      'What was done or found, for the user to read on the task',
     ),
     status: TrackerReportStatusSchema.optional().describe(
-      'in_review when the work is done; needs_decision when the employee must decide something',
+      'in_review when the work is done; needs_decision when the user must decide something',
     ),
   })
   .refine((args) => args.comment !== undefined || args.status !== undefined, {
@@ -327,11 +327,11 @@ export const TrackerErrorCodeSchema = z.enum([
 ]);
 export type TrackerErrorCode = z.infer<typeof TrackerErrorCodeSchema>;
 
-/** The main chat's tool that reads the employee's tracker tasks (tracker-chat KD-1). */
+/** The main chat's tool that reads the user's tracker tasks (tracker-chat KD-1). */
 export const LIST_TASKS_TOOL = 'list_tasks';
 /**
- * The main chat's tool over the employee's tracker tasks (tracker-chat KD-1): it creates, changes or comments at once,
- * and deletes or delegates after the employee's confirmation (tracker-chat design-extras.md KD-1).
+ * The main chat's tool over the user's tracker tasks (tracker-chat KD-1): it creates, changes or comments at once,
+ * and deletes or delegates after the user's confirmation (tracker-chat design-extras.md KD-1).
  */
 export const MANAGE_TASK_TOOL = 'manage_task';
 
@@ -407,13 +407,13 @@ export const TaskToolArgsSchema = z
       .optional()
       .describe('change only: labels to remove'),
     comment: CommentTextSchema.optional().describe(
-      "comment only: the text of the employee's comment",
+      "comment only: the text of the user's comment",
     ),
     forward: z
       .boolean()
       .optional()
       .describe(
-        'comment only: false keeps the comment on the task without sending it to the agent working on it; pass false only when the employee says so',
+        'comment only: false keeps the comment on the task without sending it to the agent working on it; pass false only when the user says so',
       ),
     agentId: z
       .string()
@@ -425,7 +425,7 @@ export const TaskToolArgsSchema = z
         'delegate only: the id of the agent or deep agent, as list_records names it; leave it out for the chat agent',
       ),
     note: CommentTextSchema.optional().describe(
-      'delegate only: what the employee adds to the assignment',
+      'delegate only: what the user adds to the assignment',
     ),
   })
   .superRefine((args, ctx) => {

@@ -30,7 +30,7 @@ export class PushController {
     return this.push.publicKey();
   }
 
-  /** 204; the browser's subscription under the employee of `req.user`. 400 VALIDATION_FAILED — an endpoint off the list. */
+  /** 204; the browser's subscription under the user of `req.user`. 400 VALIDATION_FAILED — an endpoint off the list. */
   @Put('subscription')
   @HttpCode(204)
   saveSubscription(
@@ -41,7 +41,7 @@ export class PushController {
     return this.push.saveSubscription(req.user.id, body);
   }
 
-  /** 200 `{ outcome }` of the test notification to this endpoint of the employee. */
+  /** 200 `{ outcome }` of the test notification to this endpoint of the user. */
   @Post('test')
   @HttpCode(200)
   async sendTest(

@@ -98,7 +98,7 @@ vi.mock(
 
 const API = 'http://api.test';
 
-/** Bob, the viewer; the fixtures' default employee (`fixtureId(1)`) is Anna, the author of the shared records. */
+/** Bob, the viewer; the fixtures' default user (`fixtureId(1)`) is Anna, the author of the shared records. */
 const BORIS = currentUser({
   id: fixtureId(2),
   email: 'boris@corp.example',
@@ -175,11 +175,11 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
   // AC: AC-20.1 "Given Anna's agent has Jira and Bob has no right to Jira, when Bob opens the agent in the library, then Jira is marked as
   //   unavailable to him"; AC-20.2 "Given Bob copies the record, then he sees the list of dropped tools (AC-05.1) and the replaced model
   //   (AC-05.3, AC-05.4)"; AC-25.2 "Given the system agent
-  //   `general-purpose`, when an employee sees it in the library or on a card, then a plain-words mark says the company gave the agent,
-  //   and the employee nowhere sees that the agent is built in"; AC-26.2 "…turned off «offer in the main chat», when Bob opens the agent in
+  //   `general-purpose`, when a user sees it in the library or on a card, then a plain-words mark says the company gave the agent,
+  //   and the user nowhere sees that the agent is built in"; AC-26.2 "…turned off «offer in the main chat», when Bob opens the agent in
   //   the library, then he has no «Use in chat» button"; AC-29.1 (the page half: the explanation to the recipient). Design: UC-1,
   //   UC-2, UC-E1, UC-E3, DC-1, DC-5, invariant 3 and 5.
-  // Behavior: the employee opens `/library`, a colleague's page or a missing address -> `libraryIndex` and `GET /api/library/:id` answer ->
+  // Behavior: the user opens `/library`, a colleague's page or a missing address -> `libraryIndex` and `GET /api/library/:id` answer ->
   //   the row, the menu and the page show exactly the actions the flags and the viewer's rights allow, and an invisible record is one screen.
   // Rows (Bob is the viewer; responses are `recordSummary` / `recordDetail` fixtures):
   //   1. Given Anna's agent in her plugin «sre-tools» with `offerInChat: false` and Jira that Bob has no right to, and `general-purpose` from the company;

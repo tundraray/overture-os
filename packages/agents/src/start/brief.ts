@@ -12,9 +12,7 @@ export const DeepAgentBriefSchema = z.object({
     .string()
     .min(1)
     .max(BRIEF_FIELD_MAX)
-    .describe(
-      'The question the deep agent must answer, in the employee’s words',
-    ),
+    .describe('The question the deep agent must answer, in the user’s words'),
   boundaries: z
     .string()
     .max(BRIEF_FIELD_MAX)

@@ -5,7 +5,7 @@
 // Run only against a test database (DATABASE_URL): this config migrates it on load.
 //
 // Harness, naming and isolation as in `runtime-fixes-send.int.e2e-spec.ts` and `agent-platform-chat.int.e2e-spec.ts`: `createTestApp({ workers: true })`,
-// a unique employee and a unique conversation per test, the SSE client of `support/sseClient.ts`, no sleeps (synchronise on events, rows and the
+// a unique user and a unique conversation per test, the SSE client of `support/sseClient.ts`, no sleeps (synchronise on events, rows and the
 // scripted model's latches). A "no event" claim is never a timed wait: the hub hands signals out in commit order, so the test makes a later write
 // of its own, waits for that write's event, and then reads what the stream carried before it.
 //
@@ -14,7 +14,7 @@
 // Proven elsewhere and not repeated here:
 // - unit, `apps/api/src/chat/live-filter.spec.ts`: the rule "runtime signal -> events" (`running` -> none, `queued` -> `entries`, anything else ->
 //   `entries` + `state`).
-// - `agent-platform-chat.int.e2e-spec.ts` INT-4: another employee's stream gets no `change` of the owner's tree and no text part; every route with
+// - `agent-platform-chat.int.e2e-spec.ts` INT-4: another user's stream gets no `change` of the owner's tree and no text part; every route with
 //   a conversation id answers a foreign id as a missing one, the `PUT /threads/:id/notification-level` row included (AC-05.3, NFR-03);
 //   INT-3 A: a deleted conversation answers 404 on every route.
 // - `conversation-search.int.e2e-spec.ts`: a `tool_result` match carries the `seq` of its entry.
@@ -54,8 +54,8 @@ import {
   recordName,
 } from './support/library';
 import {
-  createEmployee,
-  type NewEmployee,
+  createUser,
+  type NewUser,
   seedSuperAdmin,
   type Session,
   signInWithPassword,
@@ -183,7 +183,7 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
   const users: string[] = [];
   let restoreBuiltins: (() => Promise<void>) | undefined;
   let restoreModels: (() => Promise<void>) | undefined;
-  let employee: (fields?: NewEmployee) => Promise<Session>;
+  let user: (fields?: NewUser) => Promise<Session>;
   /** Streams the tests opened: closed in `afterAll` whatever a test left. */
   const streams: SseStream[] = [];
 
@@ -209,8 +209,8 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
       servers: [],
     });
     roleId = role.id;
-    employee = async (fields) => {
-      const session = await createEmployee(harness.app, admin, fields);
+    user = async (fields) => {
+      const session = await createUser(harness.app, admin, fields);
       users.push(session.id);
       await role.add(session);
       return session;
@@ -258,15 +258,15 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
   // AC: AC-01.4 "a decision opened in any agent of the conversation tree, the main agent finished its answer or the turn failed, then the owner's tabs get
   //   an attention event with the conversation and what happened, without the answer text; the end of a subagent's answer gives no attention event."
   // Catches: (1) one of the three attention writers (model step answer, tools step question, `failResult`) missing or sending the wrong event, so
-  //   the employee is not called about a decision or a failure; (2) a subagent's answer or the partial answer an interrupt writes announced as
+  //   the user is not called about a decision or a failure; (2) a subagent's answer or the partial answer an interrupt writes announced as
   //   "answer ready"; (3) a `change` `entries` without the agent or with the root in place of the helper, so the web rereads the wrong feed;
-  //   (4) the owner of an `attention` event taken wrongly, so a second employee's stream receives it (the `conversation_change` channel carries
+  //   (4) the owner of an `attention` event taken wrongly, so a second user's stream receives it (the `conversation_change` channel carries
   //   its own owner: the chat INT-4 covers only the runtime channel).
   it(
     'INT-1 AC-01.1, AC-01.2, AC-01.3, AC-01.4: a committed step sends entries (with the agent), state and attention to the owner only; a subagent answer and a partial answer give no attention',
     async () => {
-      const a = await employee();
-      const b = await employee();
+      const a = await user();
+      const b = await user();
       const apiA = chatApi(harness.app, a);
       const apiB = chatApi(harness.app, b);
       const tabs = [await stream(a), await stream(a)];
@@ -437,17 +437,17 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
 
   // INT-2 -------------------------------------------------------------------------------------------------------------
   // AC: AC-01.2 "given the conversation's title or notification level changed, then the signal names the kind "conversation row in the list"; given the conversation is deleted,
-  //   then the signal names the kind "chat deleted". Read-marks KD-3: a read mark sends `summary` too, so the employee's other devices see it.
+  //   then the signal names the kind "chat deleted". Read-marks KD-3: a read mark sends `summary` too, so the user's other devices see it.
   // AC: AC-01.3 "the signal reaches only A's tabs"
   // Catches: (1) a delete whose event is lost because the hub looks the owner up from the root that is already marked deleted (KD-2), so the other
   //   tabs keep showing the conversation; (2) stop signals of the deleted tree leaking out as `change` after `deleted`; (3) mark-read sending
   //   no `summary`, so another device keeps the old mark (read-marks AC-15.1); (4) a rename or a generated title that reaches no
-  //   list; (5) a `summary` or `deleted` handed to another employee's stream.
+  //   list; (5) a `summary` or `deleted` handed to another user's stream.
   it(
     'INT-2 AC-01.2, AC-01.3: rename, title and mark-read send summary, delete sends one deleted with no stop noise',
     async () => {
-      const a = await employee();
-      const b = await employee();
+      const a = await user();
+      const b = await user();
       const apiA = chatApi(harness.app, a);
       const apiB = chatApi(harness.app, b);
       const tabs = [await stream(a), await stream(a)];
@@ -541,7 +541,7 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
   it(
     'INT-3 AC-02.1, AC-02.2, AC-02.4, AC-04.1, AC-04.2: windows from the end tile the history exactly once; the middle record opens with two reads; the focus survives an old source record',
     async () => {
-      const a = await employee();
+      const a = await user();
       const api = chatApi(harness.app, a);
       const record = await createRecord(
         harness.app,
@@ -675,22 +675,22 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
   );
 
   // INT-4 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-05.1 "Given the employee chose nothing, then their default level is "all events", and conversations have no level of their own."
-  // AC: AC-05.2 "Given the employee chose a conversation's level on one device, when they open Overture OS on another, then the conversation has the same level."
+  // AC: AC-05.1 "Given the user chose nothing, then their default level is "all events", and conversations have no level of their own."
+  // AC: AC-05.2 "Given the user chose a conversation's level on one device, when they open Overture OS on another, then the conversation has the same level."
   // AC: AC-01.2 (level) "given the conversation's ... notification level changed, then the signal names the kind "conversation row in the list""
   // Catches: (1) a level kept only in the request or the session (not persisted, or written to the wrong row), so a second device shows none;
   //   (2) the conversation level missing from one of the reads (list, `GET /threads/:id`, the history view), or `null` not resetting it;
   //   (3) a level change that sends no `summary`, so a second tab keeps the old level; (4) a value outside `NotificationLevel` accepted or
-  //   overwriting the stored one; (5) one employee's default level written to another's row.
-  // Another employee's conversation on this route is the `PUT /threads/:id/notification-level` row of the chat INT-4 matrix.
+  //   overwriting the stored one; (5) one user's default level written to another's row.
+  // Another user's conversation on this route is the `PUT /threads/:id/notification-level` row of the chat INT-4 matrix.
   it(
-    'INT-4 AC-05.1, AC-05.2, AC-01.2: levels are stored per employee and per conversation, read from a second session, and a conversation level change sends summary',
+    'INT-4 AC-05.1, AC-05.2, AC-01.2: levels are stored per user and per conversation, read from a second session, and a conversation level change sends summary',
     async () => {
       const login = `e2e-${randomUUID()}`;
       const password = 'e2e-level-pass-12';
-      const sessionOne = await employee({ login, password });
+      const sessionOne = await user({ login, password });
       const sessionTwo = await signInWithPassword(harness.app, login, password);
-      const bystander = await employee();
+      const bystander = await user();
       const one = chatApi(harness.app, sessionOne);
       const two = chatApi(harness.app, sessionTwo);
       const secondTab = await stream(sessionTwo);
@@ -727,7 +727,7 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
         'decisions_and_failures',
       ]);
 
-      // Row C "employee level": the employee's own row only
+      // Row C "user level": the user's own row only
       expect(
         (await one.raw('put', '/auth/me/notification-level', { level: 'off' }))
           .status,

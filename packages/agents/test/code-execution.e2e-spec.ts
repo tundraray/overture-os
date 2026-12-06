@@ -224,7 +224,7 @@ function historyOfRun(run: ScenarioRun, resultLine: string): string[] {
 }
 
 describe('E2E-1: a server restart in the middle of a run (killed process, second instance)', () => {
-  // User Journey: the employee's agent is running a script that calls tools; the server dies mid-run and is started again
+  // User Journey: the user's agent is running a script that calls tools; the server dies mid-run and is started again
   // AC-10.6: "Given a `read` run goes, when the server is stopped and started again, then the platform runs this run again exactly once: the run's log shows one re-execution, and the agent gets its result or error, as from an ordinary run."
   // AC-10.2: "Given a `write` run goes, when the server is stopped and started again, then the run does not repeat by itself, and the agent gets the result 'outcome unknown: the run was interrupted by a restart'."
   // Design DC-15: "A read run lost by a restart a second time is not run a third time: the call is closed with the error 'the run was interrupted by a restart twice'."
@@ -349,7 +349,7 @@ describe('E2E-1: a server restart in the middle of a run (killed process, second
   it(
     'E2E-1 row C: AC-10.2 a confirmed write run killed after its first call ends "outcome unknown" and the server journal grows by no further call',
     async () => {
-      // Given: the fixture holds the first note of the script; the employee approves the write run
+      // Given: the fixture holds the first note of the script; the user approves the write run
       const scene = await openScene((latch) => [
         holdCall('create_incident_note', FIRST_NOTE, latch),
       ]);

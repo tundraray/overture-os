@@ -21,7 +21,7 @@ export type RowValue =
 
 const EMPTY = '—';
 
-/** One value of an arguments or result object, as the employee reads it. */
+/** One value of an arguments or result object, as the user reads it. */
 function formatValue(value: unknown): RowValue {
   if (value === null || value === undefined || value === '')
     return { kind: 'text', text: EMPTY };

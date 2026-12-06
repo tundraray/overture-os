@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
-/** design-admin.md, Runtime settings: the employee search reads 300 ms after the last keystroke (DC-3). */
-export const EMPLOYEE_SEARCH_DELAY_MS = 300;
+/** design-admin.md, Runtime settings: the user search reads 300 ms after the last keystroke (DC-3). */
+export const USER_SEARCH_DELAY_MS = 300;
 
 /** `value` once it has stayed unchanged for `delayMs`; every change restarts the wait. */
 export function useDebouncedValue<T>(value: T, delayMs: number): T {

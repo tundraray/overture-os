@@ -47,8 +47,8 @@ import { apiRequest } from '@/lib/api/api-request';
 import type { EditorMode } from './agent-fields';
 
 /**
- * The employee's library client (design-web.md): one function per route of
- * design-library.md, each one `apiRequest` parsed by the contract schema. The employee is never sent:
+ * The user's library client (design-web.md): one function per route of
+ * design-library.md, each one `apiRequest` parsed by the contract schema. The user is never sent:
  * the server takes them from the session (ADR-0012).
  */
 
@@ -85,7 +85,7 @@ export const libraryApi = {
       body,
       schema: RecordDetailSchema,
     }),
-  /** The plugin's holders: "all", roles, employees. */
+  /** The plugin's holders: "all", roles, users. */
   saveAudience: (id: string, body: RecordAudienceBody): Promise<RecordDetail> =>
     apiRequest({
       path: `${recordRoute(id)}/audience`,
@@ -219,7 +219,7 @@ export const libraryApi = {
       body: { version } satisfies ActivateTestRunBody,
       schema: TrainingActivatedSchema,
     }),
-  /** The servers usable to the employee and the model of a new record. */
+  /** The servers usable to the user and the model of a new record. */
   choices: (): Promise<LibraryChoices> =>
     apiRequest({ path: '/api/library/choices', schema: LibraryChoicesSchema }),
 };

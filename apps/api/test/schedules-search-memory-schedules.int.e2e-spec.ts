@@ -1,4 +1,4 @@
-// schedules-search-memory / schedules - API integration (real AppModule + real Postgres, two employees, scripted model)
+// schedules-search-memory / schedules - API integration (real AppModule + real Postgres, two users, scripted model)
 // Design Doc: docs/features/schedules-search-memory/design-schedules.md, Test Strategy UC-1 .. UC-6; and
 //   docs/features/improvements/design-server.md, Test Strategy UC-3 .. UC-8 (what a schedule's run writes without a person; UC-7
 //   rewrites UC-2 here, where a run's changing call used to wait for a card).
@@ -8,7 +8,7 @@
 //   behind the model, the MCP fixture for the changing calls (`create_incident_note`). Time is the replaced runtime `CLOCK`, a clock the test sets; it only
 //   moves forward, each case in its own month. The test calls the pass directly (`ScheduleTriggersService.pass`); with workers on the
 //   background pass also runs on its own timer, so the cases wait for rows and check the result, not which pass claimed a term. A restart
-//   is `close()` and a new `createTestApp()` over the same clock and model. Blocking an employee ends their sessions, so their rows are read
+//   is `close()` and a new `createTestApp()` over the same clock and model. Blocking a user ends their sessions, so their rows are read
 //   from the database. The scripted model finds a script by the latest user message, so every message text is unique in this file.
 //   Run only against a test database (DATABASE_URL): this config migrates it on load.
 //
@@ -72,7 +72,7 @@ import {
 import { BACKOFFICE_SERVER } from './support/mcp-servers';
 import {
   apiRequest,
-  createEmployee,
+  createUser,
   seedSuperAdmin,
   type Session,
 } from './support/session';
@@ -155,8 +155,8 @@ function appOptions(): TestAppOptions {
   };
 }
 
-async function employee(inRole = true): Promise<Session> {
-  const session = await createEmployee(harness.app, admin);
+async function user(inRole = true): Promise<Session> {
+  const session = await createUser(harness.app, admin);
   madeUsers.push(session.id);
   if (inRole) await role.add(session);
   return session;
@@ -182,7 +182,7 @@ function body(
   };
 }
 
-/** The schedule routes as one employee sees them. */
+/** The schedule routes as one user sees them. */
 function schedulesOf(api: ChatApi) {
   return {
     create: (schedule: ScheduleBody) =>
@@ -291,7 +291,7 @@ function untilOpenDecision(
   );
 }
 
-/** A conversation of the employee whose first message got `answer`, with its generated title. */
+/** A conversation of the user whose first message got `answer`, with its generated title. */
 async function conversation(api: ChatApi, text: string, answer: string) {
   harness.model.script({ task: text }, [{ text: answer }]);
   const { id } = await api.createThread();
@@ -321,7 +321,7 @@ function toolResults(view: ConversationView): [string, string, unknown][] {
 }
 
 /**
- * The `tool_decision` records of a root's history as `[approved, grant]`, in order (`grant` `null` when the employee decided
+ * The `tool_decision` records of a root's history as `[approved, grant]`, in order (`grant` `null` when the user decided
  * alone). Read from the database: the API shows no grant.
  */
 async function decisionGrants(
@@ -427,7 +427,7 @@ describe('schedules: due terms trigger one send of the instruction', () => {
     'UC-1: a due term starts one new conversation with the schedule mark, even when two passes claim it at once',
     async () => {
       clock.set(at('2030-03-04T08:00:00Z'));
-      const anna = chatApi(harness.app, await employee());
+      const anna = chatApi(harness.app, await user());
       const schedules = schedulesOf(anna);
       const instruction = 'UC-1: summarise the night errors';
       harness.model.script({ task: instruction }, [{ text: 'Night summary.' }]);
@@ -495,16 +495,16 @@ describe('schedules: due terms trigger one send of the instruction', () => {
   );
 
   // AC: AC-04.2, AC-04.3, AC-07.3; improvements AC-03.5 (improvements design-server.md Test Strategy UC-7, rewriting UC-2 here).
-  // Catches: a this-conversation term that is dropped while the agent waits for a confirmation or answers the employee, a queued
-  //   schedule message taken as the answer to the confirmation (a changing MCP call sent without the employee's decision), a schedule
+  // Catches: a this-conversation term that is dropped while the agent waits for a confirmation or answers the user, a queued
+  //   schedule message taken as the answer to the confirmation (a changing MCP call sent without the user's decision), a schedule
   //   permission that still holds once the owner wrote into the conversation (the allowed pair sent without a card), or a schedule
-  //   message that looks like the employee's own.
+  //   message that looks like the user's own.
   it(
     'UC-2 / improvements UC-7: after the owner writes, the allowed pair asks a card; terms queue marked messages while it waits or the agent answers',
     async () => {
       const start = at('2030-04-01T08:00:00Z');
       clock.set(start);
-      const anna = chatApi(harness.app, await employee());
+      const anna = chatApi(harness.app, await user());
       const schedules = schedulesOf(anna);
       const threadId = await conversation(
         anna,
@@ -626,9 +626,9 @@ describe('schedules: due terms trigger one send of the instruction', () => {
 
       // The chip agent: a plugin record its lead releases, the administrator gives the plugin to the role and Anna
       //   turns it on; then the administrator takes the plugin from the role
-      const annaSession = await employee();
+      const annaSession = await user();
       const anna = chatApi(harness.app, annaSession);
-      const lead = await employee();
+      const lead = await user();
       const leads = await allowRole(harness.app, admin, {
         name: 'schedules-plugin-lead',
         models: [],
@@ -658,7 +658,7 @@ describe('schedules: due terms trigger one send of the instruction', () => {
       await setPluginAudience(harness.app, admin, plugin.id, {});
 
       // The quota: Carl's only right on the model is a personal one with a quota his first chat uses up
-      const carlSession = await employee(false);
+      const carlSession = await user(false);
       await grantTo(
         harness.app,
         admin,
@@ -692,7 +692,7 @@ describe('schedules: due terms trigger one send of the instruction', () => {
       );
 
       // The account: Dora is blocked before the term
-      const dora = await employee();
+      const dora = await user();
       const ofBlocked = await schedulesOf(chatApi(harness.app, dora)).create(
         body({ rule: hourly }),
       );
@@ -727,13 +727,13 @@ describe('schedules: due terms trigger one send of the instruction', () => {
   );
 
   // AC: AC-01.2, AC-01.3, DC-1.
-  // Catches: another employee reading or acting on a schedule (and through it, running an agent under the owner's rights) or binding a
+  // Catches: another user reading or acting on a schedule (and through it, running an agent under the owner's rights) or binding a
   //   schedule to a conversation or agent they cannot see; a schedule bound to the owner's own non-chat root (a test run).
   it(
-    'UC-4: another employee cannot see or act on a schedule, and cannot bind one to a foreign conversation or unavailable agent',
+    'UC-4: another user cannot see or act on a schedule, and cannot bind one to a foreign conversation or unavailable agent',
     async () => {
-      const anna = chatApi(harness.app, await employee());
-      const borisSession = await employee();
+      const anna = chatApi(harness.app, await user());
+      const borisSession = await user();
       const boris = chatApi(harness.app, borisSession);
       const annaThread = await conversation(
         anna,
@@ -842,7 +842,7 @@ describe('schedules: due terms trigger one send of the instruction', () => {
     async () => {
       const start = at('2030-06-03T08:00:00Z');
       clock.set(start);
-      const annaSession = await employee();
+      const annaSession = await user();
       const schedules = schedulesOf(chatApi(harness.app, annaSession));
       const hourly = await schedules.create(
         body({ rule: { kind: 'every_hours', hours: 1 } }),
@@ -904,7 +904,7 @@ describe('schedules: due terms trigger one send of the instruction', () => {
     'UC-6: schedule life: pause and resume, edit, run now, deleted conversation, past time, delete',
     async () => {
       clock.set(at('2030-07-01T08:00:00Z'));
-      const anna = chatApi(harness.app, await employee());
+      const anna = chatApi(harness.app, await user());
       const schedules = schedulesOf(anna);
       const threadId = await conversation(
         anna,
@@ -1090,7 +1090,7 @@ describe('schedules: due terms trigger one send of the instruction', () => {
     async () => {
       const start = at('2030-08-05T08:00:00Z');
       clock.set(start);
-      const anna = chatApi(harness.app, await employee());
+      const anna = chatApi(harness.app, await user());
       const schedules = schedulesOf(anna);
       const instruction = 'UC-3: file the morning incident note';
       const question = 'UC-5: why did the morning payments fail?';
@@ -1192,7 +1192,7 @@ describe('schedules: due terms trigger one send of the instruction', () => {
     async () => {
       const start = at('2030-09-02T08:00:00Z');
       clock.set(start);
-      const anna = chatApi(harness.app, await employee());
+      const anna = chatApi(harness.app, await user());
       const schedules = schedulesOf(anna);
       const hourly: ScheduleRule = { kind: 'every_hours', hours: 1 };
 
@@ -1304,7 +1304,7 @@ describe('schedules: due terms trigger one send of the instruction', () => {
         SET_PERSONAL_INSTRUCTIONS_TOOL,
       ];
       const changing = [CREATE_NOTE, CREATE_RECORD_TOOL];
-      // tracker-chat AC-06.2: a schedule's run reads the employee's tasks and changes none.
+      // tracker-chat AC-06.2: a schedule's run reads the user's tasks and changes none.
       const reading = [LIST_SCHEDULES_TOOL, LIST_TASKS_TOOL];
       const offeredOf = (names: readonly string[]) =>
         [...personOnly, ...changing, ...reading, RUN_CODE_TOOL].filter((name) =>
@@ -1332,7 +1332,7 @@ describe('schedules: due terms trigger one send of the instruction', () => {
     async () => {
       const start = at('2030-10-07T08:00:00Z');
       clock.set(start);
-      const annaSession = await employee();
+      const annaSession = await user();
       const anna = chatApi(harness.app, annaSession);
       const schedules = schedulesOf(anna);
       const instruction = 'UC-6: note the failures after the right is gone';

@@ -39,7 +39,7 @@ export const conversations = app.table(
         onDelete: 'cascade',
       },
     ),
-    /** The employee the whole tree runs for; an unchanging copy of the task's owner. */
+    /** The user the whole tree runs for; an unchanging copy of the task's owner. */
     ownerId: uuid('owner_id')
       .notNull()
       .references(() => identityUsers.id, { onDelete: 'cascade' }),
@@ -79,7 +79,7 @@ export const conversations = app.table(
       .notNull()
       .default(ReasoningLevelSchema.enum.off),
     /**
-     * Set only on a root: the employee's choice for the next turn, empty while there is none (turn-context KD-2). The
+     * Set only on a root: the user's choice for the next turn, empty while there is none (turn-context KD-2). The
      * choice route writes both; the root's step that starts a turn moves them into `model` and `reasoning` and clears them.
      */
     nextModel: text('next_model'),

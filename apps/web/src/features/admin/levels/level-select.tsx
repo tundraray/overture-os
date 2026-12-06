@@ -20,7 +20,7 @@ import { ServerStatusBadge } from '../servers/server-list';
 type LevelSelectProps<L extends UserLevel> = {
   /** "Access: {server}", "Access of role {role}" or "Personal access: {server}" (access-level-editor, Accessibility). */
   label: string;
-  /** `personal` — an employee's own level, with "Denied" and its phrases (UXRD MC-37). */
+  /** `personal` — a user's own level, with "Denied" and its phrases (UXRD MC-37). */
   variant: 'role' | 'personal';
   levels: readonly L[];
   value: L;
@@ -46,7 +46,7 @@ export function LevelSelect<L extends UserLevel>({
 }: LevelSelectProps<L>) {
   const t = useTranslations('admin.levels');
   const text = (level: UserLevel) => {
-    // A role has no "Denied"; its phrases are the personal ones only for an employee.
+    // A role has no "Denied"; its phrases are the personal ones only for a user.
     const key =
       variant === 'role' && level !== 'denied'
         ? (`role.${level}` as const)

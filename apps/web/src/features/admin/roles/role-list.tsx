@@ -23,7 +23,7 @@ import { audienceApi } from '@/features/library/audience-api';
 
 type RolesTranslator = ReturnType<typeof useTranslations<'admin.roles'>>;
 
-/** UXRD AD-05: "Super administrator", then "All employees", then the rest in the server's order (by name). */
+/** UXRD AD-05: "Super administrator", then "All users", then the rest in the server's order (by name). */
 const BUILTIN_ORDER = ['super_admin', 'everyone'] as const;
 
 const builtinFirst = (roles: Roles): Roles => [
@@ -51,7 +51,7 @@ function toRow(
           <StateBadge variant="source">{t('builtin')}</StateBadge>
         )}
       </span>,
-      // "All employees" holds every employee: no count, the word "all" (AC-38.2).
+      // "All users" holds every user: no count, the word "all" (AC-38.2).
       role.memberCount ?? t('everyoneCount'),
       // The "Admins" column: a word for yes, a dash for no (plan Notes 6).
       role.isAdmin ? t('isAdmin') : t('notAdmin'),

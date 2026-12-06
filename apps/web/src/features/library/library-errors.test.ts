@@ -117,9 +117,9 @@ describe('describeLibraryError, describeRefusal and isHiddenFromViewer (design-w
         open: false,
       },
     ],
-    // 409 RECORD_VERSION_CONFLICT: MC-10, employee and administrator wording
+    // 409 RECORD_VERSION_CONFLICT: MC-10, user and administrator wording
     [
-      '409 conflict in the employee editor → MC-10 with the changed fields',
+      '409 conflict in the user editor → MC-10 with the changed fields',
       () =>
         libraryError(refusal(409, 'RECORD_VERSION_CONFLICT'), {
           where: 'editor',

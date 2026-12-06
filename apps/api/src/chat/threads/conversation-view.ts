@@ -263,7 +263,7 @@ type ToolResultEntry = Extract<HistoryEntry, { kind: 'tool_result' }>;
 
 /**
  * The record of a successful root call and what the call did to it: a record tool names it in its
- * arguments; a create in the card the employee approved (the id `review` chose, KD-3) — the root runs
+ * arguments; a create in the card the user approved (the id `review` chose, KD-3) — the root runs
  * one call at a time, so it is the last approved `create_record` request resolved before the result; a
  * brief start — the tool being the one of the root's `agents.brief` requests — in the record of the last
  * deep agent the root started under the name it gave. `undefined` — the call is not about a record.
@@ -369,7 +369,7 @@ const {
 } = AgentMessageKindSchema.enum;
 
 /**
- * Undelivered messages of an agent in queue order: the employee's message, the parent's message, and
+ * Undelivered messages of an agent in queue order: the user's message, the parent's message, and
  * a child's end as a report with the child's description and status. An `interrupt` is left out: it
  * carries nothing to show, the agent's status already reads "Interrupted"; so is a `retry` (turn-context KD-5), which
  * shows only as the turn running again; so is a `compact` (context-compaction KD-8), a command the history's row

@@ -10,7 +10,7 @@
 // Proven elsewhere (not restated here):
 // - unit, packages/agents/src/tools/task-list/task-list-rules.spec.ts - UC-1: numbering, blockers, cycles, deletion, limits.
 // - unit, packages/agents/src/agent/rules/turn-rules.spec.ts - AC-14.4: the open-tasks branch of `endOfTurn` and its order.
-// - existing, packages/agents/test/agent-platform-agents.int.e2e-spec.ts INT-4 - UC-2: isolation of the list (another employee, a subagent, the root's list).
+// - existing, packages/agents/test/agent-platform-agents.int.e2e-spec.ts INT-4 - UC-2: isolation of the list (another user, a subagent, the root's list).
 
 import {
   COMPACTION_REQUEST,

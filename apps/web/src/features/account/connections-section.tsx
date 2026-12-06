@@ -38,7 +38,7 @@ type Load =
 const hostOf = (url: string): string => new URL(url).host;
 
 /**
- * MA-01 of UXRD Screen 3: a row per personal-OAuth or personal-token server the employee may use, read when the page
+ * MA-01 of UXRD Screen 3: a row per personal-OAuth or personal-token server the user may use, read when the page
  * opens (read-on-open). "Connect" is a link: the connect route answers 302 to the
  * authorization server (web-api-client: a navigation instead of a request). The return from it lands here with
  * `connected` or `error=connect_failed` in the address. A personal-token row opens one token form at a time (MA-04).

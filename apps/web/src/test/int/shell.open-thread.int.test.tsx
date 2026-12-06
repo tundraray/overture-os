@@ -285,8 +285,8 @@ describe('Shell: opening a thread by URL (FR-02, FR-04, AC-02.2 / AC-02.5 / AC-0
   });
 
   // improvements UC-7, AC-11.2: a conversation with an unread answer opens with «New messages» before that answer
-  //   (not before the employee's own message in the range), and the shown feed raises its mark to the last entry.
-  // Fails when: the mark is not sent, or the divider stands before the employee's own message or is missing.
+  //   (not before the user's own message in the range), and the shown feed raises its mark to the last entry.
+  // Fails when: the mark is not sent, or the divider stands before the user's own message or is missing.
   it('UC-7: an unread answer opens behind «New messages» and the feed sends PUT seen with the last number', async () => {
     // Arrange: seq 1 «Question», 2 «Reply», 3 «One more question» (own), 4 «New reply»; seen through 2
     const thread = threadSummary({ id: 'x', title: 'Report' });

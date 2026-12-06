@@ -132,7 +132,7 @@ export type TrainingMove = 'model' | 'code';
 
 /**
  * The hand-over of a training between the model and code (KD-5): code only while the round's code part runs — the
- * review ended (a version proposed or task 4 closed), task 6 is open and no message of the employee came after the
+ * review ended (a version proposed or task 4 closed), task 6 is open and no message of the user came after the
  * round's version: none delivered by this step and none in the history table after the successful
  * `propose_version`. Otherwise the model.
  */
@@ -140,9 +140,9 @@ export function trainingMove(state: {
   readonly versionProposed: boolean;
   readonly proposalClosed: boolean;
   readonly summaryClosed: boolean;
-  /** The step delivers a message of the employee. */
+  /** The step delivers a message of the user. */
   readonly messageDelivered: boolean;
-  /** In the history table, `propose_version` succeeded after the employee's last message. */
+  /** In the history table, `propose_version` succeeded after the user's last message. */
   readonly proposedSinceLastMessage: boolean;
 }): TrainingMove {
   if (state.summaryClosed || state.messageDelivered) return 'model';
@@ -235,7 +235,7 @@ export async function runTrainerStep(
   const { agentId, baseVersionId } = row;
   if (agentId === null || baseVersionId === null)
     throw new Error(`Training ${row.id} has no agent`);
-  // A training's code step starts a turn only with a `retry`: a message of the employee hands the turn to the model.
+  // A training's code step starts a turn only with a `retry`: a message of the user hands the turn to the model.
   const statuses = startsTurn(ctx.messages)
     ? await replayStatuses(trainer, ctx, row.comparisons)
     : new Map<string, never>();
@@ -551,7 +551,7 @@ async function judgeNext(
 
 /**
  * The judge's model (trainer-continue design-server.md, KD-6): the model of the version the trainer started on, or
- * else the default chat model — the chain its start chose by — never the model the employee chose in its conversation.
+ * else the default chat model — the chain its start chose by — never the model the user chose in its conversation.
  */
 export async function judgeModel(
   trainer: Pick<Trainer, 'caller' | 'startDeps'>,
@@ -578,7 +578,7 @@ export async function reportDocument(
 }
 
 /**
- * What the judge sees of a past task: its task, its report or else its short answer, and the employee's re-asks;
+ * What the judge sees of a past task: its task, its report or else its short answer, and the user's re-asks;
  * `undefined` once its owner has deleted it.
  */
 async function pastOf(

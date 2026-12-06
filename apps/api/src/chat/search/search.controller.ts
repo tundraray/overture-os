@@ -15,7 +15,7 @@ import {
 } from '../../common/route-logging.interceptor';
 
 /**
- * GET /api/search (conversation-search design): the matches of the employee of the session.
+ * GET /api/search (conversation-search design): the matches of the user of the session.
  * Its own controller: under `threads` the path would fall into `:threadId`. The log record carries the
  * query's length and word count, never its text (§Security Considerations).
  */

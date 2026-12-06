@@ -5,8 +5,8 @@ import { LanguageSchema } from '../access/identity';
 import { ChipRecordSchema, StartableKindSchema } from '../agents/library';
 
 /**
- * The schedules API (schedules-search-memory design-schedules.md, Contract Definitions): an
- * employee's schedules, their next term and the history of their runs. Every time field is an ISO string.
+ * The schedules API (schedules-search-memory design-schedules.md, Contract Definitions): a
+ * user's schedules, their next term and the history of their runs. Every time field is an ISO string.
  */
 
 /** Max length of a schedule's name: leaves room for the day in a new conversation's title. */
@@ -27,7 +27,7 @@ export type ScheduleTarget = z.infer<typeof ScheduleTargetSchema>;
 export const ScheduleStateSchema = z.enum(['active', 'paused', 'completed']);
 export type ScheduleState = z.infer<typeof ScheduleStateSchema>;
 
-/** Why a schedule is paused other than by the employee. */
+/** Why a schedule is paused other than by the user. */
 export const SchedulePauseReasonSchema = z.enum(['conversation_deleted']);
 
 /**
@@ -80,7 +80,7 @@ export const ScheduleBodySchema = z.object({
   timeZone: TimeZoneSchema,
   target: ScheduleTargetSchema,
   /**
-   * The conversation a `this_conversation` run answers in: required then, a live conversation of the employee; with
+   * The conversation a `this_conversation` run answers in: required then, a live conversation of the user; with
    * `new_conversation` the schedule keeps none, whatever comes here (chat-scheduling KD-6).
    */
   conversationId: z.string().min(1).nullable(),
@@ -88,12 +88,12 @@ export const ScheduleBodySchema = z.object({
   language: LanguageSchema,
   /** What a run may do without a person (chat-scheduling KD-3); `full` needs `consent: true`. */
   access: ScheduleAccessSchema,
-  /** The employee ticked the consent to `full` in the form (chat-scheduling KD-2). */
+  /** The user ticked the consent to `full` in the form (chat-scheduling KD-2). */
   consent: z.boolean().optional(),
 });
 export type ScheduleBody = z.infer<typeof ScheduleBodySchema>;
 
-/** The chat agent's tool that reads the employee's schedules and the local time (chat-scheduling KD-5). */
+/** The chat agent's tool that reads the user's schedules and the local time (chat-scheduling KD-5). */
 export const LIST_SCHEDULES_TOOL = 'list_schedules';
 /** The chat agent's tool that creates, changes, pauses, resumes or deletes a schedule at once (chat-scheduling KD-1). */
 export const MANAGE_SCHEDULE_TOOL = 'manage_schedule';
@@ -148,7 +148,7 @@ export const ScheduleToolArgsSchema = z
         'A short name; empty or absent on create — the start of the instruction',
       ),
     instruction: ChatTextSchema.optional().describe(
-      'What the agent is asked to do at each run, as the employee would write it; required on create',
+      'What the agent is asked to do at each run, as the user would write it; required on create',
     ),
     agentId: z
       .string()
@@ -165,7 +165,7 @@ export const ScheduleToolArgsSchema = z
       'new_conversation: each run in a new conversation; this_conversation: in this conversation. Required on create',
     ),
     timeZone: TimeZoneSchema.optional().describe(
-      'An IANA time zone, only when the employee named one; otherwise the zone list_schedules shows',
+      'An IANA time zone, only when the user named one; otherwise the zone list_schedules shows',
     ),
   })
   .superRefine((args, ctx) => {

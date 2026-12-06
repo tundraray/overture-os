@@ -28,7 +28,7 @@ type CallRecord = Extract<
   { kind: (typeof CALL_RECORD_KINDS)[number] }
 >;
 
-/** Call records the employee does not read as entries: `history` folds them onto the call's state. */
+/** Call records the user does not read as entries: `history` folds them onto the call's state. */
 const HIDDEN_KINDS = CALL_RECORD_KINDS.filter((kind) => kind !== 'tool_result');
 
 /** An entry a history page shows. */
@@ -37,8 +37,8 @@ export type PageEntry = Exclude<
   { kind: (typeof HIDDEN_KINDS)[number] }
 >;
 
-/** An employee's message: the first one or a later one. */
-export type EmployeeMessageEntry = Extract<
+/** A user's message: the first one or a later one. */
+export type UserMessageEntry = Extract<
   HistoryEntry,
   { kind: 'task' | 'user_message' }
 >;
@@ -107,7 +107,7 @@ export class History {
     return (await this.rows.after(taskId, seq)).map(toEntry);
   }
 
-  /** A page for the employee: entries with `seq` greater than `afterSeq`, in order, at most `limit`. */
+  /** A page for the user: entries with `seq` greater than `afterSeq`, in order, at most `limit`. */
   async page(
     taskId: string,
     afterSeq: number,
@@ -119,7 +119,7 @@ export class History {
   }
 
   /**
-   * A window for the employee read backwards (live-feed KD-5): the last `limit` shown entries before `beforeSeq`
+   * A window for the user read backwards (live-feed KD-5): the last `limit` shown entries before `beforeSeq`
    * (of the whole history without it), in order.
    */
   async pageBefore(
@@ -137,7 +137,7 @@ export class History {
     return rows.reverse().map(toEntry) as PageEntry[];
   }
 
-  /** The successful results of the named tools and the employee's first message after each, in order (KD-6). */
+  /** The successful results of the named tools and the user's first message after each, in order (KD-6). */
   async successfulResults(
     taskId: string,
     tools: readonly string[],
@@ -193,7 +193,7 @@ export class History {
    * The session's last message: its last `task` or `user_message` entry, whatever was compacted since
    * (improvements design-server.md KD-1); `undefined` for a session without one.
    */
-  async lastMessage(taskId: string): Promise<EmployeeMessageEntry | undefined> {
+  async lastMessage(taskId: string): Promise<UserMessageEntry | undefined> {
     const [last] = await this.lastMessages(taskId, 1);
     return last;
   }
@@ -205,10 +205,10 @@ export class History {
   async lastMessages(
     taskId: string,
     limit: number,
-  ): Promise<EmployeeMessageEntry[]> {
+  ): Promise<UserMessageEntry[]> {
     const rows = await this.rows.lastMessages(taskId, limit);
     // The query selects only these two kinds.
-    return rows.reverse().map((row) => toEntry(row) as EmployeeMessageEntry);
+    return rows.reverse().map((row) => toEntry(row) as UserMessageEntry);
   }
 
   /** Every entry through `throughSeq`, in order: the parent's part of a fork's history (KD-7). */

@@ -26,7 +26,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
-  EMPLOYEE_SEARCH_DELAY_MS,
+  USER_SEARCH_DELAY_MS,
   useDebouncedValue,
 } from '@/hooks/use-debounced-value';
 import { useResource } from '@/hooks/use-resource';
@@ -46,11 +46,11 @@ export type ShareRecord = Pick<
 >;
 
 /**
- * plugins KD-6, deep-agents KD-9: `admin` — an administrator chooses roles (with "All employees") and employees;
- * `employee` — the lead or owner without that right chooses only employees, and the administrator's choice goes back
+ * plugins KD-6, deep-agents KD-9: `admin` — an administrator chooses roles (with "All users") and users;
+ * `user` — the lead or owner without that right chooses only users, and the administrator's choice goes back
  * as it was read.
  */
-type ShareVariant = 'employee' | 'admin';
+type ShareVariant = 'user' | 'admin';
 
 type ShareDialogProps = {
   record: ShareRecord;
@@ -91,7 +91,7 @@ function ShareDialog({
         {variant === 'admin' ? (
           <AdminAudience record={record} onDone={done} />
         ) : (
-          <EmployeeAudience record={record} onDone={done} />
+          <UserAudience record={record} onDone={done} />
         )}
       </DialogContent>
     </Dialog>
@@ -100,7 +100,7 @@ function ShareDialog({
 
 /**
  * "Who can see it: …" (plugins MC-21, deep-agents MC-28) on a plugin's page and on one's own record (DA-13): it opens
- * SH-01 — an administrator in the administrator's variant, the lead or owner without that right in the employee's.
+ * SH-01 — an administrator in the administrator's variant, the lead or owner without that right in the user's.
  * `onSaved` gets the record as the save returned it.
  */
 export function AudienceButton({
@@ -136,7 +136,7 @@ export function AudienceButton({
       </Button>
       <ShareDialog
         record={record}
-        variant={isAdmin ? 'admin' : 'employee'}
+        variant={isAdmin ? 'admin' : 'user'}
         open={open}
         onOpenChange={setOpen}
         onSaved={onSaved}
@@ -145,10 +145,10 @@ export function AudienceButton({
   );
 }
 
-/** "All employees" stands among the holders as a row of its own: it is `everyone: true`, never a role id. */
+/** "All users" stands among the holders as a row of its own: it is `everyone: true`, never a role id. */
 type HolderKind = 'everyone' | 'role' | 'user';
 
-/** A holder of the record; `email` only for an employee from the search. */
+/** A holder of the record; `email` only for a user from the search. */
 type Holder = { kind: HolderKind; id: string; name: string; email?: string };
 
 const EVERYONE_ID = 'everyone';
@@ -160,7 +160,7 @@ const byName =
   (a: { name: string }, b: { name: string }): number =>
     a.name.localeCompare(b.name, locale);
 
-/** The holders as saved, in the order of share-dialog.md: "all" and roles, then employees, each by name. */
+/** The holders as saved, in the order of share-dialog.md: "all" and roles, then users, each by name. */
 function holdersOf(
   t: LibraryTranslator,
   audience: RecordAudience,
@@ -272,7 +272,7 @@ const sameHolders = (a: readonly Holder[], b: readonly Holder[]): boolean => {
   );
 };
 
-/** The administrator's variant: roles, "All employees" and employees, each row with «✕». */
+/** The administrator's variant: roles, "All users" and users, each row with «✕». */
 function AdminAudience({ record, onDone }: AudienceProps) {
   const t = useTranslations('library');
   const locale = useLocale();
@@ -333,10 +333,10 @@ function AdminAudience({ record, onDone }: AudienceProps) {
 
 /**
  * The lead's and the owner's variant without the administrator's right (plugins KD-6, deep-agents KD-9): the search
- * finds only employees; "all" and the roles the administrator chose stand as rows "chosen by an administrator"
+ * finds only users; "all" and the roles the administrator chose stand as rows "chosen by an administrator"
  * without «✕», and the body sends them as they were read.
  */
-function EmployeeAudience({ record, onDone }: AudienceProps) {
+function UserAudience({ record, onDone }: AudienceProps) {
   const t = useTranslations('library');
   const locale = useLocale();
   const saved = useMemo(
@@ -390,8 +390,8 @@ function EmployeeAudience({ record, onDone }: AudienceProps) {
 }
 
 /**
- * The search: the administrator's finds roles (with "All employees") by the text here and employees by the panel's
- * search; the lead's (`roles` `null`) finds only employees (MC-27).
+ * The search: the administrator's finds roles (with "All users") by the text here and users by the panel's
+ * search; the lead's (`roles` `null`) finds only users (MC-27).
  */
 function HolderSearch({
   roles,
@@ -405,7 +405,7 @@ function HolderSearch({
   const t = useTranslations('library');
   const locale = useLocale();
   const [query, setQuery] = useState('');
-  const searched = useDebouncedValue(query.trim(), EMPLOYEE_SEARCH_DELAY_MS);
+  const searched = useDebouncedValue(query.trim(), USER_SEARCH_DELAY_MS);
   const users = useResource(
     () => audienceApi.shareUsers({ query: searched, cursor: null }),
     searched,
@@ -440,7 +440,7 @@ function HolderSearch({
     <Combobox.Root
       multiple
       items={candidates}
-      // The list is already narrowed: roles here, employees by the server.
+      // The list is already narrowed: roles here, users by the server.
       filter={null}
       value={chosen}
       onValueChange={onChange}
@@ -517,7 +517,7 @@ function HolderIcon({ kind }: { kind: HolderKind }) {
 
 /**
  * Part 4 of share-dialog.md: a row per holder, scrolling inside the dialog; a `locked` row — the administrator's
- * choice in the employee's variant — says so and has no «✕». Empty — a plugin: only the viewer and the
+ * choice in the user's variant — says so and has no «✕». Empty — a plugin: only the viewer and the
  * administrators see it; an own record: only the viewer.
  */
 function HolderRows({

@@ -218,7 +218,7 @@ const entryIdsOf = (state: ThreadHistoryListState): ReadonlySet<string> =>
 
 /**
  * The mark a row shows (improvements KD-5): a conversation on screen — the open one or the beside conversation —
- * never lights "new answer" or "failed", since the employee sees that answer as it comes.
+ * never lights "new answer" or "failed", since the user sees that answer as it comes.
  */
 function shownState(
   state: ConversationState | null,
@@ -1068,7 +1068,7 @@ export function ThreadHistoryList() {
     if (!(await markEntry(entry, mark))) toast.error(t('markFailed'));
   };
 
-  // read-marks Flow 3: the new title comes with the live `summary`. A title the employee set meanwhile (409) is in the
+  // read-marks Flow 3: the new title comes with the live `summary`. A title the user set meanwhile (409) is in the
   // list once page 1 is read again, and the row's menu drops the item.
   const updateTitle = async (entry: ThreadListEntry): Promise<void> => {
     const remoteId = entry.remoteId;

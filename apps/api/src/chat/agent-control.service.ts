@@ -235,7 +235,7 @@ export class AgentControlService {
   /**
    * A message to the agent; to a finished agent it continues with its history. One transaction takes the send key
    * first (runtime-fixes design-send.md, KD-1, KD-2), then checks the agent and queues the message; a key this
-   * employee has already sent is a repeat: `messageId` null and nothing is queued.
+   * user has already sent is a repeat: `messageId` null and nothing is queued.
    */
   async send(
     agentId: string,

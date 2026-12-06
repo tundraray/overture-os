@@ -37,7 +37,7 @@ import { isTrainerRecord } from '../training/training-tree';
 export type StartSource =
   /**
    * The default agent with this key, such as `chat` for the root of a conversation. `model` — the model the
-   * employee chose for a new conversation (turn-context KD-2): it takes the place of the chain.
+   * user chose for a new conversation (turn-context KD-2): it takes the place of the chain.
    */
   | {
       readonly kind: 'builtin';
@@ -61,7 +61,7 @@ export type StartSource =
   | { readonly kind: 'restart'; readonly run: RunStart };
 
 export interface StartRequest {
-  /** The employee who starts the run: the library is asked on his behalf, not the author's. */
+  /** The user who starts the run: the library is asked on his behalf, not the author's. */
   readonly ownerId: string;
   readonly source: StartSource;
   /**
@@ -160,7 +160,7 @@ export async function resolveStart(
 
 /**
  * The start of the agent a call names (KD-5; data-model design-agents.md;
- * plugins design-skills.md, KD-2), picked from the step's list: the record the employee chose for the
+ * plugins design-skills.md, KD-2), picked from the step's list: the record the user chose for the
  * message, when the call names it (`chosenHeader`); else the winner of the name among the list's agents of `kind`
  * (`nameWinner`) — either under its own name, its version read by the id the list gives; else, when the list
  * holds an agent of the other kind with the name, `other_kind`; else a temporary agent — the default agent of
@@ -289,7 +289,7 @@ export async function chainModel(chain: {
 }
 
 /**
- * The start of an agent the library gave the starter: its active version under its name, and the employee's chosen
+ * The start of an agent the library gave the starter: its active version under its name, and the user's chosen
  * model or else the model by the chain of KD-3.
  */
 async function startOfRecord(

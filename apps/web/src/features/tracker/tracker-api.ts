@@ -14,7 +14,7 @@ import {
 import { apiRequest } from '@/lib/api/api-request';
 
 /**
- * The employee's tracker client (task-tracker design-server.md, Contract Definitions): one function per
+ * The user's tracker client (task-tracker design-server.md, Contract Definitions): one function per
  * route, each one `apiRequest` parsed by the contract schema. The owner is never sent: the server takes them from
  * the session.
  */

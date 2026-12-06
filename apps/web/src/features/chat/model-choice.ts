@@ -34,7 +34,7 @@ export function choiceFor(
 /** A model of the menu with why it cannot be chosen (model-catalogue MC-6, AC-18.7); `null` — it can. */
 export type MenuModel = { model: MyModel; reason: ModelChoiceReason | null };
 
-/** The conversation runs the main agent on the employee's money: the menu checks what an agent's model is checked for. */
+/** The conversation runs the main agent on the user's money: the menu checks what an agent's model is checked for. */
 export const menuReason = (row: MyModel): ModelChoiceReason | null =>
   choiceReason(row, row.unavailableReason, 'agent');
 
@@ -103,7 +103,7 @@ export function depthItems(
 export type PickerPlace = 'skeleton' | 'none' | 'button';
 
 /**
- * The button stands only where the employee writes — a view with a chat; the skeleton only while the feed store has
+ * The button stands only where the user writes — a view with a chat; the skeleton only while the feed store has
  * not read the view. Without a feed store, or with a view without a chat (an agent page), there is nothing.
  */
 export function pickerPlace(

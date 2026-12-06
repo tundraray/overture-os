@@ -2,7 +2,7 @@
 // each of unit length), AC-07.2 (no model chosen — no request, no ledger row), AC-07.3 (503 after one request —
 // `provider_unavailable`, the provider's body in the log, no ledger row), AC-07.4 (a vector of another length —
 // `dimension_mismatch`, the batch's ledger row written), AC-06.3 (the model the gate names now is the one called),
-// AC-07.5 (no employee — the `platform` owner), DC-9 (101 texts — two batches and two rows; an empty list — no
+// AC-07.5 (no user — the `platform` owner), DC-9 (101 texts — two batches and two rows; an empty list — no
 // request), DC-11 (no token count — an estimate by bytes, `estimated` in the log). The service, `classifyRejection`
 // and the Gemini adapter are real; the seam, the gate, the registry and the ledger are doubles.
 import type { Logger } from '@overture-os/common';
@@ -74,7 +74,7 @@ function loggerDouble(): Logger & {
 describe('Agents.embeddings.embed answers vectors or a reason, with a ledger row per answered batch', () => {
   it.each<[string, Row]>([
     [
-      'vectors in the texts order, each of unit length, the spend on the employee (AC-07.1, DC-8)',
+      'vectors in the texts order, each of unit length, the spend on the user (AC-07.1, DC-8)',
       {
         verdict: SMALL,
         ownerId: 'owner-1',
@@ -139,7 +139,7 @@ describe('Agents.embeddings.embed answers vectors or a reason, with a ledger row
       },
     ],
     [
-      'no employee and a newly chosen model: that model is called, the spend on platform (AC-06.3, AC-07.5)',
+      'no user and a newly chosen model: that model is called, the spend on platform (AC-06.3, AC-07.5)',
       {
         verdict: { ...SMALL, model: 'gemini/embedding-v2' },
         ownerId: null,

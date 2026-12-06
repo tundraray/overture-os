@@ -7,7 +7,7 @@ import { applyMigrations } from './migrate';
 
 /**
  * Test support of the Postgres suites of every package (`@overture-os/db/testing`): the database address, a
- * test-unique employee, the Vitest global setups and the polling wait. The child processes of the tests load
+ * test-unique user, the Vitest global setups and the polling wait. The child processes of the tests load
  * this file under plain `tsx`, outside Vitest: it imports nothing of Vitest but types.
  */
 
@@ -36,7 +36,7 @@ export function databaseUrl(): string {
 }
 
 /**
- * A fresh, test-unique employee: inserts an `identity_users` row with a unique email and login over a short
+ * A fresh, test-unique user: inserts an `identity_users` row with a unique email and login over a short
  * connection and returns its id, so an owner column's foreign key accepts it (data-model design-schema.md KD-4).
  * Rows of one test never meet another test's.
  */

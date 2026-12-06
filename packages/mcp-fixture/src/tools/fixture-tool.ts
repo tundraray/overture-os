@@ -8,12 +8,12 @@ export type ToolCallOutcome =
 /** A fixture tool as the server lists and calls it. */
 export interface FixtureTool {
   name: string;
-  /** The tool's name for the employee, listed as the MCP `title`. */
+  /** The tool's name for the user, listed as the MCP `title`. */
   title: string;
   description: string;
   /** Listed with `readOnlyHint: true` when set; a tool without the hint changes something (KD-4). */
   readOnly: boolean;
-  /** JSON Schema of the arguments, generated from the zod schema; a property's `title` is its label for the employee. */
+  /** JSON Schema of the arguments, generated from the zod schema; a property's `title` is its label for the user. */
   inputSchema: { type: 'object'; [keyword: string]: unknown };
   /** JSON Schema of the result, generated from the tool's result schema; absent for a tool that declares no shape. */
   outputSchema?: { type: 'object'; [keyword: string]: unknown };

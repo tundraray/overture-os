@@ -24,7 +24,7 @@ export interface OpenedSession {
   token: string;
 }
 
-/** A session found by its token, with its employee, read in one query. */
+/** A session found by its token, with its user, read in one query. */
 export interface FoundSession {
   sessionId: string;
   createdAt: Date;
@@ -50,17 +50,17 @@ export interface FoundSession {
     hasPassword: boolean;
     /** The chosen interface language, or null while there is no choice. */
     language: Language | null;
-    /** The own colour theme, or null while the employee follows the organisation's. */
+    /** The own colour theme, or null while the user follows the organisation's. */
     theme: ThemeId | null;
     /** The default notification level. */
     notificationLevel: NotificationLevel;
     /** The browser's IANA time zone, or null until the web reports it. */
     timeZone: string | null;
-    /** When the employee was created (news-and-tour KD-2). */
+    /** When the user was created (news-and-tour KD-2). */
     createdAt: Date;
-    /** Id of the newest "What's new" entry the employee has seen, or null. */
+    /** Id of the newest "What's new" entry the user has seen, or null. */
     newsSeenId: string | null;
-    /** The employee finished or skipped the first-run tour. */
+    /** The user finished or skipped the first-run tour. */
     tourDone: boolean;
   };
 }
@@ -87,7 +87,7 @@ export class SessionStore {
     private readonly settings: SettingsService,
   ) {}
 
-  /** Opens a session of the employee and deletes his rows older than the absolute limit. */
+  /** Opens a session of the user and deletes his rows older than the absolute limit. */
   async open(userId: string): Promise<OpenedSession> {
     const { value } = await this.settings.read('sign_in_settings');
     await this.sessions.deleteOlderThan(userId, value.absoluteMinutes);
@@ -96,7 +96,7 @@ export class SessionStore {
     return { sessionId, token };
   }
 
-  /** The session of the token with its employee, admin right and expiry, or undefined when there is none. */
+  /** The session of the token with its user, admin right and expiry, or undefined when there is none. */
   async find(
     token: string,
     now: Date = new Date(),

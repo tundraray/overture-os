@@ -229,7 +229,7 @@ describe('the compact command is offered', () => {
     ['an unread answer is idle too', { state: 'new_answer' }, true],
     ['a stopped root with an answer', { rootStatus: 'stopped' }, true],
     ['working', { state: 'working', rootStatus: 'running' }, false],
-    ['waiting for the employee', { state: 'waiting_for_you' }, false],
+    ['waiting for the user', { state: 'waiting_for_you' }, false],
     ['the root failed', { state: 'failed', rootStatus: 'failed' }, false],
     ['a training', { training: true }, false],
     ['no answer since the compaction', { answered: false }, false],

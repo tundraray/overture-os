@@ -144,7 +144,7 @@ function callerOf(preloaded: readonly string[]): ToolCaller {
     fixedTasks: null,
     memory: null,
     payerId: OWNER,
-    attendance: { kind: 'employee' },
+    attendance: { kind: 'user' },
     listed: LISTED,
   };
 }

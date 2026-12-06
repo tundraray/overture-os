@@ -11,7 +11,7 @@ import {
   agents,
   agentVersions,
   conversations,
-  EMPLOYEE_MESSAGE_KINDS,
+  USER_MESSAGE_KINDS,
   isStarredText,
   messages,
   messageText,
@@ -167,7 +167,7 @@ const atMs = (column: AnyPgColumn): SQL =>
   sql`date_trunc('milliseconds', ${column})`;
 
 /**
- * Full text search over the employee's live conversations (conversation-search KD-1 – KD-6): conversation
+ * Full text search over the user's live conversations (conversation-search KD-1 – KD-6): conversation
  * titles, history entries and stored tool results, each found by its own index expression.
  */
 export class ConversationSearchRepository {
@@ -332,7 +332,7 @@ export class ConversationSearchRepository {
         from ${messages} ${entry}, ${conversations} ${place}, ${runtimeTasks} ${task}
         where ${match}
           ${isOneOf(entry.kind, SEARCHED_MESSAGE_KINDS)}
-          and ${isOneOf(entry.kind, EMPLOYEE_MESSAGE_KINDS)}
+          and ${isOneOf(entry.kind, USER_MESSAGE_KINDS)}
           and ${place.id} = ${entry.conversationId} and ${place.parentId} is null
           and ${task.taskId} = ${place.id} and ${seenByOwner(place, task, input.ownerId)}
           ${inThread}

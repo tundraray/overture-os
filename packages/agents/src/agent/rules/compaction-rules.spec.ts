@@ -44,7 +44,7 @@ function failure(seq: number): HistoryEntry {
   };
 }
 
-/** The failure of a compaction the employee asked for (context-compaction KD-9). */
+/** The failure of a compaction the user asked for (context-compaction KD-9). */
 function manualFailure(seq: number): HistoryEntry {
   return {
     seq,

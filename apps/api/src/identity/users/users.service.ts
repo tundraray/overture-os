@@ -46,7 +46,7 @@ export function roleRefs(
   return roles.map(({ id, name }) => ({ id, name }));
 }
 
-/** The admin view of an employee; roles are passed by the caller. */
+/** The admin view of a user; roles are passed by the caller. */
 function toAdminUserSummary(
   user: IdentityUserRow,
   roles: MemberRoleRow[],
@@ -62,7 +62,7 @@ function toAdminUserSummary(
   };
 }
 
-/** Opaque list cursor: base64url of `{ n: name, i: id }` of the last employee of the page. */
+/** Opaque list cursor: base64url of `{ n: name, i: id }` of the last user of the page. */
 const UserCursorSchema = z.strictObject({ n: z.string(), i: z.uuid() });
 
 function encodeUserCursor(user: UserListPosition): string {
@@ -77,7 +77,7 @@ function decodeUserCursor(cursor: string): UserListPosition {
   return { name: n, id: i };
 }
 
-/** Employees managed by an administrator (FR-33) and the employee's own password (AC-33.3). */
+/** Users managed by an administrator (FR-33) and the user's own password (AC-33.3). */
 @Injectable()
 export class UsersService {
   constructor(
@@ -90,7 +90,7 @@ export class UsersService {
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
-  /** A page of employees by name, then id; the search matches name, email and login ignoring case. */
+  /** A page of users by name, then id; the search matches name, email and login ignoring case. */
   async list(query: AdminUserListQuery): Promise<AdminUserPage> {
     const { page, nextCursor } = await this.page(query);
     const roles = await this.roles.ofUsers(page.map((user) => user.id));
@@ -105,7 +105,7 @@ export class UsersService {
     };
   }
 
-  /** The same page for an employee's "Share": only active employees, only what the picker shows. */
+  /** The same page for a user's "Share": only active users, only what the picker shows. */
   async listForShare(query: AdminUserListQuery): Promise<ShareUserPage> {
     const { page, nextCursor } = await this.page(
       query,
@@ -140,7 +140,7 @@ export class UsersService {
     };
   }
 
-  /** The employee with where his admin right comes from. 404 USER_NOT_FOUND. */
+  /** The user with where his admin right comes from. 404 USER_NOT_FOUND. */
   async detail(userId: string): Promise<AdminUserDetail> {
     const user = await this.findOr404(userId);
     const roles = await this.roles.ofUsers([user.id]);
@@ -275,7 +275,7 @@ export class UsersService {
   }
 
   /**
-   * Blocks the employee (KD-4, Flow 4, AC-07.2): in one transaction the status becomes `disabled`,
+   * Blocks the user (KD-4, Flow 4, AC-07.2): in one transaction the status becomes `disabled`,
    * every live session ends with `account_disabled` and `admin_change` is written. Running agents are
    * not stopped here: each ends at its next model or tool call, which the access gate refuses with
    * `owner_disabled` (design-access.md KD-5). 404 USER_NOT_FOUND.
@@ -295,7 +295,7 @@ export class UsersService {
     });
   }
 
-  /** Unblocks the employee (AC-07.4): only the status; old sessions stay ended. 404 USER_NOT_FOUND. */
+  /** Unblocks the user (AC-07.4): only the status; old sessions stay ended. 404 USER_NOT_FOUND. */
   async enable(actorId: string, userId: string): Promise<AdminUserSummary> {
     return this.changeStatus(actorId, userId, UserStatusSchema.enum.active);
   }
@@ -312,7 +312,7 @@ export class UsersService {
       await this.users.setStatus(user.id, status);
       if (disabling) {
         await this.sessions.endLive(user.id, ENDED_BY_BLOCK);
-        // attention-push KD-3: a disabled employee has no device subscriptions; enabling does not bring them back.
+        // attention-push KD-3: a disabled user has no device subscriptions; enabling does not bring them back.
         await this.pushSubscriptions.deleteByUser(user.id);
       }
       await this.auditLog.record({
@@ -325,7 +325,7 @@ export class UsersService {
         outcome: 'ok',
       });
     });
-    this.logger.info(disabling ? 'employee blocked' : 'employee unblocked', {
+    this.logger.info(disabling ? 'user blocked' : 'user unblocked', {
       actorId,
       userId: user.id,
       before: user.status,
@@ -338,7 +338,7 @@ export class UsersService {
   }
 
   /**
-   * The employee changes his own password (AC-33.3, AC-33.4); his sessions stay (KD-5). 400
+   * The user changes his own password (AC-33.3, AC-33.4); his sessions stay (KD-5). 400
    * VALIDATION_FAILED with `not_local_account`, `wrong_current_password` or `weak_password`.
    */
   async changeOwnPassword(
@@ -378,23 +378,23 @@ export class UsersService {
     });
   }
 
-  /** The employee saves his own interface language (i18n KD-4); no audit: the language grants nothing. */
+  /** The user saves his own interface language (i18n KD-4); no audit: the language grants nothing. */
   async setOwnLanguage(userId: string, language: Language): Promise<void> {
     await this.users.setLanguage(userId, language);
   }
 
-  /** The employee's browser saves his time zone (turn-context KD-1); no audit: it grants nothing. */
+  /** The user's browser saves his time zone (turn-context KD-1); no audit: it grants nothing. */
   async setOwnTimeZone(userId: string, timeZone: string): Promise<void> {
     await this.users.setTimeZone(userId, timeZone);
   }
 
-  /** The employee saves his own theme, null — as in the organisation (theming KD-1); no audit: it grants nothing. */
+  /** The user saves his own theme, null — as in the organisation (theming KD-1); no audit: it grants nothing. */
   async setOwnTheme(userId: string, theme: ThemeId | null): Promise<void> {
     await this.users.setTheme(userId, theme);
   }
 
   /**
-   * The employee's own personal instruction, saved by the main chat's `set_personal_instructions` after he confirmed
+   * The user's own personal instruction, saved by the main chat's `set_personal_instructions` after he confirmed
    * its card (agent-guidance KD-8), in the caller's transaction; the call's `tool_result` is its audit. Only the
    * length is logged (AC-04.3).
    */
@@ -407,17 +407,17 @@ export class UsersService {
     });
   }
 
-  /** The employee has seen "What's new" up to this entry (news-and-tour KD-1); no audit: it grants nothing. */
+  /** The user has seen "What's new" up to this entry (news-and-tour KD-1); no audit: it grants nothing. */
   async setOwnNewsSeen(userId: string, newsSeenId: string): Promise<void> {
     await this.users.setNewsSeen(userId, newsSeenId);
   }
 
-  /** The employee finished or skipped the first-run tour (news-and-tour KD-1); no audit: it grants nothing. */
+  /** The user finished or skipped the first-run tour (news-and-tour KD-1); no audit: it grants nothing. */
   async setOwnTourDone(userId: string): Promise<void> {
     await this.users.setTourDone(userId);
   }
 
-  /** The employee saves his own default notification level (live-feed KD-7); no audit: the level grants nothing. */
+  /** The user saves his own default notification level (live-feed KD-7); no audit: the level grants nothing. */
   async setOwnNotificationLevel(
     userId: string,
     level: NotificationLevel,
@@ -438,7 +438,7 @@ export class UsersService {
     return httpError('VALIDATION_FAILED', reason);
   }
 
-  /** The employee, or 404 USER_NOT_FOUND: for a missing one and for an id that is not a UUID alike. */
+  /** The user, or 404 USER_NOT_FOUND: for a missing one and for an id that is not a UUID alike. */
   async findOr404(userId: string): Promise<IdentityUserRow> {
     const user = isUuid(userId) ? await this.users.findById(userId) : undefined;
     if (user === undefined) throw httpError('USER_NOT_FOUND');

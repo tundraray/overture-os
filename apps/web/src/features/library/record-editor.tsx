@@ -69,7 +69,7 @@ export type RecordEditorSource =
   { saved: EditorRecord } | { blank: EditorDefinition };
 
 export type RecordEditorProps = {
-  /** `employee` — the owner in the library; `system` — the administrator on a company record in the panel (AL-02). */
+  /** `user` — the owner in the library; `system` — the administrator on a company record in the panel (AL-02). */
   mode: EditorMode;
   source: RecordEditorSource;
   choices: EditorChoices;
@@ -126,7 +126,7 @@ export function useCreatedHandoff(page: string | null): boolean {
  * `useRecordForm`, the saves go through `recordAction`, and nothing leaves the editor as an event — it
  * calls the library client and moves between addresses itself. A save carries only the form's version
  * (Invariant 2); an error, a conflict or a refusal never touches the typed values (Invariant 1). While the
- * form has changes, `leaveGuard` holds them (DC-2). Text written by other employees is rendered as text only.
+ * form has changes, `leaveGuard` holds them (DC-2). Text written by other users is rendered as text only.
  */
 export function RecordEditor({
   mode,

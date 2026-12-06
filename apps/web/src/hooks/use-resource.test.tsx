@@ -2,10 +2,7 @@ import { act, fireEvent, render, renderHook, screen } from '@/test/render';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiRequestError } from '@/lib/api/api-request';
-import {
-  EMPLOYEE_SEARCH_DELAY_MS,
-  useDebouncedValue,
-} from './use-debounced-value';
+import { USER_SEARCH_DELAY_MS, useDebouncedValue } from './use-debounced-value';
 import { usePagedResource, useResource, type Page } from './use-resource';
 
 const { logError, logWarn } = vi.hoisted(() => ({
@@ -44,14 +41,14 @@ function controlledReads<T>() {
 
 type Person = { name: string };
 
-/** The employee screen's search in miniature: debounced text keys a paged read. */
+/** The user screen's search in miniature: debounced text keys a paged read. */
 function SearchProbe({
   loadPage,
 }: {
   loadPage: (query: string, cursor: string | null) => Promise<Page<Person>>;
 }) {
   const [text, setText] = useState('');
-  const query = useDebouncedValue(text, EMPLOYEE_SEARCH_DELAY_MS);
+  const query = useDebouncedValue(text, USER_SEARCH_DELAY_MS);
   const people = usePagedResource((cursor) => loadPage(query, cursor), query);
   return (
     <>
@@ -60,7 +57,7 @@ function SearchProbe({
         value={text}
         onChange={(event) => setText(event.target.value)}
       />
-      <ul aria-label="Employees">
+      <ul aria-label="Users">
         {people.items.map((person) => (
           <li key={person.name}>{person.name}</li>
         ))}
@@ -85,10 +82,10 @@ describe('read on open (KD-4, DC-3, Invariant 4)', () => {
           },
         );
         rerender({ key: 'users' });
-        await reads.answer('users', 'Employees');
+        await reads.answer('users', 'Users');
         await reads.answer('roles', 'Roles');
         expect(result.current.status).toBe('ready');
-        expect(result.current.data).toBe('Employees');
+        expect(result.current.data).toBe('Users');
       },
     ],
     [

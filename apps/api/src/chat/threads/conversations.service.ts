@@ -167,8 +167,8 @@ function archivedAtOf(root: RootSession): Date {
  * Conversations over agents (design-chat.md, Flows 1, 2, 6): a conversation is the root session of the
  * library record `chat` (design-runtime.md, KD-7), and its id is the root's. It appears with its first
  * message — `create` only hands out an id. Agents are reached only through the operations of the agents package; a
- * message's record chip is checked in the library. An id without a live root session of the employee
- * — never used, deleted, or another employee's — is `THREAD_NOT_FOUND` on every route; only a never
+ * message's record chip is checked in the library. An id without a live root session of the user
+ * — never used, deleted, or another user's — is `THREAD_NOT_FOUND` on every route; only a never
  * used id starts a conversation with the first send. A deleted conversation answers as a missing one
  * everywhere, the send included: its rows stay and keep its id taken.
  */
@@ -197,7 +197,7 @@ export class ConversationsService {
     @Inject(ConversationFiles) private readonly files: ConversationFiles,
     @Inject(ConversationsRepository)
     private readonly conversations: ConversationsRepository,
-    /** The employee's sections of the list (history-organisation KD-2). */
+    /** The user's sections of the list (history-organisation KD-2). */
     @Inject(ConversationSectionsRepository)
     private readonly sectionRows: ConversationSectionsRepository,
     @Inject(SendKeysRepository) private readonly sendKeys: SendKeysRepository,
@@ -222,7 +222,7 @@ export class ConversationsService {
   /**
    * GET /api/threads (history-organisation design-server.md, KD-3): a page of the dates groups, last changed first
    * (`THREAD_PAGE_SIZE`, `nextCursor`), without the pinned, sectioned and archived conversations. Without a cursor it
-   * also carries every pinned conversation and every section of the employee with its conversations, all outside the
+   * also carries every pinned conversation and every section of the user with its conversations, all outside the
    * archive; with one both are `null`. Each conversation has its state (improvements design-server.md, Flow 4): the
    * facts of all of them are read in one query. `filter=attention` reads the notification centre instead
    * ({@link attention}).
@@ -268,7 +268,7 @@ export class ConversationsService {
   }
 
   /**
-   * GET /api/threads?filter=attention (attention-push KD-1): every conversation the employee's list shows, in any place
+   * GET /api/threads?filter=attention (attention-push KD-1): every conversation the user's list shows, in any place
    * and in the archive, whose state is waiting for him, a new answer or a failure — by group, newest `stateAt` first,
    * a page of `ATTENTION_PAGE_SIZE` after `cursor` — with each group's count over every page.
    */
@@ -285,7 +285,7 @@ export class ConversationsService {
   }
 
   /**
-   * GET /api/archive (history-organisation design-server.md, KD-3): a page of the employee's archived conversations,
+   * GET /api/archive (history-organisation design-server.md, KD-3): a page of the user's archived conversations,
    * last archived first (`THREAD_PAGE_SIZE`, `nextCursor` over the archive time), without a state.
    */
   async archive(ownerId: string, cursor?: string): Promise<ArchiveResponse> {
@@ -402,7 +402,7 @@ export class ConversationsService {
   }
 
   /**
-   * The outline of the owner's conversation, archived or not (history-organisation Flow 5): a row per employee
+   * The outline of the owner's conversation, archived or not (history-organisation Flow 5): a row per user
    * message and per answer of the main agent with text or without calls, by `seq`.
    */
   async outline(
@@ -414,7 +414,7 @@ export class ConversationsService {
     return {
       rows: entries.map((entry) => ({
         seq: entry.seq,
-        author: entry.kind === 'model_answer' ? 'agent' : 'employee',
+        author: entry.kind === 'model_answer' ? 'agent' : 'user',
         text: entry.text,
         files: entry.fileNames,
         at: entry.createdAt.toISOString(),
@@ -446,7 +446,7 @@ export class ConversationsService {
   }
 
   /**
-   * Flow 4 of history-organisation: the export file into a new conversation of the employee of the session, who owns
+   * Flow 4 of history-organisation: the export file into a new conversation of the user of the session, who owns
    * it whoever wrote the file (AC-04.3). Not an export file is 400 IMPORT_INVALID, a file inside larger than the
    * current limit 413 IMPORT_FILE_TOO_LARGE with the first such file, a refused start 409 START_REFUSED; nothing is
    * created then. Returns the new conversation's summary and what it holds, for the log.
@@ -493,8 +493,8 @@ export class ConversationsService {
   }
 
   /**
-   * The employee's send (runtime-fixes design-send.md, KD-1, KD-2, Flow 1, Flow 2; composer-context KD-3): one
-   * transaction takes the send key first, then sends the message without a key. A key this employee has already sent
+   * The user's send (runtime-fixes design-send.md, KD-1, KD-2, Flow 1, Flow 2; composer-context KD-3): one
+   * transaction takes the send key first, then sends the message without a key. A key this user has already sent
    * is a repeat: `messageId` null and nothing is created. A refusal rolls the key back with the rest, so a send after
    * it runs anew. The title starts after the commit, for a new send only (DC-2). A first message may carry the model
    * and level of the new conversation (turn-context KD-2): a refused choice is 409 `MODEL_REFUSED`, and nothing is
@@ -544,7 +544,7 @@ export class ConversationsService {
   }
 
   /**
-   * The send of a whole message without a send key (composer-context KD-3): the employee's send after its key, a
+   * The send of a whole message without a send key (composer-context KD-3): the user's send after its key, a
    * schedule's trigger (schedules KD-2, KD-6), the tracker's delegation and comment (task-tracker KD-3). The files it
    * names are the sender's own and the chip one he may use, both checked before any write: another's or a missing
    * file is 404 `FILE_NOT_FOUND`, a chip out of reach 404 `RECORD_NOT_FOUND` (conversation-files DC-2). A schedule's
@@ -649,8 +649,8 @@ export class ConversationsService {
       (await this.start(threadId, ownerId, text, { ...chip, ...opening }))
     )
       return { messageId: null, created: true, untitled: true };
-    // The id is taken: by the employee's root (`start` lost to a simultaneous first send), or by a
-    // task that is not their conversation, another employee's included.
+    // The id is taken: by the user's root (`start` lost to a simultaneous first send), or by a
+    // task that is not their conversation, another user's included.
     const root = existing ?? (await this.owned(threadId, ownerId));
     // A trainer's conversation (trainer-continue KD-1, KD-2): the check and the spend window commit with the message.
     const trainingRow = await this.training.ofConversation(threadId);
@@ -687,7 +687,7 @@ export class ConversationsService {
   }
 
   /**
-   * The recommended level of the model by the employee's verdict (model-catalogue runtime KD-3); `off` on a refusal,
+   * The recommended level of the model by the user's verdict (model-catalogue runtime KD-3); `off` on a refusal,
    * which the choice check then answers with its reason.
    */
   private async recommendedLevel(
@@ -700,7 +700,7 @@ export class ConversationsService {
       : 'off';
   }
 
-  /** A choice the employee may not make is 409 `MODEL_REFUSED` with the reason (NFR-01). */
+  /** A choice the user may not make is 409 `MODEL_REFUSED` with the reason (NFR-01). */
   private async checkChoice(
     ownerId: string,
     choice: ModelChoice,
@@ -819,7 +819,7 @@ export class ConversationsService {
 
   /**
    * PUT /threads/:threadId/place (history-organisation KD-1, KD-4): pinned now and out of its section, in the
-   * employee's section and unpinned, or in the dates groups; the archive mark stays. Another's, missing or malformed
+   * user's section and unpinned, or in the dates groups; the archive mark stays. Another's, missing or malformed
    * section is 404 `SECTION_NOT_FOUND` and the place stays; the same commit sends `summary`.
    */
   async setPlace(
@@ -915,7 +915,7 @@ export class ConversationsService {
   }
 
   /**
-   * POST /threads/:threadId/compact (context-compaction KD-8, Flow 4): puts the employee's command to compact the
+   * POST /threads/:threadId/compact (context-compaction KD-8, Flow 4): puts the user's command to compact the
    * history in the root's queue. A malformed, missing, deleted or foreign id is `THREAD_NOT_FOUND`; a training is 409
    * `COMPACT_NOT_AVAILABLE` before anything is written; so is a root the message did not wake or that failed, checked
    * by `ControlOperations.compact` in the transaction that writes the message.
@@ -1081,7 +1081,7 @@ export class ConversationsService {
     );
   }
 
-  /** The successful results of the root's named tools and the employee's first message after each (live-feed KD-6). */
+  /** The successful results of the root's named tools and the user's first message after each (live-feed KD-6). */
   private async selection(
     threadId: string,
     ownerId: string,
@@ -1134,7 +1134,7 @@ export class ConversationsService {
   }
 
   /**
-   * The chip of a message: a skill of the employee's list with any flag (plugins design-skills.md, KD-6),
+   * The chip of a message: a skill of the user's list with any flag (plugins design-skills.md, KD-6),
    * or an agent his main chat may start (the one launch-set rule of `agents`). An invisible, another's
    * personal, a disabled agent, a deleted or missing record and an id that is not a UUID (`resolve`
    * answers it without a query) answer alike: 404 RECORD_NOT_FOUND of the library.

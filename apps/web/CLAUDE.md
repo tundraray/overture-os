@@ -1,6 +1,6 @@
 # apps/web (`web`)
 
-The web interface on Next.js: the chat shell with conversations and agents, the library, the employee account, the admin panel and sign-in. It depends only on `@overture-os/contracts` and `@overture-os/common`; nothing depends on it.
+The web interface on Next.js: the chat shell with conversations and agents, the library, the user account, the admin panel and sign-in. It depends only on `@overture-os/contracts` and `@overture-os/common`; nothing depends on it.
 
 ## Rules here
 
@@ -18,7 +18,7 @@ The web interface on Next.js: the chat shell with conversations and agents, the 
 - A UI piece or hook logic seen a second time (load error with retry, paged list, reload on a live event, form submit, pending button, confirm dialog) becomes one shared component or hook; a library primitive used in more than one place gets one wrapper in `src/components/ui/`.
 - `src/components/`, `src/lib/` and `src/hooks/` know no feature: a feature's variant, error parsing or form rule lives in its feature.
 - A value several screens see, or one that must reset with the shell (MCP connections, the month's spend, a one-time handoff between pages), is a store or field of `ShellServices`, never a module-level variable.
-- Chat feed widgets: a content card (plan, report, schedule, offer, visualization, document) is compact in the feed and its full view opens as a side-panel tab; a light row (tool call, tool group, reasoning, search, sub-agent run) is a collapsed row that expands inline; anything waiting for the employee's decision sits above the composer with its actions and leaves a compact record in the feed. A new widget kind picks one of these three, ships all its views and gets its entry in the `FEED_WIDGETS` registry in `features/shell/shell-slots.tsx`, typed by chat's `FeedWidgets` ([feed-widget.md](../../docs/code-system/patterns/feed-widget.md)); never a full widget inline in the feed.
+- Chat feed widgets: a content card (plan, report, schedule, offer, visualization, document) is compact in the feed and its full view opens as a side-panel tab; a light row (tool call, tool group, reasoning, search, sub-agent run) is a collapsed row that expands inline; anything waiting for the user's decision sits above the composer with its actions and leaves a compact record in the feed. A new widget kind picks one of these three, ships all its views and gets its entry in the `FEED_WIDGETS` registry in `features/shell/shell-slots.tsx`, typed by chat's `FeedWidgets` ([feed-widget.md](../../docs/code-system/patterns/feed-widget.md)); never a full widget inline in the feed.
 
 ## Check your work
 

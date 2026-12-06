@@ -43,7 +43,7 @@ const REREAD_INTERVAL_MS = 1000;
 const SUBAGENT_COLUMN_MAX = '10rem';
 
 /**
- * Calls `reload` on the records of any agent of the conversation `threadId`, on its state and on the employee's change
+ * Calls `reload` on the records of any agent of the conversation `threadId`, on its state and on the user's change
  * of one of its documents: the change does not say whose agent or which document it is (live-feed design-web.md, KD-1;
  * document-coediting design-web.md, KD-3). A send or a step writes several records at once, each its
  * own change: the first one reads now, the rest of the burst share one more read. A null `threadId` listens to nothing.
@@ -111,7 +111,7 @@ export type SessionTaskListProps = { tasks: Resource<AgentTasksView> } & (
 /**
  * The task list (design-system run-task-list.md; deep-agents UXRD KD-4, KD-8, MC-10–MC-14): the tasks variant — one
  * session's tasks by number, each with its status, subject and owner, the description on expand; on the page,
- * variant "Delegations" under it. Read-only: the agent keeps the list, the employee asks the chat to change it.
+ * variant "Delegations" under it. Read-only: the agent keeps the list, the user asks the chat to change it.
  */
 export function SessionTaskList(props: SessionTaskListProps) {
   const { tasks } = props;

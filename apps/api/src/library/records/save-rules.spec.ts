@@ -59,8 +59,8 @@ function deepAgent(
   };
 }
 
-const employee: SaveChoices = {
-  scope: 'employee',
+const user: SaveChoices = {
+  scope: 'user',
   usableServers: ['sentry'],
   allowedModels: [HAIKU],
   visibleAgentIds: [AGENT_SEEN],
@@ -80,7 +80,7 @@ function save(fields: Partial<SaveInput>): SaveInput {
     body: agent(),
     previous: null,
     takenNames: { own: [], system: [] },
-    choices: employee,
+    choices: user,
     toolLessModels: [],
     ...fields,
   };
@@ -101,7 +101,7 @@ const nameTaken = (reason: string, name: string) => ({
 });
 
 // KD-4, Flow 1: AC-06.1, AC-06.2, AC-07.1, AC-07.2, AC-07.3, DC-8, DC-9, DC-10; deep-agents KD-4, UC-2: AC-06.4 (the path and the values).
-describe('save rule: names unique per owner and against system records, only added servers and agents checked, the model checked when the employee has one allowed, a refusal names the path and the values', () => {
+describe('save rule: names unique per owner and against system records, only added servers and agents checked, the model checked when the user has one allowed, a refusal names the path and the values', () => {
   it.each<{ name: string; input: SaveInput; expected: unknown }>([
     {
       name: 'AC-06.1: the author has the name in another case and of another kind',
@@ -139,7 +139,7 @@ describe('save rule: names unique per owner and against system records, only add
     },
     {
       // data-model design-agents.md: a record named `fork` could never be started by name.
-      name: 'an employee record takes the name of the fork in any case',
+      name: 'a user record takes the name of the fork in any case',
       input: save({ name: 'Fork' }),
       expected: nameTaken('system', 'Fork'),
     },
@@ -171,12 +171,12 @@ describe('save rule: names unique per owner and against system records, only add
       expected: allowed,
     },
     {
-      name: 'DC-10: all servers in an employee record',
+      name: 'DC-10: all servers in a user record',
       input: save({ body: agent({ servers: ['*'] }) }),
       expected: refused('all_servers_not_allowed', 'servers', ['*']),
     },
     {
-      name: 'AC-06.4: all servers in a subagent of an employee record',
+      name: 'AC-06.4: all servers in a subagent of a user record',
       input: save({ body: deepAgent([['sentry'], ['*']], HAIKU) }),
       expected: refused('all_servers_not_allowed', 'subagents.1.servers', [
         '*',
@@ -196,7 +196,7 @@ describe('save rule: names unique per owner and against system records, only add
       name: 'DC-9: without allowed models the model is not checked',
       input: save({
         body: agent({ model: SONNET }),
-        choices: { ...employee, allowedModels: [] },
+        choices: { ...user, allowedModels: [] },
       }),
       expected: allowed,
     },

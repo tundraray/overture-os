@@ -27,7 +27,7 @@ const FILTERS = ['all', 'mine', 'agent'] as const;
 type Filter = (typeof FILTERS)[number];
 
 const AUTHOR_OF: Record<Exclude<Filter, 'all'>, OutlineRow['author']> = {
-  mine: 'employee',
+  mine: 'user',
   agent: 'agent',
 };
 
@@ -58,12 +58,12 @@ function useThreadOutline(
 function rowText(row: OutlineRow): string | null {
   const text = plainLine(row.text);
   if (text !== '') return text;
-  return row.author === 'employee' ? row.files.join(', ') : null;
+  return row.author === 'user' ? row.files.join(', ') : null;
 }
 
 /**
  * The view «Outline» of the conversation (history-organisation HO-15; conversation-outline.md): the filter «All, Mine,
- * Agent's» and a row per employee message and main-agent answer. Choosing a row has the feed show its message as the
+ * Agent's» and a row per user message and main-agent answer. Choosing a row has the feed show its message as the
  * feed target (KD-3); focus stays on the row, below 768 px the panel closes and the message takes focus (DC-13).
  */
 export function OutlineTab({ threadId }: { threadId: string | null }) {
@@ -214,7 +214,7 @@ function OutlineList({
     >
       {rows.map((row) => {
         const text = rowText(row);
-        const author = t(row.author === 'employee' ? 'you' : 'chat');
+        const author = t(row.author === 'user' ? 'you' : 'chat');
         const time = formatListTime(format, row.at);
         const attachment = row.files.length > 0;
         return (

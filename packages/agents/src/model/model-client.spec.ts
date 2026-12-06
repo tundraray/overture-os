@@ -142,7 +142,7 @@ interface Row {
   readonly deltas: readonly Pick<TextDelta, 'kind' | 'offset' | 'text'>[];
   readonly ledgerRows: readonly ModelCallRecord[];
   readonly hookWarnings: number;
-  /** The call is the platform's spend (a nightly review); absent — the employee's. */
+  /** The call is the platform's spend (a nightly review); absent — the user's. */
   readonly platformSpend?: boolean;
 }
 
@@ -199,7 +199,7 @@ describe('ModelClient streams text parts with running offsets, records a failed 
       },
     ],
     [
-      // daily-learning: the nightly review's spend is the platform's, so no employee's month counts its row.
+      // daily-learning: the nightly review's spend is the platform's, so no user's month counts its row.
       "the platform's spend is a ledger row without an owner",
       {
         act: 'call',

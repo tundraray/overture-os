@@ -152,7 +152,7 @@ export interface Session {
   readonly createdAt: Date;
 }
 
-/** A root session as its owner lists it: the conversation it is to the employee. */
+/** A root session as its owner lists it: the conversation it is to the user. */
 export interface RootSession {
   readonly rootId: string;
   readonly ownerId: string;

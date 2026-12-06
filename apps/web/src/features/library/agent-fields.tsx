@@ -147,10 +147,10 @@ const partField = (index: number, key: keyof SkillPart): PartField =>
 export type AgentFieldErrors = Partial<Record<AgentField, ReactNode>>;
 
 /**
- * `employee` — the owner in the library; `system` — the administrator on a company record in the panel:
+ * `user` — the owner in the library; `system` — the administrator on a company record in the panel:
  * the whole registry with "All systems", the whole model catalogue, no owner's phrases (record-editor.md).
  */
-export type EditorMode = 'employee' | 'system';
+export type EditorMode = 'user' | 'system';
 
 /**
  * What the author may choose from: their systems and models, and the model and "Maximum steps" of a new

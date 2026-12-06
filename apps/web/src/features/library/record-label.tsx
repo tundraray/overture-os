@@ -77,7 +77,7 @@ type Source = { text: string; badge: boolean };
 
 /**
  * The record label (design-system record-label.md, UXRD MC-17): name and source in plain words, and
- * "unavailable" on a record the list no longer holds. Text written by other employees is rendered as
+ * "unavailable" on a record the list no longer holds. Text written by other users is rendered as
  * text only. A built-in record's name shows in the page's language.
  */
 export function RecordLabel(props: RecordLabelProps) {

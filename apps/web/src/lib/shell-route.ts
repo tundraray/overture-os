@@ -62,7 +62,7 @@ const ADMIN_PATH_PREFIX = `${ADMIN_PATH}/`;
 const REGISTER_SERVER_PATH = `${ADMIN_PATH_PREFIX}register-server`;
 const NEW_SIGN_IN_PATH = `${ADMIN_PATH_PREFIX}sign-in/new`;
 const SCHEDULES_PATH = '/schedules';
-/** The employee's tracker (task-tracker KD-1); free, since an agent's tab sits under `/agents/<id>/tasks`. */
+/** The user's tracker (task-tracker KD-1); free, since an agent's tab sits under `/agents/<id>/tasks`. */
 const TRACKER_PATH = '/tasks';
 const TRACKER_PATH_PREFIX = `${TRACKER_PATH}/`;
 const SCHEDULES_PATH_PREFIX = `${SCHEDULES_PATH}/`;
@@ -97,8 +97,8 @@ export const LIBRARY_TABS = ['system', 'plugins'] as const;
 export type LibraryTab = (typeof LIBRARY_TABS)[number];
 
 /**
- * The tabs of a record page after its first one (access-levels KD-7): the first tab — "Tools" of a role or an
- * employee, "Tools" of a server — lives at the record's own address.
+ * The tabs of a record page after its first one (access-levels KD-7): the first tab — "Tools" of a role or a
+ * user, "Tools" of a server — lives at the record's own address.
  */
 export const ADMIN_RECORD_TABS = {
   roles: ['models', 'rights', 'members'],
@@ -119,7 +119,7 @@ export type AdminPage =
   | { kind: 'record'; key: string; tab?: AdminRecordTab }
   | { kind: 'memory'; key: string };
 
-/** An employee's library page (design-web.md KD-1): the list, a record by its id, a new agent or skill, or a deep agent's memory. */
+/** A user's library page (design-web.md KD-1): the list, a record by its id, a new agent or skill, or a deep agent's memory. */
 export type LibraryPage =
   | { kind: 'list' }
   | { kind: 'record'; id: string }
@@ -188,15 +188,15 @@ export const agentPath = (agentId: string, tab?: AgentTab): string =>
 /** The only way the library list path is built. */
 export const libraryPath = (): string => LIBRARY_PATH;
 
-/** The only way an employee's record page path is built. */
+/** The only way a user's record page path is built. */
 export const recordPath = (id: string): string =>
   `${LIBRARY_PATH_PREFIX}${encodeURIComponent(id)}`;
 
-/** The only way an employee's memory page path of a deep agent is built. */
+/** The only way a user's memory page path of a deep agent is built. */
 export const memoryPath = (id: string): string =>
   `${recordPath(id)}${MEMORY_SUFFIX}`;
 
-/** The only way an employee's "new agent" or "new skill" path is built. */
+/** The only way a user's "new agent" or "new skill" path is built. */
 export const newRecordPath = (kind: FormKind): string =>
   `${NEW_PATH_PREFIX}${kind}`;
 
@@ -307,7 +307,7 @@ function recordTabPage(
   return undefined;
 }
 
-/** `/admin` and any unknown path under it open "Employees". */
+/** `/admin` and any unknown path under it open "Users". */
 function parseAdminPage(pathname: string): {
   section: AdminSection;
   page: AdminPage;

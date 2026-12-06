@@ -6,7 +6,7 @@ import {
 } from '@overture-os/db';
 import { isUuid } from '../common/is-uuid';
 
-/** Role ids and employee ids, read together. */
+/** Role ids and user ids, read together. */
 export interface HolderIds {
   readonly roleIds: readonly string[];
   readonly userIds: readonly string[];
@@ -18,15 +18,15 @@ export interface RoleName {
   readonly name: string;
 }
 
-/** An employee as another module shows him: the name and whether he is on. */
+/** A user as another module shows him: the name and whether he is on. */
 export interface UserName {
   readonly id: string;
   readonly name: string;
   readonly active: boolean;
 }
 
-/** The rights of an employee as his session reads them (`AuthUser`). */
-export interface EmployeeRights {
+/** The rights of a user as his session reads them (`AuthUser`). */
+export interface UserRights {
   readonly isAdmin: boolean;
   readonly trainOwn: boolean;
   readonly trainAny: boolean;
@@ -38,7 +38,7 @@ function uniqueUuids(ids: readonly string[]): string[] {
 }
 
 /**
- * The employee for `access` and the owner check (design-identity.md, Contract
+ * The user for `access` and the owner check (design-identity.md, Contract
  * Definitions): read at each call, no cache, so a changed role or status counts from the next call.
  * An id that is not a UUID (owners left by the old development stub and `e2e-…` owners in the shared database) names nobody and
  * never reaches Postgres.
@@ -50,14 +50,14 @@ export class IdentityDirectory {
     private readonly roles: IdentityRolesRepository,
   ) {}
 
-  /** Ids of the roles the employee holds at the moment of the call, "All employees" among them; none for an unknown employee. */
+  /** Ids of the roles the user holds at the moment of the call, "All users" among them; none for an unknown user. */
   async rolesOf(userId: string): Promise<string[]> {
     if (!isUuid(userId)) return [];
-    const roles = await this.roles.ofEmployee(userId);
+    const roles = await this.roles.ofUser(userId);
     return roles.map((role) => role.id);
   }
 
-  /** Whether the employee is on; `false` for an unknown one. */
+  /** Whether the user is on; `false` for an unknown one. */
   async isActive(userId: string): Promise<boolean> {
     if (!isUuid(userId)) return false;
     const user = await this.users.findById(userId);
@@ -65,10 +65,10 @@ export class IdentityDirectory {
   }
 
   /**
-   * The employee's admin, training and plugin rights now, by the rule of the session; none for an unknown one
+   * The user's admin, training and plugin rights now, by the rule of the session; none for an unknown one
    * (trainer-continue design-server.md, KD-1).
    */
-  async rightsOf(userId: string): Promise<EmployeeRights> {
+  async rightsOf(userId: string): Promise<UserRights> {
     const rights = isUuid(userId) ? await this.users.rights(userId) : undefined;
     return (
       rights ?? {
@@ -80,7 +80,7 @@ export class IdentityDirectory {
     );
   }
 
-  /** Of the roles and employees named, those that exist; an id that is not a UUID names nobody. */
+  /** Of the roles and users named, those that exist; an id that is not a UUID names nobody. */
   async existing(
     ids: HolderIds,
   ): Promise<{ roleIds: string[]; userIds: string[] }> {
@@ -102,7 +102,7 @@ export class IdentityDirectory {
     return this.roles.names(uniqueUuids(roleIds));
   }
 
-  /** The same for employees, each with whether he is on. */
+  /** The same for users, each with whether he is on. */
   async userNames(userIds: readonly string[]): Promise<UserName[]> {
     const users = await this.users.names(uniqueUuids(userIds));
     return users.map(({ id, name, status }) => ({

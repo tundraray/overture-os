@@ -60,7 +60,7 @@ export type ValueRowsProps = {
 };
 
 /**
- * The arguments or the result of a tool call for the employee (tool-call.md, argument rows):
+ * The arguments or the result of a tool call for the user (tool-call.md, argument rows):
  * rows «label — value» as a description list and, for the arguments, a collapsed disclosure that opens
  * the exact JSON under the rows. Shared by the tool-call block and the decision card.
  */

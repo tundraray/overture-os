@@ -84,7 +84,7 @@ function activationRefusal(
 }
 
 /**
- * The library for the employee and for the `runtime` part (design-library.md, KD-1, KD-2, KD-4–KD-7).
+ * The library for the user and for the `runtime` part (design-library.md, KD-1, KD-2, KD-4–KD-7).
  * Records are read only through the repository's two conditions — visibility and the panel's
  * (ADR-0016) — and an invisible record answers as a missing one. A write and its audit event are one
  * transaction; the facts of the agents package come in as input, so the module does not import `AgentsModule`
@@ -104,7 +104,7 @@ export class LibraryService {
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
-  // ---------- Employee ----------
+  // ---------- User ----------
 
   /** GET /api/library: the records the viewer sees, by name. */
   async list(
@@ -115,7 +115,7 @@ export class LibraryService {
     const viewer = await this.records.viewerOf(actor.id);
     const [records, context] = await Promise.all([
       this.records.visible(viewer),
-      this.records.contextOf(viewer, actor, 'employee', facts),
+      this.records.contextOf(viewer, actor, 'user', facts),
     ]);
     const summaries = await this.records.summaries(records, context);
     this.logger.info('library operation', {
@@ -146,7 +146,7 @@ export class LibraryService {
       record,
       viewer,
       actor,
-      'employee',
+      'user',
       facts,
     );
     this.logger.info('library operation', {
@@ -176,7 +176,7 @@ export class LibraryService {
     } else {
       const author = await this.records.viewerOf(actor.id);
       const result = await this.saving.save({
-        scope: 'employee',
+        scope: 'user',
         author,
         target: null,
         body,
@@ -186,7 +186,7 @@ export class LibraryService {
         result,
         author,
         actor,
-        'employee',
+        'user',
         facts,
       );
     }
@@ -234,7 +234,7 @@ export class LibraryService {
       await this.records.audit(author.id, 'library_create', null, created);
       return created;
     });
-    return this.records.detail(plugin, author, actor, 'employee', facts);
+    return this.records.detail(plugin, author, actor, 'user', facts);
   }
 
   /**
@@ -303,13 +303,13 @@ export class LibraryService {
     const result = await this.saving.save(
       panel !== undefined && inPlugin(panel)
         ? { ...fields, scope: 'plugin', target, lead: actor }
-        : { ...fields, scope: 'employee', target },
+        : { ...fields, scope: 'user', target },
     );
     const detail = await this.saving.savedDetail(
       result,
       author,
       actor,
-      'employee',
+      'user',
       facts,
     );
     this.logger.info('library operation', {
@@ -383,7 +383,7 @@ export class LibraryService {
       shown,
       viewer,
       actor,
-      'employee',
+      'user',
       facts,
     );
     this.logger.info('library operation', {
@@ -457,7 +457,7 @@ export class LibraryService {
       shown,
       viewer,
       actor,
-      'employee',
+      'user',
       facts,
     );
     this.logger.info('library operation', {
@@ -499,7 +499,7 @@ export class LibraryService {
       record,
       viewer,
       actor,
-      'employee',
+      'user',
       facts,
     );
     this.logger.info('library operation', {
@@ -594,7 +594,7 @@ export class LibraryService {
       shown,
       viewer,
       actor,
-      'employee',
+      'user',
       facts,
     );
     this.logger.info('library operation', {
@@ -712,7 +712,7 @@ export class LibraryService {
       copied,
       viewer,
       actor,
-      'employee',
+      'user',
       facts,
     );
     this.logger.info('library operation', {
@@ -761,7 +761,7 @@ export class LibraryService {
   }
 
   /**
-   * GET /api/library/choices: the servers usable to the employee, the model of a new record — the
+   * GET /api/library/choices: the servers usable to the user, the model of a new record — the
    * replacement of Flow 3 applied to the default chat model: itself when allowed, else the first
    * allowed, else itself; `null` while none is chosen (KD-5) — and "Maximum steps" of a new record
    * from the library's settings.

@@ -192,7 +192,7 @@ export function DecisionCard({
           <h3 className="text-base font-semibold break-words">
             {recordHeadingText}
           </h3>
-          {/* MC-24: a record every employee will see says so before the approval (DA-11). */}
+          {/* MC-24: a record every user will see says so before the approval (DA-11). */}
           {record.card.system && (
             <StateBadge variant="source">
               {tAgents('recordCard.system')}

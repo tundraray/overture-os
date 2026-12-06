@@ -73,7 +73,7 @@ export type InterruptMessage = Omit<EnqueueMessage, 'recipientId'>;
 export interface Task {
   readonly taskId: string;
   readonly type: string;
-  /** `null` for the platform's own work, which no employee sees. */
+  /** `null` for the platform's own work, which no user sees. */
   readonly ownerId: string | null;
   /** `null` for a root task. */
   readonly parentId: string | null;

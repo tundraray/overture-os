@@ -195,7 +195,7 @@ describe('runDefinition', () => {
         runDefinition(deepAgent(null, { listDelegation: false })),
       expected: {
         name: 'Deep research',
-        prompt: `Start plan first.\n\n${DEEP_AGENT_RULES}\n\nWrite the full result for the employee as a notepad document marked as the report, a large one in parts; keep your last message short and name the document in it.\nWhen the work is done, end with a short message without tool calls.`,
+        prompt: `Start plan first.\n\n${DEEP_AGENT_RULES}\n\nWrite the full result for the user as a notepad document marked as the report, a large one in parts; keep your last message short and name the document in it.\nWhen the work is done, end with a short message without tool calls.`,
         model: SONNET,
         maxTurns: 30,
         tools: ['task', ...NOTEPAD_TOOLS],

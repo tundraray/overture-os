@@ -37,8 +37,8 @@ export function modelUnavailableReason(
 }
 
 /**
- * Why a place does not let a model be chosen (model-catalogue MK-07, MC-6, MC-7): its provider or its own switch, an
- * employee's quota used up, or no tool calling.
+ * Why a place does not let a model be chosen (model-catalogue MK-07, MC-6, MC-7): its provider or its own switch, a
+ * user's quota used up, or no tool calling.
  */
 export type ModelChoiceReason =
   ModelUnavailableReason | 'quota_exhausted' | 'tools_not_supported';
@@ -51,7 +51,7 @@ const unavailableShortText = (
 
 /**
  * Where a model is chosen (model-catalogue MK-07): an agent's model — the agent editor and the conversation's menu,
- * which run agents on an employee's money; a grant, which gives a right to any chat model; a default model.
+ * which run agents on a user's money; a grant, which gives a right to any chat model; a default model.
  */
 export type ModelPlace = 'agent' | 'grant' | 'default';
 
@@ -88,7 +88,7 @@ export function catalogueReadiness(
       : modelUnavailableReason(modelId, providers);
 }
 
-/** A model a choice can offer: a catalogue row, or an employee's model mapped to these fields. */
+/** A model a choice can offer: a catalogue row, or a user's model mapped to these fields. */
 export type ModelOptionSource = {
   id: string;
   name: string;
@@ -97,7 +97,7 @@ export type ModelOptionSource = {
   dimensions?: number;
   /** A chat model's tool calling; an embedding model has none. */
   toolCalling?: boolean;
-  /** An employee's quota on the model is used up; a catalogue row has none. */
+  /** A user's quota on the model is used up; a catalogue row has none. */
   exhausted?: boolean;
 };
 

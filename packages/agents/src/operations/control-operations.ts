@@ -80,7 +80,7 @@ function answersMismatchOf(
   return answersMismatch(questions, answers);
 }
 
-/** The answer to an employee's decision on a card. */
+/** The answer to a user's decision on a card. */
 type ConfirmationOutcome =
   | DecisionResponse['outcome']
   | 'not_mcp_card'
@@ -116,7 +116,7 @@ export class ControlOperations {
       MessagesRepository,
       'answeredSinceCompaction'
     >,
-    /** The employee's token from a connection card goes to his account (personal-token DC-3). */
+    /** The user's token from a connection card goes to his account (personal-token DC-3). */
     @Inject(McpAccounts)
     private readonly accounts: Pick<McpAccounts, 'saveToken'>,
   ) {
@@ -124,7 +124,7 @@ export class ControlOperations {
   }
 
   /**
-   * Puts the employee's message in the agent's queue; a schedule's message carries its mark (schedules KD-5).
+   * Puts the user's message in the agent's queue; a schedule's message carries its mark (schedules KD-5).
    * Inside a transaction the caller opened the message joins it (the queue's `withTxRetry` catches nothing
    * there), so the caller's other writes and the message commit together (KD-2).
    */
@@ -233,9 +233,9 @@ export class ControlOperations {
   }
 
   /**
-   * Puts the employee's command to compact the history in the queue of a conversation's root (context-compaction
+   * Puts the user's command to compact the history in the queue of a conversation's root (context-compaction
    * KD-8, Flow 4): the `compact` message with `revive` wakes the root as a new message would and writes no history
-   * entry; to a stopped root it carries the `resume` mark, as the employee's message does. `COMPACT_NOT_AVAILABLE`
+   * entry; to a stopped root it carries the `resume` mark, as the user's message does. `COMPACT_NOT_AVAILABLE`
    * unless the message woke the root and the row its insert held was not `failed`: a working root, one waiting on a
    * card, or one a message woke first stays as it is, and the whole transaction rolls back with the message. Nor
    * when the root has no model answer since its last compaction or a sent `task` call still open.
@@ -421,7 +421,7 @@ export class ControlOperations {
 
   /**
    * A decision that brings a token or answers a connection card, open or closed (personal-token DC-2, DC-3): a
-   * decision that does not fit the card is `connect_mismatch`; an approval with a token saves it to the employee's
+   * decision that does not fit the card is `connect_mismatch`; an approval with a token saves it to the user's
    * account, which closes his open cards of the server in the same transaction — this one among them while it is
    * open, else `already_resolved`. `undefined` — any other decision (a refusal among them), answered as before; the
    * token never goes into the card's resolution.

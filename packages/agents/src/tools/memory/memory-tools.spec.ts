@@ -77,7 +77,7 @@ describe('memory check (KD-4, the fixed patterns)', () => {
   );
 });
 
-// plugins AC-15.9 (isolation between employees): a holder's run of a personal self-learning deep agent reads its
+// plugins AC-15.9 (isolation between users): a holder's run of a personal self-learning deep agent reads its
 // memory but writes none of it; the owner's run and any run of a system or plugin record write.
 // Catches: the owner check dropped (a holder's data reaches the owner's memory) or inverted (the owner cannot learn).
 const OWNER = '00000000-0000-4000-8000-0000000000a1';

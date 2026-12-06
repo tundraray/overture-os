@@ -1,5 +1,5 @@
 {
-  "id": "6e810d1c-2e03-48ad-8f2c-742c9400c3bf",
+  "id": "144208ca-f35e-4db4-bde4-4daa60762248",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -5258,7 +5258,7 @@
         },
         "tracker_task_events_author_check": {
           "name": "tracker_task_events_author_check",
-          "value": "\"app\".\"tracker_task_events\".\"author\" in ('employee', 'agent')"
+          "value": "\"app\".\"tracker_task_events\".\"author\" in ('user', 'agent')"
         },
         "tracker_task_events_status_check": {
           "name": "tracker_task_events_status_check",

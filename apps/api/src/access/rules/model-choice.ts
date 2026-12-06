@@ -6,7 +6,7 @@ import type {
 } from '@overture-os/contracts';
 
 export interface ModelChoiceInput {
-  /** `AccessGate.model` of the employee and the chosen model: rights, catalogue with its reasoning levels, and quota. */
+  /** `AccessGate.model` of the user and the chosen model: rights, catalogue with its reasoning levels, and quota. */
   readonly verdict: ModelVerdict;
   /** The readiness of the chosen model's provider. */
   readonly readiness: ProviderReadiness;
@@ -21,7 +21,7 @@ export function unavailableReasonOf(
 }
 
 /**
- * Why the employee may not choose the model and level for a conversation (turn-context KD-2, AC-02.4, AC-02.5): the
+ * Why the user may not choose the model and level for a conversation (turn-context KD-2, AC-02.4, AC-02.5): the
  * verdict's reason, then the provider's, then a level the model does not have — one outside its levels, or `off`
  * on a model with levels (model-catalogue runtime KD-7); `null` — the choice stands.
  */

@@ -101,7 +101,7 @@ describe('lib/shell-route', () => {
     },
   );
 
-  // KD-1: the employee's library pages; `new/agent` is parsed before a record id, and a deep agent has no form (UXRD KD-1).
+  // KD-1: the user's library pages; `new/agent` is parsed before a record id, and a deep agent has no form (UXRD KD-1).
   const libraryList = { kind: 'library', page: { kind: 'list' } };
   it.each([
     { pathname: '/library', expected: libraryList },
@@ -257,7 +257,7 @@ describe('lib/shell-route', () => {
     { pathname: '/admin/unknown', expected: usersList },
     { pathname: '/administrator', expected: { kind: 'chat' } },
   ])(
-    'panel addresses: a record, its tab and a new-record address open their section and page, a tab of another section is unknown, /admin/servers/new is the server named new while /admin/register-server is the form, /admin and unknown addresses under it open «Employees», keys are percent-decoded: $pathname',
+    'panel addresses: a record, its tab and a new-record address open their section and page, a tab of another section is unknown, /admin/servers/new is the server named new while /admin/register-server is the form, /admin and unknown addresses under it open «Users», keys are percent-decoded: $pathname',
     ({ pathname, expected }) => {
       expect(parseShellRoute(pathname)).toEqual(expected);
     },

@@ -43,7 +43,7 @@ type NotFoundCode = Extract<
 /**
  * The request fields of a route's record, written on every record — answered, refused and failed: read from the raw
  * body and query, which a refused request may not have passed its schema, so the reader takes them through
- * `safeParse` and never throws. Ids, counts and lengths only, never a text of the employee.
+ * `safeParse` and never throws. Ids, counts and lengths only, never a text of the user.
  */
 export const RouteRequest = (
   requestOf: (body: unknown, query: unknown) => LogFields,
@@ -159,7 +159,7 @@ function routeOf(context: ExecutionContext, method: string): string {
 }
 
 /**
- * One log record per request of every controller (logging.md): the route, the employee, the path's parameters, the
+ * One log record per request of every controller (logging.md): the route, the user, the path's parameters, the
  * fields of `@RouteRequest`, the outcome with the fields of `@RouteOutcome`, `durationMs`. An SSE stream (`@Sse()`)
  * and a `@NoRouteLog()` route pass straight through: the stream logs its own connect and disconnect. An answer below 500 is `info` with its `status` and
  * `errorCode`; anything else is `error` with the `status` and the original error in `error`. On a route marked

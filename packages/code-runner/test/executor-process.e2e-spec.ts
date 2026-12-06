@@ -219,7 +219,7 @@ describe('E2E-2: the executor process is a second barrier and cannot take the AP
 
     // AC-02.1, AC-02.2, AC-02.4, NFR-05, NFR-06 (UC-E4). `NOT_A_FUNCTION`: `prepareProcess()` removed the method.
     // Catches: a permission flag that does not hold on one platform or one path form - the defect that turns a
-    // QuickJS escape into access to the database, the API and the employee's files.
+    // QuickJS escape into access to the database, the API and the user's files.
     it.each<[AttemptName, string]>([
       ['read_sentinel_env', 'ERR_ACCESS_DENIED'],
       ['read_api_env', 'ERR_ACCESS_DENIED'],

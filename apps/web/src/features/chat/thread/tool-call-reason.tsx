@@ -181,7 +181,7 @@ export function reasonLine(
     tokenServer: boolean;
   },
 ): ReasonLine | null {
-  // CC-03: a `connect_server` refusal names who could not answer, or the server the employee has no access to.
+  // CC-03: a `connect_server` refusal names who could not answer, or the server the user has no access to.
   if (outcome === 'refused' && toolName === CONNECT_SERVER_TOOL) {
     const reason = refusalReasonOf(artifact);
     if (reason === 'unattended')

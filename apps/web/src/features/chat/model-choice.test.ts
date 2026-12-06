@@ -73,7 +73,7 @@ describe('choiceFor', () => {
   });
 });
 
-// trainer-continue KD-4, Invariant 3, AC-09.2: the button stands only where the employee writes; the skeleton only
+// trainer-continue KD-4, Invariant 3, AC-09.2: the button stands only where the user writes; the skeleton only
 // while that conversation's view is unread — never forever on an agent page or a sub-agent's tab.
 describe('pickerPlace', () => {
   const thread = { kind: 'thread' } as const;

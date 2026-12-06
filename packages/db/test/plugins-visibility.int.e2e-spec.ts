@@ -1,8 +1,8 @@
 // plugins / plugins - integration (real Postgres, one scratch database migrated by the initial set)
 // Design Doc: docs/features/plugins/design-plugins.md, KD-3 (how visibility is decided: three sources of one list), KD-4 (the release), KD-5
-//   (the enablement), Tests and Risks (one wrong visibility condition would open a draft or another employee's record everywhere).
+//   (the enablement), Tests and Risks (one wrong visibility condition would open a draft or another user's record everywhere).
 // Test Type: Integration, the lowest level that sees the one visibility condition: `AgentsRepository.findVisible` on real rows; every read of the
-//   employee routes, the catalogue, `read_skill`, the preload and the start by name goes through it (KD-2), so its rows are not repeated over HTTP.
+//   user routes, the catalogue, `read_skill`, the preload and the start by name goes through it (KD-2), so its rows are not repeated over HTTP.
 //
 // Rows are written with plain SQL (no service rule in between): the world is a set of states the services may reach, and the condition must
 //   answer each of them. Ids are the database's own uuids, so the release's `jsonb` holds real ids, compared with `@>` against `jsonb_build_object`
@@ -54,7 +54,7 @@ type ViewerLabel =
 
 interface World {
   readonly ids: Map<string, Label>;
-  /** The viewers' user ids; their `LibraryViewer` is read through `IdentityRolesRepository.ofEmployee`, as the services do. */
+  /** The viewers' user ids; their `LibraryViewer` is read through `IdentityRolesRepository.ofUser`, as the services do. */
   readonly viewers: Record<ViewerLabel, string>;
 }
 
@@ -289,13 +289,13 @@ async function buildWorld(client: pg.Client): Promise<World> {
   };
 }
 
-/** The viewer as the services build it: his roles through `ofEmployee`, "All employees" among them. */
+/** The viewer as the services build it: his roles through `ofUser`, "All users" among them. */
 async function viewerOf(
   roles: IdentityRolesRepository,
   label: ViewerLabel,
   id: string,
 ): Promise<LibraryViewer> {
-  const held = await roles.ofEmployee(id);
+  const held = await roles.ofUser(id);
   // The services pass `active: false` for a disabled account; the row's status says the same.
   return {
     id,
@@ -357,7 +357,7 @@ describe('plugins: the one visibility condition of the viewer list (findVisible)
     { viewer: 'userHolder', expected: P1_RELEASED, builtins: true },
     { viewer: 'roleHolder', expected: P1_RELEASED, builtins: true },
     { viewer: 'everyoneWithRole', expected: P1_RELEASED, builtins: true },
-    // "All employees" reaches every employee, one without an assignment too, as in the rights check (access-levels KD-5).
+    // "All users" reaches every user, one without an assignment too, as in the rights check (access-levels KD-5).
     { viewer: 'everyoneWithoutRoles', expected: P1_RELEASED, builtins: true },
     { viewer: 'notEnabled', expected: ['P1@3'], builtins: true },
     { viewer: 'shareRemoved', expected: [], builtins: true },

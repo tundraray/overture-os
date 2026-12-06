@@ -50,7 +50,7 @@ const seqsOf = (store: FeedStore): number[] =>
   (store.getState().view?.entries ?? []).map((entry) => entry.seq);
 
 describe('feed-store - windows (KD-2, KD-4)', () => {
-  // AC: AC-07.1 "Given a conversation of several thousand entries with nothing unread, when the employee opens it, then the last entries are visible."
+  // AC: AC-07.1 "Given a conversation of several thousand entries with nothing unread, when the user opens it, then the last entries are visible."
   // AC: AC-07.3 "…presses «Show earlier messages» and the earlier window loads, then this entry stays at the same place on screen." (store half: window goes before the entries)
   // Catches: a first read that still starts from the first entry (the whole conversation is read page by page); a window put
   //   after the entries or beforeSeq taken from the wrong end (duplicated or skipped entries); old conversation info that

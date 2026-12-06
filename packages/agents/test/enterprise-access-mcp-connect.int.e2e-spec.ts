@@ -48,7 +48,7 @@ import {
   type ScriptedToolCall,
   registerServer,
   removeServer,
-  employeeText,
+  typedText,
 } from '@overture-os/agents/testing';
 import { CONNECT_SERVER_TOOL } from '@overture-os/contracts';
 import { mcpAccounts, conversations } from '@overture-os/db';
@@ -131,7 +131,7 @@ const TRACKER_TOOLS = [SEARCH_TICKETS];
 const ADDED_TOOL = 'count_errors';
 const ADDED_TOOL_NAME = `mcp__${LOGS_SERVER}__${ADDED_TOOL}`;
 
-/** Arguments that tell the calls of one tool apart in the fixture journal: one set per employee and step. */
+/** Arguments that tell the calls of one tool apart in the fixture journal: one set per user and step. */
 const TRACE_ANYA = { traceId: 'a'.repeat(32) };
 const TRACE_BORIS = { traceId: 'b'.repeat(32) };
 const TRACE_GLEB = { traceId: 'c'.repeat(32) };
@@ -151,7 +151,7 @@ const ORDERS_ACCESS_REVOKED = { ...ORDERS_WINDOW, pageSize: 6 };
 const TRACE_BEFORE_GATE = { traceId: 'e'.repeat(32) };
 const TRACE_AFTER_GATE = { traceId: 'f'.repeat(32) };
 
-/** The employee messages of the story; each starts one turn of a root agent. */
+/** The user messages of the story; each starts one turn of a root agent. */
 const READ_LOGS = 'Read the payment trace';
 const LOOK_AT_BACKOFFICE = 'Look at the back office';
 const READ_BACKOFFICE = 'Read the back-office orders';
@@ -168,18 +168,18 @@ const RUN_WRITE = 'Read both traces in a write run';
 /** The answer of the model after the results of its calls: the turn ends. */
 const TURN_DONE: ScriptedAnswer = { text: 'done' };
 
-/** A turn of a root agent: the employee's message and what the model answers it with. */
+/** A turn of a root agent: the user's message and what the model answers it with. */
 type Turns = Readonly<Record<string, ScriptedAnswer>>;
 
 /**
- * A reply chosen by the latest message: an employee message (or the task) gets its scripted answer, the
+ * A reply chosen by the latest message: a user message (or the task) gets its scripted answer, the
  * results of the model's own calls end the turn.
  */
 function byMessage(turns: Turns): ReplyFromInput {
   return (messages) => {
     const last = messages.at(-1);
     if (last?.role !== 'user') return TURN_DONE;
-    const text = employeeText(last.content);
+    const text = typedText(last.content);
     const answer = turns[text];
     if (answer === undefined)
       throw new Error(`No scripted answer to the message "${text}"`);
@@ -187,8 +187,8 @@ function byMessage(turns: Turns): ReplyFromInput {
   };
 }
 
-/** A running root agent of one employee and the model script that answers it. */
-interface Employee {
+/** A running root agent of one user and the model script that answers it. */
+interface User {
   readonly ownerId: string;
   readonly agentId: string;
   readonly script: Script;
@@ -196,7 +196,7 @@ interface Employee {
 }
 
 /** Starts a root agent of `ownerId` whose model answers by {@link byMessage}; its first turn is the task. */
-async function startEmployee(
+async function startUser(
   harness: AgentsHarness,
   model: ReturnType<typeof createScriptedModel>,
   input: {
@@ -205,7 +205,7 @@ async function startEmployee(
     readonly task: string;
     readonly turns: Turns;
   },
-): Promise<Employee> {
+): Promise<User> {
   const turns = { [input.task]: TURN_DONE, ...input.turns };
   const script = model.script({ task: input.task }, [], {
     thereafter: byMessage(turns),
@@ -216,9 +216,9 @@ async function startEmployee(
     prompt: input.task,
     description: input.task,
   });
-  const employee = { ownerId: input.ownerId, agentId, script, turns };
-  await turnEnded(harness, employee, modelCallsOf(turns[input.task]));
-  return employee;
+  const user = { ownerId: input.ownerId, agentId, script, turns };
+  await turnEnded(harness, user, modelCallsOf(turns[input.task]));
+  return user;
 }
 
 /** One model call for a text answer, two for an answer with calls (the results end the turn). */
@@ -226,42 +226,33 @@ function modelCallsOf(answer: ScriptedAnswer | undefined): number {
   return (answer?.calls?.length ?? 0) > 0 ? 2 : 1;
 }
 
-/** Waits until the employee's script answered `calls` model calls and the root waits after its turn. */
+/** Waits until the user's script answered `calls` model calls and the root waits after its turn. */
 async function turnEnded(
   harness: AgentsHarness,
-  employee: Employee,
+  user: User,
   calls: number,
 ): Promise<void> {
-  await employee.script.called(calls);
-  await waitForTaskStatus(
-    harness,
-    employee.agentId,
-    employee.ownerId,
-    'waiting',
-  );
+  await user.script.called(calls);
+  await waitForTaskStatus(harness, user.agentId, user.ownerId, 'waiting');
 }
 
 /**
- * Sends `text` to the employee's agent and waits until the turn it starts ends; returns the first model
+ * Sends `text` to the user's agent and waits until the turn it starts ends; returns the first model
  * call of the turn, whose tool set is the one built after everything that happened before the message.
  */
 async function turn(
   harness: AgentsHarness,
-  employee: Employee,
+  user: User,
   text: string,
 ): Promise<RecordedModelCall> {
-  const before = employee.script.calls.length;
+  const before = user.script.calls.length;
   await harness.sessions.send({
-    agentId: employee.agentId,
-    ownerId: employee.ownerId,
+    agentId: user.agentId,
+    ownerId: user.ownerId,
     text,
   });
-  await turnEnded(
-    harness,
-    employee,
-    before + modelCallsOf(employee.turns[text]),
-  );
-  const first = employee.script.calls[before];
+  await turnEnded(harness, user, before + modelCallsOf(user.turns[text]));
+  const first = user.script.calls[before];
   if (first === undefined)
     throw new Error(`The turn "${text}" made no model call`);
   return first;
@@ -329,13 +320,13 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
   // AC: AC-12.3 "a new tool appeared on the server, the admin refreshes the list: the tool appears in the registry";
   //   AC-12.4 "the admin disabled the server: the server's tools leave its set from the next model call, and a call of such a
   //   tool is refused"; AC-12.5 "the server is registered and named in the agent's definition ... the server's tools are available to the agent
-  //   without a platform restart"; AC-13.1 "a server with a shared account, the agents of two employees call its tool: both calls go
-  //   with the registry's account, and the audit records each call for its own employee"; AC-13.2 "a server with personal OAuth and the connected
+  //   without a platform restart"; AC-13.1 "a server with a shared account, the agents of two users call its tool: both calls go
+  //   with the registry's account, and the audit records each call for its own user"; AC-13.2 "a server with personal OAuth and the connected
   //   accounts of Anna and Boris, Anna's agent calls a tool: the call goes with Anna's token, and Boris's token is not used"; AC-14.2 "Anna's
   //   Sentry account is not connected: her set has no Sentry tools, and the agent works without them"; AC-14.3 (the set half: "the next
   //   model call of her running agent already sees the tools"; the status half is INT-3); AC-14.4 "Anna disconnected the account: the tools
   //   leave her set from the next model call, and the status is 'needs authentication'". Design: DC-1, DC-2, DC-11; UC-1, UC-2 (calls), UC-4, UC-E4.
-  // Behavior: an admin or employee operation on `Agents.mcp` -> the next model call of a running agent builds its set from the database ->
+  // Behavior: an admin or user operation on `Agents.mcp` -> the next model call of a running agent builds its set from the database ->
   //   the scripted model asks for tools -> `ToolRunner` asks the one access function, then opens ONE connection with the owner's token ->
   //   fixture journal and tool calls in `messages`.
   // Steps (one story, literal expectations; the registry is empty at the start; Anna and Boris are permitted `logs` and `backoffice` and Gleb
@@ -392,7 +383,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
       try {
         // 1. DC-11: the start passed with `ghost` in a definition; with no server of the run registered, both
         //    agents are offered only the tools every session has, and `ghost` gives no tool
-        const anyaAgent = await startEmployee(harness, model, {
+        const anyaAgent = await startUser(harness, model, {
           ownerId: anya,
           root: everyServer,
           task: 'Anna investigates a failed payment',
@@ -411,7 +402,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
             },
           },
         });
-        const borisAgent = await startEmployee(harness, model, {
+        const borisAgent = await startUser(harness, model, {
           ownerId: boris,
           root: namedServers,
           task: 'Boris checks the refunds',
@@ -751,7 +742,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
   //   3. the same loss through the other door: a still-valid access token which the server answers 401 to, and a refresh that then fails
   //      -> `auth_required`, row deleted.
   //   4. DC-10: the fixture revokes the shared token of `tracker` -> Anna's call to `tracker` ends `transport_failure` with reason
-  //      `unauthorized` in the log, and her `backoffice` account is still there (a shared-token fault is the administrator's, not the employee's).
+  //      `unauthorized` in the log, and her `backoffice` account is still there (a shared-token fault is the administrator's, not the user's).
   //   5. UC-E4: a `drop_connection` rule on one `logs` call -> `transport_failure`, the step does not fail and the agent goes on to its next
   //      model call (the real SDK failure class, which the unit map cannot show).
   //   6. owner gate inside a script: Anna's agent runs a `write`-class `run_code` script that calls a `logs` tool twice; the first call is held
@@ -759,15 +750,15 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
   //      seq 2 `interrupted` (not `unknown`, although the run is `write`) with no `refusalReason`; the journal holds no second `logs` call
   //      from Anna; the agent's task ends `failed` with reason `owner_disabled`.
   // Catches: a refresh token spent twice (one per simultaneous call) so a rotating authorization server revokes the whole chain and the
-  //   employee has to reconnect for no reason; a refresh failure that crashes the step, or a dead account still claiming `connected`;
-  //   a call sent without a token; a shared server's 401 deleting or blaming employees' accounts; a dropped connection that fails the step
+  //   user has to reconnect for no reason; a refresh failure that crashes the step, or a dead account still claiming `connected`;
+  //   a call sent without a token; a shared server's 401 deleting or blaming users' accounts; a dropped connection that fails the step
   //   instead of becoming an outcome; a code call refused by the owner gate left open or closed `unknown`, so the history says a blocked
-  //   employee's script may have acted.
+  //   user's script may have acted.
   // @category: core-functionality
   // @dependency: McpAccounts (refresh, in-process wait per server+owner), McpClient (AuthProvider, onUnauthorized), mcp-failure, run-code tool, code-calls repository, AccessGate port double, MCP fixture process + authorization server, Postgres
   // @complexity: high
   it(
-    'INT-2: two simultaneous calls spend one refresh and both pass, a lost account gives auth_required without a request to the server, a failing shared server blames no employee, and an owner refused inside a script closes the code call as interrupted',
+    'INT-2: two simultaneous calls spend one refresh and both pass, a lost account gives auth_required without a request to the server, a failing shared server blames no user, and an owner refused inside a script closes the code call as interrupted',
     async () => {
       // Given: `logs` and `tracker` with the shared token, `backoffice` with personal OAuth; the admin, Anna and
       // Boris have connected their `backoffice` accounts; Anna runs two agents that name every server. The owner
@@ -820,7 +811,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           ).toBe('connected');
         }
         const writeScript = twoTraceReadsScript();
-        const anyaFirst = await startEmployee(harness, model, {
+        const anyaFirst = await startUser(harness, model, {
           ownerId: anya,
           root: everyServer,
           task: 'Anna reconciles the refunds',
@@ -850,7 +841,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
             },
           },
         });
-        const anyaSecond = await startEmployee(harness, model, {
+        const anyaSecond = await startUser(harness, model, {
           ownerId: anya,
           root: everyServer,
           task: 'Anna checks the chargebacks',
@@ -860,7 +851,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
             },
           },
         });
-        const borisAgent = await startEmployee(harness, model, {
+        const borisAgent = await startUser(harness, model, {
           ownerId: boris,
           root: everyServer,
           task: 'Boris checks the refunds',
@@ -886,10 +877,10 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
         const secondBefore = anyaSecond.script.calls.length;
         const borisBefore = borisAgent.script.calls.length;
         await Promise.all(
-          [anyaFirst, anyaSecond, borisAgent].map((employee) =>
+          [anyaFirst, anyaSecond, borisAgent].map((user) =>
             harness.sessions.send({
-              agentId: employee.agentId,
-              ownerId: employee.ownerId,
+              agentId: user.agentId,
+              ownerId: user.ownerId,
               text: READ_ORDERS_TOGETHER,
             }),
           ),

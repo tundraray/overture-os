@@ -5,7 +5,7 @@
 // Harness: renderWithRuntime from '@/test/render-with-runtime', MSW from '@/test/msw-server'.
 // Mock boundary: the network (MSW), the live event source and next/navigation. Real: "My access" with its connections section and the
 //   `mcpConnections` store, the conversation's feed with the waiting stack and the connect card.
-// Proven elsewhere and not repeated here: that the token never reaches the model, the logs, the audit or another employee, and the
+// Proven elsewhere and not repeated here: that the token never reaches the model, the logs, the audit or another user, and the
 //   card's server-side outcomes (API e2e UC-1 .. UC-5, UC-E1 .. UC-E3).
 
 import { screen, waitFor } from '@testing-library/react';

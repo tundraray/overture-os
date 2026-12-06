@@ -25,7 +25,7 @@ export type SchedulesErrorText =
 
 /**
  * A refused schedules request as its place and text. In the dialog, 404 `RECORD_NOT_FOUND` is the agent of the
- * chip the employee no longer may use (AC-01.3) and 404 `THREAD_NOT_FOUND` the reply conversation deleted since
+ * chip the user no longer may use (AC-01.3) and 404 `THREAD_NOT_FOUND` the reply conversation deleted since
  * the dialog opened; every other refusal reads "Couldn't …: {reason}".
  */
 export function describeSchedulesError(

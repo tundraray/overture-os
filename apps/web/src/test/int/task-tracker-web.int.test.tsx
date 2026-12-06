@@ -92,7 +92,7 @@ describe('task-tracker web', () => {
   });
 
   // TT-05, design I002. Catches: a task screen replaced by «Couldn't load the task» (or emptied) because one
-  //   background re-read failed while the employee reads or writes on it; a screen that stops re-reading after a failure.
+  //   background re-read failed while the user reads or writes on it; a screen that stops re-reading after a failure.
   it('I002: a failed background re-read keeps the task on screen, and the next one shows the new data', async () => {
     const task = (description: string): TrackerTaskView =>
       TrackerTaskViewSchema.parse({

@@ -463,7 +463,7 @@ describe('create-and-test / chat-web — branches from the list', () => {
     await screen.findByText('Why have payments failed since 14:00?');
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
 
-    // The subagent finished: the re-read shows «Edit» on the employee's own message only
+    // The subagent finished: the re-read shows «Edit» on the user's own message only
     busy = false;
     await waitFor(() =>
       expect(view.live.current()?.url).toBe(

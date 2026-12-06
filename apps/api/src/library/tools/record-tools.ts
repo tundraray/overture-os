@@ -130,7 +130,7 @@ const CreateRecordArgsSchema = z
       .boolean()
       .default(false)
       .describe(
-        'true — a system record without an owner that every employee sees; only for an administrator',
+        'true — a system record without an owner that every user sees; only for an administrator',
       ),
   })
   .superRefine(withContentOfKind);
@@ -179,7 +179,7 @@ const CONTENT_FORMS = [
 ].join('\n');
 
 const NOT_THE_CHATS =
-  'The chat never shares a record and never turns self-learning on: only the employee does that, on the record’s card.';
+  'The chat never shares a record and never turns self-learning on: only the user does that, on the record’s card.';
 
 const LIST_DESCRIPTION = [
   'List the library records you see — id, kind, name, whose it is, whether it is shared, description — and',
@@ -190,30 +190,30 @@ const READ_DESCRIPTION =
   'Read the whole definition of a library record you see: kind, name, description, version, whose it is and its content.';
 
 const CREATE_DESCRIPTION = [
-  'Propose a new library record (an agent or a deep agent). The employee is shown a card with the whole',
-  'definition; nothing is saved until the employee approves it. A refusal names the field and the rule: fix it',
-  'and call again. With system: true the record is a system one, without an owner, seen by every employee; only',
+  'Propose a new library record (an agent or a deep agent). The user is shown a card with the whole',
+  'definition; nothing is saved until the user approves it. A refusal names the field and the rule: fix it',
+  'and call again. With system: true the record is a system one, without an owner, seen by every user; only',
   'an administrator creates it.',
   CONTENT_FORMS,
   NOT_THE_CHATS,
 ].join('\n');
 
 const EDIT_DESCRIPTION = [
-  'Propose a change of one of your own records, or of a system record when the employee is an administrator. Send the',
+  'Propose a change of one of your own records, or of a system record when the user is an administrator. Send the',
   'whole new definition, not only the changed part: what',
-  'you leave out is removed. The employee approves the change on a card; nothing is saved before that.',
+  'you leave out is removed. The user approves the change on a card; nothing is saved before that.',
   CONTENT_FORMS,
   NOT_THE_CHATS,
 ].join('\n');
 
 const DELETE_DESCRIPTION = [
-  'Propose to delete one of your own records, or a system record when the employee is an administrator; a built-in',
-  'record is never deleted. The employee approves it on a card.',
+  'Propose to delete one of your own records, or a system record when the user is an administrator; a built-in',
+  'record is never deleted. The user approves it on a card.',
 ].join('\n');
 
 // ---------- Refusals ----------
 
-/** One text for a missing record and for one the employee does not see: the chat learns nothing of it. */
+/** One text for a missing record and for one the user does not see: the chat learns nothing of it. */
 const RECORD_UNAVAILABLE_TEXT =
   'recordId: there is no record with this id among the records you see';
 
@@ -334,7 +334,7 @@ export interface RecordToolsOptions {
   readonly logger: Logger;
 }
 
-/** The facts of a record tool's call on behalf of the employee, read outside the transaction. */
+/** The facts of a record tool's call on behalf of the user, read outside the transaction. */
 export async function contextOf(
   options: Pick<RecordToolsOptions, 'library' | 'accounts' | 'registry'>,
   ownerId: string,
@@ -380,11 +380,11 @@ function recordCallFields(
  * The five record tools of the main chat (deep-agents KD-3, Flow 1): built-in and `rootOnly`, so only the
  * root of a conversation gets them — a deep agent or a subagent gets `tool_not_in_definition` (AC-06.5).
  * Each is a thin adapter: rights and rules live in `LibraryChatService` and `decideSave`. `create_record`,
- * `edit_record` and `delete_record` wait for the employee's `library.record` card: `review` asks the
+ * `edit_record` and `delete_record` wait for the user's `library.record` card: `review` asks the
  * library before the card, and a refusal closes the call with its text and no card; `execute` saves the
  * approved card's content in the step's transaction, where the library checks it again.
  * The facts of a call — the servers, the models — are read outside the
- * transaction (`review`, `prepare`). The log names the employee, the agent, the call, the action, the
+ * transaction (`review`, `prepare`). The log names the user, the agent, the call, the action, the
  * record, the outcome and the reason; `loggedArgs` name only the record (Security Considerations).
  */
 function createRecordTools(options: RecordToolsOptions) {

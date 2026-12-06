@@ -50,7 +50,7 @@ export async function connectAccount(
   const begun = await harness.agents.mcpAccounts.begin({
     ownerId,
     server,
-    target: isAdmin ? 'admin' : 'employee',
+    target: isAdmin ? 'admin' : 'user',
     redirectUrl: mcpRedirectUrl(server),
   });
   if (begun.kind !== 'redirect')
