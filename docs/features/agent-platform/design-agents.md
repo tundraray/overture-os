@@ -90,6 +90,7 @@ Follows the [code system](../../code-system/README.md).
 | Репозитории `conversations`, `messages` и записей вызова | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | new | вызов — элемент `model_answer`; состояние выводит чистая функция `foldCalls` из записей вызова; запись в транзакции шага |
 | `ModelClient` над Mastra | — | new — KD-6 | разбор ошибки провайдера; модель и подключение — адаптеры и реестр провайдеров ([model-providers/design-core.md](../model-providers/design-core.md), KD-2, KD-3) |
 | Конверт данных `<data>` против инъекций | — | new | `DATA_PREAMBLE` и `envelope` |
+| Правило языка ответа | — | new | `LANGUAGE_RULE`: `ModelClient` добавляет его к инструкциям каждого вызова агента рядом с `DATA_PREAMBLE`; агент отвечает на языке последнего сообщения сотрудника, а агент с поручением — на языке поручения, что бы ни было на другом языке в инструкциях, результатах инструментов и данных, если его явно не попросили о другом языке; поручения другим агентам он пишет на языке сотрудника |
 | Встроенные инструменты и реестр инструментов | — | new | — |
 | Изменяющий инструмент фикстуры | — | extended | `packages/mcp-fixture` получает `create_incident_note`; фикстура — HTTP-процесс ([design-mcp-connect.md](../enterprise-access/design-mcp-connect.md), KD-7) |
 
@@ -993,3 +994,4 @@ stateDiagram-v2
 | 1.10 | 2026-12-06 | Чистка от устаревших описаний |
 | 1.11 | 2026-12-06 | Сверка с кодом: запросы корней — `ConversationsRepository`; MCP — `McpRegistry` и `McpAccounts` |
 | 1.12 | 2026-12-06 | Сверка с кодом: модуль больше не отдаёт отдельный сервис чтений MCP для библиотеки |
+| 1.13 | 2026-12-06 | Правило языка ответа `LANGUAGE_RULE` |

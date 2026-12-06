@@ -1,6 +1,6 @@
 ---
 name: project-context
-description: Контекст Overture OS — корпоративной веб-платформы, где агенты на моделях класса Haiku автоматизируют повседневные задачи сотрудников (глубокий ресерч, действия во внешних системах через MCP) под RBAC и аудитом. Загружать при анализе требований, проектировании, планировании и ревью любой фичи.
+description: Context of Overture OS, a corporate web platform where agents on Haiku-class models automate users' everyday work (deep research, actions in external systems through MCP) under RBAC and audit. Load for requirements analysis, design, planning and review of any feature.
 ---
 
 <!-- configured: true -->
@@ -9,43 +9,43 @@ description: Контекст Overture OS — корпоративной веб-
 
 ## Project Overview
 
-- **Problem being solved**: Сотрудники компании вручную собирают данные из разрозненных систем (логи и метрики, Jira/Confluence, почта, календарь, документы) и вручную выполняют в них рутинные действия. Большие модели решают это хорошо, но дорого. Overture OS решает это моделями класса Haiku: качество достигается архитектурой агентов (декомпозиция, глубокие агенты с сабагентами, проверка выводов), а не размером модели.
-- **Target users**: Сотрудники одной компании из разных отделов — аналитики, SRE и инженеры, менеджеры. Каждый пользователь видит только свои беседы и расследования. Доступ к инструментам и данным определяется его ролью.
+- **Problem being solved**: People in a company collect data by hand from scattered systems (logs and metrics, Jira/Confluence, mail, calendar, documents) and do routine actions in them by hand. Large models solve this well but at a high price. Overture OS solves it with Haiku-class models: quality comes from the architecture of the agents (decomposition, deep agents with subagents, checking of conclusions), not from the size of the model.
+- **Target users**: People of one company from different departments: analysts, SREs and engineers, managers. Each user sees only their own conversations and investigations. Their role decides which tools and data they can reach.
 - **Usage scenarios**:
-  1. **Глубокий ресерч по данным**: расследование по источникам, объём которых больше окна модели (например, логи за период).
-  2. **Ресерч по документам и вебу**: сбор и сводка из Confluence, Google Drive и веба с привязкой каждого утверждения к источнику.
-  3. **Рутинные действия в системах**: создать тикет, ответить на письмо, обновить запись через MCP-инструменты. Изменяющее действие выполняется после явного подтверждения пользователя либо по разрешению, которое он заранее дал расписанию или беседе.
-  4. **Чат-ассистент**: беседа с агентом — точка входа ко всем сценариям выше (`docs/features/chat-shell/`).
+  1. **Deep research over data**: an investigation over sources larger than the model's window (for example, logs for a period).
+  2. **Research over documents and the web**: collecting and summarising from Confluence, Google Drive and the web, with every statement tied to its source.
+  3. **Routine actions in systems**: create a ticket, answer a mail, update a record through MCP tools. A changing action runs after the user's explicit confirmation, or under a permission the user gave in advance to a schedule or a conversation.
+  4. **Chat assistant**: a conversation with an agent is the entry point to all the scenarios above (`docs/features/chat-shell/`).
 
 ## Development Structure
 
-- **Team composition**: Один разработчик. AI-агент разработки — основной исполнитель: пишет код, документы и тесты. Разработчик принимает решения и утверждает документы.
-- **Development phase**: Прототип. Готовы чат-шелл (беседы, история), runtime агентов и fixture MCP с синтетическими логами. Продакшен-пользователей нет, реальные MCP-системы ещё не подключены.
+- **Team composition**: One developer. The AI development agent is the main executor: it writes code, documents and tests. The developer makes the decisions and approves the documents.
+- **Development phase**: Prototype. The chat shell (conversations, history), the agent runtime and a fixture MCP with synthetic logs are ready. There are no production users, and no real MCP systems are connected yet.
 - **Established conventions**:
-  - Документы (PRD, UXRD, Design Doc, ADR, планы) пишутся на русском. Технические термины и код — на английском. Путь: `docs/features/{feature}/`, ADR — `docs/adr/`.
-  - Требования нумеруются `FR-xx`, критерии приёмки — `AC-xx.y` в формате Given/When/Then с наблюдаемым исходом.
-  - Коммиты на английском в формате Conventional Commits (проверяет commitlint), без строк атрибуции.
-  - Обратная совместимость не нужна: продукт не в продакшене. Старые форматы, конфигурации, API и версии заменяются сразу, без слоёв совместимости, параллельных версий, переключателей и миграций существующих записей. Удаление локальных данных остаётся решением разработчика.
+  - Documents (PRD, UXRD, Design Doc, ADR, plans) are written in Russian; technical terms and code stay in English. Path: `docs/features/{feature}/`, ADRs in `docs/adr/`.
+  - Requirements are numbered `FR-xx`, acceptance criteria `AC-xx.y` in Given/When/Then form with an observable outcome.
+  - Commits are in English in the Conventional Commits format (checked by commitlint), without attribution lines.
+  - No backward compatibility: the product is not in production. Old formats, configurations, APIs and versions are replaced at once, without compatibility layers, parallel versions, switches or migrations of existing records. Deleting local data stays the developer's decision.
 
 ## Business Constraints
 
-1. **RBAC на инструменты и данные**: агент вызывает MCP-инструмент или читает источник только при наличии у пользователя права на этот инструмент или источник. Изменяющий вызов (write) выполняется после явного подтверждения пользователя в UI либо по разрешению, которое пользователь заранее дал расписанию или беседе; такой вызов отмечается в аудите. Проверка: для каждого инструмента есть e2e-тест, в котором пользователь без права получает отказ, а источник не вызывается ни разу.
-2. **Изоляция данных пользователей**: беседы и расследования одного пользователя недоступны другому. Проверка: каждый эндпоинт, отдающий пользовательские данные, покрыт e2e-тестом с двумя пользователями — 0 случаев доступа к чужим данным.
-3. **Аудит действий агента**: каждый вызов инструмента записывается — пользователь, время, инструмент, аргументы, класс исхода (успех / пустой результат / ошибка инструмента / сбой транспорта / отказ по правам). Проверка: на каждый вызов инструмента в тесте приходится ровно одна запись аудита.
-4. **Качество на моделях класса Haiku**: цель — агентская схема (Haiku в рабочих ролях) отвечает не хуже одного агента на более сильной модели. Автоматического стенда оценки и эталонного набора нет (часть `eval` убрана решением пользователя 2026-11-01; может вернуться отдельной фичей), поэтому изменения агентского контура (промпты, декомпозиция, сабагенты) пользователь проверяет вручную на реальных задачах.
-5. **Стоимость**: цель — расследование стоит не больше одного прогона той же задачи одним агентом на более сильной модели. Расход токенов и стоимость каждого вызова модели записываются в журнал токенов движка, поэтому стоимость каждого расследования видна; автоматического сравнения с базовой линией нет.
+1. **RBAC on tools and data**: an agent calls an MCP tool or reads a source only when the user has the right to that tool or source. A changing (write) call runs after the user's explicit confirmation in the UI, or under a permission the user gave in advance to a schedule or a conversation; such a call is marked in the audit. Check: every tool has an e2e test in which a user without the right is refused and the source is not called once.
+2. **Isolation of users' data**: one user's conversations and investigations are closed to another. Check: every endpoint that returns user data is covered by an e2e test with two users, with 0 cases of access to another user's data.
+3. **Audit of agent actions**: every tool call is recorded: user, time, tool, arguments, outcome class (success / empty result / tool error / transport failure / refused by rights). Check: every tool call in a test has exactly one audit record.
+4. **Quality on Haiku-class models**: the goal is that the agent scheme (Haiku in the working roles) answers no worse than one agent on a stronger model. There is no automatic evaluation stand and no reference set (the `eval` part was removed by the user's decision of 2026-11-01; it may return as a separate feature), so the user checks changes to the agent loop (prompts, decomposition, subagents) by hand on real tasks.
+5. **Cost**: the goal is that an investigation costs no more than one run of the same task by one agent on a stronger model. The tokens and cost of every model call are written to the engine's token journal, so the cost of every investigation is visible; there is no automatic comparison with a baseline.
 
 ## Performance Requirements
 
-- API списка бесед (200 бесед): p95 ≤ 300 мс; API сообщений беседы (100 сообщений): p95 ≤ 500 мс — на локальном Postgres.
-- Время до первого токена в стриминге не хуже текущего каркаса + 50 мс.
-- Отрисовка восстановленной беседы (50 сообщений): ≤ 1,5 с (p95).
-- Рестарт процесса посреди расследования не теряет и не дублирует работу: все события доставлены, ни одно действие не применено дважды.
+- Conversation list API (200 conversations): p95 ≤ 300 ms; conversation messages API (100 messages): p95 ≤ 500 ms, on a local Postgres.
+- Time to first token in streaming: no worse than the current skeleton + 50 ms.
+- Rendering a restored conversation (50 messages): ≤ 1.5 s (p95).
+- A process restart in the middle of an investigation neither loses nor repeats work: all events are delivered, no action is applied twice.
 
 ## External Integrations
 
-- **Логи и метрики** (MCP, read-only): источник для расследований. Сейчас — fixture MCP с синтетическими логами (`packages/mcp-fixture`).
-- **Atlassian — Jira, Confluence** (MCP): чтение тикетов и базы знаний, создание и обновление тикетов с подтверждением.
-- **Google Workspace — Gmail, Calendar, Drive** (MCP): чтение писем, событий и документов, отправка и изменение с подтверждением.
-- **Реестр MCP-серверов**: администратор подключает произвольные MCP-серверы и выдаёт права на каждый инструмент по ролям. Платформа не зашивает фиксированный список интеграций.
-- **Дизайн-система**: файлы в репозитории — `docs/design-system/` (`README.md`, `foundations.md`). Главный UI-приоритет — комфорт при многочасовой работе: ограниченный контраст, без чисто белого и чисто чёрного. Визуальная проверка — в реальном браузере через Playwright.
+- **Logs and metrics** (MCP, read-only): a source for investigations. Now it is a fixture MCP with synthetic logs (`packages/mcp-fixture`).
+- **Atlassian: Jira, Confluence** (MCP): reading tickets and the knowledge base, creating and updating tickets with confirmation.
+- **Google Workspace: Gmail, Calendar, Drive** (MCP): reading mail, events and documents, sending and changing with confirmation.
+- **MCP server registry**: an administrator connects arbitrary MCP servers and grants rights to each tool by role. The platform has no hard-coded list of integrations.
+- **Design system**: files in the repository, `docs/design-system/` (`README.md`, `foundations.md`). The main UI priority is comfort over many hours of work: bounded contrast, no pure white and no pure black. Visual checks run in a real browser through Playwright.

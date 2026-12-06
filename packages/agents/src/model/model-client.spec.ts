@@ -19,7 +19,7 @@ import type {
 import type { AgentTurnCall, AgentTurnModelClient } from './mastra-turn';
 import { createProviderRegistryDouble } from '../testing';
 import { CODE_RULE, ModelClient, type TextDelta } from './model-client';
-import { DATA_PREAMBLE } from './provider-messages';
+import { DATA_PREAMBLE, LANGUAGE_RULE } from './provider-messages';
 
 /**
  * One attempt of the port: its reasoning parts, its text parts, then the provider status it fails with or the cancel
@@ -392,7 +392,9 @@ describe('ModelClient instructions', () => {
     });
 
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toBe(`You are a chat.\n\n${DATA_PREAMBLE}\n\n${CODE_RULE}`);
+    expect(sent[0]).toBe(
+      `You are a chat.\n\n${DATA_PREAMBLE}\n\n${LANGUAGE_RULE}\n\n${CODE_RULE}`,
+    );
     // The rule names the tools a stored result is read with, as the wrapper and their descriptions do.
     for (const name of [
       'read_tool_result',

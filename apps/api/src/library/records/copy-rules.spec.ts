@@ -1,4 +1,5 @@
 import type { AgentContent, RecordBody } from '@overture-os/contracts';
+import { TEXTS } from '../../i18n/texts';
 import { planCopy, type CopyInput } from './copy-rules';
 
 const ANYA_MODEL = 'anthropic/sonnet';
@@ -166,7 +167,9 @@ describe("copy rule: a free name with the copy suffix, the copier's servers, eac
     {
       name: 'own record ru: the copy mark in the copier’s language',
       input: copy({ language: 'ru' }),
-      expected: expect.objectContaining({ name: 'payment review — копия' }),
+      expected: expect.objectContaining({
+        name: `payment review${TEXTS.ru.recordCopy.suffix}`,
+      }),
     },
   ])('$name', ({ input, expected }) => {
     expect(planCopy(input)).toEqual(expected);

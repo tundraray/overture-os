@@ -6,13 +6,9 @@ import {
   type Language,
   type RecordBody,
 } from '@overture-os/contracts';
+import { TEXTS } from '../../i18n/texts';
 import { contentParts, isNameTaken, type ContentPart } from './record-content';
 
-/** The copy mark of UXRD MC-8 in each interface language. */
-const COPY_SUFFIX: Readonly<Record<Language, string>> = {
-  ru: ' — копия',
-  en: ' — copy',
-};
 const FIRST_NUMBERED_COPY = 2;
 
 export interface CopyInput {
@@ -48,7 +44,7 @@ export type CopyPlan = Omit<CopyResult, 'record'> & {
 export function planCopy(input: CopyInput): CopyPlan {
   const name = copyName(
     input.name,
-    COPY_SUFFIX[input.language],
+    TEXTS[input.language].recordCopy.suffix,
     input.takenNames,
   );
   const { body } = input;
