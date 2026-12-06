@@ -2239,7 +2239,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
         .filter((request) => request.path.endsWith('/connect'))
         .map((request) => request.path);
     const googleWarning =
-      "An enabled Google provider lets in anyone with a Google account: the first sign-in creates an account without roles. Until you give it permissions, the chat doesn't answer it.";
+      'An enabled Google provider lets in anyone with a Google account: the first sign-in creates an account with the basic access of the “All users” role. Keep the access of this role narrow.';
     let mark = 0;
 
     // Row 1 - «Sign-in»: the permanent password row comes first and is not from the response

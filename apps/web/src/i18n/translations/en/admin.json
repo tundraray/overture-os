@@ -631,7 +631,7 @@
     "password": "Login and password",
     "builtin": "built-in",
     "alwaysOn": "Always on",
-    "googleWarning": "An enabled Google provider lets in anyone with a Google account: the first sign-in creates an account without roles. Until you give it permissions, the chat doesn't answer it.",
+    "googleWarning": "An enabled Google provider lets in anyone with a Google account: the first sign-in creates an account with the basic access of the “All users” role. Keep the access of this role narrow.",
     "methodsLoadFailed": "Couldn't load sign-in methods",
     "type": "Type",
     "name": "Button name",
