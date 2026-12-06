@@ -9,7 +9,7 @@
 //
 // File name and place follow the package convention: `test/*.e2e-spec.ts` with the `.int.` infix, picked up by
 // `vitest.config.e2e.ts`; harness `createTestApp` and the admin helpers of `test/support/*`, as in `enterprise-access-identity.int.e2e-spec.ts`.
-// The suite shares one migrated database: each case uses its own employees and restores the settings it changed.
+// The suite shares one migrated database: each case uses its own users and restores the settings it changed.
 //
 // Already proven elsewhere and NOT repeated here (these suites are adapted by the build to the new names, one owner type
 // and one deletion mark, not duplicated):
@@ -62,7 +62,7 @@ const EMBEDDING_MODEL = runEmbeddingModel('schema-embed');
 let harness: TestApp;
 let admin: Session;
 let restoreModels: (() => Promise<void>) | undefined;
-/** The employees this file made; `afterAll` deletes them with their sessions and audit rows. */
+/** The users this file made; `afterAll` deletes them with their sessions and audit rows. */
 const userIds: string[] = [];
 
 /** The row of a key as the database holds it. */

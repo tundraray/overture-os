@@ -268,7 +268,7 @@ describe('INT-1: a large result - the wrapper, the pages, the search, readResult
   it(
     'INT-1: R-1 the model gets the wrapper, reads every page, searches and reads the value, and no known secret gets through',
     async () => {
-      // Given: an employee whose agent reads the payment logs; the scripted model follows the stored result to its end
+      // Given: a user whose agent reads the payment logs; the scripted model follows the stored result to its end
       const ownerId = await newUser();
       const prompt = 'Read the large payment log page';
       const done = 'Read in full';
@@ -468,15 +468,15 @@ describe('INT-1: a large result - the wrapper, the pages, the search, readResult
 
 describe("INT-2: a callId that is not the caller's reads as a missing one", () => {
   // R-2: "Both check the session and the owner, as `findForRun`: a foreign result cannot be told from one that does not exist."
-  // Behavior: employee A's first agent stores a large result; A's second agent and employee B's agent read and search it by its callId and by an invented one
+  // Behavior: user A's first agent stores a large result; A's second agent and user B's agent read and search it by its callId and by an invented one
   //   -> all four answers of each agent are the same `tool_error` "result not found"
-  // Catches: another session's or another employee's stored result readable by its callId; an answer that differs between "foreign" and "missing" and so confirms the id
+  // Catches: another session's or another user's stored result readable by its callId; an answer that differs between "foreign" and "missing" and so confirms the id
   it(
     'INT-2: R-2 read_tool_result and search_tool_result answer a foreign session, a foreign owner and an invented callId alike',
     async () => {
       // Given: A's first agent read the window directly, so its large result is stored under its callId
-      const employeeA = await newUser();
-      const employeeB = await newUser();
+      const userA = await newUser();
+      const userB = await newUser();
       const model = createScriptedModel();
       const storing = model.script({ task: 'A stores a large result' }, [
         { calls: [{ tool: SEARCH_LOGS, args: WINDOW }] },
@@ -500,12 +500,12 @@ describe("INT-2: a callId that is not the caller's reads as a missing one", () =
         ]),
         otherOwner: model.script({ task: 'B reads what A stored' }, [
           probe,
-          { text: 'another employee' },
+          { text: 'another user' },
         ]),
       };
       const harness = await createAgentsHarness({
         model,
-        access: { [employeeA]: [LOGS_SERVER], [employeeB]: [LOGS_SERVER] },
+        access: { [userA]: [LOGS_SERVER], [userB]: [LOGS_SERVER] },
         root: testRecord('reader', { servers: [LOGS_SERVER] }),
       });
       const start = async (ownerId: string, prompt: string) =>
@@ -517,8 +517,8 @@ describe("INT-2: a callId that is not the caller's reads as a missing one", () =
           })
         ).agentId;
       try {
-        const storingId = await start(employeeA, 'A stores a large result');
-        await untilAnswered(harness, storingId, employeeA, 'A has read');
+        const storingId = await start(userA, 'A stores a large result');
+        await untilAnswered(harness, storingId, userA, 'A has read');
         const foreign = toolCallIdOf(storing, 0);
         expect([...(await storedRowsOf(harness, storingId)).keys()]).toEqual([
           foreign,
@@ -527,16 +527,16 @@ describe("INT-2: a callId that is not the caller's reads as a missing one", () =
         // When: A's second agent and B's agent read and search by that callId and by an invented one
         const readers = [
           {
-            ownerId: employeeA,
+            ownerId: userA,
             script: probes.otherSession,
-            agentId: await start(employeeA, 'A reads from another session'),
+            agentId: await start(userA, 'A reads from another session'),
             done: 'another session',
           },
           {
-            ownerId: employeeB,
+            ownerId: userB,
             script: probes.otherOwner,
-            agentId: await start(employeeB, 'B reads what A stored'),
-            done: 'another employee',
+            agentId: await start(userB, 'B reads what A stored'),
+            done: 'another user',
           },
         ];
         for (const reader of readers)

@@ -17,7 +17,7 @@ describe('markItemsOf', () => {
     ['no answer yet', null, false, false, { read: false, unread: false }],
     ['a running turn', 'working', true, false, { read: false, unread: false }],
     [
-      'a question to the employee',
+      'a question to the user',
       'waiting_for_you',
       true,
       false,

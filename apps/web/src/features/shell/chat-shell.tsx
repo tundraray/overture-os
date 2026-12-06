@@ -154,7 +154,7 @@ export function ChatShell({
 
 /**
  * The main area: the chat panel and the panel of tabs (WS-01…WS-03, feed-widgets FW-01) — beside the feed while
- * open from 1024 px, the right shelf below it. Only the employee's actions open the panel (feed-widgets Invariant 1);
+ * open from 1024 px, the right shelf below it. Only the user's actions open the panel (feed-widgets Invariant 1);
  * off a conversation's route it is not shown, and its state in the conversation does not change. The open panel's width narrows the sidebar first (D-18); where even a 240 px
  * sidebar leaves no room for the panel at its minimum, the sidebar folds for the time the panel stays open, without
  * touching the saved cookies (Invariant 1).
@@ -208,7 +208,7 @@ function ShellMain({ children }: { children: ReactNode }) {
   );
 
   // The user expanding the sidebar while the panel folded it takes the fold over; with no room for both the panel
-  // closes, since the employee chose the sidebar (SB-12).
+  // closes, since the user chose the sidebar (SB-12).
   useEffect(() => {
     sidebarOpenRef.current = sidebarOpen;
     if (!sidebarOpen || !sidebarFoldedRef.current) return;
@@ -448,19 +448,19 @@ function AdminRightWatch() {
   return null;
 }
 
-/** A choice made on another device takes over the page language after the employee is read (i18n DC-3). */
+/** A choice made on another device takes over the page language after the user is read (i18n DC-3). */
 function ShellLocaleSync() {
   const { currentUser } = useShellServices();
   return <LocaleSync currentUser={currentUser} />;
 }
 
-/** A theme changed on another device or in the organisation takes over the page after the employee is read (theming KD-4). */
+/** A theme changed on another device or in the organisation takes over the page after the user is read (theming KD-4). */
 function ShellThemeSync() {
   const { currentUser } = useShellServices();
   return <ThemeSync currentUser={currentUser} />;
 }
 
-/** The browser's zone reaches the server when it differs from the employee's (turn-context KD-7). */
+/** The browser's zone reaches the server when it differs from the user's (turn-context KD-7). */
 function ShellTimeZoneSync() {
   const { currentUser } = useShellServices();
   return <TimeZoneSync currentUser={currentUser} />;

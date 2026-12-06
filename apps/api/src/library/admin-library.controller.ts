@@ -1,8 +1,21 @@
-import { Body, Controller, Get, Inject, Param, Put, Req } from '@nestjs/common';
-import { AgentsMcp } from '@overture-os/agents';
 import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Put,
+  Req,
+} from '@nestjs/common';
+import { McpAccounts, McpRegistry } from '@overture-os/agents';
+import {
+  CreateRecordBodySchema,
   UpdateLibrarySettingsBodySchema,
   UpdateRecordBodySchema,
+  type CreateRecordBody,
   type LibrarySettings,
   type RecordDetail,
   type RecordSummary,
@@ -18,8 +31,8 @@ import { panelServerFacts, serverFacts } from './server-facts';
 
 /**
  * The library of the admin panel (design-library.md; plugins design-plugins.md, KD-8): the
- * built-in records and the plugins in its list, the built-in records on its record routes. `@AdminOnly()` answers
- * anyone else 403 ADMIN_REQUIRED. A built-in record chooses from the whole MCP registry, read through `AgentsMcp`
+ * system records and the plugins in its list, the system records on its record routes (KD-11). `@AdminOnly()` answers
+ * anyone else 403 ADMIN_REQUIRED. A system record chooses from the whole MCP registry, read through `McpRegistry`
  * (ADR-0014). Static paths come before `:id`.
  */
 @Controller('admin/library')
@@ -28,7 +41,8 @@ export class AdminLibraryController {
   constructor(
     private readonly library: LibraryPanelService,
     private readonly settings: LibrarySettingsService,
-    @Inject(AgentsMcp) private readonly mcp: AgentsMcp,
+    @Inject(McpAccounts) private readonly accounts: McpAccounts,
+    @Inject(McpRegistry) private readonly registry: McpRegistry,
   ) {}
 
   /** The built-in records and the plugins not deleted, whole audience and `builtinKey`. */
@@ -36,7 +50,23 @@ export class AdminLibraryController {
   async system(@Req() req: AuthedRequest): Promise<RecordSummary[]> {
     return this.library.panelList(
       req.user,
-      await serverFacts(this.mcp, req.user.id),
+      await serverFacts(this.accounts, req.user.id),
+    );
+  }
+
+  /**
+   * A system record without an owner (KD-11); the body is POST /api/library's without a plugin, so the kind `plugin`
+   * is 400 VALIDATION_FAILED. 409, 422.
+   */
+  @Post()
+  async create(
+    @Body(new ZodValidationPipe(CreateRecordBodySchema)) body: CreateRecordBody,
+    @Req() req: AuthedRequest,
+  ): Promise<RecordDetail> {
+    return this.library.createSystem(
+      req.user,
+      body,
+      await panelServerFacts(this.accounts, this.registry, req.user.id),
     );
   }
 
@@ -56,7 +86,7 @@ export class AdminLibraryController {
     return this.settings.update(req.user.id, body);
   }
 
-  /** A built-in record; any other — 404 RECORD_NOT_FOUND. */
+  /** A system record; any other — 404 RECORD_NOT_FOUND. */
   @Get(':id')
   async get(
     @Param('id') id: string,
@@ -65,11 +95,11 @@ export class AdminLibraryController {
     return this.library.panelGet(
       req.user,
       id,
-      await serverFacts(this.mcp, req.user.id),
+      await serverFacts(this.accounts, req.user.id),
     );
   }
 
-  /** A built-in record; any other — 404 RECORD_NOT_FOUND. 409, 422. */
+  /** A system record; any other — 404 RECORD_NOT_FOUND. 409, 422. */
   @Put(':id')
   async update(
     @Param('id') id: string,
@@ -80,7 +110,14 @@ export class AdminLibraryController {
       req.user,
       id,
       body,
-      await panelServerFacts(this.mcp, req.user.id),
+      await panelServerFacts(this.accounts, this.registry, req.user.id),
     );
+  }
+
+  /** 204; not a system record — 404 RECORD_NOT_FOUND, a built-in one — 422 RECORD_REJECTED `builtin`. */
+  @Delete(':id')
+  @HttpCode(204)
+  delete(@Param('id') id: string, @Req() req: AuthedRequest): Promise<void> {
+    return this.library.deleteSystem(req.user, id);
   }
 }

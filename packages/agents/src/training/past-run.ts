@@ -9,6 +9,7 @@ import type { TaskControl } from '@overture-os/runtime';
 import { reportOf } from '../agent/step/deliver';
 import { taskQuestion } from '../start/brief';
 import type { History } from '../session/history';
+import { descendantsOf } from '../session/task-tree';
 import {
   maskValue,
   readToolResultSettings,
@@ -37,7 +38,7 @@ export function firstPhrase(text: string): string {
 }
 
 /**
- * A memory call not of the agent's scope — the employee's, or a missing or invalid one: its record's description
+ * A memory call not of the agent's scope — the user's, or a missing or invalid one: its record's description
  * and text never reach the reader (design-training.md KD-2; daily-learning KD-7).
  */
 function hidesRecord(call: {
@@ -82,7 +83,7 @@ export function answerOf(task: {
 }
 
 /**
- * The tool calls of one run with their outcomes; a memory call of the employee's scope without its record, and one
+ * The tool calls of one run with their outcomes; a memory call of the user's scope without its record, and one
  * refused by the check without the rejected description and text (its refusal text is fixed and echoes neither).
  */
 async function callsOf(history: PastRunDeps['history'], runId: string) {
@@ -115,11 +116,10 @@ export async function runsOf(
   ownerId: string,
 ) {
   const tree = await deps.tasks.listTree(rootId, ownerId);
-  const runIds = [runId];
-  for (const candidate of tree) {
-    if (candidate.parentId !== null && runIds.includes(candidate.parentId))
-      runIds.push(candidate.taskId);
-  }
+  const runIds = [
+    runId,
+    ...descendantsOf(tree, runId).map((task) => task.taskId),
+  ];
   const runRows = await deps.conversationRows.findMany(runIds);
   return Promise.all(
     runIds.map(async (id) => ({
@@ -132,7 +132,7 @@ export async function runsOf(
 /**
  * One past run as the trainer's `read_past_task` and the nightly review's `read_run` read it (design-training.md
  * KD-2; daily-learning KD-7): the task, how it ended, the short answer or the error, the tool calls of the run and
- * its subagents with their outcomes, the employee's messages after its report and the documents of its notepad.
+ * its subagents with their outcomes, the user's messages after its report and the documents of its notepad.
  * The caller checked that the run is one it may read.
  */
 export async function readPastRun(deps: PastRunDeps, conversation: string) {

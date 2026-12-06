@@ -14,12 +14,12 @@ export const TOUR_STEPS: readonly TourStepName[] = [
 ];
 
 /**
- * The day the tour was released (KD-2): an employee created earlier does not get it by himself. Set to the day the
+ * The day the tour was released (KD-2): a user created earlier does not get it by himself. Set to the day the
  * tour is merged (DD §Risks).
  */
 const TOUR_RELEASED_AT = '2026-12-06T00:00:00.000Z';
 
-/** KD-2, Invariant 2: the tour opens by itself for an employee without the tour mark created no earlier than its release. */
+/** KD-2, Invariant 2: the tour opens by itself for a user without the tour mark created no earlier than its release. */
 export function tourOpensItself(
   user: Pick<CurrentUser, 'createdAt' | 'tourDone'>,
 ): boolean {

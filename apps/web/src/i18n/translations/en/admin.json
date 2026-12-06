@@ -2,7 +2,7 @@
   "panel": "Admin panel",
   "back": "Back to chat",
   "section": {
-    "users": "Employees",
+    "users": "Users",
     "roles": "Roles",
     "sign-in": "Sign-in",
     "servers": "MCP servers",
@@ -13,7 +13,7 @@
   },
   "appearance": {
     "heading": "Organization theme",
-    "hint": "Employees who haven't chosen their own theme see it from their next page load.",
+    "hint": "Users who haven't chosen their own theme see it from their next page load.",
     "loadFailed": "Couldn't load the organization theme"
   },
   "table": {
@@ -38,7 +38,7 @@
     "endsWith": ", ends with {tail}"
   },
   "users": {
-    "employee": "Employee",
+    "user": "User",
     "status": "Status",
     "roles": "Roles",
     "lastSignIn": "Last sign-in",
@@ -49,14 +49,14 @@
     "never": "never",
     "noMatches": "No one found",
     "create": "Create account",
-    "loadFailed": "Couldn't load employees",
+    "loadFailed": "Couldn't load users",
     "account": {
       "title": "New account",
       "login": "Login",
       "name": "Name",
       "email": "Email",
       "password": "Initial password",
-      "hint": "Give the login and password to the employee yourself — they'll change the password on the “My access” page.",
+      "hint": "Give the login and password to the user yourself — they'll change the password on the “My access” page.",
       "submit": "Create",
       "created": "Account {login} created"
     },
@@ -64,19 +64,19 @@
       "title": "New password for {name}",
       "password": "New password",
       "submit": "Reset",
-      "done": "Password reset — give the new one to the employee"
+      "done": "Password reset — give the new one to the user"
     },
     "page": {
       "block": "Suspend",
       "unblock": "Reactivate",
       "blockTitle": "Suspend {name}?",
-      "blockBody": "The employee's sessions end at once, and running agents stop at their next step. Chats and data are kept.",
-      "blocked": "Employee suspended",
-      "unblocked": "Employee reactivated",
+      "blockBody": "The user's sessions end at once, and running agents stop at their next step. Chats and data are kept.",
+      "blocked": "User suspended",
+      "unblocked": "User reactivated",
       "resetPassword": "Reset password",
       "assignRole": "Assign role",
       "removeRole": "Remove role",
-      "everyone": "every employee has it",
+      "everyone": "every user has it",
       "noOtherRoles": "No other roles",
       "adminPersonal": "yes: personally",
       "adminByRole": "{count, plural, one {yes: role {roles}} other {yes: roles {roles}}}",
@@ -84,9 +84,9 @@
       "grantPersonal": "Give personally",
       "revokePersonal": "Remove personally",
       "grantTitle": "Give {name} the admin permission?",
-      "grantBody": "The employee will be able to manage accounts, roles, permissions, sign-in methods, MCP servers and models.",
+      "grantBody": "The user will be able to manage accounts, roles, permissions, sign-in methods, MCP servers and models.",
       "grantConfirm": "Give permission",
-      "loadFailed": "Couldn't load the employee"
+      "loadFailed": "Couldn't load the user"
     },
     "tabs": {
       "tools": "Tools",
@@ -99,13 +99,13 @@
       "noServers": "No servers yet",
       "noServersBefore": "Register a server in ",
       "noServersLink": "“MCP servers”",
-      "loadFailed": "Couldn't load the employee's access",
-      "superAdmin": "{name} is a super administrator: every tool of the enabled servers is available, except the ones turned off for everyone. Personal levels don't apply while the employee holds this role."
+      "loadFailed": "Couldn't load the user's access",
+      "superAdmin": "{name} is a super administrator: every tool of the enabled servers is available, except the ones turned off for everyone. Personal levels don't apply while the user holds this role."
     }
   },
   "roles": {
     "role": "Role",
-    "memberCount": "Employees",
+    "memberCount": "Users",
     "admins": "Admins",
     "isAdmin": "yes",
     "notAdmin": "—",
@@ -118,19 +118,19 @@
     "adminRight": "Admin permission",
     "trainOwn": {
       "label": "Train own agents",
-      "hint": "Train and activate versions of agents the employee authored."
+      "hint": "Train and activate versions of agents the user authored."
     },
     "trainAny": {
       "label": "Train any agents",
-      "hint": "The same for built-in agents and agents of plugins."
+      "hint": "The same for system agents and agents of plugins."
     },
     "alwaysOn": "Always on.",
-    "noMembers": "The role has no employees",
+    "noMembers": "The role has no users",
     "removeTitle": "Delete the “{role}” role?",
-    "removeBody": "The role's employees lose its access and permissions at once.",
+    "removeBody": "The role's users lose its access and permissions at once.",
     "removed": "Role deleted",
     "grantAdminTitle": "Give the “{role}” role the admin permission?",
-    "grantAdminBody": "{members, plural, =0 {The role has no employees now; anyone added to it will become an admin.} other {Every employee of the role will become an admin: {members}.}}",
+    "grantAdminBody": "{members, plural, =0 {The role has no users now; anyone added to it will become an admin.} other {Every user of the role will become an admin: {members}.}}",
     "grantAdmin": "Give permission",
     "listLoadFailed": "Couldn't load roles",
     "loadFailed": "Couldn't load the role",
@@ -142,7 +142,7 @@
     "copyFrom": "Copy from role",
     "optional": "(optional)",
     "noCopy": "Don't copy",
-    "copyHint": "The copy gets the levels of access to servers and the model permissions with quotas. It doesn't get the employees, the admin permission or the training permissions.",
+    "copyHint": "The copy gets the levels of access to servers and the model permissions with quotas. It doesn't get the users, the admin permission or the training permissions.",
     "copyName": "{role} (copy)",
     "created": "Role “{role}” created",
     "tabs": {
@@ -151,8 +151,8 @@
       "rights": "Permissions",
       "members": "Members"
     },
-    "everyoneRights": "The “All employees” role has none of these permissions and cannot have them: every employee holds it.",
-    "everyoneMembers": "Every enabled employee is in this role by itself. It is not assigned or removed.",
+    "everyoneRights": "The “All users” role has none of these permissions and cannot have them: every user holds it.",
+    "everyoneMembers": "Every enabled user is in this role by itself. It is not assigned or removed.",
     "tools": {
       "description": "The level is how many of a server’s tools the role gets. “Read only” and “All” also give the tools that appear on the server later; “Selected” gives only the checked ones.",
       "caption": "Access of the {role} role to MCP servers",
@@ -162,7 +162,7 @@
       "noServersAfter": ", and it will appear here.",
       "loadFailed": "Couldn't load the role's access",
       "superAdmin": "This role has every tool of every enabled MCP server, except the ones turned off for everyone. Levels are not set for it.",
-      "everyoneWarning": "The levels of this role apply to every employee, including one who signs in for the first time."
+      "everyoneWarning": "The levels of this role apply to every user, including one who signs in for the first time."
     },
     "createSubmit": "Create",
     "managePlugins": {
@@ -234,7 +234,7 @@
       "chat": {
         "label": "Chat model",
         "hint": "The chat and the system agents run on it, and every new agent gets it. Agents with their own model stay on theirs.",
-        "notChosen": "Until a chat model is chosen, the chat doesn't answer employees.",
+        "notChosen": "Until a chat model is chosen, the chat doesn't answer users.",
         "consequence": "Until then, the chat doesn't answer.",
         "nothingToChoose": "The catalog has no working chat models — add a model below."
       },
@@ -271,7 +271,7 @@
       "emptyDescription": "Add a provider to connect its models: Anthropic, Google Gemini or an OpenAI-compatible server.",
       "loadFailed": "Couldn't load providers",
       "offTitle": "Turn off the “{name}” provider?",
-      "offChat": "{model} is the default chat model: while the provider is off, the chat doesn't answer employees.",
+      "offChat": "{model} is the default chat model: while the provider is off, the chat doesn't answer users.",
       "offEmbedding": "{model} is the default embedding model: while the provider is off, embeddings aren't computed.",
       "off": "Turn off",
       "cannotRemoveTitle": "Can't delete “{name}”",
@@ -327,7 +327,7 @@
       "modelNamePlaceholder": "name",
       "name": "Name",
       "description": "Description",
-      "descriptionHint": "One line for employees under the model's name in the model menu, for example “Fast and cheap, for simple tasks”.",
+      "descriptionHint": "One line for users under the model's name in the model menu, for example “Fast and cheap, for simple tasks”.",
       "toolCalling": "Calls tools",
       "toolCallingHint": "Without it the model can't be an agent's or a conversation's model: agents work through tools.",
       "dimensions": "Dimensions",
@@ -349,7 +349,7 @@
       "pdfInput": "Reads PDFs",
       "pdfInputHint": "Agents on this model get PDFs from conversations in full. Without it the model knows only the file's name, type and size.",
       "reasoningLevels": "Reasoning levels",
-      "reasoningLevelsHint": "Tick the levels the model accepts. Employees choose the depth only from them; with no levels the model doesn't reason.",
+      "reasoningLevelsHint": "Tick the levels the model accepts. Users choose the depth only from them; with no levels the model doesn't reason.",
       "contextWindow": "Context window, tokens",
       "contextWindowHint": "The number from the model's page at the provider. Agents on this model compact the conversation history once it fills 90% of the window; empty — at 200,000 tokens.",
       "maxOutputTokens": "Output limit, tokens",
@@ -363,7 +363,7 @@
     "files": {
       "title": "Files in conversations",
       "maxFileMb": "Largest file size, MB",
-      "hint": "Applies to employees' attachments and files agents save. The new limit applies to new files; saved ones stay.",
+      "hint": "Applies to users' attachments and files agents save. The new limit applies to new files; saved ones stay.",
       "save": "Save",
       "saved": "Limit saved",
       "loadFailed": "Couldn't load the limit"
@@ -393,7 +393,7 @@
       "mainSwitch": "Main: {model}",
       "enabledSwitch": "On: {model}",
       "offTitle": "Turn off the “{model}” model?",
-      "offChat": "This is the default chat model: while it's off, the chat doesn't answer employees.",
+      "offChat": "This is the default chat model: while it's off, the chat doesn't answer users.",
       "offEmbedding": "This is the default embedding model: while it's off, embeddings aren't computed.",
       "off": "Turn off"
     },
@@ -425,9 +425,11 @@
   },
   "library": {
     "tabs": {
-      "system": "Built-in",
+      "system": "System",
       "plugins": "Plugins"
     },
+    "newRecord": "New record",
+    "newKind": "{kind, select, agent {Agent} other {Skill}}",
     "record": "Name",
     "kind": "Type",
     "version": "Version",
@@ -443,8 +445,8 @@
     },
     "runningAgents": {
       "title": "Agent runs",
-      "perEmployee": "Agents working at once per employee",
-      "hint": "An agent over the limit doesn't fail: it waits until the employee has a free slot. 0 means no limit. The new limit applies from the agents' next step.",
+      "perUser": "Agents working at once per user",
+      "hint": "An agent over the limit doesn't fail: it waits until the user has a free slot. 0 means no limit. The new limit applies from the agents' next step.",
       "save": "Save",
       "saved": "Limit saved",
       "loadFailed": "Couldn't load settings"
@@ -456,7 +458,7 @@
       "trainingCapUsd": "Spend cap of one training, $",
       "trainingCapUsdHint": "On reaching the cap, the training stops.",
       "nightlyReview": "Nightly run review",
-      "nightlyReviewHint": "Every night at 00:00 server time, each deep agent with self-learning reads the runs finished since the last review and updates the memory of the employees who ran them.",
+      "nightlyReviewHint": "Every night at 00:00 server time, each deep agent with self-learning reads the runs finished since the last review and updates the memory of the users who ran them.",
       "lastReview": "Last review started {at}",
       "noReview": "No review yet",
       "runNow": "Run now",
@@ -469,7 +471,7 @@
     "lead": "Led by",
     "audience": "Who sees it",
     "pluginsEmpty": "No plugins yet.",
-    "pluginsEmptyHint": "Employees with the “Lead plugins” right create them."
+    "pluginsEmptyHint": "Users with the “Lead plugins” right create them."
   },
   "servers": {
     "register": "Register server",
@@ -487,8 +489,8 @@
     },
     "modeHint": {
       "shared": "One token for everyone: every call goes with it.",
-      "oauth": "Each employee connects their own account. To get the tool list, connect yours.",
-      "token": "Each employee pastes their own token from their profile in that system. To get the tool list, enter yours."
+      "oauth": "Each user connects their own account. To get the tool list, connect yours.",
+      "token": "Each user pastes their own token from their profile in that system. To get the tool list, enter yours."
     },
     "state": {
       "enabled": "On",
@@ -527,7 +529,7 @@
       "saveNote": "Save note",
       "remove": "Delete",
       "removeTitle": "Delete the “{server}” server?",
-      "removeBody": "Agents lose its tools at once. This can't be undone. Employees' connected accounts on this server will be deleted.",
+      "removeBody": "Agents lose its tools at once. This can't be undone. Users' connected accounts on this server will be deleted.",
       "loadFailed": "Couldn't load the server",
       "removed": "Server deleted",
       "connectReturn": {
@@ -590,7 +592,7 @@
       "showAll": "Show all",
       "confirm": {
         "title": "Make “{tool}” a reading tool?",
-        "body": "Its calls will go without the employee’s confirmation, and roles with the “Read only” level get it from the agent’s next step.",
+        "body": "Its calls will go without the user’s confirmation, and roles with the “Read only” level get it from the agent’s next step.",
         "action": "Make reading"
       },
       "announce": {
@@ -606,12 +608,12 @@
       "resetSearch": "Reset search"
     },
     "access": {
-      "description": "Roles with access to {server}. Employees’ personal access is on their pages.",
+      "description": "Roles with access to {server}. Users’ personal access is on their pages.",
       "caption": "Roles with access to {server}",
       "search": "Find a role",
       "superAdmin": "All · levels are not set",
-      "everyone": "every employee",
-      "members": "employees: {count}",
+      "everyone": "every user",
+      "members": "users: {count}",
       "pickTools": "Choose tools",
       "grant": "Give roles access",
       "add": "Add ({count})",
@@ -629,11 +631,11 @@
     "password": "Login and password",
     "builtin": "built-in",
     "alwaysOn": "Always on",
-    "googleWarning": "An enabled Google provider lets in anyone with a Google account: the first sign-in creates an account without roles. Until you give it permissions, the chat doesn't answer it.",
+    "googleWarning": "An enabled Google provider lets in anyone with a Google account: the first sign-in creates an account with the basic access of the “All users” role. Keep the access of this role narrow.",
     "methodsLoadFailed": "Couldn't load sign-in methods",
     "type": "Type",
     "name": "Button name",
-    "nameHint": "Employees will see “Sign in with {name}”",
+    "nameHint": "Users will see “Sign in with {name}”",
     "enabled": "On",
     "disabled": "Off",
     "enabledSwitch": "On: {name}",
@@ -658,7 +660,7 @@
       "hours": "hours",
       "idleHint": "From 0.25 to 24 hours.",
       "absoluteHint": "From 1 to 720 hours (30 days), no less than the inactivity limit.",
-      "note": "New limits also apply to employees already signed in — from their next request. Copy the new address into “Data for the provider” of each provider.",
+      "note": "New limits also apply to users already signed in — from their next request. Copy the new address into “Data for the provider” of each provider.",
       "save": "Save",
       "saved": "Sign-in settings saved",
       "loadFailed": "Couldn't load sign-in settings"
@@ -783,8 +785,8 @@
     }
   },
   "instructions": {
-    "description": "Every employee’s agents receive this text at every step.",
-    "warning": "An employee can see this text through their agent. Do not put passwords, tokens or other secrets here.",
+    "description": "Every user’s agents receive this text at every step.",
+    "warning": "A user can see this text through their agent. Do not put passwords, tokens or other secrets here.",
     "placeholder": "For example: file tickets in the OPS project. The “cashier” service is called payments in the logs."
   }
 }

@@ -11,7 +11,7 @@
 //
 // Proven elsewhere and not repeated here:
 // - unit `quote.test.ts`: the quote's format and the bubble's split (AC-05.1, AC-05.3, SQ-02, SQ-04).
-// - unit `composer-seed.test.ts`: the draft's key per employee, unparsable values, tiles that do not go into the draft, pills
+// - unit `composer-seed.test.ts`: the draft's key per user, unparsable values, tiles that do not go into the draft, pills
 //   moving with the chip into a created conversation (NFR-03, DC-12, AC-10.2, DC-4).
 // - unit `to-feed.test.ts`: which own message the arrow and the star take (KD-6); how a pill of a sent message reads (DC-5, DC-6).
 // - unit `delayed-errors.test.ts`, `send-later-terms.test.ts`: the refusal texts and the preset terms (DC-13 .. DC-15, LT-01).
@@ -92,7 +92,7 @@ describe('composer-context / web - the composer carries context, repeats and sen
   // Catches: (1) the `@` list not asking the server with the text and the conversation, or a group missing; (2) a choice that
   //   leaves the typed `@bill` in the field or puts no pill; (3) a send without `mentions`, or a refused send that loses the pills;
   //   (4) a sent pill without its link; (5) an edit that drops the original's mentions from the fork's body.
-  it('WEB-1 AC-07.1, AC-07.2, AC-07.4, AC-07.5, DC-7: `@` lists the employee own things, a choice is a pill that goes as `mentions` and survives a refusal; a sent pill leads to its thing, an edit keeps it', async () => {
+  it('WEB-1 AC-07.1, AC-07.2, AC-07.4, AC-07.5, DC-7: `@` lists the user own things, a choice is a pill that goes as `mentions` and survives a refusal; a sent pill leads to its thing, an edit keeps it', async () => {
     const thread = threadSummary({ id: THREAD, title: 'Billing' });
     const view = conversationView({
       thread,
@@ -107,7 +107,7 @@ describe('composer-context / web - the composer carries context, repeats and sen
                 kind: 'conversation',
                 id: OTHER,
                 title: 'Outage review',
-                text: 'Employee: what failed?',
+                text: 'User: what failed?',
                 fileId: null,
               },
             ],

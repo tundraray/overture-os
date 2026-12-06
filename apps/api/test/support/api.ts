@@ -44,7 +44,7 @@ export type { Method } from './session';
 
 /**
  * Typed helpers over supertest for the chat API (design-chat.md, Contract Definitions): every request
- * carries the employee's session cookie and the web's `Origin` (session.ts; the session check is real),
+ * carries the user's session cookie and the web's `Origin` (session.ts; the session check is real),
  * every success body is parsed with its `packages/contracts` schema (time fields are ISO strings), and an
  * unexpected status fails with the body.
  */
@@ -72,11 +72,11 @@ export function expectError(
   return expectBody(response, status, ApiErrorSchema);
 }
 
-/** The API as one employee sees it. */
+/** The API as one user sees it. */
 export interface ChatApi {
-  /** The employee the requests go as. */
+  /** The user the requests go as. */
   readonly session: Session;
-  /** A request under `/api` as this employee; the body, when given, is sent as JSON. */
+  /** A request under `/api` as this user; the body, when given, is sent as JSON. */
   raw(method: Method, path: string, body?: object): Promise<Response>;
 
   listThreads(cursor?: string): Promise<ThreadListResponse>;

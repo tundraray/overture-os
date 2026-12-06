@@ -6,16 +6,16 @@ import type { ToolCaller } from './tool';
 import type { McpSessionTool } from './tool-registry';
 
 // deferred-tools design-agents.md §Contract Definitions «`load_tools`», AC-02.1, AC-02.2, FR-02: a call finds the
-// names it gives among the step's MCP tools only — the registry already dropped the tools the employee has no right
+// names it gives among the step's MCP tools only — the registry already dropped the tools the user has no right
 // to — and answers a success: each found tool with its description and its schema as the model is shown them, one
 // and the same line for an absent name — unknown or without a right, the same case here — even when nothing is found.
 // Catches: the schema of a tool without a right in the result, or a line that tells such a tool exists.
 
-const SILENT = createLogger({ sinks: [], secrets: [], minLevel: 'error' });
+const SILENT = createLogger({ sinks: [], minLevel: 'error' });
 const CALLER = {
   agentId: 'agent-1',
   rootId: 'agent-1',
-  ownerId: 'employee-1',
+  ownerId: 'user-1',
 } as ToolCaller;
 
 const SEARCH_SCHEMA = {
@@ -39,7 +39,7 @@ function mcpTool(
   };
 }
 
-/** The step's MCP tools: `mcp__logs__search` is allowed; `mcp__secret__search` exists, the employee has no right to it. */
+/** The step's MCP tools: `mcp__logs__search` is allowed; `mcp__secret__search` exists, the user has no right to it. */
 const STEP_MCP_TOOLS = [mcpTool('logs', 'search')];
 
 const LOGS_READING = [

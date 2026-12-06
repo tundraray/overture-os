@@ -41,6 +41,8 @@ export type RecordFormAction =
   | { type: 'discard' }
   | { type: 'save' }
   | { type: 'saved'; record: EditorRecord }
+  /** Who sees the record changed (deep-agents DA-13): its version and the form stay as they are. */
+  | { type: 'shared'; record: EditorRecord }
   | { type: 'failed'; error: LibraryErrorText }
   | { type: 'conflict'; saved: EditorRecord | null }
   /** "Save my changes". */
@@ -106,6 +108,8 @@ export function recordFormReducer(
       return { ...state, phase: 'saving', error: null };
     case 'saved':
       return { ...settle(state, action.record, null), phase: 'saved' };
+    case 'shared':
+      return { ...state, saved: action.record };
     case 'failed':
       return { ...state, phase: 'editing', error: action.error };
     case 'conflict':

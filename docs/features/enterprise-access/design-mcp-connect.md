@@ -706,7 +706,7 @@ sequenceDiagram
 #### Пакет `agents` — для `apps/api`
 
 - **`AgentsModule.forRootAsync`** получает настройки MCP из `parseAgentsConfig`: `MCP_CALL_TIMEOUT_MS` и разрешение адресов `http`. Операции регистрации сервера и подключения принимают `redirectUrl` — `<публичный адрес>/api/mcp/oauth/callback/<имя сервера>`, который строит контроллер: у операций администратора по `IdentitySettings.publicUrlFor()`, у подключения сотрудника по `IdentitySettings.savedPublicUrl()`.
-- **`AgentsMcp`** — операции реестра (`list`, `get`, `register`, `update`, `refreshTools`, `remove`), подключения (`connections`, `beginConnect`, `finishConnect`, `disconnect`) и списки серверов, доступных сотруднику (`usable`, `usableTools`), для инструментов записей библиотеки. Пишущая операция реестра возвращает «было» и «стало» без значений секретов, и контроллер пишет по ним `AuditLog.record(null, …)`.
+- **`McpRegistry`** — реестр (`list`, `get`, `register`, `update`, `refreshTools`, `remove`) и `finishConnect`; **`McpAccounts`** — подключения (`connections`, `begin`, `saveToken`, `disconnect`) и `usable`/`usableTools`. Пишущая операция реестра возвращает «было» и «стало» без значений секретов, и контроллер пишет по ним `AuditLog.record(null, …)`.
 - **`ToolOutcomeSchema`** содержит `auth_required`. Исход хранится в записи `tool_result` истории агента и в `code_calls`, приходит в историю чата (`refusalReason` — `null`) и в скрипт `run_code`. Веб показывает его по `uxrd.md` RF-01.
 
 **Error handling**
@@ -856,3 +856,5 @@ stateDiagram-v2
 | 1.6 | 2026-11-16 | Сверка с построенным кодом |
 | 1.7 | 2026-11-22 | Сверка с кодом: серверы агента — из снимка запуска, исход вызова — в истории агента и `agent_code_calls`, `McpAuth`, запасной публичный адрес по `identity`; документ описывает только то, что есть в коде |
 | 1.8 | 2026-12-06 | Чистка от устаревших описаний |
+| 1.9 | 2026-12-06 | Сверка с кодом: реестр — `McpRegistry`, подключения — `McpAccounts`, `AgentsMcp` — только чтения библиотеки |
+| 1.10 | 2026-12-06 | Чтения библиотеки идут напрямую через `McpRegistry.list` и `McpAccounts.usable`/`usableTools` |

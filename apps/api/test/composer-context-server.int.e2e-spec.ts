@@ -4,8 +4,8 @@
 // Test type: Integration, run by `pnpm --filter api test:e2e` (never in the default `vitest run`).
 // Run only against a test database (DATABASE_URL): this config migrates it on load.
 //
-// Harness, naming and isolation as in `task-tracker-server.int.e2e-spec.ts`: `createTestApp({ workers: true })`, unique employees per
-// test, no sleeps (synchronise on rows). The model reads an employee's message with its send time, mention lines and file references
+// Harness, naming and isolation as in `task-tracker-server.int.e2e-spec.ts`: `createTestApp({ workers: true })`, unique users per
+// test, no sleeps (synchronise on rows). The model reads a user's message with its send time, mention lines and file references
 // around the text, so the main chat answers by a marker the message contains (`support/chat-replies.ts`), not by its whole text.
 // The delayed messages are in `composer-context-delayed.int.e2e-spec.ts`: they need the runtime clock replaced.
 //
@@ -62,37 +62,31 @@ import {
 import { chatReplies, type ChatReply } from './support/chat-replies';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import { pointBuiltinsAt } from './support/library';
-import {
-  createEmployee,
-  seedSuperAdmin,
-  type Session,
-} from './support/session';
+import { createUser, seedSuperAdmin, type Session } from './support/session';
 
 /** Bound of one test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 180_000;
 /** The model of the file's built-in records: the chat runs on it. */
 const DEFAULT_MODEL = runModel('claude-haiku-5-5');
 
-type EmployeeEntry = Extract<HistoryEntry, { kind: 'task' | 'user_message' }>;
+type UserEntry = Extract<HistoryEntry, { kind: 'task' | 'user_message' }>;
 
-/** The employee's messages of a conversation, in order: the first is the root's `task`. */
-function employeeEntries(view: ConversationView): EmployeeEntry[] {
+/** The user's messages of a conversation, in order: the first is the root's `task`. */
+function userEntries(view: ConversationView): UserEntry[] {
   return view.entries.filter(
-    (entry): entry is EmployeeEntry =>
+    (entry): entry is UserEntry =>
       entry.kind === 'task' || entry.kind === 'user_message',
   );
 }
 
-/** The employee's message with this text. */
-function entryWith(view: ConversationView, text: string): EmployeeEntry {
-  const found = employeeEntries(view).find(
-    (entry) => entry.content.text === text,
-  );
+/** The user's message with this text. */
+function entryWith(view: ConversationView, text: string): UserEntry {
+  const found = userEntries(view).find((entry) => entry.content.text === text);
   if (found === undefined) throw new Error(`No message "${text}"`);
   return found;
 }
 
-/** The text of the employee's message as the model read it in the call: the last user message with `marker`. */
+/** The text of the user's message as the model read it in the call: the last user message with `marker`. */
 function modelRead(reply: ChatReply, call: number, marker: string): string {
   const messages = reply.calls[call]?.messages ?? [];
   for (const message of [...messages].reverse()) {
@@ -121,7 +115,7 @@ function sendWith(
   );
 }
 
-/** Waits until the conversation is free with `count` messages of the employee, the last answered. */
+/** Waits until the conversation is free with `count` messages of the user, the last answered. */
 function untilIdle(
   api: ChatApi,
   threadId: string,
@@ -132,7 +126,7 @@ function untilIdle(
     (view) =>
       view.chat.status === 'idle' &&
       view.pending.length === 0 &&
-      employeeEntries(view).length === count &&
+      userEntries(view).length === count &&
       view.entries.at(-1)?.kind === 'model_answer',
     `${count} answered messages in ${threadId}`,
   );
@@ -212,7 +206,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
   const users: string[] = [];
   let restoreBuiltins: (() => Promise<void>) | undefined;
   let restoreModels: (() => Promise<void>) | undefined;
-  let employee: () => Promise<Session>;
+  let user: () => Promise<Session>;
   let replies: ReturnType<typeof chatReplies>;
 
   beforeAll(async () => {
@@ -231,8 +225,8 @@ describe('composer-context / server - integration (real AppModule + real Postgre
       servers: [],
     });
     roleId = role.id;
-    employee = async () => {
-      const session = await createEmployee(harness.app, admin);
+    user = async () => {
+      const session = await createUser(harness.app, admin);
       users.push(session.id);
       await role.add(session);
       return session;
@@ -259,7 +253,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
 
   // INT-1 -------------------------------------------------------------------------------------------------------------
   // AC: AC-02.1 "his live conversations, documents and tasks whose title has the text". AC-02.2 "a deleted conversation and the
-  //   current one are not among the options". AC-02.3 "another employee's conversation, document or task, also around the interface:
+  //   current one are not among the options". AC-02.3 "another user's conversation, document or task, also around the interface:
   //   not in the list, and at the send AC-01.7 holds". DC-6 tasks of any status. NFR-02: the history and the stars of another's
   //   conversation answer as a missing one.
   // Business constraints: rights and isolation between users (Invariant 4, Invariant 5, Security Considerations).
@@ -269,10 +263,10 @@ describe('composer-context / server - integration (real AppModule + real Postgre
   //   SQL of the owner check, or the reference not named unavailable in the view; (5) the history or a star route that reads or
   //   changes another's conversation, or answers it differently from a missing one.
   it(
-    'INT-1 AC-02.1, AC-02.2, AC-02.3, DC-6, NFR-02: the options and the snapshots are the employee own only; another employee gets nothing of them, and his history and star routes answer as for a missing conversation',
+    'INT-1 AC-02.1, AC-02.2, AC-02.3, DC-6, NFR-02: the options and the snapshots are the user own only; another user gets nothing of them, and his history and star routes answer as for a missing conversation',
     async () => {
-      const a = await employee();
-      const b = await employee();
+      const a = await user();
+      const b = await user();
       const apiA = chatApi(harness.app, a);
       const apiB = chatApi(harness.app, b);
       const trackerA = trackerOf(apiA);
@@ -366,7 +360,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
       const { id: bAsk } = await apiB.createThread();
       await sendWith(apiB, bAsk, '[cc1-b] what about these?', foreign);
       const bView = await untilIdle(apiB, bAsk, 1);
-      expect(employeeEntries(bView)[0]?.content).toMatchObject({
+      expect(userEntries(bView)[0]?.content).toMatchObject({
         mentions: foreign.map((ref) => ({
           ...ref,
           title: null,
@@ -383,7 +377,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
 
       // A stars the message of her conversation; B's history and star routes answer as for a missing conversation
       const alphaSeq =
-        employeeEntries(await apiA.history(alpha))[0]?.seq ?? Number.NaN;
+        userEntries(await apiA.history(alpha))[0]?.seq ?? Number.NaN;
       await star(apiA, 'put', alpha, alphaSeq);
       const routes: readonly {
         method: Method;
@@ -432,9 +426,9 @@ describe('composer-context / server - integration (real AppModule + real Postgre
 
   // INT-2 -------------------------------------------------------------------------------------------------------------
   // AC: AC-01.5 "the agent sees the snapshot at the time of sending in this and the next turns". AC-01.6, DC-1 a snapshot longer than
-  //   the limit is a conversation file the agent knows by name, listed as added by the employee. DC-3 a line per mention after the
+  //   the limit is a conversation file the agent knows by name, listed as added by the user. DC-3 a line per mention after the
   //   text. AC-01.8 "a task mention does not make the conversation the task's: no `tracker_report`, no link on the task". DC-5 the view
-  //   names a mention the employee cannot open now. AC-01.9, DC-4 a fork carries the same snapshot; an edit takes new snapshots and
+  //   names a mention the user cannot open now. AC-01.9, DC-4 a fork carries the same snapshot; an edit takes new snapshots and
   //   leaves the old snapshot files behind.
   // Business constraint: data integrity (Invariant 3: a snapshot never changes after the send).
   // Catches: (1) a long snapshot kept inline, or its file not in the message's files, not listed for the conversation or listed as an
@@ -443,9 +437,9 @@ describe('composer-context / server - integration (real AppModule + real Postgre
   //   `tracker_report`; (5) a deleted mentioned conversation not named unavailable; (6) a fork that drops or rereads the snapshots, an
   //   edit that keeps the old snapshot file or the old snapshot text.
   it(
-    'INT-2 AC-01.5, AC-01.6, AC-01.8, AC-01.9, DC-1, DC-3, DC-4, DC-5: a send takes the snapshots once - a long one as a file of the employee - a fork keeps them, an edit takes new ones; a task mention links nothing',
+    'INT-2 AC-01.5, AC-01.6, AC-01.8, AC-01.9, DC-1, DC-3, DC-4, DC-5: a send takes the snapshots once - a long one as a file of the user - a fork keeps them, an edit takes new ones; a task mention links nothing',
     async () => {
-      const a = await employee();
+      const a = await user();
       const api = chatApi(harness.app, a);
       const tracker = trackerOf(api);
       replies.on('[cc2-source]', {
@@ -471,7 +465,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
       const { id: thread } = await api.createThread();
       await sendWith(api, thread, '[cc2-ask] prepare the report', refs);
       const sent = await untilIdle(api, thread, 1);
-      const [first] = employeeEntries(sent);
+      const [first] = userEntries(sent);
       if (first === undefined) throw new Error('No first message');
 
       // The long conversation is a file of the message and of the conversation; the task is inline
@@ -517,7 +511,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
       await api.renameThread(source, 'CC2 renamed');
       await api.send(thread, '[cc2-next] and now?');
       const later = await untilIdle(api, thread, 2);
-      expect(employeeEntries(later)[0]).toEqual(first);
+      expect(userEntries(later)[0]).toEqual(first);
       const reread = modelRead(next, 0, '[cc2-ask]');
       expect(reread).toContain('CC2 description one');
       expect(reread).not.toContain('CC2 description two');
@@ -536,7 +530,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
         ThreadSummarySchema,
       );
       expect(
-        employeeEntries(await api.history(fork.id))[0]?.content.mentions,
+        userEntries(await api.history(fork.id))[0]?.content.mentions,
       ).toEqual(first.content.mentions);
       const edited = await expectBody(
         api.raw('post', `/threads/${thread}/fork`, {
@@ -549,9 +543,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
         201,
         ThreadSummarySchema,
       );
-      const editedFirst = employeeEntries(
-        await untilIdle(api, edited.id, 1),
-      )[0];
+      const editedFirst = userEntries(await untilIdle(api, edited.id, 1))[0];
       expect(editedFirst?.content).toMatchObject({
         text: '[cc2-edit] the report again',
         mentions: [
@@ -570,22 +562,22 @@ describe('composer-context / server - integration (real AppModule + real Postgre
   );
 
   // INT-3 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-04.1 "own messages newest first, starred first, no answers, no other employee's". AC-04.3 this conversation only.
+  // AC: AC-04.1 "own messages newest first, starred first, no answers, no other user's". AC-04.3 this conversation only.
   //   AC-04.4 "the same text once; starred while a star lies on one of its messages; a star taken off is taken off all of them".
   //   AC-04.6 "a schedule's message and a tracker start message are not in the history". AC-04.7 "a deleted conversation's messages
   //   leave, a text stays starred only with a star in a live conversation". DC-11 pages by cursor. DC-12, DC-13 a forwarded tracker
   //   comment stays. KD-3 a schedule's message into the conversation keeps its mark and carries no files.
-  // Business constraint: data integrity of the employee's own history (Invariant 5).
+  // Business constraint: data integrity of the user's own history (Invariant 5).
   // Catches: (1) a text listed once per message, or with an older message's conversation; (2) a schedule's message, a tracker start
-  //   message or another employee's message in the history, or a forwarded comment left out; (3) the starred not first, or the
+  //   message or another user's message in the history, or a forwarded comment left out; (3) the starred not first, or the
   //   second page losing the group (repeating or skipping a row); (4) a star taken off one message only; (5) a text starred by a star
   //   in a deleted conversation, or a deleted conversation's text still listed; (6) a feed window not marking a message whose text is
   //   starred elsewhere; (7) the thread filter ignored.
   it(
     'INT-3 AC-04.1, AC-04.3, AC-04.4, AC-04.6, AC-04.7, DC-11 .. DC-13, KD-3: the history lists each own sent text once, starred first, by pages; schedule and tracker start messages stay out, a forwarded comment stays',
     async () => {
-      const a = await employee();
-      const b = await employee();
+      const a = await user();
+      const b = await user();
       const api = chatApi(harness.app, a);
       const apiB = chatApi(harness.app, b);
       replies.on('[cc3]', { text: 'CC3 ok.' });
@@ -604,7 +596,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
       for (const filler of fillers) await api.send(fillerThread, filler);
       await untilIdle(api, fillerThread, fillers.length);
 
-      // The same text in two conversations, another employee's too; a schedule's message; a tracker start and a comment
+      // The same text in two conversations, another user's too; a schedule's message; a tracker start and a comment
       const { id: first } = await api.createThread();
       await api.send(first, queue);
       await untilIdle(api, first, 1);

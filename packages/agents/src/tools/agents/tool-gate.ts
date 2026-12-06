@@ -24,7 +24,7 @@ const ALLOWED: StartGate = { kind: 'allowed' };
 const DEEP_AGENT_REFUSAL: StartGate = {
   kind: 'refused',
   reason: 'not_allowed',
-  text: 'This name is a deep agent: only the main chat starts a deep agent, with start_deep_agent, after the employee approves its brief.',
+  text: 'This name is a deep agent: only the main chat starts a deep agent, with start_deep_agent, after the user approves its brief.',
 };
 
 /**

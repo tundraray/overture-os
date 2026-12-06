@@ -61,7 +61,7 @@ type GrantDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   holder: GrantHolderRef;
-  /** `deny` only for an employee (MC-25 "Deny a model"). */
+  /** `deny` only for a user (MC-25 "Deny a model"). */
   effect: GrantEffect;
   /** The holder's grants: models already held with `effect` are offered as "already given". */
   grants: readonly Grant[];

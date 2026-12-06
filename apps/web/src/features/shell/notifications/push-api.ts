@@ -15,7 +15,7 @@ async function key(): Promise<string> {
   return publicKey;
 }
 
-/** Writes this browser's subscription under the signed-in employee, with the language of its push texts. */
+/** Writes this browser's subscription under the signed-in user, with the language of its push texts. */
 async function saveSubscription(body: PushSubscriptionBody): Promise<void> {
   await apiRequest({ path: '/api/push/subscription', method: 'PUT', body });
 }

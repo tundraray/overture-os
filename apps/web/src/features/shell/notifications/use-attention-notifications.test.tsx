@@ -24,7 +24,7 @@ const ROWS: readonly {
 ];
 
 describe('use-attention-notifications (KD-5)', () => {
-  // AC: AC-08.1 "…the browser asks for permission only after the employee's own action…" (no request without permission)
+  // AC: AC-08.1 "…the browser asks for permission only after the user's own action…" (no request without permission)
   // AC: AC-09.1 "Given the conversation is open in a visible tab, when its agent finishes, then no tab shows a notification…" (this tab's half)
   // Behavior: attention -> checks in order: permission granted; this tab does not show the thread on view -> read of the
   //   thread only after both checks.
@@ -32,7 +32,7 @@ describe('use-attention-notifications (KD-5)', () => {
   //   - not granted, any                         -> no read
   //   - granted, thread on view in the main area -> no read
   //   - granted, hidden                          -> read
-  // Catches: a request sent by a tab that has no permission; a notification for a conversation the employee is looking at.
+  // Catches: a request sent by a tab that has no permission; a notification for a conversation the user is looking at.
   // @category: core-functionality
   // @dependency: skipBeforeRead
   // @complexity: low

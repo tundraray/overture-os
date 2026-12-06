@@ -1,5 +1,5 @@
 import { HttpException, Inject, Injectable } from '@nestjs/common';
-import { AgentsMcp } from '@overture-os/agents';
+import { McpRegistry } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   AccessLevelsErrorCode,
@@ -143,7 +143,7 @@ function roleSaved(roleId: string, level: ServerLevel) {
 }
 
 /**
- * Access levels of roles, employees and servers for an administrator (access-levels KD-1, KD-6, Flow 1). A read
+ * Access levels of roles, users and servers for an administrator (access-levels KD-1, KD-6, Flow 1). A read
  * gives what a tab computes from: every server's tools and the stored levels. A save, in one transaction, reads
  * the holder's saved marks, checks every row against them and the registry before any write (DC-2), replaces the
  * holder's MCP grants on each server of the body with the rows of the new level and writes one `admin_change` per
@@ -157,7 +157,7 @@ export class AccessLevelsService {
     private readonly roles: IdentityRolesRepository,
     private readonly identity: IdentityDirectory,
     private readonly auditLog: AuditLog,
-    @Inject(AgentsMcp) private readonly mcp: AgentsMcp,
+    @Inject(McpRegistry) private readonly mcp: McpRegistry,
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
@@ -201,17 +201,15 @@ export class AccessLevelsService {
     return this.roleLevels(role.id);
   }
 
-  /** The employee's personal levels and those of his roles, "All employees" included; 404 USER_NOT_FOUND. */
+  /** The user's personal levels and those of his roles, "All users" included; 404 USER_NOT_FOUND. */
   async userLevels(userId: string): Promise<UserLevels> {
     await this.userOr404(userId);
-    const [servers, held, everyone] = await Promise.all([
+    const [servers, roles] = await Promise.all([
       this.registry(),
-      this.roles.ofUsers([userId]),
-      this.everyoneRole(),
+      this.roles.ofUser(userId),
     ]);
-    const roles = [...held, everyone];
     const rows = (
-      await this.grants.ofEmployee(
+      await this.grants.ofUser(
         roles.map((role) => role.id),
         userId,
       )
@@ -223,7 +221,7 @@ export class AccessLevelsService {
       roles.map((role) => [role.id, serverLevels(heldBy(rows, role.id))]),
     );
     return {
-      superAdmin: held.some((role) => role.builtinKind === 'super_admin'),
+      superAdmin: roles.some((role) => role.builtinKind === 'super_admin'),
       servers: servers.map((server) => {
         const own = personal.get(server.server) ?? NO_LEVEL;
         return {
@@ -246,7 +244,7 @@ export class AccessLevelsService {
     };
   }
 
-  /** Replaces the employee's personal levels on the servers of the body. 404 USER_NOT_FOUND, 422 LEVELS_INVALID. */
+  /** Replaces the user's personal levels on the servers of the body. 404 USER_NOT_FOUND, 422 LEVELS_INVALID. */
   async saveUserLevels(
     actorId: string,
     userId: string,
@@ -467,16 +465,6 @@ export class AccessLevelsService {
     return views.map(serverToolsOf);
   }
 
-  /** "All employees" as a role of every employee: no membership row holds it (KD-5). */
-  private async everyoneRole(): Promise<RoleSummaryRow> {
-    const [role] = await this.roles.summaries(
-      await this.roles.builtinId('everyone'),
-    );
-    if (role === undefined)
-      throw new Error('The built-in role "Everyone" is missing');
-    return role;
-  }
-
   private async roleOr404(roleId: string): Promise<RoleSummaryRow> {
     const [role] = isUuid(roleId) ? await this.roles.summaries(roleId) : [];
     if (role === undefined) throw httpError('ROLE_NOT_FOUND');
@@ -499,7 +487,7 @@ function heldBy(rows: readonly GrantRow[], roleId: string): GrantRow[] {
   );
 }
 
-/** `objectType` and `objectId` of a level's audit entry: the role or the employee. */
+/** `objectType` and `objectId` of a level's audit entry: the role or the user. */
 function holderOf(holder: GrantHolderQuery): ['role' | 'user', string] {
   return 'roleId' in holder ? ['role', holder.roleId] : ['user', holder.userId];
 }

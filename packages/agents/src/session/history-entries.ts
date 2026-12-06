@@ -85,7 +85,7 @@ export const HistoryContentSchemas = {
     mentions: z.array(MentionSchema),
   }),
   /**
-   * A message of the employee, with the record chip it carries, if any (design-runtime.md KD-4), and the mark
+   * A message of the user, with the record chip it carries, if any (design-runtime.md KD-4), and the mark
    * of the schedule that sent it; `null` for one typed by hand. `sentAt` — when its queue row was inserted, not
    * when the agent took it (turn-context KD-1).
    */
@@ -128,13 +128,13 @@ export const HistoryContentSchemas = {
     reasoning: z.array(ReasoningPartSchema).optional(),
   }),
   /**
-   * The call was put before the employee: written in the commit that asks the question (`effects.ask`, KD-3)
+   * The call was put before the user: written in the commit that asks the question (`effects.ask`, KD-3)
    * and ends the step with `wait`; `questionId` — the question's task.
    */
   tool_confirmation: z.object({ callId: z.string(), questionId: z.string() }),
   /**
-   * The employee's decision, written by the step that consumed it; `args` — the edited arguments, if any; `grant` —
-   * whose permission sent the call (improvements design-server.md KD-3), absent when the employee decided alone.
+   * The user's decision, written by the step that consumed it; `args` — the edited arguments, if any; `grant` —
+   * whose permission sent the call (improvements design-server.md KD-3), absent when the user decided alone.
    */
   tool_decision: z.object({
     callId: z.string(),
@@ -145,7 +145,7 @@ export const HistoryContentSchemas = {
   /**
    * The intent of a confirmed call, committed before the call goes out (KD-4, Invariant 2): a call with
    * this record and no result may have reached its server and is never sent again. `args` — the
-   * arguments sent when the employee edited them; otherwise the answer's went out.
+   * arguments sent when the user edited them; otherwise the answer's went out.
    */
   tool_sent: z.object({
     callId: z.string(),

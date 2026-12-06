@@ -21,7 +21,7 @@ export const SIGN_IN_SCOPES = 'openid email profile';
 /** Seconds the issuer may take to answer discovery, the token exchange and its keys. */
 const ISSUER_TIMEOUT_SECONDS = 10;
 
-/** The provider's error when the employee cancels at the provider (RFC 6749 §4.1.2.1). */
+/** The provider's error when the user cancels at the provider (RFC 6749 §4.1.2.1). */
 const ACCESS_DENIED = 'access_denied';
 
 /** The refusals the provider half decides; `no_email` and `account_disabled` are `SignInService`'s. */

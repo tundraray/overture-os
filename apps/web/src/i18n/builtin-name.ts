@@ -47,7 +47,7 @@ export function builtinRoleName(name: string, locale: Locale): string {
   return key == null ? name : catalogOf(locale).common.builtinNames[key];
 }
 
-/** How a tool call reads for the employee: the tool's title and its arguments' labels by key. */
+/** How a tool call reads for the user: the tool's title and its arguments' labels by key. */
 type ToolLabels = { title: string; args: Readonly<Record<string, string>> };
 
 /**

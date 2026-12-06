@@ -10,6 +10,7 @@
   "saving": "Saving…",
   "saved": "Saved",
   "cancel": "Cancel",
+  "copyFailed": "Couldn't copy",
   "instructionField": {
     "left": "{count, plural, one {# character left} other {# characters left}}",
     "over": "{count, plural, one {# character over the limit} other {# characters over the limit}}",
@@ -45,7 +46,7 @@
     "deep_agent": "Deep agent",
     "trainer": "Trainer",
     "super_admin": "Super administrator",
-    "everyone": "All employees"
+    "everyone": "All users"
   },
   "versionHistory": {
     "current": "Current"

@@ -4,9 +4,9 @@
 // Test type: Integration, run by `pnpm --filter api test:e2e` (never in the default `vitest run`).
 // Run only against a test database (DATABASE_URL): this config migrates it on load.
 //
-// Harness as in `composer-context-server.int.e2e-spec.ts`: `createTestApp({ workers: true })`, unique employees per test, no
-// sleeps (synchronise on rows). The main chat answers by a marker its employee's message contains (`support/chat-replies.ts`); a
-// subagent answers by its task. The second employee of the isolation test is the super administrator: his rights give no bypass.
+// Harness as in `composer-context-server.int.e2e-spec.ts`: `createTestApp({ workers: true })`, unique users per test, no
+// sleeps (synchronise on rows). The main chat answers by a marker its user's message contains (`support/chat-replies.ts`); a
+// subagent answers by its task. The second user of the isolation test is the super administrator: his rights give no bypass.
 //
 // Budget (part server): Integration 5, E2E 0; part read-marks: the isolation rows in INT-2 and INT-6.
 //
@@ -20,7 +20,7 @@
 // - `create-and-test-fork.int.e2e-spec.ts`: an inherited open call closes interrupted (the tail the import shares with a fork).
 // - not automated: AC-02.2 with the archive set while a step is in flight and AC-03.4 (an export during a turn) — both read only
 //   committed rows and need no ordering the harness can force without a latch on a step the test does not own; AC-02.3 (a
-//   schedule's message, the same send as the employee's); AC-02.4 and the awaiting count of DC-8 (a decision card needs an MCP
+//   schedule's message, the same send as the user's); AC-02.4 and the awaiting count of DC-8 (a decision card needs an MCP
 //   fixture; the count reads the same roots as the agent list asserted here); AC-04.5, AC-04.6 (permissions, decisions,
 //   schedules and tracker links are no entries of the file, so the import has nothing to carry); AC-03.5 (a 25 MB conversation).
 
@@ -61,7 +61,7 @@ import { createTestApp, type TestApp } from './support/createTestApp';
 import { BUILTIN, pointBuiltinsAt } from './support/library';
 import {
   apiRequest,
-  createEmployee,
+  createUser,
   seedSuperAdmin,
   type Session,
 } from './support/session';
@@ -137,7 +137,7 @@ function untilAnswered(
   );
 }
 
-/** A send with the employee's uploaded files. */
+/** A send with the user's uploaded files. */
 function sendFiles(
   api: ChatApi,
   threadId: string,
@@ -155,7 +155,7 @@ function sendFiles(
   );
 }
 
-/** `POST /files`: a conversation file of the employee. */
+/** `POST /files`: a conversation file of the user. */
 function upload(session: Session, name: string, bytes: Buffer) {
   return expectBody(
     apiRequest(harness.app, session, 'post', '/files').attach('file', bytes, {
@@ -312,7 +312,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
   const users: string[] = [];
   let restoreBuiltins: (() => Promise<void>) | undefined;
   let restoreModels: (() => Promise<void>) | undefined;
-  let employee: () => Promise<Session>;
+  let user: () => Promise<Session>;
   let replies: ReturnType<typeof chatReplies>;
 
   /** A new conversation from its first message `[marker] …`, answered `answer`, under `title`. */
@@ -347,8 +347,8 @@ describe('history-organisation / server - integration (real AppModule + real Pos
     });
     roleId = role.id;
     await role.add(admin);
-    employee = async () => {
-      const session = await createEmployee(harness.app, admin);
+    user = async () => {
+      const session = await createUser(harness.app, admin);
       users.push(session.id);
       await role.add(session);
       return session;
@@ -387,7 +387,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
   it(
     'INT-1 AC-01.1, AC-01.2, AC-01.3, AC-02.1, DC-1, DC-3, DC-4, DC-5: the list holds each conversation in one place, the archive keeps the place to return to, a deleted section sends its conversations to the dates groups',
     async () => {
-      const api = chatApi(harness.app, await employee());
+      const api = chatApi(harness.app, await user());
       const sections = sectionsOf(api);
       const [c1, c2, c3, c4, c5] = [
         await conversation(api, '[ho1-1]', 'HO1 one'),
@@ -493,7 +493,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
   );
 
   // INT-2 -------------------------------------------------------------------------------------------------------------
-  // AC: NFR-01 "another employee, an administrator included, can neither read nor change the place, the archive, the sections,
+  // AC: NFR-01 "another user, an administrator included, can neither read nor change the place, the archive, the sections,
   //   the outline or the export of a conversation that is not his: the answer is that of a missing conversation or section, and
   //   nothing changes for the owner". DC-2 "a conversation put into another's or a missing section stays where it was, 404
   //   SECTION_NOT_FOUND". Contract Definitions: an id not in the uuid form answers as a missing one.
@@ -505,9 +505,9 @@ describe('history-organisation / server - integration (real AppModule + real Pos
   //   (4) `PUT /sections/order` reordering another's sections; (5) a conversation moved into another's section; (6) a read mark
   //   raised or lowered, or a title rebuilt, on another's conversation (the owner's row state or title would change).
   it(
-    "INT-2 NFR-01, DC-2: an administrator gets for another employee's conversation and section exactly the answer of a missing one, and the owner's list does not change",
+    "INT-2 NFR-01, DC-2: an administrator gets for another user's conversation and section exactly the answer of a missing one, and the owner's list does not change",
     async () => {
-      const a = await employee();
+      const a = await user();
       const apiA = chatApi(harness.app, a);
       const apiAdmin = chatApi(harness.app, admin);
       const thread = await conversation(apiA, '[ho2-a]', 'HO2 owner');
@@ -686,7 +686,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
   it(
     'INT-3 AC-02.2, AC-02.5, AC-02.6, AC-03.2, AC-14.1, AC-14.2, DC-6 .. DC-8, DC-17, DC-18: an archived conversation keeps working, is found as archived, exports and outlines like a live one, and a delete takes it out of the archive and the search',
     async () => {
-      const api = chatApi(harness.app, await employee());
+      const api = chatApi(harness.app, await user());
       const archived = await conversation(
         api,
         '[ho3-a]',
@@ -750,9 +750,9 @@ describe('history-organisation / server - integration (real AppModule + real Pos
           files,
         ]),
       ).toEqual([
-        ['employee', '[ho3-a] start HO3 Zephyrledger review', []],
+        ['user', '[ho3-a] start HO3 Zephyrledger review', []],
         ['agent', 'HO3 first answer.', []],
-        ['employee', long.slice(0, 200), []],
+        ['user', long.slice(0, 200), []],
         ['agent', 'HO3 started.', []],
         ['agent', 'HO3 done.', []],
       ]);
@@ -800,10 +800,10 @@ describe('history-organisation / server - integration (real AppModule + real Pos
   //   not the file's last entry or carrying a source; (4) the import calling the model, leaving the conversation not waiting for
   //   a message, or writing into the author's conversation; (5) the history not reaching the model of the new conversation.
   it(
-    "INT-4 AC-03.1, AC-04.1, AC-04.3, AC-04.4, DC-9, DC-11 .. DC-14, DC-16: another employee's import of an export file is the same conversation under new ids, owned by him, and its agent continues it",
+    "INT-4 AC-03.1, AC-04.1, AC-04.3, AC-04.4, DC-9, DC-11 .. DC-14, DC-16: another user's import of an export file is the same conversation under new ids, owned by him, and its agent continues it",
     async () => {
-      const a = await employee();
-      const b = await employee();
+      const a = await user();
+      const b = await user();
       const apiA = chatApi(harness.app, a);
       const apiB = chatApi(harness.app, b);
       const bytes = Buffer.from('HO4 attached notes: two payments failed.');
@@ -935,14 +935,14 @@ describe('history-organisation / server - integration (real AppModule + real Pos
   // Business constraints: data integrity (a refusal writes nothing), limits.
   // Catches: (1) a refusal that leaves a conversation or a file row behind; (2) deep JSON crashing the route (500) instead of
   //   IMPORT_INVALID; (3) the inner file limit read from a constant instead of the current setting, or not naming the file;
-  //   (4) the body limit not applied before the parse; (5) an employee without the main chat getting a conversation; (6) a long
+  //   (4) the body limit not applied before the parse; (5) a user without the main chat getting a conversation; (6) a long
   //   history over the bind limit of one insert (the chunking) failing or losing entries.
   it(
     'INT-5 AC-04.7 .. AC-04.9, AC-14.1, DC-15: a refused import writes nothing; a history over one insert is imported whole',
     async () => {
-      const author = await employee();
-      const importer = await employee();
-      const outsider = await createEmployee(harness.app, admin);
+      const author = await user();
+      const importer = await user();
+      const outsider = await createUser(harness.app, admin);
       users.push(outsider.id);
       const apiAuthor = chatApi(harness.app, author);
       const attached = await upload(
@@ -1033,7 +1033,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
             body: { errorCode: 'FILE_TOO_LARGE', limitMb: 25 },
           },
           {
-            row: 'an employee without the main chat',
+            row: 'a user without the main chat',
             session: outsider,
             file: () => JSON.stringify(base),
             status: 409,
@@ -1132,7 +1132,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
   it(
     'INT-6 KD-2, KD-4, AC-15.2: PUT /unread puts the mark just before the last answer without calls, never raises it, and keeps it without an answer',
     async () => {
-      const api = chatApi(harness.app, await employee());
+      const api = chatApi(harness.app, await user());
       const callsOnly = {
         calls: [{ tool: 'ho6_no_such_tool', args: {} }],
       };

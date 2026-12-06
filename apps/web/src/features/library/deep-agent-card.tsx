@@ -20,7 +20,7 @@ import { useShellServices } from '@/lib/shell/shell-services';
 import type { ModelNames } from '@/lib/agent-format';
 import { focusShellTarget } from '@/lib/focus';
 import { builtinName } from '@/i18n/builtin-name';
-import { libraryApi, systemLibraryApi } from '@/features/library/library-api';
+import { libraryClientOf } from '@/features/library/library-api';
 import { describeLibraryError } from '@/features/library/library-errors';
 import { recordAction } from '@/features/library/record-action';
 import { libraryPath, memoryPath, recordPath } from '@/lib/shell-route';
@@ -38,7 +38,7 @@ import { RecordLabel } from './record-label';
 export type DeepAgentRecord = Extract<RecordDetail, { kind: 'deep_agent' }>;
 
 export type DeepAgentCardProps = {
-  /** `employee` — the owner in the library; `system` — the administrator on a company deep agent in the panel. */
+  /** `user` — the owner in the library; `system` — the administrator on a company deep agent in the panel. */
   mode: EditorMode;
   record: DeepAgentRecord;
   /** The viewer's models and default chat model; the panel has none, and models are named by their ids there (as AL-03). */
@@ -58,7 +58,7 @@ export function DeepAgentCard({
   modelNames,
 }: DeepAgentCardProps) {
   const system = mode === 'system';
-  const client = system ? systemLibraryApi : libraryApi;
+  const client = libraryClientOf(mode);
   const { libraryIndex, slots } = useShellServices();
   const { SelfLearningField, TrainingBlock } = slots;
   const t = useTranslations('library');
@@ -126,6 +126,7 @@ export function DeepAgentCard({
           copyPending={copy.pending}
           copyErrorId={copy.error === null ? undefined : copyErrorId}
           onCopy={() => copy.copy(record)}
+          onShared={show}
         />
       </PageHeader>
       {copy.dialog}

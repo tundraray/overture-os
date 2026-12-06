@@ -1,12 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  AgentsMcp,
+  McpAccounts,
+  McpRegistry,
   type McpConnectResult,
   type McpNewToolsAuditState,
   type McpServerAuditState,
 } from '@overture-os/agents';
 import type {
-  McpServerSummary,
   McpServerView,
   McpToolView,
   RefreshMcpToolsResponse,
@@ -25,7 +25,7 @@ const MCP_SERVER_OBJECT_TYPE = 'mcp_server';
 /** The audit object of one tool's settings: id `<server>/<tool>`. */
 const MCP_TOOL_OBJECT_TYPE = 'mcp_tool';
 
-/** A registry write's states before and after it, as `AgentsMcp` gives them. */
+/** A registry write's states before and after it, as `McpRegistry` gives them. */
 interface ServerChange {
   readonly before: McpServerAuditState | McpNewToolsAuditState | null;
   readonly after: McpServerAuditState | McpNewToolsAuditState | null;
@@ -50,22 +50,18 @@ export function adminServerPage(
 
 /**
  * The MCP server registry for an administrator (design-mcp-connect.md, Contract Definitions) and the audit of an
- * OAuth return. Every write goes through `AgentsMcp` and is audited after it as `admin_change` on `mcp_server`; no
+ * OAuth return. Every write goes through `McpRegistry` and is audited after it as `admin_change` on `mcp_server`; no
  * answer carries a token value (AC-13.5). The server's OAuth return address is built from
  * `IdentitySettings.publicUrlFor`.
  */
 @Injectable()
 export class McpAdminService {
   constructor(
-    @Inject(AgentsMcp) private readonly mcp: AgentsMcp,
+    @Inject(McpRegistry) private readonly registry: McpRegistry,
+    @Inject(McpAccounts) private readonly accounts: McpAccounts,
     private readonly settings: IdentitySettings,
     private readonly auditLog: AuditLog,
   ) {}
-
-  /** The servers by name. */
-  list(): Promise<McpServerSummary[]> {
-    return mcpAnswer(this.mcp.list());
-  }
 
   /**
    * 409 MCP_SERVER_NAME_TAKEN, 422 MCP_SERVER_CHECK_FAILED with `reason`. A `token` server is checked with the
@@ -78,14 +74,9 @@ export class McpAdminService {
     const redirectUrl = await this.callbackUrl(body.name);
     // Every mode gets the admin; only a `token` server uses him, as the owner of its first account.
     const registration = { ...body, redirectUrl, adminId: actor };
-    const write = await mcpAnswer(this.mcp.register(registration));
+    const write = await mcpAnswer(this.registry.register(registration));
     await this.recordServerChange(actor, body.name, write);
     return write.view;
-  }
-
-  /** 404 MCP_SERVER_NOT_FOUND. */
-  detail(name: string): Promise<McpServerView> {
-    return mcpAnswer(this.mcp.get(name));
   }
 
   /** The OAuth return address of a server of that name, registered or not yet (AC-35.1). */
@@ -96,7 +87,7 @@ export class McpAdminService {
   /** Where the admin's connection goes: the authorization server, or the server's page with `connect_failed`. */
   async connect(ownerId: string, name: string): Promise<string> {
     const started = await mcpAnswer(
-      this.mcp.beginConnect({
+      this.accounts.begin({
         ownerId,
         server: name,
         target: 'admin',
@@ -114,7 +105,7 @@ export class McpAdminService {
     name: string,
     body: UpdateMcpServerBody,
   ): Promise<McpServerView> {
-    const write = await mcpAnswer(this.mcp.update(name, body));
+    const write = await mcpAnswer(this.registry.update(name, body));
     await this.recordServerChange(actor, name, write);
     return write.view;
   }
@@ -124,7 +115,7 @@ export class McpAdminService {
     actor: string,
     name: string,
   ): Promise<RefreshMcpToolsResponse> {
-    const refresh = await mcpAnswer(this.mcp.refreshTools(name, actor));
+    const refresh = await mcpAnswer(this.registry.refreshTools(name, actor));
     await this.recordServerChange(actor, name, refresh);
     return {
       server: refresh.view,
@@ -138,7 +129,7 @@ export class McpAdminService {
    * new tool names before and after; a server without new tools writes and audits nothing.
    */
   async markToolsReviewed(actor: string, name: string): Promise<McpServerView> {
-    const review = await mcpAnswer(this.mcp.markToolsReviewed(name));
+    const review = await mcpAnswer(this.registry.markToolsReviewed(name));
     if (review.changed) await this.recordServerChange(actor, name, review);
     return review.view;
   }
@@ -154,7 +145,7 @@ export class McpAdminService {
     tool: string,
     body: UpdateMcpToolBody,
   ): Promise<McpToolView> {
-    const write = await mcpAnswer(this.mcp.updateTool(name, tool, body));
+    const write = await mcpAnswer(this.registry.updateTool(name, tool, body));
     if (write.changed) {
       await this.auditLog.record({
         kind: 'admin_change',
@@ -171,7 +162,7 @@ export class McpAdminService {
 
   /** The server is removed, its accounts and the grants on it with it by the database's cascade; 404. */
   async remove(actor: string, name: string): Promise<void> {
-    const removal = await mcpAnswer(this.mcp.remove(name));
+    const removal = await mcpAnswer(this.registry.remove(name));
     await this.recordServerChange(actor, name, removal);
   }
 

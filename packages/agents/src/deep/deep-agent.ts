@@ -79,6 +79,7 @@ export class DeepAgent extends BaseAgent {
     this.delegations = createDelegations({
       sessions: this.sessions,
       history: this.history,
+      messageRows: this.messageRows,
       callRecords: this.callRecords,
       resultSettings: () => this.promptBlocks.toolResultSettings(),
       maxDepth: this.config.maxDepth,
@@ -232,7 +233,7 @@ export class DeepAgent extends BaseAgent {
     ctx: StepContext,
     subagent: string,
   ): Promise<FinalSubagentReport | null> {
-    const childTaskId = await this.history.lastSingleTask(
+    const childTaskId = await this.messageRows.lastSingleTask(
       ctx.taskId,
       TASK_TOOL,
       subagent,

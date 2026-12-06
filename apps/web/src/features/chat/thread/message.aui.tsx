@@ -1,7 +1,5 @@
 'use client';
 
-import { File, getFileHref } from '@/features/chat/content/file';
-import { Image as MessageImage } from '@/features/chat/content/image';
 import {
   VisualizationPlaceContext,
   visualizationLanguages,
@@ -23,7 +21,6 @@ import {
 import { ToolFallback } from '@/features/chat/thread/tool-fallback.aui';
 import { viewSourceKeyOf } from '@/features/chat/feed/feed-store';
 import { sourceOfKey } from '@/lib/shell/feed-source';
-import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { useFeedSelector, useOpenTab } from '@/features/chat/feed/feed-context';
 import { feedSeqOf } from '@/features/chat/feed/to-feed';
@@ -34,16 +31,11 @@ import {
   AuiIf,
   type AssistantState,
   MessagePrimitive,
-  type FileMessagePartComponent,
+  useAui,
   useAuiState,
 } from '@assistant-ui/react';
-import {
-  CheckIcon,
-  CopyIcon,
-  ThumbsDownIcon,
-  ThumbsUpIcon,
-} from 'lucide-react';
-import { useContext, useEffect, type FC } from 'react';
+import { useContext, type FC } from 'react';
+import { CopyTextButton } from './copy-text-button';
 import { MESSAGE_ACTIONS_CLASS } from './message-action';
 import {
   answerSeqProps,
@@ -59,7 +51,6 @@ import {
   DefaultToolGroup,
   messageGroupBy,
   reasoningDuration,
-  taskAwareGroupBy,
 } from './message-groups';
 import { SourceCaption, useSourceCaption } from './source-caption';
 
@@ -140,14 +131,7 @@ const AnswerText: FC = () => {
 };
 
 export const AssistantMessage: FC = () => {
-  const {
-    ToolFallback: ToolFallbackComponent = ToolFallback,
-    ToolGroup,
-    ReasoningGroup,
-    TaskGroup: TaskGroupComponent,
-  } = useContext(ThreadComponentsContext);
   const t = useTranslations('chat');
-  const groupBy = TaskGroupComponent ? taskAwareGroupBy : messageGroupBy;
   const isBlank = useAuiState(isBlankReply);
   const isDraftReasoning = useAuiState(reasonsInDraft);
   const caption = useSourceCaption();
@@ -177,32 +161,20 @@ export const AssistantMessage: FC = () => {
             {caption !== null && (
               <SourceCaption text={caption} className="mb-1" />
             )}
-            <MessagePrimitive.GroupedParts groupBy={groupBy}>
+            <MessagePrimitive.GroupedParts groupBy={messageGroupBy}>
               {({ part, children }) => {
                 switch (part.type) {
                   case 'group-chainOfThought':
                     return (
                       <div data-slot="aui_chain-of-thought">{children}</div>
                     );
-                  case 'group-task':
-                    return TaskGroupComponent ? (
-                      <TaskGroupComponent group={part} />
-                    ) : null;
                   case 'group-tool':
-                    if (ToolGroup) {
-                      return <ToolGroup group={part}>{children}</ToolGroup>;
-                    }
                     return (
                       <DefaultToolGroup group={part}>
                         {children}
                       </DefaultToolGroup>
                     );
                   case 'group-reasoning': {
-                    if (ReasoningGroup) {
-                      return (
-                        <ReasoningGroup group={part}>{children}</ReasoningGroup>
-                      );
-                    }
                     const running =
                       part.status.type === 'running' || isDraftReasoning;
                     return (
@@ -222,27 +194,9 @@ export const AssistantMessage: FC = () => {
                   case 'reasoning':
                     return <Reasoning {...part} />;
                   case 'tool-call':
-                    return part.toolUI ?? <ToolFallbackComponent {...part} />;
+                    return part.toolUI ?? <ToolFallback {...part} />;
                   case 'data':
                     return part.dataRendererUI;
-                  case 'file':
-                    return (
-                      <div
-                        data-slot="aui_assistant-message-file"
-                        className="py-1"
-                      >
-                        <MessageFile {...part} />
-                      </div>
-                    );
-                  case 'image':
-                    return (
-                      <div
-                        data-slot="aui_assistant-message-image"
-                        className="py-1"
-                      >
-                        <MessageImage {...part} />
-                      </div>
-                    );
                   case 'indicator':
                     return (
                       <span
@@ -306,38 +260,17 @@ export const useActionBarVisibility = () => {
 };
 
 export const MessageCopy: FC = () => {
-  const t = useTranslations('chat');
+  const aui = useAui();
+  // The list reuses a row for another message: the key drops the check of the previous one.
+  const id = useAuiState((s) => s.message.id);
   return (
-    <>
-      <AuiIf condition={hasVisibleText}>
-        <ActionBarPrimitive.Copy
-          render={<TooltipIconButton tooltip={t('copy')} />}
-        >
-          <AuiIf condition={(s) => s.message.isCopied}>
-            <CheckIcon className="animate-in zoom-in-50 fade-in duration-200 ease-out" />
-          </AuiIf>
-          <AuiIf condition={(s) => !s.message.isCopied}>
-            <CopyIcon className="animate-in zoom-in-75 fade-in duration-150" />
-          </AuiIf>
-        </ActionBarPrimitive.Copy>
-      </AuiIf>
-      <CopiedStatus />
-    </>
+    <AuiIf condition={hasVisibleText}>
+      <CopyTextButton key={id} getText={() => aui.message.getCopyText()} />
+    </AuiIf>
   );
 };
 
-/** "Copied" goes to the shell's only live region (UXRD, announcements). */
-const CopiedStatus: FC = () => {
-  const { announcer } = useShellServices();
-  const isCopied = useAuiState((s) => s.message.isCopied);
-  useEffect(() => {
-    if (isCopied) announcer.getState().announce('announce.copied');
-  }, [isCopied, announcer]);
-  return null;
-};
-
 const AssistantActionBar: FC = () => {
-  const t = useTranslations('chat');
   const { AssistantActions, MessageLink } = useContext(ThreadComponentsContext);
   const visibility = useActionBarVisibility();
   return (
@@ -348,44 +281,7 @@ const AssistantActionBar: FC = () => {
         <MessageCopy />
         {MessageLink !== undefined && <MessageLink />}
         {AssistantActions !== undefined && <AssistantActions />}
-        <AuiIf condition={(s) => s.thread.capabilities.feedback}>
-          <ActionBarPrimitive.FeedbackPositive
-            render={
-              <TooltipIconButton
-                tooltip={t('feedback.positive')}
-                className="data-[submitted=true]:bg-accent data-[submitted=true]:text-accent-foreground"
-              />
-            }
-          >
-            <ThumbsUpIcon />
-          </ActionBarPrimitive.FeedbackPositive>
-          <ActionBarPrimitive.FeedbackNegative
-            render={
-              <TooltipIconButton
-                tooltip={t('feedback.negative')}
-                className="data-[submitted=true]:bg-accent data-[submitted=true]:text-accent-foreground"
-              />
-            }
-          >
-            <ThumbsDownIcon />
-          </ActionBarPrimitive.FeedbackNegative>
-        </AuiIf>
       </ActionBarPrimitive.Root>
     </AuiIf>
-  );
-};
-
-const MessageFile: FileMessagePartComponent = (part) => {
-  const image = part.mimeType.toLowerCase().startsWith('image/')
-    ? getFileHref(part.data, part.mimeType, part.sourceType)
-    : null;
-  if (!image) return <File {...part} />;
-  return (
-    <MessageImage
-      type="image"
-      image={image}
-      status={part.status}
-      {...(part.filename !== undefined && { filename: part.filename })}
-    />
   );
 };

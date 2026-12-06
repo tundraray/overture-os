@@ -128,8 +128,8 @@ export function DocumentMarkdown({ text }: { text: string }) {
 }
 
 /**
- * The run writes the document directly: it is writing, no proposal waits and the employee did not write its current
- * version (agent-report.md, part 8); after the employee's edit, what the run writes comes as a proposal.
+ * The run writes the document directly: it is writing, no proposal waits and the user did not write its current
+ * version (agent-report.md, part 8); after the user's edit, what the run writes comes as a proposal.
  */
 const writingDirectly = (document: DocumentSummary): boolean =>
   document.writing && document.proposal === null && document.writer !== null;
@@ -494,7 +494,7 @@ export function DocumentTab({
   );
 }
 
-/** MC-9 under the action row of a document the employee does not write into (agent-report.md, States). */
+/** MC-9 under the action row of a document the user does not write into (agent-report.md, States). */
 function ReadOnlyLine() {
   const t = useTranslations('agents.documents');
   return (
@@ -514,7 +514,11 @@ function CopyAction({ text }: { text: string }) {
     if (isCopied) announcer.getState().announce('announce.copied');
   }, [isCopied, announcer]);
   return (
-    <Button variant="ghost" size="sm" onClick={() => copyToClipboard(text)}>
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={() => void copyToClipboard(text)}
+    >
       <CopyIcon aria-hidden className="size-3.5" />
       {t('copy')}
     </Button>

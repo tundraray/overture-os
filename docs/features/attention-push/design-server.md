@@ -243,7 +243,7 @@ flowchart TB
         hub["1 · LiveHub<br/>у владельца нет потоков"]
         push["2 · PushService<br/>уровень, текст, рассылка"]
         sender["3 · PushSender<br/>таймаут и исход"]
-        views["ViewOperations<br/>название и уровень беседы"]
+        views["ConversationOperations<br/>название и уровень беседы"]
         users["IdentityUsersRepository<br/>уровень сотрудника"]
         subs["PushSubscriptionsRepository<br/>подписки владельца"]
         keys["SettingsService<br/>ключи VAPID"]
@@ -280,7 +280,7 @@ flowchart TB
     class views,users,keys unchanged
 ```
 
-`PushService` решает в таком порядке и останавливается на первом «нет»: есть ли у владельца подписки; есть ли беседа — `ViewOperations.root` не находит удалённую и чужую; есть ли строка сотрудника; пускает ли событие `levelAllows` по уровню беседы и уровню сотрудника. Затем он собирает payload и отдаёт его `PushSender` для каждой подписки сразу, не по очереди. Исход `gone` удаляет подписку, каждый исход и каждый отказ пишутся в лог: отказ — с причиной `no_subscription`, `no_conversation`, `no_user` или `level`. `ViewOperations` и `IdentityUsersRepository` отдают те же строки, что читают другие места; новых запросов к беседе нет.
+`PushService` решает в таком порядке и останавливается на первом «нет»: есть ли у владельца подписки; есть ли беседа — `ConversationOperations.root` не находит удалённую и чужую; есть ли строка сотрудника; пускает ли событие `levelAllows` по уровню беседы и уровню сотрудника. Затем он собирает payload и отдаёт его `PushSender` для каждой подписки сразу, не по очереди. Исход `gone` удаляет подписку, каждый исход и каждый отказ пишутся в лог: отказ — с причиной `no_subscription`, `no_conversation`, `no_user` или `level`. `ConversationOperations` и `IdentityUsersRepository` отдают те же строки, что читают другие места; новых запросов к беседе нет.
 
 Маршруты `PushController` — ключ, запись подписки и тестовая отправка — зовут тот же `PushService`; их путь показывают Flow 2 и Flow 3. `PushModule` импортирует `SettingsModule` и `AgentsModule`, а `ChatModule` импортирует `PushModule`, чтобы `LiveHub` получил `PushService`. Выход и отключение в модуле `identity` удаляют строки через `UsersService` и `PushSubscriptionsRepository` и `PushModule` не импортируют.
 
@@ -531,3 +531,4 @@ sequenceDiagram
 | 1.1 | 2026-12-02 | Endpoint подписки — только хосты сервисов push из `PUSH_SERVICE_HOSTS` |
 | 1.2 | 2026-12-02 | По построенному коду: endpoint только на порту по умолчанию, длина полей подписки ограничена; отказ `no_user`; `settledOutcome`; выход удаляет подписку через `UsersService`; типы `web-push` совпали, риск снят |
 | 1.3 | 2026-12-06 | Чистка от устаревших описаний |
+| 1.4 | 2026-12-06 | Сверка с кодом: беседу проверяет `ConversationOperations.root` |

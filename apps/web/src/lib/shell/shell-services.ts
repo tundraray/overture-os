@@ -62,13 +62,13 @@ export type ShellServices = {
   besideLive: LiveStore;
   announcer: AnnouncerStore;
   feeds: ThreadFeeds;
-  /** The signed-in employee, read once per shell mount by the user block. */
+  /** The signed-in user, read once per shell mount by the user block. */
   currentUser: CurrentUserStore;
   /** Browser notification permission and the offer LF-03 (live-feed KD-5). */
   notifications: NotificationsStore;
   /** The "Agents" screen's store, one per shell; created on first read, so pages and expansion outlive a visit. */
   readonly agentList: AgentListStore;
-  /** Decisions waiting for the employee (attention-push KD-4); created on first read, followed by `AttentionIcon`. */
+  /** Decisions waiting for the user (attention-push KD-4); created on first read, followed by `AttentionIcon`. */
   readonly awaitingCount: AwaitingCountStore;
   /**
    * The notification centre's rows and counts for the bell and its screen (attention-push KD-4); created on first read,
@@ -94,11 +94,11 @@ export type ShellServices = {
   createdHandoff: Handoff;
   /** The agent a "Start over" opened: its header focuses its `h1` once its page has read it. */
   agentFocus: Handoff;
-  /** The employee's MCP connections: the user menu's count, "My access" and the feed's connect calls read them. */
+  /** The user's MCP connections: the user menu's count, "My access" and the feed's connect calls read them. */
   mcpConnections: McpConnectionsStore;
   /** SP-01: the month's spend, read once per shell. */
   spend: SpendStore;
-  /** The employee's models for the quota lines of a feed, one read shared while in flight. */
+  /** The user's models for the quota lines of a feed, one read shared while in flight. */
   feedModels: () => Promise<MyModels>;
   /** Unsaved changes on screen, asked about before every navigation (KD-4). */
   leaveGuard: LeaveGuard;

@@ -25,13 +25,13 @@ export type ThreadListEntry = {
   state: ConversationState | null;
   /** The main agent has answered in it (read-marks KD-4). */
   answered: boolean;
-  /** The employee titled it by hand: no "Update title" (read-marks KD-5). */
+  /** The user titled it by hand: no "Update title" (read-marks KD-5). */
   titleSetByHand: boolean;
-  /** The conversation's own notification level; `null` — as the employee's default (live-feed KD-7). */
+  /** The conversation's own notification level; `null` — as the user's default (live-feed KD-7). */
   notificationLevel: NotificationLevel | null;
 };
 
-/** A section of the employee's as the places store holds it: its conversations by server id. */
+/** A section of the user's as the places store holds it: its conversations by server id. */
 export type PlacedSection = {
   id: string;
   name: string;
@@ -44,7 +44,7 @@ export type ListPlaces = {
   sections: readonly PlacedSection[];
 };
 
-/** A group of the list: the pinned ones, a section of the employee's or a date group; the list titles each its way. */
+/** A group of the list: the pinned ones, a section of the user's or a date group; the list titles each its way. */
 export type ThreadGroup =
   | { kind: 'pinned'; entries: ThreadListEntry[] }
   | {

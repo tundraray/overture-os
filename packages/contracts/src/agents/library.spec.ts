@@ -266,7 +266,7 @@ describe('content is refused with the path and the rule', () => {
 });
 
 // data-model design-agents.md KD-5 (DC-25): the one place of the name rule, so the order is proven here once —
-// a wrong rank starts another agent under the employee’s rights.
+// a wrong rank starts another agent under the user’s rights.
 describe('the agent a name starts among agents of one name', () => {
   it('is the viewer’s own, else the earliest colleague’s, else the system one', () => {
     const author = {

@@ -52,7 +52,7 @@ function useModelValues(): (row: MyModel) => ModelValues {
 }
 
 /**
- * MA-02 of UXRD Screen 3: a row per model allowed to the employee with this month's spend, quota and
+ * MA-02 of UXRD Screen 3: a row per model allowed to the user with this month's spend, quota and
  * remaining, read when the page opens (read-on-open).
  * A data table at comfortable density; below 768 px its two-line variant.
  */

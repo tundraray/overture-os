@@ -10,14 +10,14 @@ import { AdminForm, AdminTextField } from '@/components/admin-form';
 import { DataTable, resourceTableState } from '@/components/data-table';
 
 /** Called after `runningAgentsSettingsRules` passed, so the text reads as a whole number. */
-async function save({ perEmployee }: { perEmployee: string }): Promise<void> {
-  const limit = parseDecimal(perEmployee);
+async function save({ perUser }: { perUser: string }): Promise<void> {
+  const limit = parseDecimal(perUser);
   if (limit === null)
     throw new Error('Running agents settings: the limit was sent unchecked');
-  await adminApi.runningAgents.saveSettings({ perEmployee: limit });
+  await adminApi.runningAgents.saveSettings({ perUser: limit });
 }
 
-/** turn-context TC-07 under the system settings: how many agents of one employee work at once; `0` — no limit. */
+/** turn-context TC-07 under the system settings: how many agents of one user work at once; `0` — no limit. */
 export function RunningAgentsSettingsForm() {
   const t = useTranslations('admin.library.runningAgents');
   const headingId = useId();
@@ -47,7 +47,7 @@ export function RunningAgentsSettingsForm() {
         <AdminForm
           key={data.updatedAt ?? 'defaults'}
           variant="page"
-          initialValues={{ perEmployee: String(data.perEmployee) }}
+          initialValues={{ perUser: String(data.perUser) }}
           validate={runningAgentsSettingsRules}
           onSubmit={save}
           submitLabel={t('save')}
@@ -57,13 +57,13 @@ export function RunningAgentsSettingsForm() {
         >
           {(form) => (
             <AdminTextField
-              {...form.field('perEmployee')}
-              label={t('perEmployee')}
+              {...form.field('perUser')}
+              label={t('perUser')}
               hint={t('hint')}
               inputMode="numeric"
               inputClassName="w-24"
-              value={form.values.perEmployee}
-              onChange={(value) => form.set('perEmployee', value)}
+              value={form.values.perUser}
+              onChange={(value) => form.set('perUser', value)}
             />
           )}
         </AdminForm>

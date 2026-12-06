@@ -3,7 +3,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import type { Db } from '../db';
 import {
   conversations,
-  EMPLOYEE_MESSAGE_KINDS,
+  USER_MESSAGE_KINDS,
   isStarredText,
   messageStars,
   messages,
@@ -52,7 +52,7 @@ export class MessageStarsRepository {
           seqs.map((seq) => sql`${seq}`),
           sql`, `,
         )})
-        and ${isOneOf(entry.kind, EMPLOYEE_MESSAGE_KINDS)}
+        and ${isOneOf(entry.kind, USER_MESSAGE_KINDS)}
         and ${isStarredText(ownerId, messageText(entry.content))}
       order by ${entry.seq}`);
     return result.rows.map((row) => row.seq);

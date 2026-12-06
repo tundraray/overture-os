@@ -125,10 +125,10 @@ export type AppearanceSettings = z.infer<typeof AppearanceSettingsSchema>;
 
 /**
  * Body of PUT /api/admin/settings/running-agents and the value of `running_agents_settings` (turn-context KD-7): how
- * many agents of one employee run at once; `0` — no limit. The claim of a step reads it.
+ * many agents of one user run at once; `0` — no limit. The claim of a step reads it.
  */
 export const UpdateRunningAgentsSettingsBodySchema = z.strictObject({
-  perEmployee: z.number().int().min(0),
+  perUser: z.number().int().min(0),
 });
 export type UpdateRunningAgentsSettingsBody = z.infer<
   typeof UpdateRunningAgentsSettingsBodySchema

@@ -6,7 +6,7 @@ import { createdAt } from './helpers';
 import { identityRoles } from './identity-roles';
 import { identityUsers } from './identity-users';
 
-/** A holder of an agent's audience: exactly one of a role, an employee or everyone. */
+/** A holder of an agent's audience: exactly one of a role, a user or everyone. */
 export const agentShares = app.table(
   'agent_shares',
   {

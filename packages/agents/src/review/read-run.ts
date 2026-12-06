@@ -39,7 +39,7 @@ export function createReadRunTool(
   return {
     name: READ_RUN_TOOL,
     description:
-      "Read one run of your task's list by its id: the task, how it ended, the short answer or the error, the tool calls of the run and its subagents with their outcomes, the employee's messages after its answer and the documents of its notepad.",
+      "Read one run of your task's list by its id: the task, how it ended, the short answer or the error, the tool calls of the run and its subagents with their outcomes, the user's messages after its answer and the documents of its notepad.",
     argsSchema: RunArgsSchema,
     mode: 'outside',
     readOnly: true,

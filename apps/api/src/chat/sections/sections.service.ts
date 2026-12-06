@@ -7,8 +7,8 @@ import { sectionOrder } from './section-order';
 import { httpError } from '../../common/api-error';
 
 /**
- * The employee's sections of his conversation list (history-organisation design-server.md, KD-2, «Разделы»;
- * owner-ordered-list.md): create, rename, delete and reorder. Each goes by the employee of the session, so a missing,
+ * The user's sections of his conversation list (history-organisation design-server.md, KD-2, «Разделы»;
+ * owner-ordered-list.md): create, rename, delete and reorder. Each goes by the user of the session, so a missing,
  * another's and a malformed id answer the same 404 `SECTION_NOT_FOUND`. No live event is sent (KD-4); the log
  * carries ids and counts, never a name.
  */
@@ -25,7 +25,7 @@ export class SectionsService {
     this.logger = logger.child({ service: 'chat.sections' });
   }
 
-  /** A new section, last in the employee's order. */
+  /** A new section, last in the user's order. */
   async create(ownerId: string, name: string): Promise<Section> {
     const section = await this.sections.create(ownerId, name);
     this.logger.info('section created', { ownerId, sectionId: section.id });
@@ -54,7 +54,7 @@ export class SectionsService {
   }
 
   /**
-   * Rewrites the positions of every section of the employee in one transaction: the listed first in the sent order,
+   * Rewrites the positions of every section of the user in one transaction: the listed first in the sent order,
    * the rest after them in their former order; another's and unknown ids are skipped (DC-3).
    */
   async reorder(ownerId: string, sectionIds: readonly string[]): Promise<void> {

@@ -133,14 +133,14 @@ const markedElements = (): Element[] =>
   Array.from(document.querySelectorAll('[data-search-target]'));
 
 describe('Thread: the target of an opened match (UC-3)', () => {
-  // AC-13.1: "Given a match in a month-old message, when the employee opens it, then the conversation is open and the found message
+  // AC-13.1: "Given a match in a month-old message, when the user opens it, then the conversation is open and the found message
   //   is on screen."
-  // AC-13.2: "Given a match in a subagent's conversation, when the employee opens it, then that subagent's screen is open with a link to the
-  //   employee's conversation."
+  // AC-13.2: "Given a match in a subagent's conversation, when the user opens it, then that subagent's screen is open with a link to the
+  //   user's conversation."
   // DC-4: the target is not drawn in the feed (a call the feed shows as a card) -> the conversation opens as usual, without a mark.
   // Behavior: a target in the store + a long history that the feed loads to the end -> Thread finds the element by its data attribute
   //   (message `seq`; tool-call block by `callId`) -> scrolls it to the upper third, marks it and focuses it; the call block is expanded.
-  //   Rows: an old message in a long conversation, then another one in the same feed; a tool result on the sub-agent's agent screen (its path to the employee's conversation is present); a target that has
+  //   Rows: an old message in a long conversation, then another one in the same feed; a tool result on the sub-agent's agent screen (its path to the user's conversation is present); a target that has
   //   no element (card) -> no mark, no scroll, no error.
   // Catches: the result's target being the message instead of the call block (collapsed block, nothing marked); the mark staying on a
   //   previous match or the feed throwing when the target element does not exist.
@@ -244,7 +244,7 @@ describe('Thread: the target of an opened match (UC-3)', () => {
     // Act (row 2): a tool result of the sub-agent
     await openMatch(2, '/agents/a1');
 
-    // Assert (row 2): the agent screen with its path to the employee's conversation; the call block is expanded, marked and focused
+    // Assert (row 2): the agent screen with its path to the user's conversation; the call block is expanded, marked and focused
     const block = await waitFor(() => {
       const found = document.querySelector<HTMLElement>(
         `[data-call-id="${SUB_AGENT_CALL.callId}"]`,

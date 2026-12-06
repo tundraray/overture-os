@@ -10,6 +10,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { isSaveShortcut } from '@/lib/keyboard-shortcuts';
 import { flushSync } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import { RadioGroup as RadioGroupPrimitive } from '@base-ui/react/radio-group';
@@ -221,8 +222,7 @@ export function DocumentField({
   };
 
   const onFieldKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
-    if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's')
-      return;
+    if (!isSaveShortcut(event)) return;
     event.preventDefault();
     save();
   };

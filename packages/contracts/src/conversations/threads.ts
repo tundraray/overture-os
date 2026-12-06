@@ -14,14 +14,13 @@ export const GENERATED_THREAD_TITLE_MAX_LENGTH = 80;
 
 /** Thread id as it appears in /api/threads/:threadId and /chat/:threadId. */
 export const ThreadIdSchema = z.string().min(1).max(255);
-export type ThreadId = z.infer<typeof ThreadIdSchema>;
 
 /**
  * A thread as shown in the sidebar and header. `title: null` = not titled yet ("New chat").
  * `forkable` — its root is a chat; `forkedFrom` — the source of a fork (`title: null` once deleted or untitled)
  * and the last inherited entry, `threadId: null` and `title: null` when the history came from an export file
  * (history-organisation KD-6); `forkCount` — its live forks (create-and-test design-fork.md);
- * `notificationLevel` — the conversation's own level, `null` — the employee's default (live-feed KD-7).
+ * `notificationLevel` — the conversation's own level, `null` — the user's default (live-feed KD-7).
  */
 export const ThreadSummarySchema = z.object({
   id: ThreadIdSchema,
@@ -40,7 +39,7 @@ export const ThreadSummarySchema = z.object({
   notificationLevel: NotificationLevelSchema.nullable(),
   /** The conversation is pinned (history-organisation design-server.md, «Сводка беседы»). */
   pinned: z.boolean(),
-  /** The employee's section of the conversation; on an archived one — the section it returns to. */
+  /** The user's section of the conversation; on an archived one — the section it returns to. */
   sectionId: z.string().min(1).nullable(),
   /** When the conversation was archived; `null` — not in the archive. */
   archivedAt: z.iso.datetime().nullable(),
@@ -57,14 +56,14 @@ export type ThreadForksResponse = z.infer<typeof ThreadForksResponseSchema>;
 export const OUTLINE_TEXT_MAX_CHARS = 200;
 
 /**
- * A row of the conversation outline (history-organisation design-server.md, «Строка оглавления»): an employee's
+ * A row of the conversation outline (history-organisation design-server.md, «Строка оглавления»): a user's
  * message — the first entry, a later message, one a schedule or the tracker sent — or an answer of the main agent.
  * `text` — the first OUTLINE_TEXT_MAX_CHARS characters as stored, empty without text; `files` — the names of the
- * employee's attachments in order, empty on an agent row.
+ * user's attachments in order, empty on an agent row.
  */
 export const OutlineRowSchema = z.object({
   seq: z.number().int().positive(),
-  author: z.enum(['employee', 'agent']),
+  author: z.enum(['user', 'agent']),
   text: z.string(),
   files: z.array(z.string().min(1)),
   at: z.iso.datetime(),
@@ -85,7 +84,7 @@ export type PageQuery = z.infer<typeof PageQuerySchema>;
 
 /**
  * Query of GET /api/threads: `filter=attention` — the notification centre (attention-push design-notification-centre.md,
- * KD-1): the conversations waiting for the employee, with a new answer or failed, from every place and the archive.
+ * KD-1): the conversations waiting for the user, with a new answer or failed, from every place and the archive.
  */
 export const ThreadListQuerySchema = PageQuerySchema.extend({
   filter: z.literal('attention').optional(),
@@ -107,7 +106,7 @@ export type ConversationState = z.infer<typeof ConversationStateSchema>;
 /**
  * A conversation of the list with what it is doing; `state: null` — read and idle. `answered` — the main agent has
  * answered in it: the root's history holds a `model_answer` without calls (history-organisation read-marks KD-4).
- * `titleSetByHand` — the employee renamed it, and POST /api/threads/:threadId/title refuses it.
+ * `titleSetByHand` — the user renamed it, and POST /api/threads/:threadId/title refuses it.
  */
 export const ThreadListItemSchema = ThreadSummarySchema.extend({
   state: ConversationStateSchema.nullable(),
@@ -121,7 +120,7 @@ export const ThreadListItemSchema = ThreadSummarySchema.extend({
 });
 export type ThreadListItem = z.infer<typeof ThreadListItemSchema>;
 
-/** An employee's section of the conversation list (POST /api/sections, PATCH /api/sections/:sectionId). */
+/** A user's section of the conversation list (POST /api/sections, PATCH /api/sections/:sectionId). */
 export const SectionSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
@@ -146,8 +145,8 @@ export type AttentionCounts = z.infer<typeof AttentionCountsSchema>;
  * Response of GET /api/threads (history-organisation design-server.md, KD-3): `threads` — a page of the dates groups,
  * newest `updatedAt` first, at most THREAD_PAGE_SIZE, without pinned, sectioned and archived conversations. Without a
  * cursor `pinned` holds every pinned conversation outside the archive, last pinned first, and `sections` every section
- * of the employee in his order; with a cursor both are `null`; `counts` is `null`.
- * With `filter=attention` (attention-push KD-1): `threads` — the conversations waiting for the employee, with a new
+ * of the user in his order; with a cursor both are `null`; `counts` is `null`.
+ * With `filter=attention` (attention-push KD-1): `threads` — the conversations waiting for the user, with a new
  * answer, then failed, each group newest `stateAt` first, at most ATTENTION_PAGE_SIZE; `pinned` and `sections` are
  * `null`, and `counts` counts each group over every page.
  */
@@ -166,7 +165,7 @@ export const ThreadListResponseSchema = z
 export type ThreadListResponse = z.infer<typeof ThreadListResponseSchema>;
 
 /**
- * Response of GET /api/archive (history-organisation design-server.md, KD-3): the employee's archived conversations,
+ * Response of GET /api/archive (history-organisation design-server.md, KD-3): the user's archived conversations,
  * last archived first, at most THREAD_PAGE_SIZE, without a state; `nextCursor` as of GET /api/threads.
  */
 export const ArchiveResponseSchema = z.object({
@@ -202,11 +201,10 @@ export type MarkedText = z.infer<typeof MarkedTextSchema>;
 
 /** Where a match was found: the conversation title, a message or a tool result. */
 export const MatchPlaceSchema = z.enum(['title', 'message', 'tool_result']);
-export type MatchPlace = z.infer<typeof MatchPlaceSchema>;
 
 /**
- * One found place. `threadId`/`title` — the employee's conversation (the tree root); `agent` — the
- * sub-agent it was found at, `null` in the employee's conversation or in the title; `tool` and `callId`
+ * One found place. `threadId`/`title` — the user's conversation (the tree root); `agent` — the
+ * sub-agent it was found at, `null` in the user's conversation or in the title; `tool` and `callId`
  * only for `tool_result`; `seq` — the history entry of a `message` or the `tool_result` entry of a result (live-feed
  * KD-5), `null` for `title`; `titleMarks` only for `title`, `snippet` for the rest; `archivedAt` — when the
  * conversation was archived, `null` outside the archive (history-organisation KD-3).
@@ -295,7 +293,7 @@ export type ThreadNotificationLevelRequest = z.infer<
 >;
 
 /**
- * Body of PUT /api/threads/:threadId/place: pinned (now, out of its section), in the employee's section (unpinned) or
+ * Body of PUT /api/threads/:threadId/place: pinned (now, out of its section), in the user's section (unpinned) or
  * in the dates groups. The archive mark is not touched.
  */
 export const ThreadPlaceRequestSchema = z.discriminatedUnion('place', [
@@ -321,7 +319,7 @@ export const SectionNameRequestSchema = z.object({
 export type SectionNameRequest = z.infer<typeof SectionNameRequestSchema>;
 
 /**
- * Body of PUT /api/sections/order: section ids in the new order. The listed sections of the employee go first in this
+ * Body of PUT /api/sections/order: section ids in the new order. The listed sections of the user go first in this
  * order, the rest after them in their former order; another's and unknown ids are skipped.
  */
 export const SectionOrderRequestSchema = z.object({
@@ -400,7 +398,7 @@ export const IMPORT_TITLE_SUFFIX_MAX_LENGTH = 40;
 
 /**
  * The text field `titleSuffix` of POST /api/threads/import (history-organisation KD-6): the mark added to the
- * source's title in the employee's language, 1 to 40 characters after trimming.
+ * source's title in the user's language, 1 to 40 characters after trimming.
  */
 export const ImportTitleSuffixSchema = z
   .string()
@@ -512,10 +510,9 @@ export const DocumentProposalSchema = z.object({
   writer: z.string(),
   /** The time of its last change. */
   at: z.iso.datetime(),
-  /** The employee saved or reverted a version after the proposal appeared: the current version is newer than its base. */
+  /** The user saved or reverted a version after the proposal appeared: the current version is newer than its base. */
   afterSave: z.boolean(),
 });
-export type DocumentProposal = z.infer<typeof DocumentProposalSchema>;
 
 /** A document in the lists of a conversation (GET /api/threads/:threadId/documents). */
 export const DocumentSummarySchema = z.object({
@@ -527,7 +524,7 @@ export const DocumentSummarySchema = z.object({
   report: z.boolean(),
   /** The number of the current version; the web sends it back as `expectedVersion`. */
   version: DocumentVersionNumberSchema,
-  /** Name of the agent that wrote the current version; null — the employee wrote it. */
+  /** Name of the agent that wrote the current version; null — the user wrote it. */
   writer: z.string().nullable(),
   /** The length of the saved text. */
   chars: z.number().int().nonnegative(),
@@ -546,22 +543,22 @@ export const DocumentSchema = DocumentSummarySchema.extend({
   text: z.string(),
   /** The whole text of the pending proposal; null — none. */
   proposalText: z.string().nullable(),
-  /** The employee does not write into this conversation: the writing routes answer DOCUMENT_READ_ONLY. */
+  /** The user does not write into this conversation: the writing routes answer DOCUMENT_READ_ONLY. */
   readOnly: z.boolean(),
 });
 export type Document = z.infer<typeof DocumentSchema>;
 
-/** Body of PUT /api/threads/:threadId/documents/:documentId: the employee's text as a new version (Flow 1). */
+/** Body of PUT /api/threads/:threadId/documents/:documentId: the user's text as a new version (Flow 1). */
 export const SaveDocumentBodySchema = z.strictObject({
   text: z.string().max(DOCUMENT_MAX_CHARS),
-  /** The current version the employee edited. */
+  /** The current version the user edited. */
   expectedVersion: DocumentVersionNumberSchema,
 });
 export type SaveDocumentBody = z.infer<typeof SaveDocumentBodySchema>;
 
 /** Body of POST /api/threads/:threadId/documents/:documentId/proposal/accept (Flow 3). */
 export const AcceptProposalBodySchema = z.strictObject({
-  /** The current version the employee saw. */
+  /** The current version the user saw. */
   expectedVersion: DocumentVersionNumberSchema,
 });
 export type AcceptProposalBody = z.infer<typeof AcceptProposalBodySchema>;
@@ -570,7 +567,7 @@ export type AcceptProposalBody = z.infer<typeof AcceptProposalBodySchema>;
 export const RevertDocumentBodySchema = z.strictObject({
   /** The version whose text comes back. */
   version: DocumentVersionNumberSchema,
-  /** The current version the employee saw. */
+  /** The current version the user saw. */
   expectedVersion: DocumentVersionNumberSchema,
 });
 export type RevertDocumentBody = z.infer<typeof RevertDocumentBodySchema>;
@@ -579,7 +576,7 @@ export type RevertDocumentBody = z.infer<typeof RevertDocumentBodySchema>;
 export const DocumentVersionSummarySchema = z.object({
   version: DocumentVersionNumberSchema,
   kind: DocumentVersionKindSchema,
-  /** Name of the agent that wrote the version; null — the employee. */
+  /** Name of the agent that wrote the version; null — the user. */
   writer: z.string().nullable(),
   at: z.iso.datetime(),
   /** The version a `reverted` one brought back; null for every other kind. */

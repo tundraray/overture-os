@@ -9,7 +9,7 @@
 //
 // Harness (follows apps/api/test/support/*, enterprise-access-identity.int.e2e-spec.ts and enterprise-access-mcp-connect.int.e2e-spec.ts): one
 //   `createTestApp({ workers: true, captureLog: true, mcpServers: [] })` against the docker-compose Postgres, the real AppModule with
-//   the real SessionGuard and the real `AccessService` behind `AccessGate`. Employees are written by `insertEmployee` and sign in with
+//   the real SessionGuard and the real `AccessService` behind `AccessGate`. Users are written by `insertUser` and sign in with
 //   `signInWithPassword`; the administrator is `seedSuperAdmin`; roles and their members go through `POST /api/admin/roles` and
 //   `PUT /api/admin/users/:id/roles/:roleId` of `identity`. Only `AGENT_TURN_CLIENT` is the scripted model (it records, per request, the tool names
 //   it was offered, and counts calls; the token counts of every scripted call are chosen by the test, so spend is known to the cent). MCP is the
@@ -18,7 +18,7 @@
 //   proof that a server received nothing. The catalogue, rights and quotas are made ONLY through the admin operations of this design
 //   (`POST /api/admin/models`, `POST /api/admin/grants`, `PATCH /api/admin/grants/:id`), so those routes are part of every setup. Time is never faked.
 //   Models are named by the run (`runModel('a')`, a form `run-t<runId>/<name>` under the run's provider), never the developer's real catalogue
-//   rows, and the platform's default chat model is one of them while the file runs (`useRunModels`, restored in `afterAll`). Every case uses its own employees, roles and models, so rows of one case never meet another's; a case deletes
+//   rows, and the platform's default chat model is one of them while the file runs (`useRunModels`, restored in `afterAll`). Every case uses its own users, roles and models, so rows of one case never meet another's; a case deletes
 //   what it made in `afterAll` (users, roles, models - rights go with them by cascade - and the run's servers) and writes no setting that outlives
 //   the file. Responses are parsed with `@overture-os/contracts` schemas.
 //   Support the implementation tasks add (not skeletons):
@@ -27,25 +27,25 @@
 //     assertions; `auditOf(pool, { kind, objectType, ... })` that reads `access_denied` rows by object type (the kind is shared with the
 //     administrator-route refusals of identity, so rows of tools and models are filtered by `objectType`).
 //   - `createTestApp`: the `mcpAccess` option, `MCP_ACCESS_TABLE` and the price file are deleted.
-//   - A test deep agent record of the employee whose subagent names the `backoffice` server and runs a model script and a `run_code` script,
-//     started by `start_deep_agent` of the employee's chat (INT-1 step 4).
-//   - Agent records on a given model (a plugin record its lead, allowed the model, gives to one employee, who turns the plugin on), which the
-//     chat starts by `<plugin>:<name>`: the model of a start is the record's, the rights the employee's (INT-2, INT-3). The built-in records run on `A` (`pointBuiltinsAt`).
+//   - A test deep agent record of the user whose subagent names the `backoffice` server and runs a model script and a `run_code` script,
+//     started by `start_deep_agent` of the user's chat (INT-1 step 4).
+//   - Agent records on a given model (a plugin record its lead, allowed the model, gives to one user, who turns the plugin on), which the
+//     chat starts by `<plugin>:<name>`: the model of a start is the record's, the rights the user's (INT-2, INT-3). The built-in records run on `A` (`pointBuiltinsAt`).
 //   - A latch around a scripted model call (the scripted model's `hold`/latch of the existing chat suite) so two calls stay in flight (INT-3).
 // Mock boundary: the model only. Do NOT mock the database, `AccessService`, `effectiveAccess`, `IdentityDirectory`, the fixture process, `TokenLedger`.
 //
 // Proven elsewhere, not repeated here:
 //   - `owner_disabled` (UC-3, DC-3, AC-07.2): identity INT-2 row 5 (apps/api/test/enterprise-access-identity.int.e2e-spec.ts) - the blocked
-//       employee's agent ends `failed` with `owner_disabled` at its next model or tool call, and no call is made after the block. It passes through
+//       user's agent ends `failed` with `owner_disabled` at its next model or tool call, and no call is made after the block. It passes through
 //       the real application, so after this part it runs through `AccessService`; that file is ADAPTED by the implementation task (its
 //       `IdentityOwnerGate` check of an unknown owner becomes `AccessGate.tools(unknownOwner)` answering `owner_disabled`; the assertions stay).
 //       The inside of a `run_code` script for a refused owner is mcp-connect INT-2 row 6 (adapted the same way: its `ownerGate` double becomes an
-//       `AccessGate` double). The verdict ORDER (disabled employee first) is the unit table of UC-5.
-//   - the refusals of an employee with NO right on a server (a direct call `tool_not_in_definition`, a call from code `no_access`): mcp-connect INT-1 row 6 and agent-platform-agents INT-3 A (adapted to
+//       `AccessGate` double). The verdict ORDER (disabled user first) is the unit table of UC-5.
+//   - the refusals of a user with NO right on a server (a direct call `tool_not_in_definition`, a call from code `no_access`): mcp-connect INT-1 row 6 and agent-platform-agents INT-3 A (adapted to
 //       the gate double). INT-1 here starts from tool-level rows - a personal deny, a personal right on one tool, a removal at run time, a workflow.
 //   - NFR-03 for this part's routes (`/api/admin/...`, `GET /api/access/models`): the route walk of identity INT-1 takes the new routes from the
-//       router (no session -> 401). An employee without the admin right on this part's admin routes is step 1 of INT-1 here.
-//   - The cost of a conversation title entering spend: agent-platform-chat INT-3 B (adapted: its employee gets a right to the default model
+//       router (no session -> 401). A user without the admin right on this part's admin routes is step 1 of INT-1 here.
+//   - The cost of a conversation title entering spend: agent-platform-chat INT-3 B (adapted: its user gets a right to the default model
 //       through `grantTo`). Spend endpoint `GET /spend`: agent-platform-chat INT-2 E (adapted: the model's price comes from `addModel`).
 //
 // `provenAt: unit` (tables next to the code, not skeletons - a rule never gets a second proof here):
@@ -75,7 +75,7 @@ import {
   type RecordedModelCall,
   type ScriptedToolCall,
   type TextScript,
-  employeeText,
+  typedText,
 } from '@overture-os/agents/testing';
 import {
   AGENTS_BRIEF_CONFIRMATION,
@@ -126,7 +126,7 @@ import { BACKOFFICE_SERVER, LOGS_SERVER, runName } from './support/mcp-servers';
 import { databaseUrl, waitFor } from '@overture-os/db/testing';
 import {
   apiRequest,
-  insertEmployee,
+  insertUser,
   type Method,
   seedSuperAdmin,
   signInWithPassword,
@@ -183,7 +183,7 @@ const HELPER_CALL_USD = 0.00001;
 const SMALL_CALL = { inputTokens: 1_000, outputTokens: 100 } as const;
 /** The call INT-3 holds in flight: 10 000 input and 1 000 output tokens = 0,015 USD at 1 / 5. */
 const HELD_CALL = { inputTokens: 10_000, outputTokens: 1_000 } as const;
-/** The title every conversation gets (the text script of `beforeAll`); a model call of the employee at zero tokens. */
+/** The title every conversation gets (the text script of `beforeAll`); a model call of the user at zero tokens. */
 const TITLE = 'Access title';
 
 /** The run's servers (registered by `createTestApp` at the fixture's shared-token paths). */
@@ -337,7 +337,7 @@ function untilIdle(
   );
 }
 
-/** A new conversation of the employee with its first message sent. */
+/** A new conversation of the user with its first message sent. */
 async function startConversation(api: ChatApi, text: string): Promise<string> {
   const { id } = await api.createThread();
   await api.send(id, text);
@@ -359,7 +359,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
     models: [MODEL_A] as string[],
   };
   /**
-   * The employee who leads the plugins that give a case's employee an agent on a given model (`agentOn`), and the
+   * The user who leads the plugins that give a case's user an agent on a given model (`agentOn`), and the
    * models he is allowed personally so far; made by the first `agentOn`.
    */
   let pluginLead:
@@ -372,11 +372,11 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
   const adminRequest = (method: Method, path: string, body?: object) =>
     apiRequest(harness.app, admin, method, path, body);
 
-  /** An employee written before sign-in (`insertEmployee`) and signed in with a password. */
-  async function employee(name: string): Promise<Session> {
+  /** A user written before sign-in (`insertUser`) and signed in with a password. */
+  async function user(name: string): Promise<Session> {
     const login = `e2e-access-${name}-${randomUUID().slice(0, 8)}`;
     made.users.push(
-      await insertEmployee(harness.pool, { login, password: PASSWORD }),
+      await insertUser(harness.pool, { login, password: PASSWORD }),
     );
     return signInWithPassword(harness.app, login, PASSWORD);
   }
@@ -446,7 +446,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
    */
   async function agentOn(model: string, viewer: Session): Promise<string> {
     if (pluginLead === undefined) {
-      const session = await employee('plugin-lead');
+      const session = await user('plugin-lead');
       const leads = await runRole('plugin-lead');
       await setRoleRights(harness.app, admin, leads.id, {
         managePlugins: true,
@@ -480,7 +480,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
     return listedNameOf(record);
   }
 
-  /** `GET /api/access/models` of the employee. */
+  /** `GET /api/access/models` of the user. */
   async function myModels(session: Session): Promise<MyModel[]> {
     const page = await expectBody(
       apiRequest(harness.app, session, 'get', '/access/models'),
@@ -490,13 +490,13 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
     return page.models;
   }
 
-  /** `access_denied` records of `objectType` by the named employees as `<name> <object> <outcome> <reason>`, sorted. */
+  /** `access_denied` records of `objectType` by the named users as `<name> <object> <outcome> <reason>`, sorted. */
   async function deniedAudit(
     objectType: 'tool' | 'model',
-    employees: Readonly<Record<string, Session>>,
+    users: Readonly<Record<string, Session>>,
   ): Promise<string[]> {
     const names = new Map(
-      Object.entries(employees).map(([name, session]) => [session.id, name]),
+      Object.entries(users).map(([name, session]) => [session.id, name]),
     );
     const rows = await auditOf(harness.pool, {
       kind: 'access_denied',
@@ -518,7 +518,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
     );
   }
 
-  /** Spend, quota and month of each `quota_exhausted` verdict the gate logged for the employee, in order. */
+  /** Spend, quota and month of each `quota_exhausted` verdict the gate logged for the user, in order. */
   function quotaRefusals(
     ownerId: string,
   ): { spentUsd: number; quotaUsd: number; month: string }[] {
@@ -588,24 +588,24 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
   // INT-1: a tool is offered, called, confirmed and run from code only by the rights of that moment
   // ---------------------------------------------------------------------------------------------------------------
   // AC: AC-16.1 "the role SRE has the right to the Sentry MCP and Anya, in that role, connected her account: when her agent works, every Sentry
-  //   tool is available to it"; AC-16.2 "the employee has no right to the server but a personal right to one of its tools: of that server only
-  //   this tool is available"; AC-17.1 "a role gives the right to the server and the employee has a personal deny of one mutating tool of it:
+  //   tool is available to it"; AC-16.2 "the user has no right to the server but a personal right to one of its tools: of that server only
+  //   this tool is available"; AC-17.1 "a role gives the right to the server and the user has a personal deny of one mutating tool of it:
   //   every tool of the server but the denied one is available, and a call of the denied one is refused by rights"; AC-17.2 "a personal deny of
-  //   the server and a personal right to one of its tools: no tool of the server is available"; AC-18.1 "the employee has no right to a tool and
+  //   the server and a personal right to one of its tools: no tool of the server is available"; AC-18.1 "the user has no right to a tool and
   //   the model of his agent still asks for it: the MCP server gets no call, the agent gets a refusal and the audit holds exactly one record
   //   'refused by rights'"; AC-18.2 "an agent works and the administrator takes the right away: the tool is gone from the set from the next model
   //   call, and a call started after that is refused"; AC-18.3 "the administrator gives the right: the tool appears in the set from the next model
-  //   call"; AC-18.4 "a role gives the employee his rights, he starts a workflow and its agent calls a tool from a `run_code` script: the workflow's
+  //   call"; AC-18.4 "a role gives the user his rights, he starts a workflow and its agent calls a tool from a `run_code` script: the workflow's
   //   agents and the script get the same tools and the same refusals as the main chat". Design: DC-1, DC-2, DC-4 (the tool half); UC-1, and the target-existence and duplicate rows of UC-7.
-  // Behavior: the administrator makes rights through the admin operations -> the employees' agents run (workers on, scripted model) -> the set offered
+  // Behavior: the administrator makes rights through the admin operations -> the users' agents run (workers on, scripted model) -> the set offered
   //   to the model, the check at the call (direct, after confirmation, from `run_code`, from a workflow agent) and the changes made while agents run all
   //   answer from the rights of that moment -> the fixture journal, tool calls in `messages` / `code_calls` rows and the audit.
   // Steps (one story, literal expectations; the registry holds `backoffice` with the mutating tool `create_incident_note` and the read tools
   //   `get_order`, `search_orders`, `logs` with `aggregate_logs`, `get_trace`, `search_logs`, and `tracker` with `search_tickets`; shared-token servers,
-  //   so no account of an employee is involved):
+  //   so no account of a user is involved):
   //   1. DC-2, before any right exists: `POST /api/admin/grants` for a model deny to a role -> 422 `GRANT_INVALID`; a right on a model outside
   //      the catalogue -> 422 `GRANT_TARGET_UNKNOWN`; the same personal model right created twice -> 201 then 409 `GRANT_EXISTS`. The `access_grants` count after the step equals the
-  //      successful creations only (nothing half saved). The step removes its one right. An employee without the admin right then calls
+  //      successful creations only (nothing half saved). The step removes its one right. A user without the admin right then calls
   //      `POST /api/admin/grants` and `PATCH /api/admin/models/:id` -> 403 `ADMIN_REQUIRED` both, no grant saved, the model unchanged.
   //   2. Setup: role `sre` holds the right to server `backoffice`; Anya is in `sre` and has a personal deny of `create_incident_note`; Boris has a
   //      personal right on the tool `logs/get_trace`, a personal deny of the server `logs`, and a personal right on the one tool
@@ -618,7 +618,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
   //      script calls the same tool; Anya starts a workflow whose agent asks `create_incident_note` and whose `run_code` script calls it -> each of
   //      the five is refused as the result of the call (the agent continues): the three direct calls `tool_not_in_definition` (the turn's tools do not
   //      hold them) with no audit, the two from code `no_access` with exactly one `access_denied` each (objectType `tool`, id `<server>/<tool>`, the
-  //      employee, the reason `no_access`) - two, not more; the fixture journal holds no call for them. The
+  //      user, the reason `no_access`) - two, not more; the fixture journal holds no call for them. The
   //      workflow agent's set is the same as Anya's chat set. Boris's allowed `search_tickets` call reaches the fixture once (the check lets the
   //      right through).
   //   5. After approval: Gleb's agent asks `create_incident_note` (the call changes data, so the confirmation opens); before he approves, the administrator
@@ -644,10 +644,10 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
   it(
     'INT-1: tools are offered, run, confirmed and run from code or a workflow only by the rights of the turn, a deny wins at every door, a refusal reaches no server, and a refusal from code leaves exactly one audit record',
     async () => {
-      // Given: three employees on the run's model; the roles that will hold the server rights have none yet
-      const anya = await employee('int1-anya');
-      const boris = await employee('int1-boris');
-      const gleb = await employee('int1-gleb');
+      // Given: three users on the run's model; the roles that will hold the server rights have none yet
+      const anya = await user('int1-anya');
+      const boris = await user('int1-boris');
+      const gleb = await user('int1-gleb');
       const people = { anya, boris, gleb };
       const models = await runRole('int1-models', [MODEL_A]);
       for (const session of [anya, boris, gleb]) await models.add(session);
@@ -655,7 +655,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       const logsReaders = await runRole('int1-logs');
 
       /**
-       * Refused tool calls of the case's employees, direct and from code, as `<name> <door> <target> <reason>`: a
+       * Refused tool calls of the case's users, direct and from code, as `<name> <door> <target> <reason>`: a
        * direct call to a tool the set did not offer keeps the name the model asked for; an offered one (refused after
        * its confirmation) and a call from code keep their server and tool.
        */
@@ -737,8 +737,8 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       expect(await holderGrants()).toBe(1);
       await removeGrant(once.id);
       expect(await holderGrants()).toBe(0);
-      // An employee without the admin right on this part's admin routes: 403, and neither a grant nor a model changes
-      const asEmployee = [
+      // A user without the admin right on this part's admin routes: 403, and neither a grant nor a model changes
+      const asUser = [
         await expectError(
           apiRequest(harness.app, anya, 'post', '/admin/grants', twice),
           403,
@@ -749,12 +749,12 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
             anya,
             'patch',
             `/admin/models/${encodeURIComponent(MODEL_A)}`,
-            { name: 'renamed by an employee' },
+            { name: 'renamed by a user' },
           ),
           403,
         ),
       ];
-      expect(asEmployee.map((error) => error.errorCode)).toEqual([
+      expect(asUser.map((error) => error.errorCode)).toEqual([
         'ADMIN_REQUIRED',
         'ADMIN_REQUIRED',
       ]);
@@ -1138,17 +1138,17 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
   // ---------------------------------------------------------------------------------------------------------------
   // INT-2: a model call is made only on a verdict, at every place that starts one, and costs the price read before it
   // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-19.1 "the administrator added a model with a price and allowed it to the employee: the call goes and its cost is counted at that price";
+  // AC: AC-19.1 "the administrator added a model with a price and allowed it to the user: the call goes and its cost is counted at that price";
   //   AC-19.2 "the administrator changed the price: calls before the change are counted at the old price, after it at the new one"; AC-19.3 "the
   //   model is not in the catalogue: the choice is refused with the reason 'model not connected'"; AC-17.3 "a role allows the model and the
-  //   employee has a personal deny of it: the choice is refused"; AC-20.1 "Anya is allowed only Haiku and the chat starts an agent on Sonnet for
+  //   user has a personal deny of it: the choice is refused"; AC-20.1 "Anya is allowed only Haiku and the chat starts an agent on Sonnet for
   //   her: the agent does not start and the parent's history gets the refusal 'model not allowed: Sonnet'"; AC-20.3 "an agent works on a model,
   //   the administrator takes the permission away and the agent makes its next call: the call does not go and the agent gets the status 'failed'
-  //   with the reason 'model not allowed'"; AC-20.4 "a model choice was refused: the audit holds a record with the employee, the model and the
-  //   reason"; AC-16.3 / AC-20.2 (the first-call half, the verdict itself is the unit table of UC-5) "the employee has neither roles nor personal
-  //   rights and writes to the chat: no model answers, and the employee sees that no model is allowed to him". Design: KD-4, DC-4 (the model half), DC-5,
+  //   with the reason 'model not allowed'"; AC-20.4 "a model choice was refused: the audit holds a record with the user, the model and the
+  //   reason"; AC-16.3 / AC-20.2 (the first-call half, the verdict itself is the unit table of UC-5) "the user has neither roles nor personal
+  //   rights and writes to the chat: no model answers, and the user sees that no model is allowed to him". Design: KD-4, DC-4 (the model half), DC-5,
   //   DC-6; UC-2 (the model rights half).
-  // Behavior: the administrator makes the catalogue and the rights -> agents of different employees call a model, start agents and answer in the chat
+  // Behavior: the administrator makes the catalogue and the rights -> agents of different users call a model, start agents and answer in the chat
   //   -> every place asks the verdict before the call -> `runtime_model_calls` rows, the agent's status and failure reason, results in the parent's
   //   history, the audit, and the scripted model's call counter (read before and after each step).
   // Steps (catalogue made through `POST /api/admin/models`: `A` at 1 USD input and 5 USD output per million tokens, `B` at 3 and 15, cache prices 0; the
@@ -1158,7 +1158,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
   //   2. AC-20.1, AC-19.3, AC-17.3, AC-20.4: Anya's model runs `start_agent` on B (not allowed to her), then on `runModel('not-in-catalogue')`, then
   //      (after the administrator gives her a personal deny of A while the role still allows it) on A -> three refusals as call results in the parent's
   //      history, `model_not_allowed` (B), `model_not_connected`, `model_not_allowed` (A); no child task exists; three `access_denied` rows (objectType
-  //      `model`, the employee, the model, the reason), one per refusal.
+  //      `model`, the user, the model, the reason), one per refusal.
   //   3. AC-16.3 / AC-20.2, the main chat's first message (the root's start checks the `chat` record's model, design-runtime.md Notes 9g): Boris has no
   //      role and no right and writes the first message of a new conversation -> 409 START_REFUSED with the model, no model call (the counter
   //      unchanged), no root, one `access_denied` row exists for him.
@@ -1182,15 +1182,15 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
   it(
     'INT-2: every model call - chat first call, agent start, running agent - is made only on a verdict, costs what the catalogue said before that call, and a refusal is recorded once',
     async () => {
-      // Given: the case's catalogue and employees
+      // Given: the case's catalogue and users
       const modelB = await catalogueModel('b', PRICES_3_15);
       const modelC = await catalogueModel('c', PRICES_1_5);
       const modelD = await catalogueModel('d', PRICES_1_5);
       // A record cannot be saved on a model outside the catalogue: it is saved first, then the model leaves
       const leftCatalogue = await catalogueModel('left-catalogue', PRICES_1_5);
-      const anya = await employee('int2-anya');
-      const boris = await employee('int2-boris');
-      const dima = await employee('int2-dima');
+      const anya = await user('int2-anya');
+      const boris = await user('int2-boris');
+      const dima = await user('int2-dima');
       const anyaRole = await runRole('int2-anya', [MODEL_A, modelC]);
       await anyaRole.add(anya);
       await grant({ userId: anya.id }, 'deny', {
@@ -1488,7 +1488,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
   //   both models and the monthly spend on each, for Sonnet the quota and what is left, for Haiku 'no limit'". Design: KD-5, DC-3 (the quota
   //   end), DC-8, DC-9; UC-2 (the money half).
   // Behavior: scripted calls of known size spend a quota to the cent -> the next call of the agent that needs the exhausted model does not start and
-  //   the agent ends `failed` with `quota_exhausted` -> the employee's own message after a raise continues the conversation -> history, ledger, audit,
+  //   the agent ends `failed` with `quota_exhausted` -> the user's own message after a raise continues the conversation -> history, ledger, audit,
   //   `GET /api/access/models`.
   // Steps (`A` is 1 and 5 USD per million tokens and the app's default model, `B` is 3 and 15; Anya's quota on A is two rights, a role `duty` with
   //   0,01 USD and a personal one with 0,03 USD, so the sum is 0,04 USD; her right on B has its own quota of 1 USD; Boris has a personal right on A
@@ -1505,7 +1505,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
   //      `model`, the model, the reason `quota_exhausted`); the agent on B makes one more model call after A is exhausted - it goes through, costs
   //      0,0045 USD against B only - and finishes its turn. `GET /api/access/models`: A `spentUsd` 0,04, `remainingUsd` 0, `exhausted` true; B
   //      `spentUsd` 0,0045, `remainingUsd` 0,9955.
-  //   4. Isolation between employees: Boris's agent on A works and finishes while Anya's A is exhausted; his `GET /api/access/models` reads A `spentUsd` 0,
+  //   4. Isolation between users: Boris's agent on A works and finishes while Anya's A is exhausted; his `GET /api/access/models` reads A `spentUsd` 0,
   //      `remainingUsd` 0,01 (Anya's spend is not his), and nothing of his is refused.
   //   5. AC-22.11, DC-9: Anya writes to the failed main chat while the quota is still exhausted -> no model call (the counter unchanged), the chat is
   //      `failed` with `quota_exhausted` again, one more `access_denied`; the page and the check agree - the same row said `exhausted` true.
@@ -1515,9 +1515,9 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
   //      false with the remaining amount from those numbers.
   // Catches: the quota checked against a stale or per-process spend, so an agent runs one call too many or ends one call early; the in-flight calls
   //   lost from the spend or blocked by the first one's end; a quota that counts only the personal grant or only the role's; spend summed over all
-  //   employees so Boris is stopped by Anya's calls (isolation, money); an agent on another model ended with no reason or ended by an exhausted model
+  //   users so Boris is stopped by Anya's calls (isolation, money); an agent on another model ended with no reason or ended by an exhausted model
   //   it never calls; a continuation after a raise that does not happen, or a message sent while the quota stays exhausted that makes a model call;
-  //   a page of the employee that says "Quota exhausted" while the next call still goes (or the reverse).
+  //   a page of the user that says "Quota exhausted" while the next call still goes (or the reverse).
   // @category: core-functionality
   // @dependency: AccessService, effectiveAccess, TokenLedger.monthSpendByModel, ModelClient, ModelStep, AdminAccessController, MyAccessController, AuditLog, runtime workers, scripted model, Postgres
   // @complexity: high
@@ -1536,12 +1536,12 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
   //   that, and its report then wakes its root on `A`, which ends `quota_exhausted` too. Step 6: `PATCH` of the
   //   personal grant to 1 USD (sum 1,01), and the continuation call is 1000 / 100 tokens = 0,0015 USD.
   it(
-    'INT-3: quotas of a role and of the employee add up, calls in flight finish and count, the next call of an exhausted model ends that agent with quota_exhausted, other agents and other employees go on, and a message after a raise continues the conversation',
+    'INT-3: quotas of a role and of the user add up, calls in flight finish and count, the next call of an exhausted model ends that agent with quota_exhausted, other agents and other users go on, and a message after a raise continues the conversation',
     async () => {
       // Given: Anya's `A` = `duty` 0,01 + personal 0,03; her `B` with a quota of 1; Boris's `A` = personal 0,01
       const modelB = await catalogueModel('quota-b', PRICES_3_15);
-      const anya = await employee('int3-anya');
-      const boris = await employee('int3-boris');
+      const anya = await user('int3-anya');
+      const boris = await user('int3-boris');
       const duty = await runRole('int3-duty');
       await grant(
         { roleId: duty.id },
@@ -1753,7 +1753,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         },
       ]);
 
-      // 4. Isolation between employees: Boris's chat on `A` answers while Anya's `A` is exhausted; his spend is his own
+      // 4. Isolation between users: Boris's chat on `A` answers while Anya's `A` is exhausted; his spend is his own
       // No Cyrillic in the text: the title of a Cyrillic first message must be Cyrillic, and the title script answers in Latin
       const borisTask = "INT-3 step 4: Boris's own question";
       harness.model.script({ task: borisTask }, [
@@ -1843,7 +1843,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         message.role === 'tool'
           ? []
           : [
-              `${message.role}: ${message.role === 'user' ? employeeText(message.content) : message.content}`,
+              `${message.role}: ${message.role === 'user' ? typedText(message.content) : message.content}`,
             ],
       );
       expect(seen).toEqual(

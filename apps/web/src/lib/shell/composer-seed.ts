@@ -77,7 +77,7 @@ const withPills = (pills: readonly Pill[], added: readonly Pill[]): Pill[] =>
 export type FileRefusal = { names: readonly string[]; limitMb: number };
 
 export type ComposerSeedState = {
-  /** The text of each target's field as the employee left it (composer-context KD-1). */
+  /** The text of each target's field as the user left it (composer-context KD-1). */
   typed: ReadonlyMap<SeedTarget, string>;
   /** The chip of each target's composer: one chip per conversation (Invariant 4). */
   chips: ReadonlyMap<SeedTarget, SeedChip>;
@@ -138,7 +138,7 @@ export type ComposerSeed = StoreApi<ComposerSeedState> & {
   /**
    * The target's field opened (composer-context KD-1): its saved value fills only what the target lacks in memory, and
    * from now on the target is saved after every change. Returns the text the empty field takes — the one in memory, or
-   * else the saved one — and `null` while a template text waits or the employee is not read yet.
+   * else the saved one — and `null` while a template text waits or the user is not read yet.
    */
   open: (target: SeedTarget) => string | null;
   /** The text of the target's field changed. */
@@ -186,7 +186,7 @@ type SavedField = z.infer<typeof SavedFieldSchema>;
 
 const EMPTY_FIELD: SavedField = { text: '', chip: null, pills: [], files: [] };
 
-/** The employee's own key per target (composer-context, Contract «Черновик в localStorage»). */
+/** The user's own key per target (composer-context, Contract «Черновик в localStorage»). */
 const fieldStorageKey = (userId: string, target: SeedTarget): string =>
   `aos_composer:${userId}:${target}`;
 
@@ -241,14 +241,14 @@ const fieldChanged = (
   next.files.get(target) !== prev.files.get(target);
 
 type ComposerSeedDeps = {
-  /** The signed-in employee: the field is saved under their id, and neither read nor written until they are read. */
+  /** The signed-in user: the field is saved under their id, and neither read nor written until they are read. */
   currentUser: { getState: () => { user: Pick<CurrentUser, 'id'> | null } };
   logger: Pick<typeof appLogger, 'warn'>;
 };
 
 /**
  * Besides the seed, the content of every opened field — text, chip, pills and uploaded tiles — is written whole to the
- * employee's `localStorage` key of its target after every change (composer-context KD-1; shell-store pattern,
+ * user's `localStorage` key of its target after every change (composer-context KD-1; shell-store pattern,
  * «Исключение»); an empty field removes the key.
  */
 export function createComposerSeed({

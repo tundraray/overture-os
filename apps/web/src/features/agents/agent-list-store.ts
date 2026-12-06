@@ -85,7 +85,7 @@ export function createAgentListStore({
   }));
   const { getState: get, setState: set } = store;
 
-  /** Roots whose first-sight expansion was already decided: later the employee alone expands. */
+  /** Roots whose first-sight expansion was already decided: later the user alone expands. */
   const seen = new Set<string>();
   /** Bumped by every commit of `load` and `loadMore`: a re-read started before it is stale. */
   let version = 0;

@@ -125,9 +125,9 @@ describe('QuestionCard (QC-01, KD-3)', () => {
 });
 
 describe('InstructionsCard (PI-01, KD-8)', () => {
-  // AC-06.x (the employee edits the proposed instruction), KD-4. Catches: a text over the limit sent to the server (a 400
+  // AC-06.x (the user edits the proposed instruction), KD-4. Catches: a text over the limit sent to the server (a 400
   //   the card shows as a send failure, with no word about the length); an approval that carries the proposed text
-  //   instead of the edited one (the agent's version is saved against the employee's will).
+  //   instead of the edited one (the agent's version is saved against the user's will).
   it('a draft over the limit shows the field error and sends nothing; the edited text is what the approval carries', async () => {
     const { sent, onDecide } = decisions();
     const user = userEvent.setup();

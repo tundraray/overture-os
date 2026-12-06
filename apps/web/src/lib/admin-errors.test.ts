@@ -62,7 +62,7 @@ describe('describeAdminError (C3 · web, Error handling)', () => {
       'EMAIL_TAKEN',
       refusal(409, 'EMAIL_TAKEN'),
       {},
-      { target: 'email', text: 'An employee with this email already exists' },
+      { target: 'email', text: 'A user with this email already exists' },
     ],
     [
       'weak_password',

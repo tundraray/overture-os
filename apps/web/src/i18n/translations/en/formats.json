@@ -8,7 +8,6 @@
     "hoursMinutes": "{hours} h {minutes} min"
   },
   "usdUnderCent": "< {amount}",
-  "playbackPosition": "{position} of {duration}",
   "fileSize": {
     "bytes": "{size} B",
     "kilobytes": "{size} KB",

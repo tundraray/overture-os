@@ -12,6 +12,7 @@ import { useShellServices } from '@/lib/shell/shell-services';
 import { Button } from '@/components/ui/button';
 import { isApiRequestError } from '@/lib/api/api-request';
 import { cn } from '@/lib/utils';
+import { isSaveShortcut } from '@/lib/keyboard-shortcuts';
 import { CAPTION, FormError } from '@/components/admin-form';
 import { ChangedDot } from './level-select';
 import type { DraftStatus } from './use-level-draft';
@@ -27,7 +28,7 @@ export function saveOnShortcut(
   event: KeyboardEvent,
   save: () => Promise<void>,
 ): void {
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+  if (isSaveShortcut(event)) {
     event.preventDefault();
     void save();
   }

@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   HttpCode,
+  Inject,
   Param,
   Patch,
   Post,
@@ -24,26 +25,31 @@ import {
   type UpdateMcpServerBody,
   type UpdateMcpToolBody,
 } from '@overture-os/contracts';
+import { McpRegistry } from '@overture-os/agents';
 import type { Response } from 'express';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AdminOnly } from '../identity/admin-only.decorator';
 import type { AuthedRequest } from '../identity/auth-user';
 import { refuseCrossSite } from '../identity/session/session.guard';
 import { McpAdminService } from './mcp-admin.service';
+import { mcpAnswer } from './mcp.errors';
 
 /**
- * The MCP server registry for an administrator (design-mcp-connect.md, Contract Definitions): each route calls
- * `McpAdminService`, which writes through `AgentsMcp` and audits.
+ * The MCP server registry for an administrator (design-mcp-connect.md, Contract Definitions): a read calls
+ * `McpRegistry`, a write `McpAdminService`, which writes through `McpRegistry` and audits.
  */
 @Controller('admin/mcp-servers')
 @AdminOnly()
 export class AdminMcpServersController {
-  constructor(private readonly mcpAdmin: McpAdminService) {}
+  constructor(
+    @Inject(McpRegistry) private readonly registry: McpRegistry,
+    private readonly mcpAdmin: McpAdminService,
+  ) {}
 
   /** The servers by name. */
   @Get()
   list(): Promise<McpServerSummary[]> {
-    return this.mcpAdmin.list();
+    return mcpAnswer(this.registry.list());
   }
 
   /** 201 `McpServerView`; 409 MCP_SERVER_NAME_TAKEN, 422 MCP_SERVER_CHECK_FAILED with `reason`. */
@@ -59,7 +65,7 @@ export class AdminMcpServersController {
   /** `McpServerView`; 404 MCP_SERVER_NOT_FOUND. */
   @Get(':name')
   detail(@Param('name') name: string): Promise<McpServerView> {
-    return this.mcpAdmin.detail(name);
+    return mcpAnswer(this.registry.get(name));
   }
 
   /** The OAuth return address of a server of that name (AC-35.1). 400 for a name the registration would refuse. */

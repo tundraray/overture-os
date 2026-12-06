@@ -280,7 +280,7 @@ export function ToolPicker({
   );
 }
 
-/** What the coverage rule gives one tool for the employee, and the text of what gives it. */
+/** What the coverage rule gives one tool for the user, and the text of what gives it. */
 export type ToolAccess = { state: ToolCoverageState; from: string | null };
 
 /** The badge of each effective-access state (access-level-editor, effective-access marks). */
@@ -298,7 +298,7 @@ type PersonalToolPickerProps = {
   server: string;
   id: string;
   tools: readonly LevelTool[];
-  /** What each tool gives the employee with the level on screen. */
+  /** What each tool gives the user with the level on screen. */
   accessOf: (tool: LevelTool) => ToolAccess;
   /** The personal marks while the personal level is "Selected"; `null` — no personal choice. */
   marks: readonly ToolMark[] | null;
@@ -311,7 +311,7 @@ type PersonalToolPickerProps = {
 };
 
 /**
- * Parts 6–9 of access-level-editor, variant for the employee's servers (UXRD EA-01): every tool with its effective
+ * Parts 6–9 of access-level-editor, variant for the user's servers (UXRD EA-01): every tool with its effective
  * access badge and source; under a personal "Selected" also the choice «—» / "Allowed" / "Denied". No group
  * checkbox.
  */
@@ -544,7 +544,7 @@ type ToolLineProps = {
   badgesId: string;
   /** The role's checkbox, before the title. */
   start?: ReactNode;
-  /** The employee's personal choice, after the badges. */
+  /** The user's personal choice, after the badges. */
   end?: ReactNode;
   badges: ReactNode;
 };

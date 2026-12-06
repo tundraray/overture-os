@@ -10,7 +10,6 @@ import {
 import { type RecordHeader } from '../start/record-library';
 import {
   AgentsRepository,
-  ConversationsRepository,
   ConversationTasksRepository,
   DocumentsRepository,
   type SessionTask,
@@ -64,10 +63,10 @@ const FINAL_PLAN_NOTICE = `This plan is final (revision ${TEST_RUN_PLAN_REVISION
  * not a chat — no root tools — and not a deep agent — no notepad, no report rule. It works through the pool its
  * start wrote into its task list: it cannot add tasks, and the list rule keeps the pool's set and order and
  * leaves the code tasks to code. While a round's code part runs its steps are code (`trainer-step.ts`,
- * `trainingMove`); a message of the employee hands the turn back to its model, which answers or starts a new round
+ * `trainingMove`); a message of the user hands the turn back to its model, which answers or starts a new round
  * with `retrain`. With `testRun` in its task input it runs a test run instead (design-test-run.md, KD-1): its
  * own tools and pool, and the hand-over between the model and code of `test-run-step.ts`; until its agent exists it
- * talks with the employee as a chat does (design-trainer-dialog.md, KD-2), and the history a fork inherited reaches
+ * talks with the user as a chat does (design-trainer-dialog.md, KD-2), and the history a fork inherited reaches
  * its model as one transcript in the data envelope (KD-6).
  */
 export class Trainer extends BaseAgent {
@@ -89,9 +88,6 @@ export class Trainer extends BaseAgent {
     ConversationTasksRepository,
     'list' | 'write'
   >;
-  /** Whether a compared past task is still there before its replays start. */
-  @Inject(ConversationsRepository)
-  readonly conversationRows!: Pick<ConversationsRepository, 'pastTasks'>;
   @Inject(TrainerTools) private readonly trainerTools!: TrainerTools;
   /** The report documents of past runs and replays. */
   @Inject(DocumentsRepository)
@@ -189,7 +185,7 @@ export class Trainer extends BaseAgent {
       // Read from the table: compaction may have hidden the loaded part of the history.
       proposedSinceLastMessage:
         versionProposed &&
-        (await this.history.succeededSinceLastMessage(
+        (await this.messageRows.succeededSinceLastMessage(
           ctx.taskId,
           PROPOSE_VERSION_TOOL,
         )),
@@ -234,7 +230,7 @@ export class Trainer extends BaseAgent {
     );
   }
 
-  /** An employee's message starts a new turn, as a chat's does: in a test run (KD-2) and in a training (trainer-continue KD-5). */
+  /** A user's message starts a new turn, as a chat's does: in a test run (KD-2) and in a training (trainer-continue KD-5). */
   override turnsAfterDelivery(
     turns: number,
     messages: readonly StepMessage[],
@@ -243,7 +239,7 @@ export class Trainer extends BaseAgent {
   }
 
   /**
-   * In a test run's dialog — no agent yet — an answer without calls waits for the employee's message, as a chat's,
+   * In a test run's dialog — no agent yet — an answer without calls waits for the user's message, as a chat's,
    * except after the final plan: then a notice reminds it to create the agent (KD-2). Otherwise its own rule
    * (design-task-list.md «Список тренера»): the model's tasks of the pool still open keep its turn open with a
    * notice naming them; the code tasks are not its to close.
@@ -307,12 +303,12 @@ function cut(text: string, max: number): string {
   return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 }
 
-/** One inherited entry as transcript lines: the employee's messages, the agent's answers and calls, the results. */
+/** One inherited entry as transcript lines: the user's messages, the agent's answers and calls, the results. */
 function linesOf(entry: HistoryEntry): string[] {
   switch (entry.kind) {
     case 'task':
     case 'user_message':
-      return [`Employee: ${entry.content.text}`];
+      return [`User: ${entry.content.text}`];
     case 'model_answer':
       return [
         ...(entry.content.text === '' ? [] : [`Agent: ${entry.content.text}`]),

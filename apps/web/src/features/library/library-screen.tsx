@@ -23,6 +23,7 @@ import type { Locale } from '@/i18n/pick-locale';
 import { newRecordPath, recordPath } from '@/lib/shell-route';
 import { cn } from 'cn';
 import { LibraryRow } from './library-row';
+import { sharedWithViewer } from './record-rules';
 import { NewPluginDialog, useMayLeadPlugins } from './plugins/plugin-dialogs';
 import { useInChat } from './use-in-chat';
 import { PageContainer } from '@/components/page-container';
@@ -35,14 +36,16 @@ type PluginGroup = { plugin: RecordSummary; records: RecordSummary[] };
 
 type Groups = {
   mine: RecordSummary[];
+  shared: RecordSummary[];
   plugins: RecordSummary[];
   pluginGroups: PluginGroup[];
-  builtin: RecordSummary[];
+  system: RecordSummary[];
 };
 
 /**
- * plugins KD-4: "Mine" — the viewer's own records; "Plugins" — the plugins they see; a group per turned-on plugin with
- * its records; "Built-in" — the records without an author. By the shown name.
+ * plugins KD-4, deep-agents DA-15: "Mine" — the viewer's own records; "Open to you" — colleagues' records opened to
+ * the viewer; "Plugins" — the plugins they see; a group per turned-on plugin with
+ * its records; "System" — the records without an author. By the shown name.
  */
 function groupsOf(
   records: ReadonlyMap<string, RecordSummary>,
@@ -57,6 +60,7 @@ function groupsOf(
       (record) =>
         record.mine && record.plugin === null && record.kind !== 'plugin',
     ),
+    shared: rows.filter((record) => sharedWithViewer(record) !== null),
     plugins,
     pluginGroups: plugins
       .filter((plugin) => plugin.enabled === true)
@@ -64,7 +68,7 @@ function groupsOf(
         plugin,
         records: rows.filter((record) => record.plugin?.id === plugin.id),
       })),
-    builtin: rows.filter(
+    system: rows.filter(
       (record) =>
         record.author === null &&
         record.plugin === null &&
@@ -156,6 +160,14 @@ function LibraryGroups({
           </div>
         }
       />
+      {groups.shared.length > 0 && (
+        <Group
+          title={t('screen.shared')}
+          records={groups.shared}
+          showSource
+          empty={null}
+        />
+      )}
       <Group
         title={t('screen.plugins')}
         records={groups.plugins}
@@ -178,10 +190,10 @@ function LibraryGroups({
       {groups.pluginGroups.map((group) => (
         <PluginGroupSection key={group.plugin.id} group={group} />
       ))}
-      {groups.builtin.length > 0 && (
+      {groups.system.length > 0 && (
         <Group
-          title={t('screen.builtin')}
-          records={groups.builtin}
+          title={t('screen.system')}
+          records={groups.system}
           showSource
           empty={null}
         />
@@ -308,7 +320,7 @@ function LoadingGroups() {
       <p role="status" className="sr-only">
         {t('screen.loading')}
       </p>
-      {[t('screen.mine'), t('screen.plugins'), t('screen.builtin')].map(
+      {[t('screen.mine'), t('screen.plugins'), t('screen.system')].map(
         (title) => (
           <section key={title} aria-hidden className="flex flex-col gap-1">
             <h2 className="text-muted-foreground px-4 text-xs leading-4 font-medium">

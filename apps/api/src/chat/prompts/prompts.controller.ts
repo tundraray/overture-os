@@ -15,7 +15,7 @@ import {
 } from '../../common/route-logging.interceptor';
 
 /**
- * GET /api/prompts (composer-context design-server.md, Contract Definitions): the sent texts of the employee of the
+ * GET /api/prompts (composer-context design-server.md, Contract Definitions): the sent texts of the user of the
  * session. The log record carries the owner, the conversation filter and the number of rows, never the query's text
  * (§Security Considerations).
  */

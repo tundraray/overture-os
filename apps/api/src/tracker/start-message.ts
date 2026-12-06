@@ -20,7 +20,7 @@ const TEXTS: Record<
         : 'Work on this task yourself.',
     rules: [
       `Report on the task with ${TRACKER_REPORT_TOOL}: a comment on how the work goes;`,
-      'status in_review when the work is done, needs_decision when the employee must decide something.',
+      'status in_review when the work is done, needs_decision when the user must decide something.',
       'The task changes only through these calls.',
     ],
   },
@@ -31,7 +31,7 @@ const TEXTS: Record<
         : 'Поработай над задачей сам.',
     rules: [
       `Отчитывайся на задаче вызовом ${TRACKER_REPORT_TOOL}: комментарий о ходе работы;`,
-      'статус in_review, когда работа готова, needs_decision, когда нужно решение сотрудника.',
+      'статус in_review, когда работа готова, needs_decision, когда нужно решение пользователя.',
       'Задача меняется только этими вызовами.',
     ],
   },

@@ -9,7 +9,7 @@ import {
 } from '@overture-os/contracts';
 import { apiRequest } from '@/lib/api/api-request';
 
-/** The models allowed to the employee now, with this month's spend, quota and remaining, by name. */
+/** The models allowed to the user now, with this month's spend, quota and remaining, by name. */
 async function models(): Promise<MyModels> {
   return apiRequest({ path: '/api/access/models', schema: MyModelsSchema });
 }
@@ -28,7 +28,7 @@ export function createFeedModelsRead(): () => Promise<MyModels> {
   };
 }
 
-/** "My memory": the signed-in employee's records, most recently changed first. */
+/** "My memory": the signed-in user's records, most recently changed first. */
 function memory(): Promise<MyMemoryView> {
   return apiRequest({ path: '/api/memory', schema: MyMemoryViewSchema });
 }
@@ -36,12 +36,12 @@ function memory(): Promise<MyMemoryView> {
 const memoryRoute = (memoryId: string): string =>
   `/api/memory/${encodeURIComponent(memoryId)}`;
 
-/** 204 also when the record is gone or is not the employee's. */
+/** 204 also when the record is gone or is not the user's. */
 function deleteMemory(memoryId: string): Promise<void> {
   return apiRequest({ path: memoryRoute(memoryId), method: 'DELETE' });
 }
 
-/** The record's versions, newest (current) first; 404 for a record that is not the employee's. */
+/** The record's versions, newest (current) first; 404 for a record that is not the user's. */
 function memoryHistory(memoryId: string): Promise<MemoryHistoryView> {
   return apiRequest({
     path: `${memoryRoute(memoryId)}/history`,

@@ -21,7 +21,7 @@ const fileOf = (name: string, size: number): File => {
 };
 
 // AC-08.5, DC-5: a file over the limit does not stand and the refusals of one «attach» are one line; until the
-// employee is read every file stands and the server's 413 decides. The limit's megabyte is 1 048 576 bytes, as the
+// user is read every file stands and the server's 413 decides. The limit's megabyte is 1 048 576 bytes, as the
 // server's (plan Notes, question 1).
 describe('attach checks each file against the limit', () => {
   it.each<

@@ -1,6 +1,6 @@
 /** TH-04, the composer's toolbar: 32 px buttons, 40 px under a finger on a narrow screen; icons 16 px. */
 
-/** A `ghost` icon button of the toolbar («+», dictation): `--muted-foreground`, `--foreground` under hover. */
+/** A `ghost` icon button of the toolbar («+», plan mode): `--muted-foreground`, `--foreground` under hover. */
 export const COMPOSER_ICON_BUTTON =
   'text-muted-foreground hover:text-foreground size-8 p-0 touch:size-10';
 

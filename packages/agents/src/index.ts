@@ -36,23 +36,25 @@ export {
   type EmbedResult,
 } from './model/embeddings/embeddings';
 export { AgentsError, type StartRefusalDetail } from './errors';
-export { AgentsMcp, type McpConnectResult } from './mcp/mcp';
-export type {
-  McpConnectBegin,
-  McpConnectReturn,
-  McpConnectStart,
-  McpTokenSave,
-  McpTokenSource,
-  UsableMcpServer,
+export {
+  McpAccounts,
+  type McpConnectBegin,
+  type McpConnectReturn,
+  type McpConnectStart,
+  type McpTokenSave,
+  type McpTokenSource,
+  type UsableMcpServer,
 } from './mcp/mcp-accounts';
 export { McpError, type McpRefusalCode } from './mcp/mcp-errors';
-export type {
-  McpNewToolsAuditState,
-  McpServerAuditState,
-  McpServerRegistration,
-  McpServerRemoval,
-  McpServerWrite,
-  McpToolsRefresh,
+export {
+  McpRegistry,
+  type McpConnectResult,
+  type McpNewToolsAuditState,
+  type McpServerAuditState,
+  type McpServerRegistration,
+  type McpServerRemoval,
+  type McpServerWrite,
+  type McpToolsRefresh,
 } from './mcp/mcp-registry';
 export type {
   AgentTurnMessage,
@@ -104,10 +106,10 @@ export {
 } from './training/test-run-phase';
 export { MemoryRecords } from './tools/memory/memory-records';
 export {
-  type EmployeeAccept,
-  type EmployeeRead,
-  type EmployeeReject,
-  type EmployeeRevert,
+  type UserAccept,
+  type UserRead,
+  type UserReject,
+  type UserRevert,
   NotepadDocuments,
 } from './tools/notepad/notepad-documents';
 export { ConversationFiles } from './files/conversation-files';
@@ -116,7 +118,11 @@ export {
   FileNameSchema,
   fileLimitBytes,
 } from './files/file-rules';
-export { type RootSession, rootDescription } from './session/sessions';
+export {
+  type RootSession,
+  rootDescription,
+  toRootSession,
+} from './session/sessions';
 export { ViewOperations } from './operations/view-operations';
 export type { DeepAgentRun } from './deep/deep-agent-run';
 export type { EmbeddingInputType } from './model/providers/adapters';

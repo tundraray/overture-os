@@ -1,22 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { LOGGER, type Logger } from '@overture-os/common';
-import {
-  PublicUrlSchema,
-  type SignInSettings,
-  type UpdateSignInSettingsBody,
-} from '@overture-os/contracts';
-import {
-  SettingsService,
-  settingsResponse,
-} from '../../settings/settings.service';
+import { PublicUrlSchema } from '@overture-os/contracts';
+import { SettingsService } from '../../settings/settings.service';
 import { frontendOrigin } from '../session/session-cookie';
 import { httpError } from '../../common/api-error';
 
-const SIGN_IN_SETTINGS = 'sign_in_settings';
+export const SIGN_IN_SETTINGS = 'sign_in_settings';
 
 /**
- * The sign-in settings of the part, the key `sign_in_settings` of `settings` (KD-2; data-model KD-3): session
- * limits, which the session check reads on every request, and the public address for return URLs.
+ * The public address for return URLs from the sign-in settings, the key `sign_in_settings` of `settings` (KD-2;
+ * data-model KD-3). The administrator reads and writes the key through `SettingsService`.
  */
 @Injectable()
 export class IdentitySettings {
@@ -60,26 +53,5 @@ export class IdentitySettings {
       outcome: 'ok',
     });
     return candidate;
-  }
-
-  /** GET /api/admin/settings/sign-in (FR-26). */
-  async get(): Promise<SignInSettings> {
-    return settingsResponse(await this.settings.read(SIGN_IN_SETTINGS));
-  }
-
-  /**
-   * PUT /api/admin/settings/sign-in: the body is already checked against the bounds; new limits act
-   * from the next request of every session (AC-07.5). `SettingsService` writes `admin_change` on `sign_in_settings`.
-   */
-  async update(
-    actorId: string,
-    body: UpdateSignInSettingsBody,
-  ): Promise<SignInSettings> {
-    const { after } = await this.settings.write(
-      SIGN_IN_SETTINGS,
-      body,
-      actorId,
-    );
-    return settingsResponse(after);
   }
 }

@@ -35,7 +35,7 @@ export type InChatSeed = {
  * "Use in chat" and every other way into a conversation with a seed (design-web.md, KD-5): the chip
  * or template goes to `composerSeed` for the target — a conversation by id, a new one by default — then the
  * shell goes to that conversation and the focus to its message field. Nothing is sent: the run starts with
- * the employee's message.
+ * the user's message.
  */
 export function useInChat(): (seed: InChatSeed, target?: SeedTarget) => void {
   const { composerSeed } = useShellServices();

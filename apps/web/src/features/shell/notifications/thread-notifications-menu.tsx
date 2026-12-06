@@ -21,9 +21,9 @@ import { ACCOUNT_PATH, NOTIFICATIONS_SECTION_ID } from '@/lib/shell-route';
 import { ShellLink } from '@/components/shell-link';
 import { MENU_ROW } from '@/components/thread-menu';
 
-/** What a row's submenu needs from the shell: the employee's default, the browser's state and the two actions. */
+/** What a row's submenu needs from the shell: the user's default, the browser's state and the two actions. */
 export type RowNotifications = {
-  /** `null` while the employee is not read: the submenu waits for it, its first item names the default. */
+  /** `null` while the user is not read: the submenu waits for it, its first item names the default. */
   defaultLevel: NotificationLevel | null;
   permission: NotificationPermissionState;
   /** Saves the level, `null` — as the default; the menu closes at once (KD-7). */

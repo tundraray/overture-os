@@ -206,8 +206,12 @@ function invalidArguments(text: string): CallCheck {
 }
 
 /**
- * The check of a call against a tool set and the tool's schema: `ToolRunner.check`. A name the set does not hold is
- * `tool_not_in_definition` — for the tool step the set is the agent's list of the turn, so the call is not available.
+ * Checks a call (C3; Flow 1, Failure handling; DC-6): the tool is in the set — else `tool_not_in_definition`; for the
+ * tool step the set is the agent's list of the turn, so the call is not available — and the arguments fit the tool's
+ * schema: a zod schema of a platform tool, an MCP tool's stored JSON Schema (agent-harness KD-2). An
+ * `invalid_arguments` refusal carries the error text; an MCP schema that cannot be built lets the call through
+ * `unchecked`. A refused call never reaches the server; allowed arguments are the parsed ones. What the check owes
+ * the audit is `reportCheck`'s.
  */
 export function checkCall(
   requested: RequestedCall,

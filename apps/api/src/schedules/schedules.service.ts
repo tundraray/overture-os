@@ -84,7 +84,7 @@ function decodeRunCursor(cursor: string): { dueAt: Date; id: string } {
 }
 
 /**
- * The name of a schedule: the employee's, or the start of the instruction on one line, cut at the last word
+ * The name of a schedule: the user's, or the start of the instruction on one line, cut at the last word
  * boundary within the limit (a hard cut only inside one long word).
  */
 function nameOf(body: ScheduleBody): string {
@@ -99,12 +99,12 @@ function nameOf(body: ScheduleBody): string {
 const ruleKey = (rule: unknown): string =>
   JSON.stringify(ScheduleRuleSchema.parse(rule));
 
-/** Through what the employee saves a schedule: the schedule form, or the chat's `manage_schedule` on his behalf. */
+/** Through what the user saves a schedule: the schedule form, or the chat's `manage_schedule` on his behalf. */
 export type ScheduleSavedThrough = 'form' | 'chat_tool';
 
 /**
- * An employee's schedules (design-schedules.md, C3, Flow 2): the routes. The owner is the
- * session's; another employee's schedule answers as a missing one, and so does an id that is not a UUID. The agent
+ * A user's schedules (design-schedules.md, C3, Flow 2): the routes. The owner is the
+ * session's; another user's schedule answers as a missing one, and so does an id that is not a UUID. The agent
  * passes the chip rule of a message, the conversation is the owner's live chat root. The next term is counted in
  * the transaction that writes the schedule; «Run now» goes to the trigger service.
  */
@@ -384,7 +384,7 @@ export class SchedulesService {
     this.checkRule(body, now);
     if (body.access === ScheduleAccessSchema.enum.full && body.consent !== true)
       throw invalidSchedule(
-        'consent: full access is given only with the consent of the employee',
+        'consent: full access is given only with the consent of the user',
       );
     let conversationId: string | null = null;
     if (body.target === ScheduleTargetSchema.enum.this_conversation) {
@@ -398,7 +398,7 @@ export class SchedulesService {
 
   /**
    * One `audit_events` row for a save that gives, keeps or takes away `full`, written with the schedule for the form
-   * and the chat alike: the employee, the time, the schedule, the level before (none for a new schedule) and after,
+   * and the chat alike: the user, the time, the schedule, the level before (none for a new schedule) and after,
    * and through what it was saved. A save that stays at `read` writes none, pause and resume do not come here.
    */
   private async auditAccess(

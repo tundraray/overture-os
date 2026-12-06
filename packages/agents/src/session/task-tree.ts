@@ -13,7 +13,7 @@ export function agentTasksOf(tree: readonly Task[]): Task[] {
   return tree.filter((task) => !isQuestion(task));
 }
 
-/** A question of `agentId` waits for the employee (data-model/design-runtime.md). */
+/** A question of `agentId` waits for the user (data-model/design-runtime.md). */
 export function hasOpenQuestion(
   tree: readonly Task[],
   agentId: string,

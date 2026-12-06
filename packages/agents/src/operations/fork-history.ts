@@ -24,14 +24,14 @@ import { agentNotFound } from './operation-support';
 
 /** What the model reads after the inherited history (create-and-test design-fork.md, KD-3). */
 const FORKED_REASON =
-  'The history above was copied from another conversation of the same employee; continue from here.';
+  'The history above was copied from another conversation of the same user; continue from here.';
 
 /**
  * What the model reads after a history loaded from an export file (history-organisation DD «Модель видит»): the
- * entries may come from another employee's conversation and were not written by this agent.
+ * entries may come from another user's conversation and were not written by this agent.
  */
 export const IMPORTED_REASON =
-  'The history above was loaded from an export file and may come from another employee; it was not written in this conversation. Continue from here.';
+  'The history above was loaded from an export file and may come from another user; it was not written in this conversation. Continue from here.';
 
 /** The seq of the `task` entry the creator writes itself; the copy starts after it. */
 const FIRST_COPIED_SEQ = 2;
@@ -70,7 +70,7 @@ export async function readForkRefusal(
  * The last entry a fork inherits (improvements design-server.md, «How the fork boundary works»): a `throughSeq` on a
  * `task`, a `user_message` or a model answer without calls is that entry; an `edit.seq` on a `task` or a `user_message`
  * is the entry before it, 0 for the first message. `entry` is the source root's entry at the boundary's seq; `null`
- * when there is none or it is of another kind, or when an edit names a message a schedule sent: only the employee's
+ * when there is none or it is of another kind, or when an edit names a message a schedule sent: only the user's
  * own message can be edited (ForkRequest).
  */
 export function inheritedThrough(

@@ -31,8 +31,8 @@ function stubLogger(): Logger {
 }
 
 /**
- * The service as the tools see it: one task of the owner with labels `a`, `b` and one task of another employee. Any
- * other id, and the other employee's task, answer 404 `TRACKER_TASK_NOT_FOUND`, as `TrackerService` does.
+ * The service as the tools see it: one task of the owner with labels `a`, `b` and one task of another user. Any
+ * other id, and the other user's task, answer 404 `TRACKER_TASK_NOT_FOUND`, as `TrackerService` does.
  */
 function stubTracker(forwardTo: string | null = null) {
   const view = {
@@ -129,11 +129,11 @@ describe('manage_task change merges the named labels into the saved ones', () =>
   });
 });
 
-// KD-3, AC-05.1: a 404 of the service becomes one `taskId` refusal, so the chat learns nothing of other employees'
+// KD-3, AC-05.1: a 404 of the service becomes one `taskId` refusal, so the chat learns nothing of other users'
 // tasks. Catches a service error thrown instead of the refusal.
-describe('manage_task refuses an id that is not among the employee tasks with one text', () => {
+describe('manage_task refuses an id that is not among the user tasks with one text', () => {
   const taskText =
-    "taskId: there is no task with this id among the employee's tasks";
+    "taskId: there is no task with this id among the user's tasks";
   it.each<{ name: string; args: TaskToolArgs; text: string }>([
     {
       name: 'change of a foreign task',
@@ -148,7 +148,7 @@ describe('manage_task refuses an id that is not among the employee tasks with on
     {
       name: 'create under a foreign parent',
       args: { action: 'create', title: 'Sub', parentId: FOREIGN_TASK },
-      text: "parentId: there is no task with this id among the employee's tasks",
+      text: "parentId: there is no task with this id among the user's tasks",
     },
   ])('$name', async ({ args, text }) => {
     const { tracker } = stubTracker();
@@ -232,7 +232,7 @@ describe('a refused delegation becomes the refusal of its cause', () => {
       expected: {
         kind: 'refused',
         reason: 'invalid_arguments',
-        text: "taskId: there is no task with this id among the employee's tasks",
+        text: "taskId: there is no task with this id among the user's tasks",
       },
     },
   ])('$name', ({ error, expected }) => {

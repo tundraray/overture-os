@@ -48,7 +48,7 @@ export function isTrainerRecord(
 }
 
 /**
- * The memory of a training tree's run (design-training.md KD-3, place 4): it has no employee and changes nothing,
+ * The memory of a training tree's run (design-training.md KD-3, place 4): it has no user and changes nothing,
  * so it reads the agent's memory only.
  */
 export function trainingMemory(agentId: string): MemoryTarget {
@@ -58,8 +58,9 @@ export function trainingMemory(agentId: string): MemoryTarget {
 const [REMEMBER_TOOL, , FORGET_TOOL] = MEMORY_TOOLS;
 
 /**
- * A memory change of a training tree's run (`trainingMemory`, place 4): not written or checked, it ends `recorded`
- * with the text a real change answers; `null` — the call runs (a read, or a memory that writes).
+ * A memory change of a run whose memory does not write — a training tree's (`trainingMemory`, place 4) or another's
+ * personal record (`memoryTarget`): not written or checked, it ends `recorded` with the text a real change answers;
+ * `null` — the call runs (a read, or a memory that writes).
  */
 export function recordedMemoryCall(
   tool: string,

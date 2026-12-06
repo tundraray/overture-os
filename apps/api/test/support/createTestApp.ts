@@ -6,9 +6,9 @@ import { Test } from '@nestjs/testing';
 import {
   AGENT_TURN_CLIENT,
   AgentsEmbeddings,
-  AgentsMcp,
   AgentsProviders,
   EMBEDDING_CLIENT,
+  McpRegistry,
   ViewOperations,
 } from '@overture-os/agents';
 import {
@@ -68,7 +68,7 @@ export interface TestAppOptions {
 
 /** The services of the agents package the tests reach directly. */
 export interface TestAgents {
-  readonly mcp: AgentsMcp;
+  readonly mcp: McpRegistry;
   readonly providers: AgentsProviders;
   readonly embeddings: AgentsEmbeddings;
   readonly sessions: ViewOperations;
@@ -156,7 +156,7 @@ export async function createTestApp(
   }
 
   const agents: TestAgents = {
-    mcp: app.get(AgentsMcp),
+    mcp: app.get(McpRegistry),
     providers: app.get(AgentsProviders),
     embeddings: app.get(AgentsEmbeddings),
     sessions: app.get(ViewOperations),

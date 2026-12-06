@@ -19,16 +19,16 @@ function contentAgents(body: RecordBody): readonly string[] {
 }
 
 /**
- * What the author may choose (KD-4): an employee — the servers usable to them, the models allowed to
+ * What the author may choose (KD-4): a user — the servers usable to them, the models allowed to
  * them in "My access" order; an admin on a system record — the whole registry and catalogue.
  */
 export type SaveChoices =
   | {
-      readonly scope: 'employee';
+      readonly scope: 'user';
       readonly usableServers: readonly string[];
       readonly allowedModels: readonly string[];
       readonly visibleAgentIds: readonly string[];
-      /** Skills the employee sees. */
+      /** Skills the user sees. */
       readonly visibleSkillIds: readonly string[];
     }
   | {
@@ -85,7 +85,7 @@ export type SaveDecision =
 /**
  * Whether the author may save the record (KD-4, Flow 1; DC-8–DC-10, AC-06.1, AC-06.2, AC-07.1–AC-07.3).
  * Only what the author added is checked against their choices: a server they lost stays in the record.
- * The model is checked whole, and only when the employee has an allowed model at all; a new model must call
+ * The model is checked whole, and only when the user has an allowed model at all; a new model must call
  * tools (model-catalogue KD-5). Rights stay
  * with `AccessGate` at every call; this keeps the record in step with the editor. A refusal names the
  * first part of the record that breaks the rule and the values that break it.
@@ -120,7 +120,7 @@ function takenNameReason({
   if (choices.scope === 'system')
     return isNameTaken(name, takenNames.system) ? 'own' : null;
   if (isNameTaken(name, takenNames.own)) return 'own';
-  // A system record may take an employee's name later; the employee keeps it until they rename (DC-8).
+  // A system record may take a user's name later; the user keeps it until they rename (DC-8).
   const renamed =
     previous === null || previous.name.toLowerCase() !== name.toLowerCase();
   return renamed && isNameTaken(name, takenNames.system) ? 'system' : null;
@@ -147,7 +147,7 @@ function contentRefusal({
   const keptModels = new Set(chosenModels(previousParts));
 
   const serverRefusal =
-    choices.scope === 'employee'
+    choices.scope === 'user'
       ? (refusedIn(
           parts,
           'servers',
@@ -207,7 +207,7 @@ function contentRefusal({
 }
 
 /**
- * An employee's model is checked whole, and only while some model is allowed to him; an admin's only
+ * A user's model is checked whole, and only while some model is allowed to him; an admin's only
  * when it was not in the record before.
  */
 function modelBreaks(

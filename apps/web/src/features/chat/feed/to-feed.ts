@@ -99,7 +99,7 @@ export type FeedView = { hasOlder: boolean } & (
       seenThroughSeq: number;
       /** The tracker task the conversation is linked to, its title as of the latest read (task-tracker KD-5). */
       trackerTask: ConversationView['trackerTask'];
-      /** The mention references the employee cannot open now, as of the latest read (composer-context DC-5). */
+      /** The mention references the user cannot open now, as of the latest read (composer-context DC-5). */
       unavailableMentions: ConversationView['unavailableMentions'];
       /** The `seq` of the read entries whose text is starred (composer-context KD-6). */
       starredSeqs: ConversationView['starredSeqs'];
@@ -514,7 +514,7 @@ export type ToolCallArtifact = {
 
 /**
  * A pill on a sent message (composer-context UXRD MN-03, DC-6): `unavailable` — no link, the thing is gone or closed to
- * the employee; `title` — `null` when it was unavailable already at the send, its kind's word stands in its place.
+ * the user; `title` — `null` when it was unavailable already at the send, its kind's word stands in its place.
  */
 export type MessageMention = {
   ref: MentionRef;
@@ -550,7 +550,7 @@ function mentionsAndTiles(
 
 /**
  * `metadata.custom` of a feed message: the source label (MC-9, MC-10, AV-04), the draft mark, the
- * record chip an employee's message was sent with (KD-5) and the schedule that sent it (schedules SH-07).
+ * record chip a user's message was sent with (KD-5) and the schedule that sent it (schedules SH-07).
  * `toolFree` marks an answer without tool calls, the only boundary `throughSeq` takes (improvements KD-3); the
  * fork boundary itself is the message's `seq`, read from its id by `feedSeqOf`.
  */
@@ -1367,7 +1367,7 @@ type FinishedCall = {
 /**
  * The calls of approved record cards that created or changed their record (feed-widgets KD-5, DA-11). A card names no
  * call, so its call is the first one of the same tool the feed's agent wrote after the decision: the conversation's
- * root runs one call at a time, and the call's result is written only once the employee has decided
+ * root runs one call at a time, and the call's result is written only once the user has decided
  * (design-agent-types.md, Flow 1).
  */
 function savedRecordsOf(
@@ -1403,7 +1403,7 @@ const toolKey = ({ tool, server }: { tool: string; server: string | null }) =>
   `${server ?? ''}/${tool}`;
 
 /**
- * A call that waits for the employee (feed-widgets KD-5): the answer entry keeps the state it was read with, and a
+ * A call that waits for the user (feed-widgets KD-5): the answer entry keeps the state it was read with, and a
  * re-read brings only newer entries, so a call read before its decision opened would stay "running". The open
  * decisions of the feed's own agent name the tools it waits on; the agent runs one call at a time, so an unfinished
  * call of such a tool is the one that waits — the state a full read gives the call.
@@ -1744,7 +1744,7 @@ export const canFork = (view: FeedView | null): boolean =>
   !isActive(view.chat.status) &&
   !treeActive(view.children);
 
-/** An employee's own message sent from the composer: a task or a message of theirs that no schedule sent. */
+/** A user's own message sent from the composer: a task or a message of theirs that no schedule sent. */
 export function isComposerMessage(
   custom: Record<string, unknown> | undefined,
 ): boolean {
@@ -1753,7 +1753,7 @@ export function isComposerMessage(
 }
 
 /**
- * composer-context KD-6: a message the arrow up and the star take — the employee's own from the composer, not a test
+ * composer-context KD-6: a message the arrow up and the star take — the user's own from the composer, not a test
  * run's description, with visible text, and not the start message (`task`) of a conversation linked to a tracker task.
  */
 export function isOwnTextMessage(
@@ -1793,7 +1793,7 @@ type FeedMessageRef = {
 
 /**
  * The `seq` of the message the new-messages divider stands before (improvements KD-4, UXRD IM-10): the first message of the
- * range the employee did not send from the composer — a schedule's message counts; null when there is none.
+ * range the user did not send from the composer — a schedule's message counts; null when there is none.
  * `windowStart` — `windowStartOf` the feed: a window that starts after the seen-through mark has no divider, since
  * the first unread message may lie above it (live-feed KD-3, AC-07.2).
  */
@@ -1991,7 +1991,7 @@ export type TrayEntry = {
   source: 'user' | 'parent' | 'report';
   /** The message text; for a report — the description of the agent that reported. */
   text: string;
-  /** The files of the employee's message (conversation-files MC-6); 0 for any other entry. */
+  /** The files of the user's message (conversation-files MC-6); 0 for any other entry. */
   files: number;
 };
 

@@ -10,6 +10,7 @@
   "saving": "Сохраняем…",
   "saved": "Сохранено",
   "cancel": "Отмена",
+  "copyFailed": "Не удалось скопировать",
   "instructionField": {
     "left": "{count, plural, one {Остался # знак} few {Осталось # знака} other {Осталось # знаков}}",
     "over": "{count, plural, one {Больше предела на # знак} few {Больше предела на # знака} other {Больше предела на # знаков}}",
@@ -45,7 +46,7 @@
     "deep_agent": "Глубокий агент",
     "trainer": "Тренер",
     "super_admin": "Супер-администратор",
-    "everyone": "Все сотрудники"
+    "everyone": "Все пользователи"
   },
   "versionHistory": {
     "current": "Текущая"

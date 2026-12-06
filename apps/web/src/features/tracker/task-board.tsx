@@ -75,7 +75,7 @@ type Pending = PendingMove & {
  * TX-05 «Задачи» as a board (tracker-board.md): six columns of the list's answer by status. Picking a status on a
  * card moves it: the card stands in its new column at once, MC-10 is announced, the status is saved and the list
  * read again (Flow 1). The pending status lasts until that answer, so a refusal brings the card back, or takes it
- * away when the task is gone. Focus on a card follows it into its new column, after the employee's move or an
+ * away when the task is gone. Focus on a card follows it into its new column, after the user's move or an
  * agent's report (DD §Risks).
  */
 export function TaskBoard({

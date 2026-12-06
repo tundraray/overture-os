@@ -37,7 +37,7 @@ const roleState = (
   managePlugins: role.managePlugins,
 });
 
-/** The role as the panel lists it: "All employees" has no member count, its membership is implicit (KD-5). */
+/** The role as the panel lists it: "All users" has no member count, its membership is implicit (KD-5). */
 function toRoleSummary(row: RoleSummaryRow): RoleSummary {
   return {
     ...row,
@@ -67,7 +67,7 @@ function roleNameTaken(error: unknown): never {
 
 /**
  * Roles and their assignment, only by an administrator (FR-06, AC-06.1). The built-in
- * "Super administrator" cannot be deleted, renamed or lose the admin, a training or the plugin right; "All employees"
+ * "Super administrator" cannot be deleted, renamed or lose the admin, a training or the plugin right; "All users"
  * cannot be renamed, deleted, given the admin, a training or the plugin right, assigned or taken: 409 BUILTIN_ROLE (KD-6,
  * DC-15; training KD-8; access-levels KD-5, AC-38.2). Every change writes `admin_change` with before and after.
  */
@@ -82,12 +82,12 @@ export class RolesService {
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
-  /** The roles by name with their employee count. */
+  /** The roles by name with their user count. */
   async list(): Promise<RoleList> {
     return (await this.roles.summaries()).map(toRoleSummary);
   }
 
-  /** One role with its employees; "All employees" lists none. 404 ROLE_NOT_FOUND. */
+  /** One role with its users; "All users" lists none. 404 ROLE_NOT_FOUND. */
   async detail(roleId: string): Promise<RoleDetail> {
     const role = await this.findOr404(roleId);
     const members =
@@ -96,7 +96,7 @@ export class RolesService {
   }
 
   /**
-   * A role without the admin right and without employees; with `copyFrom` it gets a copy of every grant of the
+   * A role without the admin right and without users; with `copyFrom` it gets a copy of every grant of the
    * template — server levels with their marks, model grants with quotas — in the same transaction as the role and
    * its audit (AC-37.8). 409 ROLE_NAME_TAKEN; 404 ROLE_NOT_FOUND and 409 BUILTIN_ROLE for the template.
    */
@@ -206,7 +206,7 @@ export class RolesService {
     });
   }
 
-  /** Assigns the role to the employee; a repeat answers the same without a second row. 404 USER_NOT_FOUND, ROLE_NOT_FOUND. */
+  /** Assigns the role to the user; a repeat answers the same without a second row. 404 USER_NOT_FOUND, ROLE_NOT_FOUND. */
   assign(
     actorId: string,
     userId: string,
@@ -215,7 +215,7 @@ export class RolesService {
     return this.changeMembership(actorId, userId, roleId, 'assign');
   }
 
-  /** Takes the role from the employee; a repeat answers the same. 404 USER_NOT_FOUND, ROLE_NOT_FOUND. */
+  /** Takes the role from the user; a repeat answers the same. 404 USER_NOT_FOUND, ROLE_NOT_FOUND. */
   unassign(
     actorId: string,
     userId: string,
@@ -225,8 +225,8 @@ export class RolesService {
   }
 
   /**
-   * One assignment change in a transaction with its `admin_change` (the employee and his roles before
-   * and after); nothing is written when the employee already has (or has not) the role.
+   * One assignment change in a transaction with its `admin_change` (the user and his roles before
+   * and after); nothing is written when the user already has (or has not) the role.
    */
   private async changeMembership(
     actorId: string,
@@ -308,7 +308,7 @@ export class RolesService {
     return httpError('BUILTIN_ROLE');
   }
 
-  /** The role with its employee count, or 404 ROLE_NOT_FOUND: for a missing one and for an id that is not a UUID alike. */
+  /** The role with its user count, or 404 ROLE_NOT_FOUND: for a missing one and for an id that is not a UUID alike. */
   private async findOr404(roleId: string): Promise<RoleSummaryRow> {
     const [role] = isUuid(roleId) ? await this.roles.summaries(roleId) : [];
     if (role === undefined) throw httpError('ROLE_NOT_FOUND');

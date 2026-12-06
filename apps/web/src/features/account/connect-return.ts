@@ -60,7 +60,7 @@ function takeReturn<Outcome>(
   return outcome;
 }
 
-/** The employee's return on `/account`. */
+/** The user's return on `/account`. */
 export function takeConnectReturn(): ConnectReturn | null {
   return takeReturn(parseConnectReturn);
 }

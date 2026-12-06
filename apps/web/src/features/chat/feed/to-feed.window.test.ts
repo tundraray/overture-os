@@ -24,7 +24,7 @@ import {
   windowStartOf,
 } from './to-feed';
 
-// A window of a long conversation: an answer, the employee's own message, an answer; no task entry.
+// A window of a long conversation: an answer, the user's own message, an answer; no task entry.
 const entries = [
   historyEntry({ kind: 'model_answer', seq: 50 }),
   historyEntry({ kind: 'user_message', seq: 51 }),

@@ -13,7 +13,7 @@ import {
 
 /**
  * Upload of a conversation file (conversation-files design-server.md, KD-1, KD-3, Flow 1): before any message and any
- * conversation, owned by the employee of the session. The limit of `file_settings` is read for this request. The log
+ * conversation, owned by the user of the session. The limit of `file_settings` is read for this request. The log
  * record holds the file's id, name, kind and size, never its bytes (NFR-01).
  */
 @Controller('files')

@@ -8,7 +8,7 @@ type AuditState = Record<string, unknown> | null;
 export interface AuditEntry {
   /** Identity kinds: sign_in, sign_in_rejected, sign_out, password_changed, password_reset, admin_change, access_denied; other parts add their own. */
   kind: string;
-  /** Employee id, or `system` for a change no employee made. */
+  /** User id, or `system` for a change no user made. */
   actor: string;
   objectType?: string;
   objectId?: string;
@@ -18,7 +18,7 @@ export interface AuditEntry {
   reason?: string;
 }
 
-/** Audit actor of a change no employee made (operator command, rejected sign-in of an unknown login). */
+/** Audit actor of a change no user made (operator command, rejected sign-in of an unknown login). */
 export const SYSTEM_ACTOR = 'system';
 
 /**

@@ -31,21 +31,21 @@ export const identityUsers = app.table(
     /** Personal admin right, besides admin roles. */
     isAdmin: boolean('is_admin').notNull().default(false),
     lastSignInAt: timestamp('last_sign_in_at', { withTimezone: true }),
-    /** The chosen interface language; null while the employee has not chosen one (i18n KD-4). */
+    /** The chosen interface language; null while the user has not chosen one (i18n KD-4). */
     language: text('language'),
-    /** The employee's own colour theme; null — as in the organisation (theming design-preference.md, KD-1). */
+    /** The user's own colour theme; null — as in the organisation (theming design-preference.md, KD-1). */
     theme: text('theme'),
-    /** The employee's default notification level (live-feed design-server.md, KD-7). */
+    /** The user's default notification level (live-feed design-server.md, KD-7). */
     notificationLevel: text('notification_level')
       .notNull()
       .default(NotificationLevelSchema.enum.all),
-    /** The employee's personal instruction, read by every step of their tasks; empty — none (agent-guidance KD-4). */
+    /** The user's personal instruction, read by every step of their tasks; empty — none (agent-guidance KD-4). */
     instructions: text('instructions').notNull().default(''),
     /** The browser's IANA time zone; null until the web reports it. Checked on write (turn-context KD-1). */
     timeZone: text('time_zone'),
-    /** Id of the newest "What's new" entry the employee has seen; null until the window was opened (news-and-tour KD-1). */
+    /** Id of the newest "What's new" entry the user has seen; null until the window was opened (news-and-tour KD-1). */
     newsSeenId: text('news_seen_id'),
-    /** When the employee finished or skipped the first-run tour; null — not yet (news-and-tour KD-1). */
+    /** When the user finished or skipped the first-run tour; null — not yet (news-and-tour KD-1). */
     tourDoneAt: timestamp('tour_done_at', { withTimezone: true }),
     createdAt: createdAt(),
   },

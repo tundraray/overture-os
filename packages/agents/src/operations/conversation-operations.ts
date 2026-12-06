@@ -14,7 +14,6 @@ import {
   DocumentsRepository,
   FilesRepository,
   MessagesRepository,
-  type OutlineEntryRow,
   RuntimeTasksRepository,
   ToolResultsRepository,
 } from '@overture-os/db';
@@ -38,7 +37,7 @@ import {
   ExportFileSchema,
   filesExceedExportLimit,
 } from '../session/export-file';
-import { type EmployeeMessageEntry, History } from '../session/history';
+import { type UserMessageEntry, History } from '../session/history';
 import { callIdOf } from '../session/history-entries';
 import {
   importedEntries,
@@ -62,7 +61,6 @@ import type {
   ForkResult,
   ImportRequest,
   ImportResult,
-  RootsRequest,
 } from './agent-sessions';
 import {
   copyHistory,
@@ -76,11 +74,9 @@ import {
   type AgentCreationDeps,
   asAgent,
   createAgent,
-  OPERATION_LOG,
   startRun,
   type StartRunDeps,
 } from './operation-support';
-import { createLogged } from '../logged-run';
 
 /** Entries of an import per insert: five values each, far below the 65 535 one statement can bind. */
 const IMPORT_INSERT_CHUNK = 2000;
@@ -117,15 +113,32 @@ function boundaryFields(boundary: ForkBoundary | undefined) {
   };
 }
 
+/** An import's outcome for its log record: what it wrote, or why it refused. */
+function importOutcomeFields(result: ImportResult) {
+  switch (result.kind) {
+    case 'imported':
+      return {
+        threadId: result.threadId,
+        entries: result.entries,
+        documents: result.documents,
+        files: result.files,
+      };
+    case 'invalid':
+      return { refusal: 'invalid', reason: result.reason };
+    case 'file_too_large':
+      return { refusal: 'file_too_large', limitMb: result.limitMb };
+  }
+}
+
 /**
- * The operations on a conversation as a whole — the owner's root session: its lists and reads, its export, its
- * place, title and deletion, its fork and the import of an export file. The operations on an agent in it live in
+ * The operations on a conversation as a whole — the owner's root session: its read, its last messages and open
+ * delegation, its export, its title and deletion, its fork and the import of an export file. Its lists are read
+ * from `ConversationsRepository` by the caller. The operations on an agent in it live in
  * `ViewOperations`, `ControlOperations` and `StartOperations`.
  */
 @Injectable()
 export class ConversationOperations {
   private readonly logger: Logger;
-  private readonly logged: ReturnType<typeof createLogged>;
   private readonly creation: AgentCreationDeps;
   private readonly copying: CopyHistoryDeps;
   private readonly starting: StartRunDeps;
@@ -171,7 +184,6 @@ export class ConversationOperations {
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'agents.sessions' });
-    this.logged = createLogged(this.logger, OPERATION_LOG);
     this.creation = { db, tasks, sessions };
     this.copying = {
       history,
@@ -191,155 +203,59 @@ export class ConversationOperations {
   }
 
   /**
-   * The owner's root session — the conversation the employee sees; `undefined` for a missing one,
+   * The owner's root session — the conversation the user sees; `undefined` for a missing one,
    * another owner's and a session that is not a root.
    */
-  root(rootId: string, ownerId: string): Promise<RootSession | undefined> {
-    return this.logged(
-      'root',
-      { rootId, ownerId },
-      async () => {
-        const row = await this.sessionRows.root(rootId, ownerId);
-        return row === undefined ? undefined : toRootSession(row);
-      },
-      (found) => ({ found: found !== undefined }),
-    );
-  }
-
-  /** The owner of a root session, whoever it is: for a signal of a tree that carries no owner. */
-  rootOwner(rootId: string): Promise<string | undefined> {
-    return this.logged(
-      'rootOwner',
-      { rootId },
-      () => this.sessionRows.rootOwner(rootId),
-      (ownerId) => ({ ownerId: ownerId ?? null }),
-      // The live hub asks on every runtime event of every running agent.
-      'debug',
-    );
-  }
-
-  /** The owner's root sessions, last changed first (`updatedAt` DESC, then `rootId` DESC). */
-  roots({
-    ownerId,
-    after,
-    limit,
-    titleFragment,
-  }: RootsRequest): Promise<RootSession[]> {
-    return this.logged(
-      'roots',
-      {
-        ownerId,
-        afterRootId: after?.rootId ?? null,
-        limit: limit ?? null,
-        // The fragment's text never goes to the log (composer-context, Security Considerations).
-        titleFragmentLength: titleFragment?.length ?? null,
-      },
-      async () => {
-        const rows = await this.sessionRows.roots(ownerId, {
-          ...(after === undefined ? {} : { after }),
-          ...(limit === undefined ? {} : { limit }),
-          ...(titleFragment === undefined ? {} : { titleFragment }),
-        });
-        return rows.map(toRootSession);
-      },
-      (found) => ({ roots: found.length }),
-    );
-  }
-
-  /**
-   * A page of the dates groups of the owner's list (history-organisation KD-3): {@link roots} without the pinned,
-   * sectioned and archived conversations.
-   */
-  datePage({
-    ownerId,
-    after,
-    limit,
-  }: Omit<RootsRequest, 'titleFragment'>): Promise<RootSession[]> {
-    return this.logged(
-      'datePage',
-      { ownerId, afterRootId: after?.rootId ?? null, limit: limit ?? null },
-      async () => {
-        const rows = await this.sessionRows.datePage(ownerId, {
-          ...(after === undefined ? {} : { after }),
-          ...(limit === undefined ? {} : { limit }),
-        });
-        return rows.map(toRootSession);
-      },
-      (found) => ({ roots: found.length }),
-    );
-  }
-
-  /** A page of the owner's archive (history-organisation KD-3): the archived conversations, last archived first. */
-  archivePage({
-    ownerId,
-    after,
-    limit,
-  }: Omit<RootsRequest, 'titleFragment'>): Promise<RootSession[]> {
-    return this.logged(
-      'archivePage',
-      { ownerId, afterRootId: after?.rootId ?? null, limit: limit ?? null },
-      async () => {
-        const rows = await this.sessionRows.archivePage(ownerId, {
-          ...(after === undefined ? {} : { after }),
-          ...(limit === undefined ? {} : { limit }),
-        });
-        return rows.map(toRootSession);
-      },
-      (found) => ({ roots: found.length }),
-    );
-  }
-
-  /**
-   * The owner's pinned and sectioned conversations outside the archive: the pinned first, last pinned first, then the
-   * sectioned, last changed first.
-   */
-  placedRoots(ownerId: string): Promise<RootSession[]> {
-    return this.logged(
-      'placedRoots',
-      { ownerId },
-      async () =>
-        (await this.sessionRows.placedRoots(ownerId)).map(toRootSession),
-      (found) => ({ roots: found.length }),
-    );
-  }
-
-  /**
-   * The outline entries of a root the caller has already checked as the owner's (history-organisation KD-7): its
-   * employee messages and the main agent's answers with text or without calls, by `seq`.
-   */
-  outline(rootId: string): Promise<OutlineEntryRow[]> {
-    return this.logged(
-      'outline',
-      { rootId },
-      () => this.messageRows.outline(rootId),
-      (rows) => ({ rows: rows.length }),
-    );
+  async root(
+    rootId: string,
+    ownerId: string,
+  ): Promise<RootSession | undefined> {
+    const startedAt = Date.now();
+    const row = await this.sessionRows.root(rootId, ownerId);
+    this.logger.info('agents.root answered', {
+      rootId,
+      ownerId,
+      outcome: 'ok',
+      found: row !== undefined,
+      durationMs: Date.now() - startedAt,
+    });
+    return row === undefined ? undefined : toRootSession(row);
   }
 
   /**
    * Whether a root the caller has already checked as the owner's has a sent `task` call still open: its history
    * cannot be compacted then (context-compaction KD-10).
    */
-  openDelegation(rootId: string): Promise<boolean> {
-    return this.logged(
-      'openDelegation',
-      { rootId },
-      async () => hasOpenDelegation(await this.history.visible(rootId)),
-      (open) => ({ open }),
-    );
+  async openDelegation(rootId: string): Promise<boolean> {
+    const startedAt = Date.now();
+    const open = hasOpenDelegation(await this.history.visible(rootId));
+    this.logger.info('agents.openDelegation answered', {
+      rootId,
+      outcome: 'ok',
+      open,
+      durationMs: Date.now() - startedAt,
+    });
+    return open;
   }
 
   /**
-   * The last `limit` employee messages of a root the caller has already checked as the owner's — `task` and
+   * The last `limit` user messages of a root the caller has already checked as the owner's — `task` and
    * `user_message` entries, those a schedule or the tracker sent included — oldest first (read-marks KD-5).
    */
-  lastMessages(rootId: string, limit: number): Promise<EmployeeMessageEntry[]> {
-    return this.logged(
-      'lastMessages',
-      { rootId, limit },
-      () => this.history.lastMessages(rootId, limit),
-      (found) => ({ messages: found.length }),
-    );
+  async lastMessages(
+    rootId: string,
+    limit: number,
+  ): Promise<UserMessageEntry[]> {
+    const startedAt = Date.now();
+    const found = await this.history.lastMessages(rootId, limit);
+    this.logger.info('agents.lastMessages answered', {
+      rootId,
+      limit,
+      outcome: 'ok',
+      messages: found.length,
+      durationMs: Date.now() - startedAt,
+    });
+    return found;
   }
 
   /**
@@ -347,29 +263,32 @@ export class ConversationOperations {
    * committed entries of the root, the full results of its calls, the documents and the files of the tree. Nothing
    * waits for the agent. The files' base64 is measured before their bytes are read, the finished text once more.
    */
-  exportFile(root: RootSession): Promise<ConversationExport> {
+  async exportFile(root: RootSession): Promise<ConversationExport> {
     const { rootId, ownerId } = root;
-    return this.logged(
-      'exportFile',
-      { rootId, ownerId },
-      () => this.buildExport(root),
-      (result) =>
-        result.kind === 'file'
-          ? {
-              bytes: Buffer.byteLength(result.text, 'utf8'),
-              entries: result.entries,
-              documents: result.documents,
-              files: result.files,
-            }
-          : { limitMb: result.limitMb },
-    );
+    const startedAt = Date.now();
+    const result = await this.buildExport(root);
+    this.logger.info('agents.exportFile answered', {
+      rootId,
+      ownerId,
+      outcome: 'ok',
+      ...(result.kind === 'file'
+        ? {
+            bytes: Buffer.byteLength(result.text, 'utf8'),
+            entries: result.entries,
+            documents: result.documents,
+            files: result.files,
+          }
+        : { limitMb: result.limitMb }),
+      durationMs: Date.now() - startedAt,
+    });
+    return result;
   }
 
   private async buildExport(root: RootSession): Promise<ConversationExport> {
     const { rootId, ownerId } = root;
     const files = await this.fileRows.listInTree(rootId, ownerId);
     if (filesExceedExportLimit(files.map((file) => file.size))) return tooLarge;
-    const entries = await this.messageRows.stored(rootId);
+    const entries = await this.messageRows.after(rootId, 0);
     const toolResults = await this.resultRows.ofSession(rootId);
     const documents = await this.documentRows.fullInTree(rootId);
     const bytes = new Map(
@@ -417,62 +336,50 @@ export class ConversationOperations {
     };
   }
 
-  /** The owner's live forks of the conversation, newest first. */
-  forks(rootId: string, ownerId: string): Promise<RootSession[]> {
-    return this.logged(
-      'forks',
-      { rootId, ownerId },
-      async () =>
-        (await this.sessionRows.forks(rootId, ownerId)).map(toRootSession),
-      (found) => ({ forks: found.length }),
-    );
-  }
-
-  /** Moves the owner's root session to the top of the list. */
-  touchRoot(rootId: string, ownerId: string): Promise<void> {
-    return this.logged('touchRoot', { rootId, ownerId }, () =>
-      this.sessionRows.touchRoot(rootId, ownerId),
-    );
-  }
-
   /**
    * Sets the title by hand and moves the root session up, with the conversation's `summary` event in the same
    * transaction (live-feed design-server.md, KD-2); `undefined` as in `root`.
    */
-  renameRoot(
+  async renameRoot(
     rootId: string,
     ownerId: string,
     title: string,
   ): Promise<RootSession | undefined> {
-    return this.logged(
-      'renameRoot',
-      { rootId, ownerId },
-      () =>
-        this.writeTitle(rootId, ownerId, () =>
-          this.sessionRows.renameRoot(rootId, ownerId, title),
-        ),
-      (renamed) => ({ found: renamed !== undefined }),
+    const startedAt = Date.now();
+    const renamed = await this.writeTitle(rootId, ownerId, () =>
+      this.sessionRows.renameRoot(rootId, ownerId, title),
     );
+    this.logger.info('agents.renameRoot answered', {
+      rootId,
+      ownerId,
+      outcome: 'ok',
+      found: renamed !== undefined,
+      durationMs: Date.now() - startedAt,
+    });
+    return renamed;
   }
 
   /**
    * Replaces the title with a generated one and moves the root session up, with `summary` in the same transaction
    * (read-marks KD-5); `undefined` as in `root`, and for a title the owner set by hand.
    */
-  retitleRoot(
+  async retitleRoot(
     rootId: string,
     ownerId: string,
     title: string,
   ): Promise<RootSession | undefined> {
-    return this.logged(
-      'retitleRoot',
-      { rootId, ownerId },
-      () =>
-        this.writeTitle(rootId, ownerId, () =>
-          this.sessionRows.retitleRoot(rootId, ownerId, title),
-        ),
-      (retitled) => ({ written: retitled !== undefined }),
+    const startedAt = Date.now();
+    const retitled = await this.writeTitle(rootId, ownerId, () =>
+      this.sessionRows.retitleRoot(rootId, ownerId, title),
     );
+    this.logger.info('agents.retitleRoot answered', {
+      rootId,
+      ownerId,
+      outcome: 'ok',
+      written: retitled !== undefined,
+      durationMs: Date.now() - startedAt,
+    });
+    return retitled;
   }
 
   /** One transaction: the title's write, then `summary` and the root as it is now; `undefined` when not written. */
@@ -490,26 +397,29 @@ export class ConversationOperations {
   }
 
   /** Writes a generated title only into an empty one, with `summary` only when it was written; `true` then. */
-  titleRootIfEmpty(
+  async titleRootIfEmpty(
     rootId: string,
     ownerId: string,
     title: string,
   ): Promise<boolean> {
-    return this.logged(
-      'titleRootIfEmpty',
-      { rootId, ownerId },
-      () =>
-        this.db.transaction(async () => {
-          const written = await this.sessionRows.titleRootIfEmpty(
-            rootId,
-            ownerId,
-            title,
-          );
-          if (written) await this.signalSummary(rootId, ownerId);
-          return written;
-        }),
-      (written) => ({ written }),
-    );
+    const startedAt = Date.now();
+    const written = await this.db.transaction(async () => {
+      const titled = await this.sessionRows.titleRootIfEmpty(
+        rootId,
+        ownerId,
+        title,
+      );
+      if (titled) await this.signalSummary(rootId, ownerId);
+      return titled;
+    });
+    this.logger.info('agents.titleRootIfEmpty answered', {
+      rootId,
+      ownerId,
+      outcome: 'ok',
+      written,
+      durationMs: Date.now() - startedAt,
+    });
+    return written;
   }
 
   /**
@@ -519,29 +429,34 @@ export class ConversationOperations {
    * transaction is opened here under `withTxRetry`, because `deleteTree` repeats nothing inside a caller's one.
    * `AGENT_NOT_FOUND` for a missing, another owner's or an already deleted root.
    */
-  deleteRoot(rootId: string, ownerId: string): Promise<void> {
-    return this.logged('deleteRoot', { rootId, ownerId }, () =>
-      asAgent(
-        withTxRetry(
-          {
-            db: this.db,
-            logger: this.logger,
-            operation: 'agents.deleteRoot',
-            taskId: rootId,
-          },
-          async () => {
-            await this.tasks.deleteTree(rootId, ownerId);
-            await signalConversation(this.signals, {
-              ownerId,
-              event: {
-                type: 'change',
-                data: { threadId: rootId, kind: 'deleted' },
-              },
-            });
-          },
-        ),
+  async deleteRoot(rootId: string, ownerId: string): Promise<void> {
+    const startedAt = Date.now();
+    await asAgent(
+      withTxRetry(
+        {
+          db: this.db,
+          logger: this.logger,
+          operation: 'agents.deleteRoot',
+          taskId: rootId,
+        },
+        async () => {
+          await this.tasks.deleteTree(rootId, ownerId);
+          await signalConversation(this.signals, {
+            ownerId,
+            event: {
+              type: 'change',
+              data: { threadId: rootId, kind: 'deleted' },
+            },
+          });
+        },
       ),
     );
+    this.logger.info('agents.deleteRoot answered', {
+      rootId,
+      ownerId,
+      outcome: 'ok',
+      durationMs: Date.now() - startedAt,
+    });
   }
 
   /** The conversation's list row changed (title or level): its `summary` event to the owner. */
@@ -560,137 +475,146 @@ export class ConversationOperations {
    * by an edit gets the edited message in the same transaction and answers it. An edit of the first message copies
    * nothing: the edited text is the fork's `task` entry.
    */
-  fork({ threadId, ownerId, boundary }: ForkRequest): Promise<ForkResult> {
-    return this.logged(
-      'fork',
-      { threadId, ownerId, boundary: boundaryFields(boundary) },
-      async (): Promise<ForkResult> => {
-        const reason = await readForkRefusal(this.tasks, threadId, ownerId);
-        const inherited =
-          boundary === undefined
-            ? undefined
-            : await this.inheritedThrough(threadId, boundary);
-        if (inherited === null) return { kind: 'not_a_message' };
-        const throughSeq = inherited?.throughSeq;
-        const edit = boundary?.kind === 'edit' ? boundary : undefined;
-        // The edit takes the files of the message it replaces; without text it needs some (conversation-files DC-3).
-        // The snapshot files of its mentions are not among them: the edit brings its own (composer-context DC-4).
-        const keptFiles = inherited?.files ?? [];
-        if (edit !== undefined && edit.text === '' && keptFiles.length === 0)
-          return { kind: 'empty_edit' };
-        const editedFiles = [...keptFiles, ...(edit?.mentionFiles ?? [])];
-        if (reason !== null) return { kind: 'refused', reason };
-        const session = await this.sessions.get(threadId);
-        const source = await this.sessionRows.root(threadId, ownerId);
-        if (session === undefined || source === undefined)
-          throw new Error(`Conversation ${threadId} has no root session`);
-        // The fork runs where the source's next turn would: on its saved choice, else its own (turn-context AC-02.8).
-        const turn = session.nextChoice ?? {
-          model: session.model,
-          reasoning: session.reasoning,
-        };
-        const run: RunStart = {
-          version: await this.library.version(session.versionId),
-          name: session.name,
-          subagent: session.origin.subagent,
-          model: turn.model,
-        };
-        const started = await startRun(
-          this.starting,
+  async fork(request: ForkRequest): Promise<ForkResult> {
+    const { threadId, ownerId, boundary } = request;
+    const startedAt = Date.now();
+    const result = await this.forkOf(request);
+    this.logger.info('agents.fork answered', {
+      threadId,
+      ownerId,
+      boundary: boundaryFields(boundary),
+      outcome: 'ok',
+      ...(result.kind === 'forked'
+        ? { forkId: result.threadId }
+        : {
+            refusal: result.kind === 'refused' ? result.reason : result.kind,
+          }),
+      durationMs: Date.now() - startedAt,
+    });
+    return result;
+  }
+
+  private async forkOf({
+    threadId,
+    ownerId,
+    boundary,
+  }: ForkRequest): Promise<ForkResult> {
+    const reason = await readForkRefusal(this.tasks, threadId, ownerId);
+    const inherited =
+      boundary === undefined
+        ? undefined
+        : await this.inheritedThrough(threadId, boundary);
+    if (inherited === null) return { kind: 'not_a_message' };
+    const throughSeq = inherited?.throughSeq;
+    const edit = boundary?.kind === 'edit' ? boundary : undefined;
+    // The edit takes the files of the message it replaces; without text it needs some (conversation-files DC-3).
+    // The snapshot files of its mentions are not among them: the edit brings its own (composer-context DC-4).
+    const keptFiles = inherited?.files ?? [];
+    if (edit !== undefined && edit.text === '' && keptFiles.length === 0)
+      return { kind: 'empty_edit' };
+    const editedFiles = [...keptFiles, ...(edit?.mentionFiles ?? [])];
+    if (reason !== null) return { kind: 'refused', reason };
+    const session = await this.sessions.get(threadId);
+    const source = await this.sessionRows.root(threadId, ownerId);
+    if (session === undefined || source === undefined)
+      throw new Error(`Conversation ${threadId} has no root session`);
+    // The fork runs where the source's next turn would: on its saved choice, else its own (turn-context AC-02.8).
+    const turn = session.nextChoice ?? {
+      model: session.model,
+      reasoning: session.reasoning,
+    };
+    const run: RunStart = {
+      version: await this.library.version(session.versionId),
+      name: session.name,
+      subagent: session.origin.subagent,
+      model: turn.model,
+    };
+    const started = await startRun(
+      this.starting,
+      ownerId,
+      { kind: 'restart', run },
+      { parentId: null, callerModel: null },
+    );
+    const [first] = await this.history.through(threadId, 1);
+    if (first?.kind !== 'task')
+      throw new Error(`Conversation ${threadId} has no task entry first`);
+    // An edit of the first message: the edited text is the fork's first entry, and the fork answers it.
+    const firstEdited = edit !== undefined && throughSeq === 0;
+    const firstEntry = firstEdited
+      ? {
+          text: edit.text,
+          record: edit.record ?? null,
+          schedule: null,
+          files: editedFiles,
+          mentions: edit.mentions,
+        }
+      : first.content;
+    const { agentId } = await createAgent(this.creation, {
+      task: {
+        type: CHAT_TASK_TYPE,
+        ownerId,
+        ...(firstEdited ? {} : { waiting: true }),
+      },
+      start: {
+        run: started.run,
+        prompt: firstEntry.text,
+        files: firstEntry.files,
+        mentions: firstEntry.mentions,
+        description: session.description,
+        reasoning: turn.reasoning,
+        ...(firstEntry.record === null ? {} : { record: firstEntry.record }),
+        ...(firstEntry.schedule === null
+          ? {}
+          : { schedule: firstEntry.schedule }),
+        ...(firstEdited || first.content.plan === undefined
+          ? {}
+          : { plan: first.content.plan }),
+        // An edited first message is sent now; a kept one keeps its time.
+        ...(firstEdited || first.content.sentAt === null
+          ? {}
+          : { sentAt: first.content.sentAt }),
+      },
+      after: async (forkId) => {
+        if (firstEdited) {
+          await this.sessions.forkMarked(forkId, {
+            forkedFromId: threadId,
+            forkedThroughSeq: 0,
+            // Read through its `task` entry, seq 1: its last entry now (Data Model).
+            seenThroughSeq: 1,
+          });
+        } else {
+          await copyHistory(this.copying, {
+            sourceId: threadId,
+            targetId: forkId,
+            forkedFromId: threadId,
+            ...(throughSeq === undefined ? {} : { throughSeq }),
+            // A fork through a message leaves out the task list and the input size of the source's end (KD-6).
+            withTasks: boundary === undefined,
+          });
+        }
+        await this.sessionRows.titleRootIfEmpty(
+          forkId,
           ownerId,
-          { kind: 'restart', run },
-          { parentId: null, callerModel: null },
+          source.title ?? '',
         );
-        const [first] = await this.history.through(threadId, 1);
-        if (first?.kind !== 'task')
-          throw new Error(`Conversation ${threadId} has no task entry first`);
-        // An edit of the first message: the edited text is the fork's first entry, and the fork answers it.
-        const firstEdited = edit !== undefined && throughSeq === 0;
-        const firstEntry = firstEdited
-          ? {
+        await this.sessions.titleMarkCopied(forkId, source.titleSetByHand);
+        if (edit !== undefined && !firstEdited)
+          await this.inbox.enqueue({
+            recipientId: forkId,
+            ownerId,
+            kind: AgentMessageKindSchema.enum.user_message,
+            payload: {
               text: edit.text,
-              record: edit.record ?? null,
-              schedule: null,
+              ...(edit.record === undefined ? {} : { record: edit.record }),
               files: editedFiles,
               mentions: edit.mentions,
-            }
-          : first.content;
-        const { agentId } = await createAgent(this.creation, {
-          task: {
-            type: CHAT_TASK_TYPE,
-            ownerId,
-            ...(firstEdited ? {} : { waiting: true }),
-          },
-          start: {
-            run: started.run,
-            prompt: firstEntry.text,
-            files: firstEntry.files,
-            mentions: firstEntry.mentions,
-            description: session.description,
-            reasoning: turn.reasoning,
-            ...(firstEntry.record === null
-              ? {}
-              : { record: firstEntry.record }),
-            ...(firstEntry.schedule === null
-              ? {}
-              : { schedule: firstEntry.schedule }),
-            ...(firstEdited || first.content.plan === undefined
-              ? {}
-              : { plan: first.content.plan }),
-            // An edited first message is sent now; a kept one keeps its time.
-            ...(firstEdited || first.content.sentAt === null
-              ? {}
-              : { sentAt: first.content.sentAt }),
-          },
-          after: async (forkId) => {
-            if (firstEdited) {
-              await this.sessions.forkMarked(forkId, {
-                forkedFromId: threadId,
-                forkedThroughSeq: 0,
-                // Read through its `task` entry, seq 1: its last entry now (Data Model).
-                seenThroughSeq: 1,
-              });
-            } else {
-              await copyHistory(this.copying, {
-                sourceId: threadId,
-                targetId: forkId,
-                forkedFromId: threadId,
-                ...(throughSeq === undefined ? {} : { throughSeq }),
-                // A fork through a message leaves out the task list and the input size of the source's end (KD-6).
-                withTasks: boundary === undefined,
-              });
-            }
-            await this.sessionRows.titleRootIfEmpty(
-              forkId,
-              ownerId,
-              source.title ?? '',
-            );
-            await this.sessions.titleMarkCopied(forkId, source.titleSetByHand);
-            if (edit !== undefined && !firstEdited)
-              await this.inbox.enqueue({
-                recipientId: forkId,
-                ownerId,
-                kind: AgentMessageKindSchema.enum.user_message,
-                payload: {
-                  text: edit.text,
-                  ...(edit.record === undefined ? {} : { record: edit.record }),
-                  files: editedFiles,
-                  mentions: edit.mentions,
-                },
-                revive: true,
-              });
-          },
-        });
-        started.done(agentId, agentId);
-        return { kind: 'forked', threadId: agentId };
-      },
-      (result) =>
-        result.kind === 'forked'
-          ? { forkId: result.threadId }
-          : {
-              refusal: result.kind === 'refused' ? result.reason : result.kind,
             },
-    );
+            revive: true,
+          });
+      },
+    });
+    started.done(agentId, agentId);
+    return { kind: 'forked', threadId: agentId };
   }
 
   /**
@@ -703,134 +627,124 @@ export class ConversationOperations {
    * at its new row, a report's document at its new one. The model is not called; permissions, pending decisions,
    * schedules and tracker links are no entries and stay behind.
    */
-  importConversation({
+  async importConversation(request: ImportRequest): Promise<ImportResult> {
+    const startedAt = Date.now();
+    const result = await this.imported(request);
+    this.logger.info('agents.importConversation answered', {
+      ownerId: request.ownerId,
+      bytes: Buffer.byteLength(request.text, 'utf8'),
+      outcome: 'ok',
+      ...importOutcomeFields(result),
+      durationMs: Date.now() - startedAt,
+    });
+    return result;
+  }
+
+  private async imported({
     ownerId,
     text,
     titleSuffix,
   }: ImportRequest): Promise<ImportResult> {
-    return this.logged(
-      'importConversation',
-      { ownerId, bytes: Buffer.byteLength(text, 'utf8') },
-      async (): Promise<ImportResult> => {
-        const parsed = parseImportFile(text);
-        if (parsed.kind === 'invalid') return parsed;
-        const exported = parsed.file;
-        const files = exported.files.map((file) => ({
-          ...file,
-          bytes: Buffer.from(file.data, 'base64'),
-          newId: randomUUID(),
-        }));
-        const limitMb = await this.files.maxFileMb();
-        const large = files.find((file) =>
-          exceedsFileLimit(file.bytes, limitMb),
-        );
-        if (large !== undefined)
-          return { kind: 'file_too_large', fileName: large.name, limitMb };
-        const started = await startRun(
-          this.starting,
-          ownerId,
-          { kind: 'builtin', builtinKey: CHAT_BUILTIN_KEY },
-          { parentId: null, callerModel: null },
-        );
-        const fileIds = new Map(files.map((file) => [file.id, file.newId]));
-        const [first, ...rest] = withNewFileIds(
-          importedEntries(exported.entries),
-          fileIds,
-        );
-        if (first?.kind !== 'task')
-          throw new Error('An export file without its task entry first');
-        const toolResults = withNewFileIds(exported.toolResults, fileIds);
-        const task = first.content;
-        const { agentId } = await createAgent(this.creation, {
-          task: { type: CHAT_TASK_TYPE, ownerId, waiting: true },
-          start: {
-            run: started.run,
-            prompt: task.text,
-            description: rootDescription(task.text),
-            files: task.files,
-            mentions: task.mentions,
-            ...(task.record === null ? {} : { record: task.record }),
-            ...(task.sentAt === null ? {} : { sentAt: task.sentAt }),
-            firstEntryAt: new Date(first.createdAt),
-          },
-          after: async (rootId) => {
-            for (const file of files)
-              await this.files.importFile({
-                id: file.newId,
-                ownerId,
-                addedBy: file.savedByAgent ? rootId : null,
-                name: file.name,
-                bytes: file.bytes,
-                declaredType: file.mediaType,
-                createdAt: new Date(file.createdAt),
-              });
-            const documentIds = new Map<number, number>();
-            for (const document of exported.documents) {
-              const row = await this.documents.create({
-                conversationId: rootId,
-                authorId: rootId,
-                title: document.title,
-                description: document.description,
-                text: document.text,
-                report: document.report,
-                at: {
-                  createdAt: new Date(document.createdAt),
-                  updatedAt: new Date(document.updatedAt),
-                },
-              });
-              documentIds.set(document.id, row.id);
-            }
-            const entries = withNewReportDocuments(rest, documentIds);
-            for (let at = 0; at < entries.length; at += IMPORT_INSERT_CHUNK)
-              await this.messageRows.insert(
-                entries.slice(at, at + IMPORT_INSERT_CHUNK).map((entry) => ({
-                  conversationId: rootId,
-                  seq: entry.seq,
-                  kind: entry.kind,
-                  content: entry.content,
-                  callId: callIdOf(entry.content),
-                  createdAt: new Date(entry.createdAt),
-                })),
-              );
-            for (const result of toolResults)
-              await this.resultRows.insert({ taskId: rootId, ...result });
-            await endInheritedHistory(this.copying, {
-              targetId: rootId,
-              throughSeq: (rest.at(-1) ?? first).seq,
-              reason: IMPORTED_REASON,
-            });
-            await this.sessionRows.titleRootIfEmpty(
-              rootId,
-              ownerId,
-              importedTitle(exported.title, titleSuffix),
-            );
-          },
-        });
-        started.done(agentId, agentId);
-        return {
-          kind: 'imported',
-          threadId: agentId,
-          entries: exported.entries.length,
-          documents: exported.documents.length,
-          files: files.length,
-        };
-      },
-      (result) => {
-        switch (result.kind) {
-          case 'imported':
-            return {
-              threadId: result.threadId,
-              entries: result.entries,
-              documents: result.documents,
-              files: result.files,
-            };
-          case 'invalid':
-            return { refusal: 'invalid', reason: result.reason };
-          case 'file_too_large':
-            return { refusal: 'file_too_large', limitMb: result.limitMb };
-        }
-      },
+    const parsed = parseImportFile(text);
+    if (parsed.kind === 'invalid') return parsed;
+    const exported = parsed.file;
+    const files = exported.files.map((file) => ({
+      ...file,
+      bytes: Buffer.from(file.data, 'base64'),
+      newId: randomUUID(),
+    }));
+    const limitMb = await this.files.maxFileMb();
+    const large = files.find((file) => exceedsFileLimit(file.bytes, limitMb));
+    if (large !== undefined)
+      return { kind: 'file_too_large', fileName: large.name, limitMb };
+    const started = await startRun(
+      this.starting,
+      ownerId,
+      { kind: 'builtin', builtinKey: CHAT_BUILTIN_KEY },
+      { parentId: null, callerModel: null },
     );
+    const fileIds = new Map(files.map((file) => [file.id, file.newId]));
+    const [first, ...rest] = withNewFileIds(
+      importedEntries(exported.entries),
+      fileIds,
+    );
+    if (first?.kind !== 'task')
+      throw new Error('An export file without its task entry first');
+    const toolResults = withNewFileIds(exported.toolResults, fileIds);
+    const task = first.content;
+    const { agentId } = await createAgent(this.creation, {
+      task: { type: CHAT_TASK_TYPE, ownerId, waiting: true },
+      start: {
+        run: started.run,
+        prompt: task.text,
+        description: rootDescription(task.text),
+        files: task.files,
+        mentions: task.mentions,
+        ...(task.record === null ? {} : { record: task.record }),
+        ...(task.sentAt === null ? {} : { sentAt: task.sentAt }),
+        firstEntryAt: new Date(first.createdAt),
+      },
+      after: async (rootId) => {
+        for (const file of files)
+          await this.files.importFile({
+            id: file.newId,
+            ownerId,
+            addedBy: file.savedByAgent ? rootId : null,
+            name: file.name,
+            bytes: file.bytes,
+            declaredType: file.mediaType,
+            createdAt: new Date(file.createdAt),
+          });
+        const documentIds = new Map<number, number>();
+        for (const document of exported.documents) {
+          const row = await this.documents.create({
+            conversationId: rootId,
+            authorId: rootId,
+            title: document.title,
+            description: document.description,
+            text: document.text,
+            report: document.report,
+            at: {
+              createdAt: new Date(document.createdAt),
+              updatedAt: new Date(document.updatedAt),
+            },
+          });
+          documentIds.set(document.id, row.id);
+        }
+        const entries = withNewReportDocuments(rest, documentIds);
+        for (let at = 0; at < entries.length; at += IMPORT_INSERT_CHUNK)
+          await this.messageRows.insert(
+            entries.slice(at, at + IMPORT_INSERT_CHUNK).map((entry) => ({
+              conversationId: rootId,
+              seq: entry.seq,
+              kind: entry.kind,
+              content: entry.content,
+              callId: callIdOf(entry.content),
+              createdAt: new Date(entry.createdAt),
+            })),
+          );
+        for (const result of toolResults)
+          await this.resultRows.insert({ taskId: rootId, ...result });
+        await endInheritedHistory(this.copying, {
+          targetId: rootId,
+          throughSeq: (rest.at(-1) ?? first).seq,
+          reason: IMPORTED_REASON,
+        });
+        await this.sessionRows.titleRootIfEmpty(
+          rootId,
+          ownerId,
+          importedTitle(exported.title, titleSuffix),
+        );
+      },
+    });
+    started.done(agentId, agentId);
+    return {
+      kind: 'imported',
+      threadId: agentId,
+      entries: exported.entries.length,
+      documents: exported.documents.length,
+      files: files.length,
+    };
   }
 
   /**

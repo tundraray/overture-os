@@ -37,14 +37,14 @@ import { feedOf, isLive, toConversation, toSummary } from './tracker-view';
 const { todo, in_progress, in_review, needs_decision, done, cancelled } =
   TrackerTaskStatusSchema.enum;
 
-/** The statuses only the employee leaves: `tracker_report` changes no status of a closed task (Invariant 1). */
+/** The statuses only the user leaves: `tracker_report` changes no status of a closed task (Invariant 1). */
 const CLOSED_STATUSES: readonly TrackerTaskStatus[] = [done, cancelled];
 
 /** What a `tracker_report` call did (task-tracker design-server.md, Contract Definitions). */
 export type TrackerReportOutcome = 'reported' | 'task_deleted' | 'task_closed';
 
 /**
- * The send to a conversation the employee deleted meanwhile (KD-5): its id is taken by its rows (`THREAD_NOT_FOUND`
+ * The send to a conversation the user deleted meanwhile (KD-5): its id is taken by its rows (`THREAD_NOT_FOUND`
  * of the send), or the delete and the send took turns on the root (`AGENT_NOT_FOUND` of `agents`).
  */
 const conversationGone = (error: unknown): boolean =>
@@ -60,8 +60,8 @@ const OPEN_STATUSES: readonly TrackerTaskStatus[] = [
 ];
 
 /**
- * An employee's tracker tasks (task-tracker design-server.md, C3, Flow 3): the routes' rules. The
- * owner is the session's; another employee's task answers as a missing one, and so does an id that is not a UUID.
+ * A user's tracker tasks (task-tracker design-server.md, C3, Flow 3): the routes' rules. The
+ * owner is the session's; another user's task answers as a missing one, and so does an id that is not a UUID.
  * The state of the conversations is read with the chat list's facts, once per read (KD-6). A change of the title
  * and a delete send `change` `summary` to each conversation of the task, in the transaction of the write (KD-1).
  */
@@ -138,7 +138,7 @@ export class TrackerService {
 
   /**
    * Changes the title, the description, the status, the priority, the due date or the labels (AC-02.1): a status
-   * really changed is a feed entry of the employee (DC-3), a title really changed is `summary` of each conversation
+   * really changed is a feed entry of the user (DC-3), a title really changed is `summary` of each conversation
    * of the task (DC-8). The priority, the due date and the labels write no feed entry and send no event
    * (tracker-extras KD-6).
    */
@@ -155,7 +155,7 @@ export class TrackerService {
         await this.tasks.insertEvent({
           taskId: id,
           kind: 'status',
-          author: TrackerAuthorSchema.enum.employee,
+          author: TrackerAuthorSchema.enum.user,
           conversationId: null,
           text: null,
           status: patch.status,
@@ -192,7 +192,7 @@ export class TrackerService {
   }
 
   /**
-   * The employee's comment (AC-03.2), and with `forward` (Flow 3, KD-5) its text as a message without a chip to the
+   * The user's comment (AC-03.2), and with `forward` (Flow 3, KD-5) its text as a message without a chip to the
    * live conversation delegated last, in one transaction: none is live, or it was deleted before the send — 409
    * `TRACKER_NO_CONVERSATION`, nothing written. The send writes the conversation's root before the task's row.
    */
@@ -210,7 +210,7 @@ export class TrackerService {
       await this.tasks.insertEvent({
         taskId: id,
         kind: 'comment',
-        author: TrackerAuthorSchema.enum.employee,
+        author: TrackerAuthorSchema.enum.user,
         conversationId,
         text: body.text,
         status: null,
@@ -223,7 +223,7 @@ export class TrackerService {
   /**
    * Flow 1, KD-2: one transaction — the start message, with the status the delegation sets and the task's parent or
    * subtasks as they are now (tracker-extras Flow 3), to a new conversation
-   * with the task's title and the tracker mark, then `in_progress` without a status entry, the note as the employee's
+   * with the task's title and the tracker mark, then `in_progress` without a status entry, the note as the user's
    * comment and the link with the agent's name now. A refused send (404 `RECORD_NOT_FOUND`, 409 `START_REFUSED`) rolls everything back and leaves
    * as it came; a task deleted meanwhile is 404 `TRACKER_TASK_NOT_FOUND`. No quota is checked here (AC-04.5).
    */
@@ -272,7 +272,7 @@ export class TrackerService {
         await this.tasks.insertEvent({
           taskId: id,
           kind: 'comment',
-          author: TrackerAuthorSchema.enum.employee,
+          author: TrackerAuthorSchema.enum.user,
           conversationId,
           text: body.note,
           status: null,

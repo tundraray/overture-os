@@ -188,7 +188,7 @@ const SCRIPT_API = [
   '- `readResult(callId)` resolves with the full result of an earlier direct tool call of yours that came to you',
   '  as a stored result, by the `callId` the stored result names.',
   '- `console.log`, `console.info`, `console.warn`, `console.error` write to the script output, which the',
-  '  employee sees and you do not.',
+  '  user sees and you do not.',
   'The global `input` is `null`, or, when you name text files of yours in `files` by id, an object with the whole',
   'text of each such file under its id.',
 ];
@@ -196,7 +196,7 @@ const SCRIPT_API = [
 const DESCRIPTION = [
   ...SCRIPT_API,
   'Class `read` runs at once and may call only tools marked read-only; class `write` waits for one decision',
-  'of the employee, who sees the script and the tools it names, and may call only the tools named literally',
+  'of the user, who sees the script and the tools it names, and may call only the tools named literally',
   'in the script.',
 ].join('\n');
 
@@ -218,7 +218,7 @@ function interrupted(texts: RunTexts): DoneResult {
 }
 
 /**
- * The places of employees' runs in this API process (KD-11): taken right before the run, freed when
+ * The places of users' runs in this API process (KD-11): taken right before the run, freed when
  * it ends. Each API process keeps its own count.
  */
 function createSeats(maxPerOwner: number) {
@@ -274,7 +274,7 @@ interface RunScope {
 
 /**
  * The code run (design-code-execution.md, the `run_code` tool contract; KD-3, KD-6, KD-7, KD-10,
- * KD-11): runs a script through `CodeRunner` on behalf of the owner, with one set of the employees'
+ * KD-11): runs a script through `CodeRunner` on behalf of the owner, with one set of the users'
  * run places for every entry. Every tool call of the script gets its audit row through the step's
  * `guard` before it reaches its server.
  */
@@ -519,7 +519,7 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
     }
     const release = seats.take(caller.ownerId);
     if (release === undefined) {
-      logger.warn('code run refused: the employee has no free run place', {
+      logger.warn('code run refused: the user has no free run place', {
         maxConcurrentPerUser: deps.codeRun.maxConcurrentPerUser,
       });
       return failure(texts.perUserLimit);
@@ -681,7 +681,7 @@ export class RunCodeTool {
 /**
  * A saved script as its owner's tool (self-learning scripts KD-4, KD-5), or a skill's script (plugins
  * design-skills.md, KD-5), under `name`: run by the one code run with the script's code and class and the call's
- * `input`; a `write` script asks the employee as `run_code` does, with the list `canCallOf` reads from its code,
+ * `input`; a `write` script asks the user as `run_code` does, with the list `canCallOf` reads from its code,
  * and its arguments are not editable.
  */
 function createScriptTool(
@@ -706,7 +706,7 @@ function createScriptTool(
           },
         }
       : {}),
-    // `input` may carry the employee's data: it is never logged.
+    // `input` may carry the user's data: it is never logged.
     loggedArgs: () => ({}),
     execute(input) {
       return codeRun(

@@ -3,7 +3,7 @@
 //   DC-3; AC-13.2, AC-14.3, DC-6; DC-5, the chat half).
 //
 // Harness: one `createTestApp({ workers: true, mcpServers: ['backoffice', 'logs'] })`; the fixture's call log is the proof of what reached
-//   a server. Runs are deep agents started from the employee's chat (`startDeepAgentInChat`).
+//   a server. Runs are deep agents started from the user's chat (`startDeepAgentInChat`).
 //
 // Not repeated here: the activation guard of a version (DC-2) is training TR-5 (`TRAINING_BASE_CHANGED`, nothing moved); a restart in
 //   the middle of a `write` run is code-execution's (`run_code` and a saved script share the run).
@@ -47,11 +47,7 @@ import {
   toolResultsOf,
   untilAgentStatus,
 } from './support/record-tools';
-import {
-  createEmployee,
-  seedSuperAdmin,
-  type Session,
-} from './support/session';
+import { createUser, seedSuperAdmin, type Session } from './support/session';
 
 const TEST_TIMEOUT_MS = 300_000;
 const MODEL = runModel('haiku-scripts');
@@ -61,7 +57,7 @@ const GET_ORDER = `mcp__${BACKOFFICE_SERVER}__get_order`;
 const GET_TRACE = `mcp__${LOGS_SERVER}__get_trace`;
 const CREATE_NOTE = `mcp__${BACKOFFICE_SERVER}__create_incident_note`;
 
-/** The reader's `read` script: one allowed read, one read the employee has no right to. */
+/** The reader's `read` script: one allowed read, one read the user has no right to. */
 const LOOKUP: Script = {
   name: 'lookup',
   description: 'Reads the order and its trace',
@@ -92,9 +88,9 @@ let restoreModels: (() => Promise<void>) | undefined;
 let restoreBuiltins: (() => Promise<void>) | undefined;
 const made = { users: [] as string[], roles: [] as string[] };
 
-/** An employee of the role, with a personal deny of `get_trace`. */
-async function employee(): Promise<Session> {
-  const session = await createEmployee(harness.app, admin);
+/** A user of the role, with a personal deny of `get_trace`. */
+async function user(): Promise<Session> {
+  const session = await createUser(harness.app, admin);
   made.users.push(session.id);
   await role.add(session);
   await grantTo(
@@ -187,12 +183,12 @@ describe('self-learning / scripts - a saved script is a tool of its owner only, 
     }
   }, TEST_TIMEOUT_MS);
 
-  // Main path and isolation. Catches: a script offered to a member that does not own it; a script's MCP call that skips the employee's
+  // Main path and isolation. Catches: a script offered to a member that does not own it; a script's MCP call that skips the user's
   //   rights (the denied read reaching the logs server).
   it(
-    "SCR-1: the reader's read script runs as script__lookup for the reader only, the deep agent's own script only for it, and its MCP calls go through the employee's rights",
+    "SCR-1: the reader's read script runs as script__lookup for the reader only, the deep agent's own script only for it, and its MCP calls go through the user's rights",
     async () => {
-      const anya = await employee();
+      const anya = await user();
       const record = await createRecord(harness.app, anya, scriptedAgentBody());
       const question = `Order ${randomUUID().slice(0, 8)}`;
       const assignment = 'Read the order ord-0000a001 with a script';
@@ -256,12 +252,12 @@ describe('self-learning / scripts - a saved script is a tool of its owner only, 
     TEST_TIMEOUT_MS,
   );
 
-  // A write never leaves without the employee. Catches: a `write` script run without a question; a question without the calls the code
+  // A write never leaves without the user. Catches: a `write` script run without a question; a question without the calls the code
   //   makes or without the code; a refused run that still sends.
   it(
     'SCR-2: a write script waits for the decision, the question carries its call list and its code, and refused nothing is sent',
     async () => {
-      const anya = await employee();
+      const anya = await user();
       const record = await createRecord(harness.app, anya, scriptedAgentBody());
       const question = `Note ${randomUUID().slice(0, 8)}`;
       harness.model.script(
@@ -316,7 +312,7 @@ describe('self-learning / scripts - a saved script is a tool of its owner only, 
   it(
     'SCR-3: a chat edit of the prompt keeps the scripts; an edit that renames the subagent owning a script is refused script_owner',
     async () => {
-      const anya = await employee();
+      const anya = await user();
       const record = await createRecord(harness.app, anya, scriptedAgentBody());
       if (record.kind !== 'deep_agent') throw new Error('not a deep agent');
       const renamed = editArgs(record);

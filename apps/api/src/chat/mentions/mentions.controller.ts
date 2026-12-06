@@ -15,7 +15,7 @@ import {
 } from '../../common/route-logging.interceptor';
 
 /**
- * GET /api/mentions (composer-context design-server.md, Contract Definitions): the mention options of the employee
+ * GET /api/mentions (composer-context design-server.md, Contract Definitions): the mention options of the user
  * of the session. The log record carries the query's length, never its text (§Security Considerations).
  */
 @Controller('mentions')

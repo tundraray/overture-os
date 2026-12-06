@@ -46,7 +46,7 @@ type SidebarContextProps = {
   toggleSidebar: () => void;
   /** The saved width in px, 240–460. */
   width: number;
-  /** Keeps a width the employee chose with the handle: state, the `sidebar_width` cookie and a log record. */
+  /** Keeps a width the user chose with the handle: state, the `sidebar_width` cookie and a log record. */
   saveWidth: (width: number) => void;
   /** The open workspace's width with its handle line, or null once it closes; the sidebar yields to it (D-18). */
   setWorkspaceWidth: (width: number | null) => void;

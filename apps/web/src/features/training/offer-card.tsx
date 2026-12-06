@@ -40,7 +40,7 @@ function OfferCard({ data }: { data: OfferPartData }) {
   const take = useTakeAgent();
   const action = useCardAction<'take' | 'create'>();
   const { offer } = data;
-  // The agent passes the chip rule, so it is in the employee's library list once that is read (KD-4).
+  // The agent passes the chip rule, so it is in the user's library list once that is read (KD-4).
   const live = useLiveRecord(offer.agentId);
 
   const time = formatListTime(format, offer.at ?? data.createdAt);

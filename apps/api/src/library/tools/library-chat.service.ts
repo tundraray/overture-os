@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
-import type { LogFields } from '@overture-os/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { LOGGER, type LogFields, type Logger } from '@overture-os/common';
 import {
   DeepAgentContentSchema,
   isStartable,
@@ -10,6 +10,7 @@ import {
 } from '@overture-os/contracts';
 import { AgentsRepository } from '@overture-os/db';
 import { isUuid } from '../../common/is-uuid';
+import { IdentityDirectory } from '../../identity/identity-directory';
 import { LibraryRecords, recordFields } from '../records/library-records';
 import { LibrarySave } from '../records/library-save';
 import type {
@@ -21,15 +22,16 @@ import type {
   ChatReview,
   ChatSaveResult,
   LibraryRecord,
+  PanelServerFacts,
   Refused,
   SaveRequest,
   SaveResult,
-  ServerFacts,
 } from '../library.types';
 import { isPersonalOf } from '../records/plugin-rules';
 import { contentSkills } from '../records/record-content';
 import { chatRecordOf, type ChatRecord } from '../records/record-listing';
-import type { RefusedField } from '../records/save-rules';
+import { hasHolders } from '../records/record-view';
+import { decideDelete, type RefusedField } from '../records/save-rules';
 
 function chatRefused(
   refusal: ChatRefusalCode,
@@ -70,20 +72,40 @@ function chatOutcomeFields(result: ChatReview | ChatSaveResult): LogFields {
     : { outcome: result.outcome };
 }
 
+/** The refusal of a system record created by a user who is not an administrator; its text names `system`. */
+const SYSTEM_CREATE_REFUSAL = chatRefused('admin_only', {
+  path: 'system',
+  values: [],
+});
+
 /**
- * The record a chat change may change (Invariant 4; plugins design-plugins.md): only
- * the employee's own record; missing or not seen is `not_found`, any other — a colleague's, a system one — is
- * `read_only`.
+ * The record a chat change may change (Invariant 4; plugins design-plugins.md; deep-agents KD-3): the user's own
+ * record, and a system one for an administrator; missing or not seen is `not_found`, a system one for anyone else
+ * `admin_only`, any other — a colleague's, a plugin's — `read_only`, the user's own one with holders — `shared`
+ * (design-library KD-10).
  */
-function chatScope(
-  record: LibraryRecord | undefined,
-  context: ChatContext,
-):
-  | ChatRefusal
-  | { readonly outcome: 'allowed'; readonly record: LibraryRecord } {
+export function chatScope<
+  Target extends Parameters<typeof isPersonalOf>[0] &
+    Parameters<typeof hasHolders>[0],
+>(
+  record: Target | undefined,
+  context: Pick<ChatContext, 'isAdmin'> & {
+    readonly viewer: { readonly id: string };
+  },
+): ChatRefusal | { readonly outcome: 'allowed'; readonly record: Target } {
   if (record === undefined) return chatRefused('not_found');
+  if (record.ownerId === null)
+    return context.isAdmin
+      ? { outcome: 'allowed', record }
+      : chatRefused('admin_only');
   if (!isPersonalOf(record, context.viewer.id)) return chatRefused('read_only');
+  if (hasHolders(record)) return chatRefused('shared');
   return { outcome: 'allowed', record };
+}
+
+/** The scope a chat change of a record saves in: a system record goes through the panel's choices. */
+function saveScopeOf(record: LibraryRecord): 'system' | 'user' {
+  return record.ownerId === null ? 'system' : 'user';
 }
 
 /**
@@ -143,6 +165,8 @@ function libraryRecordCard(card: {
   readonly recordId: string;
   readonly next: ChatRecordInput | null;
   readonly previous: LibraryRecord | null;
+  /** On create the `system` argument; on edit and delete whether the record is a system one. */
+  readonly system: boolean;
 }): LibraryRecordCard {
   const { next, previous } = card;
   const kind = next?.body.kind ?? previous?.body.kind;
@@ -150,6 +174,7 @@ function libraryRecordCard(card: {
     action: card.action,
     recordId: card.recordId,
     kind,
+    system: card.system,
     next: next && {
       name: next.name,
       description: next.description,
@@ -189,7 +214,7 @@ function cardRecordOf(card: LibraryRecordCard): ChatRecordInput | null {
 /**
  * The library for the record tools of the main chat (deep-agents KD-3): the records the chat may read,
  * the check before the card and the save of an approved card. Rights and rules are those of the
- * employee's save (`LibrarySave`).
+ * user's save (`LibrarySave`).
  */
 @Injectable()
 export class LibraryChatService {
@@ -197,73 +222,88 @@ export class LibraryChatService {
     private readonly records: LibraryRecords,
     private readonly saving: LibrarySave,
     private readonly repository: AgentsRepository,
+    private readonly identity: IdentityDirectory,
+    @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
   /**
-   * The facts a chat call is decided with, read outside any transaction: who the employee is now, the
-   * servers he may use and the models he may choose. The save runs in the step's transaction, which must not
-   * wait on other reads (design-access.md KD-4).
+   * The facts a chat call is decided with, read outside any transaction: who the user is now, the
+   * servers he may use and the models he may choose, and for an administrator the registry and the catalogue
+   * a built-in record chooses from. The save runs in the step's transaction, which must not wait on other
+   * reads (design-access.md KD-4).
    */
   async chatContext(
-    employeeId: string,
-    servers: ServerFacts,
+    userId: string,
+    servers: PanelServerFacts,
   ): Promise<ChatContext> {
-    const [viewer, allowedModels] = await Promise.all([
-      this.records.viewerOf(employeeId),
-      this.records.allowedModelIds(employeeId),
+    const [viewer, allowedModels, { isAdmin }] = await Promise.all([
+      this.records.viewerOf(userId),
+      this.records.allowedModelIds(userId),
+      this.identity.rightsOf(userId),
     ]);
-    return { viewer, servers, allowedModels };
+    const catalogueModels = isAdmin
+      ? await this.records.catalogueModelIds()
+      : [];
+    return { viewer, servers, allowedModels, isAdmin, catalogueModels };
   }
 
-  /** `list_records`: the records the employee sees. */
-  chatRecords(context: ChatContext): Promise<ChatRecord[]> {
+  /** `list_records`: the records the user sees. */
+  async chatRecords(context: ChatContext): Promise<ChatRecord[]> {
     const { viewer } = context;
-    return this.records.logged(
-      'chat_list',
-      { viewerId: viewer.id },
-      async () =>
-        (await this.records.visible(viewer)).flatMap(
-          (record) => chatRecordOf(record) ?? [],
-        ),
-      (records) => ({ count: records.length }),
+    const startedAt = Date.now();
+    const records = (await this.records.visible(viewer)).flatMap(
+      (record) => chatRecordOf(record, viewer.id) ?? [],
     );
+    this.logger.info('library operation', {
+      operation: 'chat_list',
+      viewerId: viewer.id,
+      outcome: 'ok',
+      count: records.length,
+      durationMs: Date.now() - startedAt,
+    });
+    return records;
   }
 
   /** `read_record`: a record the chat may read, or `null` — missing or not seen, answered alike. */
-  chatRecord(
+  async chatRecord(
     context: ChatContext,
     recordId: string,
   ): Promise<ChatRecord | null> {
-    return this.records.logged(
-      'chat_read',
-      { viewerId: context.viewer.id, recordId },
-      async () => {
-        const record = await this.chatTarget(context, recordId);
-        return record === undefined ? null : chatRecordOf(record);
-      },
-      (record) =>
-        record === null ? { outcome: 'not_found' } : recordFields(record),
-    );
+    const startedAt = Date.now();
+    const target = await this.chatTarget(context, recordId);
+    const record =
+      target === undefined ? null : chatRecordOf(target, context.viewer.id);
+    this.logger.info('library operation', {
+      operation: 'chat_read',
+      viewerId: context.viewer.id,
+      recordId,
+      outcome: record === null ? 'not_found' : 'ok',
+      ...(record === null ? {} : recordFields(record)),
+      durationMs: Date.now() - startedAt,
+    });
+    return record;
   }
 
   /**
    * The check before the card (Flow 1): the rights to the record and the rules of its content, without a
-   * write. The card names the record — on create the id chosen now — and the version the employee sees.
+   * write. The card names the record — on create the id chosen now — and the version the user sees.
    */
-  reviewChatChange(
+  async reviewChatChange(
     context: ChatContext,
     change: ChatChange,
   ): Promise<ChatReview> {
-    return this.records.logged(
-      'chat_review',
-      {
-        actorId: context.viewer.id,
-        action: change.action,
-        recordId: change.action === 'create' ? null : change.recordId,
-      },
-      () => this.reviewed(context, change),
-      chatOutcomeFields,
-    );
+    const startedAt = Date.now();
+    const review = await this.reviewed(context, change);
+    this.logger.info('library operation', {
+      operation: 'chat_review',
+      actorId: context.viewer.id,
+      isAdmin: context.isAdmin,
+      action: change.action,
+      recordId: change.action === 'create' ? null : change.recordId,
+      ...chatOutcomeFields(review),
+      durationMs: Date.now() - startedAt,
+    });
+    return review;
   }
 
   /**
@@ -272,21 +312,23 @@ export class LibraryChatService {
    * record's version and its audit event are written at a savepoint of the step's transaction. The
    * self-learning flag and the scripts are the stored ones on an edit, off and none on a create (KD-2).
    */
-  saveChatChange(
+  async saveChatChange(
     context: ChatContext,
     card: LibraryRecordCard,
   ): Promise<ChatSaveResult> {
-    return this.records.logged(
-      'chat_save',
-      {
-        actorId: context.viewer.id,
-        action: card.action,
-        recordId: card.recordId,
-        fromVersion: card.previous?.version ?? null,
-      },
-      () => this.savedFromCard(context, card),
-      chatOutcomeFields,
-    );
+    const startedAt = Date.now();
+    const saved = await this.savedFromCard(context, card);
+    this.logger.info('library operation', {
+      operation: 'chat_save',
+      actorId: context.viewer.id,
+      isAdmin: context.isAdmin,
+      action: card.action,
+      recordId: card.recordId,
+      fromVersion: card.previous?.version ?? null,
+      ...chatOutcomeFields(saved),
+      durationMs: Date.now() - startedAt,
+    });
+    return saved;
   }
 
   private async reviewed(
@@ -294,8 +336,15 @@ export class LibraryChatService {
     change: ChatChange,
   ): Promise<ChatReview> {
     if (change.action === 'create') {
+      const { system } = change;
+      if (system && !context.isAdmin) return SYSTEM_CREATE_REFUSAL;
       const next = withKeptFields(change.record, null);
-      const request = this.chatSaveRequest(context, null, next);
+      const request = this.chatSaveRequest(
+        context,
+        null,
+        next,
+        system ? 'system' : 'user',
+      );
       const check = await this.saving.checkSave(request);
       if (check.outcome === 'refused') return chatRefusedBy(check, request);
       return {
@@ -305,6 +354,7 @@ export class LibraryChatService {
           recordId: randomUUID(),
           next,
           previous: null,
+          system,
         }),
       };
     }
@@ -312,7 +362,9 @@ export class LibraryChatService {
     const scope = chatScope(target, context);
     if (scope.outcome === 'refused') return scope;
     const { record: previous } = scope;
-    if (change.action === 'delete')
+    if (change.action === 'delete') {
+      const deletion = decideDelete(previous);
+      if (deletion.kind === 'refused') return chatRefused(deletion.reason);
       return {
         outcome: 'card',
         card: libraryRecordCard({
@@ -320,12 +372,19 @@ export class LibraryChatService {
           recordId: previous.id,
           next: null,
           previous,
+          system: previous.ownerId === null,
         }),
       };
+    }
     const next = withKeptFields(change.record, previous.body);
     const ownerless = scriptOwnerRefusal(next);
     if (ownerless !== undefined) return ownerless;
-    const request = this.chatSaveRequest(context, previous, next);
+    const request = this.chatSaveRequest(
+      context,
+      previous,
+      next,
+      saveScopeOf(previous),
+    );
     const check = await this.saving.checkSave(request);
     if (check.outcome === 'refused') return chatRefusedBy(check, request);
     return {
@@ -335,6 +394,7 @@ export class LibraryChatService {
         recordId: previous.id,
         next,
         previous,
+        system: previous.ownerId === null,
       }),
     };
   }
@@ -347,10 +407,13 @@ export class LibraryChatService {
     if (card.action === 'create') {
       if (next === null)
         throw new Error(`create card of record ${card.recordId} has no record`);
+      const { system } = card;
+      if (system && !context.isAdmin) return SYSTEM_CREATE_REFUSAL;
       const request = this.chatSaveRequest(
         context,
         null,
         withKeptFields(next, null),
+        system ? 'system' : 'user',
       );
       return chatSaved(
         await this.saving.save({ ...request, newId: card.recordId }),
@@ -378,12 +441,17 @@ export class LibraryChatService {
     const kept = withKeptFields(next, current.body);
     const ownerless = scriptOwnerRefusal(kept);
     if (ownerless !== undefined) return ownerless;
-    const request = this.chatSaveRequest(context, current, kept);
+    const request = this.chatSaveRequest(
+      context,
+      current,
+      kept,
+      saveScopeOf(current),
+    );
     return chatSaved(await this.saving.save(request), request);
   }
 
   /**
-   * The record a chat call names: one the employee sees. Missing, not seen — another employee's private record
+   * The record a chat call names: one the user sees. Missing, not seen — another user's private record
    * among them — a skill, and an id that is not a UUID answer alike, so the chat learns nothing of a record it
    * cannot see (agent-guidance KD-5).
    */
@@ -398,21 +466,37 @@ export class LibraryChatService {
       : undefined;
   }
 
-  /** The save request of a chat change: the employee's choices. */
+  /**
+   * The save request of a chat change: in the `user` scope the user's choices, in the `system` one — a system
+   * record edited, or a create with `system` — the panel's: the MCP registry and the catalogue (`LibraryPanelService`).
+   */
   private chatSaveRequest(
     context: ChatContext,
     previous: LibraryRecord | null,
     record: ChatRecordInput,
+    scope: 'system' | 'user',
   ): SaveRequest {
+    const author = context.viewer;
+    const body = {
+      name: record.name,
+      description: record.description,
+      ...record.body,
+    };
+    const target = previous && { id: previous.id, version: previous.version };
+    if (scope === 'system')
+      return {
+        scope: 'system',
+        author,
+        target,
+        body,
+        servers: context.servers.registryServers,
+        models: context.catalogueModels,
+      };
     return {
-      scope: 'employee',
-      author: context.viewer,
-      target: previous && { id: previous.id, version: previous.version },
-      body: {
-        name: record.name,
-        description: record.description,
-        ...record.body,
-      },
+      scope: 'user',
+      author,
+      target,
+      body,
       servers: context.servers.usableServers,
       models: context.allowedModels,
     };

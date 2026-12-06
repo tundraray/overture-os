@@ -4,7 +4,7 @@
 // Test type: Integration, run by `pnpm --filter api test:e2e` (never in the default `vitest run`).
 // Run only against a test database (DATABASE_URL): this config migrates it on load.
 //
-// Harness, naming and isolation as in `task-tracker-server.int.e2e-spec.ts`: `createTestApp({ workers: true })`, unique employees
+// Harness, naming and isolation as in `task-tracker-server.int.e2e-spec.ts`: `createTestApp({ workers: true })`, unique users
 // per test, the SSE client of `support/sseClient.ts`, no sleeps (synchronise on rows and events). A delegation's script is keyed by
 // its start message, written here as a literal: that the script answers is the proof the message reached the agent with exactly
 // these lines. A message with mentions is answered by a marker (`support/chat-replies.ts`): the model reads mention lines around it.
@@ -43,11 +43,7 @@ import { type ChatApi, chatApi, expectBody, expectError } from './support/api';
 import { chatReplies } from './support/chat-replies';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import { pointBuiltinsAt } from './support/library';
-import {
-  createEmployee,
-  seedSuperAdmin,
-  type Session,
-} from './support/session';
+import { createUser, seedSuperAdmin, type Session } from './support/session';
 import { openStream, type SseEvent, type SseStream } from './support/sseClient';
 
 /** Bound of one test; the rows and events settle far sooner. */
@@ -60,11 +56,11 @@ const START_RULES = [
   '',
   'Work on this task yourself.',
   'Report on the task with tracker_report: a comment on how the work goes;',
-  'status in_review when the work is done, needs_decision when the employee must decide something.',
+  'status in_review when the work is done, needs_decision when the user must decide something.',
   'The task changes only through these calls.',
 ];
 
-/** The tracker routes as one employee sees them. */
+/** The tracker routes as one user sees them. */
 function trackerOf(api: ChatApi) {
   return {
     create: (title: string, description: string, parentId?: string) =>
@@ -111,7 +107,7 @@ function trackerOf(api: ChatApi) {
   };
 }
 
-/** The employee's messages of a conversation, in order: its first message is the root's `task`. */
+/** The user's messages of a conversation, in order: its first message is the root's `task`. */
 function userTexts(view: ConversationView): string[] {
   return view.entries.flatMap((entry) =>
     entry.kind === 'task' || entry.kind === 'user_message'
@@ -144,7 +140,7 @@ describe('tracker-extras / server - integration (real AppModule + real Postgres,
   const users: string[] = [];
   let restoreBuiltins: (() => Promise<void>) | undefined;
   let restoreModels: (() => Promise<void>) | undefined;
-  let employee: () => Promise<Session>;
+  let user: () => Promise<Session>;
   let replies: ReturnType<typeof chatReplies>;
   /** Streams the tests opened: closed in `afterAll` whatever a test left. */
   const streams: SseStream[] = [];
@@ -172,8 +168,8 @@ describe('tracker-extras / server - integration (real AppModule + real Postgres,
       servers: [],
     });
     roleId = role.id;
-    employee = async () => {
-      const session = await createEmployee(harness.app, admin);
+    user = async () => {
+      const session = await createUser(harness.app, admin);
       users.push(session.id);
       await role.add(session);
       return session;
@@ -238,18 +234,18 @@ describe('tracker-extras / server - integration (real AppModule + real Postgres,
   }
 
   // INT-1 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-04.9 "a subtask under another employee's task by its id - the same answer as for a missing task, nothing created."
-  //   AC-02.4, NFR-02 "the label filter, the subtask counts and the parent of a row read only the employee's own tasks."
+  // AC: AC-04.9 "a subtask under another user's task by its id - the same answer as for a missing task, nothing created."
+  //   AC-02.4, NFR-02 "the label filter, the subtask counts and the parent of a row read only the user's own tasks."
   //   Contract: `parentId` longer than 36 characters - 400 (it is logged before the check).
   // Business constraint: rights and isolation between users.
   // Catches: (1) the parent read without the owner condition, so B hangs a subtask on A's task (it would then show in A's view,
   //   A's counts and A's cascade); (2) a foreign parent answered differently from a missing or a malformed one (a leak in itself);
   //   (3) the label filter or `status=all` without the owner condition; (4) an unbounded `parentId` reaching the log.
   it(
-    'INT-1 AC-04.9, AC-02.4, NFR-02: a subtask under another employee task answers as under a missing one and is not created; the label filter, the counts and the subtasks are the caller own',
+    'INT-1 AC-04.9, AC-02.4, NFR-02: a subtask under another user task answers as under a missing one and is not created; the label filter, the counts and the subtasks are the caller own',
     async () => {
-      const a = await employee();
-      const b = await employee();
+      const a = await user();
+      const b = await user();
       const apiB = chatApi(harness.app, b);
       const trackerA = trackerOf(chatApi(harness.app, a));
       const trackerB = trackerOf(apiB);
@@ -282,7 +278,7 @@ describe('tracker-extras / server - integration (real AppModule + real Postgres,
         (await expectError(subtaskUnder('x'.repeat(37)), 400)).errorCode,
       ).toBe('VALIDATION_FAILED');
 
-      // Nothing was created: each employee lists and counts his own tasks only
+      // Nothing was created: each user lists and counts his own tasks only
       for (const query of ['status=all', 'status=all&label=tx1-shared']) {
         expect((await trackerB.list(query)).map(({ id }) => id)).toEqual([
           bTask.id,
@@ -314,7 +310,7 @@ describe('tracker-extras / server - integration (real AppModule + real Postgres,
   it(
     'INT-2 AC-01.3, AC-03.1 .. AC-03.3, AC-04.1, AC-04.2, AC-04.4, DC-1, DC-4 .. DC-6: subtasks start empty under one level only; the list counts and names parents past its filter and orders by due date and priority with ties recently changed first',
     async () => {
-      const a = await employee();
+      const a = await user();
       const tracker = trackerOf(chatApi(harness.app, a));
       const parent = await tracker.create('TX2: parent', '');
       const parentPatched = await tracker.patch(parent.id, {
@@ -449,14 +445,14 @@ describe('tracker-extras / server - integration (real AppModule + real Postgres,
   // AC: AC-04.7 "deleting a task deletes its subtasks; the conversations of both stay and keep working." AC-04.8 "no subtask without
   //   its parent." DC-7 "each conversation of the task and of its subtasks gets `change` `summary`, and its view reads
   //   `trackerTask: null`."
-  // Business constraint: data integrity (the cascade's scope) and the employee's open tabs.
+  // Business constraint: data integrity (the cascade's scope) and the user's open tabs.
   // Catches: (1) a delete that leaves the subtasks, or takes another task's subtasks, or the conversations; (2) the signal sent to
   //   the task's own conversations only, so an open subtask conversation keeps the caption of a deleted task; (3) the subtask
   //   conversations read after the delete, when the links are gone; (4) a signal to a conversation of a task that stays.
   it(
     'INT-3 AC-04.7, AC-04.8, DC-7: a delete takes the task and its subtasks only; every conversation of both gets summary and loses its task, a bystander keeps its own',
     async () => {
-      const a = await employee();
+      const a = await user();
       const api = chatApi(harness.app, a);
       const tracker = trackerOf(api);
       const tab = await stream(a);
@@ -567,7 +563,7 @@ describe('tracker-extras / server - integration (real AppModule + real Postgres,
   it(
     'INT-4 AC-04.6, AC-05.1 .. AC-05.4, DC-8: the start message and a mention carry the priority, due date, labels, subtasks and parent; a later change writes nothing; delegations and reports move only their own task',
     async () => {
-      const a = await employee();
+      const a = await user();
       const api = chatApi(harness.app, a);
       const tracker = trackerOf(api);
       const parent = await tracker.create(

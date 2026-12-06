@@ -38,7 +38,7 @@ export interface EmbedRequest {
   /** Their order is the order of the vectors; an empty list is answered without a provider request. */
   readonly texts: readonly string[];
   readonly inputType: EmbeddingInputType;
-  /** The employee whose spend it is, or `null` — the platform's own, which no employee's month counts. */
+  /** The user whose spend it is, or `null` — the platform's own, which no user's month counts. */
   readonly ownerId: string | null;
   /** The task of the ledger rows, or `null`. */
   readonly taskId: string | null;
@@ -85,7 +85,7 @@ export type EmbeddingModelChoice =
 /** One `embed` past the gate and the provider's readiness. */
 interface EmbedCall {
   readonly request: EmbedRequest;
-  /** The ledger row's owner: the employee, or `null` for the platform. */
+  /** The ledger row's owner: the user, or `null` for the platform. */
   readonly owner: string | null;
   readonly model: string;
   readonly price: ModelPrice;
@@ -171,7 +171,7 @@ function failure(call: EmbedCall, error: ProviderError): EmbedUnavailable {
 /**
  * The embeddings of the platform's own features (design-core.md KD-6, Flow 2): the gate's verdict, the
  * provider's readiness, batches of up to 100 texts one after another, one request each, a ledger row per
- * answered batch at the input price on the employee or the platform, the vectors checked against the catalogue's
+ * answered batch at the input price on the user or the platform, the vectors checked against the catalogue's
  * dimensions and scaled to unit length. It keeps no state and never throws for a provider or access problem;
  * texts are never logged.
  */

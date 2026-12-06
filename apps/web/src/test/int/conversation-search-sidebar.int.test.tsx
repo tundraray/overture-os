@@ -30,8 +30,8 @@ import { renderWithRuntime } from '@/test/render-with-runtime';
 const API = 'http://api.test';
 
 describe('AppSidebar: search field (UC-4)', () => {
-  // AC-12.3: "Given the search found nothing, when the employee looks at the results, then they see there are no matches." (web side)
-  // Behavior: the employee types fast (several requests in flight) and an older answer arrives after the newest one -> the list shows only
+  // AC-12.3: "Given the search found nothing, when the user looks at the results, then they see there are no matches." (web side)
+  // Behavior: the user types fast (several requests in flight) and an older answer arrives after the newest one -> the list shows only
   //   the matches of the last text; an empty answer shows «Nothing found»; the earlier matches stay until the new ones arrive;
   //   the field is cleared (and with fewer than 2 characters) -> the list of conversations is back in place of the matches.
   // Catches: a late answer for an older text overwriting the matches of the current one; the empty state missing; the conversation list

@@ -15,7 +15,7 @@ import {
 } from '../../common/route-logging.interceptor';
 
 /**
- * GET /api/archive (history-organisation design-server.md, KD-3): the archived conversations of the employee of the
+ * GET /api/archive (history-organisation design-server.md, KD-3): the archived conversations of the user of the
  * session. Its own controller: under `threads` the path would fall into `:threadId`.
  */
 @Controller('archive')

@@ -8,7 +8,7 @@
 // the network: it records each push and answers as the test tells it, through the real `settledOutcome` (a 410 is a real `WebPushError`, the
 // timeout is the library's `Socket timeout` error), so no request leaves the process. An attention event is the writer's real signal,
 // `pg_notify('conversation_change', ...)`, which the live hub of this app receives; conversations are real roots (a first message, no workers).
-// Unique employees, devices and conversations per test; no sleeps. A "no push" claim waits for the service's `push attention not sent` record
+// Unique users, devices and conversations per test; no sleeps. A "no push" claim waits for the service's `push attention not sent` record
 // of that conversation, or for the stream event the hub sent instead.
 //
 // Budget (part server): Integration 5, E2E 0.
@@ -122,7 +122,7 @@ let harness: TestApp;
 let admin: Session;
 let setup: ConversationsSetup | undefined;
 const sender = new RecordingPushSender();
-const employees: string[] = [];
+const users: string[] = [];
 
 /** A browser's subscription body: a unique FCM endpoint and keys of the browser's shape (the double never encrypts). */
 function device(language: Language) {
@@ -134,7 +134,7 @@ function device(language: Language) {
   };
 }
 
-/** `PUT /api/push/subscription` as the employee: 204. */
+/** `PUT /api/push/subscription` as the user: 204. */
 async function subscribe(
   api: ChatApi,
   body: ReturnType<typeof device>,
@@ -143,11 +143,11 @@ async function subscribe(
   expect(answered.status, JSON.stringify(answered.body)).toBe(204);
 }
 
-/** A new employee who may start conversations; removed with the file. */
-async function newEmployee(): Promise<ChatApi> {
+/** A new user who may start conversations; removed with the file. */
+async function newUser(): Promise<ChatApi> {
   if (setup === undefined) throw new Error('No conversations setup');
-  const api = await setup.newEmployee();
-  employees.push(api.session.id);
+  const api = await setup.newUser();
+  users.push(api.session.id);
   return api;
 }
 
@@ -192,7 +192,7 @@ function logged(message: string): Record<string, unknown>[] {
   });
 }
 
-/** The endpoints of the employee's subscription rows, sorted. */
+/** The endpoints of the user's subscription rows, sorted. */
 async function endpointsOf(userId: string): Promise<string[]> {
   const { rows } = await harness.pool.query<{ endpoint: string }>(
     'SELECT endpoint FROM app.push_subscriptions WHERE user_id = $1 ORDER BY endpoint',
@@ -220,7 +220,7 @@ afterAll(async () => {
         await removeRunRows(harness.pool, {
           models: setup === undefined ? [] : [setup.model],
           roles: setup === undefined ? [] : [setup.roleId],
-          users: [admin.id, ...employees],
+          users: [admin.id, ...users],
         });
     }
   } finally {
@@ -237,7 +237,7 @@ describe('attention-push server', () => {
   it(
     'INT-1 DC-4, NFR-02: two concurrent first key reads give one public key, the one stored; the private key is in no response and no log',
     async () => {
-      const api = await newEmployee();
+      const api = await newUser();
       await harness.pool.query(
         `UPDATE app.settings SET value = '{"publicKey": "", "privateKey": ""}'::jsonb WHERE key = 'web_push_keys'`,
       );
@@ -274,7 +274,7 @@ describe('attention-push server', () => {
 
   // INT-2 -------------------------------------------------------------------------------------------------------------
   // AC: AC-04.1, AC-04.3, AC-04.4, DC-3, Flow 3; Security Considerations (the endpoint and the browser's keys are never logged).
-  // Catches: (1) a test push to another employee's endpoint (one can ping a colleague's device, or learn it is subscribed); (2) a 410 that
+  // Catches: (1) a test push to another user's endpoint (one can ping a colleague's device, or learn it is subscribed); (2) a 410 that
   //   keeps the row, so every later event goes to a dead device; (3) a timeout that deletes a live subscription; (4) the test texts not in
   //   the subscription's language; (5) the endpoint or a browser key written to the log.
   describe('INT-2 POST /api/push/test: the outcome and the row per answer of the push service', () => {
@@ -322,7 +322,7 @@ describe('attention-push server', () => {
         ],
       },
       {
-        name: "another employee's device",
+        name: "another user's device",
         answer: 'accept' as const,
         foreign: true,
         outcome: 'gone',
@@ -332,8 +332,8 @@ describe('attention-push server', () => {
     ])(
       '$name -> $outcome',
       async ({ answer, foreign, outcome, rowKept, pushed }) => {
-        const owner = await newEmployee();
-        const caller = foreign ? await newEmployee() : owner;
+        const owner = await newUser();
+        const caller = foreign ? await newUser() : owner;
         const subscription = device('ru');
         await subscribe(owner, subscription);
         sender.answer(subscription.endpoint, answer);
@@ -364,15 +364,15 @@ describe('attention-push server', () => {
 
   // INT-3 -------------------------------------------------------------------------------------------------------------
   // AC: AC-01.1, AC-01.2, AC-06.2, DC-1, DC-2, DC-8, Flow 1 (the order of C3), KD-6; the endpoint check of Input Validation (one wiring row).
-  // Catches: (1) a push to a device whose endpoint moved to another employee - one browser showing two employees' conversations; (2) the
+  // Catches: (1) a push to a device whose endpoint moved to another user - one browser showing two users' conversations; (2) the
   //   texts in one language for every device instead of each subscription's; (3) an untitled conversation pushed with an empty title;
-  //   (4) a push past the conversation's or the employee's level; (5) a push about a deleted conversation; (6) an endpoint off the push
+  //   (4) a push past the conversation's or the user's level; (5) a push about a deleted conversation; (6) an endpoint off the push
   //   services' list written (the server would send to an address of the organisation's network).
   it(
     "INT-3 DC-1, DC-2, DC-8: an attention event goes to the owner's devices only, in each one's language, by both levels, never of a deleted conversation",
     async () => {
-      const anna = await newEmployee();
-      const boris = await newEmployee();
+      const anna = await newUser();
+      const boris = await newUser();
       const annaId = anna.session.id;
       const borisId = boris.session.id;
       const annaEn = device('en');
@@ -475,7 +475,7 @@ describe('attention-push server', () => {
           skipped: 'level',
         },
         {
-          name: "the employee's level is decisions and failures, an answer",
+          name: "the user's level is decisions and failures, an answer",
           api: boris,
           ownerId: borisId,
           title: null,
@@ -545,12 +545,12 @@ describe('attention-push server', () => {
 
   // INT-4 -------------------------------------------------------------------------------------------------------------
   // AC: AC-02.1, AC-02.2, AC-02.3, DC-5, DC-6, KD-1.
-  // Catches: (1) a push while a tab of the employee is open (the event shows twice: in the tab and on the phone); (2) no push after the last
-  //   tab closed; (3) a push service that does not answer holding the hub's signals, so other employees' tabs stop getting events.
+  // Catches: (1) a push while a tab of the user is open (the event shows twice: in the tab and on the phone); (2) no push after the last
+  //   tab closed; (3) a push service that does not answer holding the hub's signals, so other users' tabs stop getting events.
   it(
     'INT-4 DC-5, DC-6: an open stream takes the event instead of push, the next event after it closes goes push; a silent push service holds no stream',
     async () => {
-      const anna = await newEmployee();
+      const anna = await newUser();
       const annaId = anna.session.id;
       const annaDevice = device('en');
       await subscribe(anna, annaDevice);
@@ -581,7 +581,7 @@ describe('attention-push server', () => {
       });
 
       // Boris's device never answers; Anna's tab still gets her event at once
-      const boris = await newEmployee();
+      const boris = await newUser();
       const borisId = boris.session.id;
       const silent = device('en');
       await subscribe(boris, silent);
@@ -610,14 +610,14 @@ describe('attention-push server', () => {
 
   // INT-5 -------------------------------------------------------------------------------------------------------------
   // AC: AC-06.1, AC-06.3, AC-06.4, DC-7, DC-9, DC-10, KD-3, Flow 4.
-  // Catches: (1) sign-out on a device without a live session keeping its subscription (the next employee's browser gets the former one's
-  //   events) or deleting the employee's other devices; (2) a sign-out without the field deleting rows; (3) a disabled employee's devices
+  // Catches: (1) sign-out on a device without a live session keeping its subscription (the next user's browser gets the former one's
+  //   events) or deleting the user's other devices; (2) a sign-out without the field deleting rows; (3) a disabled user's devices
   //   still subscribed, or brought back by enabling; (4) an expired sign-in or a password reset dropping the devices (night events lost).
   describe('INT-5 the subscription rows over sign-out, disabling and the end of a sign-in', () => {
     it.each([
       {
         name: 'sign-out on the device without a cookie, with its endpoint',
-        act: async (_employee: Session, first: string) => {
+        act: async (_user: Session, first: string) => {
           const answered = await apiRequest(
             harness.app,
             null,
@@ -631,10 +631,10 @@ describe('attention-push server', () => {
       },
       {
         name: 'sign-out without a body',
-        act: async (employee: Session) => {
+        act: async (user: Session) => {
           const answered = await apiRequest(
             harness.app,
-            employee,
+            user,
             'post',
             '/auth/sign-out',
           );
@@ -644,7 +644,7 @@ describe('attention-push server', () => {
       },
       {
         name: 'disabled, then enabled',
-        act: async (employee: Session) => {
+        act: async (user: Session) => {
           for (const step of ['block', 'unblock'])
             expect(
               (
@@ -652,7 +652,7 @@ describe('attention-push server', () => {
                   harness.app,
                   admin,
                   'post',
-                  `/admin/users/${employee.id}/${step}`,
+                  `/admin/users/${user.id}/${step}`,
                 )
               ).status,
             ).toBe(200);
@@ -661,12 +661,12 @@ describe('attention-push server', () => {
       },
       {
         name: 'password reset by the administrator',
-        act: async (employee: Session) => {
+        act: async (user: Session) => {
           const answered = await apiRequest(
             harness.app,
             admin,
             'put',
-            `/admin/users/${employee.id}/password`,
+            `/admin/users/${user.id}/password`,
             { password: 'e2e-password-reset-12' },
           );
           expect(answered.status).toBe(204);
@@ -675,14 +675,14 @@ describe('attention-push server', () => {
       },
       {
         name: 'the sign-in expired',
-        act: async (employee: Session) => {
-          await ageSession(harness.pool, employee.cookie, {
+        act: async (user: Session) => {
+          await ageSession(harness.pool, user.cookie, {
             createdMinutesAgo: 1441,
             lastSeenMinutesAgo: 1,
           });
           const answered = await apiRequest(
             harness.app,
-            employee,
+            user,
             'get',
             '/auth/me',
           );
@@ -693,15 +693,15 @@ describe('attention-push server', () => {
     ])(
       '$name',
       async ({ act, kept }) => {
-        const api = await newEmployee();
-        const employee = api.session;
+        const api = await newUser();
+        const user = api.session;
         const devices = { first: device('en'), second: device('ru') };
         await subscribe(api, devices.first);
         await subscribe(api, devices.second);
 
-        await act(employee, devices.first.endpoint);
+        await act(user, devices.first.endpoint);
 
-        expect(await endpointsOf(employee.id)).toEqual(
+        expect(await endpointsOf(user.id)).toEqual(
           kept
             .map((name) => devices[name as keyof typeof devices].endpoint)
             .sort(),

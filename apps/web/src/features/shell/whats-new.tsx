@@ -28,7 +28,7 @@ import {
 /** Hover shows the name after 300 ms, as on every rail button (design system, rail-button). */
 const TOOLTIP_DELAY_MS = 300;
 
-/** The entries the employee has not seen (KD-4); none until the employee is read. */
+/** The entries the user has not seen (KD-4); none until the user is read. */
 function useUnseenEntries(): NewsEntry[] {
   const user = useStore(useShellServices().currentUser, (state) => state.user);
   return useMemo(

@@ -7,26 +7,39 @@ import {
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import { AdminOnly } from '../admin-only.decorator';
 import type { AuthedRequest } from '../auth-user';
-import { IdentitySettings } from './identity-settings';
+import {
+  SettingsService,
+  settingsResponse,
+} from '../../settings/settings.service';
+import { SIGN_IN_SETTINGS } from './identity-settings';
 
 /** Sign-in settings for an administrator (FR-26; design-identity.md, `SignInSettings`). */
 @Controller('admin/settings/sign-in')
 @AdminOnly()
 export class AdminSettingsController {
-  constructor(private readonly settings: IdentitySettings) {}
+  constructor(private readonly settings: SettingsService) {}
 
+  /** GET /api/admin/settings/sign-in (FR-26). */
   @Get()
-  get(): Promise<SignInSettings> {
-    return this.settings.get();
+  async get(): Promise<SignInSettings> {
+    return settingsResponse(await this.settings.read(SIGN_IN_SETTINGS));
   }
 
-  /** 400 VALIDATION_FAILED for a value out of bounds, nothing changed. */
+  /**
+   * 400 VALIDATION_FAILED for a value out of bounds, nothing changed; new limits act from the next request of every
+   * session (AC-07.5). `SettingsService` writes `admin_change` on `sign_in_settings`.
+   */
   @Put()
-  update(
+  async update(
     @Body(new ZodValidationPipe(UpdateSignInSettingsBodySchema))
     body: UpdateSignInSettingsBody,
     @Req() req: AuthedRequest,
   ): Promise<SignInSettings> {
-    return this.settings.update(req.user.id, body);
+    const { after } = await this.settings.write(
+      SIGN_IN_SETTINGS,
+      body,
+      req.user.id,
+    );
+    return settingsResponse(after);
   }
 }

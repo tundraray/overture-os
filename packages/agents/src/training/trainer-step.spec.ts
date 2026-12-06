@@ -1,7 +1,7 @@
 import type { HistoryEntry } from '../session/history-entries';
 import { lastAnswerText, trainingMove } from './trainer-step';
 
-/** The round's code part runs: a version proposed, task 6 open, no message of the employee after it. */
+/** The round's code part runs: a version proposed, task 6 open, no message of the user after it. */
 const codeRound = {
   versionProposed: true,
   proposalClosed: true,

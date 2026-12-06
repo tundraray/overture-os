@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Thread } from '@/features/chat/thread/thread.aui';
 import { Announcer } from '@/components/announcer';
 import { ShellServicesContext } from '@/lib/shell/shell-services';
+import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { createShellServices } from '@/features/shell/create-shell-services';
 import { type ShellServices } from '@/lib/shell/shell-services';
@@ -249,6 +250,20 @@ describe('Message action bar — without overrides only «Copy», always reachab
       await waitFor(() => expect(announcer).toHaveTextContent('Copied'));
     },
   );
+
+  it('a refused clipboard shows a notice and announces nothing', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(
+      new DOMException('denied', 'NotAllowedError'),
+    );
+    renderThread(TWO_EXCHANGES);
+    render(<Toaster />);
+
+    await user.click(screen.getAllByRole('button', { name: COPY })[0]);
+
+    expect(await screen.findByText("Couldn't copy")).toBeInTheDocument();
+    expect(screen.getByTestId('announcer').textContent).toBe('');
+  });
 });
 
 describe('Message action bar — replies without text (TH-10 «Reply without text», «Empty reply»)', () => {

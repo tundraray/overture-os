@@ -153,7 +153,7 @@ function EditorPage({
   if (choices.data === undefined) return <RecordSkeleton />;
   return (
     <RecordEditor
-      mode="employee"
+      mode="user"
       source={
         'saved' in start
           ? start
@@ -176,7 +176,7 @@ function OwnDeepAgentPage({ record }: { record: DeepAgentRecord }) {
   const choices = useResource(libraryApi.choices, 'choices', 'library');
   return (
     <DeepAgentCard
-      mode="employee"
+      mode="user"
       record={record}
       modelNames={modelNamesOf(models.data, choices.data)}
     />
@@ -186,7 +186,7 @@ function OwnDeepAgentPage({ record }: { record: DeepAgentRecord }) {
 /**
  * RV-01, viewing: a record the viewer sees but does not edit. Only "Use in chat" (by the web's
  * rule) and "Copy to yourself" — no "Share", "Delete" or fields (Invariant 3). A colleague's record
- * carries the recipient's note above its definition. Other employees' text is rendered as text only.
+ * carries the recipient's note above its definition. Other users' text is rendered as text only.
  */
 function RecordView({ record }: { record: ShownRecord }) {
   const { TrainingBlock } = useShellServices().slots;

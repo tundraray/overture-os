@@ -22,7 +22,7 @@ export type MemoryVersionRow = typeof memoryVersions.$inferSelect;
 /** A row of `memory_versions` to insert. */
 export type NewMemoryVersionRow = typeof memoryVersions.$inferInsert;
 
-/** The owner of a record: an agent (agent scope) or an employee (employee scope). */
+/** The owner of a record: an agent (agent scope) or a user (user scope). */
 export type MemoryOwner = { agentId: string } | { userId: string };
 
 /** A record with its current version. */
@@ -86,8 +86,8 @@ export class MemoriesRepository {
   constructor(private readonly db: Db) {}
 
   /**
-   * Descriptions of the live records visible to a run — the agent's and the employee's, the agent's only without
-   * an employee, the employee's only without the agent (a nightly review, daily-learning KD-5) — most recently
+   * Descriptions of the live records visible to a run — the agent's and the user's, the agent's only without
+   * a user, the user's only without the agent (a nightly review, daily-learning KD-5) — most recently
    * changed first, stable order.
    */
   index(

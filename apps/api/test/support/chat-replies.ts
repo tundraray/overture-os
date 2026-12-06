@@ -17,7 +17,7 @@ export interface ChatReply {
 type ChatReplyAnswer = ScriptedAnswer | ScriptedModelError;
 
 /**
- * Answers of the main chat chosen by a marker the employee's message contains, not by its whole text: the model reads
+ * Answers of the main chat chosen by a marker the user's message contains, not by its whole text: the model reads
  * a message with its send time, its mention lines and its file references around the text, so a script keyed by the
  * exact text would never match. One fallback script of the main chat's definition answers every call; the latest
  * user message that contains a registered marker picks the replies, the n-th call of a marker gets its n-th reply and

@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { type CodeRunner, createCodeRunner } from '@overture-os/code-runner';
-import { createSecretMasker, LOGGER, type Logger } from '@overture-os/common';
+import { LOGGER, type Logger, maskSecrets } from '@overture-os/common';
 import {
   type DynamicModule,
   type FactoryProvider,
@@ -23,7 +23,6 @@ import type { AgentsConfig } from './config';
 import { createEmbeddingClient } from './model/embeddings/embedding-client';
 import { AgentsEmbeddings } from './model/embeddings/embeddings';
 import { ConnectRequests } from './mcp/connect-requests';
-import { AgentsMcp } from './mcp/mcp';
 import { McpAccounts } from './mcp/mcp-accounts';
 import { McpClient } from './mcp/mcp-client';
 import { McpRegistry } from './mcp/mcp-registry';
@@ -78,8 +77,9 @@ const PUBLIC_SERVICES = [
   TrainingOperations,
   // The start of a nightly review of one pair (daily-learning KD-4).
   ReviewOperations,
-  // The MCP registry and the employees' connections: the only MCP entry point of `apps/api` (ADR-0014).
-  AgentsMcp,
+  // The MCP registry and the users' connections (ADR-0014).
+  McpRegistry,
+  McpAccounts,
   // The model provider registry: the only entry point of `apps/api` to `model_providers` (ADR-0019).
   AgentsProviders,
   // Vectors on the default embedding model for the platform's own features (KD-6).
@@ -124,7 +124,7 @@ export class AgentsModule {
             (options.logger?.() ?? logger).child({ component: 'agents' }),
         },
         // Keys come only from the process's secret memory: the provider registry remembers each one it reads (KD-7).
-        { provide: MASK_SECRETS, useFactory: () => createSecretMasker([]) },
+        { provide: MASK_SECRETS, useValue: maskSecrets },
         { provide: AGENT_TURN_CLIENT, useFactory: createMastraTurnClient },
         { provide: EMBEDDING_CLIENT, useFactory: createEmbeddingClient },
         {
@@ -143,8 +143,6 @@ export class AgentsModule {
         PromptBlocks,
         McpClient,
         ConnectRequests,
-        McpAccounts,
-        McpRegistry,
         ToolRunner,
         TrainingBudget,
         RunCodeTool,

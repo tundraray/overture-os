@@ -29,7 +29,6 @@ const MEASUREMENT_MS = 900_000;
 
 const logger = createLogger({
   sinks: [consoleSink()],
-  secrets: [],
   minLevel: 'info',
 });
 

@@ -76,7 +76,7 @@ const SKELETON = <Skeleton className="h-4 w-20" />;
  * TC-01: the conversation's model and reasoning level in the composer's action row, and the menu that changes them
  * (turn-context KD-1, model-picker.md). A started conversation shows only what its view says and saves each choice at
  * once through the feed store; a new one holds the choice in `composerSeed` until its first message takes it. A
- * started conversation's button stands only where the employee writes, its skeleton only while the view is unread
+ * started conversation's button stands only where the user writes, its skeleton only while the view is unread
  * (trainer-continue KD-4).
  */
 export function ModelPicker({ target }: { target: SeedTarget }) {

@@ -29,7 +29,7 @@ export const documentVersions = app.table(
     text: text('text').notNull(),
     createdAt: documentTime('created_at'),
     /**
-     * The conversation of the agent that wrote the text; null — the employee. NO ACTION: the author is a
+     * The conversation of the agent that wrote the text; null — the user. NO ACTION: the author is a
      * conversation of the document's tree, which goes only together with the document, by cascade.
      */
     authorId: uuid('author_id').references(

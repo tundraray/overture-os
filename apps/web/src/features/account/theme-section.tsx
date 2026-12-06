@@ -20,7 +20,7 @@ import { THEME_SECTION_ID } from '@/lib/shell-route';
 import { chooseTheme } from '@/lib/theme';
 
 /**
- * TP-01 of the theming UXRD, the variant "Employee" (theme-picker): the checked card is the employee's own theme
+ * TP-01 of the theming UXRD, the variant "User" (theme-picker): the checked card is the user's own theme
  * of the store, "Same as organization" while it is empty (UXRD KD-4). A choice applies its theme to the page at once and
  * is saved in the background, each choice by its own request (KD-5); after a 204 the store knows the new own theme.
  * A refusal returns the page and the check to the saved theme and shows MC-6. It is the target of the menu's

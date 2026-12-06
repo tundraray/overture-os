@@ -20,7 +20,7 @@ export * from './conversation-tasks';
 export * from './conversation-sections';
 
 // ---------------------------------------------------------------------------------------------
-// MCP registry and employee accounts (enterprise-access/design-mcp-connect.md, Data Model, KD-1).
+// MCP registry and user accounts (enterprise-access/design-mcp-connect.md, Data Model, KD-1).
 // Owned by the `agents` package (ADR-0014). Tokens and the client secret are stored as is.
 // ---------------------------------------------------------------------------------------------
 export * from './mcp-servers';
@@ -55,7 +55,7 @@ export * from './access-grants';
 // Catalogue of agents (custom-agents/design-library.md; data-model/design-agents.md, KD-1). Read and written only
 // by the `library` module of `apps/api` (ADR-0016). An agent points to its active version; a version is an
 // immutable `content` in the form of the agent's kind, checked by the kind's schema in `@overture-os/contracts`.
-// A holder is a role or an employee with FK and cascade, as in `access_grants`, or "everyone".
+// A holder is a role or a user with FK and cascade, as in `access_grants`, or "everyone".
 // ---------------------------------------------------------------------------------------------
 export * from './agents';
 export * from './agent-versions';
@@ -64,7 +64,7 @@ export * from './plugin-enablements';
 
 // ---------------------------------------------------------------------------------------------
 // Memory of self-learning deep agents (self-learning/design-memory.md, KD-1): a record belongs to an agent or
-// an employee and goes with it by cascade. Its texts live in immutable versions, which go with the record by
+// a user and goes with it by cascade. Its texts live in immutable versions, which go with the record by
 // cascade (schedules-search-memory/design-memory-hygiene.md, KD-1).
 // ---------------------------------------------------------------------------------------------
 export * from './memories';
@@ -80,7 +80,7 @@ export * from './document-versions';
 
 // ---------------------------------------------------------------------------------------------
 // Conversation files (conversation-files/design-server.md, KD-1): the bytes of an upload or of a file an agent
-// saved; owned by the employee, never changed or deleted. History entries refer to them by their summary.
+// saved; owned by the user, never changed or deleted. History entries refer to them by their summary.
 // ---------------------------------------------------------------------------------------------
 export * from './files';
 
@@ -91,14 +91,14 @@ export * from './files';
 export * from './trainings';
 
 // ---------------------------------------------------------------------------------------------
-// Schedules (schedules-search-memory/design-schedules.md, Data Model): an employee's schedules and the
-// history of their terms, one row per term; both go with the employee and the schedule by cascade.
+// Schedules (schedules-search-memory/design-schedules.md, Data Model): a user's schedules and the
+// history of their terms, one row per term; both go with the user and the schedule by cascade.
 // ---------------------------------------------------------------------------------------------
 export * from './schedules';
 export * from './schedule-runs';
 
 // ---------------------------------------------------------------------------------------------
-// Task tracker (task-tracker/design-server.md, Data Model): an employee's tasks, their links with the
+// Task tracker (task-tracker/design-server.md, Data Model): a user's tasks, their links with the
 // conversations their delegations opened and their feed; links and feed go with the task by cascade,
 // the conversations stay.
 // ---------------------------------------------------------------------------------------------
@@ -107,26 +107,26 @@ export * from './tracker-task-conversations';
 export * from './tracker-task-events';
 
 // ---------------------------------------------------------------------------------------------
-// Send keys (runtime-fixes/design-send.md, Data Model, KD-1): one row per accepted send of an employee
-// with a key; goes with the employee by cascade, never expires.
+// Send keys (runtime-fixes/design-send.md, Data Model, KD-1): one row per accepted send of a user
+// with a key; goes with the user by cascade, never expires.
 // ---------------------------------------------------------------------------------------------
 export * from './send-keys';
 
 // ---------------------------------------------------------------------------------------------
 // Message stars (composer-context/design-server.md, Data Model, KD-4): one row per starred message of
-// an employee, going with the message by cascade; the starred thing is the text.
+// a user, going with the message by cascade; the starred thing is the text.
 // ---------------------------------------------------------------------------------------------
 export * from './message-stars';
 
 // ---------------------------------------------------------------------------------------------
-// Delayed messages (composer-context/design-server.md, Data Model, KD-6): one row per message an employee
-// delayed to a term, until it is sent or deleted; goes with the conversation and the employee by cascade.
+// Delayed messages (composer-context/design-server.md, Data Model, KD-6): one row per message a user
+// delayed to a term, until it is sent or deleted; goes with the conversation and the user by cascade.
 // ---------------------------------------------------------------------------------------------
 export * from './delayed-messages';
 
 // ---------------------------------------------------------------------------------------------
 // Push subscriptions (attention-push/design-server.md, Data Model, KD-2): one row per browser with a unique
-// endpoint, going with the employee by cascade; deleted by sign-out on the device, disabling the account
+// endpoint, going with the user by cascade; deleted by sign-out on the device, disabling the account
 // and the push service's 404 or 410.
 // ---------------------------------------------------------------------------------------------
 export * from './push-subscriptions';

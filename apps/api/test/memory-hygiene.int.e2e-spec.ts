@@ -3,8 +3,8 @@
 //   and the versions), UC-2 (two edits from one version), UC-3 (rights and isolation on the screens), UC-4 (revert, conflict, erase).
 //
 // Harness (`./support/memory.ts`, shared with self-learning-memory.int.e2e-spec.ts): one `createTestApp({ workers: true })`; each run
-//   is a deep agent with `selfLearning: true` started from the employee's chat (`runAgent`), its answers scripted by its brief;
-//   employees run one deep agent of Anya's, the copy in a plugin she leads and gives them (`sharedAgent`). Routes are called
+//   is a deep agent with `selfLearning: true` started from the user's chat (`runAgent`), its answers scripted by its brief;
+//   users run one deep agent of Anya's, the copy in a plugin she leads and gives them (`sharedAgent`). Routes are called
 //   through `apiRequest` and parsed with the schemas of `@overture-os/contracts`. The scripts are deterministic, so the version numbers in them are constants.
 //
 // Not repeated here (one defect, one test):
@@ -47,7 +47,7 @@ import { expectBody, expectError } from './support/api';
 import {
   type AgentRef,
   agentMemory,
-  employee,
+  memoryUser,
   memoryCall,
   type MemoryWorld,
   myMemory,
@@ -56,7 +56,7 @@ import {
   sharedAgent,
 } from './support/memory';
 import type { ToolResult } from './support/record-tools';
-import { apiRequest, createEmployee, type Session } from './support/session';
+import { apiRequest, createUser, type Session } from './support/session';
 
 const TEST_TIMEOUT_MS = 300_000;
 
@@ -127,7 +127,7 @@ async function errorCodeOf(
   return (await expectError(response, status)).errorCode;
 }
 
-/** The name and email of an employee, as the history could name them. */
+/** The name and email of a user, as the history could name them. */
 async function userOf(
   w: MemoryWorld,
   userId: string,
@@ -160,7 +160,7 @@ describe('schedules-search-memory / memory-hygiene - a memory record keeps its v
     'MH-1: a run creates, edits by number, is refused a secret in the text and in the description, a taken description and a stale number, forgets and re-creates a record; the history shows five versions by the agent and every refusal changed nothing',
     async () => {
       const w = theWorld();
-      const anya = await employee(w);
+      const anya = await memoryUser(w);
       const record = await sharedAgent(w, anya);
       const remember = (text: string, version?: number) =>
         memoryCall('remember', 'agent', DESCRIPTION, {
@@ -258,8 +258,8 @@ describe('schedules-search-memory / memory-hygiene - a memory record keeps its v
     "MH-2: two runs of one agent that both read version 1 and then edit from it give exactly one new version; the other run's `remember` from the stale number is refused with memory_changed and the current text",
     async () => {
       const w = theWorld();
-      const anya = await employee(w);
-      const boris = await employee(w);
+      const anya = await memoryUser(w);
+      const boris = await memoryUser(w);
       const record = await sharedAgent(w, anya, [boris]);
       await runAgent(w, {
         session: anya,
@@ -338,16 +338,16 @@ describe('schedules-search-memory / memory-hygiene - a memory record keeps its v
   );
 
   // AC-17.3, AC-18.2, DC-4.
-  // Catches: a history that names the employee in whose run the agent edited (a privacy leak the schema must make impossible); a
-  //   revert or erase route that skips `LibraryService.memoryTarget` and lets a user of the agent or another employee act on a
+  // Catches: a history that names the user in whose run the agent edited (a privacy leak the schema must make impossible); a
+  //   revert or erase route that skips `LibraryService.memoryTarget` and lets a user of the agent or another user act on a
   //   record; an erase of someone else's "My memory" record that actually erases.
   it(
-    "MH-3: the author's history never names the employee whose run edited; an employee who only runs the agent gets 403 on history and revert; another employee's 'My memory' record answers 404 / 404 / 204 and stays untouched",
+    "MH-3: the author's history never names the user whose run edited; a user who only runs the agent gets 403 on history and revert; another user's 'My memory' record answers 404 / 404 / 204 and stays untouched",
     async () => {
       const w = theWorld();
-      const anya = await employee(w);
-      const boris = await employee(w);
-      const outsider = await createEmployee(w.harness.app, w.admin);
+      const anya = await memoryUser(w);
+      const boris = await memoryUser(w);
+      const outsider = await createUser(w.harness.app, w.admin);
       w.made.users.push(outsider.id);
       const record = await sharedAgent(w, anya, [boris]);
       await runAgent(w, {
@@ -417,7 +417,7 @@ describe('schedules-search-memory / memory-hygiene - a memory record keeps its v
         ),
       ).toBe('MEMORY_FORBIDDEN');
       expect(await history(w, anya, agentPath)).toEqual(before);
-      // the admin sees the agent in the panel; an employee who does not see it gets 404
+      // the admin sees the agent in the panel; a user who does not see it gets 404
       await history(w, w.admin, agentPath);
       expect(
         await errorCodeOf(
@@ -465,7 +465,7 @@ describe('schedules-search-memory / memory-hygiene - a memory record keeps its v
     'MH-4: a revert by a stale number is 409, the same revert after re-reading adds «reverted» and the next run reads the good text; reverting the current, a deleted or an unknown version is 400; erase leaves no record and no version rows',
     async () => {
       const w = theWorld();
-      const anya = await employee(w);
+      const anya = await memoryUser(w);
       const record = await sharedAgent(w, anya);
       const remember = (text: string, version?: number) =>
         memoryCall('remember', 'agent', DESCRIPTION, {

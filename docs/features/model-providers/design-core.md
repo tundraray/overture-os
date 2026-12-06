@@ -37,7 +37,7 @@ AI SDK уже приводит три вида к одной форме: пот�
 
 #### KD-7: Ключ хранится как есть и только записывается; API отдаёт признак и последние четыре символа; маска логов узнаёт ключ из общей памяти секретов процесса в `common`, которую реестр пополняет при каждом чтении и записи ключа
 
-Ключ попадает в память процесса тремя путями: чтение строки провайдера, запрос администратора и стандартный ввод посева. Каждый путь кладёт ключ в память секретов (`rememberSecret`) раньше, чем он может попасть в лог. `createSecretMasker` читает свой список и эту память при каждом вызове, поэтому все держатели маски — логгер приложения, логгер агентов, `run_code`, CLI и извлечение самообучения — видят новый ключ без правки. Память только растёт, поэтому заменённый ключ остаётся скрытым (AC-11.2). `beforeSend` Sentry прогоняет текст исключений через ту же маску. Ключ короче 8 символов не принимается, потому что маска по значению работает с 8.
+Ключ попадает в память процесса тремя путями: чтение строки провайдера, запрос администратора и стандартный ввод посева. Каждый путь кладёт ключ в память секретов (`rememberSecret`) раньше, чем он может попасть в лог. `maskSecrets` читает эту память при каждом вызове, поэтому все, кто маскирует, — логгер приложения, логгер агентов, `run_code`, CLI и извлечение самообучения — видят новый ключ без правки. Память только растёт, поэтому заменённый ключ остаётся скрытым (AC-11.2). `beforeSend` Sentry прогоняет текст исключений через ту же маску. Ключ короче 8 символов не принимается, потому что маска по значению работает с 8.
 
 ## Terms
 
@@ -90,7 +90,7 @@ Follows the [code system](../../code-system/README.md).
 | Каталог `models` | — | extended | назначение и размерность (KD-4) |
 | Ключ `model_defaults` | [keyed-settings.md](../../code-system/patterns/keyed-settings.md) | new | модели по умолчанию (KD-5) |
 | `TokenLedger` | — | reused | строка эмбеддинга с нулевыми ставками; без сотрудника владелец `null` |
-| `createSecretMasker`, `rememberSecret` | [logging.md](../../code-system/patterns/logging.md) | extended | память секретов процесса (KD-7) |
+| `maskSecrets`, `rememberSecret` | [logging.md](../../code-system/patterns/logging.md) | extended | память секретов процесса (KD-7) |
 | `AdminModelProvidersController` | [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | new | по образцу `AdminMcpServersController`, в `AgentsModule` |
 | `resolveStart`, миграция встроенных строк, `seed:access` | [agent-launch.md](../../code-system/patterns/agent-launch.md), [builtin-record.md](../../code-system/patterns/builtin-record.md) | extended | модель `null`, готовность провайдера, посев провайдеров |
 | Двойники `@overture-os/agents/testing` | — | extended | двойник эмбеддингов и реестра |
@@ -570,7 +570,7 @@ sequenceDiagram
 | `model-providers.ts` | `ModelProviderKindSchema`, `ModelProviderViewSchema`, `ModelProviderCheckSchema`, `CreateModelProviderBodySchema`, `UpdateModelProviderBodySchema`, `ModelProviderErrorCode` | формы выше, у `ModelProviderViewSchema` поле `keyRequired`; коды `MODEL_PROVIDER_NOT_FOUND`, `MODEL_PROVIDER_NAME_TAKEN`, `MODEL_PROVIDER_HAS_MODELS` |
 | `access.ts` | `ModelIdSchema`, `modelProvider` | первая часть id — по `ModelProviderNameSchema`, после первой косой черты — непустое имя без пробелов, косая черта в нём допустима (KD-4) |
 | `access.ts` | `CatalogModelSchema`, `CreateCatalogModelBodySchema`, `UpdateCatalogModelBodySchema`, `ModelDefaultsSchema`, `UpdateModelDefaultsBodySchema` | формы и тела выше; назначение при изменении проверяет сервис, не схема |
-| `access.ts` | `AccessErrorCode`, `ModelProviderInvalidReasonSchema`, `ModelDefaultInvalidReasonSchema`, `ModelDefaultInvalidErrorSchema` | коды `MODEL_PROVIDER_INVALID` и `MODEL_DEFAULT_INVALID` с их причинами; ошибка моделей по умолчанию несёт `model` |
+| `access.ts` | `AccessErrorCode`, `ModelProviderInvalidReasonSchema`, `ModelDefaultInvalidReasonSchema` | коды `MODEL_PROVIDER_INVALID` и `MODEL_DEFAULT_INVALID` с их причинами |
 | `access.ts` | `GrantInvalidReasonSchema` | причина `embedding_model` |
 | `access.ts` | `MyModelSchema`, `ModelUnavailableReasonSchema` | `unavailableReason`: `null`, `provider_missing`, `provider_disabled` или `provider_key_missing` |
 | `agents.ts`, `threads.ts` | `ToolRefusalReasonSchema`, `StartRefusedErrorSchema` | четыре причины отказа старта; `model` у `model_not_configured` — `null` |
@@ -594,7 +594,7 @@ sequenceDiagram
 - **`AccessGate.defaultChatModel`** — id модели чата по умолчанию или `null`.
 - **`AccessGate.embedding`** — по `ownerId` или `null` отвечает `allowed` с `model`, ценой ввода и `dimensions` либо `refused` с `owner_disabled` или `model_not_configured`. Права и квоты не читает. **`AccessGate.model`** на модель эмбеддингов отвечает `model_not_connected`.
 - **`AgentsProviders`** — операции реестра для контроллеров `apps/api`: список, чтение, добавление, изменение, удаление со входом `catalogModels` (число моделей в каталоге), проверка подключения, вид провайдера по имени и готовность провайдеров по именам. Пишущая операция возвращает `view`, `before` и `after` без значения ключа, а при смене ключа поле `apiKey` в `before` и `after` равно `changed` ([write-only-secret.md](../../code-system/patterns/write-only-secret.md)).
-- **`rememberSecret`** в `@overture-os/common` — добавляет значение в память секретов процесса; каждая маска `createSecretMasker` скрывает его с этого момента.
+- **`rememberSecret`** в `@overture-os/common` — добавляет значение в память секретов процесса; `maskSecrets` скрывает его с этого момента.
 - Маска `run_code` и логгер `AgentsModule` берут ключи только из памяти секретов (KD-7).
 
 **Error handling**
@@ -720,3 +720,4 @@ sequenceDiagram
 | 1.3 | 2026-11-22 | Только текущее состояние, глубокий агент вместо workflow |
 | 1.4 | 2026-12-04 | Сверка с context-window: общего порога сжатия больше нет, порог считается от окна модели в каталоге |
 | 1.5 | 2026-12-06 | Чистка от устаревших описаний |
+| 1.6 | 2026-12-06 | Сверка с кодом: маска секретов — `maskSecrets` над памятью секретов; без `ModelDefaultInvalidErrorSchema` |

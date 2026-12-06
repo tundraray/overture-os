@@ -1,12 +1,12 @@
 import type { BuiltinRoleKind } from '@overture-os/contracts';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
 import type { Db } from '../db';
 import { identityRoleMembers, identityRoles, identityUsers } from '../schema';
 
 /** A row of `identity_roles`. */
 export type IdentityRoleRow = typeof identityRoles.$inferSelect;
 
-/** A role with the number of its employees. */
+/** A role with the number of its users. */
 export interface RoleSummaryRow {
   id: string;
   name: string;
@@ -18,7 +18,7 @@ export interface RoleSummaryRow {
   memberCount: number;
 }
 
-/** A role of an employee, with whether it gives the admin right. */
+/** A role of a user, with whether it gives the admin right. */
 export interface MemberRoleRow {
   userId: string;
   id: string;
@@ -26,6 +26,9 @@ export interface MemberRoleRow {
   isAdmin: boolean;
   builtinKind: BuiltinRoleKind | null;
 }
+
+/** A role one user holds. */
+export type HeldRoleRow = Omit<MemberRoleRow, 'userId'>;
 
 /**
  * Drizzle queries of `identity_roles` and `identity_role_members`.
@@ -54,7 +57,7 @@ export class IdentityRolesRepository {
       .onConflictDoNothing();
   }
 
-  /** Takes the role from the employee; taking it again changes nothing. */
+  /** Takes the role from the user; taking it again changes nothing. */
   async removeMember(roleId: string, userId: string): Promise<void> {
     await this.db.client
       .delete(identityRoleMembers)
@@ -66,7 +69,7 @@ export class IdentityRolesRepository {
       );
   }
 
-  /** The roles by name, then id, each with its employee count; only the given role when `roleId` is set. */
+  /** The roles by name, then id, each with its user count; only the given role when `roleId` is set. */
   async summaries(roleId?: string): Promise<RoleSummaryRow[]> {
     return this.db.client
       .select({
@@ -89,16 +92,6 @@ export class IdentityRolesRepository {
       .orderBy(asc(identityRoles.name), asc(identityRoles.id));
   }
 
-  /** Of the role ids given, those of roles that exist. */
-  async existingIds(roleIds: string[]): Promise<string[]> {
-    if (roleIds.length === 0) return [];
-    const rows = await this.db.client
-      .select({ id: identityRoles.id })
-      .from(identityRoles)
-      .where(inArray(identityRoles.id, roleIds));
-    return rows.map((row) => row.id);
-  }
-
   /** Id and name of the roles named, by name. */
   async names(roleIds: string[]): Promise<{ id: string; name: string }[]> {
     if (roleIds.length === 0) return [];
@@ -109,7 +102,7 @@ export class IdentityRolesRepository {
       .orderBy(asc(identityRoles.name));
   }
 
-  /** The employees of the role by name, then id. */
+  /** The users of the role by name, then id. */
   async members(
     roleId: string,
   ): Promise<{ id: string; name: string; email: string }[]> {
@@ -128,7 +121,34 @@ export class IdentityRolesRepository {
       .orderBy(asc(identityUsers.name), asc(identityUsers.id));
   }
 
-  /** The roles of the employees, by role name. */
+  /**
+   * The roles one user holds, by name: his assignments and the built-in "All users", which every user
+   * holds without an assignment (access-levels KD-5). The one place that says who "All users" reaches: the
+   * rights check, the levels page and the plugin audience all start from it.
+   */
+  async ofUser(userId: string): Promise<HeldRoleRow[]> {
+    const assigned = this.db.client
+      .select({ roleId: identityRoleMembers.roleId })
+      .from(identityRoleMembers)
+      .where(eq(identityRoleMembers.userId, userId));
+    return this.db.client
+      .select({
+        id: identityRoles.id,
+        name: identityRoles.name,
+        isAdmin: identityRoles.isAdmin,
+        builtinKind: identityRoles.builtinKind,
+      })
+      .from(identityRoles)
+      .where(
+        or(
+          eq(identityRoles.builtinKind, 'everyone'),
+          inArray(identityRoles.id, assigned),
+        ),
+      )
+      .orderBy(asc(identityRoles.name), asc(identityRoles.id));
+  }
+
+  /** The roles of the users, by role name. */
   async ofUsers(userIds: string[]): Promise<MemberRoleRow[]> {
     if (userIds.length === 0) return [];
     return this.db.client

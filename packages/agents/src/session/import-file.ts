@@ -4,7 +4,7 @@ import { type ExportFile, ExportFileSchema } from './export-file';
 
 type ExportEntry = ExportFile['entries'][number];
 
-/** Why a text is not an export file, for the log; the employee gets one answer, IMPORT_INVALID. */
+/** Why a text is not an export file, for the log; the user gets one answer, IMPORT_INVALID. */
 export type ImportInvalidReason = 'not_json' | 'not_export_file' | 'file_name';
 
 /**
@@ -80,7 +80,7 @@ export function importedEntries(
 
 /**
  * The title of an imported conversation (history-organisation DC-16): the source's title, a space and the mark the
- * web sends in the employee's language, cut at the title limit; an untitled source stays untitled.
+ * web sends in the user's language, cut at the title limit; an untitled source stays untitled.
  */
 export function importedTitle(
   sourceTitle: string | null,

@@ -57,7 +57,7 @@ import { DeleteRecordDialog } from '../delete-record-dialog';
 import { RecipientNoteView } from '../definition-view';
 import { AddToPluginDialog, TextInput, droppedNames } from './plugin-dialogs';
 import { RECORD_KIND_ICON, RecordLabel } from '../record-label';
-import { ShareDialog, audienceText } from './share-dialog';
+import { AudienceButton } from '../share-dialog';
 
 /** What the switch reads of a plugin: its library row, or the plugin's page. */
 type SwitchedPlugin = Pick<
@@ -218,7 +218,7 @@ export function PluginPage({
         title={name}
         parents={[{ title: t('screen.title'), href: libraryPath() }]}
       >
-        {plugin.canShare && <AudienceButton plugin={plugin} onSaved={reload} />}
+        {plugin.canShare && <AudienceButton record={plugin} onSaved={reload} />}
         {row !== null && <PluginSwitch plugin={row} />}
         {plugin.canDelete && (
           <DropdownMenu>
@@ -259,52 +259,6 @@ export function PluginPage({
       ) : (
         <RecipientPlugin plugin={plugin} enabled={row?.enabled === true} />
       )}
-    </>
-  );
-}
-
-/**
- * PL-01 "Who can see it: …" (MC-21) opens SH-01: an administrator in its administrator's variant, the lead without that
- * right in the lead's (KD-6). After a save the page is read again.
- */
-function AudienceButton({
-  plugin,
-  onSaved,
-}: {
-  plugin: PluginRecord;
-  onSaved: () => void;
-}) {
-  const t = useTranslations('library');
-  const locale = useLocale();
-  const { currentUser } = useShellServices();
-  const isAdmin = useStore(
-    currentUser,
-    (state) => state.user?.isAdmin === true,
-  );
-  const [open, setOpen] = useState(false);
-  const holders = audienceText(t, plugin.audience, locale);
-  const text =
-    holders === null
-      ? t('share.buttonOnlyYou')
-      : t('share.button', { holders });
-  return (
-    <>
-      <Button
-        variant="outline"
-        size="sm"
-        title={text}
-        className="min-w-0 max-w-full md:max-w-80"
-        onClick={() => setOpen(true)}
-      >
-        <span className="truncate">{text}</span>
-      </Button>
-      <ShareDialog
-        plugin={plugin}
-        variant={isAdmin ? 'admin' : 'lead'}
-        open={open}
-        onOpenChange={setOpen}
-        onSaved={onSaved}
-      />
     </>
   );
 }

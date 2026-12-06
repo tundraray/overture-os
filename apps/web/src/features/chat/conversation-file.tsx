@@ -515,7 +515,7 @@ const NO_MESSAGE_FILES: readonly FileSummary[] = [];
 const messageFilesOf = (s: AssistantState): unknown =>
   s.message.metadata.custom['files'];
 
-/** The files of an employee's message or a task (`FeedMessageMeta.files`); none for any other message. */
+/** The files of a user's message or a task (`FeedMessageMeta.files`); none for any other message. */
 export function useMessageFiles(): readonly FileSummary[] {
   const files = MessageFilesSchema.safeParse(useAuiState(messageFilesOf));
   return files.success ? files.data : NO_MESSAGE_FILES;

@@ -79,7 +79,7 @@ function themeCookieOptions(): CookieOptions {
   return { ...cookieOptions(), httpOnly: false };
 }
 
-/** Gives the browser the employee's effective theme at sign-in, so the first page is painted in it. */
+/** Gives the browser the user's effective theme at sign-in, so the first page is painted in it. */
 export function setThemeCookie(res: Response, theme: ThemeId): void {
   res.cookie(THEME_COOKIE, theme, {
     ...themeCookieOptions(),

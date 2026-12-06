@@ -69,7 +69,7 @@ afterEach(() => {
 });
 
 describe('NotificationsSection (LF-04)', () => {
-  // AC: AC-08.5 "Given the browser blocked notifications or the page is not open over HTTPS…, then the employee sees that notifications are unavailable and why, and the rest of the screen works."
+  // AC: AC-08.5 "Given the browser blocked notifications or the page is not open over HTTPS…, then the user sees that notifications are unavailable and why, and the rest of the screen works."
   // Catches: a button that stays after a grant or where the browser cannot be asked; a section that hides the reason for
   //   "unavailable"; an insecure page reported as "not asked" (the request there throws).
   it.each<Browser & { name: string; line: RegExp; button: boolean }>([
@@ -117,12 +117,12 @@ describe('NotificationsSection (LF-04)', () => {
 
       expect(screen.getByText(line)).toBeInTheDocument();
       expect(enableButton() !== null).toBe(button);
-      // The level belongs to the employee: the group works in every browser state.
+      // The level belongs to the user: the group works in every browser state.
       expect(screen.getByRole('radio', { name: /All events/ })).toBeChecked();
     },
   );
 
-  // AC: AC-08.1 "…the browser asks for permission only after the employee's own action in Overture OS, not when the page opens."
+  // AC: AC-08.1 "…the browser asks for permission only after the user's own action in Overture OS, not when the page opens."
   // Catches: a permission request fired on render (browsers hide or block it); a refusal that leaves the button and says nothing.
   it('AC-08.1: the browser is asked only by the button; its refusal shows MC-3 and the «blocked» line', async () => {
     const requestPermission = setBrowser({
@@ -146,7 +146,7 @@ describe('NotificationsSection (LF-04)', () => {
     expect(requestPermission).toHaveBeenCalledTimes(1);
   });
 
-  // AC: AC-10.1 "Given the default level «all events»…" (the default level the employee sets)
+  // AC: AC-10.1 "Given the default level «all events»…" (the default level the user sets)
   // Catches: CurrentUser not updated after 204 (the hook keeps using the old default until a reload); a level shown as chosen
   //   while the PUT failed; a PUT with the wrong body (the server would reject it with 400).
   it.each([

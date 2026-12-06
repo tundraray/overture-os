@@ -62,7 +62,7 @@ const ADMIN_PATH_PREFIX = `${ADMIN_PATH}/`;
 const REGISTER_SERVER_PATH = `${ADMIN_PATH_PREFIX}register-server`;
 const NEW_SIGN_IN_PATH = `${ADMIN_PATH_PREFIX}sign-in/new`;
 const SCHEDULES_PATH = '/schedules';
-/** The employee's tracker (task-tracker KD-1); free, since an agent's tab sits under `/agents/<id>/tasks`. */
+/** The user's tracker (task-tracker KD-1); free, since an agent's tab sits under `/agents/<id>/tasks`. */
 const TRACKER_PATH = '/tasks';
 const TRACKER_PATH_PREFIX = `${TRACKER_PATH}/`;
 const SCHEDULES_PATH_PREFIX = `${SCHEDULES_PATH}/`;
@@ -97,8 +97,8 @@ export const LIBRARY_TABS = ['system', 'plugins'] as const;
 export type LibraryTab = (typeof LIBRARY_TABS)[number];
 
 /**
- * The tabs of a record page after its first one (access-levels KD-7): the first tab — "Tools" of a role or an
- * employee, "Tools" of a server — lives at the record's own address.
+ * The tabs of a record page after its first one (access-levels KD-7): the first tab — "Tools" of a role or a
+ * user, "Tools" of a server — lives at the record's own address.
  */
 export const ADMIN_RECORD_TABS = {
   roles: ['models', 'rights', 'members'],
@@ -112,14 +112,14 @@ export type AdminRecordTab<S extends TabbedSection = TabbedSection> =
 const isTabbedSection = (section: AdminSection): section is TabbedSection =>
   section in ADMIN_RECORD_TABS;
 
-/** A list carries its tab in the section `library` only; a record its tab. */
+/** A list carries its tab and a new record its kind in the section `library` only; a record its tab. */
 export type AdminPage =
   | { kind: 'list'; tab?: LibraryTab }
-  | { kind: 'new' }
+  | { kind: 'new'; recordKind?: FormKind }
   | { kind: 'record'; key: string; tab?: AdminRecordTab }
   | { kind: 'memory'; key: string };
 
-/** An employee's library page (design-web.md KD-1): the list, a record by its id, a new agent or skill, or a deep agent's memory. */
+/** A user's library page (design-web.md KD-1): the list, a record by its id, a new agent or skill, or a deep agent's memory. */
 export type LibraryPage =
   | { kind: 'list' }
   | { kind: 'record'; id: string }
@@ -188,15 +188,15 @@ export const agentPath = (agentId: string, tab?: AgentTab): string =>
 /** The only way the library list path is built. */
 export const libraryPath = (): string => LIBRARY_PATH;
 
-/** The only way an employee's record page path is built. */
+/** The only way a user's record page path is built. */
 export const recordPath = (id: string): string =>
   `${LIBRARY_PATH_PREFIX}${encodeURIComponent(id)}`;
 
-/** The only way an employee's memory page path of a deep agent is built. */
+/** The only way a user's memory page path of a deep agent is built. */
 export const memoryPath = (id: string): string =>
   `${recordPath(id)}${MEMORY_SUFFIX}`;
 
-/** The only way an employee's "new agent" or "new skill" path is built. */
+/** The only way a user's "new agent" or "new skill" path is built. */
 export const newRecordPath = (kind: FormKind): string =>
   `${NEW_PATH_PREFIX}${kind}`;
 
@@ -239,9 +239,17 @@ export const adminRecordTabPath = <S extends TabbedSection>(
 export const adminMemoryPath = (key: string): string =>
   `${adminRecordPath('library', key)}${MEMORY_SUFFIX}`;
 
-/** The only way a panel "new record" path is built. */
-export const adminNewPath = (section: 'sign-in' | 'servers'): string =>
-  section === 'sign-in' ? NEW_SIGN_IN_PATH : REGISTER_SERVER_PATH;
+/** The only way a panel "new record" path is built; a new system record of the library carries its kind (deep-agents DA-14). */
+export function adminNewPath(section: 'sign-in' | 'servers'): string;
+export function adminNewPath(section: 'library', kind: FormKind): string;
+export function adminNewPath(
+  section: 'sign-in' | 'servers' | 'library',
+  kind?: FormKind,
+): string {
+  // The overloads pair `kind` with `library` only.
+  if (kind !== undefined) return `${adminPath(section)}/new/${kind}`;
+  return section === 'sign-in' ? NEW_SIGN_IN_PATH : REGISTER_SERVER_PATH;
+}
 
 /** The only way a tab of the panel's agents and deep agents section is addressed. */
 export const adminLibraryTabPath = (tab: LibraryTab): string =>
@@ -268,12 +276,16 @@ function singleSegment(
   }
 }
 
-/** A tab or a memory address of the agents and deep agents section; checked before a record id, which is a UUID. */
+/** A tab, a new record or a memory address of the library section; checked before a record id, which is a UUID. */
 function libraryAdminPage(pathname: string): AdminPage | undefined {
   const tab = LIBRARY_TABS.find(
     (candidate) => pathname === adminLibraryTabPath(candidate),
   );
   if (tab !== undefined) return { kind: 'list', tab };
+  const recordKind = FORM_KINDS.find(
+    (candidate) => pathname === adminNewPath('library', candidate),
+  );
+  if (recordKind !== undefined) return { kind: 'new', recordKind };
   const key = singleSegment(
     pathname,
     `${adminPath('library')}/`,
@@ -295,7 +307,7 @@ function recordTabPage(
   return undefined;
 }
 
-/** `/admin` and any unknown path under it open "Employees". */
+/** `/admin` and any unknown path under it open "Users". */
 function parseAdminPage(pathname: string): {
   section: AdminSection;
   page: AdminPage;

@@ -38,7 +38,7 @@ const GO_TO = [
   'go:account',
 ];
 
-/** «Settings» of an employee: the sections of "My access" only. */
+/** «Settings» of a user: the sections of "My access" only. */
 const SETTINGS = [
   'setting:connections',
   'setting:myModels',
@@ -59,7 +59,7 @@ const GENERAL_IN_CONVERSATION = [
   'tour',
 ];
 
-// AC-10.5, AC-10.6: the palette's groups follow where it was opened. Red when an employee sees the admin sections,
+// AC-10.5, AC-10.6: the palette's groups follow where it was opened. Red when a user sees the admin sections,
 // the conversation's commands stand without a conversation, or an archived one offers pin and section.
 describe('paletteGroups — the commands of where the palette was opened', () => {
   it.each<{

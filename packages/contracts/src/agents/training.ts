@@ -39,7 +39,7 @@ export const TRAINING_TOOLS: readonly string[] = [
   ...TEST_RUN_TOOLS,
 ];
 
-/** Limits of a test run: the employee's description (UXRD MC-3), the number of tests and each test text. */
+/** Limits of a test run: the user's description (UXRD MC-3), the number of tests and each test text. */
 export const TEST_RUN_DESCRIPTION_MAX = 4000;
 export const TEST_RUN_TESTS_MAX = 5;
 export const TEST_TEXT_MAX_CHARS = 2000;
@@ -215,7 +215,7 @@ export type TrainingActivated = z.infer<typeof TrainingActivatedSchema>;
 
 /**
  * Body of POST /api/test-runs (design-trainer-dialog.md): the description may be empty only
- * with the employee's conversation the run forks.
+ * with the user's conversation the run forks.
  */
 export const StartTestRunBodySchema = z
   .object({
@@ -232,7 +232,7 @@ export type StartTestRunBody = z.infer<typeof StartTestRunBodySchema>;
 export const TestRunStartedSchema = z.object({ testRunId: z.uuid() });
 export type TestRunStarted = z.infer<typeof TestRunStartedSchema>;
 
-/** 409 TEST_RUN_RUNNING: the employee's running test run, its id and its conversation's title (KD-8). */
+/** 409 TEST_RUN_RUNNING: the user's running test run, its id and its conversation's title (KD-8). */
 export const TestRunRunningErrorSchema = ApiErrorSchema.extend({
   errorCode: z.literal(TrainingErrorCode.TEST_RUN_RUNNING),
   testRunId: IdSchema,
@@ -355,7 +355,7 @@ export const TestRunViewSchema = z.object({
     ReplayNumbersSchema.extend({
       versionId: IdSchema,
       version: z.number().int().positive(),
-      /** A round the employee asked for after the summary. */
+      /** A round the user asked for after the summary. */
       requested: z.boolean(),
       passed: z.number().int().nonnegative(),
       total: z.number().int().nonnegative(),

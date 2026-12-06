@@ -41,11 +41,11 @@ import { ChangedDot } from '../levels/level-select';
 import { ResetPasswordDialog } from './reset-password-dialog';
 import { isLocalAccount, UserStatusBadge } from './user-list';
 import { UserToolsTab, useUserLevels } from './user-tools-tab';
-import { audienceApi } from '@/features/library/plugins/audience-api';
+import { audienceApi } from '@/features/library/audience-api';
 
 const PERSONAL_ADMIN_LOG_EVENT = 'admin: user personal admin';
 
-/** "Tools" lives at the employee's own address; the others after it (access-levels C3 web, addresses). */
+/** "Tools" lives at the user's own address; the others after it (access-levels C3 web, addresses). */
 type UserTab = 'tools' | AdminRecordTab<'users'>;
 const USER_TABS: readonly UserTab[] = ['tools', 'models', 'rights', 'roles'];
 
@@ -80,9 +80,9 @@ type Failure = { place: ActionPlace; text: ReactNode };
 type UserPageProps = { id: string; tab?: UserTab };
 
 /**
- * UXRD AD-04: one employee — the header with blocking and, for a local account, "Reset password", and the tabs
+ * UXRD AD-04: one user — the header with blocking and, for a local account, "Reset password", and the tabs
  * "Tools", "Models", "Permissions", "Roles" (KD-12). The levels draft lives here, not in its tab, so switching tabs
- * keeps unsaved changes. Every change ends with a new read of the employee (Invariant 4); a missing employee is
+ * keeps unsaved changes. Every change ends with a new read of the user (Invariant 4); a missing user is
  * "Record not found" (AD-15).
  */
 export function UserPage({ id, tab = 'tools' }: UserPageProps) {
@@ -172,7 +172,7 @@ export function UserPage({ id, tab = 'tools' }: UserPageProps) {
   const detail = user.data;
   const active = detail.status === 'active';
   const personalAdmin = detail.adminRight.personal;
-  // "All employees" is every employee's role: shown first, never offered, never removed (AC-38.2).
+  // "All users" is every user's role: shown first, never offered, never removed (AC-38.2).
   const everyone = roles.data?.find((role) => role.builtinKind === 'everyone');
   const ownRoles = detail.roles.filter((role) => role.id !== everyone?.id);
   const held = new Set(detail.roles.map((role) => role.id));

@@ -6,6 +6,7 @@ import {
   nameWinner,
   type RecordBody,
   type RecordDetail,
+  type RecordAudience,
   type RecordKind,
   type RecordSummary,
   type RunOrigin,
@@ -44,6 +45,41 @@ export function canUseInChat(
   );
 }
 
+/**
+ * The record has holders besides its owner (deep-agents KD-9): the chat does not change it, so "Refine in chat" waits
+ * until its owner closes access.
+ */
+export function hasHolders(audience: RecordAudience): boolean {
+  return (
+    audience.everyone === true ||
+    audience.roles.length > 0 ||
+    (audience.users?.length ?? 0) > 0
+  );
+}
+
+/**
+ * Where a colleague's own record opened to the viewer comes from (deep-agents DA-15): `role` — a role of the viewer
+ * it is opened to, `null` — the viewer by name or everyone. `null` overall — not such a record: one's own, a
+ * plugin or a plugin's record, a system record.
+ */
+export function sharedWithViewer(
+  record: Pick<
+    RecordSummary,
+    'kind' | 'mine' | 'author' | 'plugin' | 'audience'
+  >,
+): { role: string | null } | null {
+  if (
+    record.mine ||
+    record.author === null ||
+    record.plugin !== null ||
+    record.kind === 'plugin'
+  )
+    return null;
+  // A holder reads only the roles they are a member of.
+  const role = record.audience.roles.find((item) => item.member);
+  return { role: role?.name ?? null };
+}
+
 /** "Changed after the run" (AC-28.1): `live` is the record `origin.recordId` in the library list. */
 export function changedAfterRun(
   origin: Pick<RunOrigin, 'version'>,
@@ -57,7 +93,7 @@ export type RecipientNote = { plugin: string; lead: string };
 
 /**
  * The note to the recipient (plugins AC-25.2) on a plugin, or a plugin's record, that the viewer does not lead (no
- * `canEdit`) and that is in the live list: a colleague's record reaches the viewer only through a plugin. The lead
+ * `canEdit`) and that is in the live list. The lead
  * is the author; an owner whose right to lead plugins was taken reads it as a recipient. The record
  * page shows it always (`firstRun` defaults to `true`); a run card passes its agent's `firstRun`.
  */

@@ -120,7 +120,7 @@ const tools = {
   readMaxTokens: '25000',
 };
 const STORE_FROM = 'Enter a whole number from 1000 to 1000000';
-const PER_EMPLOYEE = 'Enter a whole number: 0 or more';
+const PER_USER = 'Enter a whole number: 0 or more';
 const MAX_FILE_MB = 'Enter a whole number from 1 to 25';
 
 /** The file limit rule's outcome as one value: the parsed limit, or the field errors. */
@@ -524,28 +524,28 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
     ],
     // turn-context AC-12.2, MC-10: a whole number from 0 (no limit) up
     [
-      'running agents per employee «-1»',
-      () => runningAgentsSettingsRules({ perEmployee: '-1' }),
-      { perEmployee: PER_EMPLOYEE },
+      'running agents per user «-1»',
+      () => runningAgentsSettingsRules({ perUser: '-1' }),
+      { perUser: PER_USER },
     ],
     [
-      'running agents per employee «1.5»',
-      () => runningAgentsSettingsRules({ perEmployee: '1.5' }),
-      { perEmployee: PER_EMPLOYEE },
+      'running agents per user «1.5»',
+      () => runningAgentsSettingsRules({ perUser: '1.5' }),
+      { perUser: PER_USER },
     ],
     [
-      'running agents per employee «»',
-      () => runningAgentsSettingsRules({ perEmployee: '' }),
-      { perEmployee: PER_EMPLOYEE },
+      'running agents per user «»',
+      () => runningAgentsSettingsRules({ perUser: '' }),
+      { perUser: PER_USER },
     ],
     [
-      'running agents per employee «0»',
-      () => runningAgentsSettingsRules({ perEmployee: '0' }),
+      'running agents per user «0»',
+      () => runningAgentsSettingsRules({ perUser: '0' }),
       {},
     ],
     [
-      'running agents per employee «6»',
-      () => runningAgentsSettingsRules({ perEmployee: '6' }),
+      'running agents per user «6»',
+      () => runningAgentsSettingsRules({ perUser: '6' }),
       {},
     ],
     // conversation-files DC-14, MC-11: a whole number from 1 to 25 (the web proxy's body limit is 30 MB)

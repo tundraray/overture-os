@@ -1,13 +1,13 @@
 // self-learning / memory - API integration (real AppModule + real Postgres, workers on, scripted model)
-// Design Doc: docs/features/self-learning/design-memory.md, Test Strategy UC-2 (an employee's memory reaches nobody else), UC-3
+// Design Doc: docs/features/self-learning/design-memory.md, Test Strategy UC-2 (a user's memory reaches nobody else), UC-3
 //   (rights on the two screens).
 //
-// Harness: one `createTestApp({ workers: true })`; each run is a deep agent started from the employee's chat (`runAgent`), its
-//   answers scripted by its brief. Two employees run one self-learning deep agent of Anya's: the copy in a plugin she leads, gives
+// Harness: one `createTestApp({ workers: true })`; each run is a deep agent started from the user's chat (`runAgent`), its
+//   answers scripted by its brief. Two users run one self-learning deep agent of Anya's: the copy in a plugin she leads, gives
 //   Boris and both turned on (`sharedAgent`).
 //
-// Not repeated here: versions, the check of a write, history, revert and erase, and another employee's "My memory" record by id
-//   (memory-hygiene MH-1 – MH-4); the memory of a training tree (training TR-1: the trainer's reads leave out the employee's memory,
+// Not repeated here: versions, the check of a write, history, revert and erase, and another user's "My memory" record by id
+//   (memory-hygiene MH-1 – MH-4); the memory of a training tree (training TR-1: the trainer's reads leave out the user's memory,
 //   a replay's `remember` writes nothing); a default agent with the flag (unit `save-rules.spec.ts`). The size and order rule of the
 //   memory index has no test.
 
@@ -16,7 +16,7 @@ import { runModel } from './support/access';
 import { expectError } from './support/api';
 import {
   agentMemory,
-  employee,
+  memoryUser,
   memoryCall,
   type MemoryWorld,
   myMemory,
@@ -24,7 +24,7 @@ import {
   runAgent,
   sharedAgent,
 } from './support/memory';
-import { apiRequest, createEmployee } from './support/session';
+import { apiRequest, createUser } from './support/session';
 
 const TEST_TIMEOUT_MS = 300_000;
 
@@ -41,7 +41,7 @@ function theWorld(): MemoryWorld {
   return world;
 }
 
-describe('self-learning / memory - a run keeps the agent memory for everyone and the employee memory for its owner only', () => {
+describe('self-learning / memory - a run keeps the agent memory for everyone and the user memory for its owner only', () => {
   beforeAll(async () => {
     world = await openMemoryWorld(runModel('haiku-memory'));
   }, TEST_TIMEOUT_MS);
@@ -50,15 +50,15 @@ describe('self-learning / memory - a run keeps the agent memory for everyone and
     await world?.close();
   }, TEST_TIMEOUT_MS);
 
-  // UC-1, UC-2. Catches: a record of scope user written where another employee's run reads it (index or read_memory) or lists it
-  //   ("My memory"); an agent record that does not reach the next employee's run; a record the agent forgot that leaves the list
+  // UC-1, UC-2. Catches: a record of scope user written where another user's run reads it (index or read_memory) or lists it
+  //   ("My memory"); an agent record that does not reach the next user's run; a record the agent forgot that leaves the list
   //   instead of staying there as deleted.
   it(
-    "MEM-1: Anya's run remembers in both scopes and forgets; Boris's run of the same agent sees the agent record and never Anya's; each employee lists only their own records",
+    "MEM-1: Anya's run remembers in both scopes and forgets; Boris's run of the same agent sees the agent record and never Anya's; each user lists only their own records",
     async () => {
       const w = theWorld();
-      const anya = await employee(w);
-      const boris = await employee(w);
+      const anya = await memoryUser(w);
+      const boris = await memoryUser(w);
       const record = await sharedAgent(w, anya, [boris]);
 
       await runAgent(w, {
@@ -132,16 +132,16 @@ describe('self-learning / memory - a run keeps the agent memory for everyone and
     TEST_TIMEOUT_MS,
   );
 
-  // UC-3; plugins KD-7. Catches: the agent's memory open to an employee who only runs the agent — a recipient of the plugin it
-  //   is in — or closed to the plugin's lead or to the admin who sees it in the panel; an agent the employee does not see
+  // UC-3; plugins KD-7. Catches: the agent's memory open to a user who only runs the agent — a recipient of the plugin it
+  //   is in — or closed to the plugin's lead or to the admin who sees it in the panel; an agent the user does not see
   //   answered as forbidden instead of missing.
   it(
     "MEM-2: a plugin agent's memory is open to the plugin's lead and to an admin, 403 MEMORY_FORBIDDEN to its recipient who runs it, 404 to one who does not see it",
     async () => {
       const w = theWorld();
-      const anya = await employee(w);
-      const boris = await employee(w);
-      const outsider = await createEmployee(w.harness.app, w.admin);
+      const anya = await memoryUser(w);
+      const boris = await memoryUser(w);
+      const outsider = await createUser(w.harness.app, w.admin);
       w.made.users.push(outsider.id);
       const record = await sharedAgent(w, anya, [boris]);
       const path = `/library/${record.id}/memory`;

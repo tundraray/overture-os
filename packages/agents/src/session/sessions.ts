@@ -12,7 +12,6 @@ import {
   recommendedReasoningLevel,
   type ScheduleMark,
   StartableKindSchema,
-  type ToolPair,
 } from '@overture-os/contracts';
 import {
   type ConversationRow,
@@ -27,17 +26,6 @@ import { z } from 'zod';
 import type { AccessGate } from '../access-gate';
 import { ACCESS_GATE } from '../agents.tokens';
 import type { RunStart } from '../start/run-definition';
-import {
-  compactedPatch,
-  compactionFailedPatch,
-  failedPatch,
-  type ForkMark,
-  forkMarkPatch,
-  interruptedPatch,
-  overflowedPatch,
-  titleMarkPatch,
-  turnPreparedPatch,
-} from './session-patches';
 
 /** A field of the answer a `task` call asks its subagent for (deep-agents/design-task.md KD-7). */
 export const AnswerFieldSchema = z.strictObject({
@@ -164,7 +152,7 @@ export interface Session {
   readonly createdAt: Date;
 }
 
-/** A root session as its owner lists it: the conversation it is to the employee. */
+/** A root session as its owner lists it: the conversation it is to the user. */
 export interface RootSession {
   readonly rootId: string;
   readonly ownerId: string;
@@ -285,6 +273,16 @@ function toSession(row: ConversationRow): Session {
   };
 }
 
+/** Where a fork's history comes from and the entry it is read through (create-and-test KD-3, read-marks). */
+export interface ForkMark {
+  /** Absent for a history loaded from an export file (history-organisation KD-6). */
+  readonly forkedFromId?: string;
+  readonly forkedThroughSeq: number;
+  readonly seenThroughSeq: number;
+  /** The source's input size, for a fork that copied the history; absent for one that copied nothing. */
+  readonly lastInputTokens?: number | null;
+}
+
 /**
  * The sessions of agents as the package makes and reads them, over the queries of
  * `ConversationsRepository`, inside the caller's transaction: a row is made from the task input and
@@ -384,74 +382,67 @@ export class Sessions {
     return new Map(rows.map((row) => [row.id, toSession(row)]));
   }
 
-  /** The tool pairs the employee allowed for the whole conversation (improvements KD-2). */
-  grantedTools(rootId: string): Promise<ToolPair[]> {
-    return this.rows.grantedTools(rootId);
-  }
+  // The named transitions of the session row; a patch a step built itself is written to the repository as built.
 
-  /** How many conversations the owner had with each record's agent: the counts of the chat listing (KD-4). */
-  recordCounts(
-    ownerId: string,
-  ): Promise<{ recordId: string; sessions: number }[]> {
-    return this.rows.recordCounts(ownerId);
-  }
-
-  // The named transitions of the session row: the only writes of it (session-patches.ts).
-
-  /**
-   * A patch its caller built, written as built: the step's prelude (continuation, interrupt, adopted choice) before
-   * the tool step's commit, the model's answer (turn counter, input size, marks), a manual compaction that compacted
-   * nothing (context-compaction KD-9), a closed training or test run (`training/`).
-   */
-  written(taskId: string, patch: SessionPatch): Promise<void> {
-    return this.rows.update(taskId, patch);
-  }
-
-  /** `interruptedPatch`. */
+  /** An `interrupt` and no other message: marked "interrupted", the turn counter reset (KD-3). */
   interrupted(taskId: string, prelude: SessionPatch): Promise<void> {
-    return this.rows.update(taskId, interruptedPatch(prelude));
+    return this.rows.update(taskId, {
+      ...prelude,
+      interrupted: true,
+      turns: 0,
+    });
   }
 
-  /** `failedPatch`. */
+  /** The agent failed (DC-1): closed, the turn counter reset, the overflow mark cleared. */
   failed(taskId: string, patch: SessionPatch): Promise<void> {
-    return this.rows.update(taskId, failedPatch(patch));
+    return this.rows.update(taskId, {
+      ...patch,
+      turns: 0,
+      closed: true,
+      overflowed: false,
+    });
   }
 
-  /** `overflowedPatch`. */
+  /** A provider overflow (runtime-fixes KD-5): the overflow mark set, by which the next step compacts. */
   overflowed(taskId: string, patch: SessionPatch): Promise<void> {
-    return this.rows.update(taskId, overflowedPatch(patch));
+    return this.rows.update(taskId, { ...patch, overflowed: true });
   }
 
-  /** `turnPreparedPatch`. */
+  /** The step's debt written before the model call (runtime-fixes KD-1): the prelude's fields and the turn counter. */
   turnPrepared(
     taskId: string,
     base: SessionPatch,
     turns: number,
   ): Promise<void> {
-    return this.rows.update(taskId, turnPreparedPatch(base, turns));
+    return this.rows.update(taskId, { ...base, turns });
   }
 
-  /** `compactedPatch`. */
+  /** A compaction written (context-compaction KD-7): no input size until the next call, the overflow mark cleared. */
   compacted(
     taskId: string,
     prelude: SessionPatch | undefined,
     turns: number,
   ): Promise<void> {
-    return this.rows.update(taskId, compactedPatch(prelude, turns));
+    return this.rows.update(taskId, {
+      ...prelude,
+      turns,
+      lastInputTokens: null,
+      overflowed: false,
+    });
   }
 
-  /** `compactionFailedPatch`. */
+  /** A summary not taken (context-compaction KD-7): `last_input_tokens` stays, the overflow mark is cleared. */
   compactionFailed(taskId: string, patch: SessionPatch): Promise<void> {
-    return this.rows.update(taskId, compactionFailedPatch(patch));
+    return this.rows.update(taskId, { ...patch, overflowed: false });
   }
 
-  /** `forkMarkPatch`. */
+  /** The fork's mark. */
   forkMarked(taskId: string, mark: ForkMark): Promise<void> {
-    return this.rows.update(taskId, forkMarkPatch(mark));
+    return this.rows.update(taskId, { ...mark });
   }
 
-  /** `titleMarkPatch`. */
+  /** A copy of the source's hand mark of the title (read-marks): a title typed by hand stays protected. */
   titleMarkCopied(taskId: string, titleSetByHand: boolean): Promise<void> {
-    return this.rows.update(taskId, titleMarkPatch(titleSetByHand));
+    return this.rows.update(taskId, { titleSetByHand });
   }
 }

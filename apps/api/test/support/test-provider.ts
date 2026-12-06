@@ -22,7 +22,7 @@ import type { AddressInfo } from 'node:net';
  * the `client_id` and secret each token call carried (`client_secret_basic`), and the test checks them.
  */
 
-/** What the employee "does" at the provider for one sign-in. */
+/** What the user "does" at the provider for one sign-in. */
 export type ProviderAnswer =
   /** Signs in: the ID token carries these claims; no `email` gives the email-less variant. */
   | { email?: string; name?: string; groups?: unknown }
@@ -42,7 +42,7 @@ export interface TestProvider {
   readonly tokenCalls: readonly TokenCall[];
   /**
    * Opens the API's authorization URL (the `Location` of `GET /api/auth/sign-in/:providerId`) as the
-   * employee giving `answer`, and returns the callback URL the provider redirects to.
+   * user giving `answer`, and returns the callback URL the provider redirects to.
    */
   authorize(authorizationUrl: string, answer: ProviderAnswer): Promise<URL>;
   close(): Promise<void>;

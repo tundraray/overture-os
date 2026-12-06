@@ -1,14 +1,14 @@
 // enterprise-access / access-levels - API integration (real AppModule + real Postgres + MCP fixture process)
 // Design Doc: docs/features/enterprise-access/design-access-levels.md, Test Strategy UC-4 (a switched-off tool is not called), UC-5 (the
-//   base access of "All employees"), UC-6 (save and isolation) and UC-7 (built-in roles and the copy); PRD AC-36.1, AC-36.5, AC-37.2,
+//   base access of "All users"), UC-6 (save and isolation) and UC-7 (built-in roles and the copy); PRD AC-36.1, AC-36.5, AC-37.2,
 //   AC-37.5, AC-37.6, AC-37.8, AC-38.1, AC-38.2, AC-39.2, AC-40.3, DC-1, DC-2.
 // Test Type: Integration. Not run locally: CI runs it.
 //
 // Harness: one `createTestApp({ workers: true, mcpServers: ['logs', 'backoffice', 'tracker'] })` — the fixture process registered under
 //   the run's names, so three servers with lists, and its journal proves what reached a server; `seedSuperAdmin` is the administrator,
-//   employees come from `POST /api/admin/users`, roles from `POST /api/admin/roles`. Every role and employee is the file's own (run-named
+//   users come from `POST /api/admin/users`, roles from `POST /api/admin/roles`. Every role and user is the file's own (run-named
 //   roles), so rows of the developer never meet the assertions; `afterAll` deletes them (their grants and memberships go by cascade) with
-//   their audit rows. The one shared row a case changes is "All employees": UC-5 gives it a level on the run's `backoffice` only and sets
+//   their audit rows. The one shared row a case changes is "All users": UC-5 gives it a level on the run's `backoffice` only and sets
 //   it back to `none`. Responses are parsed with `@overture-os/contracts` schemas. Mock boundary: the model only (the scripted chat model on
 //   the run's model; the built-in records point at it).
 //
@@ -54,7 +54,7 @@ import { pointBuiltinsAt } from './support/library';
 import { BACKOFFICE_SERVER, LOGS_SERVER, runName } from './support/mcp-servers';
 import {
   apiRequest,
-  createEmployee,
+  createUser,
   type Method,
   seedSuperAdmin,
   type Session,
@@ -92,9 +92,9 @@ async function createRole(
   return role;
 }
 
-/** An employee of the run, signed in; removed in `afterAll`. */
-async function employee(name: string): Promise<Session> {
-  const session = await createEmployee(harness.app, admin, { name });
+/** A user of the run, signed in; removed in `afterAll`. */
+async function user(name: string): Promise<Session> {
+  const session = await createUser(harness.app, admin, { name });
   userIds.push(session.id);
   return session;
 }
@@ -137,7 +137,7 @@ async function levelAudit(
   return rows.sort((a, b) => a.server.localeCompare(b.server));
 }
 
-/** The employee may chat on the run's model by a personal grant, and holds nothing else of his own. */
+/** The user may chat on the run's model by a personal grant, and holds nothing else of his own. */
 async function chatter(session: Session): Promise<Session> {
   await grantTo(
     harness.app,
@@ -175,7 +175,7 @@ function callsReached(tool: string): number {
 }
 
 /**
- * Sends `task` in the employee's conversation (a new one without `threadId`) under a scripted turn: the model asks
+ * Sends `task` in the user's conversation (a new one without `threadId`) under a scripted turn: the model asks
  * each of `calls` in turn, then answers. Returns the conversation, the turn's model calls and the history once the
  * chat is free.
  */
@@ -280,10 +280,10 @@ describe('enterprise-access / access-levels - integration', () => {
   // UC-4 — catches: a switched-off tool left in the turn's tools for "All" or the super-administrator, its call reaching the
   //   server, or an `access_denied` row written for a call that only names a tool outside the turn's tools.
   it(
-    'UC-4: a switched-off tool is not in the turn tools for an employee with "All" and for the super-administrator, and the server is not called',
+    'UC-4: a switched-off tool is not in the turn tools for a user with "All" and for the super-administrator, and the server is not called',
     async () => {
       const app = harness.app;
-      const anya = await chatter(await employee('Anna'));
+      const anya = await chatter(await user('Anna'));
       await expectBody(
         apiRequest(app, admin, 'put', `/admin/users/${anya.id}/levels`, {
           servers: [{ server: LOGS_SERVER, level: 'all' }],
@@ -336,14 +336,14 @@ describe('enterprise-access / access-levels - integration', () => {
     TEST_TIMEOUT_MS,
   );
 
-  // UC-5 — catches: "All employees" left out of an employee's roles on the call path; `read` giving a changing tool; the
+  // UC-5 — catches: "All users" left out of a user's roles on the call path; `read` giving a changing tool; the
   //   administrator's class correction not reaching the set and the confirmation decision, or not audited.
   it(
-    'UC-5: "All employees" gives a newcomer its level, and a tool corrected to "reads" runs without confirmation',
+    'UC-5: "All users" gives a newcomer its level, and a tool corrected to "reads" runs without confirmation',
     async () => {
       const app = harness.app;
       const everyone = await builtinRole('everyone');
-      const newcomer = await chatter(await employee('Newcomer'));
+      const newcomer = await chatter(await user('Newcomer'));
       const saveEveryone = (level: 'read' | 'none') =>
         expectBody(
           apiRequest(app, admin, 'put', `/admin/roles/${everyone.id}/levels`, {
@@ -425,13 +425,13 @@ describe('enterprise-access / access-levels - integration', () => {
   );
 
   // UC-6 — catches: a level route open without the admin right; a 422 that leaves changed rows; audit written per row
-  //   instead of per level; a server-page save that does not reach the role; a personal save that touches another employee.
+  //   instead of per level; a server-page save that does not reach the role; a personal save that touches another user.
   it(
     'UC-6: saves levels in one transaction, audits each level and keeps holders apart',
     async () => {
       const app = harness.app;
       const role = await createRole('sre');
-      const plain = await employee('No right');
+      const plain = await user('No right');
       const someId = randomUUID();
 
       // 403 on every new route without the admin right (AC-37.5 boundary, Security: every new route).
@@ -537,8 +537,8 @@ describe('enterprise-access / access-levels - integration', () => {
       }
 
       // A personal level of Anna leaves Boris's personal level as it was (AC-40.3).
-      const anya = await employee('Anna');
-      const boris = await employee('Boris');
+      const anya = await user('Anna');
+      const boris = await user('Boris');
       await expectBody(
         apiRequest(app, admin, 'put', `/admin/users/${boris.id}/levels`, {
           servers: [{ server: LOGS_SERVER, level: 'denied' }],
@@ -571,18 +571,18 @@ describe('enterprise-access / access-levels - integration', () => {
     TEST_TIMEOUT_MS,
   );
 
-  // UC-7 — catches: "All employees" assignable, renamable, deletable or given the admin right past the panel; a copy that
-  //   loses levels or model quotas, or carries the template's employees or admin right; a copy of "Super administrator".
+  // UC-7 — catches: "All users" assignable, renamable, deletable or given the admin right past the panel; a copy that
+  //   loses levels or model quotas, or carries the template's users or admin right; a copy of "Super administrator".
   it(
-    'UC-7: protects "All employees" and copies a role without its people and rights',
+    'UC-7: protects "All users" and copies a role without its people and rights',
     async () => {
       const app = harness.app;
       const everyone = await builtinRole('everyone');
       const superAdmin = await builtinRole('super_admin');
-      const member = await employee('Employee');
+      const member = await user('User');
       expect(everyone.memberCount).toBeNull();
 
-      // Every change of "All employees" the panel hides is refused by the server too (AC-38.2).
+      // Every change of "All users" the panel hides is refused by the server too (AC-38.2).
       const refusals: [Method, string, object?][] = [
         ['put', `/admin/users/${member.id}/roles/${everyone.id}`],
         ['delete', `/admin/users/${member.id}/roles/${everyone.id}`],
@@ -598,7 +598,7 @@ describe('enterprise-access / access-levels - integration', () => {
         expect(refused.errorCode, `${method} ${path}`).toBe('BUILTIN_ROLE');
       }
 
-      // «SRE» with levels, a model with a quota, an employee and the admin right.
+      // «SRE» with levels, a model with a quota, a user and the admin right.
       const sre = await createRole('sre');
       await expectBody(
         apiRequest(app, admin, 'put', `/admin/roles/${sre.id}/levels`, {
@@ -642,7 +642,7 @@ describe('enterprise-access / access-levels - integration', () => {
         RoleDetailSchema,
       );
 
-      // The copy has the same levels and model grant with its quota, and no employees or admin right (AC-37.8).
+      // The copy has the same levels and model grant with its quota, and no users or admin right (AC-37.8).
       const copy = await createRole('sre-intern', sre.id);
       expect(copy).toMatchObject({ isAdmin: false, memberCount: 0 });
       expect(levelsOf(await roleLevels(copy.id))).toEqual(

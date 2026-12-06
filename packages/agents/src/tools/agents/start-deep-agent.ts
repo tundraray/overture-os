@@ -33,7 +33,7 @@ export type StartDeepAgentArgs = z.infer<typeof StartDeepAgentArgsSchema>;
 export interface StartDeepAgentDeps {
   /**
    * The start procedure by name (data-model design-agents.md, KD-5): the deep agent's version and model on
-   * behalf of the employee.
+   * behalf of the user.
    */
   resolveNamedStart(request: NamedStartRequest): Promise<NamedStartResolution>;
   /** The chip of the message the call answers, read from the caller's history (`History.answeredChip`). */
@@ -67,8 +67,8 @@ const AGENT_NAME_TEXT =
 
 /** The tool's own text; `describeStartDeepAgent` appends the deep agents the chat offers. */
 const DESCRIPTION = [
-  'Start a deep agent on a brief. The call shows the employee the brief to confirm, edit or reject;',
-  'the deep agent starts only after the employee confirms it, and the result names its run id.',
+  'Start a deep agent on a brief. The call shows the user the brief to confirm, edit or reject;',
+  'the deep agent starts only after the user confirms it, and the result names its run id.',
 ].join('\n');
 
 /** The description of `start_deep_agent` with the chat's listing: the tool's own text, then the deep agents the chat offers. */
@@ -81,19 +81,19 @@ function describeStartDeepAgent(deepAgents: readonly string[]): string {
     DESCRIPTION,
     'Deep agents you may start, by name:',
     ...lines,
-    "A name not listed here still starts the deep agent of that name the employee can see — their own first, then a colleague's, then a system one; only a name none of these has starts a temporary deep agent under that name, on the brief.",
+    "A name not listed here still starts the deep agent of that name the user can see — their own first, then a colleague's, then a system one; only a name none of these has starts a temporary deep agent under that name, on the brief.",
     CHIP_RULE,
   ].join('\n');
 }
 
 /**
  * `start_deep_agent` (deep-agents KD-2; data-model design-agents.md, KD-5): a built-in tool of the root.
- * `agents` asks the employee for a decision on the brief; after a confirmation `prepare` resolves the deep
- * agent the confirmed name starts on behalf of the employee — the record he chose for the message the call
+ * `agents` asks the user for a decision on the brief; after a confirmation `prepare` resolves the deep
+ * agent the confirmed name starts on behalf of the user — the record he chose for the message the call
  * answers, when it is the chip's name, else the winner of the name among the deep agents he sees, else a
  * temporary deep agent under that name — before the commit (ADR-0017), and `execute` starts it
  * as a child of the caller on its version, with the whole team. A refusal is the call's result: the name of
- * an agent the employee sees (`not_allowed`, DC-27), then a model that is not allowed, has no ready provider
+ * an agent the user sees (`not_allowed`, DC-27), then a model that is not allowed, has no ready provider
  * or none chosen; nothing starts. Only a refused model is audited.
  */
 export function createStartDeepAgentTool(

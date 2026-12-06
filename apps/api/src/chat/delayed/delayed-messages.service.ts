@@ -43,7 +43,7 @@ interface ClaimOwner {
 
 /**
  * Delayed messages (composer-context design-server.md, C3 «api — отложенное сообщение», KD-6, KD-7, Flows 2, 3):
- * the row as the employee composed it, the pass over due rows and the claim of one row (due-row-pass.md). A claim —
+ * the row as the user composed it, the pass over due rows and the claim of one row (due-row-pass.md). A claim —
  * of the pass or of «send now» — holds the row, reads it again, sends the message through the chat's send without a
  * key in a savepoint (platform-send.md) and, in the same commit, deletes the row or writes the refusal on it, so a
  * message leaves at most once (Invariants 1, 2). Every change of a row tells the conversation's live streams
@@ -202,7 +202,7 @@ export class DelayedMessagesService implements OnModuleInit {
 
   /**
    * The claim of one row (due-row-pass.md): `hold` is the transaction's first write, then the rule decides on the row
-   * as it is now. The send goes from the employee in a savepoint; a disabled employee's message is not sent and is
+   * as it is now. The send goes from the user in a savepoint; a disabled user's message is not sent and is
    * refused `not_accepted`, as the schedules' triggers skip him. The same commit deletes the row or writes the
    * refusal. `undefined` — nothing was sent (the row is gone, another's, or refused and claimed by the pass);
    * otherwise the refusal, `null` when the message was accepted.

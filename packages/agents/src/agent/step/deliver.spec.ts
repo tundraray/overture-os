@@ -3,7 +3,7 @@ import type { StepMessage } from '@overture-os/runtime';
 import type { BaseAgent } from '../base-agent';
 import { chatTurns, entriesOf } from './deliver';
 
-// DC-1, turn-context KD-2: in a chat every `user_message` of the employee and every `retry` of a failed turn starts a
+// DC-1, turn-context KD-2: in a chat every `user_message` of the user and every `retry` of a failed turn starts a
 // new turn; nothing else resets the counter here. Only `ChatAgent` counts so: every other agent keeps its counter.
 const message = (kind: string, payload: Record<string, unknown>): StepMessage =>
   ({ messageId: 'm1', kind, payload }) as StepMessage;
@@ -17,7 +17,7 @@ describe('the turn counter after delivery', () => {
     ],
     ['a chat resets on a retry', [message('retry', {})], 0],
     ['a chat keeps the counter on an interrupt', [message('interrupt', {})], 3],
-    // context-compaction KD-9: a compaction the employee asked for starts no turn.
+    // context-compaction KD-9: a compaction the user asked for starts no turn.
     ['a chat keeps the counter on a compact', [message('compact', {})], 3],
     ['a chat keeps the counter without messages', [], 3],
   ])('%s', (_name, messages, expected) => {
@@ -68,14 +68,14 @@ describe('the child reports of a step', () => {
             .map((id) => [id, { description: `about ${id}` }]),
         ),
     },
-    history: { toolCallCount: async () => 2 },
+    messageRows: { toolCallCount: async () => 2 },
     tasks: {
       get: async (taskId: string) => ({
         taskId,
         type: taskId === QUESTION ? 'runtime.question' : 'agent',
       }),
     },
-  } as unknown as Pick<BaseAgent, 'sessions' | 'history' | 'tasks'>;
+  } as unknown as Pick<BaseAgent, 'sessions' | 'messageRows' | 'tasks'>;
   const ctx = { taskId: 'parent', ownerId: 'owner', messages };
 
   it.each<[string, ReadonlySet<string>, unknown[]]>([

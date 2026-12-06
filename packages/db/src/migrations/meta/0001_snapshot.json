@@ -1,6 +1,6 @@
 {
-  "id": "82236398-4cb7-4cf8-a905-ebcf239e0e5c",
-  "prevId": "fbe0855e-6a2b-457b-b5d4-d578861d07ca",
+  "id": "d4faf394-abc3-4d77-95ff-519a15a3dfea",
+  "prevId": "144208ca-f35e-4db4-bde4-4daa60762248",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1346,7 +1346,7 @@
         },
         "code_calls_refusal_reason_check": {
           "name": "code_calls_refusal_reason_check",
-          "value": "\"app\".\"code_calls\".\"refusal_reason\" in ('tool_not_in_definition', 'no_access', 'tool_disabled', 'not_allowed', 'depth_limit', 'model_not_connected', 'model_not_allowed', 'model_not_configured', 'model_disabled', 'tools_not_supported', 'provider_missing', 'provider_disabled', 'provider_key_missing', 'unknown_agent', 'invalid_arguments', 'not_callable_from_code', 'changing_in_read_run', 'not_in_confirmed_script', 'record_unavailable', 'run_limit', 'read_only', 'repeated_call', 'builtin', 'name_taken', 'system_name', 'server_not_allowed', 'all_servers_not_allowed', 'agent_not_visible', 'version_conflict', 'looks_like_secret', 'looks_like_instruction', 'memory_changed', 'unattended', 'plan_not_approved')"
+          "value": "\"app\".\"code_calls\".\"refusal_reason\" in ('tool_not_in_definition', 'no_access', 'tool_disabled', 'not_allowed', 'depth_limit', 'model_not_connected', 'model_not_allowed', 'model_not_configured', 'model_disabled', 'tools_not_supported', 'provider_missing', 'provider_disabled', 'provider_key_missing', 'unknown_agent', 'invalid_arguments', 'not_callable_from_code', 'changing_in_read_run', 'not_in_confirmed_script', 'record_unavailable', 'run_limit', 'read_only', 'shared', 'admin_only', 'repeated_call', 'builtin', 'name_taken', 'system_name', 'server_not_allowed', 'all_servers_not_allowed', 'agent_not_visible', 'version_conflict', 'looks_like_secret', 'looks_like_instruction', 'memory_changed', 'unattended', 'plan_not_approved')"
         }
       },
       "isRLSEnabled": false
@@ -5258,7 +5258,7 @@
         },
         "tracker_task_events_author_check": {
           "name": "tracker_task_events_author_check",
-          "value": "\"app\".\"tracker_task_events\".\"author\" in ('employee', 'agent')"
+          "value": "\"app\".\"tracker_task_events\".\"author\" in ('user', 'agent')"
         },
         "tracker_task_events_status_check": {
           "name": "tracker_task_events_status_check",

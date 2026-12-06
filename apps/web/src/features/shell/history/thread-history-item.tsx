@@ -89,7 +89,7 @@ export type RowPlace = {
   pinned: boolean;
   /** The section the conversation lies in; `null` — pinned or in the date groups. */
   sectionId: string | null;
-  /** The employee's sections in his order: the choices of "Move to section". */
+  /** The user's sections in his order: the choices of "Move to section". */
   sections: readonly { id: string; name: string }[];
   /** "Pin", "Unpin", a section, "Remove from section": the list saves the place. */
   onPlace: (request: ThreadPlaceRequest) => void;

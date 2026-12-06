@@ -93,7 +93,7 @@ describe('«Models and spending» (MA-02)', () => {
     ]);
   });
 
-  // AC-23.1: an employee with no allowed model reads MC-9 instead of an empty table.
+  // AC-23.1: a user with no allowed model reads MC-9 instead of an empty table.
   it('shows MC-9 when the list is empty', async () => {
     serveModels({ month: '2026-11', models: [], startModel: null });
     render(<ModelsSection />);

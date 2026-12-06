@@ -4,7 +4,7 @@ import type { App } from 'supertest/types.js';
 import { apiRequest, type Session } from './session';
 
 /**
- * The browser's half of an MCP connection over HTTP (design-mcp-connect.md, Contract "Employee
+ * The browser's half of an MCP connection over HTTP (design-mcp-connect.md, Contract "User
  * connections"): redirects are read, never followed, so the session cookie goes only to the API.
  */
 
@@ -30,7 +30,7 @@ function locationOf(response: Response): string {
 }
 
 /**
- * `GET /api<path>` (an employee's or an admin's connect route) as `session`: the `Location` of its 302 —
+ * `GET /api<path>` (a user's or an admin's connect route) as `session`: the `Location` of its 302 —
  * the authorization address, or the web page of a refused start.
  */
 export async function beginConnect(

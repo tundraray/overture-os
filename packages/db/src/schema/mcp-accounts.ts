@@ -3,7 +3,7 @@ import { app } from './app';
 import { identityUsers } from './identity-users';
 import { mcpServers } from './mcp-servers';
 
-/** Personal credentials of an employee on a server; deleting the server deletes them (AC-13.6). */
+/** Personal credentials of a user on a server; deleting the server deletes them (AC-13.6). */
 export const mcpAccounts = app.table(
   'mcp_accounts',
   {

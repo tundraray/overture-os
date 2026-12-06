@@ -30,7 +30,7 @@ import { BranchFromAnswerButton } from './branch-from-here';
 
 /**
  * The beside conversation's tab (feed-widgets design-beside.md, KD-1 – KD-3, KD-5; UXRD FW-11): another conversation of
- * the employee in the panel, with the same feed and field as in the main area.
+ * the user in the panel, with the same feed and field as in the main area.
  */
 
 /** "To main chat" in place of "Ask aside", then "Branch from here", after "Copy" of an answer (FW-13). */

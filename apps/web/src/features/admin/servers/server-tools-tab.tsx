@@ -437,7 +437,7 @@ function ToolSettingsRow({
     }
   };
 
-  /** AC-36.5: a move to "Reads" lets calls go without the employee's confirmation — it is asked first. */
+  /** AC-36.5: a move to "Reads" lets calls go without the user's confirmation — it is asked first. */
   const sendClass = (body: UpdateMcpToolBody, next: boolean): void => {
     if (next && !readOnly) {
       setError(null);

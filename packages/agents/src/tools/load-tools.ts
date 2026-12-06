@@ -59,7 +59,7 @@ function toolReading(tool: McpSessionTool): string {
 
 /**
  * `load_tools` of one step (KD-2): its description is the rule and the catalogue of the step's MCP tools, in the
- * registry's order; a call finds the names it gives among the same tools only, so a tool the employee has no right to
+ * registry's order; a call finds the names it gives among the same tools only, so a tool the user has no right to
  * is never found. Always a success: each found tool's reading, one line for each other name. Read-only, without a
  * card. The log carries ids and names, never schemas or descriptions.
  */

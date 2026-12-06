@@ -198,7 +198,7 @@ export function ListSkeleton() {
   );
 }
 
-/** UXRD KD-2: the open statuses, what waits for the employee first. */
+/** UXRD KD-2: the open statuses, what waits for the user first. */
 const OPEN_GROUPS: readonly TrackerTaskStatus[] = [
   'needs_decision',
   'in_review',

@@ -15,8 +15,8 @@ import type { ConnectableServer } from './tool-registry';
 
 /** What the model reads of `connect_server` above its server lines (personal-token KD-2). */
 const CONNECT_RULE = [
-  "Ask the employee to connect their own account on a server, when the work needs that server's tools and the server is not connected yet.",
-  'The employee sees a card in the conversation and connects the server there, or declines.',
+  "Ask the user to connect their own account on a server, when the work needs that server's tools and the server is not connected yet.",
+  'The user sees a card in the conversation and connects the server there, or declines.',
   'Servers you may ask to connect:',
 ].join('\n');
 
@@ -37,7 +37,7 @@ function unattendedText(server: string): string {
 }
 
 function noAccessText(server: string): string {
-  return `Server ${server} cannot be connected: it is not available to the employee.`;
+  return `Server ${server} cannot be connected: it is not available to the user.`;
 }
 
 /**
@@ -45,7 +45,7 @@ function noAccessText(server: string): string {
  * its argument is one of their names. Before the card the server is checked again (`McpAccounts.connectCard`): a
  * server that is off, shared or not allowed to him is refused `no_access` and nobody is asked. The card is of the kind
  * `agents.connect` with the server's name, address and mode; the token never passes through the tool. After the
- * employee's decision the server is connected; without a decision — a training tree — nobody could answer, and the
+ * user's decision the server is connected; without a decision — a training tree — nobody could answer, and the
  * call is refused `unattended` without touching the account. Built only with at least one server.
  */
 export function createConnectServerTool(deps: {
@@ -92,7 +92,7 @@ export function createConnectServerTool(deps: {
       editableArgs: false,
     },
     async execute({ args, caller, callId, answers }) {
-      // Only a decision of the employee hands the tool `answers` (`null` without questions): its absence is a run
+      // Only a decision of the user hands the tool `answers` (`null` without questions): its absence is a run
       // that asked nobody (agent-guidance KD-1), whatever `confirmed` holds.
       const decided = answers !== undefined;
       logger.info('connection closed', {

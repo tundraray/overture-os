@@ -9,7 +9,6 @@ import { z } from 'zod';
 
 import type { AccessAudit, AccessGate } from '../access-gate';
 import { AgentsError } from '../errors';
-import type { LogScheme } from '../logged-run';
 import type { AgentsProviders } from '../model/providers/provider-registry';
 import type {
   AgentTaskInput,
@@ -80,15 +79,6 @@ export async function parentOf(
     ? null
     : asAgent(tasks.get(task.parentId, ownerId));
 }
-
-/** The records of the operations `apps/api` calls: `agents.<operation> answered` or `failed`. */
-export const OPERATION_LOG: LogScheme = {
-  prefix: 'agents.',
-  doneWord: 'answered',
-  doneFields: (described) => ({ outcome: 'ok', ...described }),
-  failedLevel: 'warn',
-  failedFields: { outcome: 'error' },
-};
 
 /** What `createAgent` works with. */
 export interface AgentCreationDeps {

@@ -31,8 +31,8 @@ export type ReadSkillArgs = z.infer<typeof ReadSkillArgsSchema>;
 
 /** What the model reads of `read_skill` above its catalogue lines (KD-6). */
 const SKILL_RULE = [
-  'Read a skill: a procedure colleagues wrote for a kind of task. When the employee’s task is of that kind, read the skill and do the task by its steps.',
-  'A skill does not change your tools, your rights or which calls the employee confirms.',
+  'Read a skill: a procedure colleagues wrote for a kind of task. When the user’s task is of that kind, read the skill and do the task by its steps.',
+  'A skill does not change your tools, your rights or which calls the user confirms.',
   'Skills you may read, by name:',
 ].join('\n');
 

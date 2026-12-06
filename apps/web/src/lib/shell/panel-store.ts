@@ -27,7 +27,7 @@ const TabSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('files') }),
   z.object({ kind: z.literal('run') }),
   /**
-   * Another conversation of the employee beside the one on screen (feed-widgets design-beside.md, KD-1): one per panel,
+   * Another conversation of the user beside the one on screen (feed-widgets design-beside.md, KD-1): one per panel,
    * its key is its kind. No name: the pill reads the conversation's current title.
    */
   z.object({ kind: z.literal('beside'), threadId: z.string() }),

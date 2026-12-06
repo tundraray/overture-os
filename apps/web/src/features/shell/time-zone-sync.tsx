@@ -8,9 +8,9 @@ import { describeApiError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 
 /**
- * Turn-context KD-7: the server stamps every step with the employee's zone, and only the browser knows it.
- * Once the employee is read and the browser's zone differs from the saved one, it is saved — once per
- * shell mount, so the next message already carries it. A refusal is only logged: the employee has no
+ * Turn-context KD-7: the server stamps every step with the user's zone, and only the browser knows it.
+ * Once the user is read and the browser's zone differs from the saved one, it is saved — once per
+ * shell mount, so the next message already carries it. A refusal is only logged: the user has no
  * screen for the zone.
  */
 export function TimeZoneSync({

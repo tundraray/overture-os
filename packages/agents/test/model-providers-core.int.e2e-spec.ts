@@ -725,7 +725,7 @@ describe('model-providers / core - agents integration (real Postgres, provider f
         'the first part of the held stream',
       );
 
-      // When: the employee stops the run
+      // When: the user stops the run
       expect(await harness.sessions.stop({ agentId, ownerId })).toEqual([
         agentId,
       ]);
@@ -784,7 +784,7 @@ describe('model-providers / core - agents integration (real Postgres, provider f
   // AC: model-catalogue AC-15.1 (docs/features/model-catalogue/design-runtime.md, FR-15, KD-5, Risks "usage after an
   //   error unavailable in another Mastra version"): the provider streams only reasoning, finishes at the output limit
   //   and reports usage; Mastra ends the call with an error, and the ledger has the call's row with that usage at the
-  //   catalogue price, which the employee's month spend includes. AC-15.2 (no row without reported usage before the
+  //   catalogue price, which the user's month spend includes. AC-15.2 (no row without reported usage before the
   //   first answer text) is a row of packages/agents/src/model/model-client.spec.ts.
   // Catches: a failed call that spent the output limit on reasoning leaving no ledger row (unbilled spend past the
   //   quota), the reasoning parts counted as a begun answer and billed as an estimate instead of the reported usage,
@@ -824,7 +824,7 @@ describe('model-providers / core - agents integration (real Postgres, provider f
       expect(await ledgerOf(harness.db, ownerId)).toEqual([
         { ...answeredCallRow(row.model), callId: logged?.fields.callId },
       ]);
-      // Then: the employee's month spend includes it
+      // Then: the user's month spend includes it
       expect(
         await harness.runtime.ledger.monthSpend(ownerId, monthOf(new Date())),
       ).toEqual({ costUsd: ANSWERED_CALL_COST_USD, calls: 1 });

@@ -2,7 +2,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import type { Db } from '../db';
 import { mcpAccounts } from '../schema';
 
-/** A row of `mcp_accounts`: an employee's own credentials on a server. */
+/** A row of `mcp_accounts`: a user's own credentials on a server. */
 export type McpAccountRow = typeof mcpAccounts.$inferSelect;
 
 /** Tokens as the authorization server issued them; stored as is. */
@@ -40,7 +40,7 @@ export class McpAccountsRepository {
     return row;
   }
 
-  /** The employee's accounts by server: the second of the two queries of a tool set. */
+  /** The user's accounts by server: the second of the two queries of a tool set. */
   listOwned(ownerId: string): Promise<McpAccountRow[]> {
     return this.db.client
       .select()

@@ -13,7 +13,7 @@ import { messages, messageText } from './messages';
 import { runtimeTasks } from './runtime-tasks';
 
 /**
- * A star of an employee on a message of theirs (composer-context design-server.md, Data Model, KD-4): one row per
+ * A star of a user on a message of theirs (composer-context design-server.md, Data Model, KD-4): one row per
  * starred `task` or `user_message` entry, keyed by the entry and going with it by cascade. The owner is the
  * conversation's; a fork copies no star. The primary key is the key of the reference and serves as its index.
  */

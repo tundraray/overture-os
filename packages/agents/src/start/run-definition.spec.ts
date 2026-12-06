@@ -42,6 +42,7 @@ const AGENT_VERSION: AgentVersion = {
   id: '00000000-0000-4000-8000-000000000007',
   agentId: AGENT_ID,
   number: 2,
+  personalOwnerId: null,
   kind: 'agent',
   content: {
     prompt: 'You sort payments.',
@@ -100,6 +101,7 @@ function deepAgent(
       id: '00000000-0000-4000-8000-000000000009',
       agentId: DEEP_AGENT_ID,
       number: 3,
+      personalOwnerId: null,
       kind: 'deep_agent',
       content: {
         prompt: 'Start plan first.',
@@ -193,7 +195,7 @@ describe('runDefinition', () => {
         runDefinition(deepAgent(null, { listDelegation: false })),
       expected: {
         name: 'Deep research',
-        prompt: `Start plan first.\n\n${DEEP_AGENT_RULES}\n\nWrite the full result for the employee as a notepad document marked as the report, a large one in parts; keep your last message short and name the document in it.\nWhen the work is done, end with a short message without tool calls.`,
+        prompt: `Start plan first.\n\n${DEEP_AGENT_RULES}\n\nWrite the full result for the user as a notepad document marked as the report, a large one in parts; keep your last message short and name the document in it.\nWhen the work is done, end with a short message without tool calls.`,
         model: SONNET,
         maxTurns: 30,
         tools: ['task', ...NOTEPAD_TOOLS],

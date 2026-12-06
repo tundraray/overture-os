@@ -8,6 +8,7 @@ import type {
 import type { Logger } from '@overture-os/common';
 import type { MentionRef } from '@overture-os/contracts';
 import type {
+  ConversationsRepository,
   DocumentsRepository,
   TrackerTaskRow,
   TrackerTasksRepository,
@@ -102,6 +103,7 @@ function service(): MentionsService {
   return new MentionsService(
     views,
     conversationOps,
+    {} as ConversationsRepository,
     documents,
     trackerTasks,
     files,

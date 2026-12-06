@@ -15,14 +15,14 @@ import { envelope, MODEL_AUTHOR } from '../model/provider-messages';
 /** The most characters of each text the judge gets (design-training.md, KD-4). */
 const JUDGE_DOCUMENT_MAX_CHARS = 40_000;
 
-const EMPLOYEE_AUTHOR = 'employee';
+const USER_AUTHOR = 'user';
 
 const REASON_MAX_CHARS = 1000;
 
 const JUDGE_TOOL = {
   name: 'verdict',
   description:
-    'Give your verdict on the two answers: which one serves the employee better, or that they are equal, and why in one sentence.',
+    'Give your verdict on the two answers: which one serves the user better, or that they are equal, and why in one sentence.',
   schema: z.object({
     better: z
       .enum(['first', 'second', 'equal'])
@@ -40,10 +40,10 @@ const JUDGE_TOOL = {
 type JudgeAnswer = z.infer<typeof JUDGE_TOOL.schema>;
 
 const INSTRUCTIONS = [
-  'You judge two answers to the same task an employee gave an agent.',
-  "The original task, the report the employee got then and the employee's later messages show what the employee wanted.",
+  'You judge two answers to the same task a user gave an agent.',
+  "The original task, the report the user got then and the user's later messages show what the user wanted.",
   'Answer 1 and answer 2 are reports of two new runs of the same task. A run that failed shows its failure instead of a report.',
-  'Decide which answer serves what the employee wanted better, or that they are equal. Do not prefer an answer for its length.',
+  'Decide which answer serves what the user wanted better, or that they are equal. Do not prefer an answer for its length.',
   'In the reason, describe the difference itself: never refer to the answers by number or position.',
   'Write the reason as one sentence of at most 25 words, entirely in the language of the original task, with no word from another language.',
   'Call the verdict tool once.',
@@ -159,13 +159,13 @@ const ANSWER_JUDGE_TOOL = {
 
 const ANSWER_INSTRUCTIONS = [
   'You judge one answer an agent gave to a test task.',
-  "The employee's description says what the agent is for; the test names the task and the expected result.",
+  "The user's description says what the agent is for; the test names the task and the expected result.",
   'Decide whether the answer gives the expected result. Do not prefer an answer for its length.',
-  "Write the reason as one sentence of at most 25 words, entirely in the language of the employee's description (or of the test task when the description is empty), with no word from another language.",
+  "Write the reason as one sentence of at most 25 words, entirely in the language of the user's description (or of the test task when the description is empty), with no word from another language.",
   'Call the verdict tool once.',
 ].join('\n');
 
-/** What the judge of one answer sees: the employee's description, the test and the run's answer. */
+/** What the judge of one answer sees: the user's description, the test and the run's answer. */
 export interface TestAnswer {
   readonly description: string;
   readonly task: string;
@@ -185,11 +185,7 @@ export async function judgeAnswer(
   test: TestAnswer,
 ): Promise<{ verdict: TestVerdict; reason: string } | undefined> {
   const message = [
-    envelope(
-      'description of the agent',
-      EMPLOYEE_AUTHOR,
-      cut(test.description),
-    ),
+    envelope('description of the agent', USER_AUTHOR, cut(test.description)),
     envelope('test task', MODEL_AUTHOR, cut(test.task)),
     envelope('expected result', MODEL_AUTHOR, cut(test.expected)),
     envelope('answer', MODEL_AUTHOR, cut(test.answer)),
@@ -254,14 +250,14 @@ export async function judgePair(
     ? [pair.proposed, pair.base]
     : [pair.base, pair.proposed];
   const message = [
-    envelope('original task', EMPLOYEE_AUTHOR, cut(pair.task)),
+    envelope('original task', USER_AUTHOR, cut(pair.task)),
     envelope('original report', MODEL_AUTHOR, cut(pair.original)),
     ...(pair.reAsks.length === 0
       ? []
       : [
           envelope(
-            "employee's messages after the report",
-            EMPLOYEE_AUTHOR,
+            "user's messages after the report",
+            USER_AUTHOR,
             cut(pair.reAsks.join('\n\n')),
           ),
         ]),

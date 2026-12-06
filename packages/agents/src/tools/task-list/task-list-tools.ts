@@ -57,7 +57,7 @@ const TaskCreateArgsSchema = z.object({
   progressLabel: oneLine(PROGRESS_LABEL_MAX_LENGTH)
     .optional()
     .describe(
-      'The title as an ongoing action, shown to the employee while the task is in progress, e.g. "Collecting the sales for last week"',
+      'The title as an ongoing action, shown to the user while the task is in progress, e.g. "Collecting the sales for last week"',
     ),
 }) satisfies z.ZodType<TaskCreateArgs>;
 
@@ -95,8 +95,8 @@ type TaskListInput = z.infer<typeof TaskListArgsSchema>;
 
 const CREATE_DESCRIPTION = [
   'Put a new item on your task list. It gets the next free number and the status pending;',
-  'the employee sees the list in the Plan tab of your session.',
-  'A list pays off for work with three or more steps, for several requests the employee listed, and for long jobs;',
+  'the user sees the list in the Plan tab of your session.',
+  'A list pays off for work with three or more steps, for several requests the user listed, and for long jobs;',
   'a single quick action needs none. Work through the items one at a time.',
 ].join(' ');
 

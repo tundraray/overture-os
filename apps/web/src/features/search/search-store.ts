@@ -120,7 +120,7 @@ export function createSearchStore({
       });
     } catch (error) {
       if (number !== requestNo) return;
-      // The query text is the employee's own words: never logged (DD §Security).
+      // The query text is the user's own words: never logged (DD §Security).
       logger.warn('conversation search failed', {
         durationMs: durationMs(),
         ...describeApiError(error),
@@ -198,7 +198,7 @@ export function createSearchStore({
       feedTargets.open(null);
       return;
     }
-    // A match in the employee's conversation has no agent; a sub-agent's opens that agent's screen (AC-13.2).
+    // A match in the user's conversation has no agent; a sub-agent's opens that agent's screen (AC-13.2).
     feedTargets.open({
       source:
         match.agent === null

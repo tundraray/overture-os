@@ -11,7 +11,7 @@ export type PasswordCheck =
   | { ok: false; reason: PasswordRejection; user: IdentityUserRow | undefined };
 
 /**
- * Checks a login and a password (KD-5, C3 api): the employee by the normalized login, then the
+ * Checks a login and a password (KD-5, C3 api): the user by the normalized login, then the
  * argon2id hash, computed for an unknown login too so the timing does not tell whether it exists.
  */
 @Injectable()

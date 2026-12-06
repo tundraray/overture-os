@@ -226,7 +226,7 @@ export class ToolRegistry {
   }
 
   /**
-   * How the given calls read for the employee, in their order: the server's titles of an MCP tool;
+   * How the given calls read for the user, in their order: the server's titles of an MCP tool;
    * empty for any other tool and for an MCP tool that is not listed now. The servers are read in one query.
    */
   async displays(calls: readonly ToolTarget[]): Promise<ToolDisplay[]> {

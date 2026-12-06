@@ -8,7 +8,6 @@
     "hoursMinutes": "{hours} ч {minutes} мин"
   },
   "usdUnderCent": "< {amount}",
-  "playbackPosition": "{position} из {duration}",
   "fileSize": {
     "bytes": "{size} Б",
     "kilobytes": "{size} КБ",

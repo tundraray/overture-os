@@ -8,7 +8,7 @@ import {
   ToolFileIdsSchema,
   type FileSummary,
 } from '@overture-os/contracts';
-import type { StoredToolResult } from '@overture-os/db';
+import type { MessagesRepository, StoredToolResult } from '@overture-os/db';
 import type { StepEffects } from '@overture-os/runtime';
 import { z } from 'zod';
 
@@ -240,6 +240,8 @@ export interface DelegationsDeps {
   /** The session of each subagent, the `tool_sent` and the closing of each call. */
   readonly sessions: Sessions;
   readonly history: History;
+  /** How many single assignments each subagent already got (`maxRuns`). */
+  readonly messageRows: Pick<MessagesRepository, 'singleTaskRuns'>;
   readonly callRecords: CallRecords;
   /** The threshold of a stored result, as for an MCP result (tool-result-reading R-5). */
   readonly resultSettings: () => Promise<SettingsValue<'tool_result_settings'>>;
@@ -334,7 +336,7 @@ function partsOf(accepted: AcceptedDelegation): {
 
 export function createDelegations(deps: DelegationsDeps): Delegations {
   const { resultSettings, maxDepth } = deps;
-  const { sessions, history, callRecords } = deps;
+  const { sessions, history, messageRows, callRecords } = deps;
 
   /** The ending of a single call: the answer, a long one stored as an MCP result is; any other end as an error. */
   function singleEnding(
@@ -404,7 +406,7 @@ export function createDelegations(deps: DelegationsDeps): Delegations {
   return {
     async decide(caller, calls) {
       const deepAgent = deepAgentOf(caller);
-      const runs = await history.singleTaskRuns(caller.agentId, TASK_TOOL);
+      const runs = await messageRows.singleTaskRuns(caller.agentId, TASK_TOOL);
       const namesFiles = calls.some(
         ({ args }) =>
           (args.files ?? []).length > 0 ||

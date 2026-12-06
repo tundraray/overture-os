@@ -13,7 +13,7 @@ import { trackerTasks } from './tracker-tasks';
 /**
  * The comments and status changes of a task (task-tracker design-server.md, Data Model): the only feed entries
  * nothing else holds. A row never changes after its insert (rule 3). The conversation is the one an agent's entry
- * came from or an employee's comment was sent to; nulled when its row goes.
+ * came from or a user's comment was sent to; nulled when its row goes.
  */
 export const trackerTaskEvents = app.table(
   'tracker_task_events',

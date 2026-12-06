@@ -27,10 +27,10 @@ import {
 } from './fixtures';
 
 /**
- * Reads the shell makes on every mount whatever the test is about: the signed-in employee (UM-01, also
+ * Reads the shell makes on every mount whatever the test is about: the signed-in user (UM-01, also
  * the probe of a closed live stream), the «Agents» counter (NV-01), the month's spend (SP-01), the
- * employee's MCP connections behind the menu's «sign-in needed» dot (UM-01), the agents of a
- * thread in the delete dialog (MC-26) and the employee's models, read by «My access» (MA-02) and the
+ * user's MCP connections behind the menu's «sign-in needed» dot (UM-01), the agents of a
+ * thread in the delete dialog (MC-26) and the user's models, read by «My access» (MA-02) and the
  * quota failure line (QS-01), and the library list behind the record labels of the conversation, the
  * agent page and the agent list (custom-agents design-web.md, KD-2). The model providers and the model
  * defaults are read by the grant dialog, the company record editor and the «Models» section; a ready
@@ -38,7 +38,7 @@ import {
  * «System» tab of «Agents and deep agents» (self-learning AS-01), whose «Run now» starts a review (daily-learning FR-06), and the running-agents limit by the same tab
  * (turn-context TC-07); the settings of large tool results by the
  * «MCP servers» list (tool-result-reading R-5), the file size limit by the last block of «Models» (conversation-files CF-10). A session's task list is read by a deep agent's page and, for
- * the conversation's root, by the shell for the diagram panel (deep-agents DA-05, DA-12); the conversation's documents by its panel (self-learning DC-02); every deep agent card reads its training state (self-learning KD-1). Every shown conversation raises its «seen through» mark (improvements KD-4). The shell saves the browser's zone, which in vitest (`Europe/Berlin`) differs from the fixture employee's (turn-context KD-7). The `@` list of the composer reads the mention options, none by default (composer-context MN-01). A test that cares overrides them with
+ * the conversation's root, by the shell for the diagram panel (deep-agents DA-05, DA-12); the conversation's documents by its panel (self-learning DC-02); every deep agent card reads its training state (self-learning KD-1). Every shown conversation raises its «seen through» mark (improvements KD-4). The shell saves the browser's zone, which in vitest (`Europe/Berlin`) differs from the fixture user's (turn-context KD-7). The `@` list of the composer reads the mention options, none by default (composer-context MN-01). A test that cares overrides them with
  * `server.use(...)`.
  */
 const shellDefaults = [
@@ -135,7 +135,7 @@ const shellDefaults = [
  */
 export const server = setupServer(...shellDefaults);
 
-/** The empty notification centre (attention-push KD-1): no conversation waits for the employee. */
+/** The empty notification centre (attention-push KD-1): no conversation waits for the user. */
 const EMPTY_CENTRE = {
   threads: [],
   pinned: null,

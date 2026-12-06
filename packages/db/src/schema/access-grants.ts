@@ -11,7 +11,7 @@ import { models } from './models';
 import { identityRoles } from './identity-roles';
 import { identityUsers } from './identity-users';
 
-/** A grant of a role or an employee on a server, its read tools, a tool or a model; one per holder, effect, target. */
+/** A grant of a role or a user on a server, its read tools, a tool or a model; one per holder, effect, target. */
 export const accessGrants = app.table(
   'access_grants',
   {
@@ -67,7 +67,7 @@ export const accessGrants = app.table(
         or (${t.targetKind} = ${literal(GrantTargetKindSchema.enum.model)}
           and ${t.server} is null and ${t.tool} is null and ${t.model} is not null)`,
     ),
-    /** Invariant 2: a deny belongs only to an employee. */
+    /** Invariant 2: a deny belongs only to a user. */
     check(
       'access_grants_deny_holder_check',
       sql`${t.effect} = ${literal(GrantEffectSchema.enum.allow)} or ${t.userId} is not null`,

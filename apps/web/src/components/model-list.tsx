@@ -45,7 +45,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { useShellServices } from '@/lib/shell/shell-services';
 import {
-  EMPLOYEE_SEARCH_DELAY_MS,
+  USER_SEARCH_DELAY_MS,
   useDebouncedValue,
 } from '@/hooks/use-debounced-value';
 import {
@@ -335,7 +335,7 @@ const foundCount = (view: SearchView): number =>
 /** One polite announcement per query once typing pauses (model-list.md, Accessibility). */
 export function useFoundAnnouncement(query: string, count: number): void {
   const { announcer } = useShellServices();
-  const settled = useDebouncedValue(query.trim(), EMPLOYEE_SEARCH_DELAY_MS);
+  const settled = useDebouncedValue(query.trim(), USER_SEARCH_DELAY_MS);
   const announced = useRef('');
   useEffect(() => {
     if (settled === '' || settled === announced.current) return;

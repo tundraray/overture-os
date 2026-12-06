@@ -345,9 +345,9 @@ flowchart TD
 │ …таблица…                                                          │
 │ Настройки новых записей                                            │
 │ Запуск агентов                                                     │ TC-07
-│ Работающих агентов у сотрудника одновременно                       │
+│ Работающих агентов у пользователя одновременно                     │
 │ [ 4    ]                                                           │
-│ Агент сверх предела не падает, а ждёт, пока у сотрудника …         │
+│ Агент сверх предела не падает, а ждёт, пока у пользователя …       │
 │ [ Сохранить ]                                                      │
 │ Самообучение глубоких агентов                                      │
 ```
@@ -402,8 +402,8 @@ flowchart TD
 | MC-6 | Строка вызова в ленте (TC-03) | Подпись встроенного инструмента «Порядок действий»; подпись аргумента «Шаги»; исход «одобрено» | Built-in tool label “Proposed steps”; argument label “Steps”; outcome “approved” |
 | MC-7 | Блок ошибки ответа (TC-04) | «Повторить», имя «Повторить ответ»; объявление «Повторяем ответ»; «Беседу уже продолжили — этот ответ не повторить.»; «Не удалось повторить. Попробуйте ещё раз.» | “Try again”, name “Try again: retry the answer”; announcement “Retrying the answer”; “The conversation has moved on — this answer can't be retried.”; “Couldn't retry. Try again.” |
 | MC-8 | Очередь (TC-05) | Метка «В очереди»; пояснение «начнёт, когда закончит один из ваших агентов»; объявление «Агент в очереди: у вас уже работает столько агентов, сколько разрешено» | Label “Queued”; note “starts when one of your agents finishes”; announcement “The agent is queued: you already have as many agents working as allowed” |
-| MC-9 | Диалог и каталог моделей (TC-06) | «Уровни рассуждения»; подсказка «Отметьте уровни, которые принимает модель. Сотрудники выбирают глубину только из них; без уровней модель не рассуждает.»; в каталоге «Чат · рассуждает» | “Reasoning levels”; hint “Tick the levels the model accepts. Employees choose the depth only from them; with no levels the model doesn't reason.”; in the catalogue “Chat · reasons” |
-| MC-10 | Предел работающих агентов (TC-07) | Группа «Запуск агентов»; поле «Работающих агентов у сотрудника одновременно»; подсказка «Агент сверх предела не падает, а ждёт, пока у сотрудника освободится место. 0 — без предела. Новый предел действует со следующего шага агентов.»; ошибка поля «Введите целое число: 0 или больше»; «Сохранить»; «Предел сохранён»; «Не удалось загрузить настройки» + «Повторить»; «Не удалось сохранить: {причина}» | Group “Agent runs”; field “Agents working at once per employee”; hint “An agent over the limit doesn't fail: it waits until the employee has a free slot. 0 means no limit. The new limit applies from the agents' next step.”; field error “Enter a whole number: 0 or more”; “Save”; “Limit saved”; “Couldn't load settings” + “Try again”; “Couldn't save: {reason}” |
+| MC-9 | Диалог и каталог моделей (TC-06) | «Уровни рассуждения»; подсказка «Отметьте уровни, которые принимает модель. Пользователи выбирают глубину только из них; без уровней модель не рассуждает.»; в каталоге «Чат · рассуждает» | “Reasoning levels”; hint “Tick the levels the model accepts. Users choose the depth only from them; with no levels the model doesn't reason.”; in the catalogue “Chat · reasons” |
+| MC-10 | Предел работающих агентов (TC-07) | Группа «Запуск агентов»; поле «Работающих агентов у пользователя одновременно»; подсказка «Агент сверх предела не падает, а ждёт, пока у пользователя освободится место. 0 — без предела. Новый предел действует со следующего шага агентов.»; ошибка поля «Введите целое число: 0 или больше»; «Сохранить»; «Предел сохранён»; «Не удалось загрузить настройки» + «Повторить»; «Не удалось сохранить: {причина}» | Group “Agent runs”; field “Agents working at once per user”; hint “An agent over the limit doesn't fail: it waits until the user has a free slot. 0 means no limit. The new limit applies from the agents' next step.”; field error “Enter a whole number: 0 or more”; “Save”; “Limit saved”; “Couldn't load settings” + “Try again”; “Couldn't save: {reason}” |
 
 ## Update History
 

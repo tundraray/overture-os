@@ -53,7 +53,6 @@ const MIN_DATA_BYTES = 5_000_000;
 
 const logger = createLogger({
   sinks: [consoleSink()],
-  secrets: [],
   minLevel: 'info',
 });
 

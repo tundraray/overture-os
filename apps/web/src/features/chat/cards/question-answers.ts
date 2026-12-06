@@ -1,7 +1,7 @@
 import type { Question, QuestionAnswer } from '@overture-os/contracts';
 
 /**
- * What the employee marked on one question of a question card: the chosen option labels, whether "Other" is
+ * What the user marked on one question of a question card: the chosen option labels, whether "Other" is
  * chosen, and the text typed into its field — kept while "Other" is not chosen, but then not sent.
  */
 export type QuestionPick = {

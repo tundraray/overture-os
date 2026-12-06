@@ -1,9 +1,9 @@
 // self-learning / notepad - API integration (real AppModule + real Postgres, workers on, scripted model)
-// Design Doc: docs/features/self-learning/design-notepad.md, Test Strategy UC-1 (documents stay with their employee and agent), UC-2 (the
+// Design Doc: docs/features/self-learning/design-notepad.md, Test Strategy UC-1 (documents stay with their user and agent), UC-2 (the
 //   report and its display).
 //
-// Harness: one `createTestApp({ workers: true })`; each run is a deep agent started from the employee's chat (`startDeepAgentInChat`).
-//   Both employees run one agent of Anya's: the copy in a plugin she leads, gives Boris and both turned on (`shareThroughPlugin`).
+// Harness: one `createTestApp({ workers: true })`; each run is a deep agent started from the user's chat (`startDeepAgentInChat`).
+//   Both users run one agent of Anya's: the copy in a plugin she leads, gives Boris and both turned on (`shareThroughPlugin`).
 //   The scripted model writes the report document itself after the report notice (`createScriptedModel`), so a script lists only the answer.
 //
 // Not repeated here: the notice and the answer after the document in the history (packages/agents deep-agents-agent-types INT, row C).
@@ -42,11 +42,7 @@ import {
   startDeepAgentInChat,
   untilAgentStatus,
 } from './support/record-tools';
-import {
-  createEmployee,
-  seedSuperAdmin,
-  type Session,
-} from './support/session';
+import { createUser, seedSuperAdmin, type Session } from './support/session';
 
 const TEST_TIMEOUT_MS = 300_000;
 const MODEL = runModel('haiku-notepad');
@@ -60,8 +56,8 @@ let restoreModels: (() => Promise<void>) | undefined;
 let restoreBuiltins: (() => Promise<void>) | undefined;
 const made = { users: [] as string[], roles: [] as string[] };
 
-async function employee(): Promise<Session> {
-  const session = await createEmployee(harness.app, admin);
+async function user(): Promise<Session> {
+  const session = await createUser(harness.app, admin);
   made.users.push(session.id);
   await role.add(session);
   return session;
@@ -75,7 +71,7 @@ function childReports(
   );
 }
 
-/** One completed run of the deep agent `record` by `api`'s employee, answering `answer` (and first calling `calls`). */
+/** One completed run of the deep agent `record` by `api`'s user, answering `answer` (and first calling `calls`). */
 async function run(
   api: ChatApi,
   record: { readonly id: string; readonly name: string },
@@ -101,7 +97,7 @@ async function run(
   return started;
 }
 
-describe("self-learning / notepad - a deep agent's report is a document of its run, read only by its employee", () => {
+describe("self-learning / notepad - a deep agent's report is a document of its run, read only by its user", () => {
   beforeAll(async () => {
     harness = await createTestApp({ workers: true });
     harness.model.completeText({ text: 'Notepad' });
@@ -147,13 +143,13 @@ describe("self-learning / notepad - a deep agent's report is a document of its r
     }
   }, TEST_TIMEOUT_MS);
 
-  // UC-1, UC-2. Catches: a report that reaches the chat without its document; a document read through another employee's
-  //   conversation; `notepad_past` that lists another employee's documents of the same agent, or the run's own.
+  // UC-1, UC-2. Catches: a report that reaches the chat without its document; a document read through another user's
+  //   conversation; `notepad_past` that lists another user's documents of the same agent, or the run's own.
   it(
-    "NOTE-1: the report comes back with its document; the conversation's documents are its owner's only; notepad_past lists the same employee's past documents of the agent",
+    "NOTE-1: the report comes back with its document; the conversation's documents are its owner's only; notepad_past lists the same user's past documents of the agent",
     async () => {
-      const anya = await employee();
-      const boris = await employee();
+      const anya = await user();
+      const boris = await user();
       await leads.add(anya);
       const body = deepAgentBody(recordName('Notepad'), MODEL);
       const personal = await createRecord(harness.app, anya, body);

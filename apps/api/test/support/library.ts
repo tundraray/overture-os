@@ -26,11 +26,11 @@ import {
   useRunModels,
 } from './access';
 import { type ChatApi, chatApi, expectBody } from './api';
-import { apiRequest, createEmployee, type Session } from './session';
+import { apiRequest, createUser, type Session } from './session';
 
 /**
  * The library of the tests (custom-agents/design-library.md, Contract Definitions): record bodies, the
- * employee's and the panel's calls with their bodies parsed by `@overture-os/contracts`, the walk over every
+ * user's and the panel's calls with their bodies parsed by `@overture-os/contracts`, the walk over every
  * route with a record number, and the audit trail of one record. Record names carry a random suffix, so a
  * suite never collides with the developer's own records.
  */
@@ -341,7 +341,7 @@ export interface BuiltinRecord {
 
 /**
  * The agents of the built-in rows migration (`packages/db/src/migrations/0001_builtin_rows.sql`, data-model
- * design-agents.md KD-4): the three default agents every employee sees and `deep-research`, shown to everyone.
+ * design-agents.md KD-4): the three default agents every user sees and `deep-research`, shown to everyone.
  */
 export const BUILTIN = {
   chat: {
@@ -446,7 +446,7 @@ function putSystemRecord(
  * Puts the run's `model` into every part of the agents of the built-in rows migration through the panel
  * routes: `chat`, `general-purpose`, the default deep agent and `deep-research`, each deep agent with every
  * subagent. A part whose model is `null` runs on the default chat model, but the developer may have given a part
- * a model of his own (the migration gives the `deep-research` deep agent one), and a suite's employees are allowed only the run's models, so without it a start
+ * a model of his own (the migration gives the `deep-research` deep agent one), and a suite's users are allowed only the run's models, so without it a start
  * may be START_REFUSED. Call it after `useRunModels`; the returned restore gives each part back the model it had
  * (`null` included) and runs before the run's rows are removed. A part whose former model is no longer in the
  * catalogue cannot get it back through the panel and gets `null` (the default chat model).
@@ -491,8 +491,8 @@ export interface ConversationsSetup {
   readonly model: string;
   /** The run's role, allowed the model: pass it to `removeRunRows`. */
   readonly roleId: string;
-  /** The API as a new employee who may start a conversation. */
-  newEmployee(): Promise<ChatApi>;
+  /** The API as a new user who may start a conversation. */
+  newUser(): Promise<ChatApi>;
   /** Gives the platform back its default models and the built-in records theirs; run before `removeRunRows`. */
   restore(): Promise<void>;
 }
@@ -518,8 +518,8 @@ export async function conversationsSetup(
   return {
     model,
     roleId: role.id,
-    newEmployee: async () => {
-      const session = await createEmployee(app, admin);
+    newUser: async () => {
+      const session = await createUser(app, admin);
       await role.add(session);
       return chatApi(app, session);
     },
@@ -531,7 +531,7 @@ export async function conversationsSetup(
 }
 
 /**
- * A conversation of the employee: the id `POST /threads` hands out and its first message, which creates it.
+ * A conversation of the user: the id `POST /threads` hands out and its first message, which creates it.
  * Returns it as `GET /threads/:id` reads it.
  */
 export async function startConversation(api: ChatApi): Promise<ThreadSummary> {

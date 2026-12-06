@@ -18,9 +18,9 @@
 //   `createTestApp({ workers: true, mcpServers? })` with the run's provider and default chat model of `useRunModels` - the real AppModule with the REAL `LibraryService` behind the
 //   `RecordLibrary` port, the real `AccessService`, `IdentityDirectory` and `AuditLog`; the scripted `ModelClient` (`AGENT_TURN_CLIENT`) is the
 //   only double. No library double here: this level exists to prove that the real library is what the chat and the starts ask, for the
-//   right person. Employees: `createEmployee` + sessions, the administrator `seedSuperAdmin`; roles, membership, models and servers through the
+//   right person. Users: `createUser` + sessions, the administrator `seedSuperAdmin`; roles, membership, models and servers through the
 //   existing admin routes (`allowRole`, `POST /api/admin/roles`, `PUT /api/admin/users/:id/roles/:roleId`); records through
-//   `POST /api/library`, a plugin (`shareThroughPlugin`: copy, release, `PUT .../audience`, `PUT .../enabled`), the panel routes. Every row uses its own employees, roles and records (run-suffixed names), no
+//   `POST /api/library`, a plugin (`shareThroughPlugin`: copy, release, `PUT .../audience`, `PUT .../enabled`), the panel routes. Every row uses its own users, roles and records (run-suffixed names), no
 //   check of a global list; `afterAll` deletes the run's rows. Responses are parsed with the schemas of `@overture-os/contracts`
 //   (`ConversationView`, `AgentView`, `ApiErrorSchema`). The scripted model is keyed by the task (the latest user message the
 //   call sees, a chip line included) and a recorder in front of it keeps each call's instructions and tool descriptions; "the chat's list" is
@@ -54,7 +54,7 @@
 // `provenAt: not automated`:
 //   - AC-19.1 (the one-time erase migration, UC-12): a destructive one-shot that a PoC runs once; the repo's migration test has no data-bearing
 //       row and building a partial-migration harness costs more than the single run it would guard. It is checked once by hand on a copy of the
-//       dev database before release (conversations, tasks, sessions gone; employees, roles, grants, the monthly token ledger, library records
+//       dev database before release (conversations, tasks, sessions gone; users, roles, grants, the monthly token ledger, library records
 //       unchanged). If the owner wants it automated, it is one more row of `packages/db/test/migrations.e2e-spec.ts` - an escalation, not spent here.
 //   - AC-15.5, AC-15.7 (which of two same-named records the model picks) and AC-18.3 second half (the chat answers a request to share with text
 //       and the "Share" button): a judgement of the chat record's prompt, the manual run of the PRD's Success Criteria.
@@ -62,7 +62,7 @@
 //
 // acProof (the one proof of every criterion; `rule` = the unit table above; INT-1/INT-2 are in the sibling files):
 //   AC-12.1 INT-3 · AC-12.2 unit (library delete rule, row to add) · AC-12.3 INT-3 (the seeded `deep-research` starts) + rewritten workflows INT-2 ·
-//   AC-12.4 INT-3 · AC-12.5 INT-3 (the list of an employee outside SRE) ·
+//   AC-12.4 INT-3 · AC-12.5 INT-3 (the list of a user outside SRE) ·
 //   AC-13.1 INT-1 · AC-13.2 INT-1 · AC-13.3 INT-1 · AC-13.4 INT-2 ·
 //   AC-14.1 INT-1 + INT-3 (real roles) · AC-14.2 existing agents INT-3 row A · AC-14.3 INT-1 + row "invisible" of data-model-agents.int.e2e-spec.ts (real library) · AC-14.4 INT-1 + INT-3 (the route answers 409) ·
 //   AC-15.1 INT-3 · AC-15.2 INT-3 · AC-15.3 unit · AC-15.5 unit + not automated · AC-15.6 INT-3 · AC-15.7 unit + not automated ·
@@ -78,7 +78,7 @@ import {
   type ScriptedModel,
   type ScriptedReply,
   type ScriptedToolCall,
-  employeeText,
+  typedText,
   withoutStateMessage,
 } from '@overture-os/agents/testing';
 import {
@@ -119,7 +119,7 @@ import {
 } from './support/library';
 import {
   apiRequest,
-  createEmployee,
+  createUser,
   seedSuperAdmin,
   type Session,
 } from './support/session';
@@ -152,7 +152,7 @@ interface ModelCall {
   /** The definition name: the record name in the run's snapshot. */
   readonly agentName: string;
   readonly instructions: string;
-  /** The task or the employee's message the call answers (a chip line included). */
+  /** The task or the user's message the call answers (a chip line included). */
   readonly lastUser: string | undefined;
   /** Each offered tool's description by name: at a root, the chat listing (KD-4). */
   readonly tools: ReadonlyMap<string, string>;
@@ -167,7 +167,7 @@ function modelCallOf(call: TurnCall): ModelCall {
     agentName: call.agentName,
     instructions: call.instructions,
     lastUser:
-      lastUser?.role === 'user' ? employeeText(lastUser.content) : undefined,
+      lastUser?.role === 'user' ? typedText(lastUser.content) : undefined,
     tools: new Map(call.tools.map((tool) => [tool.name, tool.description])),
   };
 }
@@ -239,12 +239,12 @@ function listingHeads(call: ModelCall, tool: string): string[] {
     .map((line) => line.slice(2).split(' — ')[0] ?? '');
 }
 
-/** The employee's message as the root's model reads it with a record chip (model-step.ts `withChip`). */
+/** The user's message as the root's model reads it with a record chip (model-step.ts `withChip`). */
 function chipText(
   text: string,
   record: { kind: string; id: string; name: string },
 ): string {
-  return `${text}\n\n[The employee chose a record: ${record.kind} ${record.id} "${record.name}"]`;
+  return `${text}\n\n[The user chose a record: ${record.kind} ${record.id} "${record.name}"]`;
 }
 
 function scriptTask(text: string, replies: readonly ScriptedReply[]): void {
@@ -287,7 +287,7 @@ let admin: Session;
 let restoreBuiltins: (() => Promise<void>) | undefined;
 /** Gives the platform back its default models (`useRunModels`); run in `afterAll` before the run's rows go. */
 let restoreModels: (() => Promise<void>) | undefined;
-/** What this file created; `afterAll` deletes exactly these rows (an employee's records and grants go with him). */
+/** What this file created; `afterAll` deletes exactly these rows (a user's records and grants go with him). */
 const made = { users: [] as string[], roles: [] as string[] };
 
 /** The app of the file, as the restore of `pointBuiltinsAt` and a `ChatApi` reach it. */
@@ -321,27 +321,27 @@ async function newRole(
   return role;
 }
 
-/** An employee of the run with the display `name`, put into `roles`, remembered for the cleanup. */
-async function newEmployee(
+/** A user of the run with the display `name`, put into `roles`, remembered for the cleanup. */
+async function newUser(
   name: string,
   roles: readonly RunRole[],
 ): Promise<Session> {
-  const session = await createEmployee(liveApp, admin, { name });
+  const session = await createUser(liveApp, admin, { name });
   made.users.push(session.id);
   for (const role of roles) await role.add(session);
   return session;
 }
 
-/** A personal right of the employee on `model`, or a personal deny. */
+/** A personal right of the user on `model`, or a personal deny. */
 async function personalModel(
-  employee: Session,
+  user: Session,
   effect: 'allow' | 'deny',
   model: string,
 ): Promise<void> {
   await grantTo(
     liveApp,
     admin,
-    { userId: employee.id },
+    { userId: user.id },
     { effect, target: { kind: 'model', model } },
   );
 }
@@ -359,7 +359,7 @@ function panelRecord(id: string): Promise<RecordDetail> {
 // Conversations
 // ---------------------------------------------------------------------------------------------------------------
 
-/** A new conversation of the employee with its first message sent. */
+/** A new conversation of the user with its first message sent. */
 async function firstMessage(session: Session, text: string): Promise<string> {
   const { id } = await api(session).createThread();
   await api(session).send(id, text);
@@ -497,7 +497,7 @@ async function rootSessions(
 
 describe('custom-agents / runtime - API integration (real AppModule + real Postgres + real library, scripted model)', () => {
   beforeAll(async () => {
-    // One live app with workers; the rows make their own employees, roles and records.
+    // One live app with workers; the rows make their own users, roles and records.
     harness = await boot();
     recorder.model.completeText({ text: TITLE });
     admin = await seedSuperAdmin(
@@ -519,7 +519,7 @@ describe('custom-agents / runtime - API integration (real AppModule + real Postg
         await restoreBuiltins?.();
         await restoreModels?.();
       } finally {
-        // Records and personal grants go with their employee, shares with the role.
+        // Records and personal grants go with their user, shares with the role.
         await removeRunRows(harness.pool, {
           models: [DEFAULT_MODEL, R_MODEL],
           roles: made.roles,
@@ -534,11 +534,11 @@ describe('custom-agents / runtime - API integration (real AppModule + real Postg
   // ---------------------------------------------------------------------------------------------------------------
   // INT-3: the real library is what the chat lists and what a start asks - built-ins, a colleague's agent, the chip
   // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-12.1 "Given an administrator changed the prompt of `general-purpose`, when an employee starts that agent in a new
+  // AC: AC-12.1 "Given an administrator changed the prompt of `general-purpose`, when a user starts that agent in a new
   //   conversation, then the agent works with the new prompt without a platform release"; AC-12.3 "Given a new installation without
-  //   administrator records, when an employee writes in the chat and starts the deep research, then the chat and the research work as
-  //   before the feature"; AC-12.4 "Given an employee has no role but has personal rights, when he writes in the chat, then the chat
-  //   answers him"; AC-12.5 "when he opens `deep-research` only to the role SRE, then employees outside that role do not see the deep
+  //   administrator records, when a user writes in the chat and starts the deep research, then the chat and the research work as
+  //   before the feature"; AC-12.4 "Given a user has no role but has personal rights, when he writes in the chat, then the chat
+  //   answers him"; AC-12.5 "when he opens `deep-research` only to the role SRE, then users outside that role do not see the deep
   //   research"; AC-14.1 (real roles); AC-14.4 "Given Anya's agent has a model Anya no longer has the right to, when Anya starts the
   //   agent from the chat, then the agent does not start and Anya sees which model is unavailable to her"; AC-15.1 "Given Anya shared
   //   the agent with the role SRE and turned on 'offer in the main chat', when Boris writes his next message in any conversation, then
@@ -553,7 +553,7 @@ describe('custom-agents / runtime - API integration (real AppModule + real Postg
   //   A. The agents of the built-in rows migration (AC-12.3, AC-12.4; data-model design-agents.md KD-4, DC-22). Given Vera with no role and only
   //      a personal model right; When she writes in a new conversation; Then the chat answers (the root starts from the default agent `chat` by
   //      its key, whatever its audience) and her chat lists `deep-research`: a built-in record, a row without an owner, is seen by every
-  //      enabled employee, with a role or without (plugins design-plugins.md, KD-3). Given Boris and Gleb, each in some role; When each
+  //      enabled user, with a role or without (plugins design-plugins.md, KD-3). Given Boris and Gleb, each in some role; When each
   //      writes; Then both chats list `deep-research` too;
   //      Boris confirms an `agents.brief` card for it and the run's `team` equals the subagents of its active version - the migrated
   //      content is a valid, startable deep agent.
@@ -571,8 +571,8 @@ describe('custom-agents / runtime - API integration (real AppModule + real Postg
   //      Given R's model is disallowed for Anya by the administrator (`AccessAdminController`); When Anya starts R from her chat; Then the root's
   //      tool result carries `model_not_allowed` and the model's number and there is no child; `POST /api/agents/:id/restart` of her earlier
   //      finished run of R -> 409 `START_REFUSED` with `reason: 'model_not_allowed'` and `model` the same number; the agent list is unchanged.
-  // Catches: a chat that refuses an
-  //   employee with no role because it asks the audience of the chat record; a list read once per conversation (a colleague's new agent or
+  // Catches: a chat that refuses a
+  //   user with no role because it asks the audience of the chat record; a list read once per conversation (a colleague's new agent or
   //   a switched-off one appears or lingers until a new conversation); the list built from the AUTHOR's view or including `offerInChat` off;
   //   a chip checked against the whole library instead of what the chat may launch (a colleague's private record is launched through a
   //   crafted `recordId`), or a rejected chip that still enqueued the message; the author's label missing; a restart whose refusal is a 500 or whose
@@ -584,16 +584,16 @@ describe('custom-agents / runtime - API integration (real AppModule + real Postg
   //   their models are pointed at the run's model by `pointBuiltinsAt` and given back in `afterAll`. Row B gives Anya's agent R a model of its
   //   own, allowed through SRE only: a personal deny for Anya changes R and nothing of her chat.
   it(
-    'INT-3 A: the chat starts from the default agent `chat` by key for an employee with no role, and `deep-research`, a built-in record every employee sees, starts through its brief',
+    'INT-3 A: the chat starts from the default agent `chat` by key for a user with no role, and `deep-research`, a built-in record every user sees, starts through its brief',
     async () => {
       const chat = BUILTIN.chat;
       const deepResearch = BUILTIN.deepResearch;
       // Given: Boris in SRE, Gleb in another role, Vera in no role with a personal right on the chat's model
       const sre = await newRole('sre-int3a', [DEFAULT_MODEL]);
       const other = await newRole('other-int3a', [DEFAULT_MODEL]);
-      const boris = await newEmployee('Boris', [sre]);
-      const gleb = await newEmployee('Gleb', [other]);
-      const vera = await newEmployee('Vera', []);
+      const boris = await newUser('Boris', [sre]);
+      const gleb = await newUser('Gleb', [other]);
+      const vera = await newUser('Vera', []);
       await personalModel(vera, 'allow', DEFAULT_MODEL);
       const chatRecord = await panelRecord(chat.id);
       const research = await panelRecord(deepResearch.id);
@@ -614,14 +614,14 @@ describe('custom-agents / runtime - API integration (real AppModule + real Postg
 
       // When: Gleb and Boris, each in a role, write; Then both chats list `deep-research`
       const threads: string[] = [];
-      for (const [employee, text] of [
+      for (const [user, text] of [
         [gleb, 'INT-3 A: Gleb writes in the chat'],
         [boris, 'INT-3 A: Boris writes in the chat'],
       ] as const) {
         scriptTask(text, [{ text: `${text}: answer` }]);
-        const thread = await firstMessage(employee, text);
+        const thread = await firstMessage(user, text);
         threads.push(thread);
-        await untilAnswered(employee, thread, `${text}: answer`);
+        await untilAnswered(user, thread, `${text}: answer`);
         expect(
           listingHeads(firstCallFor(text), START_DEEP_AGENT).filter((head) =>
             head.startsWith(`${deepResearch.name} (`),
@@ -682,7 +682,7 @@ describe('custom-agents / runtime - API integration (real AppModule + real Postg
   it(
     "INT-3 B: the chat lists and starts a colleague's record by name for the runner's real roles, the plugin enablement and the model on every step, refuses a chip it may not launch, and a refused start or restart answers with the model",
     async () => {
-      // Given: SRE allows R's model and is R's audience; every employee's chat model comes from Chat, so a change of
+      // Given: SRE allows R's model and is R's audience; every user's chat model comes from Chat, so a change of
       // SRE touches R only. Gleb is in Payments.
       // Anya and Gleb lead plugins (plugins KD-7); the administrator gives the plugins to roles
       const chatRole = await newRole('chat-int3b', [DEFAULT_MODEL]);
@@ -690,9 +690,9 @@ describe('custom-agents / runtime - API integration (real AppModule + real Postg
       const payments = await newRole('payments-int3b', []);
       const leads = await newRole('plugin-leads-int3b', []);
       await setRoleRights(liveApp, admin, leads.id, { managePlugins: true });
-      const anya = await newEmployee('Anya', [chatRole, sre, leads]);
-      const boris = await newEmployee('Boris', [chatRole, sre]);
-      const gleb = await newEmployee('Gleb', [chatRole, payments, leads]);
+      const anya = await newUser('Anya', [chatRole, sre, leads]);
+      const boris = await newUser('Boris', [chatRole, sre]);
+      const gleb = await newUser('Gleb', [chatRole, payments, leads]);
       const name = recordName('Incident review');
       const own = await createRecord(
         liveApp,
@@ -871,8 +871,8 @@ describe('custom-agents / runtime - API integration (real AppModule + real Postg
       // A conversation's root keeps its link to the record it runs: the built-in `chat`
       expect(await rootSessions(boris.id)).toEqual({ total: 1, ofChat: 1 });
 
-      // An employee with no right on the chat's model: the first message is refused with the model, and no root exists
-      const dima = await newEmployee('Dima', []);
+      // A user with no right on the chat's model: the first message is refused with the model, and no root exists
+      const dima = await newUser('Dima', []);
       const { id: dimaThread } = await api(dima).createThread();
       const firstRefused = await expectBody(
         api(dima).raw('post', `/threads/${dimaThread}/messages`, {

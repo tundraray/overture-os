@@ -125,7 +125,7 @@ CREATE TABLE "app"."code_calls" (
 	"finished_at" timestamp with time zone,
 	CONSTRAINT "code_calls_conversation_id_run_call_id_attempt_seq_pk" PRIMARY KEY("conversation_id","run_call_id","attempt","seq"),
 	CONSTRAINT "code_calls_outcome_check" CHECK ("app"."code_calls"."outcome" in ('success', 'empty', 'tool_error', 'transport_failure', 'refused', 'rejected', 'interrupted', 'unknown', 'auth_required', 'recorded')),
-	CONSTRAINT "code_calls_refusal_reason_check" CHECK ("app"."code_calls"."refusal_reason" in ('tool_not_in_definition', 'no_access', 'tool_disabled', 'not_allowed', 'depth_limit', 'model_not_connected', 'model_not_allowed', 'model_not_configured', 'model_disabled', 'tools_not_supported', 'provider_missing', 'provider_disabled', 'provider_key_missing', 'unknown_agent', 'invalid_arguments', 'not_callable_from_code', 'changing_in_read_run', 'not_in_confirmed_script', 'record_unavailable', 'run_limit', 'read_only', 'repeated_call', 'builtin', 'name_taken', 'system_name', 'server_not_allowed', 'all_servers_not_allowed', 'agent_not_visible', 'version_conflict', 'looks_like_secret', 'looks_like_instruction', 'memory_changed', 'unattended', 'plan_not_approved'))
+	CONSTRAINT "code_calls_refusal_reason_check" CHECK ("app"."code_calls"."refusal_reason" in ('tool_not_in_definition', 'no_access', 'tool_disabled', 'not_allowed', 'depth_limit', 'model_not_connected', 'model_not_allowed', 'model_not_configured', 'model_disabled', 'tools_not_supported', 'provider_missing', 'provider_disabled', 'provider_key_missing', 'unknown_agent', 'invalid_arguments', 'not_callable_from_code', 'changing_in_read_run', 'not_in_confirmed_script', 'record_unavailable', 'run_limit', 'read_only', 'shared', 'admin_only', 'repeated_call', 'builtin', 'name_taken', 'system_name', 'server_not_allowed', 'all_servers_not_allowed', 'agent_not_visible', 'version_conflict', 'looks_like_secret', 'looks_like_instruction', 'memory_changed', 'unattended', 'plan_not_approved'))
 );
 --> statement-breakpoint
 CREATE TABLE "app"."conversation_tasks" (
@@ -547,7 +547,7 @@ CREATE TABLE "app"."tracker_task_events" (
 	"status" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "tracker_task_events_kind_check" CHECK ("app"."tracker_task_events"."kind" in ('comment', 'status')),
-	CONSTRAINT "tracker_task_events_author_check" CHECK ("app"."tracker_task_events"."author" in ('employee', 'agent')),
+	CONSTRAINT "tracker_task_events_author_check" CHECK ("app"."tracker_task_events"."author" in ('user', 'agent')),
 	CONSTRAINT "tracker_task_events_status_check" CHECK ("app"."tracker_task_events"."status" in ('todo', 'in_progress', 'in_review', 'needs_decision', 'done', 'cancelled')),
 	CONSTRAINT "tracker_task_events_content_check" CHECK (("app"."tracker_task_events"."text" is not null) = ("app"."tracker_task_events"."kind" = 'comment') and ("app"."tracker_task_events"."status" is not null) = ("app"."tracker_task_events"."kind" = 'status'))
 );

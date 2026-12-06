@@ -37,7 +37,7 @@ const LOGS_TOOLS = [
   `mcp__${LOGS_SERVER}__search_logs`,
 ];
 const GET_TRACE = `mcp__${LOGS_SERVER}__get_trace`;
-/** A `backoffice` tool: the definition names every server, the employee has no right to this one. */
+/** A `backoffice` tool: the definition names every server, the user has no right to this one. */
 const GET_ORDER = `mcp__${BACKOFFICE_SERVER}__get_order`;
 const TRACE = { traceId: 'a'.repeat(32) };
 
@@ -51,7 +51,7 @@ describe('deferred-tools / agents - MCP tools are shown as a catalogue and loade
   it(
     'step 1 offers load_tools with the catalogue of the allowed MCP tools and no MCP schema; after load_tools the next request offers the loaded tool with its schema, and its call reaches the server',
     async () => {
-      // Given: an employee allowed `logs` only, whose agent's definition names every server
+      // Given: a user allowed `logs` only, whose agent's definition names every server
       const ownerId = await newUser();
       const prompt = 'Read the payment trace';
       const fixture = createFixtureFiles('deferred-tools');

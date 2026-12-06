@@ -1,7 +1,8 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import {
-  AgentsMcp,
   inRootLaunchSet,
+  McpAccounts,
+  McpRegistry,
   ToolRegistry,
   type InCommitAgentTool,
   type OutsideAgentTool,
@@ -125,7 +126,7 @@ const testText = (what: string) =>
 
 const ProposePlanArgsSchema = z.object({
   name: deepAgentBodySchema.shape.name.describe(
-    'The name of the new agent, unique among the employee’s records',
+    'The name of the new agent, unique among the user’s records',
   ),
   description: deepAgentBodySchema.shape.description.describe(
     'One sentence: what the agent does',
@@ -136,8 +137,8 @@ const ProposePlanArgsSchema = z.object({
   tests: z
     .array(
       z.object({
-        task: testText('A task the employee could give the agent'),
-        expected: testText('The result the employee expects'),
+        task: testText('A task the user could give the agent'),
+        expected: testText('The result the user expects'),
       }),
     )
     .min(1)
@@ -161,25 +162,25 @@ type OfferAgentArgs = z.infer<typeof OfferAgentArgsSchema>;
 const NoArgsSchema = z.object({}).strict();
 
 const LIBRARY_OVERVIEW_DESCRIPTION =
-  'List the agents the employee can start from the chat — id, kind, name, whose, sharing, description — then the MCP servers he may use with the tools he has the right to call.';
+  'List the agents the user can start from the chat — id, kind, name, whose, sharing, description — then the MCP servers he may use with the tools he has the right to call.';
 
 const OFFER_AGENT_DESCRIPTION =
-  'Offer the employee one agent from library_overview that already does what he needs, with one or two sentences on how it fits. Once per test run and only before the plan.';
+  'Offer the user one agent from library_overview that already does what he needs, with one or two sentences on how it fits. Once per test run and only before the plan.';
 
 const TAKE_AGENT_DESCRIPTION =
-  'Call when the employee answers that he takes the offered agent; nothing else. The test run then ends and the employee continues with that agent.';
+  'Call when the user answers that he takes the offered agent; nothing else. The test run then ends and the user continues with that agent.';
 
 const PROPOSE_PLAN_DESCRIPTION = [
   `Send the plan of the new agent: its name, one sentence on what it does, the servers from library_overview it needs and 1 to ${TEST_RUN_TESTS_MAX} tests.`,
-  'Each test is a task the employee could give the agent and the result he expects; every example task from the description or the history is a test.',
-  `A corrected plan only after the employee answered the last one; at most ${TEST_RUN_PLAN_REVISIONS_MAX} plans. The answer names the plan's revision.`,
+  'Each test is a task the user could give the agent and the result he expects; every example task from the description or the history is a test.',
+  `A corrected plan only after the user answered the last one; at most ${TEST_RUN_PLAN_REVISIONS_MAX} plans. The answer names the plan's revision.`,
 ].join(' ');
 
 const CREATE_AGENT_DESCRIPTION = [
-  'Create the new deep agent exactly by the last plan, once, after the employee answered it (or right after the third plan):',
+  'Create the new deep agent exactly by the last plan, once, after the user answered it (or right after the third plan):',
   `the plan's name, its description, a prompt, servers of the plan, and ${DEEP_AGENT_SUBAGENTS_MIN} to ${DEEP_AGENT_SUBAGENTS_MAX} subagents (name, when to call it,`,
-  'prompt, servers of the plan); the platform sets the rest. It becomes the employee’s private record and the platform runs',
-  'the plan’s tests. A refusal names the field and the rule: fix it and call again, or wait for the employee.',
+  'prompt, servers of the plan); the platform sets the rest. It becomes the user’s private record and the platform runs',
+  'the plan’s tests. A refusal names the field and the rule: fix it and call again, or wait for the user.',
 ].join('\n');
 
 /** Who calls a tool: the trainer's tree and its starter. */
@@ -215,13 +216,18 @@ const refused = (text: string): Refusal => ({
 function createTestRunTools(deps: {
   readonly chatLibrary: LibraryChatService;
   readonly library: LibraryService;
-  readonly mcp: AgentsMcp;
+  readonly accounts: McpAccounts;
+  readonly registry: McpRegistry;
   readonly settings: SettingsService;
   readonly testRuns: TestRunService;
   readonly logger: Logger;
 }) {
   const logger = deps.logger.child({ service: 'training.test_run_tools' });
-  const contextDeps = { library: deps.chatLibrary, mcp: deps.mcp };
+  const contextDeps = {
+    library: deps.chatLibrary,
+    accounts: deps.accounts,
+    registry: deps.registry,
+  };
   const rowOf = (caller: Caller) => deps.testRuns.toolRow(caller.rootId);
 
   /** The check of a deep agent by the rules of `create_record` on behalf of the starter, without a write. */
@@ -245,6 +251,7 @@ function createTestRunTools(deps: {
           ),
         },
       },
+      system: false,
     });
     return { context, reviewed };
   }
@@ -259,7 +266,7 @@ function createTestRunTools(deps: {
       const [context, headers, servers] = await Promise.all([
         contextOf(contextDeps, caller.ownerId),
         deps.library.listVisible(caller.ownerId),
-        deps.mcp.usableTools(caller.ownerId),
+        deps.accounts.usableTools(caller.ownerId),
       ]);
       const launchable = new Set(
         headers.filter(inRootLaunchSet).map((header) => header.id),
@@ -312,7 +319,7 @@ function createTestRunTools(deps: {
       return {
         kind: 'done',
         outcome: 'success',
-        text: `Offered: ${prepared.name}. Wait for the employee's answer.`,
+        text: `Offered: ${prepared.name}. Wait for the user's answer.`,
       };
     },
   };
@@ -342,7 +349,7 @@ function createTestRunTools(deps: {
       return {
         kind: 'done',
         outcome: 'success',
-        text: 'Taken: the test run ends, and the employee continues with that agent.',
+        text: 'Taken: the test run ends, and the user continues with that agent.',
       };
     },
   };
@@ -352,7 +359,7 @@ function createTestRunTools(deps: {
     description: PROPOSE_PLAN_DESCRIPTION,
     argsSchema: ProposePlanArgsSchema,
     mode: 'in_commit',
-    // The plan may carry the employee's data: only its size goes to the log.
+    // The plan may carry the user's data: only its size goes to the log.
     loggedArgs: (args) => ({
       servers: Array.isArray(args.servers) ? args.servers.length : null,
       tests: Array.isArray(args.tests) ? args.tests.length : null,
@@ -391,7 +398,7 @@ function createTestRunTools(deps: {
         return refused(
           row.agentId !== null || revision > TEST_RUN_PLAN_REVISIONS_MAX
             ? 'The plan cannot change any more.'
-            : 'Wait for the employee to answer the last plan.',
+            : 'Wait for the user to answer the last plan.',
         );
       }
       if (prepared.reviewed.outcome === 'refused') {
@@ -420,7 +427,7 @@ function createTestRunTools(deps: {
         text:
           revision === TEST_RUN_PLAN_REVISIONS_MAX
             ? `Plan revision ${revision}, the final one: create the agent by it now.`
-            : `Plan revision ${revision}. Wait for the employee's answer before create_agent.`,
+            : `Plan revision ${revision}. Wait for the user's answer before create_agent.`,
       };
     },
   };
@@ -430,7 +437,7 @@ function createTestRunTools(deps: {
     description: CREATE_AGENT_DESCRIPTION,
     argsSchema: CreateAgentArgsSchema,
     mode: 'in_commit',
-    // The prompts are the employee's data: only the name goes to the log.
+    // The prompts are the user's data: only the name goes to the log.
     loggedArgs: ({ name }) => ({ name }),
     prepare: ({ args, caller }) => review(caller, args),
     async execute({ args, caller, callId, prepared }) {
@@ -480,7 +487,7 @@ function createTestRunTools(deps: {
 
   /**
    * Why the agent may not be created by these arguments now (KD-3, DC-2), or `null`: once, by the last plan answered
-   * by the employee or the third one, with the plan's name and only the plan's servers.
+   * by the user or the third one, with the plan's name and only the plan's servers.
    */
   async function planRefusal(
     row: TrainingRow,
@@ -494,7 +501,7 @@ function createTestRunTools(deps: {
       plan.revision !== TEST_RUN_PLAN_REVISIONS_MAX &&
       !(await deps.testRuns.planAnswered(caller.rootId, plan))
     )
-      return 'Wait for the employee to answer the plan.';
+      return 'Wait for the user to answer the plan.';
     if (args.name !== plan.name)
       return `name: the plan names the agent ${plan.name}.`;
     const outside = [
@@ -520,7 +527,8 @@ function createTestRunTools(deps: {
 export class TestRunToolsRegistration implements OnModuleInit {
   constructor(
     @Inject(ToolRegistry) private readonly registry: ToolRegistry,
-    @Inject(AgentsMcp) private readonly mcp: AgentsMcp,
+    @Inject(McpAccounts) private readonly accounts: McpAccounts,
+    @Inject(McpRegistry) private readonly mcpRegistry: McpRegistry,
     private readonly chatLibrary: LibraryChatService,
     private readonly library: LibraryService,
     private readonly settings: SettingsService,
@@ -532,7 +540,8 @@ export class TestRunToolsRegistration implements OnModuleInit {
     const tools = createTestRunTools({
       chatLibrary: this.chatLibrary,
       library: this.library,
-      mcp: this.mcp,
+      accounts: this.accounts,
+      registry: this.mcpRegistry,
       settings: this.settings,
       testRuns: this.testRuns,
       logger: this.logger,

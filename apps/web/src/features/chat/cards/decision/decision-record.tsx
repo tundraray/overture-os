@@ -97,6 +97,11 @@ export function RecordBody({ view }: { view: RecordView }) {
         <p className="text-foreground text-sm leading-5 font-medium break-words">
           {view.next.name}
         </p>
+        {view.card.system && (
+          <p className="text-muted-foreground text-sm leading-5">
+            {t('systemAudience')}
+          </p>
+        )}
         <DefinitionView
           definition={view.next}
           missingRights={[]}

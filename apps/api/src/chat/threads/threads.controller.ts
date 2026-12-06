@@ -68,7 +68,7 @@ import {
  * and delete, plus the conversation view, its agent tree, send (with a record
  * chip), the model choice, retry, interrupt and the star of a message. Every
  * command is logged once with its route, ids, outcome and duration; a malformed, missing or foreign
- * `threadId` answers the same 404 `THREAD_NOT_FOUND`. The employee is always the session's (ADR-0012).
+ * `threadId` answers the same 404 `THREAD_NOT_FOUND`. The user is always the session's (ADR-0012).
  */
 @PackageErrors('THREAD_NOT_FOUND')
 @Controller('threads')
@@ -106,7 +106,7 @@ export class ThreadsController {
   }
 
   /**
-   * Marks every conversation of the employee with a new answer or a failure seen (attention-push KD-3); 204 also when
+   * Marks every conversation of the user with a new answer or a failure seen (attention-push KD-3); 204 also when
    * there is nothing to mark. The body is not read.
    */
   @Put('seen')
@@ -240,7 +240,7 @@ export class ThreadsController {
     return this.conversations.markUnread(threadId, ownerId);
   }
 
-  /** A new title by the employee's last messages, written as a rename (read-marks KD-5). */
+  /** A new title by the user's last messages, written as a rename (read-marks KD-5). */
   @Post(':threadId/title')
   @HttpCode(200)
   retitle(
@@ -423,7 +423,7 @@ export class ThreadsController {
     return this.conversations.retry(threadId, ownerId);
   }
 
-  /** Compacts the root's history at the employee's command (context-compaction KD-8, Flow 4); no body either way. */
+  /** Compacts the root's history at the user's command (context-compaction KD-8, Flow 4); no body either way. */
   @Post(':threadId/compact')
   @HttpCode(202)
   compact(
@@ -434,7 +434,7 @@ export class ThreadsController {
     return this.conversations.compact(threadId, ownerId);
   }
 
-  /** Stars the employee's message (composer-context KD-4, Flow 4); a repeat changes nothing. */
+  /** Stars the user's message (composer-context KD-4, Flow 4); a repeat changes nothing. */
   @Put(':threadId/messages/:seq/star')
   @HttpCode(204)
   star(
@@ -446,7 +446,7 @@ export class ThreadsController {
     return this.prompts.star(threadId, ownerId, seq);
   }
 
-  /** Takes the star off every message of the employee with this message's text (DC-12). */
+  /** Takes the star off every message of the user with this message's text (DC-12). */
   @Delete(':threadId/messages/:seq/star')
   @HttpCode(204)
   unstar(

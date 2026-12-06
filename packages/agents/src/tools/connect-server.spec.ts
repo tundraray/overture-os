@@ -12,7 +12,7 @@ import {
 } from './connect-server';
 import type { OutsideToolInput, ToolCaller } from './tool';
 
-const SILENT = createLogger({ sinks: [], secrets: [], minLevel: 'error' });
+const SILENT = createLogger({ sinks: [], minLevel: 'error' });
 
 // personal-token DC-3: a connection card takes `approve: false` always and `approve: true` only with a token on a
 // `token` server; a token on an `oauth` card or a card of another kind is refused.

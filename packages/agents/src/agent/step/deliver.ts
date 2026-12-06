@@ -41,11 +41,11 @@ const MessagePayloadSchemas = {
     fromAgentId: z.string(),
     resume: ResumeMarkSchema.optional(),
   }),
-  /** The employee's command to compact the root's history (context-compaction KD-8): only the `resume` mark. */
+  /** The user's command to compact the root's history (context-compaction KD-8): only the `resume` mark. */
   compact: z.object({
     resume: ResumeMarkSchema.optional(),
   }),
-  /** A subagent waits for the employee (turn-context KD-6): which one and what its first open card asks. */
+  /** A subagent waits for the user (turn-context KD-6): which one and what its first open card asks. */
   child_waiting: z.object({
     agentId: z.string(),
     waitsFor: z.enum(['confirmation', 'answer', 'instructions']),
@@ -69,15 +69,15 @@ const WAITS_FOR_TEXT: Record<ChildWaitingPayload['waitsFor'], string> = {
   instructions: 'to decide on proposed instructions',
 };
 
-/** The text of the `notice` a parent gets when its subagent waits for the employee (turn-context KD-6). */
+/** The text of the `notice` a parent gets when its subagent waits for the user (turn-context KD-6). */
 function childWaitingText(
   { agentId, waitsFor }: ChildWaitingPayload,
   description: string,
 ): string {
   const name = description === '' ? '' : ` "${description}"`;
   return (
-    `Your subagent${name} (agent ${agentId}) is waiting for the employee ${WAITS_FOR_TEXT[waitsFor]}. ` +
-    'It goes on once the employee answers its card; its report comes later.'
+    `Your subagent${name} (agent ${agentId}) is waiting for the user ${WAITS_FOR_TEXT[waitsFor]}. ` +
+    'It goes on once the user answers its card; its report comes later.'
   );
 }
 
@@ -104,7 +104,7 @@ const {
   child_waiting: childWaiting,
 } = AgentMessageKindSchema.enum;
 
-/** The `resume` mark of a message, if it carries one: a message of the employee, of an agent or a `compact`. */
+/** The `resume` mark of a message, if it carries one: a message of the user, of an agent or a `compact`. */
 export function resumeMarkOf(message: StepMessage): ResumeMark | undefined {
   if (message.kind === userMessage) {
     return MessagePayloadSchemas.user_message.parse(message.payload).resume;
@@ -119,7 +119,7 @@ export function resumeMarkOf(message: StepMessage): ResumeMark | undefined {
 }
 
 async function childReport(
-  agent: Pick<BaseAgent, 'history'>,
+  agent: Pick<BaseAgent, 'messageRows'>,
   notice: ChildFinishedPayload,
   description: string,
 ): Promise<NewHistoryEntry> {
@@ -140,7 +140,7 @@ async function childReport(
           : failureTextOf(notice.failure.message),
       text: result?.report ?? null,
       document: result?.document ?? null,
-      toolCalls: await agent.history.toolCallCount(notice.taskId),
+      toolCalls: await agent.messageRows.toolCallCount(notice.taskId),
       durationMs: notice.durationMs,
     },
   };
@@ -148,12 +148,12 @@ async function childReport(
 
 /**
  * The history entries of the messages a step delivers, in queue order, each kind with its source tag
- * (design-agents.md): `user_message` of the employee, `agent_message` with the
+ * (design-agents.md): `user_message` of the user, `agent_message` with the
  * parent's `agentId`, and the runtime's `child_finished` as a `child_report` with the child's
  * description, tool call count, duration and the failure's text cut for the model (data-model
  * design-runtime.md). An `interrupt` writes nothing here: the step writes the
  * `interrupted` event (KD-3); nor does a `retry`, which only wakes a failed root to run its turn again (turn-context
- * KD-5); nor does a `compact`, the employee's command the step carries out by compacting (context-compaction KD-9);
+ * KD-5); nor does a `compact`, the user's command the step carries out by compacting (context-compaction KD-9);
  * nor does the `child_finished` of a child whose `task` call this step closes
  * (`closedChildren`): the call's result already carries it; nor that of a question (KD-3): the tool step
  * reads the answer, and a stopped question has none. A subagent's `child_waiting` is a `notice` naming it and what
@@ -161,7 +161,7 @@ async function childReport(
  * one is read from the runtime. Any other kind throws: the queue of an agent holds only these seven.
  */
 export async function entriesOf(
-  agent: Pick<BaseAgent, 'sessions' | 'history' | 'tasks'>,
+  agent: Pick<BaseAgent, 'sessions' | 'messageRows' | 'tasks'>,
   ctx: Pick<StepContext, 'taskId' | 'ownerId' | 'messages'>,
   closedChildren: ReadonlySet<string> = new Set(),
 ): Promise<NewHistoryEntry[]> {
@@ -270,8 +270,8 @@ export async function hasOtherMessages(
 }
 
 /**
- * Whether the step's messages start a turn (DC-1, turn-context KD-2): a message of the employee — a `user_message` —
- * or the employee's `retry` of a failed turn; a `compact` starts none (context-compaction KD-9).
+ * Whether the step's messages start a turn (DC-1, turn-context KD-2): a message of the user — a `user_message` —
+ * or the user's `retry` of a failed turn; a `compact` starts none (context-compaction KD-9).
  */
 export function startsTurn(messages: readonly StepMessage[]): boolean {
   return messages.some(

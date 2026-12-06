@@ -41,7 +41,7 @@ const scheduleOutcome = (view: ScheduleView) => ({
 
 /**
  * The schedule routes (design-schedules.md, Contract Definitions), under `SessionGuard`: the owner is
- * the session's, another employee's schedule answers 404 `SCHEDULE_NOT_FOUND` as a missing one. Every route is
+ * the session's, another user's schedule answers 404 `SCHEDULE_NOT_FOUND` as a missing one. Every route is
  * logged once with its ids, outcome and duration.
  */
 @Controller('schedules')

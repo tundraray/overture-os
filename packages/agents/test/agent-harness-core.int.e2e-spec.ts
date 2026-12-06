@@ -342,11 +342,11 @@ describe('agent-harness / core - the loop tells the model what went wrong and st
   // ---------------------------------------------------------------------------------------------------------------
   // INT-2: a mutating call with no answer is `unknown`, and the model reads its text
   // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-04.1 "Given the employee confirmed a call that creates a ticket, when the server did not answer in time, then in the agent's call history this call has the outcome 'unknown', and the model sees that the ticket may have been created and that the call must not be repeated without a check."
+  // AC: AC-04.1 "Given the user confirmed a call that creates a ticket, when the server did not answer in time, then in the agent's call history this call has the outcome 'unknown', and the model sees that the ticket may have been created and that the call must not be repeated without a check."
   //   AC-03.1 "Given the MCP server did not answer in time, when the model gets the call's outcome, then it sees that the call failed because of a timeout."
   //   Design: UC-6, KD-4; Flow 3.
   // Behavior: `MCP_CALL_TIMEOUT_MS` set low through the harness `variables` (a few hundred ms) -> the fixture's fault schedule makes the server never answer (`hang`, `occurrences: 'all'`) for
-  //   `create_incident_note` (changing, no hint) -> the scripted agent calls `create_incident_note`, the employee approves the request (`sessions.confirmations` / `resolveConfirmation`, as in
+  //   `create_incident_note` (changing, no hint) -> the scripted agent calls `create_incident_note`, the user approves the request (`sessions.confirmations` / `resolveConfirmation`, as in
   //   agent-platform-agents INT-3 C) -> the call times out -> the agent reads the result and reports.
   // Rows (one scripted run, literal expected values):
   //   A. the changing call: the call record (`toolCallRowsOf`) ends `create_incident_note done unknown`; the history line is `tool_result: create_incident_note unknown`; the text the model reads next
@@ -389,7 +389,7 @@ describe('agent-harness / core - the loop tells the model what went wrong and st
         root: testRecord('writer', { servers: [BACKOFFICE_SERVER] }),
       });
       try {
-        // When: the employee approves the note, and the note times out
+        // When: the user approves the note, and the note times out
         const { agentId } = await harness.sessions.start({
           ownerId,
           prompt: 'Write the note to a silent server',
@@ -594,7 +594,7 @@ describe('agent-harness / core - the loop tells the model what went wrong and st
   // AC: AC-05.1 "Given the model returned an empty summary when compacting the history, then the agent's task is not finished with an error, the agent's history is not lost, the log writes the empty summary, and the agent takes the next step."
   //   Design: UC-9, KD-7; Flow 5; context-compaction KD-7, Flow 2 (the `compaction_failed` event, `last_input_tokens` kept).
   // Behavior: the test model's context window and answer limit set low through `contextLimits` (as INT-1 E of agent-platform-agents) -> the scripted agent's first answer reports `usage.inputTokens` at
-  //   the threshold -> the employee sends a message -> the request estimate is at the threshold, the next step is the compaction call, which the script answers with an empty text -> the step
+  //   the threshold -> the user sends a message -> the request estimate is at the threshold, the next step is the compaction call, which the script answers with an empty text -> the step
   //   writes the `compaction_failed` event -> the step after it is a model call (a failed compaction since the last answer), answered with a normal text (small usage).
   // Rows (one test, literal expected values):
   //   A. the task is not `failed` (no `handler_error`) and ends `waiting`; the history lines are `task`, `model_answer: <first>`, `event: compaction_failed empty_summary`, `user_message: <the sent

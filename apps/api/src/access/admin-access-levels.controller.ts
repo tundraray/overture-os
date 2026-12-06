@@ -17,7 +17,7 @@ import { AccessLevelsService } from './access-levels.service';
 
 /**
  * Access levels for an administrator (access-levels KD-6,
- * Contract Definitions): one read-and-replace pair for each tab — a role's tools, an employee's tools, a server's access.
+ * Contract Definitions): one read-and-replace pair for each tab — a role's tools, a user's tools, a server's access.
  */
 @Controller('admin')
 @AdminOnly()

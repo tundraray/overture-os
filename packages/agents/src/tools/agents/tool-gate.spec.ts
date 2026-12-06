@@ -38,13 +38,14 @@ import {
   type SessionTool,
   sessionToolOf,
 } from '../tool-registry';
+import { checkCall } from '../call-check';
 import { ToolRunner } from '../tool-runner';
 
 // AC-03.1, AC-11.3, DC-6 (a refused call never reaches the server and carries its reason); data-model DC-27
 // (nobody starts a deep agent's name with start_agent, the refusal says why); design-access.md DC-1, DC-4, AC-16.1,
 // AC-17.1, AC-18.1 (the server–tool pair of a call from code, one audit record per refusal); tool-declaration.md (a
 // call runs only from the turn's tools, with no second check of the gate).
-const OWNER = 'employee-1';
+const OWNER = 'user-1';
 /** No query is made: the specs stop before any table is read. */
 const DB = new Db({} as Database);
 
@@ -71,6 +72,7 @@ const NO_TOOLS: RunStart = {
     id: id(901),
     agentId: id(1),
     number: 1,
+    personalOwnerId: null,
     kind: 'agent',
     content: NO_TOOLS_CONTENT,
   },
@@ -92,7 +94,7 @@ const CALLER: ToolCaller = {
   fixedTasks: null,
   memory: null,
   payerId: OWNER,
-  attendance: { kind: 'employee' },
+  attendance: { kind: 'user' },
   listed: [],
 };
 
@@ -159,7 +161,7 @@ const NO_SERVER_CALLS = async (): Promise<never> => {
   throw new Error('a check calls no server');
 };
 
-const SILENT = createLogger({ sinks: [], secrets: [], minLevel: 'error' });
+const SILENT = createLogger({ sinks: [], minLevel: 'error' });
 
 /** The gate double: the owner is on and has `pairs`, or is disabled. */
 function gateOf(
@@ -216,9 +218,9 @@ function runnerOf(doubles: RunnerDoubles = {}): ToolRunner {
   return runner;
 }
 
-/** `ToolRunner.check` against the turn's tools; a check calls no server. */
-function checkCall(input: CallCheckInput, runner = runnerOf()) {
-  return runner.check(
+/** `checkCall` against the turn's tools; a check calls no server. */
+function checkOf(input: CallCheckInput) {
+  return checkCall(
     { callId: 'call-1', toolName: input.toolName, args: input.args },
     { sessionTools: input.sessionTools, caller: CALLER },
   );
@@ -229,7 +231,7 @@ async function sendToGoneServer(): Promise<Gate> {
   const runner = runnerOf({
     credentialsFor: async () => ({ kind: 'server_gone' }),
   });
-  const checked = checkCall(MCP_CALL, runner);
+  const checked = checkOf(MCP_CALL);
   if (checked.kind !== 'allowed')
     throw new Error('the call must pass the check');
   const execution = await runner.runOutside(checked.call, {
@@ -261,7 +263,7 @@ function checkRunCode(runClass: 'read' | 'write', script: string): Gate {
     scripts: [],
   });
   return kindOf(
-    checkCall({
+    checkOf({
       toolName: RUN_CODE_TOOL,
       sessionTools: [runCode],
       args: { description: 'Count errors', class: runClass, script },
@@ -283,7 +285,7 @@ const RUN_CLASSES = ['read', 'write'] as const;
 const DEEP_AGENT_NAME: Gate = {
   kind: 'refused',
   reason: 'not_allowed',
-  text: 'This name is a deep agent: only the main chat starts a deep agent, with start_deep_agent, after the employee approves its brief.',
+  text: 'This name is a deep agent: only the main chat starts a deep agent, with start_deep_agent, after the user approves its brief.',
 };
 
 const START: StartTarget = { kind: 'name', recordKind: 'agent' };
@@ -303,7 +305,7 @@ describe('a tool call is refused with its reason or allowed', () => {
       "a tool outside the turn's tools",
       () =>
         kindOf(
-          checkCall({
+          checkOf({
             ...MCP_CALL,
             toolName: 'mcp__backoffice__create_incident_note',
           }),
@@ -312,15 +314,14 @@ describe('a tool call is refused with its reason or allowed', () => {
     ],
     [
       'start_agent without the tool in the definition',
-      () =>
-        kindOf(checkCall({ ...START_AGENT_CALL, sessionTools: [MCP_TOOL] })),
+      () => kindOf(checkOf({ ...START_AGENT_CALL, sessionTools: [MCP_TOOL] })),
       { kind: 'refused', reason: 'tool_not_in_definition' },
     ],
     [
       'arguments that fail the schema',
       () =>
         kindOf(
-          checkCall({
+          checkOf({
             ...START_AGENT_CALL,
             args: { agent: 'general-purpose' },
           }),
@@ -329,7 +330,7 @@ describe('a tool call is refused with its reason or allowed', () => {
     ],
     [
       'an allowed MCP call',
-      () => kindOf(checkCall(MCP_CALL)),
+      () => kindOf(checkOf(MCP_CALL)),
       { kind: 'allowed' },
     ],
     [
@@ -339,7 +340,7 @@ describe('a tool call is refused with its reason or allowed', () => {
     ],
     [
       'an allowed built-in call',
-      () => kindOf(checkCall(START_AGENT_CALL)),
+      () => kindOf(checkOf(START_AGENT_CALL)),
       { kind: 'allowed' },
     ],
     [
@@ -400,6 +401,7 @@ const HELPER_VERSION: AgentVersion = {
   id: id(902),
   agentId: id(1),
   number: 1,
+  personalOwnerId: null,
   kind: 'agent',
   content: { ...NO_TOOLS_CONTENT, servers: ['logs'] },
 };
@@ -524,9 +526,9 @@ async function admission(
   return { end, audits, credentialsRead };
 }
 
-/** A call that passed `check` against the turn's tools (the pair was allowed when the turn began). */
-function resolvedSearch(runner: ToolRunner) {
-  const checked = runner.check(
+/** A call that passed `checkCall` against the turn's tools (the pair was allowed when the turn began). */
+function resolvedSearch() {
+  const checked = checkCall(
     { callId: 'call-1', toolName: MCP_TOOL.name, args: { query: 'error' } },
     { sessionTools: [MCP_TOOL], caller: CALLER },
   );
@@ -565,9 +567,7 @@ describe("a call from code is admitted only when the gate allows its server–to
       // The pair was taken away after the turn began: the call still reaches the credentials (tool-declaration.md).
       "a direct call of the turn's tools, its pair taken away since",
       () =>
-        admission([], (runner) =>
-          runner.runOutside(resolvedSearch(runner), OUTSIDE),
-        ),
+        admission([], (runner) => runner.runOutside(resolvedSearch(), OUTSIDE)),
       { end: 'refused tool_not_in_definition', audits: [], credentialsRead: 1 },
     ],
     [
@@ -577,7 +577,13 @@ describe("a call from code is admitted only when the gate allows its server–to
           // The start and the tool step read only these of the agent's dependencies.
           const deps: Pick<
             BaseAgent,
-            'runner' | 'audit' | 'history' | 'library' | 'sessions' | 'ownTools'
+            | 'runner'
+            | 'audit'
+            | 'history'
+            | 'library'
+            | 'sessions'
+            | 'conversationRows'
+            | 'ownTools'
           > = {
             library: {
               listVisible: async () => [],
@@ -586,8 +592,10 @@ describe("a call from code is admitted only when the gate allows its server–to
             } as unknown as BaseAgent['library'],
             sessions: {
               get: async () => SESSION,
-              recordCounts: async () => [],
             } as unknown as BaseAgent['sessions'],
+            conversationRows: {
+              recordCounts: async () => [],
+            } as unknown as BaseAgent['conversationRows'],
             history: {
               lastMessage: async () => undefined,
               visible: async () => [],
@@ -679,7 +687,7 @@ interface ArgumentCheck {
 
 /** `check` of a call of `tool` with `args`. */
 function argumentCheckOf(tool: SessionTool, args: unknown): ArgumentCheck {
-  const checked = checkCall({
+  const checked = checkOf({
     toolName: tool.name,
     sessionTools: [tool],
     args,

@@ -257,7 +257,7 @@ export async function useRunModels(
   };
 }
 
-/** The holder of a grant: a role or one employee. */
+/** The holder of a grant: a role or one user. */
 export type GrantHolder =
   { readonly roleId: string } | { readonly userId: string };
 
@@ -435,8 +435,8 @@ export async function revokeFrom(
 /** A role of the run with its rights. */
 export interface RunRole {
   readonly id: string;
-  /** Puts the employee into the role through `PUT /api/admin/users/:id/roles/:roleId`. */
-  add(employee: { readonly id: string }): Promise<void>;
+  /** Puts the user into the role through `PUT /api/admin/users/:id/roles/:roleId`. */
+  add(user: { readonly id: string }): Promise<void>;
 }
 
 /**
@@ -475,14 +475,9 @@ export async function allowRole(
     );
   return {
     id,
-    add: async (employee) => {
+    add: async (user) => {
       await expectBody(
-        apiRequest(
-          app,
-          admin,
-          'put',
-          `/admin/users/${employee.id}/roles/${id}`,
-        ),
+        apiRequest(app, admin, 'put', `/admin/users/${user.id}/roles/${id}`),
         200,
         AdminUserDetailSchema,
       );
@@ -492,10 +487,10 @@ export async function allowRole(
 
 /**
  * Deletes the rows a suite made, by id: models (their grants go by cascade), roles (their members and grants go
- * by cascade) and employees with their audit records; what an employee owns — conversations, agent trees, ledger
+ * by cascade) and users with their audit records; what a user owns — conversations, agent trees, ledger
  * rows, sessions, role memberships and personal grants — goes by the cascade of the owner's foreign keys. Run it after the app is closed, so no worker writes behind it.
- * The employees' conversations go first: a conversation holds its agent version by a restrict key, and one employee's
- * conversation may stand on a version of another employee's agent, which the cascade of that owner would delete.
+ * The users' conversations go first: a conversation holds its agent version by a restrict key, and one user's
+ * conversation may stand on a version of another user's agent, which the cascade of that owner would delete.
  * Their schedules and documents go before them: a schedule and its runs name a conversation by a no-action key, and
  * so does a document version its author, which one statement deleting the whole tree may check before the cascade
  * has taken the document.

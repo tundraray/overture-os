@@ -312,9 +312,9 @@ function agentHeader(): HTMLElement {
 }
 
 describe('Agent platform web: the conversation feed, live and after a re-read (UC-1)', () => {
-  // AC: AC-24.1 "Given a deep-research workflow runs in the conversation, when the employee looks at the conversation, then they see the agents the
+  // AC: AC-24.1 "Given a deep-research workflow runs in the conversation, when the user looks at the conversation, then they see the agents the
   //   coordinator called and their statuses, and the picture updates without a reload."
-  // AC: AC-22.2 "Given an agent is working, when the employee looks at its history, then new entries appear without a reload."
+  // AC: AC-22.2 "Given an agent is working, when the user looks at its history, then new entries appear without a reload."
   // AC: DC-1 (design-web) "The feed after a re-read with afterSeq matches the feed built live: entries are neither repeated nor lost."
   // Behavior: open /chat/a (view: chat answer, an MCP tool call with its result, a confirmed brief, a deep agent run)
   //   → the event source delivers `ready`, then `delta` parts, then a `tree` note whose re-read (afterSeq = last seq) completes the run
@@ -518,9 +518,9 @@ describe('Agent platform web: the conversation feed, live and after a re-read (U
 });
 
 describe('Agent platform web: the queue tray and "Interrupt" (UC-2)', () => {
-  // AC: AC-23.1 "Given an agent is open, when the employee sends a message, then it shows as waiting until delivery and is delivered per FR-07."
-  // AC: AC-16.1 "Given the chat is answering, when the employee sends a new message, then it is accepted, shows in the conversation as waiting and is taken by the chat at the nearest boundary (FR-07)."
-  // AC: AC-16.2 "Given the chat is answering, when the employee interrupts the answer, then the chat stops the current operation per FR-08."
+  // AC: AC-23.1 "Given an agent is open, when the user sends a message, then it shows as waiting until delivery and is delivered per FR-07."
+  // AC: AC-16.1 "Given the chat is answering, when the user sends a new message, then it is accepted, shows in the conversation as waiting and is taken by the chat at the nearest boundary (FR-07)."
+  // AC: AC-16.2 "Given the chat is answering, when the user interrupts the answer, then the chat stops the current operation per FR-08."
   // AC: DC-2 (design-web) "A message the server accepted shows at once — at the end of the feed or in the tray; one not accepted returns to the field with the MC-27 line."
   // Behavior: /chat/a with chat status `working`
   //   → send message 1: POST messages answers 202 → the composer clears, the message stands in the tray; the re-read now has it in history
@@ -705,9 +705,9 @@ describe('Agent platform web: the queue tray and "Interrupt" (UC-2)', () => {
 });
 
 describe('Agent platform web: the decision card (UC-3)', () => {
-  // AC: AC-24.2 "Given an action request or a brief waits in the conversation, when the employee decides it in the conversation, then the outcome matches AC-12.3, AC-12.4 or AC-28.2, AC-28.3."
-  // AC: AC-28.2 "Given a brief waits, when the employee approves it, editing the text included, then one workflow starts, and its agents get the approved brief but not the conversation history."
-  // AC: AC-28.3 "Given a brief waits, when the employee declines, then the workflow does not start, and the chat gets the result «rejected by the user» (as AC-12.4)."
+  // AC: AC-24.2 "Given an action request or a brief waits in the conversation, when the user decides it in the conversation, then the outcome matches AC-12.3, AC-12.4 or AC-28.2, AC-28.3."
+  // AC: AC-28.2 "Given a brief waits, when the user approves it, editing the text included, then one workflow starts, and its agents get the approved brief but not the conversation history."
+  // AC: AC-28.3 "Given a brief waits, when the user declines, then the workflow does not start, and the chat gets the result «rejected by the user» (as AC-12.4)."
   // Behavior: /chat/a with an open brief and an open mutating-action request of a background agent
   //   → edit the brief question and press "Run with edits": POST decisions carries approve, the `deepAgent` from the Confirmation
   //     unchanged and the three brief fields with the edited question
@@ -1083,9 +1083,9 @@ describe('Agent platform web: the decision card (UC-3)', () => {
 });
 
 describe('Agent platform web: tree, agent page and controls (UC-4)', () => {
-  // AC: AC-21.1 "Given the employee started an agent from the conversation, when the agent list is open, then the agent appears in the list without a reload, and a change of its status shows at once."
-  // AC: AC-22.1 "Given an agent worked, when the employee opens it, then they see the task, the model's answers, the tool calls with arguments and results, the delivered and waiting messages, the action requests and the reports of child agents."
-  // AC: AC-23.2 "Given an agent is open, when the employee interrupts, stops, continues or starts it over, then the outcome matches FR-08 and FR-09, and the new status shows in the history and in the list."
+  // AC: AC-21.1 "Given the user started an agent from the conversation, when the agent list is open, then the agent appears in the list without a reload, and a change of its status shows at once."
+  // AC: AC-22.1 "Given an agent worked, when the user opens it, then they see the task, the model's answers, the tool calls with arguments and results, the delivered and waiting messages, the action requests and the reports of child agents."
+  // AC: AC-23.2 "Given an agent is open, when the user interrupts, stops, continues or starts it over, then the outcome matches FR-08 and FR-09, and the new status shows in the history and in the list."
   // Behavior: /agents lists a root agent with a child in status "Working" (GET /agents)
   //   → a `tree` note arrives, the re-read adds a new root → the new row is in the tree without a page reload
   //   → open the agent (watch moves to `agent:<id>`, the first `ready` re-reads): history and status are shown
@@ -1318,7 +1318,7 @@ describe('Agent platform web: tree, agent page and controls (UC-4)', () => {
 });
 
 describe('Agent platform web: the stream drops and comes back (UC-E1)', () => {
-  // AC: AC-01.1 (platform, via the web shell) and AC-12.5 — a restart of the server loses no state the employee sees
+  // AC: AC-01.1 (platform, via the web shell) and AC-12.5 — a restart of the server loses no state the user sees
   // AC: DC-3 (design-web) "While the event stream is broken, a connection line stands under the header; after ready it goes away, and the screen reads the rest without repeats and without scrolling."
   // AC: NFR-08 (connection line and announcements part only; widths and keyboard order stay L1)
   // Behavior: /chat/a with a tray entry and an open decision card → the event source reports an error → the connection line appears and

@@ -28,8 +28,8 @@ const CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 /**
  * The one global check of the API (KD-3, ADR-0012, Flow 3): every changing request needs the web's
- * `Origin`, open routes included; a route without `@Public()` needs a live session, whose employee goes
- * to `req.user`; a route with `@AdminOnly()` needs the admin right. Only the cookie names the employee.
+ * `Origin`, open routes included; a route without `@Public()` needs a live session, whose user goes
+ * to `req.user`; a route with `@AdminOnly()` needs the admin right. Only the cookie names the user.
  */
 @Injectable()
 export class SessionGuard implements CanActivate {
@@ -81,7 +81,7 @@ export class SessionGuard implements CanActivate {
     return true;
   }
 
-  /** The employee of a live session, or 401: AUTH_REQUIRED, or ACCOUNT_DISABLED for a blocked one. */
+  /** The user of a live session, or 401: AUTH_REQUIRED, or ACCOUNT_DISABLED for a blocked one. */
   private async userOf(
     token: string | undefined,
     route: string,
@@ -139,15 +139,15 @@ export class SessionGuard implements CanActivate {
   }
 
   /**
-   * The admin mark of the route lets the employee through: no mark, the administrator, or — on a handler marked
-   * `@AdminOrPluginLead()` — the right to lead plugins.
+   * The admin mark of the route lets the user through: no mark, a handler marked `@OpenToUsers()`, or the
+   * administrator.
    */
   private admitted(context: ExecutionContext, user: AuthUser): boolean {
-    const mark = this.reflector.getAllAndOverride<
-      true | 'or_manage_plugins' | undefined
-    >(IS_ADMIN_ONLY, [context.getHandler(), context.getClass()]);
-    if (mark === undefined || user.isAdmin) return true;
-    return mark === 'or_manage_plugins' && user.managePlugins;
+    const mark = this.reflector.getAllAndOverride<boolean | undefined>(
+      IS_ADMIN_ONLY,
+      [context.getHandler(), context.getClass()],
+    );
+    return mark !== true || user.isAdmin;
   }
 
   private marked(context: ExecutionContext, key: string): boolean {
@@ -162,9 +162,9 @@ export class SessionGuard implements CanActivate {
 
 /**
  * Why a found session does not let the request in, or undefined when it does — the one place of the
- * session's state. A blocked employee hears ACCOUNT_DISABLED until the session's own limit passes; a
- * session ended by a block whose employee was enabled again stays dead and answers AUTH_REQUIRED
- * (Invariant 1, DC-9). A disabled employee never passes, whatever his session row says.
+ * session's state. A blocked user hears ACCOUNT_DISABLED until the session's own limit passes; a
+ * session ended by a block whose user was enabled again stays dead and answers AUTH_REQUIRED
+ * (Invariant 1, DC-9). A disabled user never passes, whatever his session row says.
  */
 function refusalOf(session: FoundSession): string | undefined {
   if (session.expired) return 'expired';

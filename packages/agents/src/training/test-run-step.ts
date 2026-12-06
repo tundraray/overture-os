@@ -50,7 +50,7 @@ export type TestRunMove =
   | {
       readonly kind: 'round';
       readonly round: number;
-      /** A round the employee asked for: it starts after the summary task is closed (KD-7). */
+      /** A round the user asked for: it starts after the summary task is closed (KD-7). */
       readonly requested: boolean;
     }
   | { readonly kind: 'nothing_to_fix' }
@@ -214,7 +214,7 @@ function roundTaskWrite(
  *   last answer.
  * - Round k, before the commit: one start of version k under the agent's name, on the version's model or else
  *   the default chat model, checked by `resolveStart` on behalf of the starter for its tests not started; one
- *   decision on one finished run without a verdict — `completed` goes to the judge with the employee's
+ *   decision on one finished run without a verdict — `completed` goes to the judge with the user's
  *   description or else the agent's, any other end fails the test with its outcome.
  * - In the commit: the tests read again, the runs started as children (`test:{n}:{k}`), a refused start failing
  *   its tests, the verdict written into its empty place, the whole list written back, the pool moved. The round's
@@ -222,7 +222,7 @@ function roundTaskWrite(
  *   with a notice of the round or, with no failure, skips it and completes; the last verdict of the automatic fix
  *   closes tasks 3 and 4 and completes; that of a requested round closes the task it added and completes.
  *
- * A step that delivers a message of the employee or a `retry` first resets every test of the round a stop cut off
+ * A step that delivers a message of the user or a `retry` first resets every test of the round a stop cut off
  * (`withStoppedTestsReset`, trainer-continue KD-3): its run starts again in this step.
  *
  * A step lost before its commit is repeated from the start and starts or judges nothing twice.
@@ -259,7 +259,10 @@ export async function runTestRunStep(
                 [SUMMARY_TASK, completed],
               ]),
             );
-          await trainer.sessions.written(ctx.taskId, trainingClosedPatch());
+          await trainer.conversationRows.update(
+            ctx.taskId,
+            trainingClosedPatch(),
+          );
         },
       },
       prelude,
@@ -419,7 +422,7 @@ export async function runTestRunStep(
                 ],
           ),
     );
-    await trainer.sessions.written(ctx.taskId, trainingClosedPatch());
+    await trainer.conversationRows.update(ctx.taskId, trainingClosedPatch());
   };
 
   if (done && !(first && failed))

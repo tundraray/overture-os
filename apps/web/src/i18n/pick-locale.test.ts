@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { pickLocale, type LocalePick } from './pick-locale';
 
-// The employee's choice wins; anything else is English, never request text.
+// The user's choice wins; anything else is English, never request text.
 describe('picks the interface language from the cookie, else English', () => {
   it.each<[string, string | undefined, LocalePick]>([
     ['the chosen language', 'ru', { locale: 'ru', source: 'cookie' }],

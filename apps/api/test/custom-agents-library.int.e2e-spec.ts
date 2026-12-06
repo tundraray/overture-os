@@ -1,6 +1,7 @@
 // custom-agents / library - API integration (real AppModule + real Postgres, workers off, no model call at all)
 // Design Doc: docs/features/custom-agents/design-library.md (v1.0), Test Strategy UC-1..UC-7, UC-E1..UC-E6; after the plugins feature
-//   (docs/features/plugins/design-plugins.md, KD-1 .. KD-9) a record reaches a colleague only inside a plugin.
+//   (docs/features/plugins/design-plugins.md, KD-1 .. KD-9) a record reaches a colleague inside a plugin or through the
+//   holders its owner sets (design-library.md KD-10).
 //   PRD: docs/features/custom-agents/prd.md FR-01..FR-11; docs/features/plugins/prd.md AC-10.3, AC-17.3.
 // Test Type: Integration.
 //
@@ -15,7 +16,7 @@
 // Harness: one `createTestApp({ mcpServers })` against the test Postgres, the real AppModule with the real SessionGuard, `IdentityDirectory`,
 //   `AccessService`, `Agents.mcp` and `AuditLog`. Mock boundary: NONE - the model is never called (a record is stored, never run).
 //   Servers "Jira" and "Sentry" of the design are the run's `LOGS_SERVER` and `BACKOFFICE_SERVER`; `TRACKER_SERVER` is allowed to nobody.
-//   Every case makes its own employees and roles; names carry the run suffix, no check of a global list. `removeRunRows` removes them
+//   Every case makes its own users and roles; names carry the run suffix, no check of a global list. `removeRunRows` removes them
 //   with what they own (records and plugins go by the owner's cascade).
 //
 // Proven elsewhere, not repeated here:
@@ -69,7 +70,7 @@ import {
 import { BACKOFFICE_SERVER, LOGS_SERVER, runName } from './support/mcp-servers';
 import {
   apiRequest,
-  createEmployee,
+  createUser,
   seedSuperAdmin,
   type Method,
   type Session,
@@ -107,12 +108,12 @@ interface LibraryRoute {
 }
 
 /**
- * Every route of the library controllers that takes a record number, with `recordId` in it: the employee's
+ * Every route of the library controllers that takes a record number, with `recordId` in it: the user's
  * (`/api/library/:id...`, the plugin routes among them) and the panel's (`/api/admin/library/:id`). A route added
  * to either controller with a record number belongs here.
  */
 function libraryRoutes(recordId: string): {
-  readonly employee: readonly LibraryRoute[];
+  readonly user: readonly LibraryRoute[];
   readonly panel: readonly LibraryRoute[];
 } {
   const update = {
@@ -120,7 +121,7 @@ function libraryRoutes(recordId: string): {
     version: 1,
   };
   return {
-    employee: [
+    user: [
       { method: 'get', path: `/library/${recordId}` },
       { method: 'put', path: `/library/${recordId}`, body: update },
       {
@@ -149,13 +150,14 @@ function libraryRoutes(recordId: string): {
     panel: [
       { method: 'get', path: `/admin/library/${recordId}` },
       { method: 'put', path: `/admin/library/${recordId}`, body: update },
+      { method: 'delete', path: `/admin/library/${recordId}` },
     ],
   };
 }
 
-/** A new employee of the run, signed in and remembered for the cleanup. */
-async function newEmployee(name: string): Promise<Session> {
-  const session = await createEmployee(harness.app, admin, { name });
+/** A new user of the run, signed in and remembered for the cleanup. */
+async function newUser(name: string): Promise<Session> {
+  const session = await createUser(harness.app, admin, { name });
   createdUserIds.add(session.id);
   return session;
 }
@@ -229,7 +231,7 @@ async function expectAnsweredAsMissing(
   }
 }
 
-const employeeRoutes = (id: string) => libraryRoutes(id).employee;
+const userRoutes = (id: string) => libraryRoutes(id).user;
 const panelRoutes = (id: string) => libraryRoutes(id).panel;
 
 /** The ids of the records `session` sees in `GET /api/library`. */
@@ -281,30 +283,31 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
   // ---------------------------------------------------------------------------------------------------------------
   // AC: AC-02.1 "Given Anya saved a personal agent, when Boris or an administrator looks for it in the library or asks for it by
   //   number, then there is no record for them, and the answer is the same as for a record that does not exist"; AC-04.2 (a non-administrator changes no built-in record,
-  //   also past the interface); data-model DC-22 (an employee without roles sees the default agents; nobody deletes one).
+  //   also past the interface); data-model DC-22 (a user without roles sees the default agents; nobody deletes one).
   // Rows:
-  //   1. Anya's personal agent: Boris, Vera and the administrator call every employee route with its number (the plugin routes
+  //   1. Anya's personal agent: Boris, Vera and the administrator call every user route with its number (the plugin routes
   //      `rollback`, `restore`, `enabled` among them) -> byte for byte the answer of a missing number and of a non-UUID; in nobody's list.
   //   2. The administrator calls every panel route with it -> the same 404; the panel list does not hold it (an admin's right widens nothing).
-  //   3. Boris, no administrator, edits and deletes the default deep agent through the employee routes -> 403 RECORD_READ_ONLY; the panel
+  //   3. Boris, no administrator, edits and deletes the default deep agent through the user routes -> 403 RECORD_READ_ONLY; the panel
   //      routes and the library settings -> 403 ADMIN_REQUIRED; a body shaped as a system record makes a personal record of its
-  //      sender, Boris or the administrator, and the administrator's plugin is his (no route writes a record without an owner).
+  //      sender, Boris or the administrator, and the administrator's plugin is his (the user route always writes a record
+  //      with an owner; a record without one is created only by the panel and the administrator's chat, design-library KD-11).
   //   4. Dina, with no role, sees the three default agents.
   //   5. The administrator's delete of the default agent `chat` -> 403 RECORD_READ_ONLY (no built-in record has a delete), still there.
   // Catches: a route (existing or added later, the plugin routes included) that reads a record by number without the visibility condition;
   //   a body or status that tells "exists but not yours" from "does not exist"; an administrator right treated as visibility; a
-  //   non-administrator who changes a built-in record; a record with no owner made through the employee route; a built-in record deleted.
+  //   non-administrator who changes a built-in record; a record with no owner made through the user route; a built-in record deleted.
   it(
-    'INT-1: an invisible record answers every employee and panel route exactly as a missing one, a built-in record is read-only to the employee routes, and nobody deletes one',
+    'INT-1: an invisible record answers every user and panel route exactly as a missing one, a built-in record is read-only to the user routes, and nobody deletes one',
     async () => {
       const { app } = harness;
       const role = await newRole('library-int1', {
         models: [DEFAULT_MODEL],
         servers: [],
       });
-      const anya = await newEmployee('Anya');
-      const boris = await newEmployee('Boris');
-      const vera = await newEmployee('Vera');
+      const anya = await newUser('Anya');
+      const boris = await newUser('Boris');
+      const vera = await newUser('Vera');
       await role.add(anya);
       await role.add(boris);
 
@@ -322,7 +325,7 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
       }: RecordDetail) => ({ version, name, updatedAt, audience });
       const before = stateOf(await getRecord(app, anya, personal.id));
       for (const actor of [boris, vera, admin]) {
-        await expectAnsweredAsMissing(actor, employeeRoutes, personal.id);
+        await expectAnsweredAsMissing(actor, userRoutes, personal.id);
         expect(await visibleIds(actor)).not.toContain(personal.id);
       }
 
@@ -372,8 +375,8 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
         400,
         'VALIDATION_FAILED',
       );
-      // A system-shaped body through the employee route makes a personal record of its sender, the administrator's too, and his plugin
-      //   is his as well (plugins KD-2: only the migration's built-in rows have no owner; the panel has no create route).
+      // A system-shaped body through the user route makes a personal record of its sender, the administrator's too, and his plugin
+      //   is his as well (plugins KD-2; a system record is created only by POST /api/admin/library and the administrator's chat, KD-11).
       for (const actor of [boris, admin]) {
         const systemShapedName = recordName('System-shaped');
         const shaped = await expectBody(
@@ -408,8 +411,8 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
         ),
       ).toBe(0);
 
-      // Row 4 (data-model DC-22): the default agents are seen by every enabled employee, one without a role too
-      const dina = await newEmployee('Dina');
+      // Row 4 (data-model DC-22): the default agents are seen by every enabled user, one without a role too
+      const dina = await newUser('Dina');
       const dinaSees = await visibleIds(dina);
       for (const agent of [
         BUILTIN.chat,
@@ -465,8 +468,8 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
         models: [DEFAULT_MODEL],
         servers: [BACKOFFICE_SERVER],
       });
-      const alisa = await newEmployee('Alice');
-      const kirill = await newEmployee('Kirill');
+      const alisa = await newUser('Alice');
+      const kirill = await newUser('Kirill');
       await authorRole.add(alisa);
       await copierRole.add(kirill);
 
@@ -603,7 +606,7 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
     "INT-5: a stale save is refused and changes nothing, and a record's whole life leaves exactly one prompt-free audit event per action",
     async () => {
       const { app, pool } = harness;
-      const anya = await newEmployee('Anya');
+      const anya = await newUser('Anya');
       await (await leadRole('library-int5')).add(anya);
 
       // Step 1 (UC-E5, AC-08.1)
@@ -758,8 +761,8 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
     async () => {
       const { app } = harness;
       const lead = await leadRole('library-int6');
-      const anya = await newEmployee('Anya');
-      const boris = await newEmployee('Boris');
+      const anya = await newUser('Anya');
+      const boris = await newUser('Boris');
       await lead.add(anya);
       await lead.add(boris);
       const name = recordName('Summary');
@@ -778,7 +781,7 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
         string?,
       ][] = [
         [
-          'another employee takes the name for his personal record',
+          'another user takes the name for his personal record',
           () =>
             apiRequest(
               app,

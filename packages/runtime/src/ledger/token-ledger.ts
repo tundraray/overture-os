@@ -9,7 +9,7 @@ import { monthWindowUtc } from './month';
 
 /** One finished model call as the caller reports it. */
 export interface ModelCallRecord {
-  /** The employee whose spend it is; `null` for the platform's own call, which no employee's month counts. */
+  /** The user whose spend it is; `null` for the platform's own call, which no user's month counts. */
   ownerId: string | null;
   /** The task that made the call; absent for a call outside a task. */
   taskId?: string;

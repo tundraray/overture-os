@@ -18,11 +18,12 @@
     "loading": "Loading the library…",
     "newSkill": "New skill",
     "plugins": "Plugins",
-    "builtin": "Built-in",
+    "system": "System",
     "noPlugins": "No plugins have been shared with you yet. Department leads put plugins together.",
     "emptyPlugin": "The released version of the plugin has nothing in it yet.",
     "newPlugin": "New plugin",
-    "toggleGroup": "Records of the plugin “{name}”"
+    "toggleGroup": "Records of the plugin “{name}”",
+    "shared": "Open to you"
   },
   "row": {
     "actions": "Actions: {name}",
@@ -58,6 +59,8 @@
   },
   "editor": {
     "newTitle": "{kind, select, agent {New agent} skill {New skill} other {New deep agent}}",
+    "systemNewTitle": "New system record · {kind, select, agent {agent} skill {skill} other {deep agent}}",
+    "systemNewHint": "Everyone in the company will see it. It has no owner; an admin can edit and delete it.",
     "created": "{kind, select, agent {Agent created} skill {Skill created} other {Deep agent created}}",
     "discarded": "Changes discarded",
     "restore": "Undo",
@@ -65,7 +68,8 @@
     "header": {
       "refine": "Refine in chat",
       "refineTemplate": "Refine “{name}”: ",
-      "saveFirst": "Save your changes first"
+      "saveFirst": "Save your changes first",
+      "refineShared": "The chat changes only what only you can see. Close access in “Who can see it” first."
     },
     "panel": {
       "region": "Saving",
@@ -158,12 +162,17 @@
     "remove": "Remove: {name}",
     "spoken": {
       "mine": "{kind, select, agent {your agent} skill {your skill} other {your deep agent}}",
-      "version": "version {version}"
+      "version": "version {version}",
+      "shared": "open to you, by {name}",
+      "sharedRole": "open to role {role}, by {name}"
     },
     "builtin": "built-in",
+    "system": "system",
     "plugin": "plugin {name}",
     "lead": "led by {name}",
-    "leadYou": "led by you"
+    "leadYou": "led by you",
+    "shared": "Open to you · by {name}",
+    "sharedRole": "Open to role {role} · by {name}"
   },
   "copy": {
     "title": "Copy “{name}” to yourself?",
@@ -187,27 +196,30 @@
   "share": {
     "title": "Share “{name}”",
     "who": "Who can see it",
-    "everyone": "All employees",
-    "search": "Find a role or employee",
-    "searchPlaceholder": "Find a role or employee…",
-    "remove": "Remove: {name}, {holder, select, user {employee} other {role}}",
+    "everyone": "All users",
+    "search": "Find a role or user",
+    "searchPlaceholder": "Find a role or user…",
+    "remove": "Remove: {name}, {holder, select, user {user} other {role}}",
     "save": "Save",
     "nowSee": "Now visible to: {holders}",
     "rolesFailed": "Couldn't load roles",
     "noMatches": "No one found",
-    "usersFailed": "Couldn't find employees",
-    "searchUser": "Find an employee by name or email",
-    "searchUserPlaceholder": "Find an employee by name or email…",
+    "usersFailed": "Couldn't find users",
+    "searchUser": "Find a user by name or email",
+    "searchUserPlaceholder": "Find a user by name or email…",
     "byAdmin": "chosen by an administrator",
-    "consequence": "Employees will see the plugin in the library and turn it on themselves.",
+    "consequence": "Users will see the plugin in the library and turn it on themselves.",
     "empty": "For now only you and the administrators see it",
     "holders": "{names}{rest, plural, =0 {} other { and # more}}",
-    "option": "{name}, {holder, select, user {employee} other {role}}",
+    "option": "{name}, {holder, select, user {user} other {role}}",
     "button": "Who can see it: {holders}",
-    "buttonOnlyYou": "Who can see it: only you"
+    "buttonOnlyYou": "Who can see it: only you",
+    "consequenceOwn": "Colleagues will see it in the library and can run it. Only you will edit it, and the chat won't change it while anyone is here.",
+    "emptyOwn": "Only you can see it so far",
+    "nowOnlyYou": "Now only you can see it"
   },
   "selfLearning": {
-    "hint": "The agent remembers where it found what, and all its later runs see it — whoever starts them, even without access to those systems. What the agent remembered about an employee only that employee sees.",
+    "hint": "The agent remembers where it found what, and all its later runs see it — whoever starts them, even without access to those systems. What the agent remembered about a user only that user sees.",
     "kept": "The memory is kept: turn it back on and the agent continues from it.",
     "on": "Self-learning is on",
     "off": "Self-learning is off. The author can turn it on."
@@ -341,7 +353,7 @@
     "loadFailed": "Couldn't load the progress and outcome",
     "retry": "Retry",
     "activateTitle": "Make version {version} active?",
-    "activateBody": "New conversations of all employees will run on it; ones already started will finish on version {base}.",
+    "activateBody": "New conversations of all users will run on it; ones already started will finish on version {base}.",
     "activated": "Version {version} is active",
     "train": "Train",
     "willSpend": "Will spend no more than {cap}",
@@ -447,7 +459,7 @@
     "findPlugin": "Find a plugin…",
     "none": "Nothing found",
     "copyHint": "A copy goes into the plugin. Your record stays yours and changes separately.",
-    "otherHint": "Copy a built-in record or a record of another plugin to yourself first.",
+    "otherHint": "Copy a system record or a record of another plugin to yourself first.",
     "add": "Add",
     "added": "A copy of “{name}” is in “{plugin}”. Colleagues get it with the next release.",
     "openPlugin": "Open plugin",
@@ -482,7 +494,7 @@
     "empty": "The plugin has nothing in it yet. Add a copy of your agent or skill.",
     "servers": "Systems · {count}",
     "serversTitle": "Systems",
-    "serversHint": "The plugin's agents work with these systems with each employee's own rights. The plugin grants no rights.",
+    "serversHint": "The plugin's agents work with these systems with each user's own rights. The plugin grants no rights.",
     "neededBy": "needed by the agent “{names}”",
     "manual": "added by hand",
     "addServer": "Add system",

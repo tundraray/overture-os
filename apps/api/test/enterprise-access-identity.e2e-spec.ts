@@ -8,7 +8,7 @@
 //   check, so integration is the lowest level that catches it). There is no browser E2E tool in the repo (no Playwright); the browser
 //   journey is the part's manual L1 checklist.
 //
-// Harness: `createTestApp()` (support/session.ts: `signInWithPassword`, `createEmployee`); the app runs in the test process against the
+// Harness: `createTestApp()` (support/session.ts: `signInWithPassword`, `createUser`); the app runs in the test process against the
 //   same Postgres as the command. The command is the compiled entry of `pnpm --filter api identity:super-admin` (precondition: `pnpm
 //   --filter api build`) spawned as a child process the way the package script runs it, with the app's `DATABASE_URL`; the test writes
 //   the password to its standard input and reads its exit code, output and stderr. The test uses a login no other test uses, so the
@@ -32,11 +32,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SYSTEM_ACTOR } from '../src/audit/audit-log';
 import { expectBody, expectError } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
-import {
-  apiRequest,
-  createEmployee,
-  signInWithPassword,
-} from './support/session';
+import { apiRequest, createUser, signInWithPassword } from './support/session';
 
 /** Bound of one test: two argon2id hashes in child processes and a few requests. */
 const TEST_TIMEOUT_MS = 120_000;
@@ -196,7 +192,7 @@ describe('enterprise-access / identity - E2E (operator command + real Postgres)'
   // User Journey: the operator runs `identity:super-admin` for login `igor` with the password on standard input -> Igor signs in and
   //   administers -> the built-in role cannot be broken -> Igor is blocked and forgets the password, the operator runs the command again
   //   with a new one -> he signs in as an administrator again.
-  // AC: AC-32.1 "the database has no employee: the operator creates a local account with a login, a password and the role "Super administrator",
+  // AC: AC-32.1 "the database has no user: the operator creates a local account with a login, a password and the role "Super administrator",
   //   its owner signs in and gets the administrator operations"; AC-32.2 "no administrator can sign in: the operator sets the role
   //   on a local account, the owner gets access after signing in". Design: DC-15; UC-5. (AC-32.3, no sign-up path, is proven by the
   //   INT-1 route walk; AC-08.2 and AC-11.1 of UC-5 are asserted in INT-1 row 3, the lowest level.)
@@ -322,21 +318,21 @@ describe('enterprise-access / identity - E2E (operator command + real Postgres)'
         builtinKind: 'super_admin',
       });
 
-      // Step 4 - Assigning the built-in role to another employee gives him the admin right, as any role
-      const employee = await createEmployee(app, igor);
-      createdUserIds.push(employee.id);
+      // Step 4 - Assigning the built-in role to another user gives him the admin right, as any role
+      const user = await createUser(app, igor);
+      createdUserIds.push(user.id);
       await expectBody(
         apiRequest(
           app,
           igor,
           'put',
-          `/admin/users/${employee.id}/roles/${builtin.id}`,
+          `/admin/users/${user.id}/roles/${builtin.id}`,
         ),
         200,
         AdminUserDetailSchema,
       );
       await expectBody(
-        apiRequest(app, employee, 'get', ADMIN_ROUTE),
+        apiRequest(app, user, 'get', ADMIN_ROUTE),
         200,
         RoleListSchema,
       );
@@ -346,7 +342,7 @@ describe('enterprise-access / identity - E2E (operator command + real Postgres)'
       // and he is an administrator again
       expect(
         await expectBody(
-          apiRequest(app, employee, 'post', `/admin/users/${igor.id}/block`),
+          apiRequest(app, user, 'post', `/admin/users/${igor.id}/block`),
           200,
           AdminUserSummarySchema,
         ),
@@ -391,19 +387,19 @@ describe('enterprise-access / identity - E2E (operator command + real Postgres)'
         ).isAdmin,
       ).toBe(true);
 
-      // Step 6 - Taking the built-in role back from the employee takes his admin right, as any role
+      // Step 6 - Taking the built-in role back from the user takes his admin right, as any role
       await expectBody(
         apiRequest(
           app,
           igor,
           'delete',
-          `/admin/users/${employee.id}/roles/${builtin.id}`,
+          `/admin/users/${user.id}/roles/${builtin.id}`,
         ),
         200,
         AdminUserDetailSchema,
       );
       await expectRefusal(
-        apiRequest(app, employee, 'get', ADMIN_ROUTE),
+        apiRequest(app, user, 'get', ADMIN_ROUTE),
         403,
         'ADMIN_REQUIRED',
       );

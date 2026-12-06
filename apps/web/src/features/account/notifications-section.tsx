@@ -42,7 +42,7 @@ const SECTION_BUTTON = 'max-sm:w-full';
  * notifications" only while the browser has not been asked and the default level is not `off`; the test button with
  * its result line; and the default level saved at once on choice (settings-form, saving in place). The checked level
  * is `CurrentUser.notificationLevel`; the group is available in every browser state, because the level belongs to the
- * employee.
+ * user.
  */
 export function NotificationsSection({
   currentUser,
@@ -65,12 +65,12 @@ export function NotificationsSection({
   const [failed, setFailed] = useState(false);
   const [sending, setSending] = useState(false);
   const [testResult, setTestResult] = useState<PushOutcome | null>(null);
-  // UXRD Accessibility: a change of the device line is announced only after the employee's own action.
+  // UXRD Accessibility: a change of the device line is announced only after the user's own action.
   const [announce, setAnnounce] = useState(false);
   const itemRefs = useRef(new Map<NotificationLevel, HTMLElement>());
   const testRef = useRef<HTMLButtonElement>(null);
   const reconnectRef = useRef<HTMLButtonElement>(null);
-  // The employee started a connection: its failure moves focus to "Connect again".
+  // The user started a connection: its failure moves focus to "Connect again".
   const followConnect = useRef(false);
   const level = user?.notificationLevel;
   const line = deviceLine({ permission, pushSupported, device, browser });

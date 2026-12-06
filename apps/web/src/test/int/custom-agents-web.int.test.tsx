@@ -98,7 +98,7 @@ vi.mock(
 
 const API = 'http://api.test';
 
-/** Bob, the viewer; the fixtures' default employee (`fixtureId(1)`) is Anna, the author of the shared records. */
+/** Bob, the viewer; the fixtures' default user (`fixtureId(1)`) is Anna, the author of the shared records. */
 const BORIS = currentUser({
   id: fixtureId(2),
   email: 'boris@corp.example',
@@ -175,18 +175,18 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
   // AC: AC-20.1 "Given Anna's agent has Jira and Bob has no right to Jira, when Bob opens the agent in the library, then Jira is marked as
   //   unavailable to him"; AC-20.2 "Given Bob copies the record, then he sees the list of dropped tools (AC-05.1) and the replaced model
   //   (AC-05.3, AC-05.4)"; AC-25.2 "Given the system agent
-  //   `general-purpose`, when an employee sees it in the library or on a card, then a plain-words mark says the company gave the agent,
-  //   and the employee nowhere sees that the agent is built in"; AC-26.2 "…turned off «offer in the main chat», when Bob opens the agent in
+  //   `general-purpose`, when a user sees it in the library or on a card, then a plain-words mark says the company gave the agent,
+  //   and the user nowhere sees that the agent is built in"; AC-26.2 "…turned off «offer in the main chat», when Bob opens the agent in
   //   the library, then he has no «Use in chat» button"; AC-29.1 (the page half: the explanation to the recipient). Design: UC-1,
   //   UC-2, UC-E1, UC-E3, DC-1, DC-5, invariant 3 and 5.
-  // Behavior: the employee opens `/library`, a colleague's page or a missing address -> `libraryIndex` and `GET /api/library/:id` answer ->
+  // Behavior: the user opens `/library`, a colleague's page or a missing address -> `libraryIndex` and `GET /api/library/:id` answer ->
   //   the row, the menu and the page show exactly the actions the flags and the viewer's rights allow, and an invisible record is one screen.
   // Rows (Bob is the viewer; responses are `recordSummary` / `recordDetail` fixtures):
   //   1. Given Anna's agent in her plugin «sre-tools» with `offerInChat: false` and Jira that Bob has no right to, and `general-purpose` from the company;
   //      When Bob opens `/library` and then `/library/<id>` of Anna's agent; Then the row carries the note about Jira, the row menu and the page
   //      have no «Use in chat» (the button is absent, not disabled), the page shows the recipient's
   //      explanation (who shared it and with which role, rights and accounts are Bob's, changes only after confirmation, who may remove it)
-  //      with no field to answer; `general-purpose` sits in «Built-in» labelled «built-in».
+  //      with no field to answer; `general-purpose` sits in «System» labelled «built-in».
   //   2. Given Anna's agent with Jira and a model Bob has no access to; When he chooses «Copy to yourself» and confirms the dialog (the
   //      dialog names Jira); Then `POST …/copy` is sent once, the toast names the dropped tool and both models (the replaced and the
   //      replacement), and its «Open» leads to the copy's page.
@@ -232,6 +232,12 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
       canShare: false,
       canDelete: false,
     });
+    const adminMade = recordSummary({
+      ...company,
+      id: fixtureId(13),
+      name: 'Deep research',
+      builtinKey: null,
+    });
     const sreToolsPlugin = recordSummary({
       id: SRE_TOOLS.id,
       kind: 'plugin',
@@ -243,7 +249,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
       canDelete: false,
     });
     serveLibrary({
-      list: [recordSummary(sharedFields), company, sreToolsPlugin],
+      list: [recordSummary(sharedFields), company, adminMade, sreToolsPlugin],
       records: [shared],
     });
     const copyId = fixtureId(201);
@@ -265,7 +271,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     const view = renderWithRuntime({ pathname: '/library' });
 
     // Assert (row 1, library): the row sits in the group of Anna's turned-on plugin and notes Jira; its menu has neither
-    //   «Use in chat» nor «Share»; the company's agent sits in «Built-in» labelled «built-in»
+    //   «Use in chat» nor «Share»; the company's agent sits in «System» labelled «built-in»
     const pluginGroup = await screen.findByRole('region', {
       name: 'sre-tools · 1',
     });
@@ -274,8 +280,9 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
         "jira isn't available to you — the agent will run without it",
       ),
     ).toBeInTheDocument();
-    const builtin = screen.getByRole('region', { name: 'Built-in · 1' });
-    expect(within(builtin).getByText('built-in')).toBeInTheDocument();
+    const system = screen.getByRole('region', { name: 'System · 2' });
+    expect(within(system).getByText('built-in')).toBeInTheDocument();
+    expect(within(system).getByText('system')).toBeInTheDocument();
     await user.click(
       within(pluginGroup).getByRole('button', {
         name: 'Actions: Incident review',

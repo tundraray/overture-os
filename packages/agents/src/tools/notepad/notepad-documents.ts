@@ -55,7 +55,7 @@ export function editDocument(
   return { kind: 'text', text };
 }
 
-/** A new document: its conversation, what lists show, its first text and who wrote it (null — the employee). */
+/** A new document: its conversation, what lists show, its first text and who wrote it (null — the user). */
 export type NewDocument = {
   readonly conversationId: string;
   readonly title: string;
@@ -68,7 +68,7 @@ export type NewDocument = {
 };
 
 /**
- * The outcome of an agent's write: the new saved text; the new text of the pending proposal (the employee edited the
+ * The outcome of an agent's write: the new saved text; the new text of the pending proposal (the user edited the
  * document, KD-3); the edit is refused (nothing written); the row was written since the agent read it (nothing
  * written).
  */
@@ -79,36 +79,35 @@ export type AgentWrite =
   | { readonly kind: 'stale' };
 
 /**
- * The outcome of the employee's write: the new version; the document is no longer on the version the employee saw
+ * The outcome of the user's write: the new version; the document is no longer on the version the user saw
  * (nothing written).
  */
-export type EmployeeWrite =
+export type UserWrite =
   | { readonly kind: 'written'; readonly version: number }
   | { readonly kind: 'changed' };
 
 /** The outcome of a revert: a write, or its source is the current version or a number the document never had. */
-export type EmployeeRevert =
-  EmployeeWrite | { readonly kind: 'invalid_source' };
+export type UserRevert = UserWrite | { readonly kind: 'invalid_source' };
 
 /** The document has no pending proposal: it was accepted or rejected already (nothing written). */
 type NoProposal = { readonly kind: 'no_proposal' };
 
 /** The outcome of accepting the proposal: a write, or there is none. */
-export type EmployeeAccept = EmployeeWrite | NoProposal;
+export type UserAccept = UserWrite | NoProposal;
 
 /** The outcome of rejecting the proposal: it is gone, or there was none. */
-export type EmployeeReject = { readonly kind: 'rejected' } | NoProposal;
+export type UserReject = { readonly kind: 'rejected' } | NoProposal;
 
 /** What a log record calls an operation: the kind of the version it writes, or a change of the proposal only. */
 type Operation = DocumentVersionKind | 'proposed' | 'rejected';
 
-/** The document as the employee saw it: its number, conversation and current version. */
-export type EmployeeRead = Pick<
+/** The document as the user saw it: its number, conversation and current version. */
+export type UserRead = Pick<
   StoredDocumentRow,
   'id' | 'conversationId' | 'version'
 >;
 
-/** A new version: what it did, its whole text, its author (null — the employee). */
+/** A new version: what it did, its whole text, its author (null — the user). */
 type NextVersion = {
   readonly kind: DocumentVersionKind;
   readonly text: string;
@@ -118,7 +117,7 @@ type NextVersion = {
 };
 
 /**
- * The one rule of changing a notepad document, for the agents' tools and the employee's routes (document-coediting
+ * The one rule of changing a notepad document, for the agents' tools and the user's routes (document-coediting
  * KD-1, KD-4, KD-5). The saved text changes only by a new version, and the pointer moves to it. It opens no
  * transaction: the tools call it in the step's commit, `apps/api` in its own.
  *
@@ -126,13 +125,13 @@ type NextVersion = {
  * (KD-4) and locks the row. Only then the version is inserted and the pointer moved, so a refusal leaves nothing:
  * the step's savepoint is rolled back only when a tool throws, never on a refusal it returns.
  *
- * After the employee's first edit — a version without an author (KD-2) — an agent's write lands in the pending
+ * After the user's first edit — a version without an author (KD-2) — an agent's write lands in the pending
  * proposal on the row instead (KD-3), after the same check; the saved text and the pointer stay.
  *
- * The employee's save, revert and accept first move `updated_at` only while the current version is the one the
- * employee saw (KD-4): that one conditional update checks and locks the row, so a version taken meanwhile is
+ * The user's save, revert and accept first move `updated_at` only while the current version is the one the
+ * user saw (KD-4): that one conditional update checks and locks the row, so a version taken meanwhile is
  * `changed`, and whatever is read next (the proposal, the source version) is read under the lock. `apps/api` rolls
- * back a refusal. Saved and reverted versions have no author: that is the employee's edit of the document (KD-2).
+ * back a refusal. Saved and reverted versions have no author: that is the user's edit of the document (KD-2).
  */
 @Injectable()
 export class NotepadDocuments {
@@ -171,7 +170,7 @@ export class NotepadDocuments {
 
   /**
    * An agent's edit of the document it read, applied over the proposal when there is one, only when the row is
-   * unchanged since the read (Flow 2): a new version `changed` with the agent as its author, or — once the employee
+   * unchanged since the read (Flow 2): a new version `changed` with the agent as its author, or — once the user
    * edited the document — the proposal's new text with the agent as its last author.
    */
   async writeByAgent(
@@ -204,7 +203,7 @@ export class NotepadDocuments {
       });
       return { kind: 'stale' };
     }
-    if (await this.rows.employeeEdited(read.id)) {
+    if (await this.rows.userEdited(read.id)) {
       await this.rows.propose({
         id: read.id,
         text: decision.text,
@@ -234,15 +233,15 @@ export class NotepadDocuments {
     return { kind: 'written', text: decision.text };
   }
 
-  /** The employee's text as a new version `changed`, only from `expectedVersion` (Flow 1). */
-  async saveByEmployee(
-    read: EmployeeRead,
+  /** The user's text as a new version `changed`, only from `expectedVersion` (Flow 1). */
+  async saveByUser(
+    read: UserRead,
     text: string,
     expectedVersion: number,
-  ): Promise<EmployeeWrite> {
+  ): Promise<UserWrite> {
     if (!(await this.rows.touchAtVersion(read.id, expectedVersion)))
       return this.refused(read, changed, 'changed');
-    return this.writeByEmployee(read, expectedVersion, {
+    return this.writeByUser(read, expectedVersion, {
       kind: changed,
       text,
       authorId: null,
@@ -250,16 +249,16 @@ export class NotepadDocuments {
   }
 
   /** The text of `body.version` back as a new version `reverted`, only from `body.expectedVersion` (FR-04). */
-  async revertByEmployee(
-    read: EmployeeRead,
+  async revertByUser(
+    read: UserRead,
     body: RevertDocumentBody,
-  ): Promise<EmployeeRevert> {
+  ): Promise<UserRevert> {
     if (!(await this.rows.touchAtVersion(read.id, body.expectedVersion)))
       return this.refused(read, reverted, 'changed');
     const source = await this.rows.version(read.id, body.version);
     if (source === undefined || source.version === body.expectedVersion)
       return this.refused(read, reverted, 'invalid_source');
-    return this.writeByEmployee(read, body.expectedVersion, {
+    return this.writeByUser(read, body.expectedVersion, {
       kind: reverted,
       text: source.text,
       authorId: null,
@@ -271,16 +270,16 @@ export class NotepadDocuments {
    * The proposal's text as a new version `accepted` by its last author, only from `expectedVersion`; the proposal is
    * then empty (Flow 3). It is taken as it lies under the lock (DD, Part «Out of scope»).
    */
-  async acceptByEmployee(
-    read: EmployeeRead,
+  async acceptByUser(
+    read: UserRead,
     expectedVersion: number,
-  ): Promise<EmployeeAccept> {
+  ): Promise<UserAccept> {
     if (!(await this.rows.touchAtVersion(read.id, expectedVersion)))
       return this.refused(read, accepted, 'changed');
     const proposal = await this.rows.proposal(read.id);
     if (proposal === undefined)
       return this.refused(read, accepted, 'no_proposal');
-    const write = await this.writeByEmployee(read, expectedVersion, {
+    const write = await this.writeByUser(read, expectedVersion, {
       kind: accepted,
       text: proposal.text,
       authorId: proposal.authorId,
@@ -293,7 +292,7 @@ export class NotepadDocuments {
    * Empties the proposal without a version; the saved text stays (FR-03). The conditional update checks and locks
    * together, so after a parallel accept there is no proposal to reject.
    */
-  async rejectByEmployee(read: EmployeeRead): Promise<EmployeeReject> {
+  async rejectByUser(read: UserRead): Promise<UserReject> {
     if (!(await this.rows.clearProposal(read.id)))
       return this.refused(read, 'rejected', 'no_proposal');
     this.logger.info('document change', {
@@ -308,12 +307,12 @@ export class NotepadDocuments {
     return { kind: 'rejected' };
   }
 
-  /** A version of the employee from `expected`; the caller already locked the row at it. */
-  private async writeByEmployee(
-    read: EmployeeRead,
+  /** A version of the user from `expected`; the caller already locked the row at it. */
+  private async writeByUser(
+    read: UserRead,
     expected: number,
     next: NextVersion,
-  ): Promise<EmployeeWrite> {
+  ): Promise<UserWrite> {
     await this.advance(read.id, expected, next);
     this.logger.info('document change', {
       documentId: read.id,
@@ -327,9 +326,9 @@ export class NotepadDocuments {
     return { kind: 'written', version: expected + 1 };
   }
 
-  /** The employee's operation refused with nothing written, and its log record. */
+  /** The user's operation refused with nothing written, and its log record. */
   private refused<Outcome extends 'changed' | 'invalid_source' | 'no_proposal'>(
-    read: EmployeeRead,
+    read: UserRead,
     operation: Operation,
     outcome: Outcome,
   ): { readonly kind: Outcome } {

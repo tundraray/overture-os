@@ -318,7 +318,7 @@ export function createPlacesStore({
         // 404: the thread is already gone (AC-16.3) — the user's intent is fulfilled.
         if (!(isApiRequestError(error) && error.kind === 'not_found')) {
           if (cleanup) {
-            // The row stays in the list; the employee can delete it by hand.
+            // The row stays in the list; the user can delete it by hand.
             logger.warn('[web-shell] empty thread cleanup failed', {
               remoteId: threadId,
               ...describeApiError(error),

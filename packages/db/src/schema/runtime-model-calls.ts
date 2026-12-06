@@ -15,7 +15,7 @@ export const runtimeModelCalls = app.table(
   'runtime_model_calls',
   {
     callId: uuid('call_id').primaryKey(),
-    /** The employee whose spend it is; null for the platform's own calls, which no employee's month counts. */
+    /** The user whose spend it is; null for the platform's own calls, which no user's month counts. */
     ownerId: uuid('owner_id').references(() => identityUsers.id, {
       onDelete: 'cascade',
     }),

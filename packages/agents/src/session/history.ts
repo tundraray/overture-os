@@ -28,7 +28,7 @@ type CallRecord = Extract<
   { kind: (typeof CALL_RECORD_KINDS)[number] }
 >;
 
-/** Call records the employee does not read as entries: `history` folds them onto the call's state. */
+/** Call records the user does not read as entries: `history` folds them onto the call's state. */
 const HIDDEN_KINDS = CALL_RECORD_KINDS.filter((kind) => kind !== 'tool_result');
 
 /** An entry a history page shows. */
@@ -37,8 +37,8 @@ export type PageEntry = Exclude<
   { kind: (typeof HIDDEN_KINDS)[number] }
 >;
 
-/** An employee's message: the first one or a later one. */
-export type EmployeeMessageEntry = Extract<
+/** A user's message: the first one or a later one. */
+export type UserMessageEntry = Extract<
   HistoryEntry,
   { kind: 'task' | 'user_message' }
 >;
@@ -69,28 +69,6 @@ export class History {
     @Inject(MessagesRepository)
     private readonly rows: MessagesRepository,
   ) {}
-
-  /** How many tool calls the agent's answers hold, compacted ones included: a child's notice names it. */
-  toolCallCount(taskId: string): Promise<number> {
-    return this.rows.toolCallCount(taskId);
-  }
-
-  /** How many single assignments each subagent got from the agent's calls of the tool (`task`'s `maxRuns`). */
-  singleTaskRuns(
-    taskId: string,
-    tool: string,
-  ): Promise<{ subagent: string; runs: number }[]> {
-    return this.rows.singleTaskRuns(taskId, tool);
-  }
-
-  /** The subagent task of the last finished single call of the tool to the subagent; `undefined` — none yet. */
-  lastSingleTask(
-    taskId: string,
-    tool: string,
-    subagent: string,
-  ): Promise<string | undefined> {
-    return this.rows.lastSingleTask(taskId, tool, subagent);
-  }
 
   /**
    * Appends the entries in order with `seq` = `max(seq) + 1`, `+ 2`, …: history is written only in a
@@ -129,7 +107,7 @@ export class History {
     return (await this.rows.after(taskId, seq)).map(toEntry);
   }
 
-  /** A page for the employee: entries with `seq` greater than `afterSeq`, in order, at most `limit`. */
+  /** A page for the user: entries with `seq` greater than `afterSeq`, in order, at most `limit`. */
   async page(
     taskId: string,
     afterSeq: number,
@@ -141,7 +119,7 @@ export class History {
   }
 
   /**
-   * A window for the employee read backwards (live-feed KD-5): the last `limit` shown entries before `beforeSeq`
+   * A window for the user read backwards (live-feed KD-5): the last `limit` shown entries before `beforeSeq`
    * (of the whole history without it), in order.
    */
   async pageBefore(
@@ -159,7 +137,7 @@ export class History {
     return rows.reverse().map(toEntry) as PageEntry[];
   }
 
-  /** The successful results of the named tools and the employee's first message after each, in order (KD-6). */
+  /** The successful results of the named tools and the user's first message after each, in order (KD-6). */
   async successfulResults(
     taskId: string,
     tools: readonly string[],
@@ -215,7 +193,7 @@ export class History {
    * The session's last message: its last `task` or `user_message` entry, whatever was compacted since
    * (improvements design-server.md KD-1); `undefined` for a session without one.
    */
-  async lastMessage(taskId: string): Promise<EmployeeMessageEntry | undefined> {
+  async lastMessage(taskId: string): Promise<UserMessageEntry | undefined> {
     const [last] = await this.lastMessages(taskId, 1);
     return last;
   }
@@ -227,18 +205,10 @@ export class History {
   async lastMessages(
     taskId: string,
     limit: number,
-  ): Promise<EmployeeMessageEntry[]> {
+  ): Promise<UserMessageEntry[]> {
     const rows = await this.rows.lastMessages(taskId, limit);
     // The query selects only these two kinds.
-    return rows.reverse().map((row) => toEntry(row) as EmployeeMessageEntry);
-  }
-
-  /**
-   * Whether a call of the built-in tool succeeded after the session's last message, whatever was compacted since
-   * (turn-context KD-4): an approved order of steps.
-   */
-  succeededSinceLastMessage(taskId: string, tool: string): Promise<boolean> {
-    return this.rows.succeededSinceLastMessage(taskId, tool);
+    return rows.reverse().map((row) => toEntry(row) as UserMessageEntry);
   }
 
   /** Every entry through `throughSeq`, in order: the parent's part of a fork's history (KD-7). */

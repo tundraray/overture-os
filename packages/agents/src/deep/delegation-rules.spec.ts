@@ -50,7 +50,7 @@ function lines(decision: DelegationDecision): string[] {
 }
 
 // UC-7 (AC-18.4, AC-19.4, DC-2): every wrong call of an answer is refused with its field and rule and starts
-// nothing; UC-8 (AC-19.3): list items never spend maxRuns. A wrong rule here starts subagents the employee did not
+// nothing; UC-8 (AC-19.3): list items never spend maxRuns. A wrong rule here starts subagents the user did not
 // ask for, or a list that never runs.
 describe('the task calls of one answer are refused with field and rule, or accepted', () => {
   it.each<[string, Partial<DelegationInput>, string[]]>([

@@ -16,7 +16,7 @@ export interface CallState {
   readonly tool: string;
   /** MCP server id; null for built-in and registered tools. */
   readonly server: string | null;
-  /** The arguments the call has for the model and the tool: the ones sent when the employee edited them. */
+  /** The arguments the call has for the model and the tool: the ones sent when the user edited them. */
   readonly args: unknown;
   readonly state: ToolCallState;
   /** When the confirmed call went out (`tool_sent`); `null` for a call without the intent. */
@@ -73,7 +73,7 @@ function stateOf({ call, confirmationAsked }: Folding): ToolCallState {
  * The tool calls of the given entries with their state, by answer and position — the one place a
  * call's state is derived (Invariants 1, 2): a `tool_result` closes the call; without one, a
  * `tool_sent` means the call may have reached its server; a `tool_confirmation` without the intent
- * means it waits for the employee; otherwise it is only requested. A record whose answer is not among
+ * means it waits for the user; otherwise it is only requested. A record whose answer is not among
  * the entries is skipped. Pure: the entries are in `seq` order, each answer before its records.
  */
 export function foldCalls(entries: readonly HistoryEntry[]): CallState[] {

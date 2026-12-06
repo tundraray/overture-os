@@ -176,7 +176,7 @@ export const UserMessage: FC = () => {
 };
 
 /**
- * An employee's text (composer-context KD-4, SQ-04): runs of «> » lines as a quote block styled as an answer's
+ * A user's text (composer-context KD-4, SQ-04): runs of «> » lines as a quote block styled as an answer's
  * quote, without the marks; other lines as text with their line breaks. No Markdown: the text stays as typed.
  */
 const UserText: TextMessagePartComponent = ({ text }) => (

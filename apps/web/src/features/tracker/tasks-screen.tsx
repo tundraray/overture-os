@@ -40,10 +40,10 @@ import { TrackerLabelFilter } from './tracker-labels';
 const ViewSchema = z.enum(['list', 'board']);
 type View = z.infer<typeof ViewSchema>;
 
-/** The employee's own key (DD «Вид в браузере»): another employee in this browser does not read it. */
+/** The user's own key (DD «Вид в браузере»): another user in this browser does not read it. */
 const viewStorageKey = (userId: string): string => `aos_tracker_view:${userId}`;
 
-/** The employee's saved view; a missing key or another value reads as the list. */
+/** The user's saved view; a missing key or another value reads as the list. */
 function readView(userId: string): View {
   let saved: string | null;
   try {
@@ -90,9 +90,9 @@ function takeLabelParam(): string | null {
 }
 
 /**
- * TT-02 – TT-04, TX-01 – TX-06 "Tasks". The label is taken off the address and the employee's view read before the
+ * TT-02 – TT-04, TX-01 – TX-06 "Tasks". The label is taken off the address and the user's view read before the
  * list is first read (KD-2): the screen waits for the label one layout effect, before the first paint, and for the
- * employee until they are known.
+ * user until they are known.
  */
 export function TasksScreen() {
   const { currentUser } = useShellServices();
@@ -111,8 +111,8 @@ export function TasksScreen() {
 }
 
 /**
- * The employee's tasks as a list — the open ones by group or one status alone — or as a board of every status, with
- * a label and an order. The view is saved for the employee; the other choices live while the page is open (UXRD
+ * The user's tasks as a list — the open ones by group or one status alone — or as a board of every status, with
+ * a label and an order. The view is saved for the user; the other choices live while the page is open (UXRD
  * KD-3). Each one the view reads is a part of the read's key, so a change shows Loading (KD-1). Read on open, after
  * a new task or a move and on any conversation's state, row or deletion: an agent's report changes a task through
  * its conversation. The groups and the columns keep the server's order.

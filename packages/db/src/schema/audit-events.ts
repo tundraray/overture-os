@@ -4,7 +4,7 @@ import { app } from './app';
 export const auditEvents = app.table('audit_events', {
   id: uuid('id').primaryKey().defaultRandom(),
   kind: text('kind').notNull(),
-  /** Employee id or `system`. */
+  /** User id or `system`. */
   actor: text('actor').notNull(),
   objectType: text('object_type'),
   objectId: text('object_id'),

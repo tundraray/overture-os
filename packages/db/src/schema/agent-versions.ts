@@ -28,7 +28,7 @@ export const agentVersions = app.table(
     /** Next after the greatest number of the agent's versions. */
     number: integer('number').notNull(),
     content: jsonb('content').notNull(),
-    /** The employee who saved it; null — not a person (the built-in rows migration). */
+    /** The user who saved it; null — not a person (the built-in rows migration). */
     authorId: uuid('author_id').references(() => identityUsers.id, {
       onDelete: 'set null',
     }),

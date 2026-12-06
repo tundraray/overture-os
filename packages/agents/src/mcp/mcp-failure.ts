@@ -18,7 +18,7 @@ export type McpFailureReason =
   | 'client_error';
 
 /**
- * A call that got no result: the employee has to connect the account (`auth_required`, KD-5), or the
+ * A call that got no result: the user has to connect the account (`auth_required`, KD-5), or the
  * transport failed for the reason given.
  */
 export type McpFailure =
@@ -119,7 +119,7 @@ export function transportFailureReason(
 
 /**
  * Maps an error thrown by the MCP client to the outcome of the call (DC-10, KD-5). A rejected token is
- * `auth_required` for a personal account (OAuth or a personal token) — the employee fixes it — and
+ * `auth_required` for a personal account (OAuth or a personal token) — the user fixes it — and
  * `transport_failure`/`unauthorized` for a shared token — the admin does. Anything outside the client's error classes is a defect and is rethrown.
  */
 export function mcpFailureReason(

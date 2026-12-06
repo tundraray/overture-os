@@ -34,7 +34,7 @@ export type LeaveGuard = StoreApi<LeaveGuardState> & {
   /** Nothing to protect under `key` any more; an open question about it is answered «leave». */
   release: (key: string) => void;
   /**
-   * Whether to leave: at once `true` while nothing is held for the question, otherwise the employee's answer.
+   * Whether to leave: at once `true` while nothing is held for the question, otherwise the user's answer.
    * Without a key the question is about every held change and names the first; with one — only about that key.
    */
   confirmLeave: (key?: string) => Promise<boolean>;

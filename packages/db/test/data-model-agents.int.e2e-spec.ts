@@ -11,7 +11,7 @@
 //
 // Already proven elsewhere and NOT repeated here:
 // - DC-28 (the tables are named `agents`, `agent_versions`, `agent_shares`): `migrations.e2e-spec.ts`.
-// - DC-22, the three defaults are visible to an employee without roles, the administrator cannot delete or share one: INT-1 of
+// - DC-22, the three defaults are visible to a user without roles, the administrator cannot delete or share one: INT-1 of
 //   `apps/api/test/custom-agents-library.int.e2e-spec.ts` and the unit rows of `audience-rules.spec.ts` / `save-rules.spec.ts`; this file checks only
 //   the rows exist and parse.
 //

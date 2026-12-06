@@ -5,7 +5,7 @@
 // the former `/messages` measurement is removed (the route is gone).
 //
 // Method (unchanged): 5 warm-up + 50 sequential requests, durations sorted ascending,
-// p95 = durations[ceil(0.95 * n) - 1] = durations[47] for n = 50. Local Postgres (`pnpm db:up`), a fresh employee (`createEmployee`),
+// p95 = durations[ceil(0.95 * n) - 1] = durations[47] for n = 50. Local Postgres (`pnpm db:up`), a fresh user (`createUser`),
 // one `createTestApp()` without runtime workers, scripted model double; no network.
 
 import { randomUUID } from 'node:crypto';
@@ -38,7 +38,7 @@ const PERF_TEST_TIMEOUT_MS = 120_000;
 let harness: TestApp;
 /** The administrator the case makes; deleted in `afterAll`. */
 let adminId: string | undefined;
-/** What the employee needs to start a conversation. */
+/** What the user needs to start a conversation. */
 let setup: ConversationsSetup | undefined;
 
 beforeAll(async () => {
@@ -98,7 +98,7 @@ describe('agent-platform / chat - conversation list performance (local Postgres)
       );
       adminId = admin.id;
       setup = await conversationsSetup(harness.app, admin);
-      const api = await setup.newEmployee();
+      const api = await setup.newUser();
       for (let index = 0; index < CONVERSATIONS; index += 1)
         await startConversation(api);
 

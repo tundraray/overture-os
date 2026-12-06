@@ -44,7 +44,7 @@ import { useShellServices } from '@/lib/shell/shell-services';
 import { ShellWelcome } from '@/features/chat/thread/shell-welcome';
 import { DeletedNotice, ThreadNotice } from '@/components/thread-notice';
 
-/** The star (composer-context PH-02) and "Branch from here" after "Copy" of the employee's own message. */
+/** The star (composer-context PH-02) and "Branch from here" after "Copy" of the user's own message. */
 const UserTrailingActions = () => (
   <>
     <MessageStar />

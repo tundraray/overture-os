@@ -2,13 +2,14 @@ import { HttpException } from '@nestjs/common';
 import {
   AgentsError,
   type InCommitAgentTool,
+  inRootLaunchSet,
   type RecordHeader,
 } from '@overture-os/agents';
 import type { Logger } from '@overture-os/common';
 import {
   AGENTS_TOOL_CONFIRMATION,
   ApiErrorSchema,
-  CHAT_BUILTIN_KEY,
+  isStartableKind,
   type Language,
   LIST_TASKS_TOOL,
   type ListTasksArgs,
@@ -25,7 +26,6 @@ import {
   type TrackerTaskView,
   taskLine,
   type ToolRefusalReason,
-  TRAINER_BUILTIN_KEY,
 } from '@overture-os/contracts';
 import type { Db } from '@overture-os/db';
 import { inSavepoint } from '@overture-os/runtime';
@@ -33,34 +33,33 @@ import type { TrackerService } from './tracker.service';
 
 // ---------- Descriptions ----------
 
-/** Both descriptions tell the employee's tasks apart from the agent's own list of steps (Contract Definitions). */
+/** Both descriptions tell the user's tasks apart from the agent's own list of steps (Contract Definitions). */
 const NOT_STEPS =
-  "These are the employee's tasks, not your own list of steps: task_create, task_update, task_get and task_list keep the steps of your current work; a request to write down, show or change a task of the employee goes to list_tasks or manage_task.";
+  "These are the user's tasks, not your own list of steps: task_create, task_update, task_get and task_list keep the steps of your current work; a request to write down, show or change a task of the user goes to list_tasks or manage_task.";
 
 const LIST_DESCRIPTION = [
-  'List the employee\'s tasks in the Overture OS tracker "Tasks": id, title, status, priority, due date, labels, parent task and subtasks done.',
-  'Without status the list holds only open tasks; pass done, cancelled or all only when the employee asks about them.',
+  'List the user\'s tasks in the Overture OS tracker "Tasks": id, title, status, priority, due date, labels, parent task and subtasks done.',
+  'Without status the list holds only open tasks; pass done, cancelled or all only when the user asks about them.',
   'Take the id for manage_task from this list.',
   NOT_STEPS,
 ].join('\n');
 
 const MANAGE_DESCRIPTION = [
-  'Create, change, comment on, delete or delegate a task of the employee in the Overture OS tracker "Tasks". Call it only when the employee asks for it in their message.',
-  'create, change and comment are done at once, without a confirmation. delete and delegate first ask the employee on a confirmation card and run only when they confirm.',
+  'Create, change, comment on, delete or delegate a task of the user in the Overture OS tracker "Tasks". Call it only when the user asks for it in their message.',
+  'create, change and comment are done at once, without a confirmation. delete and delegate first ask the user on a confirmation card and run only when they confirm.',
   'It is not the tracker of an MCP server: tools of an external tracker are other tools.',
   'create takes a title, a description and a parentId; set priority, due date and labels of the new task with a change and the id from the result.',
   'change: pass taskId and only the fields that change; addLabels and removeLabels keep the other labels.',
-  'comment: the comment also goes to the agent working on the task; pass forward: false only when the employee says not to send it to the agent.',
-  'delete removes the task with its subtasks. delegate starts an agent on the task in a new conversation: take agentId from list_records, and leave it out when the employee names no agent, which gives the task to the chat agent.',
+  'comment: the comment also goes to the agent working on the task; pass forward: false only when the user says not to send it to the agent.',
+  'delete removes the task with its subtasks. delegate starts an agent on the task in a new conversation: take agentId from list_records, and leave it out when the user names no agent, which gives the task to the chat agent.',
   "A due date is YYYY-MM-DD, counted from today's date in the context of this turn.",
   NOT_STEPS,
-  'The result starts with "Task <id>: <title>"; tell the employee the task by its title.',
+  'The result starts with "Task <id>: <title>"; tell the user the task by its title.',
 ].join('\n');
 
 // ---------- Text ----------
 
-const NOT_FOUND_TEXT =
-  "there is no task with this id among the employee's tasks";
+const NOT_FOUND_TEXT = "there is no task with this id among the user's tasks";
 
 function taskText(task: TrackerTaskSummary): string {
   return [
@@ -85,7 +84,7 @@ function mergedLabels(
   return [...new Set([...kept, ...add])];
 }
 
-/** What the tool reads of its caller: the employee, the call's conversation and the records he may choose. */
+/** What the tool reads of its caller: the user, the call's conversation and the records he may choose. */
 type Caller = {
   readonly ownerId: string;
   readonly rootId: string;
@@ -106,7 +105,7 @@ const refused = (
 ): Refused => ({ kind: 'refused', reason, text });
 
 const AGENT_NOT_VISIBLE_TEXT =
-  'agentId: there is no such agent among the agents the employee can choose in the chat';
+  'agentId: there is no such agent among the agents the user can choose in the chat';
 
 /** The errorCode of an API error's body; undefined for anything else. */
 function errorCodeOf(error: unknown): string | undefined {
@@ -116,7 +115,7 @@ function errorCodeOf(error: unknown): string | undefined {
 
 /**
  * The refusal of a service error (KD-3, «Отказы manage_task»): a missing, foreign and malformed id answer with one
- * text, so the chat learns nothing of another employee's tasks. Anything else is thrown on.
+ * text, so the chat learns nothing of another user's tasks. Anything else is thrown on.
  */
 function refusalOf(error: unknown, args: TaskToolArgs): Refused {
   if (!(error instanceof HttpException)) throw error;
@@ -136,7 +135,7 @@ function refusalOf(error: unknown, args: TaskToolArgs): Refused {
 }
 
 /**
- * The refusal of a delegation's send (design-extras.md, «Отказы manage_task»): a chip out of the employee's reach is
+ * The refusal of a delegation's send (design-extras.md, «Отказы manage_task»): a chip out of the user's reach is
  * `agent_not_visible`, a start refused is its own reason; the tracker's errors as `refusalOf`.
  */
 export function delegationRefusalOf(
@@ -160,25 +159,11 @@ export function delegationRefusalOf(
 }
 
 /**
- * Whether a comment goes to the agent (design-extras.md KD-3): the employee did not keep it on the task, and the task
+ * Whether a comment goes to the agent (design-extras.md KD-3): the user did not keep it on the task, and the task
  * has a live conversation. A task's own conversation has no `manage_task`, so it is never the asking one.
  */
 function forwards(args: TaskToolArgs, task: TrackerTaskView): boolean {
   return args.forward !== false && task.forwardTo !== null;
-}
-
-/** An agent or a deep agent the employee may choose in the chat's «+» menu, by id; undefined — none. */
-function visibleAgent(
-  caller: Pick<Caller, 'listed'>,
-  agentId: string,
-): RecordHeader | undefined {
-  return caller.listed.find(
-    (header) =>
-      header.id === agentId &&
-      (header.kind === 'agent' || header.kind === 'deep_agent') &&
-      header.builtinKey !== CHAT_BUILTIN_KEY &&
-      header.builtinKey !== TRAINER_BUILTIN_KEY,
-  );
 }
 
 // ---------- Tools ----------
@@ -190,7 +175,7 @@ export interface TrackerChatToolsOptions {
   >;
   /** The delegation runs in a savepoint of the step's commit (design-extras.md KD-4). */
   readonly db: Pick<Db, 'savepoint'>;
-  /** The language of the employee's profile, `en` while none is chosen: the delegation's start message (KD-4). */
+  /** The language of the user's profile, `en` while none is chosen: the delegation's start message (KD-4). */
   languageOf(ownerId: string): Promise<Language>;
   readonly logger: Logger;
 }
@@ -232,7 +217,7 @@ function trackerCallFields(
  * `list_tasks` and `manage_task` of the main chat (tracker-chat design-core.md, KD-1 – KD-3): built-in and `in_commit`,
  * so the task's rows commit with the call's result and the step. `list_tasks` is `rootOnly`; `manage_task` is named by `ChatAgent` outside a
  * tracker task's conversation (design-extras.md). Each is a thin adapter over
- * `TrackerService`, the methods the tracker's routes call, for `caller.ownerId` only. The log names the employee, the
+ * `TrackerService`, the methods the tracker's routes call, for `caller.ownerId` only. The log names the user, the
  * agent, the conversation, the call, the action, the task, the outcome and the reason; never a title, a description,
  * a label or a comment.
  */
@@ -407,7 +392,7 @@ export function createTrackerChatTools(options: TrackerChatToolsOptions) {
   }
 
   /**
-   * The check before the card of a delete or a delegation (KD-1): the employee's task and the agent he may choose,
+   * The check before the card of a delete or a delegation (KD-1): the user's task and the agent he may choose,
    * read outside any transaction; either missing refuses the call, and nobody is asked.
    */
   async function review(
@@ -434,7 +419,16 @@ export function createTrackerChatTools(options: TrackerChatToolsOptions) {
       return { kind: 'card', content };
     }
     const agentId = args.agentId ?? null;
-    const agent = agentId === null ? null : visibleAgent(caller, agentId);
+    // The card offers only an agent the send accepts: the chat's one launch-set rule (KD-4).
+    const agent =
+      agentId === null
+        ? null
+        : caller.listed.find(
+            (header) =>
+              header.id === agentId &&
+              isStartableKind(header.kind) &&
+              inRootLaunchSet(header),
+          );
     if (agent === undefined)
       return refused(AGENT_NOT_VISIBLE_TEXT, 'agent_not_visible');
     const content: TaskConfirmationContent = {
@@ -454,7 +448,7 @@ export function createTrackerChatTools(options: TrackerChatToolsOptions) {
     // Not `rootOnly`: `ChatAgent` names it, and not in a tracker task's own conversation (design-extras.md).
     // AC-06.2: a schedule's run changes no task; the tools step refuses its call `unattended` before `execute`.
     attendedOnly: true,
-    // KD-1, KD-2: a delete and a delegation wait for the employee's card; without `withoutCard` plan mode hides the
+    // KD-1, KD-2: a delete and a delegation wait for the user's card; without `withoutCard` plan mode hides the
     // tool, since its other calls change the task too.
     confirmation: {
       kind: AGENTS_TOOL_CONFIRMATION,
@@ -466,7 +460,7 @@ export function createTrackerChatTools(options: TrackerChatToolsOptions) {
       },
       review,
     },
-    // Titles, descriptions, labels and comments are the employee's text: only what names the call goes to the log.
+    // Titles, descriptions, labels and comments are the user's text: only what names the call goes to the log.
     loggedArgs: (args) => ({
       action: args.action,
       taskId: args.taskId,

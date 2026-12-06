@@ -50,7 +50,7 @@ export interface CodeRunConfig {
   readonly maxToolCalls: number;
   /** `CODE_RUN_MAX_CONCURRENT`: runs at once in one API process (DC-13). */
   readonly maxConcurrent: number;
-  /** `CODE_RUN_MAX_CONCURRENT_PER_USER`: runs of one employee at once in one API process (KD-11). */
+  /** `CODE_RUN_MAX_CONCURRENT_PER_USER`: runs of one user at once in one API process (KD-11). */
   readonly maxConcurrentPerUser: number;
   /** The limit of a run's result, bytes: the executor's protocol, not a setting (AC-07.3). */
   readonly resultMaxBytes: number;

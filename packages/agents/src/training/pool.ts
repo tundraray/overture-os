@@ -47,7 +47,7 @@ export const TEST_RUN_POOL_TASKS: readonly SessionTask[] = (
   [
     [
       'Create the agent',
-      'Find a similar agent, or agree a plan with the employee and create the agent exactly by it.',
+      'Find a similar agent, or agree a plan with the user and create the agent exactly by it.',
     ],
     [
       'Test the first version',
@@ -113,7 +113,7 @@ export function testRunPoolWrite(
               number: requested.number,
               subject: requestedRoundSubject(requested.round),
               description:
-                "The platform tests the version fixed at the employee's request.",
+                "The platform tests the version fixed at the user's request.",
               progressLabel: null,
               status: requested.status,
             },

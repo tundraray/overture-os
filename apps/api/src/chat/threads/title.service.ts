@@ -1,6 +1,5 @@
 import { type HttpException, Inject, Injectable } from '@nestjs/common';
 import {
-  ControlOperations,
   ConversationOperations,
   ViewOperations,
   ModelClient,
@@ -28,7 +27,7 @@ const TITLE_MAX_OUTPUT_TOKENS = 64;
  * write the title after its lowest level of reasoning (model-catalogue KD-4).
  */
 const TITLE_TIMEOUT_MS = 30_000;
-/** How many of the employee's last messages a new title follows (read-marks KD-5). */
+/** How many of the user's last messages a new title follows (read-marks KD-5). */
 const RETITLE_MESSAGES = 5;
 
 export type EnsureTitleRequest = {
@@ -67,7 +66,6 @@ export class TitleService {
   private readonly logger: Logger;
 
   constructor(
-    @Inject(ControlOperations) private readonly control: ControlOperations,
     @Inject(ConversationOperations)
     private readonly conversationOps: ConversationOperations,
     @Inject(ViewOperations) private readonly views: ViewOperations,
@@ -153,7 +151,7 @@ export class TitleService {
 
   /**
    * POST /threads/:threadId/title (read-marks KD-5): a new title of the owner's conversation by the last five
-   * employee messages of its root, written like a rename — the activity time goes up and `summary` is sent. Messages
+   * user messages of its root, written like a rename — the activity time goes up and `summary` is sent. Messages
    * without text are titled by the file names of the last one with files. Any failure — no model, a refusal, the
    * provider, the time limit or nothing usable left — is 502 `TITLE_NOT_GENERATED` and the title stays; a malformed,
    * missing or foreign id is `THREAD_NOT_FOUND` and a title the owner set by hand 409 `TITLE_SET_BY_HAND`, both

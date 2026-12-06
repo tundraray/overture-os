@@ -48,7 +48,7 @@ const taskOutcome = (view: TrackerTaskView) => ({
 
 /**
  * The tracker routes (task-tracker design-server.md, Contract Definitions), under `SessionGuard`: the
- * owner is the session's, another employee's task answers 404 `TRACKER_TASK_NOT_FOUND` as a missing one. Every
+ * owner is the session's, another user's task answers 404 `TRACKER_TASK_NOT_FOUND` as a missing one. Every
  * route is logged once with its ids, the lengths of its texts, its outcome and duration.
  */
 @Controller('tracker/tasks')

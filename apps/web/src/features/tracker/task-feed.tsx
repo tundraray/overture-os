@@ -138,7 +138,7 @@ function FeedItem({
           time={time}
           icon={<TrackerStatusGlyph status={item.status} />}
         >
-          {item.author === 'employee'
+          {item.author === 'user'
             ? t('feed.statusByYou', { status })
             : agentName === null
               ? t('feed.statusByChat', { status })
@@ -235,7 +235,7 @@ function FeedEvent({
 
 /**
  * The comment field (tracker-feed.md, parts 6–9; UXRD KD-5). The switch turns on when the task first gets a live
- * conversation to send to and keeps the employee's choice until they leave the screen; without one it is off and
+ * conversation to send to and keeps the user's choice until they leave the screen; without one it is off and
  * unavailable with the reason (Design Doc). Enter sends, Shift+Enter breaks the line; a refusal keeps
  * the text, and 409 `TRACKER_NO_CONVERSATION` or 404 read the task again (Flow 3).
  */

@@ -25,7 +25,7 @@ import {
 
 /**
  * The delayed messages of a conversation (composer-context design-server.md, Contract Definitions): create, send now
- * and delete. The employee is the session's; a row of another answers as a missing one. The log record carries ids
+ * and delete. The user is the session's; a row of another answers as a missing one. The log record carries ids
  * and the term, never the message's text.
  */
 @PackageErrors('THREAD_NOT_FOUND')

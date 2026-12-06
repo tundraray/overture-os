@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** Registry and employee connections of MCP servers (design-mcp-connect.md, Contract Definitions). */
+/** Registry and user connections of MCP servers (design-mcp-connect.md, Contract Definitions). */
 
 /** Max length of a server name: it goes into tool names `mcp__<server>__<tool>`. */
 export const MCP_SERVER_NAME_MAX_LENGTH = 32;
@@ -49,7 +49,7 @@ const McpServerUrlSchema = z
   .url({ protocol: /^https?$/ })
   .max(MCP_SERVER_URL_MAX_LENGTH);
 
-/** A server's token: the shared one or an employee's own on a `token` server (personal-token KD-1); never parsed. */
+/** A server's token: the shared one or a user's own on a `token` server (personal-token KD-1); never parsed. */
 export const McpTokenSchema = z
   .string()
   .min(1)
@@ -233,12 +233,11 @@ export type RefreshMcpToolsResponse = z.infer<
   typeof RefreshMcpToolsResponseSchema
 >;
 
-// ---------- Employee: connections ----------
+// ---------- User: connections ----------
 
 export const McpConnectionStatusSchema = z.enum(['connected', 'needs_auth']);
-export type McpConnectionStatus = z.infer<typeof McpConnectionStatusSchema>;
 
-/** The modes in which each employee connects his own account: the web shows a sign-in or a token field. */
+/** The modes in which each user connects his own account: the web shows a sign-in or a token field. */
 export const McpPersonalModeSchema = McpServerModeSchema.exclude(['shared']);
 export type McpPersonalMode = z.infer<typeof McpPersonalModeSchema>;
 
@@ -251,7 +250,7 @@ export const McpConnectionSchema = z.object({
 });
 export type McpConnection = z.infer<typeof McpConnectionSchema>;
 
-/** Body of PUT /api/mcp/connections/:server/token: the employee's own token, stored unchecked (personal-token KD-1). */
+/** Body of PUT /api/mcp/connections/:server/token: the user's own token, stored unchecked (personal-token KD-1). */
 export const SaveMcpTokenBodySchema = z.strictObject({
   token: McpTokenSchema,
 });

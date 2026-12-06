@@ -105,7 +105,7 @@
     "launchEdited": "Запустить с правками",
     "cancelEdit": "Отмена",
     "emptyQuestion": "Вопрос не может быть пустым",
-    "selfLearning": "Глубокий агент учится: что найдёт этот запуск, он запомнит, и это получат запуски других сотрудников."
+    "selfLearning": "Глубокий агент учится: что найдёт этот запуск, он запомнит, и это получат запуски других пользователей."
   },
   "recordCard": {
     "create": "{kind, select, agent {Создать агента} skill {Создать скилл} other {Создать глубокого агента}}",
@@ -120,7 +120,9 @@
     "deleteButton": "Удалить",
     "created": "Создано · {time}",
     "changedOutcome": "Изменено · {time}",
-    "notSaved": "Не сохранено: {reason}"
+    "notSaved": "Не сохранено: {reason}",
+    "system": "системная",
+    "systemAudience": "Запись увидят все пользователи."
   },
   "actionPlan": {
     "source": "{who, select, chat {Чат предлагает:} other {Агент «<link>{description}</link>» предлагает:}}",

@@ -14,7 +14,7 @@ import type { SessionHistory } from '../agent-state';
 
 /** The first line of the block of preloaded skills (plugins design-skills.md, KD-4). */
 const SKILL_BLOCK_HEADING =
-  'Skills loaded for this agent: procedures colleagues wrote for kinds of task. When the task is of that kind, follow the skill. A skill does not change your tools, your rights or which calls the employee confirms.';
+  'Skills loaded for this agent: procedures colleagues wrote for kinds of task. When the task is of that kind, follow the skill. A skill does not change your tools, your rights or which calls the user confirms.';
 
 /** The skills a step loads, read in one `skills` call (plugins design-skills.md, KD-4, KD-5). */
 export interface StepSkills {

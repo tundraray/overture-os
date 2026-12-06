@@ -71,7 +71,7 @@ export const AgentMemoryViewSchema = z.object({
 });
 export type AgentMemoryView = z.infer<typeof AgentMemoryViewSchema>;
 
-/** Response of GET /api/memory: the signed-in employee's records, most recently changed first. */
+/** Response of GET /api/memory: the signed-in user's records, most recently changed first. */
 export const MyMemoryViewSchema = z.object({
   records: z.array(MemoryRecordViewSchema),
 });
@@ -97,7 +97,7 @@ const selfLearningSettingsFields = {
     .number()
     .min(TRAINING_CAP_USD_MIN)
     .max(TRAINING_CAP_USD_MAX),
-  /** The nightly review of runs into the employees' memory (daily-learning KD-2): off by default. */
+  /** The nightly review of runs into the users' memory (daily-learning KD-2): off by default. */
   nightlyReview: z.boolean(),
 };
 

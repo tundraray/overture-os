@@ -260,7 +260,7 @@ type QuotaRead =
 
 /**
  * QS-01 (enterprise-access UXRD, KD-4): the quota failure with the model of the failed call (turn-context KD-8),
- * the spend and the quota of the month from the employee's row of that model, read when the line is shown (one
+ * the spend and the quota of the month from the user's row of that model, read when the line is shown (one
  * read for the lines of a feed shown together), and the hint under it.
  * Without the event's model or the row, or when the read fails, the line reads "Failed: quota used up". The line
  * announces itself politely where it stands (MC-17), once the text is known.
@@ -325,7 +325,7 @@ type NamesRead =
 
 /**
  * A provider failure (model-providers UXRD MP-09, MC-9, MC-10): "Failed: {reason}" naming the model by its
- * title from the employee's models (the same read as the quota lines), the hint under it, and the polite
+ * title from the user's models (the same read as the quota lines), the hint under it, and the polite
  * announcement once the text is known. Until the read settles, and when it fails, the model reads by its ID label;
  * an event without the failed call's model (turn-context KD-8) reads without the name.
  */

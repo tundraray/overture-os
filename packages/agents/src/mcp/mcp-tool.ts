@@ -18,7 +18,7 @@ export interface ListedMcpTool {
   readonly inputSchema: JsonSchemaObject;
   /** The server's mark: `readOnlyHint` as listed, `null` when the server gave none (access-levels KD-2). */
   readonly readOnly: boolean | null;
-  /** The server's title of the tool and of its arguments, for the employee. */
+  /** The server's title of the tool and of its arguments, for the user. */
   readonly display: ToolDisplay;
   /**
    * The result shape the server declared (`outputSchema` of `tools/list`), stored as declared; absent when the
@@ -91,7 +91,7 @@ export function storedMcpTools(row: McpServerTools): McpTool[] | null {
   });
 }
 
-/** A server each employee connects with his own account: personal OAuth or a personal token. */
+/** A server each user connects with his own account: personal OAuth or a personal token. */
 export function isPersonalServer(row: McpServerRow): boolean {
   return row.mode !== McpServerModeSchema.enum.shared;
 }
@@ -110,7 +110,7 @@ export function allowedServerTools(
   );
 }
 
-/** A server the employee may use: at least one of its allowed tools (`allowedServerTools`). */
+/** A server the user may use: at least one of its allowed tools (`allowedServerTools`). */
 export function usableServer(row: McpServerRow, access: ToolAccess): boolean {
   return allowedServerTools(row, access).length > 0;
 }

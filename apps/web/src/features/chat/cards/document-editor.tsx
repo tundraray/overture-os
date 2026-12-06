@@ -17,7 +17,7 @@ const SAVE_EVENT = '[web-feed] document save';
 
 /**
  * The view «Edit» of a document tab (document-coediting DE-02, DE-04; design-web.md Flow 1): the draft in the field,
- * the line when the saved text changed under the edit, and the save with the version the employee acts from (KD-4).
+ * the line when the saved text changed under the edit, and the save with the version the user acts from (KD-4).
  * The live read never touches the draft's text (Invariant 3).
  */
 export function DocumentEditor({

@@ -26,7 +26,7 @@ const summary = (id: string) => ({
 describe('withNewFileIds replaces each old file id by its new one', () => {
   it.each<{ row: string; value: unknown; expected: unknown }>([
     {
-      row: "the attachments of the employee's message",
+      row: "the attachments of the user's message",
       value: { text: 'look', files: [summary(OLD)] },
       expected: { text: 'look', files: [summary(NEW)] },
     },

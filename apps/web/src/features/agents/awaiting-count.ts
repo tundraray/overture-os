@@ -10,7 +10,7 @@ import { describeApiError } from '@/lib/api/api-request';
 const REREAD_INTERVAL_MS = 1000;
 
 export type AwaitingCountState = {
-  /** Open decision requests in all the employee's conversations; 0 until the first read. */
+  /** Open decision requests in all the user's conversations; 0 until the first read. */
   count: number;
 };
 
@@ -30,7 +30,7 @@ export type CreateAwaitingCountStoreInput = {
 };
 
 /**
- * NV-01 and attention-push KD-4: the one count of decisions waiting for the employee that "Agents", the tab title
+ * NV-01 and attention-push KD-4: the one count of decisions waiting for the user that "Agents", the tab title
  * and the tab icon show, so they always agree. A failed read keeps the previous number.
  */
 export function createAwaitingCountStore({

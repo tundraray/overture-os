@@ -15,7 +15,7 @@
 //   (edit-drafts.test.ts, leave-guard.test.ts), the line comparison and its size limits (line-diff.test.ts), the first line of
 //   a write's answer (contracts). The server's refusals and their order: apps/api document-coediting-server INT-2.
 // Not automated: the field's caret across a width change (DC-1; jsdom has no layout, the hidden panel already remounts the tab);
-//   the edit holding the question when the employee leaves the conversation (DC-3; the same `leaveGuard` key the closing paths
+//   the edit holding the question when the user leaves the conversation (DC-3; the same `leaveGuard` key the closing paths
 //   read); the `notepad_create` row in a subagent's feed (DC-15; toFeed's `chatDocuments` switch, one flag of the feed's
 //   context).
 

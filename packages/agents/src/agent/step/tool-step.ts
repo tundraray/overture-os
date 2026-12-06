@@ -29,6 +29,7 @@ import {
 import type { HistoryEntry } from '../../session/history-entries';
 import { ANSWER_LOST_TEXT, type CallEnding } from '../../session/call-records';
 import {
+  checkCall,
   isInCommit,
   reportCheck,
   type ResolvedCall,
@@ -91,18 +92,18 @@ const ConfirmationQuestionSchema = z.object({
 });
 
 /**
- * The answer `resolveConfirmation` gives the question; `args` — the employee's edit, if the tool allows one;
+ * The answer `resolveConfirmation` gives the question; `args` — the user's edit, if the tool allows one;
  * `allowInConversation` — the third answer «allow in this conversation» (improvements design-server.md Flow 2).
  */
 export const ConfirmationResolutionSchema = z.object({
   approve: z.boolean(),
   args: z.unknown().optional(),
   allowInConversation: z.boolean().optional(),
-  /** The employee's answers to an `agents.question` card; absent — he skipped it (agent-guidance KD-1). */
+  /** The user's answers to an `agents.question` card; absent — he skipped it (agent-guidance KD-1). */
   answers: z.array(QuestionAnswerSchema).optional(),
 });
 
-/** The employee's decision on one call, read from the answered question. */
+/** The user's decision on one call, read from the answered question. */
 interface CallDecision {
   readonly callId: string;
   readonly approve: boolean;
@@ -111,12 +112,12 @@ interface CallDecision {
   readonly allowInConversation: boolean;
   /** `content` of the question's input, handed to the tool (code-execution KD-10; deep-agents KD-3). */
   readonly confirmed?: unknown;
-  /** The employee's answers to a question card, handed to the tool (agent-guidance KD-1). */
+  /** The user's answers to a question card, handed to the tool (agent-guidance KD-1). */
   readonly answers?: readonly QuestionAnswer[];
 }
 
 /**
- * The employee's decision the step delivers (Flow 2): the `child_finished` of an answered question among the
+ * The user's decision the step delivers (Flow 2): the `child_finished` of an answered question among the
  * step's messages — the answer from its `result`, what was shown from the question's input. Ends of the
  * children in `closedChildren` are a `task` call's, never a question's. A stopped question carries no answer.
  */
@@ -169,10 +170,10 @@ function pairOf(resolved: ResolvedCall): ToolPair | null {
 /**
  * Reads the facts of the call rule now and asks it (improvements design-server.md KD-1, KD-2): in a schedule's run
  * (chat-scheduling KD-4) its mark and its access level, which the step read with the caller's attendance; in the
- * employee's own turn the pairs allowed to the conversation.
+ * user's own turn the pairs allowed to the conversation.
  */
 async function ruleOn(
-  agent: Pick<BaseAgent, 'sessions'>,
+  agent: Pick<BaseAgent, 'conversationRows'>,
   resolved: ResolvedCall,
   cardKind: string,
 ): Promise<RuledCall> {
@@ -187,7 +188,9 @@ async function ruleOn(
       ? attendance.access
       : ScheduleAccessSchema.enum.read;
   const conversationPairs =
-    scheduleId === null ? await agent.sessions.grantedTools(caller.rootId) : [];
+    scheduleId === null
+      ? await agent.conversationRows.grantedTools(caller.rootId)
+      : [];
   return {
     ruling: callRule({
       rootId: caller.rootId,
@@ -246,7 +249,7 @@ function endingOf(
 /**
  * The `child_waiting` of a subagent's first open card to its direct parent (turn-context KD-6, AC-05.2, AC-05.5),
  * read in the commit before the card's question is asked: none for a root, and none while another question of
- * the agent still waits — its open questions are its wait for the employee, so there is no mark to keep.
+ * the agent still waits — its open questions are its wait for the user, so there is no mark to keep.
  */
 async function waitNoticeOf(
   agent: Pick<BaseAgent, 'tasks'>,
@@ -288,7 +291,10 @@ async function closeAll(
  * this step closes and of the question it answers.
  */
 function commitOf(
-  agent: Pick<BaseAgent, 'history' | 'sessions' | 'tasks' | 'attention'>,
+  agent: Pick<
+    BaseAgent,
+    'history' | 'sessions' | 'messageRows' | 'tasks' | 'attention'
+  >,
   ctx: StepContext,
   closings: readonly CallClosing[],
   closedChildren: ReadonlySet<string>,
@@ -308,10 +314,10 @@ function commitOf(
         recipientId: parentId,
         kind: AgentMessageKindSchema.enum.child_waiting,
         payload,
-        // A parent waiting for its children wakes to tell the employee, unless it waits for him itself.
+        // A parent waiting for its children wakes to tell the user, unless it waits for him itself.
         wakesAwaiting: true,
       });
-      ctx.logger.info('parent told the subagent waits for the employee', {
+      ctx.logger.info('parent told the subagent waits for the user', {
         agentId: ctx.taskId,
         parentId,
         rootId: ctx.rootId,
@@ -363,7 +369,7 @@ function commitOf(
  *   any transaction (deep-agents KD-3) — a refusal closes it `refused` with its text and asks nothing —
  *   then goes through the call rule (improvements design-server.md KD-1, KD-4): sent without a card under a
  *   schedule's or the conversation's grant, refused `unattended` in a schedule's run, or else it
- *   asks the employee (`effects.ask`, data-model KD-3) and ends the step with `wait`, the ready
+ *   asks the user (`effects.ask`, data-model KD-3) and ends the step with `wait`, the ready
  *   results committed and the call's `tool_confirmation` written, the rest waiting; the answer comes as the
  *   question's `child_finished` to the next step (Flow 2); a rejected one is
  *   `rejected`; a confirmed one is sent once through `sendConfirmed` (intent through `guard`), and the step ends
@@ -461,7 +467,7 @@ export async function runToolStep(
       readonly startedAt: Date;
       readonly finishedAt: Date;
     },
-    // The employee's decision on a confirmed call, written with the result unless the intent wrote it.
+    // The user's decision on a confirmed call, written with the result unless the intent wrote it.
     decided?: CallDecision,
   ): Promise<HistoryEntry | undefined> => {
     const { execution } = run;
@@ -625,7 +631,7 @@ export async function runToolStep(
       if (call.state === sending) continue;
       if (ctx.signal.aborted) return abandon('signal aborted before the call');
 
-      const check = runner.check(
+      const check = checkCall(
         { callId: call.callId, toolName: requestedName(call), args: call.args },
         { sessionTools, caller },
       );
@@ -658,14 +664,14 @@ export async function runToolStep(
           }),
         );
       };
-      // Before any confirmation: a tool outside the turn's tools is never offered to the employee (Flow 2).
+      // Before any confirmation: a tool outside the turn's tools is never offered to the user (Flow 2).
       if (check.kind === 'refused') {
         refuse(check.reason, check.text);
         continue;
       }
       const resolved = check.call;
 
-      // After the check and before any confirmation: a third same call is never offered to the employee (KD-5).
+      // After the check and before any confirmation: a third same call is never offered to the user (KD-5).
       const repeat = repeatOf({ call, past });
       if (repeat.kind === 'refuse') {
         if (target.server !== null) {
@@ -714,14 +720,14 @@ export async function runToolStep(
         continue;
       }
 
-      // A tool of the employee's own turn in a schedule's run (chat-scheduling KD-4): it builds no card, so the
+      // A tool of the user's own turn in a schedule's run (chat-scheduling KD-4): it builds no card, so the
       // call rule never sees it. The model step does not offer it there; this is the call that came anyway.
       if (
         caller.attendance.kind === 'schedule' &&
         !isMcp(resolved.tool) &&
         resolved.tool.tool.attendedOnly === true
       ) {
-        ctx.logger.info('tool call refused: only the employee makes it', {
+        ctx.logger.info('tool call refused: only the user makes it', {
           callId: call.callId,
           agentId: ctx.taskId,
           rootId: caller.rootId,
@@ -852,7 +858,7 @@ export async function runToolStep(
             }
           }
         } else if (!callDecision.approve) {
-          ctx.logger.info('tool call rejected by the employee', {
+          ctx.logger.info('tool call rejected by the user', {
             callId: call.callId,
             tool: call.tool,
             server: call.server,

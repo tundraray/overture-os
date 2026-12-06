@@ -60,9 +60,9 @@ function toPrompt(row: SentTextRow): PromptHistoryRow {
 }
 
 /**
- * The employee's sent texts and their stars (composer-context design-server.md, C3 «мои промпты», KD-4, KD-5): the
+ * The user's sent texts and their stars (composer-context design-server.md, C3 «мои промпты», KD-4, KD-5): the
  * one place of the rule of the starred — the history page, putting and taking off a star, and which messages of a
- * feed window are starred. A star lies only on a message of the employee's own live conversation; a text is
+ * feed window are starred. A star lies only on a message of the user's own live conversation; a text is
  * starred while a star lies on at least one such message of it (Invariant 5). No text of a message or a query
  * reaches the log.
  */
@@ -142,14 +142,14 @@ export class PromptsService {
     };
   }
 
-  /** Stars the employee's message at `seq` of their conversation; a repeat changes nothing. */
+  /** Stars the user's message at `seq` of their conversation; a repeat changes nothing. */
   async star(threadId: string, ownerId: string, seq: string): Promise<void> {
     const at = await this.ownMessage(threadId, ownerId, seq);
     await this.stars.star(threadId, at.seq);
     this.logger.info('message starred', { ownerId, threadId, seq: at.seq });
   }
 
-  /** Takes the star off every message of the employee with the text of the message at `seq` (DC-12). */
+  /** Takes the star off every message of the user with the text of the message at `seq` (DC-12). */
   async unstar(threadId: string, ownerId: string, seq: string): Promise<void> {
     const at = await this.ownMessage(threadId, ownerId, seq);
     const removed = await this.stars.unstarText(ownerId, at.text);
@@ -175,7 +175,7 @@ export class PromptsService {
   }
 
   /**
-   * The employee's message at `seq` of their live conversation: 404 `THREAD_NOT_FOUND` as for the conversation,
+   * The user's message at `seq` of their live conversation: 404 `THREAD_NOT_FOUND` as for the conversation,
    * 404 `MESSAGE_NOT_FOUND` — no `task` or `user_message` entry of its root at `seq`.
    */
   private async ownMessage(

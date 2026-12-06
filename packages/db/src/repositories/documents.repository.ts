@@ -28,6 +28,7 @@ import {
   runtimeTasks,
 } from '../schema';
 import { containsPattern } from './contains-pattern';
+import { seenByOwner } from './seen-by-owner';
 
 /** A row of `documents`. */
 export type DocumentRow = typeof documents.$inferSelect;
@@ -41,7 +42,7 @@ const currentVersionOf = and(
   eq(documentVersions.version, documents.currentVersion),
 );
 
-/** The conversation of the agent that wrote the current version; none — the employee wrote it. */
+/** The conversation of the agent that wrote the current version; none — the user wrote it. */
 const author = alias(conversations, 'author_conversation');
 
 /** The conversation of the agent that changed the pending proposal last. */
@@ -85,7 +86,7 @@ export type NotepadScope =
 
 /**
  * A document in a list: the agent that wrote the current version is named by its conversation's `name` (null —
- * the employee wrote it), the time is the current version's.
+ * the user wrote it), the time is the current version's.
  */
 const summary = {
   id: documents.id,
@@ -104,7 +105,7 @@ const summary = {
 
 const newestFirst = [desc(documents.updatedAt), desc(documents.id)];
 
-/** A version in the document's history: its author's agent is named by its conversation's `name` (null — the employee). */
+/** A version in the document's history: its author's agent is named by its conversation's `name` (null — the user). */
 const versionSummary = {
   version: documentVersions.version,
   kind: documentVersions.kind,
@@ -202,7 +203,7 @@ export class DocumentsRepository {
 
   /**
    * Moves `updated_at` to now only when the current version is still `version`: the staleness check of the
-   * employee's write (KD-4); false when it is not. The update locks the row before any version is inserted.
+   * user's write (KD-4); false when it is not. The update locks the row before any version is inserted.
    */
   async touchAtVersion(id: number, version: number): Promise<boolean> {
     const rows = await this.db.client
@@ -213,8 +214,8 @@ export class DocumentsRepository {
     return rows.length > 0;
   }
 
-  /** Whether the employee wrote a version of the document — their first edit (KD-2). */
-  async employeeEdited(documentId: number): Promise<boolean> {
+  /** Whether the user wrote a version of the document — their first edit (KD-2). */
+  async userEdited(documentId: number): Promise<boolean> {
     const [row] = await this.db.client
       .select({ version: documentVersions.version })
       .from(documentVersions)
@@ -354,7 +355,7 @@ export class DocumentsRepository {
     return row;
   }
 
-  /** Past documents of the run's agent for its employee, most recently changed first (KD-6). */
+  /** Past documents of the run's agent for its user, most recently changed first (KD-6). */
   past(run: { runId: string; ownerId: string }, limit: number) {
     return this.db.client
       .select({
@@ -462,9 +463,8 @@ export class DocumentsRepository {
       .innerJoin(rootTask, eq(rootTask.taskId, rootConversation.id))
       .where(
         and(
-          eq(rootConversation.ownerId, query.ownerId),
           isNull(rootConversation.parentId),
-          isNull(rootTask.deletedAt),
+          seenByOwner(rootConversation, rootTask, query.ownerId),
           query.titleFragment === undefined
             ? undefined
             : ilike(documents.title, containsPattern(query.titleFragment)),
@@ -495,7 +495,7 @@ export class DocumentsRepository {
   }
 
   /**
-   * Conversations whose documents are past for the run (KD-6): same employee, a version of the same agent,
+   * Conversations whose documents are past for the run (KD-6): same user, a version of the same agent,
    * an agent without a built-in key, a run started from a chat, not the current run. A deleted chat keeps its
    * documents past: only the chat is marked, not what was made in it.
    */

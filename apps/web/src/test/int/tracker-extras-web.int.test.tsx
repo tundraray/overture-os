@@ -17,7 +17,7 @@
 // - unit `overdue.test.ts`, `tracker-status.test.tsx`: the overdue rule and the status menu's items.
 // - apps/api `tracker-extras-server.int.e2e-spec.ts`: filters, order, counts and rights on the server.
 // - not automated: dragging a card (jsdom has no layout or pointer capture) and the board's full-height columns (layout) — both
-//   checked in the browser; the view kept per employee (DC-2, one `localStorage` key per user id, read by the screen once).
+//   checked in the browser; the view kept per user (DC-2, one `localStorage` key per user id, read by the screen once).
 
 import {
   TrackerTaskSummarySchema,
@@ -206,7 +206,7 @@ describe('tracker-extras web', () => {
   // DC-1, AC-06.3 "a label on the task screen leads to "Tasks" filtered by it; the address loses the parameter, × removes the
   //   filter and focus lands in "New task"".
   // Catches: (1) a link that does not carry the label; (2) a list read without the label, or no strip naming it; (3) the parameter
-  //   left in the address, so a reload keeps a filter the employee removed; (4) × that keeps reading by the label, or leaves focus
+  //   left in the address, so a reload keeps a filter the user removed; (4) × that keeps reading by the label, or leaves focus
   //   on a button that is gone.
   it('DC-1, AC-06.3: a label link opens "Tasks" filtered by it with the parameter taken off the address; × reads all and focuses "New task"', async () => {
     const user = userEvent.setup();

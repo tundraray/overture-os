@@ -38,9 +38,9 @@ import { assembleTurnTools, stepToolsOf } from './step/turn-tools';
 // `start_deep_agent` and a tool `apps/api` registers — go to a session without a parent only; a child agent, a subagent and a deep agent get
 // none of them. deep-agents design-task-list.md KD-2: every kind has the four task tools. tool-declaration.md: at the depth limit
 // an agent gets no start tool. The turn's tools are the three groups in order: runtime, own, external.
-const OWNER = 'employee-1';
+const OWNER = 'user-1';
 const MODEL = 'anthropic/claude-haiku-5-5';
-const SILENT = createLogger({ sinks: [], secrets: [], minLevel: 'error' });
+const SILENT = createLogger({ sinks: [], minLevel: 'error' });
 const CTX = {
   ownerId: OWNER,
   taskId: 'agent-1',
@@ -85,7 +85,8 @@ function depsOf(run: RunStart): Partial<BaseAgent> {
     forkedThroughSeq: null,
   } as unknown as Session;
   return {
-    sessions: { get: async () => session, recordCounts: async () => [] },
+    sessions: { get: async () => session },
+    conversationRows: { recordCounts: async () => [] },
     history: { visible: async () => [] },
     library: { version: async () => run.version },
     config: { maxDepth: MAX_DEPTH },
@@ -130,6 +131,7 @@ function agentRun(): RunStart {
     id: VERSION_ID,
     agentId: AGENT_ID,
     number: 1,
+    personalOwnerId: null,
     kind: 'agent',
     content: {
       prompt: 'Help.',
@@ -172,6 +174,7 @@ function deepRun(content: DeepAgentContent): RunStart {
     id: VERSION_ID,
     agentId: AGENT_ID,
     number: 1,
+    personalOwnerId: null,
     kind: 'deep_agent',
     content,
   };

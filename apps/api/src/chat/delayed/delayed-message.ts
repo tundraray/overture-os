@@ -9,7 +9,7 @@ import {
 import type { DelayedMessageRow } from '@overture-os/db';
 import { RuntimeError } from '@overture-os/runtime';
 
-/** Who claims a row: the pass at its term, or the employee's «send now». */
+/** Who claims a row: the pass at its term, or the user's «send now». */
 export type ClaimSource = 'pass' | 'now';
 
 /**

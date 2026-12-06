@@ -17,7 +17,7 @@ export interface AccessGrantWithModelName {
   modelName: string | null;
 }
 
-/** Whose grants: a role's or an employee's personal ones. */
+/** Whose grants: a role's or a user's personal ones. */
 export type GrantHolderQuery = { roleId: string } | { userId: string };
 
 /**
@@ -26,8 +26,8 @@ export type GrantHolderQuery = { roleId: string } | { userId: string };
 export class AccessGrantsRepository {
   constructor(private readonly db: Db) {}
 
-  /** The grants of the employee's roles and his personal ones, in one query. */
-  ofEmployee(
+  /** The grants of the user's roles and his personal ones, in one query. */
+  ofUser(
     roleIds: readonly string[],
     userId: string,
   ): Promise<AccessGrantRow[]> {

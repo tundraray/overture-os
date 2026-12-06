@@ -25,10 +25,10 @@ function post(source: Window | null, data: unknown): void {
 }
 
 describe('inline visualization — messages of the frame (KD-6, KD-9)', () => {
-  // AC-10.x, Security Considerations. Catches: an address opened without the employee's confirmation (the page sends
+  // AC-10.x, Security Considerations. Catches: an address opened without the user's confirmation (the page sends
   //   the message by itself and carries conversation data out in the address); a dialog for `javascript:` / `data:` /
   //   `file:`; a message of another window (any page script, another block's frame) treated as this frame's; an
-  //   address drawn as a link the employee can follow past the dialog.
+  //   address drawn as a link the user can follow past the dialog.
   it('only an http(s) address of the block’s own frame opens the confirm dialog, shown as text, and nothing opens before «Open»', async () => {
     // Where the browser would go: the links the host clicks, as it built them.
     const followed: { href: string; target: string; rel: string }[] = [];

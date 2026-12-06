@@ -127,8 +127,8 @@ describe('UserMenu — mode (TM-01, AC-09.1, AC-12.1; theming MC-1)', () => {
   });
 });
 
-describe('UserMenu — the signed-in employee (UM-01, AC-01.2, MC-6)', () => {
-  it("menu shows the employee's name and email, «My access» and «Sign out», no dev-mode caption; «Sign out» signs out and opens the login page", async () => {
+describe('UserMenu — the signed-in user (UM-01, AC-01.2, MC-6)', () => {
+  it("menu shows the user's name and email, «My access» and «Sign out», no dev-mode caption; «Sign out» signs out and opens the login page", async () => {
     const steps: string[] = [];
     server.use(
       http.post('/api/auth/sign-out', () => {

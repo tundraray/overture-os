@@ -14,7 +14,7 @@
 //     that carries a provider body (today `modelError(statusCode)` has none), to make the adapter rule see an overflow.
 //
 // Budget: Integration 3 of 3 here (+1 in packages/runtime, see below), E2E 0 of 1-2.
-//   E2E: none. The only journey the employee notices (interrupt, text stays on screen) ends in the web's re-read of the history, whose rule does not change (KD-3); what it reads is
+//   E2E: none. The only journey the user notices (interrupt, text stays on screen) ends in the web's re-read of the history, whose rule does not change (KD-3); what it reads is
 //   the committed record that INT-1 asserts through `agents.history`.
 //   The fourth integration test (packages/runtime/test/runtime-fixes-steps.int.e2e-spec.ts) uses the "up to 5" allowance: the interrupt hook registry is new engine code, and no other test
 //   catches a throwing hook that blocks an interrupt (the existing end-hook test in data-model-runtime.int.e2e-spec.ts UC-4 covers the end registry only).
@@ -143,22 +143,22 @@ function resultTexts(history: readonly AgentHistoryEntry[]): string[] {
 
 describe('runtime-fixes / steps - an interrupted answer stays in the history, and an overflowing history is compacted once', () => {
   // INT-1  The transaction that interrupts or stops writes the partial answer, once, before the mark
-  // AC-01.1: "Given the model wrote half of an answer, when the employee presses "Interrupt", then the feed shows this text as an ordinary answer of the agent, the line "interrupted" under it, and after a page reload the order is the same."
-  // AC-01.2: "Given a turn was interrupted in the middle of an answer, when the employee writes the next message, then the model gets its partial answer in the history, followed by the interrupt mark."
+  // AC-01.1: "Given the model wrote half of an answer, when the user presses "Interrupt", then the feed shows this text as an ordinary answer of the agent, the line "interrupted" under it, and after a page reload the order is the same."
+  // AC-01.2: "Given a turn was interrupted in the middle of an answer, when the user writes the next message, then the model gets its partial answer in the history, followed by the interrupt mark."
   // AC-01.3: "Given an agent writes an answer, when a stop ends its work - "Stop" on it or on its ancestor, a parent's failure or a used-up training budget - then the written text stays in this agent's history before the stop mark."
-  // AC-01.4: "Given the model writes an answer, when the employee presses "Interrupt", then the text on the screen does not vanish: it stays in place after the interrupt mark arrives too." (the part of it the server owns: the record is already readable when the command answers)
+  // AC-01.4: "Given the model writes an answer, when the user presses "Interrupt", then the text on the screen does not vanish: it stays in place after the interrupt mark arrives too." (the part of it the server owns: the record is already readable when the command answers)
   // AC-01.5: "Given the model did not manage to write a single word, when the turn is interrupted, then only the interrupt mark is written to the history, as today."
   // AC-01.6: "Given in a cut-off answer the model started a tool call but did not finish it, when the turn is interrupted, then this call is neither in the history nor in the audit, and the text before it is kept."
   // Behavior: "Interrupt" / "Stop" while the scripted answer is held after its text parts -> the interrupt or stop transaction fences the task, the hook reads the text from `ModelClient` and writes one
   //   `model_answer` through `History.append` -> after the command answers `agents.history` already holds it, before `interrupted` / the stop mark; the model's next input has it in that order.
-  // Rows (table, one scripted run each; design v1.3: every row cuts off the answer to the employee's SECOND message, after the agent answered its task):
+  // Rows (table, one scripted run each; design v1.3: every row cuts off the answer to the user's SECOND message, after the agent answered its task):
   //   A1 "interrupt, text": the answer streams 'Beginning of the answer' in two parts and is held; `agents.interrupt`; at once after it history holds the question, then `model_answer: Beginning of the answer []`,
-  //      and at most the `event: interrupted` the next step writes after it; that step calls no model until a message comes; the employee then sends a message -> the model double's next input
+  //      and at most the `event: interrupted` the next step writes after it; that step calls no model until a message comes; the user then sends a message -> the model double's next input
   //      lists the question, the partial answer, the interrupted mark, then the message (AC-01.2). Exactly one `model_answer` for that call; one ledger row for the aborted call by its estimate (unchanged).
   //   A2 "interrupt, no text": the answer is held before any part; the interrupt writes no `model_answer` at all (history is the question, then the event) - AC-01.5
   //   A3 "interrupt, text then a started tool call": the answer streams text, then a tool call that is never finished, then is held; after the interrupt the history holds the text only: no
   //      tool call in the answer, no `tool_result` line, no row in the tool-call audit - AC-01.6
-  //   B  "stop of a tree": root R with a child C, each held mid-answer with text (R on the employee's question, C on its task); `agents.stop` on R: the history of R and of C each ends
+  //   B  "stop of a tree": root R with a child C, each held mid-answer with text (R on the user's question, C on its task); `agents.stop` on R: the history of R and of C each ends
   //      `model_answer: <its text>` followed by the stop mark (`stopped` for R, `stopped_with_parent` for C); the order holds after a reload of the history - AC-01.3
   // Catches: (1) the text written AFTER the mark or by the next step, so a re-read right after the command misses it and the screen loses the draft (the original defect); (2) the text lost
   //   because the hook is not called for one of the two paths (interrupt vs end `stopped`) or not for a descendant of a stopped tree; (3) an empty `model_answer` written for an empty text;
@@ -236,7 +236,7 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
           });
           await row.held.reached();
 
-          // When: the employee interrupts the held answer
+          // When: the user interrupts the held answer
           expect(
             await interrupting.sessions.interrupt({ agentId, ownerId }),
           ).toBe('interrupted');
@@ -268,7 +268,7 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
           // Then: the tool call the model never finished is neither in the history nor in the audit
           expect(await toolCallRowsOf(interrupting.db, agentId)).toEqual([]);
 
-          // When: the employee writes again
+          // When: the user writes again
           row.held.open();
           await interrupting.sessions.send({ agentId, ownerId, text: 'go on' });
           await script.called(3);
@@ -307,7 +307,7 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
       }
 
       // Row B - Given: root R started child C, answered and waits; C is held mid-answer on its task, and R mid-answer
-      // on the employee's question
+      // on the user's question
       const library = createLibraryDouble();
       const childRecord = library.add(testRecord('int1-child'));
       const rootHeld = createLatch();
@@ -363,7 +363,7 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
         });
         await rootHeld.reached();
 
-        // When: the employee stops R
+        // When: the user stops R
         const stoppedIds = await stopping.sessions.stop({
           agentId: rootId,
           ownerId,
@@ -422,11 +422,11 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
     TEST_TIMEOUT_MS,
   );
 
-  // INT-2  A restart repeats the step and a step time limit fails it; the employee's question is in the history once, with no copy of the cut text
+  // INT-2  A restart repeats the step and a step time limit fails it; the user's question is in the history once, with no copy of the cut text
   // AC-01.7: "Given the model writes an answer, when the server restarts or the step exceeds its time limit, then the step is repeated, and the history has one answer without a copy of the cut-off text."
   // KD-1 (design v1.3): the model step writes its debt (prelude, delivered messages, their session fields) by the guarded write with delivery before the call, so a step repeated after a
   //   restart gets no delivered message and writes no second copy of the question.
-  // Behavior: the agent answered its task and waits; the employee's second message starts a model step held after its text parts.
+  // Behavior: the agent answered its task and waits; the user's second message starts a model step held after its text parts.
   // Rows:
   //   A "restart": the step is held on a zombie instance ("the server died"); a second harness over the same database starts, requeues the lost step and repeats it (as INT-3 row E of
   //     agent-platform-agents) -> the repeated step answers the script's third answer; then the zombie's held call answers and its late result is rejected.
@@ -582,7 +582,7 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
 
   // INT-3  Overflow: the step commits with the mark, the next step compacts with previews and calls the model once more; an overflow after the compaction fails the agent
   // AC-02.1: "Given the provider answered a model call with an overflow, when the turn handles the answer, then the history is compacted, the feed shows a compaction mark, the next model call goes with the compacted history, and the turn goes on."
-  // AC-02.2: "Given the overflow was caused by tool results below the preview threshold added together, ..., when the forced compaction goes, then the compaction does not overflow, because the model sees the large ones of these results as previews, while the employee sees them whole in the feed."
+  // AC-02.2: "Given the overflow was caused by tool results below the preview threshold added together, ..., when the forced compaction goes, then the compaction does not overflow, because the model sees the large ones of these results as previews, while the user sees them whole in the feed."
   // AC-02.3: "Given the forced compaction passed, when a new model call gets an overflow again, then the turn ends with the status 'failed' with a reason saying the history does not fit the model's window even after compaction"
   // AC-02.4: "Given the provider answered with an error that does not speak of an overflow, when the turn handles it, then there is no compaction, and the turn ends the same way as today"
   // Behavior: the scripted provider answers 400 with a recorded overflow body -> adapter rule -> `model_error context_overflow` -> the model step commits what it owed and sets the session
@@ -724,7 +724,7 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
         await waitForTaskStatus(harness, recoverId, ownerId, 'waiting');
 
         // Then: the overflowing call carried the results whole, the compaction call their starts with the cut
-        // count, and the history keeps them whole for the employee
+        // count, and the history keeps them whole for the user
         const [, overflowed, compacting, afterCompaction] = recovering.calls;
         expect(toolOutputs(overflowed?.messages ?? [])).toEqual(
           texts.map((text) => expect.stringContaining(escaped(text))),

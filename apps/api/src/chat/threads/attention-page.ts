@@ -64,7 +64,7 @@ function compare(a: AttentionCursor, b: AttentionCursor): number {
 }
 
 /**
- * The notification centre over the employee's list items (attention-push KD-1): the conversations in the three
+ * The notification centre over the user's list items (attention-push KD-1): the conversations in the three
  * attention states, ordered by group and newest `stateAt`, the `size` after `cursor` (from the start without it), and
  * the counts of each group over all of them.
  */

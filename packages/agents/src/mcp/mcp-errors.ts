@@ -26,7 +26,7 @@ export class McpError extends Error {
 }
 
 /**
- * The server is not registered — or, for an employee, is not one he may reach: every such case answers the same
+ * The server is not registered — or, for a user, is not one he may reach: every such case answers the same
  * (personal-token, `PUT .../token`).
  */
 export function notFound(name: string): McpError {

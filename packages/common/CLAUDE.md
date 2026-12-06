@@ -8,7 +8,7 @@ The logger wrapper and the secret masker. Every package and both applications de
 - No NestJS. The `LOGGER` token is a plain value; a module that needs the logger provides it.
 - The Sentry SDK is passed in by the application (`src/sinks.ts`), never imported here.
 - The code runs in the browser and in Node: no Node-only APIs.
-- The logger is the one place that writes a record to the console and to Sentry. A value that may be a secret goes through the masker (`createSecretMasker`, `rememberSecret`).
+- The logger is the one place that writes a record to the console and to Sentry. A value that may be a secret goes through the masker (`rememberSecret`, `maskSecrets`).
 - Test doubles are exported from the `./testing` entry only.
 
 ## Check your work

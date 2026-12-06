@@ -19,21 +19,14 @@ import {
 import type { SendFailure } from '@/lib/shell/shell-status-store';
 import { cn } from '@/lib/utils';
 import {
-  AuiIf,
-  type AssistantState,
   ComposerPrimitive,
   useAui,
   useAuiState,
   useThreadViewport,
 } from '@assistant-ui/react';
-import {
-  CornerDownLeftIcon,
-  MicIcon,
-  SquareIcon,
-  PlayIcon,
-} from 'lucide-react';
+import { CornerDownLeftIcon } from 'lucide-react';
 import { useId, type FC, type FormEvent, type ReactNode } from 'react';
-import { COMPOSER_ICON_BUTTON, COMPOSER_SEND_BUTTON } from './composer-classes';
+import { COMPOSER_SEND_BUTTON } from './composer-classes';
 import {
   NO_FILES,
   lastOwnText,
@@ -43,8 +36,6 @@ import {
 } from './composer-field';
 import { FeedInterrupt } from './feed-tray.aui';
 
-const shouldShowComposerResume = (s: AssistantState) =>
-  !!s.thread.canResume && s.composer.type === 'thread' && s.composer.isEmpty;
 export const NO_PILLS: readonly Pill[] = [];
 
 export const Composer: FC<{
@@ -53,7 +44,7 @@ export const Composer: FC<{
   chip: ReactNode;
   /** The start of the action row: «+» where a chip is supported. */
   actions?: ReactNode;
-  /** The start of the row's right group: the model picker, where the employee writes (trainer-continue KD-4). */
+  /** The start of the row's right group: the model picker, where the user writes (trainer-continue KD-4). */
   picker?: ReactNode;
   /** The `@` list of agents (improvements IM-12): where «+» is; elsewhere `@` is a plain character. */
   mention?: AgentMention;
@@ -125,9 +116,7 @@ export const Composer: FC<{
   const threadBlocked = useAuiState(
     (s) =>
       s.thread.isDisabled ||
-      (s.thread.isRunning &&
-        !s.thread.capabilities.queue &&
-        s.thread.voice === undefined),
+      (s.thread.isRunning && !s.thread.capabilities.queue),
   );
   const textSendable = useAuiState((s) => s.composer.canSend);
   // conversation-files KD-3: a message may go while its files upload — it waits in the tray; Invariant 3 — not with a
@@ -296,83 +285,28 @@ const ComposerAction: FC<{
       <div className="flex min-w-8 items-center gap-1">{actions}</div>
       <div className="flex min-w-0 items-center gap-1">
         {picker}
-        <AuiIf condition={(s) => s.thread.capabilities.dictation}>
-          <AuiIf condition={(s) => s.composer.dictation == null}>
-            <ComposerPrimitive.Dictate
-              render={
-                <TooltipIconButton
-                  tooltip={t('composer.dictate')}
-                  side="bottom"
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className={COMPOSER_ICON_BUTTON}
-                  aria-label={t('composer.startDictation')}
-                />
-              }
-            >
-              <MicIcon className="size-4" />
-            </ComposerPrimitive.Dictate>
-          </AuiIf>
-          <AuiIf condition={(s) => s.composer.dictation != null}>
-            <ComposerPrimitive.StopDictation
-              render={
-                <TooltipIconButton
-                  tooltip={t('composer.stopDictation')}
-                  side="bottom"
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className={cn(COMPOSER_ICON_BUTTON, 'text-destructive')}
-                  aria-label={t('composer.stopDictation')}
-                />
-              }
-            >
-              <SquareIcon className="size-3.5 animate-pulse fill-current" />
-            </ComposerPrimitive.StopDictation>
-          </AuiIf>
-        </AuiIf>
         <FeedInterrupt />
-        <AuiIf condition={(s) => !shouldShowComposerResume(s)}>
-          {testRun !== null ? (
-            <TestRunSubmit target={testRun.target} pending={testRun.pending} />
-          ) : (
-            // The form's own submit button (conversation-files KD-2): the library's "Send" stays disabled without
-            // text, so a message with only files could not go.
-            <TooltipIconButton
-              tooltip={sendHint}
-              side="bottom"
-              type="submit"
-              variant="default"
-              size="icon"
-              // Focusable while disabled it carries `aria-disabled`, not `disabled`: it must look unavailable all the same.
-              className={cn(COMPOSER_SEND_BUTTON, 'aria-disabled:opacity-50')}
-              aria-label={t('composer.send')}
-              disabled={sendDisabled}
-              // A native disabled button gets no hover: the MC-4 hint of a failed tile must still show.
-              focusableWhenDisabled={sendBlockedHint}
-            >
-              <CornerDownLeftIcon className="size-4" />
-            </TooltipIconButton>
-          )}
-        </AuiIf>
-        <AuiIf condition={shouldShowComposerResume}>
-          <ComposerPrimitive.Resume
-            render={
-              <TooltipIconButton
-                tooltip={t('composer.resume')}
-                side="bottom"
-                type="button"
-                variant="default"
-                size="icon"
-                className={COMPOSER_SEND_BUTTON}
-                aria-label={t('composer.resume')}
-              />
-            }
+        {testRun !== null ? (
+          <TestRunSubmit target={testRun.target} pending={testRun.pending} />
+        ) : (
+          // The form's own submit button (conversation-files KD-2): the library's "Send" stays disabled without
+          // text, so a message with only files could not go.
+          <TooltipIconButton
+            tooltip={sendHint}
+            side="bottom"
+            type="submit"
+            variant="default"
+            size="icon"
+            // Focusable while disabled it carries `aria-disabled`, not `disabled`: it must look unavailable all the same.
+            className={cn(COMPOSER_SEND_BUTTON, 'aria-disabled:opacity-50')}
+            aria-label={t('composer.send')}
+            disabled={sendDisabled}
+            // A native disabled button gets no hover: the MC-4 hint of a failed tile must still show.
+            focusableWhenDisabled={sendBlockedHint}
           >
-            <PlayIcon className="size-4" />
-          </ComposerPrimitive.Resume>
-        </AuiIf>
+            <CornerDownLeftIcon className="size-4" />
+          </TooltipIconButton>
+        )}
       </div>
     </div>
   );

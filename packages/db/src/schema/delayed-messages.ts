@@ -17,10 +17,10 @@ import { createdAt, isOneOf } from './helpers';
 import { identityUsers } from './identity-users';
 
 /**
- * A message an employee delayed to a term (composer-context design-server.md, Data Model, KD-6): the conversation,
+ * A message a user delayed to a term (composer-context design-server.md, Data Model, KD-6): the conversation,
  * the term and the message as composed (`DelayedMessageContentSchema` of `@overture-os/contracts`, parsed by the
  * service). `refusal` — `null` while it waits, otherwise the reason its send was refused (KD-7). The row goes when
- * its message is sent or the employee deletes it, and with the conversation and the employee by cascade.
+ * its message is sent or the user deletes it, and with the conversation and the user by cascade.
  */
 export const delayedMessages = app.table(
   'delayed_messages',

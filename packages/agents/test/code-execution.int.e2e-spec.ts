@@ -1,7 +1,7 @@
 // code-execution / code-execution Integration Test Skeletons - Design Doc: docs/features/code-execution/design-code-execution.md (Test Strategy UC-1, UC-2, UC-E2 call rows, UC-E3, UC-E6, UC-E8, UC-E9, UC-E11; Invariants 1-7; DC-2, DC-5..DC-12, DC-16, DC-18)
 // PRD: docs/features/code-execution/prd.md v1.8 (FR-01, FR-03..FR-05, FR-07..FR-11). UXRD: docs/features/code-execution/uxrd.md v1.3 (the decision card is a web unit test, see "Proven elsewhere")
 // Generated: 2026-11-14 | Part: code-execution (single part) | Test type: Integration (in-process `RuntimeModule` + `createAgents` over real Postgres, real MCP fixture process, scripted model, REAL `packages/code-runner` executor process unless a row says "substituted CodeRunner")
-// Implementation timing: created alongside the slice each test names (INT-1 the read run and its history, audit and log; INT-2 the write run's confirmation; INT-3 the rights and isolation of calls from code; INT-4 interrupt, stop and the per-employee limit).
+// Implementation timing: created alongside the slice each test names (INT-1 the read run and its history, audit and log; INT-2 the write run's confirmation; INT-3 the rights and isolation of calls from code; INT-4 interrupt, stop and the per-user limit).
 //
 // File name follows the repo convention of the `agents` part (`*.int.e2e-spec.ts` under packages/agents/test, picked up by `vitest.config.e2e.ts`, run with `pnpm --filter @overture-os/agents test:e2e`, never in the default `vitest run`). The single-part feature
 // carries its part name in the file (`code-execution`); the child-process file of this part is `code-execution.e2e-spec.ts` (E2E-1) and the executor-process file lives in `packages/code-runner/test` (E2E-2).
@@ -23,7 +23,7 @@
 // - Support (test/support): `agentsHarness.ts` takes a `CodeRunner` override and the `CODE_RUN_*` settings through `variables`, and hides the provider key in its logger as `apps/api` does; the journal is read with `fixtureCallsOf` of `@overture-os/mcp-fixture`, the model is `createScriptedModel` of `@overture-os/agents/testing`.
 //
 // Budget: Integration 4 of 3 (base 3, extended by one under the integration-e2e-testing rule). Core: INT-1, INT-2, INT-3. Extra: INT-4.
-//   INT-4 unique defect: a run that goes on calling tools after the employee pressed "interrupt" or "stop" (a side effect the employee already refused), and a limit slot that is never freed (the employee is locked out of code until restart). INT-1..INT-3 never
+//   INT-4 unique defect: a run that goes on calling tools after the user pressed "interrupt" or "stop" (a side effect the user already refused), and a limit slot that is never freed (the user is locked out of code until restart). INT-1..INT-3 never
 //   cancel a run, and a unit test cannot see the live process, the fixture journal and the admission counter together.
 //
 // E2E: see `code-execution.e2e-spec.ts` (E2E-1, restart) and `packages/code-runner/test/executor-process.e2e-spec.ts` (E2E-2, hostile Node and broken process).
@@ -216,8 +216,8 @@ describe('INT-1: a read run end to end - the main path, the call limit, the retr
   // AC-03.5: "Given the agent called a tool directly and the data has not changed since, when the script calls the same tool under the same name with the same arguments, then the script gets the same full result."
   // AC-04.1: "Given a tool result is larger than the slice, when it reaches the model, then the model sees the slice, a mark that the result was cut, and the id of the full result."
   // AC-04.2: "Given the model got a cut result, when the script reads it by id and counts its records, then the count equals the number of records in the full result."
-  // AC-05.1: "Given the agent declared the class `read`, when the run starts, then the script runs without asking the employee."
-  // AC-08.1: "Given the run ended successfully, when the employee opens the agent's history, then they see the time, the description, the run's class and the outcome, as for any call ... and the script's output, and the full script text opens in one action."
+  // AC-05.1: "Given the agent declared the class `read`, when the run starts, then the script runs without asking the user."
+  // AC-08.1: "Given the run ended successfully, when the user opens the agent's history, then they see the time, the description, the run's class and the outcome, as for any call ... and the script's output, and the full script text opens in one action."
   // AC-08.2: "Given the script printed as it worked and returned a value, when the model takes its next turn, then from this run it gets only the returned value, without the script's output."
   // AC-09.1: "Given the run failed on a tool call, when a developer looks the run up in the logs by its id, then they find the start, each call from code with its outcome and duration, the script's output and the failure reason."
   // Behavior: the agent calls `search_logs` directly (500 records, answer larger than the slice) -> the scenario calls `run_code` class `read`; the script reads that result by `callId`, takes page two through `callTool("mcp__${LOGS_SERVER}__search_logs", ...)`, prints the
@@ -274,7 +274,7 @@ describe('INT-1: a read run end to end - the main path, the call limit, the retr
         );
         expect(seenWrapper).not.toContain('totalMatched');
 
-        // Then: the read run started without asking the employee (AC-05.1)
+        // Then: the read run started without asking the user (AC-05.1)
         expect(await harness.sessions.confirmations(agentId, ownerId)).toEqual(
           [],
         );
@@ -613,7 +613,7 @@ describe('INT-1: a read run end to end - the main path, the call limit, the retr
   );
 });
 
-// INT-2 and INT-3: a write run of three incident notes on the back office, the employee's one decision, and calls from
+// INT-2 and INT-3: a write run of three incident notes on the back office, the user's one decision, and calls from
 // code against the rights. The note ids are the fixture's: the first 12 hex digits of `argsHash` of each note's arguments.
 
 /** The changing tool of the back office as the model and a script name it. */
@@ -624,7 +624,7 @@ const NOTE_ORDER = 'ord-int2';
 const NOTE_TEXTS = ['Note 1', 'Note 2', 'Note 3'] as const;
 /** The fixture's `noteId` of each of {@link NOTE_TEXTS}. */
 const NOTE_IDS = ['5173e84ea08f', '45e227d9d7ec', 'b75e71818c9e'];
-/** The description of the write run the employee reads in the request. */
+/** The description of the write run the user reads in the request. */
 const NOTES_DESCRIPTION = 'Three notes on the order';
 
 /** The arguments of one note. */
@@ -712,7 +712,7 @@ async function openRequestIds(
     .map((request) => request.decisionId);
 }
 
-/** Waits until the agent asks the employee to decide and returns its one open request. */
+/** Waits until the agent asks the user to decide and returns its one open request. */
 async function untilRequest(
   harness: AgentsHarness,
   agentId: string,
@@ -772,11 +772,11 @@ async function startWriter(
 }
 
 describe('INT-2: a write run - nothing moves before the decision, and only the confirmed script runs', () => {
-  // AC-05.2: "Given the agent declared the class `write`, when the run starts, then the script does not run, and the employee sees a request: which agent asks, that the run changes data, and the description. The script code in the request is collapsed ... the expanded text is complete and matches what ..."
-  // AC-05.3: "Given a request for a changing run waits, when the employee confirms, then the script runs once, and its changing calls are made without new requests."
+  // AC-05.2: "Given the agent declared the class `write`, when the run starts, then the script does not run, and the user sees a request: which agent asks, that the run changes data, and the description. The script code in the request is collapsed ... the expanded text is complete and matches what ..."
+  // AC-05.3: "Given a request for a changing run waits, when the user confirms, then the script runs once, and its changing calls are made without new requests."
   // AC-05.7 (once, over the unit table): "... the request has a 'Can call' list of exactly these three tools ..."
   // Behavior: a `write` run whose script calls `mcp__${BACKOFFICE_SERVER}__create_incident_note` three times -> before the decision the fixture journal is empty and the request carries the agent, the description, the class, the full script and the one-item "Can call" list ("changes") -> approve -> three calls, no new request, the result
-  // Catches: a mutating call reaching the server before the employee decided, a request that does not carry the list or the full script the employee will confirm, a confirmed script that asks again for each call
+  // Catches: a mutating call reaching the server before the user decided, a request that does not carry the list or the full script the user will confirm, a confirmed script that asks again for each call
   // @category: core-functionality
   // @dependency: run_code tool, ToolRunner.check, decision (runtime), CodeRunner (real process), MCP fixture (backoffice), tool calls in `messages`
   // @complexity: high
@@ -845,7 +845,7 @@ describe('INT-2: a write run - nothing moves before the decision, and only the c
           canCall: [{ name: CREATE_NOTE, changes: true }],
         });
 
-        // When: the employee approves
+        // When: the user approves
         expect(
           await harness.sessions.resolveConfirmation({
             decisionId: request.decisionId,
@@ -918,7 +918,7 @@ describe('INT-2: a write run - nothing moves before the decision, and only the c
     TEST_TIMEOUT_MS,
   );
 
-  // AC-05.4: "Given a request for a changing run waits, when the employee rejects it, then the script does not run, and the agent gets the result 'rejected by the user'."
+  // AC-05.4: "Given a request for a changing run waits, when the user rejects it, then the script does not run, and the agent gets the result 'rejected by the user'."
   // Behavior: reject -> zero calls on the fixture, the agent's result is "rejected"
   // Catches: a rejected script that runs anyway
   // @category: core-functionality
@@ -939,7 +939,7 @@ describe('INT-2: a write run - nothing moves before the decision, and only the c
       try {
         const runCallId = toolCallIdOf(writerScript, 0);
 
-        // When: the employee rejects
+        // When: the user rejects
         expect(
           await harness.sessions.resolveConfirmation({
             decisionId: request.decisionId,
@@ -976,7 +976,7 @@ describe('INT-2: a write run - nothing moves before the decision, and only the c
         expect(
           harness.logs.filter(
             (record) =>
-              record.message === 'tool call rejected by the employee' &&
+              record.message === 'tool call rejected by the user' &&
               record.fields.callId === runCallId,
           ),
         ).toHaveLength(1);
@@ -989,7 +989,7 @@ describe('INT-2: a write run - nothing moves before the decision, and only the c
 
   // Design DC-9 / FR-05: "The arguments of a `write` run cannot be edited on confirmation: a decision with arguments gets `INVALID_ARGUMENTS`, and the code from the call row runs."
   // Behavior: a decision with edited arguments -> `INVALID_ARGUMENTS`, the request stays open, nothing runs
-  // Catches: an employee-edited (or forged) script replacing the one the agent proposed and the card showed
+  // Catches: a user-edited (or forged) script replacing the one the agent proposed and the card showed
   // @category: edge-case
   // @dependency: run_code tool, decision (runtime), agents sessions
   // @complexity: low
@@ -1078,7 +1078,7 @@ describe('INT-2: a write run - nothing moves before the decision, and only the c
         ]);
         expect(readFixtureLog(fixture.callLog)).toEqual([]);
 
-        // When: the employee approves on the second instance
+        // When: the user approves on the second instance
         expect(
           await second.sessions.resolveConfirmation({
             decisionId: request.decisionId,
@@ -1120,7 +1120,7 @@ describe('INT-2: a write run - nothing moves before the decision, and only the c
 
   // AC-03.7: "Given a confirmed `write` run is going, when the script calls an agent's tool whose name is not written in the script text, for example built from parts during the run, then the MCP server gets no call, and the script gets a refusal whose reason names the tool and that it is not in the confirmed ..."
   // Behavior: a confirmed script makes three note calls, then calls `mcp__${LOGS_SERVER}__search_logs` by a name built from two parts -> refusal `not_in_confirmed_script` naming the tool, audit row "refused", the journal has three calls and no `search_logs`, the log's run start carries "confirmed" and the code hash
-  // Catches: a confirmed script reaching a tool the employee never saw in the "Can call" list (the confirmation covers more than what was shown)
+  // Catches: a confirmed script reaching a tool the user never saw in the "Can call" list (the confirmation covers more than what was shown)
   // @category: core-functionality
   // @dependency: run_code tool, ToolRunner.callFromCode, decision list "Can call", tool calls in `messages`, MCP fixture, logger
   // @complexity: high
@@ -1143,12 +1143,12 @@ describe('INT-2: a write run - nothing moves before the decision, and only the c
       const { harness, fixture, ownerId, agentId, request } = writer;
       try {
         const runCallId = toolCallIdOf(writerScript, 0);
-        // The employee confirms a list without the built name
+        // The user confirms a list without the built name
         expect(request.content).toEqual({
           canCall: [{ name: CREATE_NOTE, changes: true }],
         });
 
-        // When: the employee approves
+        // When: the user approves
         expect(
           await harness.sessions.resolveConfirmation({
             decisionId: request.decisionId,
@@ -1198,25 +1198,25 @@ describe('INT-2: a write run - nothing moves before the decision, and only the c
   );
 });
 
-describe('INT-3: rights and isolation of calls from code - employee A, employee B, a foreign result', () => {
-  // AC-03.1: "Given the MCP server is not allowed to the employee, when the script calls a tool of that server, then the server gets no call, the script gets a refusal, and the audit gets a row with the outcome 'refused by rights'."
+describe('INT-3: rights and isolation of calls from code - user A, user B, a foreign result', () => {
+  // AC-03.1: "Given the MCP server is not allowed to the user, when the script calls a tool of that server, then the server gets no call, the script gets a refusal, and the audit gets a row with the outcome 'refused by rights'."
   // AC-03.4: "Given the script asks for a built-in tool of the platform, when the run goes, then the call is not made, and the script gets a refusal with a reason."
   // AC-03.6: "Given the tool is not in the agent's definition, when the script calls it, then the call is not made, and the script gets a refusal with a reason."
   // AC-05.5: "Given a `read` run goes, when the script calls a changing tool or a tool without a mark, then the MCP server gets no call, the script gets a refusal whose reason names the tool and the run's class, and the audit gets a row with the outcome 'refused'."
-  // Behavior: employee A is allowed `logs`, not `backoffice`; the definition names both servers; rows by script - `callTool("start_agent")` and `callTool("run_code")` -> `not_callable_from_code`; an invented name and a server tool outside the definition -> `tool_not_in_definition`; a `backoffice` tool -> `no_access`;
+  // Behavior: user A is allowed `logs`, not `backoffice`; the definition names both servers; rows by script - `callTool("start_agent")` and `callTool("run_code")` -> `not_callable_from_code`; an invented name and a server tool outside the definition -> `tool_not_in_definition`; a `backoffice` tool -> `no_access`;
   //   `create_incident_note` in a `read` run -> `changing_in_read_run` with tool name and class -> every row has an audit row "refused" and the fixture journal is empty
-  // Catches: a script reaching a server its employee may not use, a built-in tool through the code door (it would start agents or nest runs past the gate), a change slipping into a read run
+  // Catches: a script reaching a server its user may not use, a built-in tool through the code door (it would start agents or nest runs past the gate), a change slipping into a read run
   // @category: core-functionality
   // @dependency: run_code tool, ToolRunner.callFromCode, MCP access table, tool calls in `messages`, MCP fixture
   // @complexity: high
   it(
     'INT-3 row A: AC-03.1 each refused call from code (built-in, invented, outside the definition, not permitted, changing in read) gets its reason and an audit row, and the server journal stays empty',
     async () => {
-      // Given: the definition names `logs` and `backoffice`; employee A may use `logs` only, employee W both. A's read script
+      // Given: the definition names `logs` and `backoffice`; user A may use `logs` only, user W both. A's read script
       // asks for `start_agent`, `run_code`, an invented name, a `tracker` tool (a server outside the definition) and a
       // `backoffice` tool; W's read script asks for `create_incident_note` (W has the server, so the run class decides)
-      const employeeA = await newUser();
-      const employeeW = await newUser();
+      const userA = await newUser();
+      const userW = await newUser();
       const requests = [
         [
           'start_agent',
@@ -1270,8 +1270,8 @@ describe('INT-3: rights and isolation of calls from code - employee A, employee 
         model,
         fixture,
         access: {
-          [employeeA]: [LOGS_SERVER],
-          [employeeW]: [LOGS_SERVER, BACKOFFICE_SERVER],
+          [userA]: [LOGS_SERVER],
+          [userW]: [LOGS_SERVER, BACKOFFICE_SERVER],
         },
         root: testRecord('both-servers', {
           servers: [LOGS_SERVER, BACKOFFICE_SERVER],
@@ -1280,22 +1280,22 @@ describe('INT-3: rights and isolation of calls from code - employee A, employee 
       try {
         // When: both runs go
         const { agentId: agentA } = await harness.sessions.start({
-          ownerId: employeeA,
+          ownerId: userA,
           prompt: promptA,
           description: 'refused',
         });
         const { agentId: agentW } = await harness.sessions.start({
-          ownerId: employeeW,
+          ownerId: userW,
           prompt: promptW,
           description: 'changing in read',
         });
         await untilTurnEnds(
-          { harness, fixture, ownerId: employeeA, agentId: agentA },
+          { harness, fixture, ownerId: userA, agentId: agentA },
           scriptA,
           2,
         );
         await untilTurnEnds(
-          { harness, fixture, ownerId: employeeW, agentId: agentW },
+          { harness, fixture, ownerId: userW, agentId: agentW },
           scriptW,
           2,
         );
@@ -1305,7 +1305,7 @@ describe('INT-3: rights and isolation of calls from code - employee A, employee 
         // Then: each request got its refusal, whose text names the tool, the reason and the run class (AC-03.4, AC-03.6,
         // AC-03.1, AC-05.5, DC-5, DC-6)
         expect(
-          returnedBy(await historyOf(harness, agentA, employeeA), runA),
+          returnedBy(await historyOf(harness, agentA, userA), runA),
         ).toEqual([
           'refused not_callable_from_code start_agent: refused, not_callable_from_code (read run)',
           'refused not_callable_from_code run_code: refused, not_callable_from_code (read run)',
@@ -1314,7 +1314,7 @@ describe('INT-3: rights and isolation of calls from code - employee A, employee 
           `refused no_access mcp__${BACKOFFICE_SERVER}__search_orders: refused, no_access (read run)`,
         ]);
         expect(
-          resultEntryOf(await historyOf(harness, agentW, employeeW), runW).text,
+          resultEntryOf(await historyOf(harness, agentW, userW), runW).text,
         ).toBe(
           `refused changing_in_read_run mcp__${BACKOFFICE_SERVER}__create_incident_note: the tool is not marked read-only, and a read run only reads (changing_in_read_run)`,
         );
@@ -1338,7 +1338,7 @@ describe('INT-3: rights and isolation of calls from code - employee A, employee 
         // Then: no call reached any server, no agent was started and no run was nested
         expect(readFixtureLog(fixture.callLog)).toEqual([]);
         expect(
-          (await harness.sessions.list(agentA, employeeA)).map(
+          (await harness.sessions.list(agentA, userA)).map(
             (view) => view.agentId,
           ),
         ).toEqual([agentA]);
@@ -1354,20 +1354,20 @@ describe('INT-3: rights and isolation of calls from code - employee A, employee 
     TEST_TIMEOUT_MS,
   );
 
-  // AC-03.3: "Given the script puts another employee's id into the arguments, when it calls a tool, then the call is checked and written on behalf of the conversation's owner and gets the same answer as the agent's direct call with these arguments."
-  // Behavior: the script passes `ownerId` of employee B in the arguments of an allowed read tool -> the call is recorded for A and reaches the server as the direct call with the same arguments does, ending in the same outcome class
-  // Catches: an owner taken from the script's arguments instead of from the step (Invariant 1) - one employee acting as another
+  // AC-03.3: "Given the script puts another user's id into the arguments, when it calls a tool, then the call is checked and written on behalf of the conversation's owner and gets the same answer as the agent's direct call with these arguments."
+  // Behavior: the script passes `ownerId` of user B in the arguments of an allowed read tool -> the call is recorded for A and reaches the server as the direct call with the same arguments does, ending in the same outcome class
+  // Catches: an owner taken from the script's arguments instead of from the step (Invariant 1) - one user acting as another
   // @category: core-functionality
   // @dependency: run_code tool, ToolRunner.callFromCode, tool calls in `messages`, MCP fixture
   // @complexity: medium
   it(
-    'INT-3 row B: AC-03.3 an ownerId of another employee in the arguments changes nothing: recorded for the owner, same outcome as the direct call',
+    'INT-3 row B: AC-03.3 an ownerId of another user in the arguments changes nothing: recorded for the owner, same outcome as the direct call',
     async () => {
-      // Given: employee A may use `logs`, employee B no server at all; A's agent calls `search_logs` directly with B's id
+      // Given: user A may use `logs`, user B no server at all; A's agent calls `search_logs` directly with B's id
       // as `ownerId` in the arguments, then a read script makes the same call
-      const otherEmployee = await newUser();
-      const foreignArgs = { ...ONE_RECORD, ownerId: otherEmployee };
-      const prompt = 'Read the logs with the id of another employee';
+      const otherUser = await newUser();
+      const foreignArgs = { ...ONE_RECORD, ownerId: otherUser };
+      const prompt = 'Read the logs with the id of another user';
       const sameCall = [
         `try { await callTool("${SEARCH_LOGS}", ${JSON.stringify(foreignArgs)}); return "an answer without an error"; }`,
         'catch (error) { return { outcome: error.outcome, text: error.text }; }',
@@ -1421,22 +1421,22 @@ describe('INT-3: rights and isolation of calls from code - employee A, employee 
     TEST_TIMEOUT_MS,
   );
 
-  // AC-04.3: "Given a result was received in the session of another agent or another employee, when the script asks for it by id, then the script gets the same answer as for an id that does not exist."
+  // AC-04.3: "Given a result was received in the session of another agent or another user, when the script asks for it by id, then the script gets the same answer as for an id that does not exist."
   // AC-06.2: "Given two runs go at the same time, when the second one's script tries to read anything the first left, then it gets the same answer as for data that does not exist."
   // Behavior: `readResult` with a `callId` of B's session, of another agent of A, an invented id, the `callId` of a call that ended in an error, and a `callId` left by a concurrent run -> every answer is the same "result not found"
-  // Catches: another employee's full result (or one from another session) readable by guessing a `callId`; an answer that differs between "foreign" and "missing" and so confirms the id exists
+  // Catches: another user's full result (or one from another session) readable by guessing a `callId`; an answer that differs between "foreign" and "missing" and so confirms the id exists
   // @category: core-functionality
   // @dependency: readResult, tool_results, session and owner lookup, CodeRunner (real process)
   // @complexity: medium
   it(
     'INT-3 row C: AC-04.3 readResult answers one "result not found" for a foreign session, another agent, an invented id, a failed call and a concurrent run',
     async () => {
-      // Given: employees A and B may read `logs`. B's agent reads one record directly (its full result is stored). A's first
+      // Given: users A and B may read `logs`. B's agent reads one record directly (its full result is stored). A's first
       // agent reads one record directly, then runs a script that leaves a global and calls `search_logs` with a page the
       // fixture holds, so that run is still going. A's second agent reads one record directly, makes a direct call that
       // ends in an error (`from` after `to`), then runs a script that reads by each id and by its own
-      const employeeA = await newUser();
-      const employeeB = await newUser();
+      const userA = await newUser();
+      const userB = await newUser();
       const heldPageArgs = { ...WINDOW, pageSize: 2 };
       const unorderedArgs = { from: WINDOW.to, to: WINDOW.from, pageSize: 1 };
       const fixture = createFixtureFiles('code-execution');
@@ -1503,7 +1503,7 @@ describe('INT-3: rights and isolation of calls from code - employee A, employee 
       const harness = await createAgentsHarness({
         model,
         fixture,
-        access: { [employeeA]: [LOGS_SERVER], [employeeB]: [LOGS_SERVER] },
+        access: { [userA]: [LOGS_SERVER], [userB]: [LOGS_SERVER] },
         root: testRecord('reader', { servers: [LOGS_SERVER] }),
       });
       const start = async (ownerId: string, prompt: string) =>
@@ -1516,13 +1516,13 @@ describe('INT-3: rights and isolation of calls from code - employee A, employee 
         ).agentId;
       try {
         // When: B's agent reads; A's first run holds at the server; A's second agent runs its script meanwhile
-        const agentB = await start(employeeB, promptB);
+        const agentB = await start(userB, promptB);
         await untilTurnEnds(
-          { harness, fixture, ownerId: employeeB, agentId: agentB },
+          { harness, fixture, ownerId: userB, agentId: agentB },
           scriptB,
           2,
         );
-        const firstId = await start(employeeA, promptFirst);
+        const firstId = await start(userA, promptFirst);
         await waitFor(
           () =>
             fixtureCallsOf(fixture.callLog, {
@@ -1532,9 +1532,9 @@ describe('INT-3: rights and isolation of calls from code - employee A, employee 
           (calls) => calls.length === 1,
           'the held call of the first run',
         );
-        const secondId = await start(employeeA, promptSecond);
+        const secondId = await start(userA, promptSecond);
         await untilTurnEnds(
-          { harness, fixture, ownerId: employeeA, agentId: secondId },
+          { harness, fixture, ownerId: userA, agentId: secondId },
           secondScript,
           3,
         );
@@ -1548,7 +1548,7 @@ describe('INT-3: rights and isolation of calls from code - employee A, employee 
 
         // Then: the failed direct call kept no full result (DC-8), and every id that is not the run's own successful
         // result answered the same "result not found"; the run read its own result and saw no global of the first run
-        const secondHistory = await historyOf(harness, secondId, employeeA);
+        const secondHistory = await historyOf(harness, secondId, userA);
         expect(historyLines(secondHistory)).toEqual([
           `task: ${promptSecond}`,
           `model_answer:  [${LOGS_SERVER}/search_logs, ${LOGS_SERVER}/search_logs]`,
@@ -1574,12 +1574,12 @@ describe('INT-3: rights and isolation of calls from code - employee A, employee 
         // Then: released, the first run ends with its own page (the held call was its, not the second run's)
         heldPage.release();
         await untilTurnEnds(
-          { harness, fixture, ownerId: employeeA, agentId: firstId },
+          { harness, fixture, ownerId: userA, agentId: firstId },
           firstScript,
           3,
         );
         expect(
-          returnedBy(await historyOf(harness, firstId, employeeA), firstRunId),
+          returnedBy(await historyOf(harness, firstId, userA), firstRunId),
         ).toBe(2);
       } finally {
         await harness.close();
@@ -1589,7 +1589,7 @@ describe('INT-3: rights and isolation of calls from code - employee A, employee 
   );
 });
 
-// INT-4: runs the employee cuts off (interrupt, stop) and runs over the per-employee limit.
+// INT-4: runs the user cuts off (interrupt, stop) and runs over the per-user limit.
 
 /** The pid of the executor process the run started, from the runner's `code executor started` record. */
 function executorPidOf(harness: AgentsHarness, runCallId: string): number {
@@ -1676,15 +1676,15 @@ async function heldRunOf(held: HeldRunner, script: string): Promise<HeldRun> {
   return run;
 }
 
-describe('INT-4: a run that is cancelled or limited - interrupt, stop, the per-employee limit', () => {
-  // AC-10.1: "Given a run goes, when the employee interrupts or stops the agent, then the run ends, and no further tool call leaves it."
+describe('INT-4: a run that is cancelled or limited - interrupt, stop, the per-user limit', () => {
+  // AC-10.1: "Given a run goes, when the user interrupts or stops the agent, then the run ends, and no further tool call leaves it."
   // Design v1.3 (UC-E6, Flow 4, Invariants 4, 6): a cut-off `read` run and its open audit row close "interrupted"; a confirmed `write` run is `sending`, so its open audit row closes
   // "unknown" at once, and the run row closes "unknown" in the first step after the stopped agent continues (`closeOpen`).
   // Behavior: row A - a read script calls `search_logs` in a loop, the fixture holds its third call, the agent is interrupted -> no new call reaches the fixture journal after the command
   //   (also once the held call is released and the agent continues), the executor process is gone, the run and its open audit row end "interrupted".
   //   Row B - a confirmed write script's first `create_incident_note` is held, the agent is stopped -> no new call, no process, the open audit row "unknown", the run row stays
   //   `sending` and closes "unknown" after the agent continues, without running the script again.
-  // Catches: a run that keeps calling tools after the employee said stop (side effects already refused), or an executor process left behind
+  // Catches: a run that keeps calling tools after the user said stop (side effects already refused), or an executor process left behind
   // @category: core-functionality
   // @dependency: run_code tool, CodeRunner (real process), runtime interrupt and stop, tool calls in `messages`, MCP fixture (held call)
   // @complexity: high
@@ -1726,7 +1726,7 @@ describe('INT-4: a run that is cancelled or limited - interrupt, stop, the per-e
         const runCallId = toolCallIdOf(script, 0);
         const pid = executorPidOf(harness, runCallId);
 
-        // When: the employee interrupts the agent while the third call is at the server
+        // When: the user interrupts the agent while the third call is at the server
         expect(await harness.sessions.interrupt({ agentId, ownerId })).toBe(
           'interrupted',
         );
@@ -1818,7 +1818,7 @@ describe('INT-4: a run that is cancelled or limited - interrupt, stop, the per-e
         const runCallId = toolCallIdOf(writerScript, 0);
         const pid = executorPidOf(harness, runCallId);
 
-        // When: the employee stops the agent while the first note is at the server
+        // When: the user stops the agent while the first note is at the server
         expect(await harness.sessions.stop({ agentId, ownerId })).toEqual([
           agentId,
         ]);
@@ -1871,20 +1871,20 @@ describe('INT-4: a run that is cancelled or limited - interrupt, stop, the per-e
     TEST_TIMEOUT_MS,
   );
 
-  // AC-07.6: "Given employee A has two code runs going and there are no other runs on the server, when employee A's agent starts a third, then the third script does not run, the caller gets the error 'too many concurrent runs', and the run that employee B starts meanwhile goes ..."
-  // Design KD-11, DC-18: "a refusal by the employee's limit does not spend a read run's attempt"; the place is freed on any end of the run.
+  // AC-07.6: "Given user A has two code runs going and there are no other runs on the server, when user A's agent starts a third, then the third script does not run, the caller gets the error 'too many concurrent runs', and the run that user B starts meanwhile goes ..."
+  // Design KD-11, DC-18: "a refusal by the user's limit does not spend a read run's attempt"; the place is freed on any end of the run.
   // Behavior: substituted CodeRunner holds each run; `CODE_RUN_MAX_CONCURRENT_PER_USER` 2, `CODE_RUN_MAX_CONCURRENT` 4. Row 1: A has two running, A starts a third, B starts one -> A's third is `tool_error` "concurrent run limit exceeded (2)", the CodeRunner never got its script, `attempts` did not grow, B's run executes.
   //   Row 2: A has two running, one ends in an error, A starts another -> it executes (the slot was freed by the failure)
-  // Catches: one employee filling the server's executor slots (and starving everyone else), a refused run spending a read run's attempt, a slot leaked by an error end so the employee is locked out of code
+  // Catches: one user filling the server's executor slots (and starving everyone else), a refused run spending a read run's attempt, a slot leaked by an error end so the user is locked out of code
   // @category: edge-case
   // @dependency: run_code tool, admission counters, CodeRunner (substituted), tool calls in `messages` attempts
   // @complexity: medium
   it(
-    'INT-4 row C: AC-07.6 the third concurrent run of an employee is refused without spending an attempt, another employee is served, and any end of a run frees the slot',
+    'INT-4 row C: AC-07.6 the third concurrent run of a user is refused without spending an attempt, another user is served, and any end of a run frees the slot',
     async () => {
-      // Given: employees A and B may read `logs`; the substituted runner holds every run; at most 2 runs of one employee, 4 in all
-      const employeeA = await newUser();
-      const employeeB = await newUser();
+      // Given: users A and B may read `logs`; the substituted runner holds every run; at most 2 runs of one user, 4 in all
+      const userA = await newUser();
+      const userB = await newUser();
       const held = createHeldRunner();
       const model = createScriptedModel();
       const runOf = (prompt: string, label: string) => {
@@ -1902,7 +1902,7 @@ describe('INT-4: a run that is cancelled or limited - interrupt, stop, the per-e
       const afterFreeA = runOf('A runs after a freed place', 'A4');
       const harness = await createAgentsHarness({
         model,
-        access: { [employeeA]: [LOGS_SERVER], [employeeB]: [LOGS_SERVER] },
+        access: { [userA]: [LOGS_SERVER], [userB]: [LOGS_SERVER] },
         root: testRecord('reader', { servers: [LOGS_SERVER] }),
         variables: {
           CODE_RUN_MAX_CONCURRENT_PER_USER: '2',
@@ -1935,14 +1935,14 @@ describe('INT-4: a run that is cancelled or limited - interrupt, stop, the per-e
         );
       try {
         // Given: two runs of A are held
-        const firstId = await start(employeeA, firstA);
+        const firstId = await start(userA, firstA);
         const firstRun = await heldRunOf(held, firstA.script);
-        const secondId = await start(employeeA, secondA);
+        const secondId = await start(userA, secondA);
         const secondRun = await heldRunOf(held, secondA.script);
 
         // When: A's third agent starts a run
-        const thirdId = await start(employeeA, thirdA);
-        await untilEnds(employeeA, thirdId, thirdA);
+        const thirdId = await start(userA, thirdA);
+        await untilEnds(userA, thirdId, thirdA);
 
         // Then: the third run is refused with the limit's text, the runner never got its script, and its attempt was not spent (AC-07.6, DC-18)
         expect(
@@ -1962,14 +1962,14 @@ describe('INT-4: a run that is cancelled or limited - interrupt, stop, the per-e
         ]);
 
         // When: B's agent starts a run while A is at the limit
-        const onlyBId = await start(employeeB, onlyB);
+        const onlyBId = await start(userB, onlyB);
         const onlyBRun = await heldRunOf(held, onlyB.script);
         onlyBRun.end({
           status: 'returned',
           value: JSON.stringify('B done'),
           output: '',
         });
-        await untilEnds(employeeB, onlyBId, onlyB);
+        await untilEnds(userB, onlyBId, onlyB);
 
         // Then: B's run executed: A's limit is not B's
         expect(
@@ -1990,11 +1990,11 @@ describe('INT-4: a run that is cancelled or limited - interrupt, stop, the per-e
           line: 1,
           output: '',
         });
-        await untilEnds(employeeA, firstId, firstA);
+        await untilEnds(userA, firstId, firstA);
         expect(await runRows(firstId)).toEqual([
           'run_code done tool_error attempts 1',
         ]);
-        const afterFreeId = await start(employeeA, afterFreeA);
+        const afterFreeId = await start(userA, afterFreeA);
 
         // Then: the run executes: the failed run freed its place
         const afterFreeRun = await heldRunOf(held, afterFreeA.script);
@@ -2008,8 +2008,8 @@ describe('INT-4: a run that is cancelled or limited - interrupt, stop, the per-e
           value: JSON.stringify('A2 done'),
           output: '',
         });
-        await untilEnds(employeeA, afterFreeId, afterFreeA);
-        await untilEnds(employeeA, secondId, secondA);
+        await untilEnds(userA, afterFreeId, afterFreeA);
+        await untilEnds(userA, secondId, secondA);
         expect(await runRows(afterFreeId)).toEqual([
           'run_code done success attempts 1',
         ]);

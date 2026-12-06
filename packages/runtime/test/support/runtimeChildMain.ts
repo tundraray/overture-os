@@ -51,7 +51,6 @@ async function main(): Promise<void> {
   const config = parseRuntimeConfig(process.env);
   const logger = createLogger({
     sinks: [consoleSink()],
-    secrets: [],
     minLevel: 'info',
   });
   const app = await NestFactory.createApplicationContext(
@@ -69,7 +68,6 @@ async function main(): Promise<void> {
 main().catch((error: unknown) => {
   createLogger({
     sinks: [consoleSink()],
-    secrets: [],
     minLevel: 'error',
   }).error('runtime child failed', { error });
   process.exit(1);

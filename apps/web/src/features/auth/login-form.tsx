@@ -35,7 +35,7 @@ export type LoginFormProps = {
   reason?: string;
   /** `error` of the query after a failed provider sign-in. */
   error?: string;
-  /** `provider` of the query: id of the provider the employee came back from. */
+  /** `provider` of the query: id of the provider the user came back from. */
   provider?: string;
   next?: string;
 };

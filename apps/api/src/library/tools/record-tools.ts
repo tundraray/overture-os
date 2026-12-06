@@ -1,6 +1,7 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import {
-  AgentsMcp,
+  McpAccounts,
+  McpRegistry,
   ToolRegistry,
   type InCommitAgentTool,
 } from '@overture-os/agents';
@@ -29,6 +30,7 @@ import { z } from 'zod';
 import { LibraryChatService } from './library-chat.service';
 import type { ChatChange, ChatContext, ChatRefusal } from '../library.types';
 import { recordListText, recordText } from '../records/record-listing';
+import { panelServerFacts } from '../server-facts';
 
 type ToolReview = Awaited<
   ReturnType<
@@ -122,7 +124,15 @@ const ListRecordsArgsSchema = z.object({});
 const ReadRecordArgsSchema = z.object({ recordId: RecordIdSchema });
 const DeleteRecordArgsSchema = z.object({ recordId: RecordIdSchema });
 const CreateRecordArgsSchema = z
-  .object(recordShape)
+  .object({
+    ...recordShape,
+    system: z
+      .boolean()
+      .default(false)
+      .describe(
+        'true — a system record without an owner that every user sees; only for an administrator',
+      ),
+  })
   .superRefine(withContentOfKind);
 const EditRecordArgsSchema = z
   .object({ recordId: RecordIdSchema, ...recordShape })
@@ -169,7 +179,7 @@ const CONTENT_FORMS = [
 ].join('\n');
 
 const NOT_THE_CHATS =
-  'The chat never shares a record and never turns self-learning on: only the employee does that, on the record’s card.';
+  'The chat never shares a record and never turns self-learning on: only the user does that, on the record’s card.';
 
 const LIST_DESCRIPTION = [
   'List the library records you see — id, kind, name, whose it is, whether it is shared, description — and',
@@ -180,26 +190,30 @@ const READ_DESCRIPTION =
   'Read the whole definition of a library record you see: kind, name, description, version, whose it is and its content.';
 
 const CREATE_DESCRIPTION = [
-  'Propose a new library record (an agent or a deep agent). The employee is shown a card with the whole',
-  'definition; nothing is saved until the employee approves it. A refusal names the field and the rule: fix it',
-  'and call again.',
+  'Propose a new library record (an agent or a deep agent). The user is shown a card with the whole',
+  'definition; nothing is saved until the user approves it. A refusal names the field and the rule: fix it',
+  'and call again. With system: true the record is a system one, without an owner, seen by every user; only',
+  'an administrator creates it.',
   CONTENT_FORMS,
   NOT_THE_CHATS,
 ].join('\n');
 
 const EDIT_DESCRIPTION = [
-  'Propose a change of one of your own records. Send the whole new definition, not only the changed part: what',
-  'you leave out is removed. The employee approves the change on a card; nothing is saved before that.',
+  'Propose a change of one of your own records, or of a system record when the user is an administrator. Send the',
+  'whole new definition, not only the changed part: what',
+  'you leave out is removed. The user approves the change on a card; nothing is saved before that.',
   CONTENT_FORMS,
   NOT_THE_CHATS,
 ].join('\n');
 
-const DELETE_DESCRIPTION =
-  'Propose to delete one of your own records. The employee approves it on a card.';
+const DELETE_DESCRIPTION = [
+  'Propose to delete one of your own records, or a system record when the user is an administrator; a built-in',
+  'record is never deleted. The user approves it on a card.',
+].join('\n');
 
 // ---------- Refusals ----------
 
-/** One text for a missing record and for one the employee does not see: the chat learns nothing of it. */
+/** One text for a missing record and for one the user does not see: the chat learns nothing of it. */
 const RECORD_UNAVAILABLE_TEXT =
   'recordId: there is no record with this id among the records you see';
 
@@ -220,6 +234,24 @@ export function refusalOf(refusal: ChatRefusal): {
       return {
         reason: 'read_only',
         text: 'recordId: the record is not yours; the chat changes only your own records',
+      };
+    case 'shared':
+      return {
+        reason: 'shared',
+        text: `recordId: the record is open to colleagues; the chat does not change it — close the access in "Who can see it" on the record's page first`,
+      };
+    case 'admin_only':
+      return {
+        reason: 'admin_only',
+        text:
+          path === 'system'
+            ? 'system: only an administrator creates a system record; create a record of your own without system'
+            : 'recordId: the record is a system one; only an administrator changes it',
+      };
+    case 'builtin':
+      return {
+        reason: 'builtin',
+        text: 'recordId: the record is a built-in one; it can be changed but never deleted',
       };
     case 'version_conflict':
       return {
@@ -275,7 +307,6 @@ export function refusalOf(refusal: ChatRefusal): {
       throw new Error(
         'a chat change was refused for a skill, which the chat never sets',
       );
-    case 'builtin':
     case 'holder_not_found':
       throw new Error(
         `a chat change was refused by the audience rule ${refusal.refusal}`,
@@ -298,19 +329,21 @@ export interface RecordToolsOptions {
     | 'reviewChatChange'
     | 'saveChatChange'
   >;
-  readonly mcp: Pick<AgentsMcp, 'usable' | 'usableTools'>;
+  readonly accounts: Pick<McpAccounts, 'usable' | 'usableTools'>;
+  readonly registry: Pick<McpRegistry, 'list'>;
   readonly logger: Logger;
 }
 
-/** The facts of a record tool's call on behalf of the employee, read outside the transaction. */
+/** The facts of a record tool's call on behalf of the user, read outside the transaction. */
 export async function contextOf(
-  options: Pick<RecordToolsOptions, 'library' | 'mcp'>,
+  options: Pick<RecordToolsOptions, 'library' | 'accounts' | 'registry'>,
   ownerId: string,
 ): Promise<ChatContext> {
-  const { library, mcp } = options;
-  return library.chatContext(ownerId, {
-    usableServers: await mcp.usable(ownerId),
-  });
+  const { library, accounts, registry } = options;
+  return library.chatContext(
+    ownerId,
+    await panelServerFacts(accounts, registry, ownerId),
+  );
 }
 
 /** What a mutating tool's `execute` takes: the action its card must carry. */
@@ -347,15 +380,15 @@ function recordCallFields(
  * The five record tools of the main chat (deep-agents KD-3, Flow 1): built-in and `rootOnly`, so only the
  * root of a conversation gets them — a deep agent or a subagent gets `tool_not_in_definition` (AC-06.5).
  * Each is a thin adapter: rights and rules live in `LibraryChatService` and `decideSave`. `create_record`,
- * `edit_record` and `delete_record` wait for the employee's `library.record` card: `review` asks the
+ * `edit_record` and `delete_record` wait for the user's `library.record` card: `review` asks the
  * library before the card, and a refusal closes the call with its text and no card; `execute` saves the
  * approved card's content in the step's transaction, where the library checks it again.
  * The facts of a call — the servers, the models — are read outside the
- * transaction (`review`, `prepare`). The log names the employee, the agent, the call, the action, the
+ * transaction (`review`, `prepare`). The log names the user, the agent, the call, the action, the
  * record, the outcome and the reason; `loggedArgs` name only the record (Security Considerations).
  */
 function createRecordTools(options: RecordToolsOptions) {
-  const { library, mcp } = options;
+  const { library, accounts } = options;
   const logger = options.logger.child({ service: 'library.record_tools' });
 
   function refused(refusal: ChatRefusal): {
@@ -406,6 +439,7 @@ function createRecordTools(options: RecordToolsOptions) {
       readonly recordId?: string;
       readonly kind?: string;
       readonly name?: string;
+      readonly system?: boolean;
     },
   >(
     tool: string,
@@ -420,7 +454,12 @@ function createRecordTools(options: RecordToolsOptions) {
       mode: 'in_commit',
       rootOnly: true,
       // The record's content holds its prompt: only what names the record goes to the log.
-      loggedArgs: ({ recordId, kind, name }) => ({ recordId, kind, name }),
+      loggedArgs: ({ recordId, kind, name, system }) => ({
+        recordId,
+        kind,
+        name,
+        system,
+      }),
       confirmation: {
         kind: LIBRARY_RECORD_CONFIRMATION,
         editableArgs: false,
@@ -478,7 +517,7 @@ function createRecordTools(options: RecordToolsOptions) {
       const context = await contextOf(options, caller.ownerId);
       const [records, servers] = await Promise.all([
         library.chatRecords(context),
-        mcp.usableTools(caller.ownerId),
+        accounts.usableTools(caller.ownerId),
       ]);
       return recordListText(records, servers);
     },
@@ -559,6 +598,7 @@ function createRecordTools(options: RecordToolsOptions) {
           description: args.description,
           body: bodyOf(args),
         },
+        system: args.system,
       }),
     ),
     mutating<EditRecordArgs>(
@@ -611,7 +651,8 @@ function savedText(
 export class RecordToolsRegistration implements OnModuleInit {
   constructor(
     @Inject(ToolRegistry) private readonly registry: ToolRegistry,
-    @Inject(AgentsMcp) private readonly mcp: AgentsMcp,
+    @Inject(McpAccounts) private readonly accounts: McpAccounts,
+    @Inject(McpRegistry) private readonly mcpRegistry: McpRegistry,
     private readonly library: LibraryChatService,
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
@@ -619,7 +660,8 @@ export class RecordToolsRegistration implements OnModuleInit {
   onModuleInit(): void {
     const tools = createRecordTools({
       library: this.library,
-      mcp: this.mcp,
+      accounts: this.accounts,
+      registry: this.mcpRegistry,
       logger: this.logger,
     });
     for (const tool of tools) this.registry.register(tool);

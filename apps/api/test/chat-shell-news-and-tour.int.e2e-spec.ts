@@ -3,11 +3,11 @@
 // Test type: Integration, run by `pnpm --filter api test:e2e` (never in the default `vitest run`).
 // Run only against a test database (DATABASE_URL): this config migrates it on load.
 //
-// Harness as in `theming-preference.int.e2e-spec.ts`: one `createTestApp()`, the real `SessionGuard` and Origin check, employees through
-// `createEmployee`. Budget: Integration 1, E2E 0.
+// Harness as in `theming-preference.int.e2e-spec.ts`: one `createTestApp()`, the real `SessionGuard` and Origin check, users through
+// `createUser`. Budget: Integration 1, E2E 0.
 //
 // Proven elsewhere and not repeated here:
-// - `enterprise-access-identity.int.e2e-spec.ts`: `/me` of a new employee (`newsSeenId: null`, `tourDone: false`), and INT-1's route walk
+// - `enterprise-access-identity.int.e2e-spec.ts`: `/me` of a new user (`newsSeenId: null`, `tourDone: false`), and INT-1's route walk
 //   (every route closed without a session, the two `PUT` routes included).
 // - web tests and the browser check: the dot, the window, the tour and what happens when a save fails (DC-1 .. DC-4).
 
@@ -18,7 +18,7 @@ import { expectBody } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {
   apiRequest,
-  createEmployee,
+  createUser,
   seedSuperAdmin,
   type Session,
 } from './support/session';
@@ -27,7 +27,7 @@ const TEST_TIMEOUT_MS = 120_000;
 
 describe('chat-shell / news-and-tour - integration (real AppModule + real Postgres)', () => {
   let harness: TestApp;
-  /** The employees this file created; `afterAll` deletes exactly these rows and their audit records. */
+  /** The users this file created; `afterAll` deletes exactly these rows and their audit records. */
   const users: string[] = [];
 
   beforeAll(async () => {
@@ -51,20 +51,20 @@ describe('chat-shell / news-and-tour - integration (real AppModule + real Postgr
   }, TEST_TIMEOUT_MS);
 
   // INT-1 -------------------------------------------------------------------------------------------------------------
-  // AC: DC-5 "the marks of one employee do not change the answer of `GET /api/auth/me` of another: after Anna opened What's new and
+  // AC: DC-5 "the marks of one user do not change the answer of `GET /api/auth/me` of another: after Anna opened What's new and
   //   finished the tour, Boris's `newsSeenId` and `tourDone` are as before" (Для ревью тестов: изоляция); Contract Definitions of
-  //   `PUT /api/auth/me/news-seen` and `PUT /api/auth/me/tour-done` (204, the employee of the session only).
+  //   `PUT /api/auth/me/news-seen` and `PUT /api/auth/me/tour-done` (204, the user of the session only).
   // Business constraints: isolation between users.
-  // Catches: (1) either route writing a row other than the session's employee's, or taking the employee from the body; (2) a mark
+  // Catches: (1) either route writing a row other than the session's user's, or taking the user from the body; (2) a mark
   //   not saved or not returned by `/me`, so the dot or the tour comes back on every load; (3) a later mark that does not replace
   //   the earlier `newsSeenId`.
   it(
-    "INT-1 DC-5: each PUT saves the mark of the session's employee only, and /me returns it",
+    "INT-1 DC-5: each PUT saves the mark of the session's user only, and /me returns it",
     async () => {
       const { app } = harness;
       const admin = await seedSuperAdmin(app, `e2e-news-admin-${randomUUID()}`);
-      const anna = await createEmployee(app, admin);
-      const boris = await createEmployee(app, admin);
+      const anna = await createUser(app, admin);
+      const boris = await createUser(app, admin);
       users.push(admin.id, anna.id, boris.id);
 
       const marksOf = async (session: Session) => {

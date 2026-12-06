@@ -14,11 +14,11 @@
 
 #### KD-1: Беседа — корневая сессия агента `chat`; её id — id беседы, и появляется она с первым сообщением
 
-Сессии агента нужно задание, а у новой беседы его нет. Поэтому `POST /api/threads` ничего не пишет и только выдаёт новый UUID. Первое сообщение вызывает `agents.sessions.start` без родителя с этим id и текстом сообщения как заданием: задача runtime и сессия создаются в одной транзакции. Каждое следующее сообщение — `send` в очередь корня. До первого сообщения беседы нет: её нет в списке, и все маршруты беседы, кроме отправки, отвечают 404 `THREAD_NOT_FOUND`. `apps/api` доходит до бесед только через операции корня в `agents.sessions` (`root`, `rootOwner`, `roots`, `touchRoot`, `renameRoot`, `titleRootIfEmpty`, `deleteRoot`).
+Сессии агента нужно задание, а у новой беседы его нет. Поэтому `POST /api/threads` ничего не пишет и только выдаёт новый UUID. Первое сообщение вызывает `StartOperations.start` без родителя с этим id и текстом сообщения как заданием: задача runtime и сессия создаются в одной транзакции. Каждое следующее сообщение — `send` в очередь корня. До первого сообщения беседы нет: её нет в списке, и все маршруты беседы, кроме отправки, отвечают 404 `THREAD_NOT_FOUND`. `apps/api` доходит до бесед через операции корня `ConversationOperations` (`root`, `renameRoot`, `titleRootIfEmpty`, `deleteRoot`) и запросы корней `ConversationsRepository` (`rootOwner`, `roots`, `touchRoot`).
 
 Гонки решает runtime. Из двух одновременных первых отправок вторая ждёт транзакцию первой и получает `TASK_EXISTS` на первичном ключе, а её сообщение уходит в очередь уже созданного корня. Отправка и удаление по очереди берут замок задачи корня. Заголовок пишется условием «только в пустой».
 
-Удаление помечает беседу, а не стирает её. Операция `agents.sessions.deleteRoot` одной транзакцией останавливает дерево и ставит отметку `deleted_at` каждой задаче дерева и корневой сессии; с этого момента все чтения и команды видят беседу и её агентов как несуществующие. Записи вызовов инструментов в журнале агентов — аудит и должны пережить удаление, а id удалённой беседы не должен снова стать беседой. Не взято: стирание дерева каскадом вместе с сессиями и журналом — оно уничтожает аудит и освобождает id.
+Удаление помечает беседу, а не стирает её. Операция `ConversationOperations.deleteRoot` одной транзакцией останавливает дерево и ставит отметку `deleted_at` каждой задаче дерева и корневой сессии; с этого момента все чтения и команды видят беседу и её агентов как несуществующие. Записи вызовов инструментов в журнале агентов — аудит и должны пережить удаление, а id удалённой беседы не должен снова стать беседой. Не взято: стирание дерева каскадом вместе с сессиями и журналом — оно уничтожает аудит и освобождает id.
 
 Последствия, принятые вместе с решениями:
 
@@ -51,13 +51,13 @@ AC-14.1 и UXRD («ответ стримится») требуют показы�
 - в `packages/agents` — порт `ON_TEXT_DELTA`, ради которого `ModelClient` вызывает `Agent.stream` с `maxSteps: 1` (KD-3);
 - в `packages/agents` — `agents.completeText` для заголовка: разовый вызов модели без задачи, который пишет строку журнала токенов без `taskId` (так журнал уже допускает), поэтому Mastra не остаётся в `apps/api`;
 - в `packages/agents` — `confirmations(rootId, ownerId)`: задачи-вопросы `runtime.question` дерева с их статусом и решением. Без этого беседа после перезагрузки теряла бы решённые копии запросов фоновых агентов (AC-14.2);
-- в `packages/agents` — `start` с id, который задаёт вызывающий, и операции корневой сессии `root`, `rootOwner`, `roots`, `touchRoot`, `renameRoot`, `titleRootIfEmpty`, `deleteRoot`: беседа — корневая сессия (KD-1), и `apps/api` не читает таблицы `agents` сам.
+- в `packages/agents` — `start` с id, который задаёт вызывающий, и операции корневой сессии `ConversationOperations` (`root`, `renameRoot`, `titleRootIfEmpty`, `deleteRoot`); запросы корней (`rootOwner`, `roots`, `touchRoot`) — в `ConversationsRepository` пакета `packages/db`: беседа — корневая сессия (KD-1).
 
-Не взято: обходы в `apps/api` (свой вызов Mastra, чтение таблиц `agents` и `runtime`) — они нарушают правила пакетов [ADR-0004](../../adr/ADR-0004-agent-framework-packages.md).
+Не взято: свой вызов Mastra в `apps/api` — он нарушает правила пакетов [ADR-0004](../../adr/ADR-0004-agent-framework-packages.md).
 
 #### KD-7: Список агентов сотрудника собирается по его беседам
 
-Операции «все агенты владельца» в нижних пакетах нет, и читать их таблицы `apps/api` нельзя. Поэтому `GET /api/agents` берёт беседы владельца через `agents.sessions.roots`, для каждой вызывает `agents.sessions.list` и отдаёт страницу верхних агентов, новые сверху, с курсором по времени создания и id — тем же приёмом, каким листается список бесед. Счётчик ждущих решений (NV-01) так же суммирует `confirmations`.
+Операции «все агенты владельца» в нижних пакетах нет. Поэтому `GET /api/agents` берёт беседы владельца через `ConversationsRepository.roots`, для каждой вызывает `ViewOperations.list` и отдаёт страницу верхних агентов, новые сверху, с курсором по времени создания и id — тем же приёмом, каким листается список бесед. Счётчик ждущих решений (NV-01) так же суммирует `confirmations`.
 
 ## Terms
 
@@ -95,7 +95,7 @@ Follows the [code system](../../code-system/README.md).
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
 | `ChatModule` в `apps/api/src/chat/` | обычный провайдер Nest ([composition-root.md](../../code-system/patterns/composition-root.md), Not For) | extended | — |
-| Операции корня в `agents.sessions` (`root`, `rootOwner`, `roots`, `touchRoot`, `renameRoot`, `titleRootIfEmpty`, `deleteRoot`) | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended — KD-1 | над `conversations` |
+| Операции корня `ConversationOperations` (`root`, `renameRoot`, `titleRootIfEmpty`, `deleteRoot`) и запросы корней `ConversationsRepository` (`rootOwner`, `roots`, `touchRoot`) | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended — KD-1 | над `conversations` |
 | `ConversationsService`, `ThreadsController` | — | extended | маршруты и формы бесед, история, отправка, прерывание |
 | `AgentControlService`, `AgentsController`, `DecisionsController`, `SpendController` | — | new | тонкие обёртки над операциями `agents`, `runtime` с проверкой владельца |
 | `LiveHub`, `EventsController` | — | new — KD-2 | искали: SSE, WebSocket и `EventSource` в коде нет; NOTIFY слушает только runtime для своих воркеров |
@@ -243,7 +243,7 @@ flowchart TB
     class e4 w4
 ```
 
-- `ConversationsService` находит корневую сессию владельца через `agents.sessions.root` (иначе `THREAD_NOT_FOUND`). Если корня ещё нет, отправка создаёт его через `agents.sessions.start` с id беседы, а иначе кладёт сообщение в очередь через `send` и поднимает беседу в списке через `touchRoot`. Удаление — проверка владельца и `agents.sessions.deleteRoot`: дерево остановлено и помечено удалённым вместе с корневой сессией, а строки остаются (Flow 6).
+- `ConversationsService` находит корневую сессию владельца через `ConversationOperations.root` (иначе `THREAD_NOT_FOUND`). Если корня ещё нет, отправка создаёт его через `StartOperations.start` с id беседы, а иначе кладёт сообщение в очередь через `send` и поднимает беседу в списке через `ConversationsRepository.touchRoot`. Удаление — проверка владельца и `ConversationOperations.deleteRoot`: дерево остановлено и помечено удалённым вместе с корневой сессией, а строки остаются (Flow 6).
 - `AgentControlService` (не нарисован, тот же путь) делает то же для маршрутов агентов и решений: владелец проверяется операцией `agents`, а корень беседы отвергается как несуществующий агент.
 - `TitleService` пишет заголовок через `titleRootIfEmpty` — условием «только в пустой».
 
@@ -304,7 +304,7 @@ flowchart TB
     class e6 r3
 ```
 
-- `LiveHub` держит одно отдельное соединение с `LISTEN runtime_tree` и `LISTEN agent_text_delta` на процесс и раздаёт сигналы потокам своих вкладок. `rootId` из `runtime_tree` и есть id беседы, поэтому искать беседу не нужно: хаб берёт только владельца корня у `agents.sessions.rootOwner` на каждую заметку, ничего не запоминая, и шлёт заметку `tree` только потокам этого владельца. У помеченного удалённым корня владельца нет, поэтому заметки его дерева не уходят никому. Часть текста несёт владельца и агента, и хаб отдаёт её только потоку того же владельца, который наблюдает этого агента.
+- `LiveHub` держит одно отдельное соединение с `LISTEN runtime_tree` и `LISTEN agent_text_delta` на процесс и раздаёт сигналы потокам своих вкладок. `rootId` из `runtime_tree` и есть id беседы, поэтому искать беседу не нужно: хаб берёт только владельца корня у `ConversationsRepository.rootOwner` на каждую заметку, ничего не запоминая, и шлёт заметку `tree` только потокам этого владельца. У помеченного удалённым корня владельца нет, поэтому заметки его дерева не уходят никому. Часть текста несёт владельца и агента, и хаб отдаёт её только потоку того же владельца, который наблюдает этого агента.
 - Потерянное соединение `LISTEN` хаб открывает заново и шлёт всем своим потокам `ready`, потому что сигналы за время обрыва потеряны.
 - `EventsController` — точка `@Sse()` NestJS: поток событий `MessageEvent` с полями `type` и `data` и подсказкой переподключения ([NestJS, Server-Sent Events](https://docs.nestjs.com/techniques/server-sent-events)). Каждые 20 с он шлёт `ping`, чтобы прокси не закрыл простаивающий поток.
 
@@ -734,7 +734,7 @@ sequenceDiagram
 - `decisions` — `Confirmation` всего дерева, все статусы.
 - `agents` — `AgentNode` детей корня.
 
-**AgentPageView** — `agent` (`AgentView` с `threadId`, `threadTitle` и `parentDescription` — описанием родителя из `agents.sessions.get`; у ребёнка корня беседы `parentDescription` нет), `entries` и `nextAfterSeq` по тем же правилам, `pending` этого агента, `decisions` только этого агента, `children` — его поддерево `AgentNode`.
+**AgentPageView** — `agent` (`AgentView` с `threadId`, `threadTitle` и `parentDescription` — описанием родителя из списка агентов дерева `ViewOperations.list`; у ребёнка корня беседы `parentDescription` нет), `entries` и `nextAfterSeq` по тем же правилам, `pending` этого агента, `decisions` только этого агента, `children` — его поддерево `AgentNode`.
 
 **AgentNode** — `AgentView` ([design-agents.md](./design-agents.md#contract-definitions)) и `children`. В `AgentListPage` у верхних узлов ещё `threadId` и `threadTitle`.
 
@@ -745,14 +745,14 @@ sequenceDiagram
 - **Порт `ON_TEXT_DELTA`** (`OnTextDelta`) — `ModelClient` вызывает хук на каждую часть текста с `ownerId`, `rootId`, `agentId`, `offset`, `text`; ошибка хука логируется и не ломает шаг.
 - **`agents.completeText({ ownerId, system, prompt, maxOutputTokens, signal })`** — один вызов модели вне задачи; пишет строку журнала без `taskId`; возвращает текст.
 - **`confirmations(rootId, ownerId)`** отдаёт `Confirmation` всех статусов; строится на задачах-вопросах дерева из `tasks.listTree(rootId, ownerId)`: вход вопроса — запрос, итог — решение.
-- **`agents.sessions.start({ agentId?, ownerId, prompt, description, record? })`** — создаёт задачу и корневую сессию в одной транзакции; без `agentId` id новый, а занятый id — `TASK_EXISTS` runtime.
-- **Операции корневой сессии** (KD-1). Чужой корень, удалённый корень, сессия не-корень и отсутствующий id для них одинаково отсутствуют.
-  - `root(rootId, ownerId)` — корневая сессия владельца: id, заголовок (пустой, пока не записан), время создания и изменения; иначе ничего.
-  - `rootOwner(rootId)` — владелец корневой сессии, кто бы он ни был; иначе ничего. Нужна `LiveHub`, потому что сигнал `runtime_tree` не несёт владельца.
-  - `roots({ ownerId, limit?, after? })` — корни владельца по времени изменения, затем по id, по убыванию, строго после `after`.
-  - `touchRoot(rootId, ownerId)` поднимает корень в списке; `renameRoot(rootId, ownerId, title)` пишет заголовок, поднимает корень и возвращает его или ничего.
-  - `titleRootIfEmpty(rootId, ownerId, title)` пишет заголовок только в пустой и отвечает, записан ли он.
-  - `deleteRoot(rootId, ownerId)` одной транзакцией останавливает дерево беседы и помечает удалёнными каждую его задачу и корневую сессию; строки остаются. При deadlock или сбое сериализации транзакция повторяется целиком. Отсутствующий, чужой и уже удалённый корень — `AGENT_NOT_FOUND`.
+- **`StartOperations.start({ agentId?, ownerId, prompt, description, record?, … })`** — создаёт задачу и корневую сессию в одной транзакции; без `agentId` id новый, а занятый id — `TASK_EXISTS` runtime.
+- **Операции корневой сессии** `ConversationOperations` и **запросы корней** `ConversationsRepository` (KD-1). Чужой корень, удалённый корень, сессия не-корень и отсутствующий id для них одинаково отсутствуют.
+  - `ConversationOperations.root(rootId, ownerId)` — корневая сессия владельца: id, заголовок (пустой, пока не записан), время создания и изменения; иначе ничего.
+  - `ConversationsRepository.rootOwner(rootId)` — владелец корневой сессии, кто бы он ни был; иначе ничего. Нужна `LiveHub`, потому что сигнал `runtime_tree` не несёт владельца.
+  - `ConversationsRepository.roots(ownerId, { limit?, after? })` — корни владельца по времени изменения, затем по id, по убыванию, строго после `after`.
+  - `ConversationsRepository.touchRoot(rootId, ownerId)` поднимает корень в списке; `ConversationOperations.renameRoot(rootId, ownerId, title)` пишет заголовок, поднимает корень и возвращает его или ничего.
+  - `ConversationOperations.titleRootIfEmpty(rootId, ownerId, title)` пишет заголовок только в пустой и отвечает, записан ли он.
+  - `ConversationOperations.deleteRoot(rootId, ownerId)` одной транзакцией останавливает дерево беседы и помечает удалёнными каждую его задачу и корневую сессию; строки остаются. При deadlock или сбое сериализации транзакция повторяется целиком. Отсутствующий, чужой и уже удалённый корень — `AGENT_NOT_FOUND`.
 
 **Error handling**
 
@@ -893,3 +893,4 @@ stateDiagram-v2
 | 1.4 | 2026-11-21 | Удаление беседы — пометка `deleted_at` |
 | 1.5 | 2026-11-22 | Удалено описанное, чего нет в коде |
 | 1.6 | 2026-12-06 | Чистка от устаревших описаний |
+| 1.7 | 2026-12-06 | Сверка с кодом: операции корня — `ConversationOperations`, запросы корней (`rootOwner`, `roots`, `touchRoot`) — `ConversationsRepository`; старт — `StartOperations.start` |

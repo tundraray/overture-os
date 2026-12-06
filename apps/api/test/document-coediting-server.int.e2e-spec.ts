@@ -4,8 +4,8 @@
 // Test type: Integration, run by `pnpm --filter api test:e2e` (never in the default `vitest run`).
 // Run only against a test database (DATABASE_URL): this config migrates it on load.
 //
-// Harness as in `history-organisation-server.int.e2e-spec.ts`: `createTestApp({ workers: true })`, unique employees per test, no
-// sleeps (synchronise on rows, events and the database's lock waits). The chat answers by a script keyed by the employee's whole
+// Harness as in `history-organisation-server.int.e2e-spec.ts`: `createTestApp({ workers: true })`, unique users per test, no
+// sleeps (synchronise on rows, events and the database's lock waits). The chat answers by a script keyed by the user's whole
 // message (the scripted model drops the sent line); the one message with a mention is answered by a marker (`support/chat-replies.ts`).
 // A "no event" claim is never a timed wait: signals are handed out in commit order, so the test waits for the event of its last write
 // and counts what came before it. The read-only rule is driven by the `trainings` row of the conversation, written over the pool: it
@@ -18,7 +18,7 @@
 //   authors, the base kept, a refusal that writes nothing, accept by the last author, reject without a version, save keeps the
 //   proposal). Here the same rule runs on the real SQL: the conditional updates, the row lock and the commit.
 // - unit `apps/web/src/features/chat/line-diff.test.ts`: the diff of the web.
-// - `self-learning-notepad.int.e2e-spec.ts`: another employee's conversation answers 404 on the list and the document; the deep
+// - `self-learning-notepad.int.e2e-spec.ts`: another user's conversation answers 404 on the list and the document; the deep
 //   agent's report document and `notepad_past`.
 // - contract schemas: the text limit and the version number of the bodies (library behaviour of zod).
 // - not automated: the trainer's reading of a report with a pending proposal (AC-02.4; `latestReport` and `findInRun` select no
@@ -77,7 +77,7 @@ import {
 } from './support/record-tools';
 import {
   apiRequest,
-  createEmployee,
+  createUser,
   seedSuperAdmin,
   type Session,
 } from './support/session';
@@ -204,7 +204,7 @@ describe('document-coediting / server - integration (real AppModule + real Postg
   const users: string[] = [];
   let restoreBuiltins: (() => Promise<void>) | undefined;
   let restoreModels: (() => Promise<void>) | undefined;
-  let employee: () => Promise<Session>;
+  let user: () => Promise<Session>;
   let replies: ReturnType<typeof chatReplies>;
   /** Streams the tests opened: closed in `afterAll` whatever a test left. */
   const streams: SseStream[] = [];
@@ -225,8 +225,8 @@ describe('document-coediting / server - integration (real AppModule + real Postg
       servers: [],
     });
     roleId = role.id;
-    employee = async () => {
-      const session = await createEmployee(harness.app, admin);
+    user = async () => {
+      const session = await createUser(harness.app, admin);
       users.push(session.id);
       await role.add(session);
       return session;
@@ -254,7 +254,7 @@ describe('document-coediting / server - integration (real AppModule + real Postg
 
   // INT-1 -------------------------------------------------------------------------------------------------------------
   // AC: DC-4 "two writes of agents from parallel steps into one document lose neither: the second is refused and repeated".
-  //   KD-2 race "the agent read before the first edit, the employee saved, the agent writes — refused, on the repeat a
+  //   KD-2 race "the agent read before the first edit, the user saved, the agent writes — refused, on the repeat a
   //   proposal". DC-5, Flow 3 "a reject racing an accept, or an accept racing a reject, answers no proposal". KD-4 "two saves
   //   from one version: the second is a version conflict".
   // Business constraints: data integrity under concurrency (Invariants 1, 3, 4: versions without gaps, one proposal, a write
@@ -262,12 +262,12 @@ describe('document-coediting / server - integration (real AppModule + real Postg
   // Method: two real transactions. The first writes and holds its transaction open; the second starts and the test waits until
   //   Postgres reports it waiting for the row lock; then the first commits and the second finishes on the committed row.
   // Catches: (1) a stale check read outside the lock (the second writer also writes: a lost write or a gap in the numbers);
-  //   (2) a refused write that leaves a version or a proposal; (3) an agent's write after the employee's save that changes the
+  //   (2) a refused write that leaves a version or a proposal; (3) an agent's write after the user's save that changes the
   //   saved text; (4) a reject that empties a proposal an accept already took, or an accept after a reject that writes a version.
   it(
     'INT-1 DC-4, DC-5, KD-2, KD-4: of two concurrent writes to one document the second waits for the row and is refused on what the first committed; nothing is lost and the numbers have no gaps',
     async () => {
-      const api = chatApi(harness.app, await employee());
+      const api = chatApi(harness.app, await user());
       const { threadId: root } = await turn(
         api,
         undefined,
@@ -296,7 +296,7 @@ describe('document-coediting / server - integration (real AppModule + real Postg
         return row;
       };
       const append = (text: string) => ({ kind: 'append' as const, text });
-      const employeeRead = { conversationId: root };
+      const userRead = { conversationId: root };
 
       /** Backends of this database waiting for a lock while updating `documents`. */
       const waitingOnDocuments = async () =>
@@ -343,9 +343,9 @@ describe('document-coediting / server - integration (real AppModule + real Postg
           version: number;
           kind: string;
           text: string;
-          employee: boolean;
+          user: boolean;
         }>(
-          `SELECT version, kind, text, author_id IS NULL AS employee
+          `SELECT version, kind, text, author_id IS NULL AS user
              FROM app.document_versions WHERE document_id = $1 ORDER BY version`,
           [id],
         );
@@ -361,25 +361,21 @@ describe('document-coediting / server - integration (real AppModule + real Postg
           )
         ).rows;
         return {
-          versions: versions.rows.map(({ version, kind, text, employee }) =>
-            [version, kind, text, employee ? 'employee' : 'agent'].join(' '),
+          versions: versions.rows.map(({ version, kind, text, user }) =>
+            [version, kind, text, user ? 'user' : 'agent'].join(' '),
           ),
           ...row,
         };
       }
 
-      /** The employee's first edit `Edited.` as version 2. */
+      /** The user's first edit `Edited.` as version 2. */
       const edited = async (id: number) => {
         await db.transaction(() =>
-          documents.saveByEmployee(
-            { id, ...employeeRead, version: 1 },
-            'Edited.',
-            1,
-          ),
+          documents.saveByUser({ id, ...userRead, version: 1 }, 'Edited.', 1),
         );
       };
 
-      /** The employee's first edit, then an agent's write ` P.` as the proposal on base 2. */
+      /** The user's first edit, then an agent's write ` P.` as the proposal on base 2. */
       const proposed = async (id: number) => {
         await edited(id);
         const before = await read(id);
@@ -437,21 +433,21 @@ describe('document-coediting / server - integration (real AppModule + real Postg
             documents.writeByAgent(await read(id), append(' B.'), root),
           outcomes: ['proposed', 'stale', 'proposed'],
           expected: {
-            versions: ['1 created Intro. agent', '2 changed Edited. employee'],
+            versions: ['1 created Intro. agent', '2 changed Edited. user'],
             current: 2,
             proposal: 'Edited. A. B.',
             base: 2,
           },
         },
         {
-          case: 'the employee saves while an agent writes from a read before the first edit (KD-2): stale, the repeat is a proposal',
+          case: 'the user saves while an agent writes from a read before the first edit (KD-2): stale, the repeat is a proposal',
           setup: async () => {},
           run: async (id) => {
             const before = await read(id);
             return race(
               () =>
-                documents.saveByEmployee(
-                  { id, ...employeeRead, version: 1 },
+                documents.saveByUser(
+                  { id, ...userRead, version: 1 },
                   'Edited.',
                   1,
                 ),
@@ -462,7 +458,7 @@ describe('document-coediting / server - integration (real AppModule + real Postg
             documents.writeByAgent(await read(id), append(' B.'), root),
           outcomes: ['written', 'stale', 'proposed'],
           expected: {
-            versions: ['1 created Intro. agent', '2 changed Edited. employee'],
+            versions: ['1 created Intro. agent', '2 changed Edited. user'],
             current: 2,
             proposal: 'Edited. B.',
             base: 2,
@@ -474,21 +470,21 @@ describe('document-coediting / server - integration (real AppModule + real Postg
           run: (id) =>
             race(
               () =>
-                documents.saveByEmployee(
-                  { id, ...employeeRead, version: 1 },
+                documents.saveByUser(
+                  { id, ...userRead, version: 1 },
                   'One.',
                   1,
                 ),
               () =>
-                documents.saveByEmployee(
-                  { id, ...employeeRead, version: 1 },
+                documents.saveByUser(
+                  { id, ...userRead, version: 1 },
                   'Two.',
                   1,
                 ),
             ),
           outcomes: ['written', 'changed'],
           expected: {
-            versions: ['1 created Intro. agent', '2 changed One. employee'],
+            versions: ['1 created Intro. agent', '2 changed One. user'],
             current: 2,
             proposal: null,
             base: null,
@@ -499,19 +495,14 @@ describe('document-coediting / server - integration (real AppModule + real Postg
           setup: proposed,
           run: (id) =>
             race(
-              () =>
-                documents.acceptByEmployee(
-                  { id, ...employeeRead, version: 2 },
-                  2,
-                ),
-              () =>
-                documents.rejectByEmployee({ id, ...employeeRead, version: 2 }),
+              () => documents.acceptByUser({ id, ...userRead, version: 2 }, 2),
+              () => documents.rejectByUser({ id, ...userRead, version: 2 }),
             ),
           outcomes: ['written', 'no_proposal'],
           expected: {
             versions: [
               '1 created Intro. agent',
-              '2 changed Edited. employee',
+              '2 changed Edited. user',
               '3 accepted Edited. P. agent',
             ],
             current: 3,
@@ -524,17 +515,12 @@ describe('document-coediting / server - integration (real AppModule + real Postg
           setup: proposed,
           run: (id) =>
             race(
-              () =>
-                documents.rejectByEmployee({ id, ...employeeRead, version: 2 }),
-              () =>
-                documents.acceptByEmployee(
-                  { id, ...employeeRead, version: 2 },
-                  2,
-                ),
+              () => documents.rejectByUser({ id, ...userRead, version: 2 }),
+              () => documents.acceptByUser({ id, ...userRead, version: 2 }, 2),
             ),
           outcomes: ['rejected', 'no_proposal'],
           expected: {
-            versions: ['1 created Intro. agent', '2 changed Edited. employee'],
+            versions: ['1 created Intro. agent', '2 changed Edited. user'],
             current: 2,
             proposal: null,
             base: null,
@@ -571,14 +557,14 @@ describe('document-coediting / server - integration (real AppModule + real Postg
   // Business constraints: data integrity of the saved text and its versions; the order of refusals (409 version before 404
   //   proposal, the fix round); one `documents` signal per committed operation, none for a refusal.
   // Catches: (1) a chat agent's document that reads as being written, or without its version 1 by the chat agent; (2) an agent's
-  //   write after the employee's save that changes the saved text, or an answer without the document line; (3) the proposal's text
+  //   write after the user's save that changes the saved text, or an answer without the document line; (3) the proposal's text
   //   in a mention snapshot, an export or an import; (4) a save or revert that drops the proposal or does not mark `afterSave`; (5)
-  //   an accept by the employee instead of the agent, an accept from a stale version that answers 404 or writes; (6) a revert of the
+  //   an accept by the user instead of the agent, an accept from a stale version that answers 404 or writes; (6) a revert of the
   //   current or a missing version that writes; (7) a refusal that signals, or an operation that does not.
   it(
-    'INT-2 AC-01.1, AC-02.1 .. AC-02.4, AC-03.3, AC-03.4, AC-04.1 .. AC-04.3, AC-05.1, DC-2, DC-3, DC-5 .. DC-9: the chat agent and the employee edit one document through versions and one proposal; foreign readers get the saved text',
+    'INT-2 AC-01.1, AC-02.1 .. AC-02.4, AC-03.3, AC-03.4, AC-04.1 .. AC-04.3, AC-05.1, DC-2, DC-3, DC-5 .. DC-9: the chat agent and the user edit one document through versions and one proposal; foreign readers get the saved text',
     async () => {
-      const session = await employee();
+      const session = await user();
       const api = chatApi(harness.app, session);
       const run = randomUUID().slice(0, 8);
       const { threadId } = await turn(api, undefined, `DC2 create ${run}`, [
@@ -607,7 +593,7 @@ describe('document-coediting / server - integration (real AppModule + real Postg
       streams.push(stream);
       await stream.next('ready');
 
-      // The employee's first edit, then the agent's write is a proposal (DC-3)
+      // The user's first edit, then the agent's write is a proposal (DC-3)
       expect(
         await expectBody(doc.save('DC2 saved.', 1), 200, DocumentSchema),
       ).toMatchObject({ version: 2, writer: null, text: 'DC2 saved.' });
@@ -690,7 +676,7 @@ describe('document-coediting / server - integration (real AppModule + real Postg
         ]),
       ).toEqual([[1, 'created']]);
 
-      // The employee's operations in order: each refusal writes nothing, the version check goes before the proposal's
+      // The user's operations in order: each refusal writes nothing, the version check goes before the proposal's
       const operations: readonly {
         readonly step: string;
         readonly call: () => ReturnType<ChatApi['raw']>;
@@ -842,19 +828,19 @@ describe('document-coediting / server - integration (real AppModule + real Postg
   );
 
   // INT-3 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-01.5, AC-04.4 "another employee reaches neither the document nor its versions". DC-1, AC-01.4 "a training, a replay and
+  // AC: AC-01.5, AC-04.4 "another user reaches neither the document nor its versions". DC-1, AC-01.4 "a training, a replay and
   //   a test run that no longer takes messages are read only: 409 on the four writing routes; a test run that takes messages
   //   writes". trainer-continue KD-1: a trainer's conversation is read only only while it takes no message (its closing reason);
   //   the cap no longer closes it.
   // Business constraints: isolation between users; security of the writing routes.
-  // Catches: (1) a document route that answers another employee's request or changes the document; (2) a read-only rule that
+  // Catches: (1) a document route that answers another user's request or changes the document; (2) a read-only rule that
   //   differs from the conversation view's (a working training that writes, an open test run - one past its cap too - that is
   //   refused); (3) a read-only refusal that still writes.
   it(
-    'INT-3 AC-01.4, AC-01.5, AC-04.4, DC-1: another employee gets 404 on every document route and changes nothing; a working training is read only, a test run in its dialog writes, past its cap too',
+    'INT-3 AC-01.4, AC-01.5, AC-04.4, DC-1: another user gets 404 on every document route and changes nothing; a working training is read only, a test run in its dialog writes, past its cap too',
     async () => {
-      const api = chatApi(harness.app, await employee());
-      const stranger = chatApi(harness.app, await employee());
+      const api = chatApi(harness.app, await user());
+      const stranger = chatApi(harness.app, await user());
       const { threadId } = await turn(api, undefined, `DC3 ${randomUUID()}`, [
         {
           tool: NOTEPAD_CREATE_TOOL,
@@ -978,17 +964,17 @@ describe('document-coediting / server - integration (real AppModule + real Postg
 
   // INT-4 -------------------------------------------------------------------------------------------------------------
   // AC: AC-06.2 "the chat agent reads and changes the report of a deep agent of its conversation". AC-06.3 "a document of another
-  //   conversation of the same employee is no document; past documents are the deep agent's only". AC-02.5, Flow 4 "a continued
-  //   run whose report the employee edited refines it by a proposal and ends with the report, without the report reminder".
+  //   conversation of the same user is no document; past documents are the deep agent's only". AC-02.5, Flow 4 "a continued
+  //   run whose report the user edited refines it by a proposal and ends with the report, without the report reminder".
   // Business constraints: isolation of the notepad's scope (KD-6, from the caller, never the arguments); the run's end rule.
-  // Catches: (1) a chat agent whose notepad is its own conversation only (the report not found) or the employee's every document
+  // Catches: (1) a chat agent whose notepad is its own conversation only (the report not found) or the user's every document
   //   (the other conversation's report found, as `notepad_past` of a deep agent would); (2) a chat agent's write recorded under the
   //   deep agent; (3) a continued run whose refinement changes the saved text, or that is not counted as the report (the reminder
   //   makes the double write a second report document).
   it(
     "INT-4 AC-02.5, AC-06.2, AC-06.3: the chat agent's notepad is its conversation's tree; a continued deep agent refines the edited report by a proposal and ends without a reminder",
     async () => {
-      const session = await employee();
+      const session = await user();
       const api = chatApi(harness.app, session);
       const record = await createRecord(
         harness.app,
@@ -1064,7 +1050,7 @@ describe('document-coediting / server - integration (real AppModule + real Postg
       });
       expect(afterChat.writer).not.toBe(deepWriter);
 
-      // The employee edits the report, then continues the run: its refinement is a proposal, the run ends with the report
+      // The user edits the report, then continues the run: its refinement is a proposal, the run ends with the report
       await expectBody(
         report.save('DC4 edited report.', 2),
         200,

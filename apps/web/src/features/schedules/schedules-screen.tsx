@@ -26,7 +26,7 @@ import { formatRunTime } from '@/components/schedule-rule-field';
 import { PageContainer } from '@/components/page-container';
 
 /**
- * SH-04 "Schedules" (chat-scheduling SP-01, SP-03): the employee's schedules in the server's order — active by the
+ * SH-04 "Schedules" (chat-scheduling SP-01, SP-03): the user's schedules in the server's order — active by the
  * next run, then paused, then completed. A row is the name and one line, the same at every width; it opens the
  * schedule's conversation, and "Details" its page. Read on open, on every live change and shortly after the
  * nearest next term, so a new trigger or a pause the pass made shows while the page is open.

@@ -147,10 +147,10 @@ const partField = (index: number, key: keyof SkillPart): PartField =>
 export type AgentFieldErrors = Partial<Record<AgentField, ReactNode>>;
 
 /**
- * `employee` — the owner in the library; `system` — the administrator on a company record in the panel:
+ * `user` — the owner in the library; `system` — the administrator on a company record in the panel:
  * the whole registry with "All systems", the whole model catalogue, no owner's phrases (record-editor.md).
  */
-export type EditorMode = 'employee' | 'system';
+export type EditorMode = 'user' | 'system';
 
 /**
  * What the author may choose from: their systems and models, and the model and "Maximum steps" of a new
@@ -1147,7 +1147,7 @@ export type FieldCandidates = {
 
 /**
  * KD-7: one's own record chooses from the library list; a plugin's record from the plugin's records in their active
- * versions — its composition without those to be removed, read by `plugin.id` — and the built-in records.
+ * versions — its composition without those to be removed, read by `plugin.id` — and the system records.
  */
 export function useFieldCandidates(
   plugin: { id: string; name: string } | null,
@@ -1179,10 +1179,10 @@ export function useFieldCandidates(
         name: row.name,
         plugin: { id: pluginId, name: pluginName },
       }));
-    const builtin = [...records.values()].filter(
+    const system = [...records.values()].filter(
       (row) => row.author === null && row.plugin === null,
     );
-    return { rows: [...own, ...builtin], plugin: pluginName };
+    return { rows: [...own, ...system], plugin: pluginName };
   }, [records, detail, pluginId, pluginName]);
 }
 

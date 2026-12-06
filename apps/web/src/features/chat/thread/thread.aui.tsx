@@ -2,7 +2,6 @@
 
 import { useAttachFiles } from '@/features/chat/thread/composer-file-row';
 import { FileDropZone } from '@/features/chat/thread/file-drop-zone';
-import { ThreadFollowupSuggestions } from '@/features/chat/thread/follow-up-suggestions.aui';
 import {
   alignInUpperThird,
   SearchMarkProvider,
@@ -74,7 +73,6 @@ import {
   TrainerComposer,
 } from '@/features/chat/thread/seeded-composer.aui';
 import { FeedTray } from '@/features/chat/thread/feed-tray.aui';
-import { SpokenMessage } from '@/features/chat/thread/spoken-message.aui';
 
 export type ThreadProps = {
   components?: ThreadComponents | undefined;
@@ -283,7 +281,6 @@ const ThreadRoot: FC<{
                   )}
                 >
                   <ThreadScrollToBottom />
-                  {!historyPending && <ThreadFollowupSuggestions />}
                   {DeletedNotice ? (
                     <DeletedNotice />
                   ) : trainer !== null ? (
@@ -465,24 +462,19 @@ function useOpenOnNewDivider({
 }
 
 const ThreadMessage: FC = () => {
-  const { AssistantMessage: AssistantMessageComponent = AssistantMessage } =
-    useContext(ThreadComponentsContext);
   const role = useAuiState((s) => s.message.role);
-  const isSpoken = useAuiState((s) => s.message.metadata.modality === 'voice');
   const isFeedPart = useAuiState((s) => feedKindOf(s) === 'part');
   const dividerSeq = useContext(NewDividerContext);
   const afterDivider = useAuiState(
     (s) => dividerSeq !== null && feedSeqOf(s.message.id) === dividerSeq,
   );
 
-  const message = isSpoken ? (
-    <SpokenMessage />
-  ) : isFeedPart ? (
+  const message = isFeedPart ? (
     <FeedPartMessage />
   ) : role === 'user' ? (
     <UserMessage />
   ) : (
-    <AssistantMessageComponent />
+    <AssistantMessage />
   );
   if (!afterDivider) return message;
   return (

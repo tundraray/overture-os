@@ -50,10 +50,10 @@ export interface CallEnding {
   readonly finishedAt?: Date;
 }
 
-/** The employee's decision on a call, as its `tool_decision` record keeps it. */
+/** The user's decision on a call, as its `tool_decision` record keeps it. */
 export interface CallDecision {
   readonly approved: boolean;
-  /** The arguments the employee edited. */
+  /** The arguments the user edited. */
   readonly args?: unknown;
   /** Whose permission sent the call (improvements design-server.md KD-3). */
   readonly grant?: ToolGrant;
@@ -255,8 +255,8 @@ export class CallRecords {
   }
 
   /**
-   * Writes the employee's approval and the `tool_sent` intent of a call that awaits confirmation, before
-   * the call goes out (KD-4, Invariant 2). `args` — the arguments the employee edited; they replace the
+   * Writes the user's approval and the `tool_sent` intent of a call that awaits confirmation, before
+   * the call goes out (KD-4, Invariant 2). `args` — the arguments the user edited; they replace the
    * call's. `false` when the call does not await confirmation — then it must not be sent. With `grant` — the third
    * answer «allow in this conversation» — the decision carries it and the pair joins the conversation's permission
    * in the same write (improvements design-server.md Flow 2).

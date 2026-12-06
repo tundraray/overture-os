@@ -68,7 +68,7 @@ const insertLedgerRow = `INSERT INTO app.runtime_model_calls
 const insertGrant = `INSERT INTO app.access_grants (user_id, effect, target_kind, server) VALUES ($1, 'allow', 'server', $2)`;
 
 describe('data-model / schema: the database holds the references the design names', () => {
-  // AC (DC-12): "The database refuses a row whose owner is not an employee, whose parent is not a conversation, or a grant on an
+  // AC (DC-12): "The database refuses a row whose owner is not a user, whose parent is not a conversation, or a grant on an
   //   unregistered MCP server; deleting an MCP server deletes the grants on it."
   // Behavior: a scratch database migrated by the initial set -> raw INSERTs with a dangling reference (UC-8) -> the database
   //   rejects each with a foreign-key violation and the table stays unchanged; a null owner is refused for a conversation;
@@ -100,20 +100,20 @@ describe('data-model / schema: the database holds the references the design name
     'DC-12: the database rejects a foreign owner, a missing parent, a conversation without an owner and a grant on an unregistered server, and a server delete removes its grants',
     async () => {
       await withDatabase(url, async (client) => {
-        // Given: one employee, one task of hers, two registered MCP servers, a provider with a model
+        // Given: one user, one task of hers, two registered MCP servers, a provider with a model
         const {
-          rows: [employee],
+          rows: [user],
         } = await client.query<{ id: string }>(
           `INSERT INTO app.identity_users (email, login) VALUES ('dc12@test.local', 'dc12') RETURNING id`,
         );
         const taskId = randomUUID();
-        await client.query(insertTask, [taskId, employee.id]);
+        await client.query(insertTask, [taskId, user.id]);
         for (const server of ['dc12-logs', 'dc12-other']) {
           await client.query(
             `INSERT INTO app.mcp_servers (name, url, mode, shared_token) VALUES ($1, 'http://localhost', 'shared', 't')`,
             [server],
           );
-          await client.query(insertGrant, [employee.id, server]);
+          await client.query(insertGrant, [user.id, server]);
         }
         await client.query(
           `INSERT INTO app.model_providers (name, kind) VALUES ('dc12', 'anthropic')`,
@@ -136,7 +136,7 @@ describe('data-model / schema: the database holds the references the design name
         // When: each statement is tried on its own
         const rows: [string, string, unknown[], string][] = [
           [
-            'conversation of an owner who is no employee',
+            'conversation of an owner who is no user',
             insertRootConversation,
             root(nobody, null),
             FOREIGN_KEY_VIOLATION,
@@ -144,7 +144,7 @@ describe('data-model / schema: the database holds the references the design name
           [
             'conversation whose parent is no conversation',
             insertRootConversation,
-            root(employee.id, randomUUID()),
+            root(user.id, randomUUID()),
             FOREIGN_KEY_VIOLATION,
           ],
           [
@@ -154,19 +154,19 @@ describe('data-model / schema: the database holds the references the design name
             NOT_NULL_VIOLATION,
           ],
           [
-            'task of an owner who is no employee',
+            'task of an owner who is no user',
             insertTask,
             [randomUUID(), nobody],
             FOREIGN_KEY_VIOLATION,
           ],
           [
-            'ledger row of an owner who is no employee',
+            'ledger row of an owner who is no user',
             insertLedgerRow,
             [randomUUID(), nobody],
             FOREIGN_KEY_VIOLATION,
           ],
           [
-            'mcp account of an owner who is no employee',
+            'mcp account of an owner who is no user',
             `INSERT INTO app.mcp_accounts (owner_id, server, access_token) VALUES ($1, 'dc12-logs', 't')`,
             [nobody],
             FOREIGN_KEY_VIOLATION,
@@ -174,7 +174,7 @@ describe('data-model / schema: the database holds the references the design name
           [
             'grant on an unregistered server',
             insertGrant,
-            [employee.id, 'dc12-nobody'],
+            [user.id, 'dc12-nobody'],
             FOREIGN_KEY_VIOLATION,
           ],
           [

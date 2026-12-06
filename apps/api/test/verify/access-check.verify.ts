@@ -4,7 +4,7 @@
 // Budget: `.claude/skills/project-context/SKILL.md`, «Performance Requirements» — the check before a model call adds
 // at most 50 ms (p95) to the time to the first token.
 //
-// One boot of the real `AppModule` with the fixture MCP servers registered under the run's names. One employee sits in
+// One boot of the real `AppModule` with the fixture MCP servers registered under the run's names. One user sits in
 // ten roles of the run that hold a hundred rights between them (the three servers and the seven tools of the fixture
 // sources), and one of the roles allows the run's model with a quota. The script times `AccessService.model` itself:
 // the time to the first token with and without the check differs by exactly this call (the provider here is scripted).
@@ -23,7 +23,7 @@ import {
 } from '../support/access';
 import { createTestApp } from '../support/createTestApp';
 import { runName } from '../support/mcp-servers';
-import { createEmployee, seedSuperAdmin } from '../support/session';
+import { createUser, seedSuperAdmin } from '../support/session';
 
 const MODEL = runModel('n1');
 /** «Performance Requirements»: the check adds at most this much, p95. */
@@ -47,9 +47,9 @@ function percentile(values: readonly number[], fraction: number): number {
   return sorted[Math.ceil(sorted.length * fraction) - 1] ?? Number.NaN;
 }
 
-describe('UC-N1: the check before a model call stays in its budget for an employee with a hundred rights', () => {
+describe('UC-N1: the check before a model call stays in its budget for a user with a hundred rights', () => {
   it(
-    'AccessService.model of an employee in ten roles and a hundred rights, with a quota, is within the p95 budget',
+    'AccessService.model of a user in ten roles and a hundred rights, with a quota, is within the p95 budget',
     async () => {
       // Given: one app with the run's servers registered and the run's model as the default
       const harness = await createTestApp({
@@ -67,7 +67,7 @@ describe('UC-N1: the check before a model call stays in its budget for an employ
         restoreModels = await useRunModels(harness.app, admin, {
           chat: { id: MODEL, ...HAIKU_TEST_PRICES },
         });
-        const owner = await createEmployee(harness.app, admin);
+        const owner = await createUser(harness.app, admin);
         users.push(owner.id);
 
         // Given: ten roles of ten rights each — the three servers and the seven tools — and the model with a quota
@@ -122,16 +122,14 @@ describe('UC-N1: the check before a model call stays in its budget for an employ
         const p95Ms = percentile(durationsMs, 0.95);
         // Straight to stdout: the default reporter hides the logger lines the app writes.
         process.stdout.write(
-          `UC-N1: AccessService.model for an employee in ten roles ${JSON.stringify(
-            {
-              calls: TIMED_CALLS,
-              rights: ROLES * 10 + 1,
-              p50Ms: Math.round(p50Ms * 100) / 100,
-              p95Ms: Math.round(p95Ms * 100) / 100,
-              maxMs: Math.round(Math.max(...durationsMs) * 100) / 100,
-              budgetMs: CHECK_P95_BUDGET_MS,
-            },
-          )}
+          `UC-N1: AccessService.model for a user in ten roles ${JSON.stringify({
+            calls: TIMED_CALLS,
+            rights: ROLES * 10 + 1,
+            p50Ms: Math.round(p50Ms * 100) / 100,
+            p95Ms: Math.round(p95Ms * 100) / 100,
+            maxMs: Math.round(Math.max(...durationsMs) * 100) / 100,
+            budgetMs: CHECK_P95_BUDGET_MS,
+          })}
 `,
         );
         expect(p95Ms, 'check p95, ms').toBeLessThanOrEqual(CHECK_P95_BUDGET_MS);

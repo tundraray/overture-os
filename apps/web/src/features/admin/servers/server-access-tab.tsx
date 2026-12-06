@@ -46,7 +46,7 @@ import {
   type LevelDraft,
 } from '../levels/use-level-draft';
 import { roleToolsServerPath } from '../roles/role-tools-tab';
-import { audienceApi } from '@/features/library/plugins/audience-api';
+import { audienceApi } from '@/features/library/audience-api';
 
 type AccessRead = { access: ServerAccess; roles: readonly RoleSummary[] };
 
@@ -117,7 +117,7 @@ const table = SERVER_ROLES_TABLE;
 
 /**
  * UXRD ST-02: access-level-editor, variant for the server's roles — "Super administrator" first with "All" and no choice,
- * then "All employees" when it has access, then the other roles with access by name; "Give roles access" adds roles
+ * then "All users" when it has access, then the other roles with access by name; "Give roles access" adds roles
  * at "Read only", and the save bar sends the changed roles only (UXRD KD-11).
  */
 export function ServerAccessTab({

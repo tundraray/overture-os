@@ -6,7 +6,7 @@
 //   0 E2E: the journey a user notices first (write in chat -> a colleague's agent starts by name -> the run is labelled) crosses the web
 //   part's screens and the repo has no browser E2E tool; its API half is the first case below over real HTTP.
 // First run: the feature's full run, after the last part.
-// Restored by the plugins feature's test run (2026-11-29) on the new fixtures: a colleague's agent reaches an employee only as a record of
+// Restored by the plugins feature's test run (2026-11-29) on the new fixtures: a colleague's agent reaches a user only as a record of
 //   a plugin he holds and turned on, called `<plugin>:<name>` (plugins KD-3); the deleted record is a plugin's record of its lead, run by a recipient. The row "same name
 //   three times" (DC-25) is left deleted: a plugin's record is called by its composite name, which no personal or built-in name can be
 //   (no colon, plugins KD-2), so no two visible records share a name any more.
@@ -14,14 +14,14 @@
 // File name and place follow the package convention: `test/*.e2e-spec.ts` with the `.int.` infix, picked up by `vitest.config.e2e.ts`;
 // harness `createTestApp({ workers: true })` and the helpers of `test/support/*`, as in `custom-agents-runtime.int.e2e-spec.ts`.
 // Do NOT run it against the development database: export the test `DATABASE_URL` first (apps/api/CLAUDE.md).
-// Each case uses its own employees, roles and run-suffixed agent names; no check of a global list.
+// Each case uses its own users, roles and run-suffixed agent names; no check of a global list.
 //
 // Already proven elsewhere and NOT repeated here (these suites are adapted to the new tables, names and versions, not duplicated):
-// - DC-16, DC-17 (a save inserts version n+1 with the employee as author and moves the pointer; a stale save is 409 and leaves nothing):
+// - DC-16, DC-17 (a save inserts version n+1 with the user as author and moves the pointer; a stale save is 409 and leaves nothing):
 //   INT-5 of `custom-agents-library.int.e2e-spec.ts`.
 // - DC-18 (a running conversation stays on its version, a new start takes the new one): INT-1 A of
 //   `packages/agents/test/custom-agents-runtime.int.e2e-spec.ts`.
-// - DC-22 (an employee without roles sees the three default agents; nobody deletes one): INT-1 of `custom-agents-library.int.e2e-spec.ts`.
+// - DC-22 (a user without roles sees the three default agents; nobody deletes one): INT-1 of `custom-agents-library.int.e2e-spec.ts`.
 // - DC-20 (an inherited model the owner may no longer use refuses the child): the unit row of `resolve-start.spec.ts` (INT-2 / INT-3 of
 //   `enterprise-access-access.int.e2e-spec.ts` refuse only an agent's own model).
 // - Unit level: the model chain and the version/name per start path, an unknown deep agent name starting a temporary default deep
@@ -41,7 +41,7 @@ import {
   type ScriptedModel,
   type ScriptedReply,
   type ScriptedToolCall,
-  employeeText,
+  typedText,
   withoutStateMessage,
 } from '@overture-os/agents/testing';
 import {
@@ -80,7 +80,7 @@ import {
 } from './support/library';
 import {
   apiRequest,
-  createEmployee,
+  createUser,
   seedSuperAdmin,
   type Session,
 } from './support/session';
@@ -106,7 +106,7 @@ type TurnClient = ScriptedModel['turnClient'];
 
 interface ModelCall {
   readonly instructions: string;
-  /** The task or the employee's message the call answers. */
+  /** The task or the user's message the call answers. */
   readonly lastUser: string | undefined;
   readonly tools: ReadonlyMap<string, string>;
 }
@@ -133,9 +133,7 @@ function recordingModel(): { model: ScriptedModel; calls: ModelCall[] } {
       calls.push({
         instructions: call.instructions,
         lastUser:
-          lastUser?.role === 'user'
-            ? employeeText(lastUser.content)
-            : undefined,
+          lastUser?.role === 'user' ? typedText(lastUser.content) : undefined,
         tools: new Map(call.tools.map((tool) => [tool.name, tool.description])),
       });
       try {
@@ -185,7 +183,7 @@ let harness: TestApp;
 let admin: Session;
 let restoreBuiltins: (() => Promise<void>) | undefined;
 let restoreModels: (() => Promise<void>) | undefined;
-/** What this file created; `afterAll` deletes exactly these rows (an employee's agents and grants go with him). */
+/** What this file created; `afterAll` deletes exactly these rows (a user's agents and grants go with him). */
 const made = { users: [] as string[], roles: [] as string[] };
 
 const liveApp = new Proxy({} as INestApplication<App>, {
@@ -211,12 +209,12 @@ async function newRole(name: string): Promise<RunRole> {
   return role;
 }
 
-/** An employee of the run; with no role he gets a personal right on the chat's model. */
-async function newEmployee(
+/** A user of the run; with no role he gets a personal right on the chat's model. */
+async function newUser(
   name: string,
   roles: readonly RunRole[],
 ): Promise<Session> {
-  const session = await createEmployee(liveApp, admin, { name });
+  const session = await createUser(liveApp, admin, { name });
   made.users.push(session.id);
   for (const role of roles) await role.add(session);
   if (roles.length === 0) {
@@ -285,7 +283,7 @@ function untilAnswered(
 }
 
 /**
- * A new conversation of the employee whose chat makes `calls` in its first answer and then says `<label>: done`;
+ * A new conversation of the user whose chat makes `calls` in its first answer and then says `<label>: done`;
  * every agent it starts reports at once. Returns the view after that answer.
  */
 async function chatCalls(
@@ -425,8 +423,8 @@ describe('data-model / agents (real AppModule + real Postgres + real library, sc
       // Row "invisible": Boris's private agent, Anya with no roles
       const leads = await newRole('dm-agents-leads');
       await setRoleRights(liveApp, admin, leads.id, { managePlugins: true });
-      const boris = await newEmployee('Boris', [leads]);
-      const anya = await newEmployee('Anya', []);
+      const boris = await newUser('Boris', [leads]);
+      const anya = await newUser('Anya', []);
       const hidden = recordName('log-analyst');
       const borisPrompt = `Prompt of ${hidden}`;
       const borisAgent = await createRecord(
@@ -505,7 +503,7 @@ describe('data-model / agents (real AppModule + real Postgres + real library, sc
       ).toBe(2);
 
       // Row "wrong kind": the default deep agent by start_agent
-      const vera = await newEmployee('Vera', []);
+      const vera = await newUser('Vera', []);
       const conversationsBefore = await conversationsOf(vera.id);
       const deepByStartAgent = await chatCalls(vera, 'DM wrong kind', [
         startAgent(BUILTIN.deepAgent.name, 'DM deep by start_agent'),
@@ -544,8 +542,8 @@ describe('data-model / agents (real AppModule + real Postgres + real library, sc
       // Given: Boris's agent in his plugin, given to Anya, who turned it on; her chat starts it and its model call is held
       const leads = await newRole('dm-agents-deletion-leads');
       await setRoleRights(liveApp, admin, leads.id, { managePlugins: true });
-      const boris = await newEmployee('Boris', [leads]);
-      const anya = await newEmployee('Anya', []);
+      const boris = await newUser('Boris', [leads]);
+      const anya = await newUser('Anya', []);
       const name = recordName('incident digest');
       const original = await createRecord(
         liveApp,
