@@ -111,7 +111,7 @@ export function useTestRunStart(
         }),
       });
       composerSeed.takeFiles(target);
-      composerSeed.clear(target, chip ?? undefined);
+      if (chip !== null) composerSeed.removeChip(target, chip);
       aui.composer.setText('');
       router.push(threadPath(testRunId));
     } catch (error) {

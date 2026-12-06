@@ -12,12 +12,13 @@ import {
   type ReactNode,
 } from 'react';
 import { useAuiState, type AssistantState } from '@assistant-ui/react';
-import { ChipRecordSchema, type ForkRequest } from '@overture-os/contracts';
+import { toToolChoice, type ForkRequest } from '@overture-os/contracts';
 import { LoaderCircle, PencilIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { useMessageTools } from '@/features/chat/thread/message-tools';
 import { messageTextOf } from '@/features/chat/thread/to-main-chat';
 import { useOpenBranch } from '@/features/chat/thread/use-open-branch';
 import { useMessageFiles } from '@/features/chat/conversation-file';
@@ -98,13 +99,6 @@ const editableSeqOf = (s: AssistantState): number | null => {
   return feedSeqOf(s.message.id);
 };
 
-const recordIdOf = (s: AssistantState): string | null => {
-  const record = ChipRecordSchema.safeParse(
-    s.message.metadata.custom['record'],
-  );
-  return record.success ? record.data.id : null;
-};
-
 /** "Edit" in the action bar of a user's own message while the conversation can be forked (AC-14.2). */
 export const EditMessageButton: FC = () => {
   const t = useTranslations('chat.edit');
@@ -146,7 +140,8 @@ const MessageEditField: FC<{ seq: number }> = ({ seq }) => {
   const t = useTranslations('chat.edit');
   const { close } = useEditState();
   const initialText = useAuiState(messageTextOf);
-  const recordId = useAuiState(recordIdOf);
+  // The branch's message goes with the original's records and plan mode.
+  const tools = useMessageTools();
   // A message with files may be edited to an empty text (conversation-files CF-11).
   const hasFiles = useMessageFiles().length > 0;
   const threadId = useFeedSelector(threadIdOf, null);
@@ -175,7 +170,7 @@ const MessageEditField: FC<{ seq: number }> = ({ seq }) => {
     const edit: NonNullable<ForkRequest['edit']> = {
       seq,
       text: trimmed,
-      ...(recordId !== null && { recordId }),
+      ...(tools.length > 0 && { tools: tools.map(toToolChoice) }),
       // Only a non-empty list goes: an edit without mentions carries none (composer-context DC-4).
       ...(pills.length > 0 && { mentions: pills.map((pill) => pill.ref) }),
     };

@@ -37,6 +37,7 @@ import { useComposerFocusTarget } from '@/lib/shell/beside-tab';
 import { canUseInChat } from '@/features/library/record-rules';
 import { ACCOUNT_PATH } from '@/lib/shell-route';
 import {
+  isActionChip,
   NEW_THREAD_TARGET,
   TEST_RUN_ACTION,
   type SeedTarget,
@@ -52,7 +53,7 @@ export const TEST_RUN_ICON = FlaskConicalIcon;
 /**
  * «+» of a conversation's composer: «Attach files» first (conversation-files CF-01) opens the system file picker, and
  * each chosen file becomes a tile of this composer; a library agent usable in chat or any skill the user sees (plugins CM-01)
- * becomes the composer's chip, and the agent
+ * becomes one more chip of the composer, and the agent
  * commands it shares with `/` put the library's template text or the test-run chip — all stay on this conversation,
  * like "Use in chat" without the move. «My prompts» (composer-context PM-01) opens its dialog, which puts a sent text
  * where the field's selection was; «Send later» opens its dialog, which delays the field's message. In a trainer's
@@ -254,10 +255,10 @@ function useSendLaterState(
   withMessages: boolean,
 ): 'hint' | 'noMessages' | 'failed' | 'uploading' | 'noText' | null {
   const { composerSeed } = useShellServices();
-  const testRun = useStore(composerSeed, (state) => {
-    const chip = state.chips.get(target);
-    return chip !== undefined && 'action' in chip;
-  });
+  const testRun = useStore(
+    composerSeed,
+    (state) => state.chips.get(target)?.some(isActionChip) === true,
+  );
   const tiles = useStore(composerSeed, (state) => state.files.get(target));
   const empty = useAuiState((s) => s.composer.text.trim() === '');
   if (testRun) return null;

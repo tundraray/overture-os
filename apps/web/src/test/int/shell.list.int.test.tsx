@@ -401,7 +401,7 @@ describe('create-and-test / chat-web — branches from the list', () => {
         seq: 1,
         content: {
           text: 'Why have payments failed since 14:00?',
-          record: { id: RECORD, kind: 'agent', name: 'Log review' },
+          tools: [{ id: RECORD, kind: 'agent', name: 'Log review' }],
         },
       }),
       historyEntry({
@@ -514,14 +514,14 @@ describe('create-and-test / chat-web — branches from the list', () => {
         edit: {
           seq: 1,
           text: 'Why have payments failed since 14:00? On staging',
-          recordId: RECORD,
+          tools: [{ kind: 'agent', id: RECORD }],
         },
       },
       {
         edit: {
           seq: 1,
           text: 'Why have payments failed since 14:00? On staging',
-          recordId: RECORD,
+          tools: [{ kind: 'agent', id: RECORD }],
         },
       },
     ]);

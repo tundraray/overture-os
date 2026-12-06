@@ -1,8 +1,8 @@
 import type {
-  ChipRecord,
   ConfirmationStatus,
   FileSummary,
   Mention,
+  MessageTool,
   ForkRefusalReason,
   ModelChoice,
   QuestionAnswer,
@@ -29,12 +29,10 @@ export interface StartRequest {
   readonly ownerId: string;
   readonly prompt: string;
   readonly description: string;
-  /** The chip of the conversation's first message: it stays on the root's `task` entry. */
-  readonly record?: ChipRecord;
+  /** What the user chose for the conversation's first message: it stays on the root's `task` entry; none when absent. */
+  readonly tools?: readonly MessageTool[];
   /** The schedule that starts the conversation: its mark goes to the root's `task` entry (schedules KD-5). */
   readonly schedule?: ScheduleMark;
-  /** The first message is sent in plan mode: the mark goes to the root's `task` entry (turn-context KD-4). */
-  readonly plan?: true;
   /** The files of the first message, the sender's own, checked by the caller (conversation-files DC-1); none when absent. */
   readonly files?: readonly FileSummary[];
   /** The mentions of the first message with their snapshots, made by the caller (composer-context KD-1). */
@@ -52,7 +50,7 @@ export interface StartRequest {
 
 /**
  * Where a fork ends (improvements design-server.md, KD-6): through the message `throughSeq`, or before the user's
- * message `seq`, which the fork gets as `text` with its chip and the files of that message, and answers.
+ * message `seq`, which the fork gets as `text` with its tools and the files of that message, and answers.
  */
 export type ForkBoundary =
   | { readonly kind: 'through'; readonly throughSeq: number }
@@ -60,7 +58,7 @@ export type ForkBoundary =
       readonly kind: 'edit';
       readonly seq: number;
       readonly text: string;
-      readonly record?: ChipRecord;
+      readonly tools: readonly MessageTool[];
       /** The edited text's mentions with their snapshots, made anew by the caller (composer-context DC-4). */
       readonly mentions: readonly Mention[];
       /** The files of those snapshots: they join the files the edit keeps. */
@@ -120,12 +118,10 @@ export interface AgentRef {
 
 export interface SendRequest extends AgentRef {
   readonly text: string;
-  /** The message's chip (KD-4): the model and the history get it with the text. */
-  readonly record?: ChipRecord;
+  /** What the user chose for the message (KD-4): the model and the history get it with the text; none when absent. */
+  readonly tools?: readonly MessageTool[];
   /** The schedule that sends the message: only the history gets it (schedules KD-5). */
   readonly schedule?: ScheduleMark;
-  /** The message is sent in plan mode (turn-context KD-4). */
-  readonly plan?: true;
   /** The message's files, the sender's own, checked by the caller (conversation-files KD-2); none when absent. */
   readonly files?: readonly FileSummary[];
   /** The message's mentions with their snapshots, made by the caller (composer-context KD-1); none when absent. */

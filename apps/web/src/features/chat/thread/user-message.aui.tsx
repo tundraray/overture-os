@@ -17,9 +17,8 @@ import {
 } from '@/features/chat/thread/mention-pill';
 import { cn } from '@/lib/utils';
 import {
-  ChipRecordSchema,
+  chosenRecords,
   ScheduleMarkSchema,
-  type ChipRecord,
   type FileSummary,
   type ScheduleMark,
 } from '@overture-os/contracts';
@@ -34,6 +33,7 @@ import {
   useAuiState,
 } from '@assistant-ui/react';
 import { useContext, type FC, type ReactNode } from 'react';
+import { useMessageTools } from './message-tools';
 import { MESSAGE_ACTIONS_CLASS } from './message-action';
 import {
   MESSAGE_TEXT_PROPS,
@@ -57,10 +57,6 @@ import {
   useSourceCaption,
 } from './source-caption';
 
-function isChipRecord(value: unknown): value is ChipRecord {
-  return ChipRecordSchema.safeParse(value).success;
-}
-
 function isScheduleMark(value: unknown): value is ScheduleMark {
   return ScheduleMarkSchema.safeParse(value).success;
 }
@@ -77,11 +73,8 @@ export const UserMessage: FC = () => {
     ThreadComponentsContext,
   );
   const isTask = useAuiState((s) => feedKindOf(s) === 'task');
-  // custom-agents KD-5: the record chip the message was sent with (`FeedMessageMeta.record`).
-  const sentRecord = useAuiState(
-    (s): unknown => s.message.metadata.custom['record'],
-  );
-  const record = isChipRecord(sentRecord) ? sentRecord : null;
+  // custom-agents KD-5: the chips of the records the message was sent with.
+  const records = chosenRecords(useMessageTools());
   // schedules SH-07: the schedule that sent the message (`FeedMessageMeta.schedule`).
   const sentBy = useAuiState(
     (s): unknown => s.message.metadata.custom['schedule'],
@@ -126,12 +119,17 @@ export const UserMessage: FC = () => {
       ) : (
         caption !== null && <SourceCaption text={caption} />
       )}
-      {record !== null && (
-        <RecordLabel
-          chip={record}
-          variant="under"
-          href={recordPath(record.id)}
-        />
+      {records.length > 0 && (
+        <div className="flex max-w-full flex-wrap justify-end gap-x-2 gap-y-1">
+          {records.map((record) => (
+            <RecordLabel
+              key={record.id}
+              chip={record}
+              variant="under"
+              href={recordPath(record.id)}
+            />
+          ))}
+        </div>
       )}
       {testRun && (
         <Chip icon={TEST_RUN_ICON} name={t('composer.testRun.name')} />

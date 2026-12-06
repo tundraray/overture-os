@@ -1,7 +1,7 @@
 import {
   ThreadsErrorCodeSchema,
   TrainingErrorCode,
-  type ChipRecord,
+  chosenRecords,
   type ConversationView,
   type AgentPageView,
   type DecisionRequest,
@@ -10,9 +10,11 @@ import {
   type HistoryEntry,
   type HistoryQuery,
   type InterruptResponse,
+  type MessageTool,
   type ModelChoice,
   type RestartResponse,
   type SendMessageResponse,
+  toToolChoice,
 } from '@overture-os/contracts';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
@@ -92,17 +94,18 @@ export type FeedState = {
   loadError: 'not_found' | 'failed' | null;
   /**
    * The last message the server did not accept: the composer returns its text with the refusal's notice
-   * under the field — MC-16 for a library refusal (an unavailable chip, a refused first message), else MC-27.
-   * The chip goes back to `composerSeed` through the composer's send (KD-5).
+   * under the field — MC-16 for a library refusal (an unavailable record, a refused first message), else MC-27.
+   * The chips go back to `composerSeed` through the composer's send (KD-5).
    */
   sendFailure: SendFailure | null;
 };
 
-/** How a message goes out besides its text and chip; see `FeedStore.send`. */
+/** How a message goes out besides its text; see `FeedStore.send`. */
 type SendOptions = {
   quiet?: boolean;
   choice?: ModelChoice;
-  plan?: boolean;
+  /** What the user chose in the composer: records and plan mode; an agent page and a trainer's conversation have none. */
+  tools?: readonly MessageTool[];
   /** The composer's tiles, in their order; the message goes once each is uploaded (conversation-files KD-1, KD-3). */
   files?: readonly ComposerFile[];
   /**
@@ -130,21 +133,16 @@ export type FeedStore = StoreApi<FeedState> & {
   openAt: (seq: number) => Promise<void>;
   applyDelta: (part: Omit<DraftPart, 'at'>) => void;
   /**
-   * Rejects when the server did not accept the message. `record` — the composer's chip: the message
-   * carries its id (KD-5, Invariant 4); an agent page has no chip. `quiet` — a card's button sent it: a refusal
+   * Rejects when the server did not accept the message. `tools` — what the user chose in the
+   * composer (KD-5, Invariant 4): a message without any sends no `tools` field. `quiet` — a card's button sent it: a refusal
    * stays on the card and never returns the text to the composer (create-and-test KD-4). `choice` — the model and
-   * level a new conversation's first message starts on (turn-context KD-1). `plan` — the message goes in plan mode,
-   * «Agree on steps first» (turn-context KD-2). `files` — the message's tiles; a message without files sends no `files`
+   * level a new conversation's first message starts on (turn-context KD-1). `files` — the message's tiles; a message without files sends no `files`
    * field. `pills` — the field's pills (composer-context KD-2). A composer's messages go in the order they were sent (conversation-files KD-3, Invariant 2): one whose files
    * still upload, or that follows such a one, waits in the tray and goes once its files and the messages before it are
    * done; it resolves or rejects when it went or did not. A message that did not go leaves its text and tiles in
    * `sendFailure`, and the ones after it go on without it.
    */
-  send: (
-    text: string,
-    record?: ChipRecord,
-    options?: SendOptions,
-  ) => Promise<void>;
+  send: (text: string, options?: SendOptions) => Promise<void>;
   /**
    * Saves a conversation's model and level for its next turn, then re-reads the view, so the picker shows the saved
    * choice (turn-context KD-1, Flow 1). Rejects on a refusal (409 `MODEL_REFUSED`); the earlier choice stays.
@@ -196,11 +194,20 @@ export type FeedStore = StoreApi<FeedState> & {
 export type DelayedFieldMessage = {
   text: string;
   sendAt: string;
-  record: ChipRecord | null;
-  plan: boolean;
+  tools: readonly MessageTool[];
   /** The field's tiles, all uploaded: «Send later» is unavailable while one uploads or failed (AC-11.5). */
   files: readonly FileSummary[];
   pills: readonly Pill[];
+};
+
+/** The records a message carries, for its log records. */
+const recordFields = (
+  tools: readonly MessageTool[],
+): Record<string, string> => {
+  const records = chosenRecords(tools);
+  return records.length === 0
+    ? {}
+    : { recordIds: records.map((record) => record.id).join(',') };
 };
 
 type FeedLogger = Pick<typeof appLogger, 'info' | 'warn'>;
@@ -567,7 +574,7 @@ export function createFeedStore({
   type Delivery = {
     sendKey: string;
     call: Send;
-    record: ChipRecord | null;
+    tools: readonly MessageTool[];
     /** The message's tiles, all uploaded; on a refusal they go back to the composer with the text. */
     files: readonly ComposerFile[];
     quiet: boolean;
@@ -584,7 +591,7 @@ export function createFeedStore({
    */
   async function post(
     text: string,
-    { sendKey, call, record, files, quiet, waitingId, pills }: Delivery,
+    { sendKey, call, tools, files, quiet, waitingId, pills }: Delivery,
   ): Promise<void> {
     const where = firstMessage() ? 'first_message' : 'message';
     const place = isBusy(get().view) ? 'tray' : 'feed';
@@ -593,7 +600,7 @@ export function createFeedStore({
       accepted = await call(sendKey, files);
     } catch (error) {
       dropOptimistic(waitingId);
-      if (!quiet) fail({ text, files, sendKey, cause: error, where, record });
+      if (!quiet) fail({ text, files, sendKey, cause: error, where, tools });
       throw error;
     }
     addOptimistic(
@@ -603,7 +610,7 @@ export function createFeedStore({
         attached: summariesOf(files),
         waiting: false,
         place,
-        record,
+        tools,
         pills,
         ...accepted,
       },
@@ -614,24 +621,26 @@ export function createFeedStore({
 
   /** The composer's message did not go: `sendFailure` keeps what the composer gets back. */
   function fail({
-    record,
+    tools,
     where,
     ...failure
   }: Pick<SendFailure, 'text' | 'files' | 'sendKey' | 'cause'> & {
     where: 'first_message' | 'message';
-    record: ChipRecord | null;
+    tools: readonly MessageTool[];
     uploadFailed?: boolean;
   }): void {
     // A trainer's refusal names the agent being trained (trainer-continue MC-3), kept after its deletion.
     const name = get().view?.training?.agentName ?? undefined;
+    const [record, ...others] = chosenRecords(tools);
     set({
       sendFailure: {
         uploadFailed: false,
         ...failure,
         context: {
           where,
-          // A refused skill chip names its skill (plugins MC-8).
-          ...(record !== null && { kind: record.kind, name: record.name }),
+          // A refused skill chip names its skill (plugins MC-8); a refusal of several records names none.
+          ...(record !== undefined &&
+            others.length === 0 && { kind: record.kind, name: record.name }),
           ...(name !== undefined && { name }),
         },
       },
@@ -650,11 +659,11 @@ export function createFeedStore({
     text: string,
     call: Send,
     {
-      record,
+      tools,
       tiles,
       pills,
     }: {
-      record: ChipRecord | null;
+      tools: readonly MessageTool[];
       tiles: readonly ComposerFile[];
       pills: readonly Pill[];
     },
@@ -672,7 +681,7 @@ export function createFeedStore({
           attached: [],
           waiting: true,
           place: 'tray',
-          record,
+          tools,
           messageId: null,
           first: false,
         })
@@ -696,7 +705,7 @@ export function createFeedStore({
           sendKey,
           cause: error,
           where: firstMessage() ? 'first_message' : 'message',
-          record,
+          tools,
           uploadFailed: true,
         });
         throw error;
@@ -704,7 +713,7 @@ export function createFeedStore({
       await post(text, {
         sendKey,
         call,
-        record,
+        tools,
         files: asUploaded(),
         quiet: false,
         waitingId,
@@ -719,15 +728,14 @@ export function createFeedStore({
   const sendCall = (
     text: string,
     sendKey: string,
-    record: ChipRecord | null,
+    tools: readonly MessageTool[],
     files: readonly ComposerFile[],
-    { choice, plan, pills = [] }: SendOptions,
+    { choice, pills = [] }: SendOptions,
   ): Promise<SendMessageResponse> =>
     source.kind === 'thread'
       ? api.sendThreadMessage(source.threadId, text, sendKey, {
-          ...(record !== null && { recordId: record.id }),
+          ...(tools.length > 0 && { tools: tools.map(toToolChoice) }),
           ...choice,
-          ...(plan === true && { plan: true }),
           // Each tile is uploaded by now: the message waited for its files.
           ...(files.length > 0 && {
             files: summariesOf(files).map((summary) => summary.id),
@@ -781,25 +789,24 @@ export function createFeedStore({
       });
       if (draft !== get().draft) set({ draft });
     },
-    send: (text: string, record?: ChipRecord, options: SendOptions = {}) => {
-      // Only a conversation's message carries a chip (KD-5); a trainer's never does (trainer-continue TN-01).
-      const chip =
+    send: (text: string, options: SendOptions = {}) => {
+      // Only a conversation's message carries tools (KD-5); a trainer's never does (trainer-continue TN-01).
+      const tools =
         source.kind === 'thread' && get().view?.training?.isRoot !== true
-          ? (record ?? null)
-          : null;
+          ? (options.tools ?? [])
+          : [];
       const call: Send = async (sendKey, files) => {
-        // A refusal of a message with a chip is logged by `command` with `recordId` and its code.
-        const extra: Record<string, string> =
-          chip === null ? {} : { recordId: chip.id };
+        // A refusal of a message with records is logged by `command` with `recordIds` and its code.
+        const extra = recordFields(tools);
         const { messageId } = await command(
           'send',
-          () => sendCall(text, sendKey, chip, files, options),
+          () => sendCall(text, sendKey, tools, files, options),
           extra,
         );
-        if (chip !== null)
+        if (chosenRecords(tools).length > 0)
           logger.info('feed command send done', {
             ...ids,
-            recordId: chip.id,
+            ...extra,
             outcome: 'accepted',
           });
         // A null `messageId` is the conversation's first message: it becomes the task.
@@ -810,14 +817,14 @@ export function createFeedStore({
         return post(text, {
           sendKey: crypto.randomUUID(),
           call,
-          record: chip,
+          tools,
           files: [],
           quiet: true,
           waitingId: null,
           pills: [],
         }).then(() => reads.request());
       return inOrder(text, call, {
-        record: chip,
+        tools,
         tiles: options.files ?? [],
         pills: options.pills ?? [],
       });
@@ -856,23 +863,18 @@ export function createFeedStore({
         });
       await inQueue(rereadStars);
     },
-    delay: async ({
-      record,
-      files,
-      pills,
-      ...message
-    }: DelayedFieldMessage) => {
+    delay: async ({ tools, files, pills, ...message }: DelayedFieldMessage) => {
       const threadId = threadOnly('delay');
       await delayedCommand(
         'delay',
         () =>
           api.delayMessage(threadId, {
             ...message,
-            ...(record !== null && { recordId: record.id }),
+            tools: tools.map(toToolChoice),
             files: files.map((file) => file.id),
             mentions: pills.map((pill) => pill.ref),
           }),
-        record === null ? {} : { recordId: record.id },
+        recordFields(tools),
       );
     },
     sendDelayedNow: async (delayedId: string) => {

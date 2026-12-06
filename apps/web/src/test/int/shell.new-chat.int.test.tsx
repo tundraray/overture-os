@@ -541,7 +541,7 @@ describe('Shell: new chat lifecycle (FR-03, FR-04, AC-03.2 / AC-03.3 / AC-04.1)'
       expect(sendBodies).toEqual([
         {
           text: 'Collect the status from the logs',
-          recordId: RECORD,
+          tools: [{ kind: 'agent', id: RECORD }],
           sendKey: expect.any(String),
         },
       ]),

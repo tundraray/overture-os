@@ -2,8 +2,10 @@ import {
   AgentFailureReasonSchema,
   type AttentionEvent,
   type ChipRecord,
+  chosenRecords,
   type FileSummary,
   HistoryEventSchema,
+  inPlanMode,
   type Mention,
 } from '@overture-os/contracts';
 import type { SessionPatch } from '@overture-os/db';
@@ -73,14 +75,13 @@ export function previewEntries(
 }
 
 /**
- * A message's record chip as the model reads it (KD-4): the record's id, kind and name after the text; a skill
- * chip asks to read it with `read_skill` (plugins design-skills.md, KD-6).
+ * A record chosen for a message as the model reads it (KD-4): its id, kind and name; a skill is to be read with
+ * `read_skill` (plugins design-skills.md, KD-6).
  */
-function withChip(text: string, record: ChipRecord | null): string {
-  if (record === null) return text;
+function chosenLine(record: ChipRecord): string {
   return record.kind === 'skill'
-    ? `${text}\n\n[The user chose the skill "${record.name}": read it with read_skill]`
-    : `${text}\n\n[The user chose a record: ${record.kind} ${record.id} "${record.name}"]`;
+    ? `[The user chose the skill "${record.name}": read it with read_skill]`
+    : `[The user chose a record: ${record.kind} ${record.id} "${record.name}"]`;
 }
 
 /** The line after the text of a message sent in plan mode (turn-context KD-4). */
@@ -105,7 +106,7 @@ function mentionText(mention: Mention, files: readonly FileSummary[]): string {
 
 /**
  * The entries as the model reads them: a task or a message carries the time it was sent before its text, in the
- * turn's zone (turn-context KD-1), its chip as a line after it, a line per mention after that (composer-context
+ * turn's zone (turn-context KD-1), a line per chosen record after it, a line per mention after that (composer-context
  * DC-3) and the plan mode line last when it was sent in plan mode (KD-4).
  */
 function asModelReads(
@@ -114,17 +115,13 @@ function asModelReads(
 ): HistoryEntry[] {
   return entries.map((entry) => {
     if (entry.kind === 'task' || entry.kind === 'user_message') {
-      const { sentAt } = entry.content;
-      const chipped = [
-        withChip(entry.content.text, entry.content.record),
-        ...entry.content.mentions.map((mention) =>
-          mentionText(mention, entry.content.files),
-        ),
+      const { sentAt, tools, mentions, files } = entry.content;
+      const marked = [
+        entry.content.text,
+        ...chosenRecords(tools).map(chosenLine),
+        ...mentions.map((mention) => mentionText(mention, files)),
+        ...(inPlanMode(tools) ? [PLAN_MODE_LINE] : []),
       ].join('\n\n');
-      const marked =
-        entry.content.plan === true
-          ? `${chipped}\n\n${PLAN_MODE_LINE}`
-          : chipped;
       const text =
         sentAt === null ? marked : `${sentLine(sentAt, timeZone)}\n${marked}`;
       return entry.kind === 'task'

@@ -44,6 +44,7 @@
     "notFound": "This agent or deep agent doesn't exist: it was deleted, closed to you, or the link is wrong.",
     "unavailable": "The {kind, select, agent {agent} skill {skill} other {deep agent}} isn't available: it was deleted or closed to you",
     "skillGone": "The skill “{name}” is no longer available to you. Remove it and send again.",
+    "oneGone": "One of the chosen agents and skills is no longer available to you. Remove it and send again.",
     "conflict": {
       "own": "You already saved changes in another window or in a chat.",
       "admin": "Changes were already saved in another window.",

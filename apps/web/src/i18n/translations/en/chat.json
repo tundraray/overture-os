@@ -390,6 +390,7 @@
     "notSent": "Not sent: {reason}",
     "reasons": {
       "agent_unavailable": "agent “{name}” is no longer available to you",
+      "one_unavailable": "one of the chosen agents and skills is no longer available to you",
       "conversation_closed": "the conversation no longer accepts messages",
       "not_accepted": "the platform didn't accept the message"
     },

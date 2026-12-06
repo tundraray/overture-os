@@ -2,9 +2,10 @@ import type { Logger } from '@overture-os/common';
 import {
   CHAT_BUILTIN_KEY,
   CHAT_TASK_TYPE,
-  type ChipRecord,
+  chosenRecords,
   type FileSummary,
   type ForkRefusalReason,
+  type MessageTool,
   TRAINER_BUILTIN_KEY,
   TRAINER_TASK_TYPE,
 } from '@overture-os/contracts';
@@ -94,10 +95,10 @@ export type TestRunTake =
   | { readonly kind: 'taken'; readonly threadId: string | null }
   | { readonly kind: 'no_offer' };
 
-/** The text, chip and files of a conversation's first entry. */
+/** The text, tools and files of a conversation's first entry. */
 interface FirstEntry {
   readonly text: string;
-  readonly record: ChipRecord | null;
+  readonly tools: readonly MessageTool[];
   readonly files: readonly FileSummary[];
 }
 
@@ -307,7 +308,6 @@ export class TrainingOperations {
         ? undefined
         : await this.originOf(originThreadId, ownerId);
     const title = origin?.title || 'Testing a new agent';
-    const record = origin?.first.record ?? null;
     const { agentId: testRunId } = await createAgent(this.creation, {
       task: { type: TRAINER_TASK_TYPE, ownerId },
       input: { testRun: true },
@@ -318,7 +318,8 @@ export class TrainingOperations {
         description: title,
         // As a training root (model-catalogue runtime KD-3).
         reasoning: 'off',
-        ...(record === null ? {} : { record }),
+        // Plan mode stays in the origin: the trainer has its own plan.
+        tools: chosenRecords(origin?.first.tools ?? []),
       },
       after: async (taskId) => {
         if (originThreadId !== undefined) {
@@ -334,7 +335,7 @@ export class TrainingOperations {
                 kind: 'user_message',
                 content: {
                   text: description,
-                  record: null,
+                  tools: [],
                   schedule: null,
                   sentAt: this.clock.now().toISOString(),
                   files: [...files],
@@ -482,7 +483,7 @@ export class TrainingOperations {
         prompt: first.text,
         files: first.files,
         description: source?.description ?? fork.title,
-        ...(first.record === null ? {} : { record: first.record }),
+        tools: first.tools,
       },
       after: async (taskId) => {
         await copyHistory(this.copying, {

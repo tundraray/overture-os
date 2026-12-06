@@ -284,7 +284,7 @@ type EntryContent<K extends FixtureEntryKind> = Extract<
 const ENTRY_CONTENT: { [K in FixtureEntryKind]: EntryContent<K> } = {
   task: {
     text: 'Task',
-    record: null,
+    tools: [],
     schedule: null,
     sentAt: null,
     files: [],
@@ -292,7 +292,7 @@ const ENTRY_CONTENT: { [K in FixtureEntryKind]: EntryContent<K> } = {
   },
   user_message: {
     text: 'Message',
-    record: null,
+    tools: [],
     schedule: null,
     sentAt: null,
     files: [],

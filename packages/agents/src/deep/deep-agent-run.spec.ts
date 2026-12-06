@@ -99,7 +99,7 @@ const briefTask: AgentHistoryEntry = {
       boundaries: 'Last 7 days',
       result: 'A list of causes',
     }),
-    record: null,
+    tools: [],
     schedule: null,
     sentAt: null,
     files: [],

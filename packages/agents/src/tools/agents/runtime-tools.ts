@@ -100,8 +100,7 @@ export class RuntimeTools {
       }),
       createStartDeepAgentTool({
         resolveNamedStart: (request) => resolveNamedStart(request, startDeps),
-        answeredChip: (agentId, callId) =>
-          history.answeredChip(agentId, callId),
+        history,
         auditStartRefusal: (refusal) => auditStartRefusal(audit, refusal),
         sessions,
         files,

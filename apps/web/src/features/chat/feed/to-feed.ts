@@ -48,6 +48,7 @@ import {
   type ToolCallState,
   type TrainingRound,
   type TRAINER_TOOLS,
+  type MessageTool,
   type ToolOutcome,
   type ToolRefusalReason,
   mentionRefOf,
@@ -213,8 +214,8 @@ export type OptimisticEntry = {
   messageId: string | null;
   /** The conversation's first message: leaves when the `task` entry appears. */
   first: boolean;
-  /** The record chip the message was sent with (KD-5); absent for a message without one. */
-  record?: ChipRecord | null;
+  /** What the user chose for the message (KD-5); absent — nothing. */
+  tools?: readonly MessageTool[];
   /** The field's pills the message was sent with, shown on it until the re-read (composer-context Flow 1); absent — none. */
   pills?: readonly Pill[];
   createdAt: string;
@@ -549,15 +550,15 @@ function mentionsAndTiles(
 }
 
 /**
- * `metadata.custom` of a feed message: the source label (MC-9, MC-10, AV-04), the draft mark, the
- * record chip a user's message was sent with (KD-5) and the schedule that sent it (schedules SH-07).
+ * `metadata.custom` of a feed message: the source label (MC-9, MC-10, AV-04), the draft mark, what
+ * the user chose for his message (KD-5) and the schedule that sent it (schedules SH-07).
  * `toolFree` marks an answer without tool calls, the only boundary `throughSeq` takes (improvements KD-3); the
  * fork boundary itself is the message's `seq`, read from its id by `feedSeqOf`.
  */
 export type FeedMessageMeta =
   | {
       kind: 'task';
-      record: ChipRecord | null;
+      tools: readonly MessageTool[];
       schedule: ScheduleMark | null;
       /** The files of the message, in their order (conversation-files AC-09.1, DC-9), without its snapshots' (DC-5). */
       files: readonly FileSummary[];
@@ -569,7 +570,7 @@ export type FeedMessageMeta =
     }
   | {
       kind: 'user';
-      record: ChipRecord | null;
+      tools: readonly MessageTool[];
       schedule: ScheduleMark | null;
       files: readonly FileSummary[];
       mentions: readonly MessageMention[];
@@ -861,10 +862,10 @@ function entryMessage(
   const unavailable = view.kind === 'thread' ? view.unavailableMentions : [];
   switch (entry.kind) {
     case 'task': {
-      // A task carries a chip only at the conversation's root, whose task is the conversation's first message.
+      // A task carries tools only at the conversation's root, whose task is the conversation's first message.
       const atRoot =
         view.kind === 'thread' || view.agent.agentId === view.agent.rootId;
-      const record = atRoot ? entry.content.record : null;
+      const tools = atRoot ? entry.content.tools : [];
       const schedule = atRoot ? entry.content.schedule : null;
       return {
         id,
@@ -873,7 +874,7 @@ function entryMessage(
         content: entry.content.text,
         metadata: meta({
           kind: 'task',
-          record,
+          tools,
           schedule,
           ...mentionsAndTiles(entry.content, unavailable),
           ...testRun,
@@ -882,7 +883,7 @@ function entryMessage(
       };
     }
     case 'user_message': {
-      const { record, schedule } = entry.content;
+      const { tools, schedule } = entry.content;
       return {
         id,
         role: 'user',
@@ -890,7 +891,7 @@ function entryMessage(
         content: entry.content.text,
         metadata: meta({
           kind: 'user',
-          record,
+          tools,
           schedule,
           ...mentionsAndTiles(entry.content, unavailable),
           ...testRun,
@@ -1463,7 +1464,7 @@ function optimisticMessage(entry: OptimisticEntry): ThreadMessageLike {
     content: entry.text,
     metadata: meta({
       kind: 'user',
-      record: entry.record ?? null,
+      tools: entry.tools ?? [],
       schedule: null,
       files: entry.attached,
       mentions: (entry.pills ?? []).map((pill) => ({
@@ -1629,7 +1630,7 @@ export function toFeed(
         content: '',
         metadata: meta({
           kind: 'user',
-          record: null,
+          tools: [],
           schedule: null,
           files: [],
           mentions: [],

@@ -9,6 +9,7 @@ import {
   type QuestionAnswer,
   type DecisionResponse,
   TaskStatusSchema,
+  toToolChoice,
   WaitReasonSchema,
 } from '@overture-os/contracts';
 import { answersMismatch, isRetryable } from './control-rules';
@@ -132,9 +133,8 @@ export class ControlOperations {
     agentId,
     ownerId,
     text,
-    record,
+    tools = [],
     schedule,
-    plan,
     files = [],
     mentions = [],
   }: SendRequest): Promise<{ messageId: string }> {
@@ -155,9 +155,8 @@ export class ControlOperations {
         kind: userMessage,
         payload: {
           ...messagePayload(text, target, parent),
-          ...(record === undefined ? {} : { record }),
+          tools,
           ...(schedule === undefined ? {} : { schedule }),
-          ...(plan === undefined ? {} : { plan }),
           files,
           mentions,
         },
@@ -167,9 +166,8 @@ export class ControlOperations {
     this.logger.info('agents.send answered', {
       agentId,
       ownerId,
-      recordId: record?.id ?? null,
+      tools: tools.map(toToolChoice),
       scheduleId: schedule?.scheduleId ?? null,
-      plan: plan ?? false,
       fileIds: files.map((file) => file.id),
       mentions: mentions.length,
       outcome: 'ok',

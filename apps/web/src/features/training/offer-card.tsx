@@ -103,7 +103,7 @@ function OfferCard({ data }: { data: OfferPartData }) {
               onClick={() =>
                 void action.run(
                   'create',
-                  async () => feed?.send(t('create'), undefined, QUIET),
+                  async () => feed?.send(t('create'), QUIET),
                   () => tAgents('decision.sendFailed'),
                 )
               }

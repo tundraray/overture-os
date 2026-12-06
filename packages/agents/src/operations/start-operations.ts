@@ -3,6 +3,7 @@ import {
   CHAT_BUILTIN_KEY,
   CHAT_TASK_TYPE,
   THREAD_TITLE_MAX_LENGTH,
+  toToolChoice,
 } from '@overture-os/contracts';
 import { ConversationsRepository, Db } from '@overture-os/db';
 import { isFinished, TaskControl } from '@overture-os/runtime';
@@ -109,9 +110,8 @@ export class StartOperations {
     ownerId,
     prompt,
     description,
-    record,
+    tools,
     schedule,
-    plan,
     files,
     mentions,
     title,
@@ -136,9 +136,8 @@ export class StartOperations {
         prompt,
         description,
         ...(choice === undefined ? {} : { reasoning: choice.reasoning }),
-        ...(record === undefined ? {} : { record }),
+        ...(tools === undefined ? {} : { tools }),
         ...(schedule === undefined ? {} : { schedule }),
-        ...(plan === undefined ? {} : { plan }),
         ...(files === undefined ? {} : { files }),
         ...(mentions === undefined ? {} : { mentions }),
       },
@@ -162,12 +161,11 @@ export class StartOperations {
     this.logger.info('agents.start answered', {
       agentId: created.agentId,
       ownerId,
-      recordId: record?.id ?? null,
+      tools: tools?.map(toToolChoice) ?? [],
       scheduleId: schedule?.scheduleId ?? null,
       trackerTask: trackerTask ?? false,
       chosenModel: choice?.model ?? null,
       reasoning: choice?.reasoning ?? null,
-      plan: plan ?? false,
       fileIds: files?.map((file) => file.id) ?? [],
       mentions: mentions?.length ?? 0,
       outcome: 'ok',

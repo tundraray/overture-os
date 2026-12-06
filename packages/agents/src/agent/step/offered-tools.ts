@@ -1,5 +1,6 @@
 import {
   AGENTS_TOOL_CONFIRMATION,
+  inPlanMode,
   PROPOSE_STEPS_TOOL,
 } from '@overture-os/contracts';
 import type { StepContext } from '@overture-os/runtime';
@@ -30,7 +31,11 @@ export async function messageMarksOf(
 ): Promise<MessageMarks> {
   const last = await agent.history.lastMessage(ctx.rootId);
   const scheduleId = last?.content.schedule?.scheduleId ?? null;
-  if (last?.content.plan !== true || ctx.taskId !== ctx.rootId)
+  if (
+    last === undefined ||
+    !inPlanMode(last.content.tools) ||
+    ctx.taskId !== ctx.rootId
+  )
     return { scheduleId, planMode: false };
   const approved = await agent.messageRows.succeededSinceLastMessage(
     ctx.rootId,

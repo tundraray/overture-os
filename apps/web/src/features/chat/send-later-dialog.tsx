@@ -22,7 +22,7 @@ import {
 } from '@/features/chat/delayed-errors';
 import { useFeed } from '@/features/chat/feed/feed-context';
 import type { DelayedFieldMessage } from '@/features/chat/feed/feed-store';
-import { recordChipOf, takeSeat } from '@/features/chat/feed/use-feed-runtime';
+import { seatTools, takeSeat } from '@/features/chat/feed/use-feed-runtime';
 import {
   customTerm,
   isoWithOffset,
@@ -111,11 +111,10 @@ function SendLaterBody({
   /** The field's message as a send would take it; nothing is taken yet. */
   const fieldMessage = (): Omit<DelayedFieldMessage, 'sendAt'> => {
     const seat = { composerSeed, target };
-    const { files, pills, plans } = composerSeed.getState();
+    const { files, pills } = composerSeed.getState();
     return {
       text: aui.composer.getState().text.trim(),
-      record: recordChipOf(seat) ?? null,
-      plan: plans.has(target),
+      tools: seatTools(seat),
       files: (files.get(target) ?? []).flatMap((tile) =>
         tile.status === 'uploaded' ? [tile.summary] : [],
       ),
@@ -135,10 +134,10 @@ function SendLaterBody({
       // Logged by the store's command wrapper.
       setPending(null);
       if (isSendAtPassed(error)) setFieldError('past');
-      else setRefused(delayRefusedText(t, error, message.record));
+      else setRefused(delayRefusedText(t, error, message.tools));
       return;
     }
-    // Emptied as a send empties it (KD-5): chip, pills, tiles, plan mode and text; the saved field goes with them.
+    // Emptied as a send empties it (KD-5): chips, pills, tiles, plan mode and text; the saved field goes with them.
     takeSeat({ composerSeed, target });
     composerSeed.takeFiles(target);
     aui.composer.setText('');

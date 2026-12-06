@@ -16,11 +16,10 @@ function agentWith(
         kind: 'user_message',
         content: {
           text: 'create a task',
-          record: null,
+          tools: plan ? [{ kind: 'plan' }] : [],
           schedule: null,
           sentAt: null,
           files: [],
-          ...(plan ? { plan: true } : {}),
         },
       }),
   };

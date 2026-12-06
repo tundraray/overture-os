@@ -116,8 +116,8 @@ export interface StartLogEntry {
   readonly recordId?: string;
   /** The name a call gave. */
   readonly name?: string;
-  /** The record of the chip of the message a call by name answers; absent — no chip. */
-  readonly chipRecordId?: string;
+  /** The records chosen for the message a call by name answers; absent — none. */
+  readonly chosenRecordIds?: readonly string[];
   /** What the start procedure answered; `null` when it found a name of another kind. */
   readonly resolution: StartResolution | null;
   /** The refusal of the start, when it was refused. */
@@ -140,7 +140,7 @@ export function startLogFields(entry: StartLogEntry): Record<string, unknown> {
     source: entry.source,
     recordId: run?.version.agentId ?? entry.recordId ?? null,
     name: run?.name ?? entry.name ?? null,
-    chipRecordId: entry.chipRecordId ?? null,
+    chosenRecordIds: entry.chosenRecordIds ?? [],
     versionId: run?.version.id ?? null,
     version: run?.version.number ?? null,
     subagent: run?.subagent ?? null,
