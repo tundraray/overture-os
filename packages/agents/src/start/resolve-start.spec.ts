@@ -184,6 +184,7 @@ function ownRun(ids: Ids, model: string): RunStart {
       id: '00000000-0000-4000-8000-0000000000d4',
       agentId: ids.hidden,
       number: 1,
+      personalOwnerId: null,
       kind: 'agent',
       content: agentContent(model),
     },

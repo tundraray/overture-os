@@ -18,7 +18,7 @@ const EDITED_DEEP_AGENT_NAME = 'Demo research';
 const EDITED_DEEP_AGENT_ID = '7d2e4f61-1a3b-4c5d-8e9f-0a1b2c3d4e5f';
 const MODEL = 'anthropic/claude-sonnet-5-5';
 const CHAT_MODEL = 'anthropic/claude-haiku-5-5';
-const SILENT = createLogger({ sinks: [], secrets: [], minLevel: 'error' });
+const SILENT = createLogger({ sinks: [], minLevel: 'error' });
 
 const run: RunStart = {
   name: 'Demo research',
@@ -28,6 +28,7 @@ const run: RunStart = {
     id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f',
     agentId: EDITED_DEEP_AGENT_ID,
     number: 4,
+    personalOwnerId: null,
     kind: 'deep_agent',
     content: {
       prompt: 'Research.',

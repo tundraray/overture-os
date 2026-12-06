@@ -40,19 +40,6 @@ export class McpServersRepository {
     return row;
   }
 
-  /**
-   * The server's row held until the caller's transaction ends: a second reader of the same server waits and
-   * then reads what the first wrote, so a read-then-write of one jsonb column loses no update.
-   */
-  async findForUpdate(name: string): Promise<McpServerRow | undefined> {
-    const [row] = await this.db.client
-      .select()
-      .from(mcpServers)
-      .where(eq(mcpServers.name, name))
-      .for('update');
-    return row;
-  }
-
   /** The registered servers among the names, in one query. */
   async findMany(names: readonly string[]): Promise<McpServerRow[]> {
     if (names.length === 0) return [];

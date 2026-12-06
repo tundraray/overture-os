@@ -4,7 +4,13 @@ import { useTranslations } from 'next-intl';
 import type { CatalogModel, ModelProviderView } from '@overture-os/contracts';
 import { RecordPlaceholder } from '@/components/admin-header';
 import { DeepAgentCard } from '@/features/library/deep-agent-card';
-import { RecordEditor } from '@/features/library/record-editor';
+import {
+  RecordEditor,
+  useCreatedHandoff,
+  type RecordEditorSource,
+} from '@/features/library/record-editor';
+import { BLANK_SKILL, blankAgent } from '@/features/library/agent-fields';
+import { adminNewPath, type FormKind } from '@/lib/shell-route';
 import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
 import { catalogueReadiness } from '@/components/model-options';
@@ -15,7 +21,7 @@ import type {
 } from '@/features/library/record-rules';
 
 /**
- * `/admin/library/<id>` of a built-in record: AL-02, the record editor in mode `system` for an agent or
+ * `/admin/library/<id>` of a system record: AL-02, the record editor in mode `system` for an agent or
  * a skill (agent-guidance SK-05); a company deep agent opens in its card (deep-agents UXRD DA-13).
  */
 export function SystemRecordPage({
@@ -27,7 +33,13 @@ export function SystemRecordPage({
 }) {
   if (record.kind === 'deep_agent')
     return <DeepAgentCard mode="system" record={record} />;
-  return <SystemEditor record={record} created={created} />;
+  return <SystemEditor start={{ saved: record }} created={created} />;
+}
+
+/** `/admin/library/new/<kind>`: deep-agents DA-14, the empty editor of a new system agent or skill. */
+export function NewSystemRecordPage({ kind }: { kind: FormKind }) {
+  const created = useCreatedHandoff(adminNewPath('library', kind));
+  return <SystemEditor start={{ blank: kind }} created={created} />;
 }
 
 /** The catalogue's chat models as the editor's: off by their switch or provider, never with a quota (MK-07). */
@@ -59,10 +71,10 @@ function editorModels(
  * model field once both are read.
  */
 function SystemEditor({
-  record,
+  start,
   created,
 }: {
-  record: EditorRecord;
+  start: { saved: EditorRecord } | { blank: FormKind };
   created: boolean;
 }) {
   const t = useTranslations('admin.library');
@@ -86,10 +98,17 @@ function SystemEditor({
       />
     );
   }
+  const source: RecordEditorSource =
+    'saved' in start
+      ? start
+      : {
+          blank:
+            start.blank === 'skill' ? BLANK_SKILL : blankAgent(choices.data),
+        };
   return (
     <RecordEditor
       mode="system"
-      source={{ saved: record }}
+      source={source}
       created={created}
       choices={{
         ...choices.data,

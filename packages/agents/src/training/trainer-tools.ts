@@ -20,7 +20,11 @@ import { z } from 'zod';
 import type { AccessGate } from '../access-gate';
 import { listedSkills, type RecordLibrary } from '../start/record-library';
 import type { History } from '../session/history';
-import { pageOf, readToolResultSettings } from '../tools/results/large-result';
+import {
+  PageArgsShape,
+  pageAnswer,
+  readPage,
+} from '../tools/results/large-result';
 import type {
   OutsideAgentTool,
   ToolCaller,
@@ -93,22 +97,7 @@ const DocumentArgsSchema = ConversationArgsSchema.extend({
   document: DocumentRefSchema.shape.id.describe(
     'The number of the document, as read_past_task lists it',
   ),
-  offset: z
-    .number()
-    .int()
-    .min(1)
-    .default(1)
-    .describe(
-      'The first line to read, 1 = the first line. A page names the offset of the next one.',
-    ),
-  limit: z
-    .number()
-    .int()
-    .min(1)
-    .optional()
-    .describe(
-      'At most this many lines. Without it, as many lines as one page holds.',
-    ),
+  ...PageArgsShape,
 });
 
 const NoArgsSchema = z.object({});
@@ -239,23 +228,14 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
           reason: 'invalid_arguments',
           text: 'There is no such document of a past task.',
         };
-      const settings = await readToolResultSettings(deps.settingsRows);
-      const page = pageOf(maskSecrets(document.text), {
-        offset: args.offset,
-        ...(args.limit === undefined ? {} : { limit: args.limit }),
-        maxTokens: settings.readMaxTokens,
-      });
-      if (page.kind === 'past_end')
-        return {
-          kind: 'refused',
-          reason: 'invalid_arguments',
-          text: `Offset ${args.offset} is past the last line ${page.total} of document ${args.document}.`,
-        };
-      return {
-        kind: 'done',
-        outcome: 'success',
-        text: `Document ${document.id}: ${maskSecrets(document.title)}\n${page.text}`,
-      };
+      const page = await readPage(
+        deps.settingsRows,
+        maskSecrets(document.text),
+        args,
+      );
+      return pageAnswer(page, args.offset, [
+        `Document ${document.id}: ${maskSecrets(document.title)}`,
+      ]);
     },
   });
 

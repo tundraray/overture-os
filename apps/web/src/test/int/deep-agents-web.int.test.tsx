@@ -190,6 +190,7 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
         action: 'edit',
         recordId: DEEP_AGENT_ID,
         kind: 'deep_agent',
+        system: false,
         next,
         previous,
       },

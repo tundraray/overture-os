@@ -1,15 +1,9 @@
-import {
-  createSecretMasker,
-  withoutQueryParamsText,
-} from '@overture-os/common';
+import { maskSecrets, withoutQueryParamsText } from '@overture-os/common';
 
 /** The part of a Sentry event whose text an error the SDK captured by itself carries. */
 interface EventWithExceptions {
   exception?: { values?: { value?: string }[] };
 }
-
-// Reads the process's secret memory on every call, so a key set while the server runs is redacted too.
-const maskSecrets = createSecretMasker([]);
 
 /**
  * `beforeSend` of Sentry: an error the SDK captures by itself (unhandled, uncaught) does not pass the

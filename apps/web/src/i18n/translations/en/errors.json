@@ -53,6 +53,7 @@
     },
     "nameTaken": "You already have {kind, select, agent {an agent} skill {a skill} other {a deep agent}} “{name}”",
     "systemName": "That's the name of a company agent — choose another name",
+    "systemNameTaken": "Name taken: the company already has “{name}”",
     "pluginNameTaken": "That name is taken: the company already has a plugin “{name}”",
     "nameTakenInPlugin": "The plugin already has {kind, select, agent {an agent} skill {a skill} other {a deep agent}} “{name}”",
     "serverNotAllowed": "No access to the {server} system — remove it",

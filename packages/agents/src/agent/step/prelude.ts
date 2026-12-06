@@ -132,7 +132,7 @@ export function preludeOf(
  * transaction. A step abandoned without a commit stays so.
  */
 export function withPrelude(
-  agent: Pick<BaseAgent, 'history' | 'sessions'>,
+  agent: Pick<BaseAgent, 'history' | 'conversationRows'>,
   ctx: StepContext,
   result: StepResult,
   prelude: StepPrelude | undefined,
@@ -143,7 +143,7 @@ export function withPrelude(
     ...result,
     commit: async (effects) => {
       await agent.history.append(ctx.taskId, await prelude.write());
-      await agent.sessions.written(ctx.taskId, prelude.patch);
+      await agent.conversationRows.update(ctx.taskId, prelude.patch);
       await inner(effects);
     },
   };

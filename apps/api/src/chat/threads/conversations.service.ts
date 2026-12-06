@@ -10,6 +10,7 @@ import {
   rootDescription,
   type RootSession,
   signalConversation,
+  toRootSession,
   ViewOperations,
   ConversationOperations,
   ControlOperations,
@@ -232,7 +233,9 @@ export class ConversationsService {
   ): Promise<ThreadListResponse> {
     if (filter === 'attention') return this.attention(ownerId, cursor);
     const { page, nextCursor } = pageOf(
-      await this.conversationOps.datePage({ ownerId, ...pageRequest(cursor) }),
+      (await this.conversations.datePage(ownerId, pageRequest(cursor))).map(
+        toRootSession,
+      ),
       (root) => root.updatedAt,
     );
     if (cursor !== undefined) {
@@ -245,7 +248,9 @@ export class ConversationsService {
         counts: null,
       };
     }
-    const placed = await this.conversationOps.placedRoots(ownerId);
+    const placed = (await this.conversations.placedRoots(ownerId)).map(
+      toRootSession,
+    );
     const sections = await this.sectionRows.list(ownerId);
     const item = await this.listItems([...page, ...placed]);
     return {
@@ -273,7 +278,7 @@ export class ConversationsService {
   ): Promise<ThreadListResponse> {
     const after =
       cursor === undefined ? undefined : decodeAttentionCursor(cursor);
-    const roots = await this.conversationOps.roots({ ownerId });
+    const roots = (await this.conversations.roots(ownerId)).map(toRootSession);
     const item = await this.listItems(roots);
     const page = attentionPage(roots.map(item), after, ATTENTION_PAGE_SIZE);
     return { ...page, pinned: null, sections: null };
@@ -285,10 +290,9 @@ export class ConversationsService {
    */
   async archive(ownerId: string, cursor?: string): Promise<ArchiveResponse> {
     const { page, nextCursor } = pageOf(
-      await this.conversationOps.archivePage({
-        ownerId,
-        ...pageRequest(cursor),
-      }),
+      (await this.conversations.archivePage(ownerId, pageRequest(cursor))).map(
+        toRootSession,
+      ),
       archivedAtOf,
     );
     return { threads: page.map(toThreadSummary), nextCursor };
@@ -393,8 +397,8 @@ export class ConversationsService {
   /** The owner's live forks of the conversation, newest first. */
   async forks(threadId: string, ownerId: string): Promise<ThreadForksResponse> {
     await this.owned(threadId, ownerId);
-    const forks = await this.conversationOps.forks(threadId, ownerId);
-    return { threads: forks.map(toThreadSummary) };
+    const forks = await this.conversations.forks(threadId, ownerId);
+    return { threads: forks.map(toRootSession).map(toThreadSummary) };
   }
 
   /**
@@ -406,7 +410,7 @@ export class ConversationsService {
     ownerId: string,
   ): Promise<ThreadOutlineResponse> {
     await this.owned(threadId, ownerId);
-    const entries = await this.conversationOps.outline(threadId);
+    const entries = await this.messageRows.outline(threadId);
     return {
       rows: entries.map((entry) => ({
         seq: entry.seq,
@@ -655,7 +659,7 @@ export class ConversationsService {
         await this.training.admit(trainingRow, ownerId, 'message');
       return this.control.send({ agentId: threadId, ownerId, text, ...chip });
     });
-    await this.conversationOps.touchRoot(threadId, ownerId);
+    await this.conversations.touchRoot(threadId, ownerId);
     return { messageId, created: false, untitled: root.title === '' };
   }
 
@@ -740,7 +744,7 @@ export class ConversationsService {
    */
   async markAllSeen(ownerId: string): Promise<void> {
     const marked = await this.db.transaction(async () => {
-      const roots = await this.conversationOps.roots({ ownerId });
+      const roots = await this.conversations.roots(ownerId);
       const facts = await this.conversations.stateFacts(
         roots.map((root) => root.rootId),
         QUESTION_TASK_TYPE,

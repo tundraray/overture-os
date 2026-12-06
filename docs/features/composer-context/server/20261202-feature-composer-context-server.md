@@ -154,7 +154,7 @@ temporary: true
 #### Investigation Notes
 - Контракты: `MENTION_OPTIONS_MAX = 5` (MN-01), `MentionOptionsQuerySchema` (`q` — trim, до 200; пустой после trim — как без `q`; `threadId` — uuid), `MentionOptionsResponseSchema` (три группы, каждая `max(5)`; `title` беседы и `threadTitle` документа — `null`, пока беседа без названия, как в `ThreadSummary`; `id` документа — номер строкой; `status` задачи — `TrackerTaskStatusSchema`).
 - Подстрока: общий `containsPattern` в `packages/db/src/repositories/contains-pattern.ts` (экранирует `%`, `_`, `\`); прежний `escapeLikePattern` из `identity-users.repository.ts` заменён им.
-- Беседы: `ConversationsRepository.roots` и `ViewOperations.roots` получили `titleFragment`; служба просит `MENTION_OPTIONS_MAX + 1` и отбрасывает `threadId` в коде. Сабагенты не корни (`parent_id is not null`), поэтому не попадают.
+- Беседы: `ConversationsRepository.roots` получил `titleFragment`, служба зовёт его прямо; она просит `MENTION_OPTIONS_MAX + 1` и отбрасывает `threadId` в коде. Сабагенты не корни (`parent_id is not null`), поэтому не попадают.
 - Документы: `DocumentsRepository.listOwned` — документы запусков дерева, корень которого (`runtime_tasks.root_id`) принадлежит сотруднику, `parent_id is null`, а задача корня не удалена; `threadId` = id корня, как ждёт `MentionsService.document`.
 - Задачи: `TrackerTasksRepository.listByTitle` — любой статус.
 - Маршрут: `MentionsController` (`GET /api/mentions`, `src/chat/mentions/`), в журнале длина `q`, не текст; запросы трёх групп идут через `Promise.all` вне транзакции.

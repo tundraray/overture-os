@@ -41,7 +41,7 @@ import { ChangedDot } from '../levels/level-select';
 import { ResetPasswordDialog } from './reset-password-dialog';
 import { isLocalAccount, UserStatusBadge } from './user-list';
 import { UserToolsTab, useUserLevels } from './user-tools-tab';
-import { audienceApi } from '@/features/library/plugins/audience-api';
+import { audienceApi } from '@/features/library/audience-api';
 
 const PERSONAL_ADMIN_LOG_EVENT = 'admin: user personal admin';
 

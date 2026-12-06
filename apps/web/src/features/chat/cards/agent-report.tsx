@@ -211,7 +211,7 @@ function ReportCopy({ text }: { text: string }) {
     <div className="mt-1">
       <TooltipIconButton
         tooltip={t('copy')}
-        onClick={() => copyToClipboard(text)}
+        onClick={() => void copyToClipboard(text)}
       >
         {isCopied ? (
           <CheckIcon className="animate-in zoom-in-50 fade-in duration-200 ease-out" />

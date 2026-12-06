@@ -259,7 +259,10 @@ export async function runTestRunStep(
                 [SUMMARY_TASK, completed],
               ]),
             );
-          await trainer.sessions.written(ctx.taskId, trainingClosedPatch());
+          await trainer.conversationRows.update(
+            ctx.taskId,
+            trainingClosedPatch(),
+          );
         },
       },
       prelude,
@@ -419,7 +422,7 @@ export async function runTestRunStep(
                 ],
           ),
     );
-    await trainer.sessions.written(ctx.taskId, trainingClosedPatch());
+    await trainer.conversationRows.update(ctx.taskId, trainingClosedPatch());
   };
 
   if (done && !(first && failed))

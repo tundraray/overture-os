@@ -11,7 +11,11 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
-import { AgentsMcp, type McpConnectResult } from '@overture-os/agents';
+import {
+  McpAccounts,
+  McpRegistry,
+  type McpConnectResult,
+} from '@overture-os/agents';
 import {
   SaveMcpTokenBodySchema,
   type McpConnection,
@@ -101,7 +105,8 @@ function single(value: unknown): string | undefined {
 @Controller('mcp')
 export class McpConnectionsController {
   constructor(
-    @Inject(AgentsMcp) private readonly mcp: AgentsMcp,
+    @Inject(McpRegistry) private readonly registry: McpRegistry,
+    @Inject(McpAccounts) private readonly accounts: McpAccounts,
     private readonly settings: IdentitySettings,
     private readonly mcpAdmin: McpAdminService,
   ) {}
@@ -110,7 +115,7 @@ export class McpConnectionsController {
   @Get('connections')
   connections(@Req() req: AuthedRequest): Promise<McpConnection[]> {
     const ownerId = req.user.id;
-    return mcpAnswer(this.mcp.connections(ownerId));
+    return mcpAnswer(this.accounts.connections(ownerId));
   }
 
   /**
@@ -133,7 +138,7 @@ export class McpConnectionsController {
       publicUrl === null
         ? ({ kind: 'refused', conversationId: null } as const)
         : await mcpAnswer(
-            this.mcp.beginConnect({
+            this.accounts.begin({
               ownerId,
               server,
               target: 'employee',
@@ -164,7 +169,7 @@ export class McpConnectionsController {
   ): Promise<void> {
     const ownerId = req.user.id;
     const result = await mcpAnswer(
-      this.mcp.finishConnect({
+      this.registry.finishConnect({
         ownerId,
         isAdmin: req.user.isAdmin,
         server,
@@ -191,7 +196,7 @@ export class McpConnectionsController {
   ): Promise<void> {
     const ownerId = req.user.id;
     await mcpAnswer(
-      this.mcp.saveToken({
+      this.accounts.saveToken({
         ownerId,
         server,
         token: body.token,
@@ -208,6 +213,6 @@ export class McpConnectionsController {
     @Req() req: AuthedRequest,
   ): Promise<void> {
     const ownerId = req.user.id;
-    await mcpAnswer(this.mcp.disconnect(ownerId, server));
+    await mcpAnswer(this.accounts.disconnect(ownerId, server));
   }
 }

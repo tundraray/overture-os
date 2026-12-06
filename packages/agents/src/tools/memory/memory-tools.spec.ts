@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { memoryCheckReason } from './memory-tools';
+import type { RunStart } from '../../start/run-definition';
+import { memoryCheckReason, memoryTarget } from './memory-tools';
 
 // schedules-search-memory / memory-hygiene - UNIT (provenAt: unit; not an integration or E2E test, outside their budget).
 // Design Doc: docs/features/schedules-search-memory/design-memory-hygiene.md, Test Strategy UC-6, KD-4, pure-decision.md.
@@ -74,4 +75,53 @@ describe('memory check (KD-4, the fixed patterns)', () => {
       expect(memoryCheckReason(value)).toBe(reason);
     },
   );
+});
+
+// plugins AC-15.9 (isolation between employees): a holder's run of a personal self-learning deep agent reads its
+// memory but writes none of it; the owner's run and any run of a system or plugin record write.
+// Catches: the owner check dropped (a holder's data reaches the owner's memory) or inverted (the owner cannot learn).
+const OWNER = '00000000-0000-4000-8000-0000000000a1';
+const HOLDER = '00000000-0000-4000-8000-0000000000a2';
+
+function selfLearningRun(personalOwnerId: string | null): RunStart {
+  return {
+    version: {
+      id: '00000000-0000-4000-8000-0000000000b1',
+      agentId: '00000000-0000-4000-8000-0000000000b2',
+      number: 1,
+      personalOwnerId,
+      kind: 'deep_agent',
+      content: {
+        prompt: 'p',
+        servers: [],
+        model: null,
+        maxTurns: 10,
+        subagents: [],
+        finalSubagent: null,
+        listDelegation: false,
+        selfLearning: true,
+        scripts: [],
+        skills: [],
+      },
+    },
+    name: 'Deep',
+    subagent: null,
+    model: 'm',
+  };
+}
+
+describe('memory target writes (plugins AC-15.9)', () => {
+  it.each([
+    ['the owner of a personal record', OWNER, OWNER, true],
+    ['a holder of a personal record', OWNER, HOLDER, false],
+    ['anyone on a system or plugin record', null, HOLDER, true],
+  ])('%s', (_case, personalOwnerId, ownerId, writes) => {
+    const target = memoryTarget({
+      run: selfLearningRun(personalOwnerId),
+      ownerId,
+      training: false,
+      agentScope: true,
+    });
+    expect(target).toMatchObject({ userId: ownerId, writes });
+  });
 });

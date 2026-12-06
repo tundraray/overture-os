@@ -12,6 +12,7 @@ import {
   type Language,
   type NotificationLevel,
   type PasswordChangeBody,
+  type ShareUserPage,
   type ThemeId,
   type UserStatus,
 } from '@overture-os/contracts';
@@ -91,16 +92,8 @@ export class UsersService {
 
   /** A page of employees by name, then id; the search matches name, email and login ignoring case. */
   async list(query: AdminUserListQuery): Promise<AdminUserPage> {
-    const after =
-      query.cursor === undefined ? undefined : decodeUserCursor(query.cursor);
-    const rows = await this.users.page({
-      search: query.query,
-      after,
-      limit: ADMIN_USER_PAGE_SIZE + 1,
-    });
-    const page = rows.slice(0, ADMIN_USER_PAGE_SIZE);
+    const { page, nextCursor } = await this.page(query);
     const roles = await this.roles.ofUsers(page.map((user) => user.id));
-    const last = page.at(-1);
     return {
       users: page.map((user) =>
         toAdminUserSummary(
@@ -108,6 +101,38 @@ export class UsersService {
           roles.filter((role) => role.userId === user.id),
         ),
       ),
+      nextCursor,
+    };
+  }
+
+  /** The same page for an employee's "Share": only active employees, only what the picker shows. */
+  async listForShare(query: AdminUserListQuery): Promise<ShareUserPage> {
+    const { page, nextCursor } = await this.page(
+      query,
+      UserStatusSchema.enum.active,
+    );
+    return {
+      users: page.map(({ id, name, email }) => ({ id, name, email })),
+      nextCursor,
+    };
+  }
+
+  private async page(
+    query: AdminUserListQuery,
+    status?: UserStatus,
+  ): Promise<{ page: IdentityUserRow[]; nextCursor: string | null }> {
+    const after =
+      query.cursor === undefined ? undefined : decodeUserCursor(query.cursor);
+    const rows = await this.users.page({
+      search: query.query,
+      after,
+      status,
+      limit: ADMIN_USER_PAGE_SIZE + 1,
+    });
+    const page = rows.slice(0, ADMIN_USER_PAGE_SIZE);
+    const last = page.at(-1);
+    return {
+      page,
       nextCursor:
         rows.length > ADMIN_USER_PAGE_SIZE && last !== undefined
           ? encodeUserCursor(last)

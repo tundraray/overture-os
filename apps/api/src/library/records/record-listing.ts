@@ -9,12 +9,15 @@ import { hasHolders, listedName } from './record-view';
 /**
  * The texts the main chat reads from `list_records` and `read_record` (deep-agents design-agent-types.md,
  * DC-7; pure-decision.md): pure functions over what `LibraryChatService` and
- * `AgentsMcp` read for the employee. Nothing here decides who sees what: the records are the ones the
+ * `McpAccounts` read for the employee. Nothing here decides who sees what: the records are the ones the
  * library let through, the servers the ones the employee may use with the tools he has a right to.
  */
 
-/** Whose a record is to the employee: his own, a record of a plugin he turned on, or a system one (plugins KD-3). */
-export type RecordOwnership = 'own' | 'plugin' | 'system';
+/**
+ * Whose a record is to the employee: his own, a record of a plugin he turned on, a colleague's he holds
+ * (design-library KD-10), or a system one (plugins KD-3).
+ */
+export type RecordOwnership = 'own' | 'plugin' | 'shared_with_you' | 'system';
 
 /**
  * A record as the chat reads it: the header, whose it is, whether it is shared, and its content. The chat
@@ -44,6 +47,7 @@ const RECORD_LIST_MAX_CHARS = 16_000;
 const OWNERSHIP_LABELS: Record<RecordOwnership, string> = {
   own: 'yours',
   plugin: 'plugin',
+  shared_with_you: 'shared with you',
   system: 'system',
 };
 
@@ -51,7 +55,10 @@ const OWNERSHIP_LABELS: Record<RecordOwnership, string> = {
  * The chat's reading of a stored record the employee may see, a plugin's record under `plugin:name`; a skill and a
  * plugin are none of the chat's.
  */
-export function chatRecordOf(record: LibraryRecord): ChatRecord | null {
+export function chatRecordOf(
+  record: LibraryRecord,
+  viewerId: string,
+): ChatRecord | null {
   const { body } = record;
   if (!isStartable(body)) return null;
   return {
@@ -60,18 +67,20 @@ export function chatRecordOf(record: LibraryRecord): ChatRecord | null {
     name: listedName(record),
     description: record.description,
     version: record.version,
-    ownership: ownershipOf(record),
+    ownership: ownershipOf(record, viewerId),
     shared: hasHolders(record),
     body,
   };
 }
 
-/** The list holds only built-in, own and plugin records (KD-3), so a record with an owner and no plugin is the viewer's. */
+/** The list holds built-in, own, held and plugin records (KD-3, design-library KD-10). */
 function ownershipOf(
   record: Pick<LibraryRecord, 'ownerId' | 'plugin'>,
+  viewerId: string,
 ): RecordOwnership {
   if (record.ownerId === null) return 'system';
-  return record.plugin === null ? 'own' : 'plugin';
+  if (record.plugin !== null) return 'plugin';
+  return record.ownerId === viewerId ? 'own' : 'shared_with_you';
 }
 
 /** A description may hold line breaks; in a list it stays on its record's line. */

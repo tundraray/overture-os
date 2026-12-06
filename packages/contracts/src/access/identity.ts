@@ -208,7 +208,6 @@ export const ProviderButtonSchema = z.object({
   name: z.string(),
   type: ProviderTypeSchema,
 });
-export type ProviderButton = z.infer<typeof ProviderButtonSchema>;
 
 export const ProviderButtonListSchema = z.array(ProviderButtonSchema);
 export type ProviderButtonList = z.infer<typeof ProviderButtonListSchema>;
@@ -244,6 +243,15 @@ export const AdminUserPageSchema = z.object({
   nextCursor: z.string().min(1).nullable(),
 });
 export type AdminUserPage = z.infer<typeof AdminUserPageSchema>;
+
+/** GET /api/admin/users for an employee who is not an administrator: active employees as "Share" picks them. */
+export const ShareUserPageSchema = z.object({
+  users: z
+    .array(AdminUserSummarySchema.pick({ id: true, name: true, email: true }))
+    .max(ADMIN_USER_PAGE_SIZE),
+  nextCursor: z.string().min(1).nullable(),
+});
+export type ShareUserPage = z.infer<typeof ShareUserPageSchema>;
 
 /** Response of GET /api/admin/users/:id: where the admin right comes from. */
 export const AdminUserDetailSchema = AdminUserSummarySchema.extend({
@@ -353,7 +361,6 @@ export const ProviderDataSchema = z.object({
   redirectUri: z.string(),
   scopes: z.string(),
 });
-export type ProviderData = z.infer<typeof ProviderDataSchema>;
 
 /** Row of GET /api/admin/providers (creation order). */
 export const ProviderSummarySchema = z.object({

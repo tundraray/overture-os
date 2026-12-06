@@ -1,8 +1,4 @@
-import {
-  type Logger,
-  rememberSecret,
-  createSecretMasker,
-} from '@overture-os/common';
+import { type Logger, maskSecrets, rememberSecret } from '@overture-os/common';
 import {
   type CreateModelProviderBody,
   MODEL_PROVIDER_CHECK_MESSAGE_MAX_LENGTH,
@@ -22,7 +18,6 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import { SECRET_MARK } from '../../access-gate';
 import { AGENTS_LOGGER } from '../../agents.tokens';
-import { createLogged, type LogScheme } from '../../logged-run';
 import { PROVIDER_KINDS } from './provider-kinds';
 import {
   type ProviderReadiness,
@@ -140,24 +135,10 @@ function auditStateOf(
  * design-core.md, Contract). The key is write-only: no result carries its value, and a
  * key read or accepted goes to the secret memory before any log (KD-7). The registry writes no audit.
  */
-/** The records of a write or a check: `<operation> done`, `refused` with its code and count, or `failed`. */
-const PROVIDER_LOG: LogScheme = {
-  prefix: '',
-  doneWord: 'done',
-  doneFields: (described) => ({ ...described, outcome: 'done' }),
-  refusedFields: (error) =>
-    error instanceof ModelProviderError
-      ? { outcome: error.code, count: error.count }
-      : undefined,
-  failedLevel: 'error',
-  failedFields: {},
-};
 
 @Injectable()
 export class AgentsProviders {
   private readonly logger: Logger;
-
-  private readonly logged: ReturnType<typeof createLogged>;
 
   constructor(
     @Inject(Db) private readonly db: Db,
@@ -166,7 +147,6 @@ export class AgentsProviders {
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'agents.providers' });
-    this.logged = createLogged(this.logger, PROVIDER_LOG);
   }
 
   async list(): Promise<ProviderRegistryView[]> {
@@ -179,73 +159,80 @@ export class AgentsProviders {
   }
 
   /** The provider is created enabled. */
-  create(input: CreateModelProviderBody): Promise<ModelProviderWrite> {
+  async create(input: CreateModelProviderBody): Promise<ModelProviderWrite> {
     if (input.apiKey !== undefined) rememberSecret(input.apiKey);
     const fields = {
       provider: input.name,
       kind: input.kind,
       changed: Object.keys(input),
     };
-    return this.logged('model provider creation', fields, async () => {
-      const row = remembered(
-        await this.providerRows.insert({
-          name: input.name,
-          kind: input.kind,
-          baseUrl: input.baseUrl ?? null,
-          apiKey: input.apiKey ?? null,
-        }),
-      );
-      if (row === undefined) throw providerNameTaken(input.name);
-      return {
-        view: viewOf(row),
-        before: null,
-        after: auditStateOf(row, row.apiKey !== null),
-      };
+    const startedAt = Date.now();
+    const row = remembered(
+      await this.providerRows.insert({
+        name: input.name,
+        kind: input.kind,
+        baseUrl: input.baseUrl ?? null,
+        apiKey: input.apiKey ?? null,
+      }),
+    );
+    if (row === undefined) throw providerNameTaken(input.name);
+    this.logger.info('model provider creation done', {
+      ...fields,
+      outcome: 'done',
+      durationMs: Date.now() - startedAt,
     });
+    return {
+      view: viewOf(row),
+      before: null,
+      after: auditStateOf(row, row.apiKey !== null),
+    };
   }
 
   /** `baseUrl: null` — the kind's default address; `apiKey: null` — remove the key. */
-  update(
+  async update(
     name: string,
     patch: UpdateModelProviderBody,
   ): Promise<ModelProviderWrite> {
     if (typeof patch.apiKey === 'string') rememberSecret(patch.apiKey);
     const fields = { provider: name, changed: Object.keys(patch) };
-    return this.logged(
-      'model provider update',
-      fields,
-      async () => {
-        const change = await this.db.transaction(async () =>
-          this.providerRows.update(name, patch),
-        );
-        if (change === undefined) throw providerNotFound(name);
-        const keyChanged = patch.apiKey !== undefined;
-        return {
-          view: viewOf(remembered(change.after)),
-          before: auditStateOf(remembered(change.before), keyChanged),
-          after: auditStateOf(change.after, keyChanged),
-        };
-      },
-      (write) => ({ kind: write.after.kind }),
+    const startedAt = Date.now();
+    const change = await this.db.transaction(async () =>
+      this.providerRows.update(name, patch),
     );
+    if (change === undefined) throw providerNotFound(name);
+    const keyChanged = patch.apiKey !== undefined;
+    const write = {
+      view: viewOf(remembered(change.after)),
+      before: auditStateOf(remembered(change.before), keyChanged),
+      after: auditStateOf(change.after, keyChanged),
+    };
+    this.logger.info('model provider update done', {
+      ...fields,
+      kind: write.after.kind,
+      outcome: 'done',
+      durationMs: Date.now() - startedAt,
+    });
+    return write;
   }
 
   /** Refused with `MODEL_PROVIDER_HAS_MODELS` while the catalogue has models of the provider (Invariant 5). */
-  remove({
+  async remove({
     name,
     catalogModels,
   }: ModelProviderRemove): Promise<ModelProviderRemoval> {
-    return this.logged(
-      'model provider removal',
-      { provider: name, catalogModels },
-      async () => {
-        if (catalogModels > 0) throw providerHasModels(name, catalogModels);
-        const row = remembered(await this.providerRows.delete(name));
-        if (row === undefined) throw providerNotFound(name);
-        return { before: auditStateOf(row, false), after: null };
-      },
-      (removal) => ({ kind: removal.before.kind }),
-    );
+    const startedAt = Date.now();
+    if (catalogModels > 0) throw providerHasModels(name, catalogModels);
+    const row = remembered(await this.providerRows.delete(name));
+    if (row === undefined) throw providerNotFound(name);
+    const removal = { before: auditStateOf(row, false), after: null };
+    this.logger.info('model provider removal done', {
+      provider: name,
+      catalogModels,
+      kind: removal.before.kind,
+      outcome: 'done',
+      durationMs: Date.now() - startedAt,
+    });
+    return removal;
   }
 
   /** The kind of each named provider, `null` when it is not registered, in one query. */
@@ -279,29 +266,34 @@ export class AgentsProviders {
   }
 
   /** One request with the stored address and key; no ledger row, no audit (FR-15). */
-  check(name: string): Promise<ModelProviderCheck> {
-    return this.logged(
-      'model provider check',
-      { provider: name },
-      async () => checkProvider(connectionOf(await this.rowOf(name))),
-      (check) => ({ result: check.result, message: check.message }),
-    );
+  async check(name: string): Promise<ModelProviderCheck> {
+    const startedAt = Date.now();
+    const check = await checkProvider(connectionOf(await this.rowOf(name)));
+    this.logger.info('model provider check done', {
+      provider: name,
+      result: check.result,
+      message: check.message,
+      outcome: 'done',
+      durationMs: Date.now() - startedAt,
+    });
+    return check;
   }
 
   /**
    * The provider's model list with the stored address and key, all pages under the check's one timeout; nothing
    * is stored (model-catalogue KD-2, AC-01.6). One log record: provider, result, number of models, duration.
    */
-  loadModels(name: string): Promise<RegistryModelsLoad> {
-    return this.logged(
-      'model provider models load',
-      { provider: name },
-      async () => loadProviderModels(connectionOf(await this.rowOf(name))),
-      (load) => ({
-        result: load.result,
-        models: load.result === 'works' ? load.models.length : 0,
-      }),
-    );
+  async loadModels(name: string): Promise<RegistryModelsLoad> {
+    const startedAt = Date.now();
+    const load = await loadProviderModels(connectionOf(await this.rowOf(name)));
+    this.logger.info('model provider models load done', {
+      provider: name,
+      result: load.result,
+      models: load.result === 'works' ? load.models.length : 0,
+      outcome: 'done',
+      durationMs: Date.now() - startedAt,
+    });
+    return load;
   }
 
   private async rowOf(name: string): Promise<ModelProviderRow> {
@@ -332,10 +324,7 @@ export interface CheckRefusal {
 
 /** The message of a failed check: masked by the secret memory, cut to the contract's bound. */
 function checkMessage(text: string): string {
-  return createSecretMasker([])(text).slice(
-    0,
-    MODEL_PROVIDER_CHECK_MESSAGE_MAX_LENGTH,
-  );
+  return maskSecrets(text).slice(0, MODEL_PROVIDER_CHECK_MESSAGE_MAX_LENGTH);
 }
 
 /** A provider's non-2xx answer: 401 and 403 — the key is refused, any other status — the address does not work. */

@@ -83,7 +83,7 @@ export class ChatAgent extends BaseAgent {
     headers: readonly RecordHeader[],
   ): Promise<ChatListing> {
     const startedAt = Date.now();
-    const counts = await this.sessions.recordCounts(agentOwner(ctx));
+    const counts = await this.conversationRows.recordCounts(agentOwner(ctx));
     const sessionCounts = new Map(
       counts.map((row) => [row.recordId, row.sessions]),
     );

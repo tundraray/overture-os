@@ -323,7 +323,7 @@ config:
   flowchart:
     curve: step
   themeCSS: |
-    @keyframes litr_hoc3b{0%,12.86%{stroke:#1d4ed8;stroke-width:6px}14.29%,100%{stroke:#9ec1f7;stroke-width:2px}}
+    @keyframes litr_hoc3b{0%,15%{stroke:#1d4ed8;stroke-width:6px}16.67%,100%{stroke:#9ec1f7;stroke-width:2px}}
 ---
 flowchart TB
     entry(["▶ GET /api/threads"])
@@ -331,33 +331,30 @@ flowchart TB
         ctl["1 · ThreadsController<br/>страница списка"]
         arch["контроллер архива<br/>GET /api/archive"]
         svc["2 · ConversationsService<br/>места и состояния"]
-        view["3 · ViewOperations<br/>чтения списка"]
-        crepo["4 · ConversationsRepository<br/>корни по местам"]
+        crepo["3 · ConversationsRepository<br/>корни по местам"]
     end
     pg[("Postgres")]
     entry --> ctl
     ctl e1@-->|"владелец, курсор"| svc
-    svc e2@-->|"три группы"| view
-    view e3@-->|"закреплённые, разделы, даты"| crepo
-    crepo e4@-->|"чтение"| pg
-    pg e5@-->|"строки корней"| view
-    view e6@-->|"сессии корней"| svc
-    svc e7@-->|"группы и состояния"| ctl
+    svc e2@-->|"закреплённые, разделы, даты"| crepo
+    crepo e3@-->|"чтение"| pg
+    pg e4@-->|"строки корней"| crepo
+    crepo e5@-->|"строки корней"| svc
+    svc e6@-->|"группы и состояния"| ctl
     arch -->|"страница архива"| svc
     classDef entry fill:#ffffff,stroke:#1f2937,stroke-width:1.5px,color:#1a1a1a
     classDef changed fill:#fde8e8,stroke:#dc2626,stroke-width:2px,color:#1a1a1a
     classDef new fill:#e6f4ea,stroke:#16a34a,stroke-width:2px,color:#1a1a1a
     classDef unchanged fill:#eef1f5,stroke:#4b5563,stroke-width:1.5px,color:#1a1a1a
     classDef frame fill:none,stroke:#4b5563,stroke-width:1px,stroke-dasharray:5 5
-    classDef r1 stroke:#9ec1f7,stroke-width:2px,animation:litr_hoc3b 8.4s linear 0s infinite
-    classDef r2 stroke:#9ec1f7,stroke-width:2px,animation:litr_hoc3b 8.4s linear 1.2s infinite
-    classDef r3 stroke:#9ec1f7,stroke-width:2px,animation:litr_hoc3b 8.4s linear 2.4s infinite
-    classDef r4 stroke:#9ec1f7,stroke-width:2px,animation:litr_hoc3b 8.4s linear 3.6s infinite
-    classDef r5 stroke:#9ec1f7,stroke-width:2px,animation:litr_hoc3b 8.4s linear 4.8s infinite
-    classDef r6 stroke:#9ec1f7,stroke-width:2px,animation:litr_hoc3b 8.4s linear 6s infinite
-    classDef r7 stroke:#9ec1f7,stroke-width:2px,animation:litr_hoc3b 8.4s linear 7.2s infinite
+    classDef r1 stroke:#9ec1f7,stroke-width:2px,animation:litr_hoc3b 7.2s linear 0s infinite
+    classDef r2 stroke:#9ec1f7,stroke-width:2px,animation:litr_hoc3b 7.2s linear 1.2s infinite
+    classDef r3 stroke:#9ec1f7,stroke-width:2px,animation:litr_hoc3b 7.2s linear 2.4s infinite
+    classDef r4 stroke:#9ec1f7,stroke-width:2px,animation:litr_hoc3b 7.2s linear 3.6s infinite
+    classDef r5 stroke:#9ec1f7,stroke-width:2px,animation:litr_hoc3b 7.2s linear 4.8s infinite
+    classDef r6 stroke:#9ec1f7,stroke-width:2px,animation:litr_hoc3b 7.2s linear 6s infinite
     class entry entry
-    class svc,view,crepo changed
+    class svc,crepo changed
     class arch new
     class ctl,pg unchanged
     class apiBox frame
@@ -367,10 +364,9 @@ flowchart TB
     class e4 r4
     class e5 r5
     class e6 r6
-    class e7 r7
 ```
 
-`ViewOperations` получает три чтения рядом с общим `roots`, который не меняется: страницу по датам без бесед с местом и без архивных, все закреплённые и разложенные беседы вне архива и страницу архива по времени архивации. Все три читают только живые корни владельца. Без курсора `ConversationsService` читает ещё разделы сотрудника в его порядке репозиторием разделов, раскладывает беседы по разделам и читает состояния бесед всех групп одним запросом. Поиск остаётся в `ConversationSearchService` и получает одно условие на корень найденного места: оно действует для совпадений в названии, в сообщении и в сохранённом результате (KD-3).
+`ConversationsService` читает группы прямо из `ConversationsRepository`, тремя запросами рядом с общим `roots`: страницу по датам без бесед с местом и без архивных (`datePage`), все закреплённые и разложенные беседы вне архива (`placedRoots`) и страницу архива по времени архивации (`archivePage`). Все три читают только живые корни владельца. Без курсора `ConversationsService` читает ещё разделы сотрудника в его порядке репозиторием разделов, раскладывает беседы по разделам и читает состояния бесед всех групп одним запросом. Поиск остаётся в `ConversationSearchService` и получает одно условие на корень найденного места: оно действует для совпадений в названии, в сообщении и в сохранённом результате (KD-3).
 
 **api — загрузка беседы**
 
@@ -450,7 +446,7 @@ flowchart TB
     subgraph apiBox["api"]
         ctl["1 · ThreadsController<br/>ответ-вложение"]
         svc["2 · ConversationsService<br/>владелец и лог"]
-        view["3 · ViewOperations<br/>сборка файла"]
+        view["3 · ConversationOperations<br/>сборка файла"]
         repos["4 · репозитории db<br/>записи, результаты, документы, файлы"]
     end
     pg[("Postgres")]
@@ -486,7 +482,7 @@ flowchart TB
     class e7 r7
 ```
 
-`ViewOperations` собирает файл выгрузки и, рядом с ним, строки оглавления (KD-7). Перед чтением байтов сборка складывает размеры файлов дерева: если их base64 уже больше предела, байты не читаются. Готовый текст сверяется с пределом ещё раз, потому что история и результаты тоже занимают место (KD-5). `ThreadsController` отдаёт файл ответом-вложением без имени: имя файла даёт веб (`uxrd.md` MC-10).
+`ConversationOperations.exportFile` собирает файл выгрузки. Строки оглавления `ConversationsService` читает прямо из `MessagesRepository.outline` (KD-7). Перед чтением байтов сборка складывает размеры файлов дерева: если их base64 уже больше предела, байты не читаются. Готовый текст сверяется с пределом ещё раз, потому что история и результаты тоже занимают место (KD-5). `ThreadsController` отдаёт файл ответом-вложением без имени: имя файла даёт веб (`uxrd.md` MC-10).
 
 ### Runtime Flows
 
@@ -878,3 +874,4 @@ flowchart LR
 | 1.2 | 2026-12-02 | Загрузка явно ставит документам `writing: false` и сохраняет время документов и файлов из файла выгрузки |
 | 1.3 | 2026-12-03 | Приведён к построенному коду: документ — строка `documents` с текстом; `callId` в файле выгрузки нет; загрузка снимает связи с источником, отклоняет повтор записи вызова и пишет пачками; курсор архива — `INVALID_CURSOR`; страница по датам — `nulls last` под индекс |
 | 1.4 | 2026-12-06 | Чистка от устаревших описаний |
+| 1.5 | 2026-12-06 | Сверка с кодом: группы списка и оглавление читаются репозиториями, выгрузку собирает `ConversationOperations` |

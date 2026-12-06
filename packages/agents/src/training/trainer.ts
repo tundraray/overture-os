@@ -10,7 +10,6 @@ import {
 import { type RecordHeader } from '../start/record-library';
 import {
   AgentsRepository,
-  ConversationsRepository,
   ConversationTasksRepository,
   DocumentsRepository,
   type SessionTask,
@@ -89,9 +88,6 @@ export class Trainer extends BaseAgent {
     ConversationTasksRepository,
     'list' | 'write'
   >;
-  /** Whether a compared past task is still there before its replays start. */
-  @Inject(ConversationsRepository)
-  readonly conversationRows!: Pick<ConversationsRepository, 'pastTasks'>;
   @Inject(TrainerTools) private readonly trainerTools!: TrainerTools;
   /** The report documents of past runs and replays. */
   @Inject(DocumentsRepository)
@@ -189,7 +185,7 @@ export class Trainer extends BaseAgent {
       // Read from the table: compaction may have hidden the loaded part of the history.
       proposedSinceLastMessage:
         versionProposed &&
-        (await this.history.succeededSinceLastMessage(
+        (await this.messageRows.succeededSinceLastMessage(
           ctx.taskId,
           PROPOSE_VERSION_TOOL,
         )),

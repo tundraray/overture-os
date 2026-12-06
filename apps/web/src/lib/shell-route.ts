@@ -112,10 +112,10 @@ export type AdminRecordTab<S extends TabbedSection = TabbedSection> =
 const isTabbedSection = (section: AdminSection): section is TabbedSection =>
   section in ADMIN_RECORD_TABS;
 
-/** A list carries its tab in the section `library` only; a record its tab. */
+/** A list carries its tab and a new record its kind in the section `library` only; a record its tab. */
 export type AdminPage =
   | { kind: 'list'; tab?: LibraryTab }
-  | { kind: 'new' }
+  | { kind: 'new'; recordKind?: FormKind }
   | { kind: 'record'; key: string; tab?: AdminRecordTab }
   | { kind: 'memory'; key: string };
 
@@ -239,9 +239,17 @@ export const adminRecordTabPath = <S extends TabbedSection>(
 export const adminMemoryPath = (key: string): string =>
   `${adminRecordPath('library', key)}${MEMORY_SUFFIX}`;
 
-/** The only way a panel "new record" path is built. */
-export const adminNewPath = (section: 'sign-in' | 'servers'): string =>
-  section === 'sign-in' ? NEW_SIGN_IN_PATH : REGISTER_SERVER_PATH;
+/** The only way a panel "new record" path is built; a new system record of the library carries its kind (deep-agents DA-14). */
+export function adminNewPath(section: 'sign-in' | 'servers'): string;
+export function adminNewPath(section: 'library', kind: FormKind): string;
+export function adminNewPath(
+  section: 'sign-in' | 'servers' | 'library',
+  kind?: FormKind,
+): string {
+  // The overloads pair `kind` with `library` only.
+  if (kind !== undefined) return `${adminPath(section)}/new/${kind}`;
+  return section === 'sign-in' ? NEW_SIGN_IN_PATH : REGISTER_SERVER_PATH;
+}
 
 /** The only way a tab of the panel's agents and deep agents section is addressed. */
 export const adminLibraryTabPath = (tab: LibraryTab): string =>
@@ -268,12 +276,16 @@ function singleSegment(
   }
 }
 
-/** A tab or a memory address of the agents and deep agents section; checked before a record id, which is a UUID. */
+/** A tab, a new record or a memory address of the library section; checked before a record id, which is a UUID. */
 function libraryAdminPage(pathname: string): AdminPage | undefined {
   const tab = LIBRARY_TABS.find(
     (candidate) => pathname === adminLibraryTabPath(candidate),
   );
   if (tab !== undefined) return { kind: 'list', tab };
+  const recordKind = FORM_KINDS.find(
+    (candidate) => pathname === adminNewPath('library', candidate),
+  );
+  if (recordKind !== undefined) return { kind: 'new', recordKind };
   const key = singleSegment(
     pathname,
     `${adminPath('library')}/`,

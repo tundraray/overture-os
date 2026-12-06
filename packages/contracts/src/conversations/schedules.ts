@@ -29,7 +29,6 @@ export type ScheduleState = z.infer<typeof ScheduleStateSchema>;
 
 /** Why a schedule is paused other than by the employee. */
 export const SchedulePauseReasonSchema = z.enum(['conversation_deleted']);
-export type SchedulePauseReason = z.infer<typeof SchedulePauseReasonSchema>;
 
 /**
  * What a schedule's run does without a person (chat-scheduling KD-3): `read` — changing calls are refused

@@ -23,6 +23,7 @@ import type { Locale } from '@/i18n/pick-locale';
 import { newRecordPath, recordPath } from '@/lib/shell-route';
 import { cn } from 'cn';
 import { LibraryRow } from './library-row';
+import { sharedWithViewer } from './record-rules';
 import { NewPluginDialog, useMayLeadPlugins } from './plugins/plugin-dialogs';
 import { useInChat } from './use-in-chat';
 import { PageContainer } from '@/components/page-container';
@@ -35,13 +36,15 @@ type PluginGroup = { plugin: RecordSummary; records: RecordSummary[] };
 
 type Groups = {
   mine: RecordSummary[];
+  shared: RecordSummary[];
   plugins: RecordSummary[];
   pluginGroups: PluginGroup[];
   builtin: RecordSummary[];
 };
 
 /**
- * plugins KD-4: "Mine" — the viewer's own records; "Plugins" — the plugins they see; a group per turned-on plugin with
+ * plugins KD-4, deep-agents DA-15: "Mine" — the viewer's own records; "Open to you" — colleagues' records opened to
+ * the viewer; "Plugins" — the plugins they see; a group per turned-on plugin with
  * its records; "Built-in" — the records without an author. By the shown name.
  */
 function groupsOf(
@@ -57,6 +60,7 @@ function groupsOf(
       (record) =>
         record.mine && record.plugin === null && record.kind !== 'plugin',
     ),
+    shared: rows.filter((record) => sharedWithViewer(record) !== null),
     plugins,
     pluginGroups: plugins
       .filter((plugin) => plugin.enabled === true)
@@ -156,6 +160,14 @@ function LibraryGroups({
           </div>
         }
       />
+      {groups.shared.length > 0 && (
+        <Group
+          title={t('screen.shared')}
+          records={groups.shared}
+          showSource
+          empty={null}
+        />
+      )}
       <Group
         title={t('screen.plugins')}
         records={groups.plugins}

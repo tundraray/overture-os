@@ -15,7 +15,7 @@ const roleFlag = (column: string) => sql<boolean>`exists (
 /**
  * The admin right of the employee row: the personal mark or a membership in a role with the admin
  * right. The one rule of the session (`IdentitySessionsRepository.findByTokenHash`) and of
- * `IdentityUsersRepository.hasAdminRight`.
+ * `IdentityUsersRepository.rights`.
  */
 export const IS_ADMIN = sql<boolean>`(${col('identity_users', 'is_admin')} or ${roleFlag('is_admin')})`;
 

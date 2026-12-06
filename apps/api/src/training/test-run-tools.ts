@@ -1,7 +1,8 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import {
-  AgentsMcp,
   inRootLaunchSet,
+  McpAccounts,
+  McpRegistry,
   ToolRegistry,
   type InCommitAgentTool,
   type OutsideAgentTool,
@@ -215,13 +216,18 @@ const refused = (text: string): Refusal => ({
 function createTestRunTools(deps: {
   readonly chatLibrary: LibraryChatService;
   readonly library: LibraryService;
-  readonly mcp: AgentsMcp;
+  readonly accounts: McpAccounts;
+  readonly registry: McpRegistry;
   readonly settings: SettingsService;
   readonly testRuns: TestRunService;
   readonly logger: Logger;
 }) {
   const logger = deps.logger.child({ service: 'training.test_run_tools' });
-  const contextDeps = { library: deps.chatLibrary, mcp: deps.mcp };
+  const contextDeps = {
+    library: deps.chatLibrary,
+    accounts: deps.accounts,
+    registry: deps.registry,
+  };
   const rowOf = (caller: Caller) => deps.testRuns.toolRow(caller.rootId);
 
   /** The check of a deep agent by the rules of `create_record` on behalf of the starter, without a write. */
@@ -245,6 +251,7 @@ function createTestRunTools(deps: {
           ),
         },
       },
+      system: false,
     });
     return { context, reviewed };
   }
@@ -259,7 +266,7 @@ function createTestRunTools(deps: {
       const [context, headers, servers] = await Promise.all([
         contextOf(contextDeps, caller.ownerId),
         deps.library.listVisible(caller.ownerId),
-        deps.mcp.usableTools(caller.ownerId),
+        deps.accounts.usableTools(caller.ownerId),
       ]);
       const launchable = new Set(
         headers.filter(inRootLaunchSet).map((header) => header.id),
@@ -520,7 +527,8 @@ function createTestRunTools(deps: {
 export class TestRunToolsRegistration implements OnModuleInit {
   constructor(
     @Inject(ToolRegistry) private readonly registry: ToolRegistry,
-    @Inject(AgentsMcp) private readonly mcp: AgentsMcp,
+    @Inject(McpAccounts) private readonly accounts: McpAccounts,
+    @Inject(McpRegistry) private readonly mcpRegistry: McpRegistry,
     private readonly chatLibrary: LibraryChatService,
     private readonly library: LibraryService,
     private readonly settings: SettingsService,
@@ -532,7 +540,8 @@ export class TestRunToolsRegistration implements OnModuleInit {
     const tools = createTestRunTools({
       chatLibrary: this.chatLibrary,
       library: this.library,
-      mcp: this.mcp,
+      accounts: this.accounts,
+      registry: this.mcpRegistry,
       settings: this.settings,
       testRuns: this.testRuns,
       logger: this.logger,

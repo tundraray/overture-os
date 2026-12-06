@@ -228,8 +228,8 @@ export class LibrarySave {
     const { scope, author, body } = request;
     const inserted = await this.repository.insert({
       ...(request.newId === undefined ? {} : { id: request.newId }),
-      // Only a personal record is created here: the system and the plugin scopes always edit (`SaveRequest`).
-      ownerId: author.id,
+      // A system record has no owner (KD-11); the plugin scope always edits (`SaveRequest`).
+      ownerId: scope === 'system' ? null : author.id,
       name: body.name,
       description: body.description,
       offerInChat: offerInChatOf(body) ?? true,

@@ -19,7 +19,6 @@ import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import {
   CHAT_TASK_TYPE,
   DEEP_AGENT_TASK_TYPE,
-  MEMORY_REVIEW_TASK_TYPE,
   HistoryEntryKindSchema,
   HistoryEventSchema,
   TaskStatusSchema,
@@ -39,6 +38,7 @@ import {
   runtimeTasks,
 } from '../schema';
 import { containsPattern } from './contains-pattern';
+import { seenByOwner } from './seen-by-owner';
 
 /**
  * A conversation with its origin read through its version (data-model design-agents.md): the agent of the version, its kind and current name, the version's number, the agent's owner with
@@ -195,11 +195,9 @@ const isRoot = isNull(conversations.parentId);
  */
 const isLive = isNull(runtimeTasks.deletedAt);
 
-/**
- * A root the owner sees in his lists: not a nightly review's root, which works on his behalf and is opened only by
- * its id (daily-learning KD-4, AC-05.2).
- */
-const listedRoot = and(isRoot, ne(runtimeTasks.type, MEMORY_REVIEW_TASK_TYPE));
+/** A root the owner sees in his lists, with its task joined. */
+const listedRoot = (ownerId: string) =>
+  and(isRoot, seenByOwner(conversations, runtimeTasks, ownerId));
 
 const ownedRoot = (rootId: string, ownerId: string) =>
   and(eq(conversations.id, rootId), eq(conversations.ownerId, ownerId), isRoot);
@@ -511,9 +509,7 @@ export class ConversationsRepository {
   ): Promise<RootConversationRow[]> {
     return this.rootsPage(
       and(
-        eq(conversations.ownerId, ownerId),
-        listedRoot,
-        isLive,
+        listedRoot(ownerId),
         page.titleFragment === undefined
           ? undefined
           : ilike(conversations.title, containsPattern(page.titleFragment)),
@@ -527,10 +523,7 @@ export class ConversationsRepository {
    * sectioned and archived roots, through the same index and cursor.
    */
   datePage(ownerId: string, page: RootsPage): Promise<RootConversationRow[]> {
-    return this.rootsPage(
-      and(eq(conversations.ownerId, ownerId), listedRoot, isLive, inDates),
-      page,
-    );
+    return this.rootsPage(and(listedRoot(ownerId), inDates), page);
   }
 
   /**
@@ -542,12 +535,7 @@ export class ConversationsRepository {
     page: RootsPage,
   ): Promise<RootConversationRow[]> {
     return this.rootsPage(
-      and(
-        eq(conversations.ownerId, ownerId),
-        listedRoot,
-        isLive,
-        isNotNull(conversations.archivedAt),
-      ),
+      and(listedRoot(ownerId), isNotNull(conversations.archivedAt)),
       page,
       conversations.archivedAt,
     );
@@ -559,14 +547,7 @@ export class ConversationsRepository {
    */
   placedRoots(ownerId: string): Promise<RootConversationRow[]> {
     return this.selectRoots()
-      .where(
-        and(
-          eq(conversations.ownerId, ownerId),
-          listedRoot,
-          isLive,
-          placedOutsideArchive,
-        ),
-      )
+      .where(and(listedRoot(ownerId), placedOutsideArchive))
       .orderBy(
         sql`${conversations.pinnedAt} desc nulls last`,
         desc(conversations.updatedAt),
@@ -829,7 +810,8 @@ export class ConversationsRepository {
   /**
    * The pairs of the nightly review (daily-learning KD-6): an agent not deleted whose active version is a deep agent
    * with self-learning on, and an employee with past tasks of the agent that ended in the window, by the rule of
-   * `pastTasks`.
+   * `pastTasks` — of a personal record only its owner, never its holders (design-library KD-10); a system record
+   * and a record of a plugin pair with every such employee.
    */
   reviewPairs(
     finished: FinishedWindow,
@@ -854,6 +836,11 @@ export class ConversationsRepository {
           isNull(agents.deletedAt),
           eq(agents.kind, 'deep_agent'),
           sql`${active.content} @> '{"selfLearning": true}'::jsonb`,
+          or(
+            isNull(agents.ownerId),
+            isNotNull(agents.pluginId),
+            eq(agents.ownerId, conversations.ownerId),
+          ),
           isPastTask,
           finishedIn(finished),
         ),

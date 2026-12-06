@@ -307,18 +307,10 @@ async function startOfRecord(
       defaultChatModel: () => deps.access.defaultChatModel(),
     }));
   if (model === null) return MODEL_NOT_CONFIGURED;
-  const identity = {
-    id: record.versionId,
-    agentId: record.id,
-    number: record.version,
-  };
   return {
     kind: 'started',
     run: {
-      version:
-        record.kind === 'agent'
-          ? { ...identity, kind: 'agent', content: record.content }
-          : { ...identity, kind: 'deep_agent', content: record.content },
+      version: await deps.library.version(record.versionId),
       name: record.name,
       subagent: null,
       model,

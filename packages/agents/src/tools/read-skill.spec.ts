@@ -111,6 +111,7 @@ function versionOf(preloaded: readonly string[]): AgentVersion {
     id: id(900),
     agentId: id(901),
     number: 1,
+    personalOwnerId: null,
     kind: 'agent',
     content: {
       prompt: 'Help.',
@@ -155,7 +156,6 @@ async function read(
   const log: LogRecord[] = [];
   const logger = createLogger({
     sinks: [{ write: (record) => log.push(record) }],
-    secrets: [],
     minLevel: 'info',
   });
   const tool = createReadSkillTool({

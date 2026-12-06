@@ -350,18 +350,16 @@ export class AccessService implements AccessGate {
   }
 
   /**
-   * The grants of the employee's roles, "All employees" among them without a membership row (access-levels
-   * KD-5), and his own: the roles first, then the rows in one query (NFR-04). `superAdmin` — he is in the
+   * The grants of the roles the employee holds, "All employees" among them (access-levels KD-5), and his own: the roles first, then the rows in one query (NFR-04). `superAdmin` — he is in the
    * built-in "Super administrator" role, read from the same roles.
    */
   private async grantRowsOf(
     ownerId: string,
   ): Promise<{ grants: GrantRow[]; superAdmin: boolean }> {
     if (!isUuid(ownerId)) return { grants: [], superAdmin: false };
-    const held = await this.roles.ofUsers([ownerId]);
-    const everyone = await this.roles.builtinId('everyone');
+    const held = await this.roles.ofEmployee(ownerId);
     const rows = await this.grants.ofEmployee(
-      [...held.map((role) => role.id), everyone],
+      held.map((role) => role.id),
       ownerId,
     );
     return {

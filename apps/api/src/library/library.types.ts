@@ -109,9 +109,8 @@ interface SaveRequestFields {
 }
 
 /**
- * A save: a personal record made or edited, an edit of a built-in record, or an edit of a plugin's record with the
- * rights of the one who leads it. Only a personal record is ever made by a save: no path writes a record without an
- * owner (the built-in rows migration aside).
+ * A save: a personal record made or edited, a system record made or edited by an administrator (design-library
+ * KD-11), or an edit of a plugin's record with the rights of the one who leads it.
  */
 export type SaveRequest = SaveRequestFields &
   (
@@ -121,7 +120,8 @@ export type SaveRequest = SaveRequestFields &
       }
     | {
         readonly scope: 'system';
-        readonly target: SaveTarget;
+        /** `null` — a new system record, written without an owner. */
+        readonly target: SaveTarget | null;
       }
     | {
         readonly scope: 'plugin';
@@ -160,6 +160,8 @@ export type ChatChange =
   | {
       readonly action: 'create';
       readonly record: ChatRecordInput;
+      /** A system record without an owner; only an administrator's (design-library KD-11). */
+      readonly system: boolean;
     }
   | {
       readonly action: 'edit';
@@ -171,15 +173,21 @@ export type ChatChange =
 /** The facts a chat call is decided with, read before any transaction (`LibraryChatService.chatContext`). */
 export interface ChatContext {
   readonly viewer: LibraryViewer;
-  readonly servers: ServerFacts;
+  readonly servers: PanelServerFacts;
   readonly allowedModels: readonly string[];
+  /** An administrator edits a built-in record by the panel's rules (deep-agents KD-3). */
+  readonly isAdmin: boolean;
+  /** The chat models of the catalogue a built-in record chooses from; none for an employee who is not an administrator. */
+  readonly catalogueModels: readonly string[];
 }
 
 /**
  * Why a chat change is refused: a refusal of the save, or a rule only the chat has — an edit that leaves a
- * saved script without its owner (`script_owner`).
+ * saved script without its owner (`script_owner`), a built-in record changed by an employee who is not an
+ * administrator — or a system record he creates — (`admin_only`), the employee's own record that has holders (`shared`).
  */
-export type ChatRefusalCode = SaveRefusal | 'script_owner';
+export type ChatRefusalCode =
+  SaveRefusal | 'script_owner' | 'admin_only' | 'shared';
 
 /** A refused chat change, with the part of the record the rule is about when one is. */
 export interface ChatRefusal {

@@ -83,7 +83,7 @@ function recordingLogger(): { logger: Logger; sink: MemorySink } {
   };
   return {
     sink,
-    logger: createLogger({ sinks: [sink], secrets: [], minLevel: 'debug' }),
+    logger: createLogger({ sinks: [sink], minLevel: 'debug' }),
   };
 }
 

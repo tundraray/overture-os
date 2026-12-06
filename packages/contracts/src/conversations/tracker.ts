@@ -70,11 +70,9 @@ const DueDateSchema = z.iso.date();
 
 /** Who wrote a feed entry: the employee, or the chat of a task's conversation. */
 export const TrackerAuthorSchema = z.enum(['employee', 'agent']);
-export type TrackerAuthor = z.infer<typeof TrackerAuthorSchema>;
 
 /** The kind of a stored feed entry; `created` and `delegated` are built from the task and its links. */
 export const TrackerEventKindSchema = z.enum(['comment', 'status']);
-export type TrackerEventKind = z.infer<typeof TrackerEventKindSchema>;
 
 /** A task's title: it becomes the title of the conversations its delegations open. */
 const TitleSchema = z.string().trim().min(1).max(THREAD_TITLE_MAX_LENGTH);
@@ -167,9 +165,6 @@ export type TrackerDelegationBody = z.infer<typeof TrackerDelegationBodySchema>;
 export const ConversationTrackerTaskSchema = z
   .object({ id: z.string().min(1), title: z.string().min(1) })
   .nullable();
-export type ConversationTrackerTask = z.infer<
-  typeof ConversationTrackerTaskSchema
->;
 
 /**
  * A task's subtasks, every one counted whatever the list's filter: `done` — those in `done`, `total` — those not in
@@ -304,7 +299,6 @@ export const TrackerReportStatusSchema = TrackerTaskStatusSchema.extract([
   'in_review',
   'needs_decision',
 ]);
-export type TrackerReportStatus = z.infer<typeof TrackerReportStatusSchema>;
 
 /**
  * Arguments of `tracker_report` (Contract Definitions, tool `tracker_report`): a comment, a status or both.

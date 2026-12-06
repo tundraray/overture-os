@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { FILE_NOT_FOUND, FILE_NOT_TEXT } from '../../files/agent-files';
 import type { ConversationFiles } from '../../files/conversation-files';
 import { FileNameSchema } from '../../files/file-rules';
-import { pageOf, readToolResultSettings } from '../results/large-result';
+import { PageArgsShape, pageAnswer, readPage } from '../results/large-result';
 import type {
   InCommitAgentTool,
   OutsideAgentTool,
@@ -18,22 +18,7 @@ const ReadFileArgsSchema = z.object({
     .string()
     .min(1)
     .describe('The id of the file, as the line about it names it.'),
-  offset: z
-    .number()
-    .int()
-    .min(1)
-    .default(1)
-    .describe(
-      'The first line to read: a whole number, 1 = the first line. A page names the offset of the next one.',
-    ),
-  limit: z
-    .number()
-    .int()
-    .min(1)
-    .optional()
-    .describe(
-      'At most this many lines: a whole number from 1. Without it, as many lines as one page holds.',
-    ),
+  ...PageArgsShape,
 });
 type ReadFileArgs = z.infer<typeof ReadFileArgsSchema>;
 
@@ -110,12 +95,7 @@ export function createFileTools(
           found.kind === 'not_found' ? FILE_NOT_FOUND : FILE_NOT_TEXT,
         );
       }
-      const { readMaxTokens } = await readToolResultSettings(settingsRows);
-      const page = pageOf(found.text, {
-        offset: args.offset,
-        ...(args.limit === undefined ? {} : { limit: args.limit }),
-        maxTokens: readMaxTokens,
-      });
+      const page = await readPage(settingsRows, found.text, args);
       logger.info('file read', {
         ...logged,
         found: true,
@@ -126,11 +106,7 @@ export function createFileTools(
         totalLines: page.kind === 'page' ? page.totalLines : page.total,
         durationMs: Date.now() - startedAt,
       });
-      return page.kind === 'page'
-        ? { kind: 'done', outcome: 'success', text: page.text }
-        : toolError(
-            `offset ${args.offset} is past the last line ${page.total}`,
-          );
+      return pageAnswer(page, args.offset);
     },
   };
 

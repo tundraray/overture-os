@@ -425,9 +425,11 @@
   },
   "library": {
     "tabs": {
-      "system": "Встроенные",
+      "system": "Системные",
       "plugins": "Плагины"
     },
+    "newRecord": "Новая запись",
+    "newKind": "{kind, select, agent {Агент} other {Скилл}}",
     "record": "Название",
     "kind": "Вид",
     "version": "Версия",

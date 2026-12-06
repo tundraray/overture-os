@@ -42,6 +42,7 @@ const AGENT_VERSION: AgentVersion = {
   id: '00000000-0000-4000-8000-000000000007',
   agentId: AGENT_ID,
   number: 2,
+  personalOwnerId: null,
   kind: 'agent',
   content: {
     prompt: 'You sort payments.',
@@ -100,6 +101,7 @@ function deepAgent(
       id: '00000000-0000-4000-8000-000000000009',
       agentId: DEEP_AGENT_ID,
       number: 3,
+      personalOwnerId: null,
       kind: 'deep_agent',
       content: {
         prompt: 'Start plan first.',

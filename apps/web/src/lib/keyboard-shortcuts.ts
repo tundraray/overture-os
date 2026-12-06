@@ -93,10 +93,26 @@ const ALL_SHORTCUTS: readonly Shortcut[] = SHORTCUT_GROUPS.flatMap(
   (group) => group.shortcuts,
 );
 
-const modifierHeld = (event: KeyboardEvent, combination: Combination) =>
-  combination.modifier === 'primary'
+/** What a combination is matched on; a DOM and a React keydown both carry it. */
+type KeyPress = Pick<
+  KeyboardEvent,
+  'code' | 'shiftKey' | 'ctrlKey' | 'metaKey' | 'altKey'
+>;
+
+const pressed = (event: KeyPress, combination: Combination): boolean =>
+  event.code === combination.code &&
+  event.shiftKey === combination.shift &&
+  (combination.modifier === 'primary'
     ? (event.ctrlKey || event.metaKey) && !event.altKey
-    : event.altKey && !event.ctrlKey && !event.metaKey;
+    : event.altKey && !event.ctrlKey && !event.metaKey);
+
+/** Ctrl/⌘+S of an editor: a local shortcut while the focus is inside it, not a shortcut of the shell. */
+const SAVE: Combination = {
+  modifier: 'primary',
+  shift: false,
+  code: 'KeyS',
+  key: 'S',
+};
 
 /**
  * The shortcut of a keydown, matched by `event.code`, so the physical key works in any keyboard layout (Cyrillic
@@ -104,15 +120,14 @@ const modifierHeld = (event: KeyboardEvent, combination: Combination) =>
  */
 export function matchShortcut(event: KeyboardEvent): Shortcut | null {
   return (
-    ALL_SHORTCUTS.find((shortcut) => {
-      const combination = COMBINATIONS[shortcut];
-      return (
-        event.code === combination.code &&
-        event.shiftKey === combination.shift &&
-        modifierHeld(event, combination)
-      );
-    }) ?? null
+    ALL_SHORTCUTS.find((shortcut) => pressed(event, COMBINATIONS[shortcut])) ??
+    null
   );
+}
+
+/** Whether a keydown is Ctrl/⌘+S, matched by `event.code` like the shell's shortcuts, so it works in any layout. */
+export function isSaveShortcut(event: KeyPress): boolean {
+  return pressed(event, SAVE);
 }
 
 /**

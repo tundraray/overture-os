@@ -20,7 +20,7 @@ import { useShellServices } from '@/lib/shell/shell-services';
 import type { ModelNames } from '@/lib/agent-format';
 import { focusShellTarget } from '@/lib/focus';
 import { builtinName } from '@/i18n/builtin-name';
-import { libraryApi, systemLibraryApi } from '@/features/library/library-api';
+import { libraryClientOf } from '@/features/library/library-api';
 import { describeLibraryError } from '@/features/library/library-errors';
 import { recordAction } from '@/features/library/record-action';
 import { libraryPath, memoryPath, recordPath } from '@/lib/shell-route';
@@ -58,7 +58,7 @@ export function DeepAgentCard({
   modelNames,
 }: DeepAgentCardProps) {
   const system = mode === 'system';
-  const client = system ? systemLibraryApi : libraryApi;
+  const client = libraryClientOf(mode);
   const { libraryIndex, slots } = useShellServices();
   const { SelfLearningField, TrainingBlock } = slots;
   const t = useTranslations('library');
@@ -126,6 +126,7 @@ export function DeepAgentCard({
           copyPending={copy.pending}
           copyErrorId={copy.error === null ? undefined : copyErrorId}
           onCopy={() => copy.copy(record)}
+          onShared={show}
         />
       </PageHeader>
       {copy.dialog}

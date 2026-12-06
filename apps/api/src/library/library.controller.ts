@@ -10,7 +10,7 @@ import {
   Put,
   Req,
 } from '@nestjs/common';
-import { AgentsMcp } from '@overture-os/agents';
+import { McpAccounts, McpRegistry } from '@overture-os/agents';
 import {
   CopyRecordBodySchema,
   CreateLibraryBodySchema,
@@ -44,7 +44,8 @@ import { panelServerFacts, serverFacts } from './server-facts';
 export class LibraryController {
   constructor(
     private readonly library: LibraryService,
-    @Inject(AgentsMcp) private readonly mcp: AgentsMcp,
+    @Inject(McpAccounts) private readonly accounts: McpAccounts,
+    @Inject(McpRegistry) private readonly registry: McpRegistry,
   ) {}
 
   /** The records the viewer sees, by name. */
@@ -52,7 +53,7 @@ export class LibraryController {
   async list(@Req() req: AuthedRequest): Promise<RecordSummary[]> {
     return this.library.list(
       req.user,
-      await serverFacts(this.mcp, req.user.id),
+      await serverFacts(this.accounts, req.user.id),
     );
   }
 
@@ -61,7 +62,7 @@ export class LibraryController {
   async choices(@Req() req: AuthedRequest): Promise<LibraryChoices> {
     return this.library.choices(
       req.user,
-      await serverFacts(this.mcp, req.user.id),
+      await serverFacts(this.accounts, req.user.id),
     );
   }
 
@@ -74,7 +75,7 @@ export class LibraryController {
     return this.library.get(
       req.user,
       id,
-      await serverFacts(this.mcp, req.user.id),
+      await serverFacts(this.accounts, req.user.id),
     );
   }
 
@@ -88,7 +89,7 @@ export class LibraryController {
     return this.library.create(
       req.user,
       body,
-      await serverFacts(this.mcp, req.user.id),
+      await serverFacts(this.accounts, req.user.id),
     );
   }
 
@@ -107,7 +108,7 @@ export class LibraryController {
       req.user,
       id,
       body,
-      await panelServerFacts(this.mcp, req.user.id),
+      await panelServerFacts(this.accounts, this.registry, req.user.id),
     );
   }
 
@@ -123,7 +124,7 @@ export class LibraryController {
       req.user,
       id,
       body,
-      await serverFacts(this.mcp, req.user.id),
+      await serverFacts(this.accounts, req.user.id),
     );
   }
 
@@ -140,7 +141,7 @@ export class LibraryController {
       req.user,
       id,
       body,
-      await serverFacts(this.mcp, req.user.id),
+      await serverFacts(this.accounts, req.user.id),
     );
   }
 
@@ -154,7 +155,7 @@ export class LibraryController {
     return this.library.restore(
       req.user,
       id,
-      await serverFacts(this.mcp, req.user.id),
+      await serverFacts(this.accounts, req.user.id),
     );
   }
 
@@ -182,7 +183,7 @@ export class LibraryController {
       req.user,
       id,
       body,
-      await serverFacts(this.mcp, req.user.id),
+      await serverFacts(this.accounts, req.user.id),
     );
   }
 

@@ -20,6 +20,7 @@ import {
   agentShares,
   agentVersions,
   agents,
+  identityRoles,
   pluginEnablements,
 } from '../schema';
 
@@ -70,6 +71,8 @@ export interface AgentVersionRow {
   readonly kind: string;
   readonly number: number;
   readonly content: unknown;
+  readonly ownerId: string | null;
+  readonly pluginId: string | null;
   /** Set on a version a training or test run proposed. */
   readonly changes: string | null;
 }
@@ -93,8 +96,8 @@ export type AgentPanelQuery = { readonly id: string } | 'list';
 export interface NewAgentRow {
   /** Chosen before the save when a card named it (deep-agents KD-3); absent — the database's. */
   readonly id?: string;
-  /** A record always has an owner: records without one are only the built-in rows of the migration. */
-  readonly ownerId: string;
+  /** `null` — a system record, created by an administrator (design-library KD-11). */
+  readonly ownerId: string | null;
   /** The plugin the record goes into (plugins KD-2); absent — not a record of a plugin. */
   readonly pluginId?: string;
   readonly name: string;
@@ -111,7 +114,7 @@ export type AgentInsertOutcome =
   | { readonly outcome: 'inserted'; readonly id: string }
   | { readonly outcome: 'name_taken' };
 
-/** The holders a plugin gets (plugins KD-6). */
+/** The holders a personal record or a plugin gets (design-library KD-10). */
 export interface AgentHolderIds {
   readonly everyone: boolean;
   readonly roleIds: readonly string[];
@@ -175,14 +178,29 @@ function holderExists(db: Db, agentId: SQLWrapper, holder: SQL): SQL {
   );
 }
 
-/** A holder row naming the viewer: himself, one of his roles, or "everyone" when he has at least one role. */
-function viewerHolder(viewer: LibraryViewer): SQL {
-  const hasRoles = viewer.roleIds.length > 0;
+/**
+ * A holder row naming the viewer: himself, one of his roles, or "everyone" when his roles hold the built-in
+ * "All employees" (`IdentityRolesRepository.ofEmployee` decides who does).
+ */
+function viewerHolder(db: Db, viewer: LibraryViewer): SQL {
+  if (viewer.roleIds.length === 0) return eq(agentShares.userId, viewer.id);
+  const roleIds = [...viewer.roleIds];
+  const holdsEveryone = exists(
+    db.client
+      .select({ one: sql`1` })
+      .from(identityRoles)
+      .where(
+        and(
+          eq(identityRoles.builtinKind, 'everyone'),
+          inArray(identityRoles.id, roleIds),
+        ),
+      ),
+  );
   return (
     or(
       eq(agentShares.userId, viewer.id),
-      hasRoles ? inArray(agentShares.roleId, [...viewer.roleIds]) : undefined,
-      hasRoles ? eq(agentShares.everyone, true) : undefined,
+      inArray(agentShares.roleId, roleIds),
+      and(eq(agentShares.everyone, true), holdsEveryone),
     ) ?? sql`false`
   );
 }
@@ -205,7 +223,7 @@ function enabledBy(db: Db, pluginId: SQLWrapper, viewer: LibraryViewer): SQL {
 /**
  * The first source and the second of the list (plugins KD-3), records without a plugin in their active
  * version, none deleted: the built-in records (no owner), the viewer's own records with his plugins, and the
- * plugins he holds.
+ * records and plugins he holds (design-library KD-10).
  */
 function ownSource(db: Db, viewer: LibraryViewer): SQL {
   return (
@@ -215,10 +233,7 @@ function ownSource(db: Db, viewer: LibraryViewer): SQL {
       or(
         isNull(agents.ownerId),
         eq(agents.ownerId, viewer.id),
-        and(
-          eq(agents.kind, 'plugin'),
-          holderExists(db, agents.id, viewerHolder(viewer)),
-        ),
+        holderExists(db, agents.id, viewerHolder(db, viewer)),
       ),
     ) ?? sql`false`
   );
@@ -252,7 +267,7 @@ function pluginSource(db: Db, viewer: LibraryViewer): SQL {
       isNull(plugin.deletedAt),
       or(
         eq(plugin.ownerId, viewer.id),
-        holderExists(db, plugin.id, viewerHolder(viewer)),
+        holderExists(db, plugin.id, viewerHolder(db, viewer)),
       ),
       enabledBy(db, plugin.id, viewer),
       or(notDeleted, not(liveNamesake)),
@@ -456,6 +471,8 @@ export class AgentsRepository {
         kind: agents.kind,
         number: agentVersions.number,
         content: agentVersions.content,
+        ownerId: agents.ownerId,
+        pluginId: agents.pluginId,
         changes: agentVersions.changes,
       })
       .from(agentVersions)

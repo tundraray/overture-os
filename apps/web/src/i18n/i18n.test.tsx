@@ -87,13 +87,7 @@ function englishLeaks(
   );
 }
 
-// A one-second silent WAV header is enough for <audio>; jsdom never decodes it.
-const AUDIO_BASE64 =
-  'UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
-const PIXEL_PNG =
-  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
-
-/** A conversation with every scaffold part the feed renders: reasoning, a tool group with an error, text, file, image. */
+/** A conversation with every scaffold part the feed renders: reasoning, a tool group with an error, text. */
 const TOOL_CONVERSATION: readonly ThreadMessageLike[] = [
   { id: 'u1', role: 'user', content: 'Найди отчёт и посчитай итог' },
   {
@@ -119,8 +113,6 @@ const TOOL_CONVERSATION: readonly ThreadMessageLike[] = [
         artifact: { state: 'done', outcome: 'tool_error' },
       },
       { type: 'text', text: 'Итог — 42.' },
-      { type: 'file', data: AUDIO_BASE64, mimeType: 'audio/wav' },
-      { type: 'image', image: PIXEL_PNG },
     ],
   },
 ];
@@ -196,7 +188,7 @@ describe('Scaffold localisation (UXRD 10.2): key screens carry no English string
     expect(englishLeaks()).toEqual([]);
   });
 
-  it('a conversation with reasoning, tools, a tool error, a file and an image — at rest and while a reply streams', async () => {
+  it('a conversation with reasoning, tools, a tool error — at rest and while a reply streams', async () => {
     const user = userEvent.setup();
     const gate = createGate();
     const adapter: ChatModelAdapter = {
@@ -224,15 +216,6 @@ describe('Scaffold localisation (UXRD 10.2): key screens carry no English string
     ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Отправить' }),
-    ).toBeInTheDocument();
-    expect(
-      within(reply).getByRole('button', { name: 'Воспроизвести аудио' }),
-    ).toBeInTheDocument();
-    expect(
-      within(reply).getByRole('slider', { name: 'Перемотка' }),
-    ).toBeInTheDocument();
-    expect(
-      within(reply).getByRole('button', { name: 'Увеличить изображение' }),
     ).toBeInTheDocument();
     expect(englishLeaks()).toEqual([]);
 

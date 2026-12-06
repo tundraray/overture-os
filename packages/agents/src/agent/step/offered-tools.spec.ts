@@ -9,7 +9,7 @@ const SUBAGENT = 'agent-2';
 function agentWith(
   plan: boolean,
   approved: boolean,
-): Pick<BaseAgent, 'history'> {
+): Pick<BaseAgent, 'history' | 'messageRows'> {
   const history = {
     lastMessage: () =>
       Promise.resolve({
@@ -23,9 +23,14 @@ function agentWith(
           ...(plan ? { plan: true } : {}),
         },
       }),
+  };
+  const messageRows = {
     succeededSinceLastMessage: () => Promise.resolve(approved),
   };
-  return { history } as unknown as Pick<BaseAgent, 'history'>;
+  return { history, messageRows } as unknown as Pick<
+    BaseAgent,
+    'history' | 'messageRows'
+  >;
 }
 
 describe('plan mode of a step', () => {

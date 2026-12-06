@@ -96,6 +96,7 @@ const VERSION: AgentVersion = {
   id: '00000000-0000-4000-8000-000000000003',
   agentId: '00000000-0000-4000-8000-000000000001',
   number: 1,
+  personalOwnerId: null,
   kind: 'agent',
   content: {
     prompt: 'Help.',
@@ -288,6 +289,7 @@ async function agentOver(access: AccessGate, session: Session) {
     sessions: Object.assign(new Sessions(sessionRows, systemClock, access), {
       get: async () => session,
     }),
+    conversationRows: sessionRows,
     // The specs hand the steps an empty turn: no group is read.
     runtimeTools: { tools: [], maxDepth: 3 },
     ownTools: {

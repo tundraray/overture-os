@@ -14,7 +14,7 @@
 // operation (runtime INT-4), the cost rule, the month window and the ledger surviving `deleteTree` (runtime INT-5), the decision surviving a restart and resolving once (runtime E2E-1 row "decision").
 //
 // Environment (Design Doc "Test Strategy"):
-// - Postgres 16 from infra/docker-compose.yml (DATABASE_URL from apps/api/.env), migrations (runtime and agents) applied once by the global setup. Real `RuntimeModule` and real `createAgents` over a real pool, `RUNTIME_WORKERS` on. No mock of Postgres, of the runtime
+// - Postgres 16 from infra/docker-compose.yml (a test database in DATABASE_URL), migrations (runtime and agents) applied once by the global setup. Real `RuntimeModule` and real `createAgents` over a real pool, `RUNTIME_WORKERS` on. No mock of Postgres, of the runtime
 //   or of any agents component.
 // - The model is the only double: a scripted `ModelClient` double at the wrapper boundary (Design Doc: "the model is replaced at the `ModelClient` boundary by a script of answers"). A scenario is a list of answers per agent (keyed by the agent's description), each answer text
 //   and/or tool calls plus `usage`; the double records the input of every call (the messages as the provider would get them), which is the assertion surface for "the next model call sees X". The double sits INSIDE the wrapper, below its ledger write

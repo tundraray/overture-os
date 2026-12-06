@@ -14,7 +14,6 @@ export const GENERATED_THREAD_TITLE_MAX_LENGTH = 80;
 
 /** Thread id as it appears in /api/threads/:threadId and /chat/:threadId. */
 export const ThreadIdSchema = z.string().min(1).max(255);
-export type ThreadId = z.infer<typeof ThreadIdSchema>;
 
 /**
  * A thread as shown in the sidebar and header. `title: null` = not titled yet ("New chat").
@@ -202,7 +201,6 @@ export type MarkedText = z.infer<typeof MarkedTextSchema>;
 
 /** Where a match was found: the conversation title, a message or a tool result. */
 export const MatchPlaceSchema = z.enum(['title', 'message', 'tool_result']);
-export type MatchPlace = z.infer<typeof MatchPlaceSchema>;
 
 /**
  * One found place. `threadId`/`title` — the employee's conversation (the tree root); `agent` — the
@@ -515,7 +513,6 @@ export const DocumentProposalSchema = z.object({
   /** The employee saved or reverted a version after the proposal appeared: the current version is newer than its base. */
   afterSave: z.boolean(),
 });
-export type DocumentProposal = z.infer<typeof DocumentProposalSchema>;
 
 /** A document in the lists of a conversation (GET /api/threads/:threadId/documents). */
 export const DocumentSummarySchema = z.object({

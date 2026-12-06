@@ -2,7 +2,7 @@
 
 ## Status
 
-Частично заменён: таблицу пакетов и правило о Mastra заменяет Layer Map [code system](../code-system/README.md); пакеты без NestJS, сборку пакета функцией и владение таблицами по префиксу заменяет [ADR-0022](ADR-0022-one-database-and-nestjs-modules.md)
+Частично заменён: таблицу пакетов заменяет Layer Map [code system](../code-system/README.md), правило о Mastra — [packages/agents/CLAUDE.md](../../packages/agents/CLAUDE.md) и [apps/api/CLAUDE.md](../../apps/api/CLAUDE.md); пакеты без NestJS, сборку пакета функцией и владение таблицами по префиксу заменяет [ADR-0022](ADR-0022-one-database-and-nestjs-modules.md)
 
 ## Decision
 

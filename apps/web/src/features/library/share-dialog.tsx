@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useStore } from 'zustand';
 import { Combobox } from '@base-ui/react/combobox';
 import { useLocale, useTranslations } from 'next-intl';
 import { CheckIcon, Info, LoaderCircle, User, Users, X } from 'lucide-react';
@@ -38,34 +39,36 @@ import { describeLibraryError } from '@/features/library/library-errors';
 import { recordAction } from '@/features/library/record-action';
 import { cn } from 'cn';
 
-/** What the dialog reads of a plugin: its page's record fits. */
-export type SharePlugin = Pick<
+/** What the dialog reads of a record: a plugin, or one's own agent, skill or deep agent. */
+export type ShareRecord = Pick<
   RecordSummary,
   'id' | 'kind' | 'name' | 'builtinKey' | 'plugin' | 'audience'
 >;
 
 /**
- * KD-6: `admin` — an administrator chooses roles (with "All employees") and employees; `lead` — the lead without that
- * right chooses only employees, and the administrator's choice goes back as it was read.
+ * plugins KD-6, deep-agents KD-9: `admin` — an administrator chooses roles (with "All employees") and employees;
+ * `employee` — the lead or owner without that right chooses only employees, and the administrator's choice goes back
+ * as it was read.
  */
-export type ShareVariant = 'lead' | 'admin';
+type ShareVariant = 'employee' | 'admin';
 
-export type ShareDialogProps = {
-  plugin: SharePlugin;
+type ShareDialogProps = {
+  record: ShareRecord;
   variant: ShareVariant;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The plugin is saved and the dialog has closed: the page reads it again. */
-  onSaved: () => void;
+  /** The audience is saved and the dialog has closed. */
+  onSaved: (saved: RecordDetail) => void;
 };
 
 /**
- * SH-01 (share-dialog.md; plugins UXRD Screen 8): who sees a plugin. The body mounts with the open dialog, so the
- * roles are read on every open (read-on-open). A save goes through `recordAction`, names the new circle in a toast
- * (MC-27) and re-reads `libraryIndex`; a refusal stays in the form with the choice as it was.
+ * SH-01 (share-dialog.md; plugins UXRD Screen 8, deep-agents UXRD DA-13): who sees a plugin or one's own record — a
+ * plugin's texts are MC-27, an own record's MC-28. The body mounts with the open dialog, so the roles are read on
+ * every open (read-on-open). A save goes through `recordAction`, names the new circle in a toast and re-reads
+ * `libraryIndex`; a refusal stays in the form with the choice as it was.
  */
-export function ShareDialog({
-  plugin,
+function ShareDialog({
+  record,
   variant,
   open,
   onOpenChange,
@@ -73,32 +76,79 @@ export function ShareDialog({
 }: ShareDialogProps) {
   const t = useTranslations('library');
   const locale = useLocale();
-  const done = (): void => {
+  const done = (saved: RecordDetail): void => {
     onOpenChange(false);
-    onSaved();
+    onSaved(saved);
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="wide">
         <DialogHeader>
           <DialogTitle>
-            {t('share.title', { name: builtinName(plugin, locale) })}
+            {t('share.title', { name: builtinName(record, locale) })}
           </DialogTitle>
         </DialogHeader>
         {variant === 'admin' ? (
-          <AdminAudience plugin={plugin} onDone={done} />
+          <AdminAudience record={record} onDone={done} />
         ) : (
-          <LeadAudience plugin={plugin} onDone={done} />
+          <EmployeeAudience record={record} onDone={done} />
         )}
       </DialogContent>
     </Dialog>
   );
 }
 
+/**
+ * "Who can see it: …" (plugins MC-21, deep-agents MC-28) on a plugin's page and on one's own record (DA-13): it opens
+ * SH-01 — an administrator in the administrator's variant, the lead or owner without that right in the employee's.
+ * `onSaved` gets the record as the save returned it.
+ */
+export function AudienceButton({
+  record,
+  onSaved,
+}: {
+  record: ShareRecord;
+  onSaved: (saved: RecordDetail) => void;
+}) {
+  const t = useTranslations('library');
+  const locale = useLocale();
+  const { currentUser } = useShellServices();
+  const isAdmin = useStore(
+    currentUser,
+    (state) => state.user?.isAdmin === true,
+  );
+  const [open, setOpen] = useState(false);
+  const holders = audienceText(t, record.audience, locale);
+  const text =
+    holders === null
+      ? t('share.buttonOnlyYou')
+      : t('share.button', { holders });
+  return (
+    <>
+      <Button
+        variant="outline"
+        size="sm"
+        title={text}
+        className="min-w-0 max-w-full md:max-w-80"
+        onClick={() => setOpen(true)}
+      >
+        <span className="truncate">{text}</span>
+      </Button>
+      <ShareDialog
+        record={record}
+        variant={isAdmin ? 'admin' : 'employee'}
+        open={open}
+        onOpenChange={setOpen}
+        onSaved={onSaved}
+      />
+    </>
+  );
+}
+
 /** "All employees" stands among the holders as a row of its own: it is `everyone: true`, never a role id. */
 type HolderKind = 'everyone' | 'role' | 'user';
 
-/** A holder of the plugin; `email` only for an employee from the search. */
+/** A holder of the record; `email` only for an employee from the search. */
 type Holder = { kind: HolderKind; id: string; name: string; email?: string };
 
 const EVERYONE_ID = 'everyone';
@@ -138,7 +188,7 @@ const HOLDERS_NAMED = 3;
 
 /**
  * MC-21 "Who can see it: {holders}", and the panel's column "Who sees it": up to three holders by name, then "and {N} more";
- * `null` — the plugin is shared with no one.
+ * `null` — the record is shared with no one.
  */
 export function audienceText(
   t: LibraryTranslator,
@@ -153,10 +203,16 @@ export function audienceText(
   });
 }
 
-type AudienceProps = { plugin: SharePlugin; onDone: () => void };
+type AudienceProps = {
+  record: ShareRecord;
+  onDone: (saved: RecordDetail) => void;
+};
 
-/** The save of both variants: one `recordAction` `audience`, then MC-27's toast, `libraryIndex` and `onDone`. */
-function useAudienceSave({ plugin, onDone }: AudienceProps) {
+/** An own record's texts are MC-28's; a plugin's MC-27's. */
+const ownRecord = (record: ShareRecord): boolean => record.kind !== 'plugin';
+
+/** The save of both variants: one `recordAction` `audience`, then the toast, `libraryIndex` and `onDone`. */
+function useAudienceSave({ record, onDone }: AudienceProps) {
   const { libraryIndex } = useShellServices();
   const t = useTranslations('library');
   const tErrors = useTranslations('errors');
@@ -175,30 +231,31 @@ function useAudienceSave({ plugin, onDone }: AudienceProps) {
       // The audience body carries no version.
       const saved: RecordDetail = await recordAction(
         {
-          recordId: plugin.id,
-          kind: plugin.kind,
+          recordId: record.id,
+          kind: record.kind,
           action: 'audience',
           version: null,
         },
         () =>
-          libraryApi.saveAudience(plugin.id, {
+          libraryApi.saveAudience(record.id, {
             everyone: chosen.some((holder) => holder.kind === 'everyone'),
             roleIds: idsOf('role'),
             userIds: idsOf('user'),
           }),
       );
       const holders = audienceText(t, saved.audience, locale);
-      toast.success(
-        holders === null ? t('share.empty') : t('share.nowSee', { holders }),
-      );
+      const nobody = ownRecord(record)
+        ? t('share.nowOnlyYou')
+        : t('share.empty');
+      toast.success(holders === null ? nobody : t('share.nowSee', { holders }));
       void libraryIndex.refresh();
-      onDone();
+      onDone(saved);
     } catch (cause) {
       // `recordAction` has logged the refusal; the choice stays as it was.
       setError(
         describeLibraryError(tErrors, cause, {
           where: 'share',
-          kind: plugin.kind,
+          kind: record.kind,
         }).text,
       );
       setSaving(false);
@@ -216,16 +273,16 @@ const sameHolders = (a: readonly Holder[], b: readonly Holder[]): boolean => {
 };
 
 /** The administrator's variant: roles, "All employees" and employees, each row with «✕». */
-function AdminAudience({ plugin, onDone }: AudienceProps) {
+function AdminAudience({ record, onDone }: AudienceProps) {
   const t = useTranslations('library');
   const locale = useLocale();
-  const roles = useResource(audienceApi.roles, plugin.id, 'library');
+  const roles = useResource(audienceApi.roles, record.id, 'library');
   const saved = useMemo(
-    () => holdersOf(t, plugin.audience, locale),
-    [t, plugin.audience, locale],
+    () => holdersOf(t, record.audience, locale),
+    [t, record.audience, locale],
   );
   const [chosen, setChosen] = useState<Holder[]>(saved);
-  const { saving, error, save } = useAudienceSave({ plugin, onDone });
+  const { saving, error, save } = useAudienceSave({ record, onDone });
   const changed = !sameHolders(chosen, saved);
 
   const submit = (event: FormEvent<HTMLFormElement>): void => {
@@ -250,6 +307,7 @@ function AdminAudience({ plugin, onDone }: AudienceProps) {
               onChange={setChosen}
             />
             <HolderRows
+              own={ownRecord(record)}
               chosen={chosen}
               locked={() => false}
               onRemove={(holder) =>
@@ -262,7 +320,7 @@ function AdminAudience({ plugin, onDone }: AudienceProps) {
             />
           </>
         )}
-        <Consequence />
+        <Consequence own={ownRecord(record)} />
       </fieldset>
       {error !== null && <FormError>{error}</FormError>}
       <ShareActions
@@ -274,18 +332,19 @@ function AdminAudience({ plugin, onDone }: AudienceProps) {
 }
 
 /**
- * The lead's variant (KD-6): the search finds only employees; "all" and the roles the administrator chose stand as rows
- * "chosen by an administrator" without «✕», and the body sends them as they were read.
+ * The lead's and the owner's variant without the administrator's right (plugins KD-6, deep-agents KD-9): the search
+ * finds only employees; "all" and the roles the administrator chose stand as rows "chosen by an administrator"
+ * without «✕», and the body sends them as they were read.
  */
-function LeadAudience({ plugin, onDone }: AudienceProps) {
+function EmployeeAudience({ record, onDone }: AudienceProps) {
   const t = useTranslations('library');
   const locale = useLocale();
   const saved = useMemo(
-    () => holdersOf(t, plugin.audience, locale),
-    [t, plugin.audience, locale],
+    () => holdersOf(t, record.audience, locale),
+    [t, record.audience, locale],
   );
   const [chosen, setChosen] = useState<Holder[]>(saved);
-  const { saving, error, save } = useAudienceSave({ plugin, onDone });
+  const { saving, error, save } = useAudienceSave({ record, onDone });
   const changed = !sameHolders(chosen, saved);
   const locked = (holder: Holder): boolean => holder.kind !== 'user';
 
@@ -313,6 +372,7 @@ function LeadAudience({ plugin, onDone }: AudienceProps) {
           }
         />
         <HolderRows
+          own={ownRecord(record)}
           chosen={chosen}
           locked={locked}
           onRemove={(holder) =>
@@ -321,7 +381,7 @@ function LeadAudience({ plugin, onDone }: AudienceProps) {
             )
           }
         />
-        <Consequence />
+        <Consequence own={ownRecord(record)} />
       </fieldset>
       {error !== null && <FormError>{error}</FormError>}
       <ShareActions saving={saving} disabled={!changed} />
@@ -347,7 +407,7 @@ function HolderSearch({
   const [query, setQuery] = useState('');
   const searched = useDebouncedValue(query.trim(), EMPLOYEE_SEARCH_DELAY_MS);
   const users = useResource(
-    () => audienceApi.users({ query: searched, cursor: null }),
+    () => audienceApi.shareUsers({ query: searched, cursor: null }),
     searched,
     'library',
   );
@@ -457,13 +517,16 @@ function HolderIcon({ kind }: { kind: HolderKind }) {
 
 /**
  * Part 4 of share-dialog.md: a row per holder, scrolling inside the dialog; a `locked` row — the administrator's
- * choice in the lead's variant — says so and has no «✕». Empty — only the viewer and the administrators see it.
+ * choice in the employee's variant — says so and has no «✕». Empty — a plugin: only the viewer and the
+ * administrators see it; an own record: only the viewer.
  */
 function HolderRows({
+  own,
   chosen,
   locked,
   onRemove,
 }: {
+  own: boolean;
   chosen: Holder[];
   locked: (holder: Holder) => boolean;
   onRemove: (holder: Holder) => void;
@@ -471,7 +534,9 @@ function HolderRows({
   const t = useTranslations('library');
   if (chosen.length === 0) {
     return (
-      <p className={cn(CAPTION, 'text-muted-foreground')}>{t('share.empty')}</p>
+      <p className={cn(CAPTION, 'text-muted-foreground')}>
+        {t(own ? 'share.emptyOwn' : 'share.empty')}
+      </p>
     );
   }
   return (
@@ -511,15 +576,15 @@ function HolderRows({
   );
 }
 
-/** Part 5: the recipients turn the plugin on themselves. */
-function Consequence() {
+/** Part 5: a plugin's recipients turn it on themselves; an own record's run it, and only its owner edits it. */
+function Consequence({ own }: { own: boolean }) {
   const t = useTranslations('library');
   return (
     <p
       className={cn(CAPTION, 'flex items-start gap-1.5 text-muted-foreground')}
     >
       <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-      {t('share.consequence')}
+      {t(own ? 'share.consequenceOwn' : 'share.consequence')}
     </p>
   );
 }

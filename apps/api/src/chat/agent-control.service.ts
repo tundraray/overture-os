@@ -8,6 +8,7 @@ import {
   StartOperations,
   type AgentView as AgentsAgentView,
   type RootSession,
+  toRootSession,
 } from '@overture-os/agents';
 import {
   HISTORY_PAGE_SIZE,
@@ -29,7 +30,11 @@ import {
   type SpendResponse,
   type StopResponse,
 } from '@overture-os/contracts';
-import { Db, SendKeysRepository } from '@overture-os/db';
+import {
+  ConversationsRepository,
+  Db,
+  SendKeysRepository,
+} from '@overture-os/db';
 import { Inbox, monthOf, TokenLedger } from '@overture-os/runtime';
 import { mcpAnswer } from '../agents/mcp.errors';
 import { apiError, httpError } from '../common/api-error';
@@ -84,6 +89,8 @@ export class AgentControlService {
     @Inject(TokenLedger) private readonly ledger: TokenLedger,
     @Inject(AGENT_LIST_PAGE_SIZE) private readonly pageSize: number,
     @Inject(SendKeysRepository) private readonly sendKeys: SendKeysRepository,
+    @Inject(ConversationsRepository)
+    private readonly conversations: ConversationsRepository,
     /** The training of a trainer's tree for the agent page and its closing reason (trainer-continue KD-1). */
     private readonly training: TrainingService,
     @Inject(LOGGER) logger: Logger,
@@ -98,7 +105,7 @@ export class AgentControlService {
   async page(ownerId: string, cursor?: string): Promise<AgentListPage> {
     const position =
       cursor === undefined ? undefined : decodeThreadCursor(cursor);
-    const roots = await this.conversationOps.roots({ ownerId });
+    const roots = (await this.conversations.roots(ownerId)).map(toRootSession);
     const perConversation = await Promise.all(
       roots.map(async (root) => this.topAgentsOf(root, ownerId)),
     );
@@ -115,7 +122,7 @@ export class AgentControlService {
 
   /** NV-01: open decision requests across all the owner's conversations. */
   async awaiting(ownerId: string): Promise<AwaitingCount> {
-    const roots = await this.conversationOps.roots({ ownerId });
+    const roots = await this.conversations.roots(ownerId);
     const counts = await Promise.all(
       roots.map(async ({ rootId }) => {
         const confirmations = await unlessDeleted(

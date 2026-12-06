@@ -47,9 +47,7 @@ import {
 import {
   type AgentCreationDeps,
   createAgent,
-  OPERATION_LOG,
 } from '../operations/operation-support';
-import { createLogged } from '../logged-run';
 
 /** What the start of a training takes: who starts it, the agent, its active version and the cap from the settings. */
 export interface TrainingStartRequest {
@@ -104,7 +102,6 @@ interface FirstEntry {
 @Injectable()
 export class TrainingOperations {
   private readonly logger: Logger;
-  private readonly logged: ReturnType<typeof createLogged>;
   private readonly creation: AgentCreationDeps;
   private readonly copying: CopyHistoryDeps;
 
@@ -146,7 +143,6 @@ export class TrainingOperations {
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'agents.training' });
-    this.logged = createLogged(this.logger, OPERATION_LOG);
     this.creation = { db, tasks, sessions };
     this.copying = {
       history,
@@ -163,84 +159,95 @@ export class TrainingOperations {
    * one transaction in the engine's write order: the `trainer` task keyed by the agent first, its object and
    * conversation, the title, the pool and the `trainings` row. A taken key writes nothing.
    */
-  start(request: TrainingStartRequest): Promise<TrainingStart> {
-    const { ownerId, agentId, agentName, baseVersion, capUsd } = request;
-    return this.logged(
-      'training.start',
-      { ownerId, agentId, baseVersionId: baseVersion.id, capUsd },
-      async (): Promise<TrainingStart> => {
-        const compared = (
-          await pastTaskIds(
-            {
-              conversationRows: this.conversationRows,
-              access: this.access,
-              registry: this.registry,
-            },
-            ownerId,
-            agentId,
-          )
-        ).slice(0, COMPARISONS_MAX);
-        if (compared.length === 0) return { kind: 'no_past_tasks' };
+  async start(request: TrainingStartRequest): Promise<TrainingStart> {
+    const { ownerId, agentId, baseVersion, capUsd } = request;
+    const startedAt = Date.now();
+    const result = await this.trainingStart(request);
+    this.logger.info('agents.training.start answered', {
+      ownerId,
+      agentId,
+      baseVersionId: baseVersion.id,
+      capUsd,
+      outcome: 'ok',
+      ...result,
+      durationMs: Date.now() - startedAt,
+    });
+    return result;
+  }
 
-        const resolution = await this.builtinStart(
-          ownerId,
-          TRAINER_BUILTIN_KEY,
-        );
-        if (resolution.kind === 'refused') {
-          await auditStartRefusal(this.audit, resolution);
-          return { kind: 'refused', reason: resolution.reason };
-        }
+  private async trainingStart({
+    ownerId,
+    agentId,
+    agentName,
+    baseVersion,
+    capUsd,
+  }: TrainingStartRequest): Promise<TrainingStart> {
+    const compared = (
+      await pastTaskIds(
+        {
+          conversationRows: this.conversationRows,
+          access: this.access,
+          registry: this.registry,
+        },
+        ownerId,
+        agentId,
+      )
+    ).slice(0, COMPARISONS_MAX);
+    if (compared.length === 0) return { kind: 'no_past_tasks' };
 
-        const title = `Training "${agentName}"`;
-        const created = await createAgent(this.creation, {
-          task: { type: TRAINER_TASK_TYPE, ownerId, exclusiveKey: agentId },
-          start: {
-            run: resolution.run,
-            prompt: `Train the agent "${agentName}": the base is its version ${baseVersion.number}. Follow your task list.`,
-            description: title,
-            // The trainer reasons at the model's lowest level; its agents inherit it (model-catalogue runtime KD-3).
-            reasoning: 'off',
-          },
-          after: async (trainingId) => {
-            await this.conversationRows.titleRootIfEmpty(
-              trainingId,
-              ownerId,
-              title,
-            );
-            await this.sessionTaskRows.write(trainingId, {
-              written: POOL_TASKS,
-              deleted: [],
-              lastNumber: POOL_TASKS.length,
-            });
-            await this.trainingRows.insert({
-              id: trainingId,
-              agentId,
-              baseVersionId: baseVersion.id,
-              capUsd,
-              comparisons: comparisonsOf(compared),
-            });
-          },
-        });
-        if (created !== null) {
-          this.logger.info('training started', {
-            ownerId,
-            agentId,
-            trainingId: created.agentId,
-            baseVersionId: baseVersion.id,
-            capUsd,
-            comparisons: compared.length,
-          });
-          return { kind: 'started', trainingId: created.agentId };
-        }
-        const running = await this.trainingRows.running(agentId);
-        if (running === undefined)
-          throw new Error(
-            `The trainer key of agent ${agentId} is taken, but no training of it runs`,
-          );
-        return { kind: 'running', trainingId: running.id };
+    const resolution = await this.builtinStart(ownerId, TRAINER_BUILTIN_KEY);
+    if (resolution.kind === 'refused') {
+      await auditStartRefusal(this.audit, resolution);
+      return { kind: 'refused', reason: resolution.reason };
+    }
+
+    const title = `Training "${agentName}"`;
+    const created = await createAgent(this.creation, {
+      task: { type: TRAINER_TASK_TYPE, ownerId, exclusiveKey: agentId },
+      start: {
+        run: resolution.run,
+        prompt: `Train the agent "${agentName}": the base is its version ${baseVersion.number}. Follow your task list.`,
+        description: title,
+        // The trainer reasons at the model's lowest level; its agents inherit it (model-catalogue runtime KD-3).
+        reasoning: 'off',
       },
-      (result) => ({ ...result }),
-    );
+      after: async (trainingId) => {
+        await this.conversationRows.titleRootIfEmpty(
+          trainingId,
+          ownerId,
+          title,
+        );
+        await this.sessionTaskRows.write(trainingId, {
+          written: POOL_TASKS,
+          deleted: [],
+          lastNumber: POOL_TASKS.length,
+        });
+        await this.trainingRows.insert({
+          id: trainingId,
+          agentId,
+          baseVersionId: baseVersion.id,
+          capUsd,
+          comparisons: comparisonsOf(compared),
+        });
+      },
+    });
+    if (created !== null) {
+      this.logger.info('training started', {
+        ownerId,
+        agentId,
+        trainingId: created.agentId,
+        baseVersionId: baseVersion.id,
+        capUsd,
+        comparisons: compared.length,
+      });
+      return { kind: 'started', trainingId: created.agentId };
+    }
+    const running = await this.trainingRows.running(agentId);
+    if (running === undefined)
+      throw new Error(
+        `The trainer key of agent ${agentId} is taken, but no training of it runs`,
+      );
+    return { kind: 'running', trainingId: running.id };
   }
 
   /**
@@ -251,110 +258,113 @@ export class TrainingOperations {
    * is not empty; without an origin the description is the first entry —, the title, the pool and the `trainings`
    * row with neither agent nor base yet.
    */
-  startTestRun(request: TestRunStartRequest): Promise<TestRunStart> {
+  async startTestRun(request: TestRunStartRequest): Promise<TestRunStart> {
     const { ownerId, description, capUsd, originThreadId } = request;
     const forked = originThreadId !== undefined;
-    return this.logged(
-      'training.startTestRun',
-      { ownerId, capUsd, descriptionChars: description.length, forked },
-      async (): Promise<TestRunStart> => {
-        const running = await this.trainingRows.runningTestRun(ownerId);
-        if (running !== undefined)
-          return {
-            kind: 'running',
-            testRunId: running.id,
-            title: running.title ?? '',
-          };
-        if (originThreadId !== undefined) {
-          const reason = await readForkRefusal(
-            this.tasks,
-            originThreadId,
-            ownerId,
-          );
-          if (reason !== null) return { kind: 'fork_refused', reason };
-        }
-        const resolution = await this.builtinStart(
-          ownerId,
-          TRAINER_BUILTIN_KEY,
-        );
-        if (resolution.kind === 'refused') {
-          await auditStartRefusal(this.audit, resolution);
-          return { kind: 'refused', reason: resolution.reason };
-        }
-        const origin =
-          originThreadId === undefined
-            ? undefined
-            : await this.originOf(originThreadId, ownerId);
-        const title = origin?.title || 'Testing a new agent';
-        const record = origin?.first.record ?? null;
-        const { agentId: testRunId } = await createAgent(this.creation, {
-          task: { type: TRAINER_TASK_TYPE, ownerId },
-          input: { testRun: true },
-          start: {
-            run: resolution.run,
-            prompt: origin?.first.text ?? description,
-            description: title,
-            // As a training root (model-catalogue runtime KD-3).
-            reasoning: 'off',
-            ...(record === null ? {} : { record }),
-          },
-          after: async (taskId) => {
-            if (originThreadId !== undefined) {
-              await copyHistory(this.copying, {
-                sourceId: originThreadId,
-                targetId: taskId,
-                forkedFromId: originThreadId,
-                withTasks: false,
-              });
-              if (description !== '')
-                await this.history.append(taskId, [
-                  {
-                    kind: 'user_message',
-                    content: {
-                      text: description,
-                      record: null,
-                      schedule: null,
-                      sentAt: this.clock.now().toISOString(),
-                      files: [],
-                      mentions: [],
-                    },
-                  },
-                ]);
-            }
-            await this.conversationRows.titleRootIfEmpty(
-              taskId,
-              ownerId,
-              title,
-            );
-            await this.sessions.titleMarkCopied(
-              taskId,
-              origin?.titleSetByHand ?? false,
-            );
-            await this.sessionTaskRows.write(taskId, {
-              written: TEST_RUN_POOL_TASKS,
-              deleted: [],
-              lastNumber: TEST_RUN_POOL_TASKS.length,
-            });
-            await this.trainingRows.insert({
-              id: taskId,
-              description,
-              capUsd,
-              comparisons: [],
-              tests: [],
-            });
-          },
-        });
-        this.logger.info('test run started', {
-          ownerId,
-          testRunId,
-          capUsd,
-          descriptionChars: description.length,
-          forked,
-        });
-        return { kind: 'started', testRunId };
+    const startedAt = Date.now();
+    const result = await this.testRunStart(request);
+    this.logger.info('agents.training.startTestRun answered', {
+      ownerId,
+      capUsd,
+      descriptionChars: description.length,
+      forked,
+      outcome: 'ok',
+      ...result,
+      durationMs: Date.now() - startedAt,
+    });
+    return result;
+  }
+
+  private async testRunStart({
+    ownerId,
+    description,
+    capUsd,
+    originThreadId,
+  }: TestRunStartRequest): Promise<TestRunStart> {
+    const forked = originThreadId !== undefined;
+    const running = await this.trainingRows.runningTestRun(ownerId);
+    if (running !== undefined)
+      return {
+        kind: 'running',
+        testRunId: running.id,
+        title: running.title ?? '',
+      };
+    if (originThreadId !== undefined) {
+      const reason = await readForkRefusal(this.tasks, originThreadId, ownerId);
+      if (reason !== null) return { kind: 'fork_refused', reason };
+    }
+    const resolution = await this.builtinStart(ownerId, TRAINER_BUILTIN_KEY);
+    if (resolution.kind === 'refused') {
+      await auditStartRefusal(this.audit, resolution);
+      return { kind: 'refused', reason: resolution.reason };
+    }
+    const origin =
+      originThreadId === undefined
+        ? undefined
+        : await this.originOf(originThreadId, ownerId);
+    const title = origin?.title || 'Testing a new agent';
+    const record = origin?.first.record ?? null;
+    const { agentId: testRunId } = await createAgent(this.creation, {
+      task: { type: TRAINER_TASK_TYPE, ownerId },
+      input: { testRun: true },
+      start: {
+        run: resolution.run,
+        prompt: origin?.first.text ?? description,
+        description: title,
+        // As a training root (model-catalogue runtime KD-3).
+        reasoning: 'off',
+        ...(record === null ? {} : { record }),
       },
-      (result) => ({ ...result }),
-    );
+      after: async (taskId) => {
+        if (originThreadId !== undefined) {
+          await copyHistory(this.copying, {
+            sourceId: originThreadId,
+            targetId: taskId,
+            forkedFromId: originThreadId,
+            withTasks: false,
+          });
+          if (description !== '')
+            await this.history.append(taskId, [
+              {
+                kind: 'user_message',
+                content: {
+                  text: description,
+                  record: null,
+                  schedule: null,
+                  sentAt: this.clock.now().toISOString(),
+                  files: [],
+                  mentions: [],
+                },
+              },
+            ]);
+        }
+        await this.conversationRows.titleRootIfEmpty(taskId, ownerId, title);
+        await this.sessions.titleMarkCopied(
+          taskId,
+          origin?.titleSetByHand ?? false,
+        );
+        await this.sessionTaskRows.write(taskId, {
+          written: TEST_RUN_POOL_TASKS,
+          deleted: [],
+          lastNumber: TEST_RUN_POOL_TASKS.length,
+        });
+        await this.trainingRows.insert({
+          id: taskId,
+          description,
+          capUsd,
+          comparisons: [],
+          tests: [],
+        });
+      },
+    });
+    this.logger.info('test run started', {
+      ownerId,
+      testRunId,
+      capUsd,
+      descriptionChars: description.length,
+      forked,
+    });
+    return { kind: 'started', testRunId };
   }
 
   /**
@@ -363,66 +373,75 @@ export class TrainingOperations {
    * is taken in its own write; then its tree is stopped, and a forked run without the conversation yet gets it in
    * one transaction (`takenThread`).
    */
-  takeTestRun(request: {
+  async takeTestRun(request: {
     readonly ownerId: string;
     readonly testRunId: string;
   }): Promise<TestRunTake> {
     const { ownerId, testRunId } = request;
-    return this.logged(
-      'training.takeTestRun',
-      { ownerId, testRunId },
-      async (): Promise<TestRunTake> => {
-        const row = await this.trainingRows.find(testRunId);
-        if (row === undefined)
-          throw new Error(`Test run ${testRunId} has no training row`);
-        if (row.takenAgentId === null) {
-          const root = await this.tasks.get(testRunId, ownerId);
-          // The dialog phase depends on the root, the take and the agent only.
-          const { phase } = testRunPhase({
-            rootStatus: root.status,
-            capped: row.cappedAt !== null,
-            agentId: row.agentId,
-            takenAgentId: null,
-            versions: 0,
-            tests: row.tests,
-            fixTaskInProgress: false,
-          });
-          if (
-            phase !== 'dialog' ||
-            row.offeredAgentId === null ||
-            row.plan !== null
-          )
-            return { kind: 'no_offer' };
-          await this.trainingRows.take(testRunId);
-          this.logger.info('test run taken', {
-            ownerId,
-            testRunId,
-            agentId: row.offeredAgentId,
-          });
-        }
-        await this.tasks.stop(testRunId, ownerId);
-        if (row.takenThreadId !== null)
-          return { kind: 'taken', threadId: row.takenThreadId };
-        const conversation = await this.conversationRows.root(
-          testRunId,
-          ownerId,
-        );
-        if (
-          conversation?.forkedFromId == null ||
-          conversation.forkedThroughSeq === null
-        )
-          return { kind: 'taken', threadId: null };
-        return {
-          kind: 'taken',
-          threadId: await this.takenThread(testRunId, ownerId, {
-            forkedFromId: conversation.forkedFromId,
-            forkedThroughSeq: conversation.forkedThroughSeq,
-            title: conversation.forkedFromTitle ?? '',
-          }),
-        };
-      },
-      (result) => ({ ...result }),
-    );
+    const startedAt = Date.now();
+    const result = await this.testRunTake(request);
+    this.logger.info('agents.training.takeTestRun answered', {
+      ownerId,
+      testRunId,
+      outcome: 'ok',
+      ...result,
+      durationMs: Date.now() - startedAt,
+    });
+    return result;
+  }
+
+  private async testRunTake({
+    ownerId,
+    testRunId,
+  }: {
+    readonly ownerId: string;
+    readonly testRunId: string;
+  }): Promise<TestRunTake> {
+    const row = await this.trainingRows.find(testRunId);
+    if (row === undefined)
+      throw new Error(`Test run ${testRunId} has no training row`);
+    if (row.takenAgentId === null) {
+      const root = await this.tasks.get(testRunId, ownerId);
+      // The dialog phase depends on the root, the take and the agent only.
+      const { phase } = testRunPhase({
+        rootStatus: root.status,
+        capped: row.cappedAt !== null,
+        agentId: row.agentId,
+        takenAgentId: null,
+        versions: 0,
+        tests: row.tests,
+        fixTaskInProgress: false,
+      });
+      if (
+        phase !== 'dialog' ||
+        row.offeredAgentId === null ||
+        row.plan !== null
+      )
+        return { kind: 'no_offer' };
+      await this.trainingRows.take(testRunId);
+      this.logger.info('test run taken', {
+        ownerId,
+        testRunId,
+        agentId: row.offeredAgentId,
+      });
+    }
+    await this.tasks.stop(testRunId, ownerId);
+    if (row.takenThreadId !== null)
+      return { kind: 'taken', threadId: row.takenThreadId };
+    const conversation = await this.conversationRows.root(testRunId, ownerId);
+    if (
+      conversation?.forkedFromId == null ||
+      conversation.forkedThroughSeq === null
+    )
+      return { kind: 'taken', threadId: null };
+    return {
+      kind: 'taken',
+      threadId: await this.takenThread(testRunId, ownerId, {
+        forkedFromId: conversation.forkedFromId,
+        forkedThroughSeq: conversation.forkedThroughSeq,
+        title: conversation.forkedFromTitle ?? '',
+      }),
+    };
   }
 
   /**

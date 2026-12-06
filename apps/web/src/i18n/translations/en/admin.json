@@ -425,9 +425,11 @@
   },
   "library": {
     "tabs": {
-      "system": "Built-in",
+      "system": "System",
       "plugins": "Plugins"
     },
+    "newRecord": "New record",
+    "newKind": "{kind, select, agent {Agent} other {Skill}}",
     "record": "Name",
     "kind": "Type",
     "version": "Version",

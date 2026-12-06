@@ -139,15 +139,15 @@ export class SessionGuard implements CanActivate {
   }
 
   /**
-   * The admin mark of the route lets the employee through: no mark, the administrator, or — on a handler marked
-   * `@AdminOrPluginLead()` — the right to lead plugins.
+   * The admin mark of the route lets the employee through: no mark, a handler marked `@OpenToEmployees()`, or the
+   * administrator.
    */
   private admitted(context: ExecutionContext, user: AuthUser): boolean {
-    const mark = this.reflector.getAllAndOverride<
-      true | 'or_manage_plugins' | undefined
-    >(IS_ADMIN_ONLY, [context.getHandler(), context.getClass()]);
-    if (mark === undefined || user.isAdmin) return true;
-    return mark === 'or_manage_plugins' && user.managePlugins;
+    const mark = this.reflector.getAllAndOverride<boolean | undefined>(
+      IS_ADMIN_ONLY,
+      [context.getHandler(), context.getClass()],
+    );
+    return mark !== true || user.isAdmin;
   }
 
   private marked(context: ExecutionContext, key: string): boolean {

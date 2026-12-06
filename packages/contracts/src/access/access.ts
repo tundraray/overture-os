@@ -62,33 +62,6 @@ export type ModelDefaultInvalidReason = z.infer<
   typeof ModelDefaultInvalidReasonSchema
 >;
 
-/** 422 MODEL_DEFAULT_INVALID of PUT /api/admin/model-defaults; `model` is the rejected id. */
-export const ModelDefaultInvalidErrorSchema = ApiErrorSchema.extend({
-  errorCode: z.literal(AccessErrorCode.MODEL_DEFAULT_INVALID),
-  reason: ModelDefaultInvalidReasonSchema,
-  model: z.string().min(1),
-});
-export type ModelDefaultInvalidError = z.infer<
-  typeof ModelDefaultInvalidErrorSchema
->;
-
-/** 409 MODEL_ID_TAKEN of POST /api/admin/models; `model` is the taken id (model-catalogue KD-3). */
-export const ModelIdTakenErrorSchema = ApiErrorSchema.extend({
-  errorCode: z.literal(AccessErrorCode.MODEL_ID_TAKEN),
-  model: z.string().min(1),
-});
-export type ModelIdTakenError = z.infer<typeof ModelIdTakenErrorSchema>;
-
-/** 422 MODEL_PROVIDER_INVALID of POST /api/admin/models; `model` is the refused id (model-catalogue KD-3). */
-export const ModelProviderInvalidErrorSchema = ApiErrorSchema.extend({
-  errorCode: z.literal(AccessErrorCode.MODEL_PROVIDER_INVALID),
-  reason: ModelProviderInvalidReasonSchema,
-  model: z.string().min(1),
-});
-export type ModelProviderInvalidError = z.infer<
-  typeof ModelProviderInvalidErrorSchema
->;
-
 /** `reason` of a 422 GRANT_TARGET_UNKNOWN. */
 export const GrantTargetUnknownReasonSchema = z.enum(['model_unknown']);
 export type GrantTargetUnknownReason = z.infer<
@@ -481,7 +454,6 @@ export type GrantTargetBody = z.infer<typeof GrantTargetBodySchema>;
 
 /** Target of a grant in a response: the model with its catalogue name. */
 export const GrantTargetSchema = modelTarget.extend({ modelName: z.string() });
-export type GrantTarget = z.infer<typeof GrantTargetSchema>;
 
 export const GrantHolderSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('role'), id: z.uuid(), name: z.string() }),

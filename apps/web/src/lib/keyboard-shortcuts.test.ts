@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   isApplePlatform,
+  isSaveShortcut,
   isShortcutBlocked,
   matchShortcut,
   shortcutKeys,
@@ -245,6 +246,19 @@ describe('matchShortcut — only the listed combinations, by physical key', () =
     '$keys → $expected',
     ({ keys, expected }) => {
       expect(matchShortcut(new KeyboardEvent('keydown', keys))).toBe(expected);
+    },
+  );
+});
+
+describe('isSaveShortcut — Ctrl/⌘+S by physical key', () => {
+  it.each([
+    { keys: { code: 'KeyS', key: 's', ctrlKey: true }, expected: true },
+    { keys: { code: 'KeyS', key: 'ы', metaKey: true }, expected: true },
+    { keys: { code: 'KeyS', key: 's' }, expected: false },
+  ] satisfies ReadonlyArray<{ keys: Keys; expected: boolean }>)(
+    '$keys → $expected',
+    ({ keys, expected }) => {
+      expect(isSaveShortcut(new KeyboardEvent('keydown', keys))).toBe(expected);
     },
   );
 });

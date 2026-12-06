@@ -864,6 +864,11 @@ export type AgentVersion = {
   id: string;
   agentId: string;
   number: number;
+  /**
+   * The owner of a personal record; `null` — a system record or a plugin's. Only the owner's runs write the
+   * memory of a personal self-learning deep agent (plugins AC-15.9); every run writes the others'.
+   */
+  personalOwnerId: string | null;
 } & StartableBody;
 
 /**

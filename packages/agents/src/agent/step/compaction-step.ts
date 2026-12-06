@@ -540,7 +540,7 @@ function manualFailure(input: {
         { ...event, content: { ...event.content, manual: true } },
         ...input.delivered,
       ]);
-      await agent.sessions.written(ctx.taskId, input.patch);
+      await agent.conversationRows.update(ctx.taskId, input.patch);
     },
   };
 }

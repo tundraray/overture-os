@@ -53,24 +53,3 @@ export const messageGroupBy = groupPartByType({
   'tool-call': ['group-chainOfThought', 'group-tool'],
   'standalone-tool-call': [],
 });
-
-type ThreadGroupKey =
-  'group-chainOfThought' | 'group-reasoning' | 'group-tool' | 'group-task';
-
-const TASK_GROUP_PATH: readonly ThreadGroupKey[] = [
-  'group-chainOfThought',
-  'group-task',
-];
-
-export const taskAwareGroupBy = (
-  part: Parameters<typeof messageGroupBy>[0],
-  context?: Parameters<typeof messageGroupBy>[1],
-): readonly ThreadGroupKey[] => {
-  const path = messageGroupBy(part, context);
-  return part.type === 'tool-call' &&
-    part.messages !== undefined &&
-    path.length > 0 &&
-    !context?.toolUIs?.[part.toolName]?.length
-    ? TASK_GROUP_PATH
-    : path;
-};

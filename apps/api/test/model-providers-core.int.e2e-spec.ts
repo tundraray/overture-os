@@ -454,7 +454,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
   //   process runs (the part's top risk, KD-7), a replaced key that is shown again as soon as it stops being "current", and a key read from the
   //   database by another instance that the mask never saw.
   // @category: core-functionality
-  // @dependency: AdminModelProvidersController, Agents.providers, AuditLog, createSecretMasker / rememberSecret (common), app logger (captureLog), Postgres
+  // @dependency: AdminModelProvidersController, Agents.providers, AuditLog, maskSecrets / rememberSecret (common), app logger (captureLog), Postgres
   // @complexity: high
   it(
     'INT-2: a provider key set or replaced while the server runs is in no API response, no audit row and no log line',

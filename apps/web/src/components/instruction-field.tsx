@@ -9,6 +9,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { isSaveShortcut } from '@/lib/keyboard-shortcuts';
 import { useTranslations } from 'next-intl';
 import { LoaderCircle } from 'lucide-react';
 import {
@@ -315,8 +316,7 @@ function OrganisationEditor({
   }, [justSaved]);
 
   const onFieldKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
-    if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's')
-      return;
+    if (!isSaveShortcut(event)) return;
     event.preventDefault();
     void save();
   };

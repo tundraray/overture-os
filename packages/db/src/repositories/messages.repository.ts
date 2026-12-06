@@ -253,15 +253,6 @@ export class MessagesRepository {
       .orderBy(asc(messages.seq));
   }
 
-  /** Every entry of the session, in order: what an export file holds (history-organisation KD-5). */
-  stored(taskId: string): Promise<MessageRow[]> {
-    return this.db.client
-      .select(ENTRY_COLUMNS)
-      .from(messages)
-      .where(eq(messages.conversationId, taskId))
-      .orderBy(asc(messages.seq));
-  }
-
   /** Every entry through `throughSeq`, in order. */
   through(taskId: string, throughSeq: number): Promise<MessageRow[]> {
     return this.db.client

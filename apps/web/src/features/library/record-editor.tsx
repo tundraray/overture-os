@@ -13,14 +13,16 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { ALL_SERVERS, type RecordDetail } from '@overture-os/contracts';
-import { FormError } from '@/components/admin-form';
+import { Info } from 'lucide-react';
+import { CAPTION, FormError } from '@/components/admin-form';
 import { useAdminTitles } from '@/components/admin-header';
 import { PageHeader } from '@/components/page-header';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { SCREEN_EDIT } from '@/lib/shell/leave-guard';
 import { ThreadNotice } from '@/components/thread-notice';
 import { focusShellTarget } from '@/lib/focus';
-import { libraryApi, systemLibraryApi } from '@/features/library/library-api';
+import { isSaveShortcut } from '@/lib/keyboard-shortcuts';
+import { libraryClientOf } from '@/features/library/library-api';
 import { builtinName } from '@/i18n/builtin-name';
 import {
   describeLibraryError,
@@ -36,7 +38,12 @@ import {
   type EditorDefinition,
   type EditorRecord,
 } from '@/features/library/record-rules';
-import { adminRecordPath, libraryPath, recordPath } from '@/lib/shell-route';
+import {
+  adminLibraryTabPath,
+  adminRecordPath,
+  libraryPath,
+  recordPath,
+} from '@/lib/shell-route';
 import { cn } from 'cn';
 import {
   AgentFields,
@@ -60,11 +67,6 @@ import { PageFooter } from '@/components/page-container';
 /** The editor's two starts: an own agent or skill as saved, or the blank definition of a new one (KD-5). */
 export type RecordEditorSource =
   { saved: EditorRecord } | { blank: EditorDefinition };
-
-/** The library's routes of the owner, or the panel's of the administrator on a company record. */
-function clientOf(mode: EditorMode) {
-  return mode === 'system' ? systemLibraryApi : libraryApi;
-}
 
 export type RecordEditorProps = {
   /** `employee` — the owner in the library; `system` — the administrator on a company record in the panel (AL-02). */
@@ -133,7 +135,7 @@ export function RecordEditor({
   created,
 }: RecordEditorProps) {
   const system = mode === 'system';
-  const client = clientOf(mode);
+  const client = libraryClientOf(mode);
   const { libraryIndex, leaveGuard, announcer, createdHandoff } =
     useShellServices();
   const inChat = useInChat();
@@ -165,9 +167,14 @@ export function RecordEditor({
   const errors: AgentFieldErrors = { ...checked, ...fieldErrorOf(state.error) };
   const formError = formErrorOf(state.error);
 
-  // UXRD, focus order: the page's title once the editor is on screen.
+  // UXRD, focus order: the page's title once the editor is on screen; a new system record — its field "Name"
+  // (deep-agents UXRD, Accessibility).
+  const newSystem = system && saved === null;
+  const focusName = useRef(newSystem);
   useEffect(() => {
-    focusShellTarget('page-title');
+    if (focusName.current)
+      formRef.current?.querySelector<HTMLElement>('[id$="-name"]')?.focus();
+    else focusShellTarget('page-title');
   }, []);
 
   // A record just created opens "Saved".
@@ -233,8 +240,8 @@ export function RecordEditor({
               action: 'create',
               version: null,
             },
-            // Only a personal record is created: the panel edits the built-in records only.
-            () => libraryApi.create(definition),
+            // The library creates the owner's record; the panel a system record without an owner (deep-agents DA-14).
+            () => client.create(definition),
           ),
         );
         dispatch({ type: 'saved', record });
@@ -361,7 +368,7 @@ export function RecordEditor({
 
   // Ctrl+S / Cmd+S while the focus is inside the form, not a shortcut of the shell.
   const onKeyDown = (event: KeyboardEvent<HTMLFormElement>): void => {
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+    if (isSaveShortcut(event)) {
       event.preventDefault();
       save();
     }
@@ -369,7 +376,9 @@ export function RecordEditor({
 
   const title =
     record === null
-      ? tLibrary('editor.newTitle', { kind: values.kind })
+      ? tLibrary(system ? 'editor.systemNewTitle' : 'editor.newTitle', {
+          kind: values.kind,
+        })
       : builtinName(record, locale);
   // The panel offers no "Use in chat" and no owner's launch hint (record-editor.md, the system variant); a plugin's
   // record leads back to its plugin instead.
@@ -411,6 +420,9 @@ export function RecordEditor({
             copyPending={copy.pending}
             copyErrorId={copy.error === null ? undefined : copyErrorId}
             onCopy={() => copy.copy(record)}
+            onShared={(answer) =>
+              dispatch({ type: 'shared', record: editorRecordOf(answer) })
+            }
           />
         )}
       </PageHeader>
@@ -459,6 +471,18 @@ export function RecordEditor({
               </p>
             )}
           </div>
+        )}
+        {newSystem && (
+          // deep-agents MC-29: who sees a new system record and who changes it.
+          <p
+            className={cn(
+              CAPTION,
+              'text-muted-foreground flex items-start gap-2',
+            )}
+          >
+            <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+            {tLibrary('editor.systemNewHint')}
+          </p>
         )}
         {/* A disabled fieldset disables every native field inside while the save runs. */}
         <fieldset disabled={saving} className="contents">
@@ -513,6 +537,12 @@ export function RecordEditor({
                   : null
             }
             onDiscard={discard}
+            // deep-agents DA-14: a new system record leaves back to the tab "System".
+            onCancel={
+              newSystem
+                ? () => router.push(adminLibraryTabPath('system'))
+                : undefined
+            }
             nextStepRef={nextStepRef}
           />
         </PageFooter>

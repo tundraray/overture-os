@@ -18,8 +18,8 @@
 //
 // acProof of this file:
 // - AC-06.3: INT-1 rows A and B; AC-06.4: INT-1 row D (wiring), unit (rule); AC-26.1: INT-1 row C (tool answer), manual (the model's choice, PRD)
-// - AC-06.2: INT-2 row A; DC-5 (`version_conflict`): INT-2 row C; Invariant 4 and plugins AC-10.6 (a plugin's and a built-in record are `read_only` to the chat): INT-1 row A.
-//   AC-06.6 and DC-6 (the administrator's chat edits or deletes a built-in record) are gone: the chat changes only personal records (plugins design-plugins.md).
+// - AC-06.2: INT-2 row A; DC-5 (`version_conflict`): INT-2 row C; Invariant 4 and plugins AC-10.6 (a plugin's record is `read_only` to the chat, a built-in one
+//   `admin_only` to an employee who is not an administrator): INT-1 row A; DC-3 (the administrator's chat deletes a built-in record: `builtin` before the card): INT-1 row A.
 
 import { randomUUID } from 'node:crypto';
 import type { ScriptedReply } from '@overture-os/agents/testing';
@@ -255,10 +255,10 @@ describe('deep-agents / agent-types - the chat is a second door into the library
   //   that touches the stored self-learning flag.
   // Plan correction (phase 6, item 7): R1 of row A is B's record OPENED to A's role (`read_only`); B's private record is row B's (`record_unavailable`, the text of a missing one).
   // Plugins (design-plugins.md, the main chat's tools, AC-10.6): the chat changes only the employee's personal records; a plugin's record - to its
-  //   recipient and to its own lead alike — and a built-in record, even to the administrator, answer `read_only`. The reasons `shared` and `admin_only`
-  //   and the administrator's chat edit of a built-in record (former INT-2 B) are gone with the system records.
+  //   recipient and to its own lead alike — answers `read_only`; a built-in record answers `admin_only` to an employee who is not an administrator,
+  //   and its delete answers `builtin` to the administrator (KD-3, DC-3).
   it(
-    'INT-1 A "rights": the chat refuses read_only before any card for a plugin record to its recipient and to its lead, and for a built-in record to the administrator; nothing changes',
+    'INT-1 A "rights": the chat refuses before any card a plugin record (read_only), a built-in record to an employee (admin_only) and its delete to the administrator (builtin); nothing changes',
     async () => {
       // Given: A leads plugins and gives B his plugin with the deep agent R; B and A turned it on (only a turned-on plugin's
       //   record is in A's own list, so his chat sees it: one not turned on answers as a missing record)
@@ -290,38 +290,40 @@ describe('deep-agents / agent-types - the chat is a second door into the library
       const auditBefore = await Promise.all(
         before.map((record) => auditOfRecord(harness.pool, record.id)),
       );
-      const editAndDelete = (record: RecordDetail) => [
+      const edit = (record: RecordDetail) =>
         recordToolCall(
           'edit_record',
           editArgs(record, { prompt: 'A foreign instruction' }),
-        ),
-        recordToolCall('delete_record', { recordId: record.id }),
-      ];
+        );
+      const remove = (record: RecordDetail) =>
+        recordToolCall('delete_record', { recordId: record.id });
 
-      // When: B's chat, A's chat and the administrator's chat each edit and delete the record in one answer
-      const attempts: readonly [Session, RecordDetail][] = [
-        [b, inPlugin],
-        [a, inPlugin],
-        [admin, builtin],
+      // When: B's and A's chats edit and delete the plugin record, B's chat the built-in one, and the administrator's chat deletes the built-in one
+      const attempts: readonly (readonly [
+        Session,
+        ReturnType<typeof recordToolCall>[],
+        readonly string[],
+      ])[] = [
+        [b, [edit(inPlugin), remove(inPlugin)], ['read_only', 'read_only']],
+        [a, [edit(inPlugin), remove(inPlugin)], ['read_only', 'read_only']],
+        [b, [edit(builtin), remove(builtin)], ['admin_only', 'admin_only']],
+        [admin, [remove(builtin)], ['builtin']],
       ];
-      for (const [session, record] of attempts) {
-        const thread = await chat(session, [{ calls: editAndDelete(record) }]);
+      for (const [session, calls, reasons] of attempts) {
+        const thread = await chat(session, [{ calls }]);
         const view = await untilAnswered(session, thread);
 
-        // Then: both calls refused read_only with the text naming the record, and no card was asked
+        // Then: every call refused with its reason and a text naming the record, and no card was asked
         expect(
-          [
-            ...toolResultsOf(view, 'edit_record'),
-            ...toolResultsOf(view, 'delete_record'),
-          ].map((result) => [
-            result.outcome,
-            result.refusalReason,
-            result.text?.startsWith('recordId: '),
-          ]),
-        ).toEqual([
-          ['refused', 'read_only', true],
-          ['refused', 'read_only', true],
-        ]);
+          calls.map(({ tool }) => {
+            const [result] = toolResultsOf(view, tool);
+            return [
+              result?.outcome,
+              result?.refusalReason,
+              result?.text?.startsWith('recordId: '),
+            ];
+          }),
+        ).toEqual(reasons.map((reason) => ['refused', reason, true]));
         expect(recordCardsOf(view)).toEqual([]);
       }
 

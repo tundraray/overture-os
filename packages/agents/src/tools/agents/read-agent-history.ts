@@ -5,7 +5,7 @@ import { z } from 'zod';
 import type { HistoryEntry } from '../../session/history-entries';
 import type { History } from '../../session/history';
 import { descendantOf } from '../../session/task-tree';
-import { pageOf, readToolResultSettings } from '../results/large-result';
+import { PageArgsShape, pageAnswer, readPage } from '../results/large-result';
 import type { OutsideAgentTool } from '../tool';
 
 /** The tool a caller with `list_agents` reads its descendants' histories with (descendant-history KD-1). */
@@ -125,22 +125,7 @@ const ReadAgentHistoryArgsSchema = z.object({
     .describe(
       'Id of an agent you started, or of one it started, as list_agents names it',
     ),
-  offset: z
-    .number()
-    .int()
-    .min(1)
-    .default(1)
-    .describe(
-      'The first line to read: a whole number, 1 = the first line. A page names the offset of the next one.',
-    ),
-  limit: z
-    .number()
-    .int()
-    .min(1)
-    .optional()
-    .describe(
-      'At most this many lines: a whole number from 1. Without it, as many lines as one page holds.',
-    ),
+  ...PageArgsShape,
 });
 type ReadAgentHistoryArgs = z.infer<typeof ReadAgentHistoryArgsSchema>;
 
@@ -189,31 +174,17 @@ export function createReadAgentHistoryTool(
         return { kind: 'refused', reason: 'unknown_agent' };
       }
       const text = historyText(await deps.history.after(args.agentId, 0));
-      const { readMaxTokens } = await readToolResultSettings(deps.settingsRows);
-      const page = pageOf(text, {
-        offset: args.offset,
-        ...(args.limit === undefined ? {} : { limit: args.limit }),
-        maxTokens: readMaxTokens,
-      });
+      const page = await readPage(deps.settingsRows, text, args);
       logger.info('agent history read', {
         ...logFields,
         lastLine: page.kind === 'page' ? page.lastLine : null,
         totalLines: page.kind === 'page' ? page.totalLines : page.total,
         durationMs: Date.now() - startedAt,
       });
-      if (page.kind === 'past_end')
-        return {
-          kind: 'done',
-          outcome: 'tool_error',
-          text: `offset ${args.offset} is past the last line ${page.total}`,
-        };
-      return {
-        kind: 'done',
-        outcome: 'success',
-        text:
-          `[history of agent ${args.agentId}; read its stored results with read_tool_result and ` +
-          `search_tool_result with agentId "${args.agentId}".]\n${page.text}`,
-      };
+      return pageAnswer(page, args.offset, [
+        `[history of agent ${args.agentId}; read its stored results with read_tool_result and ` +
+          `search_tool_result with agentId "${args.agentId}".]`,
+      ]);
     },
   };
 }

@@ -9,7 +9,7 @@
 //   call log names the account of every call. The administrator registers the run's `tracker-personal` server in mode `token` with his
 //   own token in `beforeAll`. Employees come from `conversationsSetup` (the run's default model, a role allowed it); their right on the
 //   server is a personal access level the administrator gives (`grantTo`). The main chat is scripted by marker (`chatReplies`).
-// Mock boundary: the model. Real: SessionGuard, controllers, `AgentsMcp`, the access gate, the tool step, `AuditLog`, Postgres, the
+// Mock boundary: the model. Real: SessionGuard, controllers, `McpRegistry`, `McpAccounts`, the access gate, the tool step, `AuditLog`, Postgres, the
 //   fixture process over HTTP.
 //
 // NOT here on purpose: UC-2 (card with «Не сейчас», two waiting cards), UC-3 (OAuth card), UC-4 (server rejects a token: its account and

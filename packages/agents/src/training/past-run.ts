@@ -9,6 +9,7 @@ import type { TaskControl } from '@overture-os/runtime';
 import { reportOf } from '../agent/step/deliver';
 import { taskQuestion } from '../start/brief';
 import type { History } from '../session/history';
+import { descendantsOf } from '../session/task-tree';
 import {
   maskValue,
   readToolResultSettings,
@@ -115,11 +116,10 @@ export async function runsOf(
   ownerId: string,
 ) {
   const tree = await deps.tasks.listTree(rootId, ownerId);
-  const runIds = [runId];
-  for (const candidate of tree) {
-    if (candidate.parentId !== null && runIds.includes(candidate.parentId))
-      runIds.push(candidate.taskId);
-  }
+  const runIds = [
+    runId,
+    ...descendantsOf(tree, runId).map((task) => task.taskId),
+  ];
   const runRows = await deps.conversationRows.findMany(runIds);
   return Promise.all(
     runIds.map(async (id) => ({

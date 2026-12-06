@@ -1,22 +1,23 @@
-import type { AgentsMcp } from '@overture-os/agents';
+import type { McpAccounts, McpRegistry } from '@overture-os/agents';
 import type { PanelServerFacts, ServerFacts } from './library.types';
 
-/** The servers the employee may use, from `AgentsMcp` (ADR-0014): the input of every view and save. */
+/** The servers the employee may use, from `McpAccounts` (ADR-0014): the input of every view and save. */
 export async function serverFacts(
-  mcp: Pick<AgentsMcp, 'usable'>,
+  accounts: Pick<McpAccounts, 'usable'>,
   ownerId: string,
 ): Promise<ServerFacts> {
-  return { usableServers: await mcp.usable(ownerId) };
+  return { usableServers: await accounts.usable(ownerId) };
 }
 
 /** The servers usable to the employee and the whole MCP registry: a system record's save and a plugin's release. */
 export async function panelServerFacts(
-  mcp: Pick<AgentsMcp, 'usable' | 'list'>,
+  accounts: Pick<McpAccounts, 'usable'>,
+  registry: Pick<McpRegistry, 'list'>,
   ownerId: string,
 ): Promise<PanelServerFacts> {
-  const [facts, registry] = await Promise.all([
-    serverFacts(mcp, ownerId),
-    mcp.list(),
+  const [facts, servers] = await Promise.all([
+    serverFacts(accounts, ownerId),
+    registry.list(),
   ]);
-  return { ...facts, registryServers: registry.map((server) => server.name) };
+  return { ...facts, registryServers: servers.map((server) => server.name) };
 }

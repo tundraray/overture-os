@@ -1,4 +1,5 @@
 import type { LibraryRejectReason } from '@overture-os/contracts';
+import type { AgentHolderIds } from '@overture-os/db';
 
 type Refused<Reason extends LibraryRejectReason> = {
   readonly kind: 'refused';
@@ -6,18 +7,11 @@ type Refused<Reason extends LibraryRejectReason> = {
 };
 type Allowed = { readonly kind: 'allowed' };
 
-/** The holders of a plugin by id: "all", roles, employees. */
-export interface PluginHolders {
-  readonly everyone: boolean;
-  readonly roleIds: readonly string[];
-  readonly userIds: readonly string[];
-}
-
-export interface PluginAudienceInput {
-  /** The one who shares is an administrator; else he is the plugin's lead without that right. */
+export interface AudienceInput {
+  /** The one who shares is an administrator; else the record's owner or the plugin's lead without that right. */
   readonly isAdmin: boolean;
-  readonly current: PluginHolders;
-  readonly body: PluginHolders;
+  readonly current: AgentHolderIds;
+  readonly body: AgentHolderIds;
   /** Of the body's roles and users, those that exist. */
   readonly existingRoleIds: readonly string[];
   readonly existingUserIds: readonly string[];
@@ -32,19 +26,20 @@ const sameSet = (a: readonly string[], b: readonly string[]): boolean => {
 };
 
 /**
- * Who a plugin is shared with (plugins design-plugins.md, KD-6; AC-15.2 – AC-15.4). "All employees" is no holder —
- * it has no membership rows — so choosing it is written as `everyone`. An administrator sets any circle of existing
- * roles and employees; a lead without that right changes only the employees, "all" and the roles stay as they are
- * (`admin_required`, answered 403 ADMIN_REQUIRED). A role or an employee that does not exist — `holder_not_found`.
+ * Who a personal record or a plugin is shared with (design-library.md KD-10; plugins KD-6, AC-15.2 – AC-15.5). "All
+ * employees" is no holder — it has no membership rows — so choosing it is written as `everyone`. An administrator
+ * sets any circle of existing roles and employees; an owner or a lead without that right changes only the
+ * employees, "all" and the roles stay as they are (`admin_required`, answered 403 ADMIN_REQUIRED). A role or an
+ * employee that does not exist — `holder_not_found`.
  */
-export function decidePluginAudience(
-  input: PluginAudienceInput,
+export function decideAudience(
+  input: AudienceInput,
 ):
-  | (Allowed & { readonly holders: PluginHolders })
+  | (Allowed & { readonly holders: AgentHolderIds })
   | { readonly kind: 'admin_required' }
   | Refused<'holder_not_found'> {
   const { body, everyoneRoleId } = input;
-  const holders: PluginHolders = {
+  const holders: AgentHolderIds = {
     everyone: body.everyone || body.roleIds.includes(everyoneRoleId),
     roleIds: body.roleIds.filter((roleId) => roleId !== everyoneRoleId),
     userIds: body.userIds,

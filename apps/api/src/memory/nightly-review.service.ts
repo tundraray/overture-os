@@ -9,7 +9,7 @@ import {
   type Clock,
   inSavepoint,
 } from '@overture-os/runtime';
-import { AuditLog } from '../audit/audit-log';
+import { AuditLog, SYSTEM_ACTOR } from '../audit/audit-log';
 import { SCHEDULE_PASS_PERIOD_MS } from '../chat/due-pass';
 import {
   SettingsService,
@@ -82,21 +82,14 @@ export class NightlyReviewService implements OnModuleInit {
   }
 
   /**
-   * «Run now» (KD-3, Flow 2): the same claim in any position of the switch and without the due rule, with the
-   * audit `nightly_review_started` in its transaction; the new mark once it has committed.
+   * «Run now» (KD-3, Flow 2): the same claim in any position of the switch and without the due rule, audited with
+   * the administrator as the actor; the new mark once it has committed.
    */
   async runNow(actorId: string): Promise<Date> {
     const { startedAt, outcome } = await this.db.transaction(async () => {
       const held = await this.settings.hold(STATE);
       const now = this.clock.now();
-      const claimed = await this.startPairs(held.value, now, true);
-      await this.auditLog.record({
-        kind: 'nightly_review_started',
-        actor: actorId,
-        objectType: STATE,
-        after: { startedAt: now.toISOString() },
-        outcome: 'ok',
-      });
+      const claimed = await this.startPairs(held.value, now, actorId);
       return { startedAt: now, outcome: claimed };
     });
     this.logger.info(
@@ -106,7 +99,10 @@ export class NightlyReviewService implements OnModuleInit {
     return startedAt;
   }
 
-  /** The midnight claim: after the hold the rule is checked again, and a claim that came first leaves nothing to do. */
+  /**
+   * The midnight claim, audited with the system actor: after the hold the rule is checked again, and a claim that came
+   * first leaves nothing to do.
+   */
   private async claimAtMidnight(): Promise<void> {
     const claimed = await this.db.transaction(async () => {
       const held = await this.settings.hold(STATE);
@@ -115,7 +111,7 @@ export class NightlyReviewService implements OnModuleInit {
         return undefined;
       return {
         startedAt: now,
-        outcome: await this.startPairs(held.value, now, false),
+        outcome: await this.startPairs(held.value, now, SYSTEM_ACTOR),
       };
     });
     if (claimed === undefined) {
@@ -129,14 +125,16 @@ export class NightlyReviewService implements OnModuleInit {
   }
 
   /**
-   * In the claim's transaction: the mark becomes `now`, then the review of every pair of the window starts in its
-   * own savepoint (KD-3, KD-6).
+   * In the claim's transaction: the mark becomes `now`, the review of every pair of the window starts in its own
+   * savepoint (KD-3, KD-6), and the audit `nightly_review_started` is the claim's last write. `actor` is the
+   * administrator of «Run now» or `system` for the midnight claim.
    */
   private async startPairs(
     previous: NightlyReviewState,
     now: Date,
-    manual: boolean,
+    actor: string,
   ): Promise<ClaimOutcome> {
+    const manual = actor !== SYSTEM_ACTOR;
     const replaced = await this.settings.replaceIf(STATE, previous, {
       lastStartedAt: now.toISOString(),
     });
@@ -177,6 +175,13 @@ export class NightlyReviewService implements OnModuleInit {
       } else if (result.value.kind === 'no_runs') withoutRuns += 1;
       else started += 1;
     }
+    await this.auditLog.record({
+      kind: 'nightly_review_started',
+      actor,
+      objectType: STATE,
+      after: { startedAt: now.toISOString() },
+      outcome: 'ok',
+    });
     return { pairs: pairs.length, started, withoutRuns, skipped };
   }
 

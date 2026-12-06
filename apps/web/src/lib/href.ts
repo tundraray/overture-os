@@ -25,10 +25,3 @@ export function safeHref(url: string | undefined): string | undefined {
   }
   return RELATIVE.test(trimmed) ? trimmed : undefined;
 }
-
-/** The host `url` points at, without a leading `www.`, or `undefined`. */
-export function hostOf(url: string | undefined): string | undefined {
-  const href = safeHref(url);
-  const hostname = href === undefined ? '' : (parse(href)?.hostname ?? '');
-  return hostname.replace(/^www\./, '') || undefined;
-}

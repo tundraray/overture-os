@@ -1,6 +1,5 @@
 import { type HttpException, Inject, Injectable } from '@nestjs/common';
 import {
-  ControlOperations,
   ConversationOperations,
   ViewOperations,
   ModelClient,
@@ -67,7 +66,6 @@ export class TitleService {
   private readonly logger: Logger;
 
   constructor(
-    @Inject(ControlOperations) private readonly control: ControlOperations,
     @Inject(ConversationOperations)
     private readonly conversationOps: ConversationOperations,
     @Inject(ViewOperations) private readonly views: ViewOperations,

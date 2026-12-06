@@ -39,6 +39,8 @@ export interface UserPageQuery {
   search?: string;
   /** The employees strictly after this position; absent for the first page. */
   after?: UserListPosition;
+  /** Only employees with this status; absent lists every status. */
+  status?: UserStatus;
   limit: number;
 }
 
@@ -118,15 +120,6 @@ export class IdentityUsersRepository {
     return row;
   }
 
-  /** Whether the employee has the admin right now; `false` for an unknown one. */
-  async hasAdminRight(userId: string): Promise<boolean> {
-    const [row] = await this.db.client
-      .select({ isAdmin: IS_ADMIN })
-      .from(identityUsers)
-      .where(eq(identityUsers.id, userId));
-    return row?.isAdmin ?? false;
-  }
-
   /**
    * The employee's admin, training and plugin rights now, by the rule of the session; `undefined` for an unknown one
    * (trainer-continue design-server.md, KD-1: a revival checks its starter's current roles).
@@ -150,16 +143,6 @@ export class IdentityUsersRepository {
       .from(identityUsers)
       .where(eq(identityUsers.id, userId));
     return row;
-  }
-
-  /** Of the employee ids given, those of employees that exist. */
-  async existingIds(userIds: string[]): Promise<string[]> {
-    if (userIds.length === 0) return [];
-    const rows = await this.db.client
-      .select({ id: identityUsers.id })
-      .from(identityUsers)
-      .where(inArray(identityUsers.id, userIds));
-    return rows.map((row) => row.id);
   }
 
   /** Id, name and status of the employees named, by name. */
@@ -197,6 +180,9 @@ export class IdentityUsersRepository {
           query.after === undefined
             ? undefined
             : sql`(${identityUsers.name}, ${identityUsers.id}) > (${query.after.name}, ${query.after.id}::uuid)`,
+          query.status === undefined
+            ? undefined
+            : eq(identityUsers.status, query.status),
         ),
       )
       .orderBy(asc(identityUsers.name), asc(identityUsers.id))

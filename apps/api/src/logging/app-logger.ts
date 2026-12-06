@@ -17,12 +17,9 @@ const LOG_LEVELS: readonly LogLevel[] = ['debug', 'info', 'warn', 'error'];
  * stops the start.
  */
 export function createAppLogger(env: NodeJS.ProcessEnv): Logger {
-  const secrets = collectSecrets(env);
-  // One masker list: the extraction's mask (`createSecretMasker([])`) hides what this logger hides.
-  for (const secret of secrets) rememberSecret(secret);
+  for (const secret of collectSecrets(env)) rememberSecret(secret);
   return createLogger({
     sinks: [consoleSink(), sentrySink(Sentry)],
-    secrets,
     minLevel: readLogLevel(env.LOG_LEVEL),
   });
 }

@@ -19,7 +19,7 @@ import {
   type DataTableRow,
 } from '@/components/data-table';
 import { RoleNameDialog } from './role-name-dialog';
-import { audienceApi } from '@/features/library/plugins/audience-api';
+import { audienceApi } from '@/features/library/audience-api';
 
 type RolesTranslator = ReturnType<typeof useTranslations<'admin.roles'>>;
 

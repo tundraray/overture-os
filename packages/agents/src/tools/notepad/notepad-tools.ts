@@ -19,8 +19,9 @@ import { z } from 'zod';
 import { descriptionLine } from '../../start/chat-listing';
 import {
   linesOf,
-  pageOf,
-  readToolResultSettings,
+  PageArgsShape,
+  pageAnswer,
+  readPage,
 } from '../results/large-result';
 import type { InCommitAgentTool, ToolCaller, ToolRunResult } from '../tool';
 import {
@@ -79,22 +80,7 @@ type ReplaceArgs = z.infer<typeof ReplaceArgsSchema>;
 
 const ReadArgsSchema = z.object({
   document: documentNumber,
-  offset: z
-    .number()
-    .int()
-    .min(1)
-    .default(1)
-    .describe(
-      'The first line to read, 1 = the first line. A page names the offset of the next one.',
-    ),
-  limit: z
-    .number()
-    .int()
-    .min(1)
-    .optional()
-    .describe(
-      'At most this many lines. Without it, as many lines as one page holds.',
-    ),
+  ...PageArgsShape,
 });
 type ReadArgs = z.infer<typeof ReadArgsSchema>;
 
@@ -341,30 +327,16 @@ export function createNotepadTools(deps: {
           : undefined);
       if (row === undefined) return notFound(args.document);
       const proposal = own?.proposalText ?? null;
-      const settings = await readToolResultSettings(settingsRows);
-      const page = pageOf(proposal ?? row.text, {
-        offset: args.offset,
-        ...(args.limit === undefined ? {} : { limit: args.limit }),
-        maxTokens: settings.readMaxTokens,
-      });
-      if (page.kind === 'past_end')
-        return refused(
-          `Offset ${args.offset} is past the last line ${page.total} of document ${args.document}.`,
-        );
-      return {
-        kind: 'done',
-        outcome: 'success',
-        text: [
-          documentLine(row),
-          ...(proposal === null
-            ? []
-            : [
-                "This is the text with the pending proposal, which waits for the employee's decision; the saved " +
-                  'text has no proposal.',
-              ]),
-          page.text,
-        ].join('\n'),
-      };
+      const page = await readPage(settingsRows, proposal ?? row.text, args);
+      return pageAnswer(page, args.offset, [
+        documentLine(row),
+        ...(proposal === null
+          ? []
+          : [
+              "This is the text with the pending proposal, which waits for the employee's decision; the saved " +
+                'text has no proposal.',
+            ]),
+      ]);
     },
   });
 

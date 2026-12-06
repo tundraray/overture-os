@@ -53,6 +53,7 @@
     },
     "nameTaken": "У вас уже есть {kind, select, agent {агент} skill {скилл} other {глубокий агент}} «{name}»",
     "systemName": "Так называется агент от компании — выберите другое имя",
+    "systemNameTaken": "Имя занято: у компании уже есть запись «{name}»",
     "pluginNameTaken": "Имя занято: в компании уже есть плагин «{name}»",
     "nameTakenInPlugin": "В плагине уже есть {kind, select, agent {агент} skill {скилл} other {глубокий агент}} «{name}»",
     "serverNotAllowed": "Нет доступа к системе {server} — уберите её",

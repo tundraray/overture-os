@@ -8,7 +8,9 @@ import { z } from 'zod';
 import { descendantOf } from '../../session/task-tree';
 
 import {
-  pageOf,
+  PageArgsShape,
+  pageAnswer,
+  readPage,
   RESULT_NOT_FOUND,
   searchOf,
   readToolResultSettings,
@@ -27,22 +29,7 @@ const AgentIdArgSchema = z
 const ReadToolResultArgsSchema = z.object({
   callId: z.string().min(1).describe('The callId the stored result names.'),
   agentId: AgentIdArgSchema,
-  offset: z
-    .number()
-    .int()
-    .min(1)
-    .default(1)
-    .describe(
-      'The first line to read: a whole number, 1 = the first line. A page names the offset of the next one.',
-    ),
-  limit: z
-    .number()
-    .int()
-    .min(1)
-    .optional()
-    .describe(
-      'At most this many lines: a whole number from 1. Without it, as many lines as one page holds.',
-    ),
+  ...PageArgsShape,
 });
 type ReadToolResultArgs = z.infer<typeof ReadToolResultArgsSchema>;
 
@@ -114,7 +101,7 @@ export function createToolResultTools(
       : undefined;
   }
 
-  /** The stored text of a call of the caller or of its descendant `agentId`, and the settings, read now. */
+  /** The stored text of a call of the caller or of its descendant `agentId`. */
   async function storedOf(
     args: { readonly callId: string; readonly agentId?: string },
     caller: ToolCaller,
@@ -126,12 +113,7 @@ export function createToolResultTools(
       taskId,
       ownerId: caller.ownerId,
     });
-    return found === undefined
-      ? undefined
-      : {
-          text: found.text,
-          settings: await readToolResultSettings(settingsRows),
-        };
+    return found?.text;
   }
 
   const read: OutsideAgentTool<ReadToolResultArgs> = {
@@ -154,11 +136,7 @@ export function createToolResultTools(
         });
         return notFound();
       }
-      const page = pageOf(stored.text, {
-        offset: args.offset,
-        ...(args.limit === undefined ? {} : { limit: args.limit }),
-        maxTokens: stored.settings.readMaxTokens,
-      });
+      const page = await readPage(settingsRows, stored, args);
       logger.info('stored result read', {
         callId: args.callId,
         agentId: args.agentId ?? null,
@@ -169,13 +147,7 @@ export function createToolResultTools(
         totalLines: page.kind === 'page' ? page.totalLines : page.total,
         durationMs: Date.now() - startedAt,
       });
-      return page.kind === 'page'
-        ? { kind: 'done', outcome: 'success', text: page.text }
-        : {
-            kind: 'done',
-            outcome: 'tool_error',
-            text: `offset ${args.offset} is past the last line ${page.total}`,
-          };
+      return pageAnswer(page, args.offset);
     },
   };
 
@@ -193,8 +165,9 @@ export function createToolResultTools(
       const found =
         stored === undefined
           ? undefined
-          : searchOf(stored.text, args.pattern, {
-              maxTokens: stored.settings.readMaxTokens,
+          : searchOf(stored, args.pattern, {
+              maxTokens: (await readToolResultSettings(settingsRows))
+                .readMaxTokens,
             });
       logger.info('stored result searched', {
         callId: args.callId,

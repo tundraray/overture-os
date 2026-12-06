@@ -14,7 +14,7 @@
 //   Support: `createAgentsHarness` starts the fixture process (`harness.fixtureProcess`: its addresses and the KD-7 controls - revoke
 //   tokens, hold a refresh, the per-account counters, add a tool) and takes a `refusedOwners` option (owners the `AccessGate` double of
 //   `@overture-os/agents/testing` answers `owner_disabled` for; the real gate is `AccessService`, apps/api); `registerServer` / `removeServer` go through `Agents.mcp`;
-//   `connectAccount(harness, ownerId, server)` = `Agents.mcp.beginConnect`, GET the authorization URL without following redirects, hand
+//   `connectAccount(harness, ownerId, server)` = `McpAccounts.begin`, GET the authorization URL without following redirects, hand
 //   `code`/`state`/`iss` to `Agents.mcp.finishConnect`.
 // Mock boundary: the model, and the `AccessGate` port (a double by table; owner refusal in INT-2 row 6). Do NOT mock the fixture, the database, the token clock (expiry
 //   is set by moving the account row's `expires_at`) or `McpAccounts`.
@@ -498,12 +498,12 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           (await harness.sessions.get(anyaAgent.agentId, anya)).status,
         ).not.toBe('failed');
         expect(
-          (await harness.agents.mcp.connections(anya)).map(
+          (await harness.agents.mcpAccounts.connections(anya)).map(
             (c) => `${c.server} ${c.status}`,
           ),
         ).toEqual([`${BACKOFFICE_SERVER} needs_auth`]);
         // KD-4 (custom-agents library): the servers Anna may use are of any mode, not only `oauth`
-        expect(await harness.agents.mcp.usable(anya)).toEqual([
+        expect(await harness.agents.mcpAccounts.usable(anya)).toEqual([
           BACKOFFICE_SERVER,
           LOGS_SERVER,
         ]);
@@ -589,17 +589,17 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
 
         // 5. AC-14.4: Anna disconnects -> her next set has no `backoffice` tool and her status is `needs_auth`;
         //    Boris's set and status are unchanged
-        await harness.agents.mcp.disconnect(anya, BACKOFFICE_SERVER);
+        await harness.agents.mcpAccounts.disconnect(anya, BACKOFFICE_SERVER);
         expect(
           availableTools(await turn(harness, anyaAgent, AFTER_DISCONNECT)),
         ).toEqual([...SESSION_TOOLS, ...LOGS_TOOLS, CONNECT_SERVER_TOOL]);
         expect(
-          (await harness.agents.mcp.connections(anya)).map(
+          (await harness.agents.mcpAccounts.connections(anya)).map(
             (c) => `${c.server} ${c.status}`,
           ),
         ).toEqual([`${BACKOFFICE_SERVER} needs_auth`]);
         expect(
-          (await harness.agents.mcp.connections(boris)).map(
+          (await harness.agents.mcpAccounts.connections(boris)).map(
             (c) => `${c.server} ${c.status}`,
           ),
         ).toEqual([`${BACKOFFICE_SERVER} connected`]);
@@ -700,7 +700,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           CONNECT_SERVER_TOOL,
         ]);
         await harness.agents.mcp.update(LOGS_SERVER, { enabled: false });
-        expect(await harness.agents.mcp.usable(anya)).toEqual([
+        expect(await harness.agents.mcpAccounts.usable(anya)).toEqual([
           BACKOFFICE_SERVER,
         ]);
         const journalBeforeDisabled = readFixtureLog(fixture.callLog).length;
@@ -1164,7 +1164,7 @@ async function connectionLines(
   harness: AgentsHarness,
   ownerId: string,
 ): Promise<string[]> {
-  return (await harness.agents.mcp.connections(ownerId)).map(
+  return (await harness.agents.mcpAccounts.connections(ownerId)).map(
     (c) => `${c.server} ${c.status}`,
   );
 }

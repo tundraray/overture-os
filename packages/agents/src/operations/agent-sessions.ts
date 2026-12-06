@@ -9,7 +9,6 @@ import type {
   ScheduleMark,
   ToolCallState,
 } from '@overture-os/contracts';
-import type { RootPosition } from '@overture-os/db';
 
 import type { PageEntry } from '../session/history';
 import type { ImportInvalidReason } from '../session/import-file';
@@ -131,17 +130,6 @@ export interface SendRequest extends AgentRef {
   readonly files?: readonly FileSummary[];
   /** The message's mentions with their snapshots, made by the caller (composer-context KD-1); none when absent. */
   readonly mentions?: readonly Mention[];
-}
-
-/**
- * A page of the owner's root sessions: strictly after `after`, at most `limit`; all without either. With
- * `titleFragment`, only those whose title contains it, case aside (composer-context, mention options).
- */
-export interface RootsRequest {
-  readonly ownerId: string;
-  readonly after?: RootPosition;
-  readonly limit?: number;
-  readonly titleFragment?: string;
 }
 
 export interface HistoryRequest extends AgentRef {

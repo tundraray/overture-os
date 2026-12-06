@@ -159,6 +159,22 @@ describe('describeLibraryError, describeRefusal and isHiddenFromViewer (design-w
         open: false,
       },
     ],
+    // deep-agents MC-29: in the panel an administrator's own names are the system records'.
+    [
+      'name taken, own, in the panel',
+      () =>
+        libraryError(refusal(409, 'RECORD_NAME_TAKEN', 'own'), {
+          where: 'editor',
+          admin: true,
+          kind: 'agent',
+          name: 'Summary',
+        }),
+      {
+        place: { at: 'field', field: 'name' },
+        text: 'Name taken: the company already has “Summary”',
+        open: false,
+      },
+    ],
     [
       'name taken, system',
       () =>

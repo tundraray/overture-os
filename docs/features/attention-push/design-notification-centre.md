@@ -204,43 +204,38 @@ config:
     curve: step
     defaultRenderer: elk
   themeCSS: |
-    @keyframes litr_nca1{0%,11.25%{stroke:#1d4ed8;stroke-width:6px}12.5%,100%{stroke:#9ec1f7;stroke-width:2px}}
+    @keyframes litr_nca1{0%,15%{stroke:#1d4ed8;stroke-width:6px}16.67%,100%{stroke:#9ec1f7;stroke-width:2px}}
 ---
 flowchart TB
     entry(["▶ GET /api/threads?filter=attention"])
     subgraph apiBox["api"]
         ctl["1 · ThreadsController<br/>владелец из сеанса"]
         svc["2 · ConversationsService<br/>отбор, порядок, страница"]
-        ops["3 · ConversationOperations<br/>все корни сотрудника"]
-        repo["4 · ConversationsRepository<br/>факты состояний"]
+        repo["3 · ConversationsRepository<br/>корни и факты состояний"]
         rule["conversationState<br/>состояние и stateAt"]
     end
     pg[("Postgres")]
     entry --> ctl
     ctl e1@-->|"владелец, курсор"| svc
-    svc e2@-->|"корни"| ops
-    ops e3@-->|"чтение корней"| pg
-    svc e4@-->|"факты по id"| repo
-    repo e5@-->|"чтение фактов"| pg
-    pg e6@-->|"строки фактов"| repo
-    repo e7@-->|"факты"| svc
-    svc e8@-->|"страница и counts"| ctl
+    svc e2@-->|"корни, факты по id"| repo
+    repo e3@-->|"чтение"| pg
+    pg e4@-->|"строки"| repo
+    repo e5@-->|"корни и факты"| svc
+    svc e6@-->|"страница и counts"| ctl
     svc -->|"каждая беседа"| rule
     classDef entry fill:#ffffff,stroke:#1f2937,stroke-width:1.5px,color:#1a1a1a
     classDef changed fill:#fde8e8,stroke:#dc2626,stroke-width:2px,color:#1a1a1a
     classDef unchanged fill:#eef1f5,stroke:#4b5563,stroke-width:1.5px,color:#1a1a1a
     classDef boundary fill:none,stroke:#4b5563,stroke-width:1px,stroke-dasharray:4 4
-    classDef r1 stroke:#9ec1f7,stroke-width:2px,animation:litr_nca1 9.6s linear 0s infinite
-    classDef r2 stroke:#9ec1f7,stroke-width:2px,animation:litr_nca1 9.6s linear 1.2s infinite
-    classDef r3 stroke:#9ec1f7,stroke-width:2px,animation:litr_nca1 9.6s linear 2.4s infinite
-    classDef r4 stroke:#9ec1f7,stroke-width:2px,animation:litr_nca1 9.6s linear 3.6s infinite
-    classDef r5 stroke:#9ec1f7,stroke-width:2px,animation:litr_nca1 9.6s linear 4.8s infinite
-    classDef r6 stroke:#9ec1f7,stroke-width:2px,animation:litr_nca1 9.6s linear 6s infinite
-    classDef r7 stroke:#9ec1f7,stroke-width:2px,animation:litr_nca1 9.6s linear 7.2s infinite
-    classDef r8 stroke:#9ec1f7,stroke-width:2px,animation:litr_nca1 9.6s linear 8.4s infinite
+    classDef r1 stroke:#9ec1f7,stroke-width:2px,animation:litr_nca1 7.2s linear 0s infinite
+    classDef r2 stroke:#9ec1f7,stroke-width:2px,animation:litr_nca1 7.2s linear 1.2s infinite
+    classDef r3 stroke:#9ec1f7,stroke-width:2px,animation:litr_nca1 7.2s linear 2.4s infinite
+    classDef r4 stroke:#9ec1f7,stroke-width:2px,animation:litr_nca1 7.2s linear 3.6s infinite
+    classDef r5 stroke:#9ec1f7,stroke-width:2px,animation:litr_nca1 7.2s linear 4.8s infinite
+    classDef r6 stroke:#9ec1f7,stroke-width:2px,animation:litr_nca1 7.2s linear 6s infinite
     class entry entry
     class ctl,svc,repo,rule changed
-    class ops,pg unchanged
+    class pg unchanged
     class apiBox boundary
     class e1 r1
     class e2 r2
@@ -248,8 +243,6 @@ flowchart TB
     class e4 r4
     class e5 r5
     class e6 r6
-    class e7 r7
-    class e8 r8
 ```
 
 `ConversationsService` в режиме `filter=attention` берёт все корни, которые показывает список, в любом месте и в архиве, без удалённых и без корней ночного разбора памяти. Факты он читает тем же запросом, что строит страницу списка, и тем же правилом получает состояние и `stateAt`. Отбор, порядок групп, сортировка по `stateAt` и срез страницы по курсору идут в памяти сервиса. `counts` считаются по всему отбору до среза.
@@ -584,3 +577,4 @@ E2E API — в существующем наборе списка бесед, г
 |---------|------|--------|
 | 1.0 | 2026-12-06 | Initial version |
 | 1.1 | 2026-12-06 | Чистка от устаревших описаний |
+| 1.2 | 2026-12-06 | Сверка с кодом: корни и факты читаются из `ConversationsRepository` |

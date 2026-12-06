@@ -10,6 +10,7 @@
   "saving": "Saving…",
   "saved": "Saved",
   "cancel": "Cancel",
+  "copyFailed": "Couldn't copy",
   "instructionField": {
     "left": "{count, plural, one {# character left} other {# characters left}}",
     "over": "{count, plural, one {# character over the limit} other {# characters over the limit}}",

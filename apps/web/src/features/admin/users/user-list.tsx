@@ -26,7 +26,7 @@ import { formatListTime, type Formatter } from '@/i18n/formats';
 import type { Locale } from '@/i18n/pick-locale';
 import { adminRecordPath } from '@/lib/shell-route';
 import { AccountDialog } from './account-dialog';
-import { audienceApi } from '@/features/library/plugins/audience-api';
+import { audienceApi } from '@/features/library/audience-api';
 
 const EMPTY_VALUE = '—';
 

@@ -45,7 +45,7 @@ import type { EmbeddingClient } from './model/embeddings/embedding-client';
 import { SUMMARY_HEADING } from './model/provider-messages';
 import { foldCalls } from './session/call-state';
 import { LOAD_TOOLS_TOOL } from './tools/load-tools';
-import type { AgentsMcp } from './mcp/mcp';
+import type { McpRegistry } from './mcp/mcp-registry';
 import { McpError } from './mcp/mcp-errors';
 import type { McpServerWrite } from './mcp/mcp-registry';
 import { History } from './session/history';
@@ -1016,6 +1016,7 @@ export function createLibraryDouble(): LibraryDouble {
       id: randomUUID(),
       agentId: record.id,
       number: previous === undefined ? 1 : previous.number + 1,
+      personalOwnerId: record.ownerId,
       ...structuredClone(body),
     };
     versions.set(version.id, version);
@@ -1190,7 +1191,12 @@ export function createLibraryDouble(): LibraryDouble {
       const row = await new AgentsRepository(new Db(db)).findVersion(versionId);
       if (row === undefined)
         throw new Error(`The database holds no agent version ${versionId}`);
-      const identity = { id: row.id, agentId: row.agentId, number: row.number };
+      const identity = {
+        id: row.id,
+        agentId: row.agentId,
+        number: row.number,
+        personalOwnerId: row.pluginId === null ? row.ownerId : null,
+      };
       return RecordKindSchema.parse(row.kind) === 'agent'
         ? {
             ...identity,
@@ -1275,7 +1281,7 @@ export function mcpRedirectUrl(server: string): string {
 
 /** The registry part of the package the server helpers need. */
 interface McpOf {
-  readonly mcp: AgentsMcp;
+  readonly mcp: McpRegistry;
 }
 
 export interface TestServer {

@@ -34,7 +34,8 @@ const [REMEMBER_TOOL, READ_MEMORY_TOOL, FORGET_TOOL] = MEMORY_TOOLS;
  * The one rule of whose memory a run sees (KD-4), which the agent's kind calls to build `ToolCaller.memory`: a deep
  * agent's version with self-learning on, the deep agent and each of its subagents alike; `null` — the run has no
  * memory. The block and all three tools read its result. A training tree's run has `trainingMemory`. A nightly review has the employee's memory only,
- * with writes (daily-learning KD-5): `agentScope` false.
+ * with writes (daily-learning KD-5): `agentScope` false. A run of a personal record by anyone but its owner reads the
+ * memory as it is and writes nothing (plugins AC-15.9): its changes end `recorded`, as in a training tree.
  */
 export function memoryTarget(input: {
   readonly run: RunStart;
@@ -49,7 +50,9 @@ export function memoryTarget(input: {
   return {
     agentId: version.agentId,
     userId: input.ownerId,
-    writes: true,
+    writes:
+      version.personalOwnerId === null ||
+      version.personalOwnerId === input.ownerId,
     agentScope: input.agentScope,
   };
 }
@@ -224,8 +227,8 @@ export function createMemoryTools(deps: {
   const { records, maskSecrets } = deps;
 
   /**
-   * Runs a call on the caller's memory: refused without memory. In a training tree a change is recorded
-   * (`recordedMemoryCall`); scope user there has no record.
+   * Runs a call on the caller's memory: refused without memory. Where the memory does not write (a training tree,
+   * another's personal record) a change is recorded (`recordedMemoryCall`); scope user in a training tree has no record.
    */
   async function onMemory(
     tool: string,

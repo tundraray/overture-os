@@ -9,7 +9,7 @@
 // between users, and the money rows. Every pure rule is a unit test named in "Proven elsewhere". Restarts and the process-kill matrix are the sibling file (E2E-1).
 //
 // Environment (Design Doc "Test Strategy"):
-// - Postgres 16 from infra/docker-compose.yml (DATABASE_URL from apps/api/.env), migrations applied once by the global setup (`test/support/migrate.global-setup.ts`). Real `RuntimeModule` over a real pool; `RUNTIME_WORKERS` on. No mocks of
+// - Postgres 16 from infra/docker-compose.yml (a test database in DATABASE_URL), migrations applied once by the global setup (`test/support/migrate.global-setup.ts`). Real `RuntimeModule` over a real pool; `RUNTIME_WORKERS` on. No mocks of
 //   Postgres or runtime components. The only doubles are test handlers (`TaskHandler`: scripted outcomes, gates and latches) and, for the clock rows, the injected `Clock`. No model is called.
 // - Isolation (project convention, no truncate): a unique owner, a real employee row (`await newUser()`), and a unique task type per test (a worker claims only types in its own `handlers` registry, so another file's workers never touch these
 //   rows); each test reads only its own tree. `fileParallelism: false`.

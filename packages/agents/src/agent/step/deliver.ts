@@ -119,7 +119,7 @@ export function resumeMarkOf(message: StepMessage): ResumeMark | undefined {
 }
 
 async function childReport(
-  agent: Pick<BaseAgent, 'history'>,
+  agent: Pick<BaseAgent, 'messageRows'>,
   notice: ChildFinishedPayload,
   description: string,
 ): Promise<NewHistoryEntry> {
@@ -140,7 +140,7 @@ async function childReport(
           : failureTextOf(notice.failure.message),
       text: result?.report ?? null,
       document: result?.document ?? null,
-      toolCalls: await agent.history.toolCallCount(notice.taskId),
+      toolCalls: await agent.messageRows.toolCallCount(notice.taskId),
       durationMs: notice.durationMs,
     },
   };
@@ -161,7 +161,7 @@ async function childReport(
  * one is read from the runtime. Any other kind throws: the queue of an agent holds only these seven.
  */
 export async function entriesOf(
-  agent: Pick<BaseAgent, 'sessions' | 'history' | 'tasks'>,
+  agent: Pick<BaseAgent, 'sessions' | 'messageRows' | 'tasks'>,
   ctx: Pick<StepContext, 'taskId' | 'ownerId' | 'messages'>,
   closedChildren: ReadonlySet<string> = new Set(),
 ): Promise<NewHistoryEntry[]> {

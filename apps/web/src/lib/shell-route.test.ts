@@ -298,6 +298,15 @@ describe('lib/shell-route', () => {
         page: { kind: 'record', key: 'r/1' },
       },
     },
+    // deep-agents DA-14: a new system record's address opens the new-record page, not a record keyed `new`.
+    {
+      pathname: '/admin/library/new/agent',
+      expected: {
+        kind: 'admin',
+        section: 'library',
+        page: { kind: 'new', recordKind: 'agent' },
+      },
+    },
     { pathname: '/admin/library/new/other', expected: usersList },
     // Self-learning ME-01: a deep agent's memory is parsed after the tabs, before a single record key.
     {

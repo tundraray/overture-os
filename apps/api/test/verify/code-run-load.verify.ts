@@ -52,7 +52,6 @@ const GROWING_HEAP_SCRIPT = [
 
 const logger = createLogger({
   sinks: [consoleSink()],
-  secrets: [],
   minLevel: 'info',
 });
 

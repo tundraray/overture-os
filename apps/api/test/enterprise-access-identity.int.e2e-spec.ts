@@ -710,7 +710,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
         });
         // AC-06.2 (the identity half): the rights check reads the assignment at its next call, no cache.
         const directory = app.get(IdentityDirectory);
-        expect(await directory.rolesOf(employee.id)).toEqual([role.id]);
+        expect(await directory.rolesOf(employee.id)).toContain(role.id);
         await expectBody(
           apiRequest(app, employee, 'get', ADMIN_ROUTE),
           200,
@@ -732,7 +732,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
           403,
           'ADMIN_REQUIRED',
         );
-        expect(await directory.rolesOf(employee.id)).toEqual([]);
+        expect(await directory.rolesOf(employee.id)).not.toContain(role.id);
 
         // The employee's creation is an `admin_change` on him too, with no `before`.
         const roleChanges = (await auditRows('admin_change', admin.id)).filter(

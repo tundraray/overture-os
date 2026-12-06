@@ -829,6 +829,8 @@ function libraryRecordCardOf<K extends string, C extends z.ZodType>(
     /** The record; on `create` the id `review` chose for it. */
     recordId: IdSchema,
     kind: z.literal(kind),
+    /** A system record: a create with `system: true`, or an edit or a delete of a record without an owner. */
+    system: z.boolean(),
     /** The record after the change; `null` on `delete`. */
     next: z.object(text).nullable(),
     /** The saved record and the version the employee saw; `null` on `create`. */

@@ -236,7 +236,6 @@ export type RefreshMcpToolsResponse = z.infer<
 // ---------- Employee: connections ----------
 
 export const McpConnectionStatusSchema = z.enum(['connected', 'needs_auth']);
-export type McpConnectionStatus = z.infer<typeof McpConnectionStatusSchema>;
 
 /** The modes in which each employee connects his own account: the web shows a sign-in or a token field. */
 export const McpPersonalModeSchema = McpServerModeSchema.exclude(['shared']);

@@ -7,8 +7,8 @@ export const AdminOnly = (): MethodDecorator & ClassDecorator =>
   SetMetadata(IS_ADMIN_ONLY, true);
 
 /**
- * On a handler of an `@AdminOnly()` controller: lets through an administrator or an employee with the right to lead
- * plugins (plugins design-plugins.md); others get the same 403 ADMIN_REQUIRED.
+ * On a handler of an `@AdminOnly()` controller: lets through every signed-in employee. The employee picker of
+ * "Share" (a plugin lead's, a record owner's) reads `GET /api/admin/users` this way.
  */
-export const AdminOrPluginLead = (): MethodDecorator =>
-  SetMetadata(IS_ADMIN_ONLY, 'or_manage_plugins');
+export const OpenToEmployees = (): MethodDecorator =>
+  SetMetadata(IS_ADMIN_ONLY, false);

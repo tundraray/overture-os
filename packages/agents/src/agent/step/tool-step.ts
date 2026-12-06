@@ -29,6 +29,7 @@ import {
 import type { HistoryEntry } from '../../session/history-entries';
 import { ANSWER_LOST_TEXT, type CallEnding } from '../../session/call-records';
 import {
+  checkCall,
   isInCommit,
   reportCheck,
   type ResolvedCall,
@@ -172,7 +173,7 @@ function pairOf(resolved: ResolvedCall): ToolPair | null {
  * employee's own turn the pairs allowed to the conversation.
  */
 async function ruleOn(
-  agent: Pick<BaseAgent, 'sessions'>,
+  agent: Pick<BaseAgent, 'conversationRows'>,
   resolved: ResolvedCall,
   cardKind: string,
 ): Promise<RuledCall> {
@@ -187,7 +188,9 @@ async function ruleOn(
       ? attendance.access
       : ScheduleAccessSchema.enum.read;
   const conversationPairs =
-    scheduleId === null ? await agent.sessions.grantedTools(caller.rootId) : [];
+    scheduleId === null
+      ? await agent.conversationRows.grantedTools(caller.rootId)
+      : [];
   return {
     ruling: callRule({
       rootId: caller.rootId,
@@ -288,7 +291,10 @@ async function closeAll(
  * this step closes and of the question it answers.
  */
 function commitOf(
-  agent: Pick<BaseAgent, 'history' | 'sessions' | 'tasks' | 'attention'>,
+  agent: Pick<
+    BaseAgent,
+    'history' | 'sessions' | 'messageRows' | 'tasks' | 'attention'
+  >,
   ctx: StepContext,
   closings: readonly CallClosing[],
   closedChildren: ReadonlySet<string>,
@@ -625,7 +631,7 @@ export async function runToolStep(
       if (call.state === sending) continue;
       if (ctx.signal.aborted) return abandon('signal aborted before the call');
 
-      const check = runner.check(
+      const check = checkCall(
         { callId: call.callId, toolName: requestedName(call), args: call.args },
         { sessionTools, caller },
       );

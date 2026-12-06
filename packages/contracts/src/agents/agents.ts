@@ -158,6 +158,10 @@ export const ToolRefusalReasonSchema = z.enum([
   'record_unavailable',
   'run_limit',
   'read_only',
+  /** The chat changes the employee's own record that has holders (deep-agents KD-3). */
+  'shared',
+  /** A built-in record changed from the chat by an employee who is not an administrator (deep-agents KD-3). */
+  'admin_only',
   'repeated_call',
   'builtin',
   'name_taken',
@@ -345,4 +349,3 @@ export const AgentMessageKindSchema = z.enum([
    */
   'child_waiting',
 ]);
-export type AgentMessageKind = z.infer<typeof AgentMessageKindSchema>;

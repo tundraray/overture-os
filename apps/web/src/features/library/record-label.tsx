@@ -20,9 +20,11 @@ import type {
 } from '@overture-os/contracts';
 import { StateBadge } from '@/components/state-badge';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { builtinName } from '@/i18n/builtin-name';
+import { builtinName, builtinRoleName } from '@/i18n/builtin-name';
 import type { LibraryTranslator } from '@/i18n/catalog';
+import type { Locale } from '@/i18n/pick-locale';
 import { cn } from 'cn';
+import { sharedWithViewer } from './record-rules';
 
 /**
  * Where the label reads the record from: a library row, or a run's origin — then the name, author
@@ -66,6 +68,8 @@ type LabelData = {
   author: string | null | undefined;
   /** The plugin a plugin's record belongs to, by name; `null` — not a plugin's record. */
   plugin: string | null;
+  /** A colleague's record opened to the viewer (DA-15), with the viewer's role it is opened to; `null` — not one. */
+  shared: { role: string | null } | null;
 };
 
 /** The source of MC-14: a word after « · », or the "built-in" badge. */
@@ -259,7 +263,8 @@ export const RECORD_KIND_ICON: Record<RecordKind, LucideIcon> = {
 };
 
 /**
- * MC-14 and MC-10: a plugin names who leads it, a plugin's record its plugin, one's own record "yours", a built-in one
+ * MC-14, MC-10 and deep-agents MC-28: a plugin names who leads it, a plugin's record its plugin, one's own record
+ * "yours", a colleague's record opened to the viewer "Open to you · by {name}", a built-in one
  * the "built-in" badge; `null` — a chip whose row is not read yet.
  */
 function sourceOf(t: LibraryTranslator, data: LabelData): Source | null {
@@ -273,6 +278,12 @@ function sourceOf(t: LibraryTranslator, data: LabelData): Source | null {
   if (data.plugin !== null)
     return word(t('label.plugin', { name: data.plugin }));
   if (data.mine) return word(t('label.mine'));
+  if (data.shared !== null && data.author != null)
+    return word(
+      data.shared.role === null
+        ? t('label.shared', { name: data.author })
+        : t('label.sharedRole', { role: data.shared.role, name: data.author }),
+    );
   return data.author === null
     ? { text: t('label.builtin'), badge: true }
     : null;
@@ -289,6 +300,15 @@ function spokenRest(
   if (data.unavailable) parts.push(t('label.unavailable', { kind: data.kind }));
   else if (data.mine && data.kind !== 'plugin' && data.plugin === null)
     parts.push(t('label.spoken.mine', { kind: data.kind }));
+  else if (data.shared !== null && data.author != null)
+    parts.push(
+      data.shared.role === null
+        ? t('label.spoken.shared', { name: data.author })
+        : t('label.spoken.sharedRole', {
+            role: data.shared.role,
+            name: data.author,
+          }),
+    );
   else if (source !== null) parts.push(source.text);
   if (withVersion)
     parts.push(t('label.spoken.version', { version: data.version }));
@@ -339,6 +359,7 @@ function useLabelData(props: RecordLabelSource): LabelData {
       canEdit: live?.canEdit === true,
       author: live == null ? undefined : (live.author?.name ?? null),
       plugin: plugin?.name ?? null,
+      shared: sharedOf(live, locale),
     };
   }
   const header =
@@ -361,5 +382,18 @@ function useLabelData(props: RecordLabelSource): LabelData {
     canEdit: live?.canEdit === true,
     author: header.author?.name ?? null,
     plugin: plugin?.name ?? null,
+    shared: sharedOf(live, locale),
+  };
+}
+
+/** DA-15 from the live row: only a record the viewer's library holds is opened to them. */
+function sharedOf(
+  live: RecordSummary | null | undefined,
+  locale: Locale,
+): LabelData['shared'] {
+  const shared = live == null ? null : sharedWithViewer(live);
+  if (shared === null) return null;
+  return {
+    role: shared.role === null ? null : builtinRoleName(shared.role, locale),
   };
 }

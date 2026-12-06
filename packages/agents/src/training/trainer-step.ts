@@ -279,7 +279,10 @@ export async function runTrainerStep(
               [SUMMARY_TASK, completed],
             ]),
           );
-          await trainer.sessions.written(ctx.taskId, trainingClosedPatch());
+          await trainer.conversationRows.update(
+            ctx.taskId,
+            trainingClosedPatch(),
+          );
         },
       },
       prelude,
@@ -363,7 +366,7 @@ export async function runTrainerStep(
     await trainer.history.append(ctx.taskId, [
       roundNotice(version.number, comparisons),
     ]);
-    await trainer.sessions.written(ctx.taskId, trainingClosedPatch());
+    await trainer.conversationRows.update(ctx.taskId, trainingClosedPatch());
   };
 
   const count = (kind: ReplayStart['kind']) =>

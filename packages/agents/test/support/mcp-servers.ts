@@ -1,4 +1,8 @@
-import type { AgentsMcp, McpConnectResult } from '@overture-os/agents';
+import type {
+  McpAccounts,
+  McpConnectResult,
+  McpRegistry,
+} from '@overture-os/agents';
 import { mcpRedirectUrl } from '@overture-os/agents/testing';
 import { inject } from 'vitest';
 
@@ -26,7 +30,8 @@ export const TRACKER_SERVER = runName('tracker');
 
 /** The registry part of the package the helpers need. */
 interface McpOf {
-  readonly mcp: AgentsMcp;
+  readonly mcp: McpRegistry;
+  readonly mcpAccounts: McpAccounts;
 }
 
 /**
@@ -42,7 +47,7 @@ export async function connectAccount(
   options: { readonly account: string; readonly isAdmin?: boolean },
 ): Promise<McpConnectResult> {
   const isAdmin = options.isAdmin ?? false;
-  const begun = await harness.agents.mcp.beginConnect({
+  const begun = await harness.agents.mcpAccounts.begin({
     ownerId,
     server,
     target: isAdmin ? 'admin' : 'employee',

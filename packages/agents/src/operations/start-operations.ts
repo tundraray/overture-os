@@ -36,11 +36,9 @@ import {
   agentTask,
   asAgent,
   createAgent,
-  OPERATION_LOG,
   startRun,
   type StartRunDeps,
 } from './operation-support';
-import { createLogged } from '../logged-run';
 
 /**
  * Where a restart takes its version (data-model design-agents.md): an
@@ -70,7 +68,6 @@ function restartSource(run: RunStart, session: Session): StartSource {
 @Injectable()
 export class StartOperations {
   private readonly logger: Logger;
-  private readonly logged: ReturnType<typeof createLogged>;
   private readonly creation: AgentCreationDeps;
   private readonly starting: StartRunDeps;
 
@@ -91,7 +88,6 @@ export class StartOperations {
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'agents.sessions' });
-    this.logged = createLogged(this.logger, OPERATION_LOG);
     this.creation = { db, tasks, sessions };
     this.starting = {
       library: this.library,
@@ -108,7 +104,7 @@ export class StartOperations {
    * entry, and the title, written in the transaction that creates the root (schedules KD-5, KD-6). A tracker
    * delegation's start puts its mark into the root's task input (task-tracker KD-4).
    */
-  start({
+  async start({
     agentId,
     ownerId,
     prompt,
@@ -122,124 +118,121 @@ export class StartOperations {
     trackerTask,
     choice,
   }: StartRequest): Promise<{ agentId: string }> {
-    return this.logged(
-      'start',
+    const startedAt = Date.now();
+    const started = await startRun(
+      this.starting,
+      ownerId,
       {
-        agentId: agentId ?? null,
-        ownerId,
-        recordId: record?.id ?? null,
-        scheduleId: schedule?.scheduleId ?? null,
-        trackerTask: trackerTask ?? false,
-        chosenModel: choice?.model ?? null,
-        reasoning: choice?.reasoning ?? null,
-        plan: plan ?? false,
-        fileIds: files?.map((file) => file.id) ?? [],
-        mentions: mentions?.length ?? 0,
+        kind: 'builtin',
+        builtinKey: CHAT_BUILTIN_KEY,
+        ...(choice === undefined ? {} : { model: choice.model }),
       },
-      async () => {
-        const started = await startRun(
-          this.starting,
-          ownerId,
-          {
-            kind: 'builtin',
-            builtinKey: CHAT_BUILTIN_KEY,
-            ...(choice === undefined ? {} : { model: choice.model }),
-          },
-          { parentId: null, callerModel: null },
-        );
-        const created = await this.createRoot(
-          ownerId,
-          {
-            run: started.run,
-            prompt,
-            description,
-            ...(choice === undefined ? {} : { reasoning: choice.reasoning }),
-            ...(record === undefined ? {} : { record }),
-            ...(schedule === undefined ? {} : { schedule }),
-            ...(plan === undefined ? {} : { plan }),
-            ...(files === undefined ? {} : { files }),
-            ...(mentions === undefined ? {} : { mentions }),
-          },
-          {
-            ...(agentId === undefined ? {} : { agentId }),
-            ...(trackerTask === undefined ? {} : { input: { trackerTask } }),
-            ...(title === undefined
-              ? {}
-              : {
-                  after: async (rootId: string) => {
-                    await this.sessionRows.titleRootIfEmpty(
-                      rootId,
-                      ownerId,
-                      title.slice(0, THREAD_TITLE_MAX_LENGTH),
-                    );
-                  },
-                }),
-          },
-        );
-        started.done(created.agentId, created.agentId);
-        return created;
-      },
-      ({ agentId }) => ({ agentId }),
+      { parentId: null, callerModel: null },
     );
+    const created = await this.createRoot(
+      ownerId,
+      {
+        run: started.run,
+        prompt,
+        description,
+        ...(choice === undefined ? {} : { reasoning: choice.reasoning }),
+        ...(record === undefined ? {} : { record }),
+        ...(schedule === undefined ? {} : { schedule }),
+        ...(plan === undefined ? {} : { plan }),
+        ...(files === undefined ? {} : { files }),
+        ...(mentions === undefined ? {} : { mentions }),
+      },
+      {
+        ...(agentId === undefined ? {} : { agentId }),
+        ...(trackerTask === undefined ? {} : { input: { trackerTask } }),
+        ...(title === undefined
+          ? {}
+          : {
+              after: async (rootId: string) => {
+                await this.sessionRows.titleRootIfEmpty(
+                  rootId,
+                  ownerId,
+                  title.slice(0, THREAD_TITLE_MAX_LENGTH),
+                );
+              },
+            }),
+      },
+    );
+    started.done(created.agentId, created.agentId);
+    this.logger.info('agents.start answered', {
+      agentId: created.agentId,
+      ownerId,
+      recordId: record?.id ?? null,
+      scheduleId: schedule?.scheduleId ?? null,
+      trackerTask: trackerTask ?? false,
+      chosenModel: choice?.model ?? null,
+      reasoning: choice?.reasoning ?? null,
+      plan: plan ?? false,
+      fileIds: files?.map((file) => file.id) ?? [],
+      mentions: mentions?.length ?? 0,
+      outcome: 'ok',
+      durationMs: Date.now() - startedAt,
+    });
+    return created;
   }
 
-  restart({ agentId, ownerId }: AgentRef): Promise<{ agentId: string }> {
-    return this.logged(
-      'restart',
-      { agentId, ownerId },
-      async () => {
-        const task = await agentTask(this.tasks, agentId, ownerId);
-        // A training tree is not resumed (self-learning design-training.md KD-3, place 5).
-        if (await inTrainingTree(this.tasks, task))
-          throw agentNotFound(agentId);
-        if (!isFinished(task.status)) {
-          throw new AgentsError(
-            'NOT_FINISHED',
-            `Agent ${agentId} is ${task.status}, not finished`,
-          );
-        }
-        const session = await this.sessions.get(agentId);
-        if (session === undefined)
-          throw new Error(`Finished agent ${agentId} has no session`);
-        const restarted: RunStart = {
-          version: await this.library.version(session.versionId),
-          name: session.name,
-          subagent: session.origin.subagent,
-          model: session.model,
-        };
-        // AC-09.2: the same assignment and parent; the version by the start table, the model by the chain
-        // with the same parent (KD-3). The history starts anew, and a restarted fork does not inherit its parent's.
-        const started = await startRun(
-          this.starting,
-          ownerId,
-          restartSource(restarted, session),
-          {
-            parentId: task.parentId,
-            callerModel: await this.parentModel(task.parentId),
-          },
-        );
-        // A restarted child keeps the call that started the agent it replaces; its task keeps its files (DC-12)
-        // and its mentions with their snapshots (composer-context Invariant 3).
-        const assignment = await this.history.task(agentId);
-        const restartStart: SessionStart = {
-          run: started.run,
-          description: session.description,
-          prompt: assignment.text,
-          files: assignment.files,
-          mentions: assignment.mentions,
-          ...(session.startCallId === null
-            ? {}
-            : { startCallId: session.startCallId }),
-        };
-        const created =
-          task.parentId === null
-            ? await this.createRoot(ownerId, restartStart)
-            : await this.createChild(ownerId, task.parentId, restartStart);
-        started.done(created.agentId, task.rootId);
-        return created;
+  async restart({ agentId, ownerId }: AgentRef): Promise<{ agentId: string }> {
+    const startedAt = Date.now();
+    const task = await agentTask(this.tasks, agentId, ownerId);
+    // A training tree is not resumed (self-learning design-training.md KD-3, place 5).
+    if (await inTrainingTree(this.tasks, task)) throw agentNotFound(agentId);
+    if (!isFinished(task.status)) {
+      throw new AgentsError(
+        'NOT_FINISHED',
+        `Agent ${agentId} is ${task.status}, not finished`,
+      );
+    }
+    const session = await this.sessions.get(agentId);
+    if (session === undefined)
+      throw new Error(`Finished agent ${agentId} has no session`);
+    const restarted: RunStart = {
+      version: await this.library.version(session.versionId),
+      name: session.name,
+      subagent: session.origin.subagent,
+      model: session.model,
+    };
+    // AC-09.2: the same assignment and parent; the version by the start table, the model by the chain
+    // with the same parent (KD-3). The history starts anew, and a restarted fork does not inherit its parent's.
+    const started = await startRun(
+      this.starting,
+      ownerId,
+      restartSource(restarted, session),
+      {
+        parentId: task.parentId,
+        callerModel: await this.parentModel(task.parentId),
       },
-      (restarted) => ({ restartedAs: restarted.agentId }),
     );
+    // A restarted child keeps the call that started the agent it replaces; its task keeps its files (DC-12)
+    // and its mentions with their snapshots (composer-context Invariant 3).
+    const assignment = await this.history.task(agentId);
+    const restartStart: SessionStart = {
+      run: started.run,
+      description: session.description,
+      prompt: assignment.text,
+      files: assignment.files,
+      mentions: assignment.mentions,
+      ...(session.startCallId === null
+        ? {}
+        : { startCallId: session.startCallId }),
+    };
+    const created =
+      task.parentId === null
+        ? await this.createRoot(ownerId, restartStart)
+        : await this.createChild(ownerId, task.parentId, restartStart);
+    started.done(created.agentId, task.rootId);
+    this.logger.info('agents.restart answered', {
+      agentId,
+      ownerId,
+      outcome: 'ok',
+      restartedAs: created.agentId,
+      durationMs: Date.now() - startedAt,
+    });
+    return created;
   }
 
   /** The model of the parent's conversation, the second link of the chain (KD-3); `null` for a root. */

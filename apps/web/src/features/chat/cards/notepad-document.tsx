@@ -514,7 +514,11 @@ function CopyAction({ text }: { text: string }) {
     if (isCopied) announcer.getState().announce('announce.copied');
   }, [isCopied, announcer]);
   return (
-    <Button variant="ghost" size="sm" onClick={() => copyToClipboard(text)}>
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={() => void copyToClipboard(text)}
+    >
       <CopyIcon aria-hidden className="size-3.5" />
       {t('copy')}
     </Button>

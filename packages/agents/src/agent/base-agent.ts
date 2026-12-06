@@ -6,7 +6,11 @@ import {
   READ_SKILL_TOOL,
   ToolCallStateSchema,
 } from '@overture-os/contracts';
-import { RuntimeTasksRepository } from '@overture-os/db';
+import {
+  ConversationsRepository,
+  MessagesRepository,
+  RuntimeTasksRepository,
+} from '@overture-os/db';
 import {
   Inbox,
   type StepContext,
@@ -186,10 +190,18 @@ interface Launch {
  * (tool-declaration.md): the runtime tools, its own tools and the external tools of the registry.
  */
 export abstract class BaseAgent {
-  /** The session of the agent: its row's reads and the named transitions that are its only writes. */
+  /** The session of the agent: its row read as a `Session` and the named transitions of it. */
   @Inject(Sessions) readonly sessions!: Sessions;
-  /** The session's history as entries, and the reads of it that give no entry. */
+  /**
+   * The session rows outside `Sessions`: a patch a step built itself, the conversation's granted tools, the chat
+   * listing's counts, a trainer's past tasks.
+   */
+  @Inject(ConversationsRepository)
+  readonly conversationRows!: ConversationsRepository;
+  /** The session's history as entries. */
   @Inject(History) readonly history!: History;
+  /** The reads of the history that give no entry: counts, a subagent's last task, an approved order of steps. */
+  @Inject(MessagesRepository) readonly messageRows!: MessagesRepository;
   /** The closings of the step's calls and the full results of direct MCP calls. */
   @Inject(CallRecords) readonly callRecords!: CallRecords;
   /**

@@ -25,14 +25,14 @@ export interface MessageMarks {
  * read from the table too: compaction may have hidden the loaded part of the history.
  */
 export async function messageMarksOf(
-  agent: Pick<BaseAgent, 'history'>,
+  agent: Pick<BaseAgent, 'history' | 'messageRows'>,
   ctx: Pick<StepContext, 'taskId' | 'rootId'>,
 ): Promise<MessageMarks> {
   const last = await agent.history.lastMessage(ctx.rootId);
   const scheduleId = last?.content.schedule?.scheduleId ?? null;
   if (last?.content.plan !== true || ctx.taskId !== ctx.rootId)
     return { scheduleId, planMode: false };
-  const approved = await agent.history.succeededSinceLastMessage(
+  const approved = await agent.messageRows.succeededSinceLastMessage(
     ctx.rootId,
     PROPOSE_STEPS_TOOL,
   );

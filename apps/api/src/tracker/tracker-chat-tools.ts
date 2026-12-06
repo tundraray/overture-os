@@ -2,13 +2,14 @@ import { HttpException } from '@nestjs/common';
 import {
   AgentsError,
   type InCommitAgentTool,
+  inRootLaunchSet,
   type RecordHeader,
 } from '@overture-os/agents';
 import type { Logger } from '@overture-os/common';
 import {
   AGENTS_TOOL_CONFIRMATION,
   ApiErrorSchema,
-  CHAT_BUILTIN_KEY,
+  isStartableKind,
   type Language,
   LIST_TASKS_TOOL,
   type ListTasksArgs,
@@ -25,7 +26,6 @@ import {
   type TrackerTaskView,
   taskLine,
   type ToolRefusalReason,
-  TRAINER_BUILTIN_KEY,
 } from '@overture-os/contracts';
 import type { Db } from '@overture-os/db';
 import { inSavepoint } from '@overture-os/runtime';
@@ -165,20 +165,6 @@ export function delegationRefusalOf(
  */
 function forwards(args: TaskToolArgs, task: TrackerTaskView): boolean {
   return args.forward !== false && task.forwardTo !== null;
-}
-
-/** An agent or a deep agent the employee may choose in the chat's «+» menu, by id; undefined — none. */
-function visibleAgent(
-  caller: Pick<Caller, 'listed'>,
-  agentId: string,
-): RecordHeader | undefined {
-  return caller.listed.find(
-    (header) =>
-      header.id === agentId &&
-      (header.kind === 'agent' || header.kind === 'deep_agent') &&
-      header.builtinKey !== CHAT_BUILTIN_KEY &&
-      header.builtinKey !== TRAINER_BUILTIN_KEY,
-  );
 }
 
 // ---------- Tools ----------
@@ -434,7 +420,16 @@ export function createTrackerChatTools(options: TrackerChatToolsOptions) {
       return { kind: 'card', content };
     }
     const agentId = args.agentId ?? null;
-    const agent = agentId === null ? null : visibleAgent(caller, agentId);
+    // The card offers only an agent the send accepts: the chat's one launch-set rule (KD-4).
+    const agent =
+      agentId === null
+        ? null
+        : caller.listed.find(
+            (header) =>
+              header.id === agentId &&
+              isStartableKind(header.kind) &&
+              inRootLaunchSet(header),
+          );
     if (agent === undefined)
       return refused(AGENT_NOT_VISIBLE_TEXT, 'agent_not_visible');
     const content: TaskConfirmationContent = {

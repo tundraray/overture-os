@@ -1,6 +1,7 @@
 // custom-agents / library - API integration (real AppModule + real Postgres, workers off, no model call at all)
 // Design Doc: docs/features/custom-agents/design-library.md (v1.0), Test Strategy UC-1..UC-7, UC-E1..UC-E6; after the plugins feature
-//   (docs/features/plugins/design-plugins.md, KD-1 .. KD-9) a record reaches a colleague only inside a plugin.
+//   (docs/features/plugins/design-plugins.md, KD-1 .. KD-9) a record reaches a colleague inside a plugin or through the
+//   holders its owner sets (design-library.md KD-10).
 //   PRD: docs/features/custom-agents/prd.md FR-01..FR-11; docs/features/plugins/prd.md AC-10.3, AC-17.3.
 // Test Type: Integration.
 //
@@ -149,6 +150,7 @@ function libraryRoutes(recordId: string): {
     panel: [
       { method: 'get', path: `/admin/library/${recordId}` },
       { method: 'put', path: `/admin/library/${recordId}`, body: update },
+      { method: 'delete', path: `/admin/library/${recordId}` },
     ],
   };
 }
@@ -288,7 +290,8 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
   //   2. The administrator calls every panel route with it -> the same 404; the panel list does not hold it (an admin's right widens nothing).
   //   3. Boris, no administrator, edits and deletes the default deep agent through the employee routes -> 403 RECORD_READ_ONLY; the panel
   //      routes and the library settings -> 403 ADMIN_REQUIRED; a body shaped as a system record makes a personal record of its
-  //      sender, Boris or the administrator, and the administrator's plugin is his (no route writes a record without an owner).
+  //      sender, Boris or the administrator, and the administrator's plugin is his (the employee route always writes a record
+  //      with an owner; a record without one is created only by the panel and the administrator's chat, design-library KD-11).
   //   4. Dina, with no role, sees the three default agents.
   //   5. The administrator's delete of the default agent `chat` -> 403 RECORD_READ_ONLY (no built-in record has a delete), still there.
   // Catches: a route (existing or added later, the plugin routes included) that reads a record by number without the visibility condition;
@@ -373,7 +376,7 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
         'VALIDATION_FAILED',
       );
       // A system-shaped body through the employee route makes a personal record of its sender, the administrator's too, and his plugin
-      //   is his as well (plugins KD-2: only the migration's built-in rows have no owner; the panel has no create route).
+      //   is his as well (plugins KD-2; a system record is created only by POST /api/admin/library and the administrator's chat, KD-11).
       for (const actor of [boris, admin]) {
         const systemShapedName = recordName('System-shaped');
         const shaped = await expectBody(

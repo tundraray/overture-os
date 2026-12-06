@@ -1,5 +1,5 @@
 import type { BuiltinRoleKind } from '@overture-os/contracts';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
 import type { Db } from '../db';
 import { identityRoleMembers, identityRoles, identityUsers } from '../schema';
 
@@ -26,6 +26,9 @@ export interface MemberRoleRow {
   isAdmin: boolean;
   builtinKind: BuiltinRoleKind | null;
 }
+
+/** A role one employee holds. */
+export type HeldRoleRow = Omit<MemberRoleRow, 'userId'>;
 
 /**
  * Drizzle queries of `identity_roles` and `identity_role_members`.
@@ -89,16 +92,6 @@ export class IdentityRolesRepository {
       .orderBy(asc(identityRoles.name), asc(identityRoles.id));
   }
 
-  /** Of the role ids given, those of roles that exist. */
-  async existingIds(roleIds: string[]): Promise<string[]> {
-    if (roleIds.length === 0) return [];
-    const rows = await this.db.client
-      .select({ id: identityRoles.id })
-      .from(identityRoles)
-      .where(inArray(identityRoles.id, roleIds));
-    return rows.map((row) => row.id);
-  }
-
   /** Id and name of the roles named, by name. */
   async names(roleIds: string[]): Promise<{ id: string; name: string }[]> {
     if (roleIds.length === 0) return [];
@@ -126,6 +119,33 @@ export class IdentityRolesRepository {
       )
       .where(eq(identityRoleMembers.roleId, roleId))
       .orderBy(asc(identityUsers.name), asc(identityUsers.id));
+  }
+
+  /**
+   * The roles one employee holds, by name: his assignments and the built-in "All employees", which every employee
+   * holds without an assignment (access-levels KD-5). The one place that says who "All employees" reaches: the
+   * rights check, the levels page and the plugin audience all start from it.
+   */
+  async ofEmployee(userId: string): Promise<HeldRoleRow[]> {
+    const assigned = this.db.client
+      .select({ roleId: identityRoleMembers.roleId })
+      .from(identityRoleMembers)
+      .where(eq(identityRoleMembers.userId, userId));
+    return this.db.client
+      .select({
+        id: identityRoles.id,
+        name: identityRoles.name,
+        isAdmin: identityRoles.isAdmin,
+        builtinKind: identityRoles.builtinKind,
+      })
+      .from(identityRoles)
+      .where(
+        or(
+          eq(identityRoles.builtinKind, 'everyone'),
+          inArray(identityRoles.id, assigned),
+        ),
+      )
+      .orderBy(asc(identityRoles.name), asc(identityRoles.id));
   }
 
   /** The roles of the employees, by role name. */

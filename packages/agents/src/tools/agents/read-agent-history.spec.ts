@@ -139,7 +139,7 @@ const SETTINGS = {
   }),
 };
 
-const SILENT = createLogger({ sinks: [], secrets: [], minLevel: 'error' });
+const SILENT = createLogger({ sinks: [], minLevel: 'error' });
 
 const tasks = { listTree: async () => TREE };
 

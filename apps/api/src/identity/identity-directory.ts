@@ -50,10 +50,10 @@ export class IdentityDirectory {
     private readonly roles: IdentityRolesRepository,
   ) {}
 
-  /** Ids of the employee's roles at the moment of the call; none for an unknown employee. */
+  /** Ids of the roles the employee holds at the moment of the call, "All employees" among them; none for an unknown employee. */
   async rolesOf(userId: string): Promise<string[]> {
     if (!isUuid(userId)) return [];
-    const roles = await this.roles.ofUsers([userId]);
+    const roles = await this.roles.ofEmployee(userId);
     return roles.map((role) => role.id);
   }
 
@@ -62,12 +62,6 @@ export class IdentityDirectory {
     if (!isUuid(userId)) return false;
     const user = await this.users.findById(userId);
     return user?.status === UserStatusSchema.enum.active;
-  }
-
-  /** Whether the employee has the admin right now, by the rule of the session; `false` for an unknown one. */
-  async isAdmin(userId: string): Promise<boolean> {
-    if (!isUuid(userId)) return false;
-    return this.users.hasAdminRight(userId);
   }
 
   /**
@@ -90,11 +84,14 @@ export class IdentityDirectory {
   async existing(
     ids: HolderIds,
   ): Promise<{ roleIds: string[]; userIds: string[] }> {
-    const [roleIds, userIds] = await Promise.all([
-      this.roles.existingIds(ids.roleIds.filter(isUuid)),
-      this.users.existingIds(ids.userIds.filter(isUuid)),
+    const [roles, users] = await Promise.all([
+      this.roles.names(ids.roleIds.filter(isUuid)),
+      this.users.names(ids.userIds.filter(isUuid)),
     ]);
-    return { roleIds, userIds };
+    return {
+      roleIds: roles.map((role) => role.id),
+      userIds: users.map((user) => user.id),
+    };
   }
 
   /**

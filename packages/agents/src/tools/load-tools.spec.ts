@@ -11,7 +11,7 @@ import type { McpSessionTool } from './tool-registry';
 // and the same line for an absent name — unknown or without a right, the same case here — even when nothing is found.
 // Catches: the schema of a tool without a right in the result, or a line that tells such a tool exists.
 
-const SILENT = createLogger({ sinks: [], secrets: [], minLevel: 'error' });
+const SILENT = createLogger({ sinks: [], minLevel: 'error' });
 const CALLER = {
   agentId: 'agent-1',
   rootId: 'agent-1',

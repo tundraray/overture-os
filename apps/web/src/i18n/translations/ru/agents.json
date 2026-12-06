@@ -120,7 +120,9 @@
     "deleteButton": "Удалить",
     "created": "Создано · {time}",
     "changedOutcome": "Изменено · {time}",
-    "notSaved": "Не сохранено: {reason}"
+    "notSaved": "Не сохранено: {reason}",
+    "system": "системная",
+    "systemAudience": "Запись увидят все сотрудники."
   },
   "actionPlan": {
     "source": "{who, select, chat {Чат предлагает:} other {Агент «<link>{description}</link>» предлагает:}}",

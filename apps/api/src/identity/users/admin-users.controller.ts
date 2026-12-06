@@ -21,9 +21,10 @@ import {
   type CreateLocalUserBody,
   type ResetPasswordBody,
   type SetPersonalAdminBody,
+  type ShareUserPage,
 } from '@overture-os/contracts';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
-import { AdminOnly, AdminOrPluginLead } from '../admin-only.decorator';
+import { AdminOnly, OpenToEmployees } from '../admin-only.decorator';
 import type { AuthedRequest } from '../auth-user';
 import { UsersService } from './users.service';
 
@@ -34,16 +35,20 @@ export class AdminUsersController {
   constructor(private readonly users: UsersService) {}
 
   /**
-   * A page of 50 by name, then id; `query` searches name, email and login ignoring case. Open also to the right to
-   * lead plugins, whose "Share" chooses employees here; every other route here is the administrator's.
+   * A page of 50 by name, then id; `query` searches name, email and login ignoring case. Open to every employee,
+   * whose "Share" chooses employees here and gets only active ones as `ShareUserPage`; every other route here is
+   * the administrator's.
    */
   @Get()
-  @AdminOrPluginLead()
+  @OpenToEmployees()
   list(
     @Query(new ZodValidationPipe(AdminUserListQuerySchema))
     query: AdminUserListQuery,
-  ): Promise<AdminUserPage> {
-    return this.users.list(query);
+    @Req() req: AuthedRequest,
+  ): Promise<AdminUserPage | ShareUserPage> {
+    return req.user.isAdmin
+      ? this.users.list(query)
+      : this.users.listForShare(query);
   }
 
   /** A local account without roles (AC-33.1): 201 `AdminUserSummary`. */

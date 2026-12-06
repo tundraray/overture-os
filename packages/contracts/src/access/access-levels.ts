@@ -2,7 +2,6 @@ import { z } from 'zod';
 import { GrantEffectSchema } from './access';
 import { BuiltinRoleKindSchema } from './identity';
 import { McpServerStatusSchema, McpToolViewSchema } from './mcp';
-import { ApiErrorSchema } from '../conversations/threads';
 
 /** A role's level of access to one MCP server (access-levels KD-1). */
 export const RoleLevelSchema = z.enum(['none', 'read', 'all', 'pick']);
@@ -122,13 +121,6 @@ export const LevelsInvalidReasonSchema = z.enum([
   'pick_without_list',
 ]);
 export type LevelsInvalidReason = z.infer<typeof LevelsInvalidReasonSchema>;
-
-/** 422 LEVELS_INVALID of a level save. */
-export const LevelsInvalidErrorSchema = ApiErrorSchema.extend({
-  errorCode: z.literal(AccessLevelsErrorCode.LEVELS_INVALID),
-  reason: LevelsInvalidReasonSchema,
-});
-export type LevelsInvalidError = z.infer<typeof LevelsInvalidErrorSchema>;
 
 /** A tool of a server as a level tab shows it: `readOnly` is the effective class (access-levels «LevelTool»). */
 export const LevelToolSchema = McpToolViewSchema.pick({

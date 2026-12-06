@@ -5,6 +5,7 @@ import {
   ConversationFiles,
   ViewOperations,
   ConversationOperations,
+  toRootSession,
 } from '@overture-os/agents';
 import {
   type FileSummary,
@@ -18,7 +19,11 @@ import {
   distinctMentionRefs,
   TrackerTaskStatusSchema,
 } from '@overture-os/contracts';
-import { DocumentsRepository, TrackerTasksRepository } from '@overture-os/db';
+import {
+  ConversationsRepository,
+  DocumentsRepository,
+  TrackerTasksRepository,
+} from '@overture-os/db';
 
 import { lastTaskComments, taskText } from '../task-text';
 import {
@@ -54,6 +59,8 @@ export class MentionsService {
     @Inject(ViewOperations) private readonly views: ViewOperations,
     @Inject(ConversationOperations)
     private readonly conversationOps: ConversationOperations,
+    @Inject(ConversationsRepository)
+    private readonly conversations: ConversationsRepository,
     @Inject(DocumentsRepository)
     private readonly documents: DocumentsRepository,
     @Inject(TrackerTasksRepository)
@@ -124,8 +131,7 @@ export class MentionsService {
     const filter = titleFragment === undefined ? {} : { titleFragment };
     const [roots, documents, tasks] = await Promise.all([
       // One more: the current conversation may be among them.
-      this.conversationOps.roots({
-        ownerId,
+      this.conversations.roots(ownerId, {
         limit: MENTION_OPTIONS_MAX + 1,
         ...filter,
       }),
@@ -142,6 +148,7 @@ export class MentionsService {
     ]);
     return {
       conversations: roots
+        .map(toRootSession)
         .filter((root) => root.rootId !== query.threadId)
         .slice(0, MENTION_OPTIONS_MAX)
         .map((root) => ({

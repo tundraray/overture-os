@@ -1,5 +1,5 @@
 import { HttpException, Inject, Injectable } from '@nestjs/common';
-import { AgentsMcp } from '@overture-os/agents';
+import { McpRegistry } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   AccessLevelsErrorCode,
@@ -157,7 +157,7 @@ export class AccessLevelsService {
     private readonly roles: IdentityRolesRepository,
     private readonly identity: IdentityDirectory,
     private readonly auditLog: AuditLog,
-    @Inject(AgentsMcp) private readonly mcp: AgentsMcp,
+    @Inject(McpRegistry) private readonly mcp: McpRegistry,
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
@@ -204,12 +204,10 @@ export class AccessLevelsService {
   /** The employee's personal levels and those of his roles, "All employees" included; 404 USER_NOT_FOUND. */
   async userLevels(userId: string): Promise<UserLevels> {
     await this.userOr404(userId);
-    const [servers, held, everyone] = await Promise.all([
+    const [servers, roles] = await Promise.all([
       this.registry(),
-      this.roles.ofUsers([userId]),
-      this.everyoneRole(),
+      this.roles.ofEmployee(userId),
     ]);
-    const roles = [...held, everyone];
     const rows = (
       await this.grants.ofEmployee(
         roles.map((role) => role.id),
@@ -223,7 +221,7 @@ export class AccessLevelsService {
       roles.map((role) => [role.id, serverLevels(heldBy(rows, role.id))]),
     );
     return {
-      superAdmin: held.some((role) => role.builtinKind === 'super_admin'),
+      superAdmin: roles.some((role) => role.builtinKind === 'super_admin'),
       servers: servers.map((server) => {
         const own = personal.get(server.server) ?? NO_LEVEL;
         return {
@@ -465,16 +463,6 @@ export class AccessLevelsService {
       summaries.map((summary) => this.mcp.get(summary.name)),
     );
     return views.map(serverToolsOf);
-  }
-
-  /** "All employees" as a role of every employee: no membership row holds it (KD-5). */
-  private async everyoneRole(): Promise<RoleSummaryRow> {
-    const [role] = await this.roles.summaries(
-      await this.roles.builtinId('everyone'),
-    );
-    if (role === undefined)
-      throw new Error('The built-in role "Everyone" is missing');
-    return role;
   }
 
   private async roleOr404(roleId: string): Promise<RoleSummaryRow> {

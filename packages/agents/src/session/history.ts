@@ -70,28 +70,6 @@ export class History {
     private readonly rows: MessagesRepository,
   ) {}
 
-  /** How many tool calls the agent's answers hold, compacted ones included: a child's notice names it. */
-  toolCallCount(taskId: string): Promise<number> {
-    return this.rows.toolCallCount(taskId);
-  }
-
-  /** How many single assignments each subagent got from the agent's calls of the tool (`task`'s `maxRuns`). */
-  singleTaskRuns(
-    taskId: string,
-    tool: string,
-  ): Promise<{ subagent: string; runs: number }[]> {
-    return this.rows.singleTaskRuns(taskId, tool);
-  }
-
-  /** The subagent task of the last finished single call of the tool to the subagent; `undefined` — none yet. */
-  lastSingleTask(
-    taskId: string,
-    tool: string,
-    subagent: string,
-  ): Promise<string | undefined> {
-    return this.rows.lastSingleTask(taskId, tool, subagent);
-  }
-
   /**
    * Appends the entries in order with `seq` = `max(seq) + 1`, `+ 2`, …: history is written only in a
    * step's commit or its `guard` (plan Notes 11), and an agent runs one step at a time, or by the partial
@@ -231,14 +209,6 @@ export class History {
     const rows = await this.rows.lastMessages(taskId, limit);
     // The query selects only these two kinds.
     return rows.reverse().map((row) => toEntry(row) as EmployeeMessageEntry);
-  }
-
-  /**
-   * Whether a call of the built-in tool succeeded after the session's last message, whatever was compacted since
-   * (turn-context KD-4): an approved order of steps.
-   */
-  succeededSinceLastMessage(taskId: string, tool: string): Promise<boolean> {
-    return this.rows.succeededSinceLastMessage(taskId, tool);
   }
 
   /** Every entry through `throughSeq`, in order: the parent's part of a fork's history (KD-7). */

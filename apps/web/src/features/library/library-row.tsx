@@ -27,7 +27,7 @@ import {
 import { formatModel } from '@/lib/agent-format';
 import { builtinName } from '@/i18n/builtin-name';
 import type { LibraryTranslator } from '@/i18n/catalog';
-import { canUseInChat } from '@/features/library/record-rules';
+import { canUseInChat, hasHolders } from '@/features/library/record-rules';
 import { adminRecordPath, recordPath } from '@/lib/shell-route';
 import { useCopyRecord } from './copy-record';
 import { DeleteRecordDialog } from './delete-record-dialog';
@@ -387,6 +387,7 @@ function RowMenu({
   const t = useTranslations('library');
   // The agent's own item is in its editor (library-row.md).
   const refinable = record.mine && record.kind === 'deep_agent';
+  const shared = hasHolders(record.audience);
   // A company record changes only in the panel: an administrator gets the way there (library-row.md).
   const inPanel = useAdminRight() === 'admin' && record.author === null;
   return (
@@ -399,7 +400,12 @@ function RowMenu({
           </DropdownMenuItem>
         )}
         {refinable && (
-          <DropdownMenuItem onClick={on.onRefine}>
+          // deep-agents KD-9: the chat does not change a record others see (MC-26).
+          <DropdownMenuItem
+            onClick={on.onRefine}
+            disabled={shared}
+            title={shared ? t('editor.header.refineShared') : undefined}
+          >
             {t('editor.header.refine')}
           </DropdownMenuItem>
         )}

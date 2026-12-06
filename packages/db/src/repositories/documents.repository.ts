@@ -28,6 +28,7 @@ import {
   runtimeTasks,
 } from '../schema';
 import { containsPattern } from './contains-pattern';
+import { seenByOwner } from './seen-by-owner';
 
 /** A row of `documents`. */
 export type DocumentRow = typeof documents.$inferSelect;
@@ -462,9 +463,8 @@ export class DocumentsRepository {
       .innerJoin(rootTask, eq(rootTask.taskId, rootConversation.id))
       .where(
         and(
-          eq(rootConversation.ownerId, query.ownerId),
           isNull(rootConversation.parentId),
-          isNull(rootTask.deletedAt),
+          seenByOwner(rootConversation, rootTask, query.ownerId),
           query.titleFragment === undefined
             ? undefined
             : ilike(documents.title, containsPattern(query.titleFragment)),

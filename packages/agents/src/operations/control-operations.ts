@@ -43,13 +43,11 @@ import {
   agentTask,
   asAgent,
   type ConfirmationPayloadSchema,
-  OPERATION_LOG,
   parentOf,
   QuestionInputSchema,
 } from './operation-support';
 import { isQuestion } from '../session/task-tree';
 import { trainingTreeMember } from '../training/training-tree';
-import { createLogged } from '../logged-run';
 
 const { waiting, stopped, failed } = TaskStatusSchema.enum;
 const {
@@ -82,6 +80,13 @@ function answersMismatchOf(
   return answersMismatch(questions, answers);
 }
 
+/** The answer to an employee's decision on a card. */
+type ConfirmationOutcome =
+  | DecisionResponse['outcome']
+  | 'not_mcp_card'
+  | 'answers_mismatch'
+  | 'connect_mismatch';
+
 /**
  * The operations that change a live agent: a message, a retry, a compaction, an interrupt, a stop and the decision
  * of a confirmation. The root session's place, title and deletion are `ConversationOperations`.
@@ -89,8 +94,6 @@ function answersMismatchOf(
 @Injectable()
 export class ControlOperations {
   private readonly logger: Logger;
-  private readonly logged: ReturnType<typeof createLogged>;
-
   constructor(
     @Inject(TaskControl)
     private readonly tasks: Pick<
@@ -118,7 +121,6 @@ export class ControlOperations {
     private readonly accounts: Pick<McpAccounts, 'saveToken'>,
   ) {
     this.logger = logger.child({ service: 'agents.sessions' });
-    this.logged = createLogged(this.logger, OPERATION_LOG);
   }
 
   /**
@@ -126,7 +128,7 @@ export class ControlOperations {
    * Inside a transaction the caller opened the message joins it (the queue's `withTxRetry` catches nothing
    * there), so the caller's other writes and the message commit together (KD-2).
    */
-  send({
+  async send({
     agentId,
     ownerId,
     text,
@@ -136,47 +138,45 @@ export class ControlOperations {
     files = [],
     mentions = [],
   }: SendRequest): Promise<{ messageId: string }> {
-    return this.logged(
-      'send',
-      {
-        agentId,
+    const startedAt = Date.now();
+    const target = await agentTask(this.tasks, agentId, ownerId);
+    if (await trainingTreeMember(this.tasks, target))
+      throw agentNotFound(agentId);
+    // Notes 5: a message to a stopped agent carries the `resume` mark; the window between this
+    // read and the write is a known low risk.
+    const parent =
+      target.status === stopped
+        ? await parentOf(this.tasks, target, ownerId)
+        : null;
+    const { messageId } = await asAgent(
+      this.inbox.enqueue({
+        recipientId: agentId,
         ownerId,
-        recordId: record?.id ?? null,
-        scheduleId: schedule?.scheduleId ?? null,
-        plan: plan ?? false,
-        fileIds: files.map((file) => file.id),
-        mentions: mentions.length,
-      },
-      async () => {
-        const target = await agentTask(this.tasks, agentId, ownerId);
-        if (await trainingTreeMember(this.tasks, target))
-          throw agentNotFound(agentId);
-        // Notes 5: a message to a stopped agent carries the `resume` mark; the window between this
-        // read and the write is a known low risk.
-        const parent =
-          target.status === stopped
-            ? await parentOf(this.tasks, target, ownerId)
-            : null;
-        const { messageId } = await asAgent(
-          this.inbox.enqueue({
-            recipientId: agentId,
-            ownerId,
-            kind: userMessage,
-            payload: {
-              ...messagePayload(text, target, parent),
-              ...(record === undefined ? {} : { record }),
-              ...(schedule === undefined ? {} : { schedule }),
-              ...(plan === undefined ? {} : { plan }),
-              files,
-              mentions,
-            },
-            revive: true,
-          }),
-        );
-        return { messageId };
-      },
-      ({ messageId }) => ({ messageId }),
+        kind: userMessage,
+        payload: {
+          ...messagePayload(text, target, parent),
+          ...(record === undefined ? {} : { record }),
+          ...(schedule === undefined ? {} : { schedule }),
+          ...(plan === undefined ? {} : { plan }),
+          files,
+          mentions,
+        },
+        revive: true,
+      }),
     );
+    this.logger.info('agents.send answered', {
+      agentId,
+      ownerId,
+      recordId: record?.id ?? null,
+      scheduleId: schedule?.scheduleId ?? null,
+      plan: plan ?? false,
+      fileIds: files.map((file) => file.id),
+      mentions: mentions.length,
+      outcome: 'ok',
+      messageId,
+      durationMs: Date.now() - startedAt,
+    });
+    return { messageId };
   }
 
   /**
@@ -186,45 +186,50 @@ export class ControlOperations {
    * first has woken the root already, so the whole transaction rolls back (AC-04.3, AC-04.4).
    * In a training tree only its root is retried, as on `send` (trainer-continue design-server.md, KD-1).
    */
-  retry({ agentId, ownerId }: AgentRef): Promise<void> {
+  async retry({ agentId, ownerId }: AgentRef): Promise<void> {
     const notAvailable = (): AgentsError =>
       new AgentsError(
         'RETRY_NOT_AVAILABLE',
         `The turn of ${agentId} cannot be retried`,
       );
-    return this.logged('retry', { agentId, ownerId }, () =>
-      asAgent(
-        withTxRetry(
-          {
-            db: this.db,
-            logger: this.logger,
-            operation: 'agents.retry',
-            taskId: agentId,
-          },
-          async () => {
-            const root = await agentTask(this.tasks, agentId, ownerId);
-            if (await trainingTreeMember(this.tasks, root))
-              throw agentNotFound(agentId);
-            const { held, woken } = await this.inbox.insertMessage({
-              recipientId: agentId,
-              ownerId,
-              kind: retry,
-              payload: {},
-              revive: true,
-            });
-            const failure = held.failure as TaskFailure | null;
-            if (
-              !woken ||
-              !isRetryable({
-                status: held.status,
-                failureReason: failure?.reason ?? null,
-              })
-            )
-              throw notAvailable();
-          },
-        ),
+    const startedAt = Date.now();
+    await asAgent(
+      withTxRetry(
+        {
+          db: this.db,
+          logger: this.logger,
+          operation: 'agents.retry',
+          taskId: agentId,
+        },
+        async () => {
+          const root = await agentTask(this.tasks, agentId, ownerId);
+          if (await trainingTreeMember(this.tasks, root))
+            throw agentNotFound(agentId);
+          const { held, woken } = await this.inbox.insertMessage({
+            recipientId: agentId,
+            ownerId,
+            kind: retry,
+            payload: {},
+            revive: true,
+          });
+          const failure = held.failure as TaskFailure | null;
+          if (
+            !woken ||
+            !isRetryable({
+              status: held.status,
+              failureReason: failure?.reason ?? null,
+            })
+          )
+            throw notAvailable();
+        },
       ),
     );
+    this.logger.info('agents.retry answered', {
+      agentId,
+      ownerId,
+      outcome: 'ok',
+      durationMs: Date.now() - startedAt,
+    });
   }
 
   /**
@@ -236,95 +241,124 @@ export class ControlOperations {
    * when the root has no model answer since its last compaction or a sent `task` call still open.
    * In a training tree only its root takes it, as on `send`.
    */
-  compact({ agentId, ownerId }: AgentRef): Promise<void> {
+  async compact({ agentId, ownerId }: AgentRef): Promise<void> {
     const notAvailable = (): AgentsError =>
       new AgentsError(
         'COMPACT_NOT_AVAILABLE',
         `The history of ${agentId} cannot be compacted now`,
       );
-    return this.logged('compact', { agentId, ownerId }, () =>
-      asAgent(
-        withTxRetry(
-          {
-            db: this.db,
-            logger: this.logger,
-            operation: 'agents.compact',
-            taskId: agentId,
-          },
-          async () => {
-            const root = await agentTask(this.tasks, agentId, ownerId);
-            if (await trainingTreeMember(this.tasks, root))
-              throw agentNotFound(agentId);
-            // A root has no parent: the mark says only that the root was stopped.
-            const { resume } = messagePayload('', root);
-            const { held, woken } = await this.inbox.insertMessage({
-              recipientId: agentId,
-              ownerId,
-              kind: compact,
-              payload: resume === undefined ? {} : { resume },
-              revive: true,
-            });
-            // The mark is read before the row is held: a root stopped in between would get the message unmarked.
-            const markHolds =
-              (held.status === stopped) === (resume !== undefined);
-            if (!woken || held.status === failed || !markHolds)
-              throw notAvailable();
-            // Read after the hold: a step cannot add an answer or a `task` call in between. A root waiting for its
-            // subagents' `task` call would close the call and resume the turn instead of compacting.
-            if (
-              !(await this.messageRows.answeredSinceCompaction(agentId)) ||
-              hasOpenDelegation(await this.history.visible(agentId))
-            )
-              throw notAvailable();
-          },
-        ),
+    const startedAt = Date.now();
+    await asAgent(
+      withTxRetry(
+        {
+          db: this.db,
+          logger: this.logger,
+          operation: 'agents.compact',
+          taskId: agentId,
+        },
+        async () => {
+          const root = await agentTask(this.tasks, agentId, ownerId);
+          if (await trainingTreeMember(this.tasks, root))
+            throw agentNotFound(agentId);
+          // A root has no parent: the mark says only that the root was stopped.
+          const { resume } = messagePayload('', root);
+          const { held, woken } = await this.inbox.insertMessage({
+            recipientId: agentId,
+            ownerId,
+            kind: compact,
+            payload: resume === undefined ? {} : { resume },
+            revive: true,
+          });
+          // The mark is read before the row is held: a root stopped in between would get the message unmarked.
+          const markHolds =
+            (held.status === stopped) === (resume !== undefined);
+          if (!woken || held.status === failed || !markHolds)
+            throw notAvailable();
+          // Read after the hold: a step cannot add an answer or a `task` call in between. A root waiting for its
+          // subagents' `task` call would close the call and resume the turn instead of compacting.
+          if (
+            !(await this.messageRows.answeredSinceCompaction(agentId)) ||
+            hasOpenDelegation(await this.history.visible(agentId))
+          )
+            throw notAvailable();
+        },
       ),
     );
+    this.logger.info('agents.compact answered', {
+      agentId,
+      ownerId,
+      outcome: 'ok',
+      durationMs: Date.now() - startedAt,
+    });
   }
 
   /** Marks the agent "interrupted": it closes its open calls and waits for a message (KD-3). */
-  interrupt({
+  async interrupt({
     agentId,
     ownerId,
   }: AgentRef): Promise<'interrupted' | 'not_active'> {
-    return this.logged(
-      'interrupt',
-      { agentId, ownerId },
-      async () => {
-        const task = await agentTask(this.tasks, agentId, ownerId);
-        // A free agent (waiting for messages) has no work to cut off: `not_active`, nothing changes (Flow 4).
-        if (
-          task.status === waiting &&
-          task.waitReason === WaitReasonSchema.enum.messages
-        )
-          return 'not_active';
-        // KD-3: the `interrupt` message makes the agent's next step close its calls and wait.
-        return asAgent(
+    const startedAt = Date.now();
+    const task = await agentTask(this.tasks, agentId, ownerId);
+    // A free agent (waiting for messages) has no work to cut off: `not_active`, nothing changes (Flow 4).
+    const free =
+      task.status === waiting &&
+      task.waitReason === WaitReasonSchema.enum.messages;
+    // KD-3: the `interrupt` message makes the agent's next step close its calls and wait.
+    const outcome = free
+      ? 'not_active'
+      : await asAgent(
           this.tasks.interrupt(agentId, ownerId, {
             kind: interrupt,
             payload: {},
             revive: false,
           }),
         );
-      },
-      (outcome) => ({ outcome }),
-    );
+    this.logger.info('agents.interrupt answered', {
+      agentId,
+      ownerId,
+      outcome,
+      durationMs: Date.now() - startedAt,
+    });
+    return outcome;
   }
 
-  stop({ agentId, ownerId }: AgentRef): Promise<string[]> {
-    return this.logged(
-      'stop',
-      { agentId, ownerId },
-      async () => {
-        await agentTask(this.tasks, agentId, ownerId);
-        // Flow 7: `tasks.stop` and nothing else; `history` shows the stop records.
-        return asAgent(this.tasks.stop(agentId, ownerId));
-      },
-      (stoppedIds) => ({ stoppedIds }),
-    );
+  async stop({ agentId, ownerId }: AgentRef): Promise<string[]> {
+    const startedAt = Date.now();
+    await agentTask(this.tasks, agentId, ownerId);
+    // Flow 7: `tasks.stop` and nothing else; `history` shows the stop records.
+    const stoppedIds = await asAgent(this.tasks.stop(agentId, ownerId));
+    this.logger.info('agents.stop answered', {
+      agentId,
+      ownerId,
+      outcome: 'ok',
+      stoppedIds,
+      durationMs: Date.now() - startedAt,
+    });
+    return stoppedIds;
   }
 
-  resolveConfirmation({
+  async resolveConfirmation(
+    request: ResolveConfirmationRequest,
+  ): Promise<ConfirmationOutcome> {
+    const { decisionId, ownerId, approve, args, allowInConversation, answers } =
+      request;
+    const startedAt = Date.now();
+    const outcome = await this.resolution(request);
+    this.logger.info('agents.resolveConfirmation answered', {
+      decisionId,
+      ownerId,
+      approve,
+      withArgs: args !== undefined,
+      allowInConversation: allowInConversation === true,
+      answers: answers?.length ?? null,
+      withToken: request.token !== undefined,
+      outcome,
+      durationMs: Date.now() - startedAt,
+    });
+    return outcome;
+  }
+
+  private async resolution({
     decisionId,
     ownerId,
     approve,
@@ -332,87 +366,57 @@ export class ControlOperations {
     allowInConversation,
     answers,
     token,
-  }: ResolveConfirmationRequest): Promise<
-    | DecisionResponse['outcome']
-    | 'not_mcp_card'
-    | 'answers_mismatch'
-    | 'connect_mismatch'
-  > {
-    return this.logged(
-      'resolveConfirmation',
-      {
+  }: ResolveConfirmationRequest): Promise<ConfirmationOutcome> {
+    // The decision is the answer to a question task (data-model/design-runtime.md, KD-3). The edit is
+    // checked only against an open question of this owner. For any other task `tasks.answer` answers
+    // `already_answered` (answered or stopped) or `TASK_NOT_FOUND` (missing, another owner's, deleted or
+    // not a question) and writes nothing; `TASK_NOT_FOUND` passes through as the runtime's error.
+    // The question is read on every decision: a connection card is approved only with a token (DC-3).
+    const question = await this.tasks.get(decisionId, ownerId);
+    const card =
+      question !== undefined && isQuestion(question)
+        ? QuestionInputSchema.parse(question.input)
+        : undefined;
+    // A token on a card that is already closed is still saved (DC-2), so the card's status is not read here.
+    const connect =
+      card !== undefined
+        ? await this.connectDecision(decisionId, ownerId, card, approve, token)
+        : undefined;
+    if (connect !== undefined) return connect;
+    // The third answer allows a pair, so only a changing MCP tool's card takes it (improvements
+    // design-server.md, Contract Definitions «POST /api/decisions/:decisionId»); nothing is written otherwise.
+    if (
+      allowInConversation === true &&
+      card !== undefined &&
+      !isMcpCard(card)
+    ) {
+      return 'not_mcp_card';
+    }
+    const open = card !== undefined && question?.status === waiting;
+    // The answers are checked against the open card's questions before the answer (agent-guidance DC-1).
+    const mismatch =
+      answers !== undefined && open ? answersMismatchOf(card, answers) : null;
+    if (mismatch !== null) {
+      this.logger.info('decision answers rejected', {
         decisionId,
         ownerId,
-        approve,
-        withArgs: args !== undefined,
-        allowInConversation: allowInConversation === true,
-        answers: answers?.length ?? null,
-        withToken: token !== undefined,
-      },
-      async () => {
-        // The decision is the answer to a question task (data-model/design-runtime.md, KD-3). The edit is
-        // checked only against an open question of this owner. For any other task `tasks.answer` answers
-        // `already_answered` (answered or stopped) or `TASK_NOT_FOUND` (missing, another owner's, deleted or
-        // not a question) and writes nothing; `TASK_NOT_FOUND` passes through as the runtime's error.
-        // The question is read on every decision: a connection card is approved only with a token (DC-3).
-        const question = await this.tasks.get(decisionId, ownerId);
-        const card =
-          question !== undefined && isQuestion(question)
-            ? QuestionInputSchema.parse(question.input)
-            : undefined;
-        // A token on a card that is already closed is still saved (DC-2), so the card's status is not read here.
-        const connect =
-          card !== undefined
-            ? await this.connectDecision(
-                decisionId,
-                ownerId,
-                card,
-                approve,
-                token,
-              )
-            : undefined;
-        if (connect !== undefined) return connect;
-        // The third answer allows a pair, so only a changing MCP tool's card takes it (improvements
-        // design-server.md, Contract Definitions «POST /api/decisions/:decisionId»); nothing is written otherwise.
-        if (
-          allowInConversation === true &&
-          card !== undefined &&
-          !isMcpCard(card)
-        ) {
-          return 'not_mcp_card';
-        }
-        const open = card !== undefined && question?.status === waiting;
-        // The answers are checked against the open card's questions before the answer (agent-guidance DC-1).
-        const mismatch =
-          answers !== undefined && open
-            ? answersMismatchOf(card, answers)
-            : null;
-        if (mismatch !== null) {
-          this.logger.info('decision answers rejected', {
-            decisionId,
-            ownerId,
-            reason: mismatch,
-          });
-          return 'answers_mismatch';
-        }
-        const edited =
-          args !== undefined && open
-            ? { args: this.editedArgs(card.payload, args) }
-            : {};
-        // The tool step reads `{ approve, args?, allowInConversation?, answers? }` from the question's result and
-        // the call id from its input.
-        const outcome = await this.tasks.answer(decisionId, ownerId, {
-          approve,
-          ...edited,
-          ...(allowInConversation === true
-            ? { allowInConversation: true }
-            : {}),
-          ...(answers === undefined ? {} : { answers }),
-        });
-        return outcome === 'answered' ? 'resolved' : 'already_resolved';
-      },
-      (outcome) => ({ outcome }),
-    );
+        reason: mismatch,
+      });
+      return 'answers_mismatch';
+    }
+    const edited =
+      args !== undefined && open
+        ? { args: this.editedArgs(card.payload, args) }
+        : {};
+    // The tool step reads `{ approve, args?, allowInConversation?, answers? }` from the question's result and
+    // the call id from its input.
+    const outcome = await this.tasks.answer(decisionId, ownerId, {
+      approve,
+      ...edited,
+      ...(allowInConversation === true ? { allowInConversation: true } : {}),
+      ...(answers === undefined ? {} : { answers }),
+    });
+    return outcome === 'answered' ? 'resolved' : 'already_resolved';
   }
 
   /**

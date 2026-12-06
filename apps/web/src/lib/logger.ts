@@ -8,6 +8,5 @@ import { consoleSink, createLogger, sentrySink } from '@overture-os/common';
  */
 export const logger = createLogger({
   sinks: [consoleSink(), sentrySink(Sentry)],
-  secrets: [],
   minLevel: 'debug',
 });

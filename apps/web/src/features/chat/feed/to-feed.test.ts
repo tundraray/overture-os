@@ -831,6 +831,7 @@ describe('toFeed', () => {
         action: 'create',
         recordId: fixtureId(7),
         kind: 'agent',
+        system: false,
         next: {
           name: 'Triage',
           description: 'Sorts incidents',
