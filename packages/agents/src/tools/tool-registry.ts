@@ -1,4 +1,4 @@
-import { ALL_SERVERS, McpServerModeSchema } from '@overture-os/contracts';
+import { ALL_SERVERS } from '@overture-os/contracts';
 import {
   McpAccountsRepository,
   McpServersRepository,
@@ -7,9 +7,15 @@ import {
 import { Inject, Injectable } from '@nestjs/common';
 import type { z } from 'zod';
 
-import type { AccessGate } from '../access-gate';
+import type { AccessGate, ToolAccess } from '../access-gate';
 import { ACCESS_GATE } from '../agents.tokens';
-import { type McpTool, storedMcpTools } from '../mcp/mcp-tool';
+import {
+  type McpTool,
+  allowedServerTools,
+  isPersonalServer,
+  storedMcpTools,
+  usableServer,
+} from '../mcp/mcp-tool';
 import { mcpToolDescription } from '../mcp/tool-shape';
 import type { JsonSchemaObject } from '../model/mastra-turn';
 import type { AgentTool, ToolDeclaration, ToolDisplay } from './tool';
@@ -139,6 +145,39 @@ export function declaredTools(
   );
 }
 
+/** A server the owner may connect from the turn (personal-token KD-2, DC-1): what `connect_server` describes. */
+export interface ConnectableServer {
+  readonly server: string;
+  readonly url: string;
+  /** The administrator's note; empty when there is none. */
+  readonly note: string;
+}
+
+/** The external tools of a turn and the declared servers the owner may still connect. */
+export interface ExternalTools {
+  readonly tools: SessionTool[];
+  readonly connectable: ConnectableServer[];
+}
+
+/**
+ * The servers the owner may connect (DC-1): among the given enabled ones, those in a personal mode without his
+ * account where the gate allows him at least one tool the admin left on; none for a disabled owner.
+ */
+export function connectableServers(
+  rows: readonly McpServerRow[],
+  connected: ReadonlySet<string>,
+  access: ToolAccess,
+): ConnectableServer[] {
+  return rows
+    .filter(
+      (row) =>
+        isPersonalServer(row) &&
+        !connected.has(row.name) &&
+        usableServer(row, access),
+    )
+    .map((row) => ({ server: row.name, url: row.url, note: row.note }));
+}
+
 /**
  * The registry of the external tools (tool-declaration.md): the MCP tools of the registry's servers and the tools
  * `apps/api` registers. It knows no tool by name: the tools are registered into it from outside.
@@ -213,21 +252,36 @@ export class ToolRegistry {
    *   root. A tool with `describe` reads as it says for this declaration.
    * - The MCP tools of the declared servers (`*` — all) that are enabled in the registry, not switched off by the
    *   admin (access-levels KD-2), whose server–tool pair the gate allows the owner (one `AccessGate.tools` per
-   *   set; a disabled owner gets no MCP tool, and his model call fails the step) and, for an `oauth` server, that
-   *   the owner has an account on.
+   *   set; a disabled owner gets no MCP tool, and his model call fails the step) and, for an `oauth` or `token`
+   *   server, that the owner has an account on.
+   * - From the same two reads, the declared servers he may still connect (`connectableServers`, personal-token KD-2).
    */
   async toolsFor(
     ownerId: string,
     declaration: ToolDeclaration,
-  ): Promise<SessionTool[]> {
-    const rows = await this.withAccounts(
-      await this.enabledServers(declaration.servers),
-      ownerId,
+  ): Promise<ExternalTools> {
+    const registered = declaredTools(
+      [...this.tools.values()],
+      declaration,
+      'external',
     );
-    return [
-      ...declaredTools([...this.tools.values()], declaration, 'external'),
-      ...(await this.allowedTools(rows, ownerId)),
-    ];
+    const rows = await this.enabledServers(declaration.servers);
+    if (rows.length === 0) return { tools: registered, connectable: [] };
+    const connected = await this.connectedServers(rows, ownerId);
+    const access = await this.access.tools(ownerId);
+    return {
+      tools: [
+        ...registered,
+        ...rows
+          .filter((row) => !isPersonalServer(row) || connected.has(row.name))
+          .flatMap((row) =>
+            allowedServerTools(row, access).map((mcp) =>
+              mcpSessionToolOf(row, mcp),
+            ),
+          ),
+      ],
+      connectable: connectableServers(rows, connected, access),
+    };
   }
 
   /**
@@ -238,7 +292,9 @@ export class ToolRegistry {
   async declaredMcpTools(
     servers: readonly string[],
   ): Promise<McpSessionTool[]> {
-    return mcpToolsOf(await this.enabledServers(servers));
+    return (await this.enabledServers(servers)).flatMap((row) =>
+      (storedMcpTools(row) ?? []).map((mcp) => mcpSessionToolOf(row, mcp)),
+    );
   }
 
   /** Enabled registry servers among the declared ones; a name the registry does not hold gives nothing (DC-11). */
@@ -248,45 +304,27 @@ export class ToolRegistry {
     );
   }
 
-  /** The MCP tools of the given servers the admin left on and the gate allows the owner; none for a disabled owner. */
-  private async allowedTools(
+  /** The servers the owner has an account on; read only when a personal server is among the rows. */
+  private async connectedServers(
     rows: readonly McpServerRow[],
     ownerId: string,
-  ): Promise<McpSessionTool[]> {
-    if (rows.length === 0) return [];
-    const answer = await this.access.tools(ownerId);
-    if (answer.kind === 'owner_disabled') return [];
-    return mcpToolsOf(rows).filter(
-      (tool) => tool.mcp.enabled && answer.allows(tool.mcp),
-    );
-  }
-
-  /** Keeps a shared server, and an `oauth` server only when the owner has an account on it. */
-  private async withAccounts(
-    rows: McpServerRow[],
-    ownerId: string,
-  ): Promise<McpServerRow[]> {
-    const isOAuth = (row: McpServerRow) =>
-      row.mode === McpServerModeSchema.enum.oauth;
-    if (!rows.some(isOAuth)) return rows;
-    const connected = new Set(
+  ): Promise<Set<string>> {
+    if (!rows.some(isPersonalServer)) return new Set();
+    return new Set(
       (await this.mcpAccountRows.listOwned(ownerId)).map(
         (account) => account.server,
       ),
     );
-    return rows.filter((row) => !isOAuth(row) || connected.has(row.name));
   }
 }
 
-function mcpToolsOf(rows: readonly McpServerRow[]): McpSessionTool[] {
-  return rows.flatMap((row) =>
-    (storedMcpTools(row) ?? []).map((mcp): McpSessionTool => ({
-      kind: 'external',
-      name: mcp.name,
-      description: mcpToolDescription(mcp),
-      inputSchema: mcp.inputSchema,
-      mcp,
-      serverNote: row.note,
-    })),
-  );
+function mcpSessionToolOf(row: McpServerRow, mcp: McpTool): McpSessionTool {
+  return {
+    kind: 'external',
+    name: mcp.name,
+    description: mcpToolDescription(mcp),
+    inputSchema: mcp.inputSchema,
+    mcp,
+    serverNote: row.note,
+  };
 }

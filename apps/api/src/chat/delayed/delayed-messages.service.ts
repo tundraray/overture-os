@@ -1,5 +1,8 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
-import { signalConversation, ViewOperations } from '@overture-os/agents';
+import {
+  signalConversation,
+  ConversationOperations,
+} from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import type {
   DelayedMessage,
@@ -21,7 +24,6 @@ import {
 } from '@overture-os/runtime';
 import { isUuid } from '../../common/is-uuid';
 import { IdentityDirectory } from '../../identity/identity-directory';
-import { httpError } from '../chat.errors';
 import { SCHEDULE_PASS_BATCH, SCHEDULE_PASS_PERIOD_MS } from '../due-pass';
 import { ConversationsService } from '../threads/conversations.service';
 import { ownedRoot } from '../threads/owned-root';
@@ -31,6 +33,7 @@ import {
   refusalOf,
   toDelayedMessage,
 } from './delayed-message';
+import { httpError } from '../../common/api-error';
 
 /** The owner and conversation a «send now» names: a row of another is as absent as a missing one. */
 interface ClaimOwner {
@@ -55,7 +58,8 @@ export class DelayedMessagesService implements OnModuleInit {
     @Inject(DelayedMessagesRepository)
     private readonly rows: DelayedMessagesRepository,
     private readonly conversations: ConversationsService,
-    @Inject(ViewOperations) private readonly views: ViewOperations,
+    @Inject(ConversationOperations)
+    private readonly conversationOps: ConversationOperations,
     private readonly identity: IdentityDirectory,
     /** The sender of the conversation's own events (`signalConversation`). */
     @Inject(RuntimeTasksRepository)
@@ -89,7 +93,7 @@ export class DelayedMessagesService implements OnModuleInit {
     const term = new Date(sendAt);
     if (term.getTime() <= this.clock.now().getTime())
       throw httpError('SEND_AT_PASSED');
-    await ownedRoot(this.views, threadId, ownerId);
+    await ownedRoot(this.conversationOps, threadId, ownerId);
     const parts = await this.conversations.checkedParts(ownerId, {
       files,
       recordId,

@@ -98,7 +98,6 @@ function modelClientOver(turnClient: AgentTurnModelClient): ModelClient {
     createProviderRegistryDouble({ anthropic: 'ready' }),
     async () => {},
     systemClock,
-    { check: async () => 'allowed' as const },
     { bytesOf: async () => undefined },
   );
 }
@@ -120,8 +119,7 @@ function startCall(
     tools: [],
     streamsText: options.streamsText,
     reasoning: 'off',
-    training: false,
-    platformSpend: false,
+    payerId: 'owner-1',
     signal: options.signal,
     logger: loggerDouble(),
   });

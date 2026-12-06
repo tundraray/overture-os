@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { useLocale } from 'next-intl';
 import { useStore } from 'zustand';
-import { useShellServices } from '../shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 
 /**
  * Attention-push KD-2: mounted once in the shell, it connects the device whenever notifications are granted — on the

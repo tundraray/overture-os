@@ -1,0 +1,214 @@
+'use client';
+
+import {
+  ComposerFileLines,
+  ComposerFileRow,
+  useAttachFiles,
+} from '@/features/chat/thread/composer-file-row';
+import { useAgentMention } from '@/features/chat/thread/agent-mention';
+import { ModelPicker } from '@/features/chat/thread/model-picker';
+import { PlanToggle, usePlanMode } from '@/features/chat/thread/plan-toggle';
+import {
+  ComposerActions,
+  TEST_RUN_ICON,
+} from '@/features/chat/thread/composer-actions';
+import { Chip, RecordLabel } from '@/features/library/record-label';
+import { selectMainItem } from '@/lib/shell/main-thread';
+import { useShellServices } from '@/lib/shell/shell-services';
+import { useBesideTab, useComposerFocusTarget } from '@/lib/shell/beside-tab';
+import { useTranslations } from 'next-intl';
+import { focusShellTarget } from '@/lib/focus';
+import {
+  NEW_THREAD_TARGET,
+  type Pill,
+  type SeedChip,
+  type SeedTarget,
+} from '@/lib/shell/composer-seed';
+import { FieldPill, mentionKey } from '@/features/chat/thread/mention-pill';
+import { useStore } from 'zustand';
+import { useAuiState } from '@assistant-ui/react';
+import { useEffect, type FC } from 'react';
+import { NO_FILES } from './composer-field';
+import { Composer, NO_PILLS } from './composer.aui';
+
+/** Chips already announced (MC-19): a remounted composer, or the chip following a new conversation, stays quiet. */
+const announcedChips = new WeakSet<SeedChip>();
+
+/**
+ * custom-agents KD-5, CH-01: the composer of a conversation takes its target's template text once and
+ * shows its chip until an accepted send, «✕» or a new chip; a new chip is announced (MC-19) and puts
+ * its hint in the field (MC-20). Focus is put in the field by whoever put the seed (`useInChat`).
+ */
+export const SeededComposer: FC<{
+  sendBlocked: boolean;
+  placeholder: string;
+  target: SeedTarget;
+}> = ({ sendBlocked, placeholder, target }) => {
+  const t = useTranslations('chat');
+  const { composerSeed, announcer, status, slots } = useShellServices();
+  const newThreadFailure = useStore(
+    status,
+    (state) => state.newThreadSendFailure,
+  );
+  const chip = useStore(
+    composerSeed,
+    (state) => state.chips.get(target) ?? null,
+  );
+  const files = useStore(
+    composerSeed,
+    (state) => state.files.get(target) ?? NO_FILES,
+  );
+  const pills = useStore(
+    composerSeed,
+    (state) => state.pills.get(target) ?? NO_PILLS,
+  );
+  const action = chip !== null && 'action' in chip ? chip : null;
+  const record = chip === null || 'action' in chip ? null : chip;
+  const testRun = slots.testRun.useStart(target, action);
+  const attach = useAttachFiles(target);
+  const mention = useAgentMention(target);
+  const focusTarget = useComposerFocusTarget();
+  // The target follows the URL at once, the runtime's field follows it later: on a reload or a switch the field still
+  // shown is the placeholder's or the previous conversation's. Only the target's own field is saved and restored. The
+  // beside conversation's tab mounts its runtime and field anew for each conversation: its field is always its own.
+  const beside = useBesideTab() !== null;
+  const fieldOwner = useAuiState(
+    (s) => selectMainItem(s)?.remoteId ?? NEW_THREAD_TARGET,
+  );
+  // turn-context KD-2: the action chip's message goes to the trainer, so plan mode does not apply to it.
+  const plan = usePlanMode(target) && action === null;
+  useEffect(() => {
+    if (
+      chip === null ||
+      announcedChips.has(chip) ||
+      composerSeed.isSavedChip(chip)
+    )
+      return;
+    announcedChips.add(chip);
+    const { announce } = announcer.getState();
+    if ('action' in chip) announce('announce.testRunInComposer');
+    else
+      announce('announce.chipInComposer', {
+        kind: chip.kind,
+        name: chip.name,
+      });
+  }, [announcer, chip, composerSeed]);
+
+  const removeChip = (): void => {
+    composerSeed.clear(target);
+    // The live region must not keep announcing a chip that is gone.
+    announcer.setState({ queue: [] });
+    focusShellTarget(focusTarget);
+  };
+  const removePill = (pill: Pill): void => {
+    composerSeed.removePill(target, pill.ref);
+    focusShellTarget(focusTarget);
+  };
+  // MN-02: Backspace in the empty field removes the last pill, and the chip once no pill is left.
+  const lastPill = pills.at(-1);
+  const removeLast =
+    lastPill !== undefined
+      ? () => removePill(lastPill)
+      : chip === null
+        ? undefined
+        : removeChip;
+
+  return (
+    <Composer
+      sendBlocked={sendBlocked}
+      placeholder={
+        action !== null
+          ? t(
+              target === NEW_THREAD_TARGET
+                ? 'composer.testRun.placeholderNew'
+                : 'composer.testRun.placeholderThread',
+            )
+          : plan
+            ? t('composer.plan.placeholder')
+            : record === null
+              ? placeholder
+              : t('chipPlaceholder', { kind: record.kind, name: record.name })
+      }
+      newThreadFailure={newThreadFailure}
+      textTarget={target}
+      savedTarget={beside || fieldOwner === target ? target : undefined}
+      actions={
+        <>
+          <ComposerActions target={target} />
+          {action === null && <PlanToggle target={target} />}
+        </>
+      }
+      picker={<ModelPicker target={target} />}
+      mention={mention}
+      chip={
+        chip === null && pills.length === 0 ? null : (
+          <>
+            {action !== null ? (
+              <Chip
+                icon={TEST_RUN_ICON}
+                name={t('composer.testRun.name')}
+                onRemove={removeChip}
+              />
+            ) : (
+              record !== null && (
+                <RecordLabel
+                  chip={record}
+                  variant="chip"
+                  onRemove={removeChip}
+                />
+              )
+            )}
+            {pills.map((pill) => (
+              <FieldPill
+                key={mentionKey(pill.ref)}
+                pill={pill}
+                onRemove={() => removePill(pill)}
+              />
+            ))}
+          </>
+        )
+      }
+      onEmptyBackspace={removeLast}
+      testRun={action === null ? null : testRun}
+      files={files}
+      fileRow={
+        <ComposerFileRow target={target} files={files} className="order-2" />
+      }
+      fileLines={<ComposerFileLines target={target} files={files} />}
+      onAttach={attach}
+    />
+  );
+};
+
+/**
+ * The composer of a trainer's conversation (trainer-continue KD-2, TN-01): the message goes to the trainer with its
+ * files, as in the main chat — tiles, «+» with «Attach files», paste and drop — and the model picker; without a chip,
+ * plan mode or the `@` list.
+ */
+export const TrainerComposer: FC<{
+  sendBlocked: boolean;
+  placeholder: string;
+  target: SeedTarget;
+}> = ({ sendBlocked, placeholder, target }) => {
+  const { composerSeed } = useShellServices();
+  const files = useStore(
+    composerSeed,
+    (state) => state.files.get(target) ?? NO_FILES,
+  );
+  const attach = useAttachFiles(target);
+  return (
+    <Composer
+      sendBlocked={sendBlocked}
+      placeholder={placeholder}
+      chip={null}
+      actions={<ComposerActions target={target} />}
+      picker={<ModelPicker target={target} />}
+      files={files}
+      fileRow={
+        <ComposerFileRow target={target} files={files} className="order-2" />
+      }
+      fileLines={<ComposerFileLines target={target} files={files} />}
+      onAttach={attach}
+    />
+  );
+};

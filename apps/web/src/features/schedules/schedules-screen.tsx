@@ -13,16 +13,16 @@ import {
 } from '@/components/data-table';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
-import { useReloadOnAnyChange } from '@/features/shell/use-reload-on-any-change';
+import { useReloadOnAnyChange } from '@/lib/shell/use-reload-on-any-change';
 import { useResource } from '@/hooks/use-resource';
 import type { SchedulesTranslator } from '@/i18n/catalog';
 import type { Formatter } from '@/i18n/formats';
 import { focusShellTarget } from '@/lib/focus';
-import { schedulesApi } from '@/features/schedules/schedules-api';
+import { schedulesApi } from '@/lib/api/schedules-api';
 import { schedulePath, threadPath } from '@/lib/shell-route';
 import { ruleLine, useReloadAfterTerm } from './schedule-parts';
 import { ScheduleDialog } from './schedule-dialog';
-import { formatRunTime } from './schedule-rule-field';
+import { formatRunTime } from '@/components/schedule-rule-field';
 import { PageContainer } from '@/components/page-container';
 
 /**

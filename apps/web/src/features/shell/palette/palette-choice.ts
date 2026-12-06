@@ -5,17 +5,18 @@ import type { ConversationMatch } from '@overture-os/contracts';
 import { useSidebar } from '@/components/ui/sidebar';
 import { useFeed } from '@/features/chat/feed/feed-context';
 import { matchHref } from '@/features/search/search-result';
-import { useCopyThreadLink } from '@/features/shell/history/thread-history-item';
-import { useExportThread } from '@/features/shell/history/export-thread';
+import { useCopyThreadLink } from '@/components/thread-menu';
+import { useExportThread } from '@/components/export-thread';
 import {
   useArchivedNotice,
   useArchiveThread,
 } from '@/features/shell/history/use-archive-thread';
-import { useRestoreFromArchive } from '@/features/shell/history/use-restore-from-archive';
-import type { PanelTab } from '@/features/shell/workspace/panel-store';
+import { useRestoreFromArchive } from '@/lib/shell/use-restore-from-archive';
+import type { PanelTab } from '@/lib/shell/panel-store';
 import { anchorFocusTarget, focusShellTarget } from '@/lib/focus';
 import { archivePath } from '@/lib/shell-route';
-import { useShellActions, useShellServices } from '../shell-actions';
+import { useShellActions } from '@/lib/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { goTargetPath, type PaletteCommand } from './palette-commands';
 import { SETTINGS_INDEX, settingsHref } from './settings-index';
 
@@ -128,6 +129,9 @@ export function usePaletteChoice({
           return;
         case 'shortcuts':
           actions.openShortcuts();
+          return;
+        case 'tour':
+          actions.openTour();
           return;
         case 'view': {
           const tab = views.find((view) => view.kind === command.view);

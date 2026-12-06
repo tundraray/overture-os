@@ -7,7 +7,7 @@ import { server } from '@/test/msw-server';
 import {
   createShellStatusStore,
   type ShellStatusStore,
-} from '../shell-status-store';
+} from '@/lib/shell/shell-status-store';
 import { threadsApiClient } from '@/features/chat/threads-api-client';
 import { createTitlePollStream } from './title-poller';
 

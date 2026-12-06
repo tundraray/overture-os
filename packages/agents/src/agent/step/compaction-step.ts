@@ -9,18 +9,16 @@ import type { StepContext, StepResult } from '@overture-os/runtime';
 import { modelErrorMessage } from '../../model/model-client';
 import type { NewHistoryEntry } from '../../session/history';
 import type { Session } from '../../session/sessions';
-import { memoryBlock } from '../../tools/memory/memory-tools';
 import type { BaseAgent } from '../base-agent';
 import { entriesOf } from './deliver';
 import { messageMarksOf, offeredTools } from './offered-tools';
 import { stepToolsOf, type TurnTools } from './turn-tools';
-import { readToolResultSettings } from '../../tools/results/large-result';
 import {
   auditRefusal,
   callUnlessAborted,
   FAILURE_REASONS,
   failResult,
-  logStep,
+  stepLogFields,
   overflowResult,
   previewEntries,
   providerMessagesOf,
@@ -28,7 +26,6 @@ import {
   type StepPrelude,
   withStepBlocks,
 } from './step-common';
-import { readTurnContext } from './turn-context';
 import { agentOwner, type SessionHistory } from '../agent-state';
 import { compactionFailureOutcome } from '../rules/compaction-rules';
 import { SUMMARY_SECTIONS, summaryCheck } from '../rules/summary-sections';
@@ -95,11 +92,14 @@ export async function overflowAfterCompaction(
 ): Promise<StepResult> {
   const startedAt = Date.now();
   const delivered = await entriesOf(agent, ctx);
-  logStep(ctx, STEP_KIND, startedAt, 'fail', {
-    ...thresholdOf(agent, session),
-    reason: FAILURE_REASONS.context_overflow,
-    overflowed: session.overflowed,
-  });
+  ctx.logger.info(
+    'agent step finished',
+    stepLogFields(ctx, STEP_KIND, startedAt, 'fail', {
+      ...thresholdOf(agent, session),
+      reason: FAILURE_REASONS.context_overflow,
+      overflowed: session.overflowed,
+    }),
+  );
   return failResult({
     agent,
     ctx,
@@ -166,7 +166,7 @@ export async function runCompactionStep(
   turn: TurnTools,
   prelude?: StepPrelude,
 ): Promise<StepResult> {
-  const { modelClient, audit, history, sessionRows } = agent;
+  const { audit, history } = agent;
   const startedAt = Date.now();
   const { definition } = agent;
   const delivered = await entriesOf(agent, ctx);
@@ -180,12 +180,12 @@ export async function runCompactionStep(
     outputRoom,
   });
   // The model step's system text without the instructions (design-memory.md KD-3, agent-guidance KD-3).
-  const memory = await memoryBlock(agent, agent.caller, ctx.logger);
+  const memory = await agent.promptBlocks.memory(agent.caller, ctx.logger);
   // The marks of the root's last message, read once for the turn context and the offer. A message this step
   // delivers is written only in its commit, so they are of the last message written before it.
   const marks = await messageMarksOf(agent, ctx);
   // The same turn context as the model step's (turn-context KD-1, DD §AC FR-01).
-  const context = await readTurnContext(agent, ctx, marks.scheduleId);
+  const context = await agent.promptBlocks.turnContext(ctx, marks.scheduleId);
   // History holds tool calls, and the provider takes them only with the tools defined: the same tools a model
   // step would offer now (`offeredTools`); the summary calls no tool.
   const step = await stepToolsOf(agent, ctx, turn, view);
@@ -197,7 +197,7 @@ export async function runCompactionStep(
   // A tail whose last step passes its room is shown so in every call until the next compaction (KD-5, AC-03.3).
   const settingPreviewChars =
     session.overflowed || tail.oversized
-      ? (await readToolResultSettings(agent.settingsRows)).previewChars
+      ? (await agent.promptBlocks.toolResultSettings()).previewChars
       : undefined;
   const previewChars = session.overflowed ? settingPreviewChars : undefined;
   const tailPreviewChars = tail.oversized
@@ -215,7 +215,7 @@ export async function runCompactionStep(
   }
 
   const result = await callUnlessAborted(ctx, () =>
-    modelClient.call({
+    agent.callModel({
       ownerId: agentOwner(ctx),
       rootId: ctx.rootId,
       taskId: ctx.taskId,
@@ -250,8 +250,7 @@ export async function runCompactionStep(
       streamsText: false,
       signal: ctx.signal,
       logger: ctx.logger,
-      training: agent.caller.training,
-      platformSpend: agent.caller.platformSpend,
+      payerId: agent.caller.payerId,
     }),
   );
   if (result === undefined) return { outcome: 'continue' };
@@ -326,11 +325,14 @@ export async function runCompactionStep(
     });
   }
   if (result.kind === 'model_error') {
-    logStep(ctx, STEP_KIND, startedAt, 'fail', {
-      reason: result.reason,
-      provider: result.provider,
-      statusCode: result.statusCode,
-    });
+    ctx.logger.info(
+      'agent step finished',
+      stepLogFields(ctx, STEP_KIND, startedAt, 'fail', {
+        reason: result.reason,
+        provider: result.provider,
+        statusCode: result.statusCode,
+      }),
+    );
     return failResult({
       agent,
       ctx,
@@ -376,23 +378,20 @@ export async function runCompactionStep(
     });
   }
 
-  const patch: SessionPatch = {
-    ...prelude?.patch,
-    turns,
-    lastInputTokens: null,
-    overflowed: false,
-  };
-  logStep(ctx, STEP_KIND, startedAt, outcome, {
-    ...thresholdOf(agent, session),
-    manual,
-    compactedInputTokens: session.lastInputTokens,
-    turns,
-    afterOverflow: session.overflowed,
-    throughSeq: tail.throughSeq,
-    tailEntries: tail.tailEntries,
-    tailTokens: tail.tailTokens,
-    tailPreviewChars,
-  });
+  ctx.logger.info(
+    'agent step finished',
+    stepLogFields(ctx, STEP_KIND, startedAt, outcome, {
+      ...thresholdOf(agent, session),
+      manual,
+      compactedInputTokens: session.lastInputTokens,
+      turns,
+      afterOverflow: session.overflowed,
+      throughSeq: tail.throughSeq,
+      tailEntries: tail.tailEntries,
+      tailTokens: tail.tailTokens,
+      tailPreviewChars,
+    }),
+  );
   return {
     outcome,
     commit: async () => {
@@ -418,7 +417,7 @@ export async function runCompactionStep(
         },
         ...delivered,
       ]);
-      await sessionRows.update(ctx.taskId, patch);
+      await agent.sessions.compacted(ctx.taskId, prelude?.patch, turns);
     },
   };
 }
@@ -464,9 +463,12 @@ function failedCompaction(input: {
     ...input.delivered,
   ];
   if (outcome === 'fail') {
-    logStep(ctx, STEP_KIND, input.startedAt, 'fail', {
-      reason: FAILURE_REASONS.compaction_failed,
-    });
+    ctx.logger.info(
+      'agent step finished',
+      stepLogFields(ctx, STEP_KIND, input.startedAt, 'fail', {
+        reason: FAILURE_REASONS.compaction_failed,
+      }),
+    );
     return failResult({
       agent,
       ctx,
@@ -477,18 +479,18 @@ function failedCompaction(input: {
       patch: input.patch,
     });
   }
-  logStep(ctx, STEP_KIND, input.startedAt, 'continue', {
-    compactionFailed: reason,
-    turns: input.patch.turns,
-  });
+  ctx.logger.info(
+    'agent step finished',
+    stepLogFields(ctx, STEP_KIND, input.startedAt, 'continue', {
+      compactionFailed: reason,
+      turns: input.patch.turns,
+    }),
+  );
   return {
     outcome: 'continue',
     commit: async () => {
       await agent.history.append(ctx.taskId, await writeEntries());
-      await agent.sessionRows.update(ctx.taskId, {
-        ...input.patch,
-        overflowed: false,
-      });
+      await agent.sessions.compactionFailed(ctx.taskId, input.patch);
     },
   };
 }
@@ -521,10 +523,13 @@ function manualFailure(input: {
     reason,
     ...input.detail,
   });
-  logStep(ctx, STEP_KIND, input.startedAt, input.outcome, {
-    compactionFailed: reason,
-    manual: true,
-  });
+  ctx.logger.info(
+    'agent step finished',
+    stepLogFields(ctx, STEP_KIND, input.startedAt, input.outcome, {
+      compactionFailed: reason,
+      manual: true,
+    }),
+  );
   return {
     outcome: input.outcome,
     commit: async () => {
@@ -535,7 +540,7 @@ function manualFailure(input: {
         { ...event, content: { ...event.content, manual: true } },
         ...input.delivered,
       ]);
-      await agent.sessionRows.update(ctx.taskId, input.patch);
+      await agent.sessions.written(ctx.taskId, input.patch);
     },
   };
 }

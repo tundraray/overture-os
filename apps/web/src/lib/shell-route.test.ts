@@ -7,6 +7,7 @@ import {
   adminRecordTabPath,
   agentPath,
   memoryPath,
+  notificationsPath,
   parseShellRoute,
   recordPath,
   schedulePath,
@@ -19,6 +20,8 @@ describe('lib/shell-route', () => {
     { pathname: '/chat/abc', expected: { kind: 'chat', threadId: 'abc' } },
     // history-organisation: the archive screen, never a conversation with the id `archive`.
     { pathname: '/chat/archive', expected: { kind: 'archive' } },
+    // attention-push DC-1: the notification centre.
+    { pathname: '/notifications', expected: { kind: 'notifications' } },
     { pathname: '/chat/a%2Fb', expected: { kind: 'chat', threadId: 'a/b' } },
     { pathname: '/chat/%E0', expected: { kind: 'chat', threadId: '%E0' } },
     { pathname: '/', expected: { kind: 'chat' } },
@@ -163,6 +166,13 @@ describe('lib/shell-route', () => {
       expect(parseShellRoute(pathname)).toEqual(expected);
     },
   );
+
+  it('builds the notification centre address that parses back to its screen', () => {
+    expect(notificationsPath()).toBe('/notifications');
+    expect(parseShellRoute(notificationsPath())).toEqual({
+      kind: 'notifications',
+    });
+  });
 
   it('builds a schedule address that parses back to the same id', () => {
     expect(schedulePath('a/b')).toBe('/schedules/a%2Fb');

@@ -34,6 +34,7 @@ import type {
   ModelVerdict,
 } from './access-gate';
 import { historyFacts } from './agent/rules/compaction-rules';
+import { PromptBlocks } from './agent/prompt-blocks';
 import { ChatAgent } from './agent/chat-agent';
 import { ModelClient } from './model/model-client';
 import { CallRecords } from './session/call-records';
@@ -203,30 +204,32 @@ async function agentOver(access: AccessGate, session: Session) {
   const sessionRows = new ConversationsRepository(db);
   const messageRows = new MessagesRepository(db);
   const history = new History(messageRows);
+  const toolResultRows = new ToolResultsRepository(db);
   const stores = {
-    sessionRows,
     history,
-    messageRows,
     callRecords: new CallRecords(
       history,
       new CodeCallsRepository(db),
       sessionRows,
+      toolResultRows,
     ),
-    toolResultRows: new ToolResultsRepository(db),
-    sessionTaskRows: new ConversationTasksRepository(db),
-    // The chat has no memory: its block reads neither.
-    memoryRows: new MemoriesRepository(db),
-    // The model step reads both instructions before the gate answers (agent-guidance KD-4): here empty ones.
-    settingsRows: {
-      read: async () => ({ value: { text: '' } }),
-    } as unknown as SettingsRepository,
-    userRows: {
-      instructions: async () => '',
-      turnProfile: async () => ({ name: '', timeZone: null }),
-    } as unknown as IdentityUsersRepository,
-    clock: systemClock,
-    scheduleRows: new SchedulesRepository(db),
+    promptBlocks: new PromptBlocks(
+      // The model step reads both instructions before the gate answers (agent-guidance KD-4): here empty ones.
+      {
+        read: async () => ({ value: { text: '' } }),
+      } as unknown as SettingsRepository,
+      {
+        instructions: async () => '',
+        turnProfile: async () => ({ name: '', timeZone: null }),
+      } as unknown as IdentityUsersRepository,
+      // The chat has no memory: its block reads neither.
+      new MemoriesRepository(db),
+      new SchedulesRepository(db),
+      new ConversationTasksRepository(db),
+      systemClock,
+    ),
   };
+
   const registry = new ToolRegistry(
     new McpServersRepository(db),
     new McpAccountsRepository(db),
@@ -266,7 +269,6 @@ async function agentOver(access: AccessGate, session: Session) {
     createProviderRegistryDouble({ anthropic: 'ready' }),
     audit,
     systemClock,
-    { check: async () => 'allowed' as const },
     { bytesOf: async () => undefined },
   );
   const notCalled = async (): Promise<never> => {
@@ -322,7 +324,7 @@ async function agentOver(access: AccessGate, session: Session) {
     ctx,
     agent,
     /** The turn the steps get: the agent's declaration and no tools. */
-    turn: { declaration: agent.declaration, tools: [] },
+    turn: { declaration: agent.declaration, tools: [], connectable: [] },
     audits,
     /** Model calls and tool runs that started. */
     started: () => model.calls.length + toolRuns,

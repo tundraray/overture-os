@@ -3,6 +3,7 @@ import type {
   ConversationFiles,
   RootSession,
   ViewOperations,
+  ConversationOperations,
 } from '@overture-os/agents';
 import type { Logger } from '@overture-os/common';
 import type { MentionRef } from '@overture-os/contracts';
@@ -39,13 +40,15 @@ function stubLogger(): Logger {
  * only for its owner, and a document by its tree alone — the document query checks no owner, as the real one.
  */
 function service(): MentionsService {
-  const views = {
+  const conversationOps = {
     root: (threadId: string, ownerId: string) =>
       Promise.resolve(
         threadId === ANNA_THREAD && ownerId === ANNA
           ? ({ rootId: ANNA_THREAD, title: 'Outage review' } as RootSession)
           : undefined,
       ),
+  } as unknown as ConversationOperations;
+  const views = {
     history: () =>
       Promise.resolve([
         {
@@ -98,6 +101,7 @@ function service(): MentionsService {
   } as unknown as ConversationFiles;
   return new MentionsService(
     views,
+    conversationOps,
     documents,
     trackerTasks,
     files,

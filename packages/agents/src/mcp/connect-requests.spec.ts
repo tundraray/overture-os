@@ -65,6 +65,7 @@ describe('ConnectRequests', () => {
         redirectUrl:
           'https://overture-os.test/api/mcp/oauth/callback/backoffice',
         issuer: 'https://auth.sentry.test',
+        conversationId: null,
       });
       const presented = state === 'own' ? opened.state : 'not-a-state';
 

@@ -5,6 +5,7 @@ import { SquareIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { focusShellTarget } from '@/lib/focus';
+import { useComposerFocusTarget } from '@/lib/shell/beside-tab';
 
 export type InterruptButtonProps = {
   /** Interrupts the agent; rejects when the server did not take it — the feed store has then logged the failure. */
@@ -19,11 +20,12 @@ export type InterruptButtonProps = {
 export function InterruptButton({ onInterrupt }: InterruptButtonProps) {
   const [pending, setPending] = useState(false);
   const t = useTranslations('agents');
+  const field = useComposerFocusTarget();
 
   async function interrupt(): Promise<void> {
     if (pending) return;
     setPending(true);
-    focusShellTarget('composer');
+    focusShellTarget(field);
     try {
       await onInterrupt();
     } catch {

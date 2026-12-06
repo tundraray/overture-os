@@ -167,6 +167,29 @@ function callIds(
 
 const ListSchedulesArgsSchema = z.object({});
 
+/** The fields of a schedule tool call's log record, shared by every outcome of both schedule tools. */
+function scheduleCallFields(
+  call: CallIds,
+  tool: string,
+  fields: {
+    readonly action?: string;
+    readonly scheduleId?: string | null;
+    readonly outcome: string;
+    readonly reason?: string;
+    readonly accessDropped?: boolean;
+  },
+) {
+  return {
+    ...call,
+    tool,
+    action: fields.action ?? null,
+    scheduleId: fields.scheduleId ?? null,
+    outcome: fields.outcome,
+    reason: fields.reason ?? null,
+    accessDropped: fields.accessDropped ?? false,
+  };
+}
+
 /**
  * `list_schedules` and `manage_schedule` of the main chat (chat-scheduling design-server.md, KD-1, KD-2, KD-4 –
  * KD-6): built-in, `rootOnly` and `in_commit`, so the schedule row and the call's result commit together with the
@@ -177,28 +200,6 @@ const ListSchedulesArgsSchema = z.object({});
 export function createScheduleTools(options: ScheduleToolsOptions) {
   const { schedules } = options;
   const logger = options.logger.child({ service: 'schedules.chat_tools' });
-
-  function logOutcome(
-    call: CallIds,
-    tool: string,
-    fields: {
-      readonly action?: string;
-      readonly scheduleId?: string | null;
-      readonly outcome: string;
-      readonly reason?: string;
-      readonly accessDropped?: boolean;
-    },
-  ): void {
-    logger.info('schedule tool call', {
-      ...call,
-      tool,
-      action: fields.action ?? null,
-      scheduleId: fields.scheduleId ?? null,
-      outcome: fields.outcome,
-      reason: fields.reason ?? null,
-      accessDropped: fields.accessDropped ?? false,
-    });
-  }
 
   const listSchedules: InCommitAgentTool<
     z.infer<typeof ListSchedulesArgsSchema>,
@@ -225,9 +226,12 @@ export function createScheduleTools(options: ScheduleToolsOptions) {
         throw new Error(
           `${LIST_SCHEDULES_TOOL} of agent ${caller.agentId} runs without its prepare`,
         );
-      logOutcome(callIds(caller, callId), LIST_SCHEDULES_TOOL, {
-        outcome: 'success',
-      });
+      logger.info(
+        'schedule tool call',
+        scheduleCallFields(callIds(caller, callId), LIST_SCHEDULES_TOOL, {
+          outcome: 'success',
+        }),
+      );
       return { kind: 'done', outcome: 'success', text: prepared };
     },
   };
@@ -384,20 +388,26 @@ export function createScheduleTools(options: ScheduleToolsOptions) {
       };
       try {
         const done = await act(args, call);
-        logOutcome(call, MANAGE_SCHEDULE_TOOL, {
-          ...fields,
-          scheduleId: done.scheduleId,
-          outcome: 'success',
-          accessDropped: done.accessDropped,
-        });
+        logger.info(
+          'schedule tool call',
+          scheduleCallFields(call, MANAGE_SCHEDULE_TOOL, {
+            ...fields,
+            scheduleId: done.scheduleId,
+            outcome: 'success',
+            accessDropped: done.accessDropped,
+          }),
+        );
         return { kind: 'done', outcome: 'success', text: done.text };
       } catch (error) {
         const refused = refusalOf(error);
-        logOutcome(call, MANAGE_SCHEDULE_TOOL, {
-          ...fields,
-          outcome: 'refused',
-          reason: refused.reason,
-        });
+        logger.info(
+          'schedule tool call',
+          scheduleCallFields(call, MANAGE_SCHEDULE_TOOL, {
+            ...fields,
+            outcome: 'refused',
+            reason: refused.reason,
+          }),
+        );
         return refused;
       }
     },

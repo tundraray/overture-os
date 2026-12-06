@@ -5,10 +5,10 @@ import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import type { RecordSummary } from '@overture-os/contracts';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { useShellServices } from '@/features/shell/shell-actions';
-import { SCREEN_EDIT } from '@/features/shell/leave-guard';
+import { useShellServices } from '@/lib/shell/shell-services';
+import { SCREEN_EDIT } from '@/lib/shell/leave-guard';
 import { libraryApi } from '@/features/library/library-api';
-import { deleteFailed } from '@/features/library/library-errors';
+import { failedText } from '@/i18n/server-text';
 import { recordAction } from '@/features/library/record-action';
 import { libraryPath } from '@/lib/shell-route';
 
@@ -73,7 +73,7 @@ export function DeleteRecordDialog({
       confirmLabel={tLibrary('delete.confirm')}
       onConfirm={remove}
       // `recordAction` has logged the refusal.
-      refusalText={(cause) => deleteFailed(t, cause)}
+      refusalText={(cause) => failedText(t, 'delete', cause)}
       focusTitleAfterConfirm
     />
   );

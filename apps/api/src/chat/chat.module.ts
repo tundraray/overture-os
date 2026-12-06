@@ -16,6 +16,8 @@ import { MentionsService } from './mentions/mentions.service';
 import { PromptsController } from './prompts/prompts.controller';
 import { PromptsService } from './prompts/prompts.service';
 import { DecisionsController } from './decisions.controller';
+import { ConversationDocumentsService } from './documents/conversation-documents.service';
+import { ThreadDocumentsController } from './documents/thread-documents.controller';
 import { DelayedMessagesController } from './delayed/delayed-messages.controller';
 import { DelayedMessagesService } from './delayed/delayed-messages.service';
 import { EventsController } from './live/events.controller';
@@ -26,6 +28,8 @@ import { SectionsController } from './sections/sections.controller';
 import { SectionsService } from './sections/sections.service';
 import { SpendController } from './spend.controller';
 import { ArchiveController } from './threads/archive.controller';
+import { ThreadFilesController } from './threads/thread-files.controller';
+import { ThreadFilesService } from './threads/thread-files.service';
 import { ThreadsController } from './threads/threads.controller';
 import { TitleService } from './threads/title.service';
 
@@ -37,7 +41,7 @@ import { TitleService } from './threads/title.service';
  * at application bootstrap and closes the streams and the connection before shutdown. `DelayedMessagesService` registers
  * the pass over delayed messages in the runtime's background passes (composer-context KD-6); a disabled owner's
  * delayed message is refused, checked in `IdentityModule` as the schedules' triggers do. `LiveHub` hands an attention
- * event of an owner without streams to `PushService` (attention-push KD-1). A send, a retry and the view of a trainer's
+ * event of an owner without streams to `PushService` (attention-push KD-1). A send, a retry, the view and the documents of a trainer's
  * conversation ask `TrainingService` of `TrainingApiModule` whether it takes a message (trainer-continue KD-1).
  */
 @Module({
@@ -51,6 +55,8 @@ import { TitleService } from './threads/title.service';
   ],
   controllers: [
     ThreadsController,
+    ThreadDocumentsController,
+    ThreadFilesController,
     AgentsController,
     DecisionsController,
     SpendController,
@@ -66,6 +72,8 @@ import { TitleService } from './threads/title.service';
   providers: [
     TitleService,
     ConversationsService,
+    ConversationDocumentsService,
+    ThreadFilesService,
     MentionsService,
     PromptsService,
     DelayedMessagesService,

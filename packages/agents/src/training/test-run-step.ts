@@ -1,10 +1,9 @@
 import {
-  roundFailed,
-  roundJudged,
   SessionTaskStatusSchema,
   type TestRunTest,
   type TestVerdict,
 } from '@overture-os/contracts';
+import { roundFailed, roundJudged } from './test-run-phase';
 import type {
   AgentVersionRow,
   SessionTask,
@@ -33,7 +32,12 @@ import { startChild } from '../tools/agents/start-child';
 import { judgeAnswer } from './judge';
 import { type RunStatuses, withStoppedTestsReset } from './stopped-runs';
 import { FIX_TASK, TEST_RUN_POOL_TASKS, testRunPoolWrite } from './pool';
-import { judgeModel, lastAnswerText, reportDocument } from './trainer-step';
+import {
+  judgeModel,
+  lastAnswerText,
+  reportDocument,
+  trainingClosedPatch,
+} from './trainer-step';
 
 const FIRST_ROUND_TASK = 2;
 const SUMMARY_TASK = 4;
@@ -231,7 +235,6 @@ export async function runTestRunStep(
   prelude: StepPrelude | undefined,
 ): Promise<StepResult> {
   const delivered = await entriesOf(trainer, ctx);
-  const close = { turns: 0, closed: true };
 
   if (move.kind !== 'round') {
     ctx.logger.info(
@@ -256,7 +259,7 @@ export async function runTestRunStep(
                 [SUMMARY_TASK, completed],
               ]),
             );
-          await trainer.sessionRows.update(ctx.taskId, close);
+          await trainer.sessions.written(ctx.taskId, trainingClosedPatch());
         },
       },
       prelude,
@@ -416,7 +419,7 @@ export async function runTestRunStep(
                 ],
           ),
     );
-    await trainer.sessionRows.update(ctx.taskId, close);
+    await trainer.sessions.written(ctx.taskId, trainingClosedPatch());
   };
 
   if (done && !(first && failed))
@@ -512,7 +515,7 @@ async function judgeNext(
     const decision =
       run.status === 'completed'
         ? await judgeAnswer(
-            trainer.modelClient,
+            trainer,
             ctx,
             {
               ownerId: agentOwner(ctx),
@@ -525,8 +528,7 @@ async function judgeNext(
               streamsText: false,
               signal: ctx.signal,
               logger: ctx.logger,
-              training: true,
-              platformSpend: false,
+              payerId: agentOwner(ctx),
             },
             {
               description,

@@ -195,7 +195,7 @@ export function WaitingCard({
         hidden={!frame.expanded}
         className="flex min-h-0 flex-1 flex-col"
       >
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pb-3 text-[13px]">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pb-3 text-sm">
           {body}
         </div>
         <div
@@ -272,19 +272,22 @@ export function useDecisionSend<Which extends string>(
 
   const busy = pressed !== null;
 
+  /** True when the server took the decision. */
   async function decide(
     which: Which,
     decision: DecisionRequest,
-  ): Promise<void> {
-    if (busy) return;
+  ): Promise<boolean> {
+    if (busy) return false;
     setPressed(which);
     setFailed(false);
     try {
       await onDecide(decision);
+      return true;
     } catch {
       // The store has logged the failure. The card shows the error line and keeps what was typed and chosen
       // for a retry with the same button.
       setFailed(true);
+      return false;
     } finally {
       setPressed(null);
     }

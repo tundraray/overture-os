@@ -13,7 +13,9 @@ import { AdminMcpServersController } from './admin-mcp-servers.controller';
 import { AdminModelProvidersController } from './admin-model-providers.controller';
 import { AdminToolResultsController } from './admin-tool-results.controller';
 import { AgentsPortsModule } from './agents-ports.module';
+import { McpAdminService } from './mcp-admin.service';
 import { McpConnectionsController } from './mcp-connections.controller';
+import { ModelProvidersAdminService } from './model-providers-admin.service';
 
 /** The variables of Runtime settings (design-agents.md) that `parseAgentsConfig` checks. */
 const AGENTS_VARIABLES = [
@@ -74,6 +76,7 @@ const agentsPackage = AgentsPackageModule.forRootAsync({
     AdminToolResultsController,
     AdminModelProvidersController,
   ],
+  providers: [McpAdminService, ModelProvidersAdminService],
   exports: [agentsPackage],
 })
 export class AgentsModule {}

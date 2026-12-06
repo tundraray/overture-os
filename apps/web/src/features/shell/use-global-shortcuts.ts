@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { useShellActions } from '@/features/shell/shell-actions';
+import { useShellActions } from '@/lib/shell/shell-actions';
 import { focusShellTarget } from '@/lib/focus';
 import {
   isApplePlatform,

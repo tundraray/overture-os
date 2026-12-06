@@ -1,6 +1,6 @@
 {
-  "id": "37e724dc-cd0f-4d1b-add2-f61e758289eb",
-  "prevId": "8fbe812a-ff18-433d-ac8a-5fd42c66c989",
+  "id": "82236398-4cb7-4cf8-a905-ebcf239e0e5c",
+  "prevId": "fbe0855e-6a2b-457b-b5d4-d578861d07ca",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1634,7 +1634,7 @@
       "checkConstraints": {
         "mcp_servers_mode_check": {
           "name": "mcp_servers_mode_check",
-          "value": "\"app\".\"mcp_servers\".\"mode\" in ('shared', 'oauth')"
+          "value": "\"app\".\"mcp_servers\".\"mode\" in ('shared', 'oauth', 'token')"
         },
         "mcp_servers_shared_token_check": {
           "name": "mcp_servers_shared_token_check",
@@ -1879,6 +1879,18 @@
         "time_zone": {
           "name": "time_zone",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "news_seen_id": {
+          "name": "news_seen_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tour_done_at": {
+          "name": "tour_done_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

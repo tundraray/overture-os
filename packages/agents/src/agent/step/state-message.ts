@@ -63,12 +63,12 @@ export function stateMessageText(state: CurrentState): string | null {
  * the history; `null` when the three lists are empty.
  */
 export async function readStateMessage(
-  agent: Pick<BaseAgent, 'sessionTaskRows' | 'files' | 'tasks' | 'sessions'>,
+  agent: Pick<BaseAgent, 'promptBlocks' | 'files' | 'tasks' | 'sessions'>,
   ctx: StepContext,
 ): Promise<string | null> {
   const ownerId = agentOwner(ctx);
   const [tasks, files, agents] = await Promise.all([
-    agent.sessionTaskRows.list(ctx.taskId),
+    agent.promptBlocks.taskList(ctx.taskId),
     agent.files.listOfAgent(ctx.taskId, ctx.rootId, ownerId),
     agentsSnapshot(agent, {
       rootId: ctx.rootId,

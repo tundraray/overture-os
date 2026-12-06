@@ -1016,6 +1016,9 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
         organizationTheme: 'graphite',
         timeZone: null,
         maxFileMb: 20,
+        createdAt: expect.any(String),
+        newsSeenId: null,
+        tourDone: false,
       });
       expect(me.id.startsWith('system:')).toBe(false);
 
@@ -1580,6 +1583,9 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
               organizationTheme: 'graphite',
               timeZone: null,
               maxFileMb: 20,
+              createdAt: expect.any(String),
+              newsSeenId: null,
+              tourDone: false,
             });
             expect(await userDetail(newcomer.id)).toMatchObject({
               login: null,

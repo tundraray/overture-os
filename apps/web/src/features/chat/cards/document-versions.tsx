@@ -15,9 +15,9 @@ import {
   VersionListSkeleton,
 } from '@/components/version-history';
 import { Button } from '@/components/ui/button';
-import { useReloadOnChange } from '@/features/chat/cards/session-task-list';
-import { useShellServices } from '@/features/shell/shell-actions';
-import { TabError, TabLoading } from '@/features/shell/workspace/tab-state';
+import { useReloadOnChange } from '@/components/session-task-list';
+import { useShellServices } from '@/lib/shell/shell-services';
+import { TabError, TabLoading } from '@/components/tab-state';
 import { useResource } from '@/hooks/use-resource';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';

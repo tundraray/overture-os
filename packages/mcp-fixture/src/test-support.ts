@@ -15,9 +15,9 @@ export interface FixtureLogEntry {
   readonly seq: number;
   /** The source that received the call (`logs`, `backoffice`, `tracker`). */
   readonly source: string;
-  /** `shared` for the shared token, the account name for an OAuth token of the fixture. */
+  /** `shared` for the shared token, the account name for an OAuth token or a personal token of the fixture. */
   readonly account: string;
-  /** Sequence number of the fixture's OAuth access token (not its value); null for `shared`. */
+  /** Sequence number of the fixture's OAuth access token (not its value); null for a shared or personal token. */
   readonly tokenId: number | null;
   /** The tool's name on its server (`get_trace`, not `mcp__logs__get_trace`). */
   readonly tool: string;

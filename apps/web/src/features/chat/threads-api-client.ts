@@ -55,6 +55,7 @@ import {
   type InheritedHistory,
   type InterruptResponse,
   type MarkSeenRequest,
+  type ThreadListQuery,
   type MentionRef,
   type MentionOptionsQuery,
   type MentionOptionsResponse,
@@ -89,13 +90,27 @@ import { apiRequest, downloadFile, readFileBytes } from '@/lib/api/api-request';
 const threadRoute = (threadId: string): string =>
   `/api/threads/${encodeURIComponent(threadId)}`;
 
-async function listThreads(cursor?: string): Promise<ThreadListResponse> {
-  const query =
-    cursor === undefined ? '' : `?cursor=${encodeURIComponent(cursor)}`;
+/**
+ * GET /api/threads: a page of the list after `cursor`; with `filter: 'attention'` a page of the notification centre
+ * (attention-push KD-1).
+ */
+async function listThreads({
+  cursor,
+  filter,
+}: ThreadListQuery = {}): Promise<ThreadListResponse> {
+  const params = new URLSearchParams();
+  if (filter !== undefined) params.set('filter', filter);
+  if (cursor !== undefined) params.set('cursor', cursor);
+  const query = params.size === 0 ? '' : `?${params.toString()}`;
   return apiRequest({
     path: `/api/threads${query}`,
     schema: ThreadListResponseSchema,
   });
+}
+
+/** 204: every conversation of the employee with a new answer or a failure is marked seen (attention-push KD-3). */
+async function markAllSeen(): Promise<void> {
+  await apiRequest({ path: '/api/threads/seen', method: 'PUT' });
 }
 
 /**
@@ -797,6 +812,7 @@ export const threadsApiClient = {
   exportThread,
   importThread,
   markSeen,
+  markAllSeen,
   markUnread,
   regenerateTitle,
   setNotificationLevel,

@@ -19,6 +19,8 @@ export interface ConnectRequestInput {
   readonly redirectUrl: string;
   /** Issuer of the authorization server, compared with `iss` of the return (RFC 9207). */
   readonly issuer: string;
+  /** The conversation of the connection card the request was begun from; `null` — from the list (personal-token KD-4). */
+  readonly conversationId: string | null;
 }
 
 /** A connection request between the redirect to the authorization server and the return. */

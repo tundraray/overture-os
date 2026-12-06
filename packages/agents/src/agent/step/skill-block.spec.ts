@@ -1,9 +1,6 @@
 import { createLogger, type LogRecord } from '@overture-os/common';
-import {
-  READ_SKILL_TOOL,
-  type RecordHeader,
-  type SkillVersion,
-} from '@overture-os/contracts';
+import { READ_SKILL_TOOL, type SkillVersion } from '@overture-os/contracts';
+import { type RecordHeader } from '../../start/record-library';
 import type { StepContext } from '@overture-os/runtime';
 
 import type { HistoryEntry } from '../../session/history-entries';

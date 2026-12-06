@@ -1,0 +1,41 @@
+import { createContext, useContext } from 'react';
+
+export type ShellActions = {
+  /** Asks MC-11 first while unsaved changes are held (KD-4); the shortcut calls it too. */
+  newChat: () => void;
+  /** `router.push(href)` once MC-11 answers «leave»; at once while nothing is held. `ShellLink` leaves through it. */
+  leaveTo: (href: string) => void;
+  /** "Retry" for a failed history load of the thread body. */
+  retryHistory: (remoteId: string) => void;
+  /** "Retry" for a failed switch to a thread opened by URL. */
+  retrySwitch: (threadId: string) => void;
+  /** Ctrl/⌘+K: the command palette (history-organisation KD-5). */
+  openPalette: () => void;
+  /** Ctrl/⌘+/, the palette's command and the user menu: the "Keyboard shortcuts" window (HO-13). */
+  openShortcuts: () => void;
+  /** The first-run tour from its first step: the palette's "Take the tour again" (news-and-tour KD-6). */
+  openTour: () => void;
+  /** The palette, the shortcuts window or the tour closed itself. */
+  closeShellDialog: () => void;
+  /**
+   * Alt+↑ / Alt+↓ on the screens of "Chats" (AC-11.1): the neighbour in the list's order, reading the next page from
+   * its last loaded row; focus goes to the composer.
+   */
+  openAdjacentThread: (direction: 'previous' | 'next') => Promise<void>;
+  /** Alt+[ / Alt+] in a conversation (AC-11.4): the tab round the row, announced by its visible name (MC-16). */
+  selectAdjacentTab: (step: 1 | -1) => void;
+  /** The palette in a conversation: the panel's last closed tab comes back. */
+  reopenClosedTab: () => void;
+  /** The button by "New chat" and the palette (HO-10): the file choice; the imported conversation then opens. */
+  importFromFile: () => void;
+};
+
+/** Exported for `ShellLink`, which also renders outside the shell (a link without a guard there). */
+export const ShellActionsContext = createContext<ShellActions | null>(null);
+
+export function useShellActions(): ShellActions {
+  const actions = useContext(ShellActionsContext);
+  if (actions === null)
+    throw new Error('useShellActions must be used inside ShellActionsProvider');
+  return actions;
+}

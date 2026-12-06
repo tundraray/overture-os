@@ -9,12 +9,13 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import type { AgentWaitReason, FileSummary } from '@overture-os/contracts';
-import type { ComposerFile } from '@/features/chat/composer-seed';
+import type { ComposerFile } from '@/lib/shell/composer-seed';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
 import { ApiRequestError } from '@/lib/api/api-request';
 import { createAnnouncerStore } from '@/lib/live/announcer-store';
 import { conversationView, fixtureId } from '@/test/fixtures';
-import { createFeedStore, type FeedSource } from './feed-store';
+import { createFeedStore } from './feed-store';
+import { type FeedSource } from '@/lib/shell/feed-source';
 
 /** One send of a row: from the composer or quiet, accepted or not. */
 type Step = { readonly quiet: boolean; readonly accepted: boolean };

@@ -13,8 +13,8 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import type { LeaveGuardState } from '@/features/shell/leave-guard';
-import { useShellServices } from './shell-actions';
+import type { LeaveGuardState } from '@/lib/shell/leave-guard';
+import { useShellServices } from '@/lib/shell/shell-services';
 
 /**
  * The one question before leaving unsaved changes, mounted once by the shell: it shows the open question of

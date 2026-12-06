@@ -4,6 +4,7 @@ import {
   type CurrentUser,
   type Language,
   type LanguageBody,
+  type NewsSeenBody,
   type NotificationLevel,
   type NotificationLevelBody,
   type PasswordChangeBody,
@@ -70,6 +71,17 @@ async function saveTimeZone(timeZone: string): Promise<void> {
   await apiRequest({ path: '/api/auth/me/time-zone', method: 'PUT', body });
 }
 
+/** 204; the newest "What's new" entry the employee has seen (news-and-tour KD-1). */
+async function saveNewsSeen(newsSeenId: string): Promise<void> {
+  const body: NewsSeenBody = { newsSeenId };
+  await apiRequest({ path: '/api/auth/me/news-seen', method: 'PUT', body });
+}
+
+/** 204; the employee finished or skipped the first-run tour (news-and-tour KD-1). */
+async function saveTourDone(): Promise<void> {
+  await apiRequest({ path: '/api/auth/me/tour-done', method: 'PUT' });
+}
+
 /** The provider sign-in answers 302 to the provider, so the tab goes to this address instead of a request. */
 function providerSignInUrl(providerId: string, next: string): string {
   const query = new URLSearchParams({ next }).toString();
@@ -86,5 +98,7 @@ export const authApi = {
   saveNotificationLevel,
   saveTheme,
   saveTimeZone,
+  saveNewsSeen,
+  saveTourDone,
   providerSignInUrl,
 };

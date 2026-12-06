@@ -8,7 +8,7 @@
 // sleeps (synchronise on rows). The main chat answers by a marker its employee's message contains (`support/chat-replies.ts`); a
 // subagent answers by its task. The second employee of the isolation test is the super administrator: his rights give no bypass.
 //
-// Budget (part server): Integration 5, E2E 0.
+// Budget (part server): Integration 5, E2E 0; part read-marks: the isolation rows in INT-2 and INT-6.
 //
 // Proven elsewhere and not repeated here:
 // - unit `section-order.spec.ts`: the order rule of `PUT /sections/order` (listed first, the rest after, unknown ids skipped).
@@ -37,7 +37,7 @@ import {
   ThreadOutlineResponseSchema,
   ThreadSummarySchema,
 } from '@overture-os/contracts';
-import { inputLines } from '@overture-os/agents/testing';
+import { inputLines, modelError } from '@overture-os/agents/testing';
 import { waitFor } from '@overture-os/db/testing';
 import type { Response } from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -498,9 +498,12 @@ describe('history-organisation / server - integration (real AppModule + real Pos
   //   nothing changes for the owner". DC-2 "a conversation put into another's or a missing section stays where it was, 404
   //   SECTION_NOT_FOUND". Contract Definitions: an id not in the uuid form answers as a missing one.
   // Business constraints: rights and isolation between users (Security Considerations).
+  //   read-marks DC-4, AC-16.3: `PUT /seen`, `PUT /unread` and `POST /title` on another's conversation answer 404 THREAD_NOT_FOUND and
+  //   change neither the owner's mark nor the title.
   // Catches: (1) a route of the feature without the owner condition, answering or changing another's conversation or section;
   //   (2) a foreign object answered differently from a missing one (an existence leak); (3) a non-uuid id reaching the database;
-  //   (4) `PUT /sections/order` reordering another's sections; (5) a conversation moved into another's section.
+  //   (4) `PUT /sections/order` reordering another's sections; (5) a conversation moved into another's section; (6) a read mark
+  //   raised or lowered, or a title rebuilt, on another's conversation (the owner's row state or title would change).
   it(
     "INT-2 NFR-01, DC-2: an administrator gets for another employee's conversation and section exactly the answer of a missing one, and the owner's list does not change",
     async () => {
@@ -513,6 +516,25 @@ describe('history-organisation / server - integration (real AppModule + real Pos
       const second = await sectionsA.create('HO2 Second');
       await place(apiA, thread, { place: 'section', sectionId: first.id });
       const own = await conversation(apiAdmin, '[ho2-admin]', 'HO2 admin');
+      // Read marks (read-marks DC-4, AC-16.3): `thread` is read, so a foreign `/unread` would show it unread again; `unread`
+      // keeps its new answer, so a foreign `/seen` would clear it; `untitled` has no hand-set title, so a foreign `/title`
+      // would rename it.
+      await expectBody(
+        apiA.raw('put', `/threads/${thread}/seen`, {}),
+        204,
+        NoBodySchema,
+      );
+      const unread = await conversation(apiA, '[ho2-unread]', 'HO2 unread');
+      replies.on('[ho2-untitled]', { text: 'HO2 untitled answered.' });
+      const { id: untitled } = await apiA.createThread();
+      await apiA.send(untitled, '[ho2-untitled] start');
+      await untilAnswered(apiA, untitled, 'HO2 untitled answered.');
+      // The first title comes in the background; the snapshot waits for it.
+      await waitFor(
+        () => apiA.getThread(untitled),
+        (summary) => summary.title !== null,
+        'the first title of the untitled conversation',
+      );
       const before = await apiA.listThreads();
 
       /** Each route with the id it takes: A's conversation, or A's section. */
@@ -558,6 +580,22 @@ describe('history-organisation / server - integration (real AppModule + real Pos
           path: `/threads/${id}/outline`,
         })),
         ofThread('export', 'get', (id) => ({ path: `/threads/${id}/export` })),
+        {
+          ...ofThread('mark seen', 'put', (id) => ({
+            path: `/threads/${id}/seen`,
+            body: {},
+          })),
+          foreign: unread,
+        },
+        ofThread('mark unread', 'put', (id) => ({
+          path: `/threads/${id}/unread`,
+        })),
+        {
+          ...ofThread('new title', 'post', (id) => ({
+            path: `/threads/${id}/title`,
+          })),
+          foreign: untitled,
+        },
         ofSection('rename section', 'patch', (id) => ({
           path: `/sections/${id}`,
           body: { name: 'HO2 taken' },
@@ -605,6 +643,21 @@ describe('history-organisation / server - integration (real AppModule + real Pos
       expect((await archivePage(apiAdmin)).threads).toEqual([]);
 
       expect(await apiA.listThreads()).toEqual(before);
+      // The snapshot holds what each foreign mark or title would have changed.
+      const rows = [
+        ...before.threads,
+        ...(before.sections ?? []).flatMap((section) => section.threads),
+      ];
+      expect(
+        [thread, unread, untitled].map((id) => {
+          const row = rows.find((candidate) => candidate.id === id);
+          return [row?.state, row?.titleSetByHand];
+        }),
+      ).toEqual([
+        [null, true],
+        ['new_answer', true],
+        ['new_answer', false],
+      ]);
       expect(before.sections?.map(({ id, name }) => ({ id, name }))).toEqual([
         first,
         second,
@@ -1064,6 +1117,118 @@ describe('history-organisation / server - integration (real AppModule + real Pos
         author: 'agent',
         text: `HO5 answer ${messages - 1}`,
       });
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  // INT-6 -------------------------------------------------------------------------------------------------------------
+  // AC: read-marks KD-2, AC-15.2, DC-1 "Mark as unread puts the mark just before the main agent's last answer and never raises it; a
+  //   conversation without such an answer keeps its mark (204)"; KD-4 `answered` of the list row. An answer is a `model_answer`
+  //   without tool calls: an answer that only calls tools is not one.
+  // Business constraints: data integrity of the read mark.
+  // Catches: (1) the mark set to the answer itself (the answer stays read) or to the last entry; (2) a mark below the answer raised
+  //   to it (an older unread answer turns read); (3) a conversation without an answer moved to 0 or refused; (4) an answer with tool
+  //   calls taken as the last answer; (5) `answered` true for a conversation whose agent only called tools.
+  it(
+    'INT-6 KD-2, KD-4, AC-15.2: PUT /unread puts the mark just before the last answer without calls, never raises it, and keeps it without an answer',
+    async () => {
+      const api = chatApi(harness.app, await employee());
+      const callsOnly = {
+        calls: [{ tool: 'ho6_no_such_tool', args: {} }],
+      };
+      /** One conversation: its messages in order, each answered with text, or with a calls-only answer and then a provider error. */
+      type Row = {
+        label: string;
+        turns: { marker: string; answer: 'text' | 'calls_then_error' }[];
+        readFirst: boolean;
+        /** Whether the row's mark goes down: a guard that the rows cover both outcomes. */
+        lowered: boolean;
+      };
+      const rows: readonly Row[] = [
+        {
+          label: 'read answer',
+          turns: [{ marker: '[ho6-a]', answer: 'text' }],
+          readFirst: true,
+          lowered: true,
+        },
+        {
+          label: 'mark already below the answer',
+          turns: [{ marker: '[ho6-b]', answer: 'text' }],
+          readFirst: false,
+          lowered: false,
+        },
+        {
+          label: 'no answer',
+          turns: [{ marker: '[ho6-c]', answer: 'calls_then_error' }],
+          readFirst: true,
+          lowered: false,
+        },
+        {
+          label: 'an answer, then one with calls only',
+          turns: [
+            { marker: '[ho6-d1]', answer: 'text' },
+            { marker: '[ho6-d2]', answer: 'calls_then_error' },
+          ],
+          readFirst: true,
+          lowered: true,
+        },
+      ];
+      for (const row of rows) {
+        const { id } = await api.createThread();
+        for (const { marker, answer } of row.turns) {
+          if (answer === 'text') {
+            replies.on(marker, { text: `${marker} answered.` });
+            await api.send(id, `${marker} ask`);
+            await untilAnswered(api, id, `${marker} answered.`);
+          } else {
+            replies.on(marker, modelError(), [callsOnly]);
+            await api.send(id, `${marker} ask`);
+            await waitFor(
+              () => api.history(id),
+              (view) => view.chat.status === 'failed',
+              `the failed turn of ${marker}`,
+            );
+          }
+        }
+        if (row.readFirst)
+          await expectBody(
+            api.raw('put', `/threads/${id}/seen`, {}),
+            204,
+            NoBodySchema,
+          );
+        const view = await api.history(id);
+        const markBefore = view.seenThroughSeq;
+        const lastAnswer = view.entries.findLast(
+          (entry) =>
+            entry.kind === 'model_answer' &&
+            entry.content.toolCalls.length === 0,
+        );
+        const expected =
+          lastAnswer === undefined
+            ? markBefore
+            : Math.min(markBefore, lastAnswer.seq - 1);
+
+        await expectBody(
+          api.raw('put', `/threads/${id}/unread`),
+          204,
+          NoBodySchema,
+        );
+
+        const listed = (await api.listThreads()).threads.find(
+          (thread) => thread.id === id,
+        );
+        expect({
+          row: row.label,
+          mark: (await api.history(id)).seenThroughSeq,
+          lowered: expected < markBefore,
+          answered: listed?.answered,
+        }).toEqual({
+          row: row.label,
+          mark: expected,
+          lowered: row.lowered,
+          answered: lastAnswer !== undefined,
+        });
+      }
     },
     TEST_TIMEOUT_MS,
   );

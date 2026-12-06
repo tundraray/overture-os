@@ -5,7 +5,7 @@ import {
   encodeCursor,
 } from '../../common/opaque-cursor';
 import { isUuid } from '../../common/is-uuid';
-import { httpError } from '../chat.errors';
+import { httpError } from '../../common/api-error';
 
 /**
  * Position of the last thread of a page: the time the page is ordered by in ms — `updatedAt` in the list, the archive

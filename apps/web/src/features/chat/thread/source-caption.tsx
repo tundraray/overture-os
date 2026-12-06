@@ -1,0 +1,98 @@
+'use client';
+
+import { useFeedSelector } from '@/features/chat/feed/feed-context';
+import { useTranslations } from 'next-intl';
+import { schedulePath } from '@/lib/shell-route';
+import { ShellLink } from '@/components/shell-link';
+import type { ChatTranslator } from '@/i18n/catalog';
+import { cn } from '@/lib/utils';
+import { type ScheduleMark } from '@overture-os/contracts';
+import { useAuiState } from '@assistant-ui/react';
+import { ClockIcon } from 'lucide-react';
+import { type FC } from 'react';
+
+/**
+ * MC-9, MC-10 (the task captions — custom-agents MC-21): the caption above a message or an answer. On a conversation the task is the first
+ * message with no caption, an employee's message never has one; a message the employee did not write
+ * names its source, and on an agent page the answer that ended a turn is "Report" (AV-04).
+ */
+function sourceCaption(
+  t: ChatTranslator,
+  custom: Record<string, unknown>,
+  onAgentPage: boolean,
+): string | null {
+  switch (custom['kind']) {
+    case 'task':
+      return onAgentPage ? t('caption.assignment') : null;
+    case 'parent': {
+      if (custom['fromConversation'] === true) return t('caption.fromChat');
+      const sender = custom['senderDescription'];
+      // The feed knows the sender's description only for an agent's parent; MC-10 has no other wording.
+      return typeof sender === 'string'
+        ? t('caption.fromAgent', { sender })
+        : t('caption.fromAgentUnnamed');
+    }
+    case 'answer':
+      return custom['report'] === true ? t('caption.report') : null;
+    default:
+      return null;
+  }
+}
+
+export const useSourceCaption = (): string | null => {
+  const t = useTranslations('chat');
+  const onAgentPage = useFeedSelector(
+    (state) => state.view?.kind === 'agent',
+    false,
+  );
+  return useAuiState((s) =>
+    sourceCaption(t, s.message.metadata.custom, onAgentPage),
+  );
+};
+
+export const SourceCaption: FC<{ text: string; className?: string }> = ({
+  text,
+  className,
+}) => (
+  <p
+    data-slot="aui_message-source"
+    className={cn(
+      'text-muted-foreground text-xs leading-4 font-medium',
+      className,
+    )}
+  >
+    {text}
+  </p>
+);
+
+/** SH-07: "On the schedule “{name}”" with the clock, the name a link to the schedule; "· manual run" for "Run now". */
+export const ScheduleCaption: FC<{
+  mark: ScheduleMark;
+  className?: string;
+}> = ({ mark, className }) => {
+  const t = useTranslations('chat');
+  return (
+    <p
+      data-slot="aui_message-source"
+      className={cn(
+        'text-muted-foreground flex items-center gap-1 text-xs leading-4 font-medium',
+        className,
+      )}
+    >
+      <ClockIcon aria-hidden className="size-3.5 shrink-0" />
+      <span>
+        {t.rich(mark.manual ? 'caption.scheduleManual' : 'caption.schedule', {
+          name: mark.name,
+          link: (chunks) => (
+            <ShellLink
+              href={schedulePath(mark.scheduleId)}
+              className="hover:text-foreground underline underline-offset-2"
+            >
+              {chunks}
+            </ShellLink>
+          ),
+        })}
+      </span>
+    </p>
+  );
+};

@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 import { FolderOpen } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import type { ThreadFile, ThreadFilesResponse } from '@overture-os/contracts';
-import { useReloadOnChange } from '@/features/chat/cards/session-task-list';
+import { useReloadOnChange } from '@/components/session-task-list';
 import { FileListRow } from '@/features/chat/conversation-file';
-import { useShellServices } from '@/features/shell/shell-actions';
-import { TabError, TabLoading } from '@/features/shell/workspace/tab-state';
+import { useShellServices } from '@/lib/shell/shell-services';
+import { TabError, TabLoading } from '@/components/tab-state';
 import { useResource, type Resource } from '@/hooks/use-resource';
 import { formatFileSize, formatListTime } from '@/i18n/formats';
 

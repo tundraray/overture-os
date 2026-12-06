@@ -4,9 +4,9 @@ import {
   PROPOSE_STEPS_TOOL,
   READ_SKILL_TOOL,
   MANAGE_TASK_TOOL,
-  type RecordHeader,
   TRACKER_REPORT_TOOL,
 } from '@overture-os/contracts';
+import { type RecordHeader } from '../start/record-library';
 import type { StepContext, StepMessage } from '@overture-os/runtime';
 import { Inject } from '@nestjs/common';
 
@@ -19,6 +19,7 @@ import {
 } from '../start/chat-listing';
 import type { ToolDeclaration } from '../tools/tool';
 import { BaseAgent, withSkillCatalogue } from './base-agent';
+import { FILES_AND_CODE } from './own-tools';
 import { chatTurns } from './step/deliver';
 import type { TurnEnd } from './step/model-step';
 import { agentOwner } from './agent-state';
@@ -51,6 +52,7 @@ export class ChatAgent extends BaseAgent {
       PROPOSE_STEPS_TOOL,
       ...NOTEPAD_TOOLS_WITHOUT_PAST,
       this.input.trackerTask === true ? TRACKER_REPORT_TOOL : MANAGE_TASK_TOOL,
+      ...FILES_AND_CODE,
     ];
   }
 
@@ -80,9 +82,8 @@ export class ChatAgent extends BaseAgent {
     ctx: StepContext,
     headers: readonly RecordHeader[],
   ): Promise<ChatListing> {
-    const { sessionRows } = this;
     const startedAt = Date.now();
-    const counts = await sessionRows.recordCounts(agentOwner(ctx));
+    const counts = await this.sessions.recordCounts(agentOwner(ctx));
     const sessionCounts = new Map(
       counts.map((row) => [row.recordId, row.sessions]),
     );

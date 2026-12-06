@@ -4,14 +4,12 @@ import {
   Delete,
   Get,
   HttpCode,
-  Inject,
   Param,
   Post,
   Put,
   Query,
   Req,
 } from '@nestjs/common';
-import { LOGGER, type Logger } from '@overture-os/common';
 import {
   ScheduleBodySchema,
   ScheduleNextRunRequestSchema,
@@ -25,10 +23,14 @@ import {
   type ScheduleRunView,
   type ScheduleView,
 } from '@overture-os/contracts';
-import { loggedRoute, type RouteCall } from '../common/logged-route';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import type { AuthedRequest } from '../identity/auth-user';
 import { SchedulesService } from './schedules.service';
+import {
+  RouteOutcome,
+  RouteRequest,
+  validFields,
+} from '../common/route-logging.interceptor';
 
 /** What a route logs of a schedule: ids and the state, never the instruction (Security Considerations). */
 const scheduleOutcome = (view: ScheduleView) => ({
@@ -44,26 +46,31 @@ const scheduleOutcome = (view: ScheduleView) => ({
  */
 @Controller('schedules')
 export class SchedulesController {
-  private readonly logger: Logger;
+  constructor(private readonly schedules: SchedulesService) {}
 
-  constructor(
-    private readonly schedules: SchedulesService,
-    @Inject(LOGGER) logger: Logger,
-  ) {
-    this.logger = logger.child({ service: 'schedules.routes' });
-  }
-
+  @RouteOutcome((list: ScheduleListResponse) => ({
+    count: list.schedules.length,
+  }))
   @Get()
   list(@Req() req: AuthedRequest): Promise<ScheduleListResponse> {
     const ownerId = req.user.id;
-    return this.logged({
-      route: 'GET /schedules',
-      fields: { ownerId },
-      work: () => this.schedules.list(ownerId),
-      outcomeOf: (list) => ({ count: list.schedules.length }),
-    });
+    return this.schedules.list(ownerId);
   }
 
+  @RouteRequest((body) =>
+    validFields(
+      ScheduleBodySchema,
+      body,
+      ({ agentId, conversationId, rule, instruction, access }) => ({
+        agentId,
+        conversationId,
+        ruleKind: rule.kind,
+        instructionLength: instruction.length,
+        access,
+      }),
+    ),
+  )
+  @RouteOutcome(scheduleOutcome)
   @Post()
   @HttpCode(201)
   create(
@@ -71,150 +78,115 @@ export class SchedulesController {
     @Req() req: AuthedRequest,
   ): Promise<ScheduleView> {
     const ownerId = req.user.id;
-    return this.logged({
-      route: 'POST /schedules',
-      fields: {
-        ownerId,
-        agentId: body.agentId,
-        conversationId: body.conversationId,
-        ruleKind: body.rule.kind,
-        instructionLength: body.instruction.length,
-        access: body.access,
-      },
-      work: () => this.schedules.create(ownerId, body, 'form'),
-      outcomeOf: scheduleOutcome,
-    });
+    return this.schedules.create(ownerId, body, 'form');
   }
 
-  /** Declared before `:id` routes: `next-run` is not an id. */
+  /** Declared before `:scheduleId` routes: `next-run` is not an id. */
+  @RouteRequest((body) =>
+    validFields(ScheduleNextRunRequestSchema, body, (request) => ({
+      ruleKind: request.rule.kind,
+    })),
+  )
+  @RouteOutcome((next: ScheduleNextRunResponse) => ({
+    nextRunAt: next.nextRunAt,
+  }))
   @Post('next-run')
   @HttpCode(200)
   nextRun(
     @Body(new ZodValidationPipe(ScheduleNextRunRequestSchema))
     body: ScheduleNextRunRequest,
-    @Req() req: AuthedRequest,
   ): Promise<ScheduleNextRunResponse> {
-    const ownerId = req.user.id;
-    return this.logged({
-      route: 'POST /schedules/next-run',
-      fields: { ownerId, ruleKind: body.rule.kind },
-      work: () => Promise.resolve(this.schedules.nextRun(body)),
-      outcomeOf: (next) => ({ nextRunAt: next.nextRunAt }),
-    });
+    return Promise.resolve(this.schedules.nextRun(body));
   }
 
-  @Get(':id')
+  @RouteOutcome(scheduleOutcome)
+  @Get(':scheduleId')
   get(
-    @Param('id') id: string,
+    @Param('scheduleId') id: string,
     @Req() req: AuthedRequest,
   ): Promise<ScheduleView> {
     const ownerId = req.user.id;
-    return this.logged({
-      route: 'GET /schedules/:id',
-      fields: { ownerId, scheduleId: id },
-      work: () => this.schedules.get(id, ownerId),
-      outcomeOf: scheduleOutcome,
-    });
+    return this.schedules.get(id, ownerId);
   }
 
-  @Put(':id')
+  @RouteRequest((body) =>
+    validFields(
+      ScheduleBodySchema,
+      body,
+      ({ agentId, rule, instruction, access }) => ({
+        agentId,
+        ruleKind: rule.kind,
+        instructionLength: instruction.length,
+        access,
+      }),
+    ),
+  )
+  @RouteOutcome(scheduleOutcome)
+  @Put(':scheduleId')
   update(
-    @Param('id') id: string,
+    @Param('scheduleId') id: string,
     @Body(new ZodValidationPipe(ScheduleBodySchema)) body: ScheduleBody,
     @Req() req: AuthedRequest,
   ): Promise<ScheduleView> {
     const ownerId = req.user.id;
-    return this.logged({
-      route: 'PUT /schedules/:id',
-      fields: {
-        ownerId,
-        scheduleId: id,
-        agentId: body.agentId,
-        ruleKind: body.rule.kind,
-        instructionLength: body.instruction.length,
-        access: body.access,
-      },
-      work: () => this.schedules.update(id, ownerId, body, 'form'),
-      outcomeOf: scheduleOutcome,
-    });
+    return this.schedules.update(id, ownerId, body, 'form');
   }
 
-  @Post(':id/pause')
+  @RouteOutcome(scheduleOutcome)
+  @Post(':scheduleId/pause')
   @HttpCode(200)
   pause(
-    @Param('id') id: string,
+    @Param('scheduleId') id: string,
     @Req() req: AuthedRequest,
   ): Promise<ScheduleView> {
     const ownerId = req.user.id;
-    return this.logged({
-      route: 'POST /schedules/:id/pause',
-      fields: { ownerId, scheduleId: id },
-      work: () => this.schedules.pause(id, ownerId),
-      outcomeOf: scheduleOutcome,
-    });
+    return this.schedules.pause(id, ownerId);
   }
 
-  @Post(':id/resume')
+  @RouteOutcome(scheduleOutcome)
+  @Post(':scheduleId/resume')
   @HttpCode(200)
   resume(
-    @Param('id') id: string,
+    @Param('scheduleId') id: string,
     @Req() req: AuthedRequest,
   ): Promise<ScheduleView> {
     const ownerId = req.user.id;
-    return this.logged({
-      route: 'POST /schedules/:id/resume',
-      fields: { ownerId, scheduleId: id },
-      work: () => this.schedules.resume(id, ownerId),
-      outcomeOf: scheduleOutcome,
-    });
+    return this.schedules.resume(id, ownerId);
   }
 
-  @Post(':id/run')
+  @RouteOutcome((run: ScheduleRunView) => ({
+    runId: run.id,
+    conversationId: run.conversationId,
+  }))
+  @Post(':scheduleId/run')
   @HttpCode(200)
   runNow(
-    @Param('id') id: string,
+    @Param('scheduleId') id: string,
     @Req() req: AuthedRequest,
   ): Promise<ScheduleRunView> {
     const ownerId = req.user.id;
-    return this.logged({
-      route: 'POST /schedules/:id/run',
-      fields: { ownerId, scheduleId: id },
-      work: () => this.schedules.runNow(id, ownerId),
-      outcomeOf: (run) => ({
-        runId: run.id,
-        conversationId: run.conversationId,
-      }),
-    });
+    return this.schedules.runNow(id, ownerId);
   }
 
-  @Delete(':id')
+  @Delete(':scheduleId')
   @HttpCode(204)
-  delete(@Param('id') id: string, @Req() req: AuthedRequest): Promise<void> {
+  delete(
+    @Param('scheduleId') id: string,
+    @Req() req: AuthedRequest,
+  ): Promise<void> {
     const ownerId = req.user.id;
-    return this.logged({
-      route: 'DELETE /schedules/:id',
-      fields: { ownerId, scheduleId: id },
-      work: () => this.schedules.delete(id, ownerId),
-    });
+    return this.schedules.delete(id, ownerId);
   }
 
-  @Get(':id/runs')
+  @RouteOutcome((page: ScheduleRunsPage) => ({ count: page.runs.length }))
+  @Get(':scheduleId/runs')
   runs(
-    @Param('id') id: string,
+    @Param('scheduleId') id: string,
     @Query(new ZodValidationPipe(ScheduleRunsQuerySchema))
     query: ScheduleRunsQuery,
     @Req() req: AuthedRequest,
   ): Promise<ScheduleRunsPage> {
     const ownerId = req.user.id;
-    return this.logged({
-      route: 'GET /schedules/:id/runs',
-      fields: { ownerId, scheduleId: id },
-      work: () => this.schedules.runs(id, ownerId, query.cursor),
-      outcomeOf: (page) => ({ count: page.runs.length }),
-    });
-  }
-
-  private logged<T>(call: RouteCall<T>): Promise<T> {
-    return loggedRoute(this.logger, call);
+    return this.schedules.runs(id, ownerId, query.cursor);
   }
 }

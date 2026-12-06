@@ -12,9 +12,9 @@ import {
   TEXT_PREVIEW_BYTES,
   threadFileUrl,
 } from '@/features/chat/threads-api-client';
-import { useShellServices } from '@/features/shell/shell-actions';
-import type { PanelTab } from '@/features/shell/workspace/panel-store';
-import { TabClosed, TabLoading } from '@/features/shell/workspace/tab-state';
+import { useShellServices } from '@/lib/shell/shell-services';
+import type { PanelTab } from '@/lib/shell/panel-store';
+import { TabClosed, TabLoading } from '@/components/tab-state';
 import { Button } from '@/components/ui/button';
 import { useResource } from '@/hooks/use-resource';
 import { formatFileSize } from '@/i18n/formats';

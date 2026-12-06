@@ -34,11 +34,32 @@ export class TrainingBudget {
   }
 
   /**
+   * Asked before every model call of a training tree (`BaseAgent.callModel`): resolves below the cap. At the cap the
+   * budget has stopped the tree and cut off the calling step, which leaves without writes: the call is refused with
+   * an error, and the model is not called.
+   */
+  async ensure(request: {
+    readonly rootId: string;
+    readonly ownerId: string;
+    readonly taskId: string;
+    readonly model: string;
+    readonly logger: Logger;
+  }): Promise<void> {
+    if ((await this.check(request)) === 'allowed') return;
+    request.logger.warn('model call refused: training cap reached', {
+      rootId: request.rootId,
+      taskId: request.taskId,
+      model: request.model,
+    });
+    throw new Error(`Training ${request.rootId} reached its spending cap`);
+  }
+
+  /**
    * `allowed` below the cap. At the cap one transaction stops the tree from its root as the starter and marks the
    * training row; the mark goes only with the stop that stopped the root, so a tree stopped by hand or by a
    * concurrent check gets none. Either way the answer is `capped` and no call starts.
    */
-  async check({
+  private async check({
     rootId,
     ownerId,
   }: {

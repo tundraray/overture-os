@@ -1,6 +1,5 @@
 import {
   AgentMessageKindSchema,
-  type RecordHeader,
   SessionTaskStatusSchema,
   TEST_RUN_PLAN_REVISIONS_MAX,
   TEST_RUN_TOOLS,
@@ -8,8 +7,11 @@ import {
   TRY_SCRIPT_TOOL,
   HistoryEventSchema,
 } from '@overture-os/contracts';
+import { type RecordHeader } from '../start/record-library';
 import {
   AgentsRepository,
+  ConversationsRepository,
+  ConversationTasksRepository,
   DocumentsRepository,
   type SessionTask,
   TrainingsRepository,
@@ -35,6 +37,9 @@ import {
   TASK_LIST_TOOLS,
 } from '../tools/task-list/task-list-tools';
 import { taskLine } from '../tools/task-list/task-list-rules';
+import type { AgentTool } from '../tools/tool';
+import { TrainerTools } from './trainer-tool-set';
+import { FILES_AND_CODE } from '../agent/own-tools';
 import { CODE_TASKS, TEST_RUN_FIXED_TASKS, TEST_RUN_MODEL_TASKS } from './pool';
 import { nextTestRunMove, runTestRunStep } from './test-run-step';
 import { ACCESS_GATE } from '../agents.tokens';
@@ -78,6 +83,16 @@ export class Trainer extends BaseAgent {
     AgentsRepository,
     'findVersion' | 'trainingVersions' | 'findAny'
   >;
+  /** The trainer's fixed task list (the pool of a training or a test run), written by its steps. */
+  @Inject(ConversationTasksRepository)
+  readonly sessionTaskRows!: Pick<
+    ConversationTasksRepository,
+    'list' | 'write'
+  >;
+  /** Whether a compared past task is still there before its replays start. */
+  @Inject(ConversationsRepository)
+  readonly conversationRows!: Pick<ConversationsRepository, 'pastTasks'>;
+  @Inject(TrainerTools) private readonly trainerTools!: TrainerTools;
   /** The report documents of past runs and replays. */
   @Inject(DocumentsRepository)
   readonly documentRows!: Pick<
@@ -102,13 +117,24 @@ export class Trainer extends BaseAgent {
     return this.config.maxDepth;
   }
 
+  /** The trainer's own tools (`TrainerTools`); its declaration picks those of its mode. */
+  override get kindOwnTools(): readonly AgentTool[] {
+    return this.trainerTools.tools;
+  }
+
   /** Its reads of the trained agent, the trial run and the proposal: no other kind declares them. */
   protected override get kindTools(): readonly string[] {
     if (this.input.testRun === true) {
       const [, , , , definition, propose] = TRAINER_TOOLS;
-      return [...TEST_RUN_TOOLS, definition, propose, TRY_SCRIPT_TOOL];
+      return [
+        ...TEST_RUN_TOOLS,
+        definition,
+        propose,
+        TRY_SCRIPT_TOOL,
+        ...FILES_AND_CODE,
+      ];
     }
-    return [...TRAINER_TOOLS, TRY_SCRIPT_TOOL];
+    return [...TRAINER_TOOLS, TRY_SCRIPT_TOOL, ...FILES_AND_CODE];
   }
 
   /** Its model adds no task to the pool (design-task-list.md «Список тренера»), so it is not offered `task_create`. */

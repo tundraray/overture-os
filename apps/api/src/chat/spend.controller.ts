@@ -1,35 +1,22 @@
-import { Controller, Get, Inject, Req } from '@nestjs/common';
-import { LOGGER, type Logger } from '@overture-os/common';
-import { loggedRoute } from '../common/logged-route';
+import { Controller, Get, Req } from '@nestjs/common';
 import type { SpendResponse } from '@overture-os/contracts';
 import type { AuthedRequest } from '../identity/auth-user';
 import { AgentControlService } from './agent-control.service';
-import { chatRoute } from './chat.errors';
+import {
+  RouteOutcome,
+  PackageErrors,
+} from '../common/route-logging.interceptor';
 
 /** `GET /spend` (design-chat.md): the owner's cost in the current UTC month. */
 @Controller('spend')
 export class SpendController {
-  private readonly logger: Logger;
+  constructor(private readonly control: AgentControlService) {}
 
-  constructor(
-    private readonly control: AgentControlService,
-    @Inject(LOGGER) logger: Logger,
-  ) {
-    this.logger = logger.child({ service: 'chat.spend' });
-  }
-
+  @RouteOutcome((answer: SpendResponse) => ({ month: answer.month }))
+  @PackageErrors()
   @Get()
   spend(@Req() req: AuthedRequest): Promise<SpendResponse> {
     const ownerId = req.user.id;
-    return loggedRoute(
-      this.logger,
-      {
-        route: 'GET /spend',
-        fields: { ownerId },
-        work: () => this.control.spend(ownerId),
-        outcomeOf: (answer) => ({ month: answer.month }),
-      },
-      chatRoute(),
-    );
+    return this.control.spend(ownerId);
   }
 }

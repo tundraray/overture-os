@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import * as Sentry from '@sentry/nestjs';
+import { SENTRY_DATA_COLLECTION } from '@overture-os/common';
 import { maskSentryEvent } from './logging/sentry-mask';
 
 // Imported first by `main.ts`: Sentry must be initialised before the rest of the application loads.
@@ -10,4 +11,5 @@ if (existsSync('.env')) process.loadEnvFile('.env');
 Sentry.init({
   dsn: process.env.SENTRY_DSN || undefined,
   beforeSend: maskSentryEvent,
+  dataCollection: SENTRY_DATA_COLLECTION,
 });

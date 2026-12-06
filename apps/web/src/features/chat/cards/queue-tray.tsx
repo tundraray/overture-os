@@ -8,7 +8,7 @@ import {
   ClockIcon,
   InfoIcon,
 } from 'lucide-react';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import type { Tray, TrayEntry } from '@/features/chat/feed/to-feed';
 import { cn } from '@/lib/utils';
 

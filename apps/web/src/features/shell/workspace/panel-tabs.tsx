@@ -23,7 +23,6 @@ import {
   FolderOpen,
   ListChecks,
   ListTodo,
-  MessageSquareQuote,
   PlusIcon,
   TableOfContents,
   UserSearch,
@@ -41,16 +40,17 @@ import {
   DocumentTab,
   DocumentsTab,
 } from '@/features/chat/cards/notepad-document';
-import { SessionTaskList } from '@/features/chat/cards/session-task-list';
+import { SessionTaskList } from '@/components/session-task-list';
 import { fileKindIcon } from '@/features/chat/conversation-file';
 import { FileTab } from '@/features/chat/file-tab';
 import { FilesTab } from '@/features/chat/files-tab';
 import { ReportTab } from '@/features/chat/cards/agent-report';
-import { OfferTab, PlanTab } from '@/features/chat/cards/decision-card';
+import { PlanTab } from '@/features/training/plan-card';
+import { OfferTab } from '@/features/training/offer-card';
 import { ScheduleTab } from '@/features/schedules/schedule-card';
 import { TaskTab } from '@/features/tracker/task-card';
 import { VisualizationTab } from '@/features/chat/inline-vis/visualization-tab';
-import { RunTab } from '@/features/library/run-tab';
+import { RunTab } from '@/features/training/run-tab';
 import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import { buttonVariants } from '@/components/ui/button';
 import {
@@ -67,17 +67,19 @@ import {
 } from '@/components/ui/tooltip';
 import type { Resource } from '@/hooks/use-resource';
 import { cn } from '@/lib/utils';
-import { isHeld } from '../leave-guard';
-import { TRACKER_ICON } from '../nav-rail';
-import { useShellServices } from '../shell-actions';
-import { AsideChatTab } from './aside-chat';
+import { focusShellTarget } from '@/lib/focus';
+import { isHeld } from '@/lib/shell/leave-guard';
+import { TRACKER_ICON } from '@/features/tracker/task-card';
+import { useShellServices } from '@/lib/shell/shell-services';
+import { MENTION_KIND_ICON } from '@/features/chat/thread/mention-pill';
+import { BesideName, BesideTabBody } from './beside-tab';
 import { OutlineTab } from './outline-tab';
 import {
   selectedTabOf,
   tabKey,
   type PanelTab,
   type PanelTabKind,
-} from './panel-store';
+} from '@/lib/shell/panel-store';
 import { FocusSchema, type ChatTasks } from './schema-panel';
 import { selectedPillElement, toggleElement } from './workspace-panel';
 
@@ -121,7 +123,7 @@ type AnyTabView = {
 function ViewName({
   view,
 }: {
-  view: 'schema' | 'outline' | 'tasks' | 'documents' | 'files' | 'aside';
+  view: 'schema' | 'outline' | 'tasks' | 'documents' | 'files';
 }) {
   const t = useTranslations('shell.panel.views');
   return t(view);
@@ -192,11 +194,18 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
       return run === null ? null : <RunTab run={run} />;
     },
   },
-  aside: {
-    Icon: MessageSquareQuote,
-    Label: () => <ViewName view="aside" />,
-    // A new branch mounts a fresh runtime (improvements KD-1).
-    Body: ({ tab }) => <AsideChatTab key={tab.branchId} aside={tab} />,
+  beside: {
+    // The conversation's icon, as in a mention (tab-pill, Anatomy).
+    Icon: MENTION_KIND_ICON.conversation,
+    Label: ({ tab }) => <BesideName threadId={tab.threadId} />,
+    // Another conversation mounts a fresh runtime and field (design-beside.md, KD-1).
+    Body: ({ tab, onClose }) => (
+      <BesideTabBody
+        key={tab.threadId}
+        threadId={tab.threadId}
+        onClose={onClose}
+      />
+    ),
   },
   document: {
     Icon: FileText,
@@ -330,11 +339,13 @@ export function PanelTabs({
   const focusPending = useStore(panel, (state) => state.focusPending);
   const hintId = useId();
 
-  // An open from the feed or the menu puts focus on the selected pill (UXRD KD-7).
+  // An open from the feed or the menu puts focus on the selected pill (UXRD KD-7); "Ask aside" in the beside
+  // conversation's field, which appears with its tab's body (design-beside.md, KD-4).
   useEffect(() => {
-    if (!focusPending) return;
-    panel.setState({ focusPending: false });
-    selectedPillElement()?.focus();
+    if (focusPending === null) return;
+    panel.setState({ focusPending: null });
+    if (focusPending === 'beside-composer') focusShellTarget('beside-composer');
+    else selectedPillElement()?.focus();
   }, [focusPending, panel, selected]);
 
   // Esc on the row goes back to the button that opened the selected tab, else to the panel button (Accessibility).

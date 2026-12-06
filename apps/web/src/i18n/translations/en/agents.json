@@ -127,6 +127,24 @@
     "hint": "The agent will still ask about each change separately unless you allowed it in this conversation. To change the steps, reject them and write what to fix.",
     "approve": "Approve"
   },
+  "connect": {
+    "source": "{who, select, chat {The chat asks you to connect:} other {Agent “<link>{description}</link>” asks you to connect:}}",
+    "title": "Connect {server}",
+    "explainToken": "The agent needs {server} tools. Create a personal token in your {server} profile and paste it here.",
+    "explainOauth": "The agent needs {server} tools. Sign in to {server} with your account — you'll come back to this conversation.",
+    "tokenLabel": "Personal token",
+    "tokenName": "Personal token {server}",
+    "tokenPlaceholder": "Paste the token",
+    "tokenHint": "Only {server} sees the token — not the agent, not the conversation.",
+    "connect": "Connect",
+    "connecting": "Connecting…",
+    "signIn": "Sign in to {server}",
+    "signingIn": "Going to {server}…",
+    "notNow": "Not now",
+    "unavailable": "Paste a token first",
+    "failed": "Couldn't connect {server}. Paste the token again.",
+    "connected": "{server} connected"
+  },
   "question": {
     "source": "{who, select, chat {Chat asks:} other {Agent “<link>{description}</link>” asks:}}",
     "group": "{who, select, chat {Question from the chat} other {Question from agent “{description}”}}",

@@ -1,23 +1,24 @@
 import { render, screen, waitFor, within } from '@/test/render';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { McpConnection } from '@overture-os/contracts';
 import { ThemeProvider } from '@/components/theme-provider';
 import { SidebarProvider } from '@/components/ui/sidebar';
-import { SIDEBAR_DEFAULT_WIDTH } from '@/features/shell/sidebar-settings';
+import { SIDEBAR_DEFAULT_WIDTH } from '@/lib/shell/sidebar-settings';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { mcpApi } from '@/features/admin/mcp-api';
-import { createShellServices } from '@/features/shell/shell-services';
+import { createShellServices } from '@/features/shell/create-shell-services';
 import { currentUser } from '@/test/fixtures';
 import { server } from '@/test/msw-server';
 import { setTestMedia } from '@/test/setup';
 import {
   ShellActionsContext,
-  ShellServicesContext,
   type ShellActions,
-} from './shell-actions';
+} from '@/lib/shell/shell-actions';
+import {
+  ShellServicesContext,
+  type ShellServices,
+} from '@/lib/shell/shell-services';
 import { UserMenu } from './user-menu';
 
 /** The menu calls only "Keyboard shortcuts" of the shell actions. */
@@ -28,6 +29,7 @@ const actions: ShellActions = {
   retrySwitch: vi.fn(),
   openPalette: vi.fn(),
   openShortcuts: vi.fn(),
+  openTour: vi.fn(),
   closeShellDialog: vi.fn(),
   openAdjacentThread: vi.fn(),
   selectAdjacentTab: vi.fn(),
@@ -35,8 +37,7 @@ const actions: ShellActions = {
   importFromFile: vi.fn(),
 };
 
-function Harness({ location }: { location: Pick<Location, 'assign'> }) {
-  const [services] = useState(() => createShellServices({ location }));
+function Harness({ services }: { services: ShellServices }) {
   return (
     <ShellServicesContext.Provider value={services}>
       <ShellActionsContext.Provider value={actions}>
@@ -48,7 +49,8 @@ function Harness({ location }: { location: Pick<Location, 'assign'> }) {
 
 /** The `RootLayout` theme configuration (DD «Theme, font, tokens»); `assign` stands in for the page navigation. */
 function renderUserMenu(assign: (url: string) => void = vi.fn()) {
-  return render(
+  const services = createShellServices({ location: { assign } });
+  render(
     <ThemeProvider
       attribute="class"
       defaultTheme="system"
@@ -58,11 +60,12 @@ function renderUserMenu(assign: (url: string) => void = vi.fn()) {
     >
       <TooltipProvider>
         <SidebarProvider defaultOpen defaultWidth={SIDEBAR_DEFAULT_WIDTH}>
-          <Harness location={{ assign }} />
+          <Harness services={services} />
         </SidebarProvider>
       </TooltipProvider>
     </ThemeProvider>,
   );
+  return { services };
 }
 
 const MENU_BUTTON = 'User menu Anna Smith';
@@ -70,11 +73,13 @@ const MENU_BUTTON = 'User menu Anna Smith';
 const SENTRY: McpConnection = {
   server: 'sentry',
   url: 'https://mcp.sentry.dev/mcp',
+  mode: 'oauth',
   status: 'needs_auth',
 };
 const JIRA: McpConnection = {
   server: 'jira',
   url: 'https://jira.example.com/mcp',
+  mode: 'oauth',
   status: 'connected',
 };
 
@@ -203,10 +208,10 @@ describe('UserMenu — the signed-in employee (UM-01, AC-01.2, MC-6)', () => {
         return new HttpResponse(null, { status: 204 });
       }),
     );
-    renderUserMenu();
+    const { services } = renderUserMenu();
     await screen.findByRole('button', { name: MENU_BUTTON });
 
-    await mcpApi.disconnect('jira');
+    await services.mcpConnections.disconnect('jira');
 
     expect(
       await screen.findByRole('button', {

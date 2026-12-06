@@ -25,7 +25,7 @@ import {
   threadList,
   threadSummary,
 } from '@/test/fixtures';
-import { server } from '@/test/msw-server';
+import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
@@ -49,9 +49,7 @@ describe('Shell: opening a thread by URL (FR-02, FR-04, AC-02.2 / AC-02.5 / AC-0
   // @complexity: medium
   it('AC-02.2 + AC-04.3: a direct link shows the feed skeleton, not the welcome, while the thread is resolving; a 404 then shows «Chat not found» with focus on its h1', async () => {
     // Arrange
-    server.use(
-      http.get(`${API}/api/threads`, () => HttpResponse.json(threadList([]))),
-    );
+    server.use(threadListHandler(() => HttpResponse.json(threadList([]))));
     const fetchGate = deferred();
     const fetchStarted = deferred();
     server.use(
@@ -149,7 +147,7 @@ describe('Shell: opening a thread by URL (FR-02, FR-04, AC-02.2 / AC-02.5 / AC-0
     const messagesStarted = deferred();
     const messagesGate = deferred();
     server.use(
-      http.get(`${API}/api/threads`, async () => {
+      threadListHandler(async () => {
         await listGate.promise;
         return HttpResponse.json(
           threadList([threadSummary({ id: 'x', title: 'Report' })]),
@@ -220,7 +218,7 @@ describe('Shell: opening a thread by URL (FR-02, FR-04, AC-02.2 / AC-02.5 / AC-0
     // Arrange
     let messageCalls = 0;
     server.use(
-      http.get(`${API}/api/threads`, () =>
+      threadListHandler(() =>
         HttpResponse.json(
           threadList([threadSummary({ id: 'x', title: 'Report' })]),
         ),
@@ -294,9 +292,7 @@ describe('Shell: opening a thread by URL (FR-02, FR-04, AC-02.2 / AC-02.5 / AC-0
     const thread = threadSummary({ id: 'x', title: 'Report' });
     const marks: unknown[] = [];
     server.use(
-      http.get(`${API}/api/threads`, () =>
-        HttpResponse.json(threadList([thread])),
-      ),
+      threadListHandler(() => HttpResponse.json(threadList([thread]))),
       http.get(`${API}/api/threads/x`, () => HttpResponse.json(thread)),
       http.get(`${API}/api/threads/x/history`, () =>
         HttpResponse.json({

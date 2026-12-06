@@ -3,7 +3,8 @@ import { fileLimitBytes } from '@overture-os/agents';
 import type { Response } from 'express';
 import multer, { MulterError } from 'multer';
 import type { AuthedRequest } from '../identity/auth-user';
-import { fileTooLarge, httpError } from './chat.errors';
+import { fileTooLarge } from './chat.errors';
+import { httpError } from '../common/api-error';
 
 /** The part of the form that carries the file. */
 const FILE_PART = 'file';

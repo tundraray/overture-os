@@ -32,6 +32,8 @@ export const AGENT_TASK_TYPES: readonly string[] = [
 /** Decision kind of a tool call that waits for the employee's confirmation. */
 export const AGENTS_TOOL_CONFIRMATION = 'agents.tool_confirmation';
 
+/** The own tool an agent asks the employee to connect a server with (personal-token KD-2). */
+export const CONNECT_SERVER_TOOL = 'connect_server';
 /** The tool an agent asks the employee questions with (agent-guidance design-server.md, KD-1). */
 export const ASK_USER_TOOL = 'ask_user';
 /** The main chat's tool that replaces the employee's personal instruction (agent-guidance KD-8). */
@@ -211,27 +213,6 @@ export const AgentFailureReasonSchema = z.enum([
 ]);
 export type AgentFailureReason = z.infer<typeof AgentFailureReasonSchema>;
 
-/** Failures a retry of the same turn would hit again: the quota and the disabled account (turn-context KD-5, AC-04.6). */
-const UNRETRYABLE_REASONS: readonly string[] = [
-  AgentFailureReasonSchema.enum.quota_exhausted,
-  AgentFailureReasonSchema.enum.owner_disabled,
-];
-
-/**
- * Whether a conversation's failed turn may be retried (turn-context KD-5): its root is `failed`, and not by the quota or a
- * disabled account. One rule for the retry route and the view's `retryable`.
- */
-export function isRetryable(root: {
-  readonly status: string;
-  readonly failureReason: string | null;
-}): boolean {
-  return (
-    root.status === 'failed' &&
-    (root.failureReason === null ||
-      !UNRETRYABLE_REASONS.includes(root.failureReason))
-  );
-}
-
 /** Built-in tool that runs a model-written script (design-code-execution.md, RunCodeArgs). */
 export const RUN_CODE_TOOL = 'run_code';
 /** The trainer's trial run of a draft script (self-learning design-training.md, trainer tools). */
@@ -294,20 +275,8 @@ export const RunCodeArgsSchema = z.object({
 });
 export type RunCodeArgs = z.infer<typeof RunCodeArgsSchema>;
 
-const SCRIPT_TOOL_PREFIX = 'script__';
-
-/** The tool a saved script is to its owner's model (KD-4). */
-export function scriptToolName(name: string): string {
-  return `${SCRIPT_TOOL_PREFIX}${name}`;
-}
-
-/**
- * The tool a skill's script is (plugins design-skills.md KD-5): the first 6 hex characters of the skill's id keep
- * two skills' scripts of one name apart.
- */
-export function skillScriptToolName(skillId: string, name: string): string {
-  return `${SCRIPT_TOOL_PREFIX}${skillId.slice(0, 6)}_${name}`;
-}
+/** The prefix of a script's tool name: a saved script's and a skill's script's (KD-4, plugins design-skills.md KD-5). */
+export const SCRIPT_TOOL_PREFIX = 'script__';
 
 /** The script's name of a call of a saved script, without the prefix; null for any other call. */
 export function scriptNameOf(

@@ -1,15 +1,18 @@
-import { Controller, Get, Inject, Query, Req } from '@nestjs/common';
-import { LOGGER, type Logger } from '@overture-os/common';
+import { Controller, Get, Query, Req } from '@nestjs/common';
 import {
   ConversationSearchQuerySchema,
   type ConversationSearchQuery,
   type ConversationSearchResponse,
 } from '@overture-os/contracts';
-import { loggedRoute } from '../../common/logged-route';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import type { AuthedRequest } from '../../identity/auth-user';
-import { chatRoute } from '../chat.errors';
 import { ConversationSearchService } from './conversation-search.service';
+import {
+  RouteOutcome,
+  RouteRequest,
+  validFields,
+  PackageErrors,
+} from '../../common/route-logging.interceptor';
 
 /**
  * GET /api/search (conversation-search design): the matches of the employee of the session.
@@ -18,15 +21,25 @@ import { ConversationSearchService } from './conversation-search.service';
  */
 @Controller('search')
 export class SearchController {
-  private readonly logger: Logger;
+  constructor(private readonly conversationSearch: ConversationSearchService) {}
 
-  constructor(
-    private readonly conversationSearch: ConversationSearchService,
-    @Inject(LOGGER) logger: Logger,
-  ) {
-    this.logger = logger.child({ service: 'chat.search' });
-  }
-
+  @RouteRequest((_body, query) =>
+    validFields(
+      ConversationSearchQuerySchema,
+      query,
+      ({ q, cursor, archived }) => ({
+        queryLength: q.length,
+        wordCount: q.split(/\s+/).length,
+        hasCursor: cursor !== undefined,
+        archived: archived === 'true',
+      }),
+    ),
+  )
+  @RouteOutcome((page: ConversationSearchResponse) => ({
+    count: page.matches.length,
+    hasNextPage: page.nextCursor !== null,
+  }))
+  @PackageErrors()
   @Get()
   search(
     @Query(new ZodValidationPipe(ConversationSearchQuerySchema))
@@ -34,24 +47,6 @@ export class SearchController {
     @Req() req: AuthedRequest,
   ): Promise<ConversationSearchResponse> {
     const ownerId = req.user.id;
-    return loggedRoute(
-      this.logger,
-      {
-        route: 'GET /search',
-        fields: {
-          ownerId,
-          queryLength: query.q.length,
-          wordCount: query.q.split(/\s+/).length,
-          hasCursor: query.cursor !== undefined,
-          archived: query.archived === 'true',
-        },
-        work: () => this.conversationSearch.search(ownerId, query),
-        outcomeOf: (page) => ({
-          count: page.matches.length,
-          hasNextPage: page.nextCursor !== null,
-        }),
-      },
-      chatRoute(),
-    );
+    return this.conversationSearch.search(ownerId, query);
   }
 }

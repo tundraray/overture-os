@@ -741,7 +741,12 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
 
       // Row 4 (AC-14.1, AC-14.6) - Then: Anna (permitted) sees the server needing her account; Gleb (no right) sees nothing
       expect(await connections(anya)).toEqual([
-        { server: BACKOFFICE_SERVER, url: backofficeUrl, status: 'needs_auth' },
+        {
+          server: BACKOFFICE_SERVER,
+          url: backofficeUrl,
+          mode: 'oauth',
+          status: 'needs_auth',
+        },
       ]);
       expect(await connections(gleb)).toEqual([]);
 
@@ -848,7 +853,12 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
         `${web}/account?connected=${BACKOFFICE_SERVER}`,
       ]);
       expect(await connections(anya)).toEqual([
-        { server: BACKOFFICE_SERVER, url: backofficeUrl, status: 'connected' },
+        {
+          server: BACKOFFICE_SERVER,
+          url: backofficeUrl,
+          mode: 'oauth',
+          status: 'connected',
+        },
       ]);
       expect(await ownersOn(BACKOFFICE_SERVER)).toEqual(
         [admin.id, anya.id].sort(),
@@ -950,7 +960,12 @@ describe('enterprise-access / mcp-connect - API integration (real AppModule + re
           .status,
       ).toBe(204);
       expect(await connections(anya)).toEqual([
-        { server: BACKOFFICE_SERVER, url: backofficeUrl, status: 'needs_auth' },
+        {
+          server: BACKOFFICE_SERVER,
+          url: backofficeUrl,
+          mode: 'oauth',
+          status: 'needs_auth',
+        },
       ]);
       expect(
         (await call(anya, 'delete', `/mcp/connections/${BACKOFFICE_SERVER}`))

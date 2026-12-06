@@ -1,6 +1,6 @@
-import type {
-  McpCheckFailureReason,
+import {
   McpErrorCode,
+  type McpCheckFailureReason,
 } from '@overture-os/contracts';
 
 /**
@@ -23,4 +23,15 @@ export class McpError extends Error {
   ) {
     super(message);
   }
+}
+
+/**
+ * The server is not registered — or, for an employee, is not one he may reach: every such case answers the same
+ * (personal-token, `PUT .../token`).
+ */
+export function notFound(name: string): McpError {
+  return new McpError(
+    McpErrorCode.MCP_SERVER_NOT_FOUND,
+    `MCP server ${name} is not registered`,
+  );
 }

@@ -14,7 +14,7 @@ import { useTranslations } from 'next-intl';
 import type { Layout, LayoutChangedMeta } from 'react-resizable-panels';
 import { useAuiState } from '@assistant-ui/react';
 import { useStore } from 'zustand';
-import { AgentFeedProvider } from '@/features/agents/agent-feed-provider';
+import { AgentFeedProvider } from '@/features/chat/feed/agent-feed-provider';
 import { LocaleSync } from '@/i18n/locale-sync';
 import { ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 import {
@@ -46,31 +46,39 @@ import {
   parseShellRoute,
   type ShellRoute,
 } from '@/lib/shell-route';
-import { Announcer } from './announcer';
+import { Announcer } from '@/components/announcer';
 import { AppSidebar } from './app-sidebar';
 import { ChatHeader } from './chat-header';
 import { ChatRuntimeProvider } from './chat-runtime-provider';
 import { DocumentTitle } from './document-title';
 import { LeaveGuardDialog } from './leave-guard-dialog';
-import { MainView, useConversationFeed, useMainViewState } from './main-view';
+import { MainView } from './main-view';
+import {
+  useConversationFeed,
+  useMainViewState,
+} from '@/lib/shell/main-view-state';
 import { PanelTabs } from './workspace/panel-tabs';
 import { CommandPalette } from './palette/command-palette';
 import { ShortcutsDialog } from './palette/shortcut-keys';
+import { Tour } from './tour';
 import {
   selectFocus,
   selectRun,
   useChatTasks,
   type ChatTasks,
 } from './workspace/schema-panel';
-import { useShellServices } from './shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { ThemeSync } from './theme-sync';
 import { TimeZoneSync } from './time-zone-sync';
 import { useAttentionNotifications } from './notifications/use-attention-notifications';
 import { PushConnection } from './notifications/push-connection';
 import { AttentionIcon } from './attention-icon';
-import { FEED_MIN_WIDTH, SIDEBAR_MIN_WIDTH } from './sidebar-settings';
+import { NotificationCentreWatch } from './notification-bell';
 import {
-  WORKSPACE_ID,
+  FEED_MIN_WIDTH,
+  SIDEBAR_MIN_WIDTH,
+} from '@/lib/shell/sidebar-settings';
+import {
   WORKSPACE_DEFAULT_SIZE,
   WORKSPACE_HANDLE_PX,
   WORKSPACE_MIN_WIDTH_PX,
@@ -79,6 +87,8 @@ import {
   WorkspacePanel,
   toggleElement,
 } from './workspace/workspace-panel';
+import { WORKSPACE_ID } from '@/lib/shell/panel-store';
+import { PageHeaderSlotProvider } from '@/components/page-header';
 
 type ChatShellProps = {
   /** Sidebar state read by the `(chat)` layout from the `sidebar_state` cookie: the first frame matches it. */
@@ -130,9 +140,12 @@ export function ChatShell({
         <AttentionNotifications />
         <PushConnection />
         <AttentionIcon />
+        <NotificationCentreWatch />
         <SkipLink />
         <AppSidebar />
-        <ShellMain>{children}</ShellMain>
+        <PageHeaderSlotProvider>
+          <ShellMain>{children}</ShellMain>
+        </PageHeaderSlotProvider>
         <CloseShelfOnDesktop />
       </ChatRuntimeProvider>
     </SidebarProvider>
@@ -329,6 +342,7 @@ function ShellMain({ children }: { children: ReactNode }) {
       )}
       <CommandPalette feed={feed} chatTasks={chatTasks} />
       <ShortcutsDialog />
+      <Tour />
       {children}
     </SidebarInset>
   );

@@ -12,7 +12,7 @@ import { interruptedResults } from '../../session/call-records';
 import type { NewHistoryEntry } from '../../session/history';
 import type { Session } from '../../session/sessions';
 import type { BaseAgent } from '../base-agent';
-import { logStep, type StepPrelude } from './step-common';
+import { stepLogFields, type StepPrelude } from './step-common';
 import { resumeMarkOf, startsTurn } from './deliver';
 
 /** The session fields a continuation sets (Flow 6): the turn counter from zero, `closed` cleared. */
@@ -132,7 +132,7 @@ export function preludeOf(
  * transaction. A step abandoned without a commit stays so.
  */
 export function withPrelude(
-  agent: Pick<BaseAgent, 'history' | 'sessionRows'>,
+  agent: Pick<BaseAgent, 'history' | 'sessions'>,
   ctx: StepContext,
   result: StepResult,
   prelude: StepPrelude | undefined,
@@ -143,7 +143,7 @@ export function withPrelude(
     ...result,
     commit: async (effects) => {
       await agent.history.append(ctx.taskId, await prelude.write());
-      await agent.sessionRows.update(ctx.taskId, prelude.patch);
+      await agent.sessions.written(ctx.taskId, prelude.patch);
       await inner(effects);
     },
   };
@@ -154,22 +154,21 @@ export function withPrelude(
  * event, the session marked "interrupted" with its turn counter reset; the agent waits for a message.
  */
 export function interruptWait(
-  agent: Pick<BaseAgent, 'history' | 'sessionRows'>,
+  agent: Pick<BaseAgent, 'history' | 'sessions'>,
   ctx: StepContext,
   prelude: StepPrelude,
   startedAt: number,
 ): StepResult {
-  logStep(ctx, 'interrupt', startedAt, 'wait');
+  ctx.logger.info(
+    'agent step finished',
+    stepLogFields(ctx, 'interrupt', startedAt, 'wait'),
+  );
   return {
     outcome: 'wait',
     commit: async () => {
       // The step's only messages are `interrupt`s: they add no entry of their own.
       await agent.history.append(ctx.taskId, await prelude.write());
-      await agent.sessionRows.update(ctx.taskId, {
-        ...prelude.patch,
-        interrupted: true,
-        turns: 0,
-      });
+      await agent.sessions.interrupted(ctx.taskId, prelude.patch);
     },
   };
 }

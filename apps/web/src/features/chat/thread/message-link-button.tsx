@@ -8,8 +8,8 @@ import { toast } from 'sonner';
 import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import { feedSeqOf } from '@/features/chat/feed/to-feed';
-import { copyLink } from '@/features/shell/copy-link';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { copyLink } from '@/lib/shell/copy-link';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { messagePath } from '@/lib/shell-route';
 
 /** The check replaces the icon this long, as "Copy" does (UXRD HO-14). */

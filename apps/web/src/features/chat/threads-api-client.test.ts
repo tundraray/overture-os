@@ -111,7 +111,7 @@ describe('threadsApiClient: successful responses', () => {
       }),
     );
 
-    const page = await threadsApiClient.listThreads('c/1');
+    const page = await threadsApiClient.listThreads({ cursor: 'c/1' });
 
     expect(seen).toEqual(['?cursor=c%2F1']);
     expect(page).toEqual({
@@ -129,6 +129,7 @@ describe('threadsApiClient: successful responses', () => {
           sectionId: null,
           archivedAt: null,
           state: null,
+          stateAt: null,
           answered: false,
           titleSetByHand: false,
         },
@@ -136,6 +137,7 @@ describe('threadsApiClient: successful responses', () => {
       pinned: [],
       sections: [],
       nextCursor: null,
+      counts: null,
     });
   });
 

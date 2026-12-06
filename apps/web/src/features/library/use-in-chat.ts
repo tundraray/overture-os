@@ -3,13 +3,14 @@
 import { useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import type { ChipRecord } from '@overture-os/contracts';
-import { leaveThenGo, useShellServices } from '@/features/shell/shell-actions';
+import { leaveThenGo } from '@/lib/shell/leave-guard';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { focusShellTarget } from '@/lib/focus';
 import {
   NEW_THREAD_TARGET,
   type SeedTarget,
   type TEST_RUN_ACTION,
-} from '@/features/chat/composer-seed';
+} from '@/lib/shell/composer-seed';
 import { threadPath } from '@/lib/shell-route';
 
 /** A screen's own navigation that respects unsaved changes (KD-4): the shell's `leaveThenGo` bound to its `leaveGuard`. */

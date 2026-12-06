@@ -41,6 +41,7 @@ import { ChangedDot } from '../levels/level-select';
 import { ResetPasswordDialog } from './reset-password-dialog';
 import { isLocalAccount, UserStatusBadge } from './user-list';
 import { UserToolsTab, useUserLevels } from './user-tools-tab';
+import { audienceApi } from '@/features/library/plugins/audience-api';
 
 const PERSONAL_ADMIN_LOG_EVENT = 'admin: user personal admin';
 
@@ -92,7 +93,7 @@ export function UserPage({ id, tab = 'tools' }: UserPageProps) {
   const tErrors = useTranslations('errors');
   const locale = useLocale();
   const user = useResource(() => adminApi.users.get(id), `user:${id}`);
-  const roles = useResource(adminApi.roles.list, 'roles');
+  const roles = useResource(audienceApi.roles, 'roles');
   const levels = useUserLevels(id);
   const [gone, setGone] = useState(false);
   const [pending, setPending] = useState<ActionPlace | null>(null);

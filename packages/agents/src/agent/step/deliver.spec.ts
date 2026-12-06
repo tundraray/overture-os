@@ -68,14 +68,14 @@ describe('the child reports of a step', () => {
             .map((id) => [id, { description: `about ${id}` }]),
         ),
     },
-    messageRows: { toolCallCount: async () => 2 },
+    history: { toolCallCount: async () => 2 },
     tasks: {
       get: async (taskId: string) => ({
         taskId,
         type: taskId === QUESTION ? 'runtime.question' : 'agent',
       }),
     },
-  } as unknown as Pick<BaseAgent, 'sessions' | 'messageRows' | 'tasks'>;
+  } as unknown as Pick<BaseAgent, 'sessions' | 'history' | 'tasks'>;
   const ctx = { taskId: 'parent', ownerId: 'owner', messages };
 
   it.each<[string, ReadonlySet<string>, unknown[]]>([

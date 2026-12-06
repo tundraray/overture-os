@@ -1,11 +1,10 @@
 import {
   AGENTS_TOOL_CONFIRMATION,
   PROPOSE_STEPS_TOOL,
-  type ScheduleAccess,
-  ScheduleAccessSchema,
 } from '@overture-os/contracts';
 import type { StepContext } from '@overture-os/runtime';
 
+import type { Attendance } from '../../tools/tool';
 import { isMcp, type SessionTool } from '../../tools/tool-registry';
 import type { BaseAgent } from '../base-agent';
 import { type OfferFacts, toolOffer } from '../rules/call-rule';
@@ -41,18 +40,22 @@ export async function messageMarksOf(
 }
 
 /**
- * The access level of a schedule, read by its id and the owner; a deleted or another's schedule reads as none:
- * `read` (chat-scheduling KD-3).
+ * Who answers the step's cards (`Attendance`): nobody when the agent's own caller says so (a training tree, a nightly
+ * review), whatever the mark; otherwise a schedule's run at the level read by the mark's id and the owner (`read`
+ * for a deleted or another's schedule, chat-scheduling KD-3), or the employee when the message carries no mark.
  */
-export async function scheduleAccessOf(
-  agent: Pick<BaseAgent, 'scheduleRows'>,
-  scheduleId: string,
-  ownerId: string,
-): Promise<ScheduleAccess> {
-  const schedule = await agent.scheduleRows.findOwned(scheduleId, ownerId);
-  return schedule === undefined
-    ? ScheduleAccessSchema.enum.read
-    : ScheduleAccessSchema.parse(schedule.schedule.access);
+export async function attendanceOf(
+  agent: Pick<BaseAgent, 'promptBlocks' | 'caller'>,
+  scheduleId: string | null,
+): Promise<Attendance> {
+  const { caller } = agent;
+  if (caller.attendance.kind === 'nobody') return caller.attendance;
+  if (scheduleId === null) return { kind: 'employee' };
+  return {
+    kind: 'schedule',
+    scheduleId,
+    access: await agent.promptBlocks.scheduleAccess(scheduleId, caller.ownerId),
+  };
 }
 
 /**
@@ -101,20 +104,16 @@ function withoutCard(tool: SessionTool): SessionTool {
 /**
  * What a model call or a compaction call is offered: what the step shows (`StepTools.offered`) without what could not be
  * called now anyway (`toolOffer`) — by the marks of the root's last message the step read once (`messageMarksOf`) and
- * the schedule's access level read here; the training mark is the caller's. A hidden tool stays in the step's tools,
+ * who answers the step's cards (`attendanceOf`). A hidden tool stays in the step's tools,
  * so a call of it is still refused by its own rule.
  */
 export async function offeredTools(
-  agent: Pick<BaseAgent, 'scheduleRows' | 'caller'>,
+  agent: Pick<BaseAgent, 'promptBlocks' | 'caller'>,
   ctx: StepContext,
   { tools, marks }: { tools: readonly SessionTool[]; marks: MessageMarks },
 ): Promise<SessionTool[]> {
-  const { caller } = agent;
-  const { scheduleId, planMode } = marks;
-  const scheduleAccess =
-    scheduleId === null
-      ? null
-      : await scheduleAccessOf(agent, scheduleId, caller.ownerId);
+  const { planMode } = marks;
+  const attendance = await attendanceOf(agent, marks.scheduleId);
 
   const hidden: { tool: string; reason: string }[] = [];
   const narrowed: string[] = [];
@@ -122,8 +121,7 @@ export async function offeredTools(
     const offer = toolOffer({
       ...toolFactsOf(tool),
       planMode,
-      scheduleAccess,
-      training: caller.training,
+      attendance,
     });
     if (offer.kind === 'hidden') {
       hidden.push({ tool: tool.name, reason: offer.reason });
@@ -140,10 +138,8 @@ export async function offeredTools(
       rootId: ctx.rootId,
       ownerId: ctx.ownerId,
       stepNo: ctx.stepNo,
-      scheduleId,
-      scheduleAccess,
+      attendance,
       planMode,
-      training: caller.training,
       hidden,
       withoutCard: narrowed,
     });

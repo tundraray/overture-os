@@ -19,10 +19,8 @@ import {
 } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
 import { shellTargetElement } from '@/lib/focus';
-import { useShellServices } from '../shell-actions';
-
-/** WS-01 element id: the target of HD-04 `aria-controls`. */
-export const WORKSPACE_ID = 'workspace-panel';
+import { useShellServices } from '@/lib/shell/shell-services';
+import { WORKSPACE_ID, type PanelFocus } from '@/lib/shell/panel-store';
 
 /** Panel id inside the shell's `ResizablePanelGroup`; its share of the group comes back in `onLayoutChanged`. */
 export const WORKSPACE_PANEL_ID = 'workspace';
@@ -146,8 +144,8 @@ type WorkspaceDrawerProps = {
 /**
  * The same panel below 1024 px: the shelf on the right (chat-shell UXRD WS-01, KD-8), under the page, which moves
  * left by the shelf's width — below 768 px the whole screen (feed-widgets UXRD KD-5); with the same tab row on top.
- * "Ask aside" opens it on the side chat's field (improvements UXRD Accessibility), otherwise focus goes to the
- * selected pill; Esc, «×» and a tap on the page close it and focus returns to `returnFocus`.
+ * Its first focus follows the panel store's request (design-beside.md, KD-4): the beside conversation's field after
+ * "Ask aside", otherwise the selected pill; Esc, «×» and a tap on the page close it and focus returns to `returnFocus`.
  */
 export function WorkspaceDrawer({
   open,
@@ -156,6 +154,18 @@ export function WorkspaceDrawer({
   children,
 }: WorkspaceDrawerProps) {
   const t = useTranslations('shell.panel');
+  const { panel } = useShellServices();
+  // The tab row takes the request as the shelf opens; the shelf's first focus still needs to know what it was. A shelf
+  // opened without a request (the panel button) starts on the pill.
+  const requested = useRef<PanelFocus>('pill');
+  useEffect(
+    () =>
+      panel.subscribe((state, previous) => {
+        if (state.focusPending !== null) requested.current = state.focusPending;
+        else if (!state.open && previous.open) requested.current = 'pill';
+      }),
+    [panel],
+  );
   return (
     <Drawer.Root
       open={open}
@@ -172,7 +182,9 @@ export function WorkspaceDrawer({
             id={WORKSPACE_ID}
             aria-label={t('name')}
             initialFocus={() =>
-              shellTargetElement('aside-composer') ??
+              (requested.current === 'beside-composer'
+                ? shellTargetElement('beside-composer')
+                : null) ??
               selectedPillElement() ??
               true
             }

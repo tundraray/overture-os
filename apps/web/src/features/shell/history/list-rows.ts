@@ -1,7 +1,7 @@
 import { SECTION_ACTIONS_ATTRIBUTE } from './section-header';
+import { THREAD_LINK_ATTRIBUTE } from '@/components/thread-menu';
 import {
   THREAD_ACTIONS_ATTRIBUTE,
-  THREAD_LINK_ATTRIBUTE,
   THREAD_ROW_ATTRIBUTE,
 } from './thread-history-item';
 

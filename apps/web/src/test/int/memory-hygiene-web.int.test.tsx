@@ -34,7 +34,7 @@ import {
   recordDetail,
   threadList,
 } from '@/test/fixtures';
-import { server } from '@/test/msw-server';
+import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 import { memoryPath } from '@/lib/shell-route';
 
@@ -101,7 +101,7 @@ describe('schedules-search-memory / memory-hygiene-web - integration (jsdom + MS
     ];
     const reverts: RevertMemoryBody[] = [];
     server.use(
-      http.get(`${API}/api/threads`, () => HttpResponse.json(threadList([]))),
+      threadListHandler(() => HttpResponse.json(threadList([]))),
       http.get(`${API}/api/library/${AGENT_ID}`, () =>
         HttpResponse.json(
           recordDetail({

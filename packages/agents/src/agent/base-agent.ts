@@ -4,23 +4,10 @@ import {
   type AttentionEvent,
   type ModelChoice,
   READ_SKILL_TOOL,
-  type RecordHeader,
   ToolCallStateSchema,
 } from '@overture-os/contracts';
+import { RuntimeTasksRepository } from '@overture-os/db';
 import {
-  ConversationsRepository,
-  ConversationTasksRepository,
-  IdentityUsersRepository,
-  MemoriesRepository,
-  MessagesRepository,
-  RuntimeTasksRepository,
-  SchedulesRepository,
-  SettingsRepository,
-  ToolResultsRepository,
-} from '@overture-os/db';
-import {
-  CLOCK,
-  type Clock,
   Inbox,
   type StepContext,
   type StepMessage,
@@ -38,10 +25,15 @@ import {
 } from '../agents.tokens';
 import type { AgentsConfig } from '../config';
 import { ConversationFiles } from '../files/conversation-files';
-import { ModelClient, outputLimitOf } from '../model/model-client';
+import {
+  ModelClient,
+  type ModelCallRequest,
+  type ModelCallResult,
+  outputLimitOf,
+} from '../model/model-client';
 import { CallRecords } from '../session/call-records';
 import { History } from '../session/history';
-import type { RecordLibrary } from '../start/record-library';
+import { type RecordLibrary, type RecordHeader } from '../start/record-library';
 import { CHAT_LISTING_BUDGET, chatListing } from '../start/chat-listing';
 import { type CallState, isDelegated } from '../session/call-state';
 import {
@@ -57,9 +49,17 @@ import {
 } from '../session/sessions';
 import { RuntimeTools } from '../tools/agents/runtime-tools';
 import { TASK_LIST_TOOLS } from '../tools/task-list/task-list-tools';
-import type { ToolCaller, ToolDeclaration } from '../tools/tool';
+import { memoryTarget } from '../tools/memory/memory-tools';
+import type {
+  AgentTool,
+  Attendance,
+  MemoryTarget,
+  ToolCaller,
+  ToolDeclaration,
+} from '../tools/tool';
 import { type SessionTool, ToolRegistry } from '../tools/tool-registry';
 import { ToolRunner } from '../tools/tool-runner';
+import { TrainingBudget } from '../training/training-budget';
 import { inTrainingTree } from '../training/training-tree';
 import {
   type AgentState,
@@ -97,8 +97,6 @@ import type {
 } from './step/delegation';
 import {
   childrenInFlight,
-  type InstructionBlocks,
-  readInstructionBlocks,
   runModelStep,
   type TurnAnswer,
   type TurnEnd,
@@ -108,7 +106,8 @@ import { readStateMessage } from './step/state-message';
 import { runToolStep } from './step/tool-step';
 import { assembleTurnTools, type TurnTools } from './step/turn-tools';
 import { endOfTurn } from './rules/turn-rules';
-import { OwnTools } from './own-tools';
+import { FILES_AND_CODE, OwnTools } from './own-tools';
+import { type InstructionBlocks, PromptBlocks } from './prompt-blocks';
 
 const { interrupt, compact } = AgentMessageKindSchema.enum;
 const { done } = ToolCallStateSchema.enum;
@@ -187,37 +186,17 @@ interface Launch {
  * (tool-declaration.md): the runtime tools, its own tools and the external tools of the registry.
  */
 export abstract class BaseAgent {
-  /** The session of the agent, made from its task input and read back; `sessionRows` — its other reads and writes. */
+  /** The session of the agent: its row's reads and the named transitions that are its only writes. */
   @Inject(Sessions) readonly sessions!: Sessions;
-  @Inject(ConversationsRepository)
-  readonly sessionRows!: ConversationsRepository;
-  /** The session's history as entries; `messageRows` — the reads that give no entry. */
+  /** The session's history as entries, and the reads of it that give no entry. */
   @Inject(History) readonly history!: History;
-  @Inject(MessagesRepository) readonly messageRows!: MessagesRepository;
-  /** The closings of the step's calls. */
+  /** The closings of the step's calls and the full results of direct MCP calls. */
   @Inject(CallRecords) readonly callRecords!: CallRecords;
-  /** The full result of a direct MCP call, written with its closing. */
-  @Inject(ToolResultsRepository)
-  readonly toolResultRows!: ToolResultsRepository;
-  /** The session's task list, read for the state message of every model call (context-compaction KD-6). */
-  @Inject(ConversationTasksRepository)
-  readonly sessionTaskRows!: ConversationTasksRepository;
-  /** The memory block of every step: the records visible to the run and the size setting (design-memory.md KD-3). */
-  @Inject(MemoriesRepository) readonly memoryRows!: MemoriesRepository;
-  @Inject(SettingsRepository) readonly settingsRows!: SettingsRepository;
   /**
-   * The task owner's personal instruction, read for the instruction block of every model call (agent-guidance KD-4),
-   * and his name and zone, read for the turn context block of every model and compaction call (turn-context KD-1).
+   * The data of the blocks of every model and compaction call: the instructions, the turn context, the memory
+   * index, the task list of the state message, a schedule's access level (step-prompt-block.md).
    */
-  @Inject(IdentityUsersRepository)
-  readonly userRows!: Pick<
-    IdentityUsersRepository,
-    'instructions' | 'turnProfile'
-  >;
-  /** The date of the turn context block (turn-context KD-1); the tests fix it. */
-  @Inject(CLOCK) readonly clock!: Pick<Clock, 'now'>;
-  /** The permission of the schedule whose mark the conversation's last message carries (improvements KD-2). */
-  @Inject(SchedulesRepository) readonly scheduleRows!: SchedulesRepository;
+  @Inject(PromptBlocks) readonly promptBlocks!: PromptBlocks;
   /**
    * The three groups of an agent's tools, assembled on every step (tool-declaration.md): the runtime tools, the
    * agent's own tools and the external tools the registry gives for the task's owner.
@@ -225,7 +204,10 @@ export abstract class BaseAgent {
   @Inject(RuntimeTools)
   readonly runtimeTools!: Pick<RuntimeTools, 'tools' | 'maxDepth'>;
   @Inject(OwnTools)
-  readonly ownTools!: Pick<OwnTools, 'named' | 'reading' | 'files' | 'codeRun'>;
+  readonly ownTools!: Pick<
+    OwnTools,
+    'named' | 'reading' | 'files' | 'codeRun' | 'connectServer'
+  >;
   @Inject(ToolRegistry) readonly registry!: Pick<ToolRegistry, 'toolsFor'>;
   @Inject(ToolRunner) readonly runner!: ToolRunner;
   /**
@@ -240,6 +222,9 @@ export abstract class BaseAgent {
    */
   @Inject(RECORD_LIBRARY) readonly library!: RecordLibrary;
   @Inject(ModelClient) readonly modelClient!: Pick<ModelClient, 'call'>;
+  /** The spending cap of a training tree, asked before each of its model calls (`callModel`). */
+  @Inject(TrainingBudget)
+  readonly trainingBudget!: Pick<TrainingBudget, 'ensure'>;
   /** The agent's files: the state message of every model call lists them (context-compaction KD-6), `task` checks the files it hands (DC-11). */
   @Inject(ConversationFiles)
   readonly files!: Pick<ConversationFiles, 'listOfAgent' | 'ofAgent'>;
@@ -380,9 +365,9 @@ export abstract class BaseAgent {
         servers: definition.servers,
         training,
         fixedTasks: this.fixedTasks,
-        employeeMemoryOnly: this.employeeMemoryOnly,
-        platformSpend: this.platformSpend,
-        scheduleId: null,
+        memory: this.memoryOf(run, training),
+        payerId: this.payerId,
+        attendance: this.attendanceOf(training),
         listed: [],
       },
       declaration: {
@@ -394,7 +379,6 @@ export abstract class BaseAgent {
         skills: [],
         listDelegation: definition.listDelegation,
         scripts: definition.scripts,
-        filesAndCode: this.filesAndCode,
       },
     };
   }
@@ -404,19 +388,36 @@ export abstract class BaseAgent {
     return runDefinition(run);
   }
 
-  /** `ToolCaller.employeeMemoryOnly`: `false`, the run's memory rule as it is. Overridden by `MemoryReview`. */
-  protected get employeeMemoryOnly(): boolean {
-    return false;
+  /** `ToolCaller.memory`: the run's memory with the agent's records (`memoryTarget`). Overridden by `MemoryReview`. */
+  protected memoryOf(run: RunStart, training: boolean): MemoryTarget | null {
+    return memoryTarget({
+      run,
+      ownerId: agentOwner(this.task),
+      training,
+      agentScope: true,
+    });
   }
 
-  /** `ToolCaller.platformSpend`: `false`, the employee pays for the run's calls. Overridden by `MemoryReview`. */
-  protected get platformSpend(): boolean {
-    return false;
+  /** `ToolCaller.payerId`: the employee the task runs for pays for its calls. Overridden by `MemoryReview`. */
+  protected get payerId(): string | null {
+    return agentOwner(this.task);
   }
 
-  /** `ToolDeclaration.filesAndCode`: every agent has the file tools and `run_code`. Overridden by `MemoryReview`. */
-  protected get filesAndCode(): boolean {
-    return true;
+  /**
+   * `ToolCaller.attendance` of the agent's own caller: nobody in a training tree, else the employee (a step reads a
+   * schedule's run from the root's last message). Overridden by `MemoryReview`.
+   */
+  protected attendanceOf(training: boolean): Attendance {
+    return training ? { kind: 'nobody' } : { kind: 'employee' };
+  }
+
+  /**
+   * The one model call of the agent's steps (model step, compaction step, the trainer's judges): a training tree asks
+   * its budget first (`TrainingBudget.ensure`), then `ModelClient.call`.
+   */
+  async callModel(request: ModelCallRequest): Promise<ModelCallResult> {
+    if (this.caller.training) await this.trainingBudget.ensure(request);
+    return this.modelClient.call(request);
   }
 
   /**
@@ -424,7 +425,7 @@ export abstract class BaseAgent {
    * `MemoryReview`, whose system text is its prompt and its memory block only.
    */
   instructionBlocks(ctx: StepContext): Promise<InstructionBlocks> {
-    return readInstructionBlocks(this, ctx);
+    return this.promptBlocks.instructions(ctx);
   }
 
   /**
@@ -446,12 +447,21 @@ export abstract class BaseAgent {
   }
 
   /**
-   * Tools the agent's kind declares beyond its version's: `ask_user` (agent-guidance KD-1) and `read_skill`, which a
-   * turn keeps only while its list holds a skill (plugins design-skills.md, KD-3). Overridden by `ChatAgent` and
-   * `Trainer`, which has neither.
+   * Tools the agent's kind declares beyond its version's: `ask_user` (agent-guidance KD-1), `read_skill`, which a
+   * turn keeps only while its list holds a skill (plugins design-skills.md, KD-3), and the file tools and `run_code`
+   * with the version's scripts (`FILES_AND_CODE`). Overridden by `ChatAgent`, `Trainer`, which has neither of the
+   * first two, and `MemoryReview`, which has none of them.
    */
   protected get kindTools(): readonly string[] {
-    return [ASK_USER_TOOL, READ_SKILL_TOOL];
+    return [ASK_USER_TOOL, READ_SKILL_TOOL, ...FILES_AND_CODE];
+  }
+
+  /**
+   * The own tools the agent's kind builds itself, beyond the common ones of `OwnTools` (tool-declaration.md):
+   * none. Overridden by `DeepAgent` (`task`), `Trainer` (`TrainerTools`) and `MemoryReview` (`read_run`).
+   */
+  get kindOwnTools(): readonly AgentTool[] {
+    return [];
   }
 
   /** `ToolCaller.fixedTasks`: `null`, an ordinary list. Overridden by `Trainer`. */

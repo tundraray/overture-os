@@ -47,6 +47,7 @@ const oauthServer = {
   url: 'https://mcp.sentry.dev/mcp',
   mode: 'oauth',
   sharedToken: '',
+  token: '',
   oauthClientId: '',
   oauthClientSecret: '',
   note: '',
@@ -285,6 +286,14 @@ describe('panel form rules (DC-4, DC-7, DC-14, GR-01, AD-09, AD-11, AD-14, AD-16
       () => serverRules({ ...oauthServer, mode: 'shared', sharedToken: '' }),
       {
         sharedToken: 'Enter a token — up to 4096 characters',
+      },
+    ],
+    // personal-token AD-09: the admin's own token is required in the `token` mode.
+    [
+      'a personal-token server without the admin token',
+      () => serverRules({ ...oauthServer, mode: 'token', token: '' }),
+      {
+        token: 'Enter a token — up to 4096 characters',
       },
     ],
     [

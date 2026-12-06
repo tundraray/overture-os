@@ -4,7 +4,7 @@ import { settingsHeading } from '@/lib/focus';
 import { useId } from 'react';
 import { useTranslations } from 'next-intl';
 import { useResource } from '@/hooks/use-resource';
-import { adminApi } from '@/features/admin/admin-api';
+import { systemLibraryApi } from '@/features/library/library-api';
 import { librarySettingsRules, parseDecimal } from '@/lib/form-rules';
 import { AdminForm, AdminTextField } from '@/components/admin-form';
 import { DataTable, resourceTableState } from '@/components/data-table';
@@ -18,14 +18,14 @@ async function save({
   const turns = parseDecimal(defaultMaxTurns);
   if (turns === null)
     throw new Error('Library settings: the limit was sent unchecked');
-  await adminApi.library.saveSettings({ defaultMaxTurns: turns });
+  await systemLibraryApi.saveSettings({ defaultMaxTurns: turns });
 }
 
 /** The library's settings under the system settings: "Maximum steps" a new agent or deep agent starts with. */
 export function LibrarySettingsForm() {
   const t = useTranslations('admin.library.settings');
   const headingId = useId();
-  const settings = useResource(adminApi.library.settings, 'library:settings');
+  const settings = useResource(systemLibraryApi.settings, 'library:settings');
   const data = settings.data;
 
   return (

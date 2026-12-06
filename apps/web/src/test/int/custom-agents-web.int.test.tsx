@@ -19,7 +19,7 @@
 //   built to pass the schemas of `packages/contracts`; `createTestLiveSource()` for the `/api/events` frames.
 // Mock boundary: network (MSW), next/navigation, the event source of LiveStore, the clipboard, and `@/lib/logger` (the Sentry/console
 //   boundary). Real: shell route parsing, `libraryIndex`, `composerSeed`, `createdHandoff`, `leaveGuard` and the other shell stores,
-//   `libraryApi`, `adminApi.library`, `apiRequest` with its handlers, `useResource`, `toFeed`, `useFeedRuntime`, `RecordEditor`,
+//   `libraryApi`, `systemLibraryApi`, `apiRequest` with its handlers, `useResource`, `toFeed`, `useFeedRuntime`, `RecordEditor`,
 //   `useRecordForm`, the cards, toast and announcer. Do NOT mock any of them.
 //
 // Server-side proofs are NOT repeated here: that an invisible record answers like a missing one, who may change what, the version check on
@@ -88,7 +88,7 @@ import {
   threadSummary,
 } from '@/test/fixtures';
 import { createTestLiveSource } from '@/test/live-source';
-import { server } from '@/test/msw-server';
+import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 vi.mock(
@@ -136,7 +136,7 @@ function serveLibrary({
 }: LibraryAnswers): void {
   server.use(
     http.get(`${API}/api/auth/me`, () => HttpResponse.json(viewer)),
-    http.get(`${API}/api/threads`, () => HttpResponse.json(threadList([]))),
+    threadListHandler(() => HttpResponse.json(threadList([]))),
     http.get(`${API}/api/library`, () => HttpResponse.json(list)),
     http.get(`${API}/api/library/choices`, () =>
       HttpResponse.json({
@@ -769,9 +769,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     const serveRuns = (list: RecordSummary[]): void => {
       serveLibrary({ list });
       server.use(
-        http.get(`${API}/api/threads`, () =>
-          HttpResponse.json(threadList([THREAD])),
-        ),
+        threadListHandler(() => HttpResponse.json(threadList([THREAD]))),
         http.get(`${API}/api/threads/a`, () => HttpResponse.json(THREAD)),
         http.get(`${API}/api/threads/a/history`, ({ request }) => {
           const afterSeq = Number(

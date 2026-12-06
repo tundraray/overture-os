@@ -14,8 +14,8 @@ import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import { Button } from '@/components/ui/button';
 import { FileName } from '@/features/chat/conversation-file';
 import { useFileDownload } from '@/features/chat/open-file';
-import { useShellServices } from '@/features/shell/shell-actions';
-import { WORKSPACE_ID } from '@/features/shell/workspace/workspace-panel';
+import { useShellServices } from '@/lib/shell/shell-services';
+import { WORKSPACE_ID } from '@/lib/shell/panel-store';
 import { cn } from '@/lib/utils';
 
 /**

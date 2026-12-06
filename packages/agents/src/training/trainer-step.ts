@@ -6,6 +6,7 @@ import {
 } from '@overture-os/contracts';
 import type {
   AgentTrainingRow,
+  SessionPatch,
   SessionTasksWrite,
   TrainingRow,
 } from '@overture-os/db';
@@ -41,6 +42,11 @@ const REPLAY_TASK = 5;
 /** The pool's last task, closed by the code that sums the round up. */
 export const SUMMARY_TASK = 6;
 const PAST_DELETED = 'The past task was deleted.';
+
+/** A training or a test run ended: the trainer's session closed with its turn counter reset. */
+export function trainingClosedPatch(): SessionPatch {
+  return { turns: 0, closed: true };
+}
 
 const { completed, in_progress: inProgress } = SessionTaskStatusSchema.enum;
 
@@ -243,7 +249,6 @@ export async function runTrainerStep(
     (comparison, index) => comparison !== row.comparisons[index],
   ).length;
   const delivered = await entriesOf(trainer, ctx);
-  const close = { turns: 0, closed: true };
 
   if (version === undefined) {
     ctx.logger.info('training ended without a version', {
@@ -274,7 +279,7 @@ export async function runTrainerStep(
               [SUMMARY_TASK, completed],
             ]),
           );
-          await trainer.sessionRows.update(ctx.taskId, close);
+          await trainer.sessions.written(ctx.taskId, trainingClosedPatch());
         },
       },
       prelude,
@@ -358,7 +363,7 @@ export async function runTrainerStep(
     await trainer.history.append(ctx.taskId, [
       roundNotice(version.number, comparisons),
     ]);
-    await trainer.sessionRows.update(ctx.taskId, close);
+    await trainer.sessions.written(ctx.taskId, trainingClosedPatch());
   };
 
   const count = (kind: ReplayStart['kind']) =>
@@ -431,7 +436,7 @@ async function replayStarts(
   ]);
   for (const [index, comparison] of training.comparisons.entries()) {
     if (!needsStart(comparison)) continue;
-    const live = await trainer.sessionRows.pastTasks(training.agentId, {
+    const live = await trainer.conversationRows.pastTasks(training.agentId, {
       limit: 1,
       conversationId: comparison.pastConversationId,
     });
@@ -514,7 +519,7 @@ async function judgeNext(
         : past === undefined
           ? { verdict: 'not_compared' as const, reason: PAST_DELETED }
           : await judgePair(
-              trainer.modelClient,
+              trainer,
               ctx,
               {
                 ownerId: agentOwner(ctx),
@@ -527,8 +532,7 @@ async function judgeNext(
                 streamsText: false,
                 signal: ctx.signal,
                 logger: ctx.logger,
-                training: true,
-                platformSpend: false,
+                payerId: agentOwner(ctx),
               },
               {
                 ...past,

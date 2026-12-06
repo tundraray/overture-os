@@ -3,6 +3,7 @@ import {
   AgentMemoryViewSchema,
   CopyResultSchema,
   LibraryChoicesSchema,
+  LibrarySettingsSchema,
   MemoryHistoryViewSchema,
   PluginEnabledSchema,
   RecordDetailSchema,
@@ -21,6 +22,7 @@ import {
   type CreateLibraryBody,
   type Language,
   type LibraryChoices,
+  type LibrarySettings,
   type MemoryHistoryView,
   type PluginEnabled,
   type RecordAudienceBody,
@@ -37,6 +39,8 @@ import {
   type TrainingState,
   type TrainingView,
   type UpdateLibraryBody,
+  type UpdateLibrarySettingsBody,
+  type UpdateRecordBody,
 } from '@overture-os/contracts';
 import { apiRequest } from '@/lib/api/api-request';
 
@@ -216,4 +220,39 @@ export const libraryApi = {
   /** The servers usable to the employee and the model of a new record. */
   choices: (): Promise<LibraryChoices> =>
     apiRequest({ path: '/api/library/choices', schema: LibraryChoicesSchema }),
+};
+
+/** `/api/admin/library/…`: the panel's routes of the built-in records. */
+const adminLibraryRoute = (segment: string): string =>
+  `/api/admin/library/${encodeURIComponent(segment)}`;
+
+/** The panel's agents and deep agents (design-library.md, admin routes). */
+export const systemLibraryApi = {
+  system: (): Promise<RecordSummary[]> =>
+    apiRequest({
+      path: adminLibraryRoute('system'),
+      schema: RecordSummaryListSchema,
+    }),
+  get: (id: string): Promise<RecordDetail> =>
+    apiRequest({ path: adminLibraryRoute(id), schema: RecordDetailSchema }),
+  save: (id: string, body: UpdateRecordBody): Promise<RecordDetail> =>
+    apiRequest({
+      path: adminLibraryRoute(id),
+      method: 'PUT',
+      body,
+      schema: RecordDetailSchema,
+    }),
+  /** "Step limit for a new record". */
+  settings: (): Promise<LibrarySettings> =>
+    apiRequest({
+      path: adminLibraryRoute('settings'),
+      schema: LibrarySettingsSchema,
+    }),
+  saveSettings: (body: UpdateLibrarySettingsBody): Promise<LibrarySettings> =>
+    apiRequest({
+      path: adminLibraryRoute('settings'),
+      method: 'PUT',
+      body,
+      schema: LibrarySettingsSchema,
+    }),
 };

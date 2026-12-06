@@ -17,7 +17,7 @@ import type {
 } from '@overture-os/contracts';
 import { cn } from 'cn';
 import { Button } from '@/components/ui/button';
-import { useAdminRight } from '@/features/shell/use-admin-right';
+import { useAdminRight } from '@/lib/shell/use-admin-right';
 import {
   DropdownMenu,
   DropdownMenuContent,

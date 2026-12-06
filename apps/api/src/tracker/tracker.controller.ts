@@ -4,14 +4,12 @@ import {
   Delete,
   Get,
   HttpCode,
-  Inject,
   Param,
   Patch,
   Post,
   Query,
   Req,
 } from '@nestjs/common';
-import { LOGGER, type Logger } from '@overture-os/common';
 import {
   TrackerCommentBodySchema,
   TrackerDelegationBodySchema,
@@ -27,24 +25,15 @@ import {
   type TrackerTaskPatchBody,
   type TrackerTaskView,
 } from '@overture-os/contracts';
-import { chatRoute } from '../chat/chat.errors';
-import {
-  loggedRoute,
-  type RouteCall,
-  type RouteStyle,
-} from '../common/logged-route';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import type { AuthedRequest } from '../identity/auth-user';
 import { TrackerService } from './tracker.service';
-
-/**
- * The routes that send through the chat (KD-2, KD-5): a refused start leaves as 409 `START_REFUSED` with its reason,
- * the service's own codes and the chip's 404 as they are.
- */
-const SENDING: RouteStyle = {
-  subject: 'route',
-  toHttpError: chatRoute().toHttpError,
-};
+import {
+  RouteOutcome,
+  RouteRequest,
+  validFields,
+  PackageErrors,
+} from '../common/route-logging.interceptor';
 
 /**
  * What a route logs of a task: ids, the status and counts, never a title, a description, a comment or a label (NFR-03,
@@ -64,15 +53,22 @@ const taskOutcome = (view: TrackerTaskView) => ({
  */
 @Controller('tracker/tasks')
 export class TrackerController {
-  private readonly logger: Logger;
+  constructor(private readonly tracker: TrackerService) {}
 
-  constructor(
-    private readonly tracker: TrackerService,
-    @Inject(LOGGER) logger: Logger,
-  ) {
-    this.logger = logger.child({ service: 'tracker.routes' });
-  }
-
+  @RouteRequest((_body, query) =>
+    validFields(
+      TrackerTaskListQuerySchema,
+      query,
+      ({ status, sort, label }) => ({
+        status,
+        sort,
+        byLabel: label !== undefined,
+      }),
+    ),
+  )
+  @RouteOutcome((list: TrackerTaskListResponse) => ({
+    count: list.tasks.length,
+  }))
   @Get()
   list(
     @Query(new ZodValidationPipe(TrackerTaskListQuerySchema))
@@ -80,19 +76,21 @@ export class TrackerController {
     @Req() req: AuthedRequest,
   ): Promise<TrackerTaskListResponse> {
     const ownerId = req.user.id;
-    return this.logged({
-      route: 'GET /tracker/tasks',
-      fields: {
-        ownerId,
-        status: query.status,
-        sort: query.sort,
-        byLabel: query.label !== undefined,
-      },
-      work: () => this.tracker.list(ownerId, query),
-      outcomeOf: (list) => ({ count: list.tasks.length }),
-    });
+    return this.tracker.list(ownerId, query);
   }
 
+  @RouteRequest((body) =>
+    validFields(
+      TrackerTaskCreateBodySchema,
+      body,
+      ({ title, description }) => ({
+        titleLength: title.length,
+        descriptionLength: description.length,
+      }),
+    ),
+  )
+  // The record's `parentId` is the view's.
+  @RouteOutcome(taskOutcome)
   @Post()
   @HttpCode(201)
   create(
@@ -101,132 +99,100 @@ export class TrackerController {
     @Req() req: AuthedRequest,
   ): Promise<TrackerTaskView> {
     const ownerId = req.user.id;
-    return this.logged({
-      route: 'POST /tracker/tasks',
-      fields: {
-        ownerId,
-        titleLength: body.title.length,
-        descriptionLength: body.description.length,
-        parentId: body.parentId,
-      },
-      work: () => this.tracker.create(ownerId, body),
-      outcomeOf: taskOutcome,
-    });
+    return this.tracker.create(ownerId, body);
   }
 
-  @Get(':id')
+  @RouteOutcome(taskOutcome)
+  @Get(':taskId')
   get(
-    @Param('id') id: string,
+    @Param('taskId') id: string,
     @Req() req: AuthedRequest,
   ): Promise<TrackerTaskView> {
     const ownerId = req.user.id;
-    return this.logged({
-      route: 'GET /tracker/tasks/:id',
-      fields: { ownerId, taskId: id },
-      work: () => this.tracker.get(id, ownerId),
-      outcomeOf: taskOutcome,
-    });
+    return this.tracker.get(id, ownerId);
   }
 
-  @Patch(':id')
+  @RouteRequest((body) =>
+    validFields(TrackerTaskPatchBodySchema, body, (patch) => ({
+      changed: Object.keys(patch),
+      titleLength: patch.title?.length,
+      descriptionLength: patch.description?.length,
+      labelCount: patch.labels?.length,
+      newStatus: patch.status,
+    })),
+  )
+  @RouteOutcome(taskOutcome)
+  @Patch(':taskId')
   update(
-    @Param('id') id: string,
+    @Param('taskId') id: string,
     @Body(new ZodValidationPipe(TrackerTaskPatchBodySchema))
     body: TrackerTaskPatchBody,
     @Req() req: AuthedRequest,
   ): Promise<TrackerTaskView> {
     const ownerId = req.user.id;
-    return this.logged({
-      route: 'PATCH /tracker/tasks/:id',
-      fields: {
-        ownerId,
-        taskId: id,
-        changed: Object.keys(body),
-        titleLength: body.title?.length,
-        descriptionLength: body.description?.length,
-        labelCount: body.labels?.length,
-        newStatus: body.status,
-      },
-      work: () => this.tracker.update(id, ownerId, body),
-      outcomeOf: taskOutcome,
-    });
+    return this.tracker.update(id, ownerId, body);
   }
 
-  @Delete(':id')
+  /** Answers 204 without a body; the number of deleted subtasks goes only to the record. */
+  @RouteOutcome((subtasks: number) => ({ subtasks }))
+  @Delete(':taskId')
   @HttpCode(204)
-  async delete(
-    @Param('id') id: string,
+  delete(
+    @Param('taskId') id: string,
     @Req() req: AuthedRequest,
-  ): Promise<void> {
+  ): Promise<number> {
     const ownerId = req.user.id;
-    await this.logged({
-      route: 'DELETE /tracker/tasks/:id',
-      fields: { ownerId, taskId: id },
-      work: () => this.tracker.delete(id, ownerId),
-      outcomeOf: (subtasks) => ({ subtasks }),
-    });
+    return this.tracker.delete(id, ownerId);
   }
 
-  @Post(':id/comments')
+  @RouteRequest((body) =>
+    validFields(TrackerCommentBodySchema, body, ({ text, forward }) => ({
+      textLength: text.length,
+      forward,
+    })),
+  )
+  @RouteOutcome((view: TrackerTaskView) => ({
+    ...taskOutcome(view),
+    forwardTo: view.forwardTo?.conversationId ?? null,
+  }))
+  @PackageErrors()
+  @Post(':taskId/comments')
   @HttpCode(201)
   comment(
-    @Param('id') id: string,
+    @Param('taskId') id: string,
     @Body(new ZodValidationPipe(TrackerCommentBodySchema))
     body: TrackerCommentBody,
     @Req() req: AuthedRequest,
   ): Promise<TrackerTaskView> {
     const ownerId = req.user.id;
-    return this.logged(
-      {
-        route: 'POST /tracker/tasks/:id/comments',
-        fields: {
-          ownerId,
-          taskId: id,
-          textLength: body.text.length,
-          forward: body.forward,
-        },
-        work: () => this.tracker.comment(id, ownerId, body),
-        outcomeOf: (view) => ({
-          ...taskOutcome(view),
-          forwardedTo: body.forward
-            ? view.forwardTo?.conversationId
-            : undefined,
-        }),
-      },
-      SENDING,
-    );
+    return this.tracker.comment(id, ownerId, body);
   }
 
-  @Post(':id/delegations')
+  @RouteRequest((body) =>
+    validFields(
+      TrackerDelegationBodySchema,
+      body,
+      ({ agentId, note, language }) => ({
+        agentId,
+        noteLength: note?.length,
+        language,
+      }),
+    ),
+  )
+  @RouteOutcome((delegation: TrackerDelegationResponse) => ({
+    ...taskOutcome(delegation.task),
+    conversationId: delegation.conversationId,
+  }))
+  @PackageErrors()
+  @Post(':taskId/delegations')
   @HttpCode(201)
   delegate(
-    @Param('id') id: string,
+    @Param('taskId') id: string,
     @Body(new ZodValidationPipe(TrackerDelegationBodySchema))
     body: TrackerDelegationBody,
     @Req() req: AuthedRequest,
   ): Promise<TrackerDelegationResponse> {
     const ownerId = req.user.id;
-    return this.logged(
-      {
-        route: 'POST /tracker/tasks/:id/delegations',
-        fields: {
-          ownerId,
-          taskId: id,
-          agentId: body.agentId,
-          noteLength: body.note?.length,
-          language: body.language,
-        },
-        work: () => this.tracker.delegate(id, ownerId, body),
-        outcomeOf: (delegation) => ({
-          ...taskOutcome(delegation.task),
-          conversationId: delegation.conversationId,
-        }),
-      },
-      SENDING,
-    );
-  }
-
-  private logged<T>(call: RouteCall<T>, style?: RouteStyle): Promise<T> {
-    return loggedRoute(this.logger, call, style);
+    return this.tracker.delegate(id, ownerId, body);
   }
 }

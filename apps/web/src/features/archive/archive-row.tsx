@@ -16,10 +16,9 @@ import {
 import { formatListTime } from '@/i18n/formats';
 import { threadPath } from '@/lib/shell-route';
 import { cn } from '@/lib/utils';
-import { MarkedTextView } from '@/features/search/search-result';
-import { ExportThreadItem } from '@/features/shell/history/export-thread';
-import { CopyThreadLinkItem } from '@/features/shell/history/thread-history-item';
-import { MENU_ROW } from '@/features/shell/notifications/thread-notifications-menu';
+import { MarkedTextView } from '@/components/marked-text';
+import { ExportThreadItem } from '@/components/export-thread';
+import { CopyThreadLinkItem, MENU_ROW } from '@/components/thread-menu';
 
 /** Holds the conversation id on a row: the screen finds a row's link by it after a restore or a deletion. */
 export const ARCHIVE_ROW_ATTRIBUTE = 'data-archive-row';

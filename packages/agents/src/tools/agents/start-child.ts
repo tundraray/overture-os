@@ -1,4 +1,3 @@
-import type { Logger } from '@overture-os/common';
 import {
   AGENT_TASK_TYPE,
   DEEP_AGENT_TASK_TYPE,
@@ -48,28 +47,46 @@ export interface StartChildRequest {
   readonly forkedFrom?: {
     readonly throughSeq: number;
   };
+  /** Set only for a subagent of `task`: the runtime wakes the parent by the rule of awaited children. */
+  readonly awaited?: boolean;
+  /** The fields a subagent of `task` answers with; none when absent or empty. */
+  readonly answerFields?: readonly NonNullable<
+    AgentTaskInput['answerFields']
+  >[number][];
+}
+
+/** The one depth rule: a child of an agent at `depth` would be deeper than `AGENT_MAX_DEPTH`. */
+export function childTooDeep(depth: number, maxDepth: number): boolean {
+  return depth + 1 > maxDepth;
 }
 
 /**
- * The start of a child agent inside its parent's step commit (agent-launch.md), as `Delegations.open` starts a
- * subagent: the child is not deeper than `AGENT_MAX_DEPTH` (`DEPTH_LIMIT`), then `effects.spawn` of a task of
- * the child's type (`childTypeOf`) with an empty input, then its session and `task` entry by
- * `Sessions.ensureSession` in the same transaction (KD-8). After the commit the child exists whole; its object
- * is built by `AgentFactory` for each of its steps. Answers the child's id at once.
+ * The one start of a child agent inside its parent's step commit (agent-launch.md) — by a start tool, by the
+ * trainer and for each subagent of `task`: the child is not deeper than `AGENT_MAX_DEPTH` (`DEPTH_LIMIT`), then
+ * `effects.spawn` of a task of the child's type (`childTypeOf`) with its answer fields as input, then its session
+ * and `task` entry by `Sessions.ensureSession` in the same transaction (KD-8). After the commit the child exists
+ * whole; its object is built by `AgentFactory` for each of its steps. Answers the child's id at once.
  */
 export async function startChild(
   deps: StartChildDeps,
   { effects, caller, callId }: StartChildScope,
-  { run, prompt, description, files, forkedFrom }: StartChildRequest,
+  request: StartChildRequest,
 ): Promise<string> {
-  if (caller.depth + 1 > deps.maxDepth) {
+  const { run, prompt, description, files, forkedFrom, awaited } = request;
+  if (childTooDeep(caller.depth, deps.maxDepth)) {
     throw new AgentsError(
       'DEPTH_LIMIT',
       `A child of an agent at depth ${caller.depth} is deeper than AGENT_MAX_DEPTH ${deps.maxDepth}`,
     );
   }
-  const input: AgentTaskInput = {};
-  const agentId = await effects.spawn({ type: childTypeOf(run), input });
+  const answerFields = request.answerFields ?? [];
+  const input: AgentTaskInput =
+    answerFields.length === 0 ? {} : { answerFields: [...answerFields] };
+  const agentId = await effects.spawn({
+    type: childTypeOf(run),
+    input,
+    ...(awaited === true ? { awaited } : {}),
+  });
   await deps.sessions.ensureSession(
     { taskId: agentId, ownerId: caller.ownerId, parentId: caller.agentId },
     {
@@ -108,29 +125,29 @@ export interface StartLogEntry {
   readonly startedAt: number;
 }
 
-/** Logs a start or its refusal with the record, its version and the subagent (design-runtime.md, Logging). */
-export function logStart(logger: Logger, entry: StartLogEntry): void {
+/**
+ * The fields of the `agents start done` or `agents start refused` record: the record, its version and the
+ * subagent (design-runtime.md, Logging).
+ */
+export function startLogFields(entry: StartLogEntry): Record<string, unknown> {
   const run =
     entry.resolution?.kind === 'started' ? entry.resolution.run : null;
-  logger.info(
-    entry.refusal === null ? 'agents start done' : 'agents start refused',
-    {
-      ownerId: entry.ownerId,
-      rootId: entry.rootId,
-      parentId: entry.parentId,
-      agentId: entry.agentId,
-      source: entry.source,
-      recordId: run?.version.agentId ?? entry.recordId ?? null,
-      name: run?.name ?? entry.name ?? null,
-      chipRecordId: entry.chipRecordId ?? null,
-      versionId: run?.version.id ?? null,
-      version: run?.version.number ?? null,
-      subagent: run?.subagent ?? null,
-      model: run?.model ?? null,
-      outcome: entry.refusal ?? 'started',
-      refusedModel:
-        entry.resolution?.kind === 'refused' ? entry.resolution.model : null,
-      durationMs: Date.now() - entry.startedAt,
-    },
-  );
+  return {
+    ownerId: entry.ownerId,
+    rootId: entry.rootId,
+    parentId: entry.parentId,
+    agentId: entry.agentId,
+    source: entry.source,
+    recordId: run?.version.agentId ?? entry.recordId ?? null,
+    name: run?.name ?? entry.name ?? null,
+    chipRecordId: entry.chipRecordId ?? null,
+    versionId: run?.version.id ?? null,
+    version: run?.version.number ?? null,
+    subagent: run?.subagent ?? null,
+    model: run?.model ?? null,
+    outcome: entry.refusal ?? 'started',
+    refusedModel:
+      entry.resolution?.kind === 'refused' ? entry.resolution.model : null,
+    durationMs: Date.now() - entry.startedAt,
+  };
 }

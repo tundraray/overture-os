@@ -1,46 +1,68 @@
 'use client';
 
 import { settingsHeading } from '@/lib/focus';
-import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { LoaderCircle, RotateCwIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
+import { useStore } from 'zustand';
 import type { McpConnection } from '@overture-os/contracts';
 import { StateBadge } from '@/components/state-badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { TokenField } from '@/components/secret-field';
 import { describeApiError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 import {
   takeConnectReturn,
   type ConnectReturn,
-} from '@/features/admin/connect-return';
-import { mcpApi } from '@/features/admin/mcp-api';
+} from '@/features/account/connect-return';
+import { mcpApi } from '@/features/account/mcp-api';
+import { useResource } from '@/hooks/use-resource';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { cn } from '@/lib/utils';
 
 type Load =
   | { status: 'loading' }
   | { status: 'error' }
-  | { status: 'ready'; connections: McpConnection[] };
+  | { status: 'ready'; connections: readonly McpConnection[] };
 
 const hostOf = (url: string): string => new URL(url).host;
 
 /**
- * MA-01 of UXRD Screen 3: a row per personal-OAuth server the employee may use, read when the page opens
- * (read-on-open, without the shared hook). "Connect" is a link: the connect route answers 302 to the
+ * MA-01 of UXRD Screen 3: a row per personal-OAuth or personal-token server the employee may use, read when the page
+ * opens (read-on-open). "Connect" is a link: the connect route answers 302 to the
  * authorization server (web-api-client: a navigation instead of a request). The return from it lands here with
- * `connected` or `error=connect_failed` in the address.
+ * `connected` or `error=connect_failed` in the address. A personal-token row opens one token form at a time (MA-04).
  */
 export function ConnectionsSection() {
   const t = useTranslations('account');
   const headingId = useId();
-  const [load, setLoad] = useState<Load>({ status: 'loading' });
-  const [attempt, setAttempt] = useState(0);
+  const { mcpConnections } = useShellServices();
+  const read = useResource(
+    mcpConnections.read,
+    'mcp-connections',
+    'account: mcp connections',
+  );
+  // The read on open gives the loading and error states; the rows come from the store, which patches a row's status.
+  const rows = useStore(mcpConnections, (state) => state.rows);
   const [connecting, setConnecting] = useState<string | null>(null);
   const [disconnecting, setDisconnecting] = useState<string | null>(null);
   const [failedServer, setFailedServer] = useState<string | null>(null);
   const [failedUnknown, setFailedUnknown] = useState(false);
   const [focusServer, setFocusServer] = useState<string | null>(null);
+  /** The row whose token form is open: one at a time, so opening another drops what was typed in the first. */
+  const [tokenForm, setTokenForm] = useState<string | null>(null);
+  const [savingToken, setSavingToken] = useState<string | null>(null);
+  const [tokenFailed, setTokenFailed] = useState<string | null>(null);
   const returned = useRef<ConnectReturn | null>(null);
   const rowActions = useRef(new Map<string, HTMLElement>());
 
@@ -55,48 +77,36 @@ export function ConnectionsSection() {
     toast.success(t('connections.connectedNotice', { server })),
   );
 
-  // `attempt` grows with "Retry", which shows Loading itself; an answer after leaving the page or after a
-  // newer attempt is dropped.
-  useEffect(() => {
-    let current = true;
-    const applyReturn = (outcome: ConnectReturn): void => {
-      if (outcome.server === null) {
-        // The return matched no connection request: the failure goes above the list instead of under a row.
-        logger.warn('account: mcp connect returned without a server', {
-          kind: outcome.kind,
-        });
-        setFailedUnknown(true);
-        return;
-      }
-      logger.info('account: mcp connect returned', {
+  // The return applies once, to the first list read after the page opened.
+  const applyReturn = useEffectEvent((outcome: ConnectReturn): void => {
+    if (outcome.server === null) {
+      // The return matched no connection request: the failure goes above the list instead of under a row.
+      logger.warn('account: mcp connect returned without a server', {
         kind: outcome.kind,
-        server: outcome.server,
       });
-      if (outcome.kind === 'connected') noticeConnected(outcome.server);
-      else setFailedServer(outcome.server);
-      setFocusServer(outcome.server);
-    };
-    mcpApi.connections().then(
-      (connections) => {
-        if (!current) return;
-        setLoad({ status: 'ready', connections });
-        const outcome = returned.current;
-        returned.current = null;
-        if (outcome !== null) applyReturn(outcome);
-      },
-      (error: unknown) => {
-        if (!current) return;
-        logger.error(
-          'account: mcp connections read failed',
-          describeApiError(error),
-        );
-        setLoad({ status: 'error' });
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [attempt]);
+      setFailedUnknown(true);
+      return;
+    }
+    logger.info('account: mcp connect returned', {
+      kind: outcome.kind,
+      server: outcome.server,
+    });
+    if (outcome.kind === 'connected') noticeConnected(outcome.server);
+    else setFailedServer(outcome.server);
+    setFocusServer(outcome.server);
+  });
+  // A layout effect: the outcome shows in the same paint as the list it belongs to.
+  useLayoutEffect(() => {
+    if (read.status !== 'ready') return;
+    const outcome = returned.current;
+    returned.current = null;
+    if (outcome !== null) applyReturn(outcome);
+  }, [read.status]);
+
+  const load: Load =
+    read.status === 'ready'
+      ? { status: 'ready', connections: rows }
+      : { status: read.status === 'error' ? 'error' : 'loading' };
 
   // UXRD Accessibility: after the return, focus goes to the row's button. A frame later than the page's own
   // focus on its `h1`, which is also deferred by a frame, so the return wins.
@@ -109,26 +119,26 @@ export function ConnectionsSection() {
     return () => cancelAnimationFrame(frame);
   }, [focusServer, load.status]);
 
-  async function handleDisconnect(server: string): Promise<void> {
+  async function handleDisconnect(row: McpConnection): Promise<void> {
+    const { server } = row;
     setDisconnecting(server);
     try {
-      await mcpApi.disconnect(server);
-      logger.info('account: mcp account disconnected', { server });
-      // The DELETE answers 204 with no body, and the only change is this row's status (UXRD MA-01, disconnecting).
-      setLoad((current) =>
-        current.status === 'ready'
-          ? {
-              status: 'ready',
-              connections: current.connections.map((row) =>
-                row.server === server ? { ...row, status: 'needs_auth' } : row,
-              ),
-            }
-          : current,
-      );
+      await mcpConnections.disconnect(server);
+      logger.info('account: mcp account disconnected', {
+        server,
+        mode: row.mode,
+      });
       setFailedServer((failed) => (failed === server ? null : failed));
       // The focused "Disconnect" is replaced by "Connect": focus follows to it instead of falling to the body.
       setFocusServer(server);
-      toast.success(t('connections.disconnectedNotice', { server }));
+      toast.success(
+        t(
+          row.mode === 'token'
+            ? 'connections.tokenRemoved'
+            : 'connections.disconnectedNotice',
+          { server },
+        ),
+      );
     } catch (error) {
       logger.error('account: mcp account disconnect failed', {
         server,
@@ -137,6 +147,28 @@ export function ConnectionsSection() {
       toast.error(t('connections.disconnectFailed', { server }));
     } finally {
       setDisconnecting(null);
+    }
+  }
+
+  /** MA-04: the token left the field when "Save" was pressed; it lives only in this call. */
+  async function handleSaveToken(server: string, token: string): Promise<void> {
+    setSavingToken(server);
+    setTokenFailed(null);
+    try {
+      await mcpConnections.saveToken(server, token);
+      logger.info('account: mcp token saved', { server });
+      setTokenForm(null);
+      setFocusServer(server);
+      toast.success(t('connections.tokenSaved', { server }));
+    } catch (error) {
+      // The log names the server and the refusal, never the token.
+      logger.error('account: mcp token save failed', {
+        server,
+        ...describeApiError(error),
+      });
+      setTokenFailed(server);
+    } finally {
+      setSavingToken(null);
     }
   }
 
@@ -183,14 +215,7 @@ export function ConnectionsSection() {
       {load.status === 'error' && (
         <div className="flex flex-col items-start gap-3 text-sm leading-5">
           <p role="alert">{t('connections.loadFailed')}</p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setLoad({ status: 'loading' });
-              setAttempt((count) => count + 1);
-            }}
-          >
+          <Button variant="outline" size="sm" onClick={read.reload}>
             <RotateCwIcon aria-hidden />
             {t('retry')}
           </Button>
@@ -219,7 +244,26 @@ export function ConnectionsSection() {
               failed={failedServer === row.server}
               actionRef={setRowAction(row.server)}
               onConnect={() => setConnecting(row.server)}
-              onDisconnect={() => void handleDisconnect(row.server)}
+              onDisconnect={() => void handleDisconnect(row)}
+              tokenForm={
+                tokenForm === row.server ? (
+                  <TokenForm
+                    server={row.server}
+                    saving={savingToken === row.server}
+                    failed={tokenFailed === row.server}
+                    onSave={(token) => void handleSaveToken(row.server, token)}
+                    onCancel={() => {
+                      setTokenForm(null);
+                      setTokenFailed(null);
+                      setFocusServer(row.server);
+                    }}
+                  />
+                ) : null
+              }
+              onOpenTokenForm={() => {
+                setTokenForm(row.server);
+                setTokenFailed(null);
+              }}
             />
           ))}
         </ul>
@@ -236,6 +280,9 @@ type ConnectionRowProps = {
   actionRef: (element: HTMLElement | null) => void;
   onConnect: () => void;
   onDisconnect: () => void;
+  /** The open token form under a personal-token row; null when closed. */
+  tokenForm: ReactNode;
+  onOpenTokenForm: () => void;
 };
 
 /** Name and host on the left, the badge and one `outline` `sm` button on the right; below 768 px the button goes under the name. */
@@ -247,6 +294,8 @@ function ConnectionRow({
   actionRef,
   onConnect,
   onDisconnect,
+  tokenForm,
+  onOpenTokenForm,
 }: ConnectionRowProps) {
   const t = useTranslations('account.connections');
   const nameId = useId();
@@ -264,13 +313,27 @@ function ConnectionRow({
           </span>
           <span className="text-xs leading-4 font-medium break-all text-muted-foreground">
             {hostOf(row.url)}
+            {row.mode === 'token' && t('tokenSuffix')}
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-3">
           <StateBadge state={connected ? 'ok' : 'action'}>
             {connected ? t('connected') : t('needsAuth')}
           </StateBadge>
-          {connected ? (
+          {row.mode === 'token' && (connected || tokenForm === null) && (
+            <Button
+              ref={connected ? undefined : actionRef}
+              variant="outline"
+              size="sm"
+              className={actionClass}
+              aria-expanded={tokenForm !== null}
+              disabled={tokenForm !== null}
+              onClick={onOpenTokenForm}
+            >
+              {connected ? t('replaceToken') : t('enterToken')}
+            </Button>
+          )}
+          {row.mode === 'token' && !connected ? null : connected ? (
             <Button
               ref={actionRef}
               variant="outline"
@@ -308,6 +371,7 @@ function ConnectionRow({
           )}
         </div>
       </div>
+      {tokenForm}
       {failed && !connected && (
         <p
           role="alert"
@@ -317,5 +381,86 @@ function ConnectionRow({
         </p>
       )}
     </li>
+  );
+}
+
+/**
+ * MA-04: the personal token's form under its row. The value lives only in the field's state and leaves it the moment
+ * "Save" is pressed, whatever the outcome (KD-14); a failure keeps the form open with the field empty.
+ */
+function TokenForm({
+  server,
+  saving,
+  failed,
+  onSave,
+  onCancel,
+}: {
+  server: string;
+  saving: boolean;
+  failed: boolean;
+  onSave: (token: string) => void;
+  onCancel: () => void;
+}) {
+  const t = useTranslations('account.connections');
+  const id = useId();
+  const [token, setToken] = useState('');
+  const fieldRef = useRef<HTMLInputElement>(null);
+  const empty = token === '';
+
+  // The form opens with the focus in its field (MA-04, «Форма открыта»), and a failure puts it back there.
+  useEffect(() => {
+    if (!saving) fieldRef.current?.focus();
+  }, [saving]);
+
+  const save = (): void => {
+    if (saving || empty) return;
+    const sent = token;
+    setToken('');
+    onSave(sent);
+  };
+
+  return (
+    <div className="flex flex-col gap-2">
+      <TokenField
+        id={`${id}-token`}
+        label={t('tokenLabel')}
+        name={t('tokenName', { server })}
+        hint={t('tokenHint', { server })}
+        placeholder={t('tokenPlaceholder')}
+        value={token}
+        onChange={setToken}
+        error={failed ? t('tokenSaveFailed', { server }) : undefined}
+        disabled={saving}
+        onEnter={save}
+        inputRef={fieldRef}
+      />
+      {empty && !saving && (
+        <p id={`${id}-reason`} className="sr-only">
+          {t('tokenUnavailable')}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          className="touch:h-10 aria-disabled:opacity-50"
+          disabled={saving}
+          aria-disabled={(empty && !saving) || undefined}
+          aria-describedby={empty && !saving ? `${id}-reason` : undefined}
+          onClick={save}
+        >
+          {saving && <LoaderCircle className="animate-spin" aria-hidden />}
+          {saving ? t('saving') : t('save')}
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="touch:h-10"
+          disabled={saving}
+          onClick={onCancel}
+        >
+          {t('cancel')}
+        </Button>
+      </div>
+    </div>
   );
 }

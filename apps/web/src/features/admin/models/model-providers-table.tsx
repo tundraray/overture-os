@@ -28,7 +28,7 @@ import type { Resource } from '@/hooks/use-resource';
 import { formatModel } from '@/lib/agent-format';
 import { adminApi } from '@/features/admin/admin-api';
 import { isNotFound, rereadOnNotFound } from '@/lib/admin-errors';
-import { providerKindText } from '@/features/admin/model-providers';
+import { providerKindText } from '@/features/admin/models/provider-kind';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import { formatListTime } from '@/i18n/formats';
 import { logger } from '@/lib/logger';

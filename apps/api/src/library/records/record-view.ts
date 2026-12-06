@@ -6,10 +6,9 @@ import {
   type RecordAudience,
   type RecordBody,
   type RecordDetail,
-  type RecordHeader,
   type RecordSummary,
-  type ResolvedRecord,
 } from '@overture-os/contracts';
+import { type RecordHeader, type ResolvedRecord } from '@overture-os/agents';
 import type { LibraryRecord } from '../library.types';
 import {
   type CompositionView,

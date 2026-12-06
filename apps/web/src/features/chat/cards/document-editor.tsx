@@ -8,8 +8,8 @@ import {
   type Document,
 } from '@overture-os/contracts';
 import { InstructionField } from '@/components/instruction-field';
-import type { EditDraft } from '@/features/shell/edit-drafts';
-import { useShellServices } from '@/features/shell/shell-actions';
+import type { EditDraft } from '@/lib/shell/edit-drafts';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 

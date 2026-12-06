@@ -1,12 +1,38 @@
 import type {
   AgentVersion,
   BuiltinKey,
-  RecordHeader,
-  ResolvedAgent,
-  ResolvedRecord,
-  ResolvedSkill,
+  RecordAuthor,
+  RecordBody,
+  RecordKind,
   SkillVersion,
+  StartableKind,
 } from '@overture-os/contracts';
+
+/**
+ * Row of `listVisible(viewerId)`; `version` and `versionId` — the number and the id of the active version;
+ * `shared` — the record has at least one holder. `listVisible` lists them by name without case, agents of
+ * one name earliest created first (the name winner of KD-5 takes the first of several colleagues' agents).
+ */
+export type RecordHeader = {
+  id: string;
+  kind: RecordKind;
+  name: string;
+  description: string;
+  version: number;
+  versionId: string;
+  builtinKey: string | null;
+  author: RecordAuthor | null;
+  mine: boolean;
+  shared: boolean;
+  offerInChat: boolean;
+};
+
+/** Answer of `resolve`: the header and the content of its active version. */
+export type ResolvedRecord = Omit<RecordHeader, 'kind'> & RecordBody;
+/** A resolved record that starts: an agent or a deep agent, never a skill. */
+export type ResolvedAgent = Extract<ResolvedRecord, { kind: StartableKind }>;
+/** A resolved skill: its header and the text of its active version (agent-guidance KD-6). */
+export type ResolvedSkill = Extract<ResolvedRecord, { kind: 'skill' }>;
 
 /**
  * The catalogue of agents and deep agents as the runtime sees it (data-model design-agents.md, the

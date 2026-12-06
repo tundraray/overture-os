@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import type { FileKind, FileSummary } from '@overture-os/contracts';
 import { useOpenTab } from '@/features/chat/feed/feed-context';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { describeApiError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 
@@ -106,7 +106,7 @@ export function useOpenFile(): {
   routeOf: (file: FileSummary) => FileRoute;
   open: (threadId: string, file: FileSummary, button: HTMLElement) => void;
 } {
-  const openTab = useOpenTab();
+  const openTab = useOpenTab('file');
   const openPdf = useOpenPdf();
   const download = useFileDownload();
   const routeOf = (file: FileSummary): FileRoute =>

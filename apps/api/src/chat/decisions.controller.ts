@@ -1,14 +1,4 @@
-import {
-  Body,
-  Controller,
-  HttpCode,
-  Inject,
-  Param,
-  Post,
-  Req,
-} from '@nestjs/common';
-import { LOGGER, type Logger } from '@overture-os/common';
-import { loggedRoute } from '../common/logged-route';
+import { Body, Controller, HttpCode, Param, Post, Req } from '@nestjs/common';
 import {
   DecisionRequestSchema,
   type DecisionRequest,
@@ -17,7 +7,12 @@ import {
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import type { AuthedRequest } from '../identity/auth-user';
 import { AgentControlService } from './agent-control.service';
-import { chatRoute } from './chat.errors';
+import {
+  RouteOutcome,
+  RouteRequest,
+  validFields,
+  PackageErrors,
+} from '../common/route-logging.interceptor';
 
 /**
  * `POST /decisions/:decisionId` (design-chat.md, Flow 4): a decision on a request
@@ -26,15 +21,19 @@ import { chatRoute } from './chat.errors';
  */
 @Controller('decisions')
 export class DecisionsController {
-  private readonly logger: Logger;
+  constructor(private readonly control: AgentControlService) {}
 
-  constructor(
-    private readonly control: AgentControlService,
-    @Inject(LOGGER) logger: Logger,
-  ) {
-    this.logger = logger.child({ service: 'chat.decisions' });
-  }
-
+  @RouteRequest((body) =>
+    validFields(DecisionRequestSchema, body, (request) => ({
+      approve: request.approve,
+      withArgs: request.args !== undefined,
+      withToken: request.token !== undefined,
+    })),
+  )
+  @RouteOutcome((answer: DecisionResponse) => ({
+    decisionOutcome: answer.outcome,
+  }))
+  @PackageErrors('DECISION_NOT_FOUND')
   @Post(':decisionId')
   @HttpCode(200)
   decide(
@@ -43,19 +42,6 @@ export class DecisionsController {
     @Req() req: AuthedRequest,
   ): Promise<DecisionResponse> {
     const ownerId = req.user.id;
-    return loggedRoute(
-      this.logger,
-      {
-        route: 'POST /decisions/:decisionId',
-        fields: { ownerId, decisionId },
-        work: () => this.control.decide(decisionId, ownerId, body),
-        outcomeOf: (answer) => ({
-          decisionOutcome: answer.outcome,
-          approve: body.approve,
-          withArgs: body.args !== undefined,
-        }),
-      },
-      chatRoute('DECISION_NOT_FOUND'),
-    );
+    return this.control.decide(decisionId, ownerId, body);
   }
 }

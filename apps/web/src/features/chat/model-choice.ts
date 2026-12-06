@@ -9,7 +9,7 @@ import {
 import {
   choiceReason,
   type ModelChoiceReason,
-} from '@/features/admin/model-providers';
+} from '@/components/model-options';
 
 /**
  * The choice that goes to the server for `model` at `level` (turn-context KD-1, model-catalogue AC-09.3): `level`

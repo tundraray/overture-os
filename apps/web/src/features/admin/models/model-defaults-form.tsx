@@ -24,7 +24,7 @@ import {
   modelListRow,
   modelOptions,
   type ModelOption,
-} from '@/features/admin/model-providers';
+} from '@/components/model-options';
 import { AdminForm, CAPTION, FormWarning } from '@/components/admin-form';
 import { cn } from '@/lib/utils';
 import { DataTable, type DataTableState } from '@/components/data-table';

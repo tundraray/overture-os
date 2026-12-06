@@ -12,7 +12,7 @@ import { useTranslations } from 'next-intl';
 import { THREAD_TITLE_MAX_LENGTH } from '@overture-os/contracts';
 import { CAPTION } from '@/components/admin-form';
 import { Input } from '@/components/ui/input';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { describeApiError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 import { startTimer } from '@/lib/timer';

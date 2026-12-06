@@ -2,13 +2,12 @@ import { createLogger } from '@overture-os/common';
 import {
   type AgentVersion,
   type DeepAgentContent,
-  type RecordHeader,
   NOTEPAD_TOOLS,
 } from '@overture-os/contracts';
+import { type RecordHeader } from '../start/record-library';
 import {
   McpAccountsRepository,
   McpServersRepository,
-  ConversationsRepository,
   type Database,
   Db,
 } from '@overture-os/db';
@@ -17,14 +16,15 @@ import { z } from 'zod';
 
 import { DeepAgent } from '../deep/deep-agent';
 import { type DeepAgentVersion, subagentStart } from '../deep/deep-definition';
-import { createTaskTool } from '../deep/task-delegation';
 import type { McpTool } from '../mcp/mcp-tool';
 import type { HistoryEntry } from '../session/history-entries';
 import type { Session } from '../session/sessions';
 import type { RunStart } from '../start/run-definition';
 import { TASK_LIST_TOOLS } from '../tools/task-list/task-list-tools';
+import { createConnectServerTool } from '../tools/connect-server';
 import type { AgentTool } from '../tools/tool';
 import {
+  type ConnectableServer,
   type McpSessionTool,
   sessionToolOf,
   ToolRegistry,
@@ -85,10 +85,9 @@ function depsOf(run: RunStart): Partial<BaseAgent> {
     forkedThroughSeq: null,
   } as unknown as Session;
   return {
-    sessions: { get: async () => session },
+    sessions: { get: async () => session, recordCounts: async () => [] },
     history: { visible: async () => [] },
     library: { version: async () => run.version },
-    sessionRows: new ConversationsRepository(DB),
     config: { maxDepth: MAX_DEPTH },
     logger: SILENT,
   } as unknown as Partial<BaseAgent>;
@@ -213,10 +212,7 @@ async function toolsOf(agentOf: AgentOf, run: RunStart) {
       maxDepth: MAX_DEPTH,
     },
     ownTools: {
-      named: [
-        ...[...NOTEPAD_TOOLS, 'ask_user'].map((name) => stubTool(name)),
-        createTaskTool(),
-      ],
+      named: [...NOTEPAD_TOOLS, 'ask_user'].map((name) => stubTool(name)),
       reading: [],
       files: [],
       codeRun: {
@@ -502,9 +498,11 @@ describe("a step reads the owner's list anew and keeps the turn's tools", () => 
 // deferred-tools design-agents.md KD-2–KD-5 (AC-01.1, AC-01.3, AC-03.2, AC-03.3, AC-02.4, AC-04.2, AC-05.1, AC-06.1):
 // a step shows the model its MCP tools only as the catalogue of `load_tools`, and those a successful `load_tools` of
 // the history the model sees — the fork's prefix included — loaded, at the end, in the order of first loading, each
-// once and only while the step still has them; a call runs from every tool of the step.
+// once and only while the step still has them; a call runs from every tool of the step. personal-token KD-2: with a
+// server the owner may connect, `connect_server` stands next to `load_tools` and names it; without one it is absent.
 // Catches: the set a call runs from narrowed to the show, the fork's prefix lost, the loaded out of the order of first
-// loading or twice, a tool without a right in the show or the catalogue, `load_tools` without an MCP tool.
+// loading or twice, a tool without a right in the show or the catalogue, `load_tools` without an MCP tool,
+// `connect_server` without a server to connect.
 describe('a step shows its MCP tools by the catalogue and the loaded ones, and runs a call of any', () => {
   function mcpTool(tool: string): McpSessionTool {
     return {
@@ -544,16 +542,26 @@ describe('a step shows its MCP tools by the catalogue and the loaded ones, and r
     };
   }
   const RULE_LINES = 3;
+  const TRACKER: ConnectableServer = {
+    server: 'tracker',
+    url: 'https://tracker.test/mcp',
+    note: 'Tasks of the team',
+  };
 
   it.each<
     [
       string,
       McpSessionTool[],
-      { prefix?: HistoryEntry[]; entries: HistoryEntry[] },
+      {
+        prefix?: HistoryEntry[];
+        entries: HistoryEntry[];
+        connectable?: ConnectableServer[];
+      },
       {
         offered: string[];
         tools: string[];
         catalogue: string[] | null;
+        connectLines?: string[];
       },
     ]
   >([
@@ -620,12 +628,41 @@ describe('a step shows its MCP tools by the catalogue and the loaded ones, and r
       { entries: [loadToolsResult(['mcp__logs__tail'])] },
       { offered: ['ask_user'], tools: ['ask_user'], catalogue: null },
     ],
+    [
+      'a server to connect: connect_server after load_tools names it, its address and note',
+      [SEARCH],
+      { entries: [], connectable: [TRACKER] },
+      {
+        offered: ['ask_user', 'load_tools', 'connect_server'],
+        tools: [
+          'ask_user',
+          'mcp__logs__search',
+          'load_tools',
+          'connect_server',
+        ],
+        catalogue: ['- mcp__logs__search — search the logs'],
+        connectLines: [
+          '- tracker — https://tracker.test/mcp — Tasks of the team',
+        ],
+      },
+    ],
   ])('%s', async (_, mcpTools, history, expected) => {
     const agent = Object.assign(await CHAT(agentRun()), {
       library: {
         listVisible: async () => [],
         skills: async () => [],
       } as unknown as BaseAgent['library'],
+      ownTools: {
+        connectServer: (connectable) =>
+          createConnectServerTool({
+            connectable,
+            accounts: { connectCard: async () => undefined },
+            logger: SILENT,
+          }),
+      } as Pick<
+        BaseAgent['ownTools'],
+        'connectServer'
+      > as BaseAgent['ownTools'],
     });
     const declaration = await agent.offeredDeclaration(CTX, []);
     const turn = {
@@ -634,6 +671,7 @@ describe('a step shows its MCP tools by the catalogue and the loaded ones, and r
         sessionToolOf(stubTool('ask_user'), 'own', declaration),
         ...mcpTools,
       ],
+      connectable: history.connectable ?? [],
     };
 
     const step = await stepToolsOf(agent, CTX, turn, {
@@ -645,10 +683,14 @@ describe('a step shows its MCP tools by the catalogue and the loaded ones, and r
     });
 
     const loadTools = step.offered.find((tool) => tool.name === 'load_tools');
+    const connect = step.offered.find((tool) => tool.name === 'connect_server');
     expect({
       offered: step.offered.map((tool) => tool.name),
       tools: step.tools.map((tool) => tool.name),
       catalogue: loadTools?.description.split('\n').slice(RULE_LINES) ?? null,
+      ...(connect === undefined
+        ? {}
+        : { connectLines: connect.description.split('\n').slice(RULE_LINES) }),
     }).toEqual(expected);
   });
 });

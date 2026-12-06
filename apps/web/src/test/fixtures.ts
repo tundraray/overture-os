@@ -131,7 +131,7 @@ export function threadList(
     Partial<
       Pick<
         ThreadListResponse['threads'][number],
-        'state' | 'answered' | 'titleSetByHand'
+        'state' | 'stateAt' | 'answered' | 'titleSetByHand'
       >
     >)[],
   nextCursor: string | null = null,
@@ -139,6 +139,7 @@ export function threadList(
   return ThreadListResponseSchema.parse({
     threads: threads.map((thread) => ({
       state: null,
+      stateAt: null,
       answered: false,
       titleSetByHand: false,
       ...thread,
@@ -146,6 +147,7 @@ export function threadList(
     pinned: [],
     sections: [],
     nextCursor,
+    counts: null,
   });
 }
 
@@ -199,6 +201,10 @@ export function currentUser(overrides: Partial<CurrentUser> = {}): CurrentUser {
     organizationTheme: 'graphite',
     timeZone: null,
     maxFileMb: 20,
+    // Far later than any "What's new" entry or the tour's release: the shell shows no dot and opens no tour.
+    createdAt: '2100-01-01T00:00:00.000Z',
+    newsSeenId: null,
+    tourDone: true,
     ...overrides,
   });
 }

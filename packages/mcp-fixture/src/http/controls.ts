@@ -6,12 +6,17 @@ import {
 } from '../fixture-server';
 import { defineTool } from '../tools/fixture-tool';
 import type { FixtureAuthorizationServer } from './authorization-server';
+import type { PersonalTokens } from './personal-tokens';
 
-/** What the test controls change: the authorization server, the sources and the shared token per source. */
+/**
+ * What the test controls change: the authorization server, the sources, the shared token per source and the
+ * personal tokens.
+ */
 export interface ControlTargets {
   readonly auth: FixtureAuthorizationServer;
   readonly sources: Readonly<Record<FixtureSource, FixtureServer>>;
   readonly revokedShared: Set<FixtureSource>;
+  readonly personalTokens: PersonalTokens;
 }
 
 const TokenLifetimeSchema = z.strictObject({ seconds: z.int().min(1) });
@@ -24,6 +29,7 @@ const AddToolSchema = z.strictObject({
   source: FixtureSourceSchema,
   name: z.string().min(1),
 });
+const PersonalTokenSchema = z.strictObject({ account: z.string().min(1) });
 const HoldRefreshSchema = z.strictObject({
   account: z.string().min(1),
   path: z.string().min(1).optional(),
@@ -31,7 +37,8 @@ const HoldRefreshSchema = z.strictObject({
 
 /**
  * Test controls under `/_control/<name>` (the HTTP server hides them under `NODE_ENV=production`).
- * `stats` answers `GET` (`?account=` for one account); the others take a JSON body and answer 204.
+ * `stats` answers `GET` (`?account=` for one account); `personal-token` answers `{ token }`, the account's new
+ * personal token; the others take a JSON body and answer 204.
  */
 export async function handleControl(
   request: Request,
@@ -63,6 +70,13 @@ export async function handleControl(
         targets.sources[source].addTool(addedTool(toolName));
         break;
       }
+      case 'personal-token': {
+        const { account } = PersonalTokenSchema.parse(body);
+        return Response.json({ token: targets.personalTokens.issue(account) });
+      }
+      case 'revoke-personal-token':
+        targets.personalTokens.revoke(PersonalTokenSchema.parse(body).account);
+        break;
       case 'hold-refresh': {
         const { account, path } = HoldRefreshSchema.parse(body);
         targets.auth.holdRefresh(account, path);

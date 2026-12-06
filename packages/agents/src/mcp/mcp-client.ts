@@ -17,7 +17,7 @@ export const CLIENT_INFO = {
 
 /** The credentials of one call: whose token goes to the server and how a rejected one is handled. */
 export interface McpAuth {
-  /** Decides what a rejected token means: `auth_required` for `oauth`, `unauthorized` for `shared`. */
+  /** Decides what a rejected token means: `auth_required` for a personal account, `unauthorized` for `shared`. */
   readonly mode: McpServerMode;
   /** The current bearer token, read before every request; `undefined` sends none. */
   token(): Promise<string | undefined>;

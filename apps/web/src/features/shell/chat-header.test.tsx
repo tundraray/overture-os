@@ -1,7 +1,7 @@
 import { render, screen } from '@/test/render';
 import { describe, expect, it, vi } from 'vitest';
 import { SidebarProvider } from '@/components/ui/sidebar';
-import { SIDEBAR_DEFAULT_WIDTH } from '@/features/shell/sidebar-settings';
+import { SIDEBAR_DEFAULT_WIDTH } from '@/lib/shell/sidebar-settings';
 import { ChatHeaderView, type HeaderTitle } from './chat-header';
 
 type ViewOptions = { title: HeaderTitle; workspaceOpen?: boolean };

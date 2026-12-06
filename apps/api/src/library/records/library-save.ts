@@ -9,7 +9,7 @@ import {
   readOnly,
   refersToRecords,
 } from './library-records';
-import { kindChangedError, libraryError } from '../library.errors';
+import { kindChangedError } from '../library.errors';
 import type {
   LibraryActor,
   LibraryRecord,
@@ -23,6 +23,7 @@ import type {
 import { inPlugin, isPersonalOf, leadsPlugin } from './plugin-rules';
 import type { ViewContext } from './record-view';
 import { decideSave, type SaveChoices, type SaveInput } from './save-rules';
+import { httpError } from '../../common/api-error';
 
 type ViewScope = ViewContext['scope'];
 
@@ -39,15 +40,15 @@ function saveRefusalError(refusal: SaveRefusal): HttpException {
     case 'read_only':
       return readOnly();
     case 'version_conflict':
-      return libraryError('RECORD_VERSION_CONFLICT');
+      return httpError('RECORD_VERSION_CONFLICT');
     case 'name_taken':
-      return libraryError('RECORD_NAME_TAKEN', 'own');
+      return httpError('RECORD_NAME_TAKEN', 'own');
     case 'system_name':
-      return libraryError('RECORD_NAME_TAKEN', 'system');
+      return httpError('RECORD_NAME_TAKEN', 'system');
     case 'invalid':
       return kindChangedError();
     default:
-      return libraryError('RECORD_REJECTED', refusal);
+      return httpError('RECORD_REJECTED', refusal);
   }
 }
 

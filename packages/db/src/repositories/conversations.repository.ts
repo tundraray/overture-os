@@ -123,18 +123,21 @@ export interface RootPlace {
 
 /**
  * The facts of a root's tree its list state is read from (improvements design-server.md, «How the conversation
- * state works»): an unfinished question in the tree, the root neither finished nor waiting for a message, an
- * unfinished agent task under it, the seq of the root's last answer without calls and last `failed` event (`null`
- * — none) and its «seen through» mark.
+ * state works»): when the last unfinished question in the tree was created (`null` — none open), the root neither
+ * finished nor waiting for a message, an unfinished agent task under it, the seq of the root's last answer without
+ * calls and last `failed` event (`null` — none) and its «seen through» mark; with the times of that answer and of
+ * that failure (attention-push KD-2).
  */
 export interface ConversationStateFactsRow {
   readonly rootId: string;
-  readonly questionOpen: boolean;
   readonly rootAnswering: boolean;
   readonly agentsWorking: boolean;
   readonly lastAnswerSeq: number | null;
   readonly lastFailureSeq: number | null;
   readonly seenThroughSeq: number;
+  readonly questionOpenedAt: Date | null;
+  readonly lastAnswerAt: Date | null;
+  readonly lastFailureAt: Date | null;
 }
 
 /**
@@ -201,17 +204,34 @@ const listedRoot = and(isRoot, ne(runtimeTasks.type, MEMORY_REVIEW_TASK_TYPE));
 const ownedRoot = (rootId: string, ownerId: string) =>
   and(eq(conversations.id, rootId), eq(conversations.ownerId, ownerId), isRoot);
 
+/** The column `field` of the conversation's last history entry of `kind` that meets `condition`; `null` — none. */
+const lastEntry = (field: SQL, kind: string, condition: SQL) =>
+  sql`(select ${field} from ${messages} entry where entry.conversation_id = ${conversations.id} and entry.kind = ${kind} and ${condition} order by entry.seq desc limit 1)`;
+
 /** The seq of the conversation's last history entry of `kind` that meets `condition`; `null` — none. */
 const lastSeq = (kind: string, condition: SQL) =>
-  sql<
-    number | null
-  >`(select entry.seq from ${messages} entry where entry.conversation_id = ${conversations.id} and entry.kind = ${kind} and ${condition} order by entry.seq desc limit 1)`;
+  sql<number | null>`${lastEntry(sql`entry.seq`, kind, condition)}`;
 
-/** The seq of the conversation's last answer without calls: the main agent's answer on a root (read-marks KD-2). */
-const lastAnswerSeq = lastSeq(
+/** The time of the conversation's last history entry of `kind` that meets `condition`; `null` — none. */
+const lastAt = (kind: string, condition: SQL) =>
+  sql<Date | null>`${lastEntry(sql`entry.created_at`, kind, condition)}`.mapWith(
+    messages.createdAt,
+  );
+
+/** A history entry that is an answer without calls: the main agent's answer on a root (read-marks KD-2). */
+const ANSWER = [
   HistoryEntryKindSchema.enum.model_answer,
   sql`jsonb_array_length(entry.content -> 'toolCalls') = 0`,
-);
+] as const;
+
+/** A history entry that is a `failed` event. */
+const FAILURE = [
+  HistoryEntryKindSchema.enum.event,
+  sql`entry.content ->> 'event' = ${HistoryEventSchema.enum.failed}`,
+] as const;
+
+/** The seq of the conversation's last answer without calls (read-marks KD-2). */
+const lastAnswerSeq = lastSeq(...ANSWER);
 
 /** The live root `rootId` of the owner, as a condition an `UPDATE` can carry: the task is read by a subquery. */
 const ownedLiveRoot = (rootId: string, ownerId: string) =>
@@ -411,16 +431,6 @@ export class ConversationsRepository {
       .groupBy(agentVersions.agentId);
   }
 
-  /** The root of the agent's tree, from its task; `undefined` when the agent has no conversation. */
-  async rootIdOf(taskId: string): Promise<string | undefined> {
-    const [row] = await this.db.client
-      .select({ rootId: runtimeTasks.rootId })
-      .from(conversations)
-      .innerJoin(runtimeTasks, eq(runtimeTasks.taskId, conversations.id))
-      .where(eq(conversations.id, taskId));
-    return row?.rootId;
-  }
-
   /** Writes the given fields of the session; an empty patch writes nothing. */
   async update(taskId: string, patch: SessionPatch): Promise<void> {
     if (Object.values(patch).every((value) => value === undefined)) return;
@@ -602,15 +612,17 @@ export class ConversationsRepository {
     return this.db.client
       .select({
         rootId: conversations.id,
-        questionOpen: sql<boolean>`exists (select 1 from ${runtimeTasks} question where question.root_id = ${conversations.id} and question.type = ${questionType} and question.status in ${UNFINISHED})`,
         rootAnswering: sql<boolean>`(${runtimeTasks.status} in ${UNFINISHED} and ${runtimeTasks.waitReason} is distinct from ${WaitReasonSchema.enum.messages})`,
         agentsWorking: sql<boolean>`exists (select 1 from ${runtimeTasks} agent where agent.root_id = ${conversations.id} and agent.task_id <> ${conversations.id} and agent.type <> ${questionType} and agent.status in ${UNFINISHED})`,
         lastAnswerSeq,
-        lastFailureSeq: lastSeq(
-          HistoryEntryKindSchema.enum.event,
-          sql`entry.content ->> 'event' = ${HistoryEventSchema.enum.failed}`,
-        ),
+        lastFailureSeq: lastSeq(...FAILURE),
         seenThroughSeq: conversations.seenThroughSeq,
+        questionOpenedAt:
+          sql<Date | null>`(select max(question.created_at) from ${runtimeTasks} question where question.root_id = ${conversations.id} and question.type = ${questionType} and question.status in ${UNFINISHED})`.mapWith(
+            runtimeTasks.createdAt,
+          ),
+        lastAnswerAt: lastAt(...ANSWER),
+        lastFailureAt: lastAt(...FAILURE),
       })
       .from(conversations)
       .innerJoin(runtimeTasks, eq(runtimeTasks.taskId, conversations.id))

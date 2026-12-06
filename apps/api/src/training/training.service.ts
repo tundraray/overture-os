@@ -6,8 +6,11 @@ import {
   TrainingOperations,
 } from '@overture-os/agents';
 import {
+  type ConversationTraining,
+  type HistoryEntry,
   type TaskStatus,
   TaskStatusSchema,
+  type TestRunSummary,
   type TrainerClosedReason,
   type TrainingActivated,
   type TrainingStarted,
@@ -42,13 +45,16 @@ import type { LibraryActor, TrainingTarget } from '../library/library.types';
 import { SettingsService } from '../settings/settings.service';
 import { runNumbers, sum, versionTexts } from './run-numbers';
 import { runPhase } from './test-run-rules';
+import { testRunSummary } from './test-run-summary';
 import {
   canTrain,
   recommendation,
   trainerClosedReason,
+  trainingOf,
   trainingStatus,
 } from './training-rules';
-import { startRefused, testRunRunning, trainingError } from './training.errors';
+import { testRunRunning } from './training.errors';
+import { httpError } from '../common/api-error';
 
 /** The machine code of a refusal for the log: an API answer's `errorCode`, else the error's name. */
 function errorCodeOf(error: unknown): string {
@@ -138,11 +144,11 @@ export class TrainingService {
       case 'started':
         return { trainingId: result.trainingId };
       case 'running':
-        throw trainingError('TRAINING_RUNNING');
+        throw httpError('TRAINING_RUNNING');
       case 'no_past_tasks':
-        throw trainingError('TRAINING_NO_PAST_TASKS');
+        throw httpError('TRAINING_NO_PAST_TASKS');
       case 'refused':
-        throw startRefused(result.reason);
+        throw httpError('START_REFUSED', result.reason);
     }
   }
 
@@ -159,9 +165,9 @@ export class TrainingService {
       ? await this.tasks.listTree(trainingId, actor.id)
       : [];
     const { training, ownerId } = await this.trainingOf(target, trainingId);
-    if (ownerId !== actor.id) throw trainingError('TRAINING_NOT_FOUND');
+    if (ownerId !== actor.id) throw httpError('TRAINING_NOT_FOUND');
     const root = tree.find((task) => task.taskId === training.id);
-    if (root === undefined) throw trainingError('TRAINING_NOT_FOUND');
+    if (root === undefined) throw httpError('TRAINING_NOT_FOUND');
     const status = trainingStatus(root.status);
     // A past task's text never comes from a deleted one.
     const livePast = await this.livePastTasks(training);
@@ -262,7 +268,7 @@ export class TrainingService {
       trainingId,
     );
     // Only the starter has read the diff.
-    if (ownerId !== actor.id) throw trainingError('TRAINING_FORBIDDEN');
+    if (ownerId !== actor.id) throw httpError('TRAINING_FORBIDDEN');
     // 409 TRAINING_NOT_ACTIVATABLE while it runs, without a version or once activated.
     const [version, base] = await Promise.all([
       this.proposedOf(training),
@@ -273,7 +279,7 @@ export class TrainingService {
       version === undefined ||
       training.activatedAt !== null
     )
-      throw trainingError('TRAINING_NOT_ACTIVATABLE');
+      throw httpError('TRAINING_NOT_ACTIVATABLE');
     if (base === undefined)
       throw new Error(`Base version of training ${training.id} is missing`);
     return this.activateFor(actor, target, {
@@ -309,7 +315,7 @@ export class TrainingService {
         name: target.name,
         description: target.description,
       });
-      if (outcome === 'stale') throw trainingError('TRAINING_BASE_CHANGED');
+      if (outcome === 'stale') throw httpError('TRAINING_BASE_CHANGED');
       if (outcome === 'name_taken')
         throw new Error(
           `Activation of training ${trainingId} found the agent's own name taken`,
@@ -317,7 +323,7 @@ export class TrainingService {
       if (change.testRun)
         await this.trainings.markActivated(trainingId, actor.id);
       else if (!(await this.trainings.activate(trainingId, actor.id)))
-        throw trainingError('TRAINING_NOT_ACTIVATABLE');
+        throw httpError('TRAINING_NOT_ACTIVATABLE');
       await this.auditLog.record({
         kind: 'training_activate',
         actor: actor.id,
@@ -334,6 +340,63 @@ export class TrainingService {
         version: version.number,
         activatedAt: activated.activatedAt.toISOString(),
       };
+    });
+  }
+
+  /** The `trainings` row of a conversation's root; `undefined` — the conversation is no trainer's. */
+  ofConversation(rootId: string): Promise<TrainingRow | undefined> {
+    return this.trainings.find(rootId);
+  }
+
+  /**
+   * The `training` field of a view of `agentId` in a trainer's tree (`trainingOf`), with the row's agent read, deleted
+   * ones too; `null` for a tree without a training row.
+   */
+  async conversationTraining(
+    row: TrainingRow | undefined,
+    view: {
+      readonly agentId: string;
+      readonly run: TestRunSummary | null;
+      readonly closedReason: TrainerClosedReason | null;
+    },
+  ): Promise<ConversationTraining> {
+    return trainingOf(
+      row,
+      view.agentId,
+      row?.agentId == null ? undefined : await this.agents.findAny(row.agentId),
+      view.run,
+      view.closedReason,
+    );
+  }
+
+  /**
+   * The summary of a test run's row in its conversation's view (KD-9) from the row, the root, the pool, the versions and
+   * the selection of the trainer's history (`entries`).
+   */
+  async runSummary(
+    row: TrainingRow,
+    root: {
+      readonly status: TaskStatus;
+      readonly finishedAt: Date | null;
+    },
+    entries: readonly HistoryEntry[],
+  ): Promise<TestRunSummary> {
+    const [pool, proposed, agent, takenAgent] = await Promise.all([
+      this.sessionTasks.list(row.id),
+      this.agents.trainingVersions(row.id),
+      row.agentId === null ? undefined : this.agents.findAny(row.agentId),
+      row.takenAgentId === null
+        ? undefined
+        : this.agents.findAny(row.takenAgentId),
+    ]);
+    return testRunSummary({
+      row,
+      root,
+      pool,
+      proposed: proposed.length,
+      agent,
+      takenAgent,
+      entries,
     });
   }
 
@@ -370,7 +433,7 @@ export class TrainingService {
     const reason = await this.closedReasonAt(row, rootStatus);
     if (reason !== null) {
       this.logger.info('trainer delivery refused', { ...fields, reason });
-      throw trainingError('TRAINER_NOT_ACCEPTING', reason);
+      throw httpError('TRAINER_NOT_ACCEPTING', reason);
     }
     const unfinished = trainingStatus(rootStatus) === 'running';
     if (!unfinished) {
@@ -408,10 +471,10 @@ export class TrainingService {
       if (row.agentId === null)
         throw new Error(`Training ${row.id} has no agent`);
       const { running } = await this.startableTarget(actor, row.agentId);
-      if (running !== undefined) throw trainingError('TRAINING_RUNNING');
+      if (running !== undefined) throw httpError('TRAINING_RUNNING');
       return;
     }
-    if (!actor.trainOwn) throw trainingError('TRAINING_FORBIDDEN');
+    if (!actor.trainOwn) throw httpError('TRAINING_FORBIDDEN');
     const testRun = await this.trainings.runningTestRun(ownerId);
     if (testRun !== undefined)
       throw testRunRunning(testRun.id, testRun.title ?? '');
@@ -419,7 +482,7 @@ export class TrainingService {
       row.agentId !== null &&
       (await this.trainings.running(row.agentId)) !== undefined
     )
-      throw trainingError('TRAINING_RUNNING');
+      throw httpError('TRAINING_RUNNING');
   }
 
   /**
@@ -440,7 +503,7 @@ export class TrainingService {
       );
     // A default agent never learns; its flag is off by the library's rules.
     if (target.builtinKey !== null || !target.selfLearning)
-      throw trainingError('SELF_LEARNING_OFF');
+      throw httpError('SELF_LEARNING_OFF');
     return { target, running };
   }
 
@@ -474,7 +537,7 @@ export class TrainingService {
     recordId: string,
   ): Promise<TrainingTarget> {
     const target = await this.library.trainingTarget(actor, recordId);
-    if (!canTrain(actor, target)) throw trainingError('TRAINING_FORBIDDEN');
+    if (!canTrain(actor, target)) throw httpError('TRAINING_FORBIDDEN');
     return target;
   }
 
@@ -505,7 +568,7 @@ export class TrainingService {
       root.deletedAt !== null ||
       root.ownerId === null
     )
-      throw trainingError('TRAINING_NOT_FOUND');
+      throw httpError('TRAINING_NOT_FOUND');
     return {
       training: {
         ...training,

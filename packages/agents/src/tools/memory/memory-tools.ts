@@ -14,47 +14,43 @@ import { z } from 'zod';
 
 import { descriptionLine } from '../../start/chat-listing';
 import type { MemoryChange, MemoryRecords } from './memory-records';
-import type { InCommitAgentTool, ToolCaller, ToolRunResult } from '../tool';
+import type { RunStart } from '../../start/run-definition';
+import type {
+  InCommitAgentTool,
+  MemoryTarget,
+  ToolCaller,
+  ToolRunResult,
+} from '../tool';
 import { envelope, MODEL_AUTHOR } from '../../model/provider-messages';
+import {
+  recordedMemoryCall,
+  trainingMemory,
+} from '../../training/training-tree';
 import { tokensOfBytes, utf8Bytes } from '../../model/token-estimate';
 
 const [REMEMBER_TOOL, READ_MEMORY_TOOL, FORGET_TOOL] = MEMORY_TOOLS;
 
 /**
- * The one rule of whose memory a run sees (KD-4): a deep agent's version with self-learning on, the deep agent
- * and each of its subagents alike; `null` — the run has no memory. The block and all three tools ask it. A training
- * tree has no employee and changes nothing: it reads the agent's memory only (design-training.md KD-3, place 4). A
- * nightly review has the employee's memory only, with writes (daily-learning KD-5).
+ * The one rule of whose memory a run sees (KD-4), which the agent's kind calls to build `ToolCaller.memory`: a deep
+ * agent's version with self-learning on, the deep agent and each of its subagents alike; `null` — the run has no
+ * memory. The block and all three tools read its result. A training tree's run has `trainingMemory`. A nightly review has the employee's memory only,
+ * with writes (daily-learning KD-5): `agentScope` false.
  */
-function memoryOf(
-  caller: Pick<
-    ToolCaller,
-    'run' | 'ownerId' | 'training' | 'employeeMemoryOnly'
-  >,
-): {
-  /** The catalogue agent of the run's version: a subagent shares its deep agent's memory. */
-  readonly agentId: string;
-  /** The employee who owns the run's task; `null` in a training tree. */
-  readonly userId: string | null;
-  readonly writes: boolean;
-  /** The run sees the agent's records (scope agent); a nightly review does not. */
+export function memoryTarget(input: {
+  readonly run: RunStart;
+  readonly ownerId: string;
+  readonly training: boolean;
   readonly agentScope: boolean;
-} | null {
-  const { version } = caller.run;
+}): MemoryTarget | null {
+  const { version } = input.run;
   if (version.kind !== 'deep_agent' || !version.content.selfLearning)
     return null;
-  if (caller.training)
-    return {
-      agentId: version.agentId,
-      userId: null,
-      writes: false,
-      agentScope: true,
-    };
+  if (input.training) return trainingMemory(version.agentId);
   return {
     agentId: version.agentId,
-    userId: caller.ownerId,
+    userId: input.ownerId,
     writes: true,
-    agentScope: !caller.employeeMemoryOnly,
+    agentScope: input.agentScope,
   };
 }
 
@@ -211,7 +207,7 @@ function changeResult(
  * The three memory tools (design-memory.md KD-2; memory-hygiene KD-2, KD-4, Contract). Each
  * runs in the step's commit, so a change is written with the call's `tool_result`; a replayed step changes from the
  * same version, since the lost attempt wrote nothing. A change goes by the version the model read, through
- * `MemoryRecords`. Whose memory it is comes from `memoryOf`, never from the arguments. The description and the text
+ * `MemoryRecords`. Whose memory it is comes from `ToolCaller.memory` (`memoryTarget`), never from the arguments. The description and the text
  * are masked, then `remember` checks them against the fixed patterns before writing; the log names the scope, the
  * lengths and the version only.
  */
@@ -228,8 +224,8 @@ export function createMemoryTools(deps: {
   const { records, maskSecrets } = deps;
 
   /**
-   * Runs a call on the caller's memory: refused without memory. In a training tree a change is recorded, not
-   * written or checked, and answered with `trainingText` as a real one would be; scope user there has no record.
+   * Runs a call on the caller's memory: refused without memory. In a training tree a change is recorded
+   * (`recordedMemoryCall`); scope user there has no record.
    */
   async function onMemory(
     tool: string,
@@ -238,11 +234,10 @@ export function createMemoryTools(deps: {
       readonly callId: string;
       readonly args: RecordArgs;
     },
-    trainingText: ((description: string) => string) | null,
     run: (owner: MemoryOwner, description: string) => Promise<ToolRunResult>,
   ): Promise<ToolRunResult> {
     const { caller, callId, args } = input;
-    const memory = memoryOf(caller);
+    const { memory } = caller;
     const fields = {
       tool,
       agentId: memory?.agentId ?? null,
@@ -260,13 +255,10 @@ export function createMemoryTools(deps: {
       return NO_AGENT_SCOPE;
     }
     const description = maskSecrets(args.description);
-    if (trainingText !== null && !memory.writes) {
+    const recorded = recordedMemoryCall(tool, memory, description);
+    if (recorded !== null) {
       logger.info('memory call recorded', fields);
-      return {
-        kind: 'done',
-        outcome: 'recorded',
-        text: trainingText(description),
-      };
+      return recorded;
     }
     const result =
       args.scope === 'agent'
@@ -291,7 +283,6 @@ export function createMemoryTools(deps: {
       onMemory(
         REMEMBER_TOOL,
         { caller, callId, args },
-        (description) => `Saved: ${description}`,
         async (owner, description) => {
           const text = maskSecrets(args.text);
           const unsafe =
@@ -326,7 +317,6 @@ export function createMemoryTools(deps: {
       onMemory(
         READ_MEMORY_TOOL,
         { caller, callId, args },
-        null,
         async (owner, description) => {
           const record = await records.read(owner, description);
           // The tool result reaches the model inside the data envelope (`provider-messages.ts`).
@@ -351,7 +341,6 @@ export function createMemoryTools(deps: {
       onMemory(
         FORGET_TOOL,
         { caller, callId, args },
-        (description) => `Deleted: ${description}`,
         async (owner, description) =>
           changeResult(
             await records.forget(owner, description, args.version),
@@ -420,13 +409,10 @@ export async function memoryBlock(
     readonly memoryRows: Pick<MemoriesRepository, 'index'>;
     readonly settingsRows: Pick<SettingsRepository, 'read'>;
   },
-  caller: Pick<
-    ToolCaller,
-    'agentId' | 'run' | 'ownerId' | 'training' | 'employeeMemoryOnly'
-  >,
+  caller: Pick<ToolCaller, 'agentId' | 'memory'>,
   logger: Logger,
 ): Promise<string | null> {
-  const memory = memoryOf(caller);
+  const { memory } = caller;
   if (memory === null) return null;
 
   const startedAt = Date.now();

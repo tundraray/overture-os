@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { ThreadNotice } from '@/components/thread-notice';
-import { useAdminRight } from '@/features/shell/use-admin-right';
+import { useAdminRight } from '@/lib/shell/use-admin-right';
 import { pageTitle, useDocumentTitle } from '@/hooks/use-document-title';
 import type { ShellRoute } from '@/lib/shell-route';
 import { useAdminTitles } from '@/components/admin-header';

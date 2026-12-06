@@ -14,6 +14,7 @@ import type { SkillRead } from '../session/history-entries';
 import { MCP_ARGS_SCHEMA, type McpCall, type ResolvedCall } from './call-check';
 import { cutText, maskValue, wrapperText } from './results/large-result';
 import { callTarget, loggedArgs } from './tool-registry';
+import { recordedMcpCall } from '../training/training-tree';
 
 /** How a tool call the runner ran ended; a refusal reached no external system. */
 export type ToolExecution =
@@ -80,44 +81,50 @@ export function loggedCall(call: ResolvedCall): LoggedCall {
   };
 }
 
-/** Logs one tool call the runner ran (rule 9 of the plan): ids, tool, server, arguments, outcome, reason, duration. */
-export function logCall(
-  logger: Logger,
+/** The log record of one tool call: its level, message and fields. */
+export interface CallLog {
+  readonly level: 'info' | 'warn';
+  readonly message: string;
+  readonly fields: Record<string, unknown>;
+}
+
+/** The record of one tool call the runner ran (rule 9 of the plan): ids, tool, server, arguments, outcome, reason, duration. */
+export function callLog(
   call: LoggedCall,
   execution: ToolExecution | AbortedExecution | NotSent,
   startedAt: number,
-): void {
+): CallLog {
   const fields = { ...call, durationMs: Date.now() - startedAt };
   switch (execution.kind) {
     case 'done':
-      logger.info('tool call finished', {
-        ...fields,
-        outcome: execution.outcome,
-        reason: execution.failureReason ?? null,
-        resultChars: execution.text.length,
-      });
-      return;
+      return {
+        level: 'info',
+        message: 'tool call finished',
+        fields: {
+          ...fields,
+          outcome: execution.outcome,
+          reason: execution.failureReason ?? null,
+          resultChars: execution.text.length,
+        },
+      };
     case 'refused':
-      logger.info('tool call finished', {
-        ...fields,
-        outcome: 'refused',
-        reason: execution.reason,
-      });
-      return;
+      return {
+        level: 'info',
+        message: 'tool call finished',
+        fields: { ...fields, outcome: 'refused', reason: execution.reason },
+      };
     case 'aborted':
-      logger.info('tool call aborted by the step signal', {
-        ...fields,
-        outcome: null,
-        reason: 'aborted',
-      });
-      return;
+      return {
+        level: 'info',
+        message: 'tool call aborted by the step signal',
+        fields: { ...fields, outcome: null, reason: 'aborted' },
+      };
     case 'not_sent':
-      logger.warn('confirmed tool call not sent', {
-        ...fields,
-        outcome: null,
-        reason: execution.reason,
-      });
-      return;
+      return {
+        level: 'warn',
+        message: 'confirmed tool call not sent',
+        fields: { ...fields, outcome: null, reason: execution.reason },
+      };
   }
 }
 
@@ -189,8 +196,8 @@ export function createMcpCalls(options: McpCallOptions): McpCalls {
 
   /**
    * Sends an MCP call and turns its answer into an execution with `finish`; the step's signal and a server
-   * gone since the check end it before. The one place every MCP call goes out from: a changing call of a
-   * training tree is not sent and ends `recorded` (self-learning design-training.md KD-3, place 2).
+   * gone since the check end it before. The one place every MCP call goes out from: a training tree's call is
+   * first offered to `recordedMcpCall`.
    */
   async function callMcp(
     call: McpCall,
@@ -202,22 +209,9 @@ export function createMcpCalls(options: McpCallOptions): McpCalls {
   ): Promise<ToolExecution | AbortedExecution> {
     if (signal.aborted) return { kind: 'aborted' };
     const args = MCP_ARGS_SCHEMA.parse(call.args);
-    const { server, tool, readOnly } = call.tool.mcp;
-    if (call.caller.training && !readOnly) {
-      logger.info('mcp call recorded', {
-        taskId: call.caller.agentId,
-        rootId: call.caller.rootId,
-        ownerId: call.caller.ownerId,
-        callId: call.callId,
-        tool,
-        server,
-      });
-      return {
-        kind: 'done',
-        outcome: 'recorded',
-        text: `Action recorded, not executed: ${call.tool.name}`,
-      };
-    }
+    const recorded = recordedMcpCall(call, logger);
+    if (recorded !== null) return recorded;
+    const { server, tool } = call.tool.mcp;
     try {
       const response = await sendMcp({
         server,

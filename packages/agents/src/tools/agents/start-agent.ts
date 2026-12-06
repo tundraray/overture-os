@@ -25,7 +25,7 @@ import {
 } from '../../start/resolve-start';
 import { FORK_AGENT, type InCommitAgentTool, type ToolCaller } from '../tool';
 import { gateStart, type StartGate, type StartTarget } from './tool-gate';
-import { logStart, startChild, type StartLogEntry } from './start-child';
+import { startChild, startLogFields, type StartLogEntry } from './start-child';
 
 /**
  * How an agent waits for what it started (KD-2): the model reads it in the description and in every
@@ -144,15 +144,18 @@ export function createStartAgentTool(
     model: string | null,
     text?: string,
   ) {
-    logStart(logger, {
-      ownerId: caller.ownerId,
-      rootId: caller.rootId,
-      parentId: caller.agentId,
-      agentId: null,
-      ...loggedStart(args, prepared),
-      refusal: reason,
-      startedAt: prepared.startedAt,
-    });
+    logger.info(
+      'agents start refused',
+      startLogFields({
+        ownerId: caller.ownerId,
+        rootId: caller.rootId,
+        parentId: caller.agentId,
+        agentId: null,
+        ...loggedStart(args, prepared),
+        refusal: reason,
+        startedAt: prepared.startedAt,
+      }),
+    );
     return {
       kind: 'refused' as const,
       reason,
@@ -225,15 +228,18 @@ export function createStartAgentTool(
       const { target, resolution, files } = prepared;
       // DC-11: one id the caller does not see, and no child starts.
       if (files === undefined) {
-        logStart(logger, {
-          ownerId: caller.ownerId,
-          rootId: caller.rootId,
-          parentId: caller.agentId,
-          agentId: null,
-          ...loggedStart(args, prepared),
-          refusal: 'file_not_found',
-          startedAt: prepared.startedAt,
-        });
+        logger.info(
+          'agents start refused',
+          startLogFields({
+            ownerId: caller.ownerId,
+            rootId: caller.rootId,
+            parentId: caller.agentId,
+            agentId: null,
+            ...loggedStart(args, prepared),
+            refusal: 'file_not_found',
+            startedAt: prepared.startedAt,
+          }),
+        );
         return { kind: 'done', outcome: 'tool_error', text: FILE_NOT_FOUND };
       }
       const gate = gateStart(target);
@@ -276,15 +282,18 @@ export function createStartAgentTool(
             : {}),
         },
       );
-      logStart(logger, {
-        ownerId: caller.ownerId,
-        rootId: caller.rootId,
-        parentId: caller.agentId,
-        agentId,
-        ...loggedStart(args, prepared),
-        refusal: null,
-        startedAt: prepared.startedAt,
-      });
+      logger.info(
+        'agents start done',
+        startLogFields({
+          ownerId: caller.ownerId,
+          rootId: caller.rootId,
+          parentId: caller.agentId,
+          agentId,
+          ...loggedStart(args, prepared),
+          refusal: null,
+          startedAt: prepared.startedAt,
+        }),
+      );
       return {
         kind: 'done',
         outcome: 'success',

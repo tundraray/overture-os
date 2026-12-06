@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useStore } from 'zustand';
-import { useShellServices } from '@/features/shell/shell-actions';
-import { isHeld } from '@/features/shell/leave-guard';
+import { useShellServices } from '@/lib/shell/shell-services';
+import { isHeld } from '@/lib/shell/leave-guard';
 
 /** Marks the spare history entry pushed while unsaved changes are held. */
 const GUARD_KEY = '__leaveGuard';

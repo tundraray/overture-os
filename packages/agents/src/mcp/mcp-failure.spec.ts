@@ -34,6 +34,12 @@ describe('an MCP client error maps to its outcome and reason', () => {
       { kind: 'auth_required' },
     ],
     [
+      'a 401 of a personal token (AC-41.4)',
+      new UnauthorizedError(),
+      'token',
+      { kind: 'auth_required' },
+    ],
+    [
       'a 401 without a refresh hook, shared token',
       new UnauthorizedError(),
       'shared',

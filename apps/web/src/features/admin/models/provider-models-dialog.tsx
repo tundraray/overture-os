@@ -60,7 +60,7 @@ import {
 } from '@/components/ui/table';
 import { useFoundAnnouncement } from '@/components/model-list';
 import { adminApi } from '@/features/admin/admin-api';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useResource, type Resource } from '@/hooks/use-resource';
 import type { Formatter } from '@/i18n/formats';

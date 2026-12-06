@@ -14,7 +14,7 @@
 
 ## Reference
 
-- `apps/web/public/sw.js` и подключение в сторе `apps/web/src/features/shell/notifications/notifications-store.ts`
+- `apps/web/public/sw.js` и подключение в сторе `apps/web/src/lib/shell/notifications-store.ts`
 
 ## Not For
 

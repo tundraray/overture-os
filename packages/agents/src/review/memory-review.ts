@@ -1,12 +1,18 @@
 import { MEMORY_TOOLS, READ_RUN_TOOL } from '@overture-os/contracts';
 
+import { Inject } from '@nestjs/common';
+
+import { agentOwner } from '../agent/agent-state';
 import { BaseAgent } from '../agent/base-agent';
-import type { InstructionBlocks } from '../agent/step/model-step';
+import type { InstructionBlocks } from '../agent/prompt-blocks';
 import {
   type RunDefinition,
   runDefinition,
   type RunStart,
 } from '../start/run-definition';
+import { memoryTarget } from '../tools/memory/memory-tools';
+import type { AgentTool, Attendance, MemoryTarget } from '../tools/tool';
+import { ReviewTools } from './review-tools';
 
 /** The system prompt of the nightly review (daily-learning DD, «Промпт разбора»). */
 const REVIEW_PROMPT = `You are this agent, reviewing your own past runs with one employee. The task lists those runs, newest first. Your memory index lists what you already remember about this employee.
@@ -64,16 +70,33 @@ export class MemoryReview extends BaseAgent {
     return [READ_RUN_TOOL, ...MEMORY_TOOLS];
   }
 
-  protected override get employeeMemoryOnly(): boolean {
-    return true;
+  @Inject(ReviewTools) private readonly reviewTools!: ReviewTools;
+
+  override get kindOwnTools(): readonly AgentTool[] {
+    return [this.reviewTools.readRun];
   }
 
-  protected override get platformSpend(): boolean {
-    return true;
+  /** The employee's memory only: its index lists his records, and scope agent is refused (KD-5). */
+  protected override memoryOf(
+    run: RunStart,
+    training: boolean,
+  ): MemoryTarget | null {
+    return memoryTarget({
+      run,
+      ownerId: agentOwner(this.task),
+      training,
+      agentScope: false,
+    });
   }
 
-  protected override get filesAndCode(): boolean {
-    return false;
+  /** The platform's spend: the employee's quota is not checked and the ledger rows have no owner. */
+  protected override get payerId(): string | null {
+    return null;
+  }
+
+  /** Nobody watches a nightly review: no card is asked. */
+  protected override attendanceOf(): Attendance {
+    return { kind: 'nobody' };
   }
 
   override instructionBlocks(): Promise<InstructionBlocks> {

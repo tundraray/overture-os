@@ -50,6 +50,7 @@ import {
   removeServer,
   employeeText,
 } from '@overture-os/agents/testing';
+import { CONNECT_SERVER_TOOL } from '@overture-os/contracts';
 import { mcpAccounts, conversations } from '@overture-os/db';
 import {
   FIXTURE_SHARED_TOKEN,
@@ -492,7 +493,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
         ]);
         expect(
           availableTools(await turn(harness, anyaAgent, LOOK_AT_BACKOFFICE)),
-        ).toEqual([...SESSION_TOOLS, ...LOGS_TOOLS]);
+        ).toEqual([...SESSION_TOOLS, ...LOGS_TOOLS, CONNECT_SERVER_TOOL]);
         expect(
           (await harness.sessions.get(anyaAgent.agentId, anya)).status,
         ).not.toBe('failed');
@@ -591,7 +592,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
         await harness.agents.mcp.disconnect(anya, BACKOFFICE_SERVER);
         expect(
           availableTools(await turn(harness, anyaAgent, AFTER_DISCONNECT)),
-        ).toEqual([...SESSION_TOOLS, ...LOGS_TOOLS]);
+        ).toEqual([...SESSION_TOOLS, ...LOGS_TOOLS, CONNECT_SERVER_TOOL]);
         expect(
           (await harness.agents.mcp.connections(anya)).map(
             (c) => `${c.server} ${c.status}`,
@@ -696,6 +697,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           ADDED_TOOL_NAME,
           `mcp__${LOGS_SERVER}__get_trace`,
           `mcp__${LOGS_SERVER}__search_logs`,
+          CONNECT_SERVER_TOOL,
         ]);
         await harness.agents.mcp.update(LOGS_SERVER, { enabled: false });
         expect(await harness.agents.mcp.usable(anya)).toEqual([
@@ -704,7 +706,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
         const journalBeforeDisabled = readFixtureLog(fixture.callLog).length;
         expect(
           availableTools(await turn(harness, anyaAgent, AFTER_DISABLE)),
-        ).toEqual(SESSION_TOOLS);
+        ).toEqual([...SESSION_TOOLS, CONNECT_SERVER_TOOL]);
         expect((await auditOf(harness, anyaAgent.agentId)).at(-1)).toBe(
           `${anya} ${GET_TRACE} refused tool_not_in_definition`,
         );
@@ -966,7 +968,12 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
         ]);
         expect(
           availableTools(await turn(harness, anyaFirst, AFTER_LOSS)),
-        ).toEqual([...SESSION_TOOLS, ...LOGS_TOOLS, ...TRACKER_TOOLS]);
+        ).toEqual([
+          ...SESSION_TOOLS,
+          ...LOGS_TOOLS,
+          ...TRACKER_TOOLS,
+          CONNECT_SERVER_TOOL,
+        ]);
         expect(await connectionLines(harness, boris)).toEqual([
           `${BACKOFFICE_SERVER} connected`,
         ]);

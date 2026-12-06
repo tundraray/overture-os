@@ -276,6 +276,7 @@
       "rejected": "отклонено",
       "recorded": "записано, не выполнено",
       "interrupted": "прервано",
+      "connected": "подключено",
       "unknown": "исход неизвестен"
     },
     "trigger": "{tool}: {outcome}, {time}",
@@ -284,7 +285,10 @@
     "result": "Результат",
     "scriptOutput": "Вывод скрипта",
     "savedScript": "скрипт агента · {description}",
-    "recordedLine": "Не выполнено, только записано:"
+    "recordedLine": "Не выполнено, только записано:",
+    "connectUnattended": "Ответить некому: работа идёт без вас",
+    "connectNoAccess": "Нет доступа к серверу",
+    "tokenRejected": "{server} отклонил токен — введите новый в разделе «<link>Мой доступ</link>»"
   },
   "files": {
     "download": "Скачать «{name}», {size}",

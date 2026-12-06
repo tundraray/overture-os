@@ -1,16 +1,19 @@
 'use client';
 
+import { ListChecksIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { ShellLink } from '@/components/shell-link';
 import { CompactCard, type OpenCard } from '@/features/chat/cards/compact-card';
 import type { TaskCardPartData } from '@/features/chat/feed/to-feed';
-import { TRACKER_ICON } from '@/features/shell/nav-rail';
-import { TabState } from '@/features/shell/workspace/tab-state';
+import { TabState } from '@/components/tab-state';
 import { useResource } from '@/hooks/use-resource';
 import { isNotFound } from '@/lib/admin-errors';
 import { trackerTaskPath } from '@/lib/shell-route';
 import { trackerApi } from './tracker-api';
 import { TaskBody, useLiveTask, type TaskHeaderParts } from './task-screen';
+
+/** "Tasks" in the rail (task-tracker TT-01); the task caption in a conversation's header shows it too (TT-10). */
+export const TRACKER_ICON = ListChecksIcon;
 
 /**
  * The card's result word (design-extras.md, «Карточка задачи»): a delegation names its agent, a comment says it went

@@ -482,11 +482,13 @@
     "listLoadFailed": "Couldn't load MCP servers",
     "mode": {
       "shared": "Shared account",
-      "oauth": "Personal OAuth"
+      "oauth": "Personal OAuth",
+      "token": "Personal token"
     },
     "modeHint": {
       "shared": "One token for everyone: every call goes with it.",
-      "oauth": "Each employee connects their own account. To get the tool list, connect yours."
+      "oauth": "Each employee connects their own account. To get the tool list, connect yours.",
+      "token": "Each employee pastes their own token from their profile in that system. To get the tool list, enter yours."
     },
     "state": {
       "enabled": "On",
@@ -494,6 +496,8 @@
       "awaiting_admin_account": "Waiting for the admin account"
     },
     "sharedToken": "Access token",
+    "ownToken": "Your token",
+    "ownTokenHint": "The token becomes your connection in “My access”.",
     "oauthClientId": "Client ID",
     "oauthClientSecret": "Client Secret",
     "oauthClientHint": "Needed only when the server doesn't let clients register themselves — GitHub, for example. Create an app on the server's side and paste its data here.",
@@ -517,6 +521,8 @@
       "refreshed": "List refreshed: {added} new, {removed} removed",
       "connect": "Connect my account",
       "readOnlyHint": "To change the address or mode, delete the server and register it again.",
+      "ownTokenLine": "Your token is in “<link>My access</link>”",
+      "noOwnToken": "Couldn't refresh the list: you have no token of your own for this server. Enter it in “<link>My access</link>”.",
       "save": "Save",
       "saveNote": "Save note",
       "remove": "Delete",

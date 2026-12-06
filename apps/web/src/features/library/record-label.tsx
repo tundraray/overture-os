@@ -19,7 +19,7 @@ import type {
   RunOrigin,
 } from '@overture-os/contracts';
 import { StateBadge } from '@/components/state-badge';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { builtinName } from '@/i18n/builtin-name';
 import type { LibraryTranslator } from '@/i18n/catalog';
 import { cn } from 'cn';

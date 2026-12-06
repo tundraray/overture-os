@@ -74,7 +74,7 @@ export function AgentScriptChange({
     script !== null && (
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className={cn(CAPTION, 'text-muted-foreground')}>{label}</p>
-        <pre className="bg-muted text-foreground overflow-x-auto rounded-md p-2.5 font-mono text-[13px] leading-5 whitespace-pre-wrap">
+        <pre className="bg-muted text-foreground overflow-x-auto rounded-md p-2.5 font-mono text-sm leading-5 whitespace-pre-wrap">
           {script.code}
         </pre>
       </div>

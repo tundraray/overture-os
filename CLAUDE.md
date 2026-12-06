@@ -38,6 +38,7 @@ Applies to requirements, PRDs, designs, plans and code.
 
 - One database, one place for it: `packages/db` holds the schema and every repository. No table query lives anywhere else.
 - A repository only reads and writes rows in the caller's transaction. A service holds the logic of an operation, opens the transaction and maps rows into domain objects.
+- Everything that belongs to a domain lives in that domain's folder, in every package: its tools, rules, budgets, prompts and services. Training, for example, lives in `training/` in `packages/agents` and in `apps/api`. Other folders call into the domain; they do not hold its code.
 - Services are NestJS `@Injectable` classes. Repositories are plain classes that take `Db` in the constructor; `DbModule` builds them. Everything is wired by modules in `apps/api`, `packages/db`, `packages/runtime` and `packages/agents`; no hand-written composition functions.
 - Pure rules and data stay plain functions and values; do not turn them into providers.
 - `packages/common`, `packages/contracts` and `packages/code-runner` stay free of NestJS.
@@ -68,6 +69,7 @@ Each app and package has its own `CLAUDE.md` with the rules local to it.
 - Keep documents and review rounds to what blocks building. Do not propagate "affected decisions" marks into neighbouring documents, and do not spend fix rounds on recommended-level findings.
 - Write in Russian for a reader with no preparation; technical terms and code stay English. Diagrams carry the explanation: how it works now and where the change plugs in.
 - The body holds only what is built and how it works: no decision history, rejected options or repeats.
+- A document describes only the current state. When something changes, rewrite every mention of it to the new state, and delete the old text. Leave no deprecated descriptions, no "was/now" or "было/стало" pairs, no "previously", "replaced by" or "renamed from", and no stale names. The change itself is recorded only in Update History.
 - For a non-trivial screen or configuration model, look at how comparable products solve it and state how many items each dimension must hold, before the first proposal.
 - `docs/code-system/` records patterns and approaches, not the file tree: no file inventories or per-folder file lists. A path appears only as the one example a pattern needs.
 - Files under `docs/` are edited only by the agent type that owns the document; other agents hand it the exact change.
@@ -78,5 +80,6 @@ Each app and package has its own `CLAUDE.md` with the rules local to it.
 - The wrapper lives in the shared package `packages/common`, used by both `apps/api` (NestJS) and `apps/web` (Next.js) and by every other package. `packages/common` depends on no other workspace package.
 - Log as much as possible: every step of an agent, workflow and background task, with identifiers (session, agent, run, user, tool call, model), inputs, outcomes, durations and full error details.
 - Never log secrets: credentials, tokens, API keys.
+- Call the logger where the event happens: `this.logger.info('document change', { ... })`. Do not write a helper (`logged`, `logOutcome`, `logChange`, ...) that only forwards its argument to the logger. When several calls log the same fields, a pure function may build those fields; the logger is still called at the place itself.
 
 Project context (problem, users, constraints, conventions): `.claude/skills/project-context/SKILL.md`.

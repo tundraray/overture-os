@@ -1,10 +1,11 @@
-import type { RecordHeader } from '@overture-os/contracts';
+import { type RecordHeader } from '../../start/record-library';
 import type { StepContext } from '@overture-os/runtime';
 
 import { runtimeToolsOf } from '../../tools/agents/runtime-tools';
 import { createLoadToolsTool, loadedMcpTools } from '../../tools/load-tools';
 import type { ToolDeclaration } from '../../tools/tool';
 import {
+  type ConnectableServer,
   isMcp,
   type SessionTool,
   sessionToolOf,
@@ -22,6 +23,8 @@ export interface TurnTools {
   readonly declaration: ToolDeclaration;
   /** The runtime tools, the agent's own tools and the external tools; a call runs only from these. */
   readonly tools: readonly SessionTool[];
+  /** The declared servers the owner may still connect: `connect_server` lists them (personal-token KD-2). */
+  readonly connectable: readonly ConnectableServer[];
 }
 
 /**
@@ -37,6 +40,7 @@ export async function assembleTurnTools(
     | 'registry'
     | 'runtimeTools'
     | 'ownTools'
+    | 'kindOwnTools'
     | 'caller'
     | 'offeredDeclaration'
   >,
@@ -47,9 +51,9 @@ export async function assembleTurnTools(
   const declaration = await agent.offeredDeclaration(ctx, listed);
   const { caller } = agent;
   const runtime = runtimeToolsOf(agent.runtimeTools, declaration, caller);
-  const own = ownToolsOf(agent.ownTools, declaration);
+  const own = ownToolsOf(agent.ownTools, agent.kindOwnTools, declaration);
   const external = await agent.registry.toolsFor(agentOwner(ctx), declaration);
-  const tools = [...runtime, ...own, ...external];
+  const tools = [...runtime, ...own, ...external.tools];
   ctx.logger.info('turn tools assembled', {
     agentId: ctx.taskId,
     rootId: ctx.rootId,
@@ -62,11 +66,12 @@ export async function assembleTurnTools(
     listed: listed.length,
     runtime: runtime.length,
     own: own.length,
-    external: external.length,
+    external: external.tools.length,
     tools: tools.map((tool) => tool.name),
+    connectable: external.connectable.map(({ server }) => server),
     durationMs: Date.now() - startedAt,
   });
-  return { declaration, tools };
+  return { declaration, tools, connectable: external.connectable };
 }
 
 /** The tools of one step, the owner's list they were described from and the skills the step loaded. */
@@ -96,7 +101,8 @@ export interface StepTools {
  * and those a `read_skill` of the history read, so a skill read in this turn gives its scripts from the next step on
  * (plugins design-skills.md, KD-5). Which tools there are stays the turn's: a description changes, the set does not.
  * With an MCP tool on the step, `load_tools` carries their catalogue, and the model is shown only the MCP tools a
- * `load_tools` of the history loaded (deferred-tools KD-2–KD-5); a call still runs from every tool of the step.
+ * `load_tools` of the history loaded (deferred-tools KD-2–KD-5); a call still runs from every tool of the step. With a
+ * server the owner may connect, `connect_server` lists them next to `load_tools` (personal-token KD-2).
  */
 export async function stepToolsOf(
   agent: Pick<
@@ -119,6 +125,20 @@ export async function stepToolsOf(
     mcpTools.length === 0
       ? []
       : [sessionToolOf(createLoadToolsTool(mcpTools), 'own', declaration)];
+  const [firstConnectable, ...otherConnectable] = turn.connectable;
+  const connectTools =
+    firstConnectable === undefined
+      ? []
+      : [
+          sessionToolOf(
+            agent.ownTools.connectServer([
+              firstConnectable,
+              ...otherConnectable,
+            ]),
+            'own',
+            declaration,
+          ),
+        ];
   const scriptTools = skillScriptToolsOf(
     agent.ownTools,
     skillScriptsOf(ctx, skills.loaded),
@@ -143,10 +163,11 @@ export async function stepToolsOf(
   return {
     listed,
     skills,
-    tools: [...turnTools, ...loadTools, ...scriptTools],
+    tools: [...turnTools, ...loadTools, ...connectTools, ...scriptTools],
     offered: [
       ...turnTools.filter((tool) => !isMcp(tool)),
       ...loadTools,
+      ...connectTools,
       ...scriptTools,
       ...loaded,
     ],

@@ -12,11 +12,13 @@ import {
   recommendedReasoningLevel,
   type ScheduleMark,
   StartableKindSchema,
+  type ToolPair,
 } from '@overture-os/contracts';
 import {
   type ConversationRow,
   ConversationsRepository,
   type RootConversationRow,
+  type SessionPatch,
 } from '@overture-os/db';
 import { CLOCK, type Clock } from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
@@ -25,6 +27,17 @@ import { z } from 'zod';
 import type { AccessGate } from '../access-gate';
 import { ACCESS_GATE } from '../agents.tokens';
 import type { RunStart } from '../start/run-definition';
+import {
+  compactedPatch,
+  compactionFailedPatch,
+  failedPatch,
+  type ForkMark,
+  forkMarkPatch,
+  interruptedPatch,
+  overflowedPatch,
+  titleMarkPatch,
+  turnPreparedPatch,
+} from './session-patches';
 
 /** A field of the answer a `task` call asks its subagent for (deep-agents/design-task.md KD-7). */
 export const AnswerFieldSchema = z.strictObject({
@@ -349,7 +362,11 @@ export class Sessions {
       return ReasoningLevelSchema.parse(parent.reasoning);
     }
     if (start.reasoning !== undefined) return start.reasoning;
-    const verdict = await this.access.model(task.ownerId, start.run.model);
+    const verdict = await this.access.model(
+      task.ownerId,
+      start.run.model,
+      task.ownerId,
+    );
     return verdict.kind === 'allowed'
       ? recommendedReasoningLevel(verdict.reasoningLevels)
       : ReasoningLevelSchema.enum.off;
@@ -365,5 +382,76 @@ export class Sessions {
   async getMany(taskIds: readonly string[]): Promise<Map<string, Session>> {
     const rows = await this.rows.findMany(taskIds);
     return new Map(rows.map((row) => [row.id, toSession(row)]));
+  }
+
+  /** The tool pairs the employee allowed for the whole conversation (improvements KD-2). */
+  grantedTools(rootId: string): Promise<ToolPair[]> {
+    return this.rows.grantedTools(rootId);
+  }
+
+  /** How many conversations the owner had with each record's agent: the counts of the chat listing (KD-4). */
+  recordCounts(
+    ownerId: string,
+  ): Promise<{ recordId: string; sessions: number }[]> {
+    return this.rows.recordCounts(ownerId);
+  }
+
+  // The named transitions of the session row: the only writes of it (session-patches.ts).
+
+  /**
+   * A patch its caller built, written as built: the step's prelude (continuation, interrupt, adopted choice) before
+   * the tool step's commit, the model's answer (turn counter, input size, marks), a manual compaction that compacted
+   * nothing (context-compaction KD-9), a closed training or test run (`training/`).
+   */
+  written(taskId: string, patch: SessionPatch): Promise<void> {
+    return this.rows.update(taskId, patch);
+  }
+
+  /** `interruptedPatch`. */
+  interrupted(taskId: string, prelude: SessionPatch): Promise<void> {
+    return this.rows.update(taskId, interruptedPatch(prelude));
+  }
+
+  /** `failedPatch`. */
+  failed(taskId: string, patch: SessionPatch): Promise<void> {
+    return this.rows.update(taskId, failedPatch(patch));
+  }
+
+  /** `overflowedPatch`. */
+  overflowed(taskId: string, patch: SessionPatch): Promise<void> {
+    return this.rows.update(taskId, overflowedPatch(patch));
+  }
+
+  /** `turnPreparedPatch`. */
+  turnPrepared(
+    taskId: string,
+    base: SessionPatch,
+    turns: number,
+  ): Promise<void> {
+    return this.rows.update(taskId, turnPreparedPatch(base, turns));
+  }
+
+  /** `compactedPatch`. */
+  compacted(
+    taskId: string,
+    prelude: SessionPatch | undefined,
+    turns: number,
+  ): Promise<void> {
+    return this.rows.update(taskId, compactedPatch(prelude, turns));
+  }
+
+  /** `compactionFailedPatch`. */
+  compactionFailed(taskId: string, patch: SessionPatch): Promise<void> {
+    return this.rows.update(taskId, compactionFailedPatch(patch));
+  }
+
+  /** `forkMarkPatch`. */
+  forkMarked(taskId: string, mark: ForkMark): Promise<void> {
+    return this.rows.update(taskId, forkMarkPatch(mark));
+  }
+
+  /** `titleMarkPatch`. */
+  titleMarkCopied(taskId: string, titleSetByHand: boolean): Promise<void> {
+    return this.rows.update(taskId, titleMarkPatch(titleSetByHand));
   }
 }

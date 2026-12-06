@@ -9,6 +9,7 @@ import {
   CodeCallsRepository,
   ConversationsRepository,
   MessagesRepository,
+  ToolResultsRepository,
   type Database,
   Db,
 } from '@overture-os/db';
@@ -89,9 +90,9 @@ const CALLER: ToolCaller = {
   servers: [],
   training: false,
   fixedTasks: null,
-  employeeMemoryOnly: false,
-  platformSpend: false,
-  scheduleId: null,
+  memory: null,
+  payerId: OWNER,
+  attendance: { kind: 'employee' },
   listed: [],
 };
 
@@ -189,6 +190,7 @@ function runnerOf(doubles: RunnerDoubles = {}): ToolRunner {
       new History(new MessagesRepository(DB)),
       new CodeCallsRepository(DB),
       new ConversationsRepository(DB),
+      new ToolResultsRepository(DB),
     ),
     { callTool: NO_SERVER_CALLS },
     { credentialsFor: doubles.credentialsFor ?? NO_SERVER_CALLS },
@@ -257,7 +259,6 @@ function checkRunCode(runClass: 'read' | 'write', script: string): Gate {
     skills: [],
     listDelegation: false,
     scripts: [],
-    filesAndCode: true,
   });
   return kindOf(
     checkCall({
@@ -576,13 +577,7 @@ describe("a call from code is admitted only when the gate allows its server–to
           // The start and the tool step read only these of the agent's dependencies.
           const deps: Pick<
             BaseAgent,
-            | 'runner'
-            | 'audit'
-            | 'history'
-            | 'library'
-            | 'sessions'
-            | 'sessionRows'
-            | 'ownTools'
+            'runner' | 'audit' | 'history' | 'library' | 'sessions' | 'ownTools'
           > = {
             library: {
               listVisible: async () => [],
@@ -591,10 +586,8 @@ describe("a call from code is admitted only when the gate allows its server–to
             } as unknown as BaseAgent['library'],
             sessions: {
               get: async () => SESSION,
-            } as unknown as BaseAgent['sessions'],
-            sessionRows: {
               recordCounts: async () => [],
-            } as unknown as BaseAgent['sessionRows'],
+            } as unknown as BaseAgent['sessions'],
             history: {
               lastMessage: async () => undefined,
               visible: async () => [],
@@ -615,7 +608,11 @@ describe("a call from code is admitted only when the gate allows its server–to
             ctx,
             { entries: [], lastSeq: 0, session: SESSION, calls: [OPEN_PURGE] },
             [OPEN_PURGE],
-            { declaration: agent.declaration, tools: [MCP_TOOL] },
+            {
+              declaration: agent.declaration,
+              tools: [MCP_TOOL],
+              connectable: [],
+            },
           );
           return result.outcome;
         }),

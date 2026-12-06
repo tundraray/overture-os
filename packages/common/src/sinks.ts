@@ -31,6 +31,15 @@ export interface SentrySdk {
   ): unknown;
 }
 
+/**
+ * `dataCollection` of every `Sentry.init` (personal-token KD-7): no HTTP body in any direction and no request header,
+ * so a token in a body or an `Authorization` header never rides an event. The wrapper's own records carry what is needed.
+ */
+export const SENTRY_DATA_COLLECTION: {
+  httpBodies: [];
+  httpHeaders: { request: false };
+} = { httpBodies: [], httpHeaders: { request: false } };
+
 /** Sends every record to Sentry Logs; a record with `error` is also sent as an exception. */
 export function sentrySink(sdk: SentrySdk): LogSink {
   return {

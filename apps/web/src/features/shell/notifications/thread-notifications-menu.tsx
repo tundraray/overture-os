@@ -16,9 +16,10 @@ import {
   DropdownMenuSubTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useMediaQuery } from '@/features/shell/use-media-query';
-import type { NotificationPermissionState } from '@/features/shell/notifications/notifications-store';
+import type { NotificationPermissionState } from '@/lib/shell/notifications-store';
 import { ACCOUNT_PATH, NOTIFICATIONS_SECTION_ID } from '@/lib/shell-route';
 import { ShellLink } from '@/components/shell-link';
+import { MENU_ROW } from '@/components/thread-menu';
 
 /** What a row's submenu needs from the shell: the employee's default, the browser's state and the two actions. */
 export type RowNotifications = {
@@ -33,9 +34,6 @@ export type RowNotifications = {
 
 /** The radio value of "Default": a radio item needs a value, the contract's is `null`. */
 const AS_DEFAULT = 'default';
-
-/** A row of the «⋯» menu and of this submenu: 44 px under a coarse pointer (foundations.md, the touch target). */
-export const MENU_ROW = 'touch:min-h-10';
 
 /** LF-06: the conversation is silent — its own `off`, or "Default" with the default `off`. */
 export const isSilent = (

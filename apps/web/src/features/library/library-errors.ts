@@ -14,7 +14,7 @@ import { failedText, type FailedAction } from '@/i18n/server-text';
 import {
   modelRefusedReasonText,
   replyFailureText,
-} from '@/features/admin/access-texts';
+} from '@/features/account/access-texts';
 import { isNotFound } from '@/lib/admin-errors';
 import { formatModel } from '@/lib/agent-format';
 import { isApiRequestError, type ApiRequestError } from '@/lib/api/api-request';
@@ -44,10 +44,6 @@ export const isHiddenFromViewer = (error: unknown): boolean =>
 /** MC-4. */
 export const copyFailed = (t: ErrorsTranslator, cause: unknown): ReactNode =>
   failedText(t, 'copy', cause);
-
-/** MC-5. */
-export const deleteFailed = (t: ErrorsTranslator, cause: unknown): ReactNode =>
-  failedText(t, 'delete', cause);
 
 /** Where the answer came from: the same code reads differently in different places. */
 export type LibraryErrorWhere =

@@ -8,7 +8,7 @@ import { ChevronDownIcon, PlusIcon, RotateCwIcon } from 'lucide-react';
 import { useStore } from 'zustand';
 import type { RecordSummary } from '@overture-os/contracts';
 import { PageHeader } from '@/components/page-header';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,

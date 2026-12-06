@@ -29,7 +29,7 @@ import {
   threadList,
   threadSummary,
 } from '@/test/fixtures';
-import { server } from '@/test/msw-server';
+import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
@@ -150,9 +150,7 @@ describe('Thread: the target of an opened match (UC-3)', () => {
   it('UC-3: an old message is scrolled to, marked and focused; a tool result expands and marks its call block; a card target opens the feed unmarked', async () => {
     // Arrange: the conversation's history comes in two pages; the agent page holds the sub-agent's call and its result.
     server.use(
-      http.get(`${API}/api/threads`, () =>
-        HttpResponse.json(threadList([thread])),
-      ),
+      threadListHandler(() => HttpResponse.json(threadList([thread]))),
       http.get(`${API}/api/threads/t-1`, () => HttpResponse.json(thread)),
       http.get(`${API}/api/threads/t-1/history`, ({ request }) => {
         const params = new URL(request.url).searchParams;

@@ -56,7 +56,7 @@ import {
   type Deferred,
 } from '@/test/fixtures';
 import { createTestLiveSource, type TestLiveSource } from '@/test/live-source';
-import { server } from '@/test/msw-server';
+import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
@@ -95,9 +95,7 @@ function serveConversation(
     },
   };
   server.use(
-    http.get(`${API}/api/threads`, () =>
-      HttpResponse.json(threadList([thread])),
-    ),
+    threadListHandler(() => HttpResponse.json(threadList([thread]))),
     http.get(`${API}/api/threads/${thread.id}`, () =>
       HttpResponse.json(thread),
     ),
@@ -261,9 +259,7 @@ function serveAgents(
 ): AgentServer {
   const state: AgentServer = { list, pages, afterSeqs: {} };
   server.use(
-    http.get(`${API}/api/threads`, () =>
-      HttpResponse.json(threadList(threads)),
-    ),
+    threadListHandler(() => HttpResponse.json(threadList(threads))),
     http.get(`${API}/api/agents`, () => HttpResponse.json(state.list)),
     http.get(`${API}/api/agents/:agentId/history`, ({ request, params }) => {
       const agentId = String(params['agentId']);

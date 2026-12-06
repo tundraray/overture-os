@@ -38,7 +38,7 @@ import {
   threadList,
   threadSummary,
 } from '@/test/fixtures';
-import { server } from '@/test/msw-server';
+import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
@@ -51,9 +51,7 @@ const DELAYED = fixtureId(305);
 /** The list, the summary and the history of the conversation; `view` is read at every request. */
 function serveConversation(view: () => ConversationView) {
   server.use(
-    http.get(`${API}/api/threads`, () =>
-      HttpResponse.json(threadList([view().thread])),
-    ),
+    threadListHandler(() => HttpResponse.json(threadList([view().thread]))),
     http.get(`${API}/api/threads/${THREAD}`, () =>
       HttpResponse.json(view().thread),
     ),

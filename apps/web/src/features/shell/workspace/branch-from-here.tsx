@@ -11,8 +11,8 @@ import {
   feedSeqOf,
   selectThreadId,
 } from '@/features/chat/feed/to-feed';
-import { toolFreeSeqOf } from './aside-chat';
-import { useOpenBranch } from './use-open-branch';
+import { toolFreeSeqOf } from './ask-aside';
+import { useOpenBranch } from '@/features/chat/thread/use-open-branch';
 
 /** The history number of the employee's message; null for an answer. */
 const userSeqOf = (s: AssistantState): number | null =>

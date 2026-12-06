@@ -40,7 +40,7 @@ import {
   searchResponse,
   threadSummary,
 } from '@/test/fixtures';
-import { server } from '@/test/msw-server';
+import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
@@ -71,6 +71,7 @@ function firstPage({
   const item = (thread: ThreadSummary) => ({
     ...thread,
     state: null,
+    stateAt: null,
     answered: false,
     titleSetByHand: false,
   });
@@ -82,6 +83,7 @@ function firstPage({
       threads: section.threads.map(item),
     })),
     nextCursor: null,
+    counts: null,
   };
 }
 
@@ -158,7 +160,7 @@ describe('history-organisation / web - the list, the archive, links, the outline
     vi.setSystemTime(NOW);
     let moveStatus = 500;
     server.use(
-      http.get(`${API}/api/threads`, () =>
+      threadListHandler(() =>
         HttpResponse.json(
           firstPage({
             dates: [PLAN],
@@ -267,7 +269,7 @@ describe('history-organisation / web - the list, the archive, links, the outline
       archivedAt: archived.has(thread.id) ? '2026-10-20T10:00:00.000Z' : null,
     });
     server.use(
-      http.get(`${API}/api/threads`, () =>
+      threadListHandler(() =>
         HttpResponse.json(
           firstPage({
             dates: [BUDGET].filter((thread) => !archived.has(thread.id)),
@@ -422,9 +424,7 @@ describe('history-organisation / web - the list, the archive, links, the outline
     /** The multipart bodies of the imports: jsdom's Request cannot parse them back into a form. */
     const sent: string[] = [];
     server.use(
-      http.get(`${API}/api/threads`, () =>
-        HttpResponse.json(firstPage({ dates: [PLAN] })),
-      ),
+      threadListHandler(() => HttpResponse.json(firstPage({ dates: [PLAN] }))),
       http.post(`${API}/api/threads/import`, async ({ request }) => {
         sent.push(await request.text());
         return answer();
@@ -564,7 +564,7 @@ describe('history-organisation / web - the list, the archive, links, the outline
       files: string[] = [],
     ) => ({ seq, author, text, files, at: '2026-10-28T10:00:00.000Z' });
     server.use(
-      http.get(`${API}/api/threads`, () =>
+      threadListHandler(() =>
         HttpResponse.json(firstPage({ dates: [thread] })),
       ),
       http.get(`${API}/api/threads/${thread.id}`, () =>
@@ -661,7 +661,7 @@ describe('history-organisation / web - the list, the archive, links, the outline
   it('WEB-5 AC-10.1 .. AC-10.3, DC-10, DC-11: Ctrl+K opens the palette from the message field, Esc gives focus back, a found conversation opens at its message, Alt+Enter does not send', async () => {
     const budget = threadSummary({ ...BUDGET, title: 'Budget review' });
     server.use(
-      http.get(`${API}/api/threads`, () =>
+      threadListHandler(() =>
         HttpResponse.json(firstPage({ dates: [PLAN, budget] })),
       ),
       http.get(`${API}/api/threads/:id`, ({ params }) =>

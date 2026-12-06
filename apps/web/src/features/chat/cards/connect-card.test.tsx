@@ -1,0 +1,90 @@
+// enterprise-access / personal-token web - the connect card (RTL; the card's `onDecide` is its only way out).
+// UXRD: docs/features/enterprise-access/uxrd.md v2.9 (CC-01, KD-14, MC-44). Design Doc: design-personal-token.md (§C3 web,
+// Security Considerations 9).
+//
+// Not tested here: the server's check of the decision (DC-3, packages/agents), the OAuth sign-in (a navigation).
+
+import { render, screen } from '@/test/render';
+import userEvent from '@testing-library/user-event';
+import {
+  AGENTS_CONNECT_CONFIRMATION,
+  DecisionRequestSchema,
+  type DecisionRequest,
+} from '@overture-os/contracts';
+import { describe, expect, it } from 'vitest';
+import { confirmation } from '@/test/fixtures';
+import { WaitingFrameContext } from './card-parts';
+import { ConnectCard } from './connect-card';
+import { ShellServicesProvider } from '@/test/shell-services';
+
+const TOKEN = 'glpat-known-value';
+
+describe('ConnectCard (CC-01, KD-14)', () => {
+  // AC-42.2, AC-42.5, Security 9. Catches: a token that stays in the field after a refused send (it must be pasted
+  //   again and never kept on the page); a token sent anywhere but the decision's body, or a «Connect» without it;
+  //   «Not now» that sends a token or approves.
+  it('«Connect» sends the token only in the decision and empties the field whatever the outcome; «Not now» declines', async () => {
+    const sent: DecisionRequest[] = [];
+    const state = { refuse: true };
+    const onDecide = async (decision: DecisionRequest): Promise<void> => {
+      // What leaves the card must pass the contract as it is.
+      expect(DecisionRequestSchema.parse(decision)).toEqual(decision);
+      sent.push(decision);
+      if (state.refuse) throw new Error('404 MCP_SERVER_NOT_FOUND');
+    };
+    const user = userEvent.setup();
+    render(
+      <WaitingFrameContext.Provider
+        value={{ head: null, expanded: true, bodyId: 'body' }}
+      >
+        <ConnectCard
+          byChat
+          onDecide={onDecide}
+          confirmation={confirmation({
+            decisionId: 'c1',
+            kind: AGENTS_CONNECT_CONFIRMATION,
+            tool: 'connect_server',
+            server: 'tracker',
+            args: { server: 'tracker' },
+            content: {
+              server: 'tracker',
+              url: 'https://tracker.example/mcp',
+              mode: 'token',
+            },
+          })}
+        />
+      </WaitingFrameContext.Provider>,
+      { wrapper: ShellServicesProvider },
+    );
+    const field = screen.getByLabelText('Personal token tracker');
+    const connect = screen.getByRole('button', { name: 'Connect' });
+
+    // Empty field: «Connect» says why it is unavailable and sends nothing
+    expect(connect).toHaveAttribute('aria-disabled', 'true');
+    expect(connect).toHaveAccessibleDescription('Paste a token first');
+    await user.click(connect);
+    expect(sent).toEqual([]);
+
+    // A refused send: the token went in the body, the field is empty, the card says to paste it again
+    await user.type(field, TOKEN);
+    await user.click(connect);
+    expect(sent).toEqual([{ approve: true, token: TOKEN }]);
+    expect(field).toHaveValue('');
+    expect(
+      await screen.findByText(
+        "Couldn't connect tracker. Paste the token again.",
+      ),
+    ).toBeInTheDocument();
+
+    // Enter in the field sends the card; a taken send also leaves the field empty
+    state.refuse = false;
+    await user.type(field, `${TOKEN}{Enter}`);
+    expect(sent[1]).toEqual({ approve: true, token: TOKEN });
+    expect(field).toHaveValue('');
+
+    // «Not now» declines without a token
+    await user.type(field, TOKEN);
+    await user.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(sent[2]).toEqual({ approve: false });
+  });
+});

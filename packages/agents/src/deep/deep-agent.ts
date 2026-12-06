@@ -10,7 +10,6 @@ import { isFinished, type StepContext } from '@overture-os/runtime';
 import { Inject } from '@nestjs/common';
 
 import { type AgentTask, BaseAgent } from '../agent/base-agent';
-import { readToolResultSettings } from '../tools/results/large-result';
 import { reportOf } from '../agent/step/deliver';
 import type {
   CallClosing,
@@ -23,14 +22,19 @@ import type { TurnAnswer, TurnEnd } from '../agent/step/model-step';
 import type { CallState } from '../session/call-state';
 import type { SessionTool } from '../tools/tool-registry';
 import type { TaskArgs } from './delegation-rules';
+import type { AgentTool } from '../tools/tool';
 import {
   createDelegations,
+  createTaskTool,
   type Delegations,
   type TaskCall,
 } from './task-delegation';
 import { agentOwner } from '../agent/agent-state';
 
 const { refused } = ToolOutcomeSchema.enum;
+
+/** `task`, the deep agent's own tool (design-task.md KD-6): its calls run through the tool step, never alone. */
+const TASK_TOOL_OF_KIND: readonly AgentTool[] = [createTaskTool()];
 
 /** The notice of an answer that ends the run without a report document (self-learning design-notepad.md KD-4). */
 export const REPORT_DOCUMENT_NOTICE =
@@ -57,6 +61,11 @@ export class DeepAgent extends BaseAgent {
   /** The run's report document is looked up at the end of each turn. */
   @Inject(DocumentsRepository)
   private readonly documentRows!: Pick<DocumentsRepository, 'latestReport'>;
+  /** `task` (`TASK_TOOL_OF_KIND`). */
+  override get kindOwnTools(): readonly AgentTool[] {
+    return TASK_TOOL_OF_KIND;
+  }
+
   /** The subagent whose answer ends the run, from the version; `null` — the deep agent's own answer does. */
   private finalSubagent: string | null = null;
 
@@ -70,10 +79,8 @@ export class DeepAgent extends BaseAgent {
     this.delegations = createDelegations({
       sessions: this.sessions,
       history: this.history,
-      messageRows: this.messageRows,
       callRecords: this.callRecords,
-      toolResultRows: this.toolResultRows,
-      resultSettings: () => readToolResultSettings(this.settingsRows),
+      resultSettings: () => this.promptBlocks.toolResultSettings(),
       maxDepth: this.config.maxDepth,
       files: this.files,
     });
@@ -225,8 +232,7 @@ export class DeepAgent extends BaseAgent {
     ctx: StepContext,
     subagent: string,
   ): Promise<FinalSubagentReport | null> {
-    const { messageRows } = this;
-    const childTaskId = await messageRows.lastSingleTask(
+    const childTaskId = await this.history.lastSingleTask(
       ctx.taskId,
       TASK_TOOL,
       subagent,

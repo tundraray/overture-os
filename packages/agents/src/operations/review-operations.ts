@@ -28,8 +28,9 @@ import { pastTaskIds } from '../training/training-reads';
 import {
   type AgentCreationDeps,
   createAgent,
-  createLogged,
+  OPERATION_LOG,
 } from './operation-support';
+import { createLogged } from '../logged-run';
 
 /** At most this many runs, the newest, go into one review (daily-learning KD-6). */
 const REVIEW_RUNS_MAX = 20;
@@ -92,7 +93,7 @@ export class ReviewOperations {
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'agents.review' });
-    this.logged = createLogged(this.logger);
+    this.logged = createLogged(this.logger, OPERATION_LOG);
     this.creation = { db, tasks, sessions };
   }
 

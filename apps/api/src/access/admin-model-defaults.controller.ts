@@ -7,7 +7,7 @@ import {
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AdminOnly } from '../identity/admin-only.decorator';
 import type { AuthedRequest } from '../identity/auth-user';
-import { AccessService } from './access.service';
+import { AccessAdminService } from './access-admin.service';
 
 /**
  * The default chat and embedding models for an administrator (design-core.md of model-providers, Contract
@@ -16,7 +16,7 @@ import { AccessService } from './access.service';
 @Controller('admin/model-defaults')
 @AdminOnly()
 export class AdminModelDefaultsController {
-  constructor(private readonly access: AccessService) {}
+  constructor(private readonly access: AccessAdminService) {}
 
   /** `ModelDefaults`. */
   @Get()

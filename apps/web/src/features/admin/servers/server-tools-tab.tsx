@@ -14,7 +14,7 @@ import type {
   McpToolView,
   UpdateMcpToolBody,
 } from '@overture-os/contracts';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { StateBadge } from '@/components/state-badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

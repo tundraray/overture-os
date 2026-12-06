@@ -5,7 +5,7 @@ import {
   type ComposerFile,
   type ComposerSeed,
   type SeedTarget,
-} from '@/features/chat/composer-seed';
+} from '@/lib/shell/composer-seed';
 import {
   ApiRequestError,
   describeApiError,

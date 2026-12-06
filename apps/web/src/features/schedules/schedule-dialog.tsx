@@ -40,7 +40,7 @@ import {
   ScheduleRuleField,
   type RuleDraft,
   type RuleError,
-} from '@/features/schedules/schedule-rule-field';
+} from '@/components/schedule-rule-field';
 import { useChatAgents } from '@/features/chat/thread/composer-actions';
 import { Button } from '@/components/ui/button';
 import {
@@ -55,7 +55,7 @@ import { describeApiError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 import { startTimer } from '@/lib/timer';
 import { schedulePath } from '@/lib/shell-route';
-import { schedulesApi } from '@/features/schedules/schedules-api';
+import { schedulesApi } from '@/lib/api/schedules-api';
 import { describeSchedulesError } from '@/features/schedules/schedules-errors';
 
 /**

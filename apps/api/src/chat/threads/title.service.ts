@@ -1,6 +1,7 @@
 import { type HttpException, Inject, Injectable } from '@nestjs/common';
 import {
   ControlOperations,
+  ConversationOperations,
   ViewOperations,
   ModelClient,
   ModelNotConfiguredError,
@@ -9,7 +10,6 @@ import {
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import type { ThreadSummary } from '@overture-os/contracts';
-import { httpError } from '../chat.errors';
 import { ownedRoot } from './owned-root';
 import { toThreadSummary } from './thread-summary';
 import {
@@ -19,6 +19,7 @@ import {
   TITLE_SYSTEM_PROMPT,
   type TitleSource,
 } from './title-rules';
+import { httpError } from '../../common/api-error';
 
 /** Output budget of the title call without reasoning: a title is at most 80 characters. */
 const TITLE_MAX_OUTPUT_TOKENS = 64;
@@ -67,6 +68,8 @@ export class TitleService {
 
   constructor(
     @Inject(ControlOperations) private readonly control: ControlOperations,
+    @Inject(ConversationOperations)
+    private readonly conversationOps: ConversationOperations,
     @Inject(ViewOperations) private readonly views: ViewOperations,
     @Inject(ModelClient) private readonly model: ModelClient,
     @Inject(LOGGER) logger: Logger,
@@ -109,7 +112,7 @@ export class TitleService {
         });
         return;
       }
-      const written = await this.control.titleRootIfEmpty(
+      const written = await this.conversationOps.titleRootIfEmpty(
         threadId,
         ownerId,
         title,
@@ -157,9 +160,12 @@ export class TitleService {
    * before any model call. A rename by hand during the call wins: the generated title is not written then.
    */
   async retitle(threadId: string, ownerId: string): Promise<ThreadSummary> {
-    const owned = await ownedRoot(this.views, threadId, ownerId);
+    const owned = await ownedRoot(this.conversationOps, threadId, ownerId);
     if (owned.titleSetByHand) throw this.setByHand(threadId, ownerId);
-    const messages = await this.views.lastMessages(threadId, RETITLE_MESSAGES);
+    const messages = await this.conversationOps.lastMessages(
+      threadId,
+      RETITLE_MESSAGES,
+    );
     const startedAt = Date.now();
     const title = await this.titleOf(ownerId, messages).catch(
       (error: unknown) => {
@@ -184,9 +190,13 @@ export class TitleService {
       });
       throw httpError('TITLE_NOT_GENERATED');
     }
-    const root = await this.control.retitleRoot(threadId, ownerId, title);
+    const root = await this.conversationOps.retitleRoot(
+      threadId,
+      ownerId,
+      title,
+    );
     if (root === undefined) {
-      await ownedRoot(this.views, threadId, ownerId);
+      await ownedRoot(this.conversationOps, threadId, ownerId);
       throw this.setByHand(threadId, ownerId);
     }
     this.logger.info('thread title regenerated', {

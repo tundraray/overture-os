@@ -1,0 +1,126 @@
+'use client';
+
+import { useShellServices } from '@/lib/shell/shell-services';
+import { useFeedSelector } from '@/features/chat/feed/feed-context';
+import { isOwnTextMessage } from '@/features/chat/feed/to-feed';
+import { useTranslations } from 'next-intl';
+import { describeLibraryError } from '@/features/library/library-errors';
+import { type ComposerFile, type SeedTarget } from '@/lib/shell/composer-seed';
+import type { SendFailure } from '@/lib/shell/shell-status-store';
+import { followUpload } from '@/features/chat/composer-files';
+import { useStore } from 'zustand';
+import { useAui, useAuiState } from '@assistant-ui/react';
+import { useEffect, useRef, type ReactNode } from 'react';
+
+/** Failures whose text went back to the field: a remounted composer does not paste it again. */
+const returnedFailures = new WeakSet<object>();
+
+/**
+ * KD-4: the message did not go — the field gets its text back (the library cleared it before sending) and its tiles
+ * as their uploads left them, still following them (conversation-files KD-1, KD-3); the failure line stands under it
+ * until the next send: MC-16 for a library refusal (custom-agents Flow 2), MC-27 otherwise. A failed upload has no
+ * line of its own: the failed tile's MC-4 line stands under the field. Text typed meanwhile stays after it.
+ * `newThreadFailure` — the failure of a new conversation's first message: that conversation was removed,
+ * so the composer without a feed shows it.
+ */
+export const useSendFailure = (
+  newThreadFailure: SendFailure | null,
+  target: SeedTarget | undefined,
+): ReactNode => {
+  const aui = useAui();
+  const { composerSeed } = useShellServices();
+  const t = useTranslations('errors');
+  const tChat = useTranslations('chat');
+  const failure = useFeedSelector(
+    (state) => state.sendFailure,
+    newThreadFailure,
+  );
+
+  useEffect(() => {
+    if (failure === null || returnedFailures.has(failure)) return;
+    returnedFailures.add(failure);
+    const typed = aui.composer.getState().text;
+    // A message of files alone had no text: the field gets no empty line before what was typed.
+    aui.composer.setText(
+      [failure.text, typed].filter((part) => part !== '').join('\n'),
+    );
+    if (target === undefined || failure.files.length === 0) return;
+    composerSeed.addFiles(target, failure.files);
+    for (const tile of failure.files)
+      if (tile.status === 'uploading') followUpload(composerSeed, target, tile);
+  }, [aui, composerSeed, failure, target]);
+
+  if (failure === null || failure.uploadFailed) return null;
+  // UXRD MC-27 when the library has no text for the cause.
+  return (
+    describeLibraryError(t, failure.cause, failure.context)?.text ??
+    tChat('sendFailed')
+  );
+};
+
+export const NO_FILES: readonly ComposerFile[] = [];
+/** The composer takes its target's template text once, when it appears (custom-agents KD-5). */
+export function useSeedText(target: SeedTarget | undefined): void {
+  const aui = useAui();
+  const { composerSeed } = useShellServices();
+  const textWaiting = useStore(
+    composerSeed,
+    (state) => target !== undefined && state.texts.has(target),
+  );
+  useEffect(() => {
+    if (!textWaiting || target === undefined) return;
+    const text = composerSeed.takeText(target);
+    if (text !== null) aui.composer.setText(text);
+  }, [aui, composerSeed, target, textWaiting]);
+}
+
+/**
+ * composer-context KD-1: the field of `target` is saved after every change and, once the employee is read, opens with
+ * its saved content — the text only into an empty field; the caret lands after it as the value is set.
+ */
+export function useSavedField(target: SeedTarget | undefined): void {
+  const aui = useAui();
+  const { composerSeed, currentUser } = useShellServices();
+  const known = useStore(currentUser, (state) => state.user !== null);
+  const text = useAuiState((s) => s.composer.text);
+  const openedRef = useRef<SeedTarget | null>(null);
+  useEffect(() => {
+    if (!known || target === undefined) return;
+    openedRef.current = target;
+    const saved = composerSeed.open(target);
+    if (saved !== null && aui.composer.getState().text === '')
+      aui.composer.setText(saved);
+  }, [aui, composerSeed, known, target]);
+  // Runs after the open above: it reads the field as the open left it, not the text this render saw.
+  useEffect(() => {
+    if (target === undefined || openedRef.current !== target) return;
+    composerSeed.type(target, aui.composer.getState().text);
+  }, [aui, composerSeed, target, text]);
+}
+
+type FieldMessage = {
+  readonly content: readonly {
+    readonly type: string;
+    readonly text?: string;
+  }[];
+  readonly metadata: { readonly custom: Record<string, unknown> };
+};
+
+/** The text of the last message the arrow up takes from the loaded window (composer-context KD-6); null — none. */
+export function lastOwnText(
+  messages: readonly FieldMessage[],
+  trackerTask: boolean,
+): string | null {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message === undefined) continue;
+    const text = message.content
+      .map((part) => (part.type === 'text' ? (part.text ?? '') : ''))
+      .join('');
+    if (
+      isOwnTextMessage({ text, custom: message.metadata.custom }, trackerTask)
+    )
+      return text;
+  }
+  return null;
+}

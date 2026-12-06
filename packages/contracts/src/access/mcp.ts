@@ -49,7 +49,11 @@ const McpServerUrlSchema = z
   .url({ protocol: /^https?$/ })
   .max(MCP_SERVER_URL_MAX_LENGTH);
 
-const SharedTokenSchema = z.string().min(1).max(MCP_SHARED_TOKEN_MAX_LENGTH);
+/** A server's token: the shared one or an employee's own on a `token` server (personal-token KD-1); never parsed. */
+export const McpTokenSchema = z
+  .string()
+  .min(1)
+  .max(MCP_SHARED_TOKEN_MAX_LENGTH);
 
 /**
  * The administrator's note on a server (mcp-source-notes KD-1): what the server holds and when to use it. Trimmed
@@ -57,7 +61,7 @@ const SharedTokenSchema = z.string().min(1).max(MCP_SHARED_TOKEN_MAX_LENGTH);
  */
 const McpServerNoteSchema = z.string().trim().max(MCP_SERVER_NOTE_MAX_LENGTH);
 
-export const McpServerModeSchema = z.enum(['shared', 'oauth']);
+export const McpServerModeSchema = z.enum(['shared', 'oauth', 'token']);
 export type McpServerMode = z.infer<typeof McpServerModeSchema>;
 
 export const McpServerStatusSchema = z.enum([
@@ -147,7 +151,8 @@ const registerFields = {
 };
 
 /**
- * Body of POST /api/admin/mcp-servers: the shared token is required for `shared` and absent for `oauth`.
+ * Body of POST /api/admin/mcp-servers: the shared token is required for `shared` and absent otherwise; `token`
+ * — the admin's own personal token — is required for `token` and absent otherwise (personal-token KD-6).
  * `oauth` may carry a ready OAuth client (an app the admin created at the authorization server) for a server
  * that does not let clients register themselves; a secret goes only with its id.
  */
@@ -155,7 +160,8 @@ export const RegisterMcpServerBodySchema = z.discriminatedUnion('mode', [
   z.object({
     ...registerFields,
     mode: z.literal('shared'),
-    sharedToken: SharedTokenSchema,
+    sharedToken: McpTokenSchema,
+    token: z.never().optional(),
     oauthClientId: z.never().optional(),
     oauthClientSecret: z.never().optional(),
   }),
@@ -164,6 +170,7 @@ export const RegisterMcpServerBodySchema = z.discriminatedUnion('mode', [
       ...registerFields,
       mode: z.literal('oauth'),
       sharedToken: z.never().optional(),
+      token: z.never().optional(),
       oauthClientId: z
         .string()
         .trim()
@@ -182,6 +189,14 @@ export const RegisterMcpServerBodySchema = z.discriminatedUnion('mode', [
         body.oauthClientId !== undefined,
       { message: 'oauthClientSecret needs oauthClientId' },
     ),
+  z.object({
+    ...registerFields,
+    mode: z.literal('token'),
+    token: McpTokenSchema,
+    sharedToken: z.never().optional(),
+    oauthClientId: z.never().optional(),
+    oauthClientSecret: z.never().optional(),
+  }),
 ]);
 export type RegisterMcpServerBody = z.infer<typeof RegisterMcpServerBodySchema>;
 
@@ -196,7 +211,7 @@ export type McpCallbackUrl = z.infer<typeof McpCallbackUrlSchema>;
 export const UpdateMcpServerBodySchema = z
   .strictObject({
     enabled: z.boolean().optional(),
-    sharedToken: SharedTokenSchema.optional(),
+    sharedToken: McpTokenSchema.optional(),
     note: McpServerNoteSchema.optional(),
   })
   .refine(
@@ -223,10 +238,32 @@ export type RefreshMcpToolsResponse = z.infer<
 export const McpConnectionStatusSchema = z.enum(['connected', 'needs_auth']);
 export type McpConnectionStatus = z.infer<typeof McpConnectionStatusSchema>;
 
+/** The modes in which each employee connects his own account: the web shows a sign-in or a token field. */
+export const McpPersonalModeSchema = McpServerModeSchema.exclude(['shared']);
+export type McpPersonalMode = z.infer<typeof McpPersonalModeSchema>;
+
 /** Row of GET /api/mcp/connections (by server name). */
 export const McpConnectionSchema = z.object({
   server: McpServerNameSchema,
   url: McpServerUrlSchema,
+  mode: McpPersonalModeSchema,
   status: McpConnectionStatusSchema,
 });
 export type McpConnection = z.infer<typeof McpConnectionSchema>;
+
+/** Body of PUT /api/mcp/connections/:server/token: the employee's own token, stored unchecked (personal-token KD-1). */
+export const SaveMcpTokenBodySchema = z.strictObject({
+  token: McpTokenSchema,
+});
+export type SaveMcpTokenBody = z.infer<typeof SaveMcpTokenBodySchema>;
+
+/**
+ * `content` of an `agents.connect` card (personal-token KD-3): the server's name, address and mode at the moment of
+ * the call; the web shows a token field for `token` and a sign-in for `oauth`.
+ */
+export const McpConnectCardSchema = z.object({
+  server: McpServerNameSchema,
+  url: z.string(),
+  mode: McpPersonalModeSchema,
+});
+export type McpConnectCard = z.infer<typeof McpConnectCardSchema>;

@@ -3,10 +3,11 @@ import type {
   DeepAgentContent,
   FileSummary,
   QuestionAnswer,
-  RecordHeader,
+  ScheduleAccess,
   ToolOutcome,
   ToolRefusalReason,
 } from '@overture-os/contracts';
+import { type RecordHeader } from '../start/record-library';
 import type { StoredToolResult } from '@overture-os/db';
 import type { StepContext, StepEffects } from '@overture-os/runtime';
 import type { z } from 'zod';
@@ -41,13 +42,38 @@ export interface ToolDeclaration {
   readonly skills: readonly string[];
   /** The agent may give the same work for a list of items. */
   readonly listDelegation: boolean;
-  /** The saved scripts the agent owns: each is a `script__<name>` tool of its own (self-learning scripts KD-4). */
-  readonly scripts: DeepAgentContent['scripts'];
   /**
-   * The agent has `read_file`, `save_file` and `run_code`, as every agent but the nightly review, which reads its runs
-   * and writes memory only (daily-learning KD-5).
+   * The saved scripts the agent owns: each is a `script__<name>` tool of its own (self-learning scripts KD-4), given
+   * with `run_code`.
    */
-  readonly filesAndCode: boolean;
+  readonly scripts: DeepAgentContent['scripts'];
+}
+
+/**
+ * Who answers a card of the caller's run (chat-scheduling KD-3, KD-4; personal-token KD-3): the employee in his own
+ * turn; a schedule's run at the schedule's access level; nobody in a training tree or a nightly review. The tool
+ * offer and the tools step read only this.
+ */
+export type Attendance =
+  | { readonly kind: 'employee' }
+  | {
+      readonly kind: 'schedule';
+      /** The schedule whose mark the root's last message carries; it grants the calls it sends. */
+      readonly scheduleId: string;
+      /** Its access level, read by its id and the owner: `read` for a deleted or another's schedule. */
+      readonly access: ScheduleAccess;
+    }
+  | { readonly kind: 'nobody' };
+
+/** Whose memory a run sees (design-memory.md KD-4): built by the agent's kind; `null` — the run has no memory. */
+export interface MemoryTarget {
+  /** The catalogue agent of the run's version: a subagent shares its deep agent's memory. */
+  readonly agentId: string;
+  /** The employee whose records the run sees; `null` in a training tree. */
+  readonly userId: string | null;
+  readonly writes: boolean;
+  /** The run sees the agent's records (scope agent); a nightly review does not. */
+  readonly agentScope: boolean;
 }
 
 /** How a tool reads for the agent that declares it. */
@@ -82,22 +108,18 @@ export interface ToolCaller {
    * list.
    */
   readonly fixedTasks: readonly number[] | null;
+  /** Whose memory the caller sees, as its kind built it; `null` — none. */
+  readonly memory: MemoryTarget | null;
   /**
-   * The caller is a nightly review (daily-learning KD-5): its memory is the employee's only — its index lists his
-   * records, and scope agent is refused.
+   * The owner of the token ledger rows of the caller's model calls; `null` — the platform pays (a nightly review,
+   * daily-learning): the employee's quota is not checked.
    */
-  readonly employeeMemoryOnly: boolean;
+  readonly payerId: string | null;
   /**
-   * The caller's model calls are the platform's spend (a nightly review, daily-learning): the employee's quota is not
-   * checked and the ledger rows have no owner.
+   * Who answers the caller's cards. In the agent's own caller `employee` or `nobody` by its kind and tree; the steps
+   * read the schedule mark of the root's last message and give a schedule's run as `schedule`.
    */
-  readonly platformSpend: boolean;
-  /**
-   * The schedule mark of the root's last message as the tool step read it (chat-scheduling KD-4): the call rule
-   * knows a schedule's run by it. `null` — the employee wrote it, and in the agent's own caller, which no step has
-   * read.
-   */
-  readonly scheduleId: string | null;
+  readonly attendance: Attendance;
   /**
    * The step's list (the owner's `listVisible`, read on every step by `stepToolsOf`; the turn's tool list from
    * `assembleTurnTools` does not hold it): `read_skill` and a start by name pick their record from it (plugins

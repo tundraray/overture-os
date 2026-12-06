@@ -1,4 +1,4 @@
-import type { PanelTabKind } from '@/features/shell/workspace/panel-store';
+import type { PanelTabKind } from '@/lib/shell/panel-store';
 import {
   ACCOUNT_PATH,
   ADMIN_SECTION_IDS,
@@ -46,6 +46,7 @@ export type PaletteCommand =
   | { kind: 'hide-panel' }
   | { kind: 'reopen-tab' }
   | { kind: 'shortcuts' }
+  | { kind: 'tour' }
   | { kind: 'view'; view: PanelTabKind }
   | { kind: 'go'; target: GoTarget }
   | { kind: 'setting'; label: SettingsLabel };
@@ -164,6 +165,7 @@ export function paletteGroups({
       : [{ kind: panel.open ? 'hide-panel' : 'open-panel' } as const]),
     ...(panel?.hasClosedTab === true ? [{ kind: 'reopen-tab' } as const] : []),
     { kind: 'shortcuts' },
+    { kind: 'tour' },
   ];
   const views: PaletteCommand[] =
     panel === null ? [] : panel.views.map((view) => ({ kind: 'view', view }));

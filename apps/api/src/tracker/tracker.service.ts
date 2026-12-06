@@ -6,7 +6,6 @@ import {
   type TrackerCommentBody,
   type TrackerDelegationBody,
   type TrackerDelegationResponse,
-  type TrackerErrorCode,
   type TrackerReportArgs,
   type TrackerTaskCreateBody,
   type TrackerTaskListQuery,
@@ -29,34 +28,11 @@ import {
 import { QUESTION_TASK_TYPE } from '@overture-os/runtime';
 import { conversationState } from '../chat/threads/chat-status';
 import { ConversationsService } from '../chat/threads/conversations.service';
-import { apiError } from '../common/api-error';
+import { httpError } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
 import { lastTaskComments } from '../chat/task-text';
 import { startMessage } from './start-message';
 import { feedOf, isLive, toConversation, toSummary } from './tracker-view';
-
-/**
- * HTTP status and constant message of each tracker error code (task-tracker design-server.md, «Error handling»).
- * One body per 404, so another employee's task answers exactly as a missing one.
- */
-const ANSWERS: Record<TrackerErrorCode, { status: number; message: string }> = {
-  TRACKER_TASK_NOT_FOUND: { status: 404, message: 'Task not found' },
-  TRACKER_NO_CONVERSATION: {
-    status: 409,
-    message: 'The task has no live conversation',
-  },
-  TRACKER_NESTED_SUBTASK: {
-    status: 409,
-    message: 'A subtask cannot have subtasks',
-  },
-  VALIDATION_FAILED: { status: 400, message: 'Validation failed' },
-};
-
-/** The answer of a tracker error code, body `ApiErrorSchema`. */
-function trackerError(code: TrackerErrorCode): HttpException {
-  const { status, message } = ANSWERS[code];
-  return apiError(status, code, message);
-}
 
 const { todo, in_progress, in_review, needs_decision, done, cancelled } =
   TrackerTaskStatusSchema.enum;
@@ -145,7 +121,7 @@ export class TrackerService {
         ? undefined
         : await this.owned(body.parentId, ownerId);
     if (parent !== undefined && parent.parentId !== null)
-      throw trackerError('TRACKER_NESTED_SUBTASK');
+      throw httpError('TRACKER_NESTED_SUBTASK');
     const task = await this.tasks.insert({
       ownerId,
       title: body.title,
@@ -174,7 +150,7 @@ export class TrackerService {
     const task = await this.db.transaction(async () => {
       const before = await this.owned(id, ownerId);
       const after = await this.tasks.update(id, ownerId, patch);
-      if (after === undefined) throw trackerError('TRACKER_TASK_NOT_FOUND');
+      if (after === undefined) throw httpError('TRACKER_TASK_NOT_FOUND');
       if (patch.status !== undefined && patch.status !== before.status)
         await this.tasks.insertEvent({
           taskId: id,
@@ -209,7 +185,7 @@ export class TrackerService {
         ...subtasks.map((row) => row.task.id),
       ]);
       if (!(await this.tasks.delete(id, ownerId)))
-        throw trackerError('TRACKER_TASK_NOT_FOUND');
+        throw httpError('TRACKER_TASK_NOT_FOUND');
       await this.signalSummary(ownerId, conversationIds);
       return subtasks.length;
     });
@@ -291,7 +267,7 @@ export class TrackerService {
       const delegated = await this.tasks.update(id, ownerId, {
         status: in_progress,
       });
-      if (delegated === undefined) throw trackerError('TRACKER_TASK_NOT_FOUND');
+      if (delegated === undefined) throw httpError('TRACKER_TASK_NOT_FOUND');
       if (body.note !== undefined)
         await this.tasks.insertEvent({
           taskId: id,
@@ -371,13 +347,12 @@ export class TrackerService {
     text: string,
   ): Promise<string> {
     const target = (await this.tasks.links([id])).find(isLive);
-    if (target === undefined) throw trackerError('TRACKER_NO_CONVERSATION');
+    if (target === undefined) throw httpError('TRACKER_NO_CONVERSATION');
     const { conversationId } = target.link;
     try {
       await this.chats.sendWithoutKey(conversationId, ownerId, { text });
     } catch (error) {
-      if (conversationGone(error))
-        throw trackerError('TRACKER_NO_CONVERSATION');
+      if (conversationGone(error)) throw httpError('TRACKER_NO_CONVERSATION');
       throw error;
     }
     return conversationId;
@@ -386,7 +361,7 @@ export class TrackerService {
   /** Raises the task's `updatedAt` before a feed entry: a task deleted meanwhile is `TRACKER_TASK_NOT_FOUND`. */
   private async touched(id: string, ownerId: string): Promise<TrackerTaskRow> {
     const row = await this.tasks.update(id, ownerId, {});
-    if (row === undefined) throw trackerError('TRACKER_TASK_NOT_FOUND');
+    if (row === undefined) throw httpError('TRACKER_TASK_NOT_FOUND');
     return row;
   }
 
@@ -403,7 +378,7 @@ export class TrackerService {
     const row = isUuid(id)
       ? await this.tasks.findOwned(id, ownerId)
       : undefined;
-    if (row === undefined) throw trackerError('TRACKER_TASK_NOT_FOUND');
+    if (row === undefined) throw httpError('TRACKER_TASK_NOT_FOUND');
     return row;
   }
 
@@ -440,7 +415,7 @@ export class TrackerService {
       written.id,
       written.ownerId,
     );
-    if (listed === undefined) throw trackerError('TRACKER_TASK_NOT_FOUND');
+    if (listed === undefined) throw httpError('TRACKER_TASK_NOT_FOUND');
     const { task } = listed;
     const subtasks = await this.tasks.subtasks(task.id, task.ownerId);
     const events = await this.tasks.events(task.id);

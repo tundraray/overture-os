@@ -69,7 +69,3 @@ export function createAwaitingCountStore({
 
   return Object.assign(store, { follow });
 }
-
-/** AP-05 and NV-01: one rule for the title prefix and the badge — over 99 reads `99+`. */
-export const awaitingLabel = (count: number): string =>
-  count > 99 ? '99+' : String(count);

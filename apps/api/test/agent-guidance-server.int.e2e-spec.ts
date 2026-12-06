@@ -31,13 +31,13 @@ import {
   OrganisationInstructionsSchema,
   READ_SKILL_TOOL,
   SET_PERSONAL_INSTRUCTIONS_TOOL,
-  skillScriptToolName,
   type AgentPageView,
   type Confirmation,
   type ConversationView,
   type CreateRecordBody,
   type SkillContent,
 } from '@overture-os/contracts';
+import { skillScriptToolName } from '@overture-os/agents';
 import { waitFor } from '@overture-os/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {

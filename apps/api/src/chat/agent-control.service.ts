@@ -3,6 +3,7 @@ import { LOGGER, type Logger } from '@overture-os/common';
 import {
   AgentsError,
   ViewOperations,
+  ConversationOperations,
   ControlOperations,
   StartOperations,
   type AgentView as AgentsAgentView,
@@ -28,16 +29,11 @@ import {
   type SpendResponse,
   type StopResponse,
 } from '@overture-os/contracts';
-import {
-  AgentsRepository,
-  Db,
-  SendKeysRepository,
-  TrainingsRepository,
-} from '@overture-os/db';
+import { Db, SendKeysRepository } from '@overture-os/db';
 import { Inbox, monthOf, TokenLedger } from '@overture-os/runtime';
-import { apiError } from '../common/api-error';
+import { mcpAnswer } from '../agents/mcp.errors';
+import { apiError, httpError } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
-import { httpError } from './chat.errors';
 import { AGENT_LIST_PAGE_SIZE } from './chat.tokens';
 import {
   nextAfterSeqOf,
@@ -48,7 +44,6 @@ import {
   toDeepAgentRunView,
   toPending,
   toWindowFields,
-  trainingOf,
 } from './threads/conversation-view';
 import { toThreadSummary } from './threads/thread-summary';
 import { TrainingService } from '../training/training.service';
@@ -81,17 +76,15 @@ export class AgentControlService {
   constructor(
     private readonly db: Db,
     @Inject(ViewOperations) private readonly views: ViewOperations,
+    @Inject(ConversationOperations)
+    private readonly conversationOps: ConversationOperations,
     @Inject(ControlOperations) private readonly control: ControlOperations,
     @Inject(StartOperations) private readonly starts: StartOperations,
     @Inject(Inbox) private readonly inbox: Inbox,
     @Inject(TokenLedger) private readonly ledger: TokenLedger,
     @Inject(AGENT_LIST_PAGE_SIZE) private readonly pageSize: number,
-    @Inject(TrainingsRepository)
-    private readonly trainings: TrainingsRepository,
-    @Inject(AgentsRepository)
-    private readonly agents: AgentsRepository,
     @Inject(SendKeysRepository) private readonly sendKeys: SendKeysRepository,
-    /** The closing reason of a training tree's root for the agent page (trainer-continue KD-1). */
+    /** The training of a trainer's tree for the agent page and its closing reason (trainer-continue KD-1). */
     private readonly training: TrainingService,
     @Inject(LOGGER) logger: Logger,
   ) {
@@ -105,7 +98,7 @@ export class AgentControlService {
   async page(ownerId: string, cursor?: string): Promise<AgentListPage> {
     const position =
       cursor === undefined ? undefined : decodeThreadCursor(cursor);
-    const roots = await this.views.roots({ ownerId });
+    const roots = await this.conversationOps.roots({ ownerId });
     const perConversation = await Promise.all(
       roots.map(async (root) => this.topAgentsOf(root, ownerId)),
     );
@@ -122,7 +115,7 @@ export class AgentControlService {
 
   /** NV-01: open decision requests across all the owner's conversations. */
   async awaiting(ownerId: string): Promise<AwaitingCount> {
-    const roots = await this.views.roots({ ownerId });
+    const roots = await this.conversationOps.roots({ ownerId });
     const counts = await Promise.all(
       roots.map(async ({ rootId }) => {
         const confirmations = await unlessDeleted(
@@ -143,7 +136,7 @@ export class AgentControlService {
     query: HistoryQuery,
   ): Promise<AgentPageView> {
     const view = await this.agent(agentId, ownerId);
-    const conversation = await this.views.root(view.rootId, ownerId);
+    const conversation = await this.conversationOps.root(view.rootId, ownerId);
     if (conversation === undefined) throw agentNotFound();
     const [views, window, messages, confirmations, training] =
       await Promise.all([
@@ -156,7 +149,7 @@ export class AgentControlService {
         }),
         this.inbox.listPending(agentId, ownerId),
         this.views.confirmations(view.rootId, ownerId),
-        this.trainings.find(view.rootId),
+        this.training.ofConversation(view.rootId),
       ]);
     // design v1.2 (A-2): the parent's description, unless the parent is the conversation's root.
     const parent = views.find(
@@ -179,17 +172,14 @@ export class AgentControlService {
         .filter((confirmation) => confirmation.agentId === agentId)
         .map((confirmation) => toConfirmation(confirmation, views)),
       children: toAgentTree(views, agentId),
-      training: trainingOf(
-        training,
+      training: await this.training.conversationTraining(training, {
         agentId,
-        training?.agentId == null
-          ? undefined
-          : await this.agents.findAny(training.agentId),
-        null,
-        training === undefined
-          ? null
-          : await this.training.closedReason(training),
-      ),
+        run: null,
+        closedReason:
+          training === undefined
+            ? null
+            : await this.training.closedReason(training),
+      }),
     };
   }
 
@@ -274,7 +264,7 @@ export class AgentControlService {
     const view = await this.views.get(agentId, ownerId);
     if (
       view.parentId === null &&
-      (await this.trainings.find(agentId)) === undefined
+      (await this.training.ofConversation(agentId)) === undefined
     )
       throw agentNotFound();
     return { stopped: await this.control.stop({ agentId, ownerId }) };
@@ -292,7 +282,9 @@ export class AgentControlService {
   /**
    * Flow 4: a decision on a request of any agent of the owner; edited arguments (a brief's too) pass unchanged.
    * «Allow in this conversation» on a card that is not a changing MCP tool's is 400, and the card stays open
-   * (improvements design-server.md Flow 2).
+   * (improvements design-server.md Flow 2). A token goes only on a connection card of a `token` server, and such a
+   * card is approved only with one (personal-token DC-3): 400 `connect_mismatch` otherwise; a server gone or no
+   * longer his answers the registry's 404 `MCP_SERVER_NOT_FOUND`.
    */
   async decide(
     decisionId: string,
@@ -300,16 +292,21 @@ export class AgentControlService {
     decision: DecisionRequest,
   ): Promise<DecisionResponse> {
     if (!isUuid(decisionId)) throw httpError('DECISION_NOT_FOUND');
-    const outcome = await this.control.resolveConfirmation({
-      decisionId,
-      ownerId,
-      approve: decision.approve,
-      ...(decision.args === undefined ? {} : { args: decision.args }),
-      ...(decision.allowInConversation === true
-        ? { allowInConversation: true }
-        : {}),
-      ...(decision.answers === undefined ? {} : { answers: decision.answers }),
-    });
+    const outcome = await mcpAnswer(
+      this.control.resolveConfirmation({
+        decisionId,
+        ownerId,
+        approve: decision.approve,
+        ...(decision.args === undefined ? {} : { args: decision.args }),
+        ...(decision.allowInConversation === true
+          ? { allowInConversation: true }
+          : {}),
+        ...(decision.answers === undefined
+          ? {}
+          : { answers: decision.answers }),
+        ...(decision.token === undefined ? {} : { token: decision.token }),
+      }),
+    );
     if (outcome === 'not_mcp_card') throw httpError('VALIDATION_FAILED');
     if (outcome === 'answers_mismatch')
       throw apiError(
@@ -317,6 +314,13 @@ export class AgentControlService {
         'VALIDATION_FAILED',
         'Answers do not match the questions of the card',
         'answers_mismatch',
+      );
+    if (outcome === 'connect_mismatch')
+      throw apiError(
+        400,
+        'VALIDATION_FAILED',
+        'The decision does not match the connection card',
+        'connect_mismatch',
       );
     return { outcome };
   }

@@ -11,8 +11,8 @@ import { act, render, screen, waitFor, within } from '@/test/render';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { MarkdownText } from '@/features/chat/content/markdown-text';
-import { ShellServicesContext } from '@/features/shell/shell-actions';
-import { createShellServices } from '@/features/shell/shell-services';
+import { ShellServicesContext } from '@/lib/shell/shell-services';
+import { createShellServices } from '@/features/shell/create-shell-services';
 import { visualizationLanguages } from './inline-visualization';
 
 const ADDRESS = 'https://evil.example/collect?thread=secret-notes';

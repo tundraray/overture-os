@@ -19,7 +19,7 @@ import type { ConversationFiles } from '../../files/conversation-files';
 import { briefJson, DeepAgentBriefSchema } from '../../start/brief';
 import type { InCommitAgentTool } from '../tool';
 import { CHILD_FILES_ARG, CHIP_RULE, WAITING_RULE } from './start-agent';
-import { logStart, startChild } from './start-child';
+import { startChild, startLogFields } from './start-child';
 
 /** Arguments of `start_deep_agent`: the name of the deep agent and the brief. */
 const StartDeepAgentArgsSchema = DeepAgentBriefSchema.extend({
@@ -164,7 +164,10 @@ export function createStartDeepAgentTool(
         model: string | null,
         text?: string,
       ) => {
-        logStart(logger, { ...entry, agentId: null, refusal: reason });
+        logger.info(
+          'agents start refused',
+          startLogFields({ ...entry, agentId: null, refusal: reason }),
+        );
         return {
           kind: 'refused' as const,
           reason,
@@ -174,11 +177,14 @@ export function createStartDeepAgentTool(
       };
       // DC-11: one id the caller does not see, and the deep agent does not start.
       if (files === undefined) {
-        logStart(logger, {
-          ...entry,
-          agentId: null,
-          refusal: 'file_not_found',
-        });
+        logger.info(
+          'agents start refused',
+          startLogFields({
+            ...entry,
+            agentId: null,
+            refusal: 'file_not_found',
+          }),
+        );
         return { kind: 'done', outcome: 'tool_error', text: FILE_NOT_FOUND };
       }
       if (resolution.kind === 'other_kind')
@@ -195,7 +201,10 @@ export function createStartDeepAgentTool(
         { effects, caller, callId },
         { run, prompt: brief, description: args.question, files },
       );
-      logStart(logger, { ...entry, agentId, refusal: null });
+      logger.info(
+        'agents start done',
+        startLogFields({ ...entry, agentId, refusal: null }),
+      );
       return {
         kind: 'done',
         outcome: 'success',

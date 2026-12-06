@@ -435,6 +435,8 @@ export type ServerValues = {
   url: string;
   mode: McpServerMode;
   sharedToken: string;
+  /** The administrator's own token of the `token` mode (personal-token KD-6). */
+  token: string;
   /** A ready OAuth client of the `oauth` mode; both empty when the server registers clients itself. */
   oauthClientId: string;
   oauthClientSecret: string;
@@ -442,13 +444,15 @@ export type ServerValues = {
   note: string;
 };
 
-type ServerField = 'name' | 'url' | 'sharedToken' | 'oauthClientId' | 'note';
+type ServerField =
+  'name' | 'url' | 'sharedToken' | 'token' | 'oauthClientId' | 'note';
 
 export function serverRules({
   name,
   url,
   mode,
   sharedToken,
+  token,
   oauthClientId,
   oauthClientSecret,
   note,
@@ -459,6 +463,9 @@ export function serverRules({
   if (!isSecureUrl(url)) errors.url = 'serverUrl';
   if (mode === 'shared')
     Object.assign(errors, sharedTokenRules({ sharedToken }));
+  // The admin's own token has the shared token's bound and its message (MC-29).
+  if (mode === 'token' && sharedTokenRules({ sharedToken: token }).sharedToken)
+    errors.token = 'sharedToken';
   if (
     mode === 'oauth' &&
     oauthClientSecret !== '' &&

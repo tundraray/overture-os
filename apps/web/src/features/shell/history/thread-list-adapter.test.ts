@@ -2,11 +2,8 @@ import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { threadList, threadSummary } from '@/test/fixtures';
 import { server } from '@/test/msw-server';
-import { createShellStatusStore } from '../shell-status-store';
-import {
-  createThreadListAdapter,
-  type OperationNotifier,
-} from './thread-list-adapter';
+import { createShellStatusStore } from '@/lib/shell/shell-status-store';
+import { createThreadListAdapter } from './thread-list-adapter';
 import { threadsApiClient } from '@/features/chat/threads-api-client';
 import { ApiRequestError } from '@/lib/api/api-request';
 
@@ -15,20 +12,18 @@ const FIXTURE_DATE = new Date('2026-10-28T10:00:00.000Z');
 
 function setup() {
   const status = createShellStatusStore();
-  const notify = {
-    renameFailed: vi.fn<OperationNotifier['renameFailed']>(),
-    deleted: vi.fn<OperationNotifier['deleted']>(),
-    deleteFailed: vi.fn<OperationNotifier['deleteFailed']>(),
-    archiveFailed: vi.fn<OperationNotifier['archiveFailed']>(),
-  };
   const adapter = createThreadListAdapter({
     api: threadsApiClient,
     status,
-    notify,
-    places: { readFirstPage: vi.fn(), markNextPage: vi.fn() },
-    feeds: { forget: vi.fn() },
+    places: {
+      readFirstPage: vi.fn(),
+      markNextPage: vi.fn(),
+      rename: vi.fn(),
+      remove: vi.fn(),
+      setArchived: vi.fn(),
+    },
   });
-  return { adapter, status, notify };
+  return { adapter, status };
 }
 
 describe('thread list adapter', () => {
@@ -199,72 +194,6 @@ describe('thread list adapter', () => {
         notificationLevel: null,
         archivedAt: null,
       },
-    });
-  });
-
-  describe('rename', () => {
-    it('PATCH 500 notifies renameFailed and rejects so the runtime rolls back', async () => {
-      server.use(
-        http.patch(`${API}/api/threads/a`, () =>
-          HttpResponse.json({}, { status: 500 }),
-        ),
-      );
-      const { adapter, notify } = setup();
-
-      await expect(adapter.rename('a', 'New title')).rejects.toMatchObject({
-        kind: 'http',
-        status: 500,
-      });
-      expect(notify.renameFailed).toHaveBeenCalledOnce();
-    });
-
-    it('PATCH 200 resolves without a notification', async () => {
-      server.use(
-        http.patch(`${API}/api/threads/a`, () =>
-          HttpResponse.json(threadSummary({ id: 'a', title: 'New title' })),
-        ),
-      );
-      const { adapter, notify } = setup();
-
-      await expect(adapter.rename('a', 'New title')).resolves.toBeUndefined();
-      expect(notify.renameFailed).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('delete', () => {
-    it('DELETE 404 counts as success: resolves, notifies deleted, forgets the statuses', async () => {
-      server.use(
-        http.delete(`${API}/api/threads/a`, () =>
-          HttpResponse.json({}, { status: 404 }),
-        ),
-      );
-      const { adapter, notify, status } = setup();
-      status.getState().setHistory('a', 'ready');
-
-      await expect(adapter.delete('a')).resolves.toBeUndefined();
-
-      expect(notify.deleted).toHaveBeenCalledOnce();
-      expect(notify.deleteFailed).not.toHaveBeenCalled();
-      expect(status.getState().history).toEqual({});
-    });
-
-    it('DELETE 500 notifies deleteFailed, rejects and keeps the statuses', async () => {
-      server.use(
-        http.delete(`${API}/api/threads/a`, () =>
-          HttpResponse.json({}, { status: 500 }),
-        ),
-      );
-      const { adapter, notify, status } = setup();
-      status.getState().setHistory('a', 'ready');
-
-      await expect(adapter.delete('a')).rejects.toMatchObject({
-        kind: 'http',
-        status: 500,
-      });
-
-      expect(notify.deleteFailed).toHaveBeenCalledOnce();
-      expect(notify.deleted).not.toHaveBeenCalled();
-      expect(status.getState().history).toEqual({ a: 'ready' });
     });
   });
 });

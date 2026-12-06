@@ -43,6 +43,10 @@ export const identityUsers = app.table(
     instructions: text('instructions').notNull().default(''),
     /** The browser's IANA time zone; null until the web reports it. Checked on write (turn-context KD-1). */
     timeZone: text('time_zone'),
+    /** Id of the newest "What's new" entry the employee has seen; null until the window was opened (news-and-tour KD-1). */
+    newsSeenId: text('news_seen_id'),
+    /** When the employee finished or skipped the first-run tour; null — not yet (news-and-tour KD-1). */
+    tourDoneAt: timestamp('tour_done_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [

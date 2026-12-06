@@ -2,8 +2,8 @@ import {
   type AgentVersion,
   type DeepAgentContent,
   NOTEPAD_TOOLS,
-  type RecordHeader,
 } from '@overture-os/contracts';
+import { type RecordHeader } from './record-library';
 
 import {
   DEEP_AGENT_RULES,

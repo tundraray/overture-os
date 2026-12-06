@@ -34,7 +34,7 @@ import type { FeedStore } from '@/features/chat/feed/feed-store';
 import { selectAgent } from '@/features/chat/feed/to-feed';
 import { focusAfterNewChat, focusShellTarget } from '@/lib/focus';
 import { describeLibraryError } from '@/features/library/library-errors';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { agentPath, recordPath } from '@/lib/shell-route';
 import type { AgentsTranslator } from '@/i18n/catalog';
 
@@ -59,12 +59,6 @@ const CONTROL_BY_STATUS: Record<AgentStatusValue, Control> = {
   failed: RESTART,
   stopped: RESTART,
 };
-
-/**
- * The agent a "Start over" opened: its header focuses its `h1` once its page has read it. Module
- * state, not component state: the header of the old agent may unmount before the new one renders.
- */
-let focusOnAgent: string | null = null;
 
 /**
  * Runs the header's command: success needs nothing more (the store re-reads); a failure — 409
@@ -119,7 +113,7 @@ export function AgentHeader() {
   const router = useRouter();
   const t = useTranslations('errors');
   const tAgents = useTranslations('agents');
-  const { feedTargets } = useShellServices();
+  const { feedTargets, agentFocus } = useShellServices();
   const agent = useFeedSelector((state) => selectAgent(state.view), null);
   const loadError = useFeedSelector((state) => state.loadError, null);
   // A training tree's agent has no control: a replay has no "Stop", and the server refuses its restart (KD-3).
@@ -135,15 +129,14 @@ export function AgentHeader() {
   // fine pointer, `h1` with a coarse one); the agent a "Start over" opened always focuses its `h1`.
   useEffect(() => {
     if (agentId === null) return;
-    if (agentId === focusOnAgent) {
-      focusOnAgent = null;
+    if (agentFocus.take(agentId)) {
       focusShellTarget('page-title');
       return;
     }
     // An opened search match or link takes focus itself, on its message in the feed.
     if (feedTargets.getState().target !== null) return;
     focusAfterNewChat();
-  }, [agentId, feedTargets]);
+  }, [agentId, agentFocus, feedTargets]);
 
   const control =
     agent === null || inTraining ? null : CONTROL_BY_STATUS[agent.status];
@@ -187,7 +180,7 @@ export function AgentHeader() {
         ? () => feed.stop()
         : async () => {
             const { agentId: nextAgentId } = await feed.restart();
-            focusOnAgent = nextAgentId;
+            agentFocus.put(nextAgentId);
             router.push(agentPath(nextAgentId));
           };
     void runControl(feed, notifyFailure, run).finally(() => {

@@ -1,40 +1,17 @@
 'use client';
 
-import type { MouseEvent, ReactNode } from 'react';
+import type { MouseEvent } from 'react';
 import type { ConversationMatch, MarkedText } from '@overture-os/contracts';
 import { useFormatter, useTranslations } from 'next-intl';
 import { formatListTime } from '@/i18n/formats';
 import { agentPath, threadPath } from '@/lib/shell-route';
 import { cn } from '@/lib/utils';
+import { MarkedTextView } from '@/components/marked-text';
 import { ShellLink } from '@/components/shell-link';
-import { THREAD_LINK_ATTRIBUTE } from '@/features/shell/history/thread-history-item';
+import { THREAD_LINK_ATTRIBUTE } from '@/components/thread-menu';
 
 /** Marks a match link: ↑/↓ of the match list and ↓ from the search field move focus between these. */
 export const SEARCH_RESULT_ATTRIBUTE = 'data-search-result';
-
-/**
- * The text with each found range in `mark` (search-result.md, Accessibility): weight and colour, no fill.
- * Ranges come from the API as data, so the text is never parsed as HTML. «Мои промпты» draws its found words with it
- * (composer-context KD-7).
- */
-export function MarkedTextView({ text, marks }: MarkedText): ReactNode {
-  const parts: ReactNode[] = [];
-  let at = 0;
-  for (const { start, end } of marks) {
-    const from = Math.max(start, at);
-    const to = Math.min(end, text.length);
-    if (from >= to) continue;
-    if (from > at) parts.push(text.slice(at, from));
-    parts.push(
-      <mark key={from} className="bg-transparent font-medium text-foreground">
-        {text.slice(from, to)}
-      </mark>,
-    );
-    at = to;
-  }
-  if (at < text.length) parts.push(text.slice(at));
-  return parts;
-}
 
 /** A title found this far in would lie past the row's one-line truncation (about 20 characters fit). */
 const TITLE_VISIBLE_START = 16;

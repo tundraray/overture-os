@@ -18,7 +18,8 @@ import { z } from 'zod';
 import { ShellLink } from '@/components/shell-link';
 import type { MessageMention } from '@/features/chat/feed/to-feed';
 import { Chip } from '@/features/library/record-label';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useBesideTab } from '@/lib/shell/beside-tab';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { threadPath, trackerTaskPath } from '@/lib/shell-route';
 import { cn } from 'cn';
 
@@ -95,14 +96,16 @@ const hrefOf = (ref: MentionRef): string =>
 
 /**
  * mention.md, variant «В сообщении» (UXRD MN-03, DC-6): the row of a sent message's pills over its bubble, wrapping
- * and at the right edge. A pill leads to its thing — a document opens as a tab of its conversation's panel; an
- * unavailable one is dashed text out of the Tab order, its kind's word in place of a missing title.
+ * and at the right edge. A pill leads to its thing — a document opens as a tab of its conversation's panel, or, in the
+ * beside conversation's tab, of the panel that tab stands in; an unavailable one is dashed text out of the Tab order,
+ * its kind's word in place of a missing title.
  */
 export const MessagePills: FC<{ mentions: readonly MessageMention[] }> = ({
   mentions,
 }) => {
   const t = useTranslations('chat.mention');
   const { panel } = useShellServices();
+  const beside = useBesideTab();
   if (mentions.length === 0) return null;
   return (
     <div className="flex max-w-full flex-wrap justify-end gap-2">
@@ -141,17 +144,20 @@ export const MessagePills: FC<{ mentions: readonly MessageMention[] }> = ({
             title={`${name} · ${kind}`}
             aria-label={t('link', { kind, name })}
             onClick={(event) => {
-              if (ref.kind === 'document')
-                panel.open(
-                  ref.threadId,
-                  {
-                    kind: 'document',
-                    threadId: ref.threadId,
-                    documentId: Number(ref.id),
-                    name,
-                  },
-                  event.currentTarget,
-                );
+              if (ref.kind !== 'document') return;
+              // Inside the beside conversation's tab the document opens beside it, in the panel it stands in, and the
+              // tab stays on its conversation.
+              if (beside !== null) event.preventDefault();
+              panel.open(
+                beside === null ? ref.threadId : panel.getState().threadId,
+                {
+                  kind: 'document',
+                  threadId: ref.threadId,
+                  documentId: Number(ref.id),
+                  name,
+                },
+                event.currentTarget,
+              );
             }}
             className={cn(
               PILL_CLASS,

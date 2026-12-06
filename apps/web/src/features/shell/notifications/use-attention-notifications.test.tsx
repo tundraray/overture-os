@@ -7,7 +7,7 @@
 // spike S-2: needs three real tabs), click focus (browser behaviour), the server rule that a subagent gives no `attention` (AC-08.3, server part).
 
 import { describe, expect, it } from 'vitest';
-import type { NotificationPermissionState } from '@/features/shell/notifications/notifications-store';
+import type { NotificationPermissionState } from '@/lib/shell/notifications-store';
 import { skipBeforeRead } from './use-attention-notifications';
 
 // The level rows moved with `levelAllows` to `packages/contracts` (attention-push KD-5).

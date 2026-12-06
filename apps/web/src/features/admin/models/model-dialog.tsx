@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/dialog';
 import { adminApi } from '@/features/admin/admin-api';
 import { fieldErrorText, modelRules, type ModelValues } from '@/lib/form-rules';
-import { providerKindText } from '@/features/admin/model-providers';
+import { providerKindText } from '@/features/admin/models/provider-kind';
 import { isApiRequestError } from '@/lib/api/api-request';
 import type { Formatter } from '@/i18n/formats';
 import type { ModelsTranslator } from '@/i18n/catalog';

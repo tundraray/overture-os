@@ -22,7 +22,7 @@ import { apiError } from '../common/api-error';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AdminOnly } from '../identity/admin-only.decorator';
 import type { AuthedRequest } from '../identity/auth-user';
-import { AccessService } from './access.service';
+import { AccessAdminService } from './access-admin.service';
 
 /** Exactly one of `roleId` and `userId`; anything else is 400 VALIDATION_FAILED. */
 function holderQuery(
@@ -46,7 +46,7 @@ function holderQuery(
 @Controller('admin/grants')
 @AdminOnly()
 export class AdminAccessController {
-  constructor(private readonly access: AccessService) {}
+  constructor(private readonly access: AccessAdminService) {}
 
   /** `?roleId=` or `?userId=`: the holder's grants by creation time; 404 ROLE_NOT_FOUND, USER_NOT_FOUND. */
   @Get()

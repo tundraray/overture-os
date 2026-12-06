@@ -1,6 +1,5 @@
 import type { Logger } from '@overture-os/common';
 import {
-  AGENT_TASK_TYPE,
   type ChildFinishedPayload,
   RecordNameSchema,
   ToolOutcomeSchema,
@@ -9,11 +8,7 @@ import {
   ToolFileIdsSchema,
   type FileSummary,
 } from '@overture-os/contracts';
-import type {
-  MessagesRepository,
-  ToolResultsRepository,
-  StoredToolResult,
-} from '@overture-os/db';
+import type { StoredToolResult } from '@overture-os/db';
 import type { StepEffects } from '@overture-os/runtime';
 import { z } from 'zod';
 
@@ -24,12 +19,12 @@ import type { HistoryEntry } from '../session/history-entries';
 import type { RunStart } from '../start/run-definition';
 import type { CallEnding, CallRecords } from '../session/call-records';
 import type { History } from '../session/history';
+import { AnswerFieldSchema, type Sessions } from '../session/sessions';
 import {
-  type AgentTaskInput,
-  AnswerFieldSchema,
-  type Sessions,
-  type SessionStart,
-} from '../session/sessions';
+  childTooDeep,
+  startChild,
+  type StartChildRequest,
+} from '../tools/agents/start-child';
 import { wrapperText } from '../tools/results/large-result';
 import type {
   InCommitAgentTool,
@@ -245,9 +240,7 @@ export interface DelegationsDeps {
   /** The session of each subagent, the `tool_sent` and the closing of each call. */
   readonly sessions: Sessions;
   readonly history: History;
-  readonly messageRows: MessagesRepository;
   readonly callRecords: CallRecords;
-  readonly toolResultRows: ToolResultsRepository;
   /** The threshold of a stored result, as for an MCP result (tool-result-reading R-5). */
   readonly resultSettings: () => Promise<SettingsValue<'tool_result_settings'>>;
   /** `AGENT_MAX_DEPTH`. */
@@ -341,7 +334,7 @@ function partsOf(accepted: AcceptedDelegation): {
 
 export function createDelegations(deps: DelegationsDeps): Delegations {
   const { resultSettings, maxDepth } = deps;
-  const { sessions, history, messageRows, callRecords, toolResultRows } = deps;
+  const { sessions, history, callRecords } = deps;
 
   /** The ending of a single call: the answer, a long one stored as an MCP result is; any other end as an error. */
   function singleEnding(
@@ -411,7 +404,7 @@ export function createDelegations(deps: DelegationsDeps): Delegations {
   return {
     async decide(caller, calls) {
       const deepAgent = deepAgentOf(caller);
-      const runs = await messageRows.singleTaskRuns(caller.agentId, TASK_TOOL);
+      const runs = await history.singleTaskRuns(caller.agentId, TASK_TOOL);
       const namesFiles = calls.some(
         ({ args }) =>
           (args.files ?? []).length > 0 ||
@@ -428,7 +421,7 @@ export function createDelegations(deps: DelegationsDeps): Delegations {
         calls: delegationCalls,
         team: delegationTeam(deepAgent.version.content),
         singleRuns: new Map(runs.map((row) => [row.subagent, row.runs])),
-        childTooDeep: caller.depth + 1 > maxDepth,
+        childTooDeep: childTooDeep(caller.depth, maxDepth),
         visibleFiles,
       });
     },
@@ -443,37 +436,25 @@ export function createDelegations(deps: DelegationsDeps): Delegations {
             throw new Error(
               `Subagent ${delegation.subagent} left the team of ${caller.agentId}`,
             );
-          const input: AgentTaskInput =
-            delegation.answerFields.length === 0
-              ? {}
-              : { answerFields: [...delegation.answerFields] };
-          const start: SessionStart = {
+          const request: StartChildRequest = {
             run,
             prompt: assignmentOf(brief, body, delegation.answerFields),
             description,
             files,
-            startCallId: delegation.callId,
+            awaited: true,
+            answerFields: delegation.answerFields,
           };
-          return { delegation, input, start };
+          return { delegation, request };
         }),
       );
       const taskIds: string[] = [];
-      for (const { delegation, input, start } of children) {
-        const taskId = await effects.spawn({
-          type: AGENT_TASK_TYPE,
-          input,
-          awaited: true,
-        });
-        taskIds.push(taskId);
-        // The store makes a subagent's session directly, in the commit that spawns its task (KD-8).
-        await sessions.ensureSession(
-          {
-            taskId,
-            ownerId: caller.ownerId,
-            parentId: caller.agentId,
-          },
-          start,
+      for (const { delegation, request } of children) {
+        const taskId = await startChild(
+          { sessions, maxDepth },
+          { effects, caller, callId: delegation.callId },
+          request,
         );
+        taskIds.push(taskId);
         logger.info('task delegation started', {
           agentId: caller.agentId,
           rootId: caller.rootId,
@@ -482,10 +463,10 @@ export function createDelegations(deps: DelegationsDeps): Delegations {
           taskId,
           subagent: delegation.subagent,
           name: delegation.name,
-          versionId: start.run.version.id,
+          versionId: request.run.version.id,
           version: deepAgent.version.number,
-          model: start.run.model,
-          files: start.files?.map((file) => file.id) ?? [],
+          model: request.run.model,
+          files: request.files?.map((file) => file.id) ?? [],
         });
       }
 
@@ -543,11 +524,7 @@ export function createDelegations(deps: DelegationsDeps): Delegations {
       const closed = await callRecords.close(agentId, call, ending);
       if (closed === undefined) return undefined;
       if (stored !== null)
-        await toolResultRows.insert({
-          taskId: agentId,
-          callId: call.callId,
-          ...stored,
-        });
+        await callRecords.storeResult(agentId, call.callId, stored);
       return closed;
     },
   };

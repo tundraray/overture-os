@@ -1,9 +1,7 @@
-import {
-  CHAT_BUILTIN_KEY,
-  nameWinners,
-  TRAINER_BUILTIN_KEY,
-  type RecordHeader,
-} from '@overture-os/contracts';
+import { CHAT_BUILTIN_KEY, nameWinners } from '@overture-os/contracts';
+import { type RecordHeader } from './record-library';
+
+import { isTrainerRecord } from '../training/training-tree';
 
 /**
  * Characters the lines of the chat listing may take (design-runtime.md, Runtime settings). Names
@@ -24,10 +22,7 @@ const SYSTEM_MARK = 'system';
  * start by name is not limited by it (data-model KD-5, rule 1).
  */
 export function inRootLaunchSet(header: RecordHeader): boolean {
-  if (
-    header.builtinKey === CHAT_BUILTIN_KEY ||
-    header.builtinKey === TRAINER_BUILTIN_KEY
-  )
+  if (header.builtinKey === CHAT_BUILTIN_KEY || isTrainerRecord(header))
     return false;
   if (header.kind === 'skill') return header.offerInChat;
   return header.mine || header.offerInChat;

@@ -14,9 +14,10 @@ import {
   type McpConnectBegin,
   type McpConnectReturn,
   type McpConnectStart,
+  type McpTokenSave,
   type UsableMcpServer,
 } from './mcp-accounts';
-import { McpError } from './mcp-errors';
+import { McpError, notFound } from './mcp-errors';
 import {
   McpRegistry,
   type McpServerRegistration,
@@ -26,7 +27,6 @@ import {
   type McpToolsReview,
   type McpToolsRefresh,
   credentialsCheckFailed,
-  notFound,
 } from './mcp-registry';
 
 /** How a return from the authorization server ended for the controller and the audit. */
@@ -36,6 +36,8 @@ export interface McpConnectResult {
   /** `null` when no connection request matched the return. */
   readonly server: string | null;
   readonly target: ConnectTarget | null;
+  /** The conversation of the connection card the request was begun from; `null` — from the list or no request. */
+  readonly conversationId: string | null;
   /** The admin's account filled the tool list: the before/after for `admin_change`. */
   readonly change?: McpToolsRefresh;
 }
@@ -70,7 +72,8 @@ export class AgentsMcp {
 
   /**
    * Reads the server's tool list anew: with the shared token, or with the account of the admin `actorId`
-   * on an `oauth` server — without one, `MCP_ACCOUNT_REQUIRED`.
+   * on an `oauth` or `token` server — without one, `MCP_ACCOUNT_REQUIRED`; a token the server rejects loses his
+   * account (personal-token KD-6).
    */
   async refreshTools(name: string, actorId: string): Promise<McpToolsRefresh> {
     const credentials = await this.accounts.credentialsFor(
@@ -145,7 +148,13 @@ export class AgentsMcp {
       outcome: finished.outcome,
       server: request?.server ?? null,
       target: request?.target ?? null,
+      conversationId: request?.conversationId ?? null,
     };
+  }
+
+  /** Saves or replaces the employee's personal token on a `token` server he may use (AC-41.2, personal-token KD-1). */
+  async saveToken(input: McpTokenSave): Promise<void> {
+    await this.accounts.saveToken(input);
   }
 
   disconnect(ownerId: string, server: string): Promise<void> {
@@ -160,7 +169,7 @@ export class AgentsMcp {
     server: string,
     adminId: string,
   ): Promise<McpConnectResult> {
-    const ended = { server, target: 'admin' as const };
+    const ended = { server, target: 'admin' as const, conversationId: null };
     const credentials = await this.accounts.credentialsFor(
       server,
       adminId,

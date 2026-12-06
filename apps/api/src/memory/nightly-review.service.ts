@@ -99,7 +99,10 @@ export class NightlyReviewService implements OnModuleInit {
       });
       return { startedAt: now, outcome: claimed };
     });
-    this.logClaim(startedAt, true, outcome);
+    this.logger.info(
+      'nightly review claimed',
+      claimFields(startedAt, true, outcome),
+    );
     return startedAt;
   }
 
@@ -119,7 +122,10 @@ export class NightlyReviewService implements OnModuleInit {
       this.logger.info('nightly review already claimed');
       return;
     }
-    this.logClaim(claimed.startedAt, false, claimed.outcome);
+    this.logger.info(
+      'nightly review claimed',
+      claimFields(claimed.startedAt, false, claimed.outcome),
+    );
   }
 
   /**
@@ -187,21 +193,17 @@ export class NightlyReviewService implements OnModuleInit {
       now,
     });
   }
+}
 
-  /** The record of the pass after the commit (NFR-01): ids, counts and reasons, no texts. */
-  private logClaim(
-    startedAt: Date,
-    manual: boolean,
-    outcome: ClaimOutcome,
-  ): void {
-    this.logger.info('nightly review claimed', {
-      startedAt: startedAt.toISOString(),
-      manual,
-      pairs: outcome.pairs,
-      started: outcome.started,
-      withoutRuns: outcome.withoutRuns,
-      skipped: outcome.skipped.length,
-      skippedPairs: outcome.skipped,
-    });
-  }
+/** The record of the pass after the commit (NFR-01): ids, counts and reasons, no texts. */
+function claimFields(startedAt: Date, manual: boolean, outcome: ClaimOutcome) {
+  return {
+    startedAt: startedAt.toISOString(),
+    manual,
+    pairs: outcome.pairs,
+    started: outcome.started,
+    withoutRuns: outcome.withoutRuns,
+    skipped: outcome.skipped.length,
+    skippedPairs: outcome.skipped,
+  };
 }

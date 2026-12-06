@@ -7,17 +7,20 @@ import type { McpConnection } from '@overture-os/contracts';
 import { Toaster } from '@/components/ui/sonner';
 import { server } from '@/test/msw-server';
 import { ConnectionsSection } from './connections-section';
+import { ShellServicesProvider } from '@/test/shell-services';
 
 const API = 'http://api.test';
 
 const SENTRY: McpConnection = {
   server: 'sentry',
   url: 'https://mcp.sentry.dev/mcp',
+  mode: 'oauth',
   status: 'needs_auth',
 };
 const JIRA: McpConnection = {
   server: 'jira',
   url: 'https://jira.example.com/mcp',
+  mode: 'oauth',
   status: 'connected',
 };
 
@@ -29,10 +32,10 @@ function serveConnections(list: McpConnection[]): void {
 
 function renderSection(): void {
   render(
-    <>
+    <ShellServicesProvider>
       <ConnectionsSection />
       <Toaster />
-    </>,
+    </ShellServicesProvider>,
   );
 }
 

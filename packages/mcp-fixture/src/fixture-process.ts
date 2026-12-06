@@ -24,6 +24,10 @@ export interface FixtureControl {
   stats(account: string): Promise<AccountStats>;
   /** Every refresh of `account` waits until the file at `path` exists; without `path` the hold is lifted. */
   holdRefresh(input: { account: string; path?: string }): Promise<void>;
+  /** A new personal token of `account` for the `token` paths; its earlier one stops working. */
+  personalToken(account: string): Promise<string>;
+  /** The personal token of `account` stops working (401). */
+  revokePersonalToken(account: string): Promise<void>;
 }
 
 /** A running fixture process over HTTP. */
@@ -34,6 +38,8 @@ export interface FixtureProcess {
   sharedUrl(source: FixtureSource): string;
   /** The source's path guarded by tokens of the fixture's authorization server. */
   oauthUrl(source: FixtureSource): string;
+  /** The source's path guarded by personal tokens (`control.personalToken`). */
+  tokenUrl(source: FixtureSource): string;
   readonly control: FixtureControl;
   stop(): Promise<void>;
 }
@@ -64,6 +70,7 @@ export async function startFixtureProcess(
     baseUrl,
     sharedUrl: (source) => `${baseUrl}/${source}/mcp`,
     oauthUrl: (source) => `${baseUrl}/${source}/oauth/mcp`,
+    tokenUrl: (source) => `${baseUrl}/${source}/token/mcp`,
     control: fixtureControl(baseUrl),
     stop: () => stopProcess(child),
   };
@@ -113,7 +120,7 @@ function stopProcess(child: ChildProcess): Promise<void> {
 }
 
 function fixtureControl(baseUrl: string): FixtureControl {
-  const post = async (name: string, body: unknown): Promise<void> => {
+  const post = async (name: string, body: unknown): Promise<Response> => {
     const response = await fetch(`${baseUrl}/_control/${name}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -124,13 +131,23 @@ function fixtureControl(baseUrl: string): FixtureControl {
         `fixture control ${name} failed: ${response.status} ${await response.text()}`,
       );
     }
+    return response;
+  };
+  const send = async (name: string, body: unknown): Promise<void> => {
+    await post(name, body);
   };
   return {
-    tokenLifetime: (seconds) => post('token-lifetime', { seconds }),
-    revoke: (input) => post('revoke', input),
-    revokeShared: (source) => post('revoke-shared', { source }),
-    addTool: (input) => post('add-tool', input),
-    holdRefresh: (input) => post('hold-refresh', input),
+    tokenLifetime: (seconds) => send('token-lifetime', { seconds }),
+    revoke: (input) => send('revoke', input),
+    revokeShared: (source) => send('revoke-shared', { source }),
+    addTool: (input) => send('add-tool', input),
+    holdRefresh: (input) => send('hold-refresh', input),
+    personalToken: async (account) => {
+      const response = await post('personal-token', { account });
+      return ((await response.json()) as { token: string }).token;
+    },
+    revokePersonalToken: (account) =>
+      send('revoke-personal-token', { account }),
     stats: async (account) => {
       const response = await fetch(
         `${baseUrl}/_control/stats?account=${encodeURIComponent(account)}`,

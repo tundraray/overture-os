@@ -3,7 +3,6 @@
 import {
   useCallback,
   useEffect,
-  useEffectEvent,
   useRef,
   useState,
   type KeyboardEvent,
@@ -16,6 +15,7 @@ import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { useStore } from 'zustand';
 import { PageContainer } from '@/components/page-container';
+import { ShowMoreButton } from '@/components/show-more-button';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -33,10 +33,10 @@ import {
   type SearchStore,
 } from '@/features/search/search-store';
 import { useWhere } from '@/features/search/search-result';
-import { DeleteThreadDialog } from '@/features/shell/history/delete-thread-dialog';
-import { useRestoreFromArchive } from '@/features/shell/history/use-restore-from-archive';
-import { useShellServices } from '@/features/shell/shell-actions';
-import { useNow } from '@/features/shell/use-now';
+import { DeleteThreadDialog } from '@/components/delete-thread-dialog';
+import { useRestoreFromArchive } from '@/lib/shell/use-restore-from-archive';
+import { useShellServices } from '@/lib/shell/shell-services';
+import { useNow } from '@/lib/shell/use-now';
 import {
   ARCHIVE_LINK_ATTRIBUTE,
   ARCHIVE_ROW_ATTRIBUTE,
@@ -47,9 +47,6 @@ const ARCHIVE_LINK_SELECTOR = `a[${ARCHIVE_LINK_ATTRIBUTE}]`;
 
 /** The loading rows (archive-row.md, Loading). */
 const SKELETON_ROWS = ['a', 'b', 'c', 'd', 'e', 'f'] as const;
-
-/** "Show more" starts the next page this far before it scrolls into view, as the conversation list does (SB-10). */
-const AUTO_LOAD_ROOT_MARGIN = '0px 0px 200px 0px';
 
 /** A conversation asked to be deleted from the archive. */
 type PendingDelete = { threadId: string; title: string | null };
@@ -396,7 +393,7 @@ function ArchiveList({
         ) : archive.loadingMore ? (
           <RowsSkeleton />
         ) : (
-          <ShowMore onLoadMore={archive.loadMore} />
+          <ShowMoreButton label={t('showMore')} onLoadMore={archive.loadMore} />
         ))}
     </>
   );
@@ -441,7 +438,10 @@ function FoundRows({
             onRetry={() => void store.loadMore()}
           />
         ) : (
-          <ShowMore onLoadMore={() => void store.loadMore()} />
+          <ShowMoreButton
+            label={t('showMore')}
+            onLoadMore={() => void store.loadMore()}
+          />
         ))}
     </>
   );
@@ -457,41 +457,6 @@ function RowList({ children }: { children: ReactNode }) {
     >
       {children}
     </ul>
-  );
-}
-
-/** "Show more": a click, or the button nearing the page's visible edge, reads the next page. */
-function ShowMore({ onLoadMore }: { onLoadMore: () => void }) {
-  const t = useTranslations('shell.archive');
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const loadOnView = useEffectEvent(onLoadMore);
-
-  useEffect(() => {
-    const button = buttonRef.current;
-    if (button === null) return;
-    const observer = new IntersectionObserver(
-      (records) => {
-        if (records.some((record) => record.isIntersecting)) loadOnView();
-      },
-      {
-        root: button.closest('[data-slot="page-scroller"]'),
-        rootMargin: AUTO_LOAD_ROOT_MARGIN,
-      },
-    );
-    observer.observe(button);
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <Button
-      ref={buttonRef}
-      variant="ghost"
-      size="sm"
-      className="w-full"
-      onClick={onLoadMore}
-    >
-      {t('showMore')}
-    </Button>
   );
 }
 

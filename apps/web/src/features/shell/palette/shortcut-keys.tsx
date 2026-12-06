@@ -14,7 +14,8 @@ import {
 } from '@/lib/keyboard-shortcuts';
 import { cn } from '@/lib/utils';
 import { useApplePlatform } from '../use-global-shortcuts';
-import { useShellActions, useShellDialog } from '../shell-actions';
+import { useShellDialog } from '@/features/shell/shell-actions-provider';
+import { useShellActions } from '@/lib/shell/shell-actions';
 
 /** The spoken word of a modifier plaque (MC-13); a key that is not a modifier is read as it shows. */
 const SPOKEN_KEYS = {

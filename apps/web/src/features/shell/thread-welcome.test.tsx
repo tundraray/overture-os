@@ -12,11 +12,11 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { Thread } from '@/features/chat/thread/thread.aui';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { createShellServices } from '@/features/shell/shell-services';
-import { ShellServicesContext } from './shell-actions';
+import { createShellServices } from '@/features/shell/create-shell-services';
+import { ShellServicesContext } from '@/lib/shell/shell-services';
 import { welcomeSuggestions } from '@/features/shell/welcome-suggestions';
 import { testTranslator } from '@/test/intl';
-import { ShellWelcome } from './shell-welcome';
+import { ShellWelcome } from '@/features/chat/thread/shell-welcome';
 
 const config = AuiConfig({
   suggestions: Suggestions(welcomeSuggestions(testTranslator('chat'))),

@@ -24,7 +24,7 @@ import {
   threadSummary,
   type Deferred,
 } from '@/test/fixtures';
-import { server } from '@/test/msw-server';
+import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
@@ -48,7 +48,7 @@ describe('AppSidebar: search field (UC-4)', () => {
     ]);
     const asked: string[] = [];
     server.use(
-      http.get(`${API}/api/threads`, () =>
+      threadListHandler(() =>
         HttpResponse.json(
           threadList([threadSummary({ id: 't-1', title: 'Quarterly report' })]),
         ),

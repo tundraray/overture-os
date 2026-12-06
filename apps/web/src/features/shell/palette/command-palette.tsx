@@ -25,6 +25,7 @@ import {
   FolderMinusIcon,
   FolderPlusIcon,
   KeyboardIcon,
+  SignpostIcon,
   LinkIcon,
   PanelLeftIcon,
   PanelLeftOpenIcon,
@@ -52,9 +53,9 @@ import type { FeedStore } from '@/features/chat/feed/feed-store';
 import { useThreadDocuments } from '@/features/chat/cards/notepad-document';
 import { isSearchActive } from '@/features/search/search-store';
 import { useMatchText } from '@/features/search/search-result';
-import { useNow } from '@/features/shell/use-now';
+import { useNow } from '@/lib/shell/use-now';
 import { menuViews } from '@/features/shell/workspace/panel-tabs';
-import type { PanelTab } from '@/features/shell/workspace/panel-store';
+import type { PanelTab } from '@/lib/shell/panel-store';
 import {
   selectRun,
   type ChatTasks,
@@ -64,13 +65,11 @@ import { foldForMatch } from '@/lib/fold-for-match';
 import { plainLine } from '@/lib/plain-line';
 import { parseShellRoute } from '@/lib/shell-route';
 import { cn } from '@/lib/utils';
-import { useMainViewState } from '../main-view';
-import {
-  useShellActions,
-  useShellDialog,
-  useShellServices,
-} from '../shell-actions';
-import { useAdminRight } from '../use-admin-right';
+import { useMainViewState } from '@/lib/shell/main-view-state';
+import { useShellDialog } from '@/features/shell/shell-actions-provider';
+import { useShellActions } from '@/lib/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
+import { useAdminRight } from '@/lib/shell/use-admin-right';
 import {
   commandKey,
   commandShortcut,
@@ -118,6 +117,7 @@ const COMMAND_ICONS: Readonly<
   'hide-panel': PanelRightIcon,
   'reopen-tab': RotateCcwIcon,
   shortcuts: KeyboardIcon,
+  tour: SignpostIcon,
 };
 
 const iconOf = (command: PaletteCommand): LucideIcon => {

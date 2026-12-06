@@ -3,11 +3,11 @@
 import type { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import {
+  BellIcon,
   BotIcon,
   ClockIcon,
   LibraryBigIcon,
   MessagesSquareIcon,
-  ListChecksIcon,
   PanelLeftIcon,
   PanelLeftOpenIcon,
   ShieldCheckIcon,
@@ -23,26 +23,28 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { awaitingLabel } from '@/features/agents/awaiting-count';
 import { useShortcutLabel } from '@/features/shell/use-global-shortcuts';
 import { focusShellTarget } from '@/lib/focus';
 import {
   AGENTS_PATH,
   adminPath,
   libraryPath,
+  notificationsPath,
   parseShellRoute,
   schedulesPath,
   trackerPath,
 } from '@/lib/shell-route';
-import { useShellServices } from './shell-actions';
-import { useAdminRight } from './use-admin-right';
+import { useShellServices } from '@/lib/shell/shell-services';
+import { useAdminRight } from '@/lib/shell/use-admin-right';
+import type { TourStepName } from '@/lib/shell/tour-step';
+import { useAttentionTotal, useBellName } from './notification-bell';
+import { RailBadge } from './rail-badge';
 import { UserMenu } from './user-menu';
+import { WhatsNewButton } from './whats-new';
+import { TRACKER_ICON } from '@/features/tracker/task-card';
 
 /** `id` of SB-01, the card the rail's "Sidebar" button controls (rendered expanded and collapsed). */
 export const SIDEBAR_ID = 'shell-sidebar';
-
-/** "Tasks" in the rail (task-tracker TT-01); the task caption in a conversation's header shows it too (TT-10). */
-export const TRACKER_ICON = ListChecksIcon;
 
 /** Hover shows the name after 300 ms; focus shows it at once (design system, rail-button). */
 const TOOLTIP_DELAY_MS = 300;
@@ -60,7 +62,7 @@ type NavRailProps = {
  * RL-01: the rail on the frame left of the sidebar card, and the left column of the drawer. On top, the chrome-row
  * cell with the sidebar toggle HD-02 (not in the drawer: there "Menu" in the header opens it); below, the sections
  * RL-02, the admin panel RL-03 while the employee has the right (nothing, no room kept, while it is unknown), and at
- * the bottom the avatar RL-04 that opens the user menu SB-11.
+ * the bottom the bell, "What's new" WN-01 and the avatar RL-04 that opens the user menu SB-11.
  */
 export function NavRail({ onMobilePick }: NavRailProps) {
   const t = useTranslations('shell');
@@ -71,6 +73,9 @@ export function NavRail({ onMobilePick }: NavRailProps) {
     useShellServices().awaitingCount,
     (state) => state.count,
   );
+  const tCentre = useTranslations('notificationCentre');
+  const attention = useAttentionTotal();
+  const bellName = useBellName(attention);
 
   // As a thread link (UXRD 7.4): a pick from the drawer focuses the page h1; a fine pointer leaves focus be.
   const onPick = isMobile
@@ -119,8 +124,9 @@ export function NavRail({ onMobilePick }: NavRailProps) {
             icon={BotIcon}
             current={route.kind === 'agents' || route.kind === 'agent'}
             onPick={onPick}
+            tour="agents"
           >
-            {awaiting > 0 && <AwaitingBadge count={awaiting} />}
+            {awaiting > 0 && <RailBadge count={awaiting} tone="approval" />}
           </RailLink>
           <RailLink
             href={libraryPath()}
@@ -148,8 +154,27 @@ export function NavRail({ onMobilePick }: NavRailProps) {
             />
           </div>
         )}
-        <div className="mt-auto flex h-(--chrome-height) shrink-0 items-center justify-center">
-          <UserMenu triggerClassName={RAIL_BUTTON} />
+        <div className="mt-auto flex flex-col items-center gap-1.5">
+          {/* Below 768 px the bell stands in the header, not on the shelf (attention-push AP-08). */}
+          {!isMobile && (
+            <RailLink
+              href={notificationsPath()}
+              label={tCentre('title')}
+              name={bellName}
+              icon={BellIcon}
+              current={route.kind === 'notifications'}
+              onPick={onPick}
+              tour="notifications"
+            >
+              {attention !== null && attention > 0 && (
+                <RailBadge count={attention} tone="neutral" />
+              )}
+            </RailLink>
+          )}
+          <WhatsNewButton triggerClassName={RAIL_BUTTON} onPick={onPick} />
+          <div className="flex h-(--chrome-height) shrink-0 items-center justify-center">
+            <UserMenu triggerClassName={RAIL_BUTTON} />
+          </div>
         </div>
       </nav>
     </div>
@@ -205,6 +230,8 @@ type RailLinkProps = {
   /** Current while its screen or one inside it is open. */
   current: boolean;
   onPick: (() => void) | undefined;
+  /** The tour step that stands at this button (chat-shell design-news-and-tour.md, KD-5). */
+  tour?: TourStepName;
   children?: ReactNode;
 };
 
@@ -216,6 +243,7 @@ function RailLink({
   icon: Icon,
   current,
   onPick,
+  tour,
   children,
 }: RailLinkProps) {
   return (
@@ -227,6 +255,7 @@ function RailLink({
             href={href}
             aria-label={name ?? label}
             aria-current={current ? 'page' : undefined}
+            data-tour={tour}
             onClick={onPick}
             className={RAIL_BUTTON}
           />
@@ -239,22 +268,5 @@ function RailLink({
         {label}
       </TooltipContent>
     </Tooltip>
-  );
-}
-
-/**
- * The count of agents waiting for the employee's decision on "Agents" (design system, rail-button → «Счётчик»),
- * cut out of the button by a ring of the frame tone; it changes in place, without animation.
- */
-function AwaitingBadge({ count }: { count: number }) {
-  return (
-    <span
-      aria-hidden
-      className="pointer-events-none absolute -top-1 -right-1 rounded-full bg-frame p-[1.5px]"
-    >
-      <span className="flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-approval px-1 text-2xs leading-none font-semibold text-background tabular-nums">
-        {awaitingLabel(count)}
-      </span>
-    </span>
   );
 }

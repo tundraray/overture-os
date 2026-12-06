@@ -119,17 +119,17 @@ export function transportFailureReason(
 
 /**
  * Maps an error thrown by the MCP client to the outcome of the call (DC-10, KD-5). A rejected token is
- * `auth_required` for personal OAuth — the employee fixes it — and `transport_failure`/`unauthorized` for
- * a shared token — the admin does. Anything outside the client's error classes is a defect and is rethrown.
+ * `auth_required` for a personal account (OAuth or a personal token) — the employee fixes it — and
+ * `transport_failure`/`unauthorized` for a shared token — the admin does. Anything outside the client's error classes is a defect and is rethrown.
  */
 export function mcpFailureReason(
   error: unknown,
   mode: McpServerMode,
 ): McpFailure {
   if (isUnauthorized(error)) {
-    return mode === 'oauth'
-      ? { kind: 'auth_required' }
-      : { kind: 'failure', reason: 'unauthorized' };
+    return mode === 'shared'
+      ? { kind: 'failure', reason: 'unauthorized' }
+      : { kind: 'auth_required' };
   }
   const reason = transportFailureReason(error);
   if (reason === undefined) {

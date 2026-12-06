@@ -6,7 +6,11 @@ import type { ScheduleRule, ScheduleState } from '@overture-os/contracts';
 import { StateBadge, type StateBadgeState } from '@/components/state-badge';
 import type { SchedulesTranslator } from '@/i18n/catalog';
 import { formats, type Formatter } from '@/i18n/formats';
-import { DAYS, formatRunTime, utcOffset } from './schedule-rule-field';
+import {
+  DAYS,
+  formatRunTime,
+  utcOffset,
+} from '@/components/schedule-rule-field';
 
 /** The pieces the schedules list (SH-04) and a schedule's page (SH-05, SH-06) show alike. */
 

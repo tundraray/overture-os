@@ -24,7 +24,7 @@ import { Observable, type Subscriber } from 'rxjs';
 import { z } from 'zod';
 import {
   CONVERSATION_CHANGE_CHANNEL,
-  ViewOperations,
+  ConversationOperations,
 } from '@overture-os/agents';
 import { AGENT_TEXT_DELTA_CHANNEL } from '../../agents/delta-publisher';
 import { PushService } from '../../push/push.service';
@@ -99,7 +99,8 @@ export class LiveHub
 
   constructor(
     private readonly config: ConfigService,
-    @Inject(ViewOperations) private readonly views: ViewOperations,
+    @Inject(ConversationOperations)
+    private readonly conversationOps: ConversationOperations,
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly push: PushService,
     @Inject(LOGGER) logger: Logger,
@@ -227,7 +228,7 @@ export class LiveHub
     const signal = RuntimeTreeSignalSchema.parse(JSON.parse(payload));
     const events = runtimeChanges(signal);
     if (events.length === 0) return;
-    const ownerId = await this.views.rootOwner(signal.rootId);
+    const ownerId = await this.conversationOps.rootOwner(signal.rootId);
     if (ownerId === undefined) return;
     for (const event of events) this.send(RUNTIME_TREE_CHANNEL, ownerId, event);
   }

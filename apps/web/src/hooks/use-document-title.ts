@@ -1,6 +1,6 @@
 import { useContext, useEffect, useSyncExternalStore } from 'react';
-import { awaitingLabel } from '@/features/agents/awaiting-count';
-import { ShellServicesContext } from '@/features/shell/shell-actions';
+import { awaitingLabel } from '@/lib/agent-format';
+import { ShellServicesContext } from '@/lib/shell/shell-services';
 
 export const APP_NAME = 'Overture OS';
 

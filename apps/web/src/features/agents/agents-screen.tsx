@@ -5,7 +5,7 @@ import { RotateCwIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
 import { AgentTree, AgentTreeSkeleton } from '@/features/agents/agent-tree';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { Button } from '@/components/ui/button';
 import type { AgentListStore } from '@/features/agents/agent-list-store';
 import { focusShellTarget } from '@/lib/focus';

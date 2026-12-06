@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { HistoryEntry } from '@overture-os/contracts';
 import { ChevronRightIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { logger } from '@/lib/logger';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
 import { describeApiError } from '@/lib/api/api-request';

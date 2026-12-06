@@ -40,6 +40,7 @@ import {
 import { ConversationFiles } from '../../files/conversation-files';
 import { createStartAgentTool } from './start-agent';
 import { createStartDeepAgentTool } from './start-deep-agent';
+import { childTooDeep } from './start-child';
 import {
   createReadAgentHistoryTool,
   READ_AGENT_HISTORY_TOOL,
@@ -131,7 +132,7 @@ export function runtimeToolsOf(
   declaration: ToolDeclaration,
   caller: Pick<ToolCaller, 'depth'>,
 ): SessionTool[] {
-  const startsChildren = caller.depth + 1 <= runtime.maxDepth;
+  const startsChildren = !childTooDeep(caller.depth, runtime.maxDepth);
   const tools = declaration.tools.flatMap((name) =>
     name === LIST_AGENTS_TOOL ? [name, READ_AGENT_HISTORY_TOOL] : [name],
   );

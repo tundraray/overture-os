@@ -28,7 +28,7 @@ import {
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { StatusGlyph } from '@/components/agent-status';
 import { CodeHeader } from '@/features/chat/content/markdown-text';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { Button } from '@/components/ui/button';
 import { logger } from '@/lib/logger';
 import {

@@ -16,7 +16,7 @@ import { StateBadge } from '@/components/state-badge';
 import { Button } from '@/components/ui/button';
 import type { Resource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
-import { modelUnavailableReason } from '@/features/admin/model-providers';
+import { modelUnavailableReason } from '@/components/model-options';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import type { Formatter } from '@/i18n/formats';
 import { logger } from '@/lib/logger';

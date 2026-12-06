@@ -50,7 +50,7 @@ export type TaskEndCause =
   | 'invalid_result'
   | 'step_timeout';
 
-/** What one end wrote, collected in the transaction and logged after its commit ({@link logTaskEnds}). */
+/** What one end wrote, collected in the transaction and logged after its commit ({@link taskEndLog}). */
 export interface TaskEndRecord {
   /** The task's row after the end (`queued` again when it revived). */
   readonly row: RuntimeTaskRow;
@@ -91,13 +91,14 @@ export const taskLogFields = (task: RuntimeTaskRow) => ({
   attempt: task.attempt,
 });
 
-/** After the commit: one record per ended task. The failure text is not cut. */
-export function logTaskEnds(
-  logger: Logger,
-  ends: readonly TaskEndRecord[],
-): void {
-  for (const end of ends) {
-    const fields = {
+/** The `task ended` record of one end, logged after the commit: `warn` for a failure. The failure text is not cut. */
+export function taskEndLog(end: TaskEndRecord): {
+  readonly level: 'info' | 'warn';
+  readonly fields: Record<string, unknown>;
+} {
+  return {
+    level: end.status === failed ? 'warn' : 'info',
+    fields: {
       ...taskLogFields(end.row),
       from: end.from,
       to: end.status,
@@ -110,10 +111,8 @@ export function logTaskEnds(
       parentWoken: end.parentWoken,
       revived: end.revived,
       ...(end.stoppedIds.length > 0 && { stoppedIds: end.stoppedIds }),
-    };
-    if (end.status === failed) logger.warn('task ended', fields);
-    else logger.info('task ended', fields);
-  }
+    },
+  };
 }
 
 /** What cutting steps off needs: this process's steps. */
@@ -192,7 +191,7 @@ async function notifyParent(
  * descendants, top-down ({@link stopTree}); every end hook, each in its own savepoint; one
  * `child_finished` to the parent, which wakes it by the wake-up rule (KD-2); and — when the task completed or failed while a message with `revive` arrived — `queued` again
  * (Invariant 9). A stop never revives. `task` is a row the transaction holds
- * ({@link writeHeld}). The caller logs the returned ends after the commit ({@link logTaskEnds}).
+ * ({@link writeHeld}). The caller logs the returned ends after the commit ({@link taskEndLog}).
  */
 export async function endTask(
   deps: TaskEndDeps,

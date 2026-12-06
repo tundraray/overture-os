@@ -29,10 +29,10 @@ import {
   SidebarMenu,
 } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useNow } from '@/features/shell/use-now';
+import { useNow } from '@/lib/shell/use-now';
 import { focusAfterNewChat, focusShellTarget } from '@/lib/focus';
 import { createCoalescedRunner } from '@/lib/live/coalesced-runner';
-import { asideTabOf } from '@/features/shell/workspace/panel-store';
+import { besideTabOf, selectedTabOf } from '@/lib/shell/panel-store';
 import { cn } from '@/lib/utils';
 import { logger } from '@/lib/logger';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
@@ -51,7 +51,7 @@ import {
 } from './list-rows';
 import { SECTION_GROUP_ATTRIBUTE, useListDrag } from './use-list-drag';
 import { type SectionGroup, useSectionDeletion } from './use-section-deletion';
-import { DeleteThreadDialog } from './delete-thread-dialog';
+import { DeleteThreadDialog } from '@/components/delete-thread-dialog';
 import {
   THREAD_ROW_ATTRIBUTE,
   ThreadHistoryItem,
@@ -66,14 +66,14 @@ import {
   SectionHeader,
   type SectionHeaderProps,
 } from './section-header';
-import { ThreadTitleField } from '../thread-title-field';
-import { useShellServices, useShellStatus } from '../shell-actions';
-import { useEnableNotifications } from '../notifications/use-enable-notifications';
-import { useOpenBranch } from '../workspace/use-open-branch';
+import { ThreadTitleField } from '@/components/thread-title-field';
+import { useShellServices, useShellStatus } from '@/lib/shell/shell-services';
+import { useEnableNotifications } from '@/lib/shell/use-enable-notifications';
+import { useOpenBranch } from '@/features/chat/thread/use-open-branch';
 import {
   useRestoreFromArchive,
   useUnarchiveThread,
-} from './use-restore-from-archive';
+} from '@/lib/shell/use-restore-from-archive';
 import { useArchivedNotice, useArchiveThread } from './use-archive-thread';
 
 export type ThreadHistoryListState =
@@ -217,7 +217,7 @@ const entryIdsOf = (state: ThreadHistoryListState): ReadonlySet<string> =>
   );
 
 /**
- * The mark a row shows (improvements KD-5): a conversation on screen — the open one or the side chat's branch —
+ * The mark a row shows (improvements KD-5): a conversation on screen — the open one or the beside conversation —
  * never lights "new answer" or "failed", since the employee sees that answer as it comes.
  */
 function shownState(
@@ -847,10 +847,15 @@ export function ThreadHistoryList() {
   const loadMoreFailed = useShellStatus((s) => s.loadMoreFailed);
   const activityAt = useShellStatus((s) => s.activityAt);
   const titleWaiting = useShellStatus((s) => s.titleWaiting);
-  // The branch on the side chat's tab of the conversation on screen (KD-5).
-  const asideBranchId = useStore(
+  // The beside conversation while its tab is selected and the panel shown: on screen as the main one is
+  // (feed-widgets design-beside.md, C3 «живой ответ»).
+  const besideThreadId = useStore(services.panel, (s) => {
+    const tab = selectedTabOf(s);
+    return s.open && tab?.kind === 'beside' ? tab.threadId : null;
+  });
+  const besideInPanel = useStore(
     services.panel,
-    (s) => asideTabOf(s)?.branchId ?? null,
+    (s) => besideTabOf(s)?.threadId ?? null,
   );
   const savedLevels = useShellStatus((s) => s.savedLevels);
   const defaultLevel = useStore(
@@ -929,14 +934,14 @@ export function ThreadHistoryList() {
     previousMainThread.current = mainThreadId;
     requestRead();
   }, [mainThreadId]);
-  // A side chat's branch has no message yet, so no live change announces it (KD-5). The list may be off screen
+  // A branch from "Ask aside" has no message yet, so no live change announces it (KD-5). The list may be off screen
   // while the panel folds the sidebar, so the check also runs when it mounts again.
   const isUnlisted = useEffectEvent(
     (threadId: string) => !entries.some((entry) => entry.remoteId === threadId),
   );
   useEffect(() => {
-    if (asideBranchId !== null && isUnlisted(asideBranchId)) requestRead();
-  }, [asideBranchId]);
+    if (besideInPanel !== null && isUnlisted(besideInPanel)) requestRead();
+  }, [besideInPanel]);
 
   useEffect(() => {
     if (!focusOnRoot.current || pathname !== '/') return;
@@ -948,6 +953,20 @@ export function ThreadHistoryList() {
   const openBranch = useOpenBranch();
   const fork = (entry: ThreadListEntry): void => {
     if (entry.remoteId !== undefined) void openBranch(entry.remoteId);
+  };
+  // feed-widgets FW-12 (design-beside.md, KD-4): the panel of the conversation on screen takes it beside; nothing else
+  // in the list changes.
+  const openBeside = (
+    entry: ThreadListEntry,
+    opener: HTMLElement | null,
+  ): void => {
+    if (entry.remoteId === undefined) return;
+    const { panel } = services;
+    panel.open(
+      panel.getState().threadId,
+      { kind: 'beside', threadId: entry.remoteId },
+      opener,
+    );
   };
 
   // Flow 5 of live-feed design-web.md: after 204 the row takes the level; an error keeps the old mark and shows MC-9.
@@ -1006,10 +1025,10 @@ export function ThreadHistoryList() {
     [archiveThread, restoreFromArchive],
   );
 
-  // The conversation open in the main area or on the side chat's tab: its row shows no "new answer" (KD-5).
+  // The conversation open in the main area or beside it: its row shows no "new answer" (KD-5).
   const isOnScreen = (entry: ThreadListEntry): boolean =>
     entry.id === mainThreadId ||
-    (entry.remoteId !== undefined && entry.remoteId === asideBranchId);
+    (entry.remoteId !== undefined && entry.remoteId === besideThreadId);
   const marksOf = (entry: ThreadListEntry) =>
     markItemsOf({
       state: entry.state,
@@ -1178,6 +1197,7 @@ export function ThreadHistoryList() {
           onRename={(title) => aui.threads.item({ id: entry.id }).rename(title)}
           onRequestDelete={row.onRequestDelete}
           onFork={() => fork(entry)}
+          onOpenBeside={(opener) => openBeside(entry, opener)}
           onArchive={row.onArchive}
           notifications={{
             defaultLevel,

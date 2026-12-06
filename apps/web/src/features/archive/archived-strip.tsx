@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { focusShellTarget } from '@/lib/focus';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
-import { useRestoreFromArchive } from '@/features/shell/history/use-restore-from-archive';
+import { useRestoreFromArchive } from '@/lib/shell/use-restore-from-archive';
 
 /**
  * HO-08: the row «Archived» above everything over the composer of an archived conversation (message-queue.md, variant

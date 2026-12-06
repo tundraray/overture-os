@@ -1,15 +1,14 @@
-import { Body, Controller, Get, Inject, Put, Req } from '@nestjs/common';
-import { LOGGER, type Logger } from '@overture-os/common';
+import { Body, Controller, Get, Put, Req } from '@nestjs/common';
 import {
   type AppearanceSettings,
   UpdateAppearanceSettingsBodySchema,
   type UpdateAppearanceSettingsBody,
 } from '@overture-os/contracts';
-import { loggedRoute } from '../common/logged-route';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AdminOnly } from '../identity/admin-only.decorator';
 import type { AuthedRequest } from '../identity/auth-user';
 import { SettingsService, settingsResponse } from './settings.service';
+import { RouteOutcome } from '../common/route-logging.interceptor';
 
 const APPEARANCE_SETTINGS = 'appearance_settings';
 
@@ -21,46 +20,28 @@ const APPEARANCE_SETTINGS = 'appearance_settings';
 @Controller('admin/appearance/settings')
 @AdminOnly()
 export class AdminAppearanceController {
-  private readonly logger: Logger;
-
-  constructor(
-    private readonly settings: SettingsService,
-    @Inject(LOGGER) logger: Logger,
-  ) {
-    this.logger = logger.child({ service: 'settings.routes' });
-  }
+  constructor(private readonly settings: SettingsService) {}
 
   /** `AppearanceSettings`. */
   @Get()
-  read(@Req() req: AuthedRequest): Promise<AppearanceSettings> {
-    return loggedRoute(this.logger, {
-      route: 'GET /admin/appearance/settings',
-      fields: { actorId: req.user.id },
-      work: async () =>
-        settingsResponse(await this.settings.read(APPEARANCE_SETTINGS)),
-    });
+  async read(): Promise<AppearanceSettings> {
+    return settingsResponse(await this.settings.read(APPEARANCE_SETTINGS));
   }
 
   /** `AppearanceSettings` after the change. */
+  @RouteOutcome((after: AppearanceSettings) => ({ theme: after.theme }))
   @Put()
-  update(
+  async update(
     @Body(new ZodValidationPipe(UpdateAppearanceSettingsBodySchema))
     body: UpdateAppearanceSettingsBody,
     @Req() req: AuthedRequest,
   ): Promise<AppearanceSettings> {
     const actorId = req.user.id;
-    return loggedRoute(this.logger, {
-      route: 'PUT /admin/appearance/settings',
-      fields: { actorId },
-      work: async () => {
-        const { after } = await this.settings.write(
-          APPEARANCE_SETTINGS,
-          body,
-          actorId,
-        );
-        return settingsResponse(after);
-      },
-      outcomeOf: (after) => ({ theme: after.theme }),
-    });
+    const { after } = await this.settings.write(
+      APPEARANCE_SETTINGS,
+      body,
+      actorId,
+    );
+    return settingsResponse(after);
   }
 }

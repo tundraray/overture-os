@@ -114,3 +114,7 @@ export function formatRecordModel(
 
 /** The deep agent brief's three parts in card order (MC-9, MC-20); each reads `agents.brief.{part}`. */
 export const BRIEF_PARTS = ['question', 'boundaries', 'result'] as const;
+
+/** AP-05 and NV-01: one rule for the title prefix and the badge — over 99 reads `99+`. */
+export const awaitingLabel = (count: number): string =>
+  count > 99 ? '99+' : String(count);

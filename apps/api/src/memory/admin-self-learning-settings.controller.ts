@@ -3,12 +3,10 @@ import {
   Controller,
   Get,
   HttpCode,
-  Inject,
   Post,
   Put,
   Req,
 } from '@nestjs/common';
-import { LOGGER, type Logger } from '@overture-os/common';
 import {
   type NightlyReviewStarted,
   UpdateSelfLearningSettingsBodySchema,
@@ -18,13 +16,13 @@ import {
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AdminOnly } from '../identity/admin-only.decorator';
 import type { AuthedRequest } from '../identity/auth-user';
-import { loggedRoute } from '../common/logged-route';
 import {
   SettingsService,
   settingsResponse,
   type StoredSettings,
 } from '../settings/settings.service';
 import { NightlyReviewService } from './nightly-review.service';
+import { RouteOutcome } from '../common/route-logging.interceptor';
 
 const SELF_LEARNING_SETTINGS = 'self_learning_settings';
 
@@ -38,66 +36,46 @@ const SELF_LEARNING_SETTINGS = 'self_learning_settings';
 @Controller('admin/self-learning')
 @AdminOnly()
 export class AdminSelfLearningSettingsController {
-  private readonly logger: Logger;
-
   constructor(
     private readonly settings: SettingsService,
     private readonly nightlyReview: NightlyReviewService,
-    @Inject(LOGGER) logger: Logger,
-  ) {
-    this.logger = logger.child({ service: 'self-learning.routes' });
-  }
+  ) {}
 
   /** `SelfLearningSettings`. */
   @Get('settings')
-  read(@Req() req: AuthedRequest): Promise<SelfLearningSettings> {
-    return loggedRoute(this.logger, {
-      route: 'GET /admin/self-learning/settings',
-      fields: { actorId: req.user.id },
-      work: async () =>
-        this.response(await this.settings.read(SELF_LEARNING_SETTINGS)),
-    });
+  async read(): Promise<SelfLearningSettings> {
+    return this.response(await this.settings.read(SELF_LEARNING_SETTINGS));
   }
 
   /** `SelfLearningSettings` after the change. */
+  @RouteOutcome((after: SelfLearningSettings) => ({
+    memoryIndexTokens: after.memoryIndexTokens,
+    nightlyReview: after.nightlyReview,
+  }))
   @Put('settings')
-  update(
+  async update(
     @Body(new ZodValidationPipe(UpdateSelfLearningSettingsBodySchema))
     body: UpdateSelfLearningSettingsBody,
     @Req() req: AuthedRequest,
   ): Promise<SelfLearningSettings> {
     const actorId = req.user.id;
-    return loggedRoute(this.logger, {
-      route: 'PUT /admin/self-learning/settings',
-      fields: { actorId },
-      work: async () => {
-        const { after } = await this.settings.write(
-          SELF_LEARNING_SETTINGS,
-          body,
-          actorId,
-        );
-        return this.response(after);
-      },
-      outcomeOf: (after) => ({
-        memoryIndexTokens: after.memoryIndexTokens,
-        nightlyReview: after.nightlyReview,
-      }),
-    });
+    const { after } = await this.settings.write(
+      SELF_LEARNING_SETTINGS,
+      body,
+      actorId,
+    );
+    return this.response(after);
   }
 
   /** «Run now» (daily-learning KD-3, Flow 2): the nightly review at once, whatever the switch; its new mark. */
+  @RouteOutcome((started: NightlyReviewStarted) => started)
   @Post('review')
   @HttpCode(200)
-  review(@Req() req: AuthedRequest): Promise<NightlyReviewStarted> {
+  async review(@Req() req: AuthedRequest): Promise<NightlyReviewStarted> {
     const actorId = req.user.id;
-    return loggedRoute(this.logger, {
-      route: 'POST /admin/self-learning/review',
-      fields: { actorId },
-      work: async () => ({
-        startedAt: (await this.nightlyReview.runNow(actorId)).toISOString(),
-      }),
-      outcomeOf: (started) => started,
-    });
+    return {
+      startedAt: (await this.nightlyReview.runNow(actorId)).toISOString(),
+    };
   }
 
   private async response(

@@ -19,7 +19,7 @@ import { ThreadNotice } from '@/components/thread-notice';
 import { StateBadge } from '@/components/state-badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useResource, type Resource } from '@/hooks/use-resource';
-import { adminApi } from '@/features/admin/admin-api';
+import { systemLibraryApi } from '@/features/library/library-api';
 import { isNotFound } from '@/lib/admin-errors';
 import { builtinName } from '@/i18n/builtin-name';
 import type { LibraryTranslator } from '@/i18n/catalog';
@@ -78,7 +78,7 @@ export function LibrarySection({ page }: LibrarySectionProps) {
 /** `/admin/library/<id>`: the record read on open; any 404 is the panel's "Record not found". */
 function LibraryRecord({ id }: { id: string }) {
   const t = useTranslations('admin.library');
-  const record = useResource(() => adminApi.library.get(id), `library:${id}`);
+  const record = useResource(() => systemLibraryApi.get(id), `library:${id}`);
   // Taken on mount, before the record is read: leaving during the read must not leave the handoff behind.
   const created = useCreatedHandoff(adminRecordPath('library', id));
   if (isNotFound(record.error))
@@ -103,7 +103,7 @@ function LibraryTabs({ tab }: { tab: LibraryTab }) {
   const t = useTranslations('admin.library');
   const titles = useAdminTitles();
   const title = titles.section('library');
-  const list = useResource(adminApi.library.system, 'library:system');
+  const list = useResource(systemLibraryApi.system, 'library:system');
 
   return (
     <>

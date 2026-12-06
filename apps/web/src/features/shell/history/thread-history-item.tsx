@@ -6,12 +6,12 @@ import {
   ArchiveIcon,
   BellOffIcon,
   CheckIcon,
+  Columns2Icon,
   FileUpIcon,
   FolderInputIcon,
   FolderMinusIcon,
   FolderPlusIcon,
   GitBranchIcon,
-  LinkIcon,
   MailIcon,
   MailOpenIcon,
   MoreHorizontalIcon,
@@ -24,7 +24,6 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { toast } from 'sonner';
 import type {
   ConversationState,
   ThreadPlaceRequest,
@@ -64,19 +63,20 @@ import type { ThreadListEntry } from '@/features/shell/history/group-threads';
 import { useMediaQuery } from '@/features/shell/use-media-query';
 import { cn } from '@/lib/utils';
 import { ShellLink } from '@/components/shell-link';
+import { selectedPillElement } from '@/features/shell/workspace/workspace-panel';
 import {
   isSilent,
-  MENU_ROW,
   ThreadNotificationsMenu,
   type RowNotifications,
 } from '../notifications/thread-notifications-menu';
-import { ThreadTitleField } from '../thread-title-field';
-import { copyLink } from '../copy-link';
-import { ExportThreadItem } from './export-thread';
+import { ThreadTitleField } from '@/components/thread-title-field';
+import {
+  CopyThreadLinkItem,
+  MENU_ROW,
+  THREAD_LINK_ATTRIBUTE,
+} from '@/components/thread-menu';
+import { ExportThreadItem } from '@/components/export-thread';
 import type { Mark, MarkItems } from './mark-items';
-
-/** Marks a thread link: ↑/↓/Home/End of the list move focus between these elements. */
-export const THREAD_LINK_ATTRIBUTE = 'data-thread-link';
 
 /** Holds the thread id on a row (`li`): the list finds a row's link and «⋯» by it. */
 export const THREAD_ROW_ATTRIBUTE = 'data-thread-row';
@@ -123,6 +123,11 @@ export type ThreadHistoryItemProps = {
   onRequestDelete: () => void;
   /** "Fork chat" in the «⋯» menu (create-and-test FK-01): the list forks the thread and opens the fork. */
   onFork: () => void;
+  /**
+   * "Open beside" in the «⋯» menu (feed-widgets FW-12): the list opens the conversation as the beside conversation's
+   * tab, with «⋯» as its opener.
+   */
+  onOpenBeside: (opener: HTMLElement | null) => void;
   /** "Archive" in the «⋯» menu (HO-05): the list hides the row, moves focus and offers "Restore". */
   onArchive: () => void;
   /** The submenu "Notifications" (live-feed LF-05) and the mark ", notifications off" (LF-06). */
@@ -152,6 +157,7 @@ export function ThreadHistoryItem({
   onRename,
   onRequestDelete,
   onFork,
+  onOpenBeside,
   onArchive,
   notifications,
   place,
@@ -169,8 +175,11 @@ export function ThreadHistoryItem({
   const [editing, setEditing] = useState(false);
   // The menu item that takes focus away from «⋯»: the menu reads it when it closes.
   const [picked, setPicked] = useState<
-    'rename' | 'fork' | 'newSection' | 'archive' | null
+    'rename' | 'fork' | 'newSection' | 'archive' | 'beside' | null
   >(null);
+  const actionsRef = useRef<HTMLButtonElement>(null);
+  // FW-12: not for the conversation in the main area, which is already on screen (AC-11.5, Invariant 2).
+  const opensBeside = !isActive && entry.remoteId !== undefined;
   const focusLinkAfterEdit = useRef(false);
   const label = entry.title ?? t('untitled');
   const silent = isSilent(entry.notificationLevel, notifications.defaultLevel);
@@ -318,6 +327,7 @@ export function ThreadHistoryItem({
       </Tooltip>
       <DropdownMenu onOpenChange={(open) => open && setPicked(null)}>
         <DropdownMenuTrigger
+          ref={actionsRef}
           render={
             <SidebarMenuAction
               {...actionsProps}
@@ -333,17 +343,37 @@ export function ThreadHistoryItem({
         >
           <MoreHorizontalIcon aria-hidden />
         </DropdownMenuTrigger>
-        {/* A fork opens in the main area: focus leaves «⋯» for the message field (FK-01). After "Rename"
-            the menu moves no focus: with «⋯» gone it would hand it to the trigger of a menu opened earlier. */}
+        {/* A fork opens in the main area: focus leaves «⋯» for the message field (FK-01); "Open beside" for the
+            selected pill (UXRD KD-7). After "Rename" the menu moves no focus: with «⋯» gone it would hand it to the
+            trigger of a menu opened earlier. */}
         <DropdownMenuContent
           align="end"
           finalFocus={
             picked === 'fork'
               ? () => shellTargetElement('composer')
-              : picked === null
+              : picked === 'beside'
+                ? () => selectedPillElement() ?? false
+                : picked === null
           }
           className="w-auto min-w-45"
         >
+          {opensBeside && (
+            <>
+              <DropdownMenuItem
+                className={MENU_ROW}
+                onClick={() => {
+                  setPicked('beside');
+                  // Below 768 px the menu's sheet and the list's drawer close; the panel opens as its shelf.
+                  if (isMobile) setOpenMobile(false);
+                  onOpenBeside(actionsRef.current);
+                }}
+              >
+                <Columns2Icon aria-hidden />
+                {t('openBeside')}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          )}
           {/* The row swaps to the field at once and takes the menu with it: waiting for the popup's exit
               animation delays the field's focus. The menu must render the pick before it leaves. */}
           <DropdownMenuItem
@@ -532,26 +562,5 @@ function MoveToSectionMenu({
         )}
       </DropdownMenuSubContent>
     </DropdownMenuSub>
-  );
-}
-
-/** HO-14: the conversation's full address on the clipboard and the notice MC-14 — the menus and the palette. */
-export function useCopyThreadLink(): (threadId: string) => Promise<void> {
-  const t = useTranslations('shell.link');
-  return async (threadId) => {
-    if (await copyLink(threadPath(threadId))) toast(t('copied'));
-    else toast.error(t('copyFailed'));
-  };
-}
-
-/** HO-14 "Copy link" in the row's menu; the archive row's menu too. */
-export function CopyThreadLinkItem({ threadId }: { threadId: string }) {
-  const t = useTranslations('shell.link');
-  const copy = useCopyThreadLink();
-  return (
-    <DropdownMenuItem className={MENU_ROW} onClick={() => void copy(threadId)}>
-      <LinkIcon aria-hidden />
-      {t('copy')}
-    </DropdownMenuItem>
   );
 }

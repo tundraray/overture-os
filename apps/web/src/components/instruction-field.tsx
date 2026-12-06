@@ -25,8 +25,8 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { useResource } from '@/hooks/use-resource';
-import { useShellServices } from '@/features/shell/shell-actions';
-import { SCREEN_EDIT } from '@/features/shell/leave-guard';
+import { useShellServices } from '@/lib/shell/shell-services';
+import { SCREEN_EDIT } from '@/lib/shell/leave-guard';
 import { logger } from '@/lib/logger';
 import { cn } from '@/lib/utils';
 

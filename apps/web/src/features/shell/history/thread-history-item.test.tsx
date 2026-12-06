@@ -3,8 +3,9 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SidebarProvider } from '@/components/ui/sidebar';
-import { SIDEBAR_DEFAULT_WIDTH } from '@/features/shell/sidebar-settings';
+import { SIDEBAR_DEFAULT_WIDTH } from '@/lib/shell/sidebar-settings';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { ShellServicesProvider } from '@/test/shell-services';
 import type { ThreadListEntry } from '@/features/shell/history/group-threads';
 import { ThreadHistoryItem, type RowPlace } from './thread-history-item';
 import type { RowNotifications } from '../notifications/thread-notifications-menu';
@@ -49,25 +50,31 @@ const PLACE: RowPlace = {
 
 function Wrapper({ children }: { children: ReactNode }) {
   return (
-    <TooltipProvider>
-      <SidebarProvider defaultOpen defaultWidth={SIDEBAR_DEFAULT_WIDTH}>
-        <ul>{children}</ul>
-      </SidebarProvider>
-    </TooltipProvider>
+    <ShellServicesProvider>
+      <TooltipProvider>
+        <SidebarProvider defaultOpen defaultWidth={SIDEBAR_DEFAULT_WIDTH}>
+          <ul>{children}</ul>
+        </SidebarProvider>
+      </TooltipProvider>
+    </ShellServicesProvider>
   );
 }
 
-function renderItem(title: string | undefined, selected = false) {
+function renderItem(
+  title: string | undefined,
+  { selected = false, isActive = false } = {},
+) {
   const onRename = vi.fn<(title: string) => void>();
   render(
     <ThreadHistoryItem
       entry={entry(title)}
       state={null}
-      isActive={false}
+      isActive={isActive}
       titlePending={false}
       onRename={onRename}
       onRequestDelete={vi.fn()}
       onFork={vi.fn()}
+      onOpenBeside={vi.fn()}
       onArchive={vi.fn()}
       notifications={NOTIFICATIONS}
       place={PLACE}
@@ -102,35 +109,53 @@ afterEach(() => {
   Reflect.deleteProperty(HTMLElement.prototype, 'getAnimations');
 });
 
+const MENU_ITEMS = [
+  'Rename',
+  'Update title',
+  'Pin',
+  'Move to section',
+  'Notifications',
+  'Select',
+  'Copy link',
+  'Export to file',
+  'Archive',
+  'Delete',
+];
+
 describe('ThreadHistoryItem — «⋯» menu (SB-07)', () => {
-  it('the «⋯» button names the thread, announces a menu and offers «Rename», «Notifications» and «Delete»', async () => {
-    const user = userEvent.setup();
-    renderItem('Release plan');
+  // feed-widgets AC-11.5 (UXRD FW-12): red when «Open beside» is not the first item, or stands on the row of the
+  // conversation in the main area.
+  it.each([
+    {
+      row: 'another conversation',
+      isActive: false,
+      items: ['Open beside', ...MENU_ITEMS],
+    },
+    {
+      row: 'the conversation in the main area',
+      isActive: true,
+      items: MENU_ITEMS,
+    },
+  ])(
+    'the «⋯» button names the thread, announces a menu and offers its items on $row',
+    async ({ isActive, items }) => {
+      const user = userEvent.setup();
+      renderItem('Release plan', { isActive });
 
-    const trigger = screen.getByRole('button', {
-      name: 'Actions for chat “Release plan”',
-    });
-    expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
-    await user.click(trigger);
+      const trigger = screen.getByRole('button', {
+        name: 'Actions for chat “Release plan”',
+      });
+      expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
+      await user.click(trigger);
 
-    const menu = await screen.findByRole('menu');
-    expect(
-      within(menu)
-        .getAllByRole('menuitem')
-        .map((item) => item.textContent),
-    ).toEqual([
-      'Rename',
-      'Update title',
-      'Pin',
-      'Move to section',
-      'Notifications',
-      'Select',
-      'Copy link',
-      'Export to file',
-      'Archive',
-      'Delete',
-    ]);
-  });
+      const menu = await screen.findByRole('menu');
+      expect(
+        within(menu)
+          .getAllByRole('menuitem')
+          .map((item) => item.textContent),
+      ).toEqual(items);
+    },
+  );
 });
 
 describe('ThreadHistoryItem — rename field (SB-08, AC-05.1–05.3, FR-15)', () => {
@@ -206,6 +231,7 @@ describe('ThreadHistoryItem — rename field (SB-08, AC-05.1–05.3, FR-15)', ()
         onRename={vi.fn()}
         onRequestDelete={vi.fn()}
         onFork={vi.fn()}
+        onOpenBeside={vi.fn()}
         onArchive={vi.fn()}
         notifications={NOTIFICATIONS}
         place={PLACE}
@@ -354,7 +380,7 @@ describe('ThreadHistoryItem — title (AC-01.6, D-06)', () => {
 
 describe('ThreadHistoryItem — Checked row (SB-06, read-marks KD-6)', () => {
   it('a row in the selection ends its link name with «, selected»', () => {
-    renderItem('Release plan', true);
+    renderItem('Release plan', { selected: true });
 
     expect(
       screen.getByRole('link', { name: 'Release plan, selected' }),

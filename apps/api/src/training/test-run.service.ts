@@ -3,17 +3,22 @@ import {
   FIX_TASK,
   inRootLaunchSet,
   reportOf,
+  signalConversation,
+  testRunPoolWrite,
   TrainingOperations,
+  roundFailed,
+  roundJudged,
 } from '@overture-os/agents';
 import {
   DeepAgentContentSchema,
   isStartable,
-  roundFailed,
-  roundJudged,
+  SessionTaskStatusSchema,
   type StartTestRunBody,
   TaskStatusSchema,
+  type TestRunPlan,
   type TestRunStarted,
   type TestRunTaken,
+  type TestRunTest,
   type TestRunView,
   type TrainingActivated,
 } from '@overture-os/contracts';
@@ -30,17 +35,19 @@ import {
 } from '@overture-os/db';
 import { TaskControl } from '@overture-os/runtime';
 import { AuditLog } from '../audit/audit-log';
-import { forkRefused, threadNotFound } from '../chat/chat.errors';
 import { isUuid } from '../common/is-uuid';
 import type { AuthUser } from '../identity/auth-user';
-import { libraryError } from '../library/library.errors';
 import { LibraryService } from '../library/library.service';
 import { SettingsService } from '../settings/settings.service';
 import { runNumbers, sum, versionTexts } from './run-numbers';
-import { requestedRound, runPhase } from './test-run-rules';
+import { planAnswered, requestedRound, runPhase } from './test-run-rules';
 import { trainingStatus } from './training-rules';
 import { TrainingService } from './training.service';
-import { startRefused, testRunRunning, trainingError } from './training.errors';
+import { testRunRunning } from './training.errors';
+import { httpError } from '../common/api-error';
+
+/** The number of the pool's task «create the agent», which `create_agent` completes. */
+const AGENT_TASK = 1;
 
 /**
  * The test run's routes (design-test-run.md, KD-6; design-trainer-dialog.md): the start by a
@@ -73,12 +80,12 @@ export class TestRunService {
     actor: AuthUser,
     { description, originThreadId }: StartTestRunBody,
   ): Promise<TestRunStarted> {
-    if (!actor.trainOwn) throw trainingError('TRAINING_FORBIDDEN');
+    if (!actor.trainOwn) throw httpError('TRAINING_FORBIDDEN');
     if (
       originThreadId !== undefined &&
       (await this.conversations.root(originThreadId, actor.id)) === undefined
     )
-      throw threadNotFound();
+      throw httpError('THREAD_NOT_FOUND');
     const capUsd = (await this.settings.read('self_learning_settings')).value
       .trainingCapUsd;
     const result = await this.operations.startTestRun({
@@ -89,8 +96,10 @@ export class TestRunService {
     });
     if (result.kind === 'running')
       throw testRunRunning(result.testRunId, result.title);
-    if (result.kind === 'fork_refused') throw forkRefused(result.reason);
-    if (result.kind === 'refused') throw startRefused(result.reason);
+    if (result.kind === 'fork_refused')
+      throw httpError('FORK_REFUSED', result.reason);
+    if (result.kind === 'refused')
+      throw httpError('START_REFUSED', result.reason);
     await this.auditLog.record({
       kind: 'test_run_start',
       actor: actor.id,
@@ -113,7 +122,7 @@ export class TestRunService {
   async take(actor: AuthUser, testRunId: string): Promise<TestRunTaken> {
     const { row } = await this.testRunOf(actor, testRunId);
     const agentId = row.takenAgentId ?? row.offeredAgentId;
-    if (agentId === null) throw trainingError('TEST_RUN_NO_OFFER');
+    if (agentId === null) throw httpError('TEST_RUN_NO_OFFER');
     const resolved = await this.library.resolve(actor.id, agentId);
     // A skill never starts: it answers as a missing record (agent-guidance KD-5).
     if (
@@ -121,12 +130,12 @@ export class TestRunService {
       !isStartable(resolved) ||
       !inRootLaunchSet(resolved)
     )
-      throw libraryError('RECORD_NOT_FOUND');
+      throw httpError('RECORD_NOT_FOUND');
     const taken = await this.operations.takeTestRun({
       ownerId: actor.id,
       testRunId: row.id,
     });
-    if (taken.kind === 'no_offer') throw trainingError('TEST_RUN_NO_OFFER');
+    if (taken.kind === 'no_offer') throw httpError('TEST_RUN_NO_OFFER');
     return {
       threadId: taken.threadId,
       record: { id: resolved.id, kind: resolved.kind, name: resolved.name },
@@ -159,7 +168,7 @@ export class TestRunService {
           : this.agents.findAny(row.takenAgentId),
       ]);
     const root = tree.find((task) => task.taskId === row.id);
-    if (root === undefined) throw trainingError('TRAINING_NOT_FOUND');
+    if (root === undefined) throw httpError('TRAINING_NOT_FOUND');
     const status = trainingStatus(rootStatus);
     const finished = status !== 'running';
     const live = agent !== undefined && agent.deletedAt === null;
@@ -299,10 +308,10 @@ export class TestRunService {
   ): Promise<TrainingActivated> {
     const { row, root } = await this.testRunOf(actor, testRunId);
     if (row.agentId === null || row.baseVersionId === null)
-      throw libraryError('RECORD_NOT_FOUND');
+      throw httpError('RECORD_NOT_FOUND');
     const target = await this.library.trainingTarget(actor, row.agentId);
     // The starter is the author: the right is trainOwn alone, as canActivate of the view.
-    if (!actor.trainOwn) throw trainingError('TRAINING_FORBIDDEN');
+    if (!actor.trainOwn) throw httpError('TRAINING_FORBIDDEN');
     const [base, proposed, pool] = await Promise.all([
       this.agents.findVersion(row.baseVersionId),
       this.agents.trainingVersions(row.id),
@@ -323,17 +332,97 @@ export class TestRunService {
       version === undefined ||
       version.id === target.activeVersion.id
     )
-      throw trainingError('TRAINING_NOT_ACTIVATABLE');
+      throw httpError('TRAINING_NOT_ACTIVATABLE');
     const active = versions.find(
       (candidate) => candidate.id === target.activeVersion.id,
     );
-    if (active === undefined) throw trainingError('TRAINING_BASE_CHANGED');
+    if (active === undefined) throw httpError('TRAINING_BASE_CHANGED');
     return this.training.activateFor(actor, target, {
       trainingId: row.id,
       version,
       expectedNumber: active.number,
       testRun: true,
     });
+  }
+
+  // ---------- The test run's tools: rows written in the step's commit ----------
+
+  /** The test run's row of the trainer's tree `rootId`. */
+  async toolRow(rootId: string): Promise<TrainingRow> {
+    const row = await this.trainings.find(rootId);
+    if (row === undefined)
+      throw new Error(`Test run ${rootId} has no training row`);
+    return row;
+  }
+
+  /** `offer_agent`: records the offered agent while there is no plan; false when there is one. */
+  offer(testRunId: string, agentId: string): Promise<boolean> {
+    return this.trainings.setOffered(testRunId, agentId);
+  }
+
+  /** `take_agent`: takes the offered agent once; false when it was taken already. */
+  markTaken(testRunId: string): Promise<boolean> {
+    return this.trainings.take(testRunId);
+  }
+
+  /** Whether the employee answered the last plan in the trainer's history (`planAnswered`). */
+  async planAnswered(rootId: string, plan: TestRunPlan): Promise<boolean> {
+    return planAnswered(await this.messages.after(rootId, 0), plan);
+  }
+
+  /** `propose_plan`: writes the plan and the tests it names. */
+  setPlan(
+    testRunId: string,
+    plan: TestRunPlan,
+    tests: TestRunTest[],
+  ): Promise<void> {
+    return this.trainings.setPlan(testRunId, plan, tests);
+  }
+
+  /**
+   * `create_agent`: binds the saved record to the test run as its agent with version 1, completes the pool's task
+   * «create the agent» of the trainer's session and titles the conversation after the agent — a forked run keeps
+   * the fork's title (KD-6); a written title tells the owner's list (live-feed KD-2). Returns the agent's id.
+   */
+  async adoptAgent(created: {
+    readonly testRunId: string;
+    readonly recordId: string;
+    readonly sessionId: string;
+    readonly rootId: string;
+    readonly ownerId: string;
+    readonly name: string;
+  }): Promise<string> {
+    const agent = await this.agents.findAny(created.recordId);
+    if (
+      agent === undefined ||
+      !(await this.trainings.setAgent(created.testRunId, {
+        agentId: agent.id,
+        baseVersionId: agent.versionId,
+      }))
+    )
+      throw new Error(
+        `Test run ${created.testRunId} could not take its new agent ${created.recordId}`,
+      );
+    await this.sessionTasks.write(
+      created.sessionId,
+      testRunPoolWrite([[AGENT_TASK, SessionTaskStatusSchema.enum.completed]]),
+    );
+    if (
+      (await this.conversations.find(created.rootId))?.forkedFromId == null &&
+      (await this.conversations.retitleRoot(
+        created.rootId,
+        created.ownerId,
+        `Testing "${created.name}"`,
+      ))
+    )
+      await signalConversation(this.taskRows, {
+        ownerId: created.ownerId,
+        event: {
+          type: 'change',
+          data: { threadId: created.rootId, kind: 'summary' },
+        },
+      });
+    return agent.id;
   }
 
   /** The test run its starter reads; another's, a training, a missing one or a deleted conversation — 404 TRAINING_NOT_FOUND. */
@@ -354,7 +443,7 @@ export class TestRunService {
       root.deletedAt !== null ||
       root.ownerId !== actor.id
     )
-      throw trainingError('TRAINING_NOT_FOUND');
+      throw httpError('TRAINING_NOT_FOUND');
     return { row, root, description: row.description };
   }
 }

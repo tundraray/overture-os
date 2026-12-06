@@ -8,13 +8,11 @@ import {
 } from '@assistant-ui/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Thread } from '@/features/chat/thread/thread.aui';
-import { Announcer } from '@/features/shell/announcer';
-import { ShellServicesContext } from '@/features/shell/shell-actions';
+import { Announcer } from '@/components/announcer';
+import { ShellServicesContext } from '@/lib/shell/shell-services';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import {
-  createShellServices,
-  type ShellServices,
-} from '@/features/shell/shell-services';
+import { createShellServices } from '@/features/shell/create-shell-services';
+import { type ShellServices } from '@/lib/shell/shell-services';
 
 const COPY = 'Copy';
 

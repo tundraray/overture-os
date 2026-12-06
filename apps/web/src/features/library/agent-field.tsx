@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import type { ChipRecord } from '@overture-os/contracts';
 import { AdminSelectField } from '@/components/admin-form';
 import { RECORD_KIND_ICON } from '@/features/library/record-label';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 
 /** The value of "Chat agent" in the select: record ids are UUIDs, so it never meets one. */
 const CHAT_AGENT = 'chat';

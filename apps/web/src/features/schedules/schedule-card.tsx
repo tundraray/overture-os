@@ -11,11 +11,11 @@ import {
   accessDroppedOf,
   type ScheduleCardPartData,
 } from '@/features/chat/feed/to-feed';
-import { TabState } from '@/features/shell/workspace/tab-state';
+import { TabState } from '@/components/tab-state';
 import { useResource } from '@/hooks/use-resource';
 import { isNotFound } from '@/lib/admin-errors';
 import { schedulePath } from '@/lib/shell-route';
-import { schedulesApi } from '@/features/schedules/schedules-api';
+import { schedulesApi } from '@/lib/api/schedules-api';
 import { ScheduleForm } from './schedule-dialog';
 import { ruleLine, zoneLine } from './schedule-parts';
 

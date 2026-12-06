@@ -14,6 +14,7 @@ import type { DelayedMessage } from '@overture-os/contracts';
 import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import { formatComingTime } from '@/i18n/formats';
 import { focusShellTarget } from '@/lib/focus';
+import { useComposerFocusTarget } from '@/lib/shell/beside-tab';
 import { cn } from '@/lib/utils';
 import { entryText } from '@/features/chat/cards/queue-tray';
 import {
@@ -21,7 +22,7 @@ import {
   delayedReasonText,
 } from '@/features/chat/delayed-errors';
 import { useFeed } from '@/features/chat/feed/feed-context';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 
 /** message-queue.md, «Отложено»: three rows are shown, the rest open under «{N} more». */
 const VISIBLE_ROWS = 3;
@@ -52,6 +53,7 @@ export function DelayedTray({
   const format = useFormatter();
   const feed = useFeed();
   const { announcer } = useShellServices();
+  const field = useComposerFocusTarget();
   const [unfolded, setUnfolded] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [states, setStates] = useState<Record<string, RowState>>({});
@@ -95,7 +97,7 @@ export function DelayedTray({
         : document.querySelector<HTMLElement>(
             `[${SEND_NOW_ATTRIBUTE}="${CSS.escape(after.id)}"]`,
           );
-    if (next === null) focusShellTarget('composer');
+    if (next === null) focusShellTarget(field);
     else next.focus();
   };
 

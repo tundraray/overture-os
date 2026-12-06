@@ -2,40 +2,13 @@
 
 import type { ComponentType, FC } from 'react';
 import type { DataMessagePartComponent } from '@assistant-ui/react';
-import {
-  AGENTS_ACTION_PLAN_CONFIRMATION,
-  AGENTS_BRIEF_CONFIRMATION,
-  AGENTS_QUESTION_CONFIRMATION,
-  AGENTS_TOOL_CONFIRMATION,
-  IDENTITY_INSTRUCTIONS_CONFIRMATION,
-  LIBRARY_RECORD_CONFIRMATION,
-  type ConfirmationKind,
-} from '@overture-os/contracts';
-import { ReportCompact } from '@/features/chat/cards/agent-report';
+import type { ConfirmationKind } from '@overture-os/contracts';
 import type { WaitingCardProps } from '@/features/chat/cards/card-parts';
 import type { OpenCard } from '@/features/chat/cards/compact-card';
-import { FileCompact } from '@/features/chat/file-compact';
-import {
-  DecisionCard,
-  OfferCompact,
-  PlanCompact,
-} from '@/features/chat/cards/decision-card';
-import {
-  AnswerRefusedLine,
-  EventLine,
-  QueuedLine,
-  TrainingRoundLine,
-} from '@/features/chat/cards/event-line';
-import { InstructionsCard } from '@/features/chat/cards/instructions-card';
-import { DocumentCompact } from '@/features/chat/cards/notepad-document';
-import { QuestionCard } from '@/features/chat/cards/question-card';
-import { RunCard, TestRunCompact } from '@/features/chat/cards/run-card';
-import { TrainingCompact } from '@/features/chat/cards/training-card';
-import { ScheduleCard } from '@/features/schedules/schedule-card';
-import { TaskCard } from '@/features/tracker/task-card';
-import type { PanelTab } from '@/features/shell/workspace/panel-store';
+import type { PanelTab } from '@/lib/shell/panel-store';
 import { useFeedSelector, useOpenTab } from './feed-context';
-import { sourceOfKey, viewSourceKeyOf, type FeedSource } from './feed-store';
+import { viewSourceKeyOf } from './feed-store';
+import { sourceOfKey, type FeedSource } from '@/lib/shell/feed-source';
 import {
   FEED_PART,
   feedThreadIdOf,
@@ -47,93 +20,13 @@ import {
 type CardFeed = { source: FeedSource; threadId: string | null };
 
 /**
- * The registry of feed widget kinds (feed-widgets design-web.md, KD-1; code-system feed-widget.md). A part of the
+ * The shape of the feed widget registry (feed-widgets design-web.md, KD-1; code-system feed-widget.md). A part of the
  * feed is a light row, which expands in place and leaves the panel alone, or a content card: its compact view and the
- * tab «Открыть» opens. A decision kind names its card in the waiting stack. A part or a kind without its entry, or an
- * entry without every view of its class, fails the typecheck.
+ * tab «Открыть» opens. A decision kind names its card in the waiting stack. The shell fills the registry from the
+ * areas that own the widgets (`ShellSlots.feedWidgets`); a part or a kind without its entry, or an entry without every
+ * view of its class, fails the typecheck.
  */
-export const FEED_WIDGETS = {
-  [FEED_PART.runCard]: { class: 'row', Row: RunCard },
-  [FEED_PART.event]: { class: 'row', Row: EventLine },
-  [FEED_PART.answerRefused]: { class: 'row', Row: AnswerRefusedLine },
-  [FEED_PART.queued]: { class: 'row', Row: QueuedLine },
-  [FEED_PART.trainingRound]: { class: 'row', Row: TrainingRoundLine },
-  [FEED_PART.report]: {
-    class: 'card',
-    Compact: ReportCompact,
-    tab: (data, name, { source }) => ({
-      kind: 'report',
-      source,
-      seq: data.seq,
-      name,
-    }),
-  },
-  [FEED_PART.document]: {
-    class: 'card',
-    Compact: DocumentCompact,
-    // An inherited document stays with the source conversation: no «Открыть» (compact-card.md, «В ветке»).
-    tab: (data, name, { threadId }) =>
-      data.inherited || threadId === null
-        ? null
-        : { kind: 'document', threadId, documentId: data.documentId, name },
-  },
-  [FEED_PART.offer]: {
-    class: 'card',
-    Compact: OfferCompact,
-    tab: (data, name) => ({
-      kind: 'offer',
-      seq: data.seq,
-      callId: data.offer.callId,
-      name,
-    }),
-  },
-  [FEED_PART.plan]: {
-    class: 'card',
-    Compact: PlanCompact,
-    tab: (data, name) => ({
-      kind: 'plan',
-      seq: data.seq,
-      callId: data.plan.callId,
-      name,
-    }),
-  },
-  // The conversation's one tab «Test»: every test run card selects it.
-  [FEED_PART.testRunCard]: {
-    class: 'card',
-    Compact: TestRunCompact,
-    tab: () => ({ kind: 'run' }),
-  },
-  // The conversation's one tab «Training»: every training card selects it, and it shows the latest training.
-  [FEED_PART.trainingCard]: {
-    class: 'card',
-    Compact: TrainingCompact,
-    tab: () => ({ kind: 'run' }),
-  },
-  [FEED_PART.scheduleCard]: {
-    class: 'card',
-    Compact: ScheduleCard,
-    tab: (data, name) => ({
-      kind: 'schedule',
-      scheduleId: data.scheduleId,
-      name,
-    }),
-  },
-  [FEED_PART.taskCard]: {
-    class: 'card',
-    Compact: TaskCard,
-    tab: (data, name) => ({ kind: 'task', taskId: data.taskId, name }),
-  },
-  // A file's card opens it by its kind itself — a panel tab, a new browser tab or the download — so the registry builds
-  // no tab for it (file-preview KD-5).
-  [FEED_PART.file]: { class: 'card', Compact: FileCompact, tab: () => null },
-  [AGENTS_TOOL_CONFIRMATION]: { waiting: DecisionCard },
-  [AGENTS_BRIEF_CONFIRMATION]: { waiting: DecisionCard },
-  [LIBRARY_RECORD_CONFIRMATION]: { waiting: DecisionCard },
-  [AGENTS_QUESTION_CONFIRMATION]: { waiting: QuestionCard },
-  [IDENTITY_INSTRUCTIONS_CONFIRMATION]: { waiting: InstructionsCard },
-  // The order of steps (turn-context KD-3): DecisionCard picks its «Proposed steps» variant by the kind.
-  [AGENTS_ACTION_PLAN_CONFIRMATION]: { waiting: DecisionCard },
-} satisfies {
+export type FeedWidgets = {
   [K in FeedPartName]:
     | { class: 'row'; Row: FC<{ data: FeedPartData[K] }> }
     | {
@@ -159,7 +52,6 @@ type AnyCardEntry = {
 function cardPart(entry: AnyCardEntry): DataMessagePartComponent {
   const { Compact } = entry;
   return function CardPart({ data }: { data: unknown }) {
-    const openTab = useOpenTab();
     const sourceKey = useFeedSelector(
       (state) => viewSourceKeyOf(state.view),
       null,
@@ -171,12 +63,14 @@ function cardPart(entry: AnyCardEntry): DataMessagePartComponent {
     const feed: CardFeed | null =
       sourceKey === null ? null : { source: sourceOfKey(sourceKey), threadId };
     // A card without a tab (an inherited document) has no «Открыть»; the name is only known on the press.
-    const opens = feed !== null && entry.tab(data, '', feed) !== null;
+    const openTab = useOpenTab(
+      feed === null ? null : (entry.tab(data, '', feed)?.kind ?? null),
+    );
     return (
       <Compact
         data={data}
         onOpen={
-          feed === null || openTab === null || !opens
+          feed === null || openTab === null
             ? null
             : (button, name) => {
                 const tab = entry.tab(data, name, feed);
@@ -188,19 +82,21 @@ function cardPart(entry: AnyCardEntry): DataMessagePartComponent {
   };
 }
 
-/** The feed's `data-*` parts by name for assistant-ui, derived from the registry (KD-1). */
-export const FEED_PART_COMPONENTS = {
-  data: {
-    by_name: Object.fromEntries(
-      Object.values(FEED_PART).map((name) => {
-        const entry = FEED_WIDGETS[name];
-        return [
-          name,
-          entry.class === 'row'
-            ? (entry.Row as DataMessagePartComponent)
-            : cardPart(entry as AnyCardEntry),
-        ];
-      }),
-    ),
-  },
-};
+/** The feed's `data-*` parts by name for assistant-ui, derived from the registry once by the shell (KD-1). */
+export function feedPartComponents(widgets: FeedWidgets) {
+  return {
+    data: {
+      by_name: Object.fromEntries(
+        Object.values(FEED_PART).map((name) => {
+          const entry = widgets[name];
+          return [
+            name,
+            entry.class === 'row'
+              ? (entry.Row as DataMessagePartComponent)
+              : cardPart(entry as AnyCardEntry),
+          ];
+        }),
+      ),
+    },
+  };
+}

@@ -7,7 +7,7 @@ import { DeepAgentCard } from '@/features/library/deep-agent-card';
 import { RecordEditor } from '@/features/library/record-editor';
 import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
-import { catalogueReadiness } from '@/features/admin/model-providers';
+import { catalogueReadiness } from '@/components/model-options';
 import { libraryApi } from '@/features/library/library-api';
 import type {
   EditorRecord,

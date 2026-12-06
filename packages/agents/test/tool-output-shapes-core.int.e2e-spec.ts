@@ -2,7 +2,7 @@
 // Design Doc: docs/features/tool-output-shapes/design-core.md (v1.0), Test Strategy UC-3, UC-4 (KD-1, KD-2, KD-5, KD-6, DC-1, DC-4)
 // PRD: docs/features/tool-output-shapes/prd.md (AC-01.1, AC-03.1, AC-03.2 after the refresh, AC-04.1, AC-05.1)
 // Generated: 2026-11-21 | Part: core (single part) | Test type: Integration (no E2E file: see "Budget")
-// Implementation timing: written alongside the slice each test names - INT-1 with the stored `outputSchema`, the shape text in `mcpToolsOf` and the fixture shapes;
+// Implementation timing: written alongside the slice each test names - INT-1 with the stored `outputSchema`, the shape text in `mcpSessionToolOf` and the fixture shapes;
 //   INT-2 with the same slice (it is the guard of KD-5, so it stays green as long as nobody hands the shape to the SDK client).
 //
 // File name follows the repo convention of the `agents` package (`<feature>-<part>.int.e2e-spec.ts` under packages/agents/test, picked up by `vitest.config.e2e.ts`,
@@ -193,12 +193,12 @@ describe('tool-output-shapes / core - the model sees the declared shapes, and a 
   //      one tool is enough to prove the wiring).
   //   C. the block of every shaped tool is within the limit (length <= 1 500 including the heading) and has no truncation mark: the fixture's shapes are not expected to be cut
   //      (design Risks: "the fixture shapes do not expect a cut"). One loop over the four descriptions, not a separate test.
-  // Catches: the shape stored by `toMcpTool` but dropped before `mcpToolsOf` (or the reverse: `toMcpTool` not copying `outputSchema`, so a refreshed server still reads as shapeless);
+  // Catches: the shape stored by `toMcpTool` but dropped before `mcpSessionToolOf` (or the reverse: `toMcpTool` not copying `outputSchema`, so a refreshed server still reads as shapeless);
   //   the block appended to a tool that has no shape, or the server description altered/cut when a block is appended; a fixture tool that forgot to declare its shape or declares it
   //   for a tool that should stay without one (FR-03 has no tool to test against); a shape lost on the registry path from `tools/list` to the model's definitions - none of these is
   //   visible to the unit table, which starts from an already-stored shape.
   // @category: core-functionality
-  // @dependency: McpRegistry.listChecked, McpClient (tools/list), toMcpTool, storedMcpTools, mcpToolsOf in createToolRegistry, the shape-text function, ScriptedModel (recorded call with tool descriptions), MCP fixture (logs, backoffice, tracker), Postgres
+  // @dependency: McpRegistry.listChecked, McpClient (tools/list), toMcpTool, storedMcpTools, mcpSessionToolOf in ToolRegistry, the shape-text function, ScriptedModel (recorded call with tool descriptions), MCP fixture (logs, backoffice, tracker), Postgres
   // @complexity: medium
   it(
     'INT-1: after the fixture servers are registered, the model call carries the shape block after the server description for search_tickets, search_orders, get_order and get_trace, and search_logs keeps its description unchanged',

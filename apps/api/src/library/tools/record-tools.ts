@@ -320,6 +320,29 @@ const CARD_ACTION: Record<string, LibraryRecordAction> = {
   [DELETE_RECORD_TOOL]: 'delete',
 };
 
+/** The fields of a record tool call's log record, shared by every outcome of every record tool. */
+function recordCallFields(
+  call: {
+    readonly ownerId: string;
+    readonly agentId: string;
+    readonly callId: string | null;
+  },
+  tool: string,
+  recordId: string | null,
+  result: { readonly outcome: string; readonly reason?: string },
+) {
+  return {
+    ownerId: call.ownerId,
+    agentId: call.agentId,
+    callId: call.callId,
+    tool,
+    action: CARD_ACTION[tool] ?? (tool === READ_RECORD_TOOL ? 'read' : 'list'),
+    recordId,
+    outcome: result.outcome,
+    reason: result.reason ?? null,
+  };
+}
+
 /**
  * The five record tools of the main chat (deep-agents KD-3, Flow 1): built-in and `rootOnly`, so only the
  * root of a conversation gets them — a deep agent or a subagent gets `tool_not_in_definition` (AC-06.5).
@@ -334,29 +357,6 @@ const CARD_ACTION: Record<string, LibraryRecordAction> = {
 function createRecordTools(options: RecordToolsOptions) {
   const { library, mcp } = options;
   const logger = options.logger.child({ service: 'library.record_tools' });
-
-  function logOutcome(
-    call: {
-      readonly ownerId: string;
-      readonly agentId: string;
-      readonly callId: string | null;
-    },
-    tool: string,
-    recordId: string | null,
-    result: { readonly outcome: string; readonly reason?: string },
-  ): void {
-    logger.info('record tool call', {
-      ownerId: call.ownerId,
-      agentId: call.agentId,
-      callId: call.callId,
-      tool,
-      action:
-        CARD_ACTION[tool] ?? (tool === READ_RECORD_TOOL ? 'read' : 'list'),
-      recordId,
-      outcome: result.outcome,
-      reason: result.reason ?? null,
-    });
-  }
 
   function refused(refusal: ChatRefusal): {
     kind: 'refused';
@@ -382,15 +382,21 @@ function createRecordTools(options: RecordToolsOptions) {
           : change.recordId;
     if (reviewed.outcome === 'refused') {
       const answer = refused(reviewed);
-      logOutcome({ ...caller, callId: null }, tool, recordId, {
-        outcome: 'refused_before_card',
-        reason: answer.reason,
-      });
+      logger.info(
+        'record tool call',
+        recordCallFields({ ...caller, callId: null }, tool, recordId, {
+          outcome: 'refused_before_card',
+          reason: answer.reason,
+        }),
+      );
       return answer;
     }
-    logOutcome({ ...caller, callId: null }, tool, recordId, {
-      outcome: 'card',
-    });
+    logger.info(
+      'record tool call',
+      recordCallFields({ ...caller, callId: null }, tool, recordId, {
+        outcome: 'card',
+      }),
+    );
     return { kind: 'card', content: reviewed.card };
   }
 
@@ -435,20 +441,23 @@ function createRecordTools(options: RecordToolsOptions) {
             `${tool} of agent ${caller.agentId} got a ${card.action} card`,
           );
         const saved = await library.saveChatChange(prepared, card);
-        const call = {
-          ownerId: caller.ownerId,
-          agentId: caller.agentId,
-          callId,
-        };
         if (saved.outcome === 'refused') {
           const answer = refused(saved);
-          logOutcome(call, tool, card.recordId, {
-            outcome: 'refused',
-            reason: answer.reason,
-          });
+          logger.info(
+            'record tool call',
+            recordCallFields({ ...caller, callId }, tool, card.recordId, {
+              outcome: 'refused',
+              reason: answer.reason,
+            }),
+          );
           return answer;
         }
-        logOutcome(call, tool, saved.recordId, { outcome: 'saved' });
+        logger.info(
+          'record tool call',
+          recordCallFields({ ...caller, callId }, tool, saved.recordId, {
+            outcome: 'saved',
+          }),
+        );
         return {
           kind: 'done',
           outcome: 'success',
@@ -478,9 +487,12 @@ function createRecordTools(options: RecordToolsOptions) {
         throw new Error(
           `${LIST_RECORDS_TOOL} of agent ${caller.agentId} runs without its prepare`,
         );
-      logOutcome({ ...caller, callId }, LIST_RECORDS_TOOL, null, {
-        outcome: 'success',
-      });
+      logger.info(
+        'record tool call',
+        recordCallFields({ ...caller, callId }, LIST_RECORDS_TOOL, null, {
+          outcome: 'success',
+        }),
+      );
       return { kind: 'done', outcome: 'success', text: prepared };
     },
   };
@@ -504,19 +516,31 @@ function createRecordTools(options: RecordToolsOptions) {
         throw new Error(
           `${READ_RECORD_TOOL} of agent ${caller.agentId} runs without its prepare`,
         );
-      const call = { ...caller, callId };
       if (prepared === null) {
-        logOutcome(call, READ_RECORD_TOOL, args.recordId, {
-          outcome: 'refused',
-          reason: 'record_unavailable',
-        });
+        logger.info(
+          'record tool call',
+          recordCallFields(
+            { ...caller, callId },
+            READ_RECORD_TOOL,
+            args.recordId,
+            { outcome: 'refused', reason: 'record_unavailable' },
+          ),
+        );
         return {
           kind: 'refused',
           reason: 'record_unavailable',
           text: RECORD_UNAVAILABLE_TEXT,
         };
       }
-      logOutcome(call, READ_RECORD_TOOL, args.recordId, { outcome: 'success' });
+      logger.info(
+        'record tool call',
+        recordCallFields(
+          { ...caller, callId },
+          READ_RECORD_TOOL,
+          args.recordId,
+          { outcome: 'success' },
+        ),
+      );
       return { kind: 'done', outcome: 'success', text: prepared };
     },
   };

@@ -29,7 +29,6 @@ import { z } from 'zod';
 import { AuditLog, PASSWORD_SET } from '../../audit/audit-log';
 import { isUuid } from '../../common/is-uuid';
 import { decodeCursor, encodeCursor } from '../../common/opaque-cursor';
-import { identityError, validationFailed } from '../identity.errors';
 import { normalizeIdentifier, takenField } from '../identity-fields';
 import {
   checkNewPassword,
@@ -37,6 +36,7 @@ import {
   verifyPassword,
 } from '../sign-in/password';
 import { ENDED_BY_BLOCK } from '../session/session.store';
+import { httpError } from '../../common/api-error';
 
 /** The `{ id, name }` of each role, as the admin views and the audit carry it. */
 export function roleRefs(
@@ -71,7 +71,7 @@ function encodeUserCursor(user: UserListPosition): string {
 /** A cursor of `encodeUserCursor`; anything else is 400 VALIDATION_FAILED with `invalid_cursor`. */
 function decodeUserCursor(cursor: string): UserListPosition {
   const { n, i } = decodeCursor(cursor, UserCursorSchema, () =>
-    validationFailed(IdentityValidationReason.INVALID_CURSOR),
+    httpError('VALIDATION_FAILED', IdentityValidationReason.INVALID_CURSOR),
   );
   return { name: n, id: i };
 }
@@ -166,8 +166,8 @@ export class UsersService {
       })
       .catch((error: unknown) => {
         const taken = takenField(error);
-        if (taken === 'login') throw identityError('LOGIN_TAKEN');
-        if (taken === 'email') throw identityError('EMAIL_TAKEN');
+        if (taken === 'login') throw httpError('LOGIN_TAKEN');
+        if (taken === 'email') throw httpError('EMAIL_TAKEN');
         throw error;
       });
     this.logger.info('local account created', {
@@ -190,7 +190,7 @@ export class UsersService {
   ): Promise<void> {
     const startedAt = Date.now();
     const user = await this.findOr404(userId);
-    if (user.passwordHash === null) throw identityError('NOT_LOCAL_ACCOUNT');
+    if (user.passwordHash === null) throw httpError('NOT_LOCAL_ACCOUNT');
     checkNewPassword(password);
     const passwordHash = await hashPassword(password);
     await this.db.transaction(async () => {
@@ -382,6 +382,16 @@ export class UsersService {
     });
   }
 
+  /** The employee has seen "What's new" up to this entry (news-and-tour KD-1); no audit: it grants nothing. */
+  async setOwnNewsSeen(userId: string, newsSeenId: string): Promise<void> {
+    await this.users.setNewsSeen(userId, newsSeenId);
+  }
+
+  /** The employee finished or skipped the first-run tour (news-and-tour KD-1); no audit: it grants nothing. */
+  async setOwnTourDone(userId: string): Promise<void> {
+    await this.users.setTourDone(userId);
+  }
+
   /** The employee saves his own default notification level (live-feed KD-7); no audit: the level grants nothing. */
   async setOwnNotificationLevel(
     userId: string,
@@ -400,13 +410,13 @@ export class UsersService {
       outcome: 'rejected',
       reason,
     });
-    return validationFailed(reason);
+    return httpError('VALIDATION_FAILED', reason);
   }
 
   /** The employee, or 404 USER_NOT_FOUND: for a missing one and for an id that is not a UUID alike. */
   async findOr404(userId: string): Promise<IdentityUserRow> {
     const user = isUuid(userId) ? await this.users.findById(userId) : undefined;
-    if (user === undefined) throw identityError('USER_NOT_FOUND');
+    if (user === undefined) throw httpError('USER_NOT_FOUND');
     return user;
   }
 }

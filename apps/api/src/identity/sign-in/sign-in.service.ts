@@ -16,10 +16,10 @@ import {
 import { AuditLog, SYSTEM_ACTOR } from '../../audit/audit-log';
 import { SettingsService } from '../../settings/settings.service';
 import { normalizeIdentifier } from '../identity-fields';
-import { identityError } from '../identity.errors';
 import { OidcSignIn, type ReturnFromProvider } from './oidc-sign-in';
 import { PasswordSignIn } from './password-sign-in';
 import { SessionStore, type OpenedSession } from '../session/session.store';
+import { httpError } from '../../common/api-error';
 
 /** How the employee signed in; written to the audit and the log. */
 type SignInMethod = 'password' | 'provider';
@@ -93,10 +93,10 @@ export class SignInService {
     const check = await this.passwordSignIn.check(login, password);
     if (!check.ok) {
       await this.reject({ attempt, reason: check.reason, user: check.user });
-      throw identityError('INVALID_CREDENTIALS');
+      throw httpError('INVALID_CREDENTIALS');
     }
     const opened = await this.openFor(check.user, attempt);
-    if (opened === undefined) throw identityError('ACCOUNT_DISABLED');
+    if (opened === undefined) throw httpError('ACCOUNT_DISABLED');
     return opened;
   }
 
@@ -206,7 +206,7 @@ export class SignInService {
       ThemeIdSchema.nullable().parse(user.theme) ??
       (await this.settings.read('appearance_settings')).value.theme;
     this.logger.info('sign-in accepted', {
-      ...logAttempt(attempt),
+      ...attemptFields(attempt),
       userId: user.id,
       sessionId: opened.sessionId,
       theme,
@@ -235,7 +235,7 @@ export class SignInService {
       reason,
     });
     this.logger.info('sign-in rejected', {
-      ...logAttempt(attempt),
+      ...attemptFields(attempt),
       userId: user?.id ?? null,
       outcome: 'rejected',
       reason,
@@ -249,7 +249,8 @@ function auditMethod({ method, providerId }: Attempt) {
   return providerId === undefined ? { method } : { method, providerId };
 }
 
-function logAttempt({
+/** The log fields of a sign-in attempt, shared by the accepted and the rejected record. */
+function attemptFields({
   method,
   providerId,
   loginRequestId,

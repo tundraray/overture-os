@@ -1,6 +1,7 @@
 import {
   AGENTS_ACTION_PLAN_CONFIRMATION,
   AGENTS_BRIEF_CONFIRMATION,
+  AGENTS_CONNECT_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
@@ -20,6 +21,7 @@ import {
   type RepeatDecision,
   repeatOf,
 } from './call-rule';
+import type { Attendance } from '../../tools/tool';
 
 // chat-scheduling design-server.md KD-3, «How the call rule works» (FR-03). Catches: a `read` run that sends a
 // changing call; a `full` run that sends a card that is not a changing kind; a brief refused in a run; a
@@ -128,10 +130,37 @@ describe('the call rule of a call that needs a card', () => {
       }),
       unattended,
     ],
+    // personal-token KD-3: nobody connects a server in a schedule's run, at any level.
+    ...(['read', 'full'] as const).map(
+      (scheduleAccess): [string, CallRuleFacts, CallRuling] => [
+        `a ${scheduleAccess} schedule's run refuses a connection card`,
+        facts({
+          scheduleId: SCHEDULE,
+          scheduleAccess,
+          pair: null,
+          cardKind: AGENTS_CONNECT_CONFIRMATION,
+        }),
+        unattended,
+      ],
+    ),
   ])('%s', (_, given, expected) => {
     expect(callRule(given)).toEqual(expected);
   });
 });
+
+// Who answers the step's cards: the employee's own turn, a schedule's run at each level, and nobody (a training tree).
+const EMPLOYEE: Attendance = { kind: 'employee' };
+const READ_RUN: Attendance = {
+  kind: 'schedule',
+  scheduleId: SCHEDULE,
+  access: 'read',
+};
+const FULL_RUN: Attendance = {
+  kind: 'schedule',
+  scheduleId: SCHEDULE,
+  access: 'full',
+};
+const NOBODY: Attendance = { kind: 'nobody' };
 
 // The owner's rule: a tool that cannot be called now is not shown to the model. Catches: a tool offered in a run
 // that refuses every call of it (the model spends a step on a refusal), `ask_user` offered where nobody answers,
@@ -145,8 +174,7 @@ function offer(overrides: Partial<OfferFacts>): OfferFacts {
     readOnly: false,
     proposesSteps: false,
     planMode: false,
-    scheduleAccess: null,
-    training: false,
+    attendance: EMPLOYEE,
     ...overrides,
   };
 }
@@ -164,6 +192,10 @@ const WRITE_SCRIPT = CHANGING_MCP;
 const RECORD_WRITE = { cardKind: LIBRARY_RECORD_CONFIRMATION };
 const SET_INSTRUCTIONS = { cardKind: IDENTITY_INSTRUCTIONS_CONFIRMATION };
 const ASK_USER = { cardKind: AGENTS_QUESTION_CONFIRMATION, readOnly: true };
+const CONNECT_SERVER = {
+  cardKind: AGENTS_CONNECT_CONFIRMATION,
+  readOnly: true,
+};
 const START_DEEP_AGENT = { cardKind: AGENTS_BRIEF_CONFIRMATION };
 const RUN_CODE = { cardKind: AGENTS_TOOL_CONFIRMATION, cardByArgs: true };
 const MANAGE_SCHEDULE = { attendedOnly: true };
@@ -182,67 +214,79 @@ describe('the offer of a tool to the model', () => {
   it.each<[string, OfferFacts, ToolOffer]>([
     [
       'a read run hides a changing MCP tool and a write script',
-      offer({ ...CHANGING_MCP, scheduleAccess: 'read' }),
+      offer({ ...CHANGING_MCP, attendance: READ_RUN }),
       hiddenUnattended,
     ],
     [
       'a read run hides a library write',
-      offer({ ...RECORD_WRITE, scheduleAccess: 'read' }),
+      offer({ ...RECORD_WRITE, attendance: READ_RUN }),
       hiddenUnattended,
     ],
     [
       'a read run offers run_code without its write class',
-      offer({ ...RUN_CODE, scheduleAccess: 'read' }),
+      offer({ ...RUN_CODE, attendance: READ_RUN }),
       { kind: 'without_card' },
     ],
     [
       'a full run offers a changing MCP tool and a write script',
-      offer({ ...WRITE_SCRIPT, scheduleAccess: 'full' }),
+      offer({ ...WRITE_SCRIPT, attendance: FULL_RUN }),
       offered,
     ],
     [
       'a full run offers a library write',
-      offer({ ...RECORD_WRITE, scheduleAccess: 'full' }),
+      offer({ ...RECORD_WRITE, attendance: FULL_RUN }),
       offered,
     ],
     [
       'a full run offers run_code whole',
-      offer({ ...RUN_CODE, scheduleAccess: 'full' }),
+      offer({ ...RUN_CODE, attendance: FULL_RUN }),
       offered,
     ],
     [
       'a full run hides a card that is not a changing kind',
-      offer({ ...SET_INSTRUCTIONS, scheduleAccess: 'full' }),
+      offer({ ...SET_INSTRUCTIONS, attendance: FULL_RUN }),
       hiddenUnattended,
     ],
     [
       'a full run hides a tool of the employee’s own turn',
-      offer({ ...MANAGE_SCHEDULE, scheduleAccess: 'full' }),
+      offer({ ...MANAGE_SCHEDULE, attendance: FULL_RUN }),
       hiddenUnattended,
     ],
     [
       'a full run hides a question',
-      offer({ ...ASK_USER, scheduleAccess: 'full' }),
+      offer({ ...ASK_USER, attendance: FULL_RUN }),
       nobodyToAnswer,
     ],
     [
       'a read run offers a brief',
-      offer({ ...START_DEEP_AGENT, scheduleAccess: 'read' }),
+      offer({ ...START_DEEP_AGENT, attendance: READ_RUN }),
       offered,
     ],
     [
       'a read run offers a tool without a card',
-      offer({ scheduleAccess: 'read' }),
+      offer({ attendance: READ_RUN }),
       offered,
     ],
     [
       'a training tree hides a question',
-      offer({ ...ASK_USER, training: true }),
+      offer({ ...ASK_USER, attendance: NOBODY }),
+      nobodyToAnswer,
+    ],
+    // personal-token KD-3: only the employee connects a server himself.
+    [
+      'a read run hides a connection card',
+      offer({ ...CONNECT_SERVER, attendance: READ_RUN }),
       nobodyToAnswer,
     ],
     [
+      'a training tree hides a connection card',
+      offer({ ...CONNECT_SERVER, attendance: NOBODY }),
+      nobodyToAnswer,
+    ],
+    ['a human turn offers a connection card', offer(CONNECT_SERVER), offered],
+    [
       'a training tree offers a changing MCP tool',
-      offer({ ...CHANGING_MCP, training: true }),
+      offer({ ...CHANGING_MCP, attendance: NOBODY }),
       offered,
     ],
     // turn-context KD-4, AC-03.1, Invariant 1: plan mode shows only reading tools, run_code without its card and

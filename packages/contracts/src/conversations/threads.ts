@@ -5,6 +5,8 @@ import { NotificationLevelSchema } from '../access/identity';
 
 /** Page size of GET /api/threads (user decision 2026-10-28). */
 export const THREAD_PAGE_SIZE = 20;
+/** Page size of GET /api/threads?filter=attention (attention-push AC-10.6). */
+export const ATTENTION_PAGE_SIZE = 50;
 /** Max length of a manually set thread title (FR-15). */
 export const THREAD_TITLE_MAX_LENGTH = 200;
 /** Max length of a generated thread title (AC-17.1). */
@@ -75,9 +77,18 @@ export const ThreadOutlineResponseSchema = z.object({
 });
 export type ThreadOutlineResponse = z.infer<typeof ThreadOutlineResponseSchema>;
 
-/** Query of GET /api/threads. `cursor` is opaque: pass `nextCursor` of the previous page as is. */
-export const ThreadListQuerySchema = z.object({
+/** Query of a paged list. `cursor` is opaque: pass `nextCursor` of the previous page as is. */
+export const PageQuerySchema = z.object({
   cursor: z.string().min(1).max(512).optional(),
+});
+export type PageQuery = z.infer<typeof PageQuerySchema>;
+
+/**
+ * Query of GET /api/threads: `filter=attention` — the notification centre (attention-push design-notification-centre.md,
+ * KD-1): the conversations waiting for the employee, with a new answer or failed, from every place and the archive.
+ */
+export const ThreadListQuerySchema = PageQuerySchema.extend({
+  filter: z.literal('attention').optional(),
 });
 export type ThreadListQuery = z.infer<typeof ThreadListQuerySchema>;
 
@@ -100,6 +111,11 @@ export type ConversationState = z.infer<typeof ConversationStateSchema>;
  */
 export const ThreadListItemSchema = ThreadSummarySchema.extend({
   state: ConversationStateSchema.nullable(),
+  /**
+   * When the event that gave the state happened (attention-push KD-2): the last open question of the tree opened for
+   * `waiting_for_you`, the main agent's last answer for `new_answer`, the last failure for `failed`; `null` otherwise.
+   */
+  stateAt: z.iso.datetime().nullable(),
   answered: z.boolean(),
   titleSetByHand: z.boolean(),
 });
@@ -118,18 +134,35 @@ export const ThreadListSectionSchema = SectionSchema.extend({
 });
 export type ThreadListSection = z.infer<typeof ThreadListSectionSchema>;
 
+/** How many conversations of the notification centre each group holds, over every page (attention-push KD-1). */
+export const AttentionCountsSchema = z.object({
+  waitingForYou: z.number().int().min(0),
+  newAnswer: z.number().int().min(0),
+  failed: z.number().int().min(0),
+});
+export type AttentionCounts = z.infer<typeof AttentionCountsSchema>;
+
 /**
  * Response of GET /api/threads (history-organisation design-server.md, KD-3): `threads` — a page of the dates groups,
  * newest `updatedAt` first, at most THREAD_PAGE_SIZE, without pinned, sectioned and archived conversations. Without a
  * cursor `pinned` holds every pinned conversation outside the archive, last pinned first, and `sections` every section
- * of the employee in his order; with a cursor both are `null`.
+ * of the employee in his order; with a cursor both are `null`; `counts` is `null`.
+ * With `filter=attention` (attention-push KD-1): `threads` — the conversations waiting for the employee, with a new
+ * answer, then failed, each group newest `stateAt` first, at most ATTENTION_PAGE_SIZE; `pinned` and `sections` are
+ * `null`, and `counts` counts each group over every page.
  */
-export const ThreadListResponseSchema = z.object({
-  threads: z.array(ThreadListItemSchema).max(THREAD_PAGE_SIZE),
-  pinned: z.array(ThreadListItemSchema).nullable(),
-  sections: z.array(ThreadListSectionSchema).nullable(),
-  nextCursor: z.string().min(1).nullable(),
-});
+export const ThreadListResponseSchema = z
+  .object({
+    threads: z.array(ThreadListItemSchema).max(ATTENTION_PAGE_SIZE),
+    pinned: z.array(ThreadListItemSchema).nullable(),
+    sections: z.array(ThreadListSectionSchema).nullable(),
+    nextCursor: z.string().min(1).nullable(),
+    counts: AttentionCountsSchema.nullable(),
+  })
+  .refine(
+    (page) => page.counts !== null || page.threads.length <= THREAD_PAGE_SIZE,
+    { message: `Too big: expected at most ${THREAD_PAGE_SIZE} threads` },
+  );
 export type ThreadListResponse = z.infer<typeof ThreadListResponseSchema>;
 
 /**
@@ -151,7 +184,7 @@ export const SEARCH_PAGE_SIZE = 20;
  */
 export const ConversationSearchQuerySchema = z.object({
   q: z.string().trim().min(2).max(200),
-  cursor: ThreadListQuerySchema.shape.cursor,
+  cursor: PageQuerySchema.shape.cursor,
   archived: z.literal('true').optional(),
 });
 export type ConversationSearchQuery = z.infer<
@@ -210,7 +243,7 @@ export type ConversationSearchResponse = z.infer<
 export const PromptHistoryQuerySchema = z.object({
   q: z.string().trim().max(200).optional(),
   threadId: ThreadIdSchema.optional(),
-  cursor: ThreadListQuerySchema.shape.cursor,
+  cursor: PageQuerySchema.shape.cursor,
 });
 export type PromptHistoryQuery = z.infer<typeof PromptHistoryQuerySchema>;
 

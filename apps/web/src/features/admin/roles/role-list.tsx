@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { StateBadge } from '@/components/state-badge';
 import { useResource } from '@/hooks/use-resource';
-import { adminApi } from '@/features/admin/admin-api';
 import { builtinRoleName } from '@/i18n/builtin-name';
 import type { Locale } from '@/i18n/pick-locale';
 import { adminRecordPath } from '@/lib/shell-route';
@@ -20,6 +19,7 @@ import {
   type DataTableRow,
 } from '@/components/data-table';
 import { RoleNameDialog } from './role-name-dialog';
+import { audienceApi } from '@/features/library/plugins/audience-api';
 
 type RolesTranslator = ReturnType<typeof useTranslations<'admin.roles'>>;
 
@@ -78,7 +78,7 @@ export function RoleList() {
   const titles = useAdminTitles();
   const t = useTranslations('admin.roles');
   const locale = useLocale();
-  const roles = useResource(adminApi.roles.list, 'roles');
+  const roles = useResource(audienceApi.roles, 'roles');
   const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState('');
 

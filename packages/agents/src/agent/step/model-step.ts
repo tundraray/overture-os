@@ -1,13 +1,5 @@
-import {
-  CHILD_FINISHED_KIND,
-  isCodeRunCall,
-  parseSettingsValue,
-} from '@overture-os/contracts';
-import type {
-  SessionPatch,
-  IdentityUsersRepository,
-  SettingsRepository,
-} from '@overture-os/db';
+import { CHILD_FINISHED_KIND, isCodeRunCall } from '@overture-os/contracts';
+import type { SessionPatch } from '@overture-os/db';
 import {
   isFinished,
   type StepContext,
@@ -22,7 +14,6 @@ import type {
 } from '../../model/mastra-turn';
 import type { NewHistoryEntry } from '../../session/history';
 import type { Session } from '../../session/sessions';
-import { memoryBlock } from '../../tools/memory/memory-tools';
 import { callTargetOf } from '../../tools/tool-registry';
 import type { BaseAgent } from '../base-agent';
 import { entriesOf } from './deliver';
@@ -32,7 +23,7 @@ import {
   callUnlessAborted,
   FAILURE_REASONS,
   failResult,
-  logStep,
+  stepLogFields,
   overflowResult,
   previewEntries,
   providerMessagesOf,
@@ -42,7 +33,6 @@ import {
 } from './step-common';
 import { preloadBlock } from './skill-block';
 import { readStateMessage } from './state-message';
-import { readTurnContext } from './turn-context';
 import {
   type EndOfTurn,
   type EndOfTurnInput,
@@ -158,7 +148,7 @@ export async function runModelStep(
   turn: TurnTools,
   prelude?: StepPrelude,
 ): Promise<StepResult> {
-  const { modelClient, audit } = agent;
+  const { audit } = agent;
   const startedAt = Date.now();
   // The run's definition comes from its version only, never from the library now (ADR-0017; KD-6).
   const { answerFields: askedFields } = agent.input;
@@ -176,10 +166,13 @@ export async function runModelStep(
 
   // The version's `maxTurns` is spent: the step fails instead of calling the model.
   if (turns >= definition.maxTurns) {
-    logStep(ctx, STEP_KIND, startedAt, 'fail', {
-      reason: FAILURE_REASONS.turn_limit,
-      turns,
-    });
+    ctx.logger.info(
+      'agent step finished',
+      stepLogFields(ctx, STEP_KIND, startedAt, 'fail', {
+        reason: FAILURE_REASONS.turn_limit,
+        turns,
+      }),
+    );
     return failResult({
       agent,
       ctx,
@@ -200,13 +193,16 @@ export async function runModelStep(
   // written, and a step repeated after a restart gets no message again. The commit writes only the answer.
   const debt = await ctx.guardWithDelivery(async () => {
     await agent.history.append(ctx.taskId, await writeStepEntries());
-    await agent.sessionRows.update(ctx.taskId, { ...basePatch, turns });
+    await agent.sessions.turnPrepared(ctx.taskId, basePatch, turns);
   });
   if (debt.outcome === 'fenced') {
-    logStep(ctx, STEP_KIND, startedAt, 'continue', {
-      fenced: true,
-      deliveredMessages: ctx.messages.length,
-    });
+    ctx.logger.info(
+      'agent step finished',
+      stepLogFields(ctx, STEP_KIND, startedAt, 'continue', {
+        fenced: true,
+        deliveredMessages: ctx.messages.length,
+      }),
+    );
     return { outcome: 'continue' };
   }
   // The turn's tools with the scripts of the skills the step loaded (plugins design-skills.md, KD-4, KD-5): the
@@ -214,14 +210,14 @@ export async function runModelStep(
   const step = await stepToolsOf(agent, ctx, turn, view);
   const skills = preloadBlock(ctx, definition.skills, step.skills.preloaded);
   // Memory is live data read beside the version on every step (design-memory.md KD-3); a failed read fails the step.
-  const memory = await memoryBlock(agent, agent.caller, ctx.logger);
+  const memory = await agent.promptBlocks.memory(agent.caller, ctx.logger);
   // The two instructions are live data too (agent-guidance KD-4): a change reaches the next step.
   const instructions = await agent.instructionBlocks(ctx);
   // The date, zone and name of the turn, read for every call (turn-context KD-1); the send times follow its zone.
   // The marks of the root's last message, read once for the turn context and the offer. The delivered message is
   // written above, so the schedule mark read here is this turn's.
   const marks = await messageMarksOf(agent, ctx);
-  const context = await readTurnContext(agent, ctx, marks.scheduleId);
+  const context = await agent.promptBlocks.turnContext(ctx, marks.scheduleId);
   // The model gets what the step shows (deferred-tools KD-3) without what this turn could not call anyway
   // (`offeredTools`); a call is still matched against every tool of the step below.
   const shownTools = await offeredTools(agent, ctx, {
@@ -232,7 +228,7 @@ export async function runModelStep(
   // (context-compaction KD-6): at the end of the request a change does not reset the provider's cache.
   const state = await readStateMessage(agent, ctx);
   const result = await callUnlessAborted(ctx, () =>
-    modelClient.call({
+    agent.callModel({
       ownerId: agentOwner(ctx),
       rootId: ctx.rootId,
       taskId: ctx.taskId,
@@ -253,8 +249,7 @@ export async function runModelStep(
       streamsText: true,
       signal: ctx.signal,
       logger: ctx.logger,
-      training: agent.caller.training,
-      platformSpend: agent.caller.platformSpend,
+      payerId: agent.caller.payerId,
     }),
   );
   if (result === undefined) return { outcome: 'continue' };
@@ -288,11 +283,14 @@ export async function runModelStep(
     });
   }
   if (result.kind === 'model_error') {
-    logStep(ctx, STEP_KIND, startedAt, 'fail', {
-      reason: result.reason,
-      provider: result.provider,
-      statusCode: result.statusCode,
-    });
+    ctx.logger.info(
+      'agent step finished',
+      stepLogFields(ctx, STEP_KIND, startedAt, 'fail', {
+        reason: result.reason,
+        provider: result.provider,
+        statusCode: result.statusCode,
+      }),
+    );
     return failResult({
       agent,
       ctx,
@@ -337,7 +335,7 @@ export async function runModelStep(
     patch: SessionPatch,
   ): Promise<void> => {
     await agent.history.append(ctx.taskId, [answerEntry, ...after]);
-    await agent.sessionRows.update(ctx.taskId, patch);
+    await agent.sessions.written(ctx.taskId, patch);
   };
   // An answer that ends the root's turn calls the employee (live-feed KD-4); a subagent's answer does not.
   const writeTurnEnd = async (patch: SessionPatch): Promise<void> => {
@@ -346,11 +344,14 @@ export async function runModelStep(
   };
 
   if (result.toolCalls.length > 0) {
-    logStep(ctx, STEP_KIND, startedAt, 'continue', {
-      toolCalls: result.toolCalls.length,
-      turns: counted,
-      ...answered,
-    });
+    ctx.logger.info(
+      'agent step finished',
+      stepLogFields(ctx, STEP_KIND, startedAt, 'continue', {
+        toolCalls: result.toolCalls.length,
+        turns: counted,
+        ...answered,
+      }),
+    );
     return {
       outcome: 'continue',
       commit: () => writeAnswer([], callPatch),
@@ -366,12 +367,15 @@ export async function runModelStep(
 
   switch (ending.kind) {
     case 'wait':
-      logStep(ctx, STEP_KIND, startedAt, 'wait', {
-        turns: counted,
-        unfinishedChildren: inFlight.unfinished,
-        pendingChildNotices: inFlight.pending,
-        ...answered,
-      });
+      ctx.logger.info(
+        'agent step finished',
+        stepLogFields(ctx, STEP_KIND, startedAt, 'wait', {
+          turns: counted,
+          unfinishedChildren: inFlight.unfinished,
+          pendingChildNotices: inFlight.pending,
+          ...answered,
+        }),
+      );
       return {
         outcome: 'wait',
         commit: () => writeTurnEnd(callPatch),
@@ -387,11 +391,14 @@ export async function runModelStep(
           finalSubagent: ending.missingReport,
         });
       }
-      logStep(ctx, STEP_KIND, startedAt, 'continue', {
-        notice: true,
-        turns: counted,
-        ...answered,
-      });
+      ctx.logger.info(
+        'agent step finished',
+        stepLogFields(ctx, STEP_KIND, startedAt, 'continue', {
+          notice: true,
+          turns: counted,
+          ...answered,
+        }),
+      );
       return {
         outcome: 'continue',
         commit: () =>
@@ -401,65 +408,17 @@ export async function runModelStep(
           ),
       };
     case 'complete':
-      logStep(ctx, STEP_KIND, startedAt, 'complete', {
-        turns: counted,
-        ...answered,
-      });
+      ctx.logger.info(
+        'agent step finished',
+        stepLogFields(ctx, STEP_KIND, startedAt, 'complete', {
+          turns: counted,
+          ...answered,
+        }),
+      );
       return {
         outcome: 'complete',
         result: { report: ending.report, document: ending.document },
         commit: () => writeTurnEnd({ ...callPatch, turns: 0, closed: true }),
       };
   }
-}
-
-/** The line before the administrator's text (agent-guidance design-server.md, KD-3): no envelope, it is instructions. */
-const ORGANISATION_HEADING =
-  "Instructions from your organisation's administrator, for every agent:";
-/** The line before the text of the employee the task runs for. */
-const PERSONAL_HEADING = 'Instructions from the employee you work for:';
-
-/** The two instruction blocks of a model step, each `null` when its text is empty (AC-03.2, AC-04.7). */
-export interface InstructionBlocks {
-  readonly organisation: string | null;
-  readonly personal: string | null;
-}
-
-function block(heading: string, text: string): string | null {
-  return text === '' ? null : `${heading}\n${text}`;
-}
-
-/**
- * The organisation's and the task owner's instructions (KD-4), read before every model call and never kept
- * (ADR-0023): the key `organisation_instructions` and the owner's `instructions` — the employee the run is for,
- * not the version's author (AC-04.2). The log carries lengths only.
- */
-export async function readInstructionBlocks(
-  agent: {
-    readonly settingsRows: Pick<SettingsRepository, 'read'>;
-    readonly userRows: Pick<IdentityUsersRepository, 'instructions'>;
-  },
-  ctx: StepContext,
-): Promise<InstructionBlocks> {
-  const ownerId = agentOwner(ctx);
-  const row = await agent.settingsRows.read('organisation_instructions');
-  const organisation = parseSettingsValue(
-    'organisation_instructions',
-    row.value,
-  ).text;
-  const personal = await agent.userRows.instructions(ownerId);
-  if (personal === undefined)
-    throw new Error(`Agent task ${ctx.taskId} has an unknown owner ${ownerId}`);
-  ctx.logger.info('instruction blocks read', {
-    agentId: ctx.taskId,
-    rootId: ctx.rootId,
-    ownerId,
-    stepNo: ctx.stepNo,
-    organisationChars: organisation.length,
-    personalChars: personal.length,
-  });
-  return {
-    organisation: block(ORGANISATION_HEADING, organisation),
-    personal: block(PERSONAL_HEADING, personal),
-  };
 }

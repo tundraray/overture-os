@@ -23,7 +23,7 @@ import {
   threadList,
   threadSummary,
 } from '@/test/fixtures';
-import { server } from '@/test/msw-server';
+import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
@@ -61,7 +61,7 @@ describe('live-feed web (FR-06, FR-07, FR-10)', () => {
     ];
     let yWorks = false;
     server.use(
-      http.get(`${API}/api/threads`, () =>
+      threadListHandler(() =>
         HttpResponse.json(
           threadList([x, { ...y, state: yWorks ? 'working' : null }]),
         ),
@@ -100,8 +100,11 @@ describe('live-feed web (FR-06, FR-07, FR-10)', () => {
         `${API}/api/events?watch=thread%3Ax`,
       ),
     );
-    // The mount's reads are over before the first signal is counted.
+    // The mount's reads are over before the first signal is counted: the waiting counter and the notification centre.
     await waitFor(() => expect(reads).toContain('/api/agents/awaiting'));
+    await waitFor(() =>
+      expect(reads).toContain('/api/threads?filter=attention'),
+    );
 
     // An entry of the open thread's own agent
     reads.length = 0;
@@ -149,9 +152,7 @@ describe('live-feed web (FR-06, FR-07, FR-10)', () => {
     let fail = true;
     const held = deferred();
     server.use(
-      http.get(`${API}/api/threads`, () =>
-        HttpResponse.json(threadList([thread])),
-      ),
+      threadListHandler(() => HttpResponse.json(threadList([thread]))),
       http.get(`${API}/api/threads/t-long`, () => HttpResponse.json(thread)),
       http.get(`${API}/api/threads/t-long/history`, async ({ request }) => {
         const params = new URL(request.url).searchParams;
@@ -228,7 +229,7 @@ describe('live-feed web (FR-06, FR-07, FR-10)', () => {
     let status = 500;
     const bodies: unknown[] = [];
     server.use(
-      http.get(`${API}/api/threads`, () => {
+      threadListHandler(() => {
         listReads += 1;
         return HttpResponse.json(threadList([thread]));
       }),

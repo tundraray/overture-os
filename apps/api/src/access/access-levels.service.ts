@@ -26,10 +26,9 @@ import {
 } from '@overture-os/db';
 import { mcpAnswer } from '../agents/mcp.errors';
 import { AuditLog } from '../audit/audit-log';
-import { apiError } from '../common/api-error';
+import { apiError, httpError } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
 import { IdentityDirectory } from '../identity/identity-directory';
-import { identityError } from '../identity/identity.errors';
 import { toGrantRow, type GrantRow } from './rules/grant-rows';
 import {
   grantsOfLevel,
@@ -426,7 +425,10 @@ export class AccessLevelsService {
     holder: GrantHolderQuery,
     reason: LevelsInvalidReason,
   ): HttpException {
-    this.logRefused(actorId, holder, reason);
+    this.logger.info(
+      'access levels save refused',
+      refusalFields(actorId, holder, reason),
+    );
     return apiError(
       422,
       AccessLevelsErrorCode.LEVELS_INVALID,
@@ -440,21 +442,11 @@ export class AccessLevelsService {
     actorId: string,
     holder: GrantHolderQuery,
   ): HttpException {
-    this.logRefused(actorId, holder, 'builtin_role');
-    return identityError('BUILTIN_ROLE');
-  }
-
-  private logRefused(
-    actorId: string,
-    holder: GrantHolderQuery,
-    reason: string,
-  ): void {
-    this.logger.info('access levels save refused', {
-      actorId,
-      holder: holderOf(holder).join(':'),
-      reason,
-      outcome: 'rejected',
-    });
+    this.logger.info(
+      'access levels save refused',
+      refusalFields(actorId, holder, 'builtin_role'),
+    );
+    return httpError('BUILTIN_ROLE');
   }
 
   /** The holder's stored level on one server. */
@@ -487,7 +479,7 @@ export class AccessLevelsService {
 
   private async roleOr404(roleId: string): Promise<RoleSummaryRow> {
     const [role] = isUuid(roleId) ? await this.roles.summaries(roleId) : [];
-    if (role === undefined) throw identityError('ROLE_NOT_FOUND');
+    if (role === undefined) throw httpError('ROLE_NOT_FOUND');
     return role;
   }
 
@@ -496,7 +488,7 @@ export class AccessLevelsService {
       roleIds: [],
       userIds: [userId],
     });
-    if (userIds.length === 0) throw identityError('USER_NOT_FOUND');
+    if (userIds.length === 0) throw httpError('USER_NOT_FOUND');
   }
 }
 
@@ -510,4 +502,18 @@ function heldBy(rows: readonly GrantRow[], roleId: string): GrantRow[] {
 /** `objectType` and `objectId` of a level's audit entry: the role or the employee. */
 function holderOf(holder: GrantHolderQuery): ['role' | 'user', string] {
   return 'roleId' in holder ? ['role', holder.roleId] : ['user', holder.userId];
+}
+
+/** The log fields of a refused save of access levels. */
+function refusalFields(
+  actorId: string,
+  holder: GrantHolderQuery,
+  reason: string,
+) {
+  return {
+    actorId,
+    holder: holderOf(holder).join(':'),
+    reason,
+    outcome: 'rejected',
+  };
 }

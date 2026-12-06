@@ -6,7 +6,7 @@ import { ChevronDownIcon } from 'lucide-react';
 import type { Confirmation } from '@overture-os/contracts';
 import { agentStatusGlyph, StatusGlyph } from '@/components/agent-status';
 import { WaitingFrameContext } from '@/features/chat/cards/card-parts';
-import { FEED_WIDGETS } from '@/features/chat/feed/feed-widgets';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { useFeed } from '@/features/chat/feed/feed-context';
 import {
   askedByChat,
@@ -14,7 +14,7 @@ import {
   waitingTitleOf,
   type FeedView,
 } from '@/features/chat/feed/to-feed';
-import { useValueText } from '@/features/shell/announcer';
+import { useValueText } from '@/components/announcer';
 import { formatListTime } from '@/i18n/formats';
 import { cn } from '@/lib/utils';
 
@@ -198,9 +198,10 @@ function WaitingItem({
 }) {
   const feed = useFeed();
   const bodyId = useId();
+  const { feedWidgets } = useShellServices().slots;
   if (feed === null) return null;
   const expanded = stack.expanded === decision.decisionId;
-  const Card = FEED_WIDGETS[decision.kind].waiting;
+  const Card = feedWidgets[decision.kind].waiting;
   return (
     <WaitingFrameContext.Provider
       value={{

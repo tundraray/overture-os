@@ -1,16 +1,16 @@
-import type { RootSession, ViewOperations } from '@overture-os/agents';
+import type { RootSession, ConversationOperations } from '@overture-os/agents';
 import { isUuid } from '../../common/is-uuid';
-import { threadNotFound } from '../chat.errors';
+import { httpError } from '../../common/api-error';
 
 /** The owner's conversation; a malformed, missing or foreign id is `THREAD_NOT_FOUND`. */
 export async function ownedRoot(
-  views: ViewOperations,
+  conversationOps: ConversationOperations,
   threadId: string,
   ownerId: string,
 ): Promise<RootSession> {
   const root = isUuid(threadId)
-    ? await views.root(threadId, ownerId)
+    ? await conversationOps.root(threadId, ownerId)
     : undefined;
-  if (root === undefined) throw threadNotFound();
+  if (root === undefined) throw httpError('THREAD_NOT_FOUND');
   return root;
 }

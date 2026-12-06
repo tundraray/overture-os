@@ -14,6 +14,7 @@ import {
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   LanguageBodySchema,
+  NewsSeenBodySchema,
   nextPath,
   NotificationLevelBodySchema,
   PasswordChangeBodySchema,
@@ -23,6 +24,7 @@ import {
   TimeZoneBodySchema,
   type CurrentUser,
   type LanguageBody,
+  type NewsSeenBody,
   type NotificationLevelBody,
   type PasswordChangeBody,
   type PasswordSignInBody,
@@ -179,6 +181,9 @@ export class AuthController {
       notificationLevel,
       theme,
       timeZone,
+      createdAt,
+      newsSeenId,
+      tourDone,
     } = req.user;
     const { trainingCapUsd } = (
       await this.settings.read('self_learning_settings')
@@ -202,6 +207,9 @@ export class AuthController {
       organizationTheme,
       timeZone,
       maxFileMb,
+      createdAt: createdAt.toISOString(),
+      newsSeenId,
+      tourDone,
     };
   }
 
@@ -282,6 +290,34 @@ export class AuthController {
       userId: req.user.id,
       sessionId: req.user.sessionId,
       level: body.level,
+      outcome: 'ok',
+    });
+  }
+
+  /** 204; the newest "What's new" entry the employee of `req.user` has seen (news-and-tour KD-1). */
+  @Put('me/news-seen')
+  @HttpCode(204)
+  async markNewsSeen(
+    @Body(new ZodValidationPipe(NewsSeenBodySchema)) body: NewsSeenBody,
+    @Req() req: AuthedRequest,
+  ): Promise<void> {
+    await this.users.setOwnNewsSeen(req.user.id, body.newsSeenId);
+    this.logger.info('news seen saved', {
+      userId: req.user.id,
+      sessionId: req.user.sessionId,
+      newsSeenId: body.newsSeenId,
+      outcome: 'ok',
+    });
+  }
+
+  /** 204; the employee of `req.user` finished or skipped the first-run tour, at the time of the request (news-and-tour KD-1). */
+  @Put('me/tour-done')
+  @HttpCode(204)
+  async markTourDone(@Req() req: AuthedRequest): Promise<void> {
+    await this.users.setOwnTourDone(req.user.id);
+    this.logger.info('tour done saved', {
+      userId: req.user.id,
+      sessionId: req.user.sessionId,
       outcome: 'ok',
     });
   }

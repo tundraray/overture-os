@@ -10,7 +10,7 @@ import type {
   RecordFocus,
   RecordKind,
 } from '@overture-os/contracts';
-import { useAgentTasks } from '@/features/chat/cards/session-task-list';
+import { useAgentTasks } from '@/components/session-task-list';
 import { DefinitionView } from '@/features/library/definition-view';
 import { RecordLabel } from '@/features/library/record-label';
 import { Button } from '@/components/ui/button';

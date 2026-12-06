@@ -30,6 +30,10 @@ export type CurrentUserStore = StoreApi<CurrentUserState> & {
   setTheme: (theme: ThemeId | null) => void;
   /** The API saved the organisation's theme (theming Flow 4). */
   setOrganizationTheme: (organizationTheme: ThemeId) => void;
+  /** The employee opened "What's new" up to this entry: the dot goes out at once, before the API answers (KD-3). */
+  setNewsSeen: (newsSeenId: string) => void;
+  /** The employee closed the tour that opened itself: it does not open itself again in this tab (Invariant 3). */
+  setTourDone: () => void;
 };
 
 type CurrentUserDeps = {
@@ -89,6 +93,16 @@ export function createCurrentUserStore({
       const { user } = state.getState();
       if (user === null) return;
       state.setState({ user: { ...user, organizationTheme } });
+    },
+    setNewsSeen: (newsSeenId: string): void => {
+      const { user } = state.getState();
+      if (user === null) return;
+      state.setState({ user: { ...user, newsSeenId } });
+    },
+    setTourDone: (): void => {
+      const { user } = state.getState();
+      if (user === null) return;
+      state.setState({ user: { ...user, tourDone: true } });
     },
   });
 }

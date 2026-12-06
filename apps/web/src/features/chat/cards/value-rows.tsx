@@ -3,7 +3,7 @@
 import { useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ChevronRightIcon } from 'lucide-react';
-import { ScriptToggle } from '@/features/chat/cards/script-toggle';
+import { ScriptToggle } from '@/components/script-toggle';
 import type {
   RowValue,
   ValueRow,

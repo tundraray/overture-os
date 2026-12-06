@@ -264,6 +264,25 @@ export class RuntimeTasksRepository {
     return ready?.taskId;
   }
 
+  /**
+   * The owner's `waiting` tasks of one type that are not deleted, oldest first: his open questions for the question
+   * type (personal-token KD-3). An employee has few of them, so the caller picks by their input.
+   */
+  listWaitingOfType(ownerId: string, type: string): Promise<RuntimeTaskRow[]> {
+    return this.db.client
+      .select()
+      .from(runtimeTasks)
+      .where(
+        and(
+          eq(runtimeTasks.ownerId, ownerId),
+          eq(runtimeTasks.type, type),
+          eq(runtimeTasks.status, waiting),
+          isNull(runtimeTasks.deletedAt),
+        ),
+      )
+      .orderBy(asc(runtimeTasks.createdSeq));
+  }
+
   /** How many tasks of the owner are `running`, of any type. */
   async countRunningOfOwner(ownerId: string): Promise<number> {
     const [row] = await this.db.client

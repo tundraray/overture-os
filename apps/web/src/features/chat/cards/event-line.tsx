@@ -11,7 +11,6 @@ import {
   ArchiveXIcon,
   FileTextIcon,
   FileUpIcon,
-  FlaskConical,
   FoldVerticalIcon,
   GitBranchIcon,
   HistoryIcon,
@@ -19,12 +18,12 @@ import {
 } from 'lucide-react';
 import { AgentStatus, StatusGlyph } from '@/components/agent-status';
 import { ShellLink } from '@/components/shell-link';
-import { accessApi } from '@/features/admin/access-api';
+import { useShellServices } from '@/lib/shell/shell-services';
 import {
   quotaFailureAnnouncement,
   quotaFailureText,
   quotaRowOf,
-} from '@/features/admin/access-texts';
+} from '@/features/account/access-texts';
 import {
   failureReasonText,
   formatModel,
@@ -40,9 +39,7 @@ import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import type {
   EventPartData,
   AnswerRefusedPartData,
-  TrainingRoundPartData,
 } from '@/features/chat/feed/to-feed';
-import { useRecommendationText } from '@/features/chat/cards/training-card';
 import { logger } from '@/lib/logger';
 import { threadPath } from '@/lib/shell-route';
 import { cn } from '@/lib/utils';
@@ -196,7 +193,7 @@ export function NewDivider({ className }: { className?: string }) {
 }
 
 /** A line that marks a moment, not a status: a static muted icon, the text and the time. */
-function MarkLine({
+export function MarkLine({
   Icon,
   text,
   at,
@@ -237,24 +234,6 @@ export function AnswerRefusedLine({ data }: { data: AnswerRefusedPartData }) {
 }
 
 /**
- * A training's result in its conversation (trainer-continue KD-5, AC-03.5): the trainer's line with the version and its
- * recommendation, or "nothing to improve" for a training that ended without a version, from the `notice` entry's
- * `trainingRound`; it stays in the feed after the next training.
- */
-export function TrainingRoundLine({ data }: { data: TrainingRoundPartData }) {
-  const t = useTranslations('chat.training');
-  const recommendation = useRecommendationText();
-  const text =
-    data.result === null
-      ? t('card.nothingToImprove')
-      : t('roundResult', {
-          version: data.result.version,
-          recommendation: recommendation(data.result),
-        });
-  return <MarkLine Icon={FlaskConical} text={text} at={data.createdAt} />;
-}
-
-/**
  * The root waiting for a place under the running-agents limit (turn-context TC-05, MC-8): «Queued» and the note, in
  * place of the reply that has not started. A row without expansion and without data; the store announces the queue.
  */
@@ -290,6 +269,7 @@ function QuotaFailureLine({ data }: { data: EventPartData }) {
   const { createdAt, model } = data;
   const format = useFormatter();
   const t = useTranslations('errors');
+  const { feedModels } = useShellServices();
   const [fetched, setFetched] = useState<QuotaRead>({ status: 'loading' });
   const read: QuotaRead =
     model === null ? { status: 'ready', row: null, month: '' } : fetched;
@@ -297,7 +277,7 @@ function QuotaFailureLine({ data }: { data: EventPartData }) {
   useEffect(() => {
     if (model === null) return;
     let current = true;
-    accessApi.modelsForFeed().then(
+    feedModels().then(
       (models) => {
         if (!current) return;
         const row = quotaRowOf(models, model, createdAt);
@@ -320,7 +300,7 @@ function QuotaFailureLine({ data }: { data: EventPartData }) {
     return () => {
       current = false;
     };
-  }, [model, createdAt]);
+  }, [feedModels, model, createdAt]);
 
   const row = read.status === 'ready' ? read.row : null;
   const text =
@@ -358,11 +338,12 @@ function ProviderFailureLine({
 }) {
   const { createdAt, model } = data;
   const t = useTranslations('errors');
+  const { feedModels } = useShellServices();
   const [read, setRead] = useState<NamesRead>({ status: 'loading' });
 
   useEffect(() => {
     let current = true;
-    accessApi.modelsForFeed().then(
+    feedModels().then(
       (models) => {
         if (current)
           setRead({ status: 'ready', names: { models: models.models } });
@@ -380,7 +361,7 @@ function ProviderFailureLine({
     return () => {
       current = false;
     };
-  }, [model, reason]);
+  }, [feedModels, model, reason]);
 
   const label =
     model === null

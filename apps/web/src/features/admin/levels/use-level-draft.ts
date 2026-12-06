@@ -1,8 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useShellServices } from '@/features/shell/shell-actions';
-import { SCREEN_EDIT } from '@/features/shell/leave-guard';
+import { useShellServices } from '@/lib/shell/shell-services';
+import { SCREEN_EDIT } from '@/lib/shell/leave-guard';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 

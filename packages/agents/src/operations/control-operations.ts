@@ -1,25 +1,20 @@
 import type { Logger } from '@overture-os/common';
 import {
+  AGENTS_CONNECT_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
   AgentMessageKindSchema,
   AskUserArgsSchema,
-  answersMismatch,
-  isRetryable,
+  McpConnectCardSchema,
   type QuestionAnswer,
   type DecisionResponse,
   TaskStatusSchema,
   WaitReasonSchema,
 } from '@overture-os/contracts';
-import {
-  ConversationsRepository,
-  Db,
-  MessagesRepository,
-  RuntimeTasksRepository,
-} from '@overture-os/db';
+import { answersMismatch, isRetryable } from './control-rules';
+import { Db, MessagesRepository } from '@overture-os/db';
 import {
   Inbox,
-  type Task,
   TaskControl,
   type TaskFailure,
   withTxRetry,
@@ -29,11 +24,12 @@ import type { z } from 'zod';
 
 import { AGENTS_LOGGER } from '../agents.tokens';
 import { AgentsError } from '../errors';
+import { McpAccounts } from '../mcp/mcp-accounts';
+import { connectMismatch } from '../tools/connect-server';
 import { hasOpenDelegation } from '../session/call-state';
-import { signalConversation } from '../session/conversation-signal';
 import { History } from '../session/history';
 import { messagePayload } from '../session/resume';
-import { type RootSession, toRootSession } from '../session/sessions';
+
 import { OwnTools } from '../agent/own-tools';
 import { RuntimeTools } from '../tools/agents/runtime-tools';
 import { ToolRegistry } from '../tools/tool-registry';
@@ -47,12 +43,13 @@ import {
   agentTask,
   asAgent,
   type ConfirmationPayloadSchema,
-  createLogged,
+  OPERATION_LOG,
   parentOf,
   QuestionInputSchema,
 } from './operation-support';
 import { isQuestion } from '../session/task-tree';
-import { inTrainingTree } from '../training/training-tree';
+import { trainingTreeMember } from '../training/training-tree';
+import { createLogged } from '../logged-run';
 
 const { waiting, stopped, failed } = TaskStatusSchema.enum;
 const {
@@ -86,20 +83,8 @@ function answersMismatchOf(
 }
 
 /**
- * Place 5 of the training-tree mark (self-learning design-training.md KD-3; trainer-continue design-server.md, KD-1): a
- * message or a retry reaches only a training tree's root — the trainer; whether its conversation takes one is
- * `apps/api`'s rule, checked before. Any other task of the tree answers as a missing agent.
- */
-async function trainingTreeMember(
-  tasks: Pick<TaskControl, 'get'>,
-  task: Task,
-): Promise<boolean> {
-  return task.taskId !== task.rootId && inTrainingTree(tasks, task);
-}
-
-/**
- * The operations that change a live agent or its conversation: a message, an interrupt, a stop, the decision
- * of a confirmation, and the root session's place, title and deletion.
+ * The operations that change a live agent: a message, a retry, a compaction, an interrupt, a stop and the decision
+ * of a confirmation. The root session's place, title and deletion are `ConversationOperations`.
  */
 @Injectable()
 export class ControlOperations {
@@ -107,12 +92,10 @@ export class ControlOperations {
   private readonly logged: ReturnType<typeof createLogged>;
 
   constructor(
-    @Inject(ConversationsRepository)
-    private readonly sessionRows: ConversationsRepository,
     @Inject(TaskControl)
     private readonly tasks: Pick<
       TaskControl,
-      'get' | 'interrupt' | 'stop' | 'deleteTree' | 'answer'
+      'get' | 'interrupt' | 'stop' | 'answer'
     >,
     @Inject(Inbox)
     private readonly inbox: Pick<Inbox, 'enqueue' | 'insertMessage'>,
@@ -124,18 +107,18 @@ export class ControlOperations {
     private readonly registry: Pick<ToolRegistry, 'toolOf'>,
     @Inject(AGENTS_LOGGER) logger: Logger,
     @Inject(Db) private readonly db: Db,
-    /** The sender of the conversation's own events (`signalConversation`). */
-    @Inject(RuntimeTasksRepository)
-    private readonly signals: Pick<RuntimeTasksRepository, 'notify'>,
     @Inject(History) private readonly history: Pick<History, 'visible'>,
     @Inject(MessagesRepository)
     private readonly messageRows: Pick<
       MessagesRepository,
       'answeredSinceCompaction'
     >,
+    /** The employee's token from a connection card goes to his account (personal-token DC-3). */
+    @Inject(McpAccounts)
+    private readonly accounts: Pick<McpAccounts, 'saveToken'>,
   ) {
     this.logger = logger.child({ service: 'agents.sessions' });
-    this.logged = createLogged(this.logger);
+    this.logged = createLogged(this.logger, OPERATION_LOG);
   }
 
   /**
@@ -348,8 +331,12 @@ export class ControlOperations {
     args,
     allowInConversation,
     answers,
+    token,
   }: ResolveConfirmationRequest): Promise<
-    DecisionResponse['outcome'] | 'not_mcp_card' | 'answers_mismatch'
+    | DecisionResponse['outcome']
+    | 'not_mcp_card'
+    | 'answers_mismatch'
+    | 'connect_mismatch'
   > {
     return this.logged(
       'resolveConfirmation',
@@ -360,22 +347,31 @@ export class ControlOperations {
         withArgs: args !== undefined,
         allowInConversation: allowInConversation === true,
         answers: answers?.length ?? null,
+        withToken: token !== undefined,
       },
       async () => {
         // The decision is the answer to a question task (data-model/design-runtime.md, KD-3). The edit is
         // checked only against an open question of this owner. For any other task `tasks.answer` answers
         // `already_answered` (answered or stopped) or `TASK_NOT_FOUND` (missing, another owner's, deleted or
         // not a question) and writes nothing; `TASK_NOT_FOUND` passes through as the runtime's error.
-        const question =
-          args === undefined &&
-          allowInConversation !== true &&
-          answers === undefined
-            ? undefined
-            : await this.tasks.get(decisionId, ownerId);
+        // The question is read on every decision: a connection card is approved only with a token (DC-3).
+        const question = await this.tasks.get(decisionId, ownerId);
         const card =
           question !== undefined && isQuestion(question)
             ? QuestionInputSchema.parse(question.input)
             : undefined;
+        // A token on a card that is already closed is still saved (DC-2), so the card's status is not read here.
+        const connect =
+          card !== undefined
+            ? await this.connectDecision(
+                decisionId,
+                ownerId,
+                card,
+                approve,
+                token,
+              )
+            : undefined;
+        if (connect !== undefined) return connect;
         // The third answer allows a pair, so only a changing MCP tool's card takes it (improvements
         // design-server.md, Contract Definitions «POST /api/decisions/:decisionId»); nothing is written otherwise.
         if (
@@ -419,128 +415,46 @@ export class ControlOperations {
     );
   }
 
-  /** Moves the owner's root session to the top of the list. */
-  touchRoot(rootId: string, ownerId: string): Promise<void> {
-    return this.logged('touchRoot', { rootId, ownerId }, () =>
-      this.sessionRows.touchRoot(rootId, ownerId),
-    );
-  }
-
   /**
-   * Sets the title by hand and moves the root session up, with the conversation's `summary` event in the same
-   * transaction (live-feed design-server.md, KD-2); `undefined` as in `root`.
+   * A decision that brings a token or answers a connection card, open or closed (personal-token DC-2, DC-3): a
+   * decision that does not fit the card is `connect_mismatch`; an approval with a token saves it to the employee's
+   * account, which closes his open cards of the server in the same transaction — this one among them while it is
+   * open, else `already_resolved`. `undefined` — any other decision (a refusal among them), answered as before; the
+   * token never goes into the card's resolution.
    */
-  renameRoot(
-    rootId: string,
+  private async connectDecision(
+    decisionId: string,
     ownerId: string,
-    title: string,
-  ): Promise<RootSession | undefined> {
-    return this.logged(
-      'renameRoot',
-      { rootId, ownerId },
-      () =>
-        this.writeTitle(rootId, ownerId, () =>
-          this.sessionRows.renameRoot(rootId, ownerId, title),
-        ),
-      (renamed) => ({ found: renamed !== undefined }),
+    card: z.infer<typeof QuestionInputSchema>,
+    approve: boolean,
+    token: string | undefined,
+  ): Promise<'resolved' | 'already_resolved' | 'connect_mismatch' | undefined> {
+    const isConnect = card.kind === AGENTS_CONNECT_CONFIRMATION;
+    if (!isConnect && token === undefined) return undefined;
+    const content = isConnect
+      ? McpConnectCardSchema.parse(card.payload.content)
+      : undefined;
+    const mismatch = connectMismatch(
+      { kind: card.kind, mode: content?.mode ?? null },
+      { approve, withToken: token !== undefined },
     );
-  }
-
-  /**
-   * Replaces the title with a generated one and moves the root session up, with `summary` in the same transaction
-   * (read-marks KD-5); `undefined` as in `root`, and for a title the owner set by hand.
-   */
-  retitleRoot(
-    rootId: string,
-    ownerId: string,
-    title: string,
-  ): Promise<RootSession | undefined> {
-    return this.logged(
-      'retitleRoot',
-      { rootId, ownerId },
-      () =>
-        this.writeTitle(rootId, ownerId, () =>
-          this.sessionRows.retitleRoot(rootId, ownerId, title),
-        ),
-      (retitled) => ({ written: retitled !== undefined }),
-    );
-  }
-
-  /** One transaction: the title's write, then `summary` and the root as it is now; `undefined` when not written. */
-  private writeTitle(
-    rootId: string,
-    ownerId: string,
-    write: () => Promise<boolean>,
-  ): Promise<RootSession | undefined> {
-    return this.db.transaction(async () => {
-      if (!(await write())) return undefined;
-      await this.signalSummary(rootId, ownerId);
-      const row = await this.sessionRows.root(rootId, ownerId);
-      return row === undefined ? undefined : toRootSession(row);
-    });
-  }
-
-  /** Writes a generated title only into an empty one, with `summary` only when it was written; `true` then. */
-  titleRootIfEmpty(
-    rootId: string,
-    ownerId: string,
-    title: string,
-  ): Promise<boolean> {
-    return this.logged(
-      'titleRootIfEmpty',
-      { rootId, ownerId },
-      () =>
-        this.db.transaction(async () => {
-          const written = await this.sessionRows.titleRootIfEmpty(
-            rootId,
-            ownerId,
-            title,
-          );
-          if (written) await this.signalSummary(rootId, ownerId);
-          return written;
-        }),
-      (written) => ({ written }),
-    );
-  }
-
-  /**
-   * Stops the conversation's tree and marks its runtime tasks deleted (`TaskControl.deleteTree`): the deletion mark
-   * lives on the tasks only (KD-2), and from then on the conversation answers as a missing one everywhere. The rows
-   * stay. The `deleted` event with the owner goes in the same transaction (live-feed design-server.md, Flow 2); the
-   * transaction is opened here under `withTxRetry`, because `deleteTree` repeats nothing inside a caller's one.
-   * `AGENT_NOT_FOUND` for a missing, another owner's or an already deleted root.
-   */
-  deleteRoot(rootId: string, ownerId: string): Promise<void> {
-    return this.logged('deleteRoot', { rootId, ownerId }, () =>
-      asAgent(
-        withTxRetry(
-          {
-            db: this.db,
-            logger: this.logger,
-            operation: 'agents.deleteRoot',
-            taskId: rootId,
-          },
-          async () => {
-            await this.tasks.deleteTree(rootId, ownerId);
-            await signalConversation(this.signals, {
-              ownerId,
-              event: {
-                type: 'change',
-                data: { threadId: rootId, kind: 'deleted' },
-              },
-            });
-          },
-        ),
-      ),
-    );
-  }
-
-  /** The conversation's list row changed (title or level): its `summary` event to the owner. */
-  private signalSummary(rootId: string, ownerId: string): Promise<void> {
-    return signalConversation(this.signals, {
+    if (mismatch !== null) {
+      this.logger.info('decision token rejected', {
+        decisionId,
+        ownerId,
+        reason: mismatch,
+      });
+      return 'connect_mismatch';
+    }
+    if (!approve || content === undefined || token === undefined)
+      return undefined;
+    const closed = await this.accounts.saveToken({
       ownerId,
-      event: { type: 'change', data: { threadId: rootId, kind: 'summary' } },
+      server: content.server,
+      token,
+      source: 'card',
     });
+    return closed.includes(decisionId) ? 'resolved' : 'already_resolved';
   }
 
   /** The edited arguments parsed by the tool's schema; `INVALID_ARGUMENTS` unless the tool allows the edit. */

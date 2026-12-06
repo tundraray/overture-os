@@ -6,12 +6,12 @@ import {
 } from '@/lib/shell-route';
 
 /**
- * Where focus lands after a shell transition (UXRD 7.4). 'aside-composer' is the side chat's own field: a search
- * for 'composer' returns the first field of the document, the main one (improvements design-web.md, C3).
+ * Where focus lands after a shell transition (UXRD 7.4). 'beside-composer' is the field of the beside conversation's
+ * tab: a search for 'composer' returns the first field of the document, the main one (feed-widgets design-beside.md, KD-5).
  */
 export type FocusTarget =
   | 'composer'
-  | 'aside-composer'
+  | 'beside-composer'
   | 'page-title'
   | 'theme-picker'
   | `heading:${SettingsAnchor}`;
@@ -26,7 +26,7 @@ const SETTLE_FRAMES = 300;
 export const isFinePointer = (): boolean =>
   window.matchMedia('(pointer: fine)').matches;
 
-/** 'composer' → [data-shell-focus="composer"] (ComposerPrimitive.Input), the same for 'aside-composer', 'page-title' → [data-shell-focus="page-title"] (h1, tabIndex -1), 'theme-picker' → the checked theme card on "My access", 'heading:<anchor>' → the heading of a setting group (`settingsHeading`). */
+/** 'composer' → [data-shell-focus="composer"] (ComposerPrimitive.Input), the same for 'beside-composer', 'page-title' → [data-shell-focus="page-title"] (h1, tabIndex -1), 'theme-picker' → the checked theme card on "My access", 'heading:<anchor>' → the heading of a setting group (`settingsHeading`). */
 export const shellTargetElement = (target: FocusTarget): HTMLElement | null =>
   document.querySelector<HTMLElement>(`[data-shell-focus="${target}"]`);
 

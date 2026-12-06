@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { ViewOperations } from '@overture-os/agents';
+import { ConversationOperations } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import { ScheduleRuleSchema } from '@overture-os/contracts';
 import {
@@ -15,7 +15,7 @@ import { SCHEDULE_PASS_BATCH } from '../chat/due-pass';
 import { ConversationsService } from '../chat/threads/conversations.service';
 import { IdentityDirectory } from '../identity/identity-directory';
 import { nextTermAfter, type RuleInput, termsThrough } from './schedule-rule';
-import { schedulesError } from './schedules.errors';
+import { httpError } from '../common/api-error';
 
 export const ruleInput = (row: ScheduleRow): RuleInput => ({
   rule: ScheduleRuleSchema.parse(row.rule),
@@ -25,12 +25,12 @@ export const ruleInput = (row: ScheduleRow): RuleInput => ({
 
 /** The id is the owner's live root of a chat (`forkable` marks a chat root, not a trainer or a test run). */
 export async function isLiveChat(
-  views: Pick<ViewOperations, 'root'>,
+  conversationOps: Pick<ConversationOperations, 'root'>,
   conversationId: string,
   ownerId: string,
 ): Promise<boolean> {
   if (!isUuid(conversationId)) return false;
-  const root = await views.root(conversationId, ownerId);
+  const root = await conversationOps.root(conversationId, ownerId);
   return root?.forkable === true;
 }
 
@@ -66,7 +66,8 @@ export class ScheduleTriggersService {
     @Inject(SchedulesRepository)
     private readonly schedules: SchedulesRepository,
     private readonly conversations: ConversationsService,
-    @Inject(ViewOperations) private readonly views: ViewOperations,
+    @Inject(ConversationOperations)
+    private readonly conversationOps: ConversationOperations,
     private readonly identity: IdentityDirectory,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(LOGGER) logger: Logger,
@@ -121,7 +122,7 @@ export class ScheduleTriggersService {
     const dueAt = this.clock.now();
     return this.db.transaction(async () => {
       const held = await this.schedules.hold(scheduleId);
-      if (held === undefined) throw schedulesError('SCHEDULE_NOT_FOUND');
+      if (held === undefined) throw httpError('SCHEDULE_NOT_FOUND');
       if (!(await this.targetAlive(held))) {
         this.logger.info('schedule run now refused: conversation gone', {
           scheduleId,
@@ -129,7 +130,7 @@ export class ScheduleTriggersService {
           conversationId: held.conversationId,
           dueAt: dueAt.toISOString(),
         });
-        throw schedulesError('SCHEDULE_NOT_RUNNABLE');
+        throw httpError('SCHEDULE_NOT_RUNNABLE');
       }
       return this.trigger(held, { dueAt, manual: true, missed: 0 });
     });
@@ -277,7 +278,11 @@ export class ScheduleTriggersService {
     if (schedule.target !== 'this_conversation') return true;
     return (
       schedule.conversationId !== null &&
-      isLiveChat(this.views, schedule.conversationId, schedule.ownerId)
+      isLiveChat(
+        this.conversationOps,
+        schedule.conversationId,
+        schedule.ownerId,
+      )
     );
   }
 }

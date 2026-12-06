@@ -43,7 +43,7 @@ describe('an MCP response becomes one outcome and read-only comes only from read
       { kind: 'auth_required' } satisfies McpCallResponse,
       {
         outcome: 'auth_required',
-        text: 'An account of backoffice must be connected on the page My access',
+        text: 'Access to backoffice is not connected, or the server rejected it. The employee connects it on the page My access, or you ask them to with connect_server.',
       },
     ],
   ] as const)('%s', (_case, response, expected) => {

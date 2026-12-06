@@ -1,6 +1,13 @@
 'use client';
 
-import { Fragment, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  Fragment,
+  createContext,
+  useContext,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronRightIcon } from 'lucide-react';
 import { pageTitle, useDocumentTitle } from '@/hooks/use-document-title';
@@ -8,25 +15,28 @@ import { ShellLink } from './shell-link';
 
 const PAGE_HEADER_SLOT_ID = 'page-header-slot';
 
+type SlotHolder = {
+  slot: HTMLElement | null;
+  attach: (element: HTMLElement | null) => void;
+};
+
 /*
  * The slot is rendered by the shell header and the screen by the main view, often in one commit, so the
- * screen cannot find the slot while it renders: the slot reports its element here when React attaches it.
+ * screen cannot find the slot while it renders: the slot reports its element to the shell's layout when React
+ * attaches it, and the screen's header renders again with it.
  */
-let slotElement: HTMLElement | null = null;
-const slotListeners = new Set<() => void>();
+const PageHeaderSlotContext = createContext<SlotHolder | null>(null);
 
-function attachSlot(element: HTMLElement | null): void {
-  slotElement = element;
-  for (const listener of slotListeners) listener();
+/** The shell's layout: holds the header slot's element for the screens below it. */
+export function PageHeaderSlotProvider({ children }: { children: ReactNode }) {
+  const [slot, attach] = useState<HTMLElement | null>(null);
+  const holder = useMemo(() => ({ slot, attach }), [slot]);
+  return (
+    <PageHeaderSlotContext.Provider value={holder}>
+      {children}
+    </PageHeaderSlotContext.Provider>
+  );
 }
-
-function subscribeSlot(listener: () => void): () => void {
-  slotListeners.add(listener);
-  return () => slotListeners.delete(listener);
-}
-
-const readSlot = (): HTMLElement | null => slotElement;
-const readNoSlot = (): HTMLElement | null => null;
 
 /**
  * HD-03 on a panel or library route: an empty container the screen fills through `PageHeader`. It has no box
@@ -34,7 +44,8 @@ const readNoSlot = (): HTMLElement | null => null;
  * take a line of their own under the title instead of pushing each other off the screen.
  */
 export function PageHeaderSlot() {
-  return <div id={PAGE_HEADER_SLOT_ID} ref={attachSlot} className="contents" />;
+  const attach = useContext(PageHeaderSlotContext)?.attach;
+  return <div id={PAGE_HEADER_SLOT_ID} ref={attach} className="contents" />;
 }
 
 type PageHeaderProps = {
@@ -66,7 +77,7 @@ export function PageHeader({
   badge,
   children,
 }: PageHeaderProps) {
-  const slot = useSyncExternalStore(subscribeSlot, readSlot, readNoSlot);
+  const slot = useContext(PageHeaderSlotContext)?.slot ?? null;
   const tabParts = [
     title,
     ...parents.map((parent) => parent.title).reverse(),

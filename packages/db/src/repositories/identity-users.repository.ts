@@ -281,6 +281,22 @@ export class IdentityUsersRepository {
       .where(eq(identityUsers.id, userId));
   }
 
+  /** Records the id of the newest "What's new" entry the employee has seen. */
+  async setNewsSeen(userId: string, newsSeenId: string): Promise<void> {
+    await this.db.client
+      .update(identityUsers)
+      .set({ newsSeenId })
+      .where(eq(identityUsers.id, userId));
+  }
+
+  /** Marks the first-run tour finished or skipped now. */
+  async setTourDone(userId: string): Promise<void> {
+    await this.db.client
+      .update(identityUsers)
+      .set({ tourDoneAt: sql`now()` })
+      .where(eq(identityUsers.id, userId));
+  }
+
   async markSignedIn(userId: string): Promise<void> {
     await this.db.client
       .update(identityUsers)
