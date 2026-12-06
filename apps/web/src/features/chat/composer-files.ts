@@ -1,4 +1,4 @@
-import { MEGABYTE } from '@overture-os/contracts';
+import { MEGABYTE, type FileSummary } from '@overture-os/contracts';
 
 import {
   withState,
@@ -154,6 +154,11 @@ export function tilesAsUploaded(
   });
   return () => now.filter((tile) => tile !== null);
 }
+
+/** The server's summaries of the uploaded tiles, in their order. */
+export const summariesOf = (tiles: readonly ComposerFile[]): FileSummary[] =>
+  tiles.flatMap((tile) => (tile.status === 'uploaded' ? [tile.summary] : []));
+
 /** Several 413s of one «attach» join one line, as the check before the upload does (DC-5). */
 function refuseTooLarge(
   composerSeed: ComposerSeed,

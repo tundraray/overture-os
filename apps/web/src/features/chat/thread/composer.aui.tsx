@@ -287,7 +287,10 @@ const ComposerAction: FC<{
         {picker}
         <FeedInterrupt />
         {testRun !== null ? (
-          <TestRunSubmit target={testRun.target} pending={testRun.pending} />
+          <TestRunSubmit
+            target={testRun.target}
+            disabled={testRun.pending || testRun.filesPending}
+          />
         ) : (
           // The form's own submit button (conversation-files KD-2): the library's "Send" stays disabled without
           // text, so a message with only files could not go.

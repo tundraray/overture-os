@@ -27,7 +27,7 @@ import type {
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import type { ComposerFile, Pill } from '@/lib/shell/composer-seed';
-import { tilesAsUploaded } from '@/features/chat/composer-files';
+import { summariesOf, tilesAsUploaded } from '@/features/chat/composer-files';
 import { sourceKeyOf, type FeedSource } from '@/lib/shell/feed-source';
 
 import {
@@ -557,9 +557,6 @@ export function createFeedStore({
   }
 
   /** The summaries of the uploaded tiles, in their order. */
-  const summariesOf = (tiles: readonly ComposerFile[]): FileSummary[] =>
-    tiles.flatMap((tile) => (tile.status === 'uploaded' ? [tile.summary] : []));
-
   /** One request of a message: under `sendKey`, with the uploaded `files` in their order. */
   type Send = (
     sendKey: string,
