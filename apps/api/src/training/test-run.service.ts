@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  ConversationFiles,
   FIX_TASK,
   inRootLaunchSet,
   reportOf,
@@ -70,15 +71,16 @@ export class TestRunService {
     private readonly messages: MessagesRepository,
     private readonly modelCalls: RuntimeModelCallsRepository,
     private readonly conversations: ConversationsRepository,
+    private readonly files: ConversationFiles,
   ) {}
 
   /**
-   * POST /api/test-runs (Flow 1). 403 TRAINING_FORBIDDEN, 404 THREAD_NOT_FOUND, 409 TEST_RUN_RUNNING, FORK_REFUSED,
-   * START_REFUSED; the audit after the start's commit, without the description.
+   * POST /api/test-runs (Flow 1). 403 TRAINING_FORBIDDEN, 404 THREAD_NOT_FOUND, FILE_NOT_FOUND, 409 TEST_RUN_RUNNING,
+   * FORK_REFUSED, START_REFUSED; the audit after the start's commit, without the description.
    */
   async start(
     actor: AuthUser,
-    { description, originThreadId }: StartTestRunBody,
+    { description, originThreadId, files: fileIds = [] }: StartTestRunBody,
   ): Promise<TestRunStarted> {
     if (!actor.trainOwn) throw httpError('TRAINING_FORBIDDEN');
     if (
@@ -86,11 +88,14 @@ export class TestRunService {
       (await this.conversations.root(originThreadId, actor.id)) === undefined
     )
       throw httpError('THREAD_NOT_FOUND');
+    const files = await this.files.ownSummaries(actor.id, fileIds);
+    if (files === undefined) throw httpError('FILE_NOT_FOUND');
     const capUsd = (await this.settings.read('self_learning_settings')).value
       .trainingCapUsd;
     const result = await this.operations.startTestRun({
       ownerId: actor.id,
       description,
+      files,
       capUsd,
       ...(originThreadId === undefined ? {} : { originThreadId }),
     });

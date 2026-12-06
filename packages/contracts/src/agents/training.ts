@@ -215,12 +215,13 @@ export type TrainingActivated = z.infer<typeof TrainingActivatedSchema>;
 
 /**
  * Body of POST /api/test-runs (design-trainer-dialog.md): the description may be empty only
- * with the user's conversation the run forks.
+ * with the user's conversation the run forks; `files` — the user's uploaded files the trainer gets with it.
  */
 export const StartTestRunBodySchema = z
   .object({
     description: z.string().trim().max(TEST_RUN_DESCRIPTION_MAX),
     originThreadId: IdSchema.optional(),
+    files: z.array(z.uuid()).optional(),
   })
   .refine(
     (body) => body.description !== '' || body.originThreadId !== undefined,

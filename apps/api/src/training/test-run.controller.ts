@@ -32,14 +32,15 @@ import {
 export class TestRunController {
   constructor(private readonly testRuns: TestRunService) {}
 
-  /** 201 `{ testRunId }`; 400, 403 TRAINING_FORBIDDEN, 404 THREAD_NOT_FOUND, 409 TEST_RUN_RUNNING, FORK_REFUSED, START_REFUSED. */
+  /** 201 `{ testRunId }`; 400, 403 TRAINING_FORBIDDEN, 404 THREAD_NOT_FOUND, FILE_NOT_FOUND, 409 TEST_RUN_RUNNING, FORK_REFUSED, START_REFUSED. */
   @RouteRequest((body) =>
     validFields(
       StartTestRunBodySchema,
       body,
-      ({ description, originThreadId }) => ({
+      ({ description, originThreadId, files }) => ({
         descriptionChars: description.length,
         originThreadId: originThreadId ?? null,
+        fileIds: files ?? [],
       }),
     ),
   )
