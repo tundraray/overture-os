@@ -74,7 +74,7 @@ export class RuntimeTools {
     @Inject(ConversationTasksRepository)
     sessionTaskRows: ConversationTasksRepository,
     @Inject(History) history: History,
-    @Inject(TaskControl) tasks: Pick<TaskControl, 'listTree' | 'stop'>,
+    @Inject(TaskControl) tasks: Pick<TaskControl, 'get' | 'listTree' | 'stop'>,
     @Inject(RECORD_LIBRARY) library: RecordLibrary,
     @Inject(ACCESS_GATE) access: AccessGate,
     @Inject(AgentsProviders) providers: Pick<AgentsProviders, 'connection'>,

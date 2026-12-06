@@ -91,6 +91,7 @@ function depsOf(run: RunStart): Partial<BaseAgent> {
     library: { version: async () => run.version },
     config: { maxDepth: MAX_DEPTH },
     logger: SILENT,
+    startTrainer: { tools: [] },
   } as unknown as Partial<BaseAgent>;
 }
 /** The agent of each class started on a run: a declaration is data of the run its session names. */

@@ -49,16 +49,14 @@ const ProposeArgsSchema = z.object({
 });
 type ProposeArgs = z.infer<typeof ProposeArgsSchema>;
 
-const SUMMARY_TASK = 4;
-const { completed, in_progress: inProgress } = SessionTaskStatusSchema.enum;
+const { in_progress: inProgress } = SessionTaskStatusSchema.enum;
 
 type ProposeDeps = Parameters<typeof createProposeVersionTool>[0];
 
 /**
- * Why a test run may not propose a version now (create-and-test design-trainer-dialog.md, Flow 4), or `null`:
- * the last round judged whole, and either the automatic fix — a failure in round 1, one version, task 3 in
- * progress — or a request after the summary task is closed; never while a training of the agent runs or after
- * the agent is deleted.
+ * Why a test run may not propose a version now (create-and-test design-trainer-dialog.md, Flow 4), or `null`: only the
+ * automatic fix — round 1 judged whole with a failure, one version, task 3 in progress —, never while a training of
+ * the agent runs or after the agent is deleted.
  */
 async function testRunRefusal(
   deps: ProposeDeps,
@@ -66,17 +64,16 @@ async function testRunRefusal(
   proposed: readonly AgentVersionRow[],
 ): Promise<string | null> {
   const { tests } = training;
-  if (!roundJudged(tests, 1 + proposed.length))
-    return 'Propose a version only after every test of the last round is judged.';
-  const pool = await deps.sessionTaskRows.list(training.id);
-  const status = (number: number) =>
-    pool.find((task) => task.number === number)?.status;
-  const fix =
-    proposed.length === 0 &&
-    roundFailed(tests, 1) &&
-    status(FIX_TASK) === inProgress;
-  if (!fix && status(SUMMARY_TASK) !== completed)
-    return 'Propose a version only to fix the failures of the first round or on a request of the user after the summary.';
+  const fixTask = (await deps.sessionTaskRows.list(training.id)).find(
+    (task) => task.number === FIX_TASK,
+  );
+  if (
+    proposed.length > 0 ||
+    !roundJudged(tests, 1) ||
+    !roundFailed(tests, 1) ||
+    fixTask?.status !== inProgress
+  )
+    return 'Propose a version once, after every test is judged, and only to fix the failed ones.';
   if ((await deps.trainingRows.running(training.agentId))?.description === null)
     return 'A training of this agent is running: no version can be proposed until it ends.';
   if ((await deps.agentRows.findAny(training.agentId))?.deletedAt != null)
@@ -104,7 +101,7 @@ export function createProposeVersionTool(deps: {
   return {
     name: PROPOSE_VERSION_TOOL,
     description:
-      'Propose the one new version of the trained agent: new prompts of the deep agent and its subagents by name and the full new list of scripts; everything else stays as in the base version. The version is created inactive; a person decides whether to switch it on. One proposal per round; in a test run each round builds its version from the latest one.',
+      'Propose the one new version of the trained agent: new prompts of the deep agent and its subagents by name and the full new list of scripts; everything else stays as in the base version. The version is created inactive; a person decides whether to switch it on. One proposal per round; one in a whole test run.',
     argsSchema: ProposeArgsSchema,
     mode: 'in_commit',
     loggedArgs: (args) => ({

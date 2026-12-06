@@ -1,26 +1,19 @@
-import {
-  FIX_TASK,
-  requestedRoundSubject,
-  testRunPhase,
-} from '@overture-os/agents';
+import { FIX_TASK, testRunPhase } from '@overture-os/agents';
 import {
   SessionTaskStatusSchema,
-  TEST_RUN_TOOLS,
   ToolOutcomeSchema,
   type SessionTaskStatus,
   type TaskStatus,
-  type TestRunPlan,
+  type TestRunPhase,
 } from '@overture-os/contracts';
 import type { TrainingRow } from '@overture-os/db';
 import { z } from 'zod';
 
 /**
- * The test run's rules the tools, its view and the conversation's summary share (create-and-test
- * design-trainer-dialog.md, KD-1, KD-3, KD-9; pure-decision.md): pure functions over the row, the pool and the
+ * The test run's rules its view and its summary share (create-and-test
+ * design-trainer-dialog.md, KD-1, KD-9; pure-decision.md): pure functions over the row, the pool and the
  * trainer's history.
  */
-
-const PROPOSE_PLAN_TOOL = TEST_RUN_TOOLS[3];
 
 /** An entry of the trainer's history, as any read of it gives one. */
 interface TrainerEntry {
@@ -58,45 +51,16 @@ export function successfulCalls<E extends TrainerEntry>(
   });
 }
 
-/** The user's first message after the entry `seq`. */
-export function messageAfter<E extends TrainerEntry>(
-  entries: readonly E[],
-  seq: number,
-): E | undefined {
-  return entries.find(
-    (entry) => entry.kind === 'user_message' && entry.seq > seq,
-  );
-}
-
-/**
- * The user answered the latest plan (KD-3): the history holds one successful `propose_plan` per revision — a
- * plan written in the same step is not there yet — and a message of the user after the last one.
- */
-export function planAnswered(
-  entries: readonly TrainerEntry[],
-  plan: TestRunPlan | null,
-): boolean {
-  const plans = successfulCalls(entries, PROPOSE_PLAN_TOOL);
-  const last = plans.at(-1);
-  return (
-    plan !== null &&
-    last !== undefined &&
-    plans.length === plan.revision &&
-    messageAfter(entries, last.seq) !== undefined
-  );
-}
-
-/** The phase of a test run (KD-1) from its row, its root's status, its pool and the number of versions it proposed. */
+/** The phase of a test run (KD-1) from its row, its trainer's status, its pool and the number of versions it proposed. */
 export function runPhase(run: {
   readonly row: TrainingRow;
-  readonly rootStatus: TaskStatus;
+  readonly status: TaskStatus;
   readonly pool: readonly PoolTask[];
   readonly proposed: number;
-}): ReturnType<typeof testRunPhase> {
+}): TestRunPhase {
   const { row } = run;
   return testRunPhase({
-    rootStatus: run.rootStatus,
-    capped: row.cappedAt !== null,
+    status: run.status,
     agentId: row.agentId,
     takenAgentId: row.takenAgentId,
     versions: (row.baseVersionId === null ? 0 : 1) + run.proposed,
@@ -107,12 +71,4 @@ export function runPhase(run: {
         task.status === SessionTaskStatusSchema.enum.in_progress,
     ),
   });
-}
-
-/** Round `round` was asked for by the user: the pool holds the task it adds (KD-7, plan Notes 3.7). */
-export function requestedRound(
-  pool: readonly PoolTask[],
-  round: number,
-): boolean {
-  return pool.some((task) => task.subject === requestedRoundSubject(round));
 }

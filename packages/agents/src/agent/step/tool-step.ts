@@ -47,6 +47,7 @@ import {
 import { hasOpenQuestion, isQuestion } from '../../session/task-tree';
 import { agentOwner, type AgentState } from '../agent-state';
 import {
+  answeredByTheUser,
   ATTENDED_ONLY_REFUSAL,
   NOBODY_ATTENDS_REFUSAL,
   callRule,
@@ -101,6 +102,8 @@ export const ConfirmationResolutionSchema = z.object({
   allowInConversation: z.boolean().optional(),
   /** The user's answers to an `agents.question` card; absent — he skipped it (agent-guidance KD-1). */
   answers: z.array(QuestionAnswerSchema).optional(),
+  /** What the user said with a refusal: the text of the rejected call's result. */
+  comment: z.string().optional(),
 });
 
 /** The user's decision on one call, read from the answered question. */
@@ -114,6 +117,8 @@ interface CallDecision {
   readonly confirmed?: unknown;
   /** The user's answers to a question card, handed to the tool (agent-guidance KD-1). */
   readonly answers?: readonly QuestionAnswer[];
+  /** What the user said with a refusal. */
+  readonly comment?: string;
 }
 
 /**
@@ -148,6 +153,9 @@ async function answerOf(
         ...(resolution.answers === undefined
           ? {}
           : { answers: resolution.answers }),
+        ...(resolution.comment === undefined
+          ? {}
+          : { comment: resolution.comment }),
       },
     };
   }
@@ -743,10 +751,13 @@ export async function runToolStep(
         continue;
       }
 
-      // A training tree asks nobody (KD-3, place 1): its MCP call goes the usual way, and `callMcp` ends a changing
-      // one `recorded`. Only there is a card skipped; where nobody attends outside training the card is refused.
+      // A training asks the user nothing (KD-3, place 1) but what the trainer of a test run asks him itself: its MCP
+      // call goes the usual way, and `callMcp` ends a changing one `recorded`. Only there is a card skipped; where
+      // nobody attends outside a training the card is refused.
       const trainingUnasked =
-        caller.attendance.kind === 'nobody' && caller.training;
+        caller.trainingId !== null &&
+        (caller.attendance.kind === 'nobody' ||
+          !answeredByTheUser(toolFactsOf(resolved.tool).cardKind));
       if (
         runner.needsConfirmation(resolved) &&
         !(trainingUnasked && isMcp(resolved.tool))
@@ -784,9 +795,9 @@ export async function runToolStep(
             continue;
           }
           if (trainingUnasked) {
-            // In a training tree the card's content is the decision, written by no one; the intent goes alone (KD-3,
+            // In a training the card's content is the decision, written by no one; the intent goes alone (KD-3,
             // place 1).
-            ctx.logger.info('confirmation skipped: nobody attends', {
+            ctx.logger.info('confirmation skipped: a training', {
               callId: call.callId,
               tool: call.tool,
               server: call.server,
@@ -821,7 +832,7 @@ export async function runToolStep(
               continue;
             }
             if (ruling.kind === 'send') {
-              // The card's content is the decision, as in a training tree; the decision carries the grant (KD-3).
+              // The card's content is the decision, as in a training; the decision carries the grant (KD-3).
               ctx.logger.info('tool call sent by a permission without a card', {
                 ...ruled,
                 grant: ruling.grant.kind,
@@ -871,7 +882,12 @@ export async function runToolStep(
             agent.callRecords.close(
               ctx.taskId,
               call,
-              marked(call, { outcome: rejected }),
+              marked(call, {
+                outcome: rejected,
+                ...(callDecision.comment === undefined
+                  ? {}
+                  : { resultText: callDecision.comment }),
+              }),
               {
                 approved: false,
               },

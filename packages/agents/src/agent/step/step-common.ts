@@ -2,6 +2,7 @@ import {
   AgentFailureReasonSchema,
   type AttentionEvent,
   type ChipRecord,
+  choosesTrainer,
   chosenRecords,
   type FileSummary,
   HistoryEventSchema,
@@ -88,6 +89,10 @@ function chosenLine(record: ChipRecord): string {
 const PLAN_MODE_LINE =
   '[Plan mode: changing actions are unavailable until the user approves. First propose the order of steps with propose_steps; after approval all tools become available. Answer in text if no change is needed]';
 
+/** The line after the text of a message that asks for the test-run trainer. */
+const TRAINER_LINE =
+  '[The user chose to create and test a new agent: start the trainer with start_trainer instead of doing the task yourself. If start_trainer is not among your tools after the steps are approved, the trainer was already started for this message]';
+
 /**
  * What the model reads of a message's mention (composer-context DC-3): its kind and title, then its snapshot in the
  * data envelope, the name of the file holding it, or that it is unavailable. The title and the file name are
@@ -107,7 +112,7 @@ function mentionText(mention: Mention, files: readonly FileSummary[]): string {
 /**
  * The entries as the model reads them: a task or a message carries the time it was sent before its text, in the
  * turn's zone (turn-context KD-1), a line per chosen record after it, a line per mention after that (composer-context
- * DC-3) and the plan mode line last when it was sent in plan mode (KD-4).
+ * DC-3), the trainer's line when it asks for the trainer and the plan mode line last when it was sent in plan mode (KD-4).
  */
 function asModelReads(
   entries: readonly HistoryEntry[],
@@ -120,6 +125,7 @@ function asModelReads(
         entry.content.text,
         ...chosenRecords(tools).map(chosenLine),
         ...mentions.map((mention) => mentionText(mention, files)),
+        ...(choosesTrainer(tools) ? [TRAINER_LINE] : []),
         ...(inPlanMode(tools) ? [PLAN_MODE_LINE] : []),
       ].join('\n\n');
       const text =

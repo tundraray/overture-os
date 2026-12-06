@@ -39,28 +39,28 @@ describe('plan mode of a step', () => {
       true,
       false,
       ROOT,
-      { scheduleId: null, planMode: true },
+      { scheduleId: null, planMode: true, awaitsTrainer: false },
     ],
     [
       'ends with an approved order of steps',
       true,
       true,
       ROOT,
-      { scheduleId: null, planMode: false },
+      { scheduleId: null, planMode: false, awaitsTrainer: false },
     ],
     [
       'does not apply to a subagent step',
       true,
       false,
       SUBAGENT,
-      { scheduleId: null, planMode: false },
+      { scheduleId: null, planMode: false, awaitsTrainer: false },
     ],
     [
       'is off for a message without the mark',
       false,
       false,
       ROOT,
-      { scheduleId: null, planMode: false },
+      { scheduleId: null, planMode: false, awaitsTrainer: false },
     ],
   ])('%s', async (_, plan, approved, taskId, expected) => {
     await expect(

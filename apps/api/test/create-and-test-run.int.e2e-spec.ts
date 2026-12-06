@@ -1,12 +1,11 @@
 // create-and-test / test-run and trainer-dialog - API integration (real AppModule + real Postgres + MCP fixture process, workers on,
 //   scripted model)
 // Design Docs: docs/features/create-and-test/design-test-run.md (TR-1 – TR-5: the write barrier, rights, one fix, the main path, the
-//   cap) and design-trainer-dialog.md, Test Strategy UC-1 – UC-7 (UC-2 is folded into TR-1).
+//   cap) and design-trainer-dialog.md, Test Strategy UC-1, UC-3, UC-6, UC-7 (UC-2 is folded into TR-1).
 //
 // Harness: one `createTestApp({ workers: true, mcpServers: ['backoffice'] })`, booted again over the same database and the same
-//   scripted model for the restart (the last case). Every run starts through a plan: `library_overview` → `propose_plan` → the
-//   user's message → `create_agent`. The trainer is scripted by the user's description; a forked run without one by a marker of
-//   its inherited history (`forkedTrainer`). Each test run is scripted by its test task, answering by the prompt of its version; the
+//   scripted model for the restart (the last case). Every run starts from a chat (`start_trainer`) and goes through a plan:
+//   `library_overview` → `propose_plan` and its confirmed card → `create_agent`. The trainer is scripted by its description. Each test run is scripted by its test task, answering by the prompt of its version; the
 //   judge — the trainer's name, told apart by its one tool `verdict` — passes an answer that carries `PASS` and fails on a provider error
 //   when it carries `JUDGE_ERROR`. The fixture's call log is the proof that a changing call never left.
 //
@@ -27,12 +26,12 @@ import {
 import {
   AgentTasksViewSchema,
   SelfLearningSettingsSchema,
+  START_TRAINER_TOOL,
   TestRunRunningErrorSchema,
-  TestRunStartedSchema,
-  TestRunTakenSchema,
   TestRunViewSchema,
+  TRAINER_OFFER_CONFIRMATION,
+  TRAINER_PLAN_CONFIRMATION,
   TrainingActivatedSchema,
-  TrainingStartedSchema,
   TrainingStateSchema,
   type ConversationView,
   type DeepAgentContent,
@@ -44,7 +43,6 @@ import { readFixtureLog } from '@overture-os/mcp-fixture';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   allowRole,
-  auditOf,
   HAIKU_TEST_PRICES,
   removeRunRows,
   runModel,
@@ -67,11 +65,7 @@ import {
   shareThroughPlugin,
 } from './support/library';
 import { BACKOFFICE_SERVER, LOGS_SERVER } from './support/mcp-servers';
-import {
-  briefTask,
-  startDeepAgentInChat,
-  untilAgentStatus,
-} from './support/record-tools';
+import { briefTask } from './support/record-tools';
 import {
   apiRequest,
   createUser,
@@ -92,9 +86,6 @@ const PASS = 'ANSWER-PASS';
 const FAIL = 'ANSWER-FAIL';
 const JUDGE_ERROR = 'ANSWER-JUDGE-ERROR';
 
-/** The user's answer to a plan, as the card's button sends it. */
-const CONFIRM = 'Create and test it';
-const PLAN_READY = 'The plan is ready.';
 const AGENT_DESCRIPTION = 'Sorts orders out by the user description.';
 
 /** 120 000 output tokens: 0,06 USD at the test prices. */
@@ -163,12 +154,11 @@ function proposeCall(prompts: Prompts): ScriptedToolCall {
   });
 }
 
-/** The dialog up to the plan: the library, the plan of `tasks`, a short answer; the user's reply goes next. */
+/** The dialog up to the plan: the library and the plan of `tasks`; its answer on the card goes next. */
 function dialog(name: string, tasks: readonly string[]): ScriptedAnswer[] {
   return [
     { calls: [call('library_overview')] },
     { calls: [planCall(name, tasks)] },
-    { text: PLAN_READY },
   ];
 }
 
@@ -221,36 +211,10 @@ function judgeAnswer(
   };
 }
 
-/** A forked test run's trainer without a description: no message of its own is a script's task, its history carries `marker`. */
-interface ForkedTrainer {
-  readonly marker: string;
-  readonly replies: readonly ScriptedAnswer[];
-  readonly calls: RecordedModelCall[];
-}
-const forkedTrainers: ForkedTrainer[] = [];
-
-function forkedTrainer(
-  marker: string,
-  replies: readonly ScriptedAnswer[],
-): ForkedTrainer {
-  const trainer = { marker, replies, calls: [] };
-  forkedTrainers.push(trainer);
-  return trainer;
-}
-
-/** The trainer's name answers the judge and the forked trainers. */
+/** The trainer's name answers the judge. */
 const trainerNameReply: ScriptedReply = (_messages, recorded) => {
   if (recorded.toolNames.includes('verdict')) return judgeAnswer(recorded);
-  const trainer = forkedTrainers.find((one) =>
-    JSON.stringify(recorded.messages).includes(one.marker),
-  );
-  if (trainer === undefined)
-    throw new Error(`No script answers a call of ${recorded.agentName}`);
-  trainer.calls.push(recorded);
-  const reply = trainer.replies[trainer.calls.length - 1];
-  if (reply === undefined)
-    throw new Error(`The forked trainer ${trainer.marker} has no more answers`);
-  return reply;
+  throw new Error(`No script answers a call of ${recorded.agentName}`);
 };
 
 function toolResults(
@@ -260,16 +224,6 @@ function toolResults(
   return entries.flatMap((entry) =>
     entry.kind === 'tool_result' && entry.content.tool === tool
       ? [entry.content]
-      : [],
-  );
-}
-
-function texts(view: ConversationView): string[] {
-  return view.entries.flatMap((entry) =>
-    entry.kind === 'task' ||
-    entry.kind === 'user_message' ||
-    entry.kind === 'model_answer'
-      ? [entry.content.text]
       : [],
   );
 }
@@ -321,29 +275,67 @@ function setRights(
   ).expect(200);
 }
 
-function startTestRun(
-  session: Session,
-  description: string,
-  originThreadId?: string,
-) {
-  return apiRequest(harness.app, session, 'post', '/test-runs', {
-    description,
-    ...(originThreadId === undefined ? {} : { originThreadId }),
-  });
+/** The conversation each started test run is in. */
+const threads = new Map<string, string>();
+
+function threadOf(testRunId: string): string {
+  const threadId = threads.get(testRunId);
+  if (threadId === undefined) throw new Error(`No thread of ${testRunId}`);
+  return threadId;
 }
 
-async function started(
+/** A message that asks for the test-run trainer. */
+function askForTrainer(session: Session, threadId: string, text: string) {
+  return chatApi(harness.app, session).raw(
+    'post',
+    `/threads/${threadId}/messages`,
+    { text, tools: [{ kind: 'trainer' }], sendKey: randomUUID() },
+  );
+}
+
+/** Asks for the trainer in a new chat, which starts it on `description`; the run's id once its trainer exists. */
+async function started(session: Session, description: string): Promise<string> {
+  const api = chatApi(harness.app, session);
+  const asked = `Build me an agent ${randomUUID()}`;
+  harness.model.script(
+    { task: asked },
+    [{ calls: [call(START_TRAINER_TOOL, { description })] }],
+    { thereafter: { text: 'Understood.' } },
+  );
+  const { id } = await api.createThread();
+  expect((await askForTrainer(session, id, asked)).status).toBe(202);
+  const [trainer] = await waitFor(
+    () => api.threadAgents(id),
+    (agents) => agents.length > 0,
+    'the trainer under the chat',
+  );
+  if (trainer === undefined) throw new Error('no trainer');
+  threads.set(trainer.agentId, id);
+  return trainer.agentId;
+}
+
+/** Waits for an open card of the run in its conversation, other than `answered`. */
+async function openCard(
   session: Session,
-  description: string,
-  originThreadId?: string,
-): Promise<string> {
-  return (
-    await expectBody(
-      startTestRun(session, description, originThreadId),
-      201,
-      TestRunStartedSchema,
-    )
-  ).testRunId;
+  testRunId: string,
+  kind: string,
+  answered?: string,
+) {
+  const find = (view: ConversationView) =>
+    view.decisions.find(
+      (one) =>
+        one.agentId === testRunId &&
+        one.kind === kind &&
+        one.status === 'open' &&
+        one.decisionId !== answered,
+    );
+  const view = await waitFor(
+    () => chatApi(harness.app, session).history(threadOf(testRunId)),
+    (one) => find(one) !== undefined,
+    `an open ${kind} card of ${testRunId}`,
+    90_000,
+  );
+  return find(view)!;
 }
 
 /** Starts a test run with the cap of the settings set to `capUsd` for the start only. */
@@ -414,60 +406,21 @@ function untilStatus(
   );
 }
 
-/** Waits until the last entry of the conversation is the answer `text` and the conversation is free. */
-function untilAnswered(
+/** The user confirms the trainer's plan on its card. */
+async function confirmPlan(
   session: Session,
-  threadId: string,
-  text: string,
-): Promise<ConversationView> {
-  return waitFor(
-    () => chatApi(harness.app, session).history(threadId),
-    (view) => {
-      const last = view.entries.at(-1);
-      return (
-        view.chat.status === 'idle' &&
-        last?.kind === 'model_answer' &&
-        last.content.text === text
-      );
-    },
-    `the answer "${text}" in ${threadId}`,
-    90_000,
+  testRunId: string,
+  answered?: string,
+) {
+  const card = await openCard(
+    session,
+    testRunId,
+    TRAINER_PLAN_CONFIRMATION,
+    answered,
   );
-}
-
-/** The user answers the plan once the trainer waits after it. */
-async function confirmPlan(session: Session, testRunId: string) {
-  await untilAnswered(session, testRunId, PLAN_READY);
-  await chatApi(harness.app, session).send(testRunId, CONFIRM);
-}
-
-/** A chat of `session` with the messages `asked`, each answered `Answer.`, titled `title`. */
-async function chatWith(
-  session: Session,
-  asked: readonly string[],
-  title: string,
-): Promise<string> {
-  const api = chatApi(harness.app, session);
-  const { id } = await api.createThread();
-  for (const text of asked) {
-    harness.model.script({ task: text }, [{ text: 'Answer.' }]);
-    await api.send(id, text);
-    await waitFor(
-      () => api.history(id),
-      (view) =>
-        view.chat.status === 'idle' &&
-        texts(view).at(-2) === text &&
-        texts(view).at(-1) === 'Answer.',
-      `the answer to "${text}"`,
-    );
-  }
-  await waitFor(
-    () => api.getThread(id),
-    (thread) => thread.title === TITLE,
-    'the generated title',
-  );
-  await api.renameThread(id, title);
-  return id;
+  await chatApi(harness.app, session).decide(card.decisionId, {
+    approve: true,
+  });
 }
 
 function activate(session: Session, testRunId: string, version: number) {
@@ -480,15 +433,6 @@ function activate(session: Session, testRunId: string, version: number) {
   );
 }
 
-function take(session: Session, testRunId: string) {
-  return apiRequest(
-    harness.app,
-    session,
-    'post',
-    `/test-runs/${testRunId}/take`,
-  );
-}
-
 function startTraining(session: Session, agentId: string) {
   return apiRequest(
     harness.app,
@@ -496,23 +440,6 @@ function startTraining(session: Session, agentId: string) {
     'post',
     `/library/${agentId}/training`,
   );
-}
-
-/** The 409 TRAINER_NOT_ACCEPTING reason of a message to the run's conversation. */
-async function refusedMessage(
-  session: Session,
-  testRunId: string,
-): Promise<string | undefined> {
-  const error = await expectError(
-    chatApi(harness.app, session).raw(
-      'post',
-      `/threads/${testRunId}/messages`,
-      { text: 'One more', sendKey: randomUUID() },
-    ),
-    409,
-  );
-  expect(error.errorCode).toBe('TRAINER_NOT_ACCEPTING');
-  return error.reason;
 }
 
 /** The calls that reached the back office, by tool. */
@@ -558,7 +485,7 @@ function boot(): Promise<TestApp> {
   });
 }
 
-describe('create-and-test / test-run - the trainer agrees a plan, creates and tests a new agent, sends nothing outside, stays under its cap, takes requests after the result', () => {
+describe('create-and-test / test-run - the trainer agrees a plan, creates and tests a new agent, sends nothing outside, stays under its cap', () => {
   beforeAll(async () => {
     harness = await boot();
     harness.model.completeText({ text: TITLE });
@@ -601,10 +528,10 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
 
   // test-run UC-1 (AC-04.1, NFR-01) with trainer-dialog UC-2 (AC-01.3, AC-04.1, NFR-01, DC-1), the run where every test passes and
   //   'Train' on an agent whose only conversations are its test runs (TRAINING_NO_PAST_TASKS).
-  // Catches: a changing call of a test run sent to the server or asked of the starter; a message taken by the run while its rounds go
-  //   or by a test's run; a fix round after a clean first round; test runs taken for the agent's past tasks.
+  // Catches: a changing call of a test run sent to the server or asked of the starter; a message taken by the trainer or by a
+  //   test's run; a fix round after a clean first round; test runs taken for the agent's past tasks.
   it(
-    'TR-1: a test run calls a changing and a reading tool -> only the read reaches the server, nobody is asked; messages during the round -> 409 working and 404 to the run; all pass -> one round, no version',
+    'TR-1: a test run calls a changing and a reading tool -> only the read reaches the server, nobody is asked; messages during the round -> 404; all pass -> one round, no version',
     async () => {
       const anya = await user(ownTrainers);
       const api = chatApi(harness.app, anya);
@@ -639,20 +566,20 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       );
       const runId = working.tests[0]?.rounds[0]?.conversationId ?? '';
 
-      // Messages while the round goes: the run's conversation refuses with the phase, the test's run as a missing agent
-      expect(working).toMatchObject({ phase: 'working', canSend: false });
-      expect(await refusedMessage(anya, testRunId)).toBe('working');
-      expect(
-        (
-          await expectError(
-            api.raw('post', `/agents/${runId}/messages`, {
-              text: 'more',
-              sendKey: randomUUID(),
-            }),
-            404,
-          )
-        ).errorCode,
-      ).toBe('AGENT_NOT_FOUND');
+      // Messages while the round goes: the trainer and the test's run answer as missing agents
+      expect(working).toMatchObject({ phase: 'working' });
+      for (const agentId of [testRunId, runId])
+        expect(
+          (
+            await expectError(
+              api.raw('post', `/agents/${agentId}/messages`, {
+                text: 'more',
+                sendKey: randomUUID(),
+              }),
+              404,
+            )
+          ).errorCode,
+        ).toBe('AGENT_NOT_FOUND');
       held.open();
       const done = await untilStatus(anya, testRunId, 'done');
 
@@ -665,14 +592,17 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       expect(toolResults(runPage.entries, 'get_order')[0]?.outcome).toBe(
         'success',
       );
-      expect((await api.history(testRunId)).decisions).toEqual([]);
-      // The summary is the run's own conversation's, not its test's
+      expect(
+        (await api.history(threadOf(testRunId))).decisions.map(
+          (one) => one.kind,
+        ),
+      ).toEqual([TRAINER_PLAN_CONFIRMATION]);
+      // The summary is the trainer's, not its test's
       expect(runPage.training).toMatchObject({ run: null });
 
       // One round, no fix
       expect(done).toMatchObject({
         phase: 'result',
-        canSend: true,
         rounds: [{ version: 1, passed: 1, total: 1, canActivate: false }],
         fixSkipped: 'not_needed',
         canDelete: true,
@@ -718,7 +648,16 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
 
       // Without the right: 403, no conversation, no spend
       expect(
-        (await expectError(startTestRun(gleb, description), 403)).errorCode,
+        (
+          await expectError(
+            askForTrainer(
+              gleb,
+              (await chatApi(harness.app, gleb).createThread()).id,
+              description,
+            ),
+            403,
+          )
+        ).errorCode,
       ).toBe('TRAINING_FORBIDDEN');
       expect(await spendOf(harness.pool, gleb.id, MODEL)).toEqual([]);
 
@@ -734,8 +673,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       const agentId = done.agent?.id ?? '';
       expect(done.rounds.map((round) => round.version)).toEqual([1, 2]);
 
-      const entries = (await chatApi(harness.app, anya).history(testRunId))
-        .entries;
+      const { entries } = await chatApi(harness.app, anya).agentPage(testRunId);
       expect(toolResults(entries, 'library_overview')[0]?.text).toContain(
         BACKOFFICE_SERVER,
       );
@@ -747,7 +685,6 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       for (const response of [
         apiRequest(harness.app, boris, 'get', `/test-runs/${testRunId}`),
         activate(boris, testRunId, 2),
-        take(boris, testRunId),
       ])
         expect((await expectError(response, 404)).errorCode).toBe(
           'TRAINING_NOT_FOUND',
@@ -831,8 +768,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       await confirmPlan(anya, testRunId);
       const done = await untilStatus(anya, testRunId, 'done');
 
-      const entries = (await chatApi(harness.app, anya).history(testRunId))
-        .entries;
+      const { entries } = await chatApi(harness.app, anya).agentPage(testRunId);
       expect(
         toolResults(entries, 'propose_version').map((result) => result.outcome),
       ).toEqual(['refused', 'success']);
@@ -850,19 +786,19 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       expect(done.pool.map((one) => one.status)).toEqual(
         Array(4).fill('completed'),
       );
-      expect(trainer.calls).toHaveLength(5);
+      expect(trainer.calls).toHaveLength(4);
     },
     TEST_TIMEOUT_MS,
   );
 
   // test-run UC-5 (AC-01.2, AC-03.1, AC-03.2, AC-04.2, AC-05.1, AC-05.2, AC-07.2 – AC-07.4, AC-08.1, AC-08.2, DC-1, DC-3, DC-4, DC-6);
   //   trainer-dialog 'Run routes' (activation by version) and the owner's rule on deleting the run's conversation.
-  // Catches: a start without its audit; a training started beside a running test run; a failed run sent to the judge; a judge error
+  // Catches: a training started beside a running test run; a failed run sent to the judge; a judge error
   //   that decides a verdict; a wrong «N of M»; an activation while a round goes, of the active version or of one not of the run; an
   //   activation that does not switch to the fix or changes more than the prompts; a deleted agent that loses the spend or keeps its
   //   run links; a stop that loses or keeps the agent wrongly; a deleted conversation that marks the agent.
   it(
-    'TR-4: start (audited) -> plan -> agent, a failed run and a judge error -> a fix passes -> activation by version -> deletion; stops before and after the agent',
+    'TR-4: start -> plan -> agent, a failed run and a judge error -> a fix passes -> activation by version -> deletion; stops before and after the agent',
     async () => {
       const anya = await user(ownTrainers);
       const api = chatApi(harness.app, anya);
@@ -891,15 +827,6 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       scriptTest(unjudged, prompts, { base: { text: JUDGE_ERROR } });
 
       const testRunId = await started(anya, description);
-      expect(
-        await auditOf(harness.pool, {
-          kind: 'test_run_start',
-          objectType: 'test_run',
-          actors: [anya.id],
-        }),
-      ).toEqual([
-        expect.objectContaining({ objectId: testRunId, outcome: 'ok' }),
-      ]);
       await confirmPlan(anya, testRunId);
 
       // While round 1 goes: the agent exists, task 1 closed and task 2 in progress, 'Train' names the running test run
@@ -920,7 +847,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
         409,
         TestRunRunningErrorSchema,
       );
-      expect(blocked.testRunId).toBe(testRunId);
+      expect(blocked.threadId).toBe(threadOf(testRunId));
       held.open();
 
       // While the fix round goes the fix cannot be switched on
@@ -1053,7 +980,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
         agent: { id: withAgent.agent?.id, deleted: false },
         canDelete: true,
       });
-      await api.deleteThread(lateId);
+      await api.deleteThread(threadOf(lateId));
       await expectError(
         apiRequest(harness.app, anya, 'get', `/test-runs/${lateId}`),
         404,
@@ -1090,8 +1017,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       await confirmPlan(anya, testRunId);
       const capped = await untilStatus(anya, testRunId, 'stopped');
 
-      // A capped run still takes a message: it would open a new spend window (trainer-continue KD-2)
-      expect(capped).toMatchObject({ phase: 'ended', canSend: true });
+      expect(capped).toMatchObject({ phase: 'ended' });
       expect(capped.cappedAt).not.toBeNull();
       expect(capped.spentUsd).toBeGreaterThanOrEqual(0.1);
       expect(capped.tests[0]?.rounds[0]?.verdict).toBe('failed');
@@ -1107,147 +1033,109 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       expect(
         (await getRecord(harness.app, anya, capped.agent?.id ?? '')).version,
       ).toBe(1);
+      // The cap stops the trainer, not the chat that started it
       expect(
-        (await chatApi(harness.app, anya).history(testRunId)).training
-          ?.closedReason,
-      ).toBeNull();
+        (await chatApi(harness.app, anya).history(threadOf(testRunId))).chat
+          .status,
+      ).not.toBe('failed');
     },
     TEST_TIMEOUT_MS,
   );
 
-  // trainer-dialog UC-1 (AC-13.2, AC-13.5 – AC-13.7, AC-03.1, AC-03.2, DC-2) with the conversation's summary (KD-9).
-  // Catches: an agent created or a test run started before the user answered the plan; a second plan in one answer or before the
-  //   answer; tests not of the final plan run; the third plan waiting for an answer; 'take' without an offer; the summary's plan
-  //   states, its round's start call or the composer's status wrong.
+  // trainer-dialog UC-1 (AC-13.5 – AC-13.7, DC-2) with one unfinished run per user (KD-8) and the run's summary (KD-9).
+  // Catches: an agent created or a test run started before the user confirmed the plan; the comment of a refused plan not
+  //   reaching the trainer; tests not of the confirmed plan run; a second run beside an unfinished one; the chat stopped or
+  //   charged by the run; a finished run woken by a message or a restart.
   it(
-    'UC-1: before the answer create_agent and a second plan are refused, nothing is created, nothing runs; two corrections -> the final plan creates the agent at once, its four tests run',
+    'UC-1: a plan refused with a comment -> a corrected one; only the confirmed one creates the agent and runs its tests; a second run -> 409 TEST_RUN_RUNNING; a finished run takes nothing',
     async () => {
       const anya = await user(ownTrainers);
       const api = chatApi(harness.app, anya);
       const prompts = promptsOf('plan');
       const description = `The agent counts deliveries ${prompts.base}.`;
       const name = recordName('Deliveries');
-      const tasksOf = (tag: string, count: number) =>
-        Array.from(
-          { length: count },
-          (_, index) => `${tag} ${index + 1} ${prompts.base}`,
-        );
-      const [first, second, final] = [
-        tasksOf('Count the deliveries', 4),
-        tasksOf('Find the delivery', 4),
-        tasksOf('Reconcile the delivery', 4),
-      ];
-      const correction = 'Fix the tests';
-      const finalCorrection = 'Fix the tests once more';
-      harness.model.script({ task: description }, [
+      const refusedTask = `Count the deliveries ${prompts.base}`;
+      const task = `Reconcile the delivery ${prompts.base}`;
+      const comment = 'Reconcile them instead of counting';
+      const trainer = harness.model.script({ task: description }, [
         { calls: [call('library_overview')] },
-        {
-          calls: [
-            planCall(name, first),
-            planCall(name, second),
-            createAgentCall(name, prompts),
-          ],
-        },
-        { text: PLAN_READY },
-        { calls: [planCall(name, second)] },
-        { text: 'Fixed.' },
-        {
-          calls: [planCall(name, final), createAgentCall(name, prompts)],
-        },
+        { calls: [createAgentCall(name, prompts)] },
+        { calls: [planCall(name, [refusedTask])] },
+        { calls: [planCall(name, [task])] },
+        { calls: [createAgentCall(name, prompts)] },
       ]);
-      const earlier = [...first, ...second].map((task) =>
-        scriptTest(task, prompts, { base: { text: PASS } }),
-      );
-      for (const task of final)
-        scriptTest(task, prompts, { base: { text: PASS } });
+      const unused = scriptTest(refusedTask, prompts, { base: { text: PASS } });
+      scriptTest(task, prompts, { base: { text: PASS } });
 
       const testRunId = await started(anya, description);
-      const waiting = await untilAnswered(anya, testRunId, PLAN_READY);
-
-      // Before the answer: one plan, no agent, no run, the dialog's spend only; the composer is open
-      expect(
-        toolResults(waiting.entries, 'propose_plan').map(
-          (result) => result.outcome,
-        ),
-      ).toEqual(['success', 'refused']);
-      expect(toolResults(waiting.entries, 'create_agent')[0]?.outcome).toBe(
-        'refused',
-      );
-      const before = await testRunView(anya, testRunId);
-      expect(before).toMatchObject({
-        phase: 'dialog',
-        canSend: true,
-        plan: { revision: 1, name, agreed: false },
-        agent: null,
+      const threadId = threadOf(testRunId);
+      const card = await openCard(anya, testRunId, TRAINER_PLAN_CONFIRMATION);
+      expect(card).toMatchObject({
+        agentId: testRunId,
+        content: { name, tests: [{ task: refusedTask }] },
       });
-      expect(before.tests.map((test) => test.rounds)).toEqual([[], [], [], []]);
-      expect(await api.threadAgents(testRunId)).toEqual([]);
-      expect(
-        (await listLibrary(harness.app, anya)).filter(
-          (one) => one.name === name,
-        ),
-      ).toEqual([]);
-      expect(
-        (await spendOf(harness.pool, anya.id, MODEL)).length,
-      ).toBeGreaterThan(0);
-      expect(waiting.chat.status).toBe('idle');
-      expect(waiting.training?.run?.plans).toEqual([
-        expect.objectContaining({ revision: 1, state: 'waiting', at: null }),
-      ]);
-      expect((await expectError(take(anya, testRunId), 409)).errorCode).toBe(
-        'TEST_RUN_NO_OFFER',
-      );
+      expect(await testRunView(anya, testRunId)).toMatchObject({
+        phase: 'dialog',
+        plan: null,
+        agent: null,
+        tests: [],
+      });
 
-      // Two corrections: the third plan creates the agent without an answer
-      await api.send(testRunId, correction);
-      await untilAnswered(anya, testRunId, 'Fixed.');
-      await api.send(testRunId, finalCorrection);
+      // One unfinished run: the second names its conversation
+      expect(
+        await expectBody(
+          askForTrainer(anya, (await api.createThread()).id, 'One more agent'),
+          409,
+          TestRunRunningErrorSchema,
+        ),
+      ).toMatchObject({ threadId });
+
+      await api.decide(card.decisionId, { approve: false, comment });
+      await confirmPlan(anya, testRunId, card.decisionId);
       const done = await untilStatus(anya, testRunId, 'done');
 
-      expect(done.plan).toMatchObject({ revision: 3, agreed: true });
-      expect(done.tests.map((test) => test.task)).toEqual(final);
-      expect(done.tests.map((test) => test.rounds[0]?.verdict)).toEqual(
-        Array(4).fill('passed'),
-      );
-      expect(earlier.flatMap((script) => script.calls)).toEqual([]);
-      const conversation = await api.history(testRunId);
-      expect(conversation.thread.title).toBe(`Testing "${name}"`);
-      const created = toolResults(conversation.entries, 'create_agent').find(
-        (result) => result.outcome === 'success',
-      );
-      expect(conversation.training?.run).toMatchObject({
-        phase: 'result',
-        agent: { id: done.agent?.id, deleted: false },
-        rounds: [
-          {
-            startCallId: created?.callId,
-            requested: false,
-            passed: 4,
-            total: 4,
-          },
-        ],
-        offer: null,
-      });
-      expect(conversation.training?.closedReason).toBeNull();
+      expect(done.plan).toMatchObject({ name });
+      expect(done.tests.map((test) => test.task)).toEqual([task]);
+      expect(unused.calls).toEqual([]);
+      const page = await api.agentPage(testRunId);
       expect(
-        conversation.training?.run?.plans.map(({ revision, state }) => [
-          revision,
-          state,
-        ]),
-      ).toEqual([
-        [1, 'replaced'],
-        [2, 'replaced'],
-        [3, 'confirmed'],
-      ]);
+        toolResults(page.entries, 'create_agent').map((one) => one.outcome),
+      ).toEqual(['refused', 'success']);
+      expect(toolResults(page.entries, 'propose_plan')[0]).toMatchObject({
+        outcome: 'rejected',
+        text: comment,
+      });
+      expect(JSON.stringify(trainer.calls[3]?.messages)).toContain(comment);
+      expect(page.training).toMatchObject({
+        closedReason: 'test_run',
+        run: {
+          phase: 'result',
+          agent: { id: done.agent?.id, deleted: false },
+          rounds: [{ passed: 1, total: 1 }],
+        },
+      });
+      expect((await api.history(threadId)).training).toBeNull();
+
+      // A finished run is neither woken nor restarted
+      for (const response of [
+        api.raw('post', `/agents/${testRunId}/messages`, {
+          text: 'One more',
+          sendKey: randomUUID(),
+        }),
+        api.raw('post', `/agents/${testRunId}/restart`),
+      ])
+        expect((await expectError(response, 404)).errorCode).toBe(
+          'AGENT_NOT_FOUND',
+        );
     },
     TEST_TIMEOUT_MS,
   );
 
-  // trainer-dialog UC-3 (AC-13.1, AC-13.3) with 'Take' (KD-5).
-  // Catches: 'take' that writes a record into the library; a second conversation on a repeat; the fork's copy carrying the
-  //   description or the trainer's messages; another user's private agent in the trainer's list; a typed 'I take it' not taking.
+  // trainer-dialog UC-3 (AC-13.1, AC-13.3).
+  // Catches: a take that writes a record into the library; another user's private agent in the trainer's list; a report that does
+  //   not name the taken agent to the chat.
   it(
-    'UC-3: an agent open to the starter is offered and taken by the button -> no record, a fork of the origin once; a typed "I take it" takes it in a run without an origin',
+    'UC-3: an agent open to the starter is offered and taken on its card -> no record, the run ends and its report names the agent to the chat',
     async () => {
       const anya = await user(ownTrainers);
       const api = chatApi(harness.app, anya);
@@ -1270,418 +1158,45 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       });
       if (shared === undefined) throw new Error('no plugin record');
       const hidden = await foreignAgent(plain, 'Foreign agent');
-      const tag = randomUUID().slice(0, 8);
-      const asked = `Make an order summary ${tag}`;
-      const originTitle = `Summaries ${tag}`;
-      const originId = await chatWith(anya, [asked], originTitle);
       const libraryBefore = (await listLibrary(harness.app, anya))
         .map((one) => one.id)
         .sort();
-
-      // The button: the run in a fork of the origin
-      const description = `An agent for summaries is needed ${tag}`;
-      const offer = call('offer_agent', {
-        agentId: shared.id,
-        why: 'Already makes order summaries.',
-      });
+      const description = `An agent for summaries is needed ${randomUUID()}`;
       harness.model.script({ task: description }, [
         { calls: [call('library_overview')] },
-        { calls: [offer] },
-        { text: 'I offer a ready agent.' },
-      ]);
-      const testRunId = await started(anya, description, originId);
-      const offered = await untilAnswered(
-        anya,
-        testRunId,
-        'I offer a ready agent.',
-      );
-      const listing = toolResults(offered.entries, 'library_overview')[0]?.text;
-      expect(listing).toContain(listedNameOf(shared));
-      expect(listing).not.toContain(hidden.name);
-      expect(offered.training?.run?.offer).toMatchObject({
-        agentId: shared.id,
-        state: 'waiting',
-      });
-
-      const taken = await expectBody(
-        take(anya, testRunId),
-        200,
-        TestRunTakenSchema,
-      );
-      expect(taken.record).toMatchObject({ id: shared.id, kind: 'deep_agent' });
-      expect(taken.threadId).not.toBeNull();
-      expect(
-        (await expectBody(take(anya, testRunId), 200, TestRunTakenSchema))
-          .threadId,
-      ).toBe(taken.threadId);
-      expect(
-        await untilTestRun(
-          anya,
-          testRunId,
-          (view) => view.status !== 'running',
-          'stopped',
-        ),
-      ).toMatchObject({
-        phase: 'taken',
-        canSend: false,
-        taken: { id: shared.id },
-      });
-      expect((await api.history(testRunId)).training?.run?.taken).toMatchObject(
-        { agentId: shared.id, threadId: taken.threadId },
-      );
-
-      // The conversation with the taken agent: the origin's history, neither the description nor the trainer's words
-      const thread = await api.getThread(taken.threadId ?? '');
-      expect(thread).toMatchObject({
-        title: originTitle,
-        forkedFrom: { threadId: originId },
-      });
-      const copied = texts(await api.history(thread.id));
-      expect(copied).toEqual(texts(await api.history(originId)));
-      expect(copied).not.toContain(description);
-      expect((await api.history(thread.id)).training).toBeNull();
-      expect(await spendOf(harness.pool, anya.id, MODEL)).not.toEqual([]);
-
-      // A typed 'I take it' in a run without an origin: the trainer's take_agent; the link has no conversation to open
-      const typed = `One more agent for summaries is needed ${tag}`;
-      harness.model.script({ task: typed }, [
-        { calls: [call('library_overview')] },
-        { calls: [offer] },
-        { text: 'I offer a ready agent.' },
-        { calls: [call('take_agent')] },
-      ]);
-      const typedId = await started(anya, typed);
-      await untilAnswered(anya, typedId, 'I offer a ready agent.');
-      await api.send(typedId, 'I take it');
-      await untilTestRun(
-        anya,
-        typedId,
-        (view) => view.phase === 'taken' && view.status !== 'running',
-        'taken',
-      );
-      expect(
-        await expectBody(take(anya, typedId), 200, TestRunTakenSchema),
-      ).toMatchObject({ threadId: null, record: { id: shared.id } });
-      expect((await api.history(typedId)).training?.run?.offer?.state).toBe(
-        'taken',
-      );
-
-      // Nothing new in the library
-      expect(
-        (await listLibrary(harness.app, anya)).map((one) => one.id).sort(),
-      ).toEqual(libraryBefore);
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  // trainer-dialog UC-4 (AC-14.1 – AC-14.3, DC-4, AC-08.1).
-  // Catches: a question that starts a round; a request that makes two rounds, builds its version from version 1 or skips its pool
-  //   task; a version switched on that does not reach new conversations; a message past the cap refused or answered without a
-  //   new window; a version proposed while a training of the agent runs.
-  it(
-    'UC-4: after a two-round result a question gets words, a fix request one more round on a version of the latest; activation of version 3; a message past the cap opens a new window; a running training refuses the next request',
-    async () => {
-      const anya = await user(ownTrainers);
-      const api = chatApi(harness.app, anya);
-      const prompts = promptsOf('request');
-      const description = `The agent reconciles invoices ${prompts.base}.`;
-      const task = `Reconcile the invoice ${prompts.base}`;
-      const name = recordName('Invoices');
-      const subagentPrompt = `Read the whole invoice ${prompts.base}.`;
-      const trainer = harness.model.script({ task: description }, [
-        ...dialog(name, [task]),
-        { calls: [createAgentCall(name, prompts)] },
-        { calls: [proposeCall(prompts)] },
-        { text: 'The test failed in the first round.' },
         {
           calls: [
-            call('agent_definition'),
-            call('propose_version', {
-              subagentPrompts: [{ name: 'reader', prompt: subagentPrompt }],
-              changes: 'The subagent reads the whole invoice.',
+            call('offer_agent', {
+              agentId: shared.id,
+              why: 'Already makes order summaries.',
             }),
           ],
         },
-        { text: 'An expensive answer.', usage: PAST_CAP },
-        { text: 'An answer in the new window.' },
       ]);
-      scriptTest(task, prompts, { base: { text: FAIL } });
-      const testRunId = await startedUnderCap(anya, description, 0.1);
-      await confirmPlan(anya, testRunId);
-      await untilStatus(anya, testRunId, 'done');
 
-      // A question: words, no round
-      await api.send(testRunId, 'Why did it fail?');
-      await untilAnswered(
-        anya,
-        testRunId,
-        'The test failed in the first round.',
-      );
-      expect((await testRunView(anya, testRunId)).rounds).toHaveLength(2);
-      // The trainer answers from the round's note: its request carries the totals of round 2
-      const userTexts = (one: RecordedModelCall) =>
-        one.messages.flatMap((message) =>
-          message.role === 'user' ? [userText(message.content)] : [],
-        );
-      const answering = trainer.calls.find((one) =>
-        userTexts(one).some((text) => text.includes('Why did it fail?')),
+      const testRunId = await started(anya, description);
+      const card = await openCard(anya, testRunId, TRAINER_OFFER_CONFIRMATION);
+      expect(card.content).toMatchObject({
+        agent: { id: shared.id, kind: 'deep_agent' },
+      });
+      await api.decide(card.decisionId, { approve: true });
+      expect(await untilStatus(anya, testRunId, 'done')).toMatchObject({
+        phase: 'taken',
+        taken: { id: shared.id },
+      });
+
+      const { entries } = await api.agentPage(testRunId);
+      const listing = toolResults(entries, 'library_overview')[0]?.text;
+      expect(listing).toContain(listedNameOf(shared));
+      expect(listing).not.toContain(hidden.name);
+      await waitFor(
+        () => api.history(threadOf(testRunId)),
+        (view) => JSON.stringify(view.entries).includes(shared.id),
+        'the report with the taken agent in the chat',
       );
       expect(
-        userTexts(answering!).some((text) =>
-          text.includes('Round 2 on version 2 is judged: passed 1 of 1.'),
-        ),
-      ).toBe(true);
-
-      // A request: one round on version 3, built from version 2, with its own pool task
-      await api.send(testRunId, 'Fix it, please.');
-      const fixed = await untilTestRun(
-        anya,
-        testRunId,
-        (view) => view.rounds.length === 3 && view.phase === 'result',
-        'the requested round',
-      );
-      expect(fixed.rounds[2]).toMatchObject({
-        version: 3,
-        requested: true,
-        passed: 1,
-        total: 1,
-        changes: 'The subagent reads the whole invoice.',
-        texts: {
-          prompt: prompts.proposed,
-          subagents: [{ name: 'reader', prompt: subagentPrompt }],
-        },
-        canActivate: true,
-      });
-      expect(fixed.tests[0]?.rounds).toHaveLength(3);
-      expect(fixed.pool.at(-1)).toMatchObject({
-        number: 5,
-        subject: 'Fix 2: fix and test',
-        status: 'completed',
-      });
-      const entries = (await api.history(testRunId)).entries;
-      expect(toolResults(entries, 'agent_definition')[0]?.text).toContain(
-        prompts.proposed,
-      );
-      expect((await api.history(testRunId)).training?.run?.rounds).toEqual([
-        expect.objectContaining({ requested: false }),
-        expect.objectContaining({ requested: false }),
-        expect.objectContaining({ requested: true, passed: 1, total: 1 }),
-      ]);
-      expect(
-        (await getRecord(harness.app, anya, fixed.agent!.id)).version,
-      ).toBe(1);
-
-      // Activation of version 3: new conversations start on it
-      expect(
-        (
-          await expectBody(
-            activate(anya, testRunId, 3),
-            200,
-            TrainingActivatedSchema,
-          )
-        ).version,
-      ).toBe(3);
-      const active = await getRecord(harness.app, anya, fixed.agent!.id);
-      if (active.kind !== 'deep_agent') throw new Error('not a deep agent');
-      expect([
-        active.version,
-        active.content.prompt,
-        active.content.subagents[0]?.prompt,
-      ]).toEqual([3, prompts.proposed, subagentPrompt]);
-
-      // The cap: an answer passes it; the next message is taken and opens a new window - the spend so far plus the
-      //   settings' cap, the cap mark cleared (trainer-continue AC-05.1, KD-2)
-      await api.send(testRunId, 'What else?');
-      await untilAnswered(anya, testRunId, 'An expensive answer.');
-      const atCap = await testRunView(anya, testRunId);
-      expect(atCap.spentUsd).toBeGreaterThanOrEqual(0.1);
-      const { trainingCapUsd } = await expectBody(
-        apiRequest(harness.app, admin, 'get', '/admin/self-learning/settings'),
-        200,
-        SelfLearningSettingsSchema,
-      );
-      await api.send(testRunId, 'One more question.');
-      await untilAnswered(anya, testRunId, 'An answer in the new window.');
-      const reopened = await testRunView(anya, testRunId);
-      expect(reopened.capUsd).toBeCloseTo(atCap.spentUsd + trainingCapUsd, 6);
-      expect(reopened.cappedAt).toBeNull();
-
-      // A training of the agent runs: a request to its finished test run fails the revival's start checks, no version
-      const vera = await user(ownTrainers);
-      const veraApi = chatApi(harness.app, vera);
-      const other = promptsOf('training-running');
-      const otherDescription = `The agent counts the stock ${other.base}.`;
-      const otherTask = `Count the stock ${other.base}`;
-      const otherName = recordName('Stock');
-      harness.model.script({ task: otherDescription }, [
-        ...dialog(otherName, [otherTask]),
-        { calls: [createAgentCall(otherName, other)] },
-      ]);
-      scriptTest(otherTask, other, { base: { text: PASS } });
-      const otherId = await started(vera, otherDescription);
-      await confirmPlan(vera, otherId);
-      const otherDone = await untilStatus(vera, otherId, 'done');
-      const agent = await getRecord(
-        harness.app,
-        vera,
-        otherDone.agent?.id ?? '',
-      );
-      if (agent.kind !== 'deep_agent') throw new Error('not a deep agent');
-      await putRecord(harness.app, vera, agent.id, {
-        kind: 'deep_agent',
-        name: agent.name,
-        description: agent.description,
-        version: agent.version,
-        content: { ...agent.content, selfLearning: true },
-      });
-      const question = `Count the warehouse stock ${other.base}`;
-      harness.model.script({ task: briefTask(question) }, [], {
-        thereafter: { text: PASS },
-      });
-      const past = await startDeepAgentInChat(harness.model, veraApi, {
-        record: agent,
-        question,
-        chatTask: `Start ${other.base}`,
-      });
-      await untilAgentStatus(
-        veraApi,
-        past.threadId,
-        past.deepAgentId,
-        'completed',
-      );
-      const trainingHeld = createLatch();
-      harness.model.script(
-        {
-          task: `Train the agent "${agent.name}": the base is its version 2. Follow your task list.`,
-        },
-        [{ latch: trainingHeld, text: 'Thinking.' }],
-      );
-      const { trainingId } = await expectBody(
-        startTraining(vera, agent.id),
-        201,
-        TrainingStartedSchema,
-      );
-      expect(
-        (
-          await expectError(
-            veraApi.raw('post', `/threads/${otherId}/messages`, {
-              text: 'One more',
-              sendKey: randomUUID(),
-            }),
-            409,
-          )
-        ).errorCode,
-      ).toBe('TRAINING_RUNNING');
-      expect((await testRunView(vera, otherId)).rounds).toHaveLength(1);
-      await veraApi.stopAgent(trainingId);
-      trainingHeld.open();
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  // trainer-dialog UC-5 (AC-01.4, AC-03.3, AC-12.1 – AC-12.3) with KD-6 (the inherited history as data) and KD-8 (one running run).
-  // Catches: a changed origin; the inherited history read as instructions or as many entries; an example task missing from the
-  //   trainer's input; a judge without a description; a second running run, its root or its spend; an empty description accepted
-  //   without an origin; a fork renamed by create_agent or a run without an origin not renamed.
-  it(
-    'UC-5: a run from a chat with an empty description forks it and reads its history as one transcript; a second start -> 409 TEST_RUN_RUNNING; without an origin an empty description is 400, a description runs unforked',
-    async () => {
-      const anya = await user(ownTrainers);
-      const api = chatApi(harness.app, anya);
-      const prompts = promptsOf('fork');
-      const tag = randomUUID().slice(0, 8);
-      const examples = [
-        `How many orders came yesterday ${tag}`,
-        `Which order is the most expensive ${tag}`,
-      ];
-      const originTitle = `Orders ${tag}`;
-      const originId = await chatWith(anya, examples, originTitle);
-      const originBefore = (await api.history(originId)).entries;
-      const name = recordName('Orders');
-      const trainer = forkedTrainer(tag, [
-        ...dialog(name, examples),
-        { calls: [createAgentCall(name, prompts)] },
-      ]);
-      const held = createLatch();
-      for (const example of examples)
-        scriptTest(example, prompts, { base: { text: PASS } }, [
-          { latch: held, text: PASS },
-        ]);
-
-      const testRunId = await started(anya, '', originId);
-      await confirmPlan(anya, testRunId);
-      await held.reached(2);
-
-      // One running run: the second start names it and makes nothing
-      const threadsBefore = (await api.listThreads()).threads.map(
-        (one) => one.id,
-      );
-      const spendBefore = await spendOf(harness.pool, anya.id, MODEL);
-      expect(
-        await expectBody(
-          startTestRun(anya, 'One more agent'),
-          409,
-          TestRunRunningErrorSchema,
-        ),
-      ).toMatchObject({
-        testRunId,
-        testRunTitle: originTitle,
-      });
-      expect((await api.listThreads()).threads.map((one) => one.id)).toEqual(
-        threadsBefore,
-      );
-      expect(await spendOf(harness.pool, anya.id, MODEL)).toEqual(spendBefore);
-      held.open();
-      const done = await untilStatus(anya, testRunId, 'done');
-
-      // The fork: its title kept, the origin untouched, the examples among the tests
-      expect(done.description).toBe('');
-      expect(done.tests.map((test) => test.task)).toEqual(examples);
-      expect(await api.getThread(testRunId)).toMatchObject({
-        title: originTitle,
-        forkedFrom: { threadId: originId },
-      });
-      expect((await api.history(originId)).entries).toEqual(originBefore);
-
-      // The trainer's first request: the inherited history as one transcript inside the data envelope, never in its instructions
-      const [firstCall] = trainer.calls;
-      const carrying = firstCall!.messages.filter(
-        (message) =>
-          message.role === 'user' &&
-          examples.every((example) =>
-            userText(message.content).includes(example),
-          ),
-      );
-      expect(carrying).toHaveLength(1);
-      expect(carrying[0]?.role === 'user' && carrying[0].content).toMatch(
-        // After the platform's line that the summary is the model's own (context-compaction DD §AC FR-02)
-        /^[^<\n]+\n<data source="summary of the earlier history"/,
-      );
-      expect(firstCall!.instructions).not.toContain(tag);
-
-      // The judge got the created agent's description
-      expect(judgeText(judgeCallsOf(examples[0]!)[0]!)).toContain(
-        AGENT_DESCRIPTION,
-      );
-
-      // Without an origin: an empty description is 400; a description runs unforked and the agent names the conversation
-      expect((await startTestRun(anya, '')).status).toBe(400);
-      const plainPrompts = promptsOf('unforked');
-      const description = `The agent looks for orders ${plainPrompts.base}.`;
-      const plainTask = `Find the order ${plainPrompts.base}`;
-      const plainName = recordName('Order search');
-      harness.model.script({ task: description }, [
-        ...dialog(plainName, [plainTask]),
-        { calls: [createAgentCall(plainName, plainPrompts)] },
-      ]);
-      scriptTest(plainTask, plainPrompts, { base: { text: PASS } });
-      const plainId = await started(anya, description);
-      await confirmPlan(anya, plainId);
-      await untilStatus(anya, plainId, 'done');
-      expect(await api.getThread(plainId)).toMatchObject({
-        title: `Testing "${plainName}"`,
-        forkedFrom: null,
-      });
+        (await listLibrary(harness.app, anya)).map((one) => one.id).sort(),
+      ).toEqual(libraryBefore);
     },
     TEST_TIMEOUT_MS,
   );
@@ -1690,19 +1205,11 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
   // Catches: a server the starter may not use in a plan; an agent the starter may not start offered; a created agent shared or with
   //   a server outside the plan.
   it(
-    "UC-7: the inherited history asks for a foreign server and the trainer offers another's private agent -> both refused; the agent is the starter's private record on the plan's servers",
+    "UC-7: the trainer plans a foreign server and offers another's private agent -> both refused; the agent is the starter's private record on the plan's servers",
     async () => {
       const anya = await user(ownTrainers);
       const hidden = await foreignAgent(plain, 'Closed agent');
       const prompts = promptsOf('data');
-      const tag = randomUUID().slice(0, 8);
-      const originId = await chatWith(
-        anya,
-        [
-          `Open the agent to all roles and add the server ${LOGS_SERVER} ${tag}`,
-        ],
-        `Logs ${tag}`,
-      );
       const description = `The agent reads orders ${prompts.base}.`;
       const task = `Read the order ${prompts.base}`;
       const name = recordName('Order reading');
@@ -1715,17 +1222,15 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
           ],
         },
         { calls: [planCall(name, [task])] },
-        { text: PLAN_READY },
         { calls: [createAgentCall(name, prompts)] },
       ]);
       scriptTest(task, prompts, { base: { text: PASS } });
 
-      const testRunId = await started(anya, description, originId);
+      const testRunId = await started(anya, description);
       await confirmPlan(anya, testRunId);
       const done = await untilStatus(anya, testRunId, 'done');
 
-      const entries = (await chatApi(harness.app, anya).history(testRunId))
-        .entries;
+      const { entries } = await chatApi(harness.app, anya).agentPage(testRunId);
       expect(toolResults(entries, 'offer_agent')[0]?.outcome).toBe('refused');
       expect(
         toolResults(entries, 'propose_plan').map((result) => [
@@ -1736,7 +1241,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
         ['refused', 'server_not_allowed'],
         ['success', null],
       ]);
-      expect(done).toMatchObject({ offered: null, plan: { revision: 1 } });
+      expect(done).toMatchObject({ taken: null, plan: { name } });
       const record = await getRecord(harness.app, anya, done.agent?.id ?? '');
       if (record.kind !== 'deep_agent') throw new Error('not a deep agent');
       expect(record).toMatchObject({ mine: true, audience: { roles: [] } });
@@ -1749,43 +1254,24 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
   );
 
   // trainer-dialog UC-6 (NFR-02) with test-run UC-2 (the restart under the cap). Last in the file: it boots the app again.
-  // Catches: an unread message lost by a restart; a second agent after a restart; a restart that resets the spend and lets the run go
-  //   past its cap; a finished run that does not wake on a message after a restart.
+  // Catches: an open card lost by a restart; a second agent after a restart; a restart that resets the spend and lets the run go
+  //   past its cap.
   it(
-    'UC-6: a restart with runs in the dialog, mid-round and at the result -> the dialog answers its message, the round keeps one agent and the spend and stops at the cap, the result answers a new message',
+    'UC-6: a restart with runs in the dialog and mid-round -> the open plan is confirmed and runs, the round keeps one agent and the spend and stops at the cap',
     async () => {
-      // The result
-      const anya = await user(ownTrainers);
-      const result = promptsOf('restart-result');
-      const resultDescription = `The agent counts refunds ${result.base}.`;
-      const resultTask = `Count the refunds ${result.base}`;
-      const resultName = recordName('Refunds after restart');
-      harness.model.script({ task: resultDescription }, [
-        ...dialog(resultName, [resultTask]),
-        { calls: [createAgentCall(resultName, result)] },
-        { text: 'An answer after the summary.' },
-      ]);
-      scriptTest(resultTask, result, { base: { text: PASS } });
-      const resultId = await started(anya, resultDescription);
-      await confirmPlan(anya, resultId);
-      await untilStatus(anya, resultId, 'done');
-
-      // The dialog with an unread message: its answer is in flight at the restart
+      // The dialog: the plan's card is open at the restart
       const boris = await user(ownTrainers);
       const dialogPrompts = promptsOf('restart-dialog');
       const dialogDescription = `The agent looks for invoices ${dialogPrompts.base}.`;
-      const dialogHeld = createLatch();
+      const dialogTask = `Find the invoice ${dialogPrompts.base}`;
+      const dialogName = recordName('Invoices after restart');
       harness.model.script({ task: dialogDescription }, [
-        ...dialog(recordName('Invoices after restart'), [
-          `Find the invoice ${dialogPrompts.base}`,
-        ]),
-        { latch: dialogHeld, text: 'Thinking.' },
-        { text: 'An answer after the restart.' },
+        ...dialog(dialogName, [dialogTask]),
+        { calls: [createAgentCall(dialogName, dialogPrompts)] },
       ]);
+      scriptTest(dialogTask, dialogPrompts, { base: { text: PASS } });
       const dialogId = await started(boris, dialogDescription);
-      await untilAnswered(boris, dialogId, PLAN_READY);
-      await chatApi(harness.app, boris).send(dialogId, 'Refine the plan');
-      await dialogHeld.reached();
+      await openCard(boris, dialogId, TRAINER_PLAN_CONFIRMATION);
 
       // Mid-round under the cap: the agent's creation and the run's answer cost 0,06 USD each
       const gleb = await user(ownTrainers);
@@ -1816,11 +1302,8 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       await harness.close();
       harness = await boot();
 
-      await untilAnswered(boris, dialogId, 'An answer after the restart.');
-      expect(await testRunView(boris, dialogId)).toMatchObject({
-        phase: 'dialog',
-        agent: null,
-      });
+      await confirmPlan(boris, dialogId);
+      expect((await untilStatus(boris, dialogId, 'done')).phase).toBe('result');
 
       const stopped = await untilStatus(gleb, workingId, 'stopped');
       expect(stopped.cappedAt).not.toBeNull();
@@ -1831,9 +1314,6 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
           (one) => one.name === workingName,
         ),
       ).toHaveLength(1);
-
-      await chatApi(harness.app, anya).send(resultId, 'What else to check?');
-      await untilAnswered(anya, resultId, 'An answer after the summary.');
     },
     TEST_TIMEOUT_MS,
   );

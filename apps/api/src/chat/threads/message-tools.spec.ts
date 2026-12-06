@@ -9,6 +9,8 @@ import type { ToolChoice } from '@overture-os/contracts';
 import { Test } from '@nestjs/testing';
 import { HttpException } from '@nestjs/common';
 import { LibraryService } from '../../library/library.service';
+import { IdentityDirectory } from '../../identity/identity-directory';
+import { TrainingService } from '../../training/training.service';
 import { MentionsService } from '../mentions/mentions.service';
 import { ConversationsService } from './conversations.service';
 
@@ -41,12 +43,17 @@ const DEEP: ToolChoice = { kind: 'agent', id: 'deep' };
 const SKILL: ToolChoice = { kind: 'skill', id: 'skill' };
 const PLAN: ToolChoice = { kind: 'plan' };
 
-/** Sends a first message with `tools`: the tools each started root got, and the code of a refusal. */
+/** Sends a first message with `tools`, the owner without the right to train: the tools each started root got, and the code of a refusal. */
 async function send(tools: ToolChoice[]) {
   const started: unknown[] = [];
   const module = await Test.createTestingModule({
     providers: [
       ConversationsService,
+      TrainingService,
+      {
+        provide: IdentityDirectory,
+        useValue: { rightsOf: async () => ({ trainOwn: false }) },
+      },
       {
         provide: LibraryService,
         useValue: {
@@ -105,6 +112,14 @@ describe('the tools of a message', () => {
         ],
       ],
       refusal: null,
+    });
+  });
+
+  // Catches: a test run started by a user without the right to train.
+  it('the trainer without the right to train refuses the whole send', async () => {
+    expect(await send([AGENT, { kind: 'trainer' }])).toEqual({
+      started: [],
+      refusal: expect.objectContaining({ errorCode: 'TRAINING_FORBIDDEN' }),
     });
   });
 

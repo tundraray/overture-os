@@ -163,6 +163,8 @@ export interface ResolveConfirmationRequest {
   readonly answers?: readonly QuestionAnswer[];
   /** The user's own token: only on an `agents.connect` card of a `token` server (personal-token DC-3). */
   readonly token?: string;
+  /** What the user says with a refusal: only without `approve`; the agent reads it. */
+  readonly comment?: string;
 }
 
 /** One tool call of a model answer as `history` shows it; an open call carries its state. */
@@ -227,6 +229,8 @@ export interface AgentConfirmation extends ToolDisplay {
     readonly allowInConversation?: true;
     /** Only on an answered `agents.question` card (agent-guidance KD-1). */
     readonly answers?: readonly QuestionAnswer[];
+    /** Only on a refusal the user gave one with. */
+    readonly comment?: string;
   } | null;
   readonly createdAt: Date;
   readonly resolvedAt: Date | null;

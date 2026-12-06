@@ -140,7 +140,7 @@ function callerOf(preloaded: readonly string[]): ToolCaller {
       model: 'anthropic/claude-haiku-5-5',
     },
     servers: [],
-    training: false,
+    trainingId: null,
     fixedTasks: null,
     memory: null,
     payerId: OWNER,

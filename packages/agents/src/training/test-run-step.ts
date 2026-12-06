@@ -1,15 +1,12 @@
 import {
   SessionTaskStatusSchema,
+  START_AGENT_TOOL,
+  START_DEEP_AGENT_TOOL,
   type TestRunTest,
   type TestVerdict,
 } from '@overture-os/contracts';
 import { roundFailed, roundJudged } from './test-run-phase';
-import type {
-  AgentVersionRow,
-  SessionTask,
-  SessionTasksWrite,
-  TrainingRow,
-} from '@overture-os/db';
+import type { AgentVersionRow, TrainingRow } from '@overture-os/db';
 import {
   isFinished,
   type StepContext,
@@ -19,7 +16,7 @@ import {
 
 import { agentOwner, type SessionHistory } from '../agent/agent-state';
 import type { Trainer } from './trainer';
-import { entriesOf, reportOf, startsTurn } from '../agent/step/deliver';
+import { entriesOf, reportOf } from '../agent/step/deliver';
 import { withPrelude } from '../agent/step/prelude';
 import type { StepPrelude } from '../agent/step/step-common';
 import { briefJson } from '../start/brief';
@@ -30,8 +27,7 @@ import {
 } from '../start/resolve-start';
 import { startChild } from '../tools/agents/start-child';
 import { judgeAnswer } from './judge';
-import { type RunStatuses, withStoppedTestsReset } from './stopped-runs';
-import { FIX_TASK, TEST_RUN_POOL_TASKS, testRunPoolWrite } from './pool';
+import { FIX_TASK, testRunPoolWrite } from './pool';
 import {
   judgeModel,
   lastAnswerText,
@@ -47,12 +43,7 @@ const { completed, in_progress: inProgress } = SessionTaskStatusSchema.enum;
 /** What the trainer of a test run does next (design-trainer-dialog.md). */
 export type TestRunMove =
   | { readonly kind: 'model' }
-  | {
-      readonly kind: 'round';
-      readonly round: number;
-      /** A round the user asked for: it starts after the summary task is closed (KD-7). */
-      readonly requested: boolean;
-    }
+  | { readonly kind: 'round'; readonly round: number }
   | { readonly kind: 'nothing_to_fix' }
   | { readonly kind: 'taken' };
 
@@ -76,12 +67,7 @@ export function testRunMove(state: {
   const { tests, versions, fixClosed, summaryClosed } = state;
   if (state.takenAgentId !== null) return { kind: 'taken' };
   if (state.agentId === null) return { kind: 'model' };
-  if (!roundJudged(tests, versions))
-    return {
-      kind: 'round',
-      round: versions,
-      requested: versions > 1 && summaryClosed,
-    };
+  if (!roundJudged(tests, versions)) return { kind: 'round', round: versions };
   if (versions === 1 && roundFailed(tests, 1) && !fixClosed)
     return { kind: 'model' };
   if (versions === 1 && fixClosed && !summaryClosed)
@@ -89,18 +75,17 @@ export function testRunMove(state: {
   return { kind: 'model' };
 }
 
-/** The test run's row, the versions it proposed by number, its pool and the move the rules decide, read before each model step. */
+/** The test run's row, the versions it proposed by number, and the move the rules decide, read before each model step. */
 export async function nextTestRunMove(
   trainer: Trainer,
   ctx: StepContext,
 ): Promise<{
   readonly row: TrainingRow;
   readonly proposed: readonly AgentVersionRow[];
-  readonly pool: readonly SessionTask[];
   readonly move: TestRunMove;
 }> {
   const [row, proposed, pool] = await Promise.all([
-    trainer.trainingRows.find(ctx.rootId),
+    trainer.trainingRows.find(ctx.taskId),
     trainer.agentRows.trainingVersions(ctx.taskId),
     trainer.sessionTaskRows.list(ctx.taskId),
   ]);
@@ -111,7 +96,6 @@ export async function nextTestRunMove(
   return {
     row,
     proposed,
-    pool,
     move: testRunMove({
       takenAgentId: row.takenAgentId,
       agentId: row.agentId,
@@ -185,31 +169,10 @@ function roundNote(
 }
 
 /**
- * The pool write of round k's own task: task 2 for round 1, task 3 for the automatic fix, and for a requested round
- * the task it adds — the one in progress above the pool, or else a new one after the last number (KD-7).
- */
-function roundTaskWrite(
-  move: Extract<TestRunMove, { kind: 'round' }>,
-  pool: readonly SessionTask[],
-  status: typeof completed | typeof inProgress,
-): SessionTasksWrite {
-  if (!move.requested)
-    return testRunPoolWrite([
-      [move.round === 1 ? FIRST_ROUND_TASK : FIX_TASK, status],
-    ]);
-  const added = pool.filter((task) => task.number > TEST_RUN_POOL_TASKS.length);
-  const number =
-    added.find((task) => task.status === inProgress)?.number ??
-    Math.max(TEST_RUN_POOL_TASKS.length, ...added.map((task) => task.number)) +
-      1;
-  return testRunPoolWrite([], { number, round: move.round, status });
-}
-
-/**
  * The trainer's code step of a test run (design-test-run.md, KD-4, KD-5, Flow 3; design-trainer-dialog.md,
  * phases and turn handover), built as `runTrainerStep`.
  *
- * - `taken` → the trainer completes with the model's last answer, no model call.
+ * - `taken` → the trainer completes with a report that names the taken agent and tells the chat to start it.
  * - `nothing_to_fix` → task 3 gets its description, task 4 completed, the trainer completes with the model's
  *   last answer.
  * - Round k, before the commit: one start of version k under the agent's name, on the version's model or else
@@ -220,23 +183,24 @@ function roundTaskWrite(
  *   its tests, the verdict written into its empty place, the whole list written back, the pool moved. The round's
  *   task is in progress until its last verdict. The last verdict of round 1 closes task 2 and either reopens task 3
  *   with a notice of the round or, with no failure, skips it and completes; the last verdict of the automatic fix
- *   closes tasks 3 and 4 and completes; that of a requested round closes the task it added and completes.
- *
- * A step that delivers a message of the user or a `retry` first resets every test of the round a stop cut off
- * (`withStoppedTestsReset`, trainer-continue KD-3): its run starts again in this step.
+ *   closes tasks 3 and 4 and completes.
  *
  * A step lost before its commit is repeated from the start and starts or judges nothing twice.
  */
 export async function runTestRunStep(
   trainer: Trainer,
   ctx: StepContext,
-  { row, proposed, pool, move }: Awaited<ReturnType<typeof nextTestRunMove>>,
+  { row, proposed, move }: Awaited<ReturnType<typeof nextTestRunMove>>,
   view: SessionHistory,
   prelude: StepPrelude | undefined,
 ): Promise<StepResult> {
   const delivered = await entriesOf(trainer, ctx);
 
   if (move.kind !== 'round') {
+    const report =
+      move.kind === 'taken'
+        ? await takenReport(trainer, row)
+        : lastAnswerText(view);
     ctx.logger.info(
       move.kind === 'taken'
         ? 'test run ended: agent taken'
@@ -248,7 +212,7 @@ export async function runTestRunStep(
       ctx,
       {
         outcome: 'complete',
-        result: { report: lastAnswerText(view), document: null },
+        result: { report, document: null },
         commit: async () => {
           await trainer.history.append(ctx.taskId, delivered);
           if (move.kind === 'nothing_to_fix')
@@ -269,21 +233,12 @@ export async function runTestRunStep(
     );
   }
 
-  const { round, requested } = move;
-  const statuses = startsTurn(ctx.messages)
-    ? await runStatuses(trainer, ctx, row.tests, round)
-    : new Map<string, never>();
-  const current = {
-    ...row,
-    tests: withStoppedTestsReset(row.tests, round, statuses),
-  };
-  const restarted = current.tests.filter(
-    (test, index) => test !== row.tests[index],
-  ).length;
+  const { round } = move;
+  const roundTask = round === 1 ? FIRST_ROUND_TASK : FIX_TASK;
   const agent = await trainer.agentRows.findAny(row.agentId!);
   if (agent === undefined)
     throw new Error(`Test run ${row.id} has no agent ${row.agentId}`);
-  const resolution = current.tests.some(
+  const resolution = row.tests.some(
     (test) => test.rounds[round - 1] === undefined,
   )
     ? await roundStart(
@@ -298,14 +253,14 @@ export async function runTestRunStep(
   const next = await judgeNext(
     trainer,
     ctx,
-    current,
+    row,
     round,
     row.description || agent.description,
   );
   if (next === undefined) return { outcome: 'continue' };
   const { judged, moreReady } = next;
 
-  const settled = withVerdicts(current.tests, round, refusal, judged);
+  const settled = withVerdicts(row.tests, round, refusal, judged);
   const done = roundJudged(settled, round);
   const failed = roundFailed(settled, 1);
   const first = round === 1;
@@ -318,18 +273,7 @@ export async function runTestRunStep(
   const commit = async (effects: StepEffects) => {
     await trainer.history.append(ctx.taskId, delivered);
     const fresh = (await trainer.trainingRows.find(row.id))!;
-    const tests = withVerdicts(
-      withStoppedTestsReset(fresh.tests, round, statuses),
-      round,
-      refusal,
-      judged,
-    );
-    if (restarted > 0)
-      ctx.logger.info('test run stopped tests restarted', {
-        trainingId: row.id,
-        round,
-        restarted,
-      });
+    const tests = withVerdicts(fresh.tests, round, refusal, judged);
     if (resolution?.kind === 'started') {
       for (const [index, test] of tests.entries()) {
         if (test.rounds[round - 1] !== undefined) continue;
@@ -355,7 +299,6 @@ export async function runTestRunStep(
           trainingId: row.id,
           test: index + 1,
           round,
-          requested,
           runId,
           model: resolution.run.model,
         });
@@ -379,14 +322,13 @@ export async function runTestRunStep(
     if (!done) {
       await trainer.sessionTaskRows.write(
         ctx.taskId,
-        roundTaskWrite(move, pool, inProgress),
+        testRunPoolWrite([[roundTask, inProgress]]),
       );
       return;
     }
     ctx.logger.info('test run round judged', {
       trainingId: row.id,
       round,
-      requested,
       passed: tests.filter(
         (test) => test.rounds[round - 1]?.verdict === 'passed',
       ).length,
@@ -407,20 +349,18 @@ export async function runTestRunStep(
     }
     await trainer.sessionTaskRows.write(
       ctx.taskId,
-      requested
-        ? roundTaskWrite(move, pool, completed)
-        : testRunPoolWrite(
-            first
-              ? [
-                  [FIRST_ROUND_TASK, completed],
-                  [FIX_TASK, completed, 'Not needed: all tests passed.'],
-                  [SUMMARY_TASK, completed],
-                ]
-              : [
-                  [FIX_TASK, completed],
-                  [SUMMARY_TASK, completed],
-                ],
-          ),
+      testRunPoolWrite(
+        first
+          ? [
+              [FIRST_ROUND_TASK, completed],
+              [FIX_TASK, completed, 'Not needed: all tests passed.'],
+              [SUMMARY_TASK, completed],
+            ]
+          : [
+              [FIX_TASK, completed],
+              [SUMMARY_TASK, completed],
+            ],
+      ),
     );
     await trainer.conversationRows.update(ctx.taskId, trainingClosedPatch());
   };
@@ -444,21 +384,19 @@ export async function runTestRunStep(
   );
 }
 
-/** The statuses of the round's runs without a verdict, read for the reset of the tests a stop cut off (KD-3). */
-async function runStatuses(
-  trainer: Pick<Trainer, 'tasks'>,
-  ctx: StepContext,
-  tests: readonly TestRunTest[],
-  round: number,
-): Promise<RunStatuses> {
-  const ids = tests.flatMap((test) => {
-    const slot = test.rounds[round - 1];
-    return slot?.runId == null || slot.verdict !== null ? [] : [slot.runId];
-  });
-  const runs = await Promise.all(
-    ids.map((id) => trainer.tasks.get(id, agentOwner(ctx))),
-  );
-  return new Map(runs.map((run) => [run.taskId, run.status]));
+/** The report of a test run whose user took an existing agent: the chat starts it by its name (`start_trainer`). */
+async function takenReport(
+  trainer: Pick<Trainer, 'agentRows'>,
+  row: TrainingRow,
+): Promise<string> {
+  const agent = await trainer.agentRows.findAny(row.takenAgentId!);
+  if (agent === undefined)
+    throw new Error(
+      `Test run ${row.id} has no taken agent ${row.takenAgentId}`,
+    );
+  const tool =
+    agent.kind === 'deep_agent' ? START_DEEP_AGENT_TOOL : START_AGENT_TOOL;
+  return `The user took the existing agent "${agent.name}" (id ${agent.id}) instead of a new one. Start it now by this name with ${tool} on the user's original request in this conversation.`;
 }
 
 /**

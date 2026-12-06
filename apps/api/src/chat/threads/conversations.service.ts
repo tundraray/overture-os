@@ -32,13 +32,13 @@ import {
   mentionRefOf,
   type MessageTool,
   type ModelChoice,
+  choosesTrainer,
   type ReasoningLevel,
   recommendedReasoningLevel,
   type NotificationLevel,
   type ScheduleMark,
   type SendThreadMessageRequest,
   type SendMessageResponse,
-  type TestRunSummary,
   THREAD_PAGE_SIZE,
   type ThreadForksResponse,
   type ThreadListItem,
@@ -61,7 +61,6 @@ import {
   RuntimeTasksRepository,
   SendKeysRepository,
   TrackerTasksRepository,
-  type TrainingRow,
 } from '@overture-os/db';
 import {
   Inbox,
@@ -91,7 +90,6 @@ import {
   toWindowFields,
   nextTurnOf,
 } from './conversation-view';
-import { TEST_RUN_SUMMARY_TOOLS } from '../../training/test-run-summary';
 import { decodeThreadCursor, encodeRowCursor } from './thread-cursor';
 import { toThreadSummary } from './thread-summary';
 import { ownedRoot } from './owned-root';
@@ -362,6 +360,7 @@ export class ConversationsService {
   ): Promise<ThreadSummary> {
     await this.owned(threadId, ownerId);
     const tools = await this.resolvedTools(ownerId, edit?.tools);
+    if (choosesTrainer(tools)) await this.training.checkTestRunStart(ownerId);
     // The edit's snapshots are made anew, in new files (DC-4); a refused fork leaves those files unsent (DD Risks).
     const snapshots =
       edit === undefined
@@ -546,7 +545,8 @@ export class ConversationsService {
    * The send of a whole message without a send key (composer-context KD-3): the user's send after its key, a
    * schedule's trigger (schedules KD-2, KD-6), the tracker's delegation and comment (task-tracker KD-3). The files it
    * names are the sender's own and the chosen records ones he may use, all checked before any write: another's or a missing
-   * file is 404 `FILE_NOT_FOUND`, a record out of reach 404 `RECORD_NOT_FOUND` (conversation-files DC-2). A schedule's
+   * file is 404 `FILE_NOT_FOUND`, a record out of reach 404 `RECORD_NOT_FOUND` (conversation-files DC-2); so is the right to ask for the
+   * test-run trainer (`checkTestRunStart`), also of a delayed message when it goes out. A schedule's
    * mark goes into the message or the root's `task` entry; `title` names a new conversation, `trackerTask` marks its
    * root's input and `choice` is the model of a first message. The mentions' snapshots are made after those checks,
    * each after its owner check; an unavailable one is no error (AC-01.7). No title generation starts. It opens no
@@ -569,6 +569,7 @@ export class ConversationsService {
       files: fileIds,
       tools: choices,
     });
+    if (choosesTrainer(tools)) await this.training.checkTestRunStart(ownerId);
     const snapshots = await this.mentions.snapshots(ownerId, mentions);
     const messageFiles = [...files, ...snapshots.files];
     const { schedule, ...opening } = options;
@@ -982,14 +983,12 @@ export class ConversationsService {
     );
     const [
       focusEntries,
-      run,
       unavailableMentions,
       starredSeqs,
       closedReason,
       compactable,
     ] = await Promise.all([
       this.selection(threadId, ownerId, focusTools(rootDecisions)),
-      this.runSummary(threadId, ownerId, training, task),
       this.mentions.unavailable(ownerId, mentionRefsOf(window.entries)),
       this.prompts.starredSeqs(threadId, ownerId, window.entries),
       training === undefined ? null : this.training.closedReason(training),
@@ -1018,7 +1017,7 @@ export class ConversationsService {
       ),
       training: await this.training.conversationTraining(training, {
         agentId: threadId,
-        run,
+        run: null,
         closedReason,
       }),
       seenThroughSeq: owned.seenThroughSeq,
@@ -1056,24 +1055,6 @@ export class ConversationsService {
       answered,
       delegating,
     });
-  }
-
-  /**
-   * The test run's summary (KD-9), read by `TrainingService` with the selection of the trainer's history; null — the
-   * conversation is not a test run.
-   */
-  private async runSummary(
-    threadId: string,
-    ownerId: string,
-    row: TrainingRow | undefined,
-    root: Task,
-  ): Promise<TestRunSummary | null> {
-    if (row?.description == null) return null;
-    return this.training.runSummary(
-      row,
-      root,
-      await this.selection(threadId, ownerId, TEST_RUN_SUMMARY_TOOLS),
-    );
   }
 
   /** The successful results of the root's named tools and the user's first message after each (live-feed KD-6). */
@@ -1135,9 +1116,7 @@ export class ConversationsService {
     const tools: MessageTool[] = [];
     // One after another: a send inside the caller's transaction shares its one client.
     for (const choice of choices)
-      tools.push(
-        choice.kind === 'plan' ? choice : await this.chipOf(ownerId, choice),
-      );
+      tools.push('id' in choice ? await this.chipOf(ownerId, choice) : choice);
     return tools;
   }
 
@@ -1149,7 +1128,7 @@ export class ConversationsService {
    */
   private async chipOf(
     ownerId: string,
-    { kind, id }: Exclude<ToolChoice, { kind: 'plan' }>,
+    { kind, id }: Extract<ToolChoice, { id: string }>,
   ): Promise<ChipRecord> {
     const resolved = await this.library.resolve(ownerId, id);
     if (

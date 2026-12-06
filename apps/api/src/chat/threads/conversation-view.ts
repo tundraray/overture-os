@@ -206,6 +206,9 @@ export function toConfirmation(
             ...(confirmation.resolution.answers === undefined
               ? {}
               : { answers: [...confirmation.resolution.answers] }),
+            ...(confirmation.resolution.comment === undefined
+              ? {}
+              : { comment: confirmation.resolution.comment }),
           },
     createdAt: iso(confirmation.createdAt),
     resolvedAt: isoOrNull(confirmation.resolvedAt),

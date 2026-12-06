@@ -67,59 +67,27 @@ export const TEST_RUN_POOL_TASKS: readonly SessionTask[] = (
   status: index === 0 ? 'in_progress' : 'pending',
 }));
 
-/** The tasks of a test run code moves — the pool's 1, 2 and 4 and every task a requested round adds — and the one that keeps the model's turn open. */
+/** The tasks of a test run code moves, and the one that keeps the model's turn open. */
 export const TEST_RUN_FIXED_TASKS: readonly number[] = [1, 2, 4];
 export const TEST_RUN_MODEL_TASKS: readonly number[] = [3];
 
 /** The pool's fix task: the model's, then code's. */
 export const FIX_TASK = 3;
 
-/** The subject of the task requested round `round` adds to the pool (KD-7); its presence marks the round requested. */
-export function requestedRoundSubject(round: number): string {
-  return `Fix ${round - 1}: fix and test`;
-}
-
-/**
- * The test run's pool tasks with new statuses and, where given, a new description, and the task of a requested
- * round with the last number it makes; the other tasks stay.
- */
+/** The test run's pool tasks with new statuses and, where given, a new description; the other tasks stay. */
 export function testRunPoolWrite(
   changes: readonly (readonly [
     number: number,
     status: SessionTaskStatus,
     description?: string,
   ])[],
-  /** The task requested round `round` adds to the pool, under the number it gets (KD-7). */
-  requested?: {
-    readonly number: number;
-    readonly round: number;
-    readonly status: SessionTaskStatus;
-  },
 ): SessionTasksWrite {
   return {
-    written: [
-      ...changes.map(([number, status, description]) => {
-        const task = TEST_RUN_POOL_TASKS[number - 1]!;
-        return {
-          ...task,
-          status,
-          description: description ?? task.description,
-        };
-      }),
-      ...(requested === undefined
-        ? []
-        : [
-            {
-              number: requested.number,
-              subject: requestedRoundSubject(requested.round),
-              description:
-                "The platform tests the version fixed at the user's request.",
-              progressLabel: null,
-              status: requested.status,
-            },
-          ]),
-    ],
+    written: changes.map(([number, status, description]) => {
+      const task = TEST_RUN_POOL_TASKS[number - 1]!;
+      return { ...task, status, description: description ?? task.description };
+    }),
     deleted: [],
-    lastNumber: requested?.number ?? TEST_RUN_POOL_TASKS.length,
+    lastNumber: TEST_RUN_POOL_TASKS.length,
   };
 }

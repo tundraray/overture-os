@@ -60,7 +60,7 @@ export type BuiltinKey = z.infer<typeof BuiltinKeySchema>;
 
 /** Built-in key of the main-chat agent, the root of every conversation. */
 export const CHAT_BUILTIN_KEY = BuiltinKeySchema.enum.chat;
-/** Built-in key of the trainer agent, the root of every training. */
+/** Built-in key of the trainer agent, which runs every training and test run. */
 export const TRAINER_BUILTIN_KEY = BuiltinKeySchema.enum.trainer;
 /** Key of the super administrator role in `BUILTIN_NAMES`: a role has no `builtinKey`, it is known by its name. */
 export const BUILTIN_ROLE_KEY = BuiltinRoleKindSchema.enum.super_admin;

@@ -2,6 +2,7 @@ import {
   AGENT_TASK_TYPE,
   DEEP_AGENT_TASK_TYPE,
   type FileSummary,
+  TRAINER_TASK_TYPE,
 } from '@overture-os/contracts';
 import type { StepEffects } from '@overture-os/runtime';
 
@@ -49,6 +50,8 @@ export interface StartChildRequest {
   };
   /** Set only for a subagent of `task`: the runtime wakes the parent by the rule of awaited children. */
   readonly awaited?: boolean;
+  /** Set only by `start_trainer`: the child runs as the trainer of a test run. */
+  readonly testRun?: true;
   /** The fields a subagent of `task` answers with; none when absent or empty. */
   readonly answerFields?: readonly NonNullable<
     AgentTaskInput['answerFields']
@@ -62,7 +65,7 @@ export function childTooDeep(depth: number, maxDepth: number): boolean {
 
 /**
  * The one start of a child agent inside its parent's step commit (agent-launch.md) — by a start tool, by the
- * trainer and for each subagent of `task`: the child is not deeper than `AGENT_MAX_DEPTH` (`DEPTH_LIMIT`), then
+ * trainer, as the trainer of a test run and for each subagent of `task`: the child is not deeper than `AGENT_MAX_DEPTH` (`DEPTH_LIMIT`), then
  * `effects.spawn` of a task of the child's type (`childTypeOf`) with its answer fields as input, then its session
  * and `task` entry by `Sessions.ensureSession` in the same transaction (KD-8). After the commit the child exists
  * whole; its object is built by `AgentFactory` for each of its steps. Answers the child's id at once.
@@ -72,7 +75,8 @@ export async function startChild(
   { effects, caller, callId }: StartChildScope,
   request: StartChildRequest,
 ): Promise<string> {
-  const { run, prompt, description, files, forkedFrom, awaited } = request;
+  const { run, prompt, description, files, forkedFrom, awaited, testRun } =
+    request;
   if (childTooDeep(caller.depth, deps.maxDepth)) {
     throw new AgentsError(
       'DEPTH_LIMIT',
@@ -80,10 +84,12 @@ export async function startChild(
     );
   }
   const answerFields = request.answerFields ?? [];
-  const input: AgentTaskInput =
-    answerFields.length === 0 ? {} : { answerFields: [...answerFields] };
+  const input: AgentTaskInput = {
+    ...(answerFields.length === 0 ? {} : { answerFields: [...answerFields] }),
+    ...(testRun === undefined ? {} : { testRun }),
+  };
   const agentId = await effects.spawn({
-    type: childTypeOf(run),
+    type: testRun === true ? TRAINER_TASK_TYPE : childTypeOf(run),
     input,
     ...(awaited === true ? { awaited } : {}),
   });

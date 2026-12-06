@@ -32,6 +32,8 @@ import {
 } from './tracker';
 import {
   TestRunSummarySchema,
+  TRAINER_OFFER_CONFIRMATION,
+  TRAINER_PLAN_CONFIRMATION,
   TrainerClosedReasonSchema,
   TrainingRoundSchema,
 } from '../agents/training';
@@ -304,41 +306,46 @@ export type MentionOptionsResponse = z.infer<
 // ---------------------------------------------------------------------------------------------------
 // What the user chose in the composer
 
+/** The test-run trainer: the chat starts it as its sub-agent to create and test a new agent with the user. */
+const TrainerToolSchema = z.object({ kind: z.literal('trainer') });
+
 /** Plan mode: the agent only reads until the user approves its steps (turn-context KD-4). */
 const PlanToolSchema = z.object({ kind: z.literal('plan') });
 
 /**
- * One choice of the composer as a request names it: a library agent (`agent` and `deep_agent` records), a skill or
- * plan mode. `id` is not checked as a UUID here: the service answers any id it cannot use with the same 404 as an
+ * One choice of the composer as a request names it: a library agent (`agent` and `deep_agent` records), a skill,
+ * plan mode or the trainer. `id` is not checked as a UUID here: the service answers any id it cannot use with the same 404 as an
  * invisible record.
  */
 const ToolChoiceSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('agent'), id: z.string().min(1) }),
   z.object({ kind: z.literal('skill'), id: z.string().min(1) }),
   PlanToolSchema,
+  TrainerToolSchema,
 ]);
 export type ToolChoice = z.infer<typeof ToolChoiceSchema>;
 
-/** The `tools` of a request: each record once, plan mode at most once. */
+/** The `tools` of a request: each record once, plan mode and the trainer at most once each. */
 const ToolChoicesSchema = z
   .array(ToolChoiceSchema)
   .refine(
     (tools) =>
-      new Set(tools.map((tool) => (tool.kind === 'plan' ? tool.kind : tool.id)))
+      new Set(tools.map((tool) => ('id' in tool ? tool.id : tool.kind)))
         .size === tools.length,
     { message: 'A tool is chosen at most once' },
   );
 
-/** One choice as a message keeps it: the chip of a chosen record, or plan mode. */
+/** One choice as a message keeps it: the chip of a chosen record, plan mode or the trainer. */
 export const MessageToolSchema = z.discriminatedUnion('kind', [
   ChipRecordSchema,
   PlanToolSchema,
+  TrainerToolSchema,
 ]);
 export type MessageTool = z.infer<typeof MessageToolSchema>;
 
 /** The records among a message's tools, in the order they were chosen. */
 export function chosenRecords(tools: readonly MessageTool[]): ChipRecord[] {
-  return tools.filter((tool) => tool.kind !== 'plan');
+  return tools.filter((tool) => 'id' in tool);
 }
 
 /** The message is sent in plan mode. */
@@ -346,9 +353,16 @@ export function inPlanMode(tools: readonly MessageTool[]): boolean {
   return tools.some((tool) => tool.kind === 'plan');
 }
 
+/** The message asks for the test-run trainer. */
+export function choosesTrainer(
+  tools: readonly (MessageTool | ToolChoice)[],
+): boolean {
+  return tools.some((tool) => tool.kind === 'trainer');
+}
+
 /** A message's tool as a request names it. */
 export function toToolChoice(tool: MessageTool): ToolChoice {
-  if (tool.kind === 'plan') return tool;
+  if (!('id' in tool)) return tool;
   return { kind: tool.kind === 'skill' ? 'skill' : 'agent', id: tool.id };
 }
 
@@ -509,7 +523,8 @@ export type AgentListQuery = z.infer<typeof AgentListQuerySchema>;
  * («allow in this conversation») also allows the card's MCP pair to the conversation; only with `approve: true`.
  * `answers` — the user's answers to an `agents.question` card, one per question; without them every question
  * stays unanswered (agent-guidance KD-1). `token` — the user's own token on an `agents.connect` card of a `token`
- * server (personal-token KD-3): it goes to his account, never into the card's resolution.
+ * server (personal-token KD-3): it goes to his account, never into the card's resolution. `comment` — what the user
+ * says with a refusal; the agent reads it.
  */
 export const DecisionRequestSchema = z
   .object({
@@ -521,10 +536,15 @@ export const DecisionRequestSchema = z
       .max(ASK_USER_QUESTIONS_MAX)
       .optional(),
     token: McpTokenSchema.optional(),
+    comment: ChatTextSchema.optional(),
   })
   .refine((body) => body.approve || body.allowInConversation === undefined, {
     message: 'allowInConversation needs approve: true',
     path: ['allowInConversation'],
+  })
+  .refine((body) => !body.approve || body.comment === undefined, {
+    message: 'comment needs approve: false',
+    path: ['comment'],
   });
 export type DecisionRequest = z.infer<typeof DecisionRequestSchema>;
 
@@ -857,6 +877,8 @@ export const ConfirmationKindSchema = z.enum([
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
   AGENTS_ACTION_PLAN_CONFIRMATION,
   AGENTS_CONNECT_CONFIRMATION,
+  TRAINER_PLAN_CONFIRMATION,
+  TRAINER_OFFER_CONFIRMATION,
 ]);
 export type ConfirmationKind = z.infer<typeof ConfirmationKindSchema>;
 
@@ -921,7 +943,7 @@ export const ConfirmationSchema = z.object({
   /**
    * Set when `resolved`: the decision and the arguments the call ran with; `allowInConversation` only when the
    * answer was «allow in this conversation»; `answers` only on an answered `agents.question` card, absent on a
-   * skipped one.
+   * skipped one; `comment` only on a refusal the user gave one with.
    */
   resolution: z
     .object({
@@ -929,6 +951,7 @@ export const ConfirmationSchema = z.object({
       args: z.unknown(),
       allowInConversation: z.literal(true).optional(),
       answers: z.array(QuestionAnswerSchema).optional(),
+      comment: z.string().optional(),
     })
     .nullable(),
   createdAt: z.iso.datetime(),
@@ -974,9 +997,9 @@ export const RecordFocusSchema = z.object({
 export type RecordFocus = z.infer<typeof RecordFocusSchema>;
 
 /**
- * The training an agent of a training tree belongs to (self-learning
- * design-training.md): the trained agent, the training — the id of the tree's root — and whether this is the
- * trainer's own conversation rather than a replay. `null` outside a training tree. In a test run
+ * The training an agent belongs to (self-learning design-training.md): the trained agent, the training — its
+ * trainer's id — and whether this is the trainer itself rather than a replay below it. `null` outside a training, the
+ * chat that started a test run included. In a test run
  * (`testRun`) `agentId` is `null` until the agent is created and after it is deleted.
  */
 export const ConversationTrainingSchema = z
@@ -985,7 +1008,7 @@ export const ConversationTrainingSchema = z
     trainingId: IdSchema,
     isRoot: z.boolean(),
     testRun: z.boolean(),
-    /** The test run's summary in its own conversation's view (create-and-test design-trainer-dialog.md, KD-9); otherwise `null`. */
+    /** The test run's summary in its trainer's history view (create-and-test design-trainer-dialog.md, KD-9); otherwise `null`. */
     run: TestRunSummarySchema.nullable(),
     /** Why the tree's trainer takes no message now (trainer-continue design-server.md, KD-1); `null` — it takes one. */
     closedReason: TrainerClosedReasonSchema.nullable(),

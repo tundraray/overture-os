@@ -51,6 +51,7 @@ import {
   toWindowFields,
 } from './threads/conversation-view';
 import { toThreadSummary } from './threads/thread-summary';
+import { TEST_RUN_SUMMARY_TOOLS } from '../training/test-run-summary';
 import { TrainingService } from '../training/training.service';
 import {
   decodeThreadCursor,
@@ -91,7 +92,7 @@ export class AgentControlService {
     @Inject(SendKeysRepository) private readonly sendKeys: SendKeysRepository,
     @Inject(ConversationsRepository)
     private readonly conversations: ConversationsRepository,
-    /** The training of a trainer's tree for the agent page and its closing reason (trainer-continue KD-1). */
+    /** The training of an agent for its page and its closing reason (trainer-continue KD-1). */
     private readonly training: TrainingService,
     @Inject(LOGGER) logger: Logger,
   ) {
@@ -156,7 +157,7 @@ export class AgentControlService {
         }),
         this.inbox.listPending(agentId, ownerId),
         this.views.confirmations(view.rootId, ownerId),
-        this.training.ofConversation(view.rootId),
+        this.training.ofAgent(agentId, ownerId),
       ]);
     // design v1.2 (A-2): the parent's description, unless the parent is the conversation's root.
     const parent = views.find(
@@ -181,7 +182,19 @@ export class AgentControlService {
       children: toAgentTree(views, agentId),
       training: await this.training.conversationTraining(training, {
         agentId,
-        run: null,
+        run:
+          training?.id === agentId && training.description !== null
+            ? await this.training.runSummary(
+                training,
+                (
+                  await this.views.successfulResults(
+                    agentId,
+                    ownerId,
+                    TEST_RUN_SUMMARY_TOOLS,
+                  )
+                ).map(toHistoryEntry),
+              )
+            : null,
         closedReason:
           training === undefined
             ? null
@@ -312,6 +325,9 @@ export class AgentControlService {
           ? {}
           : { answers: decision.answers }),
         ...(decision.token === undefined ? {} : { token: decision.token }),
+        ...(decision.comment === undefined
+          ? {}
+          : { comment: decision.comment }),
       }),
     );
     if (outcome === 'not_mcp_card') throw httpError('VALIDATION_FAILED');

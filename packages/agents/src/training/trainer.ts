@@ -1,11 +1,10 @@
 import {
   AgentMessageKindSchema,
+  ASK_USER_TOOL,
   SessionTaskStatusSchema,
-  TEST_RUN_PLAN_REVISIONS_MAX,
   TEST_RUN_TOOLS,
   TRAINER_TOOLS,
   TRY_SCRIPT_TOOL,
-  HistoryEventSchema,
 } from '@overture-os/contracts';
 import { type RecordHeader } from '../start/record-library';
 import {
@@ -29,7 +28,7 @@ import { chatTurns } from '../agent/step/deliver';
 import type { TurnAnswer, TurnEnd } from '../agent/step/model-step';
 import type { StepPrelude } from '../agent/step/step-common';
 import type { TurnTools } from '../agent/step/turn-tools';
-import type { ToolDeclaration } from '../tools/tool';
+import type { Attendance, ToolDeclaration } from '../tools/tool';
 import type { Session } from '../session/sessions';
 import {
   TASK_CREATE_TOOL,
@@ -51,23 +50,19 @@ import {
   SUMMARY_TASK,
   trainingMove,
 } from './trainer-step';
-import type { HistoryEntry } from '../session/history-entries';
 
 const PROPOSE_VERSION_TOOL = TRAINER_TOOLS[5];
 
-/** The reminder after a test run's final plan (design-trainer-dialog.md, KD-2). */
-const FINAL_PLAN_NOTICE = `This plan is final (revision ${TEST_RUN_PLAN_REVISIONS_MAX}): create the agent now with create_agent, exactly by this plan.`;
-
 /**
- * The trainer, the `trainer` task type: the root of a training (self-learning design-training.md, KD-1). It is
- * not a chat — no root tools — and not a deep agent — no notepad, no report rule. It works through the pool its
+ * The trainer, the `trainer` task type: the root of a training, or the chat's sub-agent in a test run (self-learning
+ * design-training.md, KD-1). It is not a chat — no root tools — and not a deep agent — no notepad, no report rule. It works through the pool its
  * start wrote into its task list: it cannot add tasks, and the list rule keeps the pool's set and order and
  * leaves the code tasks to code. While a round's code part runs its steps are code (`trainer-step.ts`,
  * `trainingMove`); a message of the user hands the turn back to its model, which answers or starts a new round
  * with `retrain`. With `testRun` in its task input it runs a test run instead (design-test-run.md, KD-1): its
- * own tools and pool, and the hand-over between the model and code of `test-run-step.ts`; until its agent exists it
- * talks with the user as a chat does (design-trainer-dialog.md, KD-2), and the history a fork inherited reaches
- * its model as one transcript in the data envelope (KD-6).
+ * own tools and pool, and the hand-over between the model and code of `test-run-step.ts`; it
+ * talks with the user only through its cards — `ask_user`, `offer_agent`, `propose_plan` — and nothing below it asks
+ * him anything.
  */
 export class Trainer extends BaseAgent {
   /** A trainer's training row, with its comparisons and tests. */
@@ -124,6 +119,7 @@ export class Trainer extends BaseAgent {
       const [, , , , definition, propose] = TRAINER_TOOLS;
       return [
         ...TEST_RUN_TOOLS,
+        ASK_USER_TOOL,
         definition,
         propose,
         TRY_SCRIPT_TOOL,
@@ -131,6 +127,11 @@ export class Trainer extends BaseAgent {
       ];
     }
     return [...TRAINER_TOOLS, TRY_SCRIPT_TOOL, ...FILES_AND_CODE];
+  }
+
+  /** The trainer of a test run asks the user itself; a training's asks nobody. */
+  protected override attendanceOf(): Attendance {
+    return { kind: this.input.testRun === true ? 'user' : 'nobody' };
   }
 
   /** Its model adds no task to the pool (design-task-list.md «Список тренера»), so it is not offered `task_create`. */
@@ -156,17 +157,11 @@ export class Trainer extends BaseAgent {
     if (this.input.testRun === true) {
       const next = await nextTestRunMove(this, ctx);
       return next.move.kind === 'model'
-        ? super.modelStep(
-            ctx,
-            session,
-            withInheritedTranscript(view),
-            turn,
-            prelude,
-          )
+        ? super.modelStep(ctx, session, view, turn, prelude)
         : runTestRunStep(this, ctx, next, view, prelude);
     }
     const [row, tasks] = await Promise.all([
-      this.trainingRows.find(ctx.rootId),
+      this.trainingRows.find(ctx.taskId),
       this.sessionTaskRows.list(ctx.taskId),
     ]);
     if (row === undefined)
@@ -213,24 +208,7 @@ export class Trainer extends BaseAgent {
         };
   }
 
-  /** A test run's compaction summarizes the inherited history as its model sees it: the transcript. */
-  override compactionStep(
-    ctx: StepContext,
-    session: Session,
-    view: SessionHistory,
-    turn: TurnTools,
-    prelude?: StepPrelude,
-  ): Promise<StepResult> {
-    return super.compactionStep(
-      ctx,
-      session,
-      this.input.testRun === true ? withInheritedTranscript(view) : view,
-      turn,
-      prelude,
-    );
-  }
-
-  /** A user's message starts a new turn, as a chat's does: in a test run (KD-2) and in a training (trainer-continue KD-5). */
+  /** A user's message to a training starts a new turn, as a chat's does (trainer-continue KD-5). */
   override turnsAfterDelivery(
     turns: number,
     messages: readonly StepMessage[],
@@ -239,31 +217,19 @@ export class Trainer extends BaseAgent {
   }
 
   /**
-   * In a test run's dialog — no agent yet — an answer without calls waits for the user's message, as a chat's,
-   * except after the final plan: then a notice reminds it to create the agent (KD-2). Otherwise its own rule
-   * (design-task-list.md «Список тренера»): the model's tasks of the pool still open keep its turn open with a
-   * notice naming them; the code tasks are not its to close.
+   * Its own rule (design-task-list.md «Список тренера»): the model's tasks of the pool still open keep its turn open
+   * with a notice naming them; the code tasks are not its to close. In a test run without an agent yet there is no
+   * such work: an answer without calls ends the run.
    */
   override async endOfTurn(
     ctx: StepContext,
     answer: TurnAnswer,
   ): Promise<TurnEnd> {
     const testRun = this.input.testRun === true;
-    if (testRun) {
-      const row = await this.trainingRows.find(ctx.rootId);
-      if (row === undefined)
-        throw new Error(`Test run ${ctx.rootId} has no training row`);
-      if (row.agentId === null)
-        return {
-          ending:
-            row.plan?.revision === TEST_RUN_PLAN_REVISIONS_MAX
-              ? { kind: 'notice', text: FINAL_PLAN_NOTICE }
-              : { kind: 'wait' },
-          inFlight: { unfinished: 0, pending: 0 },
-        };
-    }
     const end = await super.endOfTurn(ctx, answer);
     if (end.ending.kind !== 'complete') return end;
+    if (testRun && (await this.trainingRows.find(ctx.taskId))?.agentId === null)
+      return end;
     const open = (await this.sessionTaskRows.list(ctx.taskId)).filter(
       (task) =>
         task.status !== SessionTaskStatusSchema.enum.completed &&
@@ -293,67 +259,4 @@ function openTasksNotice(tasks: readonly SessionTask[]): string {
     ...tasks.map(taskLine),
     'Do the work they name and mark each completed with task_update; then answer.',
   ].join('\n');
-}
-
-const RESULT_MAX_CHARS = 2000;
-const TRANSCRIPT_MAX_CHARS = 40000;
-const CUT_MARK = '[the older part of the history is cut]\n';
-
-function cut(text: string, max: number): string {
-  return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
-}
-
-/** One inherited entry as transcript lines: the user's messages, the agent's answers and calls, the results. */
-function linesOf(entry: HistoryEntry): string[] {
-  switch (entry.kind) {
-    case 'task':
-    case 'user_message':
-      return [`User: ${entry.content.text}`];
-    case 'model_answer':
-      return [
-        ...(entry.content.text === '' ? [] : [`Agent: ${entry.content.text}`]),
-        ...entry.content.toolCalls.map((call) => `Agent called ${call.tool}.`),
-      ];
-    case 'tool_result':
-      return [
-        `Result of ${entry.content.tool} (${entry.content.outcome}): ${cut(entry.content.text ?? '', RESULT_MAX_CHARS)}`,
-      ];
-    default:
-      return [];
-  }
-}
-
-/**
- * The history the trainer of a forked test run hands its model (create-and-test design-trainer-dialog.md, KD-6):
- * the inherited entries — everything before the `forked` event — replaced by one `compaction` entry with their
- * transcript, so the message builder puts it in the data envelope. Unchanged when the view holds no `forked`
- * event: no fork, or a compaction already covers it.
- */
-function withInheritedTranscript(view: SessionHistory): SessionHistory {
-  const forked = view.entries.findIndex(
-    (entry) =>
-      entry.kind === 'event' &&
-      entry.content.event === HistoryEventSchema.enum.forked,
-  );
-  if (forked <= 0) return view;
-  const inherited = view.entries.slice(0, forked);
-  const full = inherited.flatMap(linesOf).join('\n');
-  const summary =
-    full.length <= TRANSCRIPT_MAX_CHARS
-      ? full
-      : CUT_MARK +
-        full.slice(full.length - TRANSCRIPT_MAX_CHARS + CUT_MARK.length);
-  const last = inherited.at(-1)!;
-  return {
-    ...view,
-    entries: [
-      {
-        seq: last.seq,
-        kind: 'compaction',
-        createdAt: last.createdAt,
-        content: { summary, throughSeq: last.seq, tailPreviewChars: null },
-      },
-      ...view.entries.slice(forked),
-    ],
-  };
 }

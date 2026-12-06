@@ -48,7 +48,7 @@ import {
   QuestionInputSchema,
 } from './operation-support';
 import { isQuestion } from '../session/task-tree';
-import { trainingTreeMember } from '../training/training-tree';
+import { trainingMember } from '../training/training-tree';
 
 const { waiting, stopped, failed } = TaskStatusSchema.enum;
 const {
@@ -140,8 +140,7 @@ export class ControlOperations {
   }: SendRequest): Promise<{ messageId: string }> {
     const startedAt = Date.now();
     const target = await agentTask(this.tasks, agentId, ownerId);
-    if (await trainingTreeMember(this.tasks, target))
-      throw agentNotFound(agentId);
+    if (await trainingMember(this.tasks, target)) throw agentNotFound(agentId);
     // Notes 5: a message to a stopped agent carries the `resume` mark; the window between this
     // read and the write is a known low risk.
     const parent =
@@ -201,7 +200,7 @@ export class ControlOperations {
         },
         async () => {
           const root = await agentTask(this.tasks, agentId, ownerId);
-          if (await trainingTreeMember(this.tasks, root))
+          if (await trainingMember(this.tasks, root))
             throw agentNotFound(agentId);
           const { held, woken } = await this.inbox.insertMessage({
             recipientId: agentId,
@@ -256,7 +255,7 @@ export class ControlOperations {
         },
         async () => {
           const root = await agentTask(this.tasks, agentId, ownerId);
-          if (await trainingTreeMember(this.tasks, root))
+          if (await trainingMember(this.tasks, root))
             throw agentNotFound(agentId);
           // A root has no parent: the mark says only that the root was stopped.
           const { resume } = messagePayload('', root);
@@ -297,6 +296,8 @@ export class ControlOperations {
   }: AgentRef): Promise<'interrupted' | 'not_active'> {
     const startedAt = Date.now();
     const task = await agentTask(this.tasks, agentId, ownerId);
+    // An interrupted member of a training would wait for a message it never takes.
+    if (await trainingMember(this.tasks, task)) throw agentNotFound(agentId);
     // A free agent (waiting for messages) has no work to cut off: `not_active`, nothing changes (Flow 4).
     const free =
       task.status === waiting &&
@@ -350,6 +351,7 @@ export class ControlOperations {
       allowInConversation: allowInConversation === true,
       answers: answers?.length ?? null,
       withToken: request.token !== undefined,
+      commentChars: request.comment?.length ?? null,
       outcome,
       durationMs: Date.now() - startedAt,
     });
@@ -364,6 +366,7 @@ export class ControlOperations {
     allowInConversation,
     answers,
     token,
+    comment,
   }: ResolveConfirmationRequest): Promise<ConfirmationOutcome> {
     // The decision is the answer to a question task (data-model/design-runtime.md, KD-3). The edit is
     // checked only against an open question of this owner. For any other task `tasks.answer` answers
@@ -406,13 +409,14 @@ export class ControlOperations {
       args !== undefined && open
         ? { args: this.editedArgs(card.payload, args) }
         : {};
-    // The tool step reads `{ approve, args?, allowInConversation?, answers? }` from the question's result and
+    // The tool step reads `{ approve, args?, allowInConversation?, answers?, comment? }` from the question's result and
     // the call id from its input.
     const outcome = await this.tasks.answer(decisionId, ownerId, {
       approve,
       ...edited,
       ...(allowInConversation === true ? { allowInConversation: true } : {}),
       ...(answers === undefined ? {} : { answers }),
+      ...(comment === undefined ? {} : { comment }),
     });
     return outcome === 'answered' ? 'resolved' : 'already_resolved';
   }
