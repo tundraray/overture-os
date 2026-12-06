@@ -23,6 +23,8 @@ import {
   type SeedTarget,
 } from '@/lib/shell/composer-seed';
 import { cn } from '@/lib/utils';
+import { summariesOf } from '@/features/chat/composer-files';
+import { NO_FILES } from '@/features/chat/thread/composer-field';
 import { COMPOSER_SEND_BUTTON } from '@/features/chat/thread/composer-classes';
 
 /** The counter shows once fewer than 400 characters are left (UXRD CT-02). */
@@ -33,6 +35,8 @@ export type TestRunStart = {
   /** Starts the test run with the field's text; the composer's submit calls it instead of sending a message. */
   submit: (description: string) => void;
   pending: boolean;
+  /** A tile is uploading or failed to: the run starts only with every file uploaded. */
+  filesPending: boolean;
   /** The MC-3 line under the field; `null` — none. */
   failure: ReactNode;
 };
@@ -58,7 +62,8 @@ function refusalText(t: ErrorsTranslator, error: unknown): ReactNode {
 
 /**
  * KD-2, Flow 1: the composer with the action chip starts a test run — with `originThreadId` in a conversation,
- * so the server forks it — and opens its conversation; a refusal keeps the chip and the text.
+ * so the server forks it — and the field's files, and opens its conversation; a refusal keeps the chip, the text and
+ * the files.
  */
 export function useTestRunStart(
   target: SeedTarget,
@@ -69,6 +74,11 @@ export function useTestRunStart(
   const router = useRouter();
   const { composerSeed } = useShellServices();
   const [pending, setPending] = useState(false);
+  const files = useStore(
+    composerSeed,
+    (state) => state.files.get(target) ?? NO_FILES,
+  );
+  const filesPending = files.some((file) => file.status !== 'uploaded');
   const text = useAuiState((s) => s.composer.text);
   // A failure belongs to the chip and the text it was shown for: an edit or a new chip clears it.
   const [failed, setFailed] = useState<{
@@ -85,7 +95,7 @@ export function useTestRunStart(
 
   const start = async (description: string): Promise<void> => {
     const newChat = target === NEW_THREAD_TARGET;
-    if (newChat && description.trim() === '') return;
+    if (filesPending || (newChat && description.trim() === '')) return;
     if (description.length > TEST_RUN_DESCRIPTION_MAX) {
       fail(description, t('library.testRun.tooLong'));
       return;
@@ -93,9 +103,14 @@ export function useTestRunStart(
     setFailed(null);
     setPending(true);
     try {
-      const { testRunId } = await libraryApi.startTestRun(
-        newChat ? { description } : { description, originThreadId: target },
-      );
+      const { testRunId } = await libraryApi.startTestRun({
+        description,
+        ...(!newChat && { originThreadId: target }),
+        ...(files.length > 0 && {
+          files: summariesOf(files).map((summary) => summary.id),
+        }),
+      });
+      composerSeed.takeFiles(target);
       composerSeed.clear(target, chip ?? undefined);
       aui.composer.setText('');
       router.push(threadPath(testRunId));
@@ -115,6 +130,7 @@ export function useTestRunStart(
     target,
     submit: (description) => void start(description),
     pending,
+    filesPending,
     failure,
   };
 }
@@ -175,10 +191,10 @@ export function TestRunNote({
  */
 export function TestRunSubmit({
   target,
-  pending,
+  disabled,
 }: {
   target: SeedTarget;
-  pending: boolean;
+  disabled: boolean;
 }) {
   const t = useTranslations('chat.composer.testRun');
   const empty = useAuiState((s) => s.composer.text.trim() === '');
@@ -191,7 +207,7 @@ export function TestRunSubmit({
       size="icon"
       className={COMPOSER_SEND_BUTTON}
       aria-label={t('send')}
-      disabled={pending || (target === NEW_THREAD_TARGET && empty)}
+      disabled={disabled || (target === NEW_THREAD_TARGET && empty)}
     >
       <CornerDownLeftIcon className="size-4" />
     </TooltipIconButton>

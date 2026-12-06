@@ -70,7 +70,6 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
   // MC-1: the hint names the limit once the user is read.
   const maxFileMb = useStore(currentUser, (state) => state.user?.maxFileMb);
   const picker = useRef<HTMLInputElement>(null);
-  // conversation-files KD-2: with the chip «Create and test an agent» the item adds nothing.
   const attach = useAttachFiles(target);
   // A chosen item sends focus to the message field when the menu closes; any other close returns it to «+».
   const [chose, setChose] = useState(false);
@@ -146,7 +145,6 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
                 ? t('attach.hintUnknown')
                 : t('attach.hint', { max: maxFileMb })
             }
-            disabled={attach === null}
             onClick={() => picker.current?.click()}
           />
           {!trainerDialog && (

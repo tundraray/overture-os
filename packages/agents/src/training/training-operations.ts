@@ -3,6 +3,7 @@ import {
   CHAT_BUILTIN_KEY,
   CHAT_TASK_TYPE,
   type ChipRecord,
+  type FileSummary,
   type ForkRefusalReason,
   TRAINER_BUILTIN_KEY,
   TRAINER_TASK_TYPE,
@@ -67,11 +68,12 @@ export type TrainingStart =
 
 /**
  * What the start of a test run takes: who starts it, the user's description — empty only with an origin —,
- * the cap from the settings and the starter's conversation the run forks, if any.
+ * the files the trainer gets with it, the cap from the settings and the starter's conversation the run forks, if any.
  */
 export interface TestRunStartRequest {
   readonly ownerId: string;
   readonly description: string;
+  readonly files: readonly FileSummary[];
   readonly capUsd: number;
   readonly originThreadId?: string;
 }
@@ -92,10 +94,11 @@ export type TestRunTake =
   | { readonly kind: 'taken'; readonly threadId: string | null }
   | { readonly kind: 'no_offer' };
 
-/** The text and chip of a conversation's first entry. */
+/** The text, chip and files of a conversation's first entry. */
 interface FirstEntry {
   readonly text: string;
   readonly record: ChipRecord | null;
+  readonly files: readonly FileSummary[];
 }
 
 /** The starts of a training and a test run: the only ways a `trainer` task is created (design-training.md, KD-1, Flow 1). */
@@ -254,8 +257,8 @@ export class TrainingOperations {
    * The start of a test run (design-trainer-dialog.md, KD-6, KD-8, Flow 1): none of the starter's test runs may be
    * unfinished; with an origin, its fork refusal first; the trainer's start on behalf of the starter; then one
    * transaction: the `trainer` task with `testRun` in its input and no key, its conversation — the origin's first
-   * entry and its history copied without the task list, then the description as the user's message when it
-   * is not empty; without an origin the description is the first entry —, the title, the pool and the `trainings`
+   * entry and its history copied without the task list, then the description and the files as the user's
+   * message when there are any; without an origin they are the first entry —, the title, the pool and the `trainings`
    * row with neither agent nor base yet.
    */
   async startTestRun(request: TestRunStartRequest): Promise<TestRunStart> {
@@ -278,6 +281,7 @@ export class TrainingOperations {
   private async testRunStart({
     ownerId,
     description,
+    files,
     capUsd,
     originThreadId,
   }: TestRunStartRequest): Promise<TestRunStart> {
@@ -310,6 +314,7 @@ export class TrainingOperations {
       start: {
         run: resolution.run,
         prompt: origin?.first.text ?? description,
+        files: origin?.first.files ?? files,
         description: title,
         // As a training root (model-catalogue runtime KD-3).
         reasoning: 'off',
@@ -323,7 +328,7 @@ export class TrainingOperations {
             forkedFromId: originThreadId,
             withTasks: false,
           });
-          if (description !== '')
+          if (description !== '' || files.length > 0)
             await this.history.append(taskId, [
               {
                 kind: 'user_message',
@@ -332,7 +337,7 @@ export class TrainingOperations {
                   record: null,
                   schedule: null,
                   sentAt: this.clock.now().toISOString(),
-                  files: [],
+                  files: [...files],
                   mentions: [],
                 },
               },
@@ -362,6 +367,7 @@ export class TrainingOperations {
       testRunId,
       capUsd,
       descriptionChars: description.length,
+      fileIds: files.map((file) => file.id),
       forked,
     });
     return { kind: 'started', testRunId };
@@ -474,6 +480,7 @@ export class TrainingOperations {
       start: {
         run: resolution.run,
         prompt: first.text,
+        files: first.files,
         description: source?.description ?? fork.title,
         ...(first.record === null ? {} : { record: first.record }),
       },

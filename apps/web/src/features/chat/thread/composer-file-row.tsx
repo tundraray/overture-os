@@ -15,17 +15,12 @@ export type AttachAction = (files: readonly File[]) => void;
 
 /**
  * «Attach» of the composer of `target` (conversation-files KD-2, Invariant 4): only a composer with a target takes
- * files, and not while the chip «Create and test an agent» stands — then `null`, and the menu item, the paste and the drop
- * add nothing; tiles attached before stay for the next message.
+ * files; without one it is `null`, and the paste and the drop add nothing.
  */
 export function useAttachFiles(
   target: SeedTarget | undefined,
 ): AttachAction | null {
   const { composerSeed, currentUser, announcer } = useShellServices();
-  const testRun = useStore(composerSeed, (state) => {
-    const chip = target === undefined ? undefined : state.chips.get(target);
-    return chip !== undefined && 'action' in chip;
-  });
   const attach = useCallback(
     (files: readonly File[]) => {
       if (target === undefined || files.length === 0) return;
@@ -44,7 +39,7 @@ export function useAttachFiles(
     },
     [announcer, composerSeed, currentUser, target],
   );
-  return target === undefined || testRun ? null : attach;
+  return target === undefined ? null : attach;
 }
 
 /** The 24 px fade at a cut edge of the row (conversation-file.md, «In the composer»). */

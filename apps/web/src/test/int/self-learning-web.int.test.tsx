@@ -309,7 +309,9 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
   const recordPosts = () => {
     const posts: { path: string; body: unknown }[] = [];
     const record = async ({ request }: { request: Request }) => {
-      if (request.method !== 'POST') return;
+      // An upload is multipart, not JSON.
+      if (request.method !== 'POST' || request.url === `${API}/api/files`)
+        return;
       const text = await request.clone().text();
       posts.push({
         path: new URL(request.url).pathname,
@@ -321,6 +323,32 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
       server.events.removeListener('request:start', record);
     });
     return posts;
+  };
+
+  /** The upload route answers with `errors.log` as the file `id`. */
+  const uploadHandler = (id: string) =>
+    http.post(`${API}/api/files`, () =>
+      HttpResponse.json(
+        {
+          id,
+          name: 'errors.log',
+          mediaType: 'text/plain',
+          kind: 'text',
+          size: 12,
+        },
+        { status: 201 },
+      ),
+    );
+
+  const attachLog = async (user: User) => {
+    const picker = document.querySelector<HTMLInputElement>(
+      'input[name="attach"]',
+    );
+    if (picker === null) throw new Error('no file input');
+    await user.upload(
+      picker,
+      new File(['line 1'], 'errors.log', { type: 'text/plain' }),
+    );
   };
 
   const chooseTestRun = async (user: User) => {
@@ -345,11 +373,14 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
   const runCard = (name: RegExp) => screen.findByRole('group', { name });
 
   // UC-1: AC-09.1, AC-12.2, AC-12.3, AC-01.4, DC-1. Catches: the «+» row without the right; an empty field sent in a new chat;
-  //   `originThreadId` in a new chat's body; a message sent to the feed on a refusal; the chip or the text lost on a refusal.
-  it('UC-1: in an empty chat the action chip starts a test run without a conversation of its own; a refusal keeps the chip and the text', async () => {
+  //   `originThreadId` in a new chat's body; a message sent to the feed on a refusal; the chip or the text lost on a refusal;
+  //   a file attached with the chip that does not reach the trainer.
+  it('UC-1: in an empty chat the action chip starts a test run without a conversation of its own; a refusal keeps the chip, the text and the file', async () => {
+    const FILE_ID = fixtureId(87);
     let answer: 'running' | 'started' = 'running';
     server.use(
       threadListHandler(() => HttpResponse.json(threadList([]))),
+      uploadHandler(FILE_ID),
       http.post(`${API}/api/test-runs`, () =>
         answer === 'running'
           ? HttpResponse.json(
@@ -400,7 +431,9 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
     await user.keyboard('{Enter}');
 
     // Refused: MC-3 under the field; the chip and the text stay; nothing reached a conversation
+    await attachLog(user);
     await user.type(field, DESCRIPTION);
+    await vi.waitFor(() => expect(submit).toBeEnabled());
     await user.click(submit);
     const alert = await screen.findByText(/^A test run “/);
     expect(alert).toHaveTextContent(
@@ -424,8 +457,14 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
       expect(view.router.push).toHaveBeenCalledWith(`/chat/${TEST_RUN_ID}`),
     );
     expect(posts).toEqual([
-      { path: '/api/test-runs', body: { description: DESCRIPTION } },
-      { path: '/api/test-runs', body: { description: DESCRIPTION } },
+      {
+        path: '/api/test-runs',
+        body: { description: DESCRIPTION, files: [FILE_ID] },
+      },
+      {
+        path: '/api/test-runs',
+        body: { description: DESCRIPTION, files: [FILE_ID] },
+      },
     ]);
   });
 
@@ -843,18 +882,7 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
       ...serveConversation(() =>
         testRunConversation(testRunSummary(), confirmedEntries.slice(0, 1)),
       ),
-      http.post(`${API}/api/files`, () =>
-        HttpResponse.json(
-          {
-            id: FILE_ID,
-            name: 'errors.log',
-            mediaType: 'text/plain',
-            kind: 'text',
-            size: 12,
-          },
-          { status: 201 },
-        ),
-      ),
+      uploadHandler(FILE_ID),
       http.post(
         `${API}/api/threads/${TEST_RUN_ID}/messages`,
         async ({ request }) => {
@@ -878,14 +906,7 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
     expect(items).toEqual([expect.stringMatching(/^Attach files/)]);
     await user.keyboard('{Escape}');
 
-    const input = document.querySelector<HTMLInputElement>(
-      'input[name="attach"]',
-    );
-    if (input === null) throw new Error('no file input');
-    await user.upload(
-      input,
-      new File(['line 1\nline 2'], 'errors.log', { type: 'text/plain' }),
-    );
+    await attachLog(user);
     await user.type(field, 'Why does this fail?');
     await user.keyboard('{Enter}');
     await vi.waitFor(() =>
