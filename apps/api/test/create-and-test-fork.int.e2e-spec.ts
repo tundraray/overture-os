@@ -3,7 +3,7 @@
 //   and the inherited mark; an inherited open call), UC-3 (only the owner forks), UC-4 (the four refusals); and
 //   docs/features/improvements/design-server.md, Test Strategy UC-10 (a fork through a message and an edit).
 //
-// Harness: one `createTestApp({ workers: true, mcpServers: ['logs', 'backoffice'] })`. The chat is scripted by the employee's messages;
+// Harness: one `createTestApp({ workers: true, mcpServers: ['logs', 'backoffice'] })`. The chat is scripted by the user's messages;
 //   `search_logs` answers oversized (fixture fault `oversize`), so its result is stored and read back with `read_tool_result`. The
 //   double records every model call: the proof that a fork calls no model and of what the fork's first turn reads.
 //
@@ -43,7 +43,7 @@ import { BUILTIN, pointBuiltinsAt } from './support/library';
 import { BACKOFFICE_SERVER, LOGS_SERVER } from './support/mcp-servers';
 import {
   apiRequest,
-  createEmployee,
+  createUser,
   seedSuperAdmin,
   type Session,
 } from './support/session';
@@ -97,8 +97,8 @@ let restoreModels: (() => Promise<void>) | undefined;
 let restoreBuiltins: (() => Promise<void>) | undefined;
 const madeUsers: string[] = [];
 
-async function employee(): Promise<Session> {
-  const session = await createEmployee(harness.app, admin);
+async function user(): Promise<Session> {
+  const session = await createUser(harness.app, admin);
   madeUsers.push(session.id);
   await role.add(session);
   return session;
@@ -250,7 +250,7 @@ describe('create-and-test / fork - a conversation forks into an independent copy
   it(
     'FK-1: the fork copies the history, the stored result and the task list without a model call; both go on apart; the fork outlives its source',
     async () => {
-      const api = chatApi(harness.app, await employee());
+      const api = chatApi(harness.app, await user());
       const [searched, planned, summed] = [
         'UC-1: search the payment logs',
         'UC-1: plan the review',
@@ -307,7 +307,7 @@ describe('create-and-test / fork - a conversation forks into an independent copy
       const modelCalls = harness.model.calls.length;
       const throughSeq = source.entries.at(-1)?.seq;
 
-      // When: the employee forks it
+      // When: the user forks it
       const branch = await forked(api, sourceId);
 
       // Then: no model call; the summary names the source and the boundary
@@ -336,7 +336,7 @@ describe('create-and-test / fork - a conversation forks into an independent copy
         ),
       ).toEqual(sourceTasks);
 
-      // When: the employee writes into each; Then: the fork reads the stored result in full, neither sees the other's message
+      // When: the user writes into each; Then: the fork reads the stored result in full, neither sees the other's message
       const [inFork, inSource] = [
         'UC-1: read the stored logs',
         'UC-1: anything else?',
@@ -381,7 +381,7 @@ describe('create-and-test / fork - a conversation forks into an independent copy
   it(
     "FK-2: the fork's first turn reads the inherited history, the last answer, the forked event and the new message in order; an inherited open call is closed interrupted and never sent",
     async () => {
-      const owner = await employee();
+      const owner = await user();
       const api = chatApi(harness.app, owner);
 
       // A conversation that ends with the agent's answer
@@ -405,7 +405,7 @@ describe('create-and-test / fork - a conversation forks into an independent copy
         `user: ${shorter}`,
       ]);
 
-      // A root stopped while its call waited for the employee's decision. The API stops no chat root, so the stop goes
+      // A root stopped while its call waited for the user's decision. The API stops no chat root, so the stop goes
       // through the agents' operation, as any other stopper of a root would.
       const noted = 'UC-2: note the double charge';
       const stoppedId = await awaitingNote(api, noted);
@@ -447,17 +447,17 @@ describe('create-and-test / fork - a conversation forks into an independent copy
   );
 
   // UC-3 (AC-11.2, invariant 5).
-  // Catches: a foreign conversation forked or its forks listed, by an employee or an administrator.
+  // Catches: a foreign conversation forked or its forks listed, by a user or an administrator.
   it(
-    'FK-3: another employee and an administrator get 404 THREAD_NOT_FOUND and no conversation is made',
+    'FK-3: another user and an administrator get 404 THREAD_NOT_FOUND and no conversation is made',
     async () => {
-      const owner = chatApi(harness.app, await employee());
+      const owner = chatApi(harness.app, await user());
       const sourceId = await conversation(
         owner,
         'UC-3: my question',
         'My answer.',
       );
-      for (const other of [await employee(), admin]) {
+      for (const other of [await user(), admin]) {
         const api = chatApi(harness.app, other);
         for (const response of [
           fork(api, sourceId),
@@ -482,7 +482,7 @@ describe('create-and-test / fork - a conversation forks into an independent copy
   it(
     'FK-4: an answering chat, an open decision, a working agent and a test run -> 409 FORK_REFUSED with the reason, nothing made',
     async () => {
-      const session = await employee();
+      const session = await user();
       const api = chatApi(harness.app, session);
 
       // The chat answers
@@ -569,11 +569,11 @@ describe('create-and-test / fork - a conversation forks into an independent copy
   // improvements design-server.md UC-10 (AC-05.1, AC-05.2, NFR-02; KD-6, Flow 3).
   // Catches: a boundary moved off the named message; an edit's fork made without its message, or not answered; a fork made while
   //   the tree is busy; the task list copied past the boundary; a boundary on a non-message (or both fields) accepted; another
-  //   employee's conversation forked through a message.
+  //   user's conversation forked through a message.
   it(
     'FK-5: a fork through a message inherits through it; an edit forks before the message and answers the edited text (also of the first and of a message delivered mid-turn); busy -> 409, not a message -> 400, foreign -> 404',
     async () => {
-      const owner = await employee();
+      const owner = await user();
       const api = chatApi(harness.app, owner);
       const [first, second, third] = [
         'UC-10: what failed yesterday?',
@@ -698,7 +698,7 @@ describe('create-and-test / fork - a conversation forks into an independent copy
       );
       if (callingAnswer === undefined) throw new Error('no answer with calls');
 
-      // When: the employee edits the mid-turn message; Then: everything before it, the forked event, the edited text, its answer
+      // When: the user edits the mid-turn message; Then: everything before it, the forked event, the edited text, its answer
       const editedAdded = 'UC-10: and the chargebacks';
       harness.model.script({ task: editedAdded }, [
         { text: 'Logs and chargebacks.' },
@@ -750,8 +750,8 @@ describe('create-and-test / fork - a conversation forks into an independent copy
       // Then: the source did not change
       expect((await api.history(sourceId)).entries).toEqual(source.entries);
 
-      // When: another employee forks the owner's conversation through a message; Then: 404, nothing made
-      const other = chatApi(harness.app, await employee());
+      // When: another user forks the owner's conversation through a message; Then: 404, nothing made
+      const other = chatApi(harness.app, await user());
       expect(
         (
           await expectError(

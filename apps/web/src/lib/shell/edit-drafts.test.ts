@@ -13,7 +13,7 @@ type Outcome = {
   held: string[];
 };
 
-/** Each row drives fresh stores; an async row awaits the employee's answer to a question. */
+/** Each row drives fresh stores; an async row awaits the user's answer to a question. */
 const cases: Array<
   [
     title: string,

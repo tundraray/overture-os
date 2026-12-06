@@ -58,7 +58,7 @@ export function successfulCalls<E extends TrainerEntry>(
   });
 }
 
-/** The employee's first message after the entry `seq`. */
+/** The user's first message after the entry `seq`. */
 export function messageAfter<E extends TrainerEntry>(
   entries: readonly E[],
   seq: number,
@@ -69,8 +69,8 @@ export function messageAfter<E extends TrainerEntry>(
 }
 
 /**
- * The employee answered the latest plan (KD-3): the history holds one successful `propose_plan` per revision — a
- * plan written in the same step is not there yet — and a message of the employee after the last one.
+ * The user answered the latest plan (KD-3): the history holds one successful `propose_plan` per revision — a
+ * plan written in the same step is not there yet — and a message of the user after the last one.
  */
 export function planAnswered(
   entries: readonly TrainerEntry[],
@@ -109,7 +109,7 @@ export function runPhase(run: {
   });
 }
 
-/** Round `round` was asked for by the employee: the pool holds the task it adds (KD-7, plan Notes 3.7). */
+/** Round `round` was asked for by the user: the pool holds the task it adds (KD-7, plan Notes 3.7). */
 export function requestedRound(
   pool: readonly PoolTask[],
   round: number,

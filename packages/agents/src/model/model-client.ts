@@ -140,7 +140,7 @@ export interface ModelCallRequest {
   readonly logger: Logger;
   /**
    * The owner of the call's ledger row (`ToolCaller.payerId`); `null` — the platform pays (a nightly review): the
-   * employee's rights are checked, his quota is not, and the ledger row has no owner.
+   * user's rights are checked, his quota is not, and the ledger row has no owner.
    */
   readonly payerId: string | null;
 }
@@ -569,7 +569,7 @@ export class ModelClient {
         ...receivers,
         record: (usage) =>
           this.ledger.record({
-            // The platform's spend has no owner: no employee's month counts it.
+            // The platform's spend has no owner: no user's month counts it.
             ownerId: request.payerId,
             taskId: request.taskId,
             model: request.model,

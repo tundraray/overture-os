@@ -20,6 +20,7 @@ import {
   type CopyRecordBody,
   type CopyResult,
   type CreateLibraryBody,
+  type CreateRecordBody,
   type Language,
   type LibraryChoices,
   type LibrarySettings,
@@ -43,10 +44,11 @@ import {
   type UpdateRecordBody,
 } from '@overture-os/contracts';
 import { apiRequest } from '@/lib/api/api-request';
+import type { EditorMode } from './agent-fields';
 
 /**
- * The employee's library client (design-web.md): one function per route of
- * design-library.md, each one `apiRequest` parsed by the contract schema. The employee is never sent:
+ * The user's library client (design-web.md): one function per route of
+ * design-library.md, each one `apiRequest` parsed by the contract schema. The user is never sent:
  * the server takes them from the session (ADR-0012).
  */
 
@@ -83,7 +85,7 @@ export const libraryApi = {
       body,
       schema: RecordDetailSchema,
     }),
-  /** The plugin's holders: "all", roles, employees. */
+  /** The plugin's holders: "all", roles, users. */
   saveAudience: (id: string, body: RecordAudienceBody): Promise<RecordDetail> =>
     apiRequest({
       path: `${recordRoute(id)}/audience`,
@@ -217,12 +219,12 @@ export const libraryApi = {
       body: { version } satisfies ActivateTestRunBody,
       schema: TrainingActivatedSchema,
     }),
-  /** The servers usable to the employee and the model of a new record. */
+  /** The servers usable to the user and the model of a new record. */
   choices: (): Promise<LibraryChoices> =>
     apiRequest({ path: '/api/library/choices', schema: LibraryChoicesSchema }),
 };
 
-/** `/api/admin/library/…`: the panel's routes of the built-in records. */
+/** `/api/admin/library/…`: the panel's routes of the system records. */
 const adminLibraryRoute = (segment: string): string =>
   `/api/admin/library/${encodeURIComponent(segment)}`;
 
@@ -235,6 +237,17 @@ export const systemLibraryApi = {
     }),
   get: (id: string): Promise<RecordDetail> =>
     apiRequest({ path: adminLibraryRoute(id), schema: RecordDetailSchema }),
+  /** A system record without an owner (design-library.md KD-11); 409 `RECORD_NAME_TAKEN` `own` — a system record has the name. */
+  create: (body: CreateRecordBody): Promise<RecordDetail> =>
+    apiRequest({
+      path: '/api/admin/library',
+      method: 'POST',
+      body,
+      schema: RecordDetailSchema,
+    }),
+  /** A system record the administrator created; a built-in one answers 422 `builtin`. */
+  remove: (id: string): Promise<void> =>
+    apiRequest({ path: adminLibraryRoute(id), method: 'DELETE' }),
   save: (id: string, body: UpdateRecordBody): Promise<RecordDetail> =>
     apiRequest({
       path: adminLibraryRoute(id),
@@ -256,3 +269,7 @@ export const systemLibraryApi = {
       schema: LibrarySettingsSchema,
     }),
 };
+
+/** The library's routes of the owner, or the panel's of the administrator on a system record. */
+export const libraryClientOf = (mode: EditorMode) =>
+  mode === 'system' ? systemLibraryApi : libraryApi;

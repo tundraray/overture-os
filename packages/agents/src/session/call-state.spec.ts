@@ -79,7 +79,7 @@ describe('the state of a tool call is derived from the records its history holds
       ],
     ],
     [
-      'a confirmation request without the intent awaits the employee',
+      'a confirmation request without the intent awaits the user',
       [answer(2, 'c1'), confirmation(3, 'c1')],
       ['c1 2/0 awaiting_confirmation {"days":30} sent=- attempts=0 result=-'],
     ],

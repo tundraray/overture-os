@@ -36,7 +36,7 @@ export type ResolvedSkill = Extract<ResolvedRecord, { kind: 'skill' }>;
 
 /**
  * The catalogue of agents and deep agents as the runtime sees it (data-model design-agents.md, the
- * `RecordLibrary` port; ADR-0016, ADR-0017). A read for a viewer is made on behalf of the employee who starts the
+ * `RecordLibrary` port; ADR-0016, ADR-0017). A read for a viewer is made on behalf of the user who starts the
  * run, so the agent's author does not decide the start: an agent the viewer may not see, a deleted and an
  * unknown one all answer `null`. Each answer carries the id and the number of the agent's active version.
  * `apps/api` implements it with `LibraryService`; the tests use `createLibraryDouble`.

@@ -27,7 +27,7 @@ import {
 import { formatModel } from '@/lib/agent-format';
 import { builtinName } from '@/i18n/builtin-name';
 import type { LibraryTranslator } from '@/i18n/catalog';
-import { canUseInChat } from '@/features/library/record-rules';
+import { canUseInChat, hasHolders } from '@/features/library/record-rules';
 import { adminRecordPath, recordPath } from '@/lib/shell-route';
 import { useCopyRecord } from './copy-record';
 import { DeleteRecordDialog } from './delete-record-dialog';
@@ -122,7 +122,7 @@ export type LibraryRowProps = {
  * One record of the library (library-row.md): kind icon, record label, kind and description, the notes of
  * MC-2 and the menu. "Use in chat" follows the web's rule and is absent where the rule says no;
  * "Delete" exists only on the viewer's own record and by its flag (Invariant 3). Text written by other
- * employees is rendered as text only.
+ * users is rendered as text only.
  */
 export function LibraryRow({ record, showSource }: LibraryRowProps) {
   if (record.kind === 'plugin') return <PluginRow record={record} />;
@@ -387,6 +387,7 @@ function RowMenu({
   const t = useTranslations('library');
   // The agent's own item is in its editor (library-row.md).
   const refinable = record.mine && record.kind === 'deep_agent';
+  const shared = hasHolders(record.audience);
   // A company record changes only in the panel: an administrator gets the way there (library-row.md).
   const inPanel = useAdminRight() === 'admin' && record.author === null;
   return (
@@ -399,7 +400,12 @@ function RowMenu({
           </DropdownMenuItem>
         )}
         {refinable && (
-          <DropdownMenuItem onClick={on.onRefine}>
+          // deep-agents KD-9: the chat does not change a record others see (MC-26).
+          <DropdownMenuItem
+            onClick={on.onRefine}
+            disabled={shared}
+            title={shared ? t('editor.header.refineShared') : undefined}
+          >
             {t('editor.header.refine')}
           </DropdownMenuItem>
         )}

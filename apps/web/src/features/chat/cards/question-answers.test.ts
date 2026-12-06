@@ -23,7 +23,7 @@ const pick = (over: Partial<QuestionPick>): QuestionPick => ({
   ...over,
 });
 
-// DC-1, AC-09.2: the model gets exactly what the employee marked, one answer per question in their order.
+// DC-1, AC-09.2: the model gets exactly what the user marked, one answer per question in their order.
 describe('questionAnswers', () => {
   it.each([
     {

@@ -421,7 +421,7 @@ describe('Shell: new chat lifecycle (FR-03, FR-04, AC-03.2 / AC-03.3 / AC-04.1)'
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  // plugins CM-01, CM-02 (AC-06.1, AC-06.2 web half; UXRD MC-14): «+» lists every skill the employee sees under «Skills» —
+  // plugins CM-01, CM-02 (AC-06.1, AC-06.2 web half; UXRD MC-14): «+» lists every skill the user sees under «Skills» —
   //   «by hand» at one agents do not take by themselves — and a plugin's namesake of one's own skill says «· plugin …».
   // Fails when: a skill not offered to agents is left out of «Skills», a skill shows among «Agents», the two namesakes
   //   read the same, or the chosen plugin's skill does not become the chip with its plugin.

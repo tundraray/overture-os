@@ -20,9 +20,11 @@ import type {
 } from '@overture-os/contracts';
 import { StateBadge } from '@/components/state-badge';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { builtinName } from '@/i18n/builtin-name';
+import { builtinName, builtinRoleName } from '@/i18n/builtin-name';
 import type { LibraryTranslator } from '@/i18n/catalog';
+import type { Locale } from '@/i18n/pick-locale';
 import { cn } from 'cn';
+import { sharedWithViewer } from './record-rules';
 
 /**
  * Where the label reads the record from: a library row, or a run's origin — then the name, author
@@ -62,18 +64,22 @@ type LabelData = {
   mine: boolean;
   /** The viewer leads the record (`canEdit`): a plugin's owner who lost the right reads it as a recipient. */
   canEdit: boolean;
-  /** `null` — a built-in record; `undefined` — a chip whose row is not read yet. */
+  /** The record came with the platform (`builtinKey`). */
+  builtin: boolean;
+  /** `null` — a system record, nobody's; `undefined` — a chip whose row is not read yet. */
   author: string | null | undefined;
   /** The plugin a plugin's record belongs to, by name; `null` — not a plugin's record. */
   plugin: string | null;
+  /** A colleague's record opened to the viewer (DA-15), with the viewer's role it is opened to; `null` — not one. */
+  shared: { role: string | null } | null;
 };
 
-/** The source of MC-14: a word after « · », or the "built-in" badge. */
+/** The source of MC-14: a word after « · », or the "built-in" or "system" badge. */
 type Source = { text: string; badge: boolean };
 
 /**
  * The record label (design-system record-label.md, UXRD MC-17): name and source in plain words, and
- * "unavailable" on a record the list no longer holds. Text written by other employees is rendered as
+ * "unavailable" on a record the list no longer holds. Text written by other users is rendered as
  * text only. A built-in record's name shows in the page's language.
  */
 export function RecordLabel(props: RecordLabelProps) {
@@ -259,8 +265,9 @@ export const RECORD_KIND_ICON: Record<RecordKind, LucideIcon> = {
 };
 
 /**
- * MC-14 and MC-10: a plugin names who leads it, a plugin's record its plugin, one's own record "yours", a built-in one
- * the "built-in" badge; `null` — a chip whose row is not read yet.
+ * MC-14, MC-10 and deep-agents MC-28: a plugin names who leads it, a plugin's record its plugin, one's own record
+ * "yours", a colleague's record opened to the viewer "Open to you · by {name}", a record that
+ * came with the platform the "built-in" badge, another record without an owner the "system" one; `null` — a chip whose row is not read yet.
  */
 function sourceOf(t: LibraryTranslator, data: LabelData): Source | null {
   const word = (text: string): Source => ({ text, badge: false });
@@ -273,9 +280,17 @@ function sourceOf(t: LibraryTranslator, data: LabelData): Source | null {
   if (data.plugin !== null)
     return word(t('label.plugin', { name: data.plugin }));
   if (data.mine) return word(t('label.mine'));
-  return data.author === null
-    ? { text: t('label.builtin'), badge: true }
-    : null;
+  if (data.shared !== null && data.author != null)
+    return word(
+      data.shared.role === null
+        ? t('label.shared', { name: data.author })
+        : t('label.sharedRole', { role: data.shared.role, name: data.author }),
+    );
+  if (data.author !== null) return null;
+  return {
+    text: t(data.builtin ? 'label.builtin' : 'label.system'),
+    badge: true,
+  };
 }
 
 /** What a screen reader hears after the name, as one phrase (record-label.md, Accessibility). */
@@ -289,6 +304,15 @@ function spokenRest(
   if (data.unavailable) parts.push(t('label.unavailable', { kind: data.kind }));
   else if (data.mine && data.kind !== 'plugin' && data.plugin === null)
     parts.push(t('label.spoken.mine', { kind: data.kind }));
+  else if (data.shared !== null && data.author != null)
+    parts.push(
+      data.shared.role === null
+        ? t('label.spoken.shared', { name: data.author })
+        : t('label.spoken.sharedRole', {
+            role: data.shared.role,
+            name: data.author,
+          }),
+    );
   else if (source !== null) parts.push(source.text);
   if (withVersion)
     parts.push(t('label.spoken.version', { version: data.version }));
@@ -337,8 +361,10 @@ function useLabelData(props: RecordLabelSource): LabelData {
       unavailable: live === null,
       mine: live != null && live.mine,
       canEdit: live?.canEdit === true,
+      builtin: live != null && live.builtinKey !== null,
       author: live == null ? undefined : (live.author?.name ?? null),
       plugin: plugin?.name ?? null,
+      shared: sharedOf(live, locale),
     };
   }
   const header =
@@ -359,7 +385,21 @@ function useLabelData(props: RecordLabelSource): LabelData {
     unavailable: live === null,
     mine,
     canEdit: live?.canEdit === true,
+    builtin: header.builtinKey !== null,
     author: header.author?.name ?? null,
     plugin: plugin?.name ?? null,
+    shared: sharedOf(live, locale),
+  };
+}
+
+/** DA-15 from the live row: only a record the viewer's library holds is opened to them. */
+function sharedOf(
+  live: RecordSummary | null | undefined,
+  locale: Locale,
+): LabelData['shared'] {
+  const shared = live == null ? null : sharedWithViewer(live);
+  if (shared === null) return null;
+  return {
+    role: shared.role === null ? null : builtinRoleName(shared.role, locale),
   };
 }

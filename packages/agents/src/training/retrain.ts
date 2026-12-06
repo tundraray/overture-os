@@ -45,7 +45,7 @@ export function createRetrainTool(deps: {
   return {
     name: RETRAIN_TOOL,
     description:
-      'Start a new round of this training when the employee asks to train the agent again: its base is the active version of the agent, and up to five newest past tasks of the agent are chosen anew. Then do tasks 2, 3 and 4 of your list again. Returns the number of chosen past tasks.',
+      'Start a new round of this training when the user asks to train the agent again: its base is the active version of the agent, and up to five newest past tasks of the agent are chosen anew. Then do tasks 2, 3 and 4 of your list again. Returns the number of chosen past tasks.',
     argsSchema: NoArgsSchema,
     mode: 'in_commit',
     // The access gate is asked here, before the commit holds a connection.

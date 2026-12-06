@@ -18,7 +18,7 @@ export type AttachFiles = {
   composerSeed: ComposerSeed;
   target: SeedTarget;
   files: readonly File[];
-  /** The employee's limit; `undefined` until the employee is read — then the server's 413 checks the size. */
+  /** The user's limit; `undefined` until the user is read — then the server's 413 checks the size. */
   maxFileMb: number | undefined;
 };
 
@@ -27,7 +27,7 @@ export type AttachFiles = {
  * than the limit does not stand: the refusal line names every such file of this «attach» in one sentence, and the
  * previous line goes. Each other file becomes a tile and starts uploading at once; the tile follows its upload —
  * percent, then the server's summary or the failure. A 413 removes the tile and names the file with the server's
- * limit, which is current when the page's one is not. A cancelled upload is the employee's choice and is neither a
+ * limit, which is current when the page's one is not. A cancelled upload is the user's choice and is neither a
  * failure nor logged. The log names the file, never its content. Returns the tiles that stood.
  */
 export function attachFiles({

@@ -22,7 +22,7 @@ const optionalDocumentTime = (name: string) =>
 /**
  * A notepad document (self-learning design-notepad.md KD-1): it belongs to a conversation of the tree. Its text
  * lives only in its immutable versions; the row points to the current one (document-coediting KD-1). `updated_at`
- * moves with every write of the row: lists sort by it and an agent's write checks it (KD-4). After the employee's
+ * moves with every write of the row: lists sort by it and an agent's write checks it (KD-4). After the user's
  * first edit an agent's write lands in the one pending proposal on the row (KD-3): its text, its last author, the time
  * of its last change and its base — the version that was current when it appeared. All four are set or all empty.
  */

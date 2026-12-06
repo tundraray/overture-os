@@ -9,7 +9,7 @@ import { describeApiError } from '@/lib/api/api-request';
 import { loginPath } from '@/features/auth/login-reason';
 import type { logger as appLogger } from '@/lib/logger';
 
-/** `user` is `null` while the employee is not read yet. */
+/** `user` is `null` while the user is not read yet. */
 export type CurrentUserState = { user: CurrentUser | null };
 
 export type CurrentUserStore = StoreApi<CurrentUserState> & {
@@ -18,21 +18,21 @@ export type CurrentUserStore = StoreApi<CurrentUserState> & {
   /** Ends the session, then loads the login page in full, so no store of this session survives. */
   signOut: () => Promise<void>;
   /**
-   * The API answered 403 `ADMIN_REQUIRED`: the read employee loses `isAdmin`. Idempotent, because several
+   * The API answered 403 `ADMIN_REQUIRED`: the read user loses `isAdmin`. Idempotent, because several
    * requests in flight may get the 403 at once.
    */
   revokeAdmin: () => void;
-  /** The API confirmed the employee's interface language: the read employee carries it from now on. */
+  /** The API confirmed the user's interface language: the read user carries it from now on. */
   setLanguage: (language: Language) => void;
-  /** The API confirmed the employee's default notification level (live-feed FR-10). */
+  /** The API confirmed the user's default notification level (live-feed FR-10). */
   setNotificationLevel: (level: NotificationLevel) => void;
-  /** The API saved the employee's own theme; null — as in the organisation (theming KD-1). */
+  /** The API saved the user's own theme; null — as in the organisation (theming KD-1). */
   setTheme: (theme: ThemeId | null) => void;
   /** The API saved the organisation's theme (theming Flow 4). */
   setOrganizationTheme: (organizationTheme: ThemeId) => void;
-  /** The employee opened "What's new" up to this entry: the dot goes out at once, before the API answers (KD-3). */
+  /** The user opened "What's new" up to this entry: the dot goes out at once, before the API answers (KD-3). */
   setNewsSeen: (newsSeenId: string) => void;
-  /** The employee closed the tour that opened itself: it does not open itself again in this tab (Invariant 3). */
+  /** The user closed the tour that opened itself: it does not open itself again in this tab (Invariant 3). */
   setTourDone: () => void;
 };
 
@@ -107,7 +107,7 @@ export function createCurrentUserStore({
   });
 }
 
-/** The theme the interface is drawn in: the employee's own, without it the organisation's (theming, Terms). */
+/** The theme the interface is drawn in: the user's own, without it the organisation's (theming, Terms). */
 export const effectiveTheme = ({
   theme,
   organizationTheme,

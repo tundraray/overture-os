@@ -1,9 +1,9 @@
 export {
   createLogger,
-  createSecretMasker,
   errorText,
   isSecretFieldName,
   LOGGER,
+  maskSecrets,
   rememberSecret,
   withoutQueryParams,
   withoutQueryParamsText,

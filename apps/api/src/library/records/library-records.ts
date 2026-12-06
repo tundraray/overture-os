@@ -104,7 +104,7 @@ function idsOfKind(
   return rows.filter((row) => row.kind === kind).map((row) => row.id);
 }
 
-/** A role or an employee by id, with the place of its name in the database's order of names. */
+/** A role or a user by id, with the place of its name in the database's order of names. */
 interface Placed<T> {
   readonly row: T;
   readonly place: number;
@@ -143,7 +143,7 @@ function authorOf(user: UserName): RecordAuthor {
 /**
  * What the library's services share: the reads of records — the repository's two conditions
  * (ADR-0016) with authors and holders named through `IdentityDirectory` — who
- * looks, the delete, the audit event and the one log record of an operation.
+ * looks, the delete and the audit event.
  */
 @Injectable()
 export class LibraryRecords {
@@ -534,56 +534,5 @@ export class LibraryRecords {
       after: after && auditSample(after, extra),
       outcome: 'ok',
     });
-  }
-
-  // ---------- Log ----------
-
-  /**
-   * Runs one operation and logs it once: who, which record, its kind and version, the outcome or the
-   * refusal's code and reason, the duration. Never a prompt, a description or content.
-   */
-  async logged<T>(
-    operation: string,
-    fields: LogFields,
-    action: () => Promise<T>,
-    outcomeFields: (result: T) => LogFields = () => ({}),
-  ): Promise<T> {
-    const startedAt = Date.now();
-    try {
-      const result = await action();
-      this.logger.info('library operation', {
-        operation,
-        ...fields,
-        outcome: 'ok',
-        ...outcomeFields(result),
-        durationMs: Date.now() - startedAt,
-      });
-      return result;
-    } catch (error) {
-      if (error instanceof HttpException) {
-        const answer = error.getResponse();
-        const { errorCode, reason } =
-          typeof answer === 'object'
-            ? (answer as { errorCode?: unknown; reason?: unknown })
-            : {};
-        this.logger.info('library operation refused', {
-          operation,
-          ...fields,
-          outcome: 'refused',
-          errorCode,
-          reason,
-          durationMs: Date.now() - startedAt,
-        });
-      } else {
-        this.logger.error('library operation failed', {
-          operation,
-          ...fields,
-          outcome: 'failed',
-          error,
-          durationMs: Date.now() - startedAt,
-        });
-      }
-      throw error;
-    }
   }
 }

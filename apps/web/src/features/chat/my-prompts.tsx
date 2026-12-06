@@ -23,7 +23,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
-  EMPLOYEE_SEARCH_DELAY_MS,
+  USER_SEARCH_DELAY_MS,
   useDebouncedValue,
 } from '@/hooks/use-debounced-value';
 import { usePagedResource, type PagedResource } from '@/hooks/use-resource';
@@ -36,7 +36,7 @@ import { STAR_ICON_CLASS } from '@/features/chat/thread/message-star';
 import { MarkedTextView } from '@/components/marked-text';
 
 /**
- * «Мои промпты» (composer-context PH-01, KD-7; my-prompts.md): the employee's sent texts, starred first, searched by the
+ * «Мои промпты» (composer-context PH-01, KD-7; my-prompts.md): the user's sent texts, starred first, searched by the
  * server; a chosen row's text goes to the composer. The body mounts with the open dialog, so each open starts on
  * «All conversations» with an empty search.
  */
@@ -110,7 +110,7 @@ function PromptsBody({
   const [typed, setTyped] = useState('');
   const { apiClient } = useShellServices();
   const [scope, setScope] = useState<Scope>('all');
-  const q = useDebouncedValue(typed.trim(), EMPLOYEE_SEARCH_DELAY_MS);
+  const q = useDebouncedValue(typed.trim(), USER_SEARCH_DELAY_MS);
   const scopedThread = scope === 'thread' ? (threadId ?? undefined) : undefined;
   const list = usePagedResource(
     async (cursor) => {

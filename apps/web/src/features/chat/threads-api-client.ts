@@ -108,7 +108,7 @@ async function listThreads({
   });
 }
 
-/** 204: every conversation of the employee with a new answer or a failure is marked seen (attention-push KD-3). */
+/** 204: every conversation of the user with a new answer or a failure is marked seen (attention-push KD-3). */
 async function markAllSeen(): Promise<void> {
   await apiRequest({ path: '/api/threads/seen', method: 'PUT' });
 }
@@ -146,7 +146,7 @@ async function mentionOptions({
 }
 
 /**
- * GET /api/prompts: one page of the employee's sent texts, starred first (composer-context KD-7); `threadId` — only that
+ * GET /api/prompts: one page of the user's sent texts, starred first (composer-context KD-7); `threadId` — only that
  * conversation, `cursor` — the previous page's `nextCursor`.
  */
 async function listPrompts({
@@ -168,12 +168,12 @@ async function listPrompts({
 const starRoute = (threadId: string, seq: number): string =>
   `${threadRoute(threadId)}/messages/${seq}/star`;
 
-/** 204: the employee's message is starred; a repeat changes nothing. 404 `THREAD_NOT_FOUND` or `MESSAGE_NOT_FOUND`. */
+/** 204: the user's message is starred; a repeat changes nothing. 404 `THREAD_NOT_FOUND` or `MESSAGE_NOT_FOUND`. */
 async function starMessage(threadId: string, seq: number): Promise<void> {
   await apiRequest({ path: starRoute(threadId, seq), method: 'PUT' });
 }
 
-/** 204: the star is taken off every message of the employee's with this one's text (design-server.md DC-12). */
+/** 204: the star is taken off every message of the user's with this one's text (design-server.md DC-12). */
 async function unstarMessage(threadId: string, seq: number): Promise<void> {
   await apiRequest({ path: starRoute(threadId, seq), method: 'DELETE' });
 }
@@ -216,7 +216,7 @@ async function deleteThread(threadId: string): Promise<void> {
 
 /**
  * 201: the fork; 409 `FORK_REFUSED` carries its `reason`. Without `body` the whole conversation is forked; `throughSeq`
- * forks it through that message, `edit` replaces an employee's message (improvements design-web.md, KD-2).
+ * forks it through that message, `edit` replaces a user's message (improvements design-web.md, KD-2).
  */
 async function forkThread(
   threadId: string,
@@ -249,7 +249,7 @@ async function markUnread(threadId: string): Promise<void> {
 }
 
 /**
- * 200: the conversation with a title the model made from the employee's last messages (read-marks KD-5). 409
+ * 200: the conversation with a title the model made from the user's last messages (read-marks KD-5). 409
  * `TITLE_SET_BY_HAND`, 502 `TITLE_NOT_GENERATED`; the title stays as it was.
  */
 async function regenerateTitle(threadId: string): Promise<ThreadSummary> {
@@ -260,7 +260,7 @@ async function regenerateTitle(threadId: string): Promise<ThreadSummary> {
   });
 }
 
-/** 204: the conversation's own notification level, `null` — as the employee's default (live-feed KD-7). */
+/** 204: the conversation's own notification level, `null` — as the user's default (live-feed KD-7). */
 async function setNotificationLevel(
   threadId: string,
   level: NotificationLevel | null,
@@ -273,7 +273,7 @@ async function setNotificationLevel(
   });
 }
 
-/** 204: the conversation is pinned, in a section of the employee's or in the dates groups (history-organisation KD-1). */
+/** 204: the conversation is pinned, in a section of the user's or in the dates groups (history-organisation KD-1). */
 async function placeThread(
   threadId: string,
   body: ThreadPlaceRequest,
@@ -298,7 +298,7 @@ async function setThreadArchived(
   });
 }
 
-/** GET /api/archive: a page of the employee's archived conversations, last archived first. */
+/** GET /api/archive: a page of the user's archived conversations, last archived first. */
 async function listArchive(cursor?: string): Promise<ArchiveResponse> {
   const query =
     cursor === undefined ? '' : `?cursor=${encodeURIComponent(cursor)}`;
@@ -311,7 +311,7 @@ async function listArchive(cursor?: string): Promise<ArchiveResponse> {
 const sectionRoute = (sectionId: string): string =>
   `/api/sections/${encodeURIComponent(sectionId)}`;
 
-/** 201: a section of the employee's, last in his order. */
+/** 201: a section of the user's, last in his order. */
 async function createSection(name: string): Promise<Section> {
   const body: SectionNameRequest = { name };
   return apiRequest({
@@ -340,7 +340,7 @@ async function deleteSection(sectionId: string): Promise<void> {
   await apiRequest({ path: sectionRoute(sectionId), method: 'DELETE' });
 }
 
-/** 204: the employee's sections stand in this order; the whole list goes in one request (owner-ordered-list.md). */
+/** 204: the user's sections stand in this order; the whole list goes in one request (owner-ordered-list.md). */
 async function orderSections(sectionIds: readonly string[]): Promise<void> {
   const body: SectionOrderRequest = { sectionIds: [...sectionIds] };
   await apiRequest({ path: '/api/sections/order', method: 'PUT', body });
@@ -402,7 +402,7 @@ async function getThreadDocument(
 }
 
 /**
- * The employee's text as a new version (document-coediting Flow 1); 409 DOCUMENT_VERSION_CONFLICT when the current
+ * The user's text as a new version (document-coediting Flow 1); 409 DOCUMENT_VERSION_CONFLICT when the current
  * version is no longer `expectedVersion`. Answers the whole document.
  */
 async function saveThreadDocument(
@@ -718,7 +718,7 @@ async function listThreadFiles(threadId: string): Promise<ThreadFilesResponse> {
   });
 }
 
-/** The conversation's outline (history-organisation FR-13): every employee message and main-agent answer, by `seq`. */
+/** The conversation's outline (history-organisation FR-13): every user message and main-agent answer, by `seq`. */
 async function getThreadOutline(
   threadId: string,
 ): Promise<ThreadOutlineResponse> {

@@ -18,7 +18,7 @@
 
 Отвергнуты: отдельное структурированное поле подробности в `tool_result` — его пришлось бы добавить в две схемы записи и научить `toolResultOf` его показывать, а модель всё равно прочла бы тот же текст. Поле `refusalDetail` занято подробностью отказа модели и имеет её форму.
 
-#### KD-2: Аргументы MCP-вызова проверяет `ToolRunner.check` валидатором JSON Schema, который уже лежит в клиенте MCP (`@modelcontextprotocol/client/validators/ajv`)
+#### KD-2: Аргументы MCP-вызова проверяет `checkCall` валидатором JSON Schema, который уже лежит в клиенте MCP (`@modelcontextprotocol/client/validators/ajv`)
 
 Схема аргументов MCP-инструмента — произвольная JSON Schema, которую сервер прислал в `tools/list`, а платформа сохранила в `mcp_servers.tools`. Клиент MCP 2.4.0, который пакет `agents` уже объявляет, отдаёт подпутём `validators/ajv` класс `AjvJsonSchemaValidator` со своей копией ajv 8.18 и форматами. Он понимает JSON Schema 2020-12, 2019-09, draft-07 и draft-06 и возвращает текст ошибки, который называет аргумент и ожидание (прочитано в `dist` пакета, не запускалось). Новой зависимости нет. Схема с неизвестным диалектом, схема, которая не компилируется, и исключение во время самой проверки дают один исход: `check` пропускает вызов без проверки и сообщает вызывающему, почему, а вызывающий пишет это в журнал (AC-02.3).
 
@@ -97,7 +97,7 @@ Follows the [code system](../../code-system/README.md).
 | `endOfTurn` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | вход «ответ обрезан» (KD-3) |
 | `ModelClient.call` | — | extended | признак `cutOff` в ответе (KD-3) |
 | Шаг модели | [step-handler.md](../../code-system/patterns/step-handler.md), [logging.md](../../code-system/patterns/logging.md) | extended | поля журнала шага (FR-07) |
-| `ToolRunner.check` | — | extended | проверка MCP-аргументов по схеме, текст ошибки (KD-2) |
+| `checkCall` | — | extended | проверка MCP-аргументов по схеме, текст ошибки (KD-2) |
 | `AjvJsonSchemaValidator` | — | reused | из `@modelcontextprotocol/client/validators/ajv`; в коде проекта валидатора JSON Schema нет (KD-2) |
 | `toOutcome`, `McpOutcome`, `ToolExecution` | — | extended | `unknown`, текст сбоя (KD-4) |
 | Правило повтора | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | повтора вызовов и сравнения аргументов в `packages/agents/src` не было (KD-5) |
@@ -105,7 +105,7 @@ Follows the [code system](../../code-system/README.md).
 | Порт `AccessAudit`, хук в `apps/api` | [composition-root.md](../../code-system/patterns/composition-root.md) | extended | вторая запись `tool_call_refused` (KD-6) |
 | `ToolRefusalReasonSchema` | — | extended | значение `repeated_call` и миграция CHECK |
 
-`ToolRunner.check` зовёт функцию `checkCall` из `call-check.ts`; правило повтора `repeatOf` лежит в `agent/rules/call-rule.ts`.
+Проверку делает функция `checkCall` из `tools/call-check.ts`; правило повтора `repeatOf` лежит в `agent/rules/call-rule.ts`.
 
 ## Acceptance Criteria
 
@@ -241,7 +241,7 @@ flowchart TB
     entry(["▶ ответ модели с вызовами"])
     subgraph api["api"]
         tstep["1 · шаг инструментов<br/>вызовы ответа по порядку"]
-        check["2 · ToolRunner.check<br/>права и аргументы по схеме"]
+        check["2 · checkCall<br/>права и аргументы по схеме"]
         rep["3 · правило повтора<br/>пометка или отказ"]
         runner["4 · ToolRunner<br/>исход и текст платформы"]
         audit["AuditLog<br/>tool_call_refused в аудит"]
@@ -600,3 +600,4 @@ DC-2 (текст отказа вызова из скрипта) и DC-5 (`unknow
 | 1.0 | 2026-11-21 | Первая версия |
 | 1.1 | 2026-11-21 | По построенному коду: `pattern`, `patternProperties` и `format` проверяет сервер (ReDoS в процессе API), валидатор собирается на каждый вызов, исключение при проверке даёт пропуск; Test Strategy после сокращения тестов |
 | 1.2 | 2026-12-06 | Чистка от устаревших описаний |
+| 1.3 | 2026-12-06 | Сверка с кодом: проверку вызова делает функция `checkCall` |

@@ -22,7 +22,7 @@ const onError = (error: IntlError): void => {
   });
 };
 
-// The key name is never shown to the employee (NFR-02); the failure is already logged by onError.
+// The key name is never shown to the user (NFR-02); the failure is already logged by onError.
 const getMessageFallback = (): string => '';
 
 /**

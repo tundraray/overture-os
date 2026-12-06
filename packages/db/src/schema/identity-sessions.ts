@@ -3,7 +3,7 @@ import { app } from './app';
 import { createdAt } from './helpers';
 import { identityUsers } from './identity-users';
 
-/** Session of an employee; its limits are computed from the settings, not stored (KD-2). */
+/** Session of a user; its limits are computed from the settings, not stored (KD-2). */
 export const identitySessions = app.table(
   'identity_sessions',
   {

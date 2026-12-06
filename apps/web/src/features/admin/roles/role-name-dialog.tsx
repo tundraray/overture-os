@@ -21,7 +21,7 @@ import {
   AdminSelectField,
   AdminTextField,
 } from '@/components/admin-form';
-import { audienceApi } from '@/features/library/plugins/audience-api';
+import { audienceApi } from '@/features/library/audience-api';
 
 /** The "Copy from role" choice that copies nothing. */
 const NO_COPY = 'none';

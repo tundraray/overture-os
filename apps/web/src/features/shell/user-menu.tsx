@@ -85,7 +85,7 @@ function spendText(
 }
 
 /**
- * UM-01: how many personal-OAuth servers still wait for the employee's sign-in, read when the shell mounts
+ * UM-01: how many personal-OAuth servers still wait for the user's sign-in, read when the shell mounts
  * and again after each change of the connections in this tab ("Disconnect" on "My access"). A failed read
  * keeps the last count; before the first read nothing is shown.
  */
@@ -123,10 +123,10 @@ function menuLabel(
 const TOOLTIP_DELAY_MS = 300;
 
 /**
- * UM-01 (SB-11, RL-04) + TM-01 + SP-01: the signed-in employee's avatar at the bottom of the rail, its name in a
+ * UM-01 (SB-11, RL-04) + TM-01 + SP-01: the signed-in user's avatar at the bottom of the rail, its name in a
  * tooltip; the menu to its right holds the name, the email and the month's spend, "My access", the mode, the line
  * "Theme: …" to the theme section and "Sign out" — no "Admin panel": it is in the rail (RL-03).
- * Servers waiting for the employee's sign-in put a `--warning` dot on the avatar and the dot with their count next
+ * Servers waiting for the user's sign-in put a `--warning` dot on the avatar and the dot with their count next
  * to "My access".
  */
 export function UserMenu({

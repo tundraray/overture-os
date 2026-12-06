@@ -52,7 +52,7 @@ describe('builtinRoleName', () => {
       'Super administrator',
       RU_NAMES.super_admin,
     ],
-    ['the everyone role', 'All employees', RU_NAMES.everyone],
+    ['the everyone role', 'All users', RU_NAMES.everyone],
     ['a role an administrator named', 'SRE', 'SRE'],
   ])('%s', (_, name, expected) => {
     expect(builtinRoleName(name, 'ru')).toBe(expected);

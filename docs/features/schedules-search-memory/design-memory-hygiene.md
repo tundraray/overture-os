@@ -85,7 +85,7 @@ Follows the [code system](../../code-system/README.md).
 |---|---|---|---|
 | Таблицы `memories` и `memory_versions`, их репозиторий | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md), [immutable-versions.md](../../code-system/patterns/immutable-versions.md) | extended | `memory_versions` новая; таблицы истории для записей памяти в `packages/db` не было |
 | Служба изменения записи | [immutable-versions.md](../../code-system/patterns/immutable-versions.md) | new | искали в `LibrarySave`, `AgentsRepository.activateVersion`, `DocumentsRepository.updateText` — все про другие записи (KD-3) |
-| Проверка записи по шаблонам | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | фиксированный список шаблонов (KD-4); в `packages` проверки текста по шаблонам секретов нет — маска `createSecretMasker` прячет только известные значения |
+| Проверка записи по шаблонам | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | фиксированный список шаблонов (KD-4); в `packages` проверки текста по шаблонам секретов нет — маска `maskSecrets` прячет только известные значения |
 | `remember`, `read_memory`, `forget` | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended | номер версии в аргументах и ответах, проверка записи в `execute` у `remember`, три причины отказа |
 | Блок памяти | [step-prompt-block.md](../../code-system/patterns/step-prompt-block.md) | extended | берёт только живые записи |
 | `memoryOf`, маска секретов | [pure-decision.md](../../code-system/patterns/pure-decision.md), [logging.md](../../code-system/patterns/logging.md) | reused | — |
@@ -634,3 +634,4 @@ stateDiagram-v2
 | 1.1 | 2026-11-25 | KD-4: проверка записи — фиксированный список шаблонов, решение владельца |
 | 1.2 | 2026-11-26 | Сверка с кодом: `remember` с номером для несуществующей записи, неизменность версий через репозиторий, автор удалённого сотрудника, отклонённый вызов у тренера, предел номера версии |
 | 1.3 | 2026-12-06 | Чистка от устаревших описаний |
+| 1.4 | 2026-12-06 | Сверка с кодом: маска секретов — `maskSecrets` |

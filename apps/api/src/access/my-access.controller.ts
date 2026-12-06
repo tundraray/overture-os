@@ -9,7 +9,7 @@ import type { AuthedRequest } from '../identity/auth-user';
 import { AccessService } from './access.service';
 
 /**
- * "My access" of the signed-in employee (design-access.md, Contract Definitions). It lives in
+ * "My access" of the signed-in user (design-access.md, Contract Definitions). It lives in
  * `AccessAdminModule` because the readiness of the models' providers comes from `AgentsProviders` and the `chat`
  * agent's active version from the `RecordLibrary` port (port-module-split.md).
  */

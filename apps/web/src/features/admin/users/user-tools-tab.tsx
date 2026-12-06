@@ -77,7 +77,7 @@ const sameMarks = (a: Marks, b: Marks): boolean =>
   );
 
 /**
- * The marks a personal "Selected" starts with (access-level-editor, the employee's servers): what the role's start
+ * The marks a personal "Selected" starts with (access-level-editor, the user's servers): what the role's start
  * would mark, "Allowed"; after "Denied" every tool "Denied".
  */
 function personalPickStart(
@@ -103,7 +103,7 @@ export type UserLevelsState = {
 };
 
 /**
- * The employee's personal levels and their draft, owned by the employee's page and not by the tab, so switching
+ * The user's personal levels and their draft, owned by the user's page and not by the tab, so switching
  * tabs keeps unsaved changes and the opened rows (access-levels KD-7).
  */
 export function useUserLevels(userId: string): UserLevelsState {
@@ -153,7 +153,7 @@ const coverageOf = (
     personal: value,
   });
 
-/** "Total": the tools the employee gets on a working server; nothing, or a server that does not work, is «—». */
+/** "Total": the tools the user gets on a working server; nothing, or a server that does not work, is «—». */
 function userGives(
   server: UserServerLevel,
   superAdmin: boolean,
@@ -167,12 +167,12 @@ function userGives(
 }
 
 type UserToolsTabProps = {
-  /** The employee's name as the page shows it. */
+  /** The user's name as the page shows it. */
   userName: string;
   levels: UserLevelsState;
 };
 
-/** UXRD EA-01: the employee's "Tools" — personal levels, effective access and where it comes from. */
+/** UXRD EA-01: the user's "Tools" — personal levels, effective access and where it comes from. */
 export function UserToolsTab({ userName, levels }: UserToolsTabProps) {
   const t = useTranslations('admin.users.tools');
   const tLevels = useTranslations('admin.levels');
@@ -242,7 +242,7 @@ function NoServers() {
 const table = USER_LEVEL_TABLE;
 
 /**
- * EA-01: access-level-editor, variant for the employee's servers — the filter, a row per registered server with the
+ * EA-01: access-level-editor, variant for the user's servers — the filter, a row per registered server with the
  * personal level, the effective total and "From", the tools expandable on every server with tools, and the save
  * bar. The draft and the opened rows belong to the page; the filter and the groups live while the tab is open.
  */
@@ -267,7 +267,7 @@ function LevelEditor({
   );
   const saving = draft.status === 'saving';
 
-  // "Selected" opens its row; the tools stay expandable at every other level (the employee's servers variant).
+  // "Selected" opens its row; the tools stay expandable at every other level (the user's servers variant).
   const setLevel = (server: string, level: UserLevel): void => {
     draft.setLevel(server, level);
     if (level === 'pick') draft.setExpanded(server, true);
@@ -456,7 +456,7 @@ function useSourceName(
 
 /**
  * "From" (MC-40): "Super administrator"; otherwise "denied personally" first under a personal "Denied", then
- * every role with its level, "All employees" among them, and "personally" while the personal level gives something.
+ * every role with its level, "All users" among them, and "personally" while the personal level gives something.
  */
 function AccessFrom({
   server,

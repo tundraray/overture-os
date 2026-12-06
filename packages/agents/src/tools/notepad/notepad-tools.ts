@@ -19,8 +19,9 @@ import { z } from 'zod';
 import { descriptionLine } from '../../start/chat-listing';
 import {
   linesOf,
-  pageOf,
-  readToolResultSettings,
+  PageArgsShape,
+  pageAnswer,
+  readPage,
 } from '../results/large-result';
 import type { InCommitAgentTool, ToolCaller, ToolRunResult } from '../tool';
 import {
@@ -55,7 +56,7 @@ const CreateArgsSchema = z.object({
   report: z
     .boolean()
     .default(false)
-    .describe('true — the document is the full result for the employee'),
+    .describe('true — the document is the full result for the user'),
 });
 type CreateArgs = z.infer<typeof CreateArgsSchema>;
 
@@ -79,22 +80,7 @@ type ReplaceArgs = z.infer<typeof ReplaceArgsSchema>;
 
 const ReadArgsSchema = z.object({
   document: documentNumber,
-  offset: z
-    .number()
-    .int()
-    .min(1)
-    .default(1)
-    .describe(
-      'The first line to read, 1 = the first line. A page names the offset of the next one.',
-    ),
-  limit: z
-    .number()
-    .int()
-    .min(1)
-    .optional()
-    .describe(
-      'At most this many lines. Without it, as many lines as one page holds.',
-    ),
+  ...PageArgsShape,
 });
 type ReadArgs = z.infer<typeof ReadArgsSchema>;
 
@@ -102,15 +88,15 @@ const NoArgsSchema = z.object({});
 type NoArgs = z.infer<typeof NoArgsSchema>;
 
 const CREATE_DESCRIPTION = [
-  'Create a document in your notepad, which the employee sees in the conversation and the agents working with you share.',
+  'Create a document in your notepad, which the user sees in the conversation and the agents working with you share.',
   'One answer cannot hold a long text: write a large document in parts, notepad_create with the first part, then notepad_append.',
-  'The full result for the employee is a document with report true.',
+  'The full result for the user is a document with report true.',
   'The answer gives the number and the size of the document, never its text.',
 ].join(' ');
 
-/** How a write behaves once the employee edited the document (KD-3). */
+/** How a write behaves once the user edited the document (KD-3). */
 const PROPOSAL_RULE =
-  'Once the employee has edited a document, a change goes into its proposal, which waits for their decision.';
+  'Once the user has edited a document, a change goes into its proposal, which waits for their decision.';
 
 const APPEND_DESCRIPTION = `Add text to the end of a document of your notepad by its number. The answer gives the new size, never the text. ${PROPOSAL_RULE}`;
 
@@ -126,7 +112,7 @@ const LIST_DESCRIPTION =
   'List the documents of your notepad in the order of creation: number, title, description, report mark, who wrote ' +
   'last, size and a mark of a pending proposal.';
 
-const PAST_DESCRIPTION = `List up to ${PAST_DOCUMENTS_MAX} documents of your earlier runs for this employee, most recently changed first; read one with notepad_read.`;
+const PAST_DESCRIPTION = `List up to ${PAST_DOCUMENTS_MAX} documents of your earlier runs for this user, most recently changed first; read one with notepad_read.`;
 
 /**
  * The notepad the caller works in (design-notepad.md KD-3; document-coediting KD-6): the whole tree for a
@@ -197,7 +183,7 @@ function proposed(
     outcome: 'success',
     text: [
       documentLine(document),
-      "The employee has edited this document, so the change waits in its proposal for the employee's decision; " +
+      "The user has edited this document, so the change waits in its proposal for the user's decision; " +
         'the saved text did not change.',
       `Proposal size: ${sizeOf(text)}`,
     ].join('\n'),
@@ -341,30 +327,16 @@ export function createNotepadTools(deps: {
           : undefined);
       if (row === undefined) return notFound(args.document);
       const proposal = own?.proposalText ?? null;
-      const settings = await readToolResultSettings(settingsRows);
-      const page = pageOf(proposal ?? row.text, {
-        offset: args.offset,
-        ...(args.limit === undefined ? {} : { limit: args.limit }),
-        maxTokens: settings.readMaxTokens,
-      });
-      if (page.kind === 'past_end')
-        return refused(
-          `Offset ${args.offset} is past the last line ${page.total} of document ${args.document}.`,
-        );
-      return {
-        kind: 'done',
-        outcome: 'success',
-        text: [
-          documentLine(row),
-          ...(proposal === null
-            ? []
-            : [
-                "This is the text with the pending proposal, which waits for the employee's decision; the saved " +
-                  'text has no proposal.',
-              ]),
-          page.text,
-        ].join('\n'),
-      };
+      const page = await readPage(settingsRows, proposal ?? row.text, args);
+      return pageAnswer(page, args.offset, [
+        documentLine(row),
+        ...(proposal === null
+          ? []
+          : [
+              "This is the text with the pending proposal, which waits for the user's decision; the saved " +
+                'text has no proposal.',
+            ]),
+      ]);
     },
   });
 
@@ -380,7 +352,7 @@ export function createNotepadTools(deps: {
       const text = rows
         .map(
           (row) =>
-            `${row.id}. ${row.title}${row.report ? ' [report]' : ''}${row.proposalAt === null ? '' : ' [pending proposal]'} — ${row.description} (last written by ${row.writer ?? 'the employee'}, ${row.chars} characters)`,
+            `${row.id}. ${row.title}${row.report ? ' [report]' : ''}${row.proposalAt === null ? '' : ' [pending proposal]'} — ${row.description} (last written by ${row.writer ?? 'the user'}, ${row.chars} characters)`,
         )
         .join('\n');
       return { kind: 'done', outcome: 'success', text };

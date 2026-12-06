@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { tourOpensItself } from './tour-steps';
 
-// AC-26.1, AC-26.4, KD-2: red when the tour opens for an employee created before its release or after the tour mark.
+// AC-26.1, AC-26.4, KD-2: red when the tour opens for a user created before its release or after the tour mark.
 describe('tourOpensItself — the rule of the first-run tour', () => {
   it.each([
     {
-      name: 'a new employee without the mark',
+      name: 'a new user without the mark',
       createdAt: '2026-12-08T09:30:00.000Z',
       tourDone: false,
       expected: true,
@@ -17,13 +17,13 @@ describe('tourOpensItself — the rule of the first-run tour', () => {
       expected: true,
     },
     {
-      name: 'a new employee who finished or skipped it',
+      name: 'a new user who finished or skipped it',
       createdAt: '2026-12-08T09:30:00.000Z',
       tourDone: true,
       expected: false,
     },
     {
-      name: 'an employee created before the release',
+      name: 'a user created before the release',
       createdAt: '2026-12-05T23:59:59.000Z',
       tourDone: false,
       expected: false,

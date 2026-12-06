@@ -62,33 +62,6 @@ export type ModelDefaultInvalidReason = z.infer<
   typeof ModelDefaultInvalidReasonSchema
 >;
 
-/** 422 MODEL_DEFAULT_INVALID of PUT /api/admin/model-defaults; `model` is the rejected id. */
-export const ModelDefaultInvalidErrorSchema = ApiErrorSchema.extend({
-  errorCode: z.literal(AccessErrorCode.MODEL_DEFAULT_INVALID),
-  reason: ModelDefaultInvalidReasonSchema,
-  model: z.string().min(1),
-});
-export type ModelDefaultInvalidError = z.infer<
-  typeof ModelDefaultInvalidErrorSchema
->;
-
-/** 409 MODEL_ID_TAKEN of POST /api/admin/models; `model` is the taken id (model-catalogue KD-3). */
-export const ModelIdTakenErrorSchema = ApiErrorSchema.extend({
-  errorCode: z.literal(AccessErrorCode.MODEL_ID_TAKEN),
-  model: z.string().min(1),
-});
-export type ModelIdTakenError = z.infer<typeof ModelIdTakenErrorSchema>;
-
-/** 422 MODEL_PROVIDER_INVALID of POST /api/admin/models; `model` is the refused id (model-catalogue KD-3). */
-export const ModelProviderInvalidErrorSchema = ApiErrorSchema.extend({
-  errorCode: z.literal(AccessErrorCode.MODEL_PROVIDER_INVALID),
-  reason: ModelProviderInvalidReasonSchema,
-  model: z.string().min(1),
-});
-export type ModelProviderInvalidError = z.infer<
-  typeof ModelProviderInvalidErrorSchema
->;
-
 /** `reason` of a 422 GRANT_TARGET_UNKNOWN. */
 export const GrantTargetUnknownReasonSchema = z.enum(['model_unknown']);
 export type GrantTargetUnknownReason = z.infer<
@@ -245,14 +218,14 @@ const ToolCallingMarkSchema = z.boolean();
 /** The chat model reads PDF files; `false` by default. */
 const PdfInputMarkSchema = z.boolean();
 
-/** The model's description for an employee; `null` — none. */
+/** The model's description for a user; `null` — none. */
 const ModelDescriptionSchema = z
   .string()
   .min(1)
   .max(MODEL_DESCRIPTION_MAX_LENGTH)
   .nullable();
 
-/** A main chat model: the employee's menu shows it first (model-catalogue KD-6). */
+/** A main chat model: the user's menu shows it first (model-catalogue KD-6). */
 const MainMarkSchema = z.boolean();
 
 /** The model may be called; a disabled model is refused by the access verdict (model-catalogue KD-4). */
@@ -481,7 +454,6 @@ export type GrantTargetBody = z.infer<typeof GrantTargetBodySchema>;
 
 /** Target of a grant in a response: the model with its catalogue name. */
 export const GrantTargetSchema = modelTarget.extend({ modelName: z.string() });
-export type GrantTarget = z.infer<typeof GrantTargetSchema>;
 
 export const GrantHolderSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('role'), id: z.uuid(), name: z.string() }),
@@ -528,7 +500,7 @@ export type CreateGrantBody = z.infer<typeof CreateGrantBodySchema>;
 export const UpdateGrantBodySchema = z.object({ quotaUsd: QuotaUsdBodySchema });
 export type UpdateGrantBody = z.infer<typeof UpdateGrantBodySchema>;
 
-// ---------- Employee: my access ----------
+// ---------- User: my access ----------
 
 /**
  * Why a chat model may not be called now (`unavailableReason` of "My access"): its provider is not ready, or the
@@ -544,7 +516,7 @@ export type ModelUnavailableReason = z.infer<
   typeof ModelUnavailableReasonSchema
 >;
 
-/** A chat model allowed to the employee now, with this month's spend. */
+/** A chat model allowed to the user now, with this month's spend. */
 export const MyModelSchema = z.object({
   model: ModelIdSchema,
   name: z.string(),

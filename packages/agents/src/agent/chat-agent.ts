@@ -25,11 +25,11 @@ import type { TurnEnd } from './step/model-step';
 import { agentOwner } from './agent-state';
 
 /**
- * The chat: the root of a conversation, the agent the employee talks to (design-agents.md KD-2, KD-6). Its task
+ * The chat: the root of a conversation, the agent the user talks to (design-agents.md KD-2, KD-6). Its task
  * is created only by `sessions.start` and the restart of a root, with the `chat` task type. Over the shared step it differs in this:
- * it declares itself a root — so it gets the root's tools and always keeps a task list — and lists the employee's
+ * it declares itself a root — so it gets the root's tools and always keeps a task list — and lists the user's
  * records as they are now in the descriptions of its tools, starts a new turn with every message of the
- * employee, never ends by itself — it waits for the next message.
+ * user, never ends by itself — it waits for the next message.
  */
 export class ChatAgent extends BaseAgent {
   /** Logs the chat listing of each model call. */
@@ -57,7 +57,7 @@ export class ChatAgent extends BaseAgent {
   }
 
   /**
-   * The declaration lists whom the chat may start as the employee's library is now: the agents for
+   * The declaration lists whom the chat may start as the user's library is now: the agents for
    * `start_agent`, the deep agents for `start_deep_agent` — and the skills it offers for `read_skill`, one
    * catalogue from the owner's list (agent-guidance KD-7; plugins design-skills.md, KD-2).
    */
@@ -83,7 +83,7 @@ export class ChatAgent extends BaseAgent {
     headers: readonly RecordHeader[],
   ): Promise<ChatListing> {
     const startedAt = Date.now();
-    const counts = await this.sessions.recordCounts(agentOwner(ctx));
+    const counts = await this.conversationRows.recordCounts(agentOwner(ctx));
     const sessionCounts = new Map(
       counts.map((row) => [row.recordId, row.sessions]),
     );
@@ -108,7 +108,7 @@ export class ChatAgent extends BaseAgent {
     return listing;
   }
 
-  /** Every message of the employee starts a new turn (DC-1). */
+  /** Every message of the user starts a new turn (DC-1). */
   override turnsAfterDelivery(
     turns: number,
     messages: readonly StepMessage[],

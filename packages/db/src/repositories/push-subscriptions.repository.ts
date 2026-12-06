@@ -13,7 +13,7 @@ export type NewPushSubscriptionRow = Omit<
 export class PushSubscriptionsRepository {
   constructor(private readonly db: Db) {}
 
-  /** Writes the browser's row; an endpoint written by another employee moves to this one with the new keys. */
+  /** Writes the browser's row; an endpoint written by another user moves to this one with the new keys. */
   async write(row: NewPushSubscriptionRow): Promise<void> {
     await this.db.client
       .insert(pushSubscriptions)
@@ -30,7 +30,7 @@ export class PushSubscriptionsRepository {
       });
   }
 
-  /** The employee's row of this endpoint; another employee's endpoint is `undefined`, as a missing one. */
+  /** The user's row of this endpoint; another user's endpoint is `undefined`, as a missing one. */
   async findOwned(
     userId: string,
     endpoint: string,
@@ -47,7 +47,7 @@ export class PushSubscriptionsRepository {
     return row;
   }
 
-  /** Every row of the employee: the devices an attention event goes to. */
+  /** Every row of the user: the devices an attention event goes to. */
   async listByUser(userId: string): Promise<PushSubscriptionRow[]> {
     return this.db.client
       .select()
@@ -68,7 +68,7 @@ export class PushSubscriptionsRepository {
       .where(eq(pushSubscriptions.endpoint, endpoint));
   }
 
-  /** Disabling the account: every row of the employee. */
+  /** Disabling the account: every row of the user. */
   async deleteByUser(userId: string): Promise<void> {
     await this.db.client
       .delete(pushSubscriptions)

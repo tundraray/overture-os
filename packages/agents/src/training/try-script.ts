@@ -70,7 +70,7 @@ export function createTryScriptTool(
         };
       },
     },
-    // The code and `input` may carry the employees' data: only what names the run is logged.
+    // The code and `input` may carry the users' data: only what names the run is logged.
     loggedArgs: (args) => ({
       name: args.name,
       class: args.class,

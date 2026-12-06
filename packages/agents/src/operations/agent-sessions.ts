@@ -9,7 +9,6 @@ import type {
   ScheduleMark,
   ToolCallState,
 } from '@overture-os/contracts';
-import type { RootPosition } from '@overture-os/db';
 
 import type { PageEntry } from '../session/history';
 import type { ImportInvalidReason } from '../session/import-file';
@@ -45,14 +44,14 @@ export interface StartRequest {
   /** A tracker delegation opens the conversation: the mark goes into the root's task input (task-tracker KD-4). */
   readonly trackerTask?: true;
   /**
-   * The model and reasoning level the employee chose in the first message, checked by the caller (turn-context KD-2);
+   * The model and reasoning level the user chose in the first message, checked by the caller (turn-context KD-2);
    * absent — the model of the start chain and `off`.
    */
   readonly choice?: ModelChoice;
 }
 
 /**
- * Where a fork ends (improvements design-server.md, KD-6): through the message `throughSeq`, or before the employee's
+ * Where a fork ends (improvements design-server.md, KD-6): through the message `throughSeq`, or before the user's
  * message `seq`, which the fork gets as `text` with its chip and the files of that message, and answers.
  */
 export type ForkBoundary =
@@ -133,17 +132,6 @@ export interface SendRequest extends AgentRef {
   readonly mentions?: readonly Mention[];
 }
 
-/**
- * A page of the owner's root sessions: strictly after `after`, at most `limit`; all without either. With
- * `titleFragment`, only those whose title contains it, case aside (composer-context, mention options).
- */
-export interface RootsRequest {
-  readonly ownerId: string;
-  readonly after?: RootPosition;
-  readonly limit?: number;
-  readonly titleFragment?: string;
-}
-
 export interface HistoryRequest extends AgentRef {
   /** Entries with a greater `seq`; 0 by default. */
   readonly afterSeq?: number;
@@ -152,7 +140,7 @@ export interface HistoryRequest extends AgentRef {
 }
 
 /**
- * A window of the employee's history (live-feed KD-5): the last `limit` shown entries, the `limit` before `beforeSeq`,
+ * A window of the user's history (live-feed KD-5): the last `limit` shown entries, the `limit` before `beforeSeq`,
  * or the `limit` after `afterSeq`; at most one of the two numbers.
  */
 export interface HistoryWindowRequest extends AgentRef {
@@ -171,13 +159,13 @@ export interface ResolveConfirmationRequest {
   readonly decisionId: string;
   readonly ownerId: string;
   readonly approve: boolean;
-  /** The employee's edit of the arguments; only a tool that allows it accepts one. */
+  /** The user's edit of the arguments; only a tool that allows it accepts one. */
   readonly args?: unknown;
   /** The third answer «allow in this conversation»: only with `approve` and only on a changing MCP tool's card. */
   readonly allowInConversation?: true;
-  /** The employee's answers, one per question: only on an `agents.question` card (agent-guidance KD-1). */
+  /** The user's answers, one per question: only on an `agents.question` card (agent-guidance KD-1). */
   readonly answers?: readonly QuestionAnswer[];
-  /** The employee's own token: only on an `agents.connect` card of a `token` server (personal-token DC-3). */
+  /** The user's own token: only on an `agents.connect` card of a `token` server (personal-token DC-3). */
   readonly token?: string;
 }
 

@@ -55,7 +55,7 @@ import type { AgentTool } from './tools/tool';
 import { ToolRegistry } from './tools/tool-registry';
 import { ToolRunner } from './tools/tool-runner';
 
-const OWNER = 'employee-1';
+const OWNER = 'user-1';
 const AGENT = 'agent-1';
 const MODEL = 'anthropic/claude-haiku-5-5';
 
@@ -96,6 +96,7 @@ const VERSION: AgentVersion = {
   id: '00000000-0000-4000-8000-000000000003',
   agentId: '00000000-0000-4000-8000-000000000001',
   number: 1,
+  personalOwnerId: null,
   kind: 'agent',
   content: {
     prompt: 'Help.',
@@ -288,6 +289,7 @@ async function agentOver(access: AccessGate, session: Session) {
     sessions: Object.assign(new Sessions(sessionRows, systemClock, access), {
       get: async () => session,
     }),
+    conversationRows: sessionRows,
     // The specs hand the steps an empty turn: no group is read.
     runtimeTools: { tools: [], maxDepth: 3 },
     ownTools: {
@@ -406,7 +408,7 @@ describe("an agent whose model call is refused by the gate ends `failed` with th
   });
 });
 
-// turn-context KD-2, KD-3, AC-02.6: the step that delivers the employee's message runs on the saved choice and sends its
+// turn-context KD-2, KD-3, AC-02.6: the step that delivers the user's message runs on the saved choice and sends its
 // level; a model without the catalogue's reasoning mark is called without reasoning, whatever the level.
 describe('the model call goes at the level of the turn, only on a model the catalogue marks as reasoning', () => {
   const delivered = (ctx: StepContext): StepContext => ({

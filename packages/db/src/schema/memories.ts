@@ -14,7 +14,7 @@ import { identityUsers } from './identity-users';
 import { memoryVersions } from './memory-versions';
 
 /**
- * A memory record of a self-learning deep agent: owned by exactly one agent or one employee (self-learning KD-1).
+ * A memory record of a self-learning deep agent: owned by exactly one agent or one user (self-learning KD-1).
  * Its texts live only in its immutable versions; the row points to the current one (memory-hygiene KD-1).
  */
 export const memories = app.table(

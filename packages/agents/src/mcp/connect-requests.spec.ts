@@ -1,5 +1,5 @@
 // design-mcp-connect.md DC-5, Invariant 5, UC-E2: a connection request is taken once, within
-// 10 minutes and only by the employee who began it; any take of a known `state` removes it.
+// 10 minutes and only by the user who began it; any take of a known `state` removes it.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ConnectRequests } from './connect-requests';
@@ -40,7 +40,7 @@ describe('ConnectRequests', () => {
       taken: false,
     },
     {
-      name: 'another employee',
+      name: 'another user',
       state: 'own',
       ownerId: BORIS,
       now: at(1000),
@@ -54,13 +54,13 @@ describe('ConnectRequests', () => {
       taken: false,
     },
   ])(
-    'a connection request is taken once, within 10 minutes and only by the employee who began it: $name',
+    'a connection request is taken once, within 10 minutes and only by the user who began it: $name',
     ({ state, ownerId, now, taken }) => {
       const requests = new ConnectRequests();
       const opened = requests.open({
         ownerId: ANNA,
         server: 'sentry',
-        target: 'employee',
+        target: 'user',
         codeVerifier: 'verifier',
         redirectUrl:
           'https://overture-os.test/api/mcp/oauth/callback/backoffice',

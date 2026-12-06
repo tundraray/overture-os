@@ -28,7 +28,7 @@ export interface NewLocalUserRow {
   passwordHash: string;
 }
 
-/** Position of the last employee of a list page: the order is name, then id. */
+/** Position of the last user of a list page: the order is name, then id. */
 export interface UserListPosition {
   name: string;
   id: string;
@@ -37,8 +37,10 @@ export interface UserListPosition {
 export interface UserPageQuery {
   /** Matched against name, email and login ignoring case; absent or blank lists everyone. */
   search?: string;
-  /** The employees strictly after this position; absent for the first page. */
+  /** The users strictly after this position; absent for the first page. */
   after?: UserListPosition;
+  /** Only users with this status; absent lists every status. */
+  status?: UserStatus;
   limit: number;
 }
 
@@ -68,7 +70,7 @@ export class IdentityUsersRepository {
   }
 
   /**
-   * The employee of a provider sign-in (AC-04.1, AC-04.2): the one with this normalized email, or a new
+   * The user of a provider sign-in (AC-04.1, AC-04.2): the one with this normalized email, or a new
    * one without roles (JIT). The name from the ID token replaces the stored one when the token has it;
    * the status, roles, login and password stay as they are.
    */
@@ -98,7 +100,7 @@ export class IdentityUsersRepository {
     return row;
   }
 
-  /** The employee's personal instruction (agent-guidance KD-4); `undefined` for an unknown employee. */
+  /** The user's personal instruction (agent-guidance KD-4); `undefined` for an unknown user. */
   async instructions(userId: string): Promise<string | undefined> {
     const [row] = await this.db.client
       .select({ instructions: identityUsers.instructions })
@@ -107,7 +109,7 @@ export class IdentityUsersRepository {
     return row?.instructions;
   }
 
-  /** What the turn context block of the employee's steps shows (turn-context KD-1); `undefined` for an unknown one. */
+  /** What the turn context block of the user's steps shows (turn-context KD-1); `undefined` for an unknown one. */
   async turnProfile(
     userId: string,
   ): Promise<{ name: string; timeZone: string | null } | undefined> {
@@ -118,17 +120,8 @@ export class IdentityUsersRepository {
     return row;
   }
 
-  /** Whether the employee has the admin right now; `false` for an unknown one. */
-  async hasAdminRight(userId: string): Promise<boolean> {
-    const [row] = await this.db.client
-      .select({ isAdmin: IS_ADMIN })
-      .from(identityUsers)
-      .where(eq(identityUsers.id, userId));
-    return row?.isAdmin ?? false;
-  }
-
   /**
-   * The employee's admin, training and plugin rights now, by the rule of the session; `undefined` for an unknown one
+   * The user's admin, training and plugin rights now, by the rule of the session; `undefined` for an unknown one
    * (trainer-continue design-server.md, KD-1: a revival checks its starter's current roles).
    */
   async rights(userId: string): Promise<
@@ -152,17 +145,7 @@ export class IdentityUsersRepository {
     return row;
   }
 
-  /** Of the employee ids given, those of employees that exist. */
-  async existingIds(userIds: string[]): Promise<string[]> {
-    if (userIds.length === 0) return [];
-    const rows = await this.db.client
-      .select({ id: identityUsers.id })
-      .from(identityUsers)
-      .where(inArray(identityUsers.id, userIds));
-    return rows.map((row) => row.id);
-  }
-
-  /** Id, name and status of the employees named, by name. */
+  /** Id, name and status of the users named, by name. */
   async names(
     userIds: string[],
   ): Promise<{ id: string; name: string; status: string }[]> {
@@ -178,7 +161,7 @@ export class IdentityUsersRepository {
       .orderBy(asc(identityUsers.name));
   }
 
-  /** Up to `limit` employees by name, then id, strictly after `after` (keyset over the pair). */
+  /** Up to `limit` users by name, then id, strictly after `after` (keyset over the pair). */
   async page(query: UserPageQuery): Promise<IdentityUserRow[]> {
     const search = query.search?.trim();
     const pattern = search ? containsPattern(search) : undefined;
@@ -197,6 +180,9 @@ export class IdentityUsersRepository {
           query.after === undefined
             ? undefined
             : sql`(${identityUsers.name}, ${identityUsers.id}) > (${query.after.name}, ${query.after.id}::uuid)`,
+          query.status === undefined
+            ? undefined
+            : eq(identityUsers.status, query.status),
         ),
       )
       .orderBy(asc(identityUsers.name), asc(identityUsers.id))
@@ -219,7 +205,7 @@ export class IdentityUsersRepository {
       .where(eq(identityUsers.id, userId));
   }
 
-  /** Turns the account on or off; nothing else of the employee changes. */
+  /** Turns the account on or off; nothing else of the user changes. */
   async setStatus(userId: string, status: UserStatus): Promise<void> {
     await this.db.client
       .update(identityUsers)
@@ -238,7 +224,7 @@ export class IdentityUsersRepository {
       .where(eq(identityUsers.id, userId));
   }
 
-  /** Records the employee's interface language. */
+  /** Records the user's interface language. */
   async setLanguage(userId: string, language: Language): Promise<void> {
     await this.db.client
       .update(identityUsers)
@@ -246,7 +232,7 @@ export class IdentityUsersRepository {
       .where(eq(identityUsers.id, userId));
   }
 
-  /** Records the employee's own theme; null — as in the organisation. */
+  /** Records the user's own theme; null — as in the organisation. */
   async setTheme(userId: string, theme: ThemeId | null): Promise<void> {
     await this.db.client
       .update(identityUsers)
@@ -254,7 +240,7 @@ export class IdentityUsersRepository {
       .where(eq(identityUsers.id, userId));
   }
 
-  /** Records the employee's browser time zone, an IANA name the caller checked. */
+  /** Records the user's browser time zone, an IANA name the caller checked. */
   async setTimeZone(userId: string, timeZone: string): Promise<void> {
     await this.db.client
       .update(identityUsers)
@@ -262,7 +248,7 @@ export class IdentityUsersRepository {
       .where(eq(identityUsers.id, userId));
   }
 
-  /** Replaces the employee's personal instruction (agent-guidance KD-8). */
+  /** Replaces the user's personal instruction (agent-guidance KD-8). */
   async setInstructions(userId: string, instructions: string): Promise<void> {
     await this.db.client
       .update(identityUsers)
@@ -270,7 +256,7 @@ export class IdentityUsersRepository {
       .where(eq(identityUsers.id, userId));
   }
 
-  /** Records the employee's default notification level. */
+  /** Records the user's default notification level. */
   async setNotificationLevel(
     userId: string,
     notificationLevel: NotificationLevel,
@@ -281,7 +267,7 @@ export class IdentityUsersRepository {
       .where(eq(identityUsers.id, userId));
   }
 
-  /** Records the id of the newest "What's new" entry the employee has seen. */
+  /** Records the id of the newest "What's new" entry the user has seen. */
   async setNewsSeen(userId: string, newsSeenId: string): Promise<void> {
     await this.db.client
       .update(identityUsers)

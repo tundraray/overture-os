@@ -6,7 +6,7 @@
 //
 // Budget: Integration 3 of 3, E2E 0 of 1-2. The browser half of the journey (the composer sending again after an error) is
 // the web unit test `apps/web/src/features/chat/feed/feed-store.test.ts`; the API half is INT-1 over real HTTP.
-// Harness, naming and isolation as in `agent-platform-chat.int.e2e-spec.ts`: `createTestApp`, a unique employee and a unique
+// Harness, naming and isolation as in `agent-platform-chat.int.e2e-spec.ts`: `createTestApp`, a unique user and a unique
 // conversation per test, no sleeps (synchronise on rows and the scripted model's calls).
 //
 // Not repeated here (one proof per rule, lower level):
@@ -42,11 +42,7 @@ import {
   pointBuiltinsAt,
   recordName,
 } from './support/library';
-import {
-  createEmployee,
-  seedSuperAdmin,
-  type Session,
-} from './support/session';
+import { createUser, seedSuperAdmin, type Session } from './support/session';
 
 /** Bound of one test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;
@@ -118,7 +114,7 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
   const users: string[] = [];
   let restoreBuiltins: (() => Promise<void>) | undefined;
   let restoreModels: (() => Promise<void>) | undefined;
-  let employee: () => Promise<Session>;
+  let user: () => Promise<Session>;
 
   beforeAll(async () => {
     harness = await createTestApp({ workers: true });
@@ -138,8 +134,8 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
       servers: [],
     });
     roleId = role.id;
-    employee = async () => {
-      const session = await createEmployee(harness.app, admin);
+    user = async () => {
+      const session = await createUser(harness.app, admin);
       users.push(session.id);
       await role.add(session);
       return session;
@@ -164,7 +160,7 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
     }
   }, TEST_TIMEOUT_MS);
 
-  /** The employee's conversation with its first message answered: later messages go to the root's queue. */
+  /** The user's conversation with its first message answered: later messages go to the root's queue. */
   async function answeredConversation(
     api: ChatApi,
     first: string,
@@ -186,19 +182,19 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
   // INT-1 -------------------------------------------------------------------------------------------------------------
   // AC: AC-03.1 "Given a message to a conversation or on an agent page was accepted, and the server's answer was lost, when the interface repeats
   //   the send with the same key, then the repeat creates nothing and gets the answer that the send was accepted, the agent answers once,
-  //   and after the feed re-reads the conversation, the employee sees one, original message in it."
-  // AC: AC-03.4 "Given two different sends of an employee, when each is sent with its own key, then each creates its own message,
+  //   and after the feed re-reads the conversation, the user sees one, original message in it."
+  // AC: AC-03.4 "Given two different sends of a user, when each is sent with its own key, then each creates its own message,
   //   even if the text is the same."
-  // AC: NFR-01 "A send key holds within one employee: the same key from another employee creates their own
+  // AC: NFR-01 "A send key holds within one user: the same key from another user creates their own
   //   message and never returns someone else's conversation or result."
   // Catches: (1) a retry after a lost answer that stores a second identical message and makes the agent answer twice, on the
-  //   conversation route and on the agent page route; (2) a key matched without the employee, so B's send with A's key returns
+  //   conversation route and on the agent page route; (2) a key matched without the user, so B's send with A's key returns
   //   nothing or reaches A's conversation; (3) a key matched against the text, so a second, different send is swallowed.
   it(
-    'INT-1 AC-03.1, AC-03.4, NFR-01: a repeat with the same key creates nothing; another key or another employee sends anew',
+    'INT-1 AC-03.1, AC-03.4, NFR-01: a repeat with the same key creates nothing; another key or another user sends anew',
     async () => {
-      const a = await employee();
-      const b = await employee();
+      const a = await user();
+      const b = await user();
       const apiA = chatApi(harness.app, a);
       const apiB = chatApi(harness.app, b);
       const threadA = await answeredConversation(apiA, TEXT.firstA);
@@ -285,7 +281,7 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
   it(
     'INT-1 AC-03.1: a repeat of an agent page message with the same key creates nothing',
     async () => {
-      const api = chatApi(harness.app, await employee());
+      const api = chatApi(harness.app, await user());
       harness.model.script(
         { task: TEXT.chatOfAgent },
         [
@@ -363,7 +359,7 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
   ])(
     'INT-1 KD-5: $route message $body.text is 400 VALIDATION_FAILED',
     async ({ route, body }) => {
-      const api = chatApi(harness.app, await employee());
+      const api = chatApi(harness.app, await user());
       const { id } = await api.createThread();
       const path =
         route === 'thread'
@@ -386,12 +382,12 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
   // AC: FR-03 refinement "When the server refused the first send, the key is not taken, and a send with the same key is checked and
   //   run again (KD-1)."
   // Catches: the key taken in its own transaction before the send: after a refusal the key stays taken, the corrected send
-  //   answers `messageId: null` and the employee's message silently never arrives.
+  //   answers `messageId: null` and the user's message silently never arrives.
   it(
     'INT-2 FR-03 (KD-1): a refused send releases its key, so the corrected send with the same key is performed',
     async () => {
-      const anya = await employee();
-      const boris = await employee();
+      const anya = await user();
+      const boris = await user();
       const api = chatApi(harness.app, anya);
       const threadId = await answeredConversation(api, TEXT.first2);
       const borisRecord = await createRecord(
@@ -442,14 +438,14 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
   );
 
   // INT-3 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-03.2 "Given an employee sends the first message of a new conversation, when two requests with one key arrive at once,
+  // AC: AC-03.2 "Given a user sends the first message of a new conversation, when two requests with one key arrive at once,
   //   then one conversation with one message is created, and both requests return this conversation."
   // Catches: a first message of a new conversation not covered by the key, or a key check not serialised on the primary key,
   //   so a double click or a retry races into two roots or one root plus a duplicate queued message.
   it(
     'INT-3 AC-03.2: two simultaneous first messages with one key create one root and one message',
     async () => {
-      const api = chatApi(harness.app, await employee());
+      const api = chatApi(harness.app, await user());
       const answerT5 = harness.model.script({ task: TEXT.t5 }, [], {
         thereafter: { text: 'Answer to T5.' },
       });

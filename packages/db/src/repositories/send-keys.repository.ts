@@ -5,7 +5,7 @@ import { sendKeys } from '../schema';
 export class SendKeysRepository {
   constructor(private readonly db: Db) {}
 
-  /** Inserts the employee's key unless it is there; true when this insert took it. */
+  /** Inserts the user's key unless it is there; true when this insert took it. */
   async claim(userId: string, sendKey: string): Promise<boolean> {
     const rows = await this.db.client
       .insert(sendKeys)

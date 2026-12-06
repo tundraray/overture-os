@@ -52,7 +52,7 @@ function reviewCounts(entries: readonly HistoryEntry[]): ReviewCounts {
 
 /**
  * The summary of a review at any end of its task (daily-learning DD, C3 «Итог пары»; NFR-01): one log record with
- * the agent, the employee, midnight or the button, the runs given and read, the records created, changed and
+ * the agent, the user, midnight or the button, the runs given and read, the records created, changed and
  * deleted, the cost of the tree by the token ledger, the duration and the error — ids and numbers only, never a
  * record's or a run's text.
  */

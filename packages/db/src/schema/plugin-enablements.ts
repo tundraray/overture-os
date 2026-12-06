@@ -4,7 +4,7 @@ import { agents } from './agents';
 import { createdAt } from './helpers';
 import { identityUsers } from './identity-users';
 
-/** An employee turned a plugin on for themselves (plugins KD-5); turning it off deletes the row. */
+/** A user turned a plugin on for themselves (plugins KD-5); turning it off deletes the row. */
 export const pluginEnablements = app.table(
   'plugin_enablements',
   {

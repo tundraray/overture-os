@@ -53,7 +53,7 @@ export function CopyValue({ label, value }: { label: string; value: string }) {
                   variant="ghost"
                   size="icon-sm"
                   aria-label={t('label', { label })}
-                  onClick={() => copyToClipboard(value)}
+                  onClick={() => void copyToClipboard(value)}
                 />
               }
             >

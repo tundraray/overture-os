@@ -15,7 +15,7 @@ export const DEEP_AGENT_TASK_TYPE = 'deep_agent';
 /** Task type of a training's root: the trainer of one agent (self-learning design-training.md, KD-1). */
 export const TRAINER_TASK_TYPE = 'trainer';
 /**
- * Task type of a nightly review root: one agent reviews its past runs with one employee into his memory, on his
+ * Task type of a nightly review root: one agent reviews its past runs with one user into his memory, on his
  * behalf (daily-learning design-core.md, KD-4).
  */
 export const MEMORY_REVIEW_TASK_TYPE = 'memory_review';
@@ -29,14 +29,14 @@ export const AGENT_TASK_TYPES: readonly string[] = [
   MEMORY_REVIEW_TASK_TYPE,
 ];
 
-/** Decision kind of a tool call that waits for the employee's confirmation. */
+/** Decision kind of a tool call that waits for the user's confirmation. */
 export const AGENTS_TOOL_CONFIRMATION = 'agents.tool_confirmation';
 
-/** The own tool an agent asks the employee to connect a server with (personal-token KD-2). */
+/** The own tool an agent asks the user to connect a server with (personal-token KD-2). */
 export const CONNECT_SERVER_TOOL = 'connect_server';
-/** The tool an agent asks the employee questions with (agent-guidance design-server.md, KD-1). */
+/** The tool an agent asks the user questions with (agent-guidance design-server.md, KD-1). */
 export const ASK_USER_TOOL = 'ask_user';
-/** The main chat's tool that replaces the employee's personal instruction (agent-guidance KD-8). */
+/** The main chat's tool that replaces the user's personal instruction (agent-guidance KD-8). */
 export const SET_PERSONAL_INSTRUCTIONS_TOOL = 'set_personal_instructions';
 /** The main chat's tool that proposes the order of steps of a message sent in plan mode (turn-context KD-4). */
 export const PROPOSE_STEPS_TOOL = 'propose_steps';
@@ -158,6 +158,10 @@ export const ToolRefusalReasonSchema = z.enum([
   'record_unavailable',
   'run_limit',
   'read_only',
+  /** The chat changes the user's own record that has holders (deep-agents KD-3). */
+  'shared',
+  /** A built-in record changed from the chat by a user who is not an administrator (deep-agents KD-3). */
+  'admin_only',
   'repeated_call',
   'builtin',
   'name_taken',
@@ -173,7 +177,7 @@ export const ToolRefusalReasonSchema = z.enum([
   'memory_changed',
   /** A changing call in a scheduled run that nobody is there to confirm (improvements design-server.md). */
   'unattended',
-  /** A changing call of the root before the employee approved its order of steps (turn-context KD-4, FR-03). */
+  /** A changing call of the root before the user approved its order of steps (turn-context KD-4, FR-03). */
   'plan_not_approved',
 ]);
 export type ToolRefusalReason = z.infer<typeof ToolRefusalReasonSchema>;
@@ -221,7 +225,7 @@ export const TRY_SCRIPT_TOOL = 'try_script';
 const MAX_SCRIPT_BYTES = 64 * 1024;
 
 /**
- * What hides a script's code from the employee (KD-9): direction overrides and isolates
+ * What hides a script's code from the user (KD-9): direction overrides and isolates
  * (U+202A–U+202E, U+2066–U+2069), zero-width characters (U+200B–U+200D, U+2060, U+FEFF), and the
  * line terminators a browser draws inside a line (U+2028, U+2029, a CR not followed by LF) — code
  * after one of them in a `//` comment runs, while the card shows it as part of the comment. CRLF is allowed.
@@ -319,7 +323,7 @@ export type RunCodeConfirmationContent = z.infer<
   typeof RunCodeConfirmationContentSchema
 >;
 
-/** Status of an agent for the employee, derived from the runtime task status and the session marks. */
+/** Status of an agent for the user, derived from the runtime task status and the session marks. */
 export const AgentStatusSchema = z.enum([
   'working',
   'awaiting_confirmation',
@@ -337,12 +341,11 @@ export const AgentMessageKindSchema = z.enum([
   'interrupt',
   /** Wakes a failed root to run its turn again; writes no history entry (turn-context KD-5). */
   'retry',
-  /** Wakes an idle root to compact its history at the employee's command; writes no history entry (context-compaction KD-8). */
+  /** Wakes an idle root to compact its history at the user's command; writes no history entry (context-compaction KD-8). */
   'compact',
   /**
-   * A subagent opened its first card: it waits for the employee. Sent to its direct parent, written there as a
+   * A subagent opened its first card: it waits for the user. Sent to its direct parent, written there as a
    * `notice` (turn-context KD-6).
    */
   'child_waiting',
 ]);
-export type AgentMessageKind = z.infer<typeof AgentMessageKindSchema>;

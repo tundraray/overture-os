@@ -245,7 +245,7 @@
     },
     "scheduleNotFound": {
       "title": "Schedule not found",
-      "description": "It was deleted, or it belongs to another employee."
+      "description": "It was deleted, or it belongs to another user."
     },
     "scheduleLoadError": {
       "title": "Couldn't load the schedule",
@@ -253,7 +253,7 @@
     },
     "taskNotFound": {
       "title": "Task not found",
-      "description": "It was deleted, or it belongs to another employee."
+      "description": "It was deleted, or it belongs to another user."
     },
     "taskLoadError": {
       "title": "Couldn't load the task",

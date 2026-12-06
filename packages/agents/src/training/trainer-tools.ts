@@ -20,7 +20,11 @@ import { z } from 'zod';
 import type { AccessGate } from '../access-gate';
 import { listedSkills, type RecordLibrary } from '../start/record-library';
 import type { History } from '../session/history';
-import { pageOf, readToolResultSettings } from '../tools/results/large-result';
+import {
+  PageArgsShape,
+  pageAnswer,
+  readPage,
+} from '../tools/results/large-result';
 import type {
   OutsideAgentTool,
   ToolCaller,
@@ -93,22 +97,7 @@ const DocumentArgsSchema = ConversationArgsSchema.extend({
   document: DocumentRefSchema.shape.id.describe(
     'The number of the document, as read_past_task lists it',
   ),
-  offset: z
-    .number()
-    .int()
-    .min(1)
-    .default(1)
-    .describe(
-      'The first line to read, 1 = the first line. A page names the offset of the next one.',
-    ),
-  limit: z
-    .number()
-    .int()
-    .min(1)
-    .optional()
-    .describe(
-      'At most this many lines. Without it, as many lines as one page holds.',
-    ),
+  ...PageArgsShape,
 });
 
 const NoArgsSchema = z.object({});
@@ -116,7 +105,7 @@ const NoArgsSchema = z.object({});
 /**
  * The trainer's reads (design-training.md, KD-1, KD-2) of the trained agent. The agent is the training row's of the caller's tree; a past task given by the model is
  * read only when it is one of that agent's past tasks by the start's rule. Reads give a stored result: the full
- * one under the call's id, a wrapper to the model when it is long; everything is masked; no employee is named.
+ * one under the call's id, a wrapper to the model when it is long; everything is masked; no user is named.
  */
 export function createTrainerTools(deps: TrainerToolsDeps) {
   const logger = deps.logger.child({ service: 'agents.trainer-tools' });
@@ -179,7 +168,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
 
   const pastTasks = readTool({
     name: PAST_TASKS_TOOL,
-    description: `List up to ${PAST_TASKS_MAX} past tasks of the trained agent, newest first: the conversation id, the date, the first phrase of the task, how it ended and how many times the employee asked again after it.`,
+    description: `List up to ${PAST_TASKS_MAX} past tasks of the trained agent, newest first: the conversation id, the date, the first phrase of the task, how it ended and how many times the user asked again after it.`,
     argsSchema: NoArgsSchema,
     async run(_args, { training }, { caller, callId }) {
       const ids = (
@@ -207,7 +196,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
   const readPastTask = readTool({
     name: READ_PAST_TASK_TOOL,
     description:
-      "Read one past task of the trained agent by its conversation id: the task, the tool calls of the deep agent and its subagents with their outcomes, the short answer, the employee's messages after the report and the documents of its notepad.",
+      "Read one past task of the trained agent by its conversation id: the task, the tool calls of the deep agent and its subagents with their outcomes, the short answer, the user's messages after the report and the documents of its notepad.",
     argsSchema: ConversationArgsSchema,
     async run({ conversation }, { training }, { caller, callId }) {
       if (!(await isPastTask(caller, training, conversation)))
@@ -239,23 +228,14 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
           reason: 'invalid_arguments',
           text: 'There is no such document of a past task.',
         };
-      const settings = await readToolResultSettings(deps.settingsRows);
-      const page = pageOf(maskSecrets(document.text), {
-        offset: args.offset,
-        ...(args.limit === undefined ? {} : { limit: args.limit }),
-        maxTokens: settings.readMaxTokens,
-      });
-      if (page.kind === 'past_end')
-        return {
-          kind: 'refused',
-          reason: 'invalid_arguments',
-          text: `Offset ${args.offset} is past the last line ${page.total} of document ${args.document}.`,
-        };
-      return {
-        kind: 'done',
-        outcome: 'success',
-        text: `Document ${document.id}: ${maskSecrets(document.title)}\n${page.text}`,
-      };
+      const page = await readPage(
+        deps.settingsRows,
+        maskSecrets(document.text),
+        args,
+      );
+      return pageAnswer(page, args.offset, [
+        `Document ${document.id}: ${maskSecrets(document.title)}`,
+      ]);
     },
   });
 
@@ -265,7 +245,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
       "Read the trained agent's memory records of scope agent: description, text and when each changed, most recently changed first.",
     argsSchema: NoArgsSchema,
     async run(_args, { training }, { callId }) {
-      // The query by the agent's id holds agent-scope records only: a record of an employee has no agent. The
+      // The query by the agent's id holds agent-scope records only: a record of a user has no agent. The
       // trainer sees only live records (memory-hygiene, Data Model rule 4).
       const records = await deps.memoryRows.listLive({
         agentId: training.agentId,

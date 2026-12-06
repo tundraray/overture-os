@@ -36,7 +36,7 @@ import { AuditLog } from '../audit/audit-log';
 import { isUuid } from '../common/is-uuid';
 import type { AuthUser } from '../identity/auth-user';
 import {
-  type EmployeeRights,
+  type UserRights,
   IdentityDirectory,
 } from '../identity/identity-directory';
 import { AUDIT_OBJECT_TYPE } from '../library/records/library-records';
@@ -66,8 +66,8 @@ function errorCodeOf(error: unknown): string {
   return error instanceof Error ? error.name : 'unknown';
 }
 
-/** Who acts on a training: the employee of a request, or a trainer's starter read by his id. */
-type TrainingActor = LibraryActor & EmployeeRights;
+/** Who acts on a training: the user of a request, or a trainer's starter read by his id. */
+type TrainingActor = LibraryActor & UserRights;
 
 /** What reaches a trainer's root: a message or a retry of its failed turn. */
 type TrainerDelivery = 'message' | 'retry';

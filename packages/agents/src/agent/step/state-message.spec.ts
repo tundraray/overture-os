@@ -61,7 +61,7 @@ describe('the state message shows the current tasks, files and descendants in th
     [
       'the files',
       { ...NOTHING, files: [FILE] },
-      `${HEAD}Your files (read a text file with read_file):\n- file-1 &quot;notes.txt&quot;, text, 120 bytes, added by the employee${TAIL}`,
+      `${HEAD}Your files (read a text file with read_file):\n- file-1 &quot;notes.txt&quot;, text, 120 bytes, added by the user${TAIL}`,
     ],
     [
       'a working and a finished descendant',
@@ -84,7 +84,7 @@ describe('the state message shows the current tasks, files and descendants in th
         ...NOTHING,
         files: [{ ...FILE, name: 'a.txt\n- file-2 "b.txt"' }],
       },
-      `${HEAD}Your files (read a text file with read_file):\n- file-1 &quot;a.txt\\n- file-2 \\&quot;b.txt\\&quot;&quot;, text, 120 bytes, added by the employee${TAIL}`,
+      `${HEAD}Your files (read a text file with read_file):\n- file-1 &quot;a.txt\\n- file-2 \\&quot;b.txt\\&quot;&quot;, text, 120 bytes, added by the user${TAIL}`,
     ],
   ])('%s', (_, state, text) => {
     expect(stateMessageText(state)).toBe(text);

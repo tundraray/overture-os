@@ -179,7 +179,6 @@ describe('a step loads only listed skills: preloaded ones into the prompt, read 
         stepNo: 1,
         logger: createLogger({
           sinks: [{ write: (record) => log.push(record) }],
-          secrets: [],
           minLevel: 'info',
         }),
       } as unknown as StepContext;

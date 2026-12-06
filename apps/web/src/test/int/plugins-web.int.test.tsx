@@ -57,7 +57,7 @@ vi.mock(
 
 const API = 'http://api.test';
 
-/** Anna, the fixtures' default employee (`fixtureId(1)`), with the right to lead plugins. */
+/** Anna, the fixtures' default user (`fixtureId(1)`), with the right to lead plugins. */
 const LEAD = currentUser({ managePlugins: true });
 const ANYA = { id: fixtureId(1), name: 'Anna Smith', disabled: false };
 const BORIS = { id: fixtureId(2), name: 'Bob Peters', disabled: false };
@@ -171,7 +171,7 @@ const writesSince = (
 
 describe('plugins / web - integration (jsdom + MSW)', () => {
   // INT-1 ---------------------------------------------------------------------------------------------------------------------------------
-  // AC: AC-15.3, AC-23.1 (the lead shares only with employees and keeps the administrator's roles); AC-22.4, AC-25.2 (a
+  // AC: AC-15.3, AC-23.1 (the lead shares only with users and keeps the administrator's roles); AC-22.4, AC-25.2 (a
   //   recipient reads a plugin without the lead's controls); MC-14 (the source of a row). Design: KD-4, KD-6, KD-10.
   // Rows:
   //   1. The library of Anna: her skill in «Mine»; three plugins in «Plugins»; the turned-on plugin of Bob has its group,
@@ -179,13 +179,13 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
   //      one she leads «led by you»; the turned-off plugin gives no group.
   //   2. The plugin of Bob without `canEdit` / `canShare`: no base form, release, rollback, composition actions,
   //      versions or «Who can see it»; MC-22 is shown.
-  //   3. Anna leads «sre-tools», which the administrator shared with «All employees» and «SRE»: the dialog has no role
+  //   3. Anna leads «sre-tools», which the administrator shared with «All users» and «SRE»: the dialog has no role
   //      search and no «✕» at the administrator's rows, adds Gail, and sends `everyone` and `roleIds` as read.
   //   4. The administrator on the same plugin searches roles and removes «SRE».
   // Catches: a lead's dialog that offers roles or drops the administrator's choice in the body (the save would wipe the
   //   roles, or be refused 403 for good); a plugin page that shows the lead's controls by anything but `canEdit`;
   //   «led by you» on a plugin whose owner lost the right; a turned-off plugin's records in the library.
-  it('INT-1: the lead shares only with employees and keeps the roles, a recipient gets no lead controls, the library groups follow the flags', async () => {
+  it('INT-1: the lead shares only with users and keeps the roles, a recipient gets no lead controls, the library groups follow the flags', async () => {
     const user = userEvent.setup();
     const tracked = trackRequests(server);
 
@@ -342,17 +342,17 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
     const leadView = renderWithRuntime({ pathname: `/library/${sreTools.id}` });
     await user.click(
       await screen.findByRole('button', {
-        name: 'Who can see it: All employees, SRE',
+        name: 'Who can see it: All users, SRE',
       }),
     );
     const dialog = await screen.findByRole('dialog', {
       name: 'Share “sre-tools”',
     });
 
-    // Assert (row 3): employees only; the administrator's rows stand without «✕»
+    // Assert (row 3): users only; the administrator's rows stand without «✕»
     expect(
       within(dialog).queryByRole('combobox', {
-        name: 'Find a role or employee',
+        name: 'Find a role or user',
       }),
     ).toBeNull();
     const holders = within(dialog).getByRole('list', {
@@ -366,7 +366,7 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
     // Act (row 3): Gail is found and chosen; «Save»
     await user.type(
       within(dialog).getByRole('combobox', {
-        name: 'Find an employee by name or email',
+        name: 'Find a user by name or email',
       }),
       'Gail',
     );
@@ -382,7 +382,7 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
       ).toBe(true),
     );
     await user.click(
-      await screen.findByRole('option', { name: 'Gail Cotton, employee' }),
+      await screen.findByRole('option', { name: 'Gail Cotton, user' }),
     );
     const beforeSave = tracked.requests.length;
     // The popup closes after the pick; until it has gone the dialog behind it is hidden from the accessibility tree.
@@ -390,12 +390,11 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
       await within(dialog).findByRole('button', { name: 'Save' }),
     );
 
-    // Assert (row 3): `everyone` and the roles go back as read, Gail among the employees; no role list was read
+    // Assert (row 3): `everyone` and the roles go back as read, Gail among the users; no role list was read
     expect(
-      await screen.findByText(
-        'Now visible to: All employees, SRE, Gail Cotton',
-        { selector: '[data-title]' },
-      ),
+      await screen.findByText('Now visible to: All users, SRE, Gail Cotton', {
+        selector: '[data-title]',
+      }),
     ).toBeInTheDocument();
     expect(
       bodiesSince(
@@ -429,7 +428,7 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
     });
     await user.click(
       await screen.findByRole('button', {
-        name: 'Who can see it: All employees, SRE',
+        name: 'Who can see it: All users, SRE',
       }),
     );
     const adminDialog = await screen.findByRole('dialog', {
@@ -439,7 +438,7 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
     // Act + Assert (row 4): roles are searched; «SRE» is removed and the body loses it
     await user.click(
       await within(adminDialog).findByRole('combobox', {
-        name: 'Find a role or employee',
+        name: 'Find a role or user',
       }),
     );
     expect(

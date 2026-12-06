@@ -65,7 +65,7 @@ export const models = app.table(
     toolCalling: boolean('tool_calling').notNull().default(true),
     /** The chat model reads PDF files. */
     pdfInput: boolean('pdf_input').notNull().default(false),
-    /** The model's description for an employee; null — none. */
+    /** The model's description for a user; null — none. */
     description: text('description'),
     /** The model may be called (model-catalogue KD-4). */
     enabled: boolean('enabled').notNull().default(true),

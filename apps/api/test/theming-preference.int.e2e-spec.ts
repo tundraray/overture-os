@@ -1,18 +1,18 @@
 // theming / preference - API integration (real AppModule + real Postgres, no workers, no model)
-// Design Doc: docs/features/theming/design-preference.md (v1.3), KD-1 .. KD-4, Flows 1, 2, 4, Test Strategy (API, e2e with two employees).
+// Design Doc: docs/features/theming/design-preference.md (v1.3), KD-1 .. KD-4, Flows 1, 2, 4, Test Strategy (API, e2e with two users).
 // PRD: docs/features/theming/prd.md AC-07.1, AC-08.1, AC-08.2, AC-08.3, AC-08.5.
 // Test type: Integration, run by `pnpm --filter api test:e2e` (never in the default `vitest run`).
 // Run only against a test database (DATABASE_URL): this config migrates it on load.
 //
 // Harness and style as in `i18n-web.int.e2e-spec.ts`, whose language choice this feature copies: one `createTestApp()`, the real
-// `SessionGuard` and Origin check, employees through `createEmployee`, one table of rows in one test. The organisation's theme is one
+// `SessionGuard` and Origin check, users through `createUser`, one table of rows in one test. The organisation's theme is one
 // shared row (`appearance_settings`): the test reads it first and puts it back in `finally`.
 //
 // Budget: Integration 1, E2E 0.
 //
 // Proven elsewhere and not repeated here:
 // - `packages/db/test/migrations.e2e-spec.ts`: the CHECK of the theme column against the contract's set.
-// - `enterprise-access-identity.int.e2e-spec.ts`: `/me` of an employee who chose nothing (`theme: null` with the organisation's theme).
+// - `enterprise-access-identity.int.e2e-spec.ts`: `/me` of a user who chose nothing (`theme: null` with the organisation's theme).
 // - web tests: the head script, `ThemeSync` and the section "Theme" (AC-07.2, AC-08.4).
 // - not automated: the provider sign-in's cookie (the same `setThemeCookie` call on the 302; the password sign-in proves the value).
 
@@ -28,7 +28,7 @@ import { expectBody, expectError } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {
   apiRequest,
-  createEmployee,
+  createUser,
   seedSuperAdmin,
   sessionCookieOf,
   type Session,
@@ -58,7 +58,7 @@ function setCookieOf(response: Response, name: string) {
 
 describe('theming / preference - integration (real AppModule + real Postgres)', () => {
   let harness: TestApp;
-  /** The employees this file created; `afterAll` deletes exactly these rows and their audit records. */
+  /** The users this file created; `afterAll` deletes exactly these rows and their audit records. */
   const users: string[] = [];
 
   beforeAll(async () => {
@@ -82,15 +82,15 @@ describe('theming / preference - integration (real AppModule + real Postgres)', 
   }, TEST_TIMEOUT_MS);
 
   // INT-1 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-08.2, AC-08.3 "the employee chooses their own theme or "As in the organisation"; the choice is stored with the employee."
+  // AC: AC-08.2, AC-08.3 "the user chooses their own theme or "As in the organisation"; the choice is stored with the user."
   // AC: AC-07.1 "a theme chosen on one device shows from the first frame after signing in on another" (the API half: the sign-in's cookie).
-  // AC: AC-08.1, AC-08.5 "only an administrator changes the organisation's theme; an employee with their own theme does not follow it."
-  // Business constraints 1-2: rights (a plain employee is refused and nothing is written), isolation between users.
-  // Catches: (1) the theme route writing another employee's row or taking an id from the body; (2) the route open without a session;
-  //   (3) a theme outside the set saved; (4) the organisation's theme changed by a plain employee, or the refusal that still writes the
-  //   key; (5) a sign-in whose cookie carries the organisation's theme although the employee chose his own, or the reverse, so the first
+  // AC: AC-08.1, AC-08.5 "only an administrator changes the organisation's theme; a user with their own theme does not follow it."
+  // Business constraints 1-2: rights (a plain user is refused and nothing is written), isolation between users.
+  // Catches: (1) the theme route writing another user's row or taking an id from the body; (2) the route open without a session;
+  //   (3) a theme outside the set saved; (4) the organisation's theme changed by a plain user, or the refusal that still writes the
+  //   key; (5) a sign-in whose cookie carries the organisation's theme although the user chose his own, or the reverse, so the first
   //   frame on a new device is painted wrong; (6) the cookie set `HttpOnly`, which the page's script cannot read; (7) `null` not
-  //   returning the employee to the organisation's theme; (8) a theme cookie that survives sign-out on a shared computer.
+  //   returning the user to the organisation's theme; (8) a theme cookie that survives sign-out on a shared computer.
   it(
     'INT-1 AC-07.1, AC-08.1, AC-08.2, AC-08.3, AC-08.5: a theme is saved for the caller only, the organisation theme by an administrator only, sign-in sets the effective theme and sign-out clears it',
     async () => {
@@ -103,17 +103,17 @@ describe('theming / preference - integration (real AppModule + real Postgres)', 
         PASSWORD,
       );
       users.push(admin.id);
-      const a = await createEmployee(app, admin, {
+      const a = await createUser(app, admin, {
         login: loginA,
         password: PASSWORD,
       });
-      const b = await createEmployee(app, admin, {
+      const b = await createUser(app, admin, {
         login: loginB,
         password: PASSWORD,
       });
       users.push(a.id, b.id);
 
-      /** `[own theme, organisation's theme]` of the session's employee. */
+      /** `[own theme, organisation's theme]` of the session's user. */
       const themesOf = async (session: Session) => {
         const me = await expectBody(
           apiRequest(app, session, 'get', '/auth/me'),
@@ -175,7 +175,7 @@ describe('theming / preference - integration (real AppModule + real Postgres)', 
         ).toBe('VALIDATION_FAILED');
         expect(await themesOf(a)).toEqual(['nord', 'graphite']);
 
-        // Row 3 - a plain employee may neither read nor change the organisation's theme; an administrator's wrong theme is 400
+        // Row 3 - a plain user may neither read nor change the organisation's theme; an administrator's wrong theme is 400
         for (const refused of [
           apiRequest(app, b, 'get', '/admin/appearance/settings'),
           putOrganisation(b, 'petrol'),

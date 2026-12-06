@@ -52,8 +52,8 @@ const catalog = [
   }),
 ];
 
-/** An employee's models (`MyModel` mapped to the source's fields): one with its quota used up, one without tools. */
-const employeeModels = [
+/** A user's models (`MyModel` mapped to the source's fields): one with its quota used up, one without tools. */
+const userModels = [
   { id: 'anthropic/claude-haiku-4-5', name: 'Haiku', purpose: 'chat' as const },
   {
     id: 'anthropic/claude-spent',
@@ -72,7 +72,7 @@ const employeeModels = [
 const readiness = (modelId: string) =>
   modelUnavailableReason(modelId, providers);
 
-/** The options of `place` as `[id, reason]`, from the catalogue unless the employee's models are given. */
+/** The options of `place` as `[id, reason]`, from the catalogue unless the user's models are given. */
 const offered = (
   place: ModelPlace,
   {
@@ -129,8 +129,8 @@ describe('model readiness and choice options (KD-5, MK-07)', () => {
       ],
     ],
     [
-      "agent editor on the employee's models: a used-up quota makes a model unavailable",
-      () => offered('agent', { models: employeeModels }),
+      "agent editor on the user's models: a used-up quota makes a model unavailable",
+      () => offered('agent', { models: userModels }),
       [
         ['anthropic/claude-gemma', 'tools_not_supported'],
         ['anthropic/claude-haiku-4-5', null],
@@ -148,7 +148,7 @@ describe('model readiness and choice options (KD-5, MK-07)', () => {
     ],
     [
       'grant: a model without tools can be chosen',
-      () => offered('grant', { models: employeeModels }),
+      () => offered('grant', { models: userModels }),
       [
         ['anthropic/claude-gemma', null],
         ['anthropic/claude-haiku-4-5', null],

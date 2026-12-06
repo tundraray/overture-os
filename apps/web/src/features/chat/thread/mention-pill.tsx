@@ -76,7 +76,7 @@ const NO_MENTIONS: readonly MessageMention[] = [];
 const messageMentionsOf = (s: AssistantState): unknown =>
   s.message.metadata.custom['mentions'];
 
-/** The pills of an employee's message or a task (`FeedMessageMeta.mentions`); none for any other message. */
+/** The pills of a user's message or a task (`FeedMessageMeta.mentions`); none for any other message. */
 export function useMessageMentions(): readonly MessageMention[] {
   const mentions = MessageMentionsSchema.safeParse(
     useAuiState(messageMentionsOf),

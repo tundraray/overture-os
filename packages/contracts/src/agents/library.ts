@@ -43,11 +43,11 @@ export const SKILL_PART_DESCRIPTION_MAX_LENGTH = 300;
 export const SKILL_SCRIPTS_MAX = 10;
 /** Skills one agent or deep agent version preloads (plugins design-skills.md KD-4). */
 export const RECORD_SKILLS_MAX = 5;
-/** The organisation's and the employee's instruction alike (agent-guidance design-server.md, Data Model). */
+/** The organisation's and the user's instruction alike (agent-guidance design-server.md, Data Model). */
 export const INSTRUCTIONS_MAX_LENGTH = 4_000;
 
 /**
- * Keys of the default agents, one per task type (data-model design-agents.md, KD-4): every enabled employee
+ * Keys of the default agents, one per task type (data-model design-agents.md, KD-4): every enabled user
  * sees them, their audience is fixed and they cannot be deleted.
  */
 export const BuiltinKeySchema = z.enum([
@@ -77,7 +77,7 @@ export const BUILTIN_NAMES = {
   [BuiltinKeySchema.enum.deep_agent]: 'Deep agent',
   [TRAINER_BUILTIN_KEY]: 'Trainer',
   [BUILTIN_ROLE_KEY]: 'Super administrator',
-  [EVERYONE_ROLE_KEY]: 'All employees',
+  [EVERYONE_ROLE_KEY]: 'All users',
 } as const;
 
 export type BuiltinNameKey = keyof typeof BUILTIN_NAMES;
@@ -107,7 +107,7 @@ export const LibraryErrorCode = {
   RECORD_VERSION_CONFLICT: 'RECORD_VERSION_CONFLICT',
   RECORD_NAME_TAKEN: 'RECORD_NAME_TAKEN',
   RECORD_REJECTED: 'RECORD_REJECTED',
-  /** 403: the deep agent is visible, but its memory is not open to the employee. */
+  /** 403: the deep agent is visible, but its memory is not open to the user. */
   MEMORY_FORBIDDEN: 'MEMORY_FORBIDDEN',
 } as const;
 export type LibraryErrorCode =
@@ -589,7 +589,7 @@ export const UpdateLibraryBodySchema = z.discriminatedUnion('kind', [
 export type UpdateLibraryBody = z.infer<typeof UpdateLibraryBodySchema>;
 
 /**
- * Body of PUT /api/library/:id/audience: the holders of a plugin — "all", roles, employees (plugins
+ * Body of PUT /api/library/:id/audience: the holders of a plugin — "all", roles, users (plugins
  * design-plugins.md, KD-6); nobody — only its lead and the administrators see it.
  */
 export const RecordAudienceBodySchema = z.object({
@@ -619,7 +619,7 @@ export type PluginEnabled = z.infer<typeof PluginEnabledSchema>;
 
 // ---------- Responses ----------
 
-/** Owner of an employee record; `disabled` — the account is disabled. */
+/** Owner of a user record; `disabled` — the account is disabled. */
 const RecordAuthorSchema = z.object({
   id: IdSchema,
   name: z.string(),
@@ -769,7 +769,7 @@ export type CopyResult = z.infer<typeof CopyResultSchema>;
 
 /** Response of GET /api/library/choices. */
 export const LibraryChoicesSchema = z.object({
-  /** Servers the employee may use, by name. */
+  /** Servers the user may use, by name. */
   servers: z.array(McpServerNameSchema),
   /** Model of a new record; `null` while no default chat model is chosen. */
   defaultModel: ModelIdSchema.nullable(),
@@ -864,6 +864,11 @@ export type AgentVersion = {
   id: string;
   agentId: string;
   number: number;
+  /**
+   * The owner of a personal record; `null` — a system record or a plugin's. Only the owner's runs write the
+   * memory of a personal self-learning deep agent (plugins AC-15.9); every run writes the others'.
+   */
+  personalOwnerId: string | null;
 } & StartableBody;
 
 /**

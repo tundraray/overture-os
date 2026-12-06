@@ -7,7 +7,7 @@ import { pageTitle, useDocumentTitle } from '@/hooks/use-document-title';
 
 /**
  * uxrd NF-01: laid out as the error page and, like it, reads nothing from the API. The link opens the start
- * address: a new chat for a signed-in employee, the sign-in page otherwise.
+ * address: a new chat for a signed-in user, the sign-in page otherwise.
  */
 export default function NotFound() {
   const t = useTranslations('pages.notFound');

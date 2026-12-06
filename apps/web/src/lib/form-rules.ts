@@ -280,15 +280,15 @@ export function librarySettingsRules({
 
 // ---------- Running agents (turn-context TC-07, MC-10) ----------
 
-/** "Agents working at once per employee": a whole number, `0` — no limit. */
+/** "Agents working at once per user": a whole number, `0` — no limit. */
 export function runningAgentsSettingsRules({
-  perEmployee,
+  perUser,
 }: {
-  perEmployee: string;
-}): FieldErrors<'perEmployee'> {
-  const limit = parseDecimal(perEmployee);
+  perUser: string;
+}): FieldErrors<'perUser'> {
+  const limit = parseDecimal(perUser);
   const valid = limit !== null && Number.isInteger(limit) && limit >= 0;
-  return valid ? {} : { perEmployee: 'runningAgentsPerEmployee' };
+  return valid ? {} : { perUser: 'runningAgentsPerUser' };
 }
 
 // ---------- Conversation files (conversation-files CF-10, MC-11) ----------
@@ -553,7 +553,7 @@ export type ModelValues = {
   longContext: { aboveInputTokens: string; prices: PriceTexts } | null;
   /** Embeddings only. */
   dimensions: string;
-  /** Chat only: the line for employees under the model's name (model-catalogue MK-04); `''` — none. */
+  /** Chat only: the line for users under the model's name (model-catalogue MK-04); `''` — none. */
   description: string;
   /** Chat only: "Calls tools"; `true` for a new chat model. */
   toolCalling: boolean;

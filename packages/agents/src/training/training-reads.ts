@@ -140,7 +140,7 @@ export async function trainingBase(
   };
 }
 
-/** The employee's messages in the parent chat after this run's report, up to the next report (re-asks). */
+/** The user's messages in the parent chat after this run's report, up to the next report (re-asks). */
 export async function reAsksOf(
   history: Pick<History, 'after'>,
   parentId: string,

@@ -14,7 +14,7 @@
 // operation (runtime INT-4), the cost rule, the month window and the ledger surviving `deleteTree` (runtime INT-5), the decision surviving a restart and resolving once (runtime E2E-1 row "decision").
 //
 // Environment (Design Doc "Test Strategy"):
-// - Postgres 16 from infra/docker-compose.yml (DATABASE_URL from apps/api/.env), migrations (runtime and agents) applied once by the global setup. Real `RuntimeModule` and real `createAgents` over a real pool, `RUNTIME_WORKERS` on. No mock of Postgres, of the runtime
+// - Postgres 16 from infra/docker-compose.yml (a test database in DATABASE_URL), migrations (runtime and agents) applied once by the global setup. Real `RuntimeModule` and real `createAgents` over a real pool, `RUNTIME_WORKERS` on. No mock of Postgres, of the runtime
 //   or of any agents component.
 // - The model is the only double: a scripted `ModelClient` double at the wrapper boundary (Design Doc: "the model is replaced at the `ModelClient` boundary by a script of answers"). A scenario is a list of answers per agent (keyed by the agent's description), each answer text
 //   and/or tool calls plus `usage`; the double records the input of every call (the messages as the provider would get them), which is the assertion surface for "the next model call sees X". The double sits INSIDE the wrapper, below its ledger write
@@ -43,7 +43,7 @@
 //     * model resolution - launch model, then definition model, then the default chat model - AC-04.1, AC-04.2, AC-04.3, DC-2, UC-E8 (the chosen model reaching the provider call is wired by INT-1 row A)
 //     * the tool-call gate rule - `tool_not_in_definition` (also a pair the owner may not use, and a start tool at the depth limit: neither is in the turn's tools), `not_allowed` (list and count), `unknown_agent`, `invalid_arguments`, and "allowed" - AC-03.1, AC-10.2, AC-10.3, DC-6, UC-E4 rule rows; the boundary half (the refused call never
 //       reaches the server, never creates a task) is INT-3 row A and INT-1 row D
-//     * the turn counter - counts model calls since the task, not the compaction call; resets when the agent finishes a turn (report, failure, stop, interrupt) and, for a root session, on each delivered employee message - DC-1 (the effect on a real run is INT-1 row C)
+//     * the turn counter - counts model calls since the task, not the compaction call; resets when the agent finishes a turn (report, failure, stop, interrupt) and, for a root session, on each delivered user message - DC-1 (the effect on a real run is INT-1 row C)
 //     * the end-of-turn decision - text without calls ends the turn; with unfinished children the child waits; with the deep agent's `finalExecutor` set a text without that subagent's report is refused - KD-2, DC-3, DC-4, Invariant 4 (the wiring is INT-1 rows A and D)
 //     * the agent status derivation (State Transitions table, MC-3 labels) - `working`, `awaiting_confirmation`, `interrupted`, `completed`, `failed`, `stopped`, including "interrupted from a pending `interrupt` message before the step takes it" - KD-3
 //     * history to provider messages - the single place of Invariant 3 (a delivered message after the last result of its answer and before the next answer; a call is never separated from its result), `<data>` envelope with delimiter escaping, fork reference
@@ -286,7 +286,7 @@ const READ_THEN_NOTE = [
 ] as const satisfies readonly ScriptedToolCall[];
 
 /**
- * Starts a root writer and waits until its step asks the employee to confirm `create_incident_note`;
+ * Starts a root writer and waits until its step asks the user to confirm `create_incident_note`;
  * returns the agent and its one open request.
  */
 async function startWriterUntilConfirmation(
@@ -315,22 +315,22 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
   // INT-1  The agent loop: start in the background and report back, a message lands after the tool result, continue, final agent, fork and compaction
   // ---------------------------------------------------------------------------------------------------------------
   // Covers (original statements):
-  // AC-05.1: "Given a conversation, when the employee asks for a task to be done in the background, then the chat says at once that the agent is started, and takes the next message before the agent finishes." (the agent's half: `start_agent` returns the id inside the step)
+  // AC-05.1: "Given a conversation, when the user asks for a task to be done in the background, then the chat says at once that the agent is started, and takes the next message before the agent finishes." (the agent's half: `start_agent` returns the id inside the step)
   // AC-05.2: "Given an agent is started, when its history is opened, then it starts with the task text, and it has no messages of the parent session."
   // AC-05.3: "Given several agents are started from one conversation, when they work, then they work at the same time and do not wait for each other."
-  // AC-06.1: "Given an agent handed in a report, when the parent is free, then the report starts its next turn: in a conversation the chat answers the report by itself, without a new message of the employee."
+  // AC-06.1: "Given an agent handed in a report, when the parent is free, then the report starts its next turn: in a conversation the chat answers the report by itself, without a new message of the user."
   // AC-06.2: "Given an agent handed in a report, when the parent is busy, then the report waits in the parent's queue and is delivered per FR-07."
   // AC-10.1: "Given an agent started a child, when the child hands in a report, then this agent gets the report, not the conversation."
   // AC-02.1: "Given an agent called the model, when the call ended, then the ledger has a row: session, agent, model, input and output tokens, cost in dollars."
-  // AC-07.1: "Given an agent waits for a tool result, when the employee sends it a message, then the message appears in the history right after that result, and the next model call takes it into account."
+  // AC-07.1: "Given an agent waits for a tool result, when the user sends it a message, then the message appears in the history right after that result, and the next model call takes it into account."
   // AC-07.2: "Given several messages are sent to an agent in a row, when they are delivered, then the order in the history matches the order of sending."
   // AC-07.3: "Given an agent answers with text without tool calls, when a message comes, then it is delivered after the end of the turn and starts the next turn."
   // AC-03.2: "Given an agent made the maximum number of turns, when the model asks for one more turn, then the agent gets the status 'failed' with the reason "turn limit reached", and the parent gets a notice."
   // AC-09.1: "Given an agent in the status 'completed', 'failed', 'stopped' or 'interrupted', when a message comes to it, then it works again in the same session, sees the whole earlier history and the new message, and then hands its parent one more report."
-  // AC-09.2: "Given an agent finished its work, when the employee starts it from scratch, then a new agent appears with the same definition, task and parent, its history starts with the task, and the former agent stays in the list."
+  // AC-09.2: "Given an agent finished its work, when the user starts it from scratch, then a new agent appears with the same definition, task and parent, its history starts with the task, and the former agent stays in the list."
   // DC-3: "A child agent ends with an answer without calls only when it has no unfinished children; with them it waits for their notices."
   // DC-4: "An agent with the caller's limits does not start an agent outside the list or past the count and gets a refusal; when a final-step agent is set, an attempt to finish without its report is refused, and the session's report is that agent's report."
-  // DC-1: "The turn limit counts model calls from the start of the task, except the compaction call, and resets when the agent finished its turn: handed in a report, failed, was stopped or interrupted without text; in a root session it also resets with each delivered message of the employee."
+  // DC-1: "The turn limit counts model calls from the start of the task, except the compaction call, and resets when the agent finished its turn: handed in a report, failed, was stopped or interrupted without text; in a root session it also resets with each delivered message of the user."
   // AC-25.1: "Given a conversation with history, when the chat starts a fork, then the agent answers with the conversation up to the moment of the start in mind, and the conversation's history does not change."
   // AC-27.1: "Given an agent's history came close to the model's window limit, when the agent takes its next turn, then the turn passes without an overflow error, and the history shows a compaction mark."
   // Invariants 3 and 4: "A delivered message stands in the history after all results written by the same step, and in the provider's messages after the last result of its answer and before the next model answer." / "A child agent does not end while it has unfinished children."
@@ -351,7 +351,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
   // - Row A "background start and report" (UC-1): a root session (no parent) whose script starts two `general-purpose` children in one answer while a slow read call is held on the fixture; child 1 makes one read call and answers with a report; child 2 starts a
   //   grandchild, answers text while the grandchild works, and reports only after the grandchild's report. Then: the root's `start_agent` results are in ONE step and carry two distinct `agentId`s; the children's histories begin with the task text and hold no entry of the
   //   root; the children were working at the same time (a latch both wait on is released only when both are in a model call); child 2 stays `working` after its first text and completes only after the grandchild's report, which child 2 received (the root's history has no
-  //   `child_report` of the grandchild); the child reports that arrived during the root's slow call are absent from that step's input, present in the root's next model input, and the free root woke by itself (no employee message sent) and its call sees both reports;
+  //   `child_report` of the grandchild); the child reports that arrived during the root's slow call are absent from that step's input, present in the root's next model input, and the free root woke by itself (no user message sent) and its call sees both reports;
   //   the ledger holds exactly one row per scripted model call, with the session's task id and the model of the session's snapshot - the child started from a record whose model is `TEST_MODEL_CHOSEN` is on that model and the others on the default one (literals); `agents.get`
   //   shows that model and no token or cost field.
   // - Row B "a message to a busy agent lands after the tool result" (UC-2): the agent's read call is held on the fixture. `agents.send` twice, then a third message after the first two. Then: the history reads, in order, `tool_result`, `user_message` 1, `user_message` 2,
@@ -1243,9 +1243,9 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
   // INT-2  Interrupt and stop with a call in flight: open calls are closed, the status changes in the command, the tree stops calling the model
   // ---------------------------------------------------------------------------------------------------------------
   // Covers (original statements):
-  // AC-08.1: "Given an agent works, when the employee interrupts it with a message, then the current operation is cancelled, the unfinished tool calls get the result 'interrupted by the user' in the history, and the agent goes on at once with this message."
-  // AC-08.2: "Given an agent works, when the employee interrupts it without a message, then the agent gets the status 'interrupted' and waits for the next message."
-  // AC-08.3: "Given an agent works or waits, when the employee stops it, then the agent gets the status 'stopped', calls neither the model nor tools any more, and the parent gets a notice."
+  // AC-08.1: "Given an agent works, when the user interrupts it with a message, then the current operation is cancelled, the unfinished tool calls get the result 'interrupted by the user' in the history, and the agent goes on at once with this message."
+  // AC-08.2: "Given an agent works, when the user interrupts it without a message, then the agent gets the status 'interrupted' and waits for the next message."
+  // AC-08.3: "Given an agent works or waits, when the user stops it, then the agent gets the status 'stopped', calls neither the model nor tools any more, and the parent gets a notice."
   // AC-08.4: "Given an agent has working descendants, when the agent is stopped, then the descendants also get the status 'stopped'."
   // AC-06.3: "Given an agent ended with the status 'failed' or 'stopped', when the parent gets the notice, then it has the status and the reason."
   // NFR-01: "Interrupt and stop change the agent's status no later than 5 s after the command (p95). Measured by a test where the agent waits for a long tool." (status inside the command here; the figure is the runtime part's script)
@@ -1660,13 +1660,13 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
   // ---------------------------------------------------------------------------------------------------------------
   // Covers (original statements):
   // AC-03.1: "Given the agent's definition has a tool set, when the agent's model asks for a tool outside the set, then the call is not made, and a refusal reaches the history."
-  // AC-11.1: "Given an MCP server is in the list and allowed to the employee in the access table, when the platform server is started, then the tools of this MCP server are available to the employee's chat and to the agents of their conversations."
+  // AC-11.1: "Given an MCP server is in the list and allowed to the user in the access table, when the platform server is started, then the tools of this MCP server are available to the user's chat and to the agents of their conversations."
   // AC-11.2: "Given an MCP server is unavailable, when an agent calls its tool, then a call error reaches the history, and the agent and the conversation keep working."
-  // AC-11.3: "Given an MCP server is not allowed to the employee in the access table, when the chat or an agent of this employee asks for a tool of the server, then the call is not made, and a refusal reaches the history (as in AC-03.1)."
-  // AC-12.1: "Given an agent calls a reading tool, when the call starts, then it is made without asking the employee."
-  // AC-12.2: "Given an agent calls a changing tool, when the call starts, then nothing goes to the external system, and the employee sees a request: which agent, which tool and with which arguments."
-  // AC-12.3: "Given a request for an action waits, when the employee confirms, then the action is made once, and the agent goes on working."
-  // AC-12.4: "Given a request for an action waits, when the employee rejects it, then the action is not made, the agent gets the result 'rejected by the user' and goes on working."
+  // AC-11.3: "Given an MCP server is not allowed to the user in the access table, when the chat or an agent of this user asks for a tool of the server, then the call is not made, and a refusal reaches the history (as in AC-03.1)."
+  // AC-12.1: "Given an agent calls a reading tool, when the call starts, then it is made without asking the user."
+  // AC-12.2: "Given an agent calls a changing tool, when the call starts, then nothing goes to the external system, and the user sees a request: which agent, which tool and with which arguments."
+  // AC-12.3: "Given a request for an action waits, when the user confirms, then the action is made once, and the agent goes on working."
+  // AC-12.4: "Given a request for an action waits, when the user rejects it, then the action is not made, the agent gets the result 'rejected by the user' and goes on working."
   // AC-12.5: "Given a request for an action waits, when the server is restarted, then the request still waits for a decision, and it can be confirmed as before."
   // AC-01.2 (agent's share): "Given a changing action was started before the server stopped, when the server starts again, then the action does not repeat by itself, and the agent's history shows its result or the mark "outcome unknown"."
   // AC-13.1: "Given an agent called a tool, when its history is opened, then it has the time, the tool, the arguments and the call's outcome: success, empty result, tool error, connection failure or refusal."
@@ -1676,7 +1676,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
   // Invariants 1 and 2: "Each call has exactly one result row, and before it the history has no model answer newer than this call." / "A tool with confirmation is not called without a written 'approved' decision and the `sending` intent; a call in `sending` is not repeated after a lost step."
   // Use cases: UC-3, UC-E4 (boundary row), UC-E5, UC-E6, UC-E9. EARS: When / If-then. Design flow: Flow 5 (mutating MCP action with confirmation), KD-4, KD-5.
   //
-  // Catches: (1) a server the employee is not allowed offered to the model or, worse, reached when the model names its tool anyway (the access function checked at list time but not at call time, or the other way round) - the fixture journal shows a call; (2) a mutating
+  // Catches: (1) a server the user is not allowed offered to the model or, worse, reached when the model names its tool anyway (the access function checked at list time but not at call time, or the other way round) - the fixture journal shows a call; (2) a mutating
   //   call that reaches the server before the decision, twice after one approval, or at all after a rejection; (3) a step lost between the written intent and the result that executes the mutating call again on the second instance (a duplicate incident note) - the
   //   one defect that must not occur on the external side; (4) an open read call that runs twice or whose result is recorded twice after a lost step, or a pending message delivered twice; (5) an MCP server that fails and takes the agent's step or task down instead of
   //   becoming a `transport_failure` entry; (6) a call without its audit row, or with two (business constraint 3: exactly one row per call).
@@ -1694,9 +1694,9 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
   // - Row B "read passes, mutating waits" (UC-3, AC-12.1, AC-12.2, NFR-07): the script calls the read tool, then `create_incident_note`. Then: the read call finishes with no decision requested; before any decision the journal has NO `create_incident_note` entry, the agent reads
   //   `awaiting_confirmation`, and `agents.confirmations(root)` holds exactly one request with the agent, the tool, the server and the arguments; the call record is `awaiting_confirmation`.
   // - Row C "approve, on a second instance" (AC-12.3, AC-12.5): continue from row B: the first instance is stopped (its MCP processes closed) and a second instance is started over the same database; `confirmations` there still lists the request; `resolveConfirmation(approve)`
-  //   returns `resolved`. Then: the journal has exactly ONE `create_incident_note` entry with the arguments shown to the employee; the call outcome is `success`, the agent continues and reports.
+  //   returns `resolved`. Then: the journal has exactly ONE `create_incident_note` entry with the arguments shown to the user; the call outcome is `success`, the agent continues and reports.
   // - Row D "reject" (AC-12.4): as row B, `resolveConfirmation(reject)`. Then: the journal has ZERO `create_incident_note` entries; the outcome is `rejected`; the agent's next model input holds the rejection result and the agent continues to its report.
-  // - Row E "step lost after the intent" (UC-E6, DC-5, AC-01.2): the agent has an open read call and a confirmed mutating call and a pending employee message; instance A starts the step, the mutating call reaches the fixture (held there by a latch, intent already written, state `sending`), then instance B
+  // - Row E "step lost after the intent" (UC-E6, DC-5, AC-01.2): the agent has an open read call and a confirmed mutating call and a pending user message; instance A starts the step, the mutating call reaches the fixture (held there by a latch, intent already written, state `sending`), then instance B
   //   starts and takes the step as a lost one. Then: the mutating call's outcome is `unknown`; the journal has AT MOST ONE `create_incident_note` entry (the zombie's own one) and instance B sent none; the open read call ran once more and has one result and one audit row; the message stands in the history once;
   //   after the latch is released the zombie's late result is not written; the agent finishes with a report.
   // - Row F "server fails" (UC-E5, AC-11.2): the fixture's fault schedule drops the connection (`drop_connection`) on the agent's read call. Then: the call outcome is `transport_failure` with a reason in the history, the task is not `failed`, and the agent's next model input holds that result and it reaches its report.
@@ -1815,7 +1815,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
   );
 
   it(
-    'INT-3 B: a read call runs without a question while a mutating call sends nothing to the server and shows the employee one request with agent, tool and arguments',
+    'INT-3 B: a read call runs without a question while a mutating call sends nothing to the server and shows the user one request with agent, tool and arguments',
     async () => {
       // Given: a writer whose one answer calls the read tool, then create_incident_note
       const ownerId = await newUser();
@@ -1847,7 +1847,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
           fixtureCallsOf(fixture.callLog, { tool: 'create_incident_note' }),
         ).toEqual([]);
 
-        // Then: the employee sees one request - the agent, the tool, its server and the arguments
+        // Then: the user sees one request - the agent, the tool, its server and the arguments
         expect((await harness.sessions.get(agentId, ownerId)).status).toBe(
           'awaiting_confirmation',
         );
@@ -1929,7 +1929,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
             .map((open) => open.decisionId),
         ).toEqual([decisionId]);
 
-        // Then: no tool of this part lets the employee edit the arguments; the request stays open
+        // Then: no tool of this part lets the user edit the arguments; the request stays open
         await expect(
           second.sessions.resolveConfirmation({
             decisionId,
@@ -1944,7 +1944,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
             .map((open) => open.decisionId),
         ).toEqual([decisionId]);
 
-        // When: the employee approves on the second instance
+        // When: the user approves on the second instance
         expect(
           await second.sessions.resolveConfirmation({
             decisionId,
@@ -1955,7 +1955,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
         await writer.called(2);
         await waitForTaskStatus(second, agentId, ownerId, 'waiting');
 
-        // Then: the action reached the server exactly once, with the arguments shown to the employee
+        // Then: the action reached the server exactly once, with the arguments shown to the user
         expect(
           fixtureCallsOf(fixture.callLog, { tool: 'create_incident_note' }),
         ).toHaveLength(1);
@@ -2036,7 +2036,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
           },
         );
 
-        // When: the employee rejects the request
+        // When: the user rejects the request
         expect(
           await harness.sessions.resolveConfirmation({
             decisionId,
@@ -2145,7 +2145,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
           },
         );
 
-        // Given: an employee message waits while the call awaits its decision; the approval starts the step
+        // Given: a user message waits while the call awaits its decision; the approval starts the step
         // on A, whose intent is written and whose note is on the wire
         await zombie.sessions.send({
           agentId,
@@ -2401,12 +2401,12 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
   // INT-4  Isolation: every agents operation answers a foreign owner as for a missing agent
   // ---------------------------------------------------------------------------------------------------------------
   // Covers (original statements):
-  // AC-13.3: "Given an agent belongs to another employee, when the employee tries to open it, write to it or stop it, then the answer is the same as for an agent that does not exist."
+  // AC-13.3: "Given an agent belongs to another user, when the user tries to open it, write to it or stop it, then the answer is the same as for an agent that does not exist."
   // NFR-06: "User data isolation - as in business constraint 2 in `.claude/skills/project-context/SKILL.md`: each access point to agents, sessions and workflows is covered by an e2e test with two users."
   // Contract Definitions: "All operations take the owner (`ownerId`). A foreign owner's agent answers the same as one that does not exist: `AGENT_NOT_FOUND`. The runtime checks the owner in each operation that `agents` calls first."
   // Use case: UC-E7. EARS: If-then. Design flow: Contract Definitions (agent operations), Security Considerations.
   //
-  // Catches: one operation of the part that reads `conversations`, `messages` or tool calls in `messages` by id before - or without - the runtime owner check: another employee reads an agent's history or its tool arguments, lists a foreign tree, learns of its pending
+  // Catches: one operation of the part that reads `conversations`, `messages` or tool calls in `messages` by id before - or without - the runtime owner check: another user reads an agent's history or its tool arguments, lists a foreign tree, learns of its pending
   //   confirmations, restarts it (copying its definition and task into a new agent) or resolves its confirmation; or answers that differ between "foreign" and "missing" (a leak in itself). (`start` takes no parent: a child starts only from its parent's own step.)
   // Not re-checked here: the owner check of the `runtime_*` operations (runtime INT-4), authentication and the HTTP edge (the `chat` part's API), the MCP access table (INT-3 row A).
   // Behavior: owner B calls each operation on owner A's agent, tree and confirmation -> the answer equals the answer for an id that exists for nobody -> nothing of A's changed
@@ -2423,7 +2423,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
     "INT-4: every agents operation called as another owner answers exactly as for a missing agent or decision, leaks nothing of the owner's data and changes none of the owner's rows",
     async () => {
       // Given: owner A has a root awaiting confirmation of create_incident_note (history with a tool call)
-      // and a completed child the root started first; owner B is another employee
+      // and a completed child the root started first; owner B is another user
       const ownerA = await newUser();
       const ownerB = await newUser();
       const library = createLibraryDouble();

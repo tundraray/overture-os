@@ -18,7 +18,7 @@ import { useValueText } from '@/components/announcer';
 import { formatListTime } from '@/i18n/formats';
 import { cn } from '@/lib/utils';
 
-/** Which card is open: the cards in order, the open one, and whether the employee folded the open one. */
+/** Which card is open: the cards in order, the open one, and whether the user folded the open one. */
 type Tracked = {
   ids: readonly string[];
   expanded: string | null;
@@ -26,7 +26,7 @@ type Tracked = {
 };
 
 /**
- * message-queue.md, the stack's States: the earliest card opens unless the employee folded the stack; an answered open
+ * message-queue.md, the stack's States: the earliest card opens unless the user folded the stack; an answered open
  * card hands the opening to the next one in order; a new card stays folded while another is open.
  */
 function follow(state: Tracked, ids: readonly string[]): Tracked {
@@ -87,7 +87,7 @@ export function useWaitingStack(
     if (!reveal && !answered) return;
     const root = area.current;
     const active = document.activeElement;
-    // An answer given elsewhere (another copy, another browser tab) leaves the focus where the employee is.
+    // An answer given elsewhere (another copy, another browser tab) leaves the focus where the user is.
     if (
       !reveal &&
       active !== document.body &&

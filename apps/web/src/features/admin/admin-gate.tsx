@@ -22,7 +22,7 @@ export function AdminGate({ route }: AdminGateProps) {
   const t = useTranslations('shell.notice.noAccess');
   const titles = useAdminTitles();
   // An administrator's screen titles the tab itself (`PageHeader`); until the right is known the tab
-  // names the panel only, so a refused employee never sees a section's title.
+  // names the panel only, so a refused user never sees a section's title.
   // UXRD MC-19: the tab title of AD-02 names neither a section of the panel nor a record.
   useDocumentTitle(
     right === 'denied'

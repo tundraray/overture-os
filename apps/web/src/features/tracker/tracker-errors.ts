@@ -43,7 +43,7 @@ const ACTION: Record<TrackerErrorWhere['where'], FailedAction> = {
 };
 
 /**
- * A refused tracker request as its place and text. In the dialog, 404 `RECORD_NOT_FOUND` is an agent the employee
+ * A refused tracker request as its place and text. In the dialog, 404 `RECORD_NOT_FOUND` is an agent the user
  * no longer may start (AC-04.4); every other refusal reads "Couldn't …: {reason}".
  */
 export function describeTrackerError(

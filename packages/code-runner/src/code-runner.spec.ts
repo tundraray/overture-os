@@ -5,7 +5,7 @@ import { createCodeRunner } from './code-runner';
 // project requires 26; on an older Node the executor would run with TCP and DNS open, so the runner
 // refuses to be created. Nothing is spawned at construction.
 describe('the code runner refuses a Node that leaves the executor network open', () => {
-  const logger = createLogger({ sinks: [], secrets: [], minLevel: 'error' });
+  const logger = createLogger({ sinks: [], minLevel: 'error' });
   const realVersion = process.versions.node;
 
   afterEach(() => {

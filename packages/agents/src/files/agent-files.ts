@@ -61,7 +61,7 @@ export function givenFiles(
 
 /** Who added a file, as the model reads it. */
 function addedByText(addedBy: ThreadFile['addedBy']): string {
-  if (addedBy === null) return 'the employee';
+  if (addedBy === null) return 'the user';
   return addedBy.chat ? 'the chat' : `agent "${addedBy.name}"`;
 }
 

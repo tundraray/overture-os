@@ -1,7 +1,9 @@
 import { parseSettingsValue, type SettingsValue } from '@overture-os/contracts';
 import type { SettingsRepository } from '@overture-os/db';
+import { z } from 'zod';
 
 import { tokensOfBytes, utf8Bytes } from '../../model/token-estimate';
+import type { ToolRunResult } from '../tool';
 
 /**
  * Large tool results (tool-result-reading plan, R-1…R-3): the wrapper the model gets instead of a long
@@ -146,6 +148,62 @@ export function pageOf(
     lastLine,
     totalLines: total,
   };
+}
+
+/** `offset` and `limit`: the one argument form of every paged read (paged-text-read.md). */
+export const PageArgsShape = {
+  offset: z
+    .number()
+    .int()
+    .min(1)
+    .default(1)
+    .describe(
+      'The first line to read: a whole number, 1 = the first line. A page names the offset of the next one.',
+    ),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .optional()
+    .describe(
+      'At most this many lines: a whole number from 1. Without it, as many lines as one page holds.',
+    ),
+};
+
+/** The page of `text` a read asks for, within the page limit of `tool_result_settings` read now. */
+export async function readPage(
+  settingsRows: Pick<SettingsRepository, 'read'>,
+  text: string,
+  args: { readonly offset: number; readonly limit?: number | undefined },
+): Promise<StoredPage> {
+  const { readMaxTokens } = await readToolResultSettings(settingsRows);
+  return pageOf(text, {
+    offset: args.offset,
+    ...(args.limit === undefined ? {} : { limit: args.limit }),
+    maxTokens: readMaxTokens,
+  });
+}
+
+/**
+ * A paged read's answer: the page under the `heading` lines, or a tool error with the line count when `offset`
+ * is past the end (paged-text-read.md).
+ */
+export function pageAnswer(
+  page: StoredPage,
+  offset: number,
+  heading: readonly string[] = [],
+): ToolRunResult {
+  return page.kind === 'page'
+    ? {
+        kind: 'done',
+        outcome: 'success',
+        text: [...heading, page.text].join('\n'),
+      }
+    : {
+        kind: 'done',
+        outcome: 'tool_error',
+        text: `offset ${offset} is past the last line ${page.total}`,
+      };
 }
 
 /**

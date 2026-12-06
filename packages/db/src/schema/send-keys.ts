@@ -3,9 +3,9 @@ import { app } from './app';
 import { identityUsers } from './identity-users';
 
 /**
- * A send key an employee's send took (runtime-fixes design-send.md, Data Model, KD-1): written first in
+ * A send key a user's send took (runtime-fixes design-send.md, Data Model, KD-1): written first in
  * the send's transaction, so a retry with the same key finds the row and creates nothing. The primary key
- * starts with the employee and serves as the index of the reference.
+ * starts with the user and serves as the index of the reference.
  */
 export const sendKeys = app.table(
   'send_keys',

@@ -105,7 +105,7 @@
     "launchEdited": "Run with edits",
     "cancelEdit": "Cancel",
     "emptyQuestion": "The question can't be empty",
-    "selfLearning": "The deep agent learns: it remembers what this run finds, and other employees' runs get it."
+    "selfLearning": "The deep agent learns: it remembers what this run finds, and other users' runs get it."
   },
   "recordCard": {
     "create": "{kind, select, agent {Create agent} skill {Create skill} other {Create deep agent}}",
@@ -120,7 +120,9 @@
     "deleteButton": "Delete",
     "created": "Created · {time}",
     "changedOutcome": "Changed · {time}",
-    "notSaved": "Not saved: {reason}"
+    "notSaved": "Not saved: {reason}",
+    "system": "system",
+    "systemAudience": "Everyone in the company will see it."
   },
   "actionPlan": {
     "source": "{who, select, chat {Chat proposes:} other {Agent “<link>{description}</link>” proposes:}}",

@@ -3,7 +3,7 @@
 // Design Doc: docs/features/schedules-search-memory/design-conversation-search.md, Test Strategy UC-5 (NFR-01).
 // Not counted in the integration budget (verify script, not run in CI).
 //
-// Shape (like chat-listing.verify.ts): one boot of the real `AppModule` without workers, one employee with 1 000 conversations that have
+// Shape (like chat-listing.verify.ts): one boot of the real `AppModule` without workers, one user with 1 000 conversations that have
 // sub-agents and stored tool results (rows written straight into the tables through the repositories of `@overture-os/db`, the model double
 // is not called), then a set of queries - frequent and rare words, the first page and the following ones - timed on the route.
 
@@ -23,9 +23,9 @@ import { describe, expect, it } from 'vitest';
 import { removeRunRows } from '../support/access';
 import { chatApi, expectBody } from '../support/api';
 import { createTestApp } from '../support/createTestApp';
-import { createEmployee, seedSuperAdmin } from '../support/session';
+import { createUser, seedSuperAdmin } from '../support/session';
 
-/** NFR-01: p95 of the route response with 1 000 conversations of one employee. */
+/** NFR-01: p95 of the route response with 1 000 conversations of one user. */
 const SEARCH_P95_BUDGET_MS = 1000;
 const CONVERSATIONS = 1000;
 /** Pages read of a frequent word: the first and the following ones. */
@@ -45,7 +45,7 @@ function percentile(values: readonly number[], fraction: number): number {
   return sorted[Math.ceil(sorted.length * fraction) - 1] ?? Number.NaN;
 }
 
-describe('UC-5: the search of an employee with 1 000 conversations stays in its budget', () => {
+describe('UC-5: the search of a user with 1 000 conversations stays in its budget', () => {
   it(
     'p95 of GET /api/search over 1 000 conversations with sub-agents and tool results is at most 1 second',
     async () => {
@@ -57,7 +57,7 @@ describe('UC-5: the search of an employee with 1 000 conversations stays in its 
           `verify-search-admin-${randomUUID()}`,
         );
         users.push(admin.id);
-        const owner = await createEmployee(harness.app, admin);
+        const owner = await createUser(harness.app, admin);
         users.push(owner.id);
         const { rows } = await harness.pool.query<{ id: string }>(
           'select id from app.agent_versions order by created_at limit 1',

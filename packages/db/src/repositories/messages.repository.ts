@@ -22,7 +22,7 @@ import {
 } from 'drizzle-orm';
 import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { Db } from '../db';
-import { EMPLOYEE_MESSAGE_KINDS, messages, messageText } from '../schema';
+import { USER_MESSAGE_KINDS, messages, messageText } from '../schema';
 
 /** An entry as a read selects it; the kind and the content are checked by the reader. */
 export interface MessageRow {
@@ -41,8 +41,8 @@ export interface OutlineEntryRow {
   readonly createdAt: Date;
 }
 
-/** The entries an outline reads: the employee's messages and the agent's answers. */
-const OUTLINE_KINDS = [...EMPLOYEE_MESSAGE_KINDS, 'model_answer'];
+/** The entries an outline reads: the user's messages and the agent's answers. */
+const OUTLINE_KINDS = [...USER_MESSAGE_KINDS, 'model_answer'];
 
 /**
  * An entry to append with its promoted column: the call it is about; `createdAt` — the time an imported entry keeps
@@ -253,15 +253,6 @@ export class MessagesRepository {
       .orderBy(asc(messages.seq));
   }
 
-  /** Every entry of the session, in order: what an export file holds (history-organisation KD-5). */
-  stored(taskId: string): Promise<MessageRow[]> {
-    return this.db.client
-      .select(ENTRY_COLUMNS)
-      .from(messages)
-      .where(eq(messages.conversationId, taskId))
-      .orderBy(asc(messages.seq));
-  }
-
   /** Every entry through `throughSeq`, in order. */
   through(taskId: string, throughSeq: number): Promise<MessageRow[]> {
     return this.db.client
@@ -281,7 +272,7 @@ export class MessagesRepository {
       .where(
         and(
           eq(messages.conversationId, taskId),
-          inArray(messages.kind, EMPLOYEE_MESSAGE_KINDS),
+          inArray(messages.kind, USER_MESSAGE_KINDS),
         ),
       )
       .orderBy(desc(messages.seq))
@@ -289,7 +280,7 @@ export class MessagesRepository {
   }
 
   /**
-   * The outline of a session (history-organisation KD-7): its employee messages and the answers with text or
+   * The outline of a session (history-organisation KD-7): its user messages and the answers with text or
    * without calls, by `seq`, one range of the primary key. A row carries the start of the text and the names of
    * the attachments; the content of the other entries is never read.
    */
@@ -316,7 +307,7 @@ export class MessagesRepository {
       .orderBy(asc(messages.seq));
   }
 
-  /** The text of the employee's message at `seq` — a `task` or `user_message` entry; `undefined` for none. */
+  /** The text of the user's message at `seq` — a `task` or `user_message` entry; `undefined` for none. */
   async messageTextAt(
     conversationId: string,
     seq: number,
@@ -328,7 +319,7 @@ export class MessagesRepository {
         and(
           eq(messages.conversationId, conversationId),
           eq(messages.seq, seq),
-          inArray(messages.kind, EMPLOYEE_MESSAGE_KINDS),
+          inArray(messages.kind, USER_MESSAGE_KINDS),
         ),
       );
     return row?.text;

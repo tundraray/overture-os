@@ -76,7 +76,6 @@ async function main(): Promise<void> {
   if (!connectionString) throw new Error('DATABASE_URL is not set');
   const logger = createLogger({
     sinks: [consoleSink()],
-    secrets: [],
     minLevel: 'info',
   });
   const scenario = readScenario();
@@ -118,7 +117,6 @@ async function main(): Promise<void> {
 main().catch((error: unknown) => {
   createLogger({
     sinks: [consoleSink()],
-    secrets: [],
     minLevel: 'error',
   }).error('code-run child failed', {
     error,

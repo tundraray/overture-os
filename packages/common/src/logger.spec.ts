@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   createLogger,
   errorText,
+  rememberSecret,
   sentrySink,
   withoutQueryParamsText,
   type LogLevel,
@@ -21,12 +22,13 @@ function sentryDouble() {
   } satisfies SentrySdk;
 }
 
-function setup(minLevel: LogLevel = 'debug', secrets: string[] = [SECRET]) {
+rememberSecret(SECRET);
+
+function setup(minLevel: LogLevel = 'debug') {
   const memory = memorySink();
   const sentry = sentryDouble();
   const logger = createLogger({
     sinks: [memory, sentrySink(sentry)],
-    secrets,
     minLevel,
   });
   return { memory, sentry, logger };
@@ -99,19 +101,10 @@ describe('logger redacts, expands and truncates before both sinks', () => {
     );
   });
 
-  it('ignores empty secrets', () => {
-    const { memory, logger } = setup('debug', ['', SECRET]);
-
-    logger.info('plain text', { note: 'kept as is' });
-
-    expect(only(memory)).toMatchObject({
-      message: 'plain text',
-      fields: { note: 'kept as is' },
-    });
-  });
-
   it('redacts by value only secrets of 8 or more characters; a shorter one still by field name', () => {
-    const { memory, logger } = setup('debug', ['agent', 'pass-123']);
+    rememberSecret('agent');
+    rememberSecret('pass-123');
+    const { memory, logger } = setup();
 
     logger.info('agents started with pass-123', {
       table: 'agent_sessions',

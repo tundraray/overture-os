@@ -129,7 +129,7 @@ describe('live-feed web (FR-06, FR-07, FR-10)', () => {
     expect(reads.filter((read) => read.includes('/history'))).toEqual([]);
   });
 
-  // AC: AC-07.1 "…a conversation of several thousand entries with nothing unread, when the employee opens it, then the last entries are visible."
+  // AC: AC-07.1 "…a conversation of several thousand entries with nothing unread, when the user opens it, then the last entries are visible."
   // AC: AC-07.3 "…presses «Show earlier messages» and the earlier window loads…" (the entries go above; the scroll position is a browser check)
   // AC: design-web FR-07 "A load that failed shows MC-1 and «Retry» in place of the button, and the entries already read stay in place."
   // Catches: a button that stays silent because the runtime gets no `hasOlder` or no load handler (the state before this feature);

@@ -34,7 +34,7 @@ function pushServiceOf(endpoint: string): string {
 }
 
 /**
- * Push to the employee's devices (attention-push design-server.md, C3): the platform's VAPID pair, the browsers'
+ * Push to the user's devices (attention-push design-server.md, C3): the platform's VAPID pair, the browsers'
  * subscriptions and the sends through `PushSender`. Every outcome is logged with the subscription's id and the push
  * service's host; the endpoint, the browser's keys and the private key never are (Security Considerations).
  */
@@ -60,7 +60,7 @@ export class PushService {
     return { publicKey };
   }
 
-  /** PUT /api/push/subscription: the browser's row under the employee; another employee's endpoint moves (KD-2). */
+  /** PUT /api/push/subscription: the browser's row under the user; another user's endpoint moves (KD-2). */
   async saveSubscription(
     userId: string,
     body: PushSubscriptionBody,
@@ -81,8 +81,8 @@ export class PushService {
   }
 
   /**
-   * POST /api/push/test (Flow 3): the test notification to the employee's device of this endpoint, past streams and
-   * levels. Another employee's endpoint answers `gone`, as a missing one; `gone` from the push service deletes the row.
+   * POST /api/push/test (Flow 3): the test notification to the user's device of this endpoint, past streams and
+   * levels. Another user's endpoint answers `gone`, as a missing one; `gone` from the push service deletes the row.
    */
   async sendTest(userId: string, endpoint: string): Promise<PushOutcome> {
     const subscription = await this.subscriptions.findOwned(userId, endpoint);
@@ -119,7 +119,7 @@ export class PushService {
 
   /**
    * The order of design-server.md C3, stopping at the first "no": the owner's subscriptions, the conversation
-   * (`root` finds no deleted or foreign one), `levelAllows` by the conversation's and the employee's level. Then the
+   * (`root` finds no deleted or foreign one), `levelAllows` by the conversation's and the user's level. Then the
    * payload in each subscription's language goes to all devices at once.
    */
   private async deliverAttention(

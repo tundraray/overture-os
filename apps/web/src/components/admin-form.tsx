@@ -53,7 +53,7 @@ import type { ErrorsTranslator } from '@/i18n/catalog';
 export const CONTROL_EDGE = 'border-muted-foreground dark:border-input';
 
 /**
- * The tabs of a record page (a role, an employee, a server): at a narrow width the list scrolls sideways without a
+ * The tabs of a record page (a role, a user, a server): at a narrow width the list scrolls sideways without a
  * visible scrollbar, and never vertically — the active line sits inside the list's height, where the default would
  * put it a pixel below. The tabs start at the left: a centred list that overflows would cut its first tab beyond the
  * scroll's reach.

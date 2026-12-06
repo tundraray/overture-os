@@ -148,7 +148,7 @@ export class RuntimeTasksRepository {
 
   /**
    * The owner's task; another owner's or a deleted one answers as a missing one. A `null` owner finds only a task
-   * of the platform's own work: the runtime passes it for a message between such tasks, an employee never has it.
+   * of the platform's own work: the runtime passes it for a message between such tasks, a user never has it.
    */
   async findOwned(
     taskId: string,
@@ -266,7 +266,7 @@ export class RuntimeTasksRepository {
 
   /**
    * The owner's `waiting` tasks of one type that are not deleted, oldest first: his open questions for the question
-   * type (personal-token KD-3). An employee has few of them, so the caller picks by their input.
+   * type (personal-token KD-3). A user has few of them, so the caller picks by their input.
    */
   listWaitingOfType(ownerId: string, type: string): Promise<RuntimeTaskRow[]> {
     return this.db.client

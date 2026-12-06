@@ -1,24 +1,9 @@
-import type {
-  AssistantState,
-  ToolCallMessagePartComponent,
-} from '@assistant-ui/react';
-import {
-  createContext,
-  type ComponentType,
-  type PropsWithChildren,
-  type ReactNode,
-} from 'react';
+import type { AssistantState } from '@assistant-ui/react';
+import { createContext, type ComponentType, type ReactNode } from 'react';
 import type { SelectionAction } from './selection-actions';
-import type { ThreadGroupPart } from './message-groups';
 
 /**
- * Optional component overrides for the thread. `AssistantMessage` and
- * `Welcome` replace whole sections; the remaining slots override how the
- * assistant message renders tool calls and part groups. Tool UIs registered
- * by name (toolkit `render`, `useAssistantDataUI`) take precedence over
- * `ToolFallback`. When `TaskGroup` is set, tool calls that carry a nested
- * conversation and have no registered UI render through it instead of the
- * tool group; without it they render like any other tool call.
+ * Optional component overrides for the thread. `Welcome` replaces the empty thread's section.
  * `DeletedNotice`, when set, marks the thread as deleted elsewhere (E-8): it
  * renders after the feed in place of the tray and the composer.
  * `FeedHeader` renders above the first message of the feed (the agent page's
@@ -43,14 +28,7 @@ export type ThreadComponents = {
   ArchivedNotice?: ComponentType | undefined;
   UserMessageBody?: ComponentType<{ children: ReactNode }> | undefined;
   SelectionAction?: SelectionAction | undefined;
-  AssistantMessage?: ComponentType | undefined;
   Welcome?: ComponentType | undefined;
-  ToolFallback?: ToolCallMessagePartComponent | undefined;
-  ToolGroup?:
-    ComponentType<PropsWithChildren<{ group: ThreadGroupPart }>> | undefined;
-  ReasoningGroup?:
-    ComponentType<PropsWithChildren<{ group: ThreadGroupPart }>> | undefined;
-  TaskGroup?: ComponentType<{ group: ThreadGroupPart }> | undefined;
   DeletedNotice?: ComponentType | undefined;
   FeedHeader?: ComponentType | undefined;
   TaskBrief?: ComponentType | undefined;

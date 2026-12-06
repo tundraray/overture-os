@@ -45,9 +45,7 @@ const ProposeArgsSchema = z.object({
     .trim()
     .min(1)
     .max(4000)
-    .describe(
-      'What changed and why, for the employee who decides on the version',
-    ),
+    .describe('What changed and why, for the user who decides on the version'),
 });
 type ProposeArgs = z.infer<typeof ProposeArgsSchema>;
 
@@ -78,7 +76,7 @@ async function testRunRefusal(
     roundFailed(tests, 1) &&
     status(FIX_TASK) === inProgress;
   if (!fix && status(SUMMARY_TASK) !== completed)
-    return 'Propose a version only to fix the failures of the first round or on a request of the employee after the summary.';
+    return 'Propose a version only to fix the failures of the first round or on a request of the user after the summary.';
   if ((await deps.trainingRows.running(training.agentId))?.description === null)
     return 'A training of this agent is running: no version can be proposed until it ends.';
   if ((await deps.agentRows.findAny(training.agentId))?.deletedAt != null)

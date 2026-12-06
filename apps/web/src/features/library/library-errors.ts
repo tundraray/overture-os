@@ -323,6 +323,14 @@ function nameTaken(
   const reason = RecordNameTakenReasonSchema.safeParse(error.reason);
   if (reason.success && reason.data === 'system')
     return at(place, t('library.systemName'));
+  // In the panel an administrator's own names are the system records' (deep-agents MC-29).
+  if (
+    reason.success &&
+    reason.data === 'own' &&
+    context.admin === true &&
+    context.name !== undefined
+  )
+    return at(place, t('library.systemNameTaken', { name: context.name }));
   if (
     reason.success &&
     context.kind !== undefined &&

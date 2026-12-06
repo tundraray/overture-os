@@ -155,7 +155,7 @@ afterEach(() => {
 describe('attention-push web', () => {
   // AC: AC-03.1, AC-03.2, DC-1, DC-5, Flow 1. With notifications granted the shell connects the device on opening, with no action; a grant from
   //   "Turn on notifications" connects it the same way, and focus waits on the test button.
-  // Catches: (1) no subscription written when notifications were already allowed (push never works for an employee who allowed them before);
+  // Catches: (1) no subscription written when notifications were already allowed (push never works for a user who allowed them before);
   //   (2) a grant from the section that does not connect the device; (3) the subscription written without the interface language or keys.
   it.each([
     {
@@ -200,7 +200,7 @@ describe('attention-push web', () => {
 
   // AC: AC-04.1 .. AC-04.4, DC-6, DC-7, UXRD AP-01, AP-02, MC-5, MC-6. The result line of the test button by the server's outcome, and the device
   //   line after it.
-  // Catches: (1) `gone` leaving "connected" and no "Connect again" (the employee believes the device works); (2) `unreachable` or a failed request
+  // Catches: (1) `gone` leaving "connected" and no "Connect again" (the user believes the device works); (2) `unreachable` or a failed request
   //   disconnecting the device; (3) a failure shown as a polite status instead of an alert, or a success as an alert; (4) a failed request
   //   showing nothing.
   it.each([
@@ -262,7 +262,7 @@ describe('attention-push web', () => {
   );
 
   // AC: AC-06.1 (server), KD-7, Flow 4. "Sign out" sends this browser's endpoint, so the server deletes its subscription; without push nothing is sent.
-  // Catches: (1) sign-out without the endpoint (the next employee in this browser gets the former one's notifications); (2) a body sent from a
+  // Catches: (1) sign-out without the endpoint (the next user in this browser gets the former one's notifications); (2) a body sent from a
   //   browser without push, or the sign-out failing there.
   it.each([
     {
@@ -287,7 +287,7 @@ describe('attention-push web', () => {
 
   // AC: AC-05.1, DC-8, KD-3. A click on a push reaches the tab as the service worker's message: `test` opens "My access" with focus on the section's
   //   heading, `attention` opens the conversation.
-  // Catches: (1) a click on the test notification that leaves the employee where he was; (2) focus not on the section; (3) a push of a conversation
+  // Catches: (1) a click on the test notification that leaves the user where he was; (2) focus not on the section; (3) a push of a conversation
   //   that does not open it.
   it.each([
     {

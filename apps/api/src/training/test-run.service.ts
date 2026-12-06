@@ -365,7 +365,7 @@ export class TestRunService {
     return this.trainings.take(testRunId);
   }
 
-  /** Whether the employee answered the last plan in the trainer's history (`planAnswered`). */
+  /** Whether the user answered the last plan in the trainer's history (`planAnswered`). */
   async planAnswered(rootId: string, plan: TestRunPlan): Promise<boolean> {
     return planAnswered(await this.messages.after(rootId, 0), plan);
   }

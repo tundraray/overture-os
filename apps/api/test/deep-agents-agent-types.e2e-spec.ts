@@ -59,11 +59,7 @@ import {
   recordToolCall,
   toolResultsOf,
 } from './support/record-tools';
-import {
-  createEmployee,
-  seedSuperAdmin,
-  type Session,
-} from './support/session';
+import { createUser, seedSuperAdmin, type Session } from './support/session';
 
 const TEST_TIMEOUT_MS = 300_000;
 
@@ -151,8 +147,8 @@ function treeOf(nodes: readonly AgentNode[]): AgentNode[] {
   return nodes.flatMap((node) => [node, ...treeOf(node.children)]);
 }
 
-async function newEmployee(): Promise<Session> {
-  const session = await createEmployee(harness.app, admin);
+async function newUser(): Promise<Session> {
+  const session = await createUser(harness.app, admin);
   made.users.push(session.id);
   await role.add(session);
   return session;
@@ -205,9 +201,9 @@ describe('deep-agents / agent-types - a deep agent made in chat is the same reco
   it(
     "E2E-1: a deep agent described in chat is created through the card, is the record the runtime starts by brief, and shows the chat's and its own task lists and its final subagent's report through the API",
     async () => {
-      const employee = await newEmployee();
-      const other = await newEmployee();
-      const api = chatApi(harness.app, employee);
+      const user = await newUser();
+      const other = await newUser();
+      const api = chatApi(harness.app, user);
       const name = recordName('Log review');
       const gatherHeld = createLatch();
       let createdId: string | undefined;
@@ -314,9 +310,7 @@ describe('deep-agents / agent-types - a deep agent made in chat is the same reco
           },
         });
         expect(
-          (await listLibrary(harness.app, employee)).map(
-            (record) => record.name,
-          ),
+          (await listLibrary(harness.app, user)).map((record) => record.name),
         ).not.toContain(name);
         // (AC-12.1, AC-15.1) the route of the conversation's root gives the chat's own tasks, the started one with its `progressLabel`
         const chatTasks = await expectBody(
@@ -364,7 +358,7 @@ describe('deep-agents / agent-types - a deep agent made in chat is the same reco
           'the created record in focus',
         );
         createdId = pending.card.recordId;
-        const record = await getRecord(harness.app, employee, createdId);
+        const record = await getRecord(harness.app, user, createdId);
         expect(record).toMatchObject({
           id: createdId,
           kind: 'deep_agent',
@@ -421,7 +415,7 @@ describe('deep-agents / agent-types - a deep agent made in chat is the same reco
           briefTask(QUESTION),
         );
 
-        // 5. (AC-04.1, AC-12.1, AC-28.3, AC-23.3) the deep agent's tasks and its delegation while "gather" works, the focus `started`, 404 to another employee
+        // 5. (AC-04.1, AC-12.1, AC-28.3, AC-23.3) the deep agent's tasks and its delegation while "gather" works, the focus `started`, 404 to another user
         //   (AC-23.2); then both tasks and both delegations completed, "gather" with its answer
         const tasksOf = () =>
           expectBody(

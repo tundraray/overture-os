@@ -23,7 +23,7 @@ import { PageContainer } from '@/components/page-container';
 /**
  * Screen 3 "My access" (UXRD): sections one under another in the feed column (chat-shell UXRD, D-01);
  * the title is the shell header's `h1`. The parts `mcp-connect` and `access` add MA-01 and MA-02 above
- * MA-03; the theming section TP-01, the i18n section LN-01 and the live-feed section LF-04 come last. The store comes from the shell: one read of the employee per
+ * MA-03; the theming section TP-01, the i18n section LN-01 and the live-feed section LF-04 come last. The store comes from the shell: one read of the user per
  * page load.
  */
 export function AccountScreen({
@@ -57,7 +57,7 @@ export function AccountScreen({
   );
 }
 
-/** UXRD ME-02: the records agents keep about the signed-in employee, the table of ME-01. */
+/** UXRD ME-02: the records agents keep about the signed-in user, the table of ME-01. */
 function MemorySection() {
   const headingId = useId();
   const t = useTranslations('account.memory');

@@ -1,8 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
-import { parseEnv } from 'node:util';
 import type { TestProject } from 'vitest/node';
 
 import { createDatabase, type DatabaseConnection } from './database';
@@ -10,7 +7,7 @@ import { applyMigrations } from './migrate';
 
 /**
  * Test support of the Postgres suites of every package (`@overture-os/db/testing`): the database address, a
- * test-unique employee, the Vitest global setups and the polling wait. The child processes of the tests load
+ * test-unique user, the Vitest global setups and the polling wait. The child processes of the tests load
  * this file under plain `tsx`, outside Vitest: it imports nothing of Vitest but types.
  */
 
@@ -21,43 +18,25 @@ declare module 'vitest' {
   }
 }
 
-/**
- * `.env` of the composition root, the file the developer already keeps for `apps/api`. Resolved
- * from the source location; a child process gets `DATABASE_URL` from its harness and never
- * reaches this fallback.
- */
-const ENV_FILE = fileURLToPath(
-  new URL('../../../apps/api/.env', import.meta.url),
-);
-
 /** Polling of {@link waitFor}. */
 const SETTLE_POLL_MS = 25;
 
 /**
- * `DATABASE_URL` of the tests: the process environment first, otherwise `apps/api/.env`.
- * The only place in the tests that reads it (ADR-0004: settings reach `src` as parameters).
+ * `DATABASE_URL` of the tests, from the process environment only: a test never falls back to the developer's
+ * `apps/api/.env`, so an unset address cannot point a suite at the development database. The only place in the
+ * tests that reads it (ADR-0004: settings reach `src` as parameters).
  */
 export function databaseUrl(): string {
-  const url = process.env.DATABASE_URL ?? readEnvFile().DATABASE_URL;
+  const url = process.env.DATABASE_URL;
   if (!url)
-    throw new Error(`DATABASE_URL is not set (checked env and ${ENV_FILE})`);
+    throw new Error(
+      'DATABASE_URL is not set: export the address of a test database before running a Postgres suite',
+    );
   return url;
 }
 
-/** Variables of {@link ENV_FILE}; none when the file does not exist (CI sets the environment). */
-function readEnvFile(): Record<string, string | undefined> {
-  let text: string;
-  try {
-    text = readFileSync(ENV_FILE, 'utf8');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {};
-    throw error;
-  }
-  return parseEnv(text);
-}
-
 /**
- * A fresh, test-unique employee: inserts an `identity_users` row with a unique email and login over a short
+ * A fresh, test-unique user: inserts an `identity_users` row with a unique email and login over a short
  * connection and returns its id, so an owner column's foreign key accepts it (data-model design-schema.md KD-4).
  * Rows of one test never meet another test's.
  */

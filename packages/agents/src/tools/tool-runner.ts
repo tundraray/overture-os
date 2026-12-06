@@ -1,8 +1,4 @@
-import {
-  errorText,
-  type Logger,
-  createSecretMasker,
-} from '@overture-os/common';
+import { errorText, type Logger, maskSecrets } from '@overture-os/common';
 import {
   AGENTS_TOOL_CONFIRMATION,
   type QuestionAnswer,
@@ -27,21 +23,14 @@ import { McpAccounts } from '../mcp/mcp-accounts';
 import { McpClient } from '../mcp/mcp-client';
 import { CallRecords, type SendGrant } from '../session/call-records';
 import type { Session } from '../session/sessions';
-import {
-  type CallCheck,
-  checkCall,
-  type InCommitCall,
-  isInCommit,
-  type RequestedCall,
-  type ResolvedCall,
-} from './call-check';
+import { type InCommitCall, isInCommit, type ResolvedCall } from './call-check';
 import {
   type CodeCallExecution,
   type CodeCallRequest,
   type CodeCallScope,
   createCodeCall,
 } from './code-call';
-import type { ToolCaller, ToolReview } from './tool';
+import type { ToolReview } from './tool';
 import {
   type AbortedExecution,
   createMcpCalls,
@@ -99,7 +88,7 @@ export type ConfirmationCard =
 /** The step context the runner needs for an outside call; the tool gets it in its input. */
 export type OutsideContext = Pick<StepContext, 'signal' | 'logger' | 'guard'>;
 
-/** The employee's decision a confirmed call is sent with (`sendConfirmed`). */
+/** The user's decision a confirmed call is sent with (`sendConfirmed`). */
 export interface ConfirmedDecision {
   readonly editedArgs?: unknown;
   readonly confirmed?: unknown;
@@ -122,7 +111,6 @@ export class ToolRunner {
     scope: CodeCallScope,
   ) => Promise<CodeCallExecution>;
   /** The logger's redaction by value: the text of a tool error the model gets passes it too. */
-  private readonly maskSecrets: (text: string) => string;
 
   constructor(
     /** Writes the `tool_sent` intent of a confirmed call before it goes out. */
@@ -145,38 +133,20 @@ export class ToolRunner {
     @Inject(SettingsRepository)
     settingsRows: Pick<SettingsRepository, 'read'>,
     /** The logger's redaction by value: every MCP text the model gets and every stored result passes it. */
-    @Inject(MASK_SECRETS) maskSecrets: (text: string) => string,
+    @Inject(MASK_SECRETS) mask: (text: string) => string,
   ) {
-    this.maskSecrets = maskSecrets;
     this.mcpCalls = createMcpCalls({
       client,
       accounts,
       callTimeoutMs: config.mcpCallTimeoutMs,
       resultSettings: () => readToolResultSettings(settingsRows),
-      maskSecrets,
+      maskSecrets: mask,
     });
     this.codeCall = createCodeCall({
       access,
       audit,
       callMcp: this.mcpCalls.fromCode,
     });
-  }
-
-  /**
-   * Checks a call (C3; Flow 1, Failure handling; DC-6): the tool is in the agent's list of the turn — else
-   * `tool_not_in_definition`, the tool is not available — and the arguments fit the tool's schema: a zod schema of
-   * a platform tool, an MCP tool's stored JSON Schema (agent-harness KD-2). An `invalid_arguments` refusal carries
-   * the error text; an MCP schema that cannot be built lets the call through `unchecked`. A refused call never
-   * reaches the server; allowed arguments are the parsed ones. What the check owes the audit is `reportCheck`'s.
-   */
-  check(
-    requested: RequestedCall,
-    scope: {
-      readonly sessionTools: readonly SessionTool[];
-      readonly caller: ToolCaller;
-    },
-  ): CallCheck {
-    return checkCall(requested, scope);
   }
 
   /**
@@ -255,7 +225,7 @@ export class ToolRunner {
    * Checks and runs a script's call (code-execution, call-from-code check; KD-2, KD-8, DC-5, DC-6):
    * a name that is not an MCP tool's — `not_callable_from_code`; a `write` run and a name outside the confirmed
    * list — `not_in_confirmed_script`; the gate's answer asked for this call: a disabled owner rejects, a switched-off
-   * tool is `tool_disabled` and a pair it does not allow `no_access`, each with one audit record; then `check`
+   * tool is `tool_disabled` and a pair it does not allow `no_access`, each with one audit record; then `checkCall`
    * against the snapshot; a `read` run and a tool without `McpTool.readOnly` — `changing_in_read_run`.
    * An allowed call goes to its server on behalf of the caller's owner; a value is not cut, a server's error
    * text is not returned.
@@ -313,9 +283,9 @@ export class ToolRunner {
   /**
    * Sends a confirmed call once (Flow 5): first the `tool_sent` intent through `ctx.guard`; `fenced`, or a
    * call no longer awaiting confirmation, is not sent (Invariant 2). `editedArgs` are the arguments the
-   * employee edited; they replace the call's. `confirmed` — `content` of the resolved request, given to
+   * user edited; they replace the call's. `confirmed` — `content` of the resolved request, given to
    * the tool in its input, `outside` or `in_commit` (code-execution KD-10; deep-agents KD-3). `answers` — the
-   * employee's answers of the decision, given to an `outside` tool (agent-guidance KD-1). `grant` — the
+   * user's answers of the decision, given to an `outside` tool (agent-guidance KD-1). `grant` — the
    * conversation's, for the third answer «allow in this conversation»: the intent adds the call's pair to the
    * conversation's permission (improvements design-server.md Flow 2).
    */
@@ -505,9 +475,6 @@ export class ToolRunner {
 
 /** The longest failure text the model reads (data-model/design-runtime.md, KD-6); the log keeps it whole. */
 const FAILURE_TEXT_MAX_CHARS = 1_000;
-
-/** Redacts every secret the process remembers (provider keys, employee MCP tokens) at the time of the call. */
-const maskSecrets = createSecretMasker([]);
 
 /**
  * A failure's text as the model reads it — a subagent's failure, a tool that threw: masked, then cut to

@@ -10,7 +10,7 @@ import {
   Put,
   Req,
 } from '@nestjs/common';
-import { AgentsMcp } from '@overture-os/agents';
+import { McpAccounts, McpRegistry } from '@overture-os/agents';
 import {
   CopyRecordBodySchema,
   CreateLibraryBodySchema,
@@ -35,7 +35,7 @@ import { LibraryService } from './library.service';
 import { panelServerFacts, serverFacts } from './server-facts';
 
 /**
- * The employee's library (design-library.md, KD-6). The employee is only
+ * The user's library (design-library.md, KD-6). The user is only
  * `req.user`; the facts only the agents package has — usable servers — are read here and handed to
  * `LibraryService`. A number that is not a UUID is answered by the service as 404, so no route
  * parses it. Static paths come before `:id`.
@@ -44,7 +44,8 @@ import { panelServerFacts, serverFacts } from './server-facts';
 export class LibraryController {
   constructor(
     private readonly library: LibraryService,
-    @Inject(AgentsMcp) private readonly mcp: AgentsMcp,
+    @Inject(McpAccounts) private readonly accounts: McpAccounts,
+    @Inject(McpRegistry) private readonly registry: McpRegistry,
   ) {}
 
   /** The records the viewer sees, by name. */
@@ -52,16 +53,16 @@ export class LibraryController {
   async list(@Req() req: AuthedRequest): Promise<RecordSummary[]> {
     return this.library.list(
       req.user,
-      await serverFacts(this.mcp, req.user.id),
+      await serverFacts(this.accounts, req.user.id),
     );
   }
 
-  /** The servers usable to the employee and the model of a new record. */
+  /** The servers usable to the user and the model of a new record. */
   @Get('choices')
   async choices(@Req() req: AuthedRequest): Promise<LibraryChoices> {
     return this.library.choices(
       req.user,
-      await serverFacts(this.mcp, req.user.id),
+      await serverFacts(this.accounts, req.user.id),
     );
   }
 
@@ -74,7 +75,7 @@ export class LibraryController {
     return this.library.get(
       req.user,
       id,
-      await serverFacts(this.mcp, req.user.id),
+      await serverFacts(this.accounts, req.user.id),
     );
   }
 
@@ -88,7 +89,7 @@ export class LibraryController {
     return this.library.create(
       req.user,
       body,
-      await serverFacts(this.mcp, req.user.id),
+      await serverFacts(this.accounts, req.user.id),
     );
   }
 
@@ -107,7 +108,7 @@ export class LibraryController {
       req.user,
       id,
       body,
-      await panelServerFacts(this.mcp, req.user.id),
+      await panelServerFacts(this.accounts, this.registry, req.user.id),
     );
   }
 
@@ -123,7 +124,7 @@ export class LibraryController {
       req.user,
       id,
       body,
-      await serverFacts(this.mcp, req.user.id),
+      await serverFacts(this.accounts, req.user.id),
     );
   }
 
@@ -140,7 +141,7 @@ export class LibraryController {
       req.user,
       id,
       body,
-      await serverFacts(this.mcp, req.user.id),
+      await serverFacts(this.accounts, req.user.id),
     );
   }
 
@@ -154,7 +155,7 @@ export class LibraryController {
     return this.library.restore(
       req.user,
       id,
-      await serverFacts(this.mcp, req.user.id),
+      await serverFacts(this.accounts, req.user.id),
     );
   }
 
@@ -182,7 +183,7 @@ export class LibraryController {
       req.user,
       id,
       body,
-      await serverFacts(this.mcp, req.user.id),
+      await serverFacts(this.accounts, req.user.id),
     );
   }
 

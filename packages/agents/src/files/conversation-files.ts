@@ -20,7 +20,7 @@ import {
   uploadedFileType,
 } from './file-rules';
 
-/** An employee's upload as the route received it. */
+/** A user's upload as the route received it. */
 export interface FileUpload {
   readonly ownerId: string;
   readonly name: string;
@@ -114,7 +114,7 @@ export class ConversationFiles {
   }
 
   /**
-   * Writes an employee's upload: its kind by the bytes, its owner the employee, nobody's agent added it. The route
+   * Writes a user's upload: its kind by the bytes, its owner the user, nobody's agent added it. The route
    * has cut the body at the limit read for this request.
    */
   async upload({

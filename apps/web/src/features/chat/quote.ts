@@ -13,13 +13,13 @@ export function appendQuote(text: string, fragment: string): string {
   return before === '' ? `${quote}\n\n` : `${before}\n\n${quote}\n\n`;
 }
 
-/** A run of lines of an employee's text: a quote without its «> » marks, or plain text. */
+/** A run of lines of a user's text: a quote without its «> » marks, or plain text. */
 export type QuotePiece = { quote: boolean; text: string };
 
 const QUOTE_MARK = '> ';
 
 /**
- * An employee's text split into runs of quoted and plain lines (composer-context KD-4, UXRD SQ-04). A line is quoted
+ * A user's text split into runs of quoted and plain lines (composer-context KD-4, UXRD SQ-04). A line is quoted
  * only when it starts with «> ». Next to a quote, a text run loses its leading and trailing empty lines — the quote
  * block's own spacing stands there; every other line break stays.
  */

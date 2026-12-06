@@ -20,7 +20,7 @@ interface NamedHolder {
   readonly name: string;
 }
 
-/** The audience of a record: "everyone", roles and employees, each by name, then the id of its row. */
+/** The audience of a record: "everyone", roles and users, each by name, then the id of its row. */
 export interface RecordHolders {
   readonly everyone: boolean;
   readonly roles: readonly NamedHolder[];
@@ -34,7 +34,7 @@ export interface LibraryRecord extends Omit<StoredRecord, 'holders'> {
   readonly holders: RecordHolders;
 }
 
-/** The employee of a route: the id from the session, the admin right and the right to lead plugins (`req.user`). */
+/** The user of a route: the id from the session, the admin right and the right to lead plugins (`req.user`). */
 export interface LibraryActor {
   readonly id: string;
   readonly isAdmin: boolean;
@@ -87,7 +87,7 @@ export type SaveRefusal =
   | LibraryRejectReason;
 
 /** `plugin` — a record of a plugin, changed by its lead (plugins design-plugins.md, KD-9). */
-export type SaveScope = 'employee' | 'system' | 'plugin';
+export type SaveScope = 'user' | 'system' | 'plugin';
 
 interface SaveTarget {
   readonly id: string;
@@ -97,31 +97,31 @@ interface SaveTarget {
 interface SaveRequestFields {
   readonly author: LibraryViewer;
   readonly body: CreateRecordBody;
-  /** Servers usable to the author (employee, plugin) or the MCP registry (system). */
+  /** Servers usable to the author (user, plugin) or the MCP registry (system). */
   readonly servers: readonly string[];
   /** The id of a new record chosen before the save (a chat card, deep-agents KD-3); absent — the database's. */
   readonly newId?: string;
   /**
    * The models the author may choose, read before a transaction opened (the chat's save runs in the step's
-   * transaction); absent — read here: allowed to the employee, or the chat models of the catalogue.
+   * transaction); absent — read here: allowed to the user, or the chat models of the catalogue.
    */
   readonly models?: readonly string[];
 }
 
 /**
- * A save: a personal record made or edited, an edit of a built-in record, or an edit of a plugin's record with the
- * rights of the one who leads it. Only a personal record is ever made by a save: no path writes a record without an
- * owner (the built-in rows migration aside).
+ * A save: a personal record made or edited, a system record made or edited by an administrator (design-library
+ * KD-11), or an edit of a plugin's record with the rights of the one who leads it.
  */
 export type SaveRequest = SaveRequestFields &
   (
     | {
-        readonly scope: 'employee';
+        readonly scope: 'user';
         readonly target: SaveTarget | null;
       }
     | {
         readonly scope: 'system';
-        readonly target: SaveTarget;
+        /** `null` — a new system record, written without an owner. */
+        readonly target: SaveTarget | null;
       }
     | {
         readonly scope: 'plugin';
@@ -160,6 +160,8 @@ export type ChatChange =
   | {
       readonly action: 'create';
       readonly record: ChatRecordInput;
+      /** A system record without an owner; only an administrator's (design-library KD-11). */
+      readonly system: boolean;
     }
   | {
       readonly action: 'edit';
@@ -171,22 +173,28 @@ export type ChatChange =
 /** The facts a chat call is decided with, read before any transaction (`LibraryChatService.chatContext`). */
 export interface ChatContext {
   readonly viewer: LibraryViewer;
-  readonly servers: ServerFacts;
+  readonly servers: PanelServerFacts;
   readonly allowedModels: readonly string[];
+  /** An administrator edits a built-in record by the panel's rules (deep-agents KD-3). */
+  readonly isAdmin: boolean;
+  /** The chat models of the catalogue a built-in record chooses from; none for a user who is not an administrator. */
+  readonly catalogueModels: readonly string[];
 }
 
 /**
  * Why a chat change is refused: a refusal of the save, or a rule only the chat has — an edit that leaves a
- * saved script without its owner (`script_owner`).
+ * saved script without its owner (`script_owner`), a built-in record changed by a user who is not an
+ * administrator — or a system record he creates — (`admin_only`), the user's own record that has holders (`shared`).
  */
-export type ChatRefusalCode = SaveRefusal | 'script_owner';
+export type ChatRefusalCode =
+  SaveRefusal | 'script_owner' | 'admin_only' | 'shared';
 
 /** A refused chat change, with the part of the record the rule is about when one is. */
 export interface ChatRefusal {
   readonly outcome: 'refused';
   readonly refusal: ChatRefusalCode;
   readonly field?: RefusedField;
-  /** The servers usable to the employee, when a rule of the content refused. */
+  /** The servers usable to the user, when a rule of the content refused. */
   readonly allowedServers?: readonly string[];
 }
 

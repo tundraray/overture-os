@@ -21,7 +21,7 @@ import { PasswordSignIn } from './password-sign-in';
 import { SessionStore, type OpenedSession } from '../session/session.store';
 import { httpError } from '../../common/api-error';
 
-/** How the employee signed in; written to the audit and the log. */
+/** How the user signed in; written to the audit and the log. */
 type SignInMethod = 'password' | 'provider';
 
 /** One sign-in attempt: what the audit and the log say about it besides the outcome. */
@@ -47,7 +47,7 @@ export type ProviderStart =
   | { ok: false; reason: 'provider_unavailable' };
 
 /**
- * An opened session with the employee's interface language, for the `aos_locale` cookie (i18n KD-2), and his
+ * An opened session with the user's interface language, for the `aos_locale` cookie (i18n KD-2), and his
  * effective theme — his own, without it the organisation's — for the `aos_theme` cookie (theming KD-3).
  */
 export interface SignedIn extends OpenedSession {
@@ -67,7 +67,7 @@ export type ProviderSignIn =
 
 /**
  * Where every way of signing in meets (C3 api): refuses a disabled provider, a provider answer
- * without an email and a disabled employee, finds the employee by email or creates one without
+ * without an email and a disabled user, finds the user by email or creates one without
  * roles, opens the session, records the sign-in time, and writes the attempt to the audit with its
  * real reason (FR-11).
  */
@@ -86,7 +86,7 @@ export class SignInService {
 
   /**
    * Flow 2: 401 INVALID_CREDENTIALS for an unknown login and a wrong password alike (AC-01.3);
-   * 401 ACCOUNT_DISABLED only after the right password of a disabled employee (Invariant 2).
+   * 401 ACCOUNT_DISABLED only after the right password of a disabled user (Invariant 2).
    */
   async signInWithPassword(login: string, password: string): Promise<SignedIn> {
     const attempt: Attempt = { method: 'password', startedAt: Date.now() };
@@ -135,7 +135,7 @@ export class SignInService {
   }
 
   /**
-   * Flow 1, return: the employee with the ID token's email ignoring case, or a new one without roles
+   * Flow 1, return: the user with the ID token's email ignoring case, or a new one without roles
    * (JIT, AC-04.1, AC-04.2, AC-06.1); every refusal carries its reason (Failure handling, AC-11.3).
    */
   async signInWithProvider(
@@ -178,7 +178,7 @@ export class SignInService {
   }
 
   /**
-   * The session of an active employee with his language and effective theme; undefined, with the refusal written, for a
+   * The session of an active user with his language and effective theme; undefined, with the refusal written, for a
    * disabled one.
    */
   private async openFor(

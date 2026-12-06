@@ -61,7 +61,7 @@ function Services({ children }: { children: ReactNode }) {
 }
 
 describe('ScheduleDialog — the consent of «Full access» (KD-3, AC-04.3)', () => {
-  // Catches: a schedule saved with full access without the employee's tick, by the button or by Enter in a field; a body
+  // Catches: a schedule saved with full access without the user's tick, by the button or by Enter in a field; a body
   //   without `consent: true` (the server refuses it); a tick remembered from the last save, so the next edit of a
   //   full-access schedule goes through with no consent given.
   it('«Full access» is not saved without the tick, by click or by Enter; the tick sends `consent: true`; a reopened dialog has it empty', async () => {

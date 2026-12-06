@@ -4,7 +4,7 @@
 // Test Type: Integration. What the visibility condition answers for each state of the rows is proven once, below HTTP, in
 //   `packages/db/test/plugins-visibility.int.e2e-spec.ts`; the pure rules of the release and the rollback in `src/library/plugin-rules.spec.ts`;
 //   who may give a plugin to whom in `src/library/audience-rules.spec.ts`. This file proves what only the service and the routes see: the
-//   50-record bound, that a rollback reaches a recipient's list, and the refusals of every lead action to the wrong employee. That no route
+//   50-record bound, that a rollback reaches a recipient's list, and the refusals of every lead action to the wrong user. That no route
 //   writes a record without an owner is a row of INT-1 in `custom-agents-library.int.e2e-spec.ts`.
 // Harness (apps/api/test/support/*): one `createTestApp()` per file, workers off (nothing runs a model), against the test database of
 //   `vitest.config.e2e.ts`; never the development database (CLAUDE.md, Tests).
@@ -36,7 +36,7 @@ import {
 } from './support/library';
 import {
   apiRequest,
-  createEmployee,
+  createUser,
   seedSuperAdmin,
   type Session,
 } from './support/session';
@@ -67,9 +67,9 @@ describe('plugins: release, rollback and the lead rights over HTTP', () => {
     });
     roles.push(leads.id);
     await setRoleRights(harness.app, admin, leads.id, { managePlugins: true });
-    lead = await createEmployee(harness.app, admin);
-    recipient = await createEmployee(harness.app, admin);
-    stranger = await createEmployee(harness.app, admin);
+    lead = await createUser(harness.app, admin);
+    recipient = await createUser(harness.app, admin);
+    stranger = await createUser(harness.app, admin);
     users.push(lead.id, recipient.id, stranger.id);
     await leads.add(lead);
   }, TEST_TIMEOUT_MS);
@@ -239,12 +239,12 @@ describe('plugins: release, rollback and the lead rights over HTTP', () => {
   );
 
   it(
-    'rights: every lead action from the wrong employee is refused and changes nothing (NFR-02, AC-15.2, AC-16.1)',
+    'rights: every lead action from the wrong user is refused and changes nothing (NFR-02, AC-15.2, AC-16.1)',
     async () => {
-      // Catches: a recipient who edits, releases, rolls back, deletes or reshares a plugin he only holds; an employee without the right who
+      // Catches: a recipient who edits, releases, rolls back, deletes or reshares a plugin he only holds; a user without the right who
       //   creates a plugin; a lead without the admin right who gives a plugin to a role (the rule's other rows: audience-rules.spec.ts);
-      //   sharing a record that is no plugin; a plugin's agent that preloads the lead's personal skill, which recipients would then get
-      //   (FR-10, KD-9: 422 `skill_not_visible`); an employee who turns on, reads or releases a plugin he cannot see (404, as a missing one).
+      //   an owner without the admin right who gives his own record to a role (design-library KD-10); a plugin's agent that preloads the lead's personal skill, which recipients would then get
+      //   (FR-10, KD-9: 422 `skill_not_visible`); a user who turns on, reads or releases a plugin he cannot see (404, as a missing one).
       const { plugin, member } = await givenPlugin();
       const personal = await skill(lead, 'Personal instruction');
       const memberNow = await getRecord(harness.app, lead, member.id);
@@ -341,11 +341,11 @@ describe('plugins: release, rollback and the lead rights over HTTP', () => {
           { ...audience, roleIds: [roleId] },
         ],
         [
-          'lead shares a personal record',
+          'owner without the admin right gives his own record a role',
           lead,
           'put',
           `/library/${personal.id}/audience`,
-          { ...audience, userIds: [recipient.id] },
+          { ...audience, roleIds: [roleId] },
         ],
         [
           'lead preloads a personal skill in a plugin agent',
@@ -407,7 +407,11 @@ describe('plugins: release, rollback and the lead rights over HTTP', () => {
         ['recipient shares', 403, 'RECORD_READ_ONLY'],
         ['stranger creates a plugin', 403, 'RECORD_READ_ONLY'],
         ['lead gives a role', 403, 'ADMIN_REQUIRED'],
-        ['lead shares a personal record', 404, 'RECORD_NOT_FOUND'],
+        [
+          'owner without the admin right gives his own record a role',
+          403,
+          'ADMIN_REQUIRED',
+        ],
         [
           'lead preloads a personal skill in a plugin agent',
           422,
@@ -417,7 +421,7 @@ describe('plugins: release, rollback and the lead rights over HTTP', () => {
         ['stranger reads it', 404, 'RECORD_NOT_FOUND'],
         ['stranger releases', 404, 'RECORD_NOT_FOUND'],
       ]);
-      // Nothing changed: the release, the record's version and the holders are as before.
+      // Nothing changed: the release, the record's version and the holders are as before; the personal record has none.
       const after = await getRecord(harness.app, lead, plugin.id);
       expect([
         after.version,
@@ -427,6 +431,9 @@ describe('plugins: release, rollback and the lead rights over HTTP', () => {
         (await getRecord(harness.app, lead, member.id)).version,
         (await getRecord(harness.app, lead, memberAgent.id)).version,
       ]).toEqual([memberNow.version, memberAgent.version]);
+      expect(
+        (await getRecord(harness.app, lead, personal.id)).audience,
+      ).toEqual({ everyone: false, roles: [], users: [] });
     },
     TEST_TIMEOUT_MS,
   );

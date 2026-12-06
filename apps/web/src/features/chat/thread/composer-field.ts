@@ -75,7 +75,7 @@ export function useSeedText(target: SeedTarget | undefined): void {
 }
 
 /**
- * composer-context KD-1: the field of `target` is saved after every change and, once the employee is read, opens with
+ * composer-context KD-1: the field of `target` is saved after every change and, once the user is read, opens with
  * its saved content — the text only into an empty field; the caret lands after it as the value is set.
  */
 export function useSavedField(target: SeedTarget | undefined): void {

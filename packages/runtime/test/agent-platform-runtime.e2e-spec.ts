@@ -393,7 +393,7 @@ describe('agent-platform / runtime - E2E (real Postgres, child processes)', () =
   // ---------------------------------------------------------------------------------------------------------------
   // E2E-1  Killing the runtime process at each commit point ends in the same state as an uninterrupted run
   // ---------------------------------------------------------------------------------------------------------------
-  // User journey: an employee's agent tree (a parent task and two child tasks of several steps, one with a message waiting) is running when the server dies at a chosen point; after the server is started again the work finishes - every step recorded once,
+  // User journey: a user's agent tree (a parent task and two child tasks of several steps, one with a message waiting) is running when the server dies at a chosen point; after the server is started again the work finishes - every step recorded once,
   // every message delivered once, the parent told once - as if the server had never stopped.
   // Covers (original statements):
   // AC-01.1: "Given an agent runs a multi-step task, when the server is stopped mid-work and started again, then the agent goes on and hands in its report, and its history has no lost or repeated steps."

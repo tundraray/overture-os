@@ -11,9 +11,9 @@ import {
 import type { OutsideAgentTool } from './tool';
 
 const DESCRIPTION = [
-  'Ask the employee you work for up to four questions with answer options, when the work depends on a choice only they can make and guessing would likely be wrong.',
-  'Each question gets two to four short options; the employee may also write their own answer. Ask only what you cannot find out yourself, and ask all you need in one call.',
-  'The call returns the answers. A question the employee did not answer, or a run where nobody can answer, means you act on your best judgment.',
+  'Ask the user you work for up to four questions with answer options, when the work depends on a choice only they can make and guessing would likely be wrong.',
+  'Each question gets two to four short options; the user may also write their own answer. Ask only what you cannot find out yourself, and ask all you need in one call.',
+  'The call returns the answers. A question the user did not answer, or a run where nobody can answer, means you act on your best judgment.',
 ].join('\n');
 
 /** What the model reads when the call ran without anyone to answer (agent-guidance KD-2, AC-02.1, AC-02.2). */
@@ -46,7 +46,7 @@ function isAnswered(answer: QuestionAnswer | undefined): boolean {
 }
 
 /**
- * The result of an answered or skipped card: each question with the chosen options, the employee's own text or
+ * The result of an answered or skipped card: each question with the chosen options, the user's own text or
  * «no answer», then the rule for the unanswered ones when there are any.
  */
 function answersText(
@@ -60,7 +60,7 @@ function answersText(
     (_question, index) => !isAnswered(answers?.[index]),
   );
   return [
-    'The employee answered:',
+    'The user answered:',
     ...lines,
     ...(unanswered ? [UNANSWERED_RULE] : []),
   ].join('\n');
@@ -68,7 +68,7 @@ function answersText(
 
 /**
  * `ask_user` (agent-guidance design-server.md, KD-1, KD-2, Flow 1, Flow 2): a card of the kind `agents.question`
- * with the questions of the arguments, never edited. The call runs on the employee's decision with his answers
+ * with the questions of the arguments, never edited. The call runs on the user's decision with his answers
  * (`answers` of the input; `null` — he skipped the card), or without a decision when nobody can answer — a
  * training tree, a schedule's run — and then tells the model to act on its own. The answers stay out of the log.
  */

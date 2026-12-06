@@ -97,9 +97,9 @@ describe('agent status is derived from the task status and the session mark', ()
   });
 });
 
-// turn-context KD-3, AC-02.6: the employee reads only the reasoning text; a model that thinks by default answers
+// turn-context KD-3, AC-02.6: the user reads only the reasoning text; a model that thinks by default answers
 // `off` with a signed part of empty text, which must not show as an empty reasoning.
-describe('the reasoning of an answer as the employee reads it', () => {
+describe('the reasoning of an answer as the user reads it', () => {
   const part = (text: string) => ({
     text,
     providerMetadata: { anthropic: { signature: 'sig' } },

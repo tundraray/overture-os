@@ -36,7 +36,7 @@ import {
 } from '@/features/chat/thread/mention-pill';
 
 /**
- * "Edit" (improvements UXRD IM-13, design-web.md KD-2, Flow 2): the field in place of an employee's own message
+ * "Edit" (improvements UXRD IM-13, design-web.md KD-2, Flow 2): the field in place of a user's own message
  * that forks the conversation with the corrected text and enters the branch. The conversation itself does not change.
  */
 
@@ -90,7 +90,7 @@ function useEditState(): EditState {
   return state;
 }
 
-/** The message's history number when it is the employee's own, sent from the composer; null for any other. */
+/** The message's history number when it is the user's own, sent from the composer; null for any other. */
 const editableSeqOf = (s: AssistantState): number | null => {
   const custom = s.message.metadata.custom;
   // A test run's description was not written in the composer either (IM-13).
@@ -105,7 +105,7 @@ const recordIdOf = (s: AssistantState): string | null => {
   return record.success ? record.data.id : null;
 };
 
-/** "Edit" in the action bar of an employee's own message while the conversation can be forked (AC-14.2). */
+/** "Edit" in the action bar of a user's own message while the conversation can be forked (AC-14.2). */
 export const EditMessageButton: FC = () => {
   const t = useTranslations('chat.edit');
   const { open, restoreFocusSeq, focusRestored } = useEditState();

@@ -148,7 +148,7 @@ const users = {
       path: apiPath('users', id, 'levels'),
       schema: UserLevelsSchema,
     }),
-  /** Only the changed servers; the answer is the employee's levels after the save. */
+  /** Only the changed servers; the answer is the user's levels after the save. */
   saveLevels: (id: string, body: SaveUserLevelsBody): Promise<UserLevels> =>
     apiRequest({
       path: apiPath('users', id, 'levels'),
@@ -443,7 +443,7 @@ const selfLearning = {
     }),
 };
 
-/** "Agent runs" on the built-in records: how many agents of one employee work at once (turn-context TC-07). */
+/** "Agent runs" on the built-in records: how many agents of one user work at once (turn-context TC-07). */
 const runningAgents = {
   settings: (): Promise<RunningAgentsSettings> =>
     apiRequest({

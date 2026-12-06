@@ -152,7 +152,7 @@ export function threadList(
 }
 
 /**
- * A match of GET /api/search: by default a message match in the employee's own conversation; validated by
+ * A match of GET /api/search: by default a message match in the user's own conversation; validated by
  * ConversationMatchSchema.
  */
 export function conversationMatch(
@@ -184,7 +184,7 @@ export function searchResponse(
   return ConversationSearchResponseSchema.parse({ matches, nextCursor });
 }
 
-/** Body of GET /api/auth/me: an employee with a local password, not an administrator. */
+/** Body of GET /api/auth/me: a user with a local password, not an administrator. */
 export function currentUser(overrides: Partial<CurrentUser> = {}): CurrentUser {
   return CurrentUserSchema.parse({
     id: fixtureId(1),
@@ -406,7 +406,7 @@ export function recordConfirmation(
 }
 
 /**
- * GET /threads/:id/history of an idle conversation `t1` with root `root` and nothing read yet. The employee has seen
+ * GET /threads/:id/history of an idle conversation `t1` with root `root` and nothing read yet. The user has seen
  * every entry (no «New» divider, improvements KD-4) unless `seenThroughSeq` says otherwise.
  */
 export function conversationView(
@@ -445,7 +445,7 @@ export function conversationView(
 }
 
 /**
- * GET /threads/:id/history of an idle conversation whose turns alternate from the employee: the first
+ * GET /threads/:id/history of an idle conversation whose turns alternate from the user: the first
  * text is the task, then the root's answer, then a message, and so on (seq 1, 2, …).
  */
 export function conversationWithTurns(
@@ -800,7 +800,7 @@ export function selfLearningSettings(): SelfLearningSettings {
 
 /** GET /api/admin/settings/running-agents: the fresh install's four, never set (turn-context AC-06.5). */
 export function runningAgentsSettings(): RunningAgentsSettings {
-  return RunningAgentsSettingsSchema.parse({ perEmployee: 4, updatedAt: null });
+  return RunningAgentsSettingsSchema.parse({ perUser: 4, updatedAt: null });
 }
 
 /** GET /api/admin/files: the fresh install's 20 MB, never set (conversation-files AC-07.3). */

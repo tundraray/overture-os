@@ -190,7 +190,7 @@ describe("history becomes provider messages with every message after its answer'
       ],
     ],
     [
-      // turn-context KD-5: after «Try again» the model answers the employee's message, not the failure's events.
+      // turn-context KD-5: after «Try again» the model answers the user's message, not the failure's events.
       'a retried turn hides its failed and continued events; other events stay',
       {
         entries: [
@@ -311,7 +311,7 @@ describe("history becomes provider messages with every message after its answer'
       ],
     ],
     [
-      'the state records of a call are no messages, and a call the employee edited keeps the edited arguments',
+      'the state records of a call are no messages, and a call the user edited keeps the edited arguments',
       {
         entries: [
           task(1, 'find the incident'),

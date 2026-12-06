@@ -18,7 +18,7 @@ const EDITED_DEEP_AGENT_NAME = 'Demo research';
 const EDITED_DEEP_AGENT_ID = '7d2e4f61-1a3b-4c5d-8e9f-0a1b2c3d4e5f';
 const MODEL = 'anthropic/claude-sonnet-5-5';
 const CHAT_MODEL = 'anthropic/claude-haiku-5-5';
-const SILENT = createLogger({ sinks: [], secrets: [], minLevel: 'error' });
+const SILENT = createLogger({ sinks: [], minLevel: 'error' });
 
 const run: RunStart = {
   name: 'Demo research',
@@ -28,6 +28,7 @@ const run: RunStart = {
     id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f',
     agentId: EDITED_DEEP_AGENT_ID,
     number: 4,
+    personalOwnerId: null,
     kind: 'deep_agent',
     content: {
       prompt: 'Research.',
@@ -60,7 +61,7 @@ const requested: StartDeepAgentArgs = {
   boundaries: 'Last 7 days, production only',
   result: 'A short list of causes with numbers',
 };
-/** The employee's edit on the brief card: another deep agent's name and a narrower boundary. */
+/** The user's edit on the brief card: another deep agent's name and a narrower boundary. */
 const confirmed: StartDeepAgentArgs = {
   ...requested,
   deepAgent: EDITED_DEEP_AGENT_NAME,
@@ -136,9 +137,9 @@ describe('start_deep_agent brief card', () => {
   });
 });
 
-// AC-03.1 (rule): the deep agent's version is resolved by the confirmed name on behalf of the employee, and the
+// AC-03.1 (rule): the deep agent's version is resolved by the confirmed name on behalf of the user, and the
 // deep agent starts on it with the confirmed brief as JSON in the order question, boundaries, result; a
-// refused resolution starts nothing. DC-27 (rule): the name of an agent the employee sees is `not_allowed`.
+// refused resolution starts nothing. DC-27 (rule): the name of an agent the user sees is `not_allowed`.
 describe('start_deep_agent on the confirmed brief', () => {
   const confirmedBrief =
     '{"question":"Why did checkout errors rise on Monday?","boundaries":"Last 3 days","result":"A short list of causes with numbers"}';

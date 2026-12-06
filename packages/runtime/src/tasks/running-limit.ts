@@ -3,14 +3,14 @@ import type { SettingsRepository } from '@overture-os/db';
 import type { Task } from './task-control';
 
 /**
- * How many tasks of one owner may be `running` at once (turn-context KD-7): `running_agents_settings.perEmployee`,
+ * How many tasks of one owner may be `running` at once (turn-context KD-7): `running_agents_settings.perUser`,
  * read anew each time; `0` — no limit.
  */
 export async function readRunningLimit(
   settingsRows: Pick<SettingsRepository, 'read'>,
 ): Promise<number> {
   const row = await settingsRows.read('running_agents_settings');
-  return parseSettingsValue('running_agents_settings', row.value).perEmployee;
+  return parseSettingsValue('running_agents_settings', row.value).perUser;
 }
 
 /**

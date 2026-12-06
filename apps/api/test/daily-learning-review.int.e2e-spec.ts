@@ -1,10 +1,10 @@
 // daily-learning / core - API integration (real AppModule + real Postgres, workers on, scripted model)
 // Design Doc: docs/features/daily-learning/design-core.md, §Risks (the three «для ревью тестов» points: a restart in the middle of the
-//   claim, the midnight claim and the button in the same second, one employee's runs in another's review); PRD AC-03.2, AC-04.3, AC-05.2.
+//   claim, the midnight claim and the button in the same second, one user's runs in another's review); PRD AC-03.2, AC-04.3, AC-05.2.
 //   Plan: docs/features/daily-learning/core/20261205-feature-daily-learning-core.md, Notes, «Входы для тестов» 1–3.
 //
 // Harness: one `createTestApp({ workers: true })`. The agent is a self-learning deep agent that Anna (a plugin lead) copied into her plugin
-//   and gave to Boris, so one agent has runs of two employees. Every past run is a real run of the copy from its runner's chat
+//   and gave to Boris, so one agent has runs of two users. Every past run is a real run of the copy from its runner's chat
 //   (`startDeepAgentInChat`). A claim is «Run now» (`POST /api/admin/self-learning/review`): it is the same claim as midnight's — the
 //   hold of `nightly_review_state`, the mark, the pairs' starts in savepoints — without the due rule, whose rows are the unit table
 //   `nightly-review-due.spec.ts` and are not repeated. The review tasks are read from `runtime_tasks` (`memory_review`, the runs of its
@@ -49,7 +49,7 @@ import {
 } from './support/record-tools';
 import {
   apiRequest,
-  createEmployee,
+  createUser,
   seedSuperAdmin,
   type Session,
 } from './support/session';
@@ -60,7 +60,7 @@ const MODEL = runModel('haiku-daily-learning');
 const BREAK_CLAIM = runName('break_claim').replace(/-/g, '_');
 
 /** Anna's review in the isolation case: what it reads and writes. */
-const USER_FACT = 'The employee wants weekly figures only';
+const USER_FACT = 'The user wants weekly figures only';
 
 /** One `memory_review` task: its owner and the runs its start listed. */
 interface ReviewTask {
@@ -100,7 +100,7 @@ const reviewReply: ScriptedReply = (messages) => {
           tool: 'remember',
           args: {
             scope: 'agent',
-            description: 'Every employee wants weekly figures',
+            description: 'Every user wants weekly figures',
             text: 'Use weekly figures.',
           },
         },
@@ -189,8 +189,8 @@ describe('daily-learning / core - a claim reviews each run once, and a review se
     });
     made.roles.push(leads.id, plain.id);
     await setRoleRights(harness.app, admin, leads.id, { managePlugins: true });
-    anya = await createEmployee(harness.app, admin);
-    boris = await createEmployee(harness.app, admin);
+    anya = await createUser(harness.app, admin);
+    boris = await createUser(harness.app, admin);
     made.users.push(anya.id, boris.id);
     await leads.add(anya);
     await plain.add(boris);
@@ -344,11 +344,11 @@ describe('daily-learning / core - a claim reviews each run once, and a review se
     TEST_TIMEOUT_MS,
   );
 
-  // Risk «one employee's runs in another's review» (design-core.md §Risks, third point; plan «Входы для тестов» 3); AC-03.2, AC-04.3,
+  // Risk «one user's runs in another's review» (design-core.md §Risks, third point; plan «Входы для тестов» 3); AC-03.2, AC-04.3,
   //   AC-05.2.
   // Catches: the owner condition missing from the pairs' runs (Boris's run listed in Anna's review); `read_run` reading a run its review
-  //   does not list; scope `agent` written from a review (one employee's data shown to every employee of the agent); a review that writes
-  //   into another employee's memory; the review's root listed among the employee's conversations.
+  //   does not list; scope `agent` written from a review (one user's data shown to every user of the agent); a review that writes
+  //   into another user's memory; the review's root listed among the user's conversations.
   // Behavior: runs of Anna and Boris of one agent -> one claim -> a review per pair listing only its owner's run -> Anna's review reads
   //   Boris's run, writes scope agent and scope user -> two refusals and one record in Anna's memory only.
   it(
@@ -367,7 +367,7 @@ describe('daily-learning / core - a claim reviews each run once, and a review se
       const before = new Set((await reviewTasks()).map((task) => task.taskId));
       await expectBody(claim(), 200, NightlyReviewStartedSchema);
 
-      // Then: one review per employee, each listing only its owner's run
+      // Then: one review per user, each listing only its owner's run
       const started = (await reviewTasks()).filter(
         (task) => !before.has(task.taskId),
       );

@@ -9,7 +9,7 @@ export interface GateTool {
 }
 
 /**
- * The employee's tool rights; the check needs no database once the grants are read. It is asked only of a tool
+ * The user's tool rights; the check needs no database once the grants are read. It is asked only of a tool
  * the admin left on: a switched-off one is refused before it.
  */
 export type ToolAccess =
@@ -31,7 +31,7 @@ export type ModelRefusalReason =
   | 'tools_not_supported';
 
 /**
- * Whether the employee may call the model now: an allowed call carries the catalogue price and what the model can
+ * Whether the user may call the model now: an allowed call carries the catalogue price and what the model can
  * do — a model without reasoning levels goes without reasoning (model-catalogue KD-1).
  */
 export type ModelVerdict =
@@ -92,7 +92,7 @@ export interface AccessGate {
   tools(ownerId: string): Promise<ToolAccess>;
   /**
    * `payerId` — who pays for the call (`ModelCallRequest.payerId`); `null` — the platform (a nightly review): the
-   * rights are checked, the employee's quota is not.
+   * rights are checked, the user's quota is not.
    */
   model(
     ownerId: string,
@@ -138,11 +138,11 @@ export interface ToolCallRefusedEntry {
 /** Stands in for a secret (a token, a key) in an audit before/after: `AuditLog` writes `secret_changed` for its field name. */
 export const SECRET_MARK = 'changed';
 
-/** The audit actor of a change no employee made: a token the server rejected. */
+/** The audit actor of a change no user made: a token the server rejected. */
 export const SYSTEM_ACTOR = 'system';
 
 /**
- * A personal token saved, replaced or removed (personal-token KD-5, DC-5): `actor` is the employee or `system` after
+ * A personal token saved, replaced or removed (personal-token KD-5, DC-5): `actor` is the user or `system` after
  * the server rejected it; `before`/`after` is `null` when there was no token or there is none now.
  */
 export interface McpTokenChangedEntry {

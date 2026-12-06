@@ -48,7 +48,7 @@ const countUser = (entries: readonly TrayEntry[]): number =>
   entries.filter((e) => e.source === 'user').length;
 
 /**
- * Speaks MC-21 once per new message of the employee, through the shell's only polite region. The count
+ * Speaks MC-21 once per new message of the user, through the shell's only polite region. The count
  * (not the ids) decides: an optimistic entry swapped for its queued copy keeps the count and stays silent,
  * entries present at mount (a reload) and deliveries are not announced.
  */

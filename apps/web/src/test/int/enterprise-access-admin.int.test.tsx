@@ -1,7 +1,7 @@
 // enterprise-access / admin (web) - integration tests
 // Design Doc: docs/features/enterprise-access/design-admin.md (v1.5), Test Strategy UC-1..UC-10, UC-E1..UC-E9; UXRD: docs/features/enterprise-access/uxrd.md (v2.3)
 //   Screens AD-01..AD-11, AD-14..AD-16, GR-01, GR-02; MC-19, MC-22..MC-30, MC-33, MC-34.
-// Test Type: Integration (Vitest + RTL + MSW 2, jsdom): six cases, INT-1..INT-6 (INT-4 — access-levels UC-8, INT-5 — the server's tabs, INT-6 — the employee's «Tools»), each a table of rows. No web E2E: the design's «L1 browser
+// Test Type: Integration (Vitest + RTL + MSW 2, jsdom): six cases, INT-1..INT-6 (INT-4 — access-levels UC-8, INT-5 — the server's tabs, INT-6 — the user's «Tools»), each a table of rows. No web E2E: the design's «L1 browser
 //   scenarios» table is the manual real-browser acceptance.
 //
 // Harness (src/test/): `renderWithRuntime` mounts ChatRuntimeProvider + ChatShell + Toaster with mocked next/navigation (controlled pathname,
@@ -336,7 +336,7 @@ function adminBackend() {
           tools: [],
         })
       : mcpServerView({ name: 'sentry', tools: store.sentryTools });
-  // An employee's levels: his personal level on each server and the levels of his roles there that are not `none`.
+  // A user's levels: his personal level on each server and the levels of his roles there that are not `none`.
   const userServers = (id: string): UserServerLevel[] =>
     ['jira', 'sentry'].map((name) => {
       const view = serverOf(name);
@@ -374,7 +374,7 @@ function adminBackend() {
 
   const handlers = [
     threadListHandler(() => HttpResponse.json(threadList([]))),
-    // Employees
+    // Users
     http.get(`${API}/api/admin/users`, () =>
       HttpResponse.json(adminUserPage(store.users.map(summaryOf))),
     ),
@@ -920,7 +920,7 @@ const bodyRows = (table: HTMLElement): string[] =>
 describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
   // INT-1 ---------------------------------------------------------------------------------------------------------------------------------
   // AC: AC-24.1 "Given the administrator signed in, when they open the menu, then they see the entry to the panel, and in the panel all the sections listed in FR-24";
-  //   AC-24.2 "Given the employee has no admin permission, when they open the panel address directly, then they see a refusal, not the panel's data, and their
+  //   AC-24.2 "Given the user has no admin permission, when they open the panel address directly, then they see a refusal, not the panel's data, and their
   //   menu has no entry to the panel". Design: DC-1, DC-2, KD-2, Flow 1; UC-1, UC-E1, UC-E2.
   // Behavior: the shell asks `GET /api/auth/me` once -> the panel and its requests exist only for an administrator; a 403 later takes the right
   //   away in place.
@@ -929,20 +929,20 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
   //      access» / «The admin panel is open only to Overture OS administrators.» with «Go to chat»; the ORDINARY sidebar with the conversation list;
   //      no «Admin panel» in the user menu; ZERO requests to `/api/admin/*` for the whole test ([support] request counter on
   //      `server.events` `request:start`, because the screen could swallow the unhandled-request error); «Go to chat» leaves without a chat restart
-  //   2. an administrator (`isAdmin: true`) chooses «Admin panel» in the rail «Sections»: «Employees» is open, the sidebar shows «Back to chat»
-  //      and exactly the sections «Employees», «Roles», «Sign-in», «MCP servers», «Models», «Library», «Agent instructions», «Appearance» (no «Log», no pauses), the focus is on the `h1`
-  //      «Employees», `document.title` is «Employees — Admin panel — Overture OS»; the first request after `GET /api/auth/me` is `GET /api/admin/users`
+  //   2. an administrator (`isAdmin: true`) chooses «Admin panel» in the rail «Sections»: «Users» is open, the sidebar shows «Back to chat»
+  //      and exactly the sections «Users», «Roles», «Sign-in», «MCP servers», «Models», «Library», «Agent instructions», «Appearance» (no «Log», no pauses), the focus is on the `h1`
+  //      «Users», `document.title` is «Users — Admin panel — Overture OS»; the first request after `GET /api/auth/me` is `GET /api/admin/users`
   //   3. the administrator on `/admin/roles` presses «Create role» and creates one: `POST /api/admin/roles` answers `403 ADMIN_REQUIRED` - the SAME
   //      address now shows «No access», the ordinary sidebar, the menu without the panel item, no role row left on screen, and no further
   //      `/api/admin/*` request follows
   // Catches: the panel fetching `/api/admin/*` before `me` answers or for a non-admin (each such open writes `access_denied` to the audit) or showing
   //   its data until a 403 arrives; the 403 handler not wired into the shell, so an administrator whose right was withdrawn keeps a working-looking
-  //   panel whose every action fails; a menu item shown to an employee who cannot use it.
+  //   panel whose every action fails; a menu item shown to a user who cannot use it.
   // @category: core-functionality
   // @dependency: parseShellRoute, AdminGate, CurrentUser store, AppSidebar, UserMenu, MainView, ThreadNotice, apiRequest 403 handler, adminApi, MSW, next/navigation mock
   // @complexity: medium
   it('INT-1 / UC-1 / UC-E1 / UC-E2: a non-administrator gets «No access» and sends no panel request; an administrator gets the panel with its sections; a 403 ADMIN_REQUIRED turns the open panel into «No access» in place', async () => {
-    // Arrange: the conversation list both employees have, the panel's reads and the refused «Create role»
+    // Arrange: the conversation list both users have, the panel's reads and the refused «Create role»
     let threadReads = 0;
     server.use(
       threadListHandler(() => {
@@ -988,15 +988,15 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     const user = userEvent.setup({ delay: null });
 
     // Row 1 - not an administrator opens `/admin/roles`; `GET /api/auth/me` is held
-    const employeeMe = deferred();
+    const userMe = deferred();
     server.use(
       http.get(`${API}/api/auth/me`, async () => {
-        await employeeMe.promise;
+        await userMe.promise;
         return HttpResponse.json(currentUser({ isAdmin: false }));
       }),
     );
-    const employee = trackRequests(server);
-    const employeeView = renderWithRuntime({ pathname: '/admin/roles' });
+    const userRequests = trackRequests(server);
+    const userView = renderWithRuntime({ pathname: '/admin/roles' });
 
     // Assert (row 1, «permission not yet known»): the table's Loading named «Roles», eight skeleton rows in place of the sections
     expect(
@@ -1012,14 +1012,14 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
         .map((link) => link.textContent),
     ).toEqual(['Back to chat']);
     await waitFor(() =>
-      expect(employee.requests.map((request) => request.path)).toContain(
+      expect(userRequests.requests.map((request) => request.path)).toContain(
         '/api/auth/me',
       ),
     );
-    expect(employee.adminCount()).toBe(0);
+    expect(userRequests.adminCount()).toBe(0);
 
     // Act (row 1): `me` answers «not an administrator»
-    employeeMe.resolve();
+    userMe.resolve();
 
     // Assert (row 1): «No access» with «Go to chat», the ordinary sidebar with the conversations, no panel item in the menu
     expect(
@@ -1036,11 +1036,11 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     expect(
       screen.queryByRole('navigation', { name: 'Admin panel' }),
     ).toBeNull();
-    const employeeHistory = screen.getByRole('navigation', {
+    const userHistory = screen.getByRole('navigation', {
       name: 'Chat history',
     });
     expect(
-      await within(employeeHistory).findByRole('link', {
+      await within(userHistory).findByRole('link', {
         name: 'Release plan',
       }),
     ).toHaveAttribute('href', '/chat/a');
@@ -1053,7 +1053,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     ]);
 
     // Act (row 1): «Go to chat»
-    await followLink(user, toChat, employeeView.setPathname);
+    await followLink(user, toChat, userView.setPathname);
 
     // Assert (row 1): the chat opens in place - no reload of the tab, no second read of the list - and no panel request was ever sent
     await waitFor(() => expect(document.title).toBe('New chat — Overture OS'));
@@ -1063,9 +1063,9 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       ).getByRole('link', { name: 'Release plan' }),
     ).toBeInTheDocument();
     expect(threadReads).toBe(1);
-    expect(employeeView.assign).not.toHaveBeenCalled();
-    expect(employee.adminCount()).toBe(0);
-    employeeView.unmount();
+    expect(userView.assign).not.toHaveBeenCalled();
+    expect(userRequests.adminCount()).toBe(0);
+    userView.unmount();
 
     // Row 2 - an administrator on `/` chooses «Admin panel» in the rail; `me` is held to mark when it answered
     threadReads = 0;
@@ -1102,14 +1102,14 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       adminView.setPathname,
     );
 
-    // Assert (row 2): «Employees» with its h1 focused and its tab title; «Back to chat», «Admin panel» and exactly the sections
+    // Assert (row 2): «Users» with its h1 focused and its tab title; «Back to chat», «Admin panel» and exactly the sections
     const usersTitle = await screen.findByRole('heading', {
       level: 1,
-      name: 'Employees',
+      name: 'Users',
     });
     await waitFor(() => expect(usersTitle).toHaveFocus());
     await waitFor(() =>
-      expect(document.title).toBe('Employees — Admin panel — Overture OS'),
+      expect(document.title).toBe('Users — Admin panel — Overture OS'),
     );
     const panelNav = screen.getByRole('navigation', { name: 'Admin panel' });
     expect(within(panelNav).getByText('Admin panel')).toBeInTheDocument();
@@ -1119,7 +1119,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
         .map((link) => link.textContent),
     ).toEqual([
       'Back to chat',
-      'Employees',
+      'Users',
       'Roles',
       'Sign-in',
       'MCP servers',
@@ -1129,13 +1129,13 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       'Appearance',
     ]);
     expect(
-      within(panelNav).getByRole('link', { name: 'Employees' }),
+      within(panelNav).getByRole('link', { name: 'Users' }),
     ).toHaveAttribute('aria-current', 'page');
     expect(
       screen.queryByRole('navigation', { name: 'Chat history' }),
     ).toBeNull();
     expect(await screen.findByText('Bob Kim')).toBeInTheDocument();
-    // The first panel request is the employees' list, and it started only after `me` had answered.
+    // The first panel request is the users' list, and it started only after `me` had answered.
     expect(adminRequests(administrator)).toEqual(['GET /api/admin/users']);
     expect(meAnsweredAfter).toBeGreaterThan(0);
     expect(
@@ -1203,8 +1203,8 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
   // INT-2 ---------------------------------------------------------------------------------------------------------------------------------
   // AC: AC-25.1 "Given the administrator gave Anna the roles «SRE» and «On-call», when they open Anna, then they see both roles and can remove each";
   //   AC-25.2 (panel half) "Given the administrator deleted a role, ..." - the panel sends the confirmed delete and returns to the refreshed list;
-  //   AC-25.3 "Given the administrator opens the employee list, when they create a local account or reset a password, then they enter the
-  //   login, name, email and password in the panel, and the employee appears in the list marked «local»";
+  //   AC-25.3 "Given the administrator opens the user list, when they create a local account or reset a password, then they enter the
+  //   login, name, email and password in the panel, and the user appears in the list marked «local»";
   //   AC-28.2 "Given the administrator gives a permission on a tool, when they pick the tool, then they pick it from the server's tool list in the registry";
   //   AC-29.2 "Given the administrator set the role «SRE» a Sonnet quota of $50 and Anna a personal quota of $30, when they open the role and Anna again, then they see
   //   both quotas as they set them"; NFR-02 (password half). Design: DC-4, DC-5, DC-6, DC-12, DC-13, DC-14; UC-2..UC-6, UC-E6, UC-E9 (orphan).
@@ -1216,11 +1216,11 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
   //      the focus is on the field («Password — 12 to 256 characters»); then one `POST /api/admin/users` with `{ login, name, email, password }`, the
   //      list is read again and the row carries «local» and the login under the name; the toast names the login («Account boris
   //      created») and not the password; `409 LOGIN_TAKEN` shows «This login is already taken» at «Login» with the other fields kept
-  //   2. password reset (AC-25.3, NFR-02): on the page of that employee «Reset password» -> «New password for {name}» -> one
-  //      `PUT /api/admin/users/:id/password` with `{ password }` (204) -> «Password reset — give the new one to the employee»; reopening the dialog shows an
-  //      EMPTY field; an employee with `login: null` has no «Reset password»; the typed password is in no part of the document after the answer and in no
+  //   2. password reset (AC-25.3, NFR-02): on the page of that user «Reset password» -> «New password for {name}» -> one
+  //      `PUT /api/admin/users/:id/password` with `{ password }` (204) -> «Password reset — give the new one to the user»; reopening the dialog shows an
+  //      EMPTY field; a user with `login: null` has no «Reset password»; the typed password is in no part of the document after the answer and in no
   //      record of the logger stand-in
-  //   3. roles of an employee (AC-25.1): Anna shows both «SRE» and «On-call», each with «Remove role»; pressing one sends
+  //   3. roles of a user (AC-25.1): Anna shows both «SRE» and «On-call», each with «Remove role»; pressing one sends
   //      `DELETE /api/admin/users/:id/roles/:roleId` and after the new read it is gone; «Assign role» offers only the roles she lacks and sends
   //      `PUT /api/admin/users/:id/roles/:roleId`; «Give personally» asks first («Cancel» sends nothing), «Give permission» sends `PUT /api/admin/users/:id/admin` with `{ enabled: true }` and the row reads
   //      «yes: personally» after the new read; «Remove personally» sends `{ enabled: false }` and the row reads «no» again
@@ -1245,9 +1245,9 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
   //   confirmation, twice, or for another object than the dialog named; a refused action that still changes the screen; the password kept in the
   //   dialog after the reset or reaching a toast or a log record; a built-in role offered «Delete».
   // @category: core-functionality
-  // @dependency: employees, roles and rights screens, grant dialog (GR-01), adminApi (users, roles, grants, servers, models), useResource, DataTable, AdminForm, alert-dialog, toast, focus service, logger stand-in, MSW
+  // @dependency: users, roles and rights screens, grant dialog (GR-01), adminApi (users, roles, grants, servers, models), useResource, DataTable, AdminForm, alert-dialog, toast, focus service, logger stand-in, MSW
   // @complexity: high
-  it("INT-2 / UC-2..UC-6 / UC-E6 / UC-E9: local accounts and password reset, roles of an employee, the built-in role, rights and denies with their quotas, and the confirmed destructive actions send exactly the confirmed request and show the server's refusal", async () => {
+  it("INT-2 / UC-2..UC-6 / UC-E6 / UC-E9: local accounts and password reset, roles of a user, the built-in role, rights and denies with their quotas, and the confirmed destructive actions send exactly the confirmed request and show the server's refusal", async () => {
     // Arrange: an administrator, the admin API as a store (Anna with «SRE» and «On-call», three roles, the rights of
     // «SRE», the registry with `jira` and `sentry`, the catalogue with Sonnet)
     const { store, handlers } = adminBackend();
@@ -1279,7 +1279,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     };
     let mark = 0;
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Employees' }),
+      await screen.findByRole('heading', { level: 1, name: 'Users' }),
     ).toBeInTheDocument();
     expect(await screen.findByText('Anna Smith')).toBeInTheDocument();
 
@@ -1357,7 +1357,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     });
     expect(
       within(confirm).getByText(
-        'The employee will be able to manage accounts, roles, permissions, sign-in methods, MCP servers and models.',
+        'The user will be able to manage accounts, roles, permissions, sign-in methods, MCP servers and models.',
       ),
     ).toBeInTheDocument();
     await user.click(within(confirm).getByRole('button', { name: 'Cancel' }));
@@ -1505,7 +1505,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     });
     expect(
       within(confirm).getByText(
-        "The employee's sessions end at once, and running agents stop at their next step. Chats and data are kept.",
+        "The user's sessions end at once, and running agents stop at their next step. Chats and data are kept.",
       ),
     ).toBeInTheDocument();
     await user.click(within(confirm).getByRole('button', { name: 'Cancel' }));
@@ -1555,9 +1555,9 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       await screen.findByRole('button', { name: 'Reactivate' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Suspended')).toBeInTheDocument();
-    expect(await screen.findByText('Employee suspended')).toBeInTheDocument();
+    expect(await screen.findByText('User suspended')).toBeInTheDocument();
 
-    // Row 9 - a 404 of a page action: «Record not found», no text at the action, the employee read again
+    // Row 9 - a 404 of a page action: «Record not found», no text at the action, the user read again
     server.use(
       http.post(
         `${API}/api/admin/users/:id/unblock`,
@@ -1625,7 +1625,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     });
     expect(
       within(confirm).getByText(
-        'Every employee of the role will become an admin: 1.',
+        'Every user of the role will become an admin: 1.',
       ),
     ).toBeInTheDocument();
     await user.keyboard('{Escape}');
@@ -1702,7 +1702,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     });
     expect(
       within(confirm).getByText(
-        "The role's employees lose its access and permissions at once.",
+        "The role's users lose its access and permissions at once.",
       ),
     ).toBeInTheDocument();
     await user.click(within(confirm).getByRole('button', { name: 'Delete' }));
@@ -1987,7 +1987,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     expect(screen.queryByText('Claude Sonnet 4.5')).toBeNull();
 
     // Row 1 - a local account (AC-25.3); the account rows come last, so a defect in them does not hide the rights rows
-    await open('/admin/users', 'Employees');
+    await open('/admin/users', 'Users');
     expect(await screen.findByText('Anna Smith')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Create account' }));
     const accountDialog = await screen.findByRole('dialog', {
@@ -2078,7 +2078,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       await screen.findByText('Account boris created'),
     ).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    const users = screen.getByRole('table', { name: 'Employees' });
+    const users = screen.getByRole('table', { name: 'Users' });
     expect(
       await within(users).findByText('boris · boris@corp.example'),
     ).toBeInTheDocument();
@@ -2099,7 +2099,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expectNowhere(password, { spies: navigationSpies() });
 
-    // Row 2 - password reset of that employee (AC-25.3, NFR-02)
+    // Row 2 - password reset of that user (AC-25.3, NFR-02)
     await followLink(
       user,
       within(users).getByRole('link', { name: /Bob Kim/ }),
@@ -2136,9 +2136,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       `/api/admin/users/${BORIS}`,
     );
     expect(
-      await screen.findByText(
-        'Password reset — give the new one to the employee',
-      ),
+      await screen.findByText('Password reset — give the new one to the user'),
     ).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expectNowhere(newPassword, { spies: navigationSpies() });
@@ -2241,7 +2239,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
         .filter((request) => request.path.endsWith('/connect'))
         .map((request) => request.path);
     const googleWarning =
-      "An enabled Google provider lets in anyone with a Google account: the first sign-in creates an account without roles. Until you give it permissions, the chat doesn't answer it.";
+      'An enabled Google provider lets in anyone with a Google account: the first sign-in creates an account with the basic access of the “All users” role. Keep the access of this role narrow.';
     let mark = 0;
 
     // Row 1 - «Sign-in»: the permanent password row comes first and is not from the response
@@ -3096,7 +3094,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     });
     expect(
       within(confirm).getByText(
-        "Agents lose its tools at once. This can't be undone. Employees' connected accounts on this server will be deleted.",
+        "Agents lose its tools at once. This can't be undone. Users' connected accounts on this server will be deleted.",
       ),
     ).toBeInTheDocument();
     await user.click(within(confirm).getByRole('button', { name: 'Delete' }));
@@ -3314,7 +3312,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
   //      and the tool stays in «Change» with «corrected» and «Now in the “Read” group»
   //   2. «Access»: the super administrator role first with «All · levels are not set»; «Give roles access» adds «On-call» at «Read only»; «Save»
   //      sends ONE `PUT` with that role only — SRE, unchanged, is not sent
-  // Catches: a move to «Reads» saved before or without the confirmation (calls of a changing tool would go without the employee's confirmation);
+  // Catches: a move to «Reads» saved before or without the confirmation (calls of a changing tool would go without the user's confirmation);
   //   a save of «Access» that rewrites roles the administrator did not touch.
   // @category: core-functionality
   // @dependency: server page, server tools tab, server access tab, level draft, adminApi servers, MSW
@@ -3353,7 +3351,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       name: 'Make “Update issue” a reading tool?',
     });
     expect(confirm).toHaveTextContent(
-      'Its calls will go without the employee’s confirmation, and roles with the “Read only” level get it from the agent’s next step.',
+      'Its calls will go without the user’s confirmation, and roles with the “Read only” level get it from the agent’s next step.',
     );
     await user.click(within(confirm).getByRole('button', { name: 'Cancel' }));
 
@@ -3458,7 +3456,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
   // Catches: a personal deny sent as an allow (or not sent), a save that rewrites servers the administrator did not touch, or an effective
   //   access that ignores the personal deny or loses the role as its source.
   // @category: core-functionality
-  // @dependency: employee page, employee tools tab, level draft, coverage rule, adminApi users, MSW
+  // @dependency: user page, user tools tab, level draft, coverage rule, adminApi users, MSW
   // @complexity: medium
   it('INT-6 / access-levels EA-01: a personal deny under «Selected» is shown at once, keeps the role as the source and is sent for the changed server only', async () => {
     // Arrange

@@ -21,29 +21,34 @@ import {
   type CreateLocalUserBody,
   type ResetPasswordBody,
   type SetPersonalAdminBody,
+  type ShareUserPage,
 } from '@overture-os/contracts';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
-import { AdminOnly, AdminOrPluginLead } from '../admin-only.decorator';
+import { AdminOnly, OpenToUsers } from '../admin-only.decorator';
 import type { AuthedRequest } from '../auth-user';
 import { UsersService } from './users.service';
 
-/** Employees for an administrator (design-identity.md, Contract Definitions). */
+/** Users for an administrator (design-identity.md, Contract Definitions). */
 @Controller('admin/users')
 @AdminOnly()
 export class AdminUsersController {
   constructor(private readonly users: UsersService) {}
 
   /**
-   * A page of 50 by name, then id; `query` searches name, email and login ignoring case. Open also to the right to
-   * lead plugins, whose "Share" chooses employees here; every other route here is the administrator's.
+   * A page of 50 by name, then id; `query` searches name, email and login ignoring case. Open to every user,
+   * whose "Share" chooses users here and gets only active ones as `ShareUserPage`; every other route here is
+   * the administrator's.
    */
   @Get()
-  @AdminOrPluginLead()
+  @OpenToUsers()
   list(
     @Query(new ZodValidationPipe(AdminUserListQuerySchema))
     query: AdminUserListQuery,
-  ): Promise<AdminUserPage> {
-    return this.users.list(query);
+    @Req() req: AuthedRequest,
+  ): Promise<AdminUserPage | ShareUserPage> {
+    return req.user.isAdmin
+      ? this.users.list(query)
+      : this.users.listForShare(query);
   }
 
   /** A local account without roles (AC-33.1): 201 `AdminUserSummary`. */
@@ -56,13 +61,13 @@ export class AdminUsersController {
     return this.users.createLocal(req.user.id, body);
   }
 
-  /** The employee and where his admin right comes from; 404 USER_NOT_FOUND. */
+  /** The user and where his admin right comes from; 404 USER_NOT_FOUND. */
   @Get(':id')
   detail(@Param('id') id: string): Promise<AdminUserDetail> {
     return this.users.detail(id);
   }
 
-  /** 204; the employee's sessions are ended (DC-16). */
+  /** 204; the user's sessions are ended (DC-16). */
   @Put(':id/password')
   @HttpCode(204)
   resetPassword(
@@ -74,7 +79,7 @@ export class AdminUsersController {
     return this.users.resetPassword(req.user.id, id, body.password);
   }
 
-  /** Gives or takes the personal admin right; returns the employee as `GET :id` does. */
+  /** Gives or takes the personal admin right; returns the user as `GET :id` does. */
   @Put(':id/admin')
   setPersonalAdmin(
     @Param('id') id: string,
@@ -85,7 +90,7 @@ export class AdminUsersController {
     return this.users.setPersonalAdmin(req.user.id, id, body.enabled);
   }
 
-  /** Blocks the employee (Flow 4): 200 `AdminUserSummary`; his sessions are ended at once. */
+  /** Blocks the user (Flow 4): 200 `AdminUserSummary`; his sessions are ended at once. */
   @Post(':id/block')
   @HttpCode(200)
   block(
@@ -95,7 +100,7 @@ export class AdminUsersController {
     return this.users.disable(req.user.id, id);
   }
 
-  /** Unblocks the employee: 200 `AdminUserSummary`; old sessions stay ended. */
+  /** Unblocks the user: 200 `AdminUserSummary`; old sessions stay ended. */
   @Post(':id/unblock')
   @HttpCode(200)
   unblock(

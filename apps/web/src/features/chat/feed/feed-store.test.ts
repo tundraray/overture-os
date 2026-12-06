@@ -44,7 +44,7 @@ function keyPattern(keys: readonly string[]): string[] {
 
 describe('feed-store - send key (KD-3)', () => {
   // AC: AC-03.1 "…the interface repeats the send with the same key…" (the web half: the retry after an error carries the failed send's key)
-  // Catches: a key made anew on every request, which never catches the one retry the web really makes (the employee sends the
+  // Catches: a key made anew on every request, which never catches the one retry the web really makes (the user sends the
   //   returned text again after an error); or a key that outlives a success, so the NEXT, different message is swallowed
   //   as a repeat; or a quiet send that takes or clears the composer's failed key.
   it.each([

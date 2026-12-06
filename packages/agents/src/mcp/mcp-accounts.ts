@@ -70,10 +70,10 @@ import { checkServerUrl } from './server-url';
 /** A token closer than this to its end is refreshed before the call (Runtime settings). */
 const REFRESH_BEFORE_EXPIRY_MS = 60 * 1000;
 
-/** Where a personal token came from, for the log: the employee's list, a connection card or the admin's registration. */
+/** Where a personal token came from, for the log: the user's list, a connection card or the admin's registration. */
 export type McpTokenSource = 'list' | 'card' | 'registration';
 
-/** A personal token to store for the pair «employee — server» (personal-token KD-1); never logged. */
+/** A personal token to store for the pair «user — server» (personal-token KD-1); never logged. */
 export interface McpTokenSave {
   readonly ownerId: string;
   readonly server: string;
@@ -81,7 +81,7 @@ export interface McpTokenSave {
   readonly source: McpTokenSource;
 }
 
-/** A server the employee may use and the names of its tools he has the right to (deep-agents KD-3). */
+/** A server the user may use and the names of its tools he has the right to (deep-agents KD-3). */
 export interface UsableMcpServer {
   readonly server: string;
   readonly tools: readonly string[];
@@ -92,7 +92,7 @@ export interface McpConnectBegin {
   readonly server: string;
   readonly target: ConnectTarget;
   /**
-   * The id of the connection card the employee connects from (personal-token KD-4): when it names his open
+   * The id of the connection card the user connects from (personal-token KD-4): when it names his open
    * `agents.connect` card for this server, the return leads to the card's conversation; otherwise it does nothing.
    */
   readonly decision?: string;
@@ -108,7 +108,7 @@ export type McpConnectStart =
   | { readonly kind: 'redirect'; readonly authorizationUrl: URL }
   | { readonly kind: 'refused'; readonly conversationId: string | null };
 
-/** The return from the authorization server, as the callback received it, with the session's employee. */
+/** The return from the authorization server, as the callback received it, with the session's user. */
 export interface McpConnectReturn {
   readonly ownerId: string;
   /** The session's admin right at the moment of the return (DC-13). */
@@ -218,7 +218,7 @@ function tokenChanged(
 }
 
 /**
- * Registers an employee's tokens as secrets of the process, so the logger and every masker redact them
+ * Registers a user's tokens as secrets of the process, so the logger and every masker redact them
  * wherever they appear — an error of the query that stores them included.
  */
 function rememberTokens(tokens: {
@@ -275,8 +275,8 @@ function isExchangeFailure(error: unknown): boolean {
 }
 
 /**
- * Accounts of employees on `oauth` and `token` servers (KD-4, KD-5, KD-6; personal-token KD-1, KD-5): the
- * connection by OAuth with PKCE or by a personal token the employee pastes, the token read from the database at
+ * Accounts of users on `oauth` and `token` servers (KD-4, KD-5, KD-6; personal-token KD-1, KD-5): the
+ * connection by OAuth with PKCE or by a personal token the user pastes, the token read from the database at
  * the moment of the call and an OAuth one refreshed before it, and the account deleted when it can no longer be
  * refreshed or the server rejected a personal token. Every change of a personal token is audited as
  * `mcp_token_changed` through `ACCESS_AUDIT`, in the transaction of the change. Tokens live in `mcp_accounts` only; in process memory are the connection
@@ -317,8 +317,8 @@ export class McpAccounts {
   }
 
   /**
-   * Enabled `oauth` and `token` servers with at least one tool the gate allows the employee, by name, with their
-   * mode and his account status (AC-14.1, AC-14.6, AC-41.1); none for a disabled employee.
+   * Enabled `oauth` and `token` servers with at least one tool the gate allows the user, by name, with their
+   * mode and his account status (AC-14.1, AC-14.6, AC-41.1); none for a disabled user.
    */
   async connections(ownerId: string): Promise<McpConnection[]> {
     const servers = (await this.usableServers(ownerId)).rows.filter(
@@ -339,7 +339,7 @@ export class McpAccounts {
   }
 
   /**
-   * Saves or replaces the employee's own token on an enabled `token` server he may use (AC-41.2, KD-1): the token
+   * Saves or replaces the user's own token on an enabled `token` server he may use (AC-41.2, KD-1): the token
    * is not checked. A server that is missing, switched off, in another mode or not allowed to him is the same
    * `MCP_SERVER_NOT_FOUND`, and nothing is stored.
    */
@@ -363,7 +363,7 @@ export class McpAccounts {
 
   /**
    * The content of a connection card for the server (AC-42.6, DC-1): an enabled `oauth` or `token` server with at
-   * least one tool the gate allows the employee; `undefined` otherwise. The account is not read: a server connected
+   * least one tool the gate allows the user; `undefined` otherwise. The account is not read: a server connected
    * after the step's list was built gets its card, and the answer replaces the token.
    */
   async connectCard(
@@ -387,7 +387,7 @@ export class McpAccounts {
   /**
    * Writes the pair's account with the token as its access token — no refresh token, no end — its
    * `mcp_token_changed` record and `{ approve: true }` to every open connection card of the pair, in the transaction
-   * open here or in its own (DC-2). Returns the ids of the cards it closed. The caller has decided the employee may
+   * open here or in its own (DC-2). Returns the ids of the cards it closed. The caller has decided the user may
    * hold the token: `saveToken` by the right, the registration as the admin's own account (KD-6).
    */
   async storeToken(input: McpTokenSave): Promise<readonly string[]> {
@@ -424,7 +424,7 @@ export class McpAccounts {
   }
 
   /**
-   * Answers `{ approve: true }` to every open `agents.connect` card of the employee for the server, in the
+   * Answers `{ approve: true }` to every open `agents.connect` card of the user for the server, in the
    * transaction open here: the card leaves the stack once the server is connected by any path (DC-2, Invariant 2).
    * Returns the ids of the cards this answer closed.
    */
@@ -448,7 +448,7 @@ export class McpAccounts {
   }
 
   /**
-   * The conversation of the employee's open connection card for the server, named by `decision`; `null` for any
+   * The conversation of the user's open connection card for the server, named by `decision`; `null` for any
    * other id — not a uuid, another's, closed, another kind or another server (DC-4).
    */
   private async cardConversation(
@@ -468,7 +468,7 @@ export class McpAccounts {
 
   /**
    * Opens a connection request and gives the authorization address (Flow 2, PKCE `S256`, `resource` — the
-   * server's address). An employee connects only to an enabled server he is allowed; the admin to his `oauth`
+   * server's address). A user connects only to an enabled server he is allowed; the admin to his `oauth`
    * server in any status. Otherwise `refused`, and the authorization server gets nothing.
    */
   async begin(input: McpConnectBegin): Promise<McpConnectStart> {
@@ -531,7 +531,7 @@ export class McpAccounts {
 
   /**
    * The return from the authorization server (DC-5, DC-13): the request is taken once and only by its own
-   * employee; a return at another server's address than the request's, an `error` of the authorization
+   * user; a return at another server's address than the request's, an `error` of the authorization
    * server, a missing or foreign `iss` (checked by the SDK before the code is redeemed), or an admin target
    * without the admin right end it without an exchange. Otherwise
    * the code is exchanged with the PKCE verifier and the account is stored.
@@ -695,7 +695,7 @@ export class McpAccounts {
   }
 
   /**
-   * Removes the employee's account on the server; no account is a success too (AC-14.4). A personal token removed
+   * Removes the user's account on the server; no account is a success too (AC-14.4). A personal token removed
    * is audited in the same transaction (DC-5).
    */
   async disconnect(ownerId: string, server: string): Promise<void> {
@@ -716,14 +716,14 @@ export class McpAccounts {
     });
   }
 
-  /** Names of enabled servers of any mode with at least one tool the gate allows the employee, by name (KD-4). */
+  /** Names of enabled servers of any mode with at least one tool the gate allows the user, by name (KD-4). */
   async usable(ownerId: string): Promise<string[]> {
     return (await this.usableServers(ownerId)).rows.map((row) => row.name);
   }
 
   /**
-   * The servers of `usable` with the names of their tools the gate allows the employee, in the server's
-   * list order (deep-agents KD-3, DC-7); none for a disabled employee.
+   * The servers of `usable` with the names of their tools the gate allows the user, in the server's
+   * list order (deep-agents KD-3, DC-7); none for a disabled user.
    */
   async usableTools(ownerId: string): Promise<UsableMcpServer[]> {
     const { rows, access } = await this.usableServers(ownerId);
@@ -733,7 +733,7 @@ export class McpAccounts {
     }));
   }
 
-  /** Enabled servers of any mode the employee may use, by name, with the gate's answer; none for a disabled employee. */
+  /** Enabled servers of any mode the user may use, by name, with the gate's answer; none for a disabled user. */
   private async usableServers(
     ownerId: string,
   ): Promise<{ rows: McpServerRow[]; access: ToolAccess }> {
@@ -745,7 +745,7 @@ export class McpAccounts {
     return { rows, access };
   }
 
-  /** The admin connects his `oauth` server in any status; an employee only one he may use (`connections`' rule). */
+  /** The admin connects his `oauth` server in any status; a user only one he may use (`connections`' rule). */
   private async mayBegin(
     input: McpConnectBegin,
     row: McpServerRow,
@@ -822,7 +822,7 @@ export class McpAccounts {
   }
 
   /**
-   * A `token` call's auth: the employee's token as stored, never refreshed. A 401 loses the account (KD-5): the
+   * A `token` call's auth: the user's token as stored, never refreshed. A 401 loses the account (KD-5): the
    * row is deleted only while it still holds the token that was sent, and the loss is audited from `system`.
    */
   private tokenCredentials(

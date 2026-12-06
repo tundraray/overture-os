@@ -181,7 +181,7 @@ describe('chatListing', () => {
     },
     {
       // plugins design-skills.md KD-3 (AC-06.1): a skill's auto-invocation flag decides the catalogue, the
-      // employee's own skill too, unlike an own agent; a plugin's skill comes under its list name `<plugin>:<name>`.
+      // user's own skill too, unlike an own agent; a plugin's skill comes under its list name `<plugin>:<name>`.
       case: 'a skill is in the catalogue only with auto-invocation on, own or not',
       headers: [
         header(1, 'Manual', { ...MINE, kind: 'skill', description: 'Mine' }),

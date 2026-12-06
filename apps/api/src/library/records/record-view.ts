@@ -33,7 +33,7 @@ export interface ViewContext {
   /** Roles the viewer is in now. */
   readonly roleIds: readonly string[];
   /** `panel` — a route of the admin panel, which shows the whole audience of every record it lists. */
-  readonly scope: 'employee' | 'panel';
+  readonly scope: 'user' | 'panel';
   /** Servers usable to the viewer. */
   readonly usableServers: readonly string[];
   /** Models allowed to the viewer. */
@@ -72,7 +72,9 @@ export function recordDetail(
 }
 
 /** The record has at least one holder: `shared` of a header. */
-export function hasHolders({ holders }: LibraryRecord): boolean {
+export function hasHolders({
+  holders,
+}: Pick<LibraryRecord, 'holders'>): boolean {
   return (
     holders.everyone || holders.roles.length > 0 || holders.users.length > 0
   );
@@ -172,8 +174,8 @@ function viewFields(
 ): ViewFields {
   const leader = leads(record, context);
   const personal = isPersonalOf(record, context.viewerId);
-  const canEdit =
-    personal || leader || (context.isAdmin && record.ownerId === null);
+  const system = context.isAdmin && record.ownerId === null;
+  const canEdit = personal || leader || system;
   return {
     id: record.id,
     name: leader ? record.name : listedName(record),
@@ -188,8 +190,11 @@ function viewFields(
     plugin: record.plugin,
     ...pluginFields(record, context, plugin, leader ? view : 'release'),
     canEdit,
-    canShare: leader && record.body.kind === 'plugin',
-    canDelete: personal || leader,
+    canShare: personal || (leader && record.body.kind === 'plugin'),
+    canDelete:
+      personal ||
+      leader ||
+      (system && context.scope === 'panel' && record.builtinKey === null),
   };
 }
 

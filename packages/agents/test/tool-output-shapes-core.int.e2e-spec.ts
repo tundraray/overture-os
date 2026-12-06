@@ -175,13 +175,13 @@ describe('tool-output-shapes / core - the model sees the declared shapes, and a 
   // ---------------------------------------------------------------------------------------------------------------
   // INT-1: the descriptions the provider receives carry the fixture's shapes after the server description, and a tool without a shape is unchanged
   // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-01.1 "Given the server declared a shape for a tool, and the admin connected the server or refreshed its tools, when an agent of an employee with the right to this tool takes a
+  // AC: AC-01.1 "Given the server declared a shape for a tool, and the admin connected the server or refreshed its tools, when an agent of a user with the right to this tool takes a
   //   step, then the tool description the model gets holds, after the server's description, the result shape: the names of the answer's fields, their types and nesting."
   //   AC-03.1 "Given the server declared no shape for a tool, when the model gets this tool's description, then it is the same as before the feature."
   //   AC-03.2 (second half) "... after the admin refreshed the server's tools, their shapes are visible, as in AC-01.1."
   //   AC-05.1 "Given the fixture servers are connected and their tools refreshed, when the agent gets the tool descriptions, then the four named tools have shapes matching
   //   what these tools really return, and at least one fixture tool has no shape."
-  // Behavior: the three fixture servers are registered through the registry (their `tools/list` is read again and stored with `outputSchema`) -> an employee's agent with access to
+  // Behavior: the three fixture servers are registered through the registry (their `tools/list` is read again and stored with `outputSchema`) -> a user's agent with access to
   //   all three loads the tools with `load_tools` in its first step -> the recorded model call of its second step lists the tools with their descriptions -> `search_tickets`, `search_orders`, `get_order`
   //   and `get_trace` descriptions start with the fixture's own description unchanged, then an empty line and the shape block with that tool's top-level field names
   //   (`tickets`, `orders`, `order`, `snapshot`, ... - read the literal field names from the zod result schema of each tool in packages/mcp-fixture/src/tools), the nesting of
@@ -203,8 +203,8 @@ describe('tool-output-shapes / core - the model sees the declared shapes, and a 
   it(
     'INT-1: after the fixture servers are registered, the model call carries the shape block after the server description for search_tickets, search_orders, get_order and get_trace, and search_logs keeps its description unchanged',
     async () => {
-      // Given: the three fixture servers registered through the registry (their `tools/list` read and stored), and an
-      // employee whose agent may use all three
+      // Given: the three fixture servers registered through the registry (their `tools/list` read and stored), and a
+      // user whose agent may use all three
       const prompt = 'Look at the tools you have';
       const ownerId = await newUser();
       const servers = [LOGS_SERVER, BACKOFFICE_SERVER, TRACKER_SERVER];

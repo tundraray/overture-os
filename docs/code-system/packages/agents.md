@@ -196,7 +196,7 @@ sequenceDiagram
 
 - `agent/` — классы агентов, их фабрика и состояние, стадии шага; чистые правила шага — в `agent/rules/`.
 - `deep/` — всё, что есть только у глубокого агента; `training/` — всё, что есть только у обучения, включая `TrainingOperations`. Другие папки зовут их функции и не держат своей логики этих областей (README, правило 12).
-- `session/` — сервисы над беседами, историей и вызовами и виды их записей. Состояние сессии агента в его строке `conversations` пишет только `Sessions`, именованными переходами; заголовок и место корня в списке меняет `ConversationOperations`.
+- `session/` — сервисы над беседами, историей и вызовами и виды их записей. Состояние сессии агента в его строке `conversations` пишет `Sessions` именованными переходами, а патч, собранный шагом, — `ConversationsRepository`; заголовок корня меняет `ConversationOperations`, а место корня в списке `apps/api` пишет прямо через `ConversationsRepository`.
 - `start/` — процедура старта по версии агента и определение запуска.
 - `operations/` — операции, которые зовёт `apps/api`.
 - Инструменты runtime — своя папка `tools/agents/`. Они импортируют примитивы runtime, `session/`, процедуру старта `start/` и реестр провайдеров моделей `model/providers`, но никогда `agent/`, `deep/` и `operations/`.
@@ -208,7 +208,7 @@ sequenceDiagram
 - **Инструменты агент не выбирает, а объявляет**: геттер `BaseAgent.declaration` отдаёт объявление. Инструменты runtime в список хода включает `runtimeToolsOf`, свои приходят с классом агента, внешние — у единственного входа реестра `toolsFor` ([tool-declaration.md](../patterns/tool-declaration.md)). Файлы `tools/` и его папок не импортируют `agent/`, `deep/` и `operations/`.
 - **Права** класс агента не спрашивает. Можно ли сотруднику пользоваться инструментом, решает реестр, когда собирает список хода; можно ли сделать этот вызов с этими аргументами, проверяет сам инструмент через `AccessGate`. Вызов модели и квоту проверяет `ModelClient`.
 - **Регистрации** идут в `onModuleInit`: типы задач агентов `chat`, `agent`, `deep_agent`, `trainer` как обработчики шага (`register` со `step` фабрики). Внешние инструменты регистрирует `apps/api` в своих модулях ([packages/api.md](./api.md)); реестр закрывается (`seal`) в `onApplicationBootstrap`.
-- **Модуль** `AgentsModule` не глобальный. Модули выше внедряют `StartOperations`, `ControlOperations`, `ViewOperations`, `ConversationOperations`, `AgentsMcp`, `AgentsProviders`, `ToolRegistry` и `ModelClient`.
+- **Модуль** `AgentsModule` не глобальный. Модули выше внедряют `StartOperations`, `ControlOperations`, `ViewOperations`, `ConversationOperations`, `McpRegistry`, `McpAccounts`, `AgentsProviders`, `ToolRegistry` и `ModelClient`.
 - **Порты** `AccessGate` (права, квоты, каталог моделей), `AccessAudit` (запись аудита отказа) и `RecordLibrary` (записи библиотеки для старта) пакет объявляет, а реализует `apps/api` ([composition-root.md](../patterns/composition-root.md)).
 - **Пишущая операция реестра** — MCP-серверов и провайдеров — возвращает «было» и «стало», и аудит по ним пишет `apps/api` после неё. Секрет в «было» и «стало» заменён меткой ([write-only-secret.md](../patterns/write-only-secret.md)).
 - **MCP** ([ADR-0014](../../adr/ADR-0014-mcp-registry-owned-by-agents.md)): адрес возврата OAuth `apps/api` передаёт в операцию подключения параметром. Перед удалением сервера `apps/api` удаляет права на него. Токен сотрудника уходит из пакета только в заголовке запроса к серверу.

@@ -39,6 +39,8 @@ export type SavePanelProps = {
    */
   nextStep: { label: string; run: () => void } | null;
   onDiscard: () => void;
+  /** A new system record (deep-agents DA-14): "Cancel" in place of "Discard changes" leaves the page. */
+  onCancel?: () => void;
   /** The button that takes the focus after a save. */
   nextStepRef: Ref<HTMLButtonElement>;
 };
@@ -54,6 +56,7 @@ export function SavePanel({
   isNew,
   nextStep,
   onDiscard,
+  onCancel,
   nextStepRef,
 }: SavePanelProps) {
   const t = useTranslations('library');
@@ -111,7 +114,20 @@ export function SavePanel({
           </Button>
         ) : (
           <>
-            {changed && (
+            {onCancel !== undefined && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-disabled={saving}
+                onClick={(event) => {
+                  if (!unavailable(event, saving)) onCancel();
+                }}
+              >
+                {tCommon('cancel')}
+              </Button>
+            )}
+            {changed && onCancel === undefined && (
               <Button
                 type="button"
                 variant="ghost"

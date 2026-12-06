@@ -119,7 +119,6 @@ export async function createRuntimeHarness(
   const sink = memorySink();
   const logger = createLogger({
     sinks: [sink],
-    secrets: [],
     minLevel: 'debug',
   });
   const app = await Test.createTestingModule({

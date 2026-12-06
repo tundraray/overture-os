@@ -5,7 +5,7 @@
 //
 // Harness: one `createTestApp({ workers: true, mcpServers: ['backoffice'] })`, booted again over the same database and the same
 //   scripted model for the restart (the last case). Every run starts through a plan: `library_overview` → `propose_plan` → the
-//   employee's message → `create_agent`. The trainer is scripted by the employee's description; a forked run without one by a marker of
+//   user's message → `create_agent`. The trainer is scripted by the user's description; a forked run without one by a marker of
 //   its inherited history (`forkedTrainer`). Each test run is scripted by its test task, answering by the prompt of its version; the
 //   judge — the trainer's name, told apart by its one tool `verdict` — passes an answer that carries `PASS` and fails on a provider error
 //   when it carries `JUDGE_ERROR`. The fixture's call log is the proof that a changing call never left.
@@ -74,7 +74,7 @@ import {
 } from './support/record-tools';
 import {
   apiRequest,
-  createEmployee,
+  createUser,
   seedSuperAdmin,
   type Session,
 } from './support/session';
@@ -92,10 +92,10 @@ const PASS = 'ANSWER-PASS';
 const FAIL = 'ANSWER-FAIL';
 const JUDGE_ERROR = 'ANSWER-JUDGE-ERROR';
 
-/** The employee's answer to a plan, as the card's button sends it. */
+/** The user's answer to a plan, as the card's button sends it. */
 const CONFIRM = 'Create and test it';
 const PLAN_READY = 'The plan is ready.';
-const AGENT_DESCRIPTION = 'Sorts orders out by the employee description.';
+const AGENT_DESCRIPTION = 'Sorts orders out by the user description.';
 
 /** 120 000 output tokens: 0,06 USD at the test prices. */
 const COSTLY = { inputTokens: 10, outputTokens: 120_000 };
@@ -163,7 +163,7 @@ function proposeCall(prompts: Prompts): ScriptedToolCall {
   });
 }
 
-/** The dialog up to the plan: the library, the plan of `tasks`, a short answer; the employee's reply goes next. */
+/** The dialog up to the plan: the library, the plan of `tasks`, a short answer; the user's reply goes next. */
 function dialog(name: string, tasks: readonly string[]): ScriptedAnswer[] {
   return [
     { calls: [call('library_overview')] },
@@ -276,19 +276,19 @@ function texts(view: ConversationView): string[] {
 
 let harness: TestApp;
 let admin: Session;
-/** Employees who may train their own agents and use the back office. */
+/** Users who may train their own agents and use the back office. */
 let ownTrainers: RunRole;
 /** Holders of the right to train any agent in the panel. */
 let anyTrainers: RunRole;
-/** Employees with no training right. */
+/** Users with no training right. */
 let plain: RunRole;
 let judges: { readonly calls: readonly RecordedModelCall[] }[] = [];
 let restoreModels: (() => Promise<void>) | undefined;
 let restoreBuiltins: (() => Promise<void>) | undefined;
 const made = { users: [] as string[], roles: [] as string[] };
 
-async function employee(role: RunRole): Promise<Session> {
-  const session = await createEmployee(harness.app, admin);
+async function user(role: RunRole): Promise<Session> {
+  const session = await createUser(harness.app, admin);
   made.users.push(session.id);
   await role.add(session);
   return session;
@@ -435,7 +435,7 @@ function untilAnswered(
   );
 }
 
-/** The employee answers the plan once the trainer waits after it. */
+/** The user answers the plan once the trainer waits after it. */
 async function confirmPlan(session: Session, testRunId: string) {
   await untilAnswered(session, testRunId, PLAN_READY);
   await chatApi(harness.app, session).send(testRunId, CONFIRM);
@@ -531,11 +531,11 @@ function judgeCallsOf(task: string): RecordedModelCall[] {
     );
 }
 
-/** A private deep agent of a new employee of `role`. */
+/** A private deep agent of a new user of `role`. */
 async function foreignAgent(role: RunRole, tag: string) {
   return createRecord(
     harness.app,
-    await employee(role),
+    await user(role),
     deepAgentBody(recordName(tag), MODEL),
   );
 }
@@ -606,7 +606,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
   it(
     'TR-1: a test run calls a changing and a reading tool -> only the read reaches the server, nobody is asked; messages during the round -> 409 working and 404 to the run; all pass -> one round, no version',
     async () => {
-      const anya = await employee(ownTrainers);
+      const anya = await user(ownTrainers);
       const api = chatApi(harness.app, anya);
       const prompts = promptsOf('barrier');
       const description = `The agent sorts orders out ${prompts.base}.`;
@@ -701,16 +701,16 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
   );
 
   // test-run UC-3 (AC-01.1, AC-08.3, AC-08.4, DC-7); trainer-dialog 'Run routes' (activation TRAINING_BASE_CHANGED).
-  // Catches: a start without the right; the trainer not shown the starter's servers; an agent visible to another employee; a result
+  // Catches: a start without the right; the trainer not shown the starter's servers; an agent visible to another user; a result
   //   or an activation for anybody but the starter; an activation over a version the author saved since; an activation after the right
   //   is taken; the training routes and card showing a test run.
   it(
-    "TR-2: no trainOwn -> 403 and nothing spent; the trainer lists the starter's servers; another employee gets 404; a saved version -> TRAINING_BASE_CHANGED; without the right activation is 403; training routes do not see the run",
+    "TR-2: no trainOwn -> 403 and nothing spent; the trainer lists the starter's servers; another user gets 404; a saved version -> TRAINING_BASE_CHANGED; without the right activation is 403; training routes do not see the run",
     async () => {
       const ownRights = await runRole('test-run-rights', { trainOwn: true });
-      const anya = await employee(ownRights);
-      const boris = await employee(anyTrainers);
-      const gleb = await employee(plain);
+      const anya = await user(ownRights);
+      const boris = await user(anyTrainers);
+      const gleb = await user(plain);
       const prompts = promptsOf('rights');
       const description = `The agent reconciles orders ${prompts.base}.`;
       const task = `Reconcile the order ${prompts.base}`;
@@ -740,7 +740,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
         BACKOFFICE_SERVER,
       );
 
-      // Another employee — even one who may train any agent — neither sees the agent nor reaches the run
+      // Another user — even one who may train any agent — neither sees the agent nor reaches the run
       expect(
         (await listLibrary(harness.app, boris)).map((one) => one.id),
       ).not.toContain(agentId);
@@ -806,7 +806,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
   it(
     'TR-3: an early propose_version is refused; failures in both rounds -> one version, exactly two rounds, no further model step',
     async () => {
-      const anya = await employee(ownTrainers);
+      const anya = await user(ownTrainers);
       const prompts = promptsOf('one-fix');
       const description = `The agent checks refunds ${prompts.base}.`;
       const task = `Check the refund ${prompts.base}`;
@@ -864,7 +864,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
   it(
     'TR-4: start (audited) -> plan -> agent, a failed run and a judge error -> a fix passes -> activation by version -> deletion; stops before and after the agent',
     async () => {
-      const anya = await employee(ownTrainers);
+      const anya = await user(ownTrainers);
       const api = chatApi(harness.app, anya);
       const prompts = promptsOf('main');
       const passing = `Why do payments fail ${prompts.base}?`;
@@ -1074,7 +1074,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
   it(
     'TR-5: the cap ends the run in the fix round -> no call after it, round 1 judged, the fix not run, version 1 active',
     async () => {
-      const anya = await employee(ownTrainers);
+      const anya = await user(ownTrainers);
       const prompts = promptsOf('cap');
       const description = `The agent looks for duplicates ${prompts.base}.`;
       const task = `Find the duplicates ${prompts.base}`;
@@ -1116,13 +1116,13 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
   );
 
   // trainer-dialog UC-1 (AC-13.2, AC-13.5 – AC-13.7, AC-03.1, AC-03.2, DC-2) with the conversation's summary (KD-9).
-  // Catches: an agent created or a test run started before the employee answered the plan; a second plan in one answer or before the
+  // Catches: an agent created or a test run started before the user answered the plan; a second plan in one answer or before the
   //   answer; tests not of the final plan run; the third plan waiting for an answer; 'take' without an offer; the summary's plan
   //   states, its round's start call or the composer's status wrong.
   it(
     'UC-1: before the answer create_agent and a second plan are refused, nothing is created, nothing runs; two corrections -> the final plan creates the agent at once, its four tests run',
     async () => {
-      const anya = await employee(ownTrainers);
+      const anya = await user(ownTrainers);
       const api = chatApi(harness.app, anya);
       const prompts = promptsOf('plan');
       const description = `The agent counts deliveries ${prompts.base}.`;
@@ -1245,18 +1245,18 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
 
   // trainer-dialog UC-3 (AC-13.1, AC-13.3) with 'Take' (KD-5).
   // Catches: 'take' that writes a record into the library; a second conversation on a repeat; the fork's copy carrying the
-  //   description or the trainer's messages; another employee's private agent in the trainer's list; a typed 'I take it' not taking.
+  //   description or the trainer's messages; another user's private agent in the trainer's list; a typed 'I take it' not taking.
   it(
     'UC-3: an agent open to the starter is offered and taken by the button -> no record, a fork of the origin once; a typed "I take it" takes it in a run without an origin',
     async () => {
-      const anya = await employee(ownTrainers);
+      const anya = await user(ownTrainers);
       const api = chatApi(harness.app, anya);
       // Boris leads a plugin and gives it, with a copy of his deep agent, to Anya, who turns it on (plugins KD-6)
       const leads = await runRole('test-run-plugin-lead', {});
       await setRoleRights(harness.app, admin, leads.id, {
         managePlugins: true,
       });
-      const boris = await employee(leads);
+      const boris = await user(leads);
       const personal = await createRecord(
         harness.app,
         boris,
@@ -1381,7 +1381,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
   it(
     'UC-4: after a two-round result a question gets words, a fix request one more round on a version of the latest; activation of version 3; a message past the cap opens a new window; a running training refuses the next request',
     async () => {
-      const anya = await employee(ownTrainers);
+      const anya = await user(ownTrainers);
       const api = chatApi(harness.app, anya);
       const prompts = promptsOf('request');
       const description = `The agent reconciles invoices ${prompts.base}.`;
@@ -1507,7 +1507,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       expect(reopened.cappedAt).toBeNull();
 
       // A training of the agent runs: a request to its finished test run fails the revival's start checks, no version
-      const vera = await employee(ownTrainers);
+      const vera = await user(ownTrainers);
       const veraApi = chatApi(harness.app, vera);
       const other = promptsOf('training-running');
       const otherDescription = `The agent counts the stock ${other.base}.`;
@@ -1586,7 +1586,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
   it(
     'UC-5: a run from a chat with an empty description forks it and reads its history as one transcript; a second start -> 409 TEST_RUN_RUNNING; without an origin an empty description is 400, a description runs unforked',
     async () => {
-      const anya = await employee(ownTrainers);
+      const anya = await user(ownTrainers);
       const api = chatApi(harness.app, anya);
       const prompts = promptsOf('fork');
       const tag = randomUUID().slice(0, 8);
@@ -1692,7 +1692,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
   it(
     "UC-7: the inherited history asks for a foreign server and the trainer offers another's private agent -> both refused; the agent is the starter's private record on the plan's servers",
     async () => {
-      const anya = await employee(ownTrainers);
+      const anya = await user(ownTrainers);
       const hidden = await foreignAgent(plain, 'Closed agent');
       const prompts = promptsOf('data');
       const tag = randomUUID().slice(0, 8);
@@ -1755,7 +1755,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
     'UC-6: a restart with runs in the dialog, mid-round and at the result -> the dialog answers its message, the round keeps one agent and the spend and stops at the cap, the result answers a new message',
     async () => {
       // The result
-      const anya = await employee(ownTrainers);
+      const anya = await user(ownTrainers);
       const result = promptsOf('restart-result');
       const resultDescription = `The agent counts refunds ${result.base}.`;
       const resultTask = `Count the refunds ${result.base}`;
@@ -1771,7 +1771,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       await untilStatus(anya, resultId, 'done');
 
       // The dialog with an unread message: its answer is in flight at the restart
-      const boris = await employee(ownTrainers);
+      const boris = await user(ownTrainers);
       const dialogPrompts = promptsOf('restart-dialog');
       const dialogDescription = `The agent looks for invoices ${dialogPrompts.base}.`;
       const dialogHeld = createLatch();
@@ -1788,7 +1788,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       await dialogHeld.reached();
 
       // Mid-round under the cap: the agent's creation and the run's answer cost 0,06 USD each
-      const gleb = await employee(ownTrainers);
+      const gleb = await user(ownTrainers);
       const working = promptsOf('restart-working');
       const workingDescription = `The agent counts the revenue ${working.base}.`;
       const workingTask = `Count the revenue ${working.base}`;

@@ -18,7 +18,7 @@
 // - `composer-context-server.int.e2e-spec.ts` INT-2: how a send takes and stores the snapshots of its mentions.
 // - not automated: a chip that is no longer available at the term (`agent_unavailable`; the refusal mapping is unit-proven, the
 //   chip check is the send's own); the files of a delayed message (the harness uploads no files); the model and quota at the term
-//   (AC-03.5: the send of the term is the employee's ordinary send).
+//   (AC-03.5: the send of the term is the user's ordinary send).
 
 import { randomUUID } from 'node:crypto';
 import { createLatch } from '@overture-os/agents/testing';
@@ -52,11 +52,7 @@ import {
   type TestAppOptions,
 } from './support/createTestApp';
 import { pointBuiltinsAt } from './support/library';
-import {
-  createEmployee,
-  seedSuperAdmin,
-  type Session,
-} from './support/session';
+import { createUser, seedSuperAdmin, type Session } from './support/session';
 import { openStream, type SseEvent, type SseStream } from './support/sseClient';
 
 const TEST_TIMEOUT_MS = 180_000;
@@ -108,20 +104,20 @@ function pass(): Promise<boolean> {
   return harness.app.get(DelayedMessagesService).pass();
 }
 
-type EmployeeEntry = Extract<HistoryEntry, { kind: 'task' | 'user_message' }>;
+type UserEntry = Extract<HistoryEntry, { kind: 'task' | 'user_message' }>;
 
-function employeeEntries(view: ConversationView): EmployeeEntry[] {
+function userEntries(view: ConversationView): UserEntry[] {
   return view.entries.filter(
-    (entry): entry is EmployeeEntry =>
+    (entry): entry is UserEntry =>
       entry.kind === 'task' || entry.kind === 'user_message',
   );
 }
 
 function texts(view: ConversationView): string[] {
-  return employeeEntries(view).map((entry) => entry.content.text);
+  return userEntries(view).map((entry) => entry.content.text);
 }
 
-/** Waits until the conversation is free with `count` messages of the employee, the last answered. */
+/** Waits until the conversation is free with `count` messages of the user, the last answered. */
 function untilIdle(
   api: ChatApi,
   threadId: string,
@@ -132,13 +128,13 @@ function untilIdle(
     (view) =>
       view.chat.status === 'idle' &&
       view.pending.length === 0 &&
-      employeeEntries(view).length === count &&
+      userEntries(view).length === count &&
       view.entries.at(-1)?.kind === 'model_answer',
     `${count} answered messages in ${threadId}`,
   );
 }
 
-/** The delayed-message routes as one employee sees them. */
+/** The delayed-message routes as one user sees them. */
 function delayedOf(api: ChatApi) {
   return {
     create: (threadId: string, body: object) =>
@@ -185,7 +181,7 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
   const users: string[] = [];
   let restoreBuiltins: (() => Promise<void>) | undefined;
   let restoreModels: (() => Promise<void>) | undefined;
-  let employee: () => Promise<Session>;
+  let user: () => Promise<Session>;
   let replies: ReturnType<typeof chatReplies>;
   const streams: SseStream[] = [];
 
@@ -205,8 +201,8 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
       servers: [],
     });
     roleId = role.id;
-    employee = async () => {
-      const session = await createEmployee(harness.app, admin);
+    user = async () => {
+      const session = await createUser(harness.app, admin);
       users.push(session.id);
       await role.add(session);
       return session;
@@ -246,19 +242,19 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
   //   the plan mark; the snapshots are taken at the send". AC-03.6 send now or delete; a deleted one never leaves. AC-03.8 "a deleted
   //   conversation's messages do not leave; a fork keeps them in the source only". AC-03.10, DC-9 a term not after now: 400
   //   `SEND_AT_PASSED`, nothing written. AC-03.11 each at its term, one term by creation. DC-10 every change of a row tells the
-  //   conversation's streams. AC-04.6 a sent delayed message is in the history. NFR-02 another employee's rows answer as missing.
+  //   conversation's streams. AC-04.6 a sent delayed message is in the history. NFR-02 another user's rows answer as missing.
   // Business constraints: rights and isolation between users; data integrity (Invariant 1: a deleted message never leaves).
   // Catches: (1) a due message not sent, sent out of term order, or sent with a schedule mark, without its plan mark or with the
   //   snapshot of the creation; (2) a message refused, lost or sent at once while the agent is busy instead of queued; (3) a deleted
   //   row sent anyway; (4) a past term accepted; (5) a row of a deleted conversation sent, or a refused row left without its reason;
   //   (6) a fork that copies the rows; (7) a create or delete that leaves other screens stale (no `change state`); (8) another
-  //   employee who creates a row in, sends or deletes a row of someone else's conversation.
+  //   user who creates a row in, sends or deletes a row of someone else's conversation.
   it(
-    'INT-4 AC-03.1 .. AC-03.4, AC-03.6, AC-03.8, AC-03.10, AC-03.11, DC-9, DC-10, NFR-02: delayed messages leave at their term in order with their mentions taken then, queue behind a busy agent, never leave once deleted or with their conversation; another employee reaches none',
+    'INT-4 AC-03.1 .. AC-03.4, AC-03.6, AC-03.8, AC-03.10, AC-03.11, DC-9, DC-10, NFR-02: delayed messages leave at their term in order with their mentions taken then, queue behind a busy agent, never leave once deleted or with their conversation; another user reaches none',
     async () => {
       clock.set(at('2031-01-06T08:00:00Z'));
-      const a = await employee();
-      const b = await employee();
+      const a = await user();
+      const b = await user();
       const api = chatApi(harness.app, a);
       const delayed = delayedOf(api);
       replies.on('[cc4]', { text: 'CC4 ok.' });
@@ -307,7 +303,7 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
         ['[cc4] at half past nine', '2031-01-06T09:30:00.000Z', null],
       ]);
 
-      // Another employee: creates nothing in the conversation, sends or deletes no row; the rows stay
+      // Another user: creates nothing in the conversation, sends or deletes no row; the rows stay
       const apiB = chatApi(harness.app, b);
       expect(
         (
@@ -344,7 +340,7 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
         (await expectError(delayed.remove(thread, later.id), 404)).errorCode,
       ).toBe('DELAYED_NOT_FOUND');
 
-      // The task changes before the term; at the term both leave in order, as the employee's messages, the snapshot of now
+      // The task changes before the term; at the term both leave in order, as the user's messages, the snapshot of now
       await api.raw('patch', `/tracker/tasks/${task.id}`, {
         description: 'CC4 description two',
       });
@@ -356,7 +352,7 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
         '[cc4] at nine, first',
         '[cc4] at nine, second',
       ]);
-      expect(employeeEntries(sent)[1]?.content).toMatchObject({
+      expect(userEntries(sent)[1]?.content).toMatchObject({
         schedule: null,
         plan: true,
         mentions: [
@@ -438,7 +434,7 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
     'INT-5 AC-03.6, AC-03.7, Invariants 1, 2: the pass and «send now» at once send one message; after a restart past the term the message leaves once',
     async () => {
       clock.set(at('2031-01-07T08:00:00Z'));
-      const a = await employee();
+      const a = await user();
       // The restart below replaces the app: the requests go to whichever is up.
       const api = chatApi(currentApp, a);
       const delayed = delayedOf(api);

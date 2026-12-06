@@ -65,7 +65,7 @@ export const trainings = app.table(
     activatedBy: uuid('activated_by').references(() => identityUsers.id, {
       onDelete: 'set null',
     }),
-    /** The employee's description; set — the row is a test run. */
+    /** The user's description; set — the row is a test run. */
     description: text('description'),
     /** A test run's tests, up to 5 in order; a training's list is empty. */
     tests: jsonb('tests').$type<TestRunTest[]>().notNull().default([]),
@@ -75,7 +75,7 @@ export const trainings = app.table(
     offeredAgentId: uuid('offered_agent_id').references(() => agents.id, {
       onDelete: 'set null',
     }),
-    /** The offered agent the employee took (KD-5); set — the test run is over. */
+    /** The offered agent the user took (KD-5); set — the test run is over. */
     takenAgentId: uuid('taken_agent_id').references(() => agents.id, {
       onDelete: 'set null',
     }),

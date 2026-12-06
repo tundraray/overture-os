@@ -26,7 +26,7 @@ export function useForkThread(): (
     try {
       return await apiClient.forkThread(threadId, body);
     } catch (error) {
-      // The numbers only: the edited text is the employee's message and stays out of the log.
+      // The numbers only: the edited text is the user's message and stays out of the log.
       logger.warn('[web-shell] thread fork refused', {
         threadId,
         throughSeq: body?.throughSeq,

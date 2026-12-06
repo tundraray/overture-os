@@ -9,7 +9,7 @@ import type { ThemeId } from '@overture-os/contracts';
 import { THEME_IDS, isThemeId } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 
-/** The card "Same as organization" of the variant "Employee": the employee's own theme is empty (theming KD-1). */
+/** The card "Same as organization" of the variant "User": the user's own theme is empty (theming KD-1). */
 export const ORGANIZATION_CHOICE = 'organization';
 export type ThemeChoice = ThemeId | typeof ORGANIZATION_CHOICE;
 
@@ -93,7 +93,7 @@ function ThemeCard({
 }
 
 /**
- * Theme cards of the design system's theme-picker. Given `organizationTheme`, it is the variant "Employee": the
+ * Theme cards of the design system's theme-picker. Given `organizationTheme`, it is the variant "User": the
  * first card is "Same as organization" with the organisation's sample and caption (MC-5); without it, the variant
  * The organization variant with the built-in themes only. The owner saves each choice and passes `error` after a refusal:
  * it stands under the grid in place of `hint` as an alert.

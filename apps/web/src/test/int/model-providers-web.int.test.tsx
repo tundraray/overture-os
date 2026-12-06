@@ -925,7 +925,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
 
   // AC: AC-14.1 "The model choice offers only chat models, with the provider's name"; AC-14.2 "The permission dialog offers only chat models of
   //   working providers"; AC-14.3 "A record on a model of a provider that does not work is saved" (DC-3)
-  // Behavior: employee has rights on Claude Haiku 4.5 (`anthropic`) and Gemini 2.5 Flash (`google`, `unavailableReason: provider_disabled`);
+  // Behavior: user has rights on Claude Haiku 4.5 (`anthropic`) and Gemini 2.5 Flash (`google`, `unavailableReason: provider_disabled`);
   //   his agent is on Gemini 2.5 Flash -> author opens the editor, expands «More» -> «Model» lists Gemini first, not selectable, with
   //   provider `google` and «provider off», then Claude Haiku 4.5 with `anthropic`; the banner MC-12 with «Replace with Claude Haiku 4.5»
   //   -> author edits the instruction, presses «Save» -> the PUT keeps `google/gemini-2.5-flash` and the save succeeds -> administrator
@@ -979,7 +979,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     /** The answer of the record's `PUT`, switched per row. */
     let putAnswer: () => Response = () =>
       apiError(500, 'UNEXPECTED', 'No PUT expected yet');
-    /** The employee's own agent on `model`, his models and choices; `/api/library/choices` comes before `/api/library/:id`. */
+    /** The user's own agent on `model`, his models and choices; `/api/library/choices` comes before `/api/library/:id`. */
     const openEditor = async (model: string) => {
       server.use(
         threadListHandler(() => HttpResponse.json(threadList([]))),
@@ -1239,7 +1239,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
   //   row A (running conversation, root agent on `anthropic/claude-haiku-5-5`): the root ends failed with `provider_disabled`, then in a second
   //     run with `provider_unavailable` -> the thread shows the reply error block «The model's provider is turned off. Contact your Overture OS
   //     administrator.», then «The model's provider isn't responding. Try again later or choose another model.»; no event line is drawn for the failure.
-  //   row B (new conversation on a deployment without a default chat model): the employee types the first message and sends -> the
+  //   row B (new conversation on a deployment without a default chat model): the user types the first message and sends -> the
   //     conversation is created and watched, the server answers the message 409 START_REFUSED `model_not_configured` (the empty conversation
   //     is removed, the address goes back to `/`) -> the typed text stays in the field and under it stands MC-11 «No chat model is set
   //     up. Contact your Overture OS administrator.» with `role="alert"`, describing the field; no reply error block exists.

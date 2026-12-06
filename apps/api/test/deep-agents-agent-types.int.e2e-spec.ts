@@ -5,8 +5,8 @@
 //
 // Harness (follows custom-agents-runtime.int.e2e-spec.ts and custom-agents-library.int.e2e-spec.ts): one `createTestApp({ workers: true, mcpServers })`, the real AppModule with the
 //   real library, `IdentityDirectory`, `Agents.mcp` and `AuditLog`; the only double is the scripted model of the chat root, keyed by the conversation's first message. Servers
-//   `jira` and `logs` of the design are the run's `LOGS_SERVER` (granted by tool) and `BACKOFFICE_SERVER` (not granted). Employees from `createEmployee`, the administrator from
-//   `seedSuperAdmin`. Every row makes its own employees, roles and records (names carry `recordName`'s run suffix), so the order of the rows decides nothing. Refusal texts are
+//   `jira` and `logs` of the design are the run's `LOGS_SERVER` (granted by tool) and `BACKOFFICE_SERVER` (not granted). Users from `createUser`, the administrator from
+//   `seedSuperAdmin`. Every row makes its own users, roles and records (names carry `recordName`'s run suffix), so the order of the rows decides nothing. Refusal texts are
 //   asserted by their path and rule here; the platform's literal texts are fixed after the first run of the part (plan Notes, the full run).
 //
 // Budget: Integration 2 here (INT-1, INT-2); with INT-3 (agents package) the part uses 3 of 3, each naming a defect no other test catches.
@@ -18,8 +18,8 @@
 //
 // acProof of this file:
 // - AC-06.3: INT-1 rows A and B; AC-06.4: INT-1 row D (wiring), unit (rule); AC-26.1: INT-1 row C (tool answer), manual (the model's choice, PRD)
-// - AC-06.2: INT-2 row A; DC-5 (`version_conflict`): INT-2 row C; Invariant 4 and plugins AC-10.6 (a plugin's and a built-in record are `read_only` to the chat): INT-1 row A.
-//   AC-06.6 and DC-6 (the administrator's chat edits or deletes a built-in record) are gone: the chat changes only personal records (plugins design-plugins.md).
+// - AC-06.2: INT-2 row A; DC-5 (`version_conflict`): INT-2 row C; Invariant 4 and plugins AC-10.6 (a plugin's record is `read_only` to the chat, a built-in one
+//   `admin_only` to a user who is not an administrator): INT-1 row A; DC-3 (the administrator's chat deletes a built-in record: `builtin` before the card): INT-1 row A.
 
 import { randomUUID } from 'node:crypto';
 import type { ScriptedReply } from '@overture-os/agents/testing';
@@ -66,7 +66,7 @@ import {
 } from './support/record-tools';
 import {
   apiRequest,
-  createEmployee,
+  createUser,
   seedSuperAdmin,
   type Session,
 } from './support/session';
@@ -81,7 +81,7 @@ const TITLE = 'Records from the chat';
 /** The chat's answer after its record calls. */
 const DONE = 'Done.';
 
-/** The one text of a missing record and of one the employee does not see (record-tools.ts). */
+/** The one text of a missing record and of one the user does not see (record-tools.ts). */
 const UNAVAILABLE =
   'recordId: there is no record with this id among the records you see';
 
@@ -111,9 +111,9 @@ async function newRole(name: string): Promise<RunRole> {
   return role;
 }
 
-/** An employee of the run put into `roles`, remembered for the cleanup. */
-async function newEmployee(roles: readonly RunRole[]): Promise<Session> {
-  const session = await createEmployee(harness.app, admin);
+/** A user of the run put into `roles`, remembered for the cleanup. */
+async function newUser(roles: readonly RunRole[]): Promise<Session> {
+  const session = await createUser(harness.app, admin);
   made.users.push(session.id);
   for (const role of roles) await role.add(session);
   return session;
@@ -208,7 +208,7 @@ function stateOf(record: RecordDetail): unknown {
   };
 }
 
-describe('deep-agents / agent-types - the chat is a second door into the library and opens it only as far as the employee could', () => {
+describe('deep-agents / agent-types - the chat is a second door into the library and opens it only as far as the user could', () => {
   beforeAll(async () => {
     harness = await createTestApp({
       workers: true,
@@ -247,18 +247,18 @@ describe('deep-agents / agent-types - the chat is a second door into the library
   }, TEST_TIMEOUT_MS);
 
   // ---------------------------------------------------------------------------------------------------------------
-  // INT-1: record tools act only within the asking employee's rights - foreign, shared, system and built-in records are refused before any card, the data is not leaked
+  // INT-1: record tools act only within the asking user's rights - foreign, shared, system and built-in records are refused before any card, the data is not leaked
   // ---------------------------------------------------------------------------------------------------------------
   // AC: AC-06.3, AC-06.4, AC-26.1 (the tool answer), DC-6, DC-7, Invariant 4. Design: UC-2, UC-2a, UC-3; KD-3; Flow 1 (the refusal branch).
   // Catches: (1) the chat edits or deletes a colleague's record, a record opened to a role, or a system record for a non-administrator; (2) the refusal arriving AFTER a card;
-  //   (3) the administrator deleting a built-in record; (4) `read_record` / `list_records` leaking a private record or a server the employee has no right to; (5) a chat call
+  //   (3) the administrator deleting a built-in record; (4) `read_record` / `list_records` leaking a private record or a server the user has no right to; (5) a chat call
   //   that touches the stored self-learning flag.
   // Plan correction (phase 6, item 7): R1 of row A is B's record OPENED to A's role (`read_only`); B's private record is row B's (`record_unavailable`, the text of a missing one).
-  // Plugins (design-plugins.md, the main chat's tools, AC-10.6): the chat changes only the employee's personal records; a plugin's record - to its
-  //   recipient and to its own lead alike — and a built-in record, even to the administrator, answer `read_only`. The reasons `shared` and `admin_only`
-  //   and the administrator's chat edit of a built-in record (former INT-2 B) are gone with the system records.
+  // Plugins (design-plugins.md, the main chat's tools, AC-10.6): the chat changes only the user's personal records; a plugin's record - to its
+  //   recipient and to its own lead alike — answers `read_only`; a built-in record answers `admin_only` to a user who is not an administrator,
+  //   and its delete answers `builtin` to the administrator (KD-3, DC-3).
   it(
-    'INT-1 A "rights": the chat refuses read_only before any card for a plugin record to its recipient and to its lead, and for a built-in record to the administrator; nothing changes',
+    'INT-1 A "rights": the chat refuses before any card a plugin record (read_only), a built-in record to a user (admin_only) and its delete to the administrator (builtin); nothing changes',
     async () => {
       // Given: A leads plugins and gives B his plugin with the deep agent R; B and A turned it on (only a turned-on plugin's
       //   record is in A's own list, so his chat sees it: one not turned on answers as a missing record)
@@ -267,8 +267,8 @@ describe('deep-agents / agent-types - the chat is a second door into the library
       await setRoleRights(harness.app, admin, leads.id, {
         managePlugins: true,
       });
-      const a = await newEmployee([role, leads]);
-      const b = await newEmployee([role]);
+      const a = await newUser([role, leads]);
+      const b = await newUser([role]);
       const personal = await createRecord(
         harness.app,
         a,
@@ -290,38 +290,40 @@ describe('deep-agents / agent-types - the chat is a second door into the library
       const auditBefore = await Promise.all(
         before.map((record) => auditOfRecord(harness.pool, record.id)),
       );
-      const editAndDelete = (record: RecordDetail) => [
+      const edit = (record: RecordDetail) =>
         recordToolCall(
           'edit_record',
           editArgs(record, { prompt: 'A foreign instruction' }),
-        ),
-        recordToolCall('delete_record', { recordId: record.id }),
-      ];
+        );
+      const remove = (record: RecordDetail) =>
+        recordToolCall('delete_record', { recordId: record.id });
 
-      // When: B's chat, A's chat and the administrator's chat each edit and delete the record in one answer
-      const attempts: readonly [Session, RecordDetail][] = [
-        [b, inPlugin],
-        [a, inPlugin],
-        [admin, builtin],
+      // When: B's and A's chats edit and delete the plugin record, B's chat the built-in one, and the administrator's chat deletes the built-in one
+      const attempts: readonly (readonly [
+        Session,
+        ReturnType<typeof recordToolCall>[],
+        readonly string[],
+      ])[] = [
+        [b, [edit(inPlugin), remove(inPlugin)], ['read_only', 'read_only']],
+        [a, [edit(inPlugin), remove(inPlugin)], ['read_only', 'read_only']],
+        [b, [edit(builtin), remove(builtin)], ['admin_only', 'admin_only']],
+        [admin, [remove(builtin)], ['builtin']],
       ];
-      for (const [session, record] of attempts) {
-        const thread = await chat(session, [{ calls: editAndDelete(record) }]);
+      for (const [session, calls, reasons] of attempts) {
+        const thread = await chat(session, [{ calls }]);
         const view = await untilAnswered(session, thread);
 
-        // Then: both calls refused read_only with the text naming the record, and no card was asked
+        // Then: every call refused with its reason and a text naming the record, and no card was asked
         expect(
-          [
-            ...toolResultsOf(view, 'edit_record'),
-            ...toolResultsOf(view, 'delete_record'),
-          ].map((result) => [
-            result.outcome,
-            result.refusalReason,
-            result.text?.startsWith('recordId: '),
-          ]),
-        ).toEqual([
-          ['refused', 'read_only', true],
-          ['refused', 'read_only', true],
-        ]);
+          calls.map(({ tool }) => {
+            const [result] = toolResultsOf(view, tool);
+            return [
+              result?.outcome,
+              result?.refusalReason,
+              result?.text?.startsWith('recordId: '),
+            ];
+          }),
+        ).toEqual(reasons.map((reason) => ['refused', reason, true]));
         expect(recordCardsOf(view)).toEqual([]);
       }
 
@@ -339,7 +341,7 @@ describe('deep-agents / agent-types - the chat is a second door into the library
   );
 
   it(
-    'INT-1 B "no leak": a private record of another employee answers as a missing one to read and edit, and list_records holds only what the employee sees',
+    'INT-1 B "no leak": a private record of another user answers as a missing one to read and edit, and list_records holds only what the user sees',
     async () => {
       // Given: B's private record; B's plugin with R3 given to A and turned on, and a second plugin given to A but not turned on; A's own record
       const role = await newRole('records-int1b');
@@ -347,8 +349,8 @@ describe('deep-agents / agent-types - the chat is a second door into the library
       await setRoleRights(harness.app, admin, leads.id, {
         managePlugins: true,
       });
-      const a = await newEmployee([role]);
-      const b = await newEmployee([role, leads]);
+      const a = await newUser([role]);
+      const b = await newUser([role, leads]);
       const privateRecord = await createRecord(
         harness.app,
         b,
@@ -438,7 +440,7 @@ describe('deep-agents / agent-types - the chat is a second door into the library
   );
 
   it(
-    'INT-1 C "servers": list_records names the server the employee may use with only the tools he has a right to, and reads the rights at each call',
+    'INT-1 C "servers": list_records names the server the user may use with only the tools he has a right to, and reads the rights at each call',
     async () => {
       // Given: A's role may call only `search_logs` of the logs server and has no grant on the back office
       const roleC = await newRole('records-int1c');
@@ -451,7 +453,7 @@ describe('deep-agents / agent-types - the chat is a second door into the library
           target: { kind: 'tool', server: LOGS_SERVER, tool: 'search_logs' },
         },
       );
-      const a = await newEmployee([roleC]);
+      const a = await newUser([roleC]);
       const second = 'Second list';
       const thread = await chat(a, [
         { calls: [recordToolCall('list_records')] },
@@ -496,11 +498,11 @@ describe('deep-agents / agent-types - the chat is a second door into the library
   );
 
   it(
-    'INT-1 D "rule wiring": create_record with a server the employee may not use is refused server_not_allowed with the path and the server, before any card',
+    'INT-1 D "rule wiring": create_record with a server the user may not use is refused server_not_allowed with the path and the server, before any card',
     async () => {
       // Given: A without any right on the back office
       const roleD = await newRole('records-int1d');
-      const a = await newEmployee([roleD]);
+      const a = await newUser([roleD]);
       const body = deepAgentBody(recordName('INT-1 D'), MODEL, [
         {},
         { servers: [BACKOFFICE_SERVER] },
@@ -526,16 +528,16 @@ describe('deep-agents / agent-types - the chat is a second door into the library
   );
 
   // ---------------------------------------------------------------------------------------------------------------
-  // INT-2: nothing is saved without the approved card, and what is saved is what the employee saw - reject, stale version, administrator edit of the default deep agent
+  // INT-2: nothing is saved without the approved card, and what is saved is what the user saw - reject, stale version, administrator edit of the default deep agent
   // ---------------------------------------------------------------------------------------------------------------
   // AC: AC-06.2, AC-06.6, DC-5, Invariant 3. Design: UC-3 (administrator half), UC-4 (reject and stale halves); KD-3 (`review`, `confirmed`); Flow 1.
   // Catches: (1) a record created or changed before the decision, or after a rejection; (2) a lost update - an old card's approval overwriting an edit made in the library
-  //   after the card was shown; (3) a chat edit by the administrator that does not bump the version, writes no audit event, or is not what the employees read next.
+  //   after the card was shown; (3) a chat edit by the administrator that does not bump the version, writes no audit event, or is not what the users read next.
   it(
     'INT-2 A "reject": a rejected card saves nothing, the next approved card saves exactly one record with the id that card carried and the flag off',
     async () => {
       const role = await newRole('records-int2a');
-      const a = await newEmployee([role]);
+      const a = await newUser([role]);
       const api = chatApi(harness.app, a);
       const rejectedBody = deepAgentBody(
         recordName('INT-2 A rejected'),
@@ -617,7 +619,7 @@ describe('deep-agents / agent-types - the chat is a second door into the library
     async () => {
       // Given: A's own deep agent R in version 3
       const role = await newRole('records-int2c');
-      const a = await newEmployee([role]);
+      const a = await newUser([role]);
       const created = await createRecord(
         harness.app,
         a,

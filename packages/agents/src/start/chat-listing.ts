@@ -9,13 +9,13 @@ import { isTrainerRecord } from '../training/training-tree';
  */
 export const CHAT_LISTING_BUDGET = 12_000;
 
-/** The mark of the employee's own record in the listing (KD-4). */
+/** The mark of the user's own record in the listing (KD-4). */
 const OWN_MARK = 'yours';
 /** The mark of a system record, which has no author. */
 const SYSTEM_MARK = 'system';
 
 /**
- * Whether the catalogue offers the record (KD-4; plugins design-skills.md, KD-3): an agent of the employee's own
+ * Whether the catalogue offers the record (KD-4; plugins design-skills.md, KD-3): an agent of the user's own
  * always, another's only with its offer in the main chat; a skill only with its flag, his own too, so its author
  * can turn the model's own use off; the `chat` and `trainer` records never. It decides whom the chat lists, which
  * skills any catalogue lists and which agent a message's chip may name (a skill chip takes any flag, KD-6); a
@@ -29,9 +29,9 @@ export function inRootLaunchSet(header: RecordHeader): boolean {
 }
 
 export interface ChatListingInput {
-  /** The employee's `listVisible`; outside the main chat, only its skills. */
+  /** The user's `listVisible`; outside the main chat, only its skills. */
   readonly headers: readonly RecordHeader[];
-  /** Sessions the employee started per record id; a record without a row counts 0. */
+  /** Sessions the user started per record id; a record without a row counts 0. */
   readonly sessionCounts: ReadonlyMap<string, number>;
   readonly budget: number;
 }
@@ -48,7 +48,7 @@ export interface ChatListing {
 }
 
 /**
- * A line of a tool description built from what employees typed (names, descriptions, roles): every run
+ * A line of a tool description built from what users typed (names, descriptions, roles): every run
  * of whitespace, line breaks included, becomes one space, so typed text never adds a line of its own —
  * a forged line with another record or the `yours` mark (design-runtime.md, Security Considerations).
  */
@@ -93,7 +93,7 @@ function displayOrder(left: RecordHeader, right: RecordHeader): number {
  * The records the main chat may offer, as lines of its tools (KD-4; pure-decision.md): of each name only its
  * winner (`nameWinners` of `@overture-os/contracts`), so the model never sees a name that would start another
  * agent, and only when the chat may offer it. Past the budget,
- * descriptions are dropped one by one, first from the records the employee started fewer sessions
+ * descriptions are dropped one by one, first from the records the user started fewer sessions
  * with; at an equal count by name without case, then by id. Names stay at any budget.
  */
 export function chatListing({

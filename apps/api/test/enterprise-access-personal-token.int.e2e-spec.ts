@@ -7,9 +7,9 @@
 // Harness (follows apps/api/test/support/*): one `createTestApp({ workers: true, captureLog: true, mcpServers: [] })` - the fixture
 //   process runs and its `/tracker/token/mcp` path accepts only personal tokens the test issues (`fixture.control.personalToken`); its
 //   call log names the account of every call. The administrator registers the run's `tracker-personal` server in mode `token` with his
-//   own token in `beforeAll`. Employees come from `conversationsSetup` (the run's default model, a role allowed it); their right on the
+//   own token in `beforeAll`. Users come from `conversationsSetup` (the run's default model, a role allowed it); their right on the
 //   server is a personal access level the administrator gives (`grantTo`). The main chat is scripted by marker (`chatReplies`).
-// Mock boundary: the model. Real: SessionGuard, controllers, `AgentsMcp`, the access gate, the tool step, `AuditLog`, Postgres, the
+// Mock boundary: the model. Real: SessionGuard, controllers, `McpRegistry`, `McpAccounts`, the access gate, the tool step, `AuditLog`, Postgres, the
 //   fixture process over HTTP.
 //
 // NOT here on purpose: UC-2 (card with «Не сейчас», two waiting cards), UC-3 (OAuth card), UC-4 (server rejects a token: its account and
@@ -138,8 +138,8 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
       { userId: session.id },
       { effect: 'allow', target: { kind: 'server', server: TRACKER } },
     );
-  const employee = async (): Promise<ChatApi> => {
-    const api = await setup.newEmployee();
+  const user = async (): Promise<ChatApi> => {
+    const api = await setup.newUser();
     userIds.push(api.session.id);
     return api;
   };
@@ -225,14 +225,14 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
   }, TEST_TIMEOUT_MS);
 
   // UC-1 (AC-41.1, AC-41.2, AC-41.3, AC-41.6, DC-5) and the main path - Для ревью тестов: изоляция.
-  // Catches: a token stored or read by server alone, so one employee's call goes with another's token; `PUT .../token` writing to an
+  // Catches: a token stored or read by server alone, so one user's call goes with another's token; `PUT .../token` writing to an
   //   account other than the session's; a token echoed by the list or the save; a save or replacement left out of the audit, or
   //   audited with its value.
   it(
-    'UC-1: each employee saves his own token in My access, each call goes with its owner token, another employee cannot write it, every save is audited without a value',
+    'UC-1: each user saves his own token in My access, each call goes with its owner token, another user cannot write it, every save is audited without a value',
     async () => {
-      const anna = await employee();
-      const boris = await employee();
+      const anna = await user();
+      const boris = await user();
       await allowTracker(anna.session);
       await allowTracker(boris.session);
       const url = harness.fixture.tokenUrl('tracker');
@@ -296,16 +296,16 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
   );
 
   // UC-E1 (AC-42.6, AC-41.3, DC-1, DC-3) - Для ревью тестов: проверка права.
-  // Catches: `connect_server` offered for a server the employee has no right on, or a card asked for it anyway; `PUT .../token` storing
-  //   a token on a server not allowed to the employee; a card answer with a token that stores it after the right was taken away.
+  // Catches: `connect_server` offered for a server the user has no right on, or a card asked for it anyway; `PUT .../token` storing
+  //   a token on a server not allowed to the user; a card answer with a token that stores it after the right was taken away.
   // The refusal reason of Gleb's call is `tool_not_in_definition`, not the design's `no_access`: with no connectable server the step has
   //   no `connect_server` at all (turn-tools.ts), so the call never reaches the tool's review. What the case guards holds either way:
   //   the call is refused and nobody is asked.
   it(
     'UC-E1: without the right there is neither a connect_server offer, nor a card, nor a stored token, and a card answered after the right was taken stores nothing',
     async () => {
-      const gleb = await employee();
-      const dina = await employee();
+      const gleb = await user();
+      const dina = await user();
       const connectCall = {
         calls: [{ tool: CONNECT_SERVER_TOOL, args: { server: TRACKER } }],
       };
@@ -390,7 +390,7 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
   it(
     'UC-E3: no personal token appears in the log, the audit, the API answers, the agent history or the model requests',
     async () => {
-      const vera = await employee();
+      const vera = await user();
       await allowTracker(vera.session);
 
       // When: Vera connects from the card in her conversation, and her chat then calls the tracker

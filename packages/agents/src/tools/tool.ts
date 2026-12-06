@@ -50,12 +50,12 @@ export interface ToolDeclaration {
 }
 
 /**
- * Who answers a card of the caller's run (chat-scheduling KD-3, KD-4; personal-token KD-3): the employee in his own
+ * Who answers a card of the caller's run (chat-scheduling KD-3, KD-4; personal-token KD-3): the user in his own
  * turn; a schedule's run at the schedule's access level; nobody in a training tree or a nightly review. The tool
  * offer and the tools step read only this.
  */
 export type Attendance =
-  | { readonly kind: 'employee' }
+  | { readonly kind: 'user' }
   | {
       readonly kind: 'schedule';
       /** The schedule whose mark the root's last message carries; it grants the calls it sends. */
@@ -69,7 +69,7 @@ export type Attendance =
 export interface MemoryTarget {
   /** The catalogue agent of the run's version: a subagent shares its deep agent's memory. */
   readonly agentId: string;
-  /** The employee whose records the run sees; `null` in a training tree. */
+  /** The user whose records the run sees; `null` in a training tree. */
   readonly userId: string | null;
   readonly writes: boolean;
   /** The run sees the agent's records (scope agent); a nightly review does not. */
@@ -92,7 +92,7 @@ export interface ToolCaller {
   readonly rootId: string;
   /** The task that started the caller; `null` for a conversation's root. */
   readonly parentId: string | null;
-  /** The caller is a conversation's chat (`ChatAgent`): it starts records of the employee's live listing. */
+  /** The caller is a conversation's chat (`ChatAgent`): it starts records of the user's live listing. */
   readonly root: boolean;
   /** 0 for a root session. */
   readonly depth: number;
@@ -112,11 +112,11 @@ export interface ToolCaller {
   readonly memory: MemoryTarget | null;
   /**
    * The owner of the token ledger rows of the caller's model calls; `null` — the platform pays (a nightly review,
-   * daily-learning): the employee's quota is not checked.
+   * daily-learning): the user's quota is not checked.
    */
   readonly payerId: string | null;
   /**
-   * Who answers the caller's cards. In the agent's own caller `employee` or `nobody` by its kind and tree; the steps
+   * Who answers the caller's cards. In the agent's own caller `user` or `nobody` by its kind and tree; the steps
    * read the schedule mark of the root's last message and give a schedule's run as `schedule`.
    */
   readonly attendance: Attendance;
@@ -167,7 +167,7 @@ export interface InCommitToolInput<Args, Prepared = unknown> {
   readonly effects: StepEffects;
   /** What the tool's `prepare` answered before the commit; absent for a tool without one. */
   readonly prepared?: Prepared;
-  /** `content` of the card the employee approved when the call runs on confirmation; absent otherwise (deep-agents KD-3). */
+  /** `content` of the card the user approved when the call runs on confirmation; absent otherwise (deep-agents KD-3). */
   readonly confirmed?: unknown;
 }
 
@@ -185,7 +185,7 @@ export interface OutsideToolInput<Args> {
   /** `content` of the resolved request when the call runs on confirmation; absent otherwise (KD-10). */
   readonly confirmed?: unknown;
   /**
-   * Set only when the call runs on the employee's decision (agent-guidance KD-1): his answers to an
+   * Set only when the call runs on the user's decision (agent-guidance KD-1): his answers to an
    * `agents.question` card, `null` — a decision without answers, he skipped the card. Absent when the call runs
    * without a decision (`sendUnasked`): nobody was there to answer (KD-2).
    */
@@ -201,7 +201,7 @@ export type ToolReview =
     }
   | { readonly kind: 'card'; readonly content: unknown };
 
-/** A tool that waits for the employee's decision before it runs (KD-4). */
+/** A tool that waits for the user's decision before it runs (KD-4). */
 export interface ToolConfirmation<Args> {
   /** Decision kind of the request. */
   readonly kind: string;
@@ -214,20 +214,20 @@ export interface ToolConfirmation<Args> {
    * approved order of steps, on every call (tracker-chat design-extras.md KD-2).
    */
   readonly withoutCard?: ToolDescription<Args>;
-  /** What the employee is shown; JSON. `tools` are the step's tools (code-execution KD-10). */
+  /** What the user is shown; JSON. `tools` are the step's tools (code-execution KD-10). */
   content(args: Args, tools: readonly SessionTool[]): unknown;
   /**
    * The check before the card (deep-agents KD-3): reads what it needs outside any transaction, after the
    * argument schema and the repeat rule, and refuses the call or gives the card's content. A refusal closes
-   * the call `refused` with its text and asks the employee nothing; without `review` the card is `content`.
+   * the call `refused` with its text and asks the user nothing; without `review` the card is `content`.
    */
   review?(args: Args, caller: ToolCaller): Promise<ToolReview>;
-  /** Whether the employee may edit the arguments when confirming. */
+  /** Whether the user may edit the arguments when confirming. */
   readonly editableArgs: boolean;
 }
 
 /**
- * How a tool call reads for the employee: for an MCP tool the server's title of the tool and the labels of
+ * How a tool call reads for the user: for an MCP tool the server's title of the tool and the labels of
  * its arguments by key; for a saved script its description and its code. Built when a view is read, never
  * stored; a tool or an argument without a title has none. Another built-in tool has none: the web takes its
  * labels from its catalogue by the tool's name.
@@ -252,7 +252,7 @@ interface AgentToolBase<Args> {
   /** A conversation's root gets the tool without naming it, and nobody else does (KD-6, Invariant 4). */
   readonly rootOnly?: boolean;
   /**
-   * Only the employee's own turn calls the tool (chat-scheduling KD-4): a schedule's run is not offered it
+   * Only the user's own turn calls the tool (chat-scheduling KD-4): a schedule's run is not offered it
    * (`toolOffer`), and a call it makes anyway is refused `unattended` by the tools step before the tool runs.
    */
   readonly attendedOnly?: boolean;

@@ -95,7 +95,7 @@ function ruleInputOf(grant: Grant, quotaUsd: number | null): GrantRuleInput {
 /**
  * The admin operations of `access` (design-access.md, C3 api; model-providers design-core.md KD-4..KD-6): the model
  * catalogue, the default models and the model grants. An admin write and its `admin_change` record are one
- * transaction. The gate and the employee's reads are `AccessService`.
+ * transaction. The gate and the user's reads are `AccessService`.
  */
 @Injectable()
 export class AccessAdminService {
@@ -306,7 +306,7 @@ export class AccessAdminService {
   // ---------- Grants ----------
 
   /**
-   * The model grants of a role or an employee by creation time; the rows of access levels are not
+   * The model grants of a role or a user by creation time; the rows of access levels are not
    * grants here (access-levels KD-6). 404 ROLE_NOT_FOUND, USER_NOT_FOUND.
    */
   async listGrants(holder: GrantHolderQuery): Promise<Grant[]> {

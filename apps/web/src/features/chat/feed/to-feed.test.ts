@@ -542,7 +542,7 @@ describe('toFeed', () => {
     },
   );
 
-  // conversation-files DC-10, CF-06, AC-01.4: a tray entry of the employee's message with files names their count, and a
+  // conversation-files DC-10, CF-06, AC-01.4: a tray entry of the user's message with files names their count, and a
   // message without text is the count only. Catches a tray line that drops the files and leaves an empty entry.
   it.each([
     {
@@ -591,12 +591,12 @@ describe('toFeed', () => {
     },
   );
 
-  // conversation-files AC-09.1, DC-9: the files of a message ride in its metadata in their order — an employee's message,
+  // conversation-files AC-09.1, DC-9: the files of a message ride in its metadata in their order — a user's message,
   // a subagent's task and a message the server accepted that the feed has not read yet. Catches lost or reordered files
   // and a message without text that drops out of the feed.
   it.each([
     {
-      name: "an employee's message without text",
+      name: "a user's message without text",
       view: feedViewOf(
         conversationView({
           entries: [
@@ -687,7 +687,7 @@ describe('toFeed', () => {
       tiles: [],
     },
     {
-      name: 'a mention the employee cannot open now keeps its title',
+      name: 'a mention the user cannot open now keeps its title',
       mention: {
         ...outage,
         title: 'Payment outage',
@@ -831,6 +831,7 @@ describe('toFeed', () => {
         action: 'create',
         recordId: fixtureId(7),
         kind: 'agent',
+        system: false,
         next: {
           name: 'Triage',
           description: 'Sorts incidents',
@@ -1661,7 +1662,7 @@ describe('newDividerSeq', () => {
       null,
     );
 
-  // improvements KD-4, AC-11.2, FR-11: the divider stands before the first unread message the employee did not write.
+  // improvements KD-4, AC-11.2, FR-11: the divider stands before the first unread message the user did not write.
   it.each([
     {
       name: 'before the first unread answer',
@@ -1683,7 +1684,7 @@ describe('newDividerSeq', () => {
       expected: 1,
     },
     {
-      name: "none in the employee's new conversation",
+      name: "none in the user's new conversation",
       entries: [task],
       range: { afterSeq: 0, throughSeq: 1 },
       expected: null,

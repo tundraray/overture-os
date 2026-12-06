@@ -18,7 +18,7 @@ const MANY = Array.from({ length: 25 }, (_, index) =>
   entry(`n${25 - index}`, '2026-12-01'),
 );
 
-// AC-25.2, AC-25.5, KD-4, Invariant 5: red when an entry older than the employee's local creation day lights the dot, an
+// AC-25.2, AC-25.5, KD-4, Invariant 5: red when an entry older than the user's local creation day lights the dot, an
 // entry at or below `newsSeenId` counts as unseen, or one beyond the last twenty does.
 describe('unseenEntries — the rule of the "What\'s new" dot', () => {
   it.each<{

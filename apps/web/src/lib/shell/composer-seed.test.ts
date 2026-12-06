@@ -11,7 +11,7 @@ import {
 
 const quiet = { warn: () => {} };
 
-/** A store of a page signed in as `userId`; null — the employee is not read yet. */
+/** A store of a page signed in as `userId`; null — the user is not read yet. */
 const seedAs = (userId: string | null): ComposerSeed =>
   createComposerSeed({
     currentUser: {
@@ -171,12 +171,12 @@ type Field = ReturnType<typeof openField>;
 
 const EMPTY_FIELD: Field = { text: '', chip: null, pills: [], files: [] };
 
-// composer-context KD-1, NFR-03, DC-11, DC-12, Invariants 1, 2: the field is saved whole under the employee and the
-// target and comes back on a new page; another employee, an unknown one and a broken value read an empty field.
+// composer-context KD-1, NFR-03, DC-11, DC-12, Invariants 1, 2: the field is saved whole under the user and the
+// target and comes back on a new page; another user, an unknown one and a broken value read an empty field.
 describe('composerSeed saves the field', () => {
   it.each<[string, () => ComposerSeed, Field, number]>([
     [
-      'the text, chip and uploaded tile come back to the same employee',
+      'the text, chip and uploaded tile come back to the same user',
       () => {
         const before = seedAs('u-a');
         before.open('t1');
@@ -211,7 +211,7 @@ describe('composerSeed saves the field', () => {
       1,
     ],
     [
-      'another employee in the same browser reads an empty field',
+      'another user in the same browser reads an empty field',
       () => {
         const before = seedAs('u-a');
         before.open('t1');
@@ -222,7 +222,7 @@ describe('composerSeed saves the field', () => {
       1,
     ],
     [
-      'nothing is written while the employee is unknown',
+      'nothing is written while the user is unknown',
       () => {
         const before = seedAs(null);
         before.open('t1');
@@ -233,7 +233,7 @@ describe('composerSeed saves the field', () => {
       0,
     ],
     [
-      'nothing is read while the employee is unknown',
+      'nothing is read while the user is unknown',
       () => {
         const before = seedAs('u-a');
         before.open('t1');

@@ -87,16 +87,16 @@ describe('chat-shell / news-and-tour - the "What\'s new" dot and the first-run t
     expect(button).toHaveAccessibleName("What's new");
   });
 
-  // AC-26.1, AC-26.3, AC-26.4, Flow 2, Invariants 2 and 3. Catches: the tour not opening by itself for an employee the rule admits, opening
+  // AC-26.1, AC-26.3, AC-26.4, Flow 2, Invariants 2 and 3. Catches: the tour not opening by itself for a user the rule admits, opening
   //   for one who has the mark, or its first close not saving the mark (it would open on every load).
   it.each([
     {
-      name: 'a new employee without the mark: it opens, and «Skip» saves the mark',
+      name: 'a new user without the mark: it opens, and «Skip» saves the mark',
       tourDone: false,
       opens: true,
     },
     {
-      name: 'an employee with the mark: it does not open',
+      name: 'a user with the mark: it does not open',
       tourDone: true,
       opens: false,
     },
@@ -108,7 +108,7 @@ describe('chat-shell / news-and-tour - the "What\'s new" dot and the first-run t
     await screen.findByText('No chats yet');
 
     if (!opens) {
-      // The tour decides on the first read of the employee, which the list's empty state follows.
+      // The tour decides on the first read of the user, which the list's empty state follows.
       await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
       expect(screen.queryByRole('dialog', { name: 'New chat' })).toBeNull();
       expect(tourDone).toEqual([]);
@@ -121,7 +121,7 @@ describe('chat-shell / news-and-tour - the "What\'s new" dot and the first-run t
     expect(screen.queryByRole('dialog', { name: 'New chat' })).toBeNull();
   });
 
-  // DC-3, KD-6, Invariant 3. Catches: the tour from the palette writing the mark of an employee who has none - he would never get the
+  // DC-3, KD-6, Invariant 3. Catches: the tour from the palette writing the mark of a user who has none - he would never get the
   //   tour by himself.
   it('TO-01, DC-3: the tour from the palette closes without writing the mark', async () => {
     layOutTourAnchors();

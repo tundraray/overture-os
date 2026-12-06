@@ -6,12 +6,13 @@ The HTTP API on NestJS and the composition point of the backend: `AppModule` wir
 
 - One NestJS module per area, one directory per module under `src/`.
 - Controllers are thin: take the owner from `req.user`, validate the body with a zod schema from `@overture-os/contracts`, call one service, return its result. No rules and no queries in a controller.
-- Errors: the status and message of every code live in one map, `API_ERRORS` of `src/common/api-error.ts`; a service throws `httpError(code)`. An area's `*.errors.ts` holds only builders whose body has more fields. The route's log record is written by `RouteLoggingInterceptor` for every controller; a route adds its request fields with `@RouteRequest` (written on every record, read through `validFields`, never throwing) and its outcome fields with `@RouteOutcome` (on success only); an `@Sse()` route and a `@NoRouteLog()` route (`GET /health`) write none, and a controller that calls the agents or runtime packages marks itself `@PackageErrors(notFoundCode)` to translate their refusals.
-- Services hold the logic and open the transaction; they read and write rows through the repositories of `@overture-os/db`. No table query in this app.
+- A step every route repeats (taking the owner, an id that must exist, an admin-change audit record) is one decorator, pipe or service method, not code per route.
+- Errors: every code's status and message live in `API_ERRORS` (`src/common/api-error.ts`); a service throws `httpError(code)`, and a controller that calls the agents or runtime packages marks itself `@PackageErrors(notFoundCode)`. There is no other mapping of package errors to HTTP. An area's `*.errors.ts` holds only builders whose body has more fields.
+- Route logging: `RouteLoggingInterceptor` writes the record of every route; a route adds request fields with `@RouteRequest` (on every record, read through `validFields`, never throwing) and outcome fields with `@RouteOutcome` (on success only); an `@Sse()` route and a `@NoRouteLog()` route (`GET /health`) write none.
 - `SessionGuard` covers the whole API. A route is public only by an explicit mark; another user's object answers exactly like a missing one.
 - Deleting a chat marks only the chat and its nested agent conversations; records created in it (agents, skills and the like) are not touched.
 - A port declared by a package (`AccessGate`, `AccessAudit`, `RecordLibrary`) is bound here to the app's service with `useExisting`.
-- Settings an administrator can change live in the database and the admin panel. No new environment variables and no JSON config files. This app is the only place that reads the environment; packages get settings from their `forRootAsync` factory.
+- Packages get their settings from their `forRootAsync` factory, filled here.
 - CLI entry points live in `src/cli/` and are run through the `package.json` scripts.
 - Sentry is imported here only for wiring (`src/instrument.ts`, `src/logging/`); code logs through the `LOGGER` token. No `@mastra/*` imports (lint).
 - A workspace package is imported only through its entry `.` (or `./testing` in tests).

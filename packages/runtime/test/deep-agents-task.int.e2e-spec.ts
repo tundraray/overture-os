@@ -5,7 +5,7 @@
 // UC-1 → DC-34, DC-35, DC-36, DC-37, DC-41:
 //   run 1 — three awaited children; the first ends `completed` alone, then the second and the third at once: the parent is
 //     queued once, after the last of them, and its step gets the three `child_finished`;
-//   run 2 — the second child fails at once with the end of the first, the employee writes to the waiting parent: the parent is
+//   run 2 — the second child fails at once with the end of the first, the user writes to the waiting parent: the parent is
 //     woken once, right after the failure, without a repeated transaction, the note comes in the same step, the rows of the
 //     children are not written by the wake-up; the woken parent creates a new group while the third child of the old one
 //     runs, and the end of that third child does not wake it; the log holds the children created, the wait and the delivery.
@@ -36,7 +36,7 @@ import {
 
 const TEST_TIMEOUT_MS = 60_000;
 
-/** An employee's note to the waiting parent. */
+/** A user's note to the waiting parent. */
 const NOTE = { text: 'and add the prices' };
 
 /** The failure of the child that fails. */
@@ -231,7 +231,7 @@ describe('data-model / runtime - UC-1 awaited children (in-process runtime + rea
           [first, failing, third].map((id) => gates.of(id).reached),
         );
 
-        // DC-37: the employee's message to a parent waiting for its children waits in the queue.
+        // DC-37: the user's message to a parent waiting for its children waits in the queue.
         const note = await harness.inbox.enqueue({
           recipientId: parentId,
           ownerId,

@@ -13,7 +13,7 @@ const AWAITING_PREFIX = /^\(\d+\+?\) /;
 
 const noSubscription = (): (() => void) => () => {};
 
-/** Decisions waiting for the employee; 0 outside the shell, where there is no session and no count. */
+/** Decisions waiting for the user; 0 outside the shell, where there is no session and no count. */
 function useAwaitingCount(): number {
   const awaitingCount = useContext(ShellServicesContext)?.awaitingCount;
   return useSyncExternalStore(

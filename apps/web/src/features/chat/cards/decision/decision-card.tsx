@@ -18,6 +18,7 @@ import {
 } from '@/features/chat/cards/card-parts';
 import { ValueRows } from '@/features/chat/cards/value-rows';
 import { Textarea } from '@/components/ui/textarea';
+import { StateBadge } from '@/components/state-badge';
 import { BRIEF_PARTS } from '@/lib/agent-format';
 import { toolCallLabels } from '@/i18n/builtin-name';
 import { runCodeView } from '@/features/chat/cards/run-code';
@@ -187,9 +188,17 @@ export function DecisionCard({
     } as const;
     body = (
       <>
-        <h3 className="text-base font-semibold break-words">
-          {recordHeadingText}
-        </h3>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <h3 className="text-base font-semibold break-words">
+            {recordHeadingText}
+          </h3>
+          {/* MC-24: a record every user will see says so before the approval (DA-11). */}
+          {record.card.system && (
+            <StateBadge variant="source">
+              {tAgents('recordCard.system')}
+            </StateBadge>
+          )}
+        </div>
         <RecordBody view={record} />
       </>
     );

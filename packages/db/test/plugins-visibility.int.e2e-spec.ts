@@ -1,8 +1,8 @@
 // plugins / plugins - integration (real Postgres, one scratch database migrated by the initial set)
 // Design Doc: docs/features/plugins/design-plugins.md, KD-3 (how visibility is decided: three sources of one list), KD-4 (the release), KD-5
-//   (the enablement), Tests and Risks (one wrong visibility condition would open a draft or another employee's record everywhere).
+//   (the enablement), Tests and Risks (one wrong visibility condition would open a draft or another user's record everywhere).
 // Test Type: Integration, the lowest level that sees the one visibility condition: `AgentsRepository.findVisible` on real rows; every read of the
-//   employee routes, the catalogue, `read_skill`, the preload and the start by name goes through it (KD-2), so its rows are not repeated over HTTP.
+//   user routes, the catalogue, `read_skill`, the preload and the start by name goes through it (KD-2), so its rows are not repeated over HTTP.
 //
 // Rows are written with plain SQL (no service rule in between): the world is a set of states the services may reach, and the condition must
 //   answer each of them. Ids are the database's own uuids, so the release's `jsonb` holds real ids, compared with `@>` against `jsonb_build_object`
@@ -17,6 +17,7 @@ import {
   applyMigrations,
   createDatabase,
   Db,
+  IdentityRolesRepository,
   type DatabaseConnection,
   type LibraryViewer,
   type VisibleAgentRow,
@@ -38,7 +39,9 @@ type Label =
   | 'twinLive'
   | 'b1'
   | 'c1'
-  | 'pr';
+  | 'pr'
+  | 'PE'
+  | 'e1';
 
 type ViewerLabel =
   | 'userHolder'
@@ -53,7 +56,8 @@ type ViewerLabel =
 
 interface World {
   readonly ids: Map<string, Label>;
-  readonly viewers: Record<ViewerLabel, LibraryViewer>;
+  /** The viewers' user ids; their `LibraryViewer` is read through `IdentityRolesRepository.ofUser`, as the services do. */
+  readonly viewers: Record<ViewerLabel, string>;
 }
 
 /** A user row; returns its id. */
@@ -173,6 +177,7 @@ async function enable(
  * The world (all of the plugins' records are owned by `lead`, KD-2):
  * - P1, released twice: release 1 names a2; release 2 (active) names a1 in version 1 while a1 is active in version 2 (the draft), the
  *   deleted `gone`, both `Twin` (deleted) and `twin` (live), b1 of plugin P2b, the personal record pr, and a3 paired with a2's version.
+ * - PE, a plugin held by "everyone" only, releasing its e1; P1 is held by a user and a role, never by "everyone".
  * - P2b, a plugin nobody holds, releasing its own b1. P2, a deleted plugin held by everyone and turned on, releasing c1.
  */
 async function buildWorld(client: pg.Client): Promise<World> {
@@ -188,7 +193,7 @@ async function buildWorld(client: pg.Client): Promise<World> {
     disabled: await user(client, { status: 'disabled' }),
   };
   const holders = await role(client, [viewers.roleHolder]);
-  const other = await role(client, [viewers.everyoneWithRole]);
+  await role(client, [viewers.everyoneWithRole]);
 
   const P1 = await record(
     client,
@@ -203,6 +208,11 @@ async function buildWorld(client: pg.Client): Promise<World> {
   const P2 = await record(
     client,
     { kind: 'plugin', ownerId: lead, name: 'gone-tools', deleted: true },
+    [{ records: [], servers: [] }],
+  );
+  const PE = await record(
+    client,
+    { kind: 'plugin', ownerId: lead, name: 'everyone-tools' },
     [{ records: [], servers: [] }],
   );
   const member = (name: string, pluginId: string, deleted = false) =>
@@ -221,6 +231,7 @@ async function buildWorld(client: pg.Client): Promise<World> {
   const twinLive = await member('twin', P1.id);
   const b1 = await member('b1', P2b.id);
   const c1 = await member('c1', P2.id);
+  const e1 = await member('e1', PE.id);
   const pr = await record(
     client,
     { kind: 'skill', ownerId: personalOwner, name: 'pr' },
@@ -244,12 +255,13 @@ async function buildWorld(client: pg.Client): Promise<World> {
   ]);
   await releases(client, P2b.id, [[pair(b1)]]);
   await releases(client, P2.id, [[pair(c1)]]);
+  await releases(client, PE.id, [[pair(e1)]]);
 
   await share(client, P1.id, { userId: viewers.userHolder });
   await share(client, P1.id, { userId: viewers.notEnabled });
   await share(client, P1.id, { userId: viewers.disabled });
   await share(client, P1.id, { roleId: holders });
-  await share(client, P1.id, { everyone: true });
+  await share(client, PE.id, { everyone: true });
   await share(client, P1.id, { userId: viewers.shareRemoved });
   await client.query(
     `DELETE FROM app.agent_shares WHERE agent_id = $1 AND user_id = $2`,
@@ -267,12 +279,13 @@ async function buildWorld(client: pg.Client): Promise<World> {
     await enable(client, viewer, P1.id);
     await enable(client, viewer, P2.id);
   }
+  for (const viewer of [
+    viewers.everyoneWithRole,
+    viewers.everyoneWithoutRoles,
+    viewers.disabled,
+  ])
+    await enable(client, viewer, PE.id);
 
-  const active = (id: string, roleIds: string[] = []): LibraryViewer => ({
-    id,
-    active: true,
-    roleIds,
-  });
   return {
     ids: new Map<string, Label>([
       [P1.id, 'P1'],
@@ -287,19 +300,25 @@ async function buildWorld(client: pg.Client): Promise<World> {
       [b1.id, 'b1'],
       [c1.id, 'c1'],
       [pr.id, 'pr'],
+      [PE.id, 'PE'],
+      [e1.id, 'e1'],
     ]),
-    viewers: {
-      userHolder: active(viewers.userHolder),
-      roleHolder: active(viewers.roleHolder, [holders]),
-      everyoneWithRole: active(viewers.everyoneWithRole, [other]),
-      everyoneWithoutRoles: active(viewers.everyoneWithoutRoles),
-      notEnabled: active(viewers.notEnabled),
-      shareRemoved: active(viewers.shareRemoved),
-      // The services pass `active: false` for a disabled account; the row's status says the same.
-      disabled: { id: viewers.disabled, active: false, roleIds: [] },
-      lead: active(lead),
-      personalOwner: active(personalOwner),
-    },
+    viewers: { ...viewers, lead, personalOwner },
+  };
+}
+
+/** The viewer as the services build it: his roles through `ofUser`, "All users" among them. */
+async function viewerOf(
+  roles: IdentityRolesRepository,
+  label: ViewerLabel,
+  id: string,
+): Promise<LibraryViewer> {
+  const held = await roles.ofUser(id);
+  // The services pass `active: false` for a disabled account; the row's status says the same.
+  return {
+    id,
+    active: label !== 'disabled',
+    roleIds: held.map((role) => role.id),
   };
 }
 
@@ -312,12 +331,15 @@ function seen(world: World, rows: VisibleAgentRow[]): string[] {
 }
 
 /** The holder's list with P1 turned on: release 2 in its versions, the draft and everything outside it shut out. */
-const P1_RELEASED = ['P1@3', 'a1@1', 'gone@1', 'twinLive@1'];
+const P1_RELEASED = ['P1@3', 'PE@2', 'a1@1', 'gone@1', 'twinLive@1'];
+/** PE turned on by a viewer who does not hold P1, though he turned P1 on too. */
+const PE_RELEASED = ['PE@2', 'e1@1'];
 
 describe('plugins: the one visibility condition of the viewer list (findVisible)', () => {
   const scratch = new ScratchDatabases();
   let connection: DatabaseConnection;
   let repository: AgentsRepository;
+  let roles: IdentityRolesRepository;
   let world: World;
 
   beforeAll(async () => {
@@ -331,7 +353,9 @@ describe('plugins: the one visibility condition of the viewer list (findVisible)
       await client.end();
     }
     connection = createDatabase({ connectionString: url, poolMax: 2 });
-    repository = new AgentsRepository(new Db(connection.db));
+    const db = new Db(connection.db);
+    repository = new AgentsRepository(db);
+    roles = new IdentityRolesRepository(db);
   }, WORLD_TIMEOUT_MS);
 
   afterAll(async () => {
@@ -341,7 +365,7 @@ describe('plugins: the one visibility condition of the viewer list (findVisible)
 
   // AC: plugins AC-01.1, AC-12.1, AC-13.1, AC-16.1, NFR-01; risk: one wrong visibility condition.
   // Catches, by row: the record's active version (the draft a1@2) instead of the release's; records shown without the enablement or after the
-  //   holder row is gone; a role or "everyone" holder not reached (or "everyone" reaching a viewer without roles); a record of the plugin outside the
+  //   holder row is gone; a role or "everyone" holder not reached ("everyone" missing a viewer without assignments); a record of the plugin outside the
   //   active release (a2, named only by release 1); a release that opens another plugin's record (b1), a personal record (pr) or a pair with a
   //   version of another record (a3); a deleted record dropped while the release names it (gone), or shown beside a live namesake (Twin); a
   //   deleted plugin's records (c1); anything at all for a disabled viewer; a personal record for anyone but its owner (pr).
@@ -352,16 +376,19 @@ describe('plugins: the one visibility condition of the viewer list (findVisible)
   }>([
     { viewer: 'userHolder', expected: P1_RELEASED, builtins: true },
     { viewer: 'roleHolder', expected: P1_RELEASED, builtins: true },
-    { viewer: 'everyoneWithRole', expected: P1_RELEASED, builtins: true },
-    { viewer: 'everyoneWithoutRoles', expected: [], builtins: true },
-    { viewer: 'notEnabled', expected: ['P1@3'], builtins: true },
-    { viewer: 'shareRemoved', expected: [], builtins: true },
+    { viewer: 'everyoneWithRole', expected: PE_RELEASED, builtins: true },
+    // "All users" reaches every user, one without an assignment too, as in the rights check (access-levels KD-5).
+    { viewer: 'everyoneWithoutRoles', expected: PE_RELEASED, builtins: true },
+    { viewer: 'notEnabled', expected: ['P1@3', 'PE@2'], builtins: true },
+    { viewer: 'shareRemoved', expected: ['PE@2'], builtins: true },
     { viewer: 'disabled', expected: [], builtins: false },
     // The lead sees his plugins (not the deleted one), but none of their records until he turns one on himself.
-    { viewer: 'lead', expected: ['P1@3', 'P2b@2'], builtins: true },
-    { viewer: 'personalOwner', expected: ['pr@1'], builtins: true },
+    { viewer: 'lead', expected: ['P1@3', 'P2b@2', 'PE@2'], builtins: true },
+    { viewer: 'personalOwner', expected: ['PE@2', 'pr@1'], builtins: true },
   ])('$viewer sees $expected', async ({ viewer, expected, builtins }) => {
-    const rows = await repository.findVisible(world.viewers[viewer]);
+    const rows = await repository.findVisible(
+      await viewerOf(roles, viewer, world.viewers[viewer]),
+    );
 
     expect(seen(world, rows)).toEqual(expected);
     expect(rows.some((row) => row.ownerId === null)).toBe(builtins);
@@ -378,7 +405,10 @@ describe('plugins: the one visibility condition of the viewer list (findVisible)
     async ({ label, expected }) => {
       const id = [...world.ids].find(([, name]) => name === label)?.[0];
       if (id === undefined) throw new Error(`no ${label}`);
-      const rows = await repository.findVisible(world.viewers.userHolder, id);
+      const rows = await repository.findVisible(
+        await viewerOf(roles, 'userHolder', world.viewers.userHolder),
+        id,
+      );
 
       expect(seen(world, rows)).toEqual(expected);
     },

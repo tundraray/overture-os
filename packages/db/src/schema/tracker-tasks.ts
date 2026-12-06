@@ -17,8 +17,8 @@ import { createdAt, isOneOf } from './helpers';
 import { identityUsers } from './identity-users';
 
 /**
- * An employee's own task (task-tracker design-server.md, Data Model): title, description and status. Goes with
- * the employee by cascade; a delete is physical and takes the task's links and feed with it (KD-7). Priority, due
+ * A user's own task (task-tracker design-server.md, Data Model): title, description and status. Goes with
+ * the user by cascade; a delete is physical and takes the task's links and feed with it (KD-7). Priority, due
  * date, labels and the parent task are tracker-extras design-server.md, Data Model.
  */
 export const trackerTasks = app.table(

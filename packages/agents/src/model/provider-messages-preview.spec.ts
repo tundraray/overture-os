@@ -184,7 +184,7 @@ describe('with the overflow mark set, the compaction step shows tool results by 
     });
 
     expect(messages).toEqual(expected);
-    // The history the employee reads is not changed by the cut.
+    // The history the user reads is not changed by the cut.
     expect(entries).toEqual(before);
   });
 });

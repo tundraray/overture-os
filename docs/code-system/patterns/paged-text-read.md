@@ -15,6 +15,7 @@
 ## Reference
 
 - `packages/agents/src/tools/results/large-result.ts` — `pageOf` и `linesOf`
+- `packages/agents/src/tools/results/large-result.ts` — `PageArgsShape`, `readPage` и `pageAnswer`: одна форма аргументов и один ответ (страница или ошибка инструмента за концом) у всех инструментов чтения
 - `packages/agents/src/tools/results/tool-result-tools.ts` — `read_tool_result`
 
 ## Not For

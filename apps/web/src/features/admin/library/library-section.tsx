@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Package } from 'lucide-react';
+import { ChevronDownIcon, Package, PlusIcon } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { RecordSummary } from '@overture-os/contracts';
 import { RecordPlaceholder, useAdminTitles } from '@/components/admin-header';
@@ -12,11 +12,18 @@ import {
   type DataTableRow,
 } from '@/components/data-table';
 import { MemoryPage } from '@/features/library/memory/memory-page';
-import { audienceText } from '@/features/library/plugins/share-dialog';
+import { audienceText } from '@/features/library/share-dialog';
 import { PageHeader } from '@/components/page-header';
 import { ShellLink } from '@/components/shell-link';
 import { ThreadNotice } from '@/components/thread-notice';
 import { StateBadge } from '@/components/state-badge';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useResource, type Resource } from '@/hooks/use-resource';
 import { systemLibraryApi } from '@/features/library/library-api';
@@ -26,7 +33,9 @@ import type { LibraryTranslator } from '@/i18n/catalog';
 import type { Locale } from '@/i18n/pick-locale';
 import {
   adminLibraryTabPath,
+  adminNewPath,
   adminRecordPath,
+  FORM_KINDS,
   LIBRARY_TABS,
   recordPath,
   type AdminPage,
@@ -36,7 +45,7 @@ import { SelfLearningSettingsForm } from './self-learning-settings-form';
 import { LibrarySettingsForm } from './library-settings-form';
 import { RunningAgentsSettingsForm } from './running-agents-settings-form';
 import { useCreatedHandoff } from '@/features/library/record-editor';
-import { SystemRecordPage } from './system-record-page';
+import { NewSystemRecordPage, SystemRecordPage } from './system-record-page';
 
 type SectionTranslator = ReturnType<typeof useTranslations<'admin.library'>>;
 
@@ -59,15 +68,18 @@ type LibrarySectionProps = {
 };
 
 /**
- * plugins UXRD AD-01: the panel's "Library", tabs "Built-in" and "Plugins" over one read (KD-9). Each tab is an
- * address, so a reload and "Back" return it (DC-6); a built-in record is AL-03, a plugin opens its page in the
- * library. Mounted by `AdminScreen` only, under `AdminGate`.
+ * plugins UXRD AD-01: the panel's "Library", tabs "System" and "Plugins" over one read (KD-9). Each tab is an
+ * address, so a reload and "Back" return it (DC-6); a system record opens its page in the panel, a plugin its page
+ * in the library; "New record" on "System" opens a new system agent or skill (deep-agents DA-14). Mounted by
+ * `AdminScreen` only, under `AdminGate`.
  */
 export function LibrarySection({ page }: LibrarySectionProps) {
   if (page.kind === 'record')
     return <LibraryRecord key={page.key} id={page.key} />;
   if (page.kind === 'memory')
     return <MemoryPage key={page.key} id={page.key} variant="panel" />;
+  if (page.kind === 'new' && page.recordKind !== undefined)
+    return <NewSystemRecordPage key={page.recordKind} kind={page.recordKind} />;
   return (
     <LibraryTabs
       tab={page.kind === 'list' ? (page.tab ?? 'system') : 'system'}
@@ -95,7 +107,7 @@ function LibraryRecord({ id }: { id: string }) {
   // The plugin page is the web part's (plugins design-plugins.md); no plugin is read here before it.
   if (record.data.kind === 'plugin')
     return <ThreadNotice variant="record-not-found" section="library" />;
-  // The panel reads only built-in records: AL-02, the administrator edits them.
+  // A system record: AL-02, the administrator edits it.
   return <SystemRecordPage record={record.data} created={created} />;
 }
 
@@ -122,6 +134,7 @@ function LibraryTabs({ tab }: { tab: LibraryTab }) {
               </TabsTrigger>
             ))}
           </TabsList>
+          {tab === 'system' && <NewRecordMenu />}
         </div>
         <TabsContent value={tab}>
           {tab === 'system' && (
@@ -141,10 +154,10 @@ function LibraryTabs({ tab }: { tab: LibraryTab }) {
   );
 }
 
-/** The record's name; `extra` follows it on the same line. */
+/** The record's name; `extra` follows it on the same line, below 768 px under it when both do not fit. */
 function NameCell({ name, extra }: { name: string; extra?: ReactNode }) {
   return (
-    <span className="flex min-w-0 items-center gap-2">
+    <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 py-1 md:flex-nowrap md:py-0">
       <span className="truncate" title={name}>
         {name}
       </span>
@@ -186,7 +199,36 @@ function systemRow(
 
 type TabProps = { caption: string; list: Resource<RecordSummary[]> };
 
-/** "Built-in": the built-in records of the company; never empty, the built-in ones are always there. */
+/**
+ * deep-agents DA-14, MC-29: "New record" at the right end of the tab row with the kinds the editor opens; a system
+ * deep agent is created in the administrator's chat.
+ */
+function NewRecordMenu() {
+  const t = useTranslations('admin.library');
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={<Button variant="outline" size="sm" className="ms-auto" />}
+      >
+        <PlusIcon aria-hidden />
+        {t('newRecord')}
+        <ChevronDownIcon aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-auto min-w-40">
+        {FORM_KINDS.map((kind) => (
+          <DropdownMenuItem
+            key={kind}
+            render={<ShellLink href={adminNewPath('library', kind)} />}
+          >
+            {t('newKind', { kind })}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** "System": every system record of the company, the built-in ones labelled; never empty, the built-in ones are always there. */
 function SystemTab({ caption, list }: TabProps) {
   const t = useTranslations('admin.library');
   const tLibrary = useTranslations('library');

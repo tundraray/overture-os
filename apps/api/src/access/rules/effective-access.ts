@@ -30,7 +30,7 @@ export interface EffectiveAccess {
 type Match = (target: GrantRowTarget) => boolean;
 
 /**
- * The employee's rights now. Tools (access-levels KD-1, KD-3): the MCP rows of each role and the personal ones
+ * The user's rights now. Tools (access-levels KD-1, KD-3): the MCP rows of each role and the personal ones
  * become levels by server, and the coverage rule answers for the tool. The gate is asked only of a tool the
  * admin left on: a switched-off one is refused before it (`checkCall`, the tool set). Models (design-access
  * KD-2): a model deny wins over any allow; quotas of all allows of a model add up, one allow without a quota

@@ -10,7 +10,7 @@ export type NewsEntryKey =
 
 /**
  * An entry of "What's new" (news-and-tour, Terms): it ships with the web build; the server keeps only the id of the
- * newest one the employee has seen.
+ * newest one the user has seen.
  */
 export type NewsEntry = {
   /** Stable: the server stores it as `newsSeenId`. */
@@ -51,7 +51,7 @@ export function recentEntries(
 }
 
 /**
- * KD-4: the recent entries above `newsSeenId` released no earlier than the local day the employee was created. Without
+ * KD-4: the recent entries above `newsSeenId` released no earlier than the local day the user was created. Without
  * `newsSeenId`, or when its entry is no longer among them, every recent entry from that day on is unseen (AC-25.5).
  */
 export function unseenEntries(
@@ -61,7 +61,7 @@ export function unseenEntries(
   const recent = recentEntries(entries);
   const seen = recent.findIndex((entry) => entry.id === user.newsSeenId);
   const created = new Date(user.createdAt);
-  // The release day is a calendar day, so the creation day is the one on the employee's own calendar.
+  // The release day is a calendar day, so the creation day is the one on the user's own calendar.
   const createdDay = [
     created.getFullYear(),
     String(created.getMonth() + 1).padStart(2, '0'),

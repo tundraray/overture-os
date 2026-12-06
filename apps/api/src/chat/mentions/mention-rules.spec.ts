@@ -94,7 +94,7 @@ const answer = (seq: number, text: string): AgentHistoryEntry => ({
   content: { text, toolCalls: [], reasoning: null },
 });
 
-// AC-01.2: a conversation's snapshot is the employee's messages and the main agent's answers in order, under their
+// AC-01.2: a conversation's snapshot is the user's messages and the main agent's answers in order, under their
 // authors; tool results, subagents' reports, parent messages and empty answers are left out.
 describe('conversationSnapshot', () => {
   it('keeps only messages and answers with text, in order', () => {
@@ -146,7 +146,7 @@ describe('conversationSnapshot', () => {
       answer(8, 'A config change'),
     ];
     expect(conversationSnapshot(entries)).toBe(
-      'Employee: Find the outage cause\n\nAgent: The cache expired\n\nEmployee: Why?\n\nAgent: A config change',
+      'User: Find the outage cause\n\nAgent: The cache expired\n\nUser: Why?\n\nAgent: A config change',
     );
   });
 });

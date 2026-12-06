@@ -1,10 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   ConversationOperations,
-  type EmployeeAccept,
-  type EmployeeRead,
-  type EmployeeReject,
-  type EmployeeRevert,
+  type UserAccept,
+  type UserRead,
+  type UserReject,
+  type UserRevert,
   NotepadDocuments,
   signalConversation,
 } from '@overture-os/agents';
@@ -106,7 +106,7 @@ function toDocumentVersionSummary({
 
 /**
  * The documents of a conversation's runs (design-notepad.md, document-coediting): the list, one document, its versions
- * and the employee's writing operations. Every operation first checks the conversation of the owner, as the
+ * and the user's writing operations. Every operation first checks the conversation of the owner, as the
  * conversation's other routes do (`ownedRoot`).
  */
 @Injectable()
@@ -136,7 +136,7 @@ export class ConversationDocumentsService {
     return { documents: rows.map((row) => toDocumentSummary(row, threadId)) };
   }
 
-  /** One document of the conversation's runs, with whether the employee may write it (DC-1). */
+  /** One document of the conversation's runs, with whether the user may write it (DC-1). */
   async document(
     threadId: string,
     ownerId: string,
@@ -146,7 +146,7 @@ export class ConversationDocumentsService {
     return toDocument(row, threadId, await this.readOnly(threadId));
   }
 
-  /** PUT …/documents/:documentId (Flow 1): the employee's text as a new version from `expectedVersion`. */
+  /** PUT …/documents/:documentId (Flow 1): the user's text as a new version from `expectedVersion`. */
   saveDocument(
     threadId: string,
     ownerId: string,
@@ -154,7 +154,7 @@ export class ConversationDocumentsService {
     body: SaveDocumentBody,
   ): Promise<Document> {
     return this.changeDocument(threadId, ownerId, documentId, (read) =>
-      this.notepad.saveByEmployee(read, body.text, body.expectedVersion),
+      this.notepad.saveByUser(read, body.text, body.expectedVersion),
     );
   }
 
@@ -166,7 +166,7 @@ export class ConversationDocumentsService {
     body: RevertDocumentBody,
   ): Promise<Document> {
     return this.changeDocument(threadId, ownerId, documentId, (read) =>
-      this.notepad.revertByEmployee(read, body),
+      this.notepad.revertByUser(read, body),
     );
   }
 
@@ -178,7 +178,7 @@ export class ConversationDocumentsService {
     body: AcceptProposalBody,
   ): Promise<Document> {
     return this.changeDocument(threadId, ownerId, documentId, (read) =>
-      this.notepad.acceptByEmployee(read, body.expectedVersion),
+      this.notepad.acceptByUser(read, body.expectedVersion),
     );
   }
 
@@ -189,7 +189,7 @@ export class ConversationDocumentsService {
     documentId: string,
   ): Promise<Document> {
     return this.changeDocument(threadId, ownerId, documentId, (read) =>
-      this.notepad.rejectByEmployee(read),
+      this.notepad.rejectByUser(read),
     );
   }
 
@@ -222,7 +222,7 @@ export class ConversationDocumentsService {
   }
 
   /**
-   * A writing operation of the employee on a document (C3 «операция сотрудника»): the conversation, the document in
+   * A writing operation of the user on a document (C3): the conversation, the document in
    * its tree, the read-only rule, then one transaction with the change, the live `documents` signal (Invariant 5) and
    * the document read back. 404 → 409 read-only → 409 version → 404 proposal → 400 source.
    */
@@ -230,9 +230,7 @@ export class ConversationDocumentsService {
     threadId: string,
     ownerId: string,
     documentId: string,
-    change: (
-      read: EmployeeRead,
-    ) => Promise<EmployeeRevert | EmployeeAccept | EmployeeReject>,
+    change: (read: UserRead) => Promise<UserRevert | UserAccept | UserReject>,
   ): Promise<Document> {
     const row = await this.treeDocument(threadId, ownerId, documentId);
     if (await this.readOnly(threadId)) throw httpError('DOCUMENT_READ_ONLY');

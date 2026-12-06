@@ -49,7 +49,7 @@ async function saveLanguage(language: Language): Promise<void> {
   await apiRequest({ path: '/api/auth/me/language', method: 'PUT', body });
 }
 
-/** 204; the employee's default notification level (live-feed design-server.md, KD-7). */
+/** 204; the user's default notification level (live-feed design-server.md, KD-7). */
 async function saveNotificationLevel(level: NotificationLevel): Promise<void> {
   const body: NotificationLevelBody = { level };
   await apiRequest({
@@ -71,13 +71,13 @@ async function saveTimeZone(timeZone: string): Promise<void> {
   await apiRequest({ path: '/api/auth/me/time-zone', method: 'PUT', body });
 }
 
-/** 204; the newest "What's new" entry the employee has seen (news-and-tour KD-1). */
+/** 204; the newest "What's new" entry the user has seen (news-and-tour KD-1). */
 async function saveNewsSeen(newsSeenId: string): Promise<void> {
   const body: NewsSeenBody = { newsSeenId };
   await apiRequest({ path: '/api/auth/me/news-seen', method: 'PUT', body });
 }
 
-/** 204; the employee finished or skipped the first-run tour (news-and-tour KD-1). */
+/** 204; the user finished or skipped the first-run tour (news-and-tour KD-1). */
 async function saveTourDone(): Promise<void> {
   await apiRequest({ path: '/api/auth/me/tour-done', method: 'PUT' });
 }

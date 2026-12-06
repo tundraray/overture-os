@@ -34,7 +34,7 @@ import {
   type SeedTarget,
 } from '@/lib/shell/composer-seed';
 import {
-  EMPLOYEE_SEARCH_DELAY_MS,
+  USER_SEARCH_DELAY_MS,
   useDebouncedValue,
 } from '@/hooks/use-debounced-value';
 import { useResource } from '@/hooks/use-resource';
@@ -364,7 +364,7 @@ export function useAgentMention(target: SeedTarget): AgentMention {
 
 /**
  * The conversations, documents and tasks for the text after `@` (`typed`; `null` — the `@` list is closed): read once
- * the text has stayed unchanged for `EMPLOYEE_SEARCH_DELAY_MS`, an answer to an older text dropped (KD-2); an error
+ * the text has stayed unchanged for `USER_SEARCH_DELAY_MS`, an answer to an older text dropped (KD-2); an error
  * reads again on the next change of the text.
  */
 function useMentionOptions(
@@ -373,7 +373,7 @@ function useMentionOptions(
 ): { data: MentionOptionsResponse | null; status: MentionStatus } {
   const query = typed?.slice(0, MENTION_QUERY_MAX) ?? null;
   const { apiClient } = useShellServices();
-  const searched = useDebouncedValue(query, EMPLOYEE_SEARCH_DELAY_MS);
+  const searched = useDebouncedValue(query, USER_SEARCH_DELAY_MS);
   const threadId = target === NEW_THREAD_TARGET ? undefined : target;
   const closed = query === null || searched === null;
   const resource = useResource<MentionOptionsResponse | null>(

@@ -9,7 +9,7 @@ import { logger } from '@/lib/logger';
 /** A row's level and its marks; the marks count only while the level is `pick`. */
 export type LevelValue<L extends string, M> = { level: L; marks: M };
 
-/** One row of a level tab: a server of a role or an employee, or a role of a server. */
+/** One row of a level tab: a server of a role or a user, or a role of a server. */
 export type DraftRow<L extends string, M> = {
   key: string;
   value: LevelValue<L, M>;

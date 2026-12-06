@@ -5,7 +5,7 @@ import type {
 } from '@overture-os/contracts';
 import type { Request } from 'express';
 
-/** The employee of a request with a live session, put into `req.user` by `SessionGuard` (KD-3). */
+/** The user of a request with a live session, put into `req.user` by `SessionGuard` (KD-3). */
 export interface AuthUser {
   /** `identity_users.id`, a server-issued UUID; the owner columns hold the same value. */
   id: string;
@@ -24,17 +24,17 @@ export interface AuthUser {
   hasPassword: boolean;
   /** The chosen interface language, or null while there is no choice (`CurrentUser.language`). */
   language: Language | null;
-  /** The own colour theme, or null while the employee follows the organisation's (`CurrentUser.theme`). */
+  /** The own colour theme, or null while the user follows the organisation's (`CurrentUser.theme`). */
   theme: ThemeId | null;
-  /** The employee's default notification level (`CurrentUser.notificationLevel`). */
+  /** The user's default notification level (`CurrentUser.notificationLevel`). */
   notificationLevel: NotificationLevel;
   /** The browser's IANA time zone, or null until the web reports it (`CurrentUser.timeZone`). */
   timeZone: string | null;
-  /** When the employee was created (news-and-tour KD-2). */
+  /** When the user was created (news-and-tour KD-2). */
   createdAt: Date;
-  /** Id of the newest "What's new" entry the employee has seen, or null. */
+  /** Id of the newest "What's new" entry the user has seen, or null. */
   newsSeenId: string | null;
-  /** The employee finished or skipped the first-run tour. */
+  /** The user finished or skipped the first-run tour. */
   tourDone: boolean;
   sessionId: string;
 }

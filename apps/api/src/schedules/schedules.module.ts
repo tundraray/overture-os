@@ -13,7 +13,7 @@ import { SchedulesController } from './schedules.controller';
 import { SchedulesService } from './schedules.service';
 
 /**
- * The schedules of employees (design-schedules.md, C3 api): the routes over `SchedulesService` and the pass and
+ * The schedules of users (design-schedules.md, C3 api): the routes over `SchedulesService` and the pass and
  * triggers of `ScheduleTriggersService`. A trigger sends through the chat's `ConversationsService` (`ChatModule`),
  * the owner is checked in `IdentityModule`, the chip rule comes from `LibraryModule` and the views of agents from
  * `AgentsModule`. The pass registers in the runtime's background passes (KD-3), and the chat's `list_schedules` and

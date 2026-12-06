@@ -61,7 +61,7 @@ export const SERVER_ROLES_TABLE: LevelTableClasses = {
 };
 
 /**
- * The employee's servers: five columns — the name a quarter of the table, three fixed (464 px), "From" the rest;
+ * The user's servers: five columns — the name a quarter of the table, three fixed (464 px), "From" the rest;
  * columns from 768 px, where the name keeps 192 px and "From" 112 px (one source, "SRE — All").
  */
 export const USER_LEVEL_TABLE: LevelTableClasses = {

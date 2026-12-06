@@ -82,7 +82,7 @@ export class MemoryController {
   }
 }
 
-/** "My memory": the records about the signed-in employee, only theirs, admins included (KD-5, AC-33.2). */
+/** "My memory": the records about the signed-in user, only theirs, admins included (KD-5, AC-33.2). */
 @Controller('memory')
 export class MyMemoryController {
   constructor(private readonly memory: MemoryService) {}
@@ -94,7 +94,7 @@ export class MyMemoryController {
     return this.memory.myMemory(req.user.id);
   }
 
-  /** `MemoryHistoryView`; 404 RECORD_NOT_FOUND for a missing record or another employee's. */
+  /** `MemoryHistoryView`; 404 RECORD_NOT_FOUND for a missing record or another user's. */
   @RouteOutcome((view: MemoryHistoryView) => ({
     versions: view.versions.length,
   }))
@@ -123,7 +123,7 @@ export class MyMemoryController {
     return this.memory.revertMyMemory(req.user.id, memoryId, body);
   }
 
-  /** 204, also when the record is gone or another employee's: then nothing changes. */
+  /** 204, also when the record is gone or another user's: then nothing changes. */
   @Delete(':memoryId')
   @HttpCode(204)
   delete(

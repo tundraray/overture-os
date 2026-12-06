@@ -38,7 +38,6 @@ function setup(inTransaction = false) {
   const sink = memorySink();
   const logger = createLogger({
     sinks: [sink],
-    secrets: [],
     minLevel: 'debug',
   });
   const db = fakeDb(inTransaction);

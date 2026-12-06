@@ -27,8 +27,6 @@ export interface Logger {
 
 export interface LoggerOptions {
   sinks: LogSink[];
-  /** Secret values from settings; every occurrence of one at least `MIN_SECRET_VALUE_LENGTH` long is redacted. */
-  secrets: string[];
   minLevel: LogLevel;
 }
 
@@ -75,8 +73,8 @@ export function isSecretFieldName(name: string): boolean {
 const rememberedSecrets = new Set<string>();
 
 /**
- * Adds a secret read or accepted while the process runs (a provider key) to the process's memory;
- * every masker from `createSecretMasker` redacts it from now on. A value shorter than
+ * Adds a secret read or accepted while the process runs (an environment secret, a provider key) to the
+ * process's memory; the logger and `maskSecrets` redact it from now on. A value shorter than
  * `MIN_SECRET_VALUE_LENGTH` is not kept.
  */
 export function rememberSecret(value: string): void {
@@ -84,29 +82,17 @@ export function rememberSecret(value: string): void {
 }
 
 /**
- * The logger's redaction by value outside the log: replaces every occurrence of a secret at least
- * `MIN_SECRET_VALUE_LENGTH` long — of its own list and of the process's memory at the time of the
- * call — with `[redacted]`. Does not truncate.
+ * The logger's redaction by value, also used outside the log: replaces every occurrence of a secret
+ * in the process's memory at the time of the call with `[redacted]`. Does not truncate.
  */
-export function createSecretMasker(
-  secrets: readonly string[],
-): (text: string) => string {
-  const kept = secrets.filter(
-    (secret) => secret.length >= MIN_SECRET_VALUE_LENGTH,
-  );
-  return (text) => {
-    let masked = text;
-    for (const secret of kept) masked = masked.replaceAll(secret, REDACTED);
-    for (const secret of rememberedSecrets)
-      masked = masked.replaceAll(secret, REDACTED);
-    return masked;
-  };
+export function maskSecrets(text: string): string {
+  let masked = text;
+  for (const secret of rememberedSecrets)
+    masked = masked.replaceAll(secret, REDACTED);
+  return masked;
 }
 
-type Mask = (text: string) => string;
-
 export function createLogger(options: LoggerOptions): Logger {
-  const mask = createSecretMasker(options.secrets);
   const minOrder = LEVEL_ORDER[options.minLevel];
 
   function emit(level: LogLevel, message: string, fields: LogFields): void {
@@ -114,8 +100,8 @@ export function createLogger(options: LoggerOptions): Logger {
     const record: LogRecord = {
       time: new Date().toISOString(),
       level,
-      message: cleanString(message, mask),
-      fields: cleanFields(expandErrorField(fields), mask),
+      message: cleanString(message),
+      fields: cleanFields(expandErrorField(fields)),
     };
     for (const sink of options.sinks) sink.write(record);
   }
@@ -203,32 +189,25 @@ function expandError(thrown: unknown, seen: Set<unknown>): LogFields {
   return expanded;
 }
 
-function cleanFields(fields: LogFields, mask: Mask): LogFields {
-  return cleanValue(fields, mask, new WeakSet()) as LogFields;
+function cleanFields(fields: LogFields): LogFields {
+  return cleanValue(fields, new WeakSet()) as LogFields;
 }
 
-function cleanValue(
-  value: unknown,
-  mask: Mask,
-  seen: WeakSet<object>,
-): unknown {
-  if (typeof value === 'string') return cleanString(value, mask);
+function cleanValue(value: unknown, seen: WeakSet<object>): unknown {
+  if (typeof value === 'string') return cleanString(value);
   if (value === null || typeof value !== 'object') return value;
   if (seen.has(value)) return '[circular]';
   seen.add(value);
-  if (Array.isArray(value))
-    return value.map((item) => cleanValue(item, mask, seen));
+  if (Array.isArray(value)) return value.map((item) => cleanValue(item, seen));
   const cleaned: LogFields = {};
   for (const [key, item] of Object.entries(value)) {
-    cleaned[key] = isSecretFieldName(key)
-      ? REDACTED
-      : cleanValue(item, mask, seen);
+    cleaned[key] = isSecretFieldName(key) ? REDACTED : cleanValue(item, seen);
   }
   return cleaned;
 }
 
-function cleanString(text: string, mask: Mask): string {
-  return truncate(mask(text));
+function cleanString(text: string): string {
+  return truncate(maskSecrets(text));
 }
 
 function truncate(text: string): string {

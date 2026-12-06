@@ -76,7 +76,7 @@ const PANEL_CONVERSATION_TABS: ReadonlySet<PanelTabKind> = new Set([
 /**
  * Opening a tab of `kind` from the feed (feed-widgets KD-6, FW-08, FW-09): in a conversation and its nested feeds the
  * tab opens in the panel of the conversation on screen; on an agent page it goes into the agent's conversation, and the
- * employee follows it there — only a conversation has the panel. Null — the feed has nowhere to open it, or `kind` is
+ * user follows it there — only a conversation has the panel. Null — the feed has nowhere to open it, or `kind` is
  * null: the caller has no tab.
  */
 export function useOpenTab(

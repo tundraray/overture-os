@@ -24,12 +24,12 @@ import {
 import { seedSuperAdmin as seedSuperAdminRow } from '../../src/identity/users/super-admin';
 
 /**
- * Sign-in for the e2e suites (design-identity.md, Contract "Sign-in in the tests"): an employee signs in through
- * `POST /api/auth/password` and the test carries the session cookie; the employee id comes from
+ * Sign-in for the e2e suites (design-identity.md, Contract "Sign-in in the tests"): a user signs in through
+ * `POST /api/auth/password` and the test carries the session cookie; the user id comes from
  * `GET /api/auth/me`. Every request of the helpers sends the web's `Origin` (DC-3).
  */
 
-/** A signed-in employee: the server's id and the `Cookie` header value (`aos_session=<token>`). */
+/** A signed-in user: the server's id and the `Cookie` header value (`aos_session=<token>`). */
 export interface Session {
   readonly id: string;
   readonly cookie: string;
@@ -93,7 +93,7 @@ export function sessionCookieOf(
   return found.split(';')[0] ?? found;
 }
 
-/** Signs in with a login and a password (204 + cookie) and reads the employee id from `GET /api/auth/me`. */
+/** Signs in with a login and a password (204 + cookie) and reads the user id from `GET /api/auth/me`. */
 export async function signInWithPassword(
   app: INestApplication<App>,
   login: string,
@@ -173,23 +173,23 @@ export async function ageSession(
 }
 
 /**
- * A local employee written straight into `identity_users` over `pool`, for a suite that makes its
- * employees before the app boots. Returns the id; the employee signs in with `signInWithPassword` after
+ * A local user written straight into `identity_users` over `pool`, for a suite that makes its
+ * users before the app boots. Returns the id; the user signs in with `signInWithPassword` after
  * the boot.
  */
-export async function insertEmployee(
+export async function insertUser(
   pool: DatabaseConnection['pool'],
-  employee: { login: string; name?: string; email?: string; password: string },
+  user: { login: string; name?: string; email?: string; password: string },
 ): Promise<string> {
-  const login = employee.login.toLowerCase();
+  const login = user.login.toLowerCase();
   const inserted = await pool.query<{ id: string }>(
     `INSERT INTO app.identity_users (email, name, login, password_hash)
      VALUES ($1, $2, $3, $4) RETURNING id`,
     [
-      (employee.email ?? `${login}@example.test`).toLowerCase(),
-      employee.name ?? login,
+      (user.email ?? `${login}@example.test`).toLowerCase(),
+      user.name ?? login,
       login,
-      await hashPassword(employee.password),
+      await hashPassword(user.password),
     ],
   );
   const id = inserted.rows[0]?.id;
@@ -197,7 +197,7 @@ export async function insertEmployee(
   return id;
 }
 
-export interface NewEmployee {
+export interface NewUser {
   login?: string;
   name?: string;
   email?: string;
@@ -205,20 +205,20 @@ export interface NewEmployee {
 }
 
 /**
- * A local employee created by `admin` through `POST /api/admin/users` (test-unique login and email by
+ * A local user created by `admin` through `POST /api/admin/users` (test-unique login and email by
  * default), signed in.
  */
-export async function createEmployee(
+export async function createUser(
   app: INestApplication<App>,
   admin: Session,
-  employee: NewEmployee = {},
+  user: NewUser = {},
 ): Promise<Session> {
-  const login = employee.login ?? `e2e-${randomUUID()}`;
-  const password = employee.password ?? DEFAULT_PASSWORD;
+  const login = user.login ?? `e2e-${randomUUID()}`;
+  const password = user.password ?? DEFAULT_PASSWORD;
   const created = await apiRequest(app, admin, 'post', '/admin/users', {
     login,
-    name: employee.name ?? login,
-    email: employee.email ?? `${login}@example.test`,
+    name: user.name ?? login,
+    email: user.email ?? `${login}@example.test`,
     password,
   });
   if (created.status !== 201) {

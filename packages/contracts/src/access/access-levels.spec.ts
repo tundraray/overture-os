@@ -99,7 +99,7 @@ describe('coverage rule: switched off beats the super-administrator, a personal 
       },
     },
     {
-      name: 'a personal denied beats "All employees" at all',
+      name: 'a personal denied beats "All users" at all',
       input: {
         tool: READ_TOOL,
         roles: [role('everyone', 'all')],

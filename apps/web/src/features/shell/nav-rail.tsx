@@ -61,7 +61,7 @@ type NavRailProps = {
 /**
  * RL-01: the rail on the frame left of the sidebar card, and the left column of the drawer. On top, the chrome-row
  * cell with the sidebar toggle HD-02 (not in the drawer: there "Menu" in the header opens it); below, the sections
- * RL-02, the admin panel RL-03 while the employee has the right (nothing, no room kept, while it is unknown), and at
+ * RL-02, the admin panel RL-03 while the user has the right (nothing, no room kept, while it is unknown), and at
  * the bottom the bell, "What's new" WN-01 and the avatar RL-04 that opens the user menu SB-11.
  */
 export function NavRail({ onMobilePick }: NavRailProps) {

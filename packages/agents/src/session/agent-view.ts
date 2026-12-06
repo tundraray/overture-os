@@ -11,7 +11,7 @@ import type { HistoryContent } from './history-entries';
 import type { Session } from './sessions';
 
 /**
- * The reasoning of a model answer as the employee reads it (turn-context KD-3, AC-02.6): the texts of its parts,
+ * The reasoning of a model answer as the user reads it (turn-context KD-3, AC-02.6): the texts of its parts,
  * without the provider metadata; `null` when the answer has no part with text — a model that thinks by default
  * gives a signed part with an empty text even at `off`.
  */
@@ -31,12 +31,12 @@ export interface AgentStatusInput {
   readonly pendingInterrupt: boolean;
   /** The session's mark "interrupted". */
   readonly sessionInterrupted: boolean;
-  /** A question of the agent waits for the employee (data-model/design-runtime.md, KD-3). */
+  /** A question of the agent waits for the user (data-model/design-runtime.md, KD-3). */
   readonly openQuestion: boolean;
 }
 
 /**
- * The status of an agent for the employee (State Transitions, KD-3): "Interrupted" is seen at once from a
+ * The status of an agent for the user (State Transitions, KD-3): "Interrupted" is seen at once from a
  * pending `interrupt`, and after the step took it, from the session's mark. `awaiting_confirmation` — the agent
  * waits for its children and one of them is an open question (data-model/design-runtime.md).
  */
@@ -66,7 +66,7 @@ export interface AgentView {
   /** The run's name, as its start gave it. */
   readonly name: string;
   /**
-   * The record the run started from; `null` for a root, which the employee sees as the conversation
+   * The record the run started from; `null` for a root, which the user sees as the conversation
    * itself and not as a run of a record (its session row does carry the builtin record `chat`).
    */
   readonly origin: RunOrigin | null;
