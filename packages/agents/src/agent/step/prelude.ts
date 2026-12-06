@@ -12,7 +12,7 @@ import { interruptedResults } from '../../session/call-records';
 import type { NewHistoryEntry } from '../../session/history';
 import type { Session } from '../../session/sessions';
 import type { BaseAgent } from '../base-agent';
-import { logStep, type StepPrelude } from './step-common';
+import { stepLogFields, type StepPrelude } from './step-common';
 import { resumeMarkOf, startsTurn } from './deliver';
 
 /** The session fields a continuation sets (Flow 6): the turn counter from zero, `closed` cleared. */
@@ -159,7 +159,10 @@ export function interruptWait(
   prelude: StepPrelude,
   startedAt: number,
 ): StepResult {
-  logStep(ctx, 'interrupt', startedAt, 'wait');
+  ctx.logger.info(
+    'agent step finished',
+    stepLogFields(ctx, 'interrupt', startedAt, 'wait'),
+  );
   return {
     outcome: 'wait',
     commit: async () => {

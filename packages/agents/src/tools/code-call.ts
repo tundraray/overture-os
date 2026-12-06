@@ -16,7 +16,7 @@ import { checkCall, type McpCall, reportCheck } from './call-check';
 import type { ToolCaller } from './tool';
 import {
   type AbortedExecution,
-  logCall,
+  callLog,
   type LoggedCall,
   type McpCalls,
   type ToolExecution,
@@ -265,7 +265,8 @@ export function createCodeCall(options: {
       args: request.args,
     };
     const execution = await checkAndCallFromCode(request, scope);
-    logCall(scope.logger, logged, execution, startedAt);
+    const { level, message, fields } = callLog(logged, execution, startedAt);
+    scope.logger[level](message, fields);
     return withoutServerText(execution, logged, scope.logger);
   };
 }

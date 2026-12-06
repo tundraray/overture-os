@@ -157,7 +157,7 @@ export class NotepadDocuments {
       authorId,
       ...(at === undefined ? {} : { createdAt: at.updatedAt }),
     });
-    this.logged({
+    this.logger.info('document change', {
       documentId: inserted.id,
       conversationId: document.conversationId,
       authorId,
@@ -187,7 +187,7 @@ export class NotepadDocuments {
     };
     const decision = editDocument(read.proposalText ?? read.text, edit);
     if (decision.kind === 'refused') {
-      this.logged({
+      this.logger.info('document change', {
         ...logged,
         version: null,
         chars: null,
@@ -196,7 +196,12 @@ export class NotepadDocuments {
       return decision;
     }
     if (!(await this.rows.touch(read.id, read.updatedAt))) {
-      this.logged({ ...logged, version: null, chars: null, outcome: 'stale' });
+      this.logger.info('document change', {
+        ...logged,
+        version: null,
+        chars: null,
+        outcome: 'stale',
+      });
       return { kind: 'stale' };
     }
     if (await this.rows.employeeEdited(read.id)) {
@@ -206,7 +211,7 @@ export class NotepadDocuments {
         authorId: agentId,
         base: read.version,
       });
-      this.logged({
+      this.logger.info('document change', {
         ...logged,
         operation: 'proposed',
         version: null,
@@ -220,7 +225,7 @@ export class NotepadDocuments {
       text: decision.text,
       authorId: agentId,
     });
-    this.logged({
+    this.logger.info('document change', {
       ...logged,
       version: read.version + 1,
       chars: decision.text.length,
@@ -291,7 +296,7 @@ export class NotepadDocuments {
   async rejectByEmployee(read: EmployeeRead): Promise<EmployeeReject> {
     if (!(await this.rows.clearProposal(read.id)))
       return this.refused(read, 'rejected', 'no_proposal');
-    this.logged({
+    this.logger.info('document change', {
       documentId: read.id,
       conversationId: read.conversationId,
       authorId: null,
@@ -310,7 +315,7 @@ export class NotepadDocuments {
     next: NextVersion,
   ): Promise<EmployeeWrite> {
     await this.advance(read.id, expected, next);
-    this.logged({
+    this.logger.info('document change', {
       documentId: read.id,
       conversationId: read.conversationId,
       authorId: next.authorId,
@@ -328,7 +333,7 @@ export class NotepadDocuments {
     operation: Operation,
     outcome: Outcome,
   ): { readonly kind: Outcome } {
-    this.logged({
+    this.logger.info('document change', {
       documentId: read.id,
       conversationId: read.conversationId,
       authorId: null,
@@ -359,23 +364,5 @@ export class NotepadDocuments {
       throw new Error(
         `document ${id} pointer did not move from version ${expected} to ${next}`,
       );
-  }
-
-  /** The log record of an operation: numbers, ids and the text's length, never the text (NFR-01). */
-  private logged(record: {
-    readonly documentId: number;
-    readonly conversationId: string;
-    readonly authorId: string | null;
-    readonly operation: Operation;
-    /** The version written; null — none was. */
-    readonly version: number | null;
-    readonly chars: number | null;
-    readonly outcome:
-      | AgentWrite['kind']
-      | EmployeeRevert['kind']
-      | EmployeeAccept['kind']
-      | EmployeeReject['kind'];
-  }): void {
-    this.logger.info('document change', record);
   }
 }

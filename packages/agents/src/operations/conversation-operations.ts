@@ -76,10 +76,11 @@ import {
   type AgentCreationDeps,
   asAgent,
   createAgent,
-  createLogged,
+  OPERATION_LOG,
   startRun,
   type StartRunDeps,
 } from './operation-support';
+import { createLogged } from '../logged-run';
 
 /** Entries of an import per insert: five values each, far below the 65 535 one statement can bind. */
 const IMPORT_INSERT_CHUNK = 2000;
@@ -170,7 +171,7 @@ export class ConversationOperations {
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'agents.sessions' });
-    this.logged = createLogged(this.logger);
+    this.logged = createLogged(this.logger, OPERATION_LOG);
     this.creation = { db, tasks, sessions };
     this.copying = {
       history,

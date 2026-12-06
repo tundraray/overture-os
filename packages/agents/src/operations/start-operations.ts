@@ -36,10 +36,11 @@ import {
   agentTask,
   asAgent,
   createAgent,
-  createLogged,
+  OPERATION_LOG,
   startRun,
   type StartRunDeps,
 } from './operation-support';
+import { createLogged } from '../logged-run';
 
 /**
  * Where a restart takes its version (data-model design-agents.md): an
@@ -90,7 +91,7 @@ export class StartOperations {
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'agents.sessions' });
-    this.logged = createLogged(this.logger);
+    this.logged = createLogged(this.logger, OPERATION_LOG);
     this.creation = { db, tasks, sessions };
     this.starting = {
       library: this.library,

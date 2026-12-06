@@ -50,7 +50,7 @@ import type {
 import {
   agentNotFound,
   agentTask,
-  createLogged,
+  OPERATION_LOG,
   parentOf,
   QuestionInputSchema,
 } from './operation-support';
@@ -64,6 +64,7 @@ import type { HistoryEntry } from '../session/history-entries';
 import { stopEvent, stoppedTogether } from '../session/resume';
 
 import { interruptedResults } from '../session/call-records';
+import { createLogged } from '../logged-run';
 
 const { queued, running, waiting, stopped, completed, failed } =
   TaskStatusSchema.enum;
@@ -151,7 +152,10 @@ export class ViewOperations {
     private readonly library: Pick<RecordLibrary, 'version'>,
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {
-    this.logged = createLogged(logger.child({ service: 'agents.sessions' }));
+    this.logged = createLogged(
+      logger.child({ service: 'agents.sessions' }),
+      OPERATION_LOG,
+    );
   }
 
   /**

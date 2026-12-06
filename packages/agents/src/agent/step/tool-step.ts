@@ -60,7 +60,7 @@ import type { BaseAgent } from '../base-agent';
 import type { CallClosing, DelegatedCall } from './delegation';
 import { type ChildWaitingPayload, entriesOf, waitsForOf } from './deliver';
 import { attendanceOf, messageMarksOf, toolFactsOf } from './offered-tools';
-import { logStep, refusedResult } from './step-common';
+import { refusedResult, stepLogFields } from './step-common';
 import { stepToolsOf, type TurnTools } from './turn-tools';
 
 /** The step kind in the step log. */
@@ -530,9 +530,12 @@ export async function runToolStep(
       );
     };
   const done = (): StepResult => {
-    logStep(ctx, STEP_KIND, stepStartedAt, 'continue', {
-      calls: closings.length,
-    });
+    ctx.logger.info(
+      'agent step finished',
+      stepLogFields(ctx, STEP_KIND, stepStartedAt, 'continue', {
+        calls: closings.length,
+      }),
+    );
     return {
       outcome: 'continue',
       commit: commitOf(agent, ctx, closings, closedChildren),
@@ -597,10 +600,13 @@ export async function runToolStep(
     for (const { call, ending } of delegation.refused)
       closings.push(close(call, ending));
     if (delegation.open === null) return done();
-    logStep(ctx, STEP_KIND, stepStartedAt, 'wait', {
-      calls: closings.length,
-      delegations: delegation.accepted,
-    });
+    ctx.logger.info(
+      'agent step finished',
+      stepLogFields(ctx, STEP_KIND, stepStartedAt, 'wait', {
+        calls: closings.length,
+        delegations: delegation.accepted,
+      }),
+    );
     return {
       outcome: 'wait',
       commit: commitOf(
@@ -829,10 +835,13 @@ export async function runToolStep(
                 outcome: null,
                 reason: 'awaiting_confirmation',
               });
-              logStep(ctx, STEP_KIND, stepStartedAt, 'wait', {
-                calls: closings.length,
-                asked: call.callId,
-              });
+              ctx.logger.info(
+                'agent step finished',
+                stepLogFields(ctx, STEP_KIND, stepStartedAt, 'wait', {
+                  calls: closings.length,
+                  asked: call.callId,
+                }),
+              );
               return {
                 outcome: 'wait',
                 commit: commitOf(agent, ctx, closings, closedChildren, {

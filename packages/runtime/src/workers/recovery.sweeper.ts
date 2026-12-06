@@ -21,7 +21,7 @@ import {
   cutOff,
   type EndedTask,
   endTask,
-  logTaskEnds,
+  taskEndLog,
   type TaskEndDeps,
   taskLogFields,
   writeHeld,
@@ -158,7 +158,8 @@ export class RecoverySweeper {
         return;
       case 'exhausted':
         cutOff(this.deps, recovery.ended.stopped, 'stopped');
-        logTaskEnds(logger, recovery.ended.ends);
+        for (const record of recovery.ended.ends.map(taskEndLog))
+          logger[record.level]('task ended', record.fields);
         logger.error('task failed: its step was lost too many times', {
           ...fields,
           ...taskLogFields(recovery.ended.row),

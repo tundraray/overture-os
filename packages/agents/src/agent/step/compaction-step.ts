@@ -18,7 +18,7 @@ import {
   callUnlessAborted,
   FAILURE_REASONS,
   failResult,
-  logStep,
+  stepLogFields,
   overflowResult,
   previewEntries,
   providerMessagesOf,
@@ -92,11 +92,14 @@ export async function overflowAfterCompaction(
 ): Promise<StepResult> {
   const startedAt = Date.now();
   const delivered = await entriesOf(agent, ctx);
-  logStep(ctx, STEP_KIND, startedAt, 'fail', {
-    ...thresholdOf(agent, session),
-    reason: FAILURE_REASONS.context_overflow,
-    overflowed: session.overflowed,
-  });
+  ctx.logger.info(
+    'agent step finished',
+    stepLogFields(ctx, STEP_KIND, startedAt, 'fail', {
+      ...thresholdOf(agent, session),
+      reason: FAILURE_REASONS.context_overflow,
+      overflowed: session.overflowed,
+    }),
+  );
   return failResult({
     agent,
     ctx,
@@ -322,11 +325,14 @@ export async function runCompactionStep(
     });
   }
   if (result.kind === 'model_error') {
-    logStep(ctx, STEP_KIND, startedAt, 'fail', {
-      reason: result.reason,
-      provider: result.provider,
-      statusCode: result.statusCode,
-    });
+    ctx.logger.info(
+      'agent step finished',
+      stepLogFields(ctx, STEP_KIND, startedAt, 'fail', {
+        reason: result.reason,
+        provider: result.provider,
+        statusCode: result.statusCode,
+      }),
+    );
     return failResult({
       agent,
       ctx,
@@ -372,17 +378,20 @@ export async function runCompactionStep(
     });
   }
 
-  logStep(ctx, STEP_KIND, startedAt, outcome, {
-    ...thresholdOf(agent, session),
-    manual,
-    compactedInputTokens: session.lastInputTokens,
-    turns,
-    afterOverflow: session.overflowed,
-    throughSeq: tail.throughSeq,
-    tailEntries: tail.tailEntries,
-    tailTokens: tail.tailTokens,
-    tailPreviewChars,
-  });
+  ctx.logger.info(
+    'agent step finished',
+    stepLogFields(ctx, STEP_KIND, startedAt, outcome, {
+      ...thresholdOf(agent, session),
+      manual,
+      compactedInputTokens: session.lastInputTokens,
+      turns,
+      afterOverflow: session.overflowed,
+      throughSeq: tail.throughSeq,
+      tailEntries: tail.tailEntries,
+      tailTokens: tail.tailTokens,
+      tailPreviewChars,
+    }),
+  );
   return {
     outcome,
     commit: async () => {
@@ -454,9 +463,12 @@ function failedCompaction(input: {
     ...input.delivered,
   ];
   if (outcome === 'fail') {
-    logStep(ctx, STEP_KIND, input.startedAt, 'fail', {
-      reason: FAILURE_REASONS.compaction_failed,
-    });
+    ctx.logger.info(
+      'agent step finished',
+      stepLogFields(ctx, STEP_KIND, input.startedAt, 'fail', {
+        reason: FAILURE_REASONS.compaction_failed,
+      }),
+    );
     return failResult({
       agent,
       ctx,
@@ -467,10 +479,13 @@ function failedCompaction(input: {
       patch: input.patch,
     });
   }
-  logStep(ctx, STEP_KIND, input.startedAt, 'continue', {
-    compactionFailed: reason,
-    turns: input.patch.turns,
-  });
+  ctx.logger.info(
+    'agent step finished',
+    stepLogFields(ctx, STEP_KIND, input.startedAt, 'continue', {
+      compactionFailed: reason,
+      turns: input.patch.turns,
+    }),
+  );
   return {
     outcome: 'continue',
     commit: async () => {
@@ -508,10 +523,13 @@ function manualFailure(input: {
     reason,
     ...input.detail,
   });
-  logStep(ctx, STEP_KIND, input.startedAt, input.outcome, {
-    compactionFailed: reason,
-    manual: true,
-  });
+  ctx.logger.info(
+    'agent step finished',
+    stepLogFields(ctx, STEP_KIND, input.startedAt, input.outcome, {
+      compactionFailed: reason,
+      manual: true,
+    }),
+  );
   return {
     outcome: input.outcome,
     commit: async () => {

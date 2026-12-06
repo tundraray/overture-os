@@ -1,4 +1,3 @@
-import type { Logger } from '@overture-os/common';
 import {
   AGENT_TASK_TYPE,
   DEEP_AGENT_TASK_TYPE,
@@ -126,29 +125,29 @@ export interface StartLogEntry {
   readonly startedAt: number;
 }
 
-/** Logs a start or its refusal with the record, its version and the subagent (design-runtime.md, Logging). */
-export function logStart(logger: Logger, entry: StartLogEntry): void {
+/**
+ * The fields of the `agents start done` or `agents start refused` record: the record, its version and the
+ * subagent (design-runtime.md, Logging).
+ */
+export function startLogFields(entry: StartLogEntry): Record<string, unknown> {
   const run =
     entry.resolution?.kind === 'started' ? entry.resolution.run : null;
-  logger.info(
-    entry.refusal === null ? 'agents start done' : 'agents start refused',
-    {
-      ownerId: entry.ownerId,
-      rootId: entry.rootId,
-      parentId: entry.parentId,
-      agentId: entry.agentId,
-      source: entry.source,
-      recordId: run?.version.agentId ?? entry.recordId ?? null,
-      name: run?.name ?? entry.name ?? null,
-      chipRecordId: entry.chipRecordId ?? null,
-      versionId: run?.version.id ?? null,
-      version: run?.version.number ?? null,
-      subagent: run?.subagent ?? null,
-      model: run?.model ?? null,
-      outcome: entry.refusal ?? 'started',
-      refusedModel:
-        entry.resolution?.kind === 'refused' ? entry.resolution.model : null,
-      durationMs: Date.now() - entry.startedAt,
-    },
-  );
+  return {
+    ownerId: entry.ownerId,
+    rootId: entry.rootId,
+    parentId: entry.parentId,
+    agentId: entry.agentId,
+    source: entry.source,
+    recordId: run?.version.agentId ?? entry.recordId ?? null,
+    name: run?.name ?? entry.name ?? null,
+    chipRecordId: entry.chipRecordId ?? null,
+    versionId: run?.version.id ?? null,
+    version: run?.version.number ?? null,
+    subagent: run?.subagent ?? null,
+    model: run?.model ?? null,
+    outcome: entry.refusal ?? 'started',
+    refusedModel:
+      entry.resolution?.kind === 'refused' ? entry.resolution.model : null,
+    durationMs: Date.now() - entry.startedAt,
+  };
 }

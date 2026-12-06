@@ -23,7 +23,7 @@ import {
   callUnlessAborted,
   FAILURE_REASONS,
   failResult,
-  logStep,
+  stepLogFields,
   overflowResult,
   previewEntries,
   providerMessagesOf,
@@ -166,10 +166,13 @@ export async function runModelStep(
 
   // The version's `maxTurns` is spent: the step fails instead of calling the model.
   if (turns >= definition.maxTurns) {
-    logStep(ctx, STEP_KIND, startedAt, 'fail', {
-      reason: FAILURE_REASONS.turn_limit,
-      turns,
-    });
+    ctx.logger.info(
+      'agent step finished',
+      stepLogFields(ctx, STEP_KIND, startedAt, 'fail', {
+        reason: FAILURE_REASONS.turn_limit,
+        turns,
+      }),
+    );
     return failResult({
       agent,
       ctx,
@@ -193,10 +196,13 @@ export async function runModelStep(
     await agent.sessions.turnPrepared(ctx.taskId, basePatch, turns);
   });
   if (debt.outcome === 'fenced') {
-    logStep(ctx, STEP_KIND, startedAt, 'continue', {
-      fenced: true,
-      deliveredMessages: ctx.messages.length,
-    });
+    ctx.logger.info(
+      'agent step finished',
+      stepLogFields(ctx, STEP_KIND, startedAt, 'continue', {
+        fenced: true,
+        deliveredMessages: ctx.messages.length,
+      }),
+    );
     return { outcome: 'continue' };
   }
   // The turn's tools with the scripts of the skills the step loaded (plugins design-skills.md, KD-4, KD-5): the
@@ -277,11 +283,14 @@ export async function runModelStep(
     });
   }
   if (result.kind === 'model_error') {
-    logStep(ctx, STEP_KIND, startedAt, 'fail', {
-      reason: result.reason,
-      provider: result.provider,
-      statusCode: result.statusCode,
-    });
+    ctx.logger.info(
+      'agent step finished',
+      stepLogFields(ctx, STEP_KIND, startedAt, 'fail', {
+        reason: result.reason,
+        provider: result.provider,
+        statusCode: result.statusCode,
+      }),
+    );
     return failResult({
       agent,
       ctx,
@@ -335,11 +344,14 @@ export async function runModelStep(
   };
 
   if (result.toolCalls.length > 0) {
-    logStep(ctx, STEP_KIND, startedAt, 'continue', {
-      toolCalls: result.toolCalls.length,
-      turns: counted,
-      ...answered,
-    });
+    ctx.logger.info(
+      'agent step finished',
+      stepLogFields(ctx, STEP_KIND, startedAt, 'continue', {
+        toolCalls: result.toolCalls.length,
+        turns: counted,
+        ...answered,
+      }),
+    );
     return {
       outcome: 'continue',
       commit: () => writeAnswer([], callPatch),
@@ -355,12 +367,15 @@ export async function runModelStep(
 
   switch (ending.kind) {
     case 'wait':
-      logStep(ctx, STEP_KIND, startedAt, 'wait', {
-        turns: counted,
-        unfinishedChildren: inFlight.unfinished,
-        pendingChildNotices: inFlight.pending,
-        ...answered,
-      });
+      ctx.logger.info(
+        'agent step finished',
+        stepLogFields(ctx, STEP_KIND, startedAt, 'wait', {
+          turns: counted,
+          unfinishedChildren: inFlight.unfinished,
+          pendingChildNotices: inFlight.pending,
+          ...answered,
+        }),
+      );
       return {
         outcome: 'wait',
         commit: () => writeTurnEnd(callPatch),
@@ -376,11 +391,14 @@ export async function runModelStep(
           finalSubagent: ending.missingReport,
         });
       }
-      logStep(ctx, STEP_KIND, startedAt, 'continue', {
-        notice: true,
-        turns: counted,
-        ...answered,
-      });
+      ctx.logger.info(
+        'agent step finished',
+        stepLogFields(ctx, STEP_KIND, startedAt, 'continue', {
+          notice: true,
+          turns: counted,
+          ...answered,
+        }),
+      );
       return {
         outcome: 'continue',
         commit: () =>
@@ -390,10 +408,13 @@ export async function runModelStep(
           ),
       };
     case 'complete':
-      logStep(ctx, STEP_KIND, startedAt, 'complete', {
-        turns: counted,
-        ...answered,
-      });
+      ctx.logger.info(
+        'agent step finished',
+        stepLogFields(ctx, STEP_KIND, startedAt, 'complete', {
+          turns: counted,
+          ...answered,
+        }),
+      );
       return {
         outcome: 'complete',
         result: { report: ending.report, document: ending.document },

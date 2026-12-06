@@ -36,7 +36,7 @@ import { RUNTIME_CONFIG, RUNTIME_LOGGER } from '../runtime.tokens';
 import {
   cutOff,
   endTask,
-  logTaskEnds,
+  taskEndLog,
   type StoppedTree,
   stopTree,
   type TaskEndDeps,
@@ -356,7 +356,8 @@ export class TaskControl {
         () => this.answerIn(questionId, ownerId, answer ?? null),
       );
       const [end] = answered.ends;
-      if (answered.ends.length > 0) logTaskEnds(logger, answered.ends);
+      for (const record of answered.ends.map(taskEndLog))
+        logger[record.level]('task ended', record.fields);
       logger.info('question answered', {
         ...fields,
         ...taskLogFields(answered.question),
@@ -403,7 +404,8 @@ export class TaskControl {
         },
       );
       cutOff(this.deps, stoppedTasks, 'stopped');
-      logTaskEnds(logger, ends);
+      for (const record of ends.map(taskEndLog))
+        logger[record.level]('task ended', record.fields);
       const stoppedIds = stoppedTasks.map((task) => task.taskId);
       logger.info('task stop answered', {
         ...fields,
@@ -444,7 +446,8 @@ export class TaskControl {
         () => this.deleteTreeIn(rootId, ownerId),
       );
       cutOff(this.deps, stoppedTasks, 'stopped');
-      logTaskEnds(logger, ends);
+      for (const record of ends.map(taskEndLog))
+        logger[record.level]('task ended', record.fields);
       logger.info('task tree deleted', {
         ...fields,
         stoppedIds: stoppedTasks.map((task) => task.taskId),

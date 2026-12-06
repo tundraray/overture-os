@@ -259,10 +259,13 @@ export function overflowResult(input: {
       lastInputTokens: session.lastInputTokens,
     },
   );
-  logStep(ctx, input.stepKind, input.startedAt, 'continue', {
-    reason: FAILURE_REASONS.context_overflow,
-    overflowMarked: true,
-  });
+  ctx.logger.info(
+    'agent step finished',
+    stepLogFields(ctx, input.stepKind, input.startedAt, 'continue', {
+      reason: FAILURE_REASONS.context_overflow,
+      overflowMarked: true,
+    }),
+  );
   return {
     outcome: 'continue',
     commit: async () => {
@@ -293,10 +296,13 @@ export async function refusedResult(input: {
 }): Promise<StepResult> {
   const { ctx, model, refusal } = input;
   await auditRefusal(input.audit, ctx, model, refusal);
-  logStep(ctx, input.stepKind, input.startedAt, 'fail', {
-    model,
-    ...refusalFields(refusal),
-  });
+  ctx.logger.info(
+    'agent step finished',
+    stepLogFields(ctx, input.stepKind, input.startedAt, 'fail', {
+      model,
+      ...refusalFields(refusal),
+    }),
+  );
   return failResult({
     agent: input.agent,
     ctx,
@@ -319,15 +325,15 @@ export async function auditRefusal(
   await audit(modelDeniedEntry(agentOwner(ctx), model, refusal));
 }
 
-/** Logs the end of a step (rule 3 of the plan). */
-export function logStep(
+/** The fields of the `agent step finished` record (rule 3 of the plan). */
+export function stepLogFields(
   ctx: StepContext,
   stepKind: string,
   startedAt: number,
   outcome: StepResult['outcome'],
   extra: Record<string, unknown> = {},
-): void {
-  ctx.logger.info('agent step finished', {
+): Record<string, unknown> {
+  return {
     stepKind,
     agentId: ctx.taskId,
     rootId: ctx.rootId,
@@ -336,7 +342,7 @@ export function logStep(
     outcome,
     ...extra,
     durationMs: Date.now() - startedAt,
-  });
+  };
 }
 
 /**

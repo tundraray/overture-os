@@ -47,8 +47,9 @@ import {
 import {
   type AgentCreationDeps,
   createAgent,
-  createLogged,
+  OPERATION_LOG,
 } from '../operations/operation-support';
+import { createLogged } from '../logged-run';
 
 /** What the start of a training takes: who starts it, the agent, its active version and the cap from the settings. */
 export interface TrainingStartRequest {
@@ -145,7 +146,7 @@ export class TrainingOperations {
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'agents.training' });
-    this.logged = createLogged(this.logger);
+    this.logged = createLogged(this.logger, OPERATION_LOG);
     this.creation = { db, tasks, sessions };
     this.copying = {
       history,

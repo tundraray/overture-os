@@ -179,7 +179,7 @@ const ProbeLineSchema = z.object({
   fields: z.object({ detail: z.object({ text: z.string() }) }),
 });
 
-/** The console line of a refused start (`logStart`): the owner, the reason and the refused model (DC-3). */
+/** The console line of a refused start (`agents start refused`): the owner, the reason and the refused model (DC-3). */
 const StartRefusedLineSchema = z.object({
   message: z.literal('agents start refused'),
   fields: z.object({

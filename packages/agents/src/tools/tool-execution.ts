@@ -81,44 +81,50 @@ export function loggedCall(call: ResolvedCall): LoggedCall {
   };
 }
 
-/** Logs one tool call the runner ran (rule 9 of the plan): ids, tool, server, arguments, outcome, reason, duration. */
-export function logCall(
-  logger: Logger,
+/** The log record of one tool call: its level, message and fields. */
+export interface CallLog {
+  readonly level: 'info' | 'warn';
+  readonly message: string;
+  readonly fields: Record<string, unknown>;
+}
+
+/** The record of one tool call the runner ran (rule 9 of the plan): ids, tool, server, arguments, outcome, reason, duration. */
+export function callLog(
   call: LoggedCall,
   execution: ToolExecution | AbortedExecution | NotSent,
   startedAt: number,
-): void {
+): CallLog {
   const fields = { ...call, durationMs: Date.now() - startedAt };
   switch (execution.kind) {
     case 'done':
-      logger.info('tool call finished', {
-        ...fields,
-        outcome: execution.outcome,
-        reason: execution.failureReason ?? null,
-        resultChars: execution.text.length,
-      });
-      return;
+      return {
+        level: 'info',
+        message: 'tool call finished',
+        fields: {
+          ...fields,
+          outcome: execution.outcome,
+          reason: execution.failureReason ?? null,
+          resultChars: execution.text.length,
+        },
+      };
     case 'refused':
-      logger.info('tool call finished', {
-        ...fields,
-        outcome: 'refused',
-        reason: execution.reason,
-      });
-      return;
+      return {
+        level: 'info',
+        message: 'tool call finished',
+        fields: { ...fields, outcome: 'refused', reason: execution.reason },
+      };
     case 'aborted':
-      logger.info('tool call aborted by the step signal', {
-        ...fields,
-        outcome: null,
-        reason: 'aborted',
-      });
-      return;
+      return {
+        level: 'info',
+        message: 'tool call aborted by the step signal',
+        fields: { ...fields, outcome: null, reason: 'aborted' },
+      };
     case 'not_sent':
-      logger.warn('confirmed tool call not sent', {
-        ...fields,
-        outcome: null,
-        reason: execution.reason,
-      });
-      return;
+      return {
+        level: 'warn',
+        message: 'confirmed tool call not sent',
+        fields: { ...fields, outcome: null, reason: execution.reason },
+      };
   }
 }
 

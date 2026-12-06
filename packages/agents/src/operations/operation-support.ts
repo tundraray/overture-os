@@ -9,6 +9,7 @@ import { z } from 'zod';
 
 import type { AccessAudit, AccessGate } from '../access-gate';
 import { AgentsError } from '../errors';
+import type { LogScheme } from '../logged-run';
 import type { AgentsProviders } from '../model/providers/provider-registry';
 import type {
   AgentTaskInput,
@@ -23,7 +24,7 @@ import {
   type StartSource,
 } from '../start/resolve-start';
 import type { RunStart } from '../start/run-definition';
-import { logStart } from '../tools/agents/start-child';
+import { startLogFields } from '../tools/agents/start-child';
 
 /** The part of a confirmation request (`ToolRunner.confirmationRequest`) the operations read. */
 export const ConfirmationPayloadSchema = z.object({
@@ -80,37 +81,14 @@ export async function parentOf(
     : asAgent(tasks.get(task.parentId, ownerId));
 }
 
-/** Runs an operation and logs it with its ids, outcome and duration: `agents.<operation> answered` or `failed`. */
-export function createLogged(logger: Logger) {
-  return async function logged<T>(
-    operation: string,
-    fields: Record<string, unknown>,
-    work: () => Promise<T>,
-    outcomeOf: (result: T) => Record<string, unknown> = () => ({}),
-    /** The level of the success record: `debug` for an operation called on every runtime event. */
-    level: 'info' | 'debug' = 'info',
-  ): Promise<T> {
-    const startedAt = Date.now();
-    try {
-      const result = await work();
-      logger[level](`agents.${operation} answered`, {
-        ...fields,
-        outcome: 'ok',
-        ...outcomeOf(result),
-        durationMs: Date.now() - startedAt,
-      });
-      return result;
-    } catch (error) {
-      logger.warn(`agents.${operation} failed`, {
-        ...fields,
-        outcome: 'error',
-        durationMs: Date.now() - startedAt,
-        error,
-      });
-      throw error;
-    }
-  };
-}
+/** The records of the operations `apps/api` calls: `agents.<operation> answered` or `failed`. */
+export const OPERATION_LOG: LogScheme = {
+  prefix: 'agents.',
+  doneWord: 'answered',
+  doneFields: (described) => ({ outcome: 'ok', ...described }),
+  failedLevel: 'warn',
+  failedFields: { outcome: 'error' },
+};
 
 /** What `createAgent` works with. */
 export interface AgentCreationDeps {
@@ -207,12 +185,15 @@ export async function startRun(
   };
   if (resolution.kind === 'refused') {
     await auditStartRefusal(deps.audit, resolution);
-    logStart(deps.logger, {
-      ...entry,
-      rootId: null,
-      agentId: null,
-      refusal: resolution.reason,
-    });
+    deps.logger.info(
+      'agents start refused',
+      startLogFields({
+        ...entry,
+        rootId: null,
+        agentId: null,
+        refusal: resolution.reason,
+      }),
+    );
     throw new AgentsError(
       'START_REFUSED',
       `A start from source ${source.kind} is refused: ${resolution.reason}`,
@@ -224,6 +205,9 @@ export async function startRun(
   return {
     run: resolution.run,
     done: (agentId, rootId) =>
-      logStart(deps.logger, { ...entry, rootId, agentId, refusal: null }),
+      deps.logger.info(
+        'agents start done',
+        startLogFields({ ...entry, rootId, agentId, refusal: null }),
+      ),
   };
 }

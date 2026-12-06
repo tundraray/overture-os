@@ -1,8 +1,4 @@
-import {
-  type LogFields,
-  type Logger,
-  rememberSecret,
-} from '@overture-os/common';
+import { type Logger, rememberSecret } from '@overture-os/common';
 import {
   McpErrorCode,
   McpServerModeSchema,
@@ -40,6 +36,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { SECRET_MARK } from '../access-gate';
 import { AGENTS_CONFIG, AGENTS_LOGGER } from '../agents.tokens';
 import type { AgentsConfig } from '../config';
+import { createLogged, type LogScheme } from '../logged-run';
 import {
   CLIENT_INFO,
   type McpAuth,
@@ -348,6 +345,19 @@ function difference(
  * check, OAuth discovery and client registration run before the write and outside any transaction
  * (repository-over-transaction.md). Writes return the before/after without secret values for the audit (Invariant 6).
  */
+/** The records of a registry operation: `<operation> done`, `refused` with its code and reason, or `failed`. */
+const MCP_LOG: LogScheme = {
+  prefix: '',
+  doneWord: 'done',
+  doneFields: (described) => ({ ...described, outcome: 'done' }),
+  refusedFields: (error) =>
+    error instanceof McpError
+      ? { outcome: error.code, reason: error.reason }
+      : undefined,
+  failedLevel: 'error',
+  failedFields: {},
+};
+
 @Injectable()
 export class McpRegistry {
   private readonly logger: Logger;
@@ -355,6 +365,8 @@ export class McpRegistry {
   private readonly callTimeoutMs: number;
   /** Development only: `http` addresses pass the address rule. */
   private readonly allowHttp: boolean;
+
+  private readonly logged: ReturnType<typeof createLogged>;
 
   constructor(
     @Inject(Db) private readonly db: Db,
@@ -367,6 +379,7 @@ export class McpRegistry {
     config: Pick<AgentsConfig, 'mcpCallTimeoutMs' | 'allowHttpUrls'>,
   ) {
     this.logger = logger.child({ service: 'agents.mcp' });
+    this.logged = createLogged(this.logger, MCP_LOG);
     this.callTimeoutMs = config.mcpCallTimeoutMs;
     this.allowHttp = config.allowHttpUrls;
   }
@@ -672,7 +685,25 @@ export class McpRegistry {
       const tools = listed
         .map((tool) => toMcpTool(name, tool))
         .sort((a, b) => a.tool.localeCompare(b.tool));
-      this.logShapes(name, tools);
+      // One record per listing about the declared result shapes (tool-output-shapes design-core.md, Logging),
+      // measured by the same function the agent's step uses; the shape text and the schema stay out of the log.
+      const shapes = tools.flatMap(({ tool, outputSchema }) =>
+        outputSchema === undefined
+          ? []
+          : [{ tool, ...shapeBlockOf(outputSchema) }],
+      );
+      this.logger.info('mcp server tools listed', {
+        server: name,
+        tools: tools.length,
+        withShape: shapes.length,
+        longestShapeBlock: Math.max(
+          0,
+          ...shapes.map(({ block }) => block.length),
+        ),
+        truncatedShapes: shapes
+          .filter(({ truncated }) => truncated)
+          .map(({ tool }) => tool),
+      });
       return tools;
     } catch (error) {
       const reason = listingFailureReason(error, auth.mode);
@@ -684,30 +715,6 @@ export class McpRegistry {
       });
       throw checkFailed(reason);
     }
-  }
-
-  /**
-   * One record per listing about the declared result shapes (tool-output-shapes design-core.md, Logging),
-   * measured by the same function the agent's step uses; the shape text and the schema stay out of the log.
-   */
-  private logShapes(server: string, tools: readonly ListedMcpTool[]): void {
-    const shapes = tools.flatMap(({ tool, outputSchema }) =>
-      outputSchema === undefined
-        ? []
-        : [{ tool, ...shapeBlockOf(outputSchema) }],
-    );
-    this.logger.info('mcp server tools listed', {
-      server,
-      tools: tools.length,
-      withShape: shapes.length,
-      longestShapeBlock: Math.max(
-        0,
-        ...shapes.map(({ block }) => block.length),
-      ),
-      truncatedShapes: shapes
-        .filter(({ truncated }) => truncated)
-        .map(({ tool }) => tool),
-    });
   }
 
   /**
@@ -852,40 +859,5 @@ export class McpRegistry {
         : { error: error instanceof Error ? error.name : String(error) }),
     });
     return checkFailed(reason);
-  }
-
-  /** Runs a registry operation with one log record of its outcome, reason and duration. */
-  private async logged<T>(
-    operation: string,
-    fields: LogFields,
-    work: () => Promise<T>,
-  ): Promise<T> {
-    const startedAt = performance.now();
-    const durationMs = () => Math.round(performance.now() - startedAt);
-    try {
-      const result = await work();
-      this.logger.info(`${operation} done`, {
-        ...fields,
-        outcome: 'done',
-        durationMs: durationMs(),
-      });
-      return result;
-    } catch (error) {
-      if (error instanceof McpError) {
-        this.logger.warn(`${operation} refused`, {
-          ...fields,
-          outcome: error.code,
-          reason: error.reason,
-          durationMs: durationMs(),
-        });
-      } else {
-        this.logger.error(`${operation} failed`, {
-          ...fields,
-          durationMs: durationMs(),
-          error,
-        });
-      }
-      throw error;
-    }
   }
 }

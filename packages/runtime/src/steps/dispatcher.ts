@@ -31,7 +31,7 @@ import { TaskStepContext } from './step-context';
 import {
   cutOff,
   endTask,
-  logTaskEnds,
+  taskEndLog,
   type TaskEndDeps,
 } from '../tasks/task-end';
 import { readRunningLimit } from '../tasks/running-limit';
@@ -473,7 +473,8 @@ export class Dispatcher {
     );
     if (ended) {
       cutOff(this.deps, ended.stopped, 'stopped');
-      logTaskEnds(step.logger, ended.ends);
+      for (const record of ended.ends.map(taskEndLog))
+        step.logger[record.level]('task ended', record.fields);
     }
     const fields = { reason, durationMs: Date.now() - startedAt, error };
     if (!ended) {

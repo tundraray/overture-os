@@ -1,5 +1,4 @@
 import {
-  type LogFields,
   type Logger,
   rememberSecret,
   createSecretMasker,
@@ -23,6 +22,7 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import { SECRET_MARK } from '../../access-gate';
 import { AGENTS_LOGGER } from '../../agents.tokens';
+import { createLogged, type LogScheme } from '../../logged-run';
 import { PROVIDER_KINDS } from './provider-kinds';
 import {
   type ProviderReadiness,
@@ -140,9 +140,24 @@ function auditStateOf(
  * design-core.md, Contract). The key is write-only: no result carries its value, and a
  * key read or accepted goes to the secret memory before any log (KD-7). The registry writes no audit.
  */
+/** The records of a write or a check: `<operation> done`, `refused` with its code and count, or `failed`. */
+const PROVIDER_LOG: LogScheme = {
+  prefix: '',
+  doneWord: 'done',
+  doneFields: (described) => ({ ...described, outcome: 'done' }),
+  refusedFields: (error) =>
+    error instanceof ModelProviderError
+      ? { outcome: error.code, count: error.count }
+      : undefined,
+  failedLevel: 'error',
+  failedFields: {},
+};
+
 @Injectable()
 export class AgentsProviders {
   private readonly logger: Logger;
+
+  private readonly logged: ReturnType<typeof createLogged>;
 
   constructor(
     @Inject(Db) private readonly db: Db,
@@ -151,6 +166,7 @@ export class AgentsProviders {
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'agents.providers' });
+    this.logged = createLogged(this.logger, PROVIDER_LOG);
   }
 
   async list(): Promise<ProviderRegistryView[]> {
@@ -292,43 +308,6 @@ export class AgentsProviders {
     const row = remembered(await this.providerRows.find(name));
     if (row === undefined) throw providerNotFound(name);
     return row;
-  }
-
-  /** Runs a write or a check with one log record of its outcome and duration; values of the input stay out. */
-  private async logged<T>(
-    operation: string,
-    fields: LogFields,
-    work: () => Promise<T>,
-    describe: (result: T) => LogFields = () => ({}),
-  ): Promise<T> {
-    const startedAt = performance.now();
-    const durationMs = () => Math.round(performance.now() - startedAt);
-    try {
-      const result = await work();
-      this.logger.info(`${operation} done`, {
-        ...fields,
-        ...describe(result),
-        outcome: 'done',
-        durationMs: durationMs(),
-      });
-      return result;
-    } catch (error) {
-      if (error instanceof ModelProviderError) {
-        this.logger.warn(`${operation} refused`, {
-          ...fields,
-          outcome: error.code,
-          count: error.count,
-          durationMs: durationMs(),
-        });
-      } else {
-        this.logger.error(`${operation} failed`, {
-          ...fields,
-          durationMs: durationMs(),
-          error,
-        });
-      }
-      throw error;
-    }
   }
 }
 

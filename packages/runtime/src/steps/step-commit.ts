@@ -17,7 +17,7 @@ import type { TaskFailure, TaskValues } from '../tasks/guarded-transition';
 import {
   type EndedTask,
   endTask,
-  logTaskEnds,
+  taskEndLog,
   type TaskEndDeps,
   type TaskEndRecord,
   writeHeld,
@@ -139,33 +139,16 @@ const outcomeOf = (result: unknown): unknown =>
   (result as { outcome?: unknown } | null | undefined)?.outcome;
 
 /**
- * After the commit: «step committed» with what the transaction wrote, one record per child it
- * created, one for the question it asked and one per task it ended.
+ * The fields of the «step committed» record, logged after the commit: what the transaction wrote.
  */
-function logStepCommitted(
+function stepCommittedFields(
   step: TaskStepContext,
   result: StepResult,
   committed: CommittedStep,
   durationMs: number,
-): void {
-  const { logger } = step;
-  for (const child of committed.children) {
-    logger.info('child task created in step', {
-      childId: child.taskId,
-      childType: child.type,
-      depth: child.depth,
-      awaitedStep: child.awaitedStep,
-    });
-  }
+): Record<string, unknown> {
   const { row, question } = committed;
-  if (question !== undefined) {
-    logger.info('question asked', {
-      questionId: question.questionId,
-      kind: question.kind,
-      askerId: step.taskId,
-    });
-  }
-  logger.info('step committed', {
+  return {
     outcome: result.outcome,
     from: running,
     to: row.status,
@@ -183,8 +166,7 @@ function logStepCommitted(
       stoppedIds: committed.stopped.map((task) => task.taskId),
     }),
     durationMs,
-  });
-  logTaskEnds(logger, committed.ends);
+  };
 }
 
 /** Commits a step's result: the one transaction that fixes a step entirely (KD-2, Flow 1). */
@@ -236,7 +218,28 @@ export class StepCommitter {
           return notCommitted('rejected');
         }
         crashPoints.hit('step.after-commit');
-        logStepCommitted(step, result, outcome, durationMs);
+        // After the commit: one record per child created, one for the question asked, the step, one per task ended.
+        for (const child of outcome.children) {
+          logger.info('child task created in step', {
+            childId: child.taskId,
+            childType: child.type,
+            depth: child.depth,
+            awaitedStep: child.awaitedStep,
+          });
+        }
+        if (outcome.question !== undefined) {
+          logger.info('question asked', {
+            questionId: outcome.question.questionId,
+            kind: outcome.question.kind,
+            askerId: step.taskId,
+          });
+        }
+        logger.info(
+          'step committed',
+          stepCommittedFields(step, result, outcome, durationMs),
+        );
+        for (const record of outcome.ends.map(taskEndLog))
+          logger[record.level]('task ended', record.fields);
         return {
           outcome: 'committed',
           stopped: outcome.stopped,
@@ -630,7 +633,8 @@ export class StepCommitter {
         stoppedIds: ended.stopped.map((task) => task.taskId),
       }),
     });
-    logTaskEnds(logger, ended.ends);
+    for (const record of ended.ends.map(taskEndLog))
+      logger[record.level]('task ended', record.fields);
     return { outcome: 'invalid', stopped: ended.stopped };
   }
 }

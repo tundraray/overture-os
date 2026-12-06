@@ -45,7 +45,7 @@ import type { ToolCaller, ToolReview } from './tool';
 import {
   type AbortedExecution,
   createMcpCalls,
-  logCall,
+  callLog,
   loggedCall,
   type McpCalls,
   type NotSent,
@@ -242,7 +242,12 @@ export class ToolRunner {
   ): Promise<ToolExecution | AbortedExecution> {
     const startedAt = Date.now();
     const execution = await this.execute(call, ctx);
-    logCall(ctx.logger, loggedCall(call), execution, startedAt);
+    const { level, message, fields } = callLog(
+      loggedCall(call),
+      execution,
+      startedAt,
+    );
+    ctx.logger[level](message, fields);
     return execution;
   }
 
@@ -278,7 +283,12 @@ export class ToolRunner {
         prepared.kind === 'prepared'
           ? await this.runInCommit(call, prepared.value, effects)
           : prepared;
-      logCall(logger, loggedCall(call), execution, startedAt);
+      const { level, message, fields } = callLog(
+        loggedCall(call),
+        execution,
+        startedAt,
+      );
+      logger[level](message, fields);
       return execution;
     };
   }
@@ -374,7 +384,12 @@ export class ToolRunner {
           const execution: ToolExecution | NotSent = (await mark(key))
             ? await run(effects)
             : { kind: 'not_sent', reason: 'not_awaiting' };
-          logCall(ctx.logger, loggedCall(sent), execution, startedAt);
+          const { level, message, fields } = callLog(
+            loggedCall(sent),
+            execution,
+            startedAt,
+          );
+          ctx.logger[level](message, fields);
           return execution;
         },
       };
@@ -387,11 +402,21 @@ export class ToolRunner {
         kind: 'not_sent',
         reason: intent.outcome === 'fenced' ? 'fenced' : 'not_awaiting',
       };
-      logCall(ctx.logger, loggedCall(sent), notSent, startedAt);
+      const { level, message, fields } = callLog(
+        loggedCall(sent),
+        notSent,
+        startedAt,
+      );
+      ctx.logger[level](message, fields);
       return notSent;
     }
     const execution = await this.execute(sent, ctx, confirmed, answers);
-    logCall(ctx.logger, loggedCall(sent), execution, startedAt);
+    const { level, message, fields } = callLog(
+      loggedCall(sent),
+      execution,
+      startedAt,
+    );
+    ctx.logger[level](message, fields);
     return { kind: 'sent', execution };
   }
 

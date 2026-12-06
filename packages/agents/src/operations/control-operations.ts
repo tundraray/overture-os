@@ -43,12 +43,13 @@ import {
   agentTask,
   asAgent,
   type ConfirmationPayloadSchema,
-  createLogged,
+  OPERATION_LOG,
   parentOf,
   QuestionInputSchema,
 } from './operation-support';
 import { isQuestion } from '../session/task-tree';
 import { trainingTreeMember } from '../training/training-tree';
+import { createLogged } from '../logged-run';
 
 const { waiting, stopped, failed } = TaskStatusSchema.enum;
 const {
@@ -117,7 +118,7 @@ export class ControlOperations {
     private readonly accounts: Pick<McpAccounts, 'saveToken'>,
   ) {
     this.logger = logger.child({ service: 'agents.sessions' });
-    this.logged = createLogged(this.logger);
+    this.logged = createLogged(this.logger, OPERATION_LOG);
   }
 
   /**
