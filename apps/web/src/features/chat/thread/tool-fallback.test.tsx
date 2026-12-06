@@ -1,22 +1,11 @@
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import type { ComponentProps } from 'react';
 import { EDIT_RECORD_TOOL, PROPOSE_STEPS_TOOL } from '@overture-os/contracts';
 import { render, screen, within } from '@/test/render';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ToolFallback } from '@/features/chat/thread/tool-fallback.aui';
-import { ShellServicesContext } from '@/features/shell/shell-actions';
 import type { ToolCallArtifact } from '@/features/chat/feed/to-feed';
-import { createShellServices } from '@/features/shell/shell-services';
-
-/** A record tool's block reads the library list from the shell's services. */
-function ShellServices({ children }: { children: ReactNode }) {
-  const [services] = useState(() => createShellServices());
-  return (
-    <ShellServicesContext.Provider value={services}>
-      {children}
-    </ShellServicesContext.Provider>
-  );
-}
+import { ShellServicesProvider } from '@/test/shell-services';
 
 // The block reads only the message time from the assistant-ui store; nothing else of the runtime is needed.
 vi.mock('@assistant-ui/react', async (importOriginal) => {
@@ -58,7 +47,7 @@ describe('ToolFallback', () => {
       resume: vi.fn(),
       respondToApproval: vi.fn<() => Promise<void>>(),
     };
-    render(<ToolFallback {...props} />);
+    render(<ToolFallback {...props} />, { wrapper: ShellServicesProvider });
 
     const trigger = screen.getByRole('button', {
       name: /^search_issues: sign-in needed/,
@@ -108,7 +97,7 @@ describe('ToolFallback', () => {
         resume: vi.fn(),
         respondToApproval: vi.fn<() => Promise<void>>(),
       };
-      render(<ToolFallback {...props} />, { wrapper: ShellServices });
+      render(<ToolFallback {...props} />, { wrapper: ShellServicesProvider });
 
       expect(
         screen.getByText(
@@ -141,7 +130,7 @@ describe('ToolFallback', () => {
         resume: vi.fn(),
         respondToApproval: vi.fn<() => Promise<void>>(),
       };
-      render(<ToolFallback {...props} />, { wrapper: ShellServices });
+      render(<ToolFallback {...props} />, { wrapper: ShellServicesProvider });
 
       expect(screen.getByRole('button', { name: trigger })).toBeInTheDocument();
     },

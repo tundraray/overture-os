@@ -19,8 +19,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { SidebarGroupLabel, SidebarMenuAction } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
-import { MENU_ROW } from '../notifications/thread-notifications-menu';
-import { ThreadTitleField } from '../thread-title-field';
+import { MENU_ROW } from '@/components/thread-menu';
+import { ThreadTitleField } from '@/components/thread-title-field';
 
 /** Holds the section id on its «⋯»: the list finds the button by it. */
 export const SECTION_ACTIONS_ATTRIBUTE = 'data-section-actions';

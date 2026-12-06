@@ -3,7 +3,7 @@ import { render, within } from '@/test/render';
 import userEvent from '@testing-library/user-event';
 import type { ThreadMessageLike } from '@assistant-ui/react';
 import { describe, expect, it, vi } from 'vitest';
-import { DecisionCard } from '@/features/chat/cards/decision-card';
+import { DecisionCard } from '@/features/chat/cards/decision/decision-card';
 import {
   WaitingFrameContext,
   type WaitingCardProps,
@@ -16,6 +16,7 @@ import {
   fixtureTime,
   historyEntry,
 } from '@/test/fixtures';
+import { ShellServicesProvider } from '@/test/shell-services';
 
 // The block reads only the message time from the assistant-ui store; nothing else of the runtime is needed.
 vi.mock('@assistant-ui/react', async (importOriginal) => {
@@ -155,7 +156,10 @@ function renderBlock(messages: ThreadMessageLike[], callId: string) {
     resume: vi.fn(),
     respondToApproval: vi.fn<() => Promise<void>>(),
   };
-  return within(render(<ToolFallback {...props} />).container);
+  return within(
+    render(<ToolFallback {...props} />, { wrapper: ShellServicesProvider })
+      .container,
+  );
 }
 
 /** A card as the open card of the waiting stack shows it. */
@@ -174,6 +178,7 @@ function renderCard(request: WaitingCardProps['confirmation']) {
       inStack(
         <DecisionCard confirmation={request} byChat onDecide={onDecide} />,
       ),
+      { wrapper: ShellServicesProvider },
     ).container,
   );
 }

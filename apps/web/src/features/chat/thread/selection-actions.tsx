@@ -14,7 +14,7 @@ import { Quote } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { appendQuote } from '@/features/chat/quote';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { shellTargetElement } from '@/lib/focus';
 
 /**

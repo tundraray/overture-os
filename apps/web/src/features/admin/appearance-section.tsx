@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import type { ThemeId } from '@overture-os/contracts';
 import { PageHeader } from '@/components/page-header';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { ThemePicker, type ThemeChoice } from '@/components/theme-picker';
 import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';

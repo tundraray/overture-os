@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
-import { useShellServices } from '../shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 
 /** How long the archive notice with "Restore" stays (HO-05: as long as an error notice). */
 export const ARCHIVE_NOTICE_MS = 6000;

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SidebarProvider } from '@/components/ui/sidebar';
-import { SIDEBAR_DEFAULT_WIDTH } from '@/features/shell/sidebar-settings';
+import { SIDEBAR_DEFAULT_WIDTH } from '@/lib/shell/sidebar-settings';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import type {
   ThreadGroup,
@@ -15,6 +15,7 @@ import {
   ThreadHistoryListView,
   type ThreadHistoryListViewProps,
 } from './thread-history-list';
+import { ShellServicesProvider } from '@/test/shell-services';
 
 const entry = (
   id: string,
@@ -55,11 +56,13 @@ const GROUPS: readonly ThreadGroup[] = [
 
 function Wrapper({ children }: { children: ReactNode }) {
   return (
-    <TooltipProvider>
-      <SidebarProvider defaultOpen defaultWidth={SIDEBAR_DEFAULT_WIDTH}>
-        <nav aria-label="Chat history">{children}</nav>
-      </SidebarProvider>
-    </TooltipProvider>
+    <ShellServicesProvider>
+      <TooltipProvider>
+        <SidebarProvider defaultOpen defaultWidth={SIDEBAR_DEFAULT_WIDTH}>
+          <nav aria-label="Chat history">{children}</nav>
+        </SidebarProvider>
+      </TooltipProvider>
+    </ShellServicesProvider>
   );
 }
 

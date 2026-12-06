@@ -8,7 +8,7 @@ import { CAPTION } from '@/components/admin-form';
 import { diffTextLines } from '@/components/line-diff';
 import { DiffSummary, TextDiff } from '@/components/text-diff';
 import { Button } from '@/components/ui/button';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 import { cn } from '@/lib/utils';

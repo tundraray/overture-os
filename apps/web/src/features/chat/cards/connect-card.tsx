@@ -26,8 +26,9 @@ import {
 import {
   takeConnectReturn,
   type ConnectReturn,
-} from '@/features/admin/connect-return';
-import { mcpApi } from '@/features/admin/mcp-api';
+} from '@/features/account/connect-return';
+import { mcpApi } from '@/features/account/mcp-api';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { logger } from '@/lib/logger';
 import { cn } from '@/lib/utils';
 
@@ -85,6 +86,7 @@ export function ConnectCard({
   const [sent, setSent] = useState<Pressed | null>(null);
   const [signingIn, setSigningIn] = useState(false);
   const { pressed, busy, failed, decide } = useDecisionSend<Pressed>(onDecide);
+  const { mcpConnections } = useShellServices();
 
   if (!content.success) {
     logger.error('[web-feed] connect card outside the contract', {
@@ -113,7 +115,7 @@ export function ConnectCard({
     );
     if (taken && which === 'connect') {
       toast.success(t('connected', { server }));
-      mcpApi.connectionsChanged();
+      mcpConnections.changed();
     }
   };
   const connect = (): void => {

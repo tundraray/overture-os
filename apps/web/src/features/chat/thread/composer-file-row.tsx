@@ -4,9 +4,9 @@ import { useCallback, useEffect, useRef, useState, type FC } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
 import { attachFiles } from '@/features/chat/composer-files';
-import type { ComposerFile, SeedTarget } from '@/features/chat/composer-seed';
+import type { ComposerFile, SeedTarget } from '@/lib/shell/composer-seed';
 import { ComposerFileTile } from '@/features/chat/conversation-file';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { focusShellTarget } from '@/lib/focus';
 
 /** «Attach» for the files of one choice, paste or drop; the composer then announces them once (MC-3). */

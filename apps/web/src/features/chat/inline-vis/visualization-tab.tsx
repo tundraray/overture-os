@@ -3,9 +3,11 @@
 import { TextMessagePartProvider } from '@assistant-ui/react';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { MarkdownText } from '@/features/chat/content/markdown-text';
-import { sourceKeyOf, type FeedSource } from '@/features/chat/feed/feed-store';
+import { sourceKeyOf, type FeedSource } from '@/lib/shell/feed-source';
 import { readEntry } from '@/features/chat/feed/read-entry';
-import { TabState } from '@/features/shell/workspace/tab-state';
+import { useShellServices } from '@/lib/shell/shell-services';
+import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
+import { TabState } from '@/components/tab-state';
 import { useResource, type Resource } from '@/hooks/use-resource';
 import {
   VisualizationPlaceContext,
@@ -21,13 +23,11 @@ export type VisualizationKey = {
 };
 
 /** The block's text — its fence included — from its answer (feed-widgets KD-4); null when no such block stands there. */
-async function readBlock({
-  source,
-  seq,
-  start,
-  end,
-}: VisualizationKey): Promise<string | null> {
-  const read = await readEntry(source, seq);
+async function readBlock(
+  api: ThreadsApiClient,
+  { source, seq, start, end }: VisualizationKey,
+): Promise<string | null> {
+  const read = await readEntry(api, { source, seq });
   if (read?.entry.kind !== 'model_answer') return null;
   const block = read.entry.content.text.slice(start, end);
   return block.trimStart().startsWith('```') ? block : null;
@@ -36,8 +36,9 @@ async function readBlock({
 /** The block's text, read once: the answer does not change after it is written (Contract Definitions, «Читается снова»). */
 function useVisualizationBlock(key: VisualizationKey): Resource<string | null> {
   const { source, seq, start, end } = key;
+  const { apiClient } = useShellServices();
   return useResource(
-    () => readBlock(key),
+    () => readBlock(apiClient, key),
     `${sourceKeyOf(source)}|${seq}|${start}|${end}`,
     'chat',
   );

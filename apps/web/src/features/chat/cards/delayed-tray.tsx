@@ -21,7 +21,7 @@ import {
   delayedReasonText,
 } from '@/features/chat/delayed-errors';
 import { useFeed } from '@/features/chat/feed/feed-context';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 
 /** message-queue.md, «Отложено»: three rows are shown, the rest open under «{N} more». */
 const VISIBLE_ROWS = 3;

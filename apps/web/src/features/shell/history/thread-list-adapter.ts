@@ -2,10 +2,10 @@ import type { RemoteThreadListAdapter } from '@assistant-ui/react';
 import type { ThreadListResponse, ThreadSummary } from '@overture-os/contracts';
 import { logger } from '@/lib/logger';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
-import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
-import type { ShellStatusStore } from '../shell-status-store';
+import { describeApiError } from '@/lib/api/api-request';
+import type { ShellStatusStore } from '@/lib/shell/shell-status-store';
 import { createTitlePollStream } from './title-poller';
-import type { PlaceFailure, PlacesStore } from './places-store';
+import type { PlacesStore } from './places-store';
 
 // @assistant-ui/react re-exports the adapter type only; the metadata type is derived from it
 // (@assistant-ui/core is a transitive dependency and is not imported directly).
@@ -13,23 +13,17 @@ type RemoteThreadMetadata = Awaited<
   ReturnType<RemoteThreadListAdapter['fetch']>
 >;
 
-/** The thread operations' notices, the MC-6 failures of a place and a section among them. */
-export type OperationNotifier = Record<
-  'renameFailed' | 'deleted' | 'deleteFailed' | 'archiveFailed' | PlaceFailure,
-  () => void
->;
-
 export type ThreadListAdapterDeps = {
   api: ThreadsApiClient;
   status: ShellStatusStore;
-  notify: Pick<
-    OperationNotifier,
-    'renameFailed' | 'deleted' | 'deleteFailed' | 'archiveFailed'
+  /**
+   * Page 1's pinned ones and sections go there, and the mark that a later page was loaded (KD-1); rename, delete and
+   * archive are its operations.
+   */
+  places: Pick<
+    PlacesStore,
+    'readFirstPage' | 'markNextPage' | 'rename' | 'remove' | 'setArchived'
   >;
-  /** Page 1's pinned ones and sections go there, and the mark that a later page was loaded (KD-1). */
-  places: Pick<PlacesStore, 'readFirstPage' | 'markNextPage'>;
-  /** The conversations' feed stores: a deleted conversation's store is dropped. */
-  feeds: { forget: (remoteId: string) => void };
 };
 
 /**
@@ -83,9 +77,7 @@ export type ThreadListAdapter = RemoteThreadListAdapter & {
 export function createThreadListAdapter({
   api,
   status,
-  notify,
   places,
-  feeds,
 }: ThreadListAdapterDeps): ThreadListAdapter {
   const empty = new Set<string>();
   const created = new Map<string, ReturnType<typeof customOf>>();
@@ -139,73 +131,20 @@ export function createThreadListAdapter({
     async fetch(threadId) {
       return toRemoteMetadata(await api.getThread(threadId));
     },
-    async rename(remoteId, newTitle) {
-      try {
-        await api.renameThread({ threadId: remoteId, title: newTitle });
-      } catch (error) {
-        logger.error('[web-shell] thread rename failed', {
-          remoteId,
-          ...describeApiError(error),
-        });
-        notify.renameFailed();
-        throw error;
-      }
-    },
-    async delete(remoteId) {
-      const cleanup = empty.delete(remoteId);
-      const silent = quiet.delete(remoteId);
-      try {
-        await api.deleteThread(remoteId);
-      } catch (error) {
-        // 404: the thread is already gone (AC-16.3) — the user's intent is fulfilled.
-        if (!(isApiRequestError(error) && error.kind === 'not_found')) {
-          if (cleanup) {
-            // The row stays in the list; the employee can delete it by hand.
-            logger.warn('[web-shell] empty thread cleanup failed', {
-              remoteId,
-              ...describeApiError(error),
-            });
-          } else {
-            logger.error('[web-shell] thread delete failed', {
-              remoteId,
-              ...describeApiError(error),
-            });
-            if (!silent) notify.deleteFailed();
-          }
-          throw error;
-        }
-      }
-      feeds.forget(remoteId);
-      status.getState().forgetThread(remoteId);
-      if (cleanup)
-        logger.info('[web-shell] empty thread cleanup done', {
-          remoteId,
-          outcome: 'deleted',
-        });
-      else if (!silent) notify.deleted();
-    },
+    rename: (remoteId, newTitle) => places.rename(remoteId, newTitle),
+    delete: (remoteId) =>
+      places.remove(remoteId, {
+        cleanup: empty.delete(remoteId),
+        silent: quiet.delete(remoteId),
+      }),
     // KD-2: the library's own archive leaves the open conversation (AC-06.2), so "Archive" updates the row's `custom`
     // with `archivedAt` and only that mark goes to the server; a refusal rejects and the library shows the row again.
     archive: () => Promise.reject(new Error('Archive is not supported')),
-    async updateCustom(remoteId, custom) {
-      const archived = typeof custom?.['archivedAt'] === 'string';
-      const silent = quiet.delete(remoteId);
-      try {
-        await api.setThreadArchived(remoteId, archived);
-        logger.info('[web-shell] thread archive saved', {
-          threadId: remoteId,
-          archived,
-        });
-      } catch (error) {
-        logger.error('[web-shell] thread archive failed', {
-          threadId: remoteId,
-          archived,
-          ...describeApiError(error),
-        });
-        if (!silent) notify.archiveFailed();
-        throw error;
-      }
-    },
+    updateCustom: (remoteId, custom) =>
+      places.setArchived(remoteId, {
+        archived: typeof custom?.['archivedAt'] === 'string',
+        silent: quiet.delete(remoteId),
+      }),
     // The library asks once, right after `initialize()` and before any answer, which the poll closes at
     // once; the conversation's runtime asks again after the first model answer (spike S-1, c).
     async generateTitle(remoteId, messages) {

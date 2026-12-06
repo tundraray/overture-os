@@ -25,7 +25,7 @@ import { ThreadNotice } from '@/components/thread-notice';
 import { StateBadge } from '@/components/state-badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useReloadOnAnyChange } from '@/features/shell/use-reload-on-any-change';
+import { useReloadOnAnyChange } from '@/lib/shell/use-reload-on-any-change';
 import {
   usePagedResource,
   useResource,
@@ -37,7 +37,7 @@ import { isNotFound } from '@/lib/admin-errors';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import { focusShellTarget } from '@/lib/focus';
 import { logger } from '@/lib/logger';
-import { schedulesApi } from '@/features/schedules/schedules-api';
+import { schedulesApi } from '@/lib/api/schedules-api';
 import { describeSchedulesError } from '@/features/schedules/schedules-errors';
 import { schedulesPath, threadPath } from '@/lib/shell-route';
 import { startTimer } from '@/lib/timer';
@@ -48,7 +48,7 @@ import {
   useReloadAfterTerm,
   zoneLine,
 } from './schedule-parts';
-import { formatRunTime } from './schedule-rule-field';
+import { formatRunTime } from '@/components/schedule-rule-field';
 import { PageContainer } from '@/components/page-container';
 
 /** Rows of the settings skeleton (SH-05, Loading). */

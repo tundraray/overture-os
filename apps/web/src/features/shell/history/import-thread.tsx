@@ -4,7 +4,7 @@ import type { Ref } from 'react';
 import { MAX_FILE_MB_MAX, MEGABYTE } from '@overture-os/contracts';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import { threadsApiClient } from '@/features/chat/threads-api-client';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 
@@ -23,6 +23,7 @@ type ThreadImportInputProps = {
  */
 export function ThreadImportInput({ ref, onImported }: ThreadImportInputProps) {
   const t = useTranslations('shell.import');
+  const { apiClient } = useShellServices();
 
   const refusalOf = (error: unknown): string => {
     if (!isApiRequestError(error)) return t('failed');
@@ -49,10 +50,7 @@ export function ThreadImportInput({ ref, onImported }: ThreadImportInputProps) {
     }
     const status = toast.loading(t('status'));
     try {
-      const thread = await threadsApiClient.importThread(
-        file,
-        t('titleSuffix'),
-      );
+      const thread = await apiClient.importThread(file, t('titleSuffix'));
       toast.dismiss(status);
       logger.info('conversation imported', {
         threadId: thread.id,

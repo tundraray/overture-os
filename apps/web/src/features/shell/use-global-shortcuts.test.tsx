@@ -4,7 +4,7 @@ import { useGlobalShortcuts } from './use-global-shortcuts';
 
 const { newChat } = vi.hoisted(() => ({ newChat: vi.fn() }));
 
-vi.mock('@/features/shell/shell-actions', () => ({
+vi.mock('@/lib/shell/shell-actions', () => ({
   useShellActions: () => ({ newChat }),
 }));
 

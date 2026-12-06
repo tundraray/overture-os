@@ -10,14 +10,13 @@ import { ShellLink } from '@/components/shell-link';
 import { ThreadNotice } from '@/components/thread-notice';
 import { buttonVariants } from '@/components/ui/button';
 import { useResource } from '@/hooks/use-resource';
-import { adminApi } from '@/features/admin/admin-api';
 import { focusShellTarget } from '@/lib/focus';
 import { builtinName } from '@/i18n/builtin-name';
-import { libraryApi } from '@/features/library/library-api';
+import { libraryApi, systemLibraryApi } from '@/features/library/library-api';
 import { isHiddenFromViewer } from '@/features/library/library-errors';
 import { adminRecordPath, libraryPath, recordPath } from '@/lib/shell-route';
 import { RecordSkeleton } from '../record-page';
-import { MemoryTable } from './memory-table';
+import { MemoryTable } from '@/components/memory-table';
 import { PageContainer } from '@/components/page-container';
 
 export type MemoryPageProps = { id: string; variant: 'library' | 'panel' };
@@ -33,7 +32,7 @@ export function MemoryPage({ id, variant }: MemoryPageProps) {
   const locale = useLocale();
   const record = useResource(
     () =>
-      variant === 'library' ? libraryApi.get(id) : adminApi.library.get(id),
+      variant === 'library' ? libraryApi.get(id) : systemLibraryApi.get(id),
     `${variant}:record:${id}`,
     'library',
   );

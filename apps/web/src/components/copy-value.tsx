@@ -3,7 +3,7 @@
 import { useEffect, useId, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { Button } from '@/components/ui/button';
 import {
   Tooltip,

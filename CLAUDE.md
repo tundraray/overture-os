@@ -69,6 +69,7 @@ Each app and package has its own `CLAUDE.md` with the rules local to it.
 - Keep documents and review rounds to what blocks building. Do not propagate "affected decisions" marks into neighbouring documents, and do not spend fix rounds on recommended-level findings.
 - Write in Russian for a reader with no preparation; technical terms and code stay English. Diagrams carry the explanation: how it works now and where the change plugs in.
 - The body holds only what is built and how it works: no decision history, rejected options or repeats.
+- A document describes only the current state. When something changes, rewrite every mention of it to the new state, and delete the old text. Leave no deprecated descriptions, no "was/now" or "было/стало" pairs, no "previously", "replaced by" or "renamed from", and no stale names. The change itself is recorded only in Update History.
 - For a non-trivial screen or configuration model, look at how comparable products solve it and state how many items each dimension must hold, before the first proposal.
 - `docs/code-system/` records patterns and approaches, not the file tree: no file inventories or per-folder file lists. A path appears only as the one example a pattern needs.
 - Files under `docs/` are edited only by the agent type that owns the document; other agents hand it the exact change.

@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import type { FileKind, FileSummary } from '@overture-os/contracts';
 import { useOpenTab } from '@/features/chat/feed/feed-context';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { describeApiError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 

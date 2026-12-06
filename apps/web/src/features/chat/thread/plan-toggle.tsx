@@ -5,8 +5,8 @@ import { ListChecksIcon } from 'lucide-react';
 import { useStore } from 'zustand';
 import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import { COMPOSER_ICON_BUTTON } from '@/features/chat/thread/composer-classes';
-import type { SeedTarget } from '@/features/chat/composer-seed';
-import { useShellServices } from '@/features/shell/shell-actions';
+import type { SeedTarget } from '@/lib/shell/composer-seed';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { cn } from '@/lib/utils';
 
 /** Plan mode of the target's next message (composerSeed), read by the toggle and the field's placeholder. */

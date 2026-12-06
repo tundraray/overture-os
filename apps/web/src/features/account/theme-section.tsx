@@ -8,7 +8,7 @@ import {
   ThemePicker,
   type ThemeChoice,
 } from '@/components/theme-picker';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { describeApiError } from '@/lib/api/api-request';
 import { authApi } from '@/features/auth/auth-api';
 import {

@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useSidebar } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useNow } from '@/features/shell/use-now';
+import { useNow } from '@/lib/shell/use-now';
 import { focusShellTarget, isFinePointer } from '@/lib/focus';
 import {
   isSearchActive,
@@ -22,7 +22,7 @@ import {
   type SearchState,
   type SearchStore,
 } from '@/features/search/search-store';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { SEARCH_RESULT_ATTRIBUTE, SearchResult } from './search-result';
 
 const SEARCH_RESULT_SELECTOR = `a[${SEARCH_RESULT_ATTRIBUTE}]`;

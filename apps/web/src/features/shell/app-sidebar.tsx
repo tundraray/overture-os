@@ -21,7 +21,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { useAdminRight } from './use-admin-right';
+import { useAdminRight } from '@/lib/shell/use-admin-right';
 import { AdminSidebarNav } from '@/features/admin/admin-sidebar-nav';
 import { useShortcutLabel } from '@/features/shell/use-global-shortcuts';
 import { useMediaQuery } from '@/features/shell/use-media-query';
@@ -31,10 +31,11 @@ import { focusShellTarget } from '@/lib/focus';
 import { ShellLink } from '@/components/shell-link';
 import { cn } from '@/lib/utils';
 import { ConversationSearch } from '@/features/search/conversation-search';
-import { offerShown } from './notifications/notifications-store';
-import { useEnableNotifications } from './notifications/use-enable-notifications';
-import { useShellActions, useShellServices } from './shell-actions';
-import { THREAD_LINK_ATTRIBUTE } from './history/thread-history-item';
+import { offerShown } from '@/lib/shell/notifications-store';
+import { useEnableNotifications } from '@/lib/shell/use-enable-notifications';
+import { useShellActions } from '@/lib/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
+import { THREAD_LINK_ATTRIBUTE } from '@/components/thread-menu';
 import { ThreadHistoryList } from './history/thread-history-list';
 import { NavRail, SIDEBAR_ID } from './nav-rail';
 import { USER_MENU_ATTRIBUTE } from './user-menu';

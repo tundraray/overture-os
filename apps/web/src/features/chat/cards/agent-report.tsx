@@ -8,16 +8,17 @@ import { CheckIcon, CopyIcon, FileCheck } from 'lucide-react';
 import { AgentStatus } from '@/components/agent-status';
 import { CompactCard, type OpenCard } from '@/features/chat/cards/compact-card';
 import { readEntry } from '@/features/chat/feed/read-entry';
-import { TabState } from '@/features/shell/workspace/tab-state';
+import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
+import { TabState } from '@/components/tab-state';
 import { useResource, type Resource } from '@/hooks/use-resource';
 import { visualizationLanguages } from '@/features/chat/inline-vis/inline-visualization';
 import { MarkdownText } from '@/features/chat/content/markdown-text';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
 import { failureReasonText } from '@/lib/agent-format';
 import { formatDuration, formatListTime } from '@/i18n/formats';
-import { sourceKeyOf, type FeedSource } from '@/features/chat/feed/feed-store';
+import { sourceKeyOf, type FeedSource } from '@/lib/shell/feed-source';
 import type { ReportPartData } from '@/features/chat/feed/to-feed';
 import { agentPath } from '@/lib/shell-route';
 import type { AgentsTranslator, ErrorsTranslator } from '@/i18n/catalog';
@@ -85,11 +86,11 @@ const reportName = (t: AgentsTranslator, description: string): string =>
 type ReportKey = { source: FeedSource; seq: number };
 
 /** The report at its entry (feed-widgets KD-4); null when no report stands there. Read once: a report does not change. */
-async function readReport({
-  source,
-  seq,
-}: ReportKey): Promise<ReportPartData | null> {
-  const read = await readEntry(source, seq);
+async function readReport(
+  api: ThreadsApiClient,
+  { source, seq }: ReportKey,
+): Promise<ReportPartData | null> {
+  const read = await readEntry(api, { source, seq });
   if (read?.entry.kind !== 'child_report') return null;
   return {
     ...read.entry.content,
@@ -100,8 +101,9 @@ async function readReport({
 }
 
 function useReport(key: ReportKey): Resource<ReportPartData | null> {
+  const { apiClient } = useShellServices();
   return useResource(
-    () => readReport(key),
+    () => readReport(apiClient, key),
     `${sourceKeyOf(key.source)}|${key.seq}`,
     'agents',
   );

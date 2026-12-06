@@ -46,6 +46,7 @@ import {
   type LevelDraft,
 } from '../levels/use-level-draft';
 import { roleToolsServerPath } from '../roles/role-tools-tab';
+import { audienceApi } from '@/features/library/plugins/audience-api';
 
 type AccessRead = { access: ServerAccess; roles: readonly RoleSummary[] };
 
@@ -75,7 +76,7 @@ export function useServerAccess(server: string): ServerAccessState {
   const read = useResource(async (): Promise<AccessRead> => {
     const [access, roles] = await Promise.all([
       adminApi.servers.access(server),
-      adminApi.roles.list(),
+      audienceApi.roles(),
     ]);
     return { access, roles };
   }, `server-access:${server}`);

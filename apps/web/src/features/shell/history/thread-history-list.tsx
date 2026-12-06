@@ -29,10 +29,10 @@ import {
   SidebarMenu,
 } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useNow } from '@/features/shell/use-now';
+import { useNow } from '@/lib/shell/use-now';
 import { focusAfterNewChat, focusShellTarget } from '@/lib/focus';
 import { createCoalescedRunner } from '@/lib/live/coalesced-runner';
-import { asideTabOf } from '@/features/shell/workspace/panel-store';
+import { asideTabOf } from '@/lib/shell/panel-store';
 import { cn } from '@/lib/utils';
 import { logger } from '@/lib/logger';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
@@ -51,7 +51,7 @@ import {
 } from './list-rows';
 import { SECTION_GROUP_ATTRIBUTE, useListDrag } from './use-list-drag';
 import { type SectionGroup, useSectionDeletion } from './use-section-deletion';
-import { DeleteThreadDialog } from './delete-thread-dialog';
+import { DeleteThreadDialog } from '@/components/delete-thread-dialog';
 import {
   THREAD_ROW_ATTRIBUTE,
   ThreadHistoryItem,
@@ -66,14 +66,14 @@ import {
   SectionHeader,
   type SectionHeaderProps,
 } from './section-header';
-import { ThreadTitleField } from '../thread-title-field';
-import { useShellServices, useShellStatus } from '../shell-actions';
-import { useEnableNotifications } from '../notifications/use-enable-notifications';
-import { useOpenBranch } from '../workspace/use-open-branch';
+import { ThreadTitleField } from '@/components/thread-title-field';
+import { useShellServices, useShellStatus } from '@/lib/shell/shell-services';
+import { useEnableNotifications } from '@/lib/shell/use-enable-notifications';
+import { useOpenBranch } from '@/features/chat/thread/use-open-branch';
 import {
   useRestoreFromArchive,
   useUnarchiveThread,
-} from './use-restore-from-archive';
+} from '@/lib/shell/use-restore-from-archive';
 import { useArchivedNotice, useArchiveThread } from './use-archive-thread';
 
 export type ThreadHistoryListState =

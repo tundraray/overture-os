@@ -11,7 +11,7 @@ export const field =
 export const inkButton =
   'bg-foreground text-background transition-opacity duration-(--duration-fast) hover:opacity-90 forced-colors:border';
 
-export const mono = 'font-mono text-[11px] tracking-tight';
+export const mono = 'font-mono text-code tracking-tight';
 
 export function ShimmerLabel({
   active = true,

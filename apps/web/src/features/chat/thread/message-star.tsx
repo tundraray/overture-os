@@ -7,7 +7,7 @@ import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import { cn } from '@/lib/utils';
-import { messageTextOf } from '@/features/shell/workspace/to-main-chat';
+import { messageTextOf } from '@/features/chat/thread/to-main-chat';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
 import { feedSeqOf, isOwnTextMessage } from '@/features/chat/feed/to-feed';
 

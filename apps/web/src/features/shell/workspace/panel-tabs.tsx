@@ -41,16 +41,17 @@ import {
   DocumentTab,
   DocumentsTab,
 } from '@/features/chat/cards/notepad-document';
-import { SessionTaskList } from '@/features/chat/cards/session-task-list';
+import { SessionTaskList } from '@/components/session-task-list';
 import { fileKindIcon } from '@/features/chat/conversation-file';
 import { FileTab } from '@/features/chat/file-tab';
 import { FilesTab } from '@/features/chat/files-tab';
 import { ReportTab } from '@/features/chat/cards/agent-report';
-import { OfferTab, PlanTab } from '@/features/chat/cards/decision-card';
+import { PlanTab } from '@/features/training/plan-card';
+import { OfferTab } from '@/features/training/offer-card';
 import { ScheduleTab } from '@/features/schedules/schedule-card';
 import { TaskTab } from '@/features/tracker/task-card';
 import { VisualizationTab } from '@/features/chat/inline-vis/visualization-tab';
-import { RunTab } from '@/features/library/run-tab';
+import { RunTab } from '@/features/training/run-tab';
 import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import { buttonVariants } from '@/components/ui/button';
 import {
@@ -67,9 +68,9 @@ import {
 } from '@/components/ui/tooltip';
 import type { Resource } from '@/hooks/use-resource';
 import { cn } from '@/lib/utils';
-import { isHeld } from '../leave-guard';
-import { TRACKER_ICON } from '../nav-rail';
-import { useShellServices } from '../shell-actions';
+import { isHeld } from '@/lib/shell/leave-guard';
+import { TRACKER_ICON } from '@/features/tracker/task-card';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { AsideChatTab } from './aside-chat';
 import { OutlineTab } from './outline-tab';
 import {
@@ -77,7 +78,7 @@ import {
   tabKey,
   type PanelTab,
   type PanelTabKind,
-} from './panel-store';
+} from '@/lib/shell/panel-store';
 import { FocusSchema, type ChatTasks } from './schema-panel';
 import { selectedPillElement, toggleElement } from './workspace-panel';
 

@@ -2,7 +2,7 @@ import type { ConversationMatch } from '@overture-os/contracts';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import { describeApiError } from '@/lib/api/api-request';
-import type { FeedTargetStore } from '@/features/search/feed-target-store';
+import type { FeedTargetStore } from '@/features/chat/feed/feed-target-store';
 import type { logger as appLogger } from '@/lib/logger';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
 import { startTimer } from '@/lib/timer';

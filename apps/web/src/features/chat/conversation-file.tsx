@@ -24,11 +24,11 @@ import { z } from 'zod';
 import { useStore } from 'zustand';
 import { useAuiState, type AssistantState } from '@assistant-ui/react';
 import { FileSummarySchema, type FileSummary } from '@overture-os/contracts';
-import type { ComposerFile } from '@/features/chat/composer-seed';
+import type { ComposerFile } from '@/lib/shell/composer-seed';
 import { threadFileUrl } from '@/features/chat/threads-api-client';
 import { useFileDownload, useOpenFile } from '@/features/chat/open-file';
-import { useShellServices } from '@/features/shell/shell-actions';
-import { WORKSPACE_ID } from '@/features/shell/workspace/workspace-panel';
+import { useShellServices } from '@/lib/shell/shell-services';
+import { WORKSPACE_ID } from '@/lib/shell/panel-store';
 import { formatFileSize } from '@/i18n/formats';
 import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import {

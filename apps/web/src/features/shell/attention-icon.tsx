@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { useStore } from 'zustand';
-import { useShellServices } from './shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 
 /** The tab icon with the attention dot (app-icon.md, state "Waiting for you"). */
 const ATTENTION_ICON = '/icon-attention.svg';

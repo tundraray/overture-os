@@ -3,7 +3,7 @@ import { createAssistantStream, type AssistantStream } from 'assistant-stream';
 import { logger } from '@/lib/logger';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
-import type { ShellStatusStore } from '../shell-status-store';
+import type { ShellStatusStore } from '@/lib/shell/shell-status-store';
 
 /** At most one GET /api/threads/:id per interval. */
 const TITLE_POLL_INTERVAL_MS = 1_000;

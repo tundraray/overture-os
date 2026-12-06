@@ -195,7 +195,7 @@ export function WaitingCard({
         hidden={!frame.expanded}
         className="flex min-h-0 flex-1 flex-col"
       >
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pb-3 text-[13px]">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pb-3 text-sm">
           {body}
         </div>
         <div

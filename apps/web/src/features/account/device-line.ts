@@ -1,7 +1,7 @@
 import type {
   NotificationPermissionState,
   PushDeviceState,
-} from '@/features/shell/notifications/notifications-store';
+} from '@/lib/shell/notifications-store';
 
 /** What the browser says about itself: the user agent, touch points and whether it runs as the installed app. */
 export type BrowserTraits = {

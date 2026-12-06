@@ -21,6 +21,7 @@ import {
   AdminSelectField,
   AdminTextField,
 } from '@/components/admin-form';
+import { audienceApi } from '@/features/library/plugins/audience-api';
 
 /** The "Copy from role" choice that copies nothing. */
 const NO_COPY = 'none';
@@ -118,7 +119,7 @@ function CreateRoleForm({
 }) {
   const t = useTranslations('admin.roles');
   const locale = useLocale();
-  const roles = useResource(adminApi.roles.list, 'roles:copy');
+  const roles = useResource(audienceApi.roles, 'roles:copy');
   const createdRef = useRef<RoleRef | null>(null);
   // Every role but "Super administrator": its copy is refused (AC-37.8); the chosen one stands even before the read.
   const samples =

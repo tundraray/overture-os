@@ -346,7 +346,7 @@ function ImageSource({
         <span
           data-slot="image-source-icon-fallback"
           aria-hidden="true"
-          className="bg-muted flex size-4 shrink-0 items-center justify-center rounded-sm text-[10px] font-medium"
+          className="bg-muted flex size-4 shrink-0 items-center justify-center rounded-sm text-2xs font-medium"
         >
           {displayLabel.charAt(0).toUpperCase()}
         </span>
@@ -479,7 +479,7 @@ function ImageZoom({ src, alt, children }: ImageZoomProps) {
             data-slot="image-zoom-overlay"
             role="dialog"
             aria-modal="true"
-            className="aui-image-zoom-overlay fade-in animate-in fixed inset-0 z-50 flex items-center justify-center bg-black/80 duration-200"
+            className="aui-image-zoom-overlay fade-in animate-in fixed inset-0 z-50 flex items-center justify-center bg-black/40 duration-200"
             onClick={handleClose}
             aria-label={t('zoomed')}
           >

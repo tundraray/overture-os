@@ -19,7 +19,7 @@
 //   built to pass the schemas of `packages/contracts`; `createTestLiveSource()` for the `/api/events` frames.
 // Mock boundary: network (MSW), next/navigation, the event source of LiveStore, the clipboard, and `@/lib/logger` (the Sentry/console
 //   boundary). Real: shell route parsing, `libraryIndex`, `composerSeed`, `createdHandoff`, `leaveGuard` and the other shell stores,
-//   `libraryApi`, `adminApi.library`, `apiRequest` with its handlers, `useResource`, `toFeed`, `useFeedRuntime`, `RecordEditor`,
+//   `libraryApi`, `systemLibraryApi`, `apiRequest` with its handlers, `useResource`, `toFeed`, `useFeedRuntime`, `RecordEditor`,
 //   `useRecordForm`, the cards, toast and announcer. Do NOT mock any of them.
 //
 // Server-side proofs are NOT repeated here: that an invisible record answers like a missing one, who may change what, the version check on

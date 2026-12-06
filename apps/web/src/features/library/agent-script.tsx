@@ -24,7 +24,7 @@ import {
   FormError,
 } from '@/components/admin-form';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { ScriptToggle } from '@/features/chat/cards/script-toggle';
+import { ScriptToggle } from '@/components/script-toggle';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Textarea } from '@/components/ui/textarea';

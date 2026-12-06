@@ -20,15 +20,10 @@ import type {
 } from '@overture-os/contracts';
 import { AgentMeta } from '@/features/agents/agent-meta';
 import { InheritedHistory } from '@/features/agents/inherited-history';
-import {
-  SessionTaskList,
-  useAgentTasks,
-} from '@/features/chat/cards/session-task-list';
-import {
-  Thread,
-  type ThreadComponents,
-} from '@/features/chat/thread/thread.aui';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { SessionTaskList, useAgentTasks } from '@/components/session-task-list';
+import { Thread } from '@/features/chat/thread/thread.aui';
+import { type ThreadComponents } from '@/features/chat/thread/thread-context';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { ShellLink } from '@/components/shell-link';
 import { ThreadNotice } from '@/components/thread-notice';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';

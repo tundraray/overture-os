@@ -18,7 +18,7 @@ import { z } from 'zod';
 import { ShellLink } from '@/components/shell-link';
 import type { MessageMention } from '@/features/chat/feed/to-feed';
 import { Chip } from '@/features/library/record-label';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { threadPath, trackerTaskPath } from '@/lib/shell-route';
 import { cn } from 'cn';
 

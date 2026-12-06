@@ -8,7 +8,7 @@ import { InfoIcon, LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { McpErrorCode, type McpServerView } from '@overture-os/contracts';
 import { PageHeader } from '@/components/page-header';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { ThreadNotice } from '@/components/thread-notice';
 import { StateBadge } from '@/components/state-badge';
 import { Button } from '@/components/ui/button';
@@ -19,7 +19,7 @@ import { isNotFound, rereadOnNotFound } from '@/lib/admin-errors';
 import { serverNoteRules, sharedTokenRules } from '@/lib/form-rules';
 import { isApiRequestError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
-import { takeAdminConnectReturn } from '@/features/admin/connect-return';
+import { takeAdminConnectReturn } from '@/features/account/connect-return';
 import {
   ACCOUNT_PATH,
   adminPath,

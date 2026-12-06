@@ -1,6 +1,6 @@
 import { render, waitFor } from '@/test/render';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createShellServices } from '@/features/shell/shell-services';
+import { createShellServices } from '@/features/shell/create-shell-services';
 import { currentUser } from '@/test/fixtures';
 import { ThemeSync } from './theme-sync';
 

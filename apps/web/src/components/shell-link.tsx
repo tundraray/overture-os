@@ -2,11 +2,9 @@
 
 import { useContext, type ComponentProps } from 'react';
 import Link from 'next/link';
-import { isHeld } from '@/features/shell/leave-guard';
-import {
-  ShellActionsContext,
-  ShellServicesContext,
-} from '@/features/shell/shell-actions';
+import { isHeld } from '@/lib/shell/leave-guard';
+import { ShellActionsContext } from '@/lib/shell/shell-actions';
+import { ShellServicesContext } from '@/lib/shell/shell-services';
 
 type ShellLinkProps = Omit<ComponentProps<typeof Link>, 'href'> & {
   href: string;

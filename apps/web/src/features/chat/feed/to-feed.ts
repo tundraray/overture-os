@@ -57,11 +57,11 @@ import {
   sameMentionRef,
 } from '@overture-os/contracts';
 import type { ThreadMessageLike } from '@assistant-ui/react';
-import type { Pill } from '@/features/chat/composer-seed';
+import type { Pill } from '@/lib/shell/composer-seed';
 import {
   isChatFailureReason,
   type ChatFailureReason,
-} from '@/features/admin/access-texts';
+} from '@/features/account/access-texts';
 import type {
   Announcement,
   AnnouncementValues,

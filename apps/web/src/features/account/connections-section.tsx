@@ -4,6 +4,7 @@ import { settingsHeading } from '@/lib/focus';
 import {
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useId,
   useRef,
   useState,
@@ -12,6 +13,7 @@ import {
 import { LoaderCircle, RotateCwIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
+import { useStore } from 'zustand';
 import type { McpConnection } from '@overture-os/contracts';
 import { StateBadge } from '@/components/state-badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -22,28 +24,36 @@ import { logger } from '@/lib/logger';
 import {
   takeConnectReturn,
   type ConnectReturn,
-} from '@/features/admin/connect-return';
-import { mcpApi } from '@/features/admin/mcp-api';
+} from '@/features/account/connect-return';
+import { mcpApi } from '@/features/account/mcp-api';
+import { useResource } from '@/hooks/use-resource';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { cn } from '@/lib/utils';
 
 type Load =
   | { status: 'loading' }
   | { status: 'error' }
-  | { status: 'ready'; connections: McpConnection[] };
+  | { status: 'ready'; connections: readonly McpConnection[] };
 
 const hostOf = (url: string): string => new URL(url).host;
 
 /**
  * MA-01 of UXRD Screen 3: a row per personal-OAuth or personal-token server the employee may use, read when the page
- * opens (read-on-open, without the shared hook). "Connect" is a link: the connect route answers 302 to the
+ * opens (read-on-open). "Connect" is a link: the connect route answers 302 to the
  * authorization server (web-api-client: a navigation instead of a request). The return from it lands here with
  * `connected` or `error=connect_failed` in the address. A personal-token row opens one token form at a time (MA-04).
  */
 export function ConnectionsSection() {
   const t = useTranslations('account');
   const headingId = useId();
-  const [load, setLoad] = useState<Load>({ status: 'loading' });
-  const [attempt, setAttempt] = useState(0);
+  const { mcpConnections } = useShellServices();
+  const read = useResource(
+    mcpConnections.read,
+    'mcp-connections',
+    'account: mcp connections',
+  );
+  // The read on open gives the loading and error states; the rows come from the store, which patches a row's status.
+  const rows = useStore(mcpConnections, (state) => state.rows);
   const [connecting, setConnecting] = useState<string | null>(null);
   const [disconnecting, setDisconnecting] = useState<string | null>(null);
   const [failedServer, setFailedServer] = useState<string | null>(null);
@@ -67,48 +77,36 @@ export function ConnectionsSection() {
     toast.success(t('connections.connectedNotice', { server })),
   );
 
-  // `attempt` grows with "Retry", which shows Loading itself; an answer after leaving the page or after a
-  // newer attempt is dropped.
-  useEffect(() => {
-    let current = true;
-    const applyReturn = (outcome: ConnectReturn): void => {
-      if (outcome.server === null) {
-        // The return matched no connection request: the failure goes above the list instead of under a row.
-        logger.warn('account: mcp connect returned without a server', {
-          kind: outcome.kind,
-        });
-        setFailedUnknown(true);
-        return;
-      }
-      logger.info('account: mcp connect returned', {
+  // The return applies once, to the first list read after the page opened.
+  const applyReturn = useEffectEvent((outcome: ConnectReturn): void => {
+    if (outcome.server === null) {
+      // The return matched no connection request: the failure goes above the list instead of under a row.
+      logger.warn('account: mcp connect returned without a server', {
         kind: outcome.kind,
-        server: outcome.server,
       });
-      if (outcome.kind === 'connected') noticeConnected(outcome.server);
-      else setFailedServer(outcome.server);
-      setFocusServer(outcome.server);
-    };
-    mcpApi.connections().then(
-      (connections) => {
-        if (!current) return;
-        setLoad({ status: 'ready', connections });
-        const outcome = returned.current;
-        returned.current = null;
-        if (outcome !== null) applyReturn(outcome);
-      },
-      (error: unknown) => {
-        if (!current) return;
-        logger.error(
-          'account: mcp connections read failed',
-          describeApiError(error),
-        );
-        setLoad({ status: 'error' });
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [attempt]);
+      setFailedUnknown(true);
+      return;
+    }
+    logger.info('account: mcp connect returned', {
+      kind: outcome.kind,
+      server: outcome.server,
+    });
+    if (outcome.kind === 'connected') noticeConnected(outcome.server);
+    else setFailedServer(outcome.server);
+    setFocusServer(outcome.server);
+  });
+  // A layout effect: the outcome shows in the same paint as the list it belongs to.
+  useLayoutEffect(() => {
+    if (read.status !== 'ready') return;
+    const outcome = returned.current;
+    returned.current = null;
+    if (outcome !== null) applyReturn(outcome);
+  }, [read.status]);
+
+  const load: Load =
+    read.status === 'ready'
+      ? { status: 'ready', connections: rows }
+      : { status: read.status === 'error' ? 'error' : 'loading' };
 
   // UXRD Accessibility: after the return, focus goes to the row's button. A frame later than the page's own
   // focus on its `h1`, which is also deferred by a frame, so the return wins.
@@ -121,29 +119,15 @@ export function ConnectionsSection() {
     return () => cancelAnimationFrame(frame);
   }, [focusServer, load.status]);
 
-  /** The DELETE and the PUT answer 204 with no body, and the only change is this row's status (MA-01, MA-04). */
-  const setStatus = (server: string, status: McpConnection['status']): void =>
-    setLoad((current) =>
-      current.status === 'ready'
-        ? {
-            status: 'ready',
-            connections: current.connections.map((row) =>
-              row.server === server ? { ...row, status } : row,
-            ),
-          }
-        : current,
-    );
-
   async function handleDisconnect(row: McpConnection): Promise<void> {
     const { server } = row;
     setDisconnecting(server);
     try {
-      await mcpApi.disconnect(server);
+      await mcpConnections.disconnect(server);
       logger.info('account: mcp account disconnected', {
         server,
         mode: row.mode,
       });
-      setStatus(server, 'needs_auth');
       setFailedServer((failed) => (failed === server ? null : failed));
       // The focused "Disconnect" is replaced by "Connect": focus follows to it instead of falling to the body.
       setFocusServer(server);
@@ -171,9 +155,8 @@ export function ConnectionsSection() {
     setSavingToken(server);
     setTokenFailed(null);
     try {
-      await mcpApi.saveToken(server, token);
+      await mcpConnections.saveToken(server, token);
       logger.info('account: mcp token saved', { server });
-      setStatus(server, 'connected');
       setTokenForm(null);
       setFocusServer(server);
       toast.success(t('connections.tokenSaved', { server }));
@@ -232,14 +215,7 @@ export function ConnectionsSection() {
       {load.status === 'error' && (
         <div className="flex flex-col items-start gap-3 text-sm leading-5">
           <p role="alert">{t('connections.loadFailed')}</p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setLoad({ status: 'loading' });
-              setAttempt((count) => count + 1);
-            }}
-          >
+          <Button variant="outline" size="sm" onClick={read.reload}>
             <RotateCwIcon aria-hidden />
             {t('retry')}
           </Button>

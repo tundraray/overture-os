@@ -7,6 +7,7 @@ import type { McpConnection } from '@overture-os/contracts';
 import { Toaster } from '@/components/ui/sonner';
 import { server } from '@/test/msw-server';
 import { ConnectionsSection } from './connections-section';
+import { ShellServicesProvider } from '@/test/shell-services';
 
 const API = 'http://api.test';
 
@@ -31,10 +32,10 @@ function serveConnections(list: McpConnection[]): void {
 
 function renderSection(): void {
   render(
-    <>
+    <ShellServicesProvider>
       <ConnectionsSection />
       <Toaster />
-    </>,
+    </ShellServicesProvider>,
   );
 }
 

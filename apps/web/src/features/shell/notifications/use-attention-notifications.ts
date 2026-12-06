@@ -9,14 +9,15 @@ import { describeApiError } from '@/lib/api/api-request';
 import { focusShellTarget } from '@/lib/focus';
 import type { LiveAttention } from '@/lib/live/live-store';
 import { logger } from '@/lib/logger';
-import type { NotificationPermissionState } from '@/features/shell/notifications/notifications-store';
+import type { NotificationPermissionState } from '@/lib/shell/notifications-store';
 import {
   ACCOUNT_PATH,
   NOTIFICATIONS_SECTION_ID,
   parseShellRoute,
   threadPath,
 } from '@/lib/shell-route';
-import { leaveThenGo, useShellServices } from '../shell-actions';
+import { leaveThenGo } from '@/lib/shell/leave-guard';
+import { useShellServices } from '@/lib/shell/shell-services';
 
 /** The message `/sw.js` posts to a window when its notification is clicked (attention-push KD-3, DC-8). */
 const PushClickSchema = z.discriminatedUnion('kind', [

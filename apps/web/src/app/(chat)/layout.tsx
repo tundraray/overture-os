@@ -6,7 +6,7 @@ import {
   SIDEBAR_WIDTH_COOKIE,
   parseSidebarOpen,
   parseSidebarWidth,
-} from '@/features/shell/sidebar-settings';
+} from '@/lib/shell/sidebar-settings';
 
 type ChatLayoutProps = { children: ReactNode };
 

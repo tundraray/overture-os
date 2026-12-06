@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/dialog';
 import { formatComingTime, formatListTime } from '@/i18n/formats';
 import { cn } from '@/lib/utils';
-import type { SeedTarget } from '@/features/chat/composer-seed';
+import type { SeedTarget } from '@/lib/shell/composer-seed';
 import {
   delayRefusedText,
   isSendAtPassed,
@@ -29,12 +29,12 @@ import {
   presetTerms,
   type PresetKey,
 } from '@/features/chat/send-later-terms';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import {
   OnceFields,
   defaultRuleDraft,
   utcOffset,
-} from '@/features/schedules/schedule-rule-field';
+} from '@/components/schedule-rule-field';
 
 /**
  * «Send later» (composer-context LT-01, KD-5, KD-7): the ready terms and a chosen date and time. The dialog reads the

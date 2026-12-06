@@ -1,90 +1,33 @@
 'use client';
 
-import Link from 'next/link';
-import { memo, useSyncExternalStore, type ReactNode } from 'react';
+import { memo } from 'react';
 import { useFormatter, useMessages, useTranslations } from 'next-intl';
-import {
-  BanIcon,
-  CircleCheckIcon,
-  CircleIcon,
-  CircleMinusIcon,
-  CircleQuestionMarkIcon,
-  CircleStopIcon,
-  CircleXIcon,
-  KeyRoundIcon,
-  PencilOffIcon,
-  UnplugIcon,
-  type LucideIcon,
-} from 'lucide-react';
+import { PencilOffIcon } from 'lucide-react';
 import {
   useAuiState,
   type ToolCallMessagePartComponent,
 } from '@assistant-ui/react';
 import {
   ChipRecordSchema,
-  CONNECT_SERVER_TOOL,
-  IdSchema,
-  LIST_RECORDS_TOOL,
   MEMORY_TOOLS,
-  NOTEPAD_CREATE_TOOL,
   NOTEPAD_TOOLS,
-  parseDocumentLine,
-  PROPOSE_STEPS_TOOL,
-  START_AGENT_TOOL,
-  START_DEEP_AGENT_TOOL,
   scriptNameOf,
-  ToolCallStateSchema,
   TRY_SCRIPT_TOOL,
-  ToolOutcomeSchema,
-  ToolRefusalReasonSchema,
   type ChatRecordTool,
-  type ChipRecord,
-  type McpConnection,
-  type RecordKind,
-  type ToolOutcome,
-  type ToolRefusalReason,
 } from '@overture-os/contracts';
-import { z } from 'zod';
-import {
-  agentStatusGlyph,
-  FadeSlot,
-  StatusGlyph,
-} from '@/components/agent-status';
-import { useCardThread, useRecordNamed } from '@/features/chat/cards/run-card';
-import { useLiveRecord } from '@/features/library/record-label';
-import { canUseInChat } from '@/features/library/record-rules';
-import { useInChat } from '@/features/library/use-in-chat';
-import { Button } from '@/components/ui/button';
+import { FadeSlot, StatusGlyph } from '@/components/agent-status';
 import { ValueRows } from '@/features/chat/cards/value-rows';
-import { ShellLink } from '@/components/shell-link';
-import { refusalText } from '@/features/admin/access-texts';
-import { mcpApi } from '@/features/admin/mcp-api';
 import { NO_RUN_VALUE, runCodeView } from '@/features/chat/cards/run-code';
 import { flatRows, valueRows } from '@/features/chat/cards/value-row-format';
-import {
-  isRecordTool,
-  RECORD_CHANGE_TOOLS,
-  type ToolCallArtifact,
-} from '@/features/chat/feed/to-feed';
+import { isRecordTool } from '@/features/chat/feed/to-feed';
 import { toolCallLabels } from '@/i18n/builtin-name';
-import type {
-  AgentsTranslator,
-  ChatTranslator,
-  ErrorsTranslator,
-} from '@/i18n/catalog';
 import { formatListTime } from '@/i18n/formats';
-import {
-  describeRefusal,
-  type RefusalText,
-} from '@/features/library/library-errors';
-import { logger } from '@/lib/logger';
-import { ACCOUNT_PATH, recordPath } from '@/lib/shell-route';
 import { cn } from '@/lib/utils';
 import {
   CollapsibleRoot as Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from './collapsible-root';
+} from '@/components/collapsible-root';
 import {
   DETAIL_BLOCK_CLASS,
   TIMELINE_ROW_CLASS,
@@ -94,425 +37,33 @@ import {
   SEARCH_MARK_CLASS,
   useCallMarkProps,
   useOpenOnMark,
-} from '@/features/search/search-target';
-
-/**
- * The outcomes of tool-call.md: the finished ones, two of an open call, and the web's `approved` — a successful
- * `propose_steps`, which the server ends `success` (turn-context KD-3) — and `connected`, a successful
- * `connect_server` (personal-token CC-02).
- */
-type CallOutcome =
-  ToolOutcome | 'running' | 'awaiting_confirmation' | 'approved' | 'connected';
-
-type OutcomeLook = { Icon: LucideIcon; tone: string; showsResult: boolean };
-
-/** Icons and colour roles of the outcomes (tool-call.md, States); the MC-22 texts are `chat.tool.outcome`. */
-const OUTCOME_LOOK: Record<CallOutcome, OutcomeLook> = {
-  running: { ...agentStatusGlyph('working'), showsResult: false },
-  success: { Icon: CircleCheckIcon, tone: 'text-success', showsResult: true },
-  approved: {
-    Icon: CircleCheckIcon,
-    tone: 'text-success',
-    showsResult: false,
-  },
-  connected: {
-    Icon: CircleCheckIcon,
-    tone: 'text-success',
-    showsResult: false,
-  },
-  empty: { Icon: CircleIcon, tone: 'text-muted-foreground', showsResult: true },
-  tool_error: {
-    Icon: CircleXIcon,
-    tone: 'text-destructive',
-    showsResult: false,
-  },
-  transport_failure: {
-    Icon: UnplugIcon,
-    tone: 'text-destructive',
-    showsResult: false,
-  },
-  refused: { Icon: BanIcon, tone: 'text-destructive', showsResult: false },
-  auth_required: {
-    Icon: KeyRoundIcon,
-    tone: 'text-warning',
-    showsResult: false,
-  },
-  awaiting_confirmation: {
-    ...agentStatusGlyph('awaiting_confirmation'),
-    showsResult: false,
-  },
-  rejected: {
-    Icon: CircleMinusIcon,
-    tone: 'text-muted-foreground',
-    showsResult: false,
-  },
-  recorded: {
-    Icon: PencilOffIcon,
-    tone: 'text-muted-foreground',
-    showsResult: false,
-  },
-  interrupted: {
-    Icon: CircleStopIcon,
-    tone: 'text-muted-foreground',
-    showsResult: false,
-  },
-  unknown: {
-    Icon: CircleQuestionMarkIcon,
-    tone: 'text-warning',
-    showsResult: false,
-  },
-};
-
-const ArgLabelsSchema = z.record(z.string(), z.string());
-const RecordedSchema = z.array(z.string()).min(1);
-const MemoryArgsSchema = z.object({ description: z.string() });
-const NotepadCreateArgsSchema = z.object({ title: z.string() });
-
-/**
- * The title of a notepad call's document (self-learning MC-13): `notepad_create`'s argument, the others' first
- * result line; null for the lists and before the result.
- */
-function notepadTitle(
-  toolName: string,
-  args: unknown,
-  result: unknown,
-): string | null {
-  if (toolName === NOTEPAD_CREATE_TOOL)
-    return NotepadCreateArgsSchema.safeParse(args).data?.title ?? null;
-  return typeof result === 'string'
-    ? (parseDocumentLine(result)?.title ?? null)
-    : null;
-}
-
-/** Values outside the built contract, each warned about once per page. */
-const warnedValues = new Set<string>();
-
-function warnOnce(field: string, value: unknown): void {
-  const key = `${field}:${String(value)}`;
-  if (warnedValues.has(key)) return;
-  warnedValues.add(key);
-  logger.warn('[web-feed] tool call carries a value outside the contract', {
-    field,
-    value: String(value),
-  });
-}
-
-/** A field of the part's `artifact`, which assistant-ui types as `unknown`. */
-function field(artifact: unknown, key: keyof ToolCallArtifact): unknown {
-  if (typeof artifact !== 'object' || artifact === null) return undefined;
-  const value: unknown = Reflect.get(artifact, key);
-  return value;
-}
-
-function textField(
-  artifact: unknown,
-  key: keyof ToolCallArtifact,
-): string | null {
-  const value = field(artifact, key);
-  return typeof value === 'string' ? value : null;
-}
-
-/**
- * The outcome of a call from the `artifact` toFeed puts on its part. A value the contract does not hold
- * reads as `unknown` and is warned about once.
- */
-function outcomeOf(artifact: unknown, toolName: string): CallOutcome {
-  const state = ToolCallStateSchema.safeParse(field(artifact, 'state'));
-  if (!state.success) {
-    warnOnce('state', field(artifact, 'state'));
-    return 'unknown';
-  }
-  if (state.data === 'requested' || state.data === 'sending') return 'running';
-  if (state.data === 'awaiting_confirmation') return 'awaiting_confirmation';
-  const outcome = ToolOutcomeSchema.safeParse(field(artifact, 'outcome'));
-  if (!outcome.success) {
-    warnOnce('outcome', field(artifact, 'outcome'));
-    return 'unknown';
-  }
-  const builtin = field(artifact, 'server') === null;
-  if (outcome.data !== 'success' || !builtin) return outcome.data;
-  if (toolName === PROPOSE_STEPS_TOOL) return 'approved';
-  if (toolName === CONNECT_SERVER_TOOL) return 'connected';
-  return outcome.data;
-}
-
-const ConnectArgsSchema = z.object({ server: z.string() });
-
-/** The server a `connect_server` call asks for; null for any other call. */
-function connectServerOf(
-  toolName: string,
-  server: string | null,
-  args: unknown,
-): string | null {
-  if (server !== null || toolName !== CONNECT_SERVER_TOOL) return null;
-  return ConnectArgsSchema.safeParse(args).data?.server ?? null;
-}
-
-const NO_CONNECTIONS: readonly McpConnection[] = [];
-
-/** The connections the shell last read (the menu reads them): the feed reads no list of its own (personal-token C3 web). */
-function useKnownConnections(): readonly McpConnection[] {
-  return useSyncExternalStore(
-    mcpApi.onConnectionsRead,
-    mcpApi.lastRead,
-    () => NO_CONNECTIONS,
-  );
-}
-
-const RefusalDetailSchema = z.object({ model: z.string() });
-
-/** The refused model of a refusal by model: `refusalDetail.model` of the result, never the call's arguments. */
-function refusedModel(artifact: unknown): string | null {
-  const detail = RefusalDetailSchema.safeParse(
-    field(artifact, 'refusalDetail'),
-  );
-  return detail.success ? detail.data.model : null;
-}
-
-function refusalReasonOf(artifact: unknown): ToolRefusalReason | null {
-  const reason = ToolRefusalReasonSchema.safeParse(
-    field(artifact, 'refusalReason'),
-  );
-  return reason.success ? reason.data : null;
-}
-
-type ReasonLine = { content: ReactNode };
-
-/**
- * MC-10 or MC-22 text of a refusal (`refusalText`); a code the catalogue does not hold (or none) reads as
- * the platform's refusal, with nothing of the raw code shown.
- */
-function refusalOf(t: ErrorsTranslator, artifact: unknown): ReasonLine {
-  const reason = refusalReasonOf(artifact);
-  const text =
-    reason === null ? null : refusalText(t, reason, refusedModel(artifact));
-  return { content: text ?? t('platformRefusal') };
-}
-
-/** The library's start tools: their refusals name the record (MC-16, MC-17; DC-02, RN-06). */
-const LIBRARY_TOOLS = new Set<string>([
-  START_AGENT_TOOL,
-  START_DEEP_AGENT_TOOL,
-]);
-
-/**
- * The name a start call gives and the kind it starts (data-model design-agents.md, KD-5): `agent` of
- * `start_agent`, `deepAgent` of `start_deep_agent`; an empty name when the argument is not a string.
- */
-function libraryCallOf(
-  toolName: string,
-  args: unknown,
-): { name: string; kind: RecordKind } {
-  const arg = (key: string): string => {
-    const value: unknown =
-      typeof args === 'object' && args !== null
-        ? Reflect.get(args, key)
-        : undefined;
-    return typeof value === 'string' ? value : '';
-  };
-  return toolName === START_AGENT_TOOL
-    ? { name: arg('agent'), kind: 'agent' }
-    : { name: arg('deepAgent'), kind: 'deep_agent' };
-}
-
-function ReasonParagraph({ content }: ReasonLine) {
-  return (
-    <p
-      data-slot="tool-fallback-reason"
-      className="text-muted-foreground ps-7 pe-2 pb-0.5 text-xs leading-4"
-    >
-      {content}
-    </p>
-  );
-}
-
-const LINK_CLASS = 'text-foreground underline underline-offset-2';
-
-/**
- * The refusal line of a library call: the MC-16 / MC-17 text with "Open" to the page of the record its name
- * starts, found in the library list, which also says whose it is. A refusal without a library text
- * (`model_not_connected`, `invalid_arguments`) and a call no record answers — a temporary agent — keep the
- * general line.
- */
-function LibraryRefusalLine({
-  toolName,
-  args,
-  artifact,
-}: {
-  toolName: string;
-  args: unknown;
-  artifact: unknown;
-}) {
-  const t = useTranslations('errors');
-  const call = libraryCallOf(toolName, args);
-  const live = useRecordNamed(call.kind, call.name);
-  const refusal: RefusalText | null =
-    live == null
-      ? null
-      : describeRefusal(t, refusalReasonOf(artifact), {
-          tool: toolName,
-          kind: call.kind,
-          model: refusedModel(artifact),
-          recordId: live.id,
-          own: live.mine,
-        });
-  if (refusal === null) return <ReasonParagraph {...refusalOf(t, artifact)} />;
-  const { action } = refusal;
-  return (
-    <ReasonParagraph
-      content={
-        <>
-          {refusal.text}
-          {action !== null ? (
-            <>
-              {' '}
-              <ShellLink
-                href={recordPath(action.recordId)}
-                className={LINK_CLASS}
-              >
-                {action.label}
-              </ShellLink>
-            </>
-          ) : null}
-        </>
-      }
-    />
-  );
-}
-
-/**
- * MC-23: a record tool's block names its record — "Read “{name}”", "Create “{name}”" — by the name the feed
- * knows, else by the live library list; a record known by neither reads by the catalogue's title.
- */
-function useRecordToolTitle(
-  toolName: ChatRecordTool,
-  args: unknown,
-  artifact: unknown,
-): string | null {
-  const t = useTranslations('agents.recordTool');
-  const recordId = IdSchema.safeParse(
-    typeof args === 'object' && args !== null
-      ? Reflect.get(args, 'recordId')
-      : undefined,
-  );
-  const live = useLiveRecord(recordId.success ? recordId.data : null);
-  if (toolName === LIST_RECORDS_TOOL) return t(LIST_RECORDS_TOOL);
-  const name = textField(artifact, 'recordName') ?? live?.name ?? null;
-  return name === null ? null : t(toolName, { name });
-}
-
-/**
- * tool-call.md, «Запись библиотеки»: a record an approved card created or changed — "Use in chat" puts it as a chip into
- * this conversation's field when the chat can start it, "Open" goes to its page (feed-widgets KD-5, AC-05.4).
- */
-function SavedRecordActions({ record }: { record: ChipRecord }) {
-  const tLibrary = useTranslations('library');
-  const inChat = useInChat();
-  const thread = useCardThread();
-  const live = useLiveRecord(record.id);
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      {live != null && canUseInChat(live) && (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => inChat({ record }, thread)}
-        >
-          {tLibrary('row.useInChat')}
-        </Button>
-      )}
-      <ShellLink
-        href={recordPath(record.id)}
-        className={cn(LINK_CLASS, 'rounded-sm text-sm leading-5')}
-      >
-        {tLibrary('open')}
-      </ShellLink>
-    </div>
-  );
-}
+} from '@/features/chat/feed/search-target';
+import {
+  ArgLabelsSchema,
+  LIBRARY_TOOLS,
+  MemoryArgsSchema,
+  OUTCOME_LOOK,
+  RecordedSchema,
+  connectServerOf,
+  field,
+  notepadTitle,
+  outcomeOf,
+  textField,
+  useKnownConnections,
+} from './tool-call-outcome';
+import {
+  LibraryRefusalLine,
+  ReasonParagraph,
+  SavedRecordActions,
+  parsedResult,
+  reasonLine,
+  useRecordToolTitle,
+} from './tool-call-reason';
 
 /** A record tool's block: the library list is read only here, so other blocks never subscribe to it. */
 function RecordToolBlock(props: ToolBlockProps & { toolName: ChatRecordTool }) {
   const title = useRecordToolTitle(props.toolName, props.args, props.artifact);
   return <ToolBlock {...props} title={title} />;
-}
-
-/**
- * The line under the header, shown even when collapsed: the refusal reason (MC-22), or the MC-10 way to
- * sign in to the server's account; other outcomes have none. A library call's refusal is `LibraryRefusalLine`.
- * A record tool that changes a record reads its refusal as "Not saved:" and the platform's text as is (KD-4),
- * except an `unattended` one.
- */
-function reasonLine(
-  t: ErrorsTranslator,
-  tChat: ChatTranslator,
-  tAgents: AgentsTranslator,
-  {
-    outcome,
-    artifact,
-    server,
-    toolName,
-    result,
-    tokenServer,
-  }: {
-    outcome: CallOutcome;
-    artifact: unknown;
-    server: string;
-    toolName: string;
-    result: unknown;
-    /** The call's MCP server works with personal tokens: a rejected token reads MC-45 instead of MC-10. */
-    tokenServer: boolean;
-  },
-): ReasonLine | null {
-  // CC-03: a `connect_server` refusal names who could not answer, or the server the employee has no access to.
-  if (outcome === 'refused' && toolName === CONNECT_SERVER_TOOL) {
-    const reason = refusalReasonOf(artifact);
-    if (reason === 'unattended')
-      return { content: tChat('tool.connectUnattended') };
-    if (reason === 'no_access')
-      return { content: tChat('tool.connectNoAccess') };
-  }
-  // A schedule's run had no one to confirm the change: MC-2 for a record tool too, nothing was attempted (IM-03).
-  if (outcome === 'refused' && refusalReasonOf(artifact) === 'unattended') {
-    return refusalOf(t, artifact);
-  }
-  if (
-    outcome === 'refused' &&
-    RECORD_CHANGE_TOOLS.has(toolName) &&
-    typeof result === 'string' &&
-    result !== ''
-  ) {
-    return { content: tAgents('recordCard.notSaved', { reason: result }) };
-  }
-  if (outcome === 'refused') return refusalOf(t, artifact);
-  if (outcome === 'auth_required') {
-    return {
-      content: tChat.rich(
-        tokenServer ? 'tool.tokenRejected' : 'tool.authRequired',
-        {
-          server,
-          link: (chunks) => (
-            <Link href={ACCOUNT_PATH} className={LINK_CLASS}>
-              {chunks}
-            </Link>
-          ),
-        },
-      ),
-    };
-  }
-  return null;
-}
-
-/** A result that is JSON text reads as its value; any other result stays as it is. */
-function parsedResult(result: unknown): unknown {
-  if (typeof result !== 'string') return result;
-  try {
-    const value: unknown = JSON.parse(result);
-    return value;
-  } catch {
-    return result;
-  }
 }
 
 /**

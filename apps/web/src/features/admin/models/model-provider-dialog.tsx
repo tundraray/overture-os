@@ -22,7 +22,7 @@ import { modelProviderRules } from '@/lib/form-rules';
 import {
   DEFAULT_PROVIDER_NAME,
   providerKindText,
-} from '@/features/admin/model-providers';
+} from '@/features/admin/models/provider-kind';
 import { cn } from '@/lib/utils';
 import {
   AdminForm,

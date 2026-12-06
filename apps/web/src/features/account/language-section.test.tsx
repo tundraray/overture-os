@@ -2,10 +2,10 @@ import { render, screen, waitFor } from '@/test/render';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
-import { createShellServices } from '@/features/shell/shell-services';
+import { createShellServices } from '@/features/shell/create-shell-services';
 import { currentUser } from '@/test/fixtures';
 import { server } from '@/test/msw-server';
-import { ShellServicesContext } from '@/features/shell/shell-actions';
+import { ShellServicesContext } from '@/lib/shell/shell-services';
 import { LanguageSection } from './language-section';
 
 const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));

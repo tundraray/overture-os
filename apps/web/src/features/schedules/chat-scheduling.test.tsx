@@ -14,13 +14,13 @@ import {
 import { http, HttpResponse } from 'msw';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { ShellServicesContext } from '@/features/shell/shell-actions';
+import { ShellServicesContext } from '@/lib/shell/shell-services';
 import {
   feedViewOf,
   toFeed,
   type ScheduleCardPartData,
 } from '@/features/chat/feed/to-feed';
-import { createShellServices } from '@/features/shell/shell-services';
+import { createShellServices } from '@/features/shell/create-shell-services';
 import { conversationView, historyEntry } from '@/test/fixtures';
 import { server } from '@/test/msw-server';
 import { ScheduleCard } from './schedule-card';

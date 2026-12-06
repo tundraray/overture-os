@@ -15,6 +15,7 @@ import { describe, expect, it } from 'vitest';
 import { confirmation } from '@/test/fixtures';
 import { WaitingFrameContext } from './card-parts';
 import { ConnectCard } from './connect-card';
+import { ShellServicesProvider } from '@/test/shell-services';
 
 const TOKEN = 'glpat-known-value';
 
@@ -53,6 +54,7 @@ describe('ConnectCard (CC-01, KD-14)', () => {
           })}
         />
       </WaitingFrameContext.Provider>,
+      { wrapper: ShellServicesProvider },
     );
     const field = screen.getByLabelText('Personal token tracker');
     const connect = screen.getByRole('button', { name: 'Connect' });

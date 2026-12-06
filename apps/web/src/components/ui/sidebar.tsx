@@ -19,7 +19,7 @@ import {
   SIDEBAR_WIDTH_COOKIE,
   clampSidebarWidth,
   sidebarRoom,
-} from '@/features/shell/sidebar-settings';
+} from '@/lib/shell/sidebar-settings';
 import { isShortcutBlocked, matchShortcut } from '@/lib/keyboard-shortcuts';
 import { logger } from '@/lib/logger';
 import { useTranslations } from 'next-intl';

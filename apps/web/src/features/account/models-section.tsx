@@ -1,7 +1,7 @@
 'use client';
 
 import { settingsHeading } from '@/lib/focus';
-import { Fragment, useEffect, useId, useState } from 'react';
+import { Fragment, useId } from 'react';
 import { RotateCwIcon, TriangleAlert } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import {
@@ -13,10 +13,9 @@ import { StateBadge } from '@/components/state-badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { accessApi } from '@/features/admin/access-api';
-import { describeApiError } from '@/lib/api/api-request';
+import { accessApi } from '@/features/account/access-api';
+import { useResource } from '@/hooks/use-resource';
 import { formatMonth, formatQuota, utcMonthOf } from '@/i18n/formats';
-import { logger } from '@/lib/logger';
 
 const EMPTY_VALUE = '—';
 const SKELETON_WIDTHS = [
@@ -54,7 +53,7 @@ function useModelValues(): (row: MyModel) => ModelValues {
 
 /**
  * MA-02 of UXRD Screen 3: a row per model allowed to the employee with this month's spend, quota and
- * remaining, read when the page opens (read-on-open, without the shared hook, as "Connections").
+ * remaining, read when the page opens (read-on-open).
  * A data table at comfortable density; below 768 px its two-line variant.
  */
 export function ModelsSection() {
@@ -63,30 +62,15 @@ export function ModelsSection() {
   const format = useFormatter();
   const t = useTranslations('account');
   const tErrors = useTranslations('errors');
-  const [load, setLoad] = useState<Load>({ status: 'loading' });
-  const [attempt, setAttempt] = useState(0);
-
-  // `attempt` grows with "Retry", which shows Loading itself; an answer after leaving the page or after a
-  // newer attempt is dropped.
-  useEffect(() => {
-    let current = true;
-    accessApi.models().then(
-      (data) => {
-        if (current) setLoad({ status: 'ready', data });
-      },
-      (error: unknown) => {
-        if (!current) return;
-        logger.error(
-          'account: access models read failed',
-          describeApiError(error),
-        );
-        setLoad({ status: 'error' });
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [attempt]);
+  const read = useResource(
+    accessApi.models,
+    'my-models',
+    'account: access models',
+  );
+  const load: Load =
+    read.status === 'ready' && read.data !== undefined
+      ? { status: 'ready', data: read.data }
+      : { status: read.status === 'error' ? 'error' : 'loading' };
 
   // The month is named in UTC (`formats.dateTime.month`): the server's HTML and the hydrated page agree.
   const title = t('models.title', {
@@ -117,14 +101,7 @@ export function ModelsSection() {
       {load.status === 'error' && (
         <div className="flex flex-col items-center gap-3 text-sm leading-5">
           <p role="alert">{t('models.loadFailed')}</p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setLoad({ status: 'loading' });
-              setAttempt((count) => count + 1);
-            }}
-          >
+          <Button variant="outline" size="sm" onClick={read.reload}>
             <RotateCwIcon aria-hidden />
             {t('retry')}
           </Button>

@@ -2,9 +2,73 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import nextVitals from 'eslint-config-next/core-web-vitals';
 import nextTs from 'eslint-config-next/typescript';
 
+/**
+ * The direction between areas (packages/web.md): `shell` composes every area; `training`, `schedules`, `tracker` and
+ * `search` → `chat` → `library` → `account` → `auth`; `archive` → `search`; `agents` → `chat`; `admin` → `library`.
+ * An area imports the ones below it only, and never `shell`: what it takes from the shell lives in `src/lib/shell/`,
+ * and what it renders of an area above it comes through `ShellServices.slots`, filled by the shell. Every area may also
+ * import `lib`, `components` and `hooks`. Tests compose the shell themselves and are not checked.
+ */
+const AREAS_BELOW = {
+  auth: [],
+  account: ['auth'],
+  library: ['account', 'auth'],
+  chat: ['library', 'account', 'auth'],
+  admin: ['library', 'account', 'auth'],
+  agents: ['chat', 'library', 'account', 'auth'],
+  training: ['chat', 'library', 'account', 'auth'],
+  schedules: ['chat', 'library', 'account', 'auth'],
+  tracker: ['chat', 'library', 'account', 'auth'],
+  search: ['chat', 'library', 'account', 'auth'],
+  archive: ['search', 'chat', 'library', 'account', 'auth'],
+};
+const AREAS = [...Object.keys(AREAS_BELOW), 'shell'];
+const AREA_TESTS = ['src/**/*.test.ts', 'src/**/*.test.tsx'];
+const areaRules = Object.entries(AREAS_BELOW).map(([area, below]) => ({
+  files: [`src/features/${area}/**`],
+  ignores: AREA_TESTS,
+  rules: {
+    '@typescript-eslint/no-restricted-imports': [
+      'error',
+      {
+        patterns: [
+          {
+            group: AREAS.filter(
+              (other) => other !== area && !below.includes(other),
+            ).map((other) => `@/features/${other}/**`),
+            message:
+              'Against the direction between areas: move the shared part to src/lib/shell, src/components or the lower area, or render it through ShellServices.slots.',
+          },
+        ],
+      },
+    ],
+  },
+}));
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  ...areaRules,
+  {
+    // The shared layers below the areas see an area's types only, never its code.
+    files: ['src/lib/**', 'src/components/**', 'src/hooks/**'],
+    ignores: AREA_TESTS,
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@/features/**'],
+              allowTypeImports: true,
+              message:
+                'A shared layer imports an area only as `import type`; move the code it needs below the areas.',
+            },
+          ],
+        },
+      ],
+    },
+  },
   {
     // These components render user attachments and message images from arbitrary
     // blob:, data: and remote URLs, which next/image cannot optimize. markdown-text.tsx

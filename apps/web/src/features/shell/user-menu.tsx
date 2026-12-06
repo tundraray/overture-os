@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import {
   KeyboardIcon,
   KeyRoundIcon,
@@ -35,13 +35,13 @@ import {
 import { describeApiError } from '@/lib/api/api-request';
 import { displayName, initialsOf } from '@/features/auth/current-user';
 import { logger } from '@/lib/logger';
-import { mcpApi } from '@/features/admin/mcp-api';
 import { ACCOUNT_PATH, ACCOUNT_THEME_PATH } from '@/lib/shell-route';
 import { useCurrentTheme } from '@/features/shell/use-current-theme';
 import { formatMonth, type Formatter } from '@/i18n/formats';
 import { useSpend, type SpendState } from '@/features/shell/spend';
-import { useShellActions, useShellServices } from './shell-actions';
-import { SCREEN_EDIT } from './leave-guard';
+import { useShellActions } from '@/lib/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
+import { SCREEN_EDIT } from '@/lib/shell/leave-guard';
 import { ShellLink } from '@/components/shell-link';
 
 type ShellTranslator = ReturnType<typeof useTranslations<'shell'>>;
@@ -90,35 +90,20 @@ function spendText(
  * keeps the last count; before the first read nothing is shown.
  */
 function useNeedsAuthCount(): number {
-  const [count, setCount] = useState(0);
-  const [version, setVersion] = useState(0);
-  useEffect(
-    () =>
-      mcpApi.onConnectionsChanged(() => setVersion((current) => current + 1)),
-    [],
-  );
+  const { mcpConnections } = useShellServices();
+  const version = useStore(mcpConnections, (state) => state.version);
   useEffect(() => {
-    let current = true;
-    mcpApi.connections().then(
-      (connections) => {
-        if (current)
-          setCount(
-            connections.filter((row) => row.status === 'needs_auth').length,
-          );
-      },
-      (error: unknown) => {
-        if (current)
-          logger.error(
-            'user menu: mcp connections read failed',
-            describeApiError(error),
-          );
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [version]);
-  return count;
+    mcpConnections.read().catch((error: unknown) => {
+      logger.error(
+        'user menu: mcp connections read failed',
+        describeApiError(error),
+      );
+    });
+  }, [mcpConnections, version]);
+  return useStore(
+    mcpConnections,
+    (state) => state.rows.filter((row) => row.status === 'needs_auth').length,
+  );
 }
 
 /** MC-6: the trigger's name for a screen reader. */

@@ -1,4 +1,4 @@
-import type { PanelTabKind } from '@/features/shell/workspace/panel-store';
+import type { PanelTabKind } from '@/lib/shell/panel-store';
 import {
   ACCOUNT_PATH,
   ADMIN_SECTION_IDS,

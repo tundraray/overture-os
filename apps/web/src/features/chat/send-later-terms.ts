@@ -1,4 +1,4 @@
-import { parseTime } from '@/features/schedules/schedule-rule-field';
+import { parseTime } from '@/components/schedule-rule-field';
 
 /**
  * The terms of the dialog «Send later» (composer-context LT-01, DC-13), in the browser's time zone: the ready ones and a

@@ -38,16 +38,21 @@ import {
   trackerTaskPath,
   type ShellRoute,
 } from '@/lib/shell-route';
-import { selectMainItem } from '@/features/shell/main-thread';
-import { threadsApiClient } from '@/features/chat/threads-api-client';
+import { selectMainItem } from '@/lib/shell/main-thread';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { cn } from '@/lib/utils';
 import { MENU_BUTTON_ATTRIBUTE } from './app-sidebar';
-import { TRACKER_ICON } from './nav-rail';
-import { useConversationFeed, useMainViewState } from './main-view';
+import { TRACKER_ICON } from '@/features/tracker/task-card';
+import {
+  useConversationFeed,
+  useMainViewState,
+} from '@/lib/shell/main-view-state';
 import { PageHeaderSlot } from '@/components/page-header';
 import { ShellLink } from '@/components/shell-link';
-import { useShellActions, useShellStatus } from './shell-actions';
-import { RunButton, WORKSPACE_ID } from './workspace/workspace-panel';
+import { useShellActions } from '@/lib/shell/shell-actions';
+import { useShellStatus } from '@/lib/shell/shell-services';
+import { RunButton } from './workspace/workspace-panel';
+import { WORKSPACE_ID } from '@/lib/shell/panel-store';
 
 /**
  * HD-03 content: `hidden` on `/`, `loading` until the open thread's metadata is known, `empty` on TH-06 / TH-07
@@ -368,11 +373,12 @@ function ForksButton() {
 
 /** MC-20 items, newest first; mounted with the open menu, so each open reads the list again. */
 function ForksList({ threadId }: { threadId: string }) {
+  const { apiClient } = useShellServices();
   const t = useTranslations('shell.forks');
   const tThread = useTranslations('shell.thread');
   const format = useFormatter();
   const forks = useResource(
-    () => threadsApiClient.getThreadForks(threadId),
+    () => apiClient.getThreadForks(threadId),
     threadId,
     'web-shell forks',
   );

@@ -18,8 +18,8 @@ import {
   ReasoningTrigger,
 } from '@/features/chat/thread/reasoning';
 import { Thread } from '@/features/chat/thread/thread.aui';
-import { ShellServicesContext } from '@/features/shell/shell-actions';
-import { createShellServices } from '@/features/shell/shell-services';
+import { ShellServicesContext } from '@/lib/shell/shell-services';
+import { createShellServices } from '@/features/shell/create-shell-services';
 import {
   Dialog,
   DialogContent,

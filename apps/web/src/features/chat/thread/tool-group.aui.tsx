@@ -10,7 +10,7 @@ import {
   CollapsibleRoot as Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from './collapsible-root';
+} from '@/components/collapsible-root';
 import { TIMELINE_ROW_CLASS, TimelineChevron } from './timeline-row';
 
 /** The duration of the row disclosure (foundations, Motion: 200 ms); the viewport's scroll is locked for it. */

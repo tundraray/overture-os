@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { attachFiles } from './composer-files';
-import { createComposerSeed, NEW_THREAD_TARGET } from './composer-seed';
+import {
+  createComposerSeed,
+  NEW_THREAD_TARGET,
+} from '@/lib/shell/composer-seed';
 
 // The upload is the network: it stays pending, so each tile stands as it was attached.
 vi.mock('@/lib/api/api-request', async (importOriginal) => ({

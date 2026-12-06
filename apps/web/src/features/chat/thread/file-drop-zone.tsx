@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
 import { DownloadIcon } from 'lucide-react';
 import type { AttachAction } from '@/features/chat/thread/composer-file-row';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { focusShellTarget } from '@/lib/focus';
 
 /** Only files show the zone: dragged text, links and page elements do not (drop-zone.md, Hidden). */

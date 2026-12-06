@@ -16,8 +16,8 @@ import {
   type PushOutcome,
 } from '@overture-os/contracts';
 import { cn } from 'cn';
-import { useShellServices } from '@/features/shell/shell-actions';
-import { useEnableNotifications } from '@/features/shell/notifications/use-enable-notifications';
+import { useShellServices } from '@/lib/shell/shell-services';
+import { useEnableNotifications } from '@/lib/shell/use-enable-notifications';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';

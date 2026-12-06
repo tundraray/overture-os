@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo } from 'react';
+import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { useAuiState } from '@assistant-ui/react';
 import { AccountScreen } from '@/features/account/account-screen';
@@ -9,10 +9,8 @@ import { ArchiveScreen } from '@/features/archive/archive-screen';
 import { ArchivedStrip } from '@/features/archive/archived-strip';
 import { AgentScreen } from '@/features/agents/agent-screen';
 import { AgentsScreen } from '@/features/agents/agents-screen';
-import {
-  Thread,
-  type ThreadComponents,
-} from '@/features/chat/thread/thread.aui';
+import { Thread } from '@/features/chat/thread/thread.aui';
+import { type ThreadComponents } from '@/features/chat/thread/thread-context';
 import {
   EditableUserMessage,
   EditMessageButton,
@@ -28,15 +26,13 @@ import { SchedulesScreen } from '@/features/schedules/schedules-screen';
 import { TaskScreen } from '@/features/tracker/task-screen';
 import { TasksScreen } from '@/features/tracker/tasks-screen';
 import { FeedProvider } from '@/features/chat/feed/feed-context';
-import type { FeedStore } from '@/features/chat/feed/feed-store';
 import { focusShellTarget } from '@/lib/focus';
-import { NEW_THREAD_TARGET } from '@/features/chat/composer-seed';
-import { selectMainItem } from '@/features/shell/main-thread';
-import {
-  resolveMainView,
-  type MainView as MainViewKind,
-} from '@/features/shell/resolve-main-view';
+import { NEW_THREAD_TARGET } from '@/lib/shell/composer-seed';
 import { parseShellRoute } from '@/lib/shell-route';
+import {
+  useConversationFeed,
+  useMainViewState,
+} from '@/lib/shell/main-view-state';
 import {
   AskAsideButton,
   AskAsideSelectionAction,
@@ -45,58 +41,10 @@ import {
   BranchFromAnswerButton,
   BranchFromMessageButton,
 } from './workspace/branch-from-here';
-import {
-  useShellActions,
-  useShellServices,
-  useShellStatus,
-} from './shell-actions';
-import { ShellWelcome } from './shell-welcome';
+import { useShellActions } from '@/lib/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
+import { ShellWelcome } from '@/features/chat/thread/shell-welcome';
 import { DeletedNotice, ThreadNotice } from '@/components/thread-notice';
-
-export type MainViewState = {
-  view: MainViewKind;
-  routeThreadId: string | undefined;
-  mainRemoteId: string | undefined;
-};
-
-/** Inputs of `resolveMainView` read from the route, the runtime and ShellStatus; shared by MainView and HD-03. */
-export function useMainViewState(): MainViewState {
-  const route = parseShellRoute(usePathname());
-  const routeThreadId = route.kind === 'chat' ? route.threadId : undefined;
-  const mainRemoteId = useAuiState((s) => selectMainItem(s)?.remoteId);
-  const switchError = useAuiState((s) => s.threads.switchError);
-  const historyStatus = useShellStatus((s) =>
-    mainRemoteId === undefined ? undefined : s.history[mainRemoteId],
-  );
-
-  return {
-    view: resolveMainView({
-      routeThreadId,
-      mainRemoteId,
-      switchError,
-      historyStatus,
-    }),
-    routeThreadId,
-    mainRemoteId,
-  };
-}
-
-/**
- * The open conversation's store, the same one its runtime reads; none on `/` before the first message. The list
- * item it lifts on activity is the one it was created with. Shared by the feed and the diagram panel.
- */
-export function useConversationFeed(): FeedStore | null {
-  const { mainRemoteId } = useMainViewState();
-  const { feeds } = useShellServices();
-  const mainItemId = useAuiState((s) => s.threadListItem.id);
-  return useMemo(
-    () =>
-      mainRemoteId === undefined
-        ? null
-        : feeds.forThread(mainRemoteId, mainItemId),
-    [feeds, mainRemoteId, mainItemId],
-  );
-}
 
 /** The star (composer-context PH-02) and "Branch from here" after "Copy" of the employee's own message. */
 const UserTrailingActions = () => (

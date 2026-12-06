@@ -12,7 +12,7 @@ import type {
   RoleList,
 } from '@overture-os/contracts';
 import { CAPTION, FormError } from '@/components/admin-form';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -29,7 +29,7 @@ import {
   useDebouncedValue,
 } from '@/hooks/use-debounced-value';
 import { useResource } from '@/hooks/use-resource';
-import { adminApi } from '@/features/admin/admin-api';
+import { audienceApi } from './audience-api';
 import { builtinName, builtinRoleName } from '@/i18n/builtin-name';
 import type { LibraryTranslator } from '@/i18n/catalog';
 import type { Locale } from '@/i18n/pick-locale';
@@ -219,7 +219,7 @@ const sameHolders = (a: readonly Holder[], b: readonly Holder[]): boolean => {
 function AdminAudience({ plugin, onDone }: AudienceProps) {
   const t = useTranslations('library');
   const locale = useLocale();
-  const roles = useResource(adminApi.roles.list, plugin.id, 'library');
+  const roles = useResource(audienceApi.roles, plugin.id, 'library');
   const saved = useMemo(
     () => holdersOf(t, plugin.audience, locale),
     [t, plugin.audience, locale],
@@ -347,7 +347,7 @@ function HolderSearch({
   const [query, setQuery] = useState('');
   const searched = useDebouncedValue(query.trim(), EMPLOYEE_SEARCH_DELAY_MS);
   const users = useResource(
-    () => adminApi.users.list({ query: searched, cursor: null }),
+    () => audienceApi.users({ query: searched, cursor: null }),
     searched,
     'library',
   );

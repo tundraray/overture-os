@@ -1,12 +1,10 @@
 import { z } from 'zod';
 import {
   AdminUserDetailSchema,
-  AdminUserPageSchema,
   AdminUserSummarySchema,
   CatalogModelSchema,
   FileSettingsSchema,
   GrantSchema,
-  LibrarySettingsSchema,
   McpCallbackUrlSchema,
   McpServerSummarySchema,
   McpServerViewSchema,
@@ -19,12 +17,9 @@ import {
   AppearanceSettingsSchema,
   ProviderListSchema,
   ProviderViewSchema,
-  RecordDetailSchema,
-  RecordSummarySchema,
   RefreshMcpToolsResponseSchema,
   RoleDetailSchema,
   RoleLevelsSchema,
-  RoleListSchema,
   RoleSummarySchema,
   RunningAgentsSettingsSchema,
   SelfLearningSettingsSchema,
@@ -34,7 +29,6 @@ import {
   ToolResultSettingsSchema,
   UserLevelsSchema,
   type AdminUserDetail,
-  type AdminUserPage,
   type AdminUserSummary,
   type CatalogModel,
   type CreateCatalogModelsBody,
@@ -45,7 +39,6 @@ import {
   type CreateRoleBody,
   type Grant,
   type FileSettings,
-  type LibrarySettings,
   type McpCallbackUrl,
   type McpServerSummary,
   type McpServerView,
@@ -58,13 +51,10 @@ import {
   type AppearanceSettings,
   type ProviderList,
   type ProviderView,
-  type RecordDetail,
-  type RecordSummary,
   type RefreshMcpToolsResponse,
   type RegisterMcpServerBody,
   type RoleDetail,
   type RoleLevels,
-  type RoleList,
   type RoleSummary,
   type SaveRoleLevelsBody,
   type SaveServerAccessBody,
@@ -76,7 +66,6 @@ import {
   type SignInSettings,
   type ToolResultSettings,
   type UpdateCatalogModelBody,
-  type UpdateLibrarySettingsBody,
   type UpdateMcpServerBody,
   type UpdateMcpToolBody,
   type UpdateModelDefaultsBody,
@@ -85,7 +74,6 @@ import {
   type ThemeId,
   type UpdateAppearanceSettingsBody,
   type UpdateProviderBody,
-  type UpdateRecordBody,
   type UpdateRoleBody,
   type UpdateFileSettingsBody,
   type UpdateRunningAgentsSettingsBody,
@@ -109,23 +97,6 @@ const GrantListSchema = z.array(GrantSchema);
 const McpServerListSchema = z.array(McpServerSummarySchema);
 
 const users = {
-  /** A page by name; an empty `query` and the first page's `null` cursor are not sent. */
-  list({
-    query,
-    cursor,
-  }: {
-    query: string;
-    cursor: string | null;
-  }): Promise<AdminUserPage> {
-    const params = new URLSearchParams();
-    if (query !== '') params.set('query', query);
-    if (cursor !== null) params.set('cursor', cursor);
-    const search = params.toString();
-    return apiRequest({
-      path: `${apiPath('users')}${search === '' ? '' : `?${search}`}`,
-      schema: AdminUserPageSchema,
-    });
-  },
   get: (id: string): Promise<AdminUserDetail> =>
     apiRequest({ path: apiPath('users', id), schema: AdminUserDetailSchema }),
   create: (body: CreateLocalUserBody): Promise<AdminUserSummary> =>
@@ -188,8 +159,6 @@ const users = {
 };
 
 const roles = {
-  list: (): Promise<RoleList> =>
-    apiRequest({ path: apiPath('roles'), schema: RoleListSchema }),
   get: (id: string): Promise<RoleDetail> =>
     apiRequest({ path: apiPath('roles', id), schema: RoleDetailSchema }),
   /** `copyFrom` copies the sample role's levels and model grants (AC-37.8). */
@@ -449,39 +418,6 @@ const modelDefaults = {
     }),
 };
 
-const RecordSummaryListSchema = z.array(RecordSummarySchema);
-
-/** The panel's agents and deep agents (design-library.md, admin routes). */
-const library = {
-  system: (): Promise<RecordSummary[]> =>
-    apiRequest({
-      path: apiPath('library', 'system'),
-      schema: RecordSummaryListSchema,
-    }),
-  get: (id: string): Promise<RecordDetail> =>
-    apiRequest({ path: apiPath('library', id), schema: RecordDetailSchema }),
-  save: (id: string, body: UpdateRecordBody): Promise<RecordDetail> =>
-    apiRequest({
-      path: apiPath('library', id),
-      method: 'PUT',
-      body,
-      schema: RecordDetailSchema,
-    }),
-  /** "Step limit for a new record". */
-  settings: (): Promise<LibrarySettings> =>
-    apiRequest({
-      path: apiPath('library', 'settings'),
-      schema: LibrarySettingsSchema,
-    }),
-  saveSettings: (body: UpdateLibrarySettingsBody): Promise<LibrarySettings> =>
-    apiRequest({
-      path: apiPath('library', 'settings'),
-      method: 'PUT',
-      body,
-      schema: LibrarySettingsSchema,
-    }),
-};
-
 /** "Deep agent self-learning" on the built-in records: the size of the memory index. */
 const selfLearning = {
   settings: (): Promise<SelfLearningSettings> =>
@@ -599,7 +535,6 @@ export const adminApi = {
   models,
   modelProviders,
   modelDefaults,
-  library,
   selfLearning,
   runningAgents,
   files,

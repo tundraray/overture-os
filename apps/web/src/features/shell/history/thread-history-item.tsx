@@ -11,7 +11,6 @@ import {
   FolderMinusIcon,
   FolderPlusIcon,
   GitBranchIcon,
-  LinkIcon,
   MailIcon,
   MailOpenIcon,
   MoreHorizontalIcon,
@@ -24,7 +23,6 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { toast } from 'sonner';
 import type {
   ConversationState,
   ThreadPlaceRequest,
@@ -66,17 +64,17 @@ import { cn } from '@/lib/utils';
 import { ShellLink } from '@/components/shell-link';
 import {
   isSilent,
-  MENU_ROW,
   ThreadNotificationsMenu,
   type RowNotifications,
 } from '../notifications/thread-notifications-menu';
-import { ThreadTitleField } from '../thread-title-field';
-import { copyLink } from '../copy-link';
-import { ExportThreadItem } from './export-thread';
+import { ThreadTitleField } from '@/components/thread-title-field';
+import {
+  CopyThreadLinkItem,
+  MENU_ROW,
+  THREAD_LINK_ATTRIBUTE,
+} from '@/components/thread-menu';
+import { ExportThreadItem } from '@/components/export-thread';
 import type { Mark, MarkItems } from './mark-items';
-
-/** Marks a thread link: ↑/↓/Home/End of the list move focus between these elements. */
-export const THREAD_LINK_ATTRIBUTE = 'data-thread-link';
 
 /** Holds the thread id on a row (`li`): the list finds a row's link and «⋯» by it. */
 export const THREAD_ROW_ATTRIBUTE = 'data-thread-row';
@@ -532,26 +530,5 @@ function MoveToSectionMenu({
         )}
       </DropdownMenuSubContent>
     </DropdownMenuSub>
-  );
-}
-
-/** HO-14: the conversation's full address on the clipboard and the notice MC-14 — the menus and the palette. */
-export function useCopyThreadLink(): (threadId: string) => Promise<void> {
-  const t = useTranslations('shell.link');
-  return async (threadId) => {
-    if (await copyLink(threadPath(threadId))) toast(t('copied'));
-    else toast.error(t('copyFailed'));
-  };
-}
-
-/** HO-14 "Copy link" in the row's menu; the archive row's menu too. */
-export function CopyThreadLinkItem({ threadId }: { threadId: string }) {
-  const t = useTranslations('shell.link');
-  const copy = useCopyThreadLink();
-  return (
-    <DropdownMenuItem className={MENU_ROW} onClick={() => void copy(threadId)}>
-      <LinkIcon aria-hidden />
-      {t('copy')}
-    </DropdownMenuItem>
   );
 }

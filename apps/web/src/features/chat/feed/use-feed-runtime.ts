@@ -32,8 +32,8 @@ import {
   type ComposerSeed,
   type Pill,
   type SeedTarget,
-} from '@/features/chat/composer-seed';
-import type { ShellServices } from '@/features/shell/shell-services';
+} from '@/lib/shell/composer-seed';
+import type { ShellServices } from '@/lib/shell/shell-services';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 
 import type { FeedState, FeedStore } from './feed-store';

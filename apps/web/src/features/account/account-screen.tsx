@@ -4,8 +4,8 @@ import { useEffect, useId } from 'react';
 import { useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
 import type { CurrentUserStore } from '@/features/auth/current-user';
-import { accessApi } from '@/features/admin/access-api';
-import { MemoryTable } from '@/features/library/memory/memory-table';
+import { accessApi } from '@/features/account/access-api';
+import { MemoryTable } from '@/components/memory-table';
 import { useResource } from '@/hooks/use-resource';
 import {
   focusShellTarget,

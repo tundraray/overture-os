@@ -16,12 +16,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { useShellServices } from '@/features/shell/shell-actions';
-import { adminApi } from '@/features/admin/admin-api';
+import { useShellServices } from '@/lib/shell/shell-services';
 import type { ModelNames } from '@/lib/agent-format';
 import { focusShellTarget } from '@/lib/focus';
 import { builtinName } from '@/i18n/builtin-name';
-import { libraryApi } from '@/features/library/library-api';
+import { libraryApi, systemLibraryApi } from '@/features/library/library-api';
 import { describeLibraryError } from '@/features/library/library-errors';
 import { recordAction } from '@/features/library/record-action';
 import { libraryPath, memoryPath, recordPath } from '@/lib/shell-route';
@@ -35,8 +34,6 @@ import { useCopyRecord } from './copy-record';
 import { DefinitionView } from './definition-view';
 import { EditorHeaderActions } from './editor-header';
 import { RecordLabel } from './record-label';
-import { SelfLearningField } from './training/self-learning-field';
-import { TrainingBlock } from './training/training-block';
 
 export type DeepAgentRecord = Extract<RecordDetail, { kind: 'deep_agent' }>;
 
@@ -61,8 +58,9 @@ export function DeepAgentCard({
   modelNames,
 }: DeepAgentCardProps) {
   const system = mode === 'system';
-  const client = system ? adminApi.library : libraryApi;
-  const { libraryIndex } = useShellServices();
+  const client = system ? systemLibraryApi : libraryApi;
+  const { libraryIndex, slots } = useShellServices();
+  const { SelfLearningField, TrainingBlock } = slots;
   const t = useTranslations('library');
   const locale = useLocale();
   const titles = useAdminTitles();

@@ -21,9 +21,9 @@ import {
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { useChatAgents } from '@/features/chat/thread/composer-actions';
 import { PageHeader } from '@/components/page-header';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { ThreadNotice } from '@/components/thread-notice';
-import { ThreadTitleField } from '@/features/shell/thread-title-field';
+import { ThreadTitleField } from '@/components/thread-title-field';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,

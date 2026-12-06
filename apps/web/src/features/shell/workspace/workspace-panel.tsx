@@ -19,10 +19,8 @@ import {
 } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
 import { shellTargetElement } from '@/lib/focus';
-import { useShellServices } from '../shell-actions';
-
-/** WS-01 element id: the target of HD-04 `aria-controls`. */
-export const WORKSPACE_ID = 'workspace-panel';
+import { useShellServices } from '@/lib/shell/shell-services';
+import { WORKSPACE_ID } from '@/lib/shell/panel-store';
 
 /** Panel id inside the shell's `ResizablePanelGroup`; its share of the group comes back in `onLayoutChanged`. */
 export const WORKSPACE_PANEL_ID = 'workspace';

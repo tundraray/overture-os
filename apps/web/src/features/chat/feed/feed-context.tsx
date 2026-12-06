@@ -7,11 +7,9 @@ import {
   type ReactNode,
 } from 'react';
 import { usePathname } from 'next/navigation';
-import {
-  ShellActionsContext,
-  useShellServices,
-} from '@/features/shell/shell-actions';
-import type { PanelTab } from '@/features/shell/workspace/panel-store';
+import { ShellActionsContext } from '@/lib/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
+import type { PanelTab } from '@/lib/shell/panel-store';
 import { parseShellRoute, threadPath } from '@/lib/shell-route';
 import type { FeedState, FeedStore } from './feed-store';
 import { feedThreadIdOf } from './to-feed';

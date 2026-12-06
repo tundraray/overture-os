@@ -20,7 +20,7 @@ import type {
 import { ConversationStateLabel } from '@/components/agent-status';
 import { ShellLink } from '@/components/shell-link';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { formatDay, localDate } from '@/i18n/formats';
 import { isNotFound } from '@/lib/admin-errors';
 import { describeApiError } from '@/lib/api/api-request';

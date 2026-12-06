@@ -16,12 +16,11 @@ import { ALL_SERVERS, type RecordDetail } from '@overture-os/contracts';
 import { FormError } from '@/components/admin-form';
 import { useAdminTitles } from '@/components/admin-header';
 import { PageHeader } from '@/components/page-header';
-import { useShellServices } from '@/features/shell/shell-actions';
-import { SCREEN_EDIT } from '@/features/shell/leave-guard';
+import { useShellServices } from '@/lib/shell/shell-services';
+import { SCREEN_EDIT } from '@/lib/shell/leave-guard';
 import { ThreadNotice } from '@/components/thread-notice';
-import { adminApi } from '@/features/admin/admin-api';
 import { focusShellTarget } from '@/lib/focus';
-import { libraryApi } from '@/features/library/library-api';
+import { libraryApi, systemLibraryApi } from '@/features/library/library-api';
 import { builtinName } from '@/i18n/builtin-name';
 import {
   describeLibraryError,
@@ -64,7 +63,7 @@ export type RecordEditorSource =
 
 /** The library's routes of the owner, or the panel's of the administrator on a company record. */
 function clientOf(mode: EditorMode) {
-  return mode === 'system' ? adminApi.library : libraryApi;
+  return mode === 'system' ? systemLibraryApi : libraryApi;
 }
 
 export type RecordEditorProps = {

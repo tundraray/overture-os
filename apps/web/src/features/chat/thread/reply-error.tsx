@@ -21,9 +21,9 @@ import {
 } from '@overture-os/contracts';
 
 import { Button } from '@/components/ui/button';
-import { replyFailureText } from '@/features/admin/access-texts';
+import { replyFailureText } from '@/features/account/access-texts';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { describeLibraryError } from '@/features/library/library-errors';
 import type { ErrorsTranslator } from '@/i18n/catalog';
 import { isApiRequestError } from '@/lib/api/api-request';

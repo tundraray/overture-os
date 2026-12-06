@@ -4,7 +4,7 @@ import {
   type ConversationState,
   type NotificationLevel,
 } from '@overture-os/contracts';
-import { rowLevel, type SavedLevel } from '@/features/shell/shell-status-store';
+import { rowLevel, type SavedLevel } from '@/lib/shell/shell-status-store';
 import {
   entryActivityAt,
   type ThreadListEntry,

@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import {
   ClockIcon,
+  FlaskConicalIcon,
   PaperclipIcon,
   PlugIcon,
   PlusIcon,
@@ -14,10 +15,9 @@ import {
 import { useAui, useAuiState } from '@assistant-ui/react';
 import { isStartableKind, type ChipRecord } from '@overture-os/contracts';
 import { useStore } from 'zustand';
-import { TEST_RUN_ICON } from '@/features/chat/thread/test-run-start';
 import { COMPOSER_ICON_BUTTON } from '@/features/chat/thread/composer-classes';
 import { RECORD_KIND_ICON } from '@/features/library/record-label';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { ShellLink } from '@/components/shell-link';
 import { StateBadge } from '@/components/state-badge';
 import { TooltipIconButton } from '@/components/tooltip-icon-button';
@@ -38,11 +38,14 @@ import {
   NEW_THREAD_TARGET,
   TEST_RUN_ACTION,
   type SeedTarget,
-} from '@/features/chat/composer-seed';
+} from '@/lib/shell/composer-seed';
 import { useAttachFiles } from '@/features/chat/thread/composer-file-row';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import { MyPromptsDialog } from '@/features/chat/my-prompts';
 import { SendLaterDialog } from '@/features/chat/send-later-dialog';
+
+/** The icon of "Create and test an agent": its «+» row and its chip (create-and-test CT-01, CT-02). */
+export const TEST_RUN_ICON = FlaskConicalIcon;
 
 /**
  * «+» of a conversation's composer: «Attach files» first (conversation-files CF-01) opens the system file picker, and

@@ -33,10 +33,10 @@ import {
   type SearchStore,
 } from '@/features/search/search-store';
 import { useWhere } from '@/features/search/search-result';
-import { DeleteThreadDialog } from '@/features/shell/history/delete-thread-dialog';
-import { useRestoreFromArchive } from '@/features/shell/history/use-restore-from-archive';
-import { useShellServices } from '@/features/shell/shell-actions';
-import { useNow } from '@/features/shell/use-now';
+import { DeleteThreadDialog } from '@/components/delete-thread-dialog';
+import { useRestoreFromArchive } from '@/lib/shell/use-restore-from-archive';
+import { useShellServices } from '@/lib/shell/shell-services';
+import { useNow } from '@/lib/shell/use-now';
 import {
   ARCHIVE_LINK_ATTRIBUTE,
   ARCHIVE_ROW_ATTRIBUTE,

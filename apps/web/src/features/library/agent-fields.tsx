@@ -40,8 +40,8 @@ import {
   CollapsibleContent,
   CollapsibleRoot,
   CollapsibleTrigger,
-} from '@/features/chat/thread/collapsible-root';
-import { useShellServices } from '@/features/shell/shell-actions';
+} from '@/components/collapsible-root';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { StateBadge } from '@/components/state-badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -62,7 +62,7 @@ import {
   modelListRow,
   modelOptions,
   type ModelOption,
-} from '@/features/admin/model-providers';
+} from '@/components/model-options';
 import { ModelList } from '@/components/model-list';
 import { formatModel, formatRecordModel } from '@/lib/agent-format';
 import type { Locale } from '@/i18n/pick-locale';

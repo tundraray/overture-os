@@ -19,7 +19,7 @@ import {
   trackerPath,
   type AdminSection,
 } from '@/lib/shell-route';
-import { useShellActions } from '@/features/shell/shell-actions';
+import { useShellActions } from '@/lib/shell/shell-actions';
 
 export type ThreadNoticeProps =
   | {

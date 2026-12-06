@@ -11,8 +11,8 @@ import {
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import { selectAgent } from '@/features/chat/feed/to-feed';
 import { isPageRoute, parseShellRoute } from '@/lib/shell-route';
-import { selectMainItem } from '@/features/shell/main-thread';
-import { useMainViewState } from './main-view';
+import { selectMainItem } from '@/lib/shell/main-thread';
+import { useMainViewState } from '@/lib/shell/main-view-state';
 
 /**
  * UX-04: the browser tab title, which the Next route announcer reads. `/` → "New chat — Overture OS";

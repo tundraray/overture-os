@@ -25,15 +25,14 @@ import {
   MENTION_KIND_ICON,
   mentionKey,
 } from '@/features/chat/thread/mention-pill';
-import { threadsApiClient } from '@/features/chat/threads-api-client';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { StateBadge } from '@/components/state-badge';
 import {
   NEW_THREAD_TARGET,
   type Pill,
   type SeedTarget,
-} from '@/features/chat/composer-seed';
+} from '@/lib/shell/composer-seed';
 import {
   EMPLOYEE_SEARCH_DELAY_MS,
   useDebouncedValue,
@@ -373,6 +372,7 @@ function useMentionOptions(
   typed: string | null,
 ): { data: MentionOptionsResponse | null; status: MentionStatus } {
   const query = typed?.slice(0, MENTION_QUERY_MAX) ?? null;
+  const { apiClient } = useShellServices();
   const searched = useDebouncedValue(query, EMPLOYEE_SEARCH_DELAY_MS);
   const threadId = target === NEW_THREAD_TARGET ? undefined : target;
   const closed = query === null || searched === null;
@@ -380,7 +380,7 @@ function useMentionOptions(
     () =>
       closed
         ? Promise.resolve(null)
-        : threadsApiClient.mentionOptions({ q: searched, threadId }),
+        : apiClient.mentionOptions({ q: searched, threadId }),
     closed ? 'closed' : `${target}:${searched}`,
     'chat',
   );

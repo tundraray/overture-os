@@ -22,7 +22,7 @@ import {
   type CompactCardState,
   type OpenCard,
 } from '@/features/chat/cards/compact-card';
-import { useReloadOnChange } from '@/features/chat/cards/session-task-list';
+import { useReloadOnChange } from '@/components/session-task-list';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import {
   feedThreadIdOf,
@@ -39,8 +39,8 @@ import {
   ProposalBlock,
   ProposalView,
 } from '@/features/chat/cards/document-proposal';
-import { useShellServices } from '@/features/shell/shell-actions';
-import { TabState } from '@/features/shell/workspace/tab-state';
+import { useShellServices } from '@/lib/shell/shell-services';
+import { TabState } from '@/components/tab-state';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';

@@ -24,11 +24,11 @@ import type {
   OpenEventSource,
 } from '@/lib/live/live-store';
 import { parseShellRoute } from '@/lib/shell-route';
-import { selectMainItem } from '@/features/shell/main-thread';
-import { createShellServices } from '@/features/shell/shell-services';
+import { selectMainItem } from '@/lib/shell/main-thread';
+import { createShellServices } from '@/features/shell/create-shell-services';
 import { syncUrlWithThread } from '@/features/shell/url-sync';
 import { welcomeSuggestions } from '@/features/shell/welcome-suggestions';
-import { ShellActionsProvider } from './shell-actions';
+import { ShellActionsProvider } from '@/features/shell/shell-actions-provider';
 
 type ChatRuntimeProviderProps = {
   /** Opens the live stream; only the test harness passes one (jsdom has no `EventSource`). */

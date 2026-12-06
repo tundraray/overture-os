@@ -23,7 +23,7 @@ import {
 } from '@overture-os/contracts';
 import { Button } from '@/components/ui/button';
 import { StateBadge } from '@/components/state-badge';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { RecordLabel } from '@/features/library/record-label';
 import { SkillScriptsView } from '@/features/library/agent-script';
 import { formatRecordModel, type ModelNames } from '@/lib/agent-format';

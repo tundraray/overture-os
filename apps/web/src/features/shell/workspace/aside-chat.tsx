@@ -8,10 +8,8 @@ import {
 } from '@assistant-ui/react';
 import { LoaderCircle, MessageSquareQuote } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import {
-  Thread,
-  type ThreadComponents,
-} from '@/features/chat/thread/thread.aui';
+import { Thread } from '@/features/chat/thread/thread.aui';
+import { type ThreadComponents } from '@/features/chat/thread/thread-context';
 import { Button } from '@/components/ui/button';
 import {
   FeedProvider,
@@ -26,9 +24,9 @@ import {
 } from '@/features/chat/feed/to-feed';
 import { useFeedRuntime } from '@/features/chat/feed/use-feed-runtime';
 import { focusShellTarget } from '@/lib/focus';
-import type { PanelTab } from '@/features/shell/workspace/panel-store';
+import type { PanelTab } from '@/lib/shell/panel-store';
 import { threadPath } from '@/lib/shell-route';
-import { useShellServices } from '../shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { ShellLink } from '@/components/shell-link';
 import { ThreadNotice } from '@/components/thread-notice';
 import { appendQuote } from '@/features/chat/quote';
@@ -41,8 +39,8 @@ import {
   messageTextOf,
   ToMainChatButton,
   ToMainSelectionAction,
-} from './to-main-chat';
-import { useForkThread } from './use-open-branch';
+} from '@/features/chat/thread/to-main-chat';
+import { useForkThread } from '@/features/chat/thread/use-open-branch';
 
 /**
  * The side chat (improvements design-web.md KD-1, Flow 1; UXRD IM-05, IM-06): a branch of the conversation cut after

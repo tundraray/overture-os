@@ -22,7 +22,7 @@ import {
   catalogueReadiness,
   modelListRow,
   modelOptions,
-} from '@/features/admin/model-providers';
+} from '@/components/model-options';
 import { AdminForm, AdminTextField, CAPTION } from '@/components/admin-form';
 
 export type GrantHolderRef =

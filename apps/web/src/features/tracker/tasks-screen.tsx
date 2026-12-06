@@ -21,8 +21,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { useShellServices } from '@/features/shell/shell-actions';
-import { useReloadOnAnyChange } from '@/features/shell/use-reload-on-any-change';
+import { useShellServices } from '@/lib/shell/shell-services';
+import { useReloadOnAnyChange } from '@/lib/shell/use-reload-on-any-change';
 import { useResource } from '@/hooks/use-resource';
 import { focusShellTarget } from '@/lib/focus';
 import { logger } from '@/lib/logger';

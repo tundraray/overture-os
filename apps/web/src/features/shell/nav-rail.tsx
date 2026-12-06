@@ -7,7 +7,6 @@ import {
   ClockIcon,
   LibraryBigIcon,
   MessagesSquareIcon,
-  ListChecksIcon,
   PanelLeftIcon,
   PanelLeftOpenIcon,
   ShieldCheckIcon,
@@ -23,7 +22,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { awaitingLabel } from '@/features/agents/awaiting-count';
+import { awaitingLabel } from '@/lib/agent-format';
 import { useShortcutLabel } from '@/features/shell/use-global-shortcuts';
 import { focusShellTarget } from '@/lib/focus';
 import {
@@ -34,15 +33,13 @@ import {
   schedulesPath,
   trackerPath,
 } from '@/lib/shell-route';
-import { useShellServices } from './shell-actions';
-import { useAdminRight } from './use-admin-right';
+import { useShellServices } from '@/lib/shell/shell-services';
+import { useAdminRight } from '@/lib/shell/use-admin-right';
 import { UserMenu } from './user-menu';
+import { TRACKER_ICON } from '@/features/tracker/task-card';
 
 /** `id` of SB-01, the card the rail's "Sidebar" button controls (rendered expanded and collapsed). */
 export const SIDEBAR_ID = 'shell-sidebar';
-
-/** "Tasks" in the rail (task-tracker TT-01); the task caption in a conversation's header shows it too (TT-10). */
-export const TRACKER_ICON = ListChecksIcon;
 
 /** Hover shows the name after 300 ms; focus shows it at once (design system, rail-button). */
 const TOOLTIP_DELAY_MS = 300;

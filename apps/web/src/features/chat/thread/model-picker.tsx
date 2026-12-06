@@ -40,12 +40,9 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { accessApi } from '@/features/admin/access-api';
-import { modelChoiceFailureText } from '@/features/admin/access-texts';
-import {
-  NEW_THREAD_TARGET,
-  type SeedTarget,
-} from '@/features/chat/composer-seed';
+import { accessApi } from '@/features/account/access-api';
+import { modelChoiceFailureText } from '@/features/account/access-texts';
+import { NEW_THREAD_TARGET, type SeedTarget } from '@/lib/shell/composer-seed';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
 import { canInterrupt } from '@/features/chat/feed/to-feed';
 import {
@@ -56,7 +53,7 @@ import {
   pickerPlace,
   type MenuModel,
 } from '@/features/chat/model-choice';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { useResource } from '@/hooks/use-resource';
 import { formatModel } from '@/lib/agent-format';
 

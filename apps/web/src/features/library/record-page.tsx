@@ -11,15 +11,15 @@ import type {
   RecordKind,
   RecordSummary,
 } from '@overture-os/contracts';
-import { useAdminRight } from '@/features/shell/use-admin-right';
+import { useAdminRight } from '@/lib/shell/use-admin-right';
 import { PageHeader } from '@/components/page-header';
 import { ShellLink } from '@/components/shell-link';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { ThreadNotice } from '@/components/thread-notice';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useResource, type Resource } from '@/hooks/use-resource';
-import { accessApi } from '@/features/admin/access-api';
+import { accessApi } from '@/features/account/access-api';
 import { isNotFound } from '@/lib/admin-errors';
 import { formatModel, type ModelNames } from '@/lib/agent-format';
 import { focusShellTarget } from '@/lib/focus';
@@ -46,7 +46,6 @@ import { DefinitionView } from './definition-view';
 import { PluginPage } from './plugins/plugin-page';
 import { RecordEditor, useCreatedHandoff } from './record-editor';
 import { RecordLabel } from './record-label';
-import { TrainingBlock } from './training/training-block';
 import { useInChat } from './use-in-chat';
 import { PageContainer } from '@/components/page-container';
 
@@ -190,6 +189,7 @@ function OwnDeepAgentPage({ record }: { record: DeepAgentRecord }) {
  * carries the recipient's note above its definition. Other employees' text is rendered as text only.
  */
 function RecordView({ record }: { record: ShownRecord }) {
+  const { TrainingBlock } = useShellServices().slots;
   const tErrors = useTranslations('errors');
   const t = useTranslations('library');
   const locale = useLocale();

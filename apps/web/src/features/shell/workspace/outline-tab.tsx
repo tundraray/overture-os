@@ -12,14 +12,14 @@ import { useFormatter, useTranslations } from 'next-intl';
 import type { OutlineRow, ThreadOutlineResponse } from '@overture-os/contracts';
 import { Segments } from '@/components/segments';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useReloadOnChange } from '@/features/chat/cards/session-task-list';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useReloadOnChange } from '@/components/session-task-list';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { isMobileViewport } from '@/hooks/use-mobile';
 import { useResource, type Resource } from '@/hooks/use-resource';
 import { formatListTime } from '@/i18n/formats';
 import { plainLine } from '@/lib/plain-line';
 import { cn } from '@/lib/utils';
-import { SKELETON_DELAY_MS, TabError } from './tab-state';
+import { SKELETON_DELAY_MS, TabError } from '@/components/tab-state';
 
 const NO_ROWS: ThreadOutlineResponse = { rows: [] };
 

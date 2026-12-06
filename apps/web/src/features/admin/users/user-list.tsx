@@ -20,13 +20,13 @@ import {
   useDebouncedValue,
 } from '@/hooks/use-debounced-value';
 import { usePagedResource, type Page } from '@/hooks/use-resource';
-import { adminApi } from '@/features/admin/admin-api';
 import { isListChanged } from '@/lib/admin-errors';
 import { builtinRoleName } from '@/i18n/builtin-name';
 import { formatListTime, type Formatter } from '@/i18n/formats';
 import type { Locale } from '@/i18n/pick-locale';
 import { adminRecordPath } from '@/lib/shell-route';
 import { AccountDialog } from './account-dialog';
+import { audienceApi } from '@/features/library/plugins/audience-api';
 
 const EMPTY_VALUE = '—';
 
@@ -36,7 +36,7 @@ async function loadUsersPage(
   query: string,
   cursor: string | null,
 ): Promise<Page<AdminUserSummary>> {
-  const page = await adminApi.users.list({ query, cursor });
+  const page = await audienceApi.users({ query, cursor });
   return { items: page.users, nextCursor: page.nextCursor };
 }
 

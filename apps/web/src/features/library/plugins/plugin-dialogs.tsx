@@ -21,7 +21,7 @@ import {
   type RecordSummary,
 } from '@overture-os/contracts';
 import { CAPTION, FormError } from '@/components/admin-form';
-import { useShellServices } from '@/features/shell/shell-actions';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,

@@ -31,9 +31,9 @@ import { formatListTime } from '@/i18n/formats';
 import { describeApiError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 import { cn } from '@/lib/utils';
-import { threadsApiClient } from '@/features/chat/threads-api-client';
+import { useShellServices } from '@/lib/shell/shell-services';
 import { STAR_ICON_CLASS } from '@/features/chat/thread/message-star';
-import { MarkedTextView } from '@/features/search/search-result';
+import { MarkedTextView } from '@/components/marked-text';
 
 /**
  * «Мои промпты» (composer-context PH-01, KD-7; my-prompts.md): the employee's sent texts, starred first, searched by the
@@ -108,12 +108,13 @@ function PromptsBody({
 }) {
   const t = useTranslations('chat.prompts');
   const [typed, setTyped] = useState('');
+  const { apiClient } = useShellServices();
   const [scope, setScope] = useState<Scope>('all');
   const q = useDebouncedValue(typed.trim(), EMPLOYEE_SEARCH_DELAY_MS);
   const scopedThread = scope === 'thread' ? (threadId ?? undefined) : undefined;
   const list = usePagedResource(
     async (cursor) => {
-      const page = await threadsApiClient.listPrompts({
+      const page = await apiClient.listPrompts({
         q,
         threadId: scopedThread,
         cursor: cursor ?? undefined,
@@ -293,6 +294,7 @@ function PromptRow({
 }) {
   const t = useTranslations('chat.prompts');
   const tStar = useTranslations('chat.star');
+  const { apiClient } = useShellServices();
   const tShell = useTranslations('shell');
   const format = useFormatter();
   const [starred, setStarred] = useState(row.starred);
@@ -311,8 +313,8 @@ function PromptRow({
     setSaving(true);
     try {
       await (next
-        ? threadsApiClient.starMessage(row.threadId, row.seq)
-        : threadsApiClient.unstarMessage(row.threadId, row.seq));
+        ? apiClient.starMessage(row.threadId, row.seq)
+        : apiClient.unstarMessage(row.threadId, row.seq));
     } catch (error) {
       logger.warn('[web-prompts] star failed', {
         ...describeApiError(error),
