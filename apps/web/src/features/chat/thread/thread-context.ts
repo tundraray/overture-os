@@ -33,7 +33,7 @@ import type { ThreadGroupPart } from './message-groups';
  * history-organisation HO-14); `ArchivedNotice` stands above the area over the composer (the row «Archived», HO-08); `UserMessageBody` wraps a user message's bubble and its action bar and may put something in
  * their place (the conversation's "Edit", improvements IM-13). Without them a message has only "Copy".
  * `SelectionAction` adds a button after "Quote in message" to the selection actions of the conversation's feed
- * ("Ask aside", composer-context SQ-01); with it, the feed's answers a side chat can be cut after carry their `seq`.
+ * ("Ask aside", composer-context SQ-01); with it, the feed's answers "Ask aside" can cut a branch after carry their `seq`.
  */
 export type ThreadComponents = {
   UserActions?: ComponentType | undefined;

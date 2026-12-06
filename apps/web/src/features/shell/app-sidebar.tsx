@@ -1,5 +1,6 @@
 'use client';
 
+import type { TourStepName } from '@/lib/shell/tour-step';
 import { useLayoutEffect, useRef, type MouseEvent } from 'react';
 import { usePathname } from 'next/navigation';
 import { ArchiveIcon, FileUpIcon, SquarePenIcon, XIcon } from 'lucide-react';
@@ -132,6 +133,7 @@ export function AppSidebar() {
             <SidebarMenuItem>
               <SidebarMenuButton
                 ref={newChatRef}
+                data-tour={'new-chat' satisfies TourStepName}
                 aria-keyshortcuts="Control+Shift+O Meta+Shift+O"
                 onClick={() => {
                   if (isMobile) onMobilePick();

@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { sourceKeyOf, type FeedSource } from '@/lib/shell/feed-source';
-import { focusShellTarget } from '@/lib/focus';
 import type { logger as appLogger } from '@/lib/logger';
 
 /** The panel's element id (WS-01): the target of HD-04 `aria-controls`. */
@@ -27,12 +26,11 @@ const TabSchema = z.discriminatedUnion('kind', [
   /** The conversation's files (conversation-files KD-6): the panel's conversation is its only param. */
   z.object({ kind: z.literal('files') }),
   z.object({ kind: z.literal('run') }),
-  /** The side chat: the branch and the answer it was cut after (improvements KD-1). */
-  z.object({
-    kind: z.literal('aside'),
-    branchId: z.string(),
-    throughSeq: z.number().int(),
-  }),
+  /**
+   * Another conversation of the employee beside the one on screen (feed-widgets design-beside.md, KD-1): one per panel,
+   * its key is its kind. No name: the pill reads the conversation's current title.
+   */
+  z.object({ kind: z.literal('beside'), threadId: z.string() }),
   z.object({
     kind: z.literal('document'),
     threadId: z.string(),
@@ -103,7 +101,7 @@ const CONVERSATION_VIEWS: ReadonlySet<PanelTabKind> = new Set([
   'documents',
   'files',
   'run',
-  'aside',
+  'beside',
 ]);
 
 /** Two tabs match when their keys do: a view of the conversation by its kind, an item by its kind and params. */
@@ -206,26 +204,33 @@ function parseSavedPanel(raw: string | null): SavedPanel {
   };
 }
 
+/**
+ * Where an open from the screen asks focus to go (design-beside.md, KD-4): the selected pill (UXRD KD-7), or the beside
+ * conversation's field after "Ask aside". The tab row and the shelf's first focus take the request once.
+ */
+export type PanelFocus = 'pill' | 'beside-composer';
+
 export type PanelState = SavedPanel & {
   /** The conversation on screen; null on `/` until its first message gives it an id. */
   threadId: string | null;
   /** The list item on screen: the same item getting an id is the same conversation (KD-3). */
   itemId: string | null;
-  /** An open from the screen asks for focus on the selected pill; the tab row takes the request once (UXRD KD-7). */
-  focusPending: boolean;
+  /** The focus an open from the screen asks for; null once taken. */
+  focusPending: PanelFocus | null;
 };
 
 export type PanelStore = StoreApi<PanelState> & {
   /** The conversation on screen changed: its saved tabs come back, or a new conversation keeps its tabs under its new id. */
   showThread: (threadId: string | null, itemId: string) => void;
   /**
-   * Opens `tab` in `threadId`'s panel and remembers `opener` for Esc on the tab row. A conversation not on screen
-   * gets the tab in its saved value only (KD-2).
+   * Opens `tab` in `threadId`'s panel, remembers `opener` for Esc on the tab row and asks for `focus`, the selected
+   * pill by default. A conversation not on screen gets the tab in its saved value only (KD-2).
    */
   open: (
     threadId: string | null,
     tab: PanelTab,
     opener?: HTMLElement | null,
+    focus?: PanelFocus,
   ) => void;
   select: (key: string) => void;
   /** Alt+[ / Alt+]: the previous or next tab round the row, shown even from a hidden panel; false without tabs. */
@@ -258,7 +263,7 @@ export function createPanelStore({
     ...EMPTY,
     threadId: null,
     itemId: null,
-    focusPending: false,
+    focusPending: null,
   }));
   const openers = new Map<string, HTMLElement>();
   /** The closed tabs of each conversation, the last closed at the end; never saved, so a reload forgets them. */
@@ -317,6 +322,7 @@ export function createPanelStore({
     threadId: string | null,
     tab: PanelTab,
     opener?: HTMLElement | null,
+    focus: PanelFocus = 'pill',
   ): void => {
     const key = tabKey(tab);
     if (opener != null) openers.set(openerKey(threadId, key), opener);
@@ -326,8 +332,7 @@ export function createPanelStore({
       return;
     }
     change((panel) => withTab(panel, tab));
-    // The side chat takes focus into its own field (improvements UXRD Accessibility).
-    if (tab.kind !== 'aside') store.setState({ focusPending: true });
+    store.setState({ focusPending: focus });
   };
 
   return Object.assign(store, {
@@ -380,13 +385,12 @@ export function createPanelStore({
       if (threadId === null || stack === undefined || tab === undefined) return;
       closed.set(threadId, stack.slice(0, -1));
       const key = tabKey(tab);
-      // The open tab keeps its params: a side chat opened since is not swapped for the closed one.
+      // The open tab keeps its params: a beside conversation opened since is not swapped for the closed one.
       if (tabs.some((other) => tabKey(other) === key)) {
         change((panel) => ({ ...panel, selected: key, open: true }));
         return;
       }
       open(threadId, tab);
-      if (tab.kind === 'aside') focusShellTarget('aside-composer');
     },
     toggle: (): void => change((panel) => ({ ...panel, open: !panel.open })),
     openerOf: (key: string): HTMLElement | null => {
@@ -396,12 +400,12 @@ export function createPanelStore({
   });
 }
 
-/** The side chat's tab of the conversation on screen; null without one. */
-export function asideTabOf(
+/** The beside conversation's tab of the conversation on screen; null without one. */
+export function besideTabOf(
   state: PanelState,
-): Extract<PanelTab, { kind: 'aside' }> | null {
-  const tab = state.tabs.find((candidate) => candidate.kind === 'aside');
-  return tab?.kind === 'aside' ? tab : null;
+): Extract<PanelTab, { kind: 'beside' }> | null {
+  const tab = state.tabs.find((candidate) => candidate.kind === 'beside');
+  return tab?.kind === 'beside' ? tab : null;
 }
 
 /** The selected tab; null on an empty panel. */

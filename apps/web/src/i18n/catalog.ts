@@ -8,6 +8,7 @@ import enErrors from './translations/en/errors.json';
 import enFormats from './translations/en/formats.json';
 import enLibrary from './translations/en/library.json';
 import enLogin from './translations/en/login.json';
+import enNotificationCentre from './translations/en/notification-centre.json';
 import enPages from './translations/en/pages.json';
 import enSchedules from './translations/en/schedules.json';
 import enShell from './translations/en/shell.json';
@@ -23,6 +24,7 @@ import ruErrors from './translations/ru/errors.json';
 import ruFormats from './translations/ru/formats.json';
 import ruLibrary from './translations/ru/library.json';
 import ruLogin from './translations/ru/login.json';
+import ruNotificationCentre from './translations/ru/notification-centre.json';
 import ruPages from './translations/ru/pages.json';
 import ruSchedules from './translations/ru/schedules.json';
 import ruShell from './translations/ru/shell.json';
@@ -46,6 +48,7 @@ const en = {
   formats: enFormats,
   library: enLibrary,
   login: enLogin,
+  notificationCentre: enNotificationCentre,
   pages: enPages,
   schedules: enSchedules,
   shell: enShell,
@@ -99,6 +102,7 @@ const ru: Messages = {
   formats: ruFormats,
   library: ruLibrary,
   login: ruLogin,
+  notificationCentre: ruNotificationCentre,
   pages: ruPages,
   schedules: ruSchedules,
   shell: ruShell,

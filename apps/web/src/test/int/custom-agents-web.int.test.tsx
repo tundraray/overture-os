@@ -88,7 +88,7 @@ import {
   threadSummary,
 } from '@/test/fixtures';
 import { createTestLiveSource } from '@/test/live-source';
-import { server } from '@/test/msw-server';
+import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 vi.mock(
@@ -136,7 +136,7 @@ function serveLibrary({
 }: LibraryAnswers): void {
   server.use(
     http.get(`${API}/api/auth/me`, () => HttpResponse.json(viewer)),
-    http.get(`${API}/api/threads`, () => HttpResponse.json(threadList([]))),
+    threadListHandler(() => HttpResponse.json(threadList([]))),
     http.get(`${API}/api/library`, () => HttpResponse.json(list)),
     http.get(`${API}/api/library/choices`, () =>
       HttpResponse.json({
@@ -769,9 +769,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     const serveRuns = (list: RecordSummary[]): void => {
       serveLibrary({ list });
       server.use(
-        http.get(`${API}/api/threads`, () =>
-          HttpResponse.json(threadList([THREAD])),
-        ),
+        threadListHandler(() => HttpResponse.json(threadList([THREAD]))),
         http.get(`${API}/api/threads/a`, () => HttpResponse.json(THREAD)),
         http.get(`${API}/api/threads/a/history`, ({ request }) => {
           const afterSeq = Number(

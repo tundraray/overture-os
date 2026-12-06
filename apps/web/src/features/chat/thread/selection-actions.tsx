@@ -16,16 +16,17 @@ import { Button } from '@/components/ui/button';
 import { appendQuote } from '@/features/chat/quote';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { shellTargetElement } from '@/lib/focus';
+import { useComposerFocusTarget } from '@/lib/shell/beside-tab';
 
 /**
  * Selection actions (DS selection-actions; composer-context design-web.md KD-3): a panel of buttons over text selected
- * in one message of a feed. The variant is the set of buttons its place gives — "Main conversation" here, "Side chat"
- * from the shell.
+ * in one message of a feed. The variant is the set of buttons its place gives — "Main conversation" here, "Beside
+ * conversation" from the shell.
  */
 
 /**
  * A variant's buttons for the selected fragment; `done` hides the panel and clears the selection (state "Done").
- * `answerSeq` is the history number of the answer the selection lies in when a side chat can be cut after it — an
+ * `answerSeq` is the history number of the answer the selection lies in when "Ask aside" can cut a branch after it — an
  * answer of the conversation's own agent without tool calls (DC-3) — otherwise null.
  */
 export type SelectionAction = ComponentType<{
@@ -43,7 +44,7 @@ export const MESSAGE_TEXT_PROPS = {
   tabIndex: -1,
 } as const;
 
-/** Marks the text of an answer a side chat can be cut after (`answerSeq` of `SelectionAction`). */
+/** Marks the text of an answer "Ask aside" can cut a branch after (`answerSeq` of `SelectionAction`). */
 export const answerSeqProps = (seq: number | null) =>
   seq === null ? {} : { 'data-answer-seq': String(seq) };
 
@@ -197,13 +198,15 @@ export const QuoteInComposer: SelectionAction = ({ text, done }) => {
   const t = useTranslations('chat.selection');
   const aui = useAui();
   const { announcer } = useShellServices();
+  // The beside conversation's own field inside its tab (feed-widgets design-beside.md, KD-5; FW-13).
+  const target = useComposerFocusTarget();
 
   const quote = (): void => {
     aui.composer.setText(appendQuote(aui.composer.getState().text, text));
     done();
     // After the next paint the field holds the new text: the caret goes to its end, the line under the quote.
     requestAnimationFrame(() => {
-      const field = shellTargetElement('composer');
+      const field = shellTargetElement(target);
       if (!(field instanceof HTMLTextAreaElement)) return;
       field.focus();
       field.setSelectionRange(field.value.length, field.value.length);

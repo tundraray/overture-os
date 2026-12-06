@@ -9,7 +9,7 @@
   "chipInComposer": "{kind, select, skill {Skill “{name}” attached} other {“{name}” is in the message field — describe the task and send}}",
   "testRunInComposer": "“Create and test an agent” is in the message field",
   "forkOpened": "Opened fork “{title}”",
-  "asideOpened": "Side chat opened on the right",
+  "besideOpened": "Conversation opened beside",
   "sentToMain": "Sent to the main chat",
   "quoteInComposer": "Quote added to the message",
   "mentionAdded": "Mention added: {name}",

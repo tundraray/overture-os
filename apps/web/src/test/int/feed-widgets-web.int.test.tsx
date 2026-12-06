@@ -29,7 +29,7 @@ import {
   threadSummary,
 } from '@/test/fixtures';
 import { createTestLiveSource } from '@/test/live-source';
-import { server } from '@/test/msw-server';
+import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
@@ -75,7 +75,7 @@ function serveThreads(
   views: () => Record<string, ReturnType<typeof conversationView>>,
 ) {
   server.use(
-    http.get(`${API}/api/threads`, () =>
+    threadListHandler(() =>
       HttpResponse.json(
         threadList(Object.values(views()).map((view) => view.thread)),
       ),

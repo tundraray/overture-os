@@ -44,7 +44,7 @@ import {
   threadList,
   threadSummary,
 } from '@/test/fixtures';
-import { server } from '@/test/msw-server';
+import { server, threadListHandler } from '@/test/msw-server';
 import {
   renderWithRuntime,
   type RenderWithRuntimeResult,
@@ -60,7 +60,7 @@ const AGENT_NAME = 'Order review';
 /** The page of Anna's self-learning deep agent, with the reads the record page makes. */
 function recordPageHandlers() {
   return [
-    http.get(`${API}/api/threads`, () => HttpResponse.json(threadList([]))),
+    threadListHandler(() => HttpResponse.json(threadList([]))),
     http.get(`${API}/api/library/${AGENT_ID}`, () =>
       HttpResponse.json(
         recordDetail({
@@ -135,9 +135,7 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
     });
     const stops: string[] = [];
     server.use(
-      http.get(`${API}/api/threads`, () =>
-        HttpResponse.json(threadList([thread])),
-      ),
+      threadListHandler(() => HttpResponse.json(threadList([thread]))),
       http.get(`${API}/api/threads/${TRAINING_ID}`, () =>
         HttpResponse.json(thread),
       ),
@@ -298,9 +296,7 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
 
   /** The list, the summary and the history of one conversation; `view` is read at every request. */
   const serveConversation = (view: () => ConversationView) => [
-    http.get(`${API}/api/threads`, () =>
-      HttpResponse.json(threadList([view().thread])),
-    ),
+    threadListHandler(() => HttpResponse.json(threadList([view().thread]))),
     http.get(`${API}/api/threads/${view().thread.id}`, () =>
       HttpResponse.json(view().thread),
     ),
@@ -353,7 +349,7 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
   it('UC-1: in an empty chat the action chip starts a test run without a conversation of its own; a refusal keeps the chip and the text', async () => {
     let answer: 'running' | 'started' = 'running';
     server.use(
-      http.get(`${API}/api/threads`, () => HttpResponse.json(threadList([]))),
+      threadListHandler(() => HttpResponse.json(threadList([]))),
       http.post(`${API}/api/test-runs`, () =>
         answer === 'running'
           ? HttpResponse.json(
@@ -447,9 +443,7 @@ describe('create-and-test / chat-web - integration (jsdom + MSW)', () => {
       http.get(`${API}/api/auth/me`, () =>
         HttpResponse.json(currentUser({ trainOwn: true })),
       ),
-      http.get(`${API}/api/threads`, () =>
-        HttpResponse.json(threadList([open])),
-      ),
+      threadListHandler(() => HttpResponse.json(threadList([open]))),
       http.get(`${API}/api/threads/${SOURCE_ID}`, () =>
         HttpResponse.json(source),
       ),

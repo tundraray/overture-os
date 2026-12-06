@@ -1,8 +1,8 @@
 import { Controller, Get, Query, Req } from '@nestjs/common';
 import {
   type ArchiveResponse,
-  ThreadListQuerySchema,
-  type ThreadListQuery,
+  PageQuerySchema,
+  type PageQuery,
 } from '@overture-os/contracts';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import type { AuthedRequest } from '../../identity/auth-user';
@@ -23,7 +23,7 @@ export class ArchiveController {
   constructor(private readonly conversations: ConversationsService) {}
 
   @RouteRequest((_body, query) =>
-    validFields(ThreadListQuerySchema, query, ({ cursor }) => ({
+    validFields(PageQuerySchema, query, ({ cursor }) => ({
       hasCursor: cursor !== undefined,
     })),
   )
@@ -34,7 +34,7 @@ export class ArchiveController {
   @PackageErrors()
   @Get()
   list(
-    @Query(new ZodValidationPipe(ThreadListQuerySchema)) query: ThreadListQuery,
+    @Query(new ZodValidationPipe(PageQuerySchema)) query: PageQuery,
     @Req() req: AuthedRequest,
   ): Promise<ArchiveResponse> {
     const ownerId = req.user.id;

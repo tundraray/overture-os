@@ -7,9 +7,10 @@ import {
   type ReactNode,
 } from 'react';
 import { usePathname } from 'next/navigation';
+import { useBesideTab } from '@/lib/shell/beside-tab';
 import { ShellActionsContext } from '@/lib/shell/shell-actions';
 import { useShellServices } from '@/lib/shell/shell-services';
-import type { PanelTab } from '@/lib/shell/panel-store';
+import type { PanelTab, PanelTabKind } from '@/lib/shell/panel-store';
 import { parseShellRoute, threadPath } from '@/lib/shell-route';
 import type { FeedState, FeedStore } from './feed-store';
 import { feedThreadIdOf } from './to-feed';
@@ -63,19 +64,35 @@ export function useFeedStoreSelector<T>(
 }
 
 /**
- * Opening a tab from the feed (feed-widgets KD-6, FW-08, FW-09): in a conversation and its nested feeds the tab opens
- * in the panel of the conversation on screen; on an agent page it goes into the agent's conversation, and the employee
- * follows it there — only a conversation has the panel. Null — the feed has nowhere to open it.
+ * Tabs that name no conversation and read the one whose panel holds them: from the beside conversation's feed they
+ * would show the conversation on screen, so its cards offer no «Открыть»; moving it to the centre shows them.
  */
-export function useOpenTab():
-  ((tab: PanelTab, button: HTMLElement) => void) | null {
+const PANEL_CONVERSATION_TABS: ReadonlySet<PanelTabKind> = new Set([
+  'plan',
+  'offer',
+  'run',
+]);
+
+/**
+ * Opening a tab of `kind` from the feed (feed-widgets KD-6, FW-08, FW-09): in a conversation and its nested feeds the
+ * tab opens in the panel of the conversation on screen; on an agent page it goes into the agent's conversation, and the
+ * employee follows it there — only a conversation has the panel. Null — the feed has nowhere to open it, or `kind` is
+ * null: the caller has no tab.
+ */
+export function useOpenTab(
+  kind: PanelTabKind | null,
+): ((tab: PanelTab, button: HTMLElement) => void) | null {
   const { panel } = useShellServices();
   // A bare thread outside the shell has no way to leave the page: an agent page there opens nothing.
   const actions = useContext(ShellActionsContext);
+  const beside = useBesideTab();
   const route = parseShellRoute(usePathname());
   const threadId = useFeedSelector((state) => feedThreadIdOf(state.view), null);
+  if (kind === null) return null;
   if (route.kind === 'chat')
-    return (tab, button) => panel.open(panel.getState().threadId, tab, button);
+    return beside !== null && PANEL_CONVERSATION_TABS.has(kind)
+      ? null
+      : (tab, button) => panel.open(panel.getState().threadId, tab, button);
   if (route.kind !== 'agent' || threadId === null || actions === null)
     return null;
   return (tab) => {

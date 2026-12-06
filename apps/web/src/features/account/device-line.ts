@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import type {
   NotificationPermissionState,
   PushDeviceState,
@@ -50,4 +51,25 @@ export function deviceLine({
   if (!pushSupported) return 'tabOnly';
   if (device === 'connected' || device === 'failed') return device;
   return 'connecting';
+}
+
+/** The server renders no browser: it has no user agent and is not the installed app. */
+const SERVER_TRAITS: BrowserTraits = {
+  userAgent: '',
+  maxTouchPoints: 0,
+  standalone: false,
+};
+let clientTraits: BrowserTraits | undefined;
+/** Read once per page load: none of them changes while the page is open. */
+const readTraits = (): BrowserTraits =>
+  (clientTraits ??= {
+    userAgent: navigator.userAgent,
+    maxTouchPoints: navigator.maxTouchPoints,
+    standalone: window.matchMedia('(display-mode: standalone)').matches,
+  });
+const noSubscription = () => () => {};
+
+/** The traits of this browser; the server's empty ones while rendering there. */
+export function useBrowserTraits(): BrowserTraits {
+  return useSyncExternalStore(noSubscription, readTraits, () => SERVER_TRAITS);
 }

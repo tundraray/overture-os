@@ -114,6 +114,9 @@ export class SessionGuard implements CanActivate {
       theme,
       notificationLevel,
       timeZone,
+      createdAt,
+      newsSeenId,
+      tourDone,
     } = session.user;
     return {
       id,
@@ -128,6 +131,9 @@ export class SessionGuard implements CanActivate {
       theme,
       notificationLevel,
       timeZone,
+      createdAt,
+      newsSeenId,
+      tourDone,
       sessionId: session.sessionId,
     };
   }

@@ -1,6 +1,6 @@
 {
-  "id": "27304a97-b571-43ec-9759-cf3f976e6261",
-  "prevId": "997e7cb9-7d05-46a7-82ea-43f06aba08f5",
+  "id": "82236398-4cb7-4cf8-a905-ebcf239e0e5c",
+  "prevId": "fbe0855e-6a2b-457b-b5d4-d578861d07ca",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1879,6 +1879,18 @@
         "time_zone": {
           "name": "time_zone",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "news_seen_id": {
+          "name": "news_seen_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tour_done_at": {
+          "name": "tour_done_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

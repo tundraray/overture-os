@@ -4,7 +4,7 @@ import nextTs from 'eslint-config-next/typescript';
 
 /**
  * The direction between areas (packages/web.md): `shell` composes every area; `training`, `schedules`, `tracker` and
- * `search` → `chat` → `library` → `account` → `auth`; `archive` → `search`; `agents` → `chat`; `admin` → `library`.
+ * `search` → `chat` → `library` → `account` → `auth`; `archive` → `search`; `agents` and `notification-centre` → `chat`; `admin` → `library`.
  * An area imports the ones below it only, and never `shell`: what it takes from the shell lives in `src/lib/shell/`,
  * and what it renders of an area above it comes through `ShellServices.slots`, filled by the shell. Every area may also
  * import `lib`, `components` and `hooks`. Tests compose the shell themselves and are not checked.
@@ -21,6 +21,7 @@ const AREAS_BELOW = {
   tracker: ['chat', 'library', 'account', 'auth'],
   search: ['chat', 'library', 'account', 'auth'],
   archive: ['search', 'chat', 'library', 'account', 'auth'],
+  'notification-centre': ['chat', 'library', 'account', 'auth'],
 };
 const AREAS = [...Object.keys(AREAS_BELOW), 'shell'];
 const AREA_TESTS = ['src/**/*.test.ts', 'src/**/*.test.tsx'];

@@ -1,0 +1,22 @@
+{
+  "title": "Notifications",
+  "bellWithCount": "Notifications, need action: {count}",
+  "bellOverLimit": "Notifications, need action: more than 99",
+  "groups": {
+    "waiting_for_you": "Waiting for you",
+    "new_answer": "New answers",
+    "failed": "Failed"
+  },
+  "groupName": "{group}, {count}",
+  "rowName": "{title}{stateMark}, {time}",
+  "empty": "Nothing needs your action",
+  "emptyHint": "Conversations show up here when an agent is waiting for you, a new answer arrives or something fails.",
+  "markAll": "Mark all as read",
+  "marking": "Marking…",
+  "marked": "New answers and failures marked as read",
+  "markFailed": "Couldn't mark the conversations as read. Try again.",
+  "loading": "Loading notifications…",
+  "loadFailed": "Couldn't load notifications",
+  "retry": "Try again",
+  "showMore": "Show more"
+}

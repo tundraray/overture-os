@@ -10,7 +10,7 @@ import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import { useTranslations } from 'next-intl';
-import { type FocusTarget } from '@/lib/focus';
+import { useComposerFocusTarget } from '@/lib/shell/beside-tab';
 import {
   type ComposerFile,
   type Pill,
@@ -45,10 +45,6 @@ import { FeedInterrupt } from './feed-tray.aui';
 
 const shouldShowComposerResume = (s: AssistantState) =>
   !!s.thread.canResume && s.composer.type === 'thread' && s.composer.isEmpty;
-export type ComposerFocusTarget = Extract<
-  FocusTarget,
-  'composer' | 'aside-composer'
->;
 export const NO_PILLS: readonly Pill[] = [];
 
 export const Composer: FC<{
@@ -81,7 +77,6 @@ export const Composer: FC<{
    * that target's own.
    */
   savedTarget?: SeedTarget | undefined;
-  focusTarget?: ComposerFocusTarget;
 }> = ({
   sendBlocked,
   placeholder,
@@ -98,9 +93,10 @@ export const Composer: FC<{
   onAttach = null,
   textTarget,
   savedTarget,
-  focusTarget = 'composer',
 }) => {
   const aui = useAui();
+  // The beside conversation's field is its own focus target beside the main one (design-beside.md, KD-5).
+  const focusTarget = useComposerFocusTarget();
   const t = useTranslations('chat');
   const { Note: TestRunNote } = useShellServices().slots.testRun;
   // Before the seed text: a template text still waiting decides that the saved one is not taken.

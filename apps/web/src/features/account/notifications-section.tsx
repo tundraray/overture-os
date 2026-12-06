@@ -1,12 +1,6 @@
 'use client';
 
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Share } from 'lucide-react';
 import { useStore } from 'zustand';
@@ -27,7 +21,7 @@ import type { CurrentUserStore } from '@/features/auth/current-user';
 import { settingsHeading } from '@/lib/focus';
 import { logger } from '@/lib/logger';
 import { NOTIFICATIONS_SECTION_ID } from '@/lib/shell-route';
-import { deviceLine, type BrowserTraits } from './device-line';
+import { deviceLine, useBrowserTraits } from './device-line';
 
 /** MC-4: "Off" has no hint. */
 const LEVEL_HINT = {
@@ -35,22 +29,6 @@ const LEVEL_HINT = {
   decisions_and_failures: 'levelHint.decisions_and_failures',
   off: null,
 } as const satisfies Record<NotificationLevel, string | null>;
-
-/** The server renders no browser: it has no user agent and is not the installed app. */
-const SERVER_TRAITS: BrowserTraits = {
-  userAgent: '',
-  maxTouchPoints: 0,
-  standalone: false,
-};
-let clientTraits: BrowserTraits | undefined;
-/** Read once per page load: none of them changes while the page is open. */
-const readTraits = (): BrowserTraits =>
-  (clientTraits ??= {
-    userAgent: navigator.userAgent,
-    maxTouchPoints: navigator.maxTouchPoints,
-    standalone: window.matchMedia('(display-mode: standalone)').matches,
-  });
-const noSubscription = () => () => {};
 
 /** The steps of AP-03 after the first one, which carries the browser's Share icon. */
 const APPLE_STEPS = ['addToHome', 'open'] as const;
@@ -82,11 +60,7 @@ export function NotificationsSection({
   const permission = useStore(notifications, (state) => state.permission);
   const pushSupported = useStore(notifications, (state) => state.pushSupported);
   const device = useStore(notifications, (state) => state.device);
-  const browser = useSyncExternalStore(
-    noSubscription,
-    readTraits,
-    () => SERVER_TRAITS,
-  );
+  const browser = useBrowserTraits();
   const [pending, setPending] = useState<NotificationLevel | null>(null);
   const [failed, setFailed] = useState(false);
   const [sending, setSending] = useState(false);

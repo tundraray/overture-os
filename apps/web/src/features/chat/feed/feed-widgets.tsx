@@ -52,7 +52,6 @@ type AnyCardEntry = {
 function cardPart(entry: AnyCardEntry): DataMessagePartComponent {
   const { Compact } = entry;
   return function CardPart({ data }: { data: unknown }) {
-    const openTab = useOpenTab();
     const sourceKey = useFeedSelector(
       (state) => viewSourceKeyOf(state.view),
       null,
@@ -64,12 +63,14 @@ function cardPart(entry: AnyCardEntry): DataMessagePartComponent {
     const feed: CardFeed | null =
       sourceKey === null ? null : { source: sourceOfKey(sourceKey), threadId };
     // A card without a tab (an inherited document) has no «Открыть»; the name is only known on the press.
-    const opens = feed !== null && entry.tab(data, '', feed) !== null;
+    const openTab = useOpenTab(
+      feed === null ? null : (entry.tab(data, '', feed)?.kind ?? null),
+    );
     return (
       <Compact
         data={data}
         onOpen={
-          feed === null || openTab === null || !opens
+          feed === null || openTab === null
             ? null
             : (button, name) => {
                 const tab = entry.tab(data, name, feed);

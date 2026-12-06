@@ -6,6 +6,7 @@ import type { MyModels } from '@overture-os/contracts';
 import type { McpConnectionsStore } from '@/features/account/mcp-connections';
 import type { AwaitingCountStore } from '@/features/agents/awaiting-count';
 import type { AgentListStore } from '@/features/agents/agent-list-store';
+import type { NotificationCentreStore } from '@/features/notification-centre/notification-centre-store';
 import type { CurrentUserStore } from '@/features/auth/current-user';
 import type { FeedStore } from '@/features/chat/feed/feed-store';
 import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
@@ -53,6 +54,12 @@ export type ShellServices = {
   apiClient: ThreadsApiClient;
   status: ShellStatusStore;
   live: LiveStore;
+  /**
+   * The second stream (feed-widgets design-beside.md, KD-3): it watches the beside conversation while its tab's body is
+   * on screen and brings only its answer's text parts and `ready`; changes and attention come by `live` alone. Its own
+   * announcer, which no live region reads, keeps «Connection lost» to one announcement.
+   */
+  besideLive: LiveStore;
   announcer: AnnouncerStore;
   feeds: ThreadFeeds;
   /** The signed-in employee, read once per shell mount by the user block. */
@@ -63,6 +70,11 @@ export type ShellServices = {
   readonly agentList: AgentListStore;
   /** Decisions waiting for the employee (attention-push KD-4); created on first read, followed by `AttentionIcon`. */
   readonly awaitingCount: AwaitingCountStore;
+  /**
+   * The notification centre's rows and counts for the bell and its screen (attention-push KD-4); created on first read,
+   * followed by `NotificationCentreWatch`.
+   */
+  readonly notificationCentre: NotificationCentreStore;
   /** Live data of library records (KD-2); created on first read, so a visit without records reads nothing. */
   readonly libraryIndex: LibraryIndex;
   /** The conversation search (conversation-search KD-7); created on first read, outlives navigation and the drawer. */
@@ -107,7 +119,7 @@ export type ShellServices = {
 /** Exported for tests that render a bare `Thread`, which announces through the shell's announcer. */
 export const ShellServicesContext = createContext<ShellServices | null>(null);
 
-/** The shell's live stream, announcer, feed stores and API client for the screens' components. */
+/** The shell's live streams, announcer, feed stores and API client for the screens' components. */
 export function useShellServices(): ShellServices {
   const services = useContext(ShellServicesContext);
   if (services === null)

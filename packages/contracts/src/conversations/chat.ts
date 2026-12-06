@@ -21,7 +21,7 @@ import {
 import { SessionTaskStatusSchema, TaskStatusSchema } from '../agents/runtime';
 import {
   DocumentRefSchema,
-  ThreadListQuerySchema,
+  PageQuerySchema,
   ThreadSummarySchema,
 } from './threads';
 import { FileSummarySchema } from './files';
@@ -453,7 +453,7 @@ export const HistoryQuerySchema = z
 export type HistoryQuery = z.infer<typeof HistoryQuerySchema>;
 
 /** Query of GET /agents: the cursor is opaque, as in the thread list. */
-export const AgentListQuerySchema = ThreadListQuerySchema;
+export const AgentListQuerySchema = PageQuerySchema;
 export type AgentListQuery = z.infer<typeof AgentListQuerySchema>;
 
 /**

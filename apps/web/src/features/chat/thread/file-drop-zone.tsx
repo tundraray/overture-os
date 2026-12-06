@@ -7,6 +7,7 @@ import { DownloadIcon } from 'lucide-react';
 import type { AttachAction } from '@/features/chat/thread/composer-file-row';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { focusShellTarget } from '@/lib/focus';
+import { useComposerFocusTarget } from '@/lib/shell/beside-tab';
 
 /** Only files show the zone: dragged text, links and page elements do not (drop-zone.md, Hidden). */
 const carriesFiles = (event: DragEvent): boolean =>
@@ -26,6 +27,7 @@ export const FileDropZone: FC<{
   const { currentUser } = useShellServices();
   const maxFileMb = useStore(currentUser, (state) => state.user?.maxFileMb);
   const [shown, setShown] = useState(false);
+  const field = useComposerFocusTarget();
   const accepting = attach !== null;
 
   return (
@@ -50,7 +52,7 @@ export const FileDropZone: FC<{
             event.preventDefault();
             setShown(false);
             attach(Array.from(event.dataTransfer.files));
-            focusShellTarget('composer');
+            focusShellTarget(field);
           }}
         >
           <div className="border-primary bg-surface-scrim pointer-events-none flex size-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed">

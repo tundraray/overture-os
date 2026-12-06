@@ -333,6 +333,7 @@ describe('agent-platform / chat - the former conversation routes over the root s
         pinned: [],
         sections: [],
         nextCursor: null,
+        counts: null,
       });
       expect((await annaApi.history(working.id)).seenThroughSeq).toBe(0);
     });

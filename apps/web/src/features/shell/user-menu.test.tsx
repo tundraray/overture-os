@@ -29,6 +29,7 @@ const actions: ShellActions = {
   retrySwitch: vi.fn(),
   openPalette: vi.fn(),
   openShortcuts: vi.fn(),
+  openTour: vi.fn(),
   closeShellDialog: vi.fn(),
   openAdjacentThread: vi.fn(),
   selectAdjacentTab: vi.fn(),

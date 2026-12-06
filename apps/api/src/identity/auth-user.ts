@@ -30,6 +30,12 @@ export interface AuthUser {
   notificationLevel: NotificationLevel;
   /** The browser's IANA time zone, or null until the web reports it (`CurrentUser.timeZone`). */
   timeZone: string | null;
+  /** When the employee was created (news-and-tour KD-2). */
+  createdAt: Date;
+  /** Id of the newest "What's new" entry the employee has seen, or null. */
+  newsSeenId: string | null;
+  /** The employee finished or skipped the first-run tour. */
+  tourDone: boolean;
   sessionId: string;
 }
 

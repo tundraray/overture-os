@@ -91,7 +91,7 @@ import {
   threadList,
   threadSummary,
 } from '@/test/fixtures';
-import { server } from '@/test/msw-server';
+import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 vi.mock(
@@ -373,7 +373,7 @@ function adminBackend() {
   };
 
   const handlers = [
-    http.get(`${API}/api/threads`, () => HttpResponse.json(threadList([]))),
+    threadListHandler(() => HttpResponse.json(threadList([]))),
     // Employees
     http.get(`${API}/api/admin/users`, () =>
       HttpResponse.json(adminUserPage(store.users.map(summaryOf))),
@@ -730,7 +730,7 @@ function signInBackend() {
     apiError(404, McpErrorCode.MCP_SERVER_NOT_FOUND, 'Server not found');
 
   const handlers = [
-    http.get(`${API}/api/threads`, () => HttpResponse.json(threadList([]))),
+    threadListHandler(() => HttpResponse.json(threadList([]))),
     // Providers
     http.get(`${API}/api/admin/providers`, () =>
       HttpResponse.json(
@@ -945,7 +945,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     // Arrange: the conversation list both employees have, the panel's reads and the refused «Create role»
     let threadReads = 0;
     server.use(
-      http.get(`${API}/api/threads`, () => {
+      threadListHandler(() => {
         threadReads += 1;
         return HttpResponse.json(
           threadList([threadSummary({ id: 'a', title: 'Release plan' })]),

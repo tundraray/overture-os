@@ -27,7 +27,7 @@ import {
   threadSummary,
 } from '@/test/fixtures';
 import { createTestLiveSource } from '@/test/live-source';
-import { server } from '@/test/msw-server';
+import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
@@ -69,7 +69,7 @@ describe('Shell: new chat lifecycle (FR-03, FR-04, AC-03.2 / AC-03.3 / AC-04.1)'
     const threadB = threadSummary({ id: 'b', title: 'Conversation B' });
     let createCalls = 0;
     server.use(
-      http.get(`${API}/api/threads`, () =>
+      threadListHandler(() =>
         HttpResponse.json(threadList([threadA, threadB])),
       ),
       http.get(`${API}/api/threads/a`, () => HttpResponse.json(threadA)),
@@ -180,7 +180,7 @@ describe('Shell: new chat lifecycle (FR-03, FR-04, AC-03.2 / AC-03.3 / AC-04.1)'
     const atSend: { openUrl: string | undefined; ready: boolean }[] = [];
     const sendBodies: unknown[] = [];
     server.use(
-      http.get(`${API}/api/threads`, () =>
+      threadListHandler(() =>
         HttpResponse.json(
           threadList([
             threadSummary({
@@ -307,7 +307,7 @@ describe('Shell: new chat lifecycle (FR-03, FR-04, AC-03.2 / AC-03.3 / AC-04.1)'
     let created = 0;
     const deleteCalls: string[] = [];
     server.use(
-      http.get(`${API}/api/threads`, () =>
+      threadListHandler(() =>
         HttpResponse.json(
           threadList([threadSummary({ id: 'old', title: 'Old conversation' })]),
         ),
@@ -400,7 +400,7 @@ describe('Shell: new chat lifecycle (FR-03, FR-04, AC-03.2 / AC-03.3 / AC-04.1)'
   it('an agent chosen from the composer «+» menu shows as the chip of the new chat', async () => {
     // Arrange
     server.use(
-      http.get(`${API}/api/threads`, () => HttpResponse.json(threadList([]))),
+      threadListHandler(() => HttpResponse.json(threadList([]))),
       http.get(`${API}/api/library`, () =>
         HttpResponse.json([recordSummary({ id: fixtureId(10) })]),
       ),
@@ -429,7 +429,7 @@ describe('Shell: new chat lifecycle (FR-03, FR-04, AC-03.2 / AC-03.3 / AC-04.1)'
     // Arrange: Anna's agent, her skill «Code review» agents do not take themselves, the namesake of the plugin «db-tools»
     const pluginSkill = fixtureId(12);
     server.use(
-      http.get(`${API}/api/threads`, () => HttpResponse.json(threadList([]))),
+      threadListHandler(() => HttpResponse.json(threadList([]))),
       http.get(`${API}/api/library`, () =>
         HttpResponse.json([
           recordSummary({ id: fixtureId(10) }),
@@ -490,9 +490,7 @@ describe('Shell: new chat lifecycle (FR-03, FR-04, AC-03.2 / AC-03.3 / AC-04.1)'
     const thread = threadSummary({ id: 'a', title: 'Conversation A' });
     const sendBodies: unknown[] = [];
     server.use(
-      http.get(`${API}/api/threads`, () =>
-        HttpResponse.json(threadList([thread])),
-      ),
+      threadListHandler(() => HttpResponse.json(threadList([thread]))),
       http.get(`${API}/api/threads/a`, () => HttpResponse.json(thread)),
       http.get(`${API}/api/threads/a/history`, () =>
         HttpResponse.json(conversationWithTurns(thread, ['Hello', 'Done.'])),

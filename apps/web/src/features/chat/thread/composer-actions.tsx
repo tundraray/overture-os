@@ -18,6 +18,7 @@ import { useStore } from 'zustand';
 import { COMPOSER_ICON_BUTTON } from '@/features/chat/thread/composer-classes';
 import { RECORD_KIND_ICON } from '@/features/library/record-label';
 import { useShellServices } from '@/lib/shell/shell-services';
+import type { TourStepName } from '@/lib/shell/tour-step';
 import { ShellLink } from '@/components/shell-link';
 import { StateBadge } from '@/components/state-badge';
 import { TooltipIconButton } from '@/components/tooltip-icon-button';
@@ -32,6 +33,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { builtinName } from '@/i18n/builtin-name';
 import { focusShellTarget, shellTargetElement } from '@/lib/focus';
+import { useComposerFocusTarget } from '@/lib/shell/beside-tab';
 import { canUseInChat } from '@/features/library/record-rules';
 import { ACCOUNT_PATH } from '@/lib/shell-route';
 import {
@@ -63,6 +65,8 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
   const skills = useChatSkills();
   const commands = useAgentCommands(target);
   const { currentUser } = useShellServices();
+  // The field focus returns to: the beside conversation's own inside its tab (feed-widgets design-beside.md, KD-5).
+  const field = useComposerFocusTarget();
   // MC-1: the hint names the limit once the employee is read.
   const maxFileMb = useStore(currentUser, (state) => state.user?.maxFileMb);
   const picker = useRef<HTMLInputElement>(null);
@@ -97,7 +101,7 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
         onChange={(event) => {
           const input = event.currentTarget;
           attach?.(Array.from(input.files ?? []));
-          focusShellTarget('composer');
+          focusShellTarget(field);
           // The same file can be chosen again.
           input.value = '';
         }}
@@ -117,6 +121,7 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
               size="icon"
               className={COMPOSER_ICON_BUTTON}
               aria-label={t('add')}
+              data-tour={'composer-add' satisfies TourStepName}
             />
           }
         >
@@ -128,7 +133,7 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
             promptsOpen || laterOpen
               ? false
               : chose
-                ? () => shellTargetElement('composer')
+                ? () => shellTargetElement(field)
                 : true
           }
           className="max-h-[min(20rem,var(--available-height))] w-sm max-w-[calc(100vw-2rem)]"
@@ -227,14 +232,14 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
         onOpenChange={setPromptsOpen}
         threadId={target !== NEW_THREAD_TARGET && withMessages ? target : null}
         onChoose={insertPrompt}
-        finalFocus={() => shellTargetElement('composer')}
+        finalFocus={() => shellTargetElement(field)}
       />
       {later !== null && (
         <SendLaterDialog
           open={laterOpen}
           onOpenChange={setLaterOpen}
           target={target}
-          finalFocus={() => shellTargetElement('composer')}
+          finalFocus={() => shellTargetElement(field)}
         />
       )}
     </>
@@ -273,8 +278,9 @@ function useSendLaterState(
 function useInsertAtSelection(): (text: string) => void {
   const aui = useAui();
   const { announcer } = useShellServices();
+  const target = useComposerFocusTarget();
   return (text) => {
-    const field = shellTargetElement('composer');
+    const field = shellTargetElement(target);
     const current = aui.composer.getState().text;
     const [start, end] =
       field instanceof HTMLTextAreaElement

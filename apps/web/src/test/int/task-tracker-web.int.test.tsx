@@ -19,7 +19,7 @@ import {
   threadList,
   threadSummary,
 } from '@/test/fixtures';
-import { server } from '@/test/msw-server';
+import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
@@ -40,9 +40,7 @@ describe('task-tracker web', () => {
       title: 'Fix the payment',
     };
     server.use(
-      http.get(`${API}/api/threads`, () =>
-        HttpResponse.json(threadList([thread])),
-      ),
+      threadListHandler(() => HttpResponse.json(threadList([thread]))),
       http.get(`${API}/api/threads/${THREAD_ID}`, () =>
         HttpResponse.json(thread),
       ),
@@ -120,7 +118,7 @@ describe('task-tracker web', () => {
     ];
     let reads = 0;
     server.use(
-      http.get(`${API}/api/threads`, () => HttpResponse.json(threadList([]))),
+      threadListHandler(() => HttpResponse.json(threadList([]))),
       http.get(`${API}/api/tracker/tasks/${TASK_ID}`, () => {
         const answer = answers[reads];
         reads += 1;

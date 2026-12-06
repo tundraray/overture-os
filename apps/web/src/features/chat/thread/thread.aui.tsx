@@ -2,7 +2,6 @@
 
 import { useAttachFiles } from '@/features/chat/thread/composer-file-row';
 import { FileDropZone } from '@/features/chat/thread/file-drop-zone';
-import { ModelPicker } from '@/features/chat/thread/model-picker';
 import { ThreadFollowupSuggestions } from '@/features/chat/thread/follow-up-suggestions.aui';
 import {
   alignInUpperThird,
@@ -68,10 +67,8 @@ import {
   AssistantMessage,
 } from '@/features/chat/thread/message.aui';
 import { UserMessage } from '@/features/chat/thread/user-message.aui';
-import {
-  type ComposerFocusTarget,
-  Composer,
-} from '@/features/chat/thread/composer.aui';
+import { Composer } from '@/features/chat/thread/composer.aui';
+import { useBesideTab } from '@/lib/shell/beside-tab';
 import {
   SeededComposer,
   TrainerComposer,
@@ -93,13 +90,6 @@ export type ThreadProps = {
    * The composer takes the target's template text once and shows its chip; without it — no seed.
    */
   seedTarget?: SeedTarget | undefined;
-  /**
-   * Without `seedTarget`: the `composerSeed` target whose template text the composer takes once — no «+» and no chip
-   * (the side chat's quote, improvements UXRD IM-05).
-   */
-  textTarget?: SeedTarget | undefined;
-  /** The composer's focus target: 'composer' by default, the side chat's own field beside the main one. */
-  focusTarget?: ComposerFocusTarget | undefined;
 };
 
 // Startup exposes a loading placeholder thread; treat it as a new chat so
@@ -146,8 +136,6 @@ export const Thread: FC<ThreadProps> = ({
   historyPending = false,
   composerPlaceholder,
   seedTarget,
-  textTarget,
-  focusTarget = 'composer',
 }) => {
   const t = useTranslations('chat');
   const isNewChat = useAuiState(isNewChatView);
@@ -160,8 +148,6 @@ export const Thread: FC<ThreadProps> = ({
           historyPending={historyPending}
           placeholder={composerPlaceholder ?? t('placeholder')}
           seedTarget={seedTarget}
-          textTarget={textTarget}
-          focusTarget={focusTarget}
         />
       </NestedFeedContext.Provider>
     </ThreadComponentsContext.Provider>
@@ -173,16 +159,7 @@ const ThreadRoot: FC<{
   historyPending: boolean;
   placeholder: string;
   seedTarget: SeedTarget | undefined;
-  textTarget: SeedTarget | undefined;
-  focusTarget: ComposerFocusTarget;
-}> = ({
-  isEmpty,
-  historyPending,
-  placeholder,
-  seedTarget,
-  textTarget,
-  focusTarget,
-}) => {
+}> = ({ isEmpty, historyPending, placeholder, seedTarget }) => {
   const {
     Welcome = ShellWelcome,
     DeletedNotice,
@@ -343,15 +320,6 @@ const ThreadRoot: FC<{
                           sendBlocked={historyPending}
                           placeholder={placeholder}
                           chip={null}
-                          // trainer-continue TN-06: the side chat's field shows and changes its branch's model.
-                          picker={
-                            textTarget === undefined ? undefined : (
-                              <ModelPicker target={textTarget} />
-                            )
-                          }
-                          textTarget={textTarget}
-                          savedTarget={textTarget}
-                          focusTarget={focusTarget}
                         />
                       ) : (
                         <SeededComposer
@@ -388,13 +356,19 @@ const ThreadRoot: FC<{
   );
 };
 
-/** The variant "Main conversation" (composer-context SQ-01): "Quote in message", then the screen's own button. */
+/**
+ * The variant "Main conversation" (composer-context SQ-01): "Quote in message", then the screen's own button; the
+ * variant "Beside conversation" puts its "To main chat" first (selection-actions.md, Variants).
+ */
 const MainConversationActions: SelectionAction = (props) => {
   const { SelectionAction: Extra } = useContext(ThreadComponentsContext);
+  const extra = Extra === undefined ? null : <Extra {...props} />;
+  const beside = useBesideTab() !== null;
   return (
     <>
+      {beside && extra}
       <QuoteInComposer {...props} />
-      {Extra !== undefined && <Extra {...props} />}
+      {!beside && extra}
     </>
   );
 };

@@ -9,11 +9,12 @@ import { focusShellTarget } from '@/lib/focus';
 import { forkRefusalText } from '@/features/library/library-errors';
 import { logger } from '@/lib/logger';
 import { threadPath } from '@/lib/shell-route';
+import { useBesideTab } from '@/lib/shell/beside-tab';
 import { useShellServices } from '@/lib/shell/shell-services';
 
 /**
  * Forks a conversation (improvements KD-2): the branch, or null after a refusal, which is logged and shown as the
- * create-and-test MC-18 notice. Shared by the ways into a branch — its address and the side chat's tab.
+ * create-and-test MC-18 notice. Shared by the ways into a branch — its address and the beside conversation's tab.
  */
 export function useForkThread(): (
   threadId: string,
@@ -40,8 +41,9 @@ export function useForkThread(): (
 
 /**
  * Forks a conversation and enters the branch (create-and-test Flow 3; improvements KD-2): the branch's address,
- * focus in its composer and the MC-18 announcement. Resolves whether the branch opened, so the caller keeps its
- * own state on a refusal.
+ * focus in its composer and the MC-18 announcement; inside the beside conversation's tab the branch takes that tab
+ * instead and the conversation on screen stays (feed-widgets design-beside.md, KD-5). Resolves whether the branch
+ * opened, so the caller keeps its own state on a refusal.
  */
 export function useOpenBranch(): (
   threadId: string,
@@ -51,11 +53,14 @@ export function useOpenBranch(): (
   const { announcer } = useShellServices();
   const tThread = useTranslations('shell.thread');
   const fork = useForkThread();
+  const beside = useBesideTab();
   return async (threadId, body) => {
     const thread = await fork(threadId, body);
     if (thread === null) return false;
-    router.push(threadPath(thread.id));
-    focusShellTarget('composer');
+    if (beside === null) {
+      router.push(threadPath(thread.id));
+      focusShellTarget('composer');
+    } else beside.open(thread.id);
     announcer.getState().announce('announce.forkOpened', {
       title: thread.title ?? tThread('untitled'),
     });

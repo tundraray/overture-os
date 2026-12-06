@@ -204,6 +204,8 @@ CREATE TABLE "app"."identity_users" (
 	"notification_level" text DEFAULT 'all' NOT NULL,
 	"instructions" text DEFAULT '' NOT NULL,
 	"time_zone" text,
+	"news_seen_id" text,
+	"tour_done_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "identity_users_status_check" CHECK ("app"."identity_users"."status" in ('active', 'disabled')),
 	CONSTRAINT "identity_users_language_check" CHECK ("app"."identity_users"."language" in ('en', 'ru')),

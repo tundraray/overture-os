@@ -43,6 +43,8 @@ import {
   type ThreadListResponse,
   type ThreadOutlineResponse,
   type ArchiveResponse,
+  ATTENTION_PAGE_SIZE,
+  type ThreadListQuery,
   type ThreadPlaceRequest,
   type ThreadSummary,
 } from '@overture-os/contracts';
@@ -68,7 +70,13 @@ import {
 import { AccessService } from '../../access/access.service';
 import { isUuid } from '../../common/is-uuid';
 import { LibraryService } from '../../library/library.service';
-import { chatStatus, conversationState, isCompactable } from './chat-status';
+import {
+  chatStatus,
+  conversationState,
+  conversationStateAt,
+  isCompactable,
+} from './chat-status';
+import { attentionPage, decodeAttentionCursor } from './attention-page';
 import { exportTooLarge, importFileTooLarge } from '../chat.errors';
 import {
   focusOf,
@@ -215,9 +223,14 @@ export class ConversationsService {
    * (`THREAD_PAGE_SIZE`, `nextCursor`), without the pinned, sectioned and archived conversations. Without a cursor it
    * also carries every pinned conversation and every section of the employee with its conversations, all outside the
    * archive; with one both are `null`. Each conversation has its state (improvements design-server.md, Flow 4): the
-   * facts of all of them are read in one query.
+   * facts of all of them are read in one query. `filter=attention` reads the notification centre instead
+   * ({@link attention}).
    */
-  async list(ownerId: string, cursor?: string): Promise<ThreadListResponse> {
+  async list(
+    ownerId: string,
+    { cursor, filter }: ThreadListQuery,
+  ): Promise<ThreadListResponse> {
+    if (filter === 'attention') return this.attention(ownerId, cursor);
     const { page, nextCursor } = pageOf(
       await this.conversationOps.datePage({ ownerId, ...pageRequest(cursor) }),
       (root) => root.updatedAt,
@@ -229,6 +242,7 @@ export class ConversationsService {
         pinned: null,
         sections: null,
         nextCursor,
+        counts: null,
       };
     }
     const placed = await this.conversationOps.placedRoots(ownerId);
@@ -244,7 +258,25 @@ export class ConversationsService {
           .map(item),
       })),
       nextCursor,
+      counts: null,
     };
+  }
+
+  /**
+   * GET /api/threads?filter=attention (attention-push KD-1): every conversation the employee's list shows, in any place
+   * and in the archive, whose state is waiting for him, a new answer or a failure — by group, newest `stateAt` first,
+   * a page of `ATTENTION_PAGE_SIZE` after `cursor` — with each group's count over every page.
+   */
+  private async attention(
+    ownerId: string,
+    cursor: string | undefined,
+  ): Promise<ThreadListResponse> {
+    const after =
+      cursor === undefined ? undefined : decodeAttentionCursor(cursor);
+    const roots = await this.conversationOps.roots({ ownerId });
+    const item = await this.listItems(roots);
+    const page = attentionPage(roots.map(item), after, ATTENTION_PAGE_SIZE);
+    return { ...page, pinned: null, sections: null };
   }
 
   /**
@@ -282,6 +314,10 @@ export class ConversationsService {
       return {
         ...toThreadSummary(root),
         state: rootFacts === undefined ? null : conversationState(rootFacts),
+        stateAt:
+          rootFacts === undefined
+            ? null
+            : (conversationStateAt(rootFacts)?.toISOString() ?? null),
         answered: rootFacts !== undefined && rootFacts.lastAnswerSeq !== null,
         titleSetByHand: root.titleSetByHand,
       };
@@ -695,6 +731,38 @@ export class ConversationsService {
     await this.markWithSummary(threadId, ownerId, () =>
       this.conversations.markUnread(threadId, ownerId),
     );
+  }
+
+  /**
+   * PUT /api/threads/seen (attention-push KD-3): raises the mark to the last entry, as {@link markSeen} without a number,
+   * of every conversation of the owner the centre shows with a new answer or a failure, in the archive too, with each
+   * one's `summary` — all in one transaction. A conversation waiting for him is not touched.
+   */
+  async markAllSeen(ownerId: string): Promise<void> {
+    const marked = await this.db.transaction(async () => {
+      const roots = await this.conversationOps.roots({ ownerId });
+      const facts = await this.conversations.stateFacts(
+        roots.map((root) => root.rootId),
+        QUESTION_TASK_TYPE,
+      );
+      let count = 0;
+      for (const rootFacts of facts) {
+        const state = conversationState(rootFacts);
+        if (state !== 'new_answer' && state !== 'failed') continue;
+        if (
+          !(await this.conversations.markSeen(
+            rootFacts.rootId,
+            ownerId,
+            undefined,
+          ))
+        )
+          continue;
+        await this.signalSummary(rootFacts.rootId, ownerId);
+        count += 1;
+      }
+      return count;
+    });
+    this.logger.info('conversations marked seen', { ownerId, marked });
   }
 
   /** One transaction with the mark's write and the conversation's `summary`; nothing is sent for a missing root. */

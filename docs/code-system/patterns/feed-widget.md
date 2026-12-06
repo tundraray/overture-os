@@ -31,12 +31,14 @@ view.decisions ──open──▶ стопка ──ConfirmationKind──▶ 
 | Looks like | Use instead |
 |---|---|
 | визуализация в тексте ответа | часть текста ответа; вкладку `visualization` открывает её блок, а не реестр |
-| вид беседы в панели: «Схема», «План», «Документы», «Проверка», «В стороне» | запись `PANEL_TABS` без записи реестра; открывается из меню «+» |
+| вид беседы в панели: «Схема», «План», «Документы», «Проверка» | запись `PANEL_TABS` без записи реестра; открывается из меню «+» |
+| беседа рядом | запись `PANEL_TABS` вида `beside` без записи реестра; открывается из меню беседы в списке ([design-beside.md](../../features/feed-widgets/design-beside.md), KD-1) |
 | экран со своими данными по адресу | [shell-route.md](./shell-route.md) и [read-on-open.md](./read-on-open.md) |
 
 ## Used In
 
 - [design-web.md](../../features/feed-widgets/design-web.md) — KD-1, KD-2, KD-4, KD-5: реестр видов, вкладки панели, тела вкладок, стопка ожидания
+- [design-beside.md](../../features/feed-widgets/design-beside.md) — KD-1: вкладка `beside` — одна беседа рядом на панель
 - [turn-context/design-web.md](../../features/turn-context/design-web.md) — KD-3, KD-5: карточка ожидания `agents.action_plan`, строка `queued` без раскрытия
 - [conversation-files/design-web.md](../../features/conversation-files/design-web.md) — KD-5, KD-6: карточка `file` со «Скачать» без вкладки, вид беседы «Файлы»
 - [history-organisation/design-web.md](../../features/history-organisation/design-web.md) — вид беседы «Оглавление» сразу после «Схемы» в меню «+»

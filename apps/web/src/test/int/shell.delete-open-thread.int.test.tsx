@@ -24,7 +24,7 @@ import {
   threadList,
   threadSummary,
 } from '@/test/fixtures';
-import { server } from '@/test/msw-server';
+import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 import type { TestMedia } from '@/test/setup';
 
@@ -63,7 +63,7 @@ describe('Shell: deleting the open thread (FR-06, AC-06.2)', () => {
       // Arrange
       const deleteCalls: string[] = [];
       server.use(
-        http.get(`${API}/api/threads`, () =>
+        threadListHandler(() =>
           HttpResponse.json(
             threadList([
               threadSummary({ id: 'a', title: 'Conversation A' }),

@@ -22,7 +22,7 @@ import {
   threadList,
   threadSummary,
 } from '@/test/fixtures';
-import { server } from '@/test/msw-server';
+import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
@@ -50,9 +50,7 @@ describe('Shell: sending into a thread deleted elsewhere (AC-08.5e, UXRD E-8 / T
     let sendCalls = 0;
     let createCalls = 0;
     server.use(
-      http.get(`${API}/api/threads`, () =>
-        HttpResponse.json(threadList([threadA])),
-      ),
+      threadListHandler(() => HttpResponse.json(threadList([threadA]))),
       http.get(`${API}/api/threads/a`, () => HttpResponse.json(threadA)),
       http.get(`${API}/api/threads/a/history`, () =>
         HttpResponse.json(

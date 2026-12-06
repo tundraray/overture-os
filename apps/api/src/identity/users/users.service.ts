@@ -382,6 +382,16 @@ export class UsersService {
     });
   }
 
+  /** The employee has seen "What's new" up to this entry (news-and-tour KD-1); no audit: it grants nothing. */
+  async setOwnNewsSeen(userId: string, newsSeenId: string): Promise<void> {
+    await this.users.setNewsSeen(userId, newsSeenId);
+  }
+
+  /** The employee finished or skipped the first-run tour (news-and-tour KD-1); no audit: it grants nothing. */
+  async setOwnTourDone(userId: string): Promise<void> {
+    await this.users.setTourDone(userId);
+  }
+
   /** The employee saves his own default notification level (live-feed KD-7); no audit: the level grants nothing. */
   async setOwnNotificationLevel(
     userId: string,

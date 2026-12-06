@@ -1,12 +1,10 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse } from 'msw';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { threadList, threadSummary } from '@/test/fixtures';
-import { server } from '@/test/msw-server';
+import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
-
-const API = 'http://api.test';
 
 /** Length of the emulated drawer exit animation. */
 const EXIT_ANIMATION_MS = 100;
@@ -43,9 +41,7 @@ const afterExitAnimation = (): Promise<void> =>
 
 describe('AppSidebar — mobile shelf (SB-13, AC-10.2)', () => {
   it('«Menu» opens the «Chat history» dialog focused on «New chat»; Esc closes it and focus returns to «Menu»', async () => {
-    server.use(
-      http.get(`${API}/api/threads`, () => HttpResponse.json(threadList([]))),
-    );
+    server.use(threadListHandler(() => HttpResponse.json(threadList([]))));
     const user = userEvent.setup();
     renderWithRuntime({ pathname: '/', width: 375, pointer: 'coarse' });
 
@@ -80,7 +76,7 @@ describe('AppSidebar — mobile shelf (SB-13, AC-10.2)', () => {
   // AC-10.3: "When a conversation is picked in the drawer, the system shall close the drawer, open the conversation, focus on the header h1."
   it('a thread picked in the drawer closes it and focuses the page h1, not «Menu»', async () => {
     server.use(
-      http.get(`${API}/api/threads`, () =>
+      threadListHandler(() =>
         HttpResponse.json(
           threadList([threadSummary({ id: 'b', title: 'Conversation B' })]),
         ),
@@ -109,9 +105,7 @@ describe('AppSidebar — mobile shelf (SB-13, AC-10.2)', () => {
 
   // UXRD 7.4: SB-03 «New chat» with a coarse pointer focuses HD-03; the drawer must not pull focus back to «Menu».
   it('SB-03 «New chat» in the drawer closes it and focuses the page h1, not «Menu»', async () => {
-    server.use(
-      http.get(`${API}/api/threads`, () => HttpResponse.json(threadList([]))),
-    );
+    server.use(threadListHandler(() => HttpResponse.json(threadList([]))));
     const user = userEvent.setup();
     renderWithRuntime({ pathname: '/', width: 375, pointer: 'coarse' });
 

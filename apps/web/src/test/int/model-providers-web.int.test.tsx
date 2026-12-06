@@ -94,7 +94,7 @@ import {
   threadSummary,
 } from '@/test/fixtures';
 import { createTestLiveSource } from '@/test/live-source';
-import { server } from '@/test/msw-server';
+import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 vi.mock(
@@ -226,7 +226,7 @@ function modelsBackend(
     http.get(`${API}/api/auth/me`, () =>
       HttpResponse.json(currentUser({ isAdmin: true, name: 'Greg Peters' })),
     ),
-    http.get(`${API}/api/threads`, () => HttpResponse.json(threadList([]))),
+    threadListHandler(() => HttpResponse.json(threadList([]))),
     http.get(`${API}/api/admin/model-defaults`, () =>
       HttpResponse.json(modelDefaults()),
     ),
@@ -982,7 +982,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     /** The employee's own agent on `model`, his models and choices; `/api/library/choices` comes before `/api/library/:id`. */
     const openEditor = async (model: string) => {
       server.use(
-        http.get(`${API}/api/threads`, () => HttpResponse.json(threadList([]))),
+        threadListHandler(() => HttpResponse.json(threadList([]))),
         http.get(`${API}/api/library/choices`, () =>
           HttpResponse.json({
             servers: ['logs'],
@@ -1192,7 +1192,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
       http.get(`${API}/api/auth/me`, () =>
         HttpResponse.json(currentUser({ isAdmin: true, name: 'Greg Peters' })),
       ),
-      http.get(`${API}/api/threads`, () => HttpResponse.json(threadList([]))),
+      threadListHandler(() => HttpResponse.json(threadList([]))),
       http.get(`${API}/api/admin/roles/:id`, () =>
         HttpResponse.json(roleDetail({ id: SRE, name: 'SRE' })),
       ),
@@ -1311,9 +1311,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
       });
     let held = viewOf(firstRun, 'provider_disabled');
     server.use(
-      http.get(`${API}/api/threads`, () =>
-        HttpResponse.json(threadList([THREAD])),
-      ),
+      threadListHandler(() => HttpResponse.json(threadList([THREAD]))),
       http.get(`${API}/api/threads/a`, () => HttpResponse.json(THREAD)),
       http.get(`${API}/api/threads/a/history`, ({ request }) => {
         const afterSeq = Number(
@@ -1366,7 +1364,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     const TYPED = 'Make a plan for the week';
     const fresh = createTestLiveSource();
     server.use(
-      http.get(`${API}/api/threads`, () => HttpResponse.json(threadList([]))),
+      threadListHandler(() => HttpResponse.json(threadList([]))),
       http.post(`${API}/api/threads`, () =>
         HttpResponse.json(threadSummary({ id: 't-1', title: null }), {
           status: 201,

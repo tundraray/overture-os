@@ -125,3 +125,4 @@
 - [docs/features/agent-guidance/uxrd.md](../../features/agent-guidance/uxrd.md) — одна метка «Ждёт вас», пока агент ждёт решения или ответа на карточку вопроса (KD-4).
 - [docs/features/task-tracker/uxrd.md](../../features/task-tracker/uxrd.md) — состояние бесед в списке трекера (TT-03) и в беседах задачи (TT-08); статусы шага плана (TT-11).
 - [docs/features/turn-context/uxrd.md](../../features/turn-context/uxrd.md) — вид «В очереди» в ответе главного агента, в полосе агентов и строке хода (TC-05).
+- [docs/features/attention-push/uxrd.md](../../features/attention-push/uxrd.md) — состояние беседы в строке экрана «Уведомления» (AP-10).

@@ -92,12 +92,12 @@ const MessageError: FC = () => (
  * by the same rule as a card's «Открыть» (KD-6).
  */
 const AnswerText: FC = () => {
-  const openTab = useOpenTab();
+  const openTab = useOpenTab('visualization');
   const seq = useAuiState((s) => feedSeqOf(s.message.id));
   const { SelectionAction: selectionTakesAnswer } = useContext(
     ThreadComponentsContext,
   );
-  // DC-3: a side chat is cut only after an answer without tool calls (improvements KD-3); a nested feed's answers
+  // DC-3: "Ask aside" cuts its branch only after an answer without tool calls (improvements KD-3); a nested feed's answers
   // stand under no such action.
   const toolFree = useAuiState(
     (s) => s.message.metadata.custom['toolFree'] === true,

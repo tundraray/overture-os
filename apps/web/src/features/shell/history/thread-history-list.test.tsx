@@ -85,6 +85,7 @@ const renderItem: ThreadHistoryListViewProps['renderItem'] = (item, row) => (
     onRename={vi.fn()}
     onRequestDelete={row.onRequestDelete}
     onFork={vi.fn()}
+    onOpenBeside={vi.fn()}
     onArchive={row.onArchive}
     notifications={NOTIFICATIONS}
     place={row.place}
@@ -137,6 +138,7 @@ function renderView(
       onRename={vi.fn()}
       onRequestDelete={row.onRequestDelete}
       onFork={vi.fn()}
+      onOpenBeside={vi.fn()}
       onArchive={row.onArchive}
       notifications={NOTIFICATIONS}
       place={row.place}

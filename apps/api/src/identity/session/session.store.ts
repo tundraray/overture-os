@@ -56,6 +56,12 @@ export interface FoundSession {
     notificationLevel: NotificationLevel;
     /** The browser's IANA time zone, or null until the web reports it. */
     timeZone: string | null;
+    /** When the employee was created (news-and-tour KD-2). */
+    createdAt: Date;
+    /** Id of the newest "What's new" entry the employee has seen, or null. */
+    newsSeenId: string | null;
+    /** The employee finished or skipped the first-run tour. */
+    tourDone: boolean;
   };
 }
 
@@ -111,6 +117,9 @@ export class SessionStore {
       theme,
       notificationLevel,
       timeZone,
+      userCreatedAt,
+      newsSeenId,
+      tourDoneAt,
       signInSettings,
     } = row;
     const limits = parseSettingsValue('sign_in_settings', signInSettings);
@@ -134,6 +143,9 @@ export class SessionStore {
         theme: ThemeIdSchema.nullable().parse(theme),
         notificationLevel: NotificationLevelSchema.parse(notificationLevel),
         timeZone,
+        createdAt: userCreatedAt,
+        newsSeenId,
+        tourDone: tourDoneAt !== null,
       },
     };
   }

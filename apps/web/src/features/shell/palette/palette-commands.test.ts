@@ -56,6 +56,7 @@ const GENERAL_IN_CONVERSATION = [
   'collapse-list',
   'open-panel',
   'shortcuts',
+  'tour',
 ];
 
 // AC-10.5, AC-10.6: the palette's groups follow where it was opened. Red when an employee sees the admin sections,
@@ -100,6 +101,7 @@ describe('paletteGroups — the commands of where the palette was opened', () =>
             'hide-panel',
             'reopen-tab',
             'shortcuts',
+            'tour',
           ],
         ],
         ['views', ['view:schema']],
@@ -153,7 +155,14 @@ describe('paletteGroups — the commands of where the palette was opened', () =>
       expected: [
         [
           'general',
-          ['new-chat', 'import', 'open-archive', 'collapse-list', 'shortcuts'],
+          [
+            'new-chat',
+            'import',
+            'open-archive',
+            'collapse-list',
+            'shortcuts',
+            'tour',
+          ],
         ],
         ['goTo', GO_TO],
         ['settings', SETTINGS],
@@ -165,7 +174,14 @@ describe('paletteGroups — the commands of where the palette was opened', () =>
       expected: [
         [
           'general',
-          ['new-chat', 'import', 'open-archive', 'collapse-list', 'shortcuts'],
+          [
+            'new-chat',
+            'import',
+            'open-archive',
+            'collapse-list',
+            'shortcuts',
+            'tour',
+          ],
         ],
         [
           'goTo',

@@ -10,7 +10,7 @@ import {
   type ChatModelAdapter,
   type ThreadMessageLike,
 } from '@assistant-ui/react';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse } from 'msw';
 import { useState, type ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import {
@@ -29,9 +29,7 @@ import {
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { threadList, threadSummary } from '@/test/fixtures';
 import { TestIntlProvider } from '@/test/intl';
-import { server } from '@/test/msw-server';
-
-const API = 'http://api.test';
+import { server, threadListHandler } from '@/test/msw-server';
 
 /** These screens are checked in Russian: the stop-list catches English scaffold text left untranslated. */
 const renderRu = (ui: ReactNode) =>
@@ -158,7 +156,7 @@ describe('Scaffold localisation (UXRD 10.2): key screens carry no English string
   it('new chat and the conversation menus', async () => {
     const user = userEvent.setup();
     server.use(
-      http.get(`${API}/api/threads`, () =>
+      threadListHandler(() =>
         HttpResponse.json(
           threadList([threadSummary({ id: 'a', title: 'Беседа A' })]),
         ),

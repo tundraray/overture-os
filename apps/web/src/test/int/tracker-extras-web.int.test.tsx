@@ -30,7 +30,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { deferred, fixtureId, threadList } from '@/test/fixtures';
-import { server } from '@/test/msw-server';
+import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
@@ -87,7 +87,7 @@ function refusal(statusCode: number, message: string, errorCode: string) {
 function serveTask(read: () => TrackerTaskView): { reads: () => number } {
   let reads = 0;
   server.use(
-    http.get(`${API}/api/threads`, () => HttpResponse.json(threadList([]))),
+    threadListHandler(() => HttpResponse.json(threadList([]))),
     http.get(`${API}/api/tracker/tasks/${TASK_ID}`, () => {
       reads += 1;
       return HttpResponse.json(read());
@@ -128,7 +128,7 @@ describe('tracker-extras web', () => {
     const patches: unknown[] = [];
     window.localStorage.setItem(`aos_tracker_view:${fixtureId(1)}`, 'board');
     server.use(
-      http.get(`${API}/api/threads`, () => HttpResponse.json(threadList([]))),
+      threadListHandler(() => HttpResponse.json(threadList([]))),
       http.get(`${API}/api/tracker/tasks`, ({ request }) => {
         expect(new URL(request.url).searchParams.get('status')).toBe('all');
         return HttpResponse.json({ tasks });

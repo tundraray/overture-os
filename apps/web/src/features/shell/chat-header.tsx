@@ -51,6 +51,9 @@ import { PageHeaderSlot } from '@/components/page-header';
 import { ShellLink } from '@/components/shell-link';
 import { useShellActions } from '@/lib/shell/shell-actions';
 import { useShellStatus } from '@/lib/shell/shell-services';
+import { HeaderBell } from './notification-bell';
+import { NewsDot, useHasNews } from './whats-new';
+import type { TourStepName } from '@/lib/shell/tour-step';
 import { RunButton } from './workspace/workspace-panel';
 import { WORKSPACE_ID } from '@/lib/shell/panel-store';
 
@@ -75,6 +78,10 @@ export type ChatHeaderViewProps = {
   showWorkspaceToggle?: boolean;
   /** The open conversation's actions before the panel button: a test run's "Open agent" and "Progress and outcome" (KD-6). */
   action?: ReactNode;
+  /** The notification bell before «New chat», below 768 px only (attention-push AP-08). */
+  bell?: ReactNode;
+  /** An unseen "What's new" entry: the dot on "Menu", where the rail hides below 768 px (D-21). */
+  hasNews?: boolean;
 };
 
 /** HD-01 icon buttons: 28 px with a 16 px icon, 36 / 20 px under a finger; HD-04 pressed comes with `ghost`. */
@@ -99,6 +106,8 @@ export function ChatHeaderView({
   heading,
   showWorkspaceToggle = true,
   action,
+  bell,
+  hasNews = false,
 }: ChatHeaderViewProps) {
   const t = useTranslations('shell');
   const { toggleSidebar } = useSidebar();
@@ -120,12 +129,15 @@ export function ChatHeaderView({
           {...menuButtonProps}
           variant="ghost"
           size="icon-sm"
-          className={cn(ICON_BUTTON, 'md:hidden')}
-          aria-label={t('header.menu')}
+          className={cn(ICON_BUTTON, 'relative md:hidden')}
+          aria-label={t(hasNews ? 'header.menuWithNews' : 'header.menu')}
           aria-haspopup="dialog"
+          // Below 768 px the rail is in the shelf behind "Menu": the tour's "Agents" step stands at it (D-23).
+          data-tour={'agents' satisfies TourStepName}
           onClick={toggleSidebar}
         >
           <MenuIcon aria-hidden />
+          {hasNews && <NewsDot />}
         </Button>
       </WithTooltip>
       {heading ?? <PageTitle title={title} />}
@@ -139,11 +151,13 @@ export function ChatHeaderView({
           aria-expanded={workspaceOpen}
           aria-controls={workspaceOpen ? WORKSPACE_ID : undefined}
           data-shell-focus="workspace-toggle"
+          data-tour={'panel' satisfies TourStepName}
           onClick={onToggleWorkspace}
         >
           <PanelRightIcon aria-hidden />
         </Button>
       )}
+      {bell}
       <WithTooltip
         label={t('sidebar.newChatTooltip', { shortcut: newChatShortcut })}
       >
@@ -157,6 +171,7 @@ export function ChatHeaderView({
           )}
           aria-label={t('sidebar.newChat')}
           aria-keyshortcuts="Control+Shift+O Meta+Shift+O"
+          data-tour={'new-chat' satisfies TourStepName}
           onClick={onNewChat}
         >
           <SquarePenIcon aria-hidden />
@@ -221,7 +236,7 @@ type ChatHeaderProps = {
 
 /**
  * HD-01 container: derives the title from the route and the runtime, and wires the shell actions.
- * `/agents` → "Agents" (MC-4); `/account` → "My access" (MC-7); an agent page → `AgentHeader` (AV-01),
+ * `/agents` → "Agents" (MC-4); `/account` → "My access" (MC-7); `/notifications` → "Notifications" (attention-push MC-12); an agent page → `AgentHeader` (AV-01),
  * which needs `AgentFeedProvider` above; a panel or library address → the slot its screen fills through
  * `PageHeader` (AD-01, LB-01); none of them has the panel button.
  */
@@ -230,9 +245,11 @@ export function ChatHeader({
   onToggleWorkspace,
 }: ChatHeaderProps) {
   const { newChat } = useShellActions();
+  const hasNews = useHasNews();
   const t = useTranslations('shell.page');
   const tChat = useTranslations('chat');
   const tSchema = useTranslations('shell.schema');
+  const tCentre = useTranslations('notificationCentre');
   const route = parseShellRoute(usePathname());
   const title = useHeaderTitle();
   const routeTitle = ROUTE_TITLES[route.kind];
@@ -252,10 +269,14 @@ export function ChatHeader({
   return (
     <ChatHeaderView
       title={
-        routeTitle === undefined
-          ? title
-          : { kind: 'text', text: t(routeTitle), pending: false }
+        route.kind === 'notifications'
+          ? { kind: 'text', text: tCentre('title'), pending: false }
+          : routeTitle === undefined
+            ? title
+            : { kind: 'text', text: t(routeTitle), pending: false }
       }
+      bell={<HeaderBell current={route.kind === 'notifications'} />}
+      hasNews={hasNews}
       heading={routeHeading(route)}
       action={
         route.kind === 'chat' && (

@@ -2,9 +2,8 @@
 
 import { useEffect, useState, type FC } from 'react';
 import { useAuiState, type AssistantState } from '@assistant-ui/react';
-import { Check } from 'lucide-react';
+import { ArrowLeft, Check } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { toast } from 'sonner';
 import { useStore } from 'zustand';
 import { Button } from '@/components/ui/button';
 import {
@@ -14,8 +13,8 @@ import {
 import { useShellServices } from '@/lib/shell/shell-services';
 
 /**
- * "To main chat" (improvements design-web.md KD-7, Flow 1; UXRD IM-07, MC-7): text of the side chat's feed — a
- * selection or a whole answer — goes as the next message of the conversation the side chat was asked from.
+ * "To main chat" (feed-widgets design-beside.md, Flow 2; UXRD FW-13, MC-14): text of the beside conversation's feed — a
+ * selection or a whole answer — goes as the next message of the conversation on screen.
  */
 
 /** How long the button shows "Sent" (IM-07). */
@@ -25,14 +24,15 @@ type Transfer = 'idle' | 'pending' | 'sent' | 'failed';
 
 /**
  * Sends through the main conversation's own store in the quiet mode of the cards' buttons: a busy agent puts the text
- * in the queue tray, and a refusal never returns it to the main composer. The store logs the refusal.
+ * in the queue tray, and a refusal never returns it to the main composer. The store logs the refusal. Null while the
+ * screen has no conversation yet (`/` before its first message): there is nothing to send to, so the action is hidden.
  */
 function useSendToMain(): {
   transfer: Transfer;
-  send: (text: string) => Promise<boolean>;
-} {
+  send: (text: string) => Promise<void>;
+} | null {
   const { panel, feeds, announcer } = useShellServices();
-  // The side chat stands in the panel of the conversation it was asked from.
+  // The beside conversation stands in the panel of the conversation on screen.
   const threadId = useStore(panel, (state) => state.threadId);
   const [transfer, setTransfer] = useState<Transfer>('idle');
 
@@ -42,19 +42,19 @@ function useSendToMain(): {
     return () => clearTimeout(timer);
   }, [transfer]);
 
-  const send = async (text: string): Promise<boolean> => {
-    if (threadId === null) return false;
+  if (threadId === null) return null;
+
+  const send = async (text: string): Promise<void> => {
     setTransfer('pending');
     try {
       await feeds.forThread(threadId).send(text, undefined, { quiet: true });
     } catch {
       // Logged once by the store's command with the conversation's ids and the refusal's code.
       setTransfer('failed');
-      return false;
+      return;
     }
     setTransfer('sent');
     announcer.getState().announce('announce.sentToMain');
-    return true;
   };
 
   return { transfer, send };
@@ -68,7 +68,21 @@ const ToMainLabel: FC<{ transfer: Transfer }> = ({ transfer }) => {
       {t('sent')}
     </>
   ) : (
-    t('toMain')
+    <>
+      <ArrowLeft aria-hidden />
+      {t('toMain')}
+    </>
+  );
+};
+
+/** A refusal (FW-13, MC-14): the line under the button; the same button tries again, the text stays out of the field. */
+const ToMainFailure: FC<{ transfer: Transfer }> = ({ transfer }) => {
+  const t = useTranslations('chat.aside');
+  if (transfer !== 'failed') return null;
+  return (
+    <p className="text-destructive max-w-60 px-1 text-xs leading-4">
+      {t('toMainFailed')}
+    </p>
   );
 };
 
@@ -78,40 +92,37 @@ export const messageTextOf = (s: AssistantState): string =>
     .flatMap((part) => (part.type === 'text' ? [part.text] : []))
     .join('\n');
 
-/**
- * "To main chat" in the action bar of a side chat's answer: the keyboard's way (UXRD Accessibility); a refusal is a
- * notice, the popover is not there.
- */
+/** "To main chat" in the action bar of a beside conversation's answer, in place of "Ask aside" (FW-13): the whole answer. */
 export const ToMainChatButton: FC = () => {
-  const t = useTranslations('chat.aside');
   const text = useAuiState(messageTextOf);
-  const { transfer, send } = useSendToMain();
+  const toMain = useSendToMain();
 
-  if (text.trim() === '') return null;
-
-  const sendAnswer = async (): Promise<void> => {
-    if (!(await send(text))) toast.error(t('toMainFailed'));
-  };
+  if (toMain === null || text.trim() === '') return null;
+  const { transfer, send } = toMain;
 
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      disabled={transfer === 'pending'}
-      onClick={() => void sendAnswer()}
-    >
-      <ToMainLabel transfer={transfer} />
-    </Button>
+    <div className="flex flex-col gap-1">
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={transfer === 'pending'}
+        onClick={() => void send(text)}
+      >
+        <ToMainLabel transfer={transfer} />
+      </Button>
+      <ToMainFailure transfer={transfer} />
+    </div>
   );
 };
 
 /**
- * The selection actions of the side chat (DS selection-actions, variant "Side chat"; IM-07): one button, the selection
- * stays; a refusal is the MC-7 line under the button.
+ * "To main chat" of the selection actions (selection-actions.md, variant "Beside conversation"; FW-13): the selection
+ * and the focus stay.
  */
 export const ToMainSelectionAction: SelectionAction = ({ text }) => {
-  const t = useTranslations('chat.aside');
-  const { transfer, send } = useSendToMain();
+  const toMain = useSendToMain();
+  if (toMain === null) return null;
+  const { transfer, send } = toMain;
   return (
     <div className="flex flex-col gap-1">
       <Button
@@ -125,11 +136,7 @@ export const ToMainSelectionAction: SelectionAction = ({ text }) => {
       >
         <ToMainLabel transfer={transfer} />
       </Button>
-      {transfer === 'failed' && (
-        <p className="text-destructive max-w-60 px-1 text-xs leading-4">
-          {t('toMainFailed')}
-        </p>
-      )}
+      <ToMainFailure transfer={transfer} />
     </div>
   );
 };

@@ -8,6 +8,7 @@ import type { ComposerFile, SeedTarget } from '@/lib/shell/composer-seed';
 import { ComposerFileTile } from '@/features/chat/conversation-file';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { focusShellTarget } from '@/lib/focus';
+import { useComposerFocusTarget } from '@/lib/shell/beside-tab';
 
 /** «Attach» for the files of one choice, paste or drop; the composer then announces them once (MC-3). */
 export type AttachAction = (files: readonly File[]) => void;
@@ -95,6 +96,7 @@ export const ComposerFileRow: FC<{
   const row = useRef<HTMLDivElement>(null);
   const removeButtons = useRef(new Map<string, HTMLButtonElement>());
   const { start, end } = useCutEdges(row, files.length);
+  const field = useComposerFocusTarget();
   if (files.length === 0) return null;
 
   const remove = (index: number) => {
@@ -104,7 +106,7 @@ export const ComposerFileRow: FC<{
     composerSeed.removeFile(target, tile.key);
     const button =
       next === undefined ? undefined : removeButtons.current.get(next.key);
-    if (button === undefined) focusShellTarget('composer');
+    if (button === undefined) focusShellTarget(field);
     else button.focus();
   };
 

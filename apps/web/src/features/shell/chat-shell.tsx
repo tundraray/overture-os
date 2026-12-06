@@ -60,6 +60,7 @@ import {
 import { PanelTabs } from './workspace/panel-tabs';
 import { CommandPalette } from './palette/command-palette';
 import { ShortcutsDialog } from './palette/shortcut-keys';
+import { Tour } from './tour';
 import {
   selectFocus,
   selectRun,
@@ -72,6 +73,7 @@ import { TimeZoneSync } from './time-zone-sync';
 import { useAttentionNotifications } from './notifications/use-attention-notifications';
 import { PushConnection } from './notifications/push-connection';
 import { AttentionIcon } from './attention-icon';
+import { NotificationCentreWatch } from './notification-bell';
 import {
   FEED_MIN_WIDTH,
   SIDEBAR_MIN_WIDTH,
@@ -138,6 +140,7 @@ export function ChatShell({
         <AttentionNotifications />
         <PushConnection />
         <AttentionIcon />
+        <NotificationCentreWatch />
         <SkipLink />
         <AppSidebar />
         <PageHeaderSlotProvider>
@@ -339,6 +342,7 @@ function ShellMain({ children }: { children: ReactNode }) {
       )}
       <CommandPalette feed={feed} chatTasks={chatTasks} />
       <ShortcutsDialog />
+      <Tour />
       {children}
     </SidebarInset>
   );

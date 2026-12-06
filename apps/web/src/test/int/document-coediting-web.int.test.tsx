@@ -32,7 +32,7 @@ import {
   threadSummary,
 } from '@/test/fixtures';
 import { createTestLiveSource } from '@/test/live-source';
-import { server } from '@/test/msw-server';
+import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
@@ -127,9 +127,7 @@ function serveConversation(initial: readonly Document[]) {
     return answer(write);
   };
   server.use(
-    http.get(`${API}/api/threads`, () =>
-      HttpResponse.json(threadList([THREAD])),
-    ),
+    threadListHandler(() => HttpResponse.json(threadList([THREAD]))),
     http.get(`${API}/api/threads/a`, () => HttpResponse.json(THREAD)),
     http.get(`${API}/api/threads/a/history`, () => HttpResponse.json(view)),
     http.get(DOCUMENTS, () =>

@@ -13,7 +13,9 @@ export type ShellActions = {
   openPalette: () => void;
   /** Ctrl/⌘+/, the palette's command and the user menu: the "Keyboard shortcuts" window (HO-13). */
   openShortcuts: () => void;
-  /** The palette or the shortcuts window closed itself. */
+  /** The first-run tour from its first step: the palette's "Take the tour again" (news-and-tour KD-6). */
+  openTour: () => void;
+  /** The palette, the shortcuts window or the tour closed itself. */
   closeShellDialog: () => void;
   /**
    * Alt+↑ / Alt+↓ on the screens of "Chats" (AC-11.1): the neighbour in the list's order, reading the next page from

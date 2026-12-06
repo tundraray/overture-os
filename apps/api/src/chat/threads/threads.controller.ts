@@ -84,10 +84,17 @@ export class ThreadsController {
     this.logger = logger.child({ service: 'chat.threads' });
   }
 
+  @RouteRequest((_body, query) =>
+    validFields(ThreadListQuerySchema, query, ({ cursor, filter }) => ({
+      hasCursor: cursor !== undefined,
+      filter: filter ?? null,
+    })),
+  )
   @RouteOutcome((page: ThreadListResponse) => ({
     count: page.threads.length,
     pinned: page.pinned?.length ?? null,
     sections: page.sections?.length ?? null,
+    counts: page.counts,
   }))
   @Get()
   list(
@@ -95,7 +102,18 @@ export class ThreadsController {
     @Req() req: AuthedRequest,
   ): Promise<ThreadListResponse> {
     const ownerId = req.user.id;
-    return this.conversations.list(ownerId, query.cursor);
+    return this.conversations.list(ownerId, query);
+  }
+
+  /**
+   * Marks every conversation of the employee with a new answer or a failure seen (attention-push KD-3); 204 also when
+   * there is nothing to mark. The body is not read.
+   */
+  @Put('seen')
+  @HttpCode(204)
+  markAllSeen(@Req() req: AuthedRequest): Promise<void> {
+    const ownerId = req.user.id;
+    return this.conversations.markAllSeen(ownerId);
   }
 
   /** The request body is not read. Only an id is handed out: the conversation appears with its first message. */

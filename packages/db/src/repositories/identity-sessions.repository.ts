@@ -94,6 +94,9 @@ export class IdentitySessionsRepository {
         theme: identityUsers.theme,
         timeZone: identityUsers.timeZone,
         notificationLevel: identityUsers.notificationLevel,
+        userCreatedAt: identityUsers.createdAt,
+        newsSeenId: identityUsers.newsSeenId,
+        tourDoneAt: identityUsers.tourDoneAt,
         signInSettings: settings.value,
       })
       .from(identitySessions)

@@ -64,6 +64,7 @@
     "deleted": "Chat deleted",
     "deleteFailed": "Couldn't delete the chat. Try again.",
     "fork": "Fork chat",
+    "openBeside": "Open beside",
     "forkMark": ", fork",
     "importedMark": ", imported from file",
     "notifications": "Notifications",
@@ -160,7 +161,8 @@
     "menu": "Menu",
     "menuTooltip": "Menu · {shortcut}",
     "sidebarHide": "Hide sidebar · {shortcut}",
-    "sidebarShow": "Show sidebar · {shortcut}"
+    "sidebarShow": "Show sidebar · {shortcut}",
+    "menuWithNews": "Menu, new in What's new"
   },
   "forks": {
     "label": "Forks of this chat: {count}",
@@ -275,10 +277,15 @@
     "addView": "Open conversation view",
     "empty": "Cards from the conversation and views from “+” open here as tabs.",
     "loading": "Loading…",
-    "gone": "{item, select, schedule {This schedule no longer exists} document {This document no longer exists} task {This task no longer exists} other {This no longer exists}}",
+    "gone": "{item, select, schedule {This schedule no longer exists} document {This document no longer exists} task {This task no longer exists} conversation {This conversation no longer exists} other {This no longer exists}}",
     "closeTab": "Close tab",
     "loadError": "Couldn't load.",
     "retry": "Try again",
+    "beside": {
+      "untitled": "New conversation",
+      "open": "Open",
+      "openName": "Open “{name}” in the center"
+    },
     "outline": {
       "filter": "Whose messages",
       "filters": {
@@ -305,7 +312,6 @@
       "tasks": "Plan",
       "documents": "Documents",
       "files": "Files",
-      "aside": "Aside",
       "document": "Document",
       "report": "Report",
       "plan": "Plan",
@@ -395,7 +401,8 @@
       "hide-panel": "Hide panel",
       "shortcuts": "Keyboard shortcuts",
       "reopen-tab": "Reopen closed tab",
-      "compact": "Compact context"
+      "compact": "Compact context",
+      "tour": "Take the tour again"
     },
     "steps": {
       "findSection": "Find a section…",
@@ -457,6 +464,63 @@
       "shift": "Shift",
       "command": "Command",
       "option": "Option"
+    }
+  },
+  "whatsNew": {
+    "title": "What's new",
+    "buttonWithNews": "What's new, new updates",
+    "empty": "Notes about new Overture OS features will show up here.",
+    "new": "New",
+    "tryIt": "Try it",
+    "entries": {
+      "besideConversation": {
+        "title": "A conversation beside this one",
+        "text": "Open another of your chats in a panel tab and follow its answer while you keep working here."
+      },
+      "firstRunTour": {
+        "title": "A short tour of the interface",
+        "text": "Five tips show the main buttons. Take the tour again any time from the command palette."
+      },
+      "notificationCentre": {
+        "title": "Notification centre",
+        "text": "The bell shows the chats that need you: decisions, new answers and failures, all in one list."
+      },
+      "personalTokens": {
+        "title": "Personal tokens for services",
+        "text": "Enter your own token for a service in My access or right on a chat card. Agents use it but never see it."
+      }
+    }
+  },
+  "tour": {
+    "counter": "{n} of {total}",
+    "skip": "Skip",
+    "next": "Next",
+    "done": "Done",
+    "enable": "Turn on notifications",
+    "enabling": "Turning on…",
+    "appleHint": "On iPhone and iPad, notifications come to the installed app. My access shows how to install it.",
+    "steps": {
+      "new-chat": {
+        "title": "New chat",
+        "text": "Start a new conversation here. Past ones stay in the list, and search finds them."
+      },
+      "composer-add": {
+        "title": "The + menu",
+        "text": "Attach files, insert one of your prompts, or send a message later or on a schedule."
+      },
+      "panel": {
+        "title": "Panel",
+        "text": "This button opens conversation views on the right: plan, files, documents and what agents opened."
+      },
+      "agents": {
+        "title": "Agents",
+        "text": "Your agents and their runs are here. The number shows how many are waiting for your decision.",
+        "textNarrow": "Agents are in this menu: your agents, their runs and the ones waiting for your decision."
+      },
+      "notifications": {
+        "title": "Notifications",
+        "text": "Overture OS will tell you when an agent finishes or needs your decision. You can change this later in My access."
+      }
     }
   }
 }

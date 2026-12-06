@@ -146,6 +146,22 @@ function putBack(
   composerSeed.put(target, { record: chip, text: texts.get(target) });
 }
 
+/**
+ * The send of a conversation's own field: its tiles, chip, pills and plan mode go with the text (Invariant 4); a second
+ * submit while the first is on its way finds the tiles taken, and an empty message is nothing to send. The beside
+ * conversation's tab sends through it (feed-widgets design-beside.md, KD-2).
+ */
+export function sendFromSeat(
+  feed: FeedStore,
+  text: string,
+  seat: ComposerSeat,
+): Promise<void> {
+  // conversation-files KD-2: the tiles are taken where the chip is read.
+  const files = seat.composerSeed.takeFiles(seat.target);
+  if (text === '' && files.length === 0) return Promise.resolve();
+  return sendToFeed(feed, text, seat, { files });
+}
+
 function useFeedState(feed: FeedStore | null): FeedState | null {
   return useSyncExternalStore(
     feed === null ? noSubscription : feed.subscribe,
@@ -218,17 +234,11 @@ export function useThreadFeedRuntime(
   const send = useCallback(
     async (text: string): Promise<void> => {
       const { composerSeed } = services;
-      // conversation-files KD-2: the tiles are taken where the chip is read, before a new conversation is created.
-      const files = composerSeed.takeFiles(remoteId ?? NEW_THREAD_TARGET);
-      // A second submit while the first is on its way finds its tiles taken: an empty message is nothing to send.
-      if (text === '' && files.length === 0) return;
       if (feed !== null && remoteId !== undefined)
-        return sendToFeed(
-          feed,
-          text,
-          { composerSeed, target: remoteId },
-          { files },
-        );
+        return sendFromSeat(feed, text, { composerSeed, target: remoteId });
+      // The tiles are taken before a new conversation is created.
+      const files = composerSeed.takeFiles(NEW_THREAD_TARGET);
+      if (text === '' && files.length === 0) return;
       // The seam of the spike on a chip in a new conversation (custom-agents KD-5): the new conversation's chip, pills
       // and plan mode are read before `initialize()`, which gives the item its remoteId and so moves the composer to
       // another target.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  asideTabOf,
+  besideTabOf,
   createPanelStore,
   panelStorageKey,
   tabKey,
@@ -22,16 +22,8 @@ const DOC_2: PanelTab = {
   documentId: 2,
   name: 'Notes',
 };
-const ASIDE_1: PanelTab = {
-  kind: 'aside',
-  branchId: 'branch-1',
-  throughSeq: 4,
-};
-const ASIDE_2: PanelTab = {
-  kind: 'aside',
-  branchId: 'branch-2',
-  throughSeq: 9,
-};
+const BESIDE_1: PanelTab = { kind: 'beside', threadId: 'thread-c' };
+const BESIDE_2: PanelTab = { kind: 'beside', threadId: 'thread-d' };
 
 const noLog = { warn: () => undefined };
 
@@ -72,18 +64,19 @@ describe('panel store', () => {
       },
     },
     {
-      name: 'a conversation view opened again changes its params in place',
+      // design-beside.md AC-13.1, AC-07.1: one beside tab, replaced in place, its conversation kept through a reload.
+      name: 'a conversation view opened again changes its params in place and keeps them through a reload',
       act: (store) => {
-        store.open(A, ASIDE_1);
+        store.open(A, BESIDE_1);
         store.open(A, DOC_1);
-        store.open(A, ASIDE_2);
-        // The same tab now holds the new branch (AC-07.3).
-        expect(asideTabOf(store.getState())).toEqual(ASIDE_2);
-        return store;
+        store.open(A, BESIDE_2);
+        const reloaded = storeOnA();
+        expect(besideTabOf(reloaded.getState())).toEqual(BESIDE_2);
+        return reloaded;
       },
       panel: {
-        tabs: ['aside', 'document:thread-a:1'],
-        selected: 'aside',
+        tabs: ['beside', 'document:thread-a:1'],
+        selected: 'beside',
         open: true,
       },
     },
@@ -277,19 +270,19 @@ describe('panel store', () => {
       },
     },
     {
-      name: 'reopen of a closed side chat keeps the side chat open since',
+      name: 'reopen of a closed beside conversation keeps the one opened since',
       act: (store) => {
-        store.open(A, ASIDE_1);
-        store.close('aside');
-        store.open(A, ASIDE_2);
+        store.open(A, BESIDE_1);
+        store.close('beside');
+        store.open(A, BESIDE_2);
         store.open(A, DOC_1);
         store.reopenClosed();
-        expect(asideTabOf(store.getState())).toEqual(ASIDE_2);
+        expect(besideTabOf(store.getState())).toEqual(BESIDE_2);
         return store;
       },
       panel: {
-        tabs: ['aside', 'document:thread-a:1'],
-        selected: 'aside',
+        tabs: ['beside', 'document:thread-a:1'],
+        selected: 'beside',
         open: true,
       },
     },

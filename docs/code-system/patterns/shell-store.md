@@ -35,9 +35,11 @@
 - [design-web.md](../../features/custom-agents/design-web.md) — KD-2, KD-4, KD-5, KD-6: `libraryIndex`, `leaveGuard`, `composerSeed`, `createdHandoff`
 - [design-conversation-search.md](../../features/schedules-search-memory/design-conversation-search.md) — KD-7: стор поиска держит совпадения и цель открытого совпадения для ленты
 - [feed-widgets/design-web.md](../../features/feed-widgets/design-web.md) — KD-2, KD-3: стор панели с вкладками бесед в `localStorage`
+- [feed-widgets/design-beside.md](../../features/feed-widgets/design-beside.md) — KD-3: второй экземпляр стора живых данных следит за беседой рядом
 - [turn-context/design-web.md](../../features/turn-context/design-web.md) — KD-1, KD-2: `composerSeed` держит отметку согласования по цели и выбор модели новой беседы
 - [composer-context/design-web.md](../../features/composer-context/design-web.md) — KD-1, KD-2: `composerSeed` держит пилюли по цели и пишет содержимое поля в `localStorage` под ключом сотрудника и цели
 - [history-organisation/design-web.md](../../features/history-organisation/design-web.md) — KD-1, KD-3, KD-5: стор мест списка из первой страницы; стор цели ленты, вынесенный из стора поиска; стор поиска тремя экземплярами — сайдбар, палитра, экран архива
 - [attention-push/design-web.md](../../features/attention-push/design-web.md) — KD-2, KD-4: `notifications` держит подключение устройства к push; `awaitingCount` — одно число ждущих решений для пункта «Агенты», заголовка и значка вкладки
 - [tracker-extras/design-web.md](../../features/tracker-extras/design-web.md) — KD-2: вид «Задач» в `localStorage` под ключом сотрудника, без стора
 - [document-coediting/design-web.md](../../features/document-coediting/design-web.md) — KD-1, KD-2: стор черновиков правки документа по ключу вкладки панели, только память вкладки; `leaveGuard` держит правки по ключу и спрашивает о закрытии вкладки
+- [attention-push/design-notification-centre.md](../../features/attention-push/design-notification-centre.md) — KD-4: стор центра уведомлений — строки и `counts` одного чтения для колокольчика и экрана

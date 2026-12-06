@@ -17,8 +17,8 @@ export function usePlanMode(target: SeedTarget): boolean {
 
 /**
  * TC-02 «Agree on steps first» (turn-context KD-2): a `Button` with `aria-pressed` right after «+». Off — the
- * `ListChecks` icon and the MC-4 tooltip; on — the active fill with the icon and its label, which below 480 px
- * gives way to the icon alone. The name stays MC-4 in both states; `aria-pressed` carries the change.
+ * `ListChecks` icon and the MC-4 tooltip; on — the active fill with the icon and its label, which in a field
+ * narrower than 480 px gives way to the icon alone: the width is the field's, not the screen's (feed-widgets UXRD KD-11). The name stays MC-4 in both states; `aria-pressed` carries the change.
  */
 export function PlanToggle({ target }: { target: SeedTarget }) {
   const t = useTranslations('chat.composer.plan');
@@ -37,11 +37,11 @@ export function PlanToggle({ target }: { target: SeedTarget }) {
       className={cn(
         COMPOSER_ICON_BUTTON,
         on &&
-          'bg-state-active hover:bg-state-active text-foreground w-auto gap-1.5 px-2 touch:w-auto max-[30rem]:w-8 max-[30rem]:px-0 touch:max-[30rem]:w-10',
+          'bg-state-active hover:bg-state-active text-foreground w-auto gap-1.5 px-2 touch:w-auto @max-[30rem]:w-8 @max-[30rem]:px-0 touch:@max-[30rem]:w-10',
       )}
     >
       <ListChecksIcon className="size-4" />
-      {on && <span className="text-sm max-[30rem]:hidden">{t('name')}</span>}
+      {on && <span className="text-sm @max-[30rem]:hidden">{t('name')}</span>}
     </TooltipIconButton>
   );
 }

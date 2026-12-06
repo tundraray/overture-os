@@ -25,7 +25,7 @@ import {
   threadList,
   threadSummary,
 } from '@/test/fixtures';
-import { server } from '@/test/msw-server';
+import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
@@ -53,9 +53,7 @@ describe('Shell: workspace panel (FR-11, AC-11.1 / AC-11.3)', () => {
     'AC-11.3 + AC-11.1: the workspace is hidden on load; closing it by the $closer button hides it and leaves focus on the header button',
     async ({ closer }) => {
       // Arrange
-      server.use(
-        http.get(`${API}/api/threads`, () => HttpResponse.json(threadList([]))),
-      );
+      server.use(threadListHandler(() => HttpResponse.json(threadList([]))));
       const user = userEvent.setup();
       renderWithRuntime({
         pathname: '/',
@@ -99,10 +97,10 @@ describe('Shell: side chat (improvements FR-09, AC-09.1 / AC-09.3)', () => {
     toast.dismiss();
   });
 
-  // improvements UC-4 (a): AC-09.1, AC-09.3, FR-09 (design-web.md KD-1, KD-3, Flow 1; UXRD IM-05, IM-06). Catches: the
-  //   branch opening in place of the main conversation, a wrong boundary, the button while an agent works, a tab after
-  //   a refusal, a quote not cut at a word boundary.
-  it('UC-4: «Ask aside» forks through the answer and opens the branch on «Aside» beside the conversation', async () => {
+  // improvements UC-4 (a): AC-09.1, AC-09.3, FR-09 (design-web.md KD-1, KD-3, Flow 1; UXRD IM-05, IM-06); feed-widgets
+  //   AC-13.2 (design-beside.md KD-1, KD-4). Catches: the branch opening in place of the main conversation, a wrong
+  //   boundary, the button while an agent works, a tab after a refusal, a quote not cut at a word boundary.
+  it('UC-4: «Ask aside» forks through the answer and opens the branch as the beside conversation', async () => {
     // 40 five-letter words: 239 characters, cut to the 33 words that fit in 200 with «…».
     const answer = Array<string>(40).fill('words').join(' ');
     const quote = `> ${Array<string>(33).fill('words').join(' ')}…
@@ -121,9 +119,7 @@ describe('Shell: side chat (improvements FR-09, AC-09.1 / AC-09.3)', () => {
     let forkAnswer: 'refused' | 'created' = 'refused';
     const forkBodies: unknown[] = [];
     server.use(
-      http.get(`${API}/api/threads`, () =>
-        HttpResponse.json(threadList([thread])),
-      ),
+      threadListHandler(() => HttpResponse.json(threadList([thread]))),
       http.get(`${API}/api/threads/${SOURCE}`, () => HttpResponse.json(thread)),
       http.get(`${API}/api/threads/${SOURCE}/history`, () =>
         HttpResponse.json(
@@ -190,17 +186,17 @@ describe('Shell: side chat (improvements FR-09, AC-09.1 / AC-09.3)', () => {
         "Can't branch the chat right now: the agent is still answering.",
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: 'Aside' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Analysis' })).toBeNull();
 
     // Created: the tab shows the branch with the quote in its own field; the conversation stays
     forkAnswer = 'created';
     await user.click(await screen.findByRole('button', { name: 'Ask aside' }));
-    const tab = await screen.findByRole('tab', { name: 'Aside' });
+    const tab = await screen.findByRole('tab', { name: 'Analysis' });
     expect(tab).toHaveAttribute('aria-selected', 'true');
-    const panel = screen.getByRole('tabpanel', { name: 'Aside' });
-    expect(
-      await within(panel).findByRole('link', { name: 'Analysis' }),
-    ).toHaveAttribute('href', `/chat/${BRANCH}`);
+    const panel = screen.getByRole('tabpanel', { name: 'Analysis' });
+    // The conversation row names the branch as text (UXRD FW-11).
+    expect(within(panel).queryByRole('link', { name: 'Analysis' })).toBeNull();
+    expect(await within(panel).findByText('Analysis')).toBeVisible();
     expect(
       await within(panel).findByText('What failed overnight?'),
     ).toBeVisible();
@@ -214,10 +210,10 @@ describe('Shell: side chat (improvements FR-09, AC-09.1 / AC-09.3)', () => {
     ).toBeInTheDocument();
   });
 
-  // improvements UC-4 (b): AC-09.2 (design-web.md KD-7, Flow 1; UXRD IM-06, IM-07, MC-7). Catches: the text sent into
-  //   the branch instead of the main conversation, sent with a chip, or put into the main field. The popover over a
-  //   selection is left to the browser check: jsdom has no selection layout.
-  it('UC-4: «To main chat» of an answer on «Aside» sends its text as the main conversation’s next message', async () => {
+  // improvements UC-4 (b): AC-09.2 (design-web.md KD-7, Flow 1; UXRD IM-06, IM-07, MC-7); feed-widgets AC-11.3. Catches:
+  //   the text sent into the beside conversation instead of the main one, sent with a chip, or put into the main
+  //   field. The popover over a selection is left to the browser check: jsdom has no selection layout.
+  it('UC-4: «To main chat» of an answer in the beside conversation sends its text as the main conversation’s next message', async () => {
     const answer = 'The log collector failed at 03:12.';
     const thread = threadSummary({ id: SOURCE, title: 'Incident analysis' });
     const entries = [
@@ -230,9 +226,7 @@ describe('Shell: side chat (improvements FR-09, AC-09.1 / AC-09.3)', () => {
     ];
     const sent: { threadId: unknown; body: unknown }[] = [];
     server.use(
-      http.get(`${API}/api/threads`, () =>
-        HttpResponse.json(threadList([thread])),
-      ),
+      threadListHandler(() => HttpResponse.json(threadList([thread]))),
       http.get(`${API}/api/threads/${SOURCE}`, () => HttpResponse.json(thread)),
       http.get(`${API}/api/threads/${SOURCE}/history`, () =>
         HttpResponse.json(conversationView({ thread, entries })),
@@ -261,7 +255,7 @@ describe('Shell: side chat (improvements FR-09, AC-09.1 / AC-09.3)', () => {
     const user = userEvent.setup();
     renderWithRuntime({ pathname: `/chat/${SOURCE}`, media: DESKTOP });
     await user.click(await screen.findByRole('button', { name: 'Ask aside' }));
-    const panel = await screen.findByRole('tabpanel', { name: 'Aside' });
+    const panel = await screen.findByRole('tabpanel', { name: 'Analysis' });
     // Only the branch's answer has it; the main feed's answer has «Ask aside» instead.
     const toMain = await within(panel).findByRole('button', {
       name: 'To main chat',

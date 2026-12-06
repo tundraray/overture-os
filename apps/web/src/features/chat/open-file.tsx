@@ -106,7 +106,7 @@ export function useOpenFile(): {
   routeOf: (file: FileSummary) => FileRoute;
   open: (threadId: string, file: FileSummary, button: HTMLElement) => void;
 } {
-  const openTab = useOpenTab();
+  const openTab = useOpenTab('file');
   const openPdf = useOpenPdf();
   const download = useFileDownload();
   const routeOf = (file: FileSummary): FileRoute =>

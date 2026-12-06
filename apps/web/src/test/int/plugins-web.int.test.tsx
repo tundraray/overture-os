@@ -47,7 +47,7 @@ import {
   roleSummary,
   threadList,
 } from '@/test/fixtures';
-import { server } from '@/test/msw-server';
+import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 vi.mock(
@@ -129,7 +129,7 @@ function serveLibrary({
 }): void {
   server.use(
     http.get(`${API}/api/auth/me`, () => HttpResponse.json(viewer)),
-    http.get(`${API}/api/threads`, () => HttpResponse.json(threadList([]))),
+    threadListHandler(() => HttpResponse.json(threadList([]))),
     http.get(`${API}/api/library`, () => HttpResponse.json(list())),
     http.get(`${API}/api/library/choices`, () =>
       HttpResponse.json({

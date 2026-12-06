@@ -32,7 +32,7 @@ import {
   threadList,
   threadSummary,
 } from '@/test/fixtures';
-import { server } from '@/test/msw-server';
+import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
@@ -71,7 +71,7 @@ describe('Shell: thread list errors (FR-01, AC-01.5 / AC-01.7)', () => {
     const threadNew = threadSummary({ id: 't-new', title: null });
     let accepted = false;
     server.use(
-      http.get(`${API}/api/threads`, ({ request }) => {
+      threadListHandler(({ request }) => {
         listUrls.push(new URL(request.url));
         if (listUrls.length === 1)
           return HttpResponse.json({ threads: [{ id: 42 }], nextCursor: 'x' });
@@ -236,7 +236,7 @@ describe('create-and-test / chat-web — branches from the list', () => {
     let sourceTitle: string | null = 'Jira review';
     let forkCount = 0;
     server.use(
-      http.get(`${API}/api/threads`, () =>
+      threadListHandler(() =>
         HttpResponse.json(threadList([source(forkCount)])),
       ),
       http.get(`${API}/api/threads/${SOURCE}`, () =>
@@ -370,7 +370,7 @@ describe('create-and-test / chat-web — branches from the list', () => {
   // UC-8: AC-11.3. Catches: «Fork chat» on a conversation that is not a chat (a test run's or a training's).
   it('UC-8: a row with forkable false has no «Fork chat»', async () => {
     server.use(
-      http.get(`${API}/api/threads`, () =>
+      threadListHandler(() =>
         HttpResponse.json(
           threadList([
             threadSummary({
@@ -427,9 +427,7 @@ describe('create-and-test / chat-web — branches from the list', () => {
     let forkAnswer: 'refused' | 'created' = 'refused';
     const forkBodies: unknown[] = [];
     server.use(
-      http.get(`${API}/api/threads`, () =>
-        HttpResponse.json(threadList([thread])),
-      ),
+      threadListHandler(() => HttpResponse.json(threadList([thread]))),
       http.get(`${API}/api/threads/${SOURCE}`, () => HttpResponse.json(thread)),
       http.get(`${API}/api/threads/${SOURCE}/history`, () =>
         HttpResponse.json(
@@ -535,15 +533,16 @@ describe('create-and-test / chat-web — branches from the list', () => {
 });
 
 // improvements UC-6: AC-11.1 (design-web.md KD-5; UXRD IM-09, MC-10). Catches: a state that never reaches its row, a list
-//   that does not re-read on a `tree` note for a listed conversation, «new answer» lit on the open conversation or on
-//   the side chat's branch.
+//   that does not re-read on a `tree` note for a listed conversation, «new answer» lit on the open conversation, a
+//   branch from «Ask aside» missing from the list, its stream left open once its tab is off screen (feed-widgets
+//   design-beside.md, Invariant 5).
 describe('improvements / web — conversation states in the list', () => {
   const SOURCE = fixtureId(94);
   const BRANCH = fixtureId(95);
   const WORKING = fixtureId(96);
   const DESKTOP = { '(min-width: 1024px)': true, '(min-width: 768px)': true };
 
-  it('UC-6: rows say their state in hidden text; a `tree` note re-reads page 1; the open conversation and the side chat show no «new answer»', async () => {
+  it('UC-6: rows say their state in hidden text; a `tree` note re-reads page 1; the open conversation shows no «new answer»; a hidden beside conversation does', async () => {
     const thread = threadSummary({ id: SOURCE, title: 'Incident analysis' });
     const branch = threadSummary({ id: BRANCH, title: 'Analysis' });
     const entries = [
@@ -562,7 +561,7 @@ describe('improvements / web — conversation states in the list', () => {
     let workingDone = false;
     let branchCreated = false;
     server.use(
-      http.get(`${API}/api/threads`, () => {
+      threadListHandler(() => {
         listReads += 1;
         return HttpResponse.json(
           threadList([
@@ -634,13 +633,23 @@ describe('improvements / web — conversation states in the list', () => {
     expect(await link('Build')).toBeInTheDocument();
     expect(listReads).toBeGreaterThan(readsBefore);
 
-    // The side chat's branch joins the list without «new answer» (the name matches exactly)
+    // The branch from «Ask aside» opens beside with its own stream, and joins the list
     await user.click(await screen.findByRole('button', { name: 'Ask aside' }));
     // The open panel folds the sidebar (jsdom has no width); closing it brings the list back.
     const panel = await screen.findByRole('complementary', {
       name: 'Panel',
     });
+    expect(
+      await within(panel).findByRole('tab', { name: 'Analysis' }),
+    ).toHaveAttribute('aria-selected', 'true');
+    const besideStream = `${API}/api/events?watch=thread%3A${BRANCH}`;
+    await waitFor(() =>
+      expect(view.live.current({ url: besideStream })).toBeDefined(),
+    );
     await user.click(within(panel).getByRole('button', { name: 'Hide panel' }));
+    // Hidden, the beside conversation is off screen: its stream closes and its row shows its «new answer»
+    // (feed-widgets design-beside.md, Invariant 5, C3 «живой ответ»).
+    expect(view.live.current({ url: besideStream })).toBeUndefined();
     const listAgain = await screen.findByRole('navigation', {
       name: 'Chat history',
     });
@@ -648,7 +657,7 @@ describe('improvements / web — conversation states in the list', () => {
     expect(
       await within(listAgain).findByRole(
         'link',
-        { name: 'Analysis' },
+        { name: 'Analysis, new answer' },
         { timeout: 3000 },
       ),
     ).toHaveAttribute('href', `/chat/${BRANCH}`);

@@ -42,7 +42,7 @@ import {
   threadList,
   threadSummary,
 } from '@/test/fixtures';
-import { server } from '@/test/msw-server';
+import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
@@ -113,7 +113,7 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
       }),
     });
     server.use(
-      http.get(`${API}/api/threads`, () => HttpResponse.json(threadList([]))),
+      threadListHandler(() => HttpResponse.json(threadList([]))),
       http.get(`${API}/api/library/${DEEP_AGENT_ID}`, () =>
         HttpResponse.json(record),
       ),
@@ -234,9 +234,7 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
       decisions: [card],
     });
     server.use(
-      http.get(`${API}/api/threads`, () =>
-        HttpResponse.json(threadList([thread])),
-      ),
+      threadListHandler(() => HttpResponse.json(threadList([thread]))),
       http.get(`${API}/api/threads/a`, () => HttpResponse.json(thread)),
       http.get(`${API}/api/threads/a/history`, ({ request }) => {
         const afterSeq = Number(
@@ -330,9 +328,7 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
       ],
     });
     server.use(
-      http.get(`${API}/api/threads`, () =>
-        HttpResponse.json(threadList([thread])),
-      ),
+      threadListHandler(() => HttpResponse.json(threadList([thread]))),
       http.get(`${API}/api/threads/a`, () => HttpResponse.json(thread)),
       http.get(`${API}/api/threads/a/history`, () => HttpResponse.json(view)),
       http.get(`${API}/api/agents/${DEEP_RUN_ID}/run`, () =>
@@ -429,7 +425,7 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
       }),
     ];
     server.use(
-      http.get(`${API}/api/threads`, () => HttpResponse.json(threadList([]))),
+      threadListHandler(() => HttpResponse.json(threadList([]))),
       http.get(`${API}/api/agents/${DEEP_RUN_ID}/history`, () =>
         HttpResponse.json(page),
       ),

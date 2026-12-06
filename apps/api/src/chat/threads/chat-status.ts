@@ -65,12 +65,33 @@ export function chatStatus({
 export function conversationState(
   facts: Omit<ConversationStateFactsRow, 'rootId'>,
 ): ConversationState | null {
-  if (facts.questionOpen) return 'waiting_for_you';
+  if (facts.questionOpenedAt !== null) return 'waiting_for_you';
   if (facts.rootAnswering || facts.agentsWorking) return 'working';
   const answer = facts.lastAnswerSeq ?? 0;
   const failure = facts.lastFailureSeq ?? 0;
   if (Math.max(answer, failure) <= facts.seenThroughSeq) return null;
   return failure > answer ? 'failed' : 'new_answer';
+}
+
+/**
+ * When the event that gave the conversation its {@link conversationState} happened (attention-push KD-2): the last open
+ * question's creation for `waiting_for_you`, the last answer for `new_answer`, the last failure for `failed`; `null` for
+ * `working` and for a read, idle conversation.
+ */
+export function conversationStateAt(
+  facts: Omit<ConversationStateFactsRow, 'rootId'>,
+): Date | null {
+  switch (conversationState(facts)) {
+    case 'waiting_for_you':
+      return facts.questionOpenedAt;
+    case 'new_answer':
+      return facts.lastAnswerAt;
+    case 'failed':
+      return facts.lastFailureAt;
+    case 'working':
+    case null:
+      return null;
+  }
 }
 
 /**

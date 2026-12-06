@@ -5,7 +5,12 @@ import type {
   TaskStatus,
   WaitReason,
 } from '@overture-os/contracts';
-import { chatStatus, conversationState, isCompactable } from './chat-status';
+import {
+  chatStatus,
+  conversationState,
+  conversationStateAt,
+  isCompactable,
+} from './chat-status';
 
 type Row = {
   name: string;
@@ -87,13 +92,19 @@ type StateRow = {
   expected: ConversationState | null;
 };
 
+const QUESTION_AT = new Date('2026-12-01T09:00:00.000Z');
+const ANSWER_AT = new Date('2026-12-02T10:00:00.000Z');
+const FAILURE_AT = new Date('2026-12-03T11:00:00.000Z');
+
 const IDLE_READ = {
-  questionOpen: false,
   rootAnswering: false,
   agentsWorking: false,
   lastAnswerSeq: null,
   lastFailureSeq: null,
   seenThroughSeq: 0,
+  questionOpenedAt: null,
+  lastAnswerAt: null,
+  lastFailureAt: null,
 };
 
 // improvements design-server.md, «How the conversation state works», AC-06.1, AC-06.2: a question beats work, work
@@ -102,7 +113,11 @@ describe('conversation state', () => {
   it.each<StateRow>([
     {
       name: "a subagent's card while the root works waits for you",
-      facts: { questionOpen: true, rootAnswering: true, agentsWorking: true },
+      facts: {
+        questionOpenedAt: QUESTION_AT,
+        rootAnswering: true,
+        agentsWorking: true,
+      },
       expected: 'waiting_for_you',
     },
     {
@@ -147,6 +162,55 @@ describe('conversation state', () => {
     },
   ])('conversation state: $name', ({ facts, expected }) => {
     expect(conversationState({ ...IDLE_READ, ...facts })).toBe(expected);
+  });
+});
+
+const TIMES = {
+  lastAnswerAt: ANSWER_AT,
+  lastFailureAt: FAILURE_AT,
+};
+
+// attention-push KD-2, DC-2: `stateAt` is the time of the event that gave the state, never another event's, and
+// `null` without an attention state.
+describe('conversation state time', () => {
+  it.each<{ name: string; facts: StateRow['facts']; expected: Date | null }>([
+    {
+      name: 'waiting for you: the open question, though an answer is unread',
+      facts: { questionOpenedAt: QUESTION_AT, lastAnswerSeq: 6, ...TIMES },
+      expected: QUESTION_AT,
+    },
+    {
+      name: 'a new answer: the answer, though a failure came before it',
+      facts: {
+        lastFailureSeq: 4,
+        lastAnswerSeq: 7,
+        seenThroughSeq: 2,
+        ...TIMES,
+      },
+      expected: ANSWER_AT,
+    },
+    {
+      name: 'failed: the failure, though an answer came before it',
+      facts: {
+        lastAnswerSeq: 3,
+        lastFailureSeq: 5,
+        seenThroughSeq: 1,
+        ...TIMES,
+      },
+      expected: FAILURE_AT,
+    },
+    {
+      name: 'working has none',
+      facts: { rootAnswering: true, lastAnswerSeq: 4, ...TIMES },
+      expected: null,
+    },
+    {
+      name: 'read and idle has none',
+      facts: { lastAnswerSeq: 6, seenThroughSeq: 8, ...TIMES },
+      expected: null,
+    },
+  ])('$name', ({ facts, expected }) => {
+    expect(conversationStateAt({ ...IDLE_READ, ...facts })).toEqual(expected);
   });
 });
 

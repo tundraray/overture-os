@@ -90,7 +90,9 @@ export function createThreadListAdapter({
     async list(params) {
       const isNextPage = params?.after !== undefined;
       try {
-        const page = await api.listThreads(params?.after);
+        const page = await api.listThreads(
+          isNextPage ? { cursor: params.after } : {},
+        );
         if (isNextPage) {
           status.getState().setLoadMoreFailed(false);
           places.markNextPage();

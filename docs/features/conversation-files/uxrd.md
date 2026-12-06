@@ -215,7 +215,7 @@ flowchart LR
 └──────────────────────────────────────────────────────┴─────────────────┘
 ```
 
-Файлы прикладываются в четырёх полях ввода: в новом чате, в беседе, в ветке и в беседе проверки. На странице агента и в боковом чате «В стороне» вставка и перетаскивание файлов ничего не добавляют.
+Файлы прикладываются в полях ввода нового чата, беседы — в центре и рядом (feed-widgets FW-11), ветки и беседы проверки. На странице агента вставка и перетаскивание файлов ничего не добавляют.
 
 В беседе проверки меню «+» показывает только два пункта: «Приложить файлы» (CF-01) и «Мои промпты». Вставка и перетаскивание работают, пока тренер ждёт сообщения сотрудника; после того как проверка закрыта, они ничего не добавляют. Ряд плиток (CF-04) и отправленное сообщение с файлами — как в беседе.
 
@@ -378,3 +378,4 @@ flowchart LR
 | 1.2 | 2026-12-02 | Files view loads with the panel's shared six-row skeleton; the file size limit is a whole number from 1 to 25 |
 | 1.3 | 2026-12-04 | The test-run conversation's field takes files while the trainer waits for a message; its «+» shows only «Приложить файлы» and «Мои промпты» |
 | 1.4 | 2026-12-05 | Image, PDF and text tiles, cards and list rows open the file tab of file-preview; other files still download |
+| 1.5 | 2026-12-06 | Files attach in the field of the conversation beside (feed-widgets FW-11) |

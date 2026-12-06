@@ -25,6 +25,7 @@ import {
   FolderMinusIcon,
   FolderPlusIcon,
   KeyboardIcon,
+  SignpostIcon,
   LinkIcon,
   PanelLeftIcon,
   PanelLeftOpenIcon,
@@ -116,6 +117,7 @@ const COMMAND_ICONS: Readonly<
   'hide-panel': PanelRightIcon,
   'reopen-tab': RotateCcwIcon,
   shortcuts: KeyboardIcon,
+  tour: SignpostIcon,
 };
 
 const iconOf = (command: PaletteCommand): LucideIcon => {

@@ -23,7 +23,6 @@ import {
   FolderOpen,
   ListChecks,
   ListTodo,
-  MessageSquareQuote,
   PlusIcon,
   TableOfContents,
   UserSearch,
@@ -68,10 +67,12 @@ import {
 } from '@/components/ui/tooltip';
 import type { Resource } from '@/hooks/use-resource';
 import { cn } from '@/lib/utils';
+import { focusShellTarget } from '@/lib/focus';
 import { isHeld } from '@/lib/shell/leave-guard';
 import { TRACKER_ICON } from '@/features/tracker/task-card';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { AsideChatTab } from './aside-chat';
+import { MENTION_KIND_ICON } from '@/features/chat/thread/mention-pill';
+import { BesideName, BesideTabBody } from './beside-tab';
 import { OutlineTab } from './outline-tab';
 import {
   selectedTabOf,
@@ -122,7 +123,7 @@ type AnyTabView = {
 function ViewName({
   view,
 }: {
-  view: 'schema' | 'outline' | 'tasks' | 'documents' | 'files' | 'aside';
+  view: 'schema' | 'outline' | 'tasks' | 'documents' | 'files';
 }) {
   const t = useTranslations('shell.panel.views');
   return t(view);
@@ -193,11 +194,18 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
       return run === null ? null : <RunTab run={run} />;
     },
   },
-  aside: {
-    Icon: MessageSquareQuote,
-    Label: () => <ViewName view="aside" />,
-    // A new branch mounts a fresh runtime (improvements KD-1).
-    Body: ({ tab }) => <AsideChatTab key={tab.branchId} aside={tab} />,
+  beside: {
+    // The conversation's icon, as in a mention (tab-pill, Anatomy).
+    Icon: MENTION_KIND_ICON.conversation,
+    Label: ({ tab }) => <BesideName threadId={tab.threadId} />,
+    // Another conversation mounts a fresh runtime and field (design-beside.md, KD-1).
+    Body: ({ tab, onClose }) => (
+      <BesideTabBody
+        key={tab.threadId}
+        threadId={tab.threadId}
+        onClose={onClose}
+      />
+    ),
   },
   document: {
     Icon: FileText,
@@ -331,11 +339,13 @@ export function PanelTabs({
   const focusPending = useStore(panel, (state) => state.focusPending);
   const hintId = useId();
 
-  // An open from the feed or the menu puts focus on the selected pill (UXRD KD-7).
+  // An open from the feed or the menu puts focus on the selected pill (UXRD KD-7); "Ask aside" in the beside
+  // conversation's field, which appears with its tab's body (design-beside.md, KD-4).
   useEffect(() => {
-    if (!focusPending) return;
-    panel.setState({ focusPending: false });
-    selectedPillElement()?.focus();
+    if (focusPending === null) return;
+    panel.setState({ focusPending: null });
+    if (focusPending === 'beside-composer') focusShellTarget('beside-composer');
+    else selectedPillElement()?.focus();
   }, [focusPending, panel, selected]);
 
   // Esc on the row goes back to the button that opened the selected tab, else to the panel button (Accessibility).

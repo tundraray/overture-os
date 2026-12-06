@@ -140,6 +140,12 @@ export const CurrentUserSchema = z.object({
   timeZone: z.string().nullable(),
   /** The largest conversation file, in megabytes (conversation-files KD-3). */
   maxFileMb: z.number().int().positive(),
+  /** When the employee was created, ISO 8601 UTC: the web compares the tour's release and entry dates with it (news-and-tour KD-2). */
+  createdAt: z.iso.datetime(),
+  /** Id of the newest "What's new" entry the employee has seen; null until the window was opened. */
+  newsSeenId: z.string().nullable(),
+  /** Whether the employee finished or skipped the first-run tour. */
+  tourDone: z.boolean(),
 });
 export type CurrentUser = z.infer<typeof CurrentUserSchema>;
 
@@ -162,6 +168,12 @@ export type TimeZoneBody = z.infer<typeof TimeZoneBodySchema>;
 /** Body of PUT /api/auth/me/theme: the employee's own theme, or null — as in the organisation (KD-1). */
 export const ThemeBodySchema = z.object({ theme: ThemeIdSchema.nullable() });
 export type ThemeBody = z.infer<typeof ThemeBodySchema>;
+
+/** Body of PUT /api/auth/me/news-seen: the newest entry the employee has seen; not checked against the list (news-and-tour). */
+export const NewsSeenBodySchema = z.object({
+  newsSeenId: z.string().min(1).max(100),
+});
+export type NewsSeenBody = z.infer<typeof NewsSeenBodySchema>;
 
 /** Body of PUT /api/auth/me/language. */
 export const LanguageBodySchema = z.object({ language: LanguageSchema });

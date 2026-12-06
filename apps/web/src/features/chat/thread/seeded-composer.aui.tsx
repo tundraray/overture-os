@@ -15,6 +15,7 @@ import {
 import { Chip, RecordLabel } from '@/features/library/record-label';
 import { selectMainItem } from '@/lib/shell/main-thread';
 import { useShellServices } from '@/lib/shell/shell-services';
+import { useBesideTab, useComposerFocusTarget } from '@/lib/shell/beside-tab';
 import { useTranslations } from 'next-intl';
 import { focusShellTarget } from '@/lib/focus';
 import {
@@ -66,8 +67,11 @@ export const SeededComposer: FC<{
   const testRun = slots.testRun.useStart(target, action);
   const attach = useAttachFiles(target);
   const mention = useAgentMention(target);
+  const focusTarget = useComposerFocusTarget();
   // The target follows the URL at once, the runtime's field follows it later: on a reload or a switch the field still
-  // shown is the placeholder's or the previous conversation's. Only the target's own field is saved and restored.
+  // shown is the placeholder's or the previous conversation's. Only the target's own field is saved and restored. The
+  // beside conversation's tab mounts its runtime and field anew for each conversation: its field is always its own.
+  const beside = useBesideTab() !== null;
   const fieldOwner = useAuiState(
     (s) => selectMainItem(s)?.remoteId ?? NEW_THREAD_TARGET,
   );
@@ -94,11 +98,11 @@ export const SeededComposer: FC<{
     composerSeed.clear(target);
     // The live region must not keep announcing a chip that is gone.
     announcer.setState({ queue: [] });
-    focusShellTarget('composer');
+    focusShellTarget(focusTarget);
   };
   const removePill = (pill: Pill): void => {
     composerSeed.removePill(target, pill.ref);
-    focusShellTarget('composer');
+    focusShellTarget(focusTarget);
   };
   // MN-02: Backspace in the empty field removes the last pill, and the chip once no pill is left.
   const lastPill = pills.at(-1);
@@ -127,7 +131,7 @@ export const SeededComposer: FC<{
       }
       newThreadFailure={newThreadFailure}
       textTarget={target}
-      savedTarget={fieldOwner === target ? target : undefined}
+      savedTarget={beside || fieldOwner === target ? target : undefined}
       actions={
         <>
           <ComposerActions target={target} />

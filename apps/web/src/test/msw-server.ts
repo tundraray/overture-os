@@ -10,6 +10,7 @@ import type {
   AgentTasksView,
   SpendResponse,
   ThreadDocumentsView,
+  ThreadListResponse,
   TrainingState,
 } from '@overture-os/contracts';
 import { http, HttpResponse } from 'msw';
@@ -133,3 +134,26 @@ const shellDefaults = [
  * (`onUnhandledRequest: 'error'` in setup.ts). `resetHandlers()` keeps the defaults.
  */
 export const server = setupServer(...shellDefaults);
+
+/** The empty notification centre (attention-push KD-1): no conversation waits for the employee. */
+const EMPTY_CENTRE = {
+  threads: [],
+  pinned: null,
+  sections: null,
+  nextCursor: null,
+  counts: { waitingForYou: 0, newAnswer: 0, failed: 0 },
+} satisfies ThreadListResponse;
+
+/**
+ * GET /api/threads of a test that mounts the shell: the list as `resolver` answers it, while the shell's read of the
+ * notification centre (`filter=attention`, attention-push KD-4) gets an empty centre — MSW matches the path only.
+ */
+export function threadListHandler(
+  resolver: Parameters<typeof http.get>[1],
+): ReturnType<typeof http.get> {
+  return http.get('/api/threads', (info) =>
+    new URL(info.request.url).searchParams.get('filter') === 'attention'
+      ? HttpResponse.json(EMPTY_CENTRE)
+      : resolver(info),
+  );
+}

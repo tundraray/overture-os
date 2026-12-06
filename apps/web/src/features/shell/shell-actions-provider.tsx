@@ -34,8 +34,8 @@ import {
   type ShellServices,
 } from '@/lib/shell/shell-services';
 
-/** The shell's window open over the screen: the command palette or "Keyboard shortcuts". */
-export type ShellDialog = 'palette' | 'shortcuts' | null;
+/** The shell's window open over the screen: the command palette, "Keyboard shortcuts" or the tour (KD-6). */
+export type ShellDialog = 'palette' | 'shortcuts' | 'tour' | null;
 
 const ShellDialogContext = createContext<ShellDialog>(null);
 
@@ -90,6 +90,7 @@ export function ShellActionsProvider({
       retrySwitch: (threadId) => aui.threads.switchToThread(threadId),
       openPalette: () => setDialog('palette'),
       openShortcuts: () => setDialog('shortcuts'),
+      openTour: () => setDialog('tour'),
       closeShellDialog: () => setDialog(null),
       openAdjacentThread: async (direction) => {
         const route = parseShellRoute(pathname);

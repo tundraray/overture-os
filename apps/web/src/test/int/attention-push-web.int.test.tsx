@@ -24,7 +24,7 @@ import type { PushOutcome } from '@overture-os/contracts';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { threadList } from '@/test/fixtures';
-import { server } from '@/test/msw-server';
+import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 // After the harness: it mocks next/navigation, which the hook's module graph loads.
 import { useDocumentTitle } from '@/hooks/use-document-title';
@@ -115,7 +115,7 @@ function useApi({ test = 'sent' }: { test?: PushOutcome | 'error' } = {}) {
   const written: unknown[] = [];
   const signOuts: unknown[] = [];
   server.use(
-    http.get('/api/threads', () => HttpResponse.json(threadList([]))),
+    threadListHandler(() => HttpResponse.json(threadList([]))),
     http.get('/api/push/key', () =>
       HttpResponse.json({ publicKey: SERVER_KEY }),
     ),

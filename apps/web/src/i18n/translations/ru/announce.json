@@ -9,7 +9,7 @@
   "chipInComposer": "{kind, select, skill {Скилл «{name}» прикреплён} other {«{name}» в поле сообщения — опишите задачу и отправьте}}",
   "testRunInComposer": "«Создать и проверить агента» в поле сообщения",
   "forkOpened": "Открыта ветка «{title}»",
-  "asideOpened": "Боковой чат открыт справа",
+  "besideOpened": "Беседа открыта рядом",
   "sentToMain": "Отправлено в основной чат",
   "quoteInComposer": "Цитата в поле сообщения",
   "mentionAdded": "Упоминание добавлено: {name}",

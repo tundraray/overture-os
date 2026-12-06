@@ -130,6 +130,9 @@ export function usePaletteChoice({
         case 'shortcuts':
           actions.openShortcuts();
           return;
+        case 'tour':
+          actions.openTour();
+          return;
         case 'view': {
           const tab = views.find((view) => view.kind === command.view);
           if (tab !== undefined) services.panel.open(panelThreadId, tab);
