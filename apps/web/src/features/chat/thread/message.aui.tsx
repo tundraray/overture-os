@@ -21,7 +21,6 @@ import {
 import { ToolFallback } from '@/features/chat/thread/tool-fallback.aui';
 import { viewSourceKeyOf } from '@/features/chat/feed/feed-store';
 import { sourceOfKey } from '@/lib/shell/feed-source';
-import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { useFeedSelector, useOpenTab } from '@/features/chat/feed/feed-context';
 import { feedSeqOf } from '@/features/chat/feed/to-feed';
@@ -32,10 +31,11 @@ import {
   AuiIf,
   type AssistantState,
   MessagePrimitive,
+  useAui,
   useAuiState,
 } from '@assistant-ui/react';
-import { CheckIcon, CopyIcon } from 'lucide-react';
-import { useContext, useEffect, type FC } from 'react';
+import { useContext, type FC } from 'react';
+import { CopyTextButton } from './copy-text-button';
 import { MESSAGE_ACTIONS_CLASS } from './message-action';
 import {
   answerSeqProps,
@@ -260,34 +260,14 @@ export const useActionBarVisibility = () => {
 };
 
 export const MessageCopy: FC = () => {
-  const t = useTranslations('chat');
+  const aui = useAui();
+  // The list reuses a row for another message: the key drops the check of the previous one.
+  const id = useAuiState((s) => s.message.id);
   return (
-    <>
-      <AuiIf condition={hasVisibleText}>
-        <ActionBarPrimitive.Copy
-          render={<TooltipIconButton tooltip={t('copy')} />}
-        >
-          <AuiIf condition={(s) => s.message.isCopied}>
-            <CheckIcon className="animate-in zoom-in-50 fade-in duration-200 ease-out" />
-          </AuiIf>
-          <AuiIf condition={(s) => !s.message.isCopied}>
-            <CopyIcon className="animate-in zoom-in-75 fade-in duration-150" />
-          </AuiIf>
-        </ActionBarPrimitive.Copy>
-      </AuiIf>
-      <CopiedStatus />
-    </>
+    <AuiIf condition={hasVisibleText}>
+      <CopyTextButton key={id} getText={() => aui.message.getCopyText()} />
+    </AuiIf>
   );
-};
-
-/** "Copied" goes to the shell's only live region (UXRD, announcements). */
-const CopiedStatus: FC = () => {
-  const { announcer } = useShellServices();
-  const isCopied = useAuiState((s) => s.message.isCopied);
-  useEffect(() => {
-    if (isCopied) announcer.getState().announce('announce.copied');
-  }, [isCopied, announcer]);
-  return null;
 };
 
 const AssistantActionBar: FC = () => {

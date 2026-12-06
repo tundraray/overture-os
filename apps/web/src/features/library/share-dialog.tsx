@@ -129,7 +129,7 @@ export function AudienceButton({
         variant="outline"
         size="sm"
         title={text}
-        className="min-w-0 max-w-full md:max-w-80"
+        className="min-w-0 max-w-full shrink md:max-w-80"
         onClick={() => setOpen(true)}
       >
         <span className="truncate">{text}</span>

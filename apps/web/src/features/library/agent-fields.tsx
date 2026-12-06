@@ -1147,7 +1147,7 @@ export type FieldCandidates = {
 
 /**
  * KD-7: one's own record chooses from the library list; a plugin's record from the plugin's records in their active
- * versions — its composition without those to be removed, read by `plugin.id` — and the built-in records.
+ * versions — its composition without those to be removed, read by `plugin.id` — and the system records.
  */
 export function useFieldCandidates(
   plugin: { id: string; name: string } | null,
@@ -1179,10 +1179,10 @@ export function useFieldCandidates(
         name: row.name,
         plugin: { id: pluginId, name: pluginName },
       }));
-    const builtin = [...records.values()].filter(
+    const system = [...records.values()].filter(
       (row) => row.author === null && row.plugin === null,
     );
-    return { rows: [...own, ...builtin], plugin: pluginName };
+    return { rows: [...own, ...system], plugin: pluginName };
   }, [records, detail, pluginId, pluginName]);
 }
 

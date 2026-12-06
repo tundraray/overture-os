@@ -154,10 +154,10 @@ function LibraryTabs({ tab }: { tab: LibraryTab }) {
   );
 }
 
-/** The record's name; `extra` follows it on the same line. */
+/** The record's name; `extra` follows it on the same line, below 768 px under it when both do not fit. */
 function NameCell({ name, extra }: { name: string; extra?: ReactNode }) {
   return (
-    <span className="flex min-w-0 items-center gap-2">
+    <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 py-1 md:flex-nowrap md:py-0">
       <span className="truncate" title={name}>
         {name}
       </span>

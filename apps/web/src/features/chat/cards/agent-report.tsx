@@ -1,10 +1,9 @@
 'use client';
 
-import { useEffect } from 'react';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
 import { TextMessagePartProvider } from '@assistant-ui/react';
-import { CheckIcon, CopyIcon, FileCheck } from 'lucide-react';
+import { FileCheck } from 'lucide-react';
 import { AgentStatus } from '@/components/agent-status';
 import { CompactCard, type OpenCard } from '@/features/chat/cards/compact-card';
 import { readEntry } from '@/features/chat/feed/read-entry';
@@ -14,8 +13,7 @@ import { useResource, type Resource } from '@/hooks/use-resource';
 import { visualizationLanguages } from '@/features/chat/inline-vis/inline-visualization';
 import { MarkdownText } from '@/features/chat/content/markdown-text';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { TooltipIconButton } from '@/components/tooltip-icon-button';
-import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
+import { CopyTextButton } from '@/features/chat/thread/copy-text-button';
 import { failureReasonText } from '@/lib/agent-format';
 import { formatDuration, formatListTime } from '@/i18n/formats';
 import { sourceKeyOf, type FeedSource } from '@/lib/shell/feed-source';
@@ -130,6 +128,7 @@ export function ReportTab({
  * the notice line, the reason of a failure or stop, the report in Markdown or "No report.", and "Copy".
  */
 function ReportView({ data }: { data: ReportPartData }) {
+  const { text } = data;
   const format = useFormatter();
   const t = useTranslations('formats');
   const tErrors = useTranslations('errors');
@@ -182,43 +181,21 @@ function ReportView({ data }: { data: ReportPartData }) {
         </p>
       )}
       <div className="mt-3">
-        {data.text === null ? (
+        {text === null ? (
           <p className="text-muted-foreground text-sm leading-5">
             {tAgents('report.empty')}
           </p>
         ) : (
-          <TextMessagePartProvider text={data.text}>
+          <TextMessagePartProvider text={text}>
             <MarkdownText componentsByLanguage={visualizationLanguages} />
           </TextMessagePartProvider>
         )}
       </div>
-      {data.text !== null && <ReportCopy text={data.text} />}
+      {text !== null && (
+        <div className="mt-1">
+          <CopyTextButton getText={() => text} />
+        </div>
+      )}
     </article>
-  );
-}
-
-/** TH-10 "Copy" under the report; "Copied" goes to the shell's only live region. */
-function ReportCopy({ text }: { text: string }) {
-  const { announcer } = useShellServices();
-  const { isCopied, copyToClipboard } = useCopyToClipboard();
-  const t = useTranslations('chat');
-
-  useEffect(() => {
-    if (isCopied) announcer.getState().announce('announce.copied');
-  }, [isCopied, announcer]);
-
-  return (
-    <div className="mt-1">
-      <TooltipIconButton
-        tooltip={t('copy')}
-        onClick={() => void copyToClipboard(text)}
-      >
-        {isCopied ? (
-          <CheckIcon className="animate-in zoom-in-50 fade-in duration-200 ease-out" />
-        ) : (
-          <CopyIcon className="animate-in zoom-in-75 fade-in duration-150" />
-        )}
-      </TooltipIconButton>
-    </div>
   );
 }

@@ -122,7 +122,7 @@
     },
     "trainAny": {
       "label": "Train any agents",
-      "hint": "The same for built-in agents and agents of plugins."
+      "hint": "The same for system agents and agents of plugins."
     },
     "alwaysOn": "Always on.",
     "noMembers": "The role has no users",

@@ -64,7 +64,9 @@ type LabelData = {
   mine: boolean;
   /** The viewer leads the record (`canEdit`): a plugin's owner who lost the right reads it as a recipient. */
   canEdit: boolean;
-  /** `null` — a built-in record; `undefined` — a chip whose row is not read yet. */
+  /** The record came with the platform (`builtinKey`). */
+  builtin: boolean;
+  /** `null` — a system record, nobody's; `undefined` — a chip whose row is not read yet. */
   author: string | null | undefined;
   /** The plugin a plugin's record belongs to, by name; `null` — not a plugin's record. */
   plugin: string | null;
@@ -72,7 +74,7 @@ type LabelData = {
   shared: { role: string | null } | null;
 };
 
-/** The source of MC-14: a word after « · », or the "built-in" badge. */
+/** The source of MC-14: a word after « · », or the "built-in" or "system" badge. */
 type Source = { text: string; badge: boolean };
 
 /**
@@ -264,8 +266,8 @@ export const RECORD_KIND_ICON: Record<RecordKind, LucideIcon> = {
 
 /**
  * MC-14, MC-10 and deep-agents MC-28: a plugin names who leads it, a plugin's record its plugin, one's own record
- * "yours", a colleague's record opened to the viewer "Open to you · by {name}", a built-in one
- * the "built-in" badge; `null` — a chip whose row is not read yet.
+ * "yours", a colleague's record opened to the viewer "Open to you · by {name}", a record that
+ * came with the platform the "built-in" badge, another record without an owner the "system" one; `null` — a chip whose row is not read yet.
  */
 function sourceOf(t: LibraryTranslator, data: LabelData): Source | null {
   const word = (text: string): Source => ({ text, badge: false });
@@ -284,9 +286,11 @@ function sourceOf(t: LibraryTranslator, data: LabelData): Source | null {
         ? t('label.shared', { name: data.author })
         : t('label.sharedRole', { role: data.shared.role, name: data.author }),
     );
-  return data.author === null
-    ? { text: t('label.builtin'), badge: true }
-    : null;
+  if (data.author !== null) return null;
+  return {
+    text: t(data.builtin ? 'label.builtin' : 'label.system'),
+    badge: true,
+  };
 }
 
 /** What a screen reader hears after the name, as one phrase (record-label.md, Accessibility). */
@@ -357,6 +361,7 @@ function useLabelData(props: RecordLabelSource): LabelData {
       unavailable: live === null,
       mine: live != null && live.mine,
       canEdit: live?.canEdit === true,
+      builtin: live != null && live.builtinKey !== null,
       author: live == null ? undefined : (live.author?.name ?? null),
       plugin: plugin?.name ?? null,
       shared: sharedOf(live, locale),
@@ -380,6 +385,7 @@ function useLabelData(props: RecordLabelSource): LabelData {
     unavailable: live === null,
     mine,
     canEdit: live?.canEdit === true,
+    builtin: header.builtinKey !== null,
     author: header.author?.name ?? null,
     plugin: plugin?.name ?? null,
     shared: sharedOf(live, locale),

@@ -39,13 +39,13 @@ type Groups = {
   shared: RecordSummary[];
   plugins: RecordSummary[];
   pluginGroups: PluginGroup[];
-  builtin: RecordSummary[];
+  system: RecordSummary[];
 };
 
 /**
  * plugins KD-4, deep-agents DA-15: "Mine" — the viewer's own records; "Open to you" — colleagues' records opened to
  * the viewer; "Plugins" — the plugins they see; a group per turned-on plugin with
- * its records; "Built-in" — the records without an author. By the shown name.
+ * its records; "System" — the records without an author. By the shown name.
  */
 function groupsOf(
   records: ReadonlyMap<string, RecordSummary>,
@@ -68,7 +68,7 @@ function groupsOf(
         plugin,
         records: rows.filter((record) => record.plugin?.id === plugin.id),
       })),
-    builtin: rows.filter(
+    system: rows.filter(
       (record) =>
         record.author === null &&
         record.plugin === null &&
@@ -190,10 +190,10 @@ function LibraryGroups({
       {groups.pluginGroups.map((group) => (
         <PluginGroupSection key={group.plugin.id} group={group} />
       ))}
-      {groups.builtin.length > 0 && (
+      {groups.system.length > 0 && (
         <Group
-          title={t('screen.builtin')}
-          records={groups.builtin}
+          title={t('screen.system')}
+          records={groups.system}
           showSource
           empty={null}
         />
@@ -320,7 +320,7 @@ function LoadingGroups() {
       <p role="status" className="sr-only">
         {t('screen.loading')}
       </p>
-      {[t('screen.mine'), t('screen.plugins'), t('screen.builtin')].map(
+      {[t('screen.mine'), t('screen.plugins'), t('screen.system')].map(
         (title) => (
           <section key={title} aria-hidden className="flex flex-col gap-1">
             <h2 className="text-muted-foreground px-4 text-xs leading-4 font-medium">

@@ -65,7 +65,8 @@ export function EditorHeaderActions({
     record.plugin === null;
 
   return (
-    <>
+    // One line at any width: "Who can see it" narrows, so «⋯» stays beside the actions.
+    <div className="flex min-w-0 items-center gap-2">
       {/* The user's editor has its entry under the "Self-learning" flag instead. */}
       {system && <MemoryButton record={record} />}
       {system && record.canDelete && (
@@ -118,7 +119,7 @@ export function EditorHeaderActions({
           leaveToLibrary
         />
       )}
-    </>
+    </div>
   );
 }
 
