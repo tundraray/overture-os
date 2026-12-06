@@ -4,7 +4,7 @@
 
 ## Snapshot
 
-**Overview.** Агент беседы получает два встроенных инструмента, чтобы заводить и вести расписания словами в чате. `list_schedules` читает расписания сотрудника и текущее местное время, чтобы модель нашла расписание по словам, поняла «завтра» и не завела второе такое же. `manage_schedule` сразу создаёт, меняет, ставит на паузу, возобновляет или удаляет расписание теми же методами `SchedulesService`, что и маршруты формы на странице «Расписания»; карточки подтверждения нет. Результат вызова веб показывает в ленте компактной карточкой с кнопкой «Открыть», которая открывает форму этого расписания. Расписание из чата всегда работает на уровне `read`; `full` с согласием даёт только форма. Поле `access` — `read` или `full` — заменяет список разрешённых инструментов расписания: по нему правило вызова `callRule` отправляет изменяющий вызов хода расписания без карточки или отказывает `unattended`.
+**Overview.** Агент беседы получает два встроенных инструмента, чтобы заводить и вести расписания словами в чате. `list_schedules` читает расписания сотрудника и текущее местное время, чтобы модель нашла расписание по словам, поняла «завтра» и не завела второе такое же. `manage_schedule` сразу создаёт, меняет, ставит на паузу, возобновляет или удаляет расписание теми же методами `SchedulesService`, что и маршруты формы на странице «Расписания»; карточки подтверждения нет. Результат вызова веб показывает в ленте компактной карточкой с кнопкой «Открыть», которая открывает форму этого расписания. Расписание из чата всегда работает на уровне `read`; `full` с согласием даёт только форма. Поле `access` — `read` или `full` — задаёт, что ход расписания может делать без человека: по нему правило вызова `callRule` отправляет изменяющий вызов хода расписания без карточки или отказывает `unattended`.
 
 - **Не меняется**: срабатывание и доставка сообщения расписания, история срабатываний, кнопки страницы, «Разрешить в этой беседе» (`granted_tools`), проверка прав роли перед правилом вызова.
 - **Главный риск**: ход с `full` делает записи без человека по тексту, который прочитал в источнике; держат согласие в форме, права роли и записи вызова с отметкой расписания ([Risks](#risks-and-mitigation)).
@@ -14,7 +14,7 @@
 
 #### KD-1: Чат управляет расписанием одним инструментом без карточки, через методы, которые зовут маршруты формы
 
-`manage_schedule` встроен в `apps/api` и регистрируется так же, как инструменты записей библиотеки ([record-tools.ts](../../../apps/api/src/library/record-tools.ts)): `rootOnly`, `in_commit`. Аргумент `action` выбирает `create`, `change`, `pause`, `resume` или `delete`, и `execute` зовёт `create`, `update`, `pause`, `resume` или `delete` сервиса. Каждая часть — самый простой вариант, который ещё выполняет PRD:
+`manage_schedule` встроен в `apps/api` и регистрируется так же, как инструменты записей библиотеки ([record-tools.ts](../../../apps/api/src/library/tools/record-tools.ts)): `rootOnly`, `in_commit`. Аргумент `action` выбирает `create`, `change`, `pause`, `resume` или `delete`, и `execute` зовёт `create`, `update`, `pause`, `resume` или `delete` сервиса. Каждая часть — самый простой вариант, который ещё выполняет PRD:
 
 - Один инструмент вместо пяти: у действий одни поля и одна проверка владельца, а пять описаний модель путала бы.
 - Те же методы сервиса, что у формы: правило, агент, беседа, пояс и уровень проверяются в одном месте, и пути не расходятся.
@@ -25,13 +25,13 @@
 
 У `manage_schedule` нет аргумента уровня: новое расписание всегда `read`. Изменение расписания с `full` сохраняет его на уровне `read`, а текст результата говорит об этом модели. Иначе текст, который чат прочитал в письме или тикете, мог бы переписать инструкцию расписания, которое выполняет записи без человека, и никто бы этого не подтвердил. Пауза, возобновление и удаление уровень не трогают. `full` ставит только форма: `consent: true` в теле её запроса — собственное действие сотрудника, и тот же метод сервиса без него `full` не сохраняет.
 
-#### KD-3: Уровень доступа заменяет список инструментов, а правило вызова пропускает при `full` только изменяющие виды карточек
+#### KD-3: Уровень доступа расписания, а правило вызова пропускает при `full` только изменяющие виды карточек
 
-Колонка `access` (`read` | `full`) заменяет `allowed_tools`. `callRule` получает уровень расписания вместо его пар. В ходе расписания бриф идёт без карточки на любом уровне, как сейчас. Карточки `agents.tool_confirmation` (изменяющий MCP-инструмент, `run_code` и скрипт с записью) и `library.record` идут без карточки при `full` и получают отказ `unattended` при `read`. Любой другой вид — например, будущая карточка личной инструкции — получает отказ `unattended` на любом уровне. Перечень изменяющих видов совпадает с определением изменяющего вызова в PRD. «Отправлять при `full` любую карточку» не подходит: без человека ушло бы изменение личной инструкции ([agent-guidance design-server.md](../agent-guidance/design-server.md), KD-8). Права роли проверяются раньше правила, поэтому `full` не выходит за них.
+Колонка `access` (`read` | `full`) хранит уровень расписания, и `callRule` получает его. В ходе расписания бриф идёт без карточки на любом уровне. Карточки `agents.tool_confirmation` (изменяющий MCP-инструмент, `run_code` и скрипт с записью) и `library.record` идут без карточки при `full` и получают отказ `unattended` при `read`. Любой другой вид — например, будущая карточка личной инструкции — получает отказ `unattended` на любом уровне. Перечень изменяющих видов совпадает с определением изменяющего вызова в PRD. «Отправлять при `full` любую карточку» не подходит: без человека ушло бы изменение личной инструкции ([agent-guidance design-server.md](../agent-guidance/design-server.md), KD-8). Права роли проверяются раньше правила, поэтому `full` не выходит за них.
 
 #### KD-4: Ход расписания узнаёт сам инструмент по отметке, которую шаг кладёт в `ToolCaller`
 
-У `manage_schedule` нет карточки, поэтому `callRule` его не видит. Шаг инструментов уже читает отметку расписания последнего сообщения корня для `ruleOn`; теперь он кладёт её id в `ToolCaller.scheduleId`, а `ruleOn` и `manage_schedule` читают её оттуда. В ходе расписания инструмент отказывает `unattended` с текстом «менять расписания может только сотрудник — словами в беседе или в форме» и ничего не пишет. Чтение отметки в `apps/api` повторило бы правило «что такое ход расписания» во втором месте.
+У `manage_schedule` нет карточки, поэтому `callRule` его не видит. Шаг инструментов читает отметку расписания последнего сообщения корня и кладёт её id в `ToolCaller.scheduleId`, а `ruleOn` и `manage_schedule` читают её оттуда. В ходе расписания инструмент отказывает `unattended` с текстом «менять расписания может только сотрудник — словами в беседе или в форме» и ничего не пишет. Чтение отметки в `apps/api` повторило бы правило «что такое ход расписания» во втором месте.
 
 #### KD-5: Пояс и язык — последнего расписания сотрудника, иначе системные
 
@@ -39,7 +39,7 @@
 
 #### KD-6: Беседа расписания — беседа вызова, когда выбрано «в эту беседу»
 
-`conversation_id` расписания — беседа, куда пишет срабатывание `this_conversation`. `target: this_conversation` из чата ставит беседу, где вызван инструмент, `new_conversation` ставит `null`, а изменение без `target` оставляет и место ответа, и беседу. Изменение без `target` расписания, чья беседа удалена, ставит `this_conversation` и беседу вызова (AC-05.5): карточки, где сотрудник выбрал бы место, больше нет. Правило «беседа расписания не меняется» удаляется: перенос в другую беседу его нарушает. Сохранённое изменение, как и сейчас, снимает причину паузы `conversation_deleted` и оставляет состояние `paused`.
+`conversation_id` расписания — беседа, куда пишет срабатывание `this_conversation`. `target: this_conversation` из чата ставит беседу, где вызван инструмент, `new_conversation` ставит `null`, а изменение без `target` оставляет и место ответа, и беседу. Изменение без `target` расписания, чья беседа удалена, ставит `this_conversation` и беседу вызова (AC-05.5). Перенос в другую беседу разрешён. Сохранённое изменение снимает причину паузы `conversation_deleted` и оставляет состояние `paused`.
 
 ## Terms
 
@@ -68,9 +68,9 @@ Follows the [code system](../../code-system/README.md).
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
 | `list_schedules`, `manage_schedule` | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended | Встроенные `rootOnly`-инструменты, их регистрирует `SchedulesModule` в `onModuleInit` по образцу `RecordToolsRegistration` |
-| `callRule` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | Факт `scheduleAccess` вместо `schedulePairs`, правило по виду карточки (KD-3) |
+| `callRule` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | Факт `scheduleAccess`, правило по виду карточки (KD-3) |
 | `SchedulesService` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | Одни `create`, `update`, `pause`, `resume`, `delete` для маршрутов формы и инструмента; `access` и согласие; пояс и язык по KD-5 |
-| `SchedulesRepository` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | `access` вместо `allowedTools`; чтение последнего расписания сотрудника |
+| `SchedulesRepository` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | `access`; чтение последнего расписания сотрудника |
 
 ## Acceptance Criteria
 
@@ -348,19 +348,19 @@ sequenceDiagram
 - `agent_not_visible` — агента нет среди тех, кого сотрудник может выбрать в «+».
 - `invalid_arguments` — всё остальное, с текстом проблемы: расписания с таким id нет среди расписаний сотрудника (тот же текст для неверного, чужого и удалённого id), правило негодно или время прошло, нет обязательного поля, лишнее поле у действия, неизвестный пояс, возобновить нельзя.
 
-Новых причин отказа нет: карточки с итогом больше нет, и вебу различать причины не нужно.
+Вебу различать причины отказа не нужно: результат вызова показывает только карточка расписания.
 
 **Маршруты расписаний**
 
-- **`POST /api/schedules`**, **`PUT /api/schedules/:id`** (форма страницы) — тело `ScheduleBody`: `access` (`read` | `full`) и `consent` (`true`, когда сотрудник отметил согласие) вместо `allowedTools`; `full` без `consent: true` — 400 `VALIDATION_FAILED`, ничего не записано. `timeZone` — пояс, который сотрудник выбрал в поле формы (сначала пояс браузера); поле тела уже есть, и сервис, как сейчас, отвечает 400 `VALIDATION_FAILED` на неизвестное имя IANA. `language` даёт браузер. При `target: new_conversation` сервис сохраняет беседу `null`, что бы ни пришло в `conversationId`; при `this_conversation` `conversationId` обязателен и должен быть живой беседой сотрудника. Остальные ответы — как сейчас.
-- **`ScheduleView`** (`GET /api/schedules`, `GET /api/schedules/:id`, ответы маршрутов) — поле `access` вместо `allowedTools`; `conversation` — беседа расписания по KD-6, у `new_conversation` — `null`.
+- **`POST /api/schedules`**, **`PUT /api/schedules/:id`** (форма страницы) — тело `ScheduleBody`: `access` (`read` | `full`) и `consent` (`true`, когда сотрудник отметил согласие); `full` без `consent: true` — 400 `VALIDATION_FAILED`, ничего не записано. `timeZone` — пояс, который сотрудник выбрал в поле формы (сначала пояс браузера); сервис отвечает 400 `VALIDATION_FAILED` на неизвестное имя IANA. `language` даёт браузер. При `target: new_conversation` сервис сохраняет беседу `null`, что бы ни пришло в `conversationId`; при `this_conversation` `conversationId` обязателен и должен быть живой беседой сотрудника. Остальные ответы — как сейчас.
+- **`ScheduleView`** (`GET /api/schedules`, `GET /api/schedules/:id`, ответы маршрутов) — поле `access`; `conversation` — беседа расписания по KD-6, у `new_conversation` — `null`.
 - Без изменений: `GET /api/schedules/:id/runs`, `POST /api/schedules/:id/pause`, `/resume`, `/run`, `DELETE /api/schedules/:id`, `POST /api/schedules/next-run`, `SchedulesErrorCode`.
 
 Сохранение формой с `full` пишет одну запись `audit_events` — сотрудник, время, id расписания и уровень: запрос формы не оставляет в истории беседы другого следа того, кто дал полный доступ.
 
 ### Data Model
 
-- **`schedules`** — колонка `access` (`text not null default 'read'`, CHECK по `ScheduleAccessSchema`) вместо `allowed_tools`. `conversation_id` — беседа расписания (KD-6). Проверка «`this_conversation` требует беседы» остаётся.
+- **`schedules`** — колонка `access` (`text not null default 'read'`, CHECK по `ScheduleAccessSchema`). `conversation_id` — беседа расписания (KD-6). Проверка «`this_conversation` требует беседы» остаётся.
 - `SchedulesRepository` получает чтение последнего изменённого расписания сотрудника — для пояса и языка по KD-5.
 
 ## Change Impact
@@ -369,21 +369,12 @@ sequenceDiagram
 
 | Файл | Изменение |
 |---|---|
-| `packages/contracts/src/schedules.ts` | `ScheduleAccessSchema`, `ScheduleToolArgs`, имена инструментов; `access`, `consent` в `ScheduleBody`, `access` в `ScheduleView` |
+| `packages/contracts/src/conversations/schedules.ts` | `ScheduleAccessSchema`, `ScheduleToolArgs`, имена инструментов; `access`, `consent` в `ScheduleBody`, `access` в `ScheduleView` |
 | `packages/db/src/schema/schedules.ts`, `src/repositories/schedules.repository.ts`, миграции `0000`/`0001` | `access`; последнее расписание сотрудника |
-| `packages/agents/src/tools/tool.ts`, `agent/call-rule.ts`, `agent/tool-step.ts` | `ToolCaller.scheduleId`; `scheduleAccess` и правило по виду (KD-3, KD-4) |
-| `apps/api/src/schedules/` — новый модуль инструментов, `schedules.service.ts`, `schedules.module.ts`, `schedules.controller.ts` | инструменты и их регистрация; одни методы для формы и инструмента, `access` и согласие, пояс и язык по KD-5, перенос беседы, запись аудита формы; удаление `GET /api/schedules/tools` |
-| `packages/agents/src/agent/call-rule.spec.ts`, `apps/api/test/schedules-search-memory-schedules.int.e2e-spec.ts` | строки таблицы и сценарии по Test Plan |
-| Потребители в части `web` | `schedule-dialog.tsx` (остаётся формой страницы, `access` и согласие вместо списка), `allowed-tools.tsx`, `composer-actions.tsx`, `schedule-screen.tsx`, `schedules-api.ts`, `tool-fallback.aui.tsx`, `test/msw-server.ts`, `schedules-search-memory-schedules.int.test.tsx` |
-
-**Что удаляется в этой части**
-
-- `ScheduleToolSchema`, `ScheduleTool`, `ScheduleToolsResponseSchema`, `ScheduleToolsResponse`, `ScheduleBody.allowedTools`, `ScheduleView.allowedTools`.
-- Колонка `allowed_tools` и её место в записи строки репозитория.
-- Маршрут `GET /api/schedules/tools` и метод контроллера; счётчик `allowedTools` в логе маршрутов создания и изменения.
-- В `SchedulesService`: `tools`, `changingMcpTools`, `checkAllowedTools`, `distinctPairs`, `pairKey`, `ALL_SERVERS`, внедрение `ToolRegistry`, если других вызовов не останется, и правило «беседа расписания не меняется».
-- `schedulePairs` в `CallRuleFacts` и чтение пар расписания в `ruleOn`.
-- Тесты удалённого: сценарии `allowedTools` (повтор пары, замена, чужой инструмент), `GET /api/schedules/tools`; строки `schedulePairs` таблицы `callRule`. Сценарии создания и изменения через HTTP остаются с `access` вместо списка.
+| `packages/agents/src/tools/tool.ts`, `agent/rules/call-rule.ts`, `agent/step/tool-step.ts` | `ToolCaller.scheduleId`; `scheduleAccess` и правило по виду (KD-3, KD-4) |
+| `apps/api/src/schedules/` — новый модуль инструментов, `schedules.service.ts`, `schedules.module.ts`, `schedules.controller.ts` | инструменты и их регистрация; одни методы для формы и инструмента, `access` и согласие, пояс и язык по KD-5, перенос беседы, запись аудита формы |
+| `packages/agents/src/agent/rules/call-rule.spec.ts`, `apps/api/test/schedules-search-memory-schedules.int.e2e-spec.ts` | строки таблицы и сценарии по Test Plan |
+| Потребители в части `web` | `schedule-dialog.tsx` (форма страницы, `access` и согласие), `composer-actions.tsx`, `schedule-screen.tsx`, `schedules-api.ts`, `tool-fallback.aui.tsx`, `test/msw-server.ts`, `schedules-search-memory-schedules.int.test.tsx` |
 
 ## Security Considerations
 
@@ -403,10 +394,10 @@ sequenceDiagram
 
 Только критичное: права и изоляция, уровень, целостность, главный путь.
 
-- **Таблица `callRule`** (чистая функция, одна таблица строк вместо прежних строк пар): каждая строка таблицы правила вызова. Ловит дефект, при котором `read` пропускает запись или `full` пропускает неизменяющий вид (FR-03).
+- **Таблица `callRule`** (чистая функция, одна таблица строк): каждая строка таблицы правила вызова. Ловит дефект, при котором `read` пропускает запись или `full` пропускает неизменяющий вид (FR-03).
 - **E2e инструмента** (двойник модели на тестовой базе): создание словами сохраняет расписание `read` в поясе последнего расписания сотрудника; изменение расписания с `full` сохраняет `read`; сотрудник Б с id расписания А получает отказ на изменение и на удаление, `list_schedules` Б не содержит А, а строка А не изменилась; вызов в ходе расписания отклонён `unattended`, строки нет.
 - **E2e формы**: `full` без `consent` в `POST /api/schedules` — 400, строки нет; с `consent` — строка `full` и запись `audit_events`.
-- **E2e хода расписания** (двойник MCP-источника, переписанные сценарии `allowedTools`): `read` — изменяющий вызов закрыт `unattended`, источник не вызван ни разу; `full` — вызов отправлен, `tool_decision` несёт id расписания; `full` без права по роли — `no_access`, источник не вызван.
+- **E2e хода расписания** (двойник MCP-источника): `read` — изменяющий вызов закрыт `unattended`, источник не вызван ни разу; `full` — вызов отправлен, `tool_decision` несёт id расписания; `full` без права по роли — `no_access`, источник не вызван.
 
 ## Update History
 
@@ -416,3 +407,4 @@ sequenceDiagram
 | 1.1 | 2026-11-28 | Пауза, возобновление и удаление словами; агент по id; форма страницы остаётся и делит с чатом методы сервиса |
 | 1.2 | 2026-11-28 | Инструмент действует сразу, без карточки подтверждения; из чата только `read`; пояс и язык — последнего расписания или системные; пояс — поле формы |
 | 1.3 | 2026-11-30 | Чистый репозиторий: из Overview и истории убрана ссылка на сторонний продукт |
+| 1.4 | 2026-12-06 | Чистка от устаревших описаний |

@@ -29,6 +29,6 @@
 
 - [turn-context/design-server.md](../../features/turn-context/design-server.md) — `reasoning`: уровень рассуждения и возврат частей рассуждения (KD-3)
 - [conversation-files/design-server.md](../../features/conversation-files/design-server.md) — `vision`: байты картинок в вызове (KD-4)
-- [context-window/design-core.md](../../features/context-window/design-core.md) — `contextWindowTokens`: колонка, контракт и правила каталога по этому образцу, но целое nullable; до шага агента окно доходит методом `AccessGate.contextWindow`, а не вердиктом (KD-2)
+- [context-window/design-core.md](../../features/context-window/design-core.md) — `contextWindowTokens`: колонка, контракт и правила каталога по этому образцу, но целое nullable; до шага агента окно доходит методом `AccessGate.contextLimits`, а не вердиктом (KD-2)
 - [model-catalogue/design-catalogue.md](../../features/model-catalogue/design-catalogue.md) — список уровней `reasoningLevels` вместо булевой отметки, предел ответа, PDF, описание, основная модель (KD-1, KD-6, KD-7); `enabled` и `toolCalling` дают отказ вердикта (KD-4, KD-5)
 - [model-catalogue/design-runtime.md](../../features/model-catalogue/design-runtime.md) — вызов модели читает из вердикта уровни, предел ответа и `pdfInput` (KD-1, KD-4, KD-7)

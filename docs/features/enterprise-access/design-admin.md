@@ -19,7 +19,7 @@
 - **Отдельная группа `(admin)` со своей оболочкой** — не взята. Переход между группами снимает раскладку чата, и «К чату» заново грузит список бесед и поток событий; вторая оболочка повторила бы логику ящика, полосы иконок и фокуса (`app-sidebar.tsx`).
 - **Настоящие страницы Next с `params`** — не взяты. При `cacheComponents` чтение `params` без `generateStaticParams` требует `Suspense` на каждой странице, а пустые страницы с разбором адреса уже работают в этом коде.
 
-Цена: на страницах панели живут список бесед и поток событий чата, как сегодня на «Агентах».
+Цена: на страницах панели живут список бесед и поток событий чата, как на «Агентах».
 
 #### KD-2: Право администратора веб берёт из одного значения `CurrentUser`; экраны панели монтируются и читают данные только при `isAdmin`, а ответ 403 `ADMIN_REQUIRED` переводит панель в «Нет доступа» на месте
 
@@ -95,7 +95,7 @@ Follows the [code system](../../code-system/README.md). Поиск перед «
 |---|---|---|---|
 | `ShellRoute`, `parseShellRoute`, `MainView`, `DocumentTitle`, пустая страница `/admin/[[...path]]` | [shell-route.md](../../code-system/patterns/shell-route.md) (KD-1) | extended | Вид `admin` и экран раздела; `DocumentTitle` оставляет вкладку панели её экрану |
 | `AppSidebar` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | В панели — «К чату», «Панель» и разделы вместо истории бесед (`AdminSidebarNav`) |
-| `ChatHeader` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | На адресе панели вместо заголовка — один слот `AdminHeaderSlot`; экран ставит в него `h1` и действия через `AdminPageHeader` |
+| `ChatHeader` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | На адресе панели вместо заголовка — один слот `PageHeaderSlot`; экран ставит в него `h1` и действия через `PageHeader` |
 | `useDocumentTitle`, `pageTitle` | — | new | Вкладка панели (MC-18, MC-19): экран называет её сам, потому что знает имя записи |
 | `UserMenu` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | Пункт «Панель администратора» при `isAdmin` |
 | Значение `CurrentUser` | — | extended | Общее значение оболочки из `identity`; панель добавляет сброс `isAdmin` (`revokeAdmin`) |
@@ -109,9 +109,9 @@ Follows the [code system](../../code-system/README.md). Поиск перед «
 | `ConfirmDialog`, `SavingSwitch` | [settings-form](../../design-system/components/settings-form.md) | new | Подтверждение одним запросом; «Сохранение на месте» |
 | `SecretField` | [secret-field](../../design-system/components/secret-field.md) | new | Секрет провайдера и общий токен сервера |
 | `PasswordField`, `RevealInput` | [secret-field](../../design-system/components/secret-field.md) | extended | `PasswordField` из `identity`; поле с «Показать» вынесено в `RevealInput`, общий для `SecretField` и `PasswordField` |
-| `describeAdminError`, `isNotFound`, `rereadOnNotFound`, `isListChanged` в `lib/admin/admin-errors.ts`; тексты в `admin-texts.ts` | — | new | Отказ сервера → текст у поля или формы; 404 → новое чтение |
+| `describeAdminError`, `isNotFound`, `rereadOnNotFound`, `isListChanged` в `lib/admin-errors.ts`; тексты в каталоге `admin` (`i18n/translations/<язык>/admin.json`) | — | new | Отказ сервера → текст у поля или формы; 404 → новое чтение |
 | `StateBadge` | [state-badge](../../design-system/components/state-badge.md) | reused | Построен `mcp-connect` |
-| Формат денег `lib/access/money.ts` | — | extended | Новый `formatPriceUsd` — цена за миллион токенов; квота — готовый `formatQuotaUsd` из `access` |
+| Формат `usdPrice` в `i18n/formats` | — | extended | Цена за миллион токенов и квота — `format.number(…, 'usdPrice')` |
 | `formatTime`, `useCopyToClipboard`, `focusShellTarget`, `Announcer`, `toast` | — | reused | Время таблиц, копирование, фокус `h1`, объявления, уведомления |
 | Токены Data и Mono 13 / 20 в `globals.css` | — | extended | KD-6 |
 
@@ -282,14 +282,14 @@ flowchart TB
 
 - `parseShellRoute` разбирает `/admin`, `/admin/users`, `/admin/users/<id>`, `/admin/roles`, `/admin/roles/<id>`, `/admin/sign-in`, `/admin/sign-in/new`, `/admin/sign-in/<id>`, `/admin/servers`, `/admin/register-server`, `/admin/servers/<имя>`, `/admin/models`. Регистрация сервера стоит вне `/admin/servers/…`, потому что сервер может называться `new`. `/admin` и неизвестный адрес под ним открывают «Сотрудники».
 - `AdminGate` стоит в `MainView` и в `AppSidebar`; его состояния — в [State Transitions and Invariants](#state-transitions-and-invariants).
-- Экран раздела — компонент `components/admin/…`: таблица или форма из блоков инвентаря. Шапка оболочки на адресе панели ставит один пустой слот `AdminHeaderSlot`; экран рисует в него `h1`, метку состояния и свои действия через `AdminPageHeader` порталом, поэтому кнопки и диалоги шапки живут в состоянии экрана. Ниже 768 px действия встают отдельной строкой под заголовком.
+- Экран раздела — компонент `features/admin/…`: таблица или форма из блоков инвентаря. Шапка оболочки на адресе панели ставит один пустой слот `PageHeaderSlot`; экран рисует в него `h1`, метку состояния и свои действия через `PageHeader` порталом, поэтому кнопки и диалоги шапки живут в состоянии экрана. Ниже 768 px действия встают отдельной строкой под заголовком.
 - Фокус на `h1` (`focusShellTarget('page-title')`) ставит один эффект в `AdminScreen` (`admin-screen.tsx`) при смене раздела, вида страницы или ключа записи — откуда бы страница ни открылась: из меню, сайдбара, строки, формы или после удаления записи.
 - Вкладку называет экран через `useDocumentTitle`: «{раздел} — Панель — Overture OS», на странице записи «{запись} — {раздел} — Панель — Overture OS», пока право неизвестно — «Панель — Overture OS», без права — «Нет доступа — Overture OS».
-- Потребители `ShellRoute` учитывают вид `admin`: `main-view.tsx` и `app-sidebar.tsx` показывают экран и разделы, `chat-header.tsx` — слот `AdminHeaderSlot` без кнопки рабочей области, `document-title.tsx` не трогает вкладку панели, ссылка пропуска в `chat-shell.tsx` ведёт на `h1` вместо поля сообщения, `chat-runtime-provider.tsx` не ищет на этих адресах беседу.
+- Потребители `ShellRoute` учитывают вид `admin`: `main-view.tsx` и `app-sidebar.tsx` показывают экран и разделы, `chat-header.tsx` — слот `PageHeaderSlot` без кнопки рабочей области, `document-title.tsx` не трогает вкладку панели, ссылка пропуска в `chat-shell.tsx` ведёт на `h1` вместо поля сообщения, `chat-runtime-provider.tsx` не ищет на этих адресах беседу.
 
 **web — изменение и новое чтение.** Каждое изменение идёт одним путём: форма или кнопка → функция `adminApi` → обработка ошибки → `reload()` затронутых ресурсов → уведомление и фокус по `uxrd.md`, Accessibility.
 
-- Ошибки переводит в текст одна функция `describeAdminError(error, context?)`: код и `reason` → поле или форма и текст из `lib/admin/admin-texts.ts` (MC-20, MC-22, MC-23, MC-25–MC-27, MC-29, MC-30, MC-33); `ADMIN_REQUIRED` даёт `null`: экран сменяет «Нет доступа» по общему обработчику 403, а форма ничего не показывает. Свои тексты есть и у двух отказов без текста в UXRD: `PUBLIC_URL_REQUIRED` — «Сначала сохраните публичный адрес Overture OS в настройках входа.», `VALIDATION_FAILED` с `invalid_cursor` — «Список изменился. Откройте раздел заново.». Отказ без сети — «Не удалось сохранить: нет связи с сервером»; прочий код или причина — «Не удалось сохранить: {текст сервера}», как требует [settings-form](../../design-system/components/settings-form.md), Content Rules. `context` несёт то, чего в ошибке нет: вид права для `GRANT_EXISTS` («Такое право уже есть» или «Такой запрет уже есть») и рамку `checkFailed` вокруг причины `MCP_SERVER_CHECK_FAILED` — «Не удалось зарегистрировать: …» у регистрации, «Не удалось сохранить: …» у сохранения токена.
+- Ошибки переводит в текст одна функция `describeAdminError(error, context?)`: код и `reason` → поле или форма и текст из каталога `admin` (MC-20, MC-22, MC-23, MC-25–MC-27, MC-29, MC-30, MC-33); `ADMIN_REQUIRED` даёт `null`: экран сменяет «Нет доступа» по общему обработчику 403, а форма ничего не показывает. Свои тексты есть и у двух отказов без текста в UXRD: `PUBLIC_URL_REQUIRED` — «Сначала сохраните публичный адрес Overture OS в настройках входа.», `VALIDATION_FAILED` с `invalid_cursor` — «Список изменился. Откройте раздел заново.». Отказ без сети — «Не удалось сохранить: нет связи с сервером»; прочий код или причина — «Не удалось сохранить: {текст сервера}», как требует [settings-form](../../design-system/components/settings-form.md), Content Rules. `context` несёт то, чего в ошибке нет: вид права для `GRANT_EXISTS` («Такое право уже есть» или «Такой запрет уже есть») и рамку `checkFailed` вокруг причины `MCP_SERVER_CHECK_FAILED` — «Не удалось зарегистрировать: …» у регистрации, «Не удалось сохранить: …» у сохранения токена.
 - Уведомления — `toast` из `sonner`, как в оболочке (chat-shell UXRD, TST-01). Уведомление получают: заведение учётной записи (называет логин), сброс пароля, блокировка и разблокировка, удаление роли, добавление, правка и удаление модели, обновление списка инструментов и удаление сервера, сохранение формы-страницы («Сохранено»: провайдер, токен сервера, настройки входа). Переключатели, диалоги роли, права и квоты, назначение роли и личное право уведомления не дают: результат виден по новому чтению. Объявления — единственная вежливая live-область оболочки.
 - Ушедшую строку `DataTable` схлопывает и переводит фокус на следующую строку, без неё — на предыдущую, без строк — на `h1`.
 
@@ -408,7 +408,7 @@ sequenceDiagram
 
 Ядро и `CurrentUser` построила часть `identity`; панель добавляет обработчик 403 и сброс `isAdmin`.
 
-- **`apiRequest`** — отправляет запрос к `apiBaseUrl` с cookie, методом `GET`, `POST`, `PUT`, `PATCH` или `DELETE` и телом JSON; разбирает ответ схемой, которую передал вызывающий. Без схемы (204) возвращает пустой результат. Сигнала отмены не принимает. Ошибка — `ApiRequestError`.
+- **`apiRequest`** — отправляет запрос по пути `/api/…` своего адреса с cookie, методом `GET`, `POST`, `PUT`, `PATCH` или `DELETE` и телом JSON; разбирает ответ схемой, которую передал вызывающий. Без схемы (204) возвращает пустой результат. Сигнала отмены не принимает. Ошибка — `ApiRequestError`.
 - **`ApiRequestError`** — `kind`: `not_found` (404), `http` (прочий отказ), `invalid_response` (тело не прошло схему), `network` (ответа нет); `method`, `path` без строки запроса, `status`; `code` — `errorCode` тела; `reason` и `message` тела.
 - **Обработчики 401 и 403 `ADMIN_REQUIRED`** — по одному на веб; оболочка регистрирует их в ядре (`setUnauthorizedHandler`, `setAdminRequiredHandler`), поэтому `lib/api` не импортирует ни страницу входа, ни `CurrentUser`. Обработчик 403 вызывает `revokeAdmin()` у `CurrentUser`; вызывающий получает ту же ошибку и ничего не показывает сам.
 - **`CurrentUser` в вебе** — одно значение в сервисах оболочки: одно чтение `GET /api/auth/me` на загрузку страницы. Состояния — «неизвестно» и «прочитано» с `id`, `email`, `name`, `isAdmin`. `UserMenu` и `AdminGate` читают его; единственная запись панели — сброс `isAdmin` в `false` обработчиком 403.
@@ -428,7 +428,7 @@ sequenceDiagram
 - **`AdminForm`** — вариант (страница или диалог), начальные значения, `validate`, `onSubmit`, подписи кнопки, `hasChange` (кнопка недоступна, пока отправлять нечего), текст уведомления `savedText`, `secretFields` (поля секрета очищаются после успешного сохранения), `errorContext` для `describeAdminError`, событие лога. Поля — `AdminTextField` (с `suffix` — единицей после поля, например часы у сроков входа) и `AdminRadioField`.
 - **`ConfirmDialog`** — заголовок, текст, кнопка, `onConfirm` (один запрос; диалог закрывается при успехе и остаётся открытым с причиной при отказе), `focusTitleAfterConfirm` — после действия, которое убирает открывший диалог контрол, фокус уходит на `h1`. **`SavingSwitch`** — «Сохранение на месте»: стоит в новом положении до ответа, отказ возвращает его и показывает причину; `disabled` и `confirmOn` — включение сначала спрашивает подтверждение.
 - **`SecretField`** — подпись, «задан ли» (`options.clientSecretSet` или `sharedTokenSet`), значение замены; пока замены нет, секрет в отправку не входит. `SecretField` и `PasswordField` стоят на одном поле с «Показать» `RevealInput`; оба в панели не отдают значение менеджерам паролей.
-- **`isNotFound`, `rereadOnNotFound`, `isListChanged`** (`lib/admin/admin-errors.ts`) — 404 ли это; обёртка изменения, после 404 которой ресурс экрана читается заново, а отказ всё равно доходит до контрола; отказ «Показать ещё» по устаревшему курсору.
+- **`isNotFound`, `rereadOnNotFound`, `isListChanged`** (`lib/admin-errors.ts`) — 404 ли это; обёртка изменения, после 404 которой ресурс экрана читается заново, а отказ всё равно доходит до контрола; отказ «Показать ещё» по устаревшему курсору.
 
 #### Как экраны раскладывают данные контрактов
 
@@ -437,7 +437,7 @@ sequenceDiagram
 - **Права на модели (GR-01)** — модели из `GET /api/admin/models`; доступ к MCP-инструментам правят вкладки уровней ([design-access-levels.md](./design-access-levels.md)). Квота — в долларах, поле «Квота за месяц, $» с двумя знаками; «Изменить квоту» — `PATCH /api/admin/grants/:id` (DC-14). «Убрать» отправляет `DELETE /api/admin/grants/:id` сразу, без подтверждения: тот же диалог возвращает право.
 - **Авторизация (AD-07, AD-14)** — постоянная строка «Логин и пароль» (в ответе её нет), затем `GET /api/admin/providers`. Новый провайдер — `POST` с `type` (`google` или `oidc`) и `name`, затем переход на его страницу; без сохранённого публичного адреса API отвечает 409 `PUBLIC_URL_REQUIRED`. Страница — `ProviderView`: поля типа из `options` (AC-26.4), Issuer — адрес `https://` или `http://localhost`, секрет — `SecretField`, «Данные для провайдера» — `CopyValue` на каждое значение `providerData`, у `google` — предупреждение MC-27. Настройки входа — `GET` и `PUT /api/admin/settings/sign-in` (DC-7).
 - **MCP-серверы (AD-08 — AD-10)** — `McpServerSummary` в таблице, `McpServerView` на странице. Адрес при регистрации — `https://` или `http://localhost`. «Обновить список» — `POST /api/admin/mcp-servers/:name/tools/refresh`, уведомление называет число новых и убранных по `added` и `removed`; у общей учётной записи токен меняется через `SecretField` и `PATCH` с `sharedToken` (DC-10). Подтверждение удаления говорит, что вместе с сервером удаляются подключённые аккаунты сотрудников.
-- **Модели (AD-11)** — `CatalogModel`, разобранный схемой `CreateCatalogModelBodySchema`; цены — `formatPriceUsd`, цены длинных запросов — вложенной строкой при `longContext`. Подтверждение «Убрать из каталога» говорит, что удаляются все права и личные запреты на модель, а агенты на ней завершатся сбоем.
+- **Модели (AD-11)** — `CatalogModel`, разобранный схемой `CreateCatalogModelBodySchema`; цены — формат `usdPrice`, цены длинных запросов — вложенной строкой при `longContext`. Подтверждение «Убрать из каталога» говорит, что удаляются все права и личные запреты на модель, а агенты на ней завершатся сбоем.
 
 **Error handling**
 
@@ -493,7 +493,7 @@ stateDiagram-v2
 
 ## Test Strategy
 
-Интеграционных проверок три, все в `components/shell/enterprise-access-admin.int.test.tsx`, каждая — таблица строк внутри настоящей оболочки:
+Интеграционных проверок три, все в `test/int/enterprise-access-admin.int.test.tsx`, каждая — таблица строк внутри настоящей оболочки:
 
 - **INT-1** — охрана панели: UC-1, UC-E1, UC-E2.
 - **INT-2** — сотрудники, роли, права и каталог: UC-2 — UC-6, UC-11, UC-E6.
@@ -505,7 +505,7 @@ stateDiagram-v2
 
 - `shell-route.test.ts` — адреса панели; `api-request.test.ts` — `reason`, обработчики 401 и 403.
 - `use-resource.test.tsx` — ответ на прежний ключ, ошибка в логе один раз, перечитывание со строками на экране, ошибка «Показать ещё», «Показать ещё» во время перечитывания, поиск через 300 мс с устаревшим ответом (UC-E9).
-- `admin-errors.test.ts` — `describeAdminError` по кодам и причинам; `form-rules.test.ts` — правила полей, часы и минуты (UC-E7); `money.test.ts` — `formatPriceUsd`.
+- `admin-errors.test.ts` — `describeAdminError` по кодам и причинам; `form-rules.test.ts` — правила полей, часы и минуты (UC-E7); `i18n/formats.test.ts` — формат `usdPrice`.
 - `data-table.test.tsx` — фокус после ушедшей строки; `admin-form.test.tsx` — фокус на первой ошибке, блокировка на время сохранения, отказ сервера над действиями.
 
 Плотность, токены, контраст и порядок фокуса (UC-N1) — L1-сценарии в браузере.
@@ -637,8 +637,6 @@ stateDiagram-v2
 | Fact | Disposition | Handled in |
 |------|-------------|------------|
 | Одна оболочка, неизвестный адрес — новый чат, `apps/web/src/lib/shell-route.ts` (FA-01) | transform | KD-1: вид `admin`, пустая страница `/admin/[[...path]]` |
-| Сайдбар из примитивов, образец пункта `AgentsNavItem`, `app-sidebar.tsx` (FA-02) | transform | KD-1: разделы панели тем же образцом |
-| Меню показывает `DEV_USER`, `user-menu.tsx` (FA-03) | out-of-scope | Имя и «Выйти» — `identity`; здесь только пункт «Панель администратора» |
 | Один клиент с приватными `send` и `parse`, нет `PUT`, `reason` теряется, `threads-api-client.ts` (FA-04) | transform | KD-3: ядро `apiRequest` в `lib/api` построила `identity`; панель добавляет обработчик 403 |
 | Хранилища zustand и кэш промиса, `agent-list-store.ts`, `spend.ts` (FA-05) | transform | KD-4: хуки чтения при открытии |
 | Форм и библиотеки форм нет, `package.json` (FA-06) | transform | KD-5: `AdminForm` на примитивах `Field` |
@@ -648,7 +646,6 @@ stateDiagram-v2
 | Механизма плотности нет, `button.tsx`, `input.tsx` (FA-10) | transform | KD-6: размеры в `AdminForm` и `DataTable` |
 | Фокус только `composer` и `page-title`, одна live-область, `focus.ts`, `announcer.tsx` (FA-11) | transform | C3 · web: `h1` через `page-title`, фокус строки в `DataTable` |
 | Обвязка тестов — только `ChatShell`, `src/test` (FA-12) | transform | Test Strategy: экраны проверяются внутри оболочки (KD-1) |
-| Русский текст прямо в компонентах, приватный `formatSpend`, `spend.ts` (FA-13) | transform | Building-block Inventory: `formatPriceUsd` в `lib/access/money.ts`; тексты панели — `lib/admin/admin-texts.ts` |
 | `ThreadNotice` — закрытый набор вариантов, `thread-notice.tsx` (FA-14) | transform | Варианты `no-access` и `record-not-found` |
 | Next 16 с `cacheComponents`, пустые страницы под динамическими сегментами, `next.config.ts` (FA-15) | transform | KD-1: одна пустая страница с необязательным catch-all |
 | Расхождения UXRD и контрактов (FA-16) | transform | Contract Definitions; оставшиеся — в отчёте владельцу UXRD |
@@ -668,3 +665,4 @@ stateDiagram-v2
 | 1.3 | 2026-11-15 | Сокращение: без пауз по квоте, SCIM, SAML, Facebook, GitHub, групп IdP, последнего администратора и объяснения действующих прав; квота меняется полем права; одна форма настроек входа; у сервера меняются только включение и общий токен; три интеграционных проверки |
 | 1.4 | 2026-11-15 | Данные провайдера OIDC без claim групп; число созданных прав в UC-3; разблокировка в `adminApi.users` |
 | 1.5 | 2026-11-16 | Сверка с построенным кодом: ядро запроса и `CurrentUser` — от `identity`, деньги — `lib/access/money.ts`; один слот шапки `AdminHeaderSlot` и вкладка через `useDocumentTitle`; поколения чтений в `useResource`; общие блоки и `describeAdminError` как построены; маршруты, квоты в долларах, схема каталога; подтверждение права администратора (DC-15), уведомления, секреты и `http://localhost`; Test Strategy по INT-1 — INT-3, UC-11, AC-25.1 и AC-29.2; открытых вопросов нет |
+| 1.6 | 2026-12-06 | Чистка от устаревших описаний |

@@ -14,13 +14,13 @@
 
 #### KD-1: Список бесед — `useRemoteThreadListRuntime` с собственным адаптером, лента — хранилище беседы через `runtimeHook`
 
-Рантайм assistant-ui в клиентском режиме держит список бесед, открытую беседу и состояние каждого её элемента. Список он читает и пишет через `RemoteThreadListAdapter` из [`thread-list-adapter.ts`](../../../apps/web/src/lib/threads/thread-list-adapter.ts), который ходит в `/api/threads*`. Для каждой беседы `runtimeHook` вызывает `useThreadFeedRuntime`: он берёт хранилище ленты этой беседы и отдаёт его рантайму как внешнее хранилище (`useExternalStoreRuntime`, KD-1 в [agent-platform design-web.md](../agent-platform/design-web.md#key-decisions)). Так у оболочки один источник правды о списке — рантайм, а у ленты — её хранилище; второго менеджера состояния бесед нет.
+Рантайм assistant-ui в клиентском режиме держит список бесед, открытую беседу и состояние каждого её элемента. Список он читает и пишет через `RemoteThreadListAdapter` из [`thread-list-adapter.ts`](../../../apps/web/src/features/shell/history/thread-list-adapter.ts), который ходит в `/api/threads*`. Для каждой беседы `runtimeHook` вызывает `useThreadFeedRuntime`: он берёт хранилище ленты этой беседы и отдаёт его рантайму как внешнее хранилище (`useExternalStoreRuntime`, KD-1 в [agent-platform design-web.md](../agent-platform/design-web.md#key-decisions)). Так у оболочки один источник правды о списке — рантайм, а у ленты — её хранилище; второго менеджера состояния бесед нет.
 
-Пустая беседа не создаётся: `initialize()` элемента списка, то есть `POST /api/threads`, вызывается только при первой отправке (AC-03.2). Адрес связан с беседой через controlled `threadId` и `onThreadIdChange`, который получает только устоявшийся remote id (AC-04.1, AC-04.4). Интеграция с библиотекой собрана в [`chat-runtime-provider.tsx`](../../../apps/web/src/components/shell/chat-runtime-provider.tsx) и `lib/threads/*`, версия `@assistant-ui/react` закреплена точно.
+Пустая беседа не создаётся: `initialize()` элемента списка, то есть `POST /api/threads`, вызывается только при первой отправке (AC-03.2). Адрес связан с беседой через controlled `threadId` и `onThreadIdChange`, который получает только устоявшийся remote id (AC-04.1, AC-04.4). Интеграция с библиотекой собрана в [`chat-runtime-provider.tsx`](../../../apps/web/src/features/shell/chat-runtime-provider.tsx) и `features/shell/history/*`, версия `@assistant-ui/react` закреплена точно.
 
 #### KD-2: `ShellStatus` — один vanilla-стор для фактов, которых нет в рантайме
 
-Библиотека глотает ошибки загрузки следующей страницы списка и не знает, загружена ли история беседы, ждёт ли беседа заголовка и когда в ней было последнее действие. Эти факты хранит стор `ShellStatus` ([`shell-status-store.ts`](../../../apps/web/src/lib/threads/shell-status-store.ts), паттерн [shell-store.md](../../code-system/patterns/shell-store.md)): статус истории по `remoteId` (`loading`, `ready`, `not_found`, `load_failed`, `deleted`), `loadMoreFailed`, `titleWaiting`, `activityAt` и отказ первого сообщения новой беседы (`newThreadSendFailure`). Пишут его адаптер списка, опрос заголовка и хранилища лент вне React через `getState()`; читают компоненты через `useShellStatus(selector)`. Стор не дублирует данные рантайма: список, заголовки, сообщения и открытая беседа живут только там.
+Библиотека глотает ошибки загрузки следующей страницы списка и не знает, загружена ли история беседы, ждёт ли беседа заголовка и когда в ней было последнее действие. Эти факты хранит стор `ShellStatus` ([`shell-status-store.ts`](../../../apps/web/src/lib/shell/shell-status-store.ts), паттерн [shell-store.md](../../code-system/patterns/shell-store.md)): статус истории по `remoteId` (`loading`, `ready`, `not_found`, `load_failed`, `deleted`), `loadMoreFailed`, `titleWaiting`, `activityAt` и отказ первого сообщения новой беседы (`newThreadSendFailure`). Пишут его адаптер списка, опрос заголовка и хранилища лент вне React через `getState()`; читают компоненты через `useShellStatus(selector)`. Стор не дублирует данные рантайма: список, заголовки, сообщения и открытая беседа живут только там.
 
 #### KD-3: Весь UI — в layout группы `(chat)`, адрес — единственный вход выбора беседы
 
@@ -89,7 +89,7 @@
 
 ### FR-01: Сайдбар с историей по датам
 
-- **AC-01.1** **When** открывается `/` и у пользователя есть беседы с активностью сегодня, вчера, 5 и 40 дней назад, the system shall показать ровно группы «Сегодня», «Вчера», «Предыдущие 7 дней», «Старше» в этом порядке без пустых групп; внутри группы — по убыванию времени активности. (`groupThreadsByDate`; U, C)
+- **AC-01.1** **When** открывается `/` и у пользователя есть беседы с активностью сегодня, вчера, 5 и 40 дней назад, the system shall показать ровно группы «Сегодня», «Вчера», «Предыдущие 7 дней», «Старше» в этом порядке без пустых групп; внутри группы — по убыванию времени активности. (`groupThreads`; U, C)
 - **AC-01.2** **While** открыт `/chat/<id>` и беседа есть среди загруженных, the system shall выделить её элемент и поставить `aria-current="page"` на ссылку. (C, L1-1)
 - **AC-01.3** **While** первая страница списка загружается, the system shall показывать скелетон SB-09 с `role="status"`. (C)
 - **AC-01.4** **If** список пуст, **then** the system shall показать «Пока нет бесед» и подсказку. (C)
@@ -436,7 +436,7 @@ flowchart TD
     classDef unchanged fill:#eef1f5,stroke:#4b5563,stroke-width:1.5px,color:#1a1a1a
     classDef new fill:#e6f4ea,stroke:#16a34a,stroke-width:2px,color:#1a1a1a
     class root unchanged
-    class cl,shell,rp,side,list,um,main,header,mv new
+    class cl,shell,rp,side,list,um,main,header,mv unchanged
 ```
 
 `ShellMain` ставит рядом с колонкой чата правую панель: `WorkspacePanel` в `ResizablePanelGroup` от 1024 px, `WorkspaceDrawer` на более узком экране. Контейнеры `ThreadHistoryList` и `ChatHeader` читают рантайм и передают данные презентационным `ThreadHistoryListView` и `ChatHeaderView`.
@@ -450,10 +450,10 @@ flowchart TD
 | Какая беседа открыта | адрес → controlled `threadId` | `parseShellRoute(usePathname())` |
 | Сайдбар развёрнут, шторка открыта | `SidebarProvider` + cookie `sidebar_state` | `useSidebar()` |
 | Тема | next-themes (`localStorage['theme']`) | `useTheme()` |
-| Правая панель открыта и её вкладка | `WorkspaceStore` в сервисах оболочки; ширина — `useState` в `ShellMain` | `useStore(workspace)` |
+| Правая панель открыта, её вкладки и выбранная | `PanelStore` (`services.panel`, [panel-store.ts](../../../apps/web/src/lib/shell/panel-store.ts)), у каждой беседы в `localStorage`; ширина — `useState` в `ShellMain` | `useStore(services.panel)` |
 | Статус истории, `loadMoreFailed`, `titleWaiting`, `activityAt`, отказ первого сообщения | `ShellStatus` (KD-2) | `useShellStatus(selector)` |
 
-`ChatRuntimeProvider` один раз на монтирование создаёт `ShellServices` ([`shell-services.ts`](../../../apps/web/src/lib/threads/shell-services.ts)): клиент API, `ShellStatus`, поток событий, хранилища лент, адаптер списка и сторы других фич. `ShellActionsProvider` раздаёт компонентам `newChat`, `leaveTo`, `retryHistory` и `retrySwitch`.
+`ChatRuntimeProvider` один раз на монтирование создаёт `ShellServices` ([`shell-services.ts`](../../../apps/web/src/lib/shell/shell-services.ts)): клиент API, `ShellStatus`, поток событий, хранилища лент, адаптер списка и сторы других фич. `ShellActionsProvider` раздаёт компонентам `newChat`, `leaveTo`, `retryHistory` и `retrySwitch`.
 
 #### Маршрутизация и синхронизация URL
 
@@ -636,7 +636,7 @@ sequenceDiagram
 
 ### Contract Definitions
 
-**Потребляемый API.** Маршруты, формы и ошибки задаёт [design-chat.md, Contract Definitions](../agent-platform/design-chat.md#contract-definitions). Оболочка вызывает их через `threadsApiClient` ([`threads-api-client.ts`](../../../apps/web/src/lib/threads/threads-api-client.ts)):
+**Потребляемый API.** Маршруты, формы и ошибки задаёт [design-chat.md, Contract Definitions](../agent-platform/design-chat.md#contract-definitions). Оболочка вызывает их через `threadsApiClient` ([`threads-api-client.ts`](../../../apps/web/src/features/chat/threads-api-client.ts)):
 
 - `GET /api/threads?cursor` — страница списка, `ThreadListResponseSchema`; `nextCursor: null` — конец списка.
 - `POST /api/threads` — новый id беседы, `ThreadSummarySchema`.
@@ -846,3 +846,4 @@ L1-сценарии в браузере (production-сборка против р
 | 1.0–1.14 | 2026-10-28 – 2026-11-01 | Первая версия и правки до утверждения: список бесед на `useRemoteThreadListRuntime`, маршрутизация под cacheComponents, тема без FOUC, доступность, тесты |
 | 2.0 | 2026-11-22 | Приведён к коду: лента и отправка — хранилище беседы и поток событий `agent-platform`, API бесед — `design-chat.md` |
 | 2.1 | 2026-11-30 | Чистый репозиторий: из Overview убрана ссылка на сторонний продукт |
+| 2.2 | 2026-12-06 | Чистка от устаревших описаний |

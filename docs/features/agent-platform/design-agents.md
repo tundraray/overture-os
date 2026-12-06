@@ -4,7 +4,7 @@
 
 ## Snapshot
 
-**Overview.** Эта часть делает агента: модель с промптом и инструментами, у которой есть своя сессия в базе и родитель. Агент — задача runtime одного из трёх типов: `chat` у корня беседы, `agent` у агента и сабагента, `deep_agent` у глубокого агента. Каждый его шаг делает одно из двух: вызывает модель один раз или исполняет инструменты, которые модель попросила в последнем ответе; после каждого шага история агента сохранена. Поэтому сообщение работающему агенту встаёт в историю сразу после результата инструмента, прерывание отменяет только текущий шаг, а рестарт теряет не больше одного шага. Агент запускает агента встроенным инструментом и сразу получает его id; ребёнок заканчивает, когда отвечает текстом без вызовов, и этот текст уходит родителю как отчёт через очередь runtime. Инструменты внешних систем приходят с MCP-серверов, которых администратор зарегистрировал в реестре; читающий исполняется сразу, а любой другой ждёт подтверждения сотрудника через запрос решения runtime. Что запускается, задаёт запись библиотеки: запуск хранит её снимок во входе своей задачи ([custom-agents/design-runtime.md](../custom-agents/design-runtime.md), KD-1).
+**Overview.** Эта часть делает агента: модель с промптом и инструментами, у которой есть своя сессия в базе и родитель. Агент — задача runtime одного из трёх типов: `chat` у корня беседы, `agent` у агента и сабагента, `deep_agent` у глубокого агента. Каждый его шаг делает одно из двух: вызывает модель один раз или исполняет инструменты, которые модель попросила в последнем ответе; после каждого шага история агента сохранена. Поэтому сообщение работающему агенту встаёт в историю сразу после результата инструмента, прерывание отменяет только текущий шаг, а рестарт теряет не больше одного шага. Агент запускает агента встроенным инструментом и сразу получает его id; ребёнок заканчивает, когда отвечает текстом без вызовов, и этот текст уходит родителю как отчёт через очередь runtime. Инструменты внешних систем приходят с MCP-серверов, которых администратор зарегистрировал в реестре; читающий исполняется сразу, а любой другой ждёт подтверждения сотрудника через вопрос runtime. Что запускается, задаёт неизменяемая версия агента: беседа запуска ссылается на неё (Terms, «Версия»).
 
 - **Не меняется**: контракты runtime — часть их только потребляет. Беседа — корневая сессия этой части ([design-chat.md](./design-chat.md), KD-1).
 - **Biggest risk**: Haiku не удерживает цикл агента и плохо делегирует ([Risks and Mitigation](#risks-and-mitigation)).
@@ -28,9 +28,9 @@
 
 Не взято: прерывание runtime без сообщения — следующий шаг видит только признак потерянной попытки и не знает, что это было.
 
-#### KD-4: Инструмент с подтверждением ждёт запроса решения runtime, а перед отправкой пишет намерение
+#### KD-4: Инструмент с подтверждением ждёт ответа на вопрос runtime, а перед отправкой пишет намерение
 
-MCP-инструмент читающий, только если сервер в `tools/list` пометил его `readOnlyHint: true`; любой другой изменяющий (FR-11). MCP разрешает это поле, по умолчанию оно `false`, и считать его можно только у доверенного сервера — серверы регистрирует администратор в реестре, поэтому они доверенные ([design-mcp-connect.md](../enterprise-access/design-mcp-connect.md), KD-1; [MCP — Tools](https://modelcontextprotocol.io/specification/2025-06-18/server/tools), [MCP — ToolAnnotations](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations); поле есть в установленном `@modelcontextprotocol/client` 2.4.0). Изменяющий вызов останавливает шаг исходом `await_decision`, и тот же коммит дописывает в историю запись `tool_confirmation`. После подтверждения следующий шаг дописывает решение и намерение `tool_sent`, коммитит их через `guard` и только потом зовёт сервер. Потерянный после намерения шаг даёт вызову исход «исход неизвестен», и вызов не повторяется (AC-01.2). Тот же механизм «инструмент с подтверждением» открыт для инструментов верхних частей. Инструмент может решать по аргументам, нужно ли подтверждение: так изменяющий запуск `run_code` ждёт решения, а читающий — нет ([design-code-execution.md](../code-execution/design-code-execution.md), KD-4).
+MCP-инструмент читающий, только если сервер в `tools/list` пометил его `readOnlyHint: true`; любой другой изменяющий (FR-11). MCP разрешает это поле, по умолчанию оно `false`, и считать его можно только у доверенного сервера — серверы регистрирует администратор в реестре, поэтому они доверенные ([design-mcp-connect.md](../enterprise-access/design-mcp-connect.md), KD-1; [MCP — Tools](https://modelcontextprotocol.io/specification/2025-06-18/server/tools), [MCP — ToolAnnotations](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations); поле есть в установленном `@modelcontextprotocol/client` 2.4.0). Изменяющий вызов останавливает шаг вопросом `effects.ask` с исходом `wait`, и тот же коммит дописывает в историю запись `tool_confirmation`. После подтверждения следующий шаг дописывает решение и намерение `tool_sent`, коммитит их через `guard` и только потом зовёт сервер. Потерянный после намерения шаг даёт вызову исход «исход неизвестен», и вызов не повторяется (AC-01.2). Тот же механизм «инструмент с подтверждением» открыт для инструментов верхних частей. Инструмент может решать по аргументам, нужно ли подтверждение: так изменяющий запуск `run_code` ждёт решения, а читающий — нет ([design-code-execution.md](../code-execution/design-code-execution.md), KD-4).
 
 #### KD-5: MCP-инструменты вызываются прямо из шага, вне транзакции
 
@@ -56,26 +56,26 @@ MCP-инструмент читающий, только если сервер в
 - **Намерение** — запись `tool_sent` перед вызовом с подтверждением; через `guard` runtime она коммитится до отправки.
 - **Инструмент с подтверждением** — инструмент, который исполняется только после решения сотрудника: изменяющий MCP-инструмент, изменяющий запуск `run_code` или инструмент верхней части.
 - **Событие истории** — запись в истории о смене состояния без реплики модели: прерван, остановлен, продолжен, сжат, сбой.
-- **Снимок** — копия записи библиотеки, с которой стартовал запуск: промпт, инструменты, серверы, кого он может запустить, модель и предел ходов. Снимок лежит во входе задачи, и шаги читают только его ([custom-agents/design-runtime.md](../custom-agents/design-runtime.md), KD-1; [run-snapshot.md](../../code-system/patterns/run-snapshot.md)).
-- **Набор запуска** — кого сессия может запустить: у корня — записи, которые чат может предложить, у агента — записи из его `agents` ([custom-agents/design-runtime.md](../custom-agents/design-runtime.md), KD-5).
+- **Версия** — неизменяемая версия агента (`agent_versions`), с которой стартовал запуск: промпт, инструменты, серверы, кого он может запустить, модель и предел ходов. Беседа запуска ссылается на неё (`conversations.agent_version_id`), и шаг строит из неё определение запуска одной чистой функцией ([immutable-versions.md](../../code-system/patterns/immutable-versions.md)).
+- **Список запуска** — агенты, которых описание инструмента старта называет: у корня — записи, которые чат может предложить, у агента — записи из его `agents` ([custom-agents/design-runtime.md](../custom-agents/design-runtime.md), KD-4). Запуск по имени список не ограничивает ([data-model/design-agents.md](../data-model/design-agents.md), KD-5).
 
 ## Part
 
 - **Part**: `agents` — вторая часть Delivery Parts в PRD.
 - **Covers**: FR-03–FR-13, FR-25, FR-27; NFR-01 и NFR-04 в доле агента; NFR-06 и NFR-07.
-- **Depends on**: [design-runtime.md, Contract Definitions](./design-runtime.md#contract-definitions) — `RuntimeModule`, `TaskHandler`, `StepContext`, `StepResult`, `tasks`, `inbox`, `decisions`, `events`, `eventConsumers`, `ledger`, логгер `packages/common`.
-- **Prerequisite ADRs**: [ADR-0001](../../adr/ADR-0001-durable-runtime-owner.md) (Postgres — единственный владелец состояния, Mastra без durability), [ADR-0003](../../adr/ADR-0003-drizzle-data-layer.md) (Drizzle, миграции вперёд), [ADR-0004](../../adr/ADR-0004-agent-framework-packages.md) в части правил пакетов. Код следует и более поздним решениям: [ADR-0014](../../adr/ADR-0014-mcp-registry-owned-by-agents.md) (реестр MCP), [ADR-0015](../../adr/ADR-0015-access-gate-and-model-catalogue.md) (`AccessGate` и каталог моделей), [ADR-0017](../../adr/ADR-0017-run-snapshots-from-library.md) (снимок запуска), [ADR-0018](../../adr/ADR-0018-model-id-provider-prefix.md) и [ADR-0019](../../adr/ADR-0019-model-provider-registry-in-agents.md) (id модели и реестр провайдеров).
+- **Depends on**: [design-runtime.md, Contract Definitions](./design-runtime.md#contract-definitions) — `RuntimeModule`, `TaskHandler`, `StepContext`, `StepResult`, `tasks` (с `answer`), `inbox`, `effects.ask`, `TaskEndHooks`, `ledger`, логгер `packages/common`.
+- **Prerequisite ADRs**: [ADR-0001](../../adr/ADR-0001-durable-runtime-owner.md) (Postgres — единственный владелец состояния, Mastra без durability), [ADR-0003](../../adr/ADR-0003-drizzle-data-layer.md) (Drizzle, миграции вперёд), [ADR-0004](../../adr/ADR-0004-agent-framework-packages.md) в части правил пакетов. Код следует и более поздним решениям: [ADR-0014](../../adr/ADR-0014-mcp-registry-owned-by-agents.md) (реестр MCP), [ADR-0015](../../adr/ADR-0015-access-gate-and-model-catalogue.md) (`AccessGate` и каталог моделей), [ADR-0017](../../adr/ADR-0017-run-snapshots-from-library.md) (беседа на неизменной версии агента), [ADR-0018](../../adr/ADR-0018-model-id-provider-prefix.md) и [ADR-0019](../../adr/ADR-0019-model-provider-registry-in-agents.md) (id модели и реестр провайдеров).
 - **Sibling parts**: `chat` (беседа как корневая сессия, стриминг, API для веба), `web`.
 
 **Out of scope**
 
-- Стриминг по токенам и HTTP API для веба — часть `chat`. Эта часть даёт корневую сессию, которая ведёт себя как агент, и единственное место вызова модели, куда `chat` добавил стриминг. Главный чат — встроенная запись библиотеки `chat` ([custom-agents/design-runtime.md](../custom-agents/design-runtime.md), KD-7).
-- Записи библиотеки, снимок и набор запуска — фича `custom-agents`; права, роли и квоты — [design-access.md](../enterprise-access/design-access.md); реестр MCP-серверов, транспорт и аккаунты сотрудников — [design-mcp-connect.md](../enterprise-access/design-mcp-connect.md); провайдеры моделей и эмбеддинги — [model-providers/design-core.md](../model-providers/design-core.md); `run_code` — [design-code-execution.md](../code-execution/design-code-execution.md); знания самообучения — [self-learning/design-core.md](../self-learning/design-core.md).
+- Стриминг по токенам и HTTP API для веба — часть `chat`. Эта часть даёт корневую сессию, которая ведёт себя как агент, и единственное место вызова модели, куда `chat` добавил стриминг. Главный чат — агент по умолчанию с ключом `chat` из миграции встроенных строк ([data-model/design-agents.md](../data-model/design-agents.md), KD-4).
+- Агенты и их версии (`agents`, `agent_versions`) — [data-model/design-agents.md](../data-model/design-agents.md); библиотека и список чата — фича `custom-agents`; права, роли и квоты — [design-access.md](../enterprise-access/design-access.md); реестр MCP-серверов, транспорт и аккаунты сотрудников — [design-mcp-connect.md](../enterprise-access/design-mcp-connect.md); провайдеры моделей и эмбеддинги — [model-providers/design-core.md](../model-providers/design-core.md); `run_code` — [design-code-execution.md](../code-execution/design-code-execution.md).
 
 **Constraints**
 
 - Слои: `packages/agents` зависит только от `runtime`, `db`, `contracts`, `common` и `code-runner`; Mastra и пакеты AI SDK объявляет только он ([code system](../../code-system/README.md)).
-- Всё состояние агента в своих таблицах `agent_*`, после каждого шага. В памяти процесса — реестр инструментов, открытые запросы подключения MCP-аккаунтов, обновления токенов в работе и объект агента на время одного шага ([ADR-0023](../../adr/ADR-0023-live-task-objects-one-stepping-process.md)). Один вызов модели на шаг, без памяти, хранилища и цикла инструментов Mastra (KD-1, KD-6); каждый оплачиваемый вызов — строка журнала токенов runtime, месячные квоты проверяет `AccessGate` ([design-access.md](../enterprise-access/design-access.md), KD-5).
+- Всё состояние агента в таблицах `conversations` и `messages`, после каждого шага. В памяти процесса — реестр инструментов, открытые запросы подключения MCP-аккаунтов, обновления токенов в работе и объект агента на время одного шага ([ADR-0023](../../adr/ADR-0023-live-task-objects-one-stepping-process.md)). Один вызов модели на шаг, без памяти, хранилища и цикла инструментов Mastra (KD-1, KD-6); каждый оплачиваемый вызов — строка журнала токенов runtime, месячные квоты проверяет `AccessGate` ([design-access.md](../enterprise-access/design-access.md), KD-5).
 - Логирование через логгер `common`: каждый шаг, вызов модели и вызов инструмента с идентификаторами, без секретов ([logging.md](../../code-system/patterns/logging.md)).
 - Тесты — немного и только критичное, модель подменяется на границе обёртки ([Test Strategy](#test-strategy)).
 
@@ -87,7 +87,7 @@ Follows the [code system](../../code-system/README.md).
 |---|---|---|---|
 | `AgentsModule` пакета, `parseAgentsConfig`, `AgentsModule` в `apps/api` | [composition-root.md](../../code-system/patterns/composition-root.md) | new | настройки разбирает пакет, а не `apps/api` |
 | `AgentStepHandler` — классы `ChatAgent`, `Agent` и `DeepAgent` над общим `BaseAgent`, обработчики задач `chat`, `agent` и `deep_agent` | [step-handler.md](../../code-system/patterns/step-handler.md) | new — KD-1 | всё читать заново из базы каждый шаг |
-| Репозитории `agent_sessions`, `agent_messages` и записей вызова | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | new | вызов — элемент `model_answer`; состояние выводит чистая функция `foldCalls` из записей вызова; запись в транзакции шага |
+| Репозитории `conversations`, `messages` и записей вызова | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | new | вызов — элемент `model_answer`; состояние выводит чистая функция `foldCalls` из записей вызова; запись в транзакции шага |
 | `ModelClient` над Mastra | — | new — KD-6 | разбор ошибки провайдера; модель и подключение — адаптеры и реестр провайдеров ([model-providers/design-core.md](../model-providers/design-core.md), KD-2, KD-3) |
 | Конверт данных `<data>` против инъекций | — | new | `DATA_PREAMBLE` и `envelope` |
 | Встроенные инструменты и реестр инструментов | — | new | — |
@@ -97,18 +97,18 @@ Follows the [code system](../../code-system/README.md).
 
 ### FR-03: Определение агента
 
-- From the PRD: AC-03.1, AC-03.2. Определение агента — запись библиотеки, и запуск работает на её снимке ([custom-agents/prd.md](../custom-agents/prd.md) FR-12, FR-13; [design-runtime.md](../custom-agents/design-runtime.md), KD-1).
+- From the PRD: AC-03.1, AC-03.2. Определение агента — неизменная версия в `agent_versions`, и беседа запуска ссылается на неё ([custom-agents/prd.md](../custom-agents/prd.md) FR-12, FR-13; [data-model/design-agents.md](../data-model/design-agents.md), KD-6).
 - Предел ходов считает вызовы модели с начала задания, кроме вызова сжатия, и обнуляется, когда агент закончил ход: сдал отчёт, упал, остановлен или прерван и ждёт сообщений; в корневой сессии он обнуляется ещё и с каждым доставленным сообщением сотрудника (DC-1).
 
 ### FR-04: Модель агента
 
-- From the PRD: AC-04.1, AC-04.2, AC-04.3. Модель запуска — модель снимка. Запуск отклоняется до создания агента, если модель сотруднику не подключена или не разрешена или её провайдер не готов (DC-2); правило старта — [custom-agents/design-runtime.md](../custom-agents/design-runtime.md), KD-2.
+- From the PRD: AC-04.1, AC-04.2, AC-04.3. Модель запуска — модель версии. Запуск отклоняется до создания агента, если модель сотруднику не подключена или не разрешена или её провайдер не готов (DC-2); правило старта — [custom-agents/design-runtime.md](../custom-agents/design-runtime.md), KD-2.
 
 ### FR-05, FR-06, FR-10: Запуск в фоне, отчёт, агент запускает агента
 
 - From the PRD: AC-05.1, AC-05.2, AC-05.3, AC-06.1, AC-06.2, AC-06.3, AC-10.1, AC-10.2, AC-10.3.
 - Дочерний агент завершается ответом без вызовов только без незаконченных детей; с ними он ждёт их уведомлений (DC-3).
-- Агент не запускает запись вне своего набора запуска (`not_allowed`) ([custom-agents/design-runtime.md](../custom-agents/design-runtime.md), KD-5).
+- `start_agent` не запускает глубокого агента (`not_allowed`); любое другое имя запускает видимого агента или временного ([data-model/design-agents.md](../data-model/design-agents.md), KD-5).
 
 ### FR-07: Сообщение работающему агенту
 
@@ -187,7 +187,7 @@ flowchart LR
 ```
 
 - `api` собирает `packages/agents` в `AgentsModule` и регистрирует обработчик `agent` в runtime до старта воркеров. HTTP-входов эта часть не добавляет: их даёт часть `chat`.
-- `Postgres` хранит таблицы `agent_*`; схему создаёт базовая миграция пакета `db`.
+- `Postgres` хранит таблицы `conversations` и `messages`; схему создаёт базовая миграция пакета `db`.
 - `MCP-серверы` зарегистрированы в реестре; каждый вызов открывает своё соединение ([design-mcp-connect.md](../enterprise-access/design-mcp-connect.md), KD-3). Тестовая фикстура — отдельный HTTP-процесс с изменяющим инструментом `create_incident_note`.
 - Провайдеры моделей, их ключи и модели по умолчанию лежат в базе ([model-providers/design-core.md](../model-providers/design-core.md), KD-1, KD-5).
 
@@ -261,7 +261,7 @@ flowchart TB
     class e9 w8
 ```
 
-- `AgentStepHandler` — это класс агента (`BaseAgent` и его наследники в `packages/agents/src/agent/` и `deep/`). `AgentFactory` на каждом шаге строит объект класса по типу задачи, и объект живёт один шаг ([ADR-0023](../../adr/ADR-0023-live-task-objects-one-stepping-process.md)). В начале шага объект входит в свою сессию по id задачи и восстанавливает контекст из строки сессии и журнала, выбирает вид шага по правилу ниже и возвращает runtime итог с записями истории. Права, инструменты сессии, список записей и знания он тоже читает в начале шага. У запуска, который учится, шаг считает вектор вопроса и добавляет к промпту блок знаний ([self-learning/design-core.md](../self-learning/design-core.md), KD-6).
+- `AgentStepHandler` — это класс агента (`BaseAgent` и его наследники в `packages/agents/src/agent/` и `deep/`). `AgentFactory` на каждом шаге строит объект класса по типу задачи, и объект живёт один шаг ([ADR-0023](../../adr/ADR-0023-live-task-objects-one-stepping-process.md)). В начале шага объект входит в свою сессию по id задачи и восстанавливает контекст из строки сессии и журнала, выбирает вид шага по правилу ниже и возвращает runtime итог с записями истории. Права, инструменты сессии и список записей он тоже читает в начале шага.
 - `ModelClient` превращает историю в сообщения провайдера, оборачивает данные инструментов, детей и родителя в конверт `<data>`, спрашивает `AccessGate.model`, вызывает модель через Mastra и пишет строку журнала токенов через `ledger.record` (KD-6).
 - `ToolRunner` проверяет вызов (инструмент в наборе, право на пару «сервер — инструмент» у `AccessGate`, аргументы встроенного инструмента), решает, нужно ли подтверждение, и исполняет его: MCP, `run_code`, `list_agents` и `stop_agent` — вне транзакции, `start_agent` и `message_agent` — в транзакции итога шага через `effects`.
 - `McpClient` на каждый вызов открывает соединение Streamable HTTP с токеном вызова и закрывает его после ответа; список инструментов сервера лежит в реестре в базе ([design-mcp-connect.md](../enterprise-access/design-mcp-connect.md), KD-2, KD-3).
@@ -311,7 +311,7 @@ flowchart TB
 - у агента есть незаконченные дети или недоставленное уведомление ребёнка — `wait`, уведомление его разбудит;
 - иначе — `complete` с отчётом: текстом ответа.
 
-Шаг инструментов исполняет открытые вызовы по порядку. Если очередной вызов требует подтверждения, а решения в контексте нет, шаг фиксирует уже готовые результаты и возвращает `await_decision`; остальные вызовы ждут следующего шага.
+Шаг инструментов исполняет открытые вызовы по порядку. Если очередной вызов требует подтверждения, а решения в контексте нет, шаг фиксирует уже готовые результаты, задаёт вопрос `effects.ask` и возвращает `wait`; остальные вызовы ждут следующего шага.
 
 ### Runtime Flows
 
@@ -360,7 +360,7 @@ sequenceDiagram
     AG->>RT: ledger.record, модель и токены
     Note over RT,DB: строка журнала своей транзакцией
     AG->>RT: итог continue с записями
-    Note over RT,DB: сообщения и ответ с его вызовами в истории, событие agents.history_appended
+    Note over RT,DB: сообщения и ответ с его вызовами в истории, сигнал runtime_tree
     RT->>AG: шаг инструментов
     AG->>X: читающий вызов без вопроса
     X-->>AG: результат
@@ -374,7 +374,7 @@ sequenceDiagram
 
 - Инструмент вне набора, пара «сервер — инструмент» не разрешена сотруднику или аргументы встроенного инструмента не прошли схему → результат с исходом «отказ» и причиной (`tool_not_in_definition`, `no_access`, `invalid_arguments`); сервер не вызывается (AC-03.1, AC-11.3). У сервера с личным OAuth без аккаунта сотрудника вызов получает исход `auth_required` ([design-mcp-connect.md](../enterprise-access/design-mcp-connect.md), KD-5).
 - MCP вернул `isError` → исход «ошибка инструмента»; пустой результат → «пустой результат»; обрыв, таймаут `MCP_CALL_TIMEOUT_MS` или ошибка протокола → «сбой связи»; агент продолжает (AC-11.2).
-- Успешный результат MCP длиннее порога из настроек `agent_tool_result_settings` → модель получает обёртку с размером, `callId` и превью, а весь текст лежит в `agent_tool_results`; дочитать его модель может инструментами `read_tool_result` и `search_tool_result`. Каждый текст MCP, который получает модель, замаскирован.
+- Успешный результат MCP длиннее порога из настройки `tool_result_settings` → модель получает обёртку с размером, `callId` и превью, а весь текст лежит в `tool_results`; дочитать его модель может инструментами `read_tool_result` и `search_tool_result`. Каждый текст MCP, который получает модель, замаскирован.
 - Провайдер ответил ошибкой → итог `fail` с причиной `model_error` или названной причиной провайдера `provider_*` ([model-providers/design-core.md](../model-providers/design-core.md), KD-2).
 - `AccessGate` отказал в вызове модели (квота, модель не разрешена, сотрудник выключен) → модель не вызывается, итог `fail` с причиной отказа ([design-access.md](../enterprise-access/design-access.md), KD-5).
 - Шаг потерян или отсечён → строка журнала остаётся, ответ модели не записан, и шаг выполняется заново (Flow 2 в `design-runtime.md`).
@@ -417,7 +417,7 @@ sequenceDiagram
     P->>RT: итог шага инструментов со spawn
     Note over RT,DB: задача ребёнка queued, сессия с заданием, результат start_agent с id агента
     RT->>K: первый шаг ребёнка
-    K->>M: промпт снимка и текст задания
+    K->>M: промпт версии и текст задания
     M-->>K: ответ без вызовов инструментов
     K->>RT: итог complete с отчётом
     Note over RT,DB: ребёнок completed, child_finished в очереди родителя, свободный родитель queued
@@ -429,9 +429,9 @@ sequenceDiagram
 
 **Failure handling:**
 
-- Запись не видна запускающему → отказ `record_unavailable`; запись вне набора запуска → `not_allowed`; задача не создаётся (AC-10.2; [custom-agents/design-runtime.md](../custom-agents/design-runtime.md), KD-2, KD-5).
+- Имя глубокого агента → `not_allowed`; модель не разрешена → отказ по модели; задача не создаётся (AC-10.2; [custom-agents/design-runtime.md](../custom-agents/design-runtime.md), KD-2; [data-model/design-agents.md](../data-model/design-agents.md), KD-5).
 - Глубина ребёнка больше `AGENT_MAX_DEPTH` → отказ `depth_limit` (AC-10.3).
-- Модель снимка не подключена или не разрешена запускающему, её провайдер не готов или модель по умолчанию не выбрана → отказ `model_not_connected`, `model_not_allowed`, `provider_*` или `model_not_configured` (DC-2; [model-providers/design-core.md](../model-providers/design-core.md), KD-2, KD-5).
+- Модель версии не подключена или не разрешена запускающему, её провайдер не готов или модель по умолчанию не выбрана → отказ `model_not_connected`, `model_not_allowed`, `provider_*` или `model_not_configured` (DC-2; [model-providers/design-core.md](../model-providers/design-core.md), KD-2, KD-5).
 - Родитель занят → уведомление ждёт в его очереди и доставляется в начале следующего шага (AC-06.2); родитель ждёт решения → уведомление доставляется после решения.
 - Ребёнок упал или остановлен → уведомление runtime со статусом и причиной; агент отображает его родителю той же записью отчёта без текста (AC-06.3).
 - Агент упал, а его дети ещё работают → потребитель событий `agents` на `task.failed` агента вызывает для каждого незаконченного ребёнка тот же `tasks.stop`, что в Flow 7, и поддерево останавливается.
@@ -586,12 +586,12 @@ sequenceDiagram
     end
     participant DB@{ "type": "database" } as Postgres
     RT->>AG: шаг инструментов, вызов изменяющий
-    AG->>RT: итог await_decision, агент, инструмент, аргументы
-    Note over RT,DB: запись tool_confirmation в истории, запрос open, задача waiting decision
+    AG->>RT: итог wait и вопрос effects.ask: агент, инструмент, аргументы
+    Note over RT,DB: запись tool_confirmation в истории, вопрос runtime.question waiting human, задача waiting children
     C->>AG: подтвердить запрос
-    AG->>RT: decisions.resolve
-    Note over RT,DB: resolved, задача queued
-    RT-->>AG: resolved
+    AG->>RT: tasks.answer
+    Note over RT,DB: вопрос completed, задача queued
+    RT-->>AG: answered
     AG-->>C: подтверждено
     RT->>AG: шаг с решением
     AG->>RT: guard, решение и намерение tool_sent
@@ -702,7 +702,7 @@ sequenceDiagram
     participant DB@{ "type": "database" } as Postgres
     C->>AG: остановить агента
     AG->>RT: tasks.stop
-    Note over RT,DB: агент и незаконченные потомки stopped, запросы cancelled, уведомления родителям
+    Note over RT,DB: агент, незаконченные потомки и их вопросы stopped, уведомления родителям
     RT-->>AG: остановленные задачи
     AG-->>C: список остановленных агентов
     RT->>AG: сигнал stopped шагам в работе
@@ -711,7 +711,7 @@ sequenceDiagram
     AG-->>C: записи, закрытые вызовы и событие stopped
 ```
 
-**Outcome:** агент и все его незаконченные потомки остановлены одной командой runtime; новых вызовов модели и инструментов у них нет; родитель каждого получил уведомление со статусом. `agents` в этой операции ничего не пишет. Для остановленного агента `history` добавляет к сохранённым записям его открытые вызовы как закрытые и событие `stopped` — `stopped_with_parent`, если родителя остановила та же команда (у них одно время конца). Первый шаг после продолжения записывает эти записи в историю по-настоящему, с событием `agents.history_appended`.
+**Outcome:** агент и все его незаконченные потомки остановлены одной командой runtime; новых вызовов модели и инструментов у них нет; родитель каждого получил уведомление со статусом. `agents` в этой операции ничего не пишет. Для остановленного агента `history` добавляет к сохранённым записям его открытые вызовы как закрытые и событие `stopped` — `stopped_with_parent`, если родителя остановила та же команда (у них одно время конца). Первый шаг после продолжения записывает эти записи в историю по-настоящему.
 
 **Failure handling:**
 
@@ -725,27 +725,27 @@ sequenceDiagram
 
 **Сборка**
 
-- **`AgentsModule.forRootAsync(options)`** — модуль пакета над `DbModule` и `RuntimeModule`: разобранные настройки `AgentsConfig`, шов модели, порт `AccessGate` с хуком аудита и порт библиотеки `RecordLibrary`, которые привязывает `AgentsPortsModule` в `apps/api`. В `onModuleInit` регистрирует в runtime обработчики типов задач `chat`, `agent` и `deep_agent` (`AgentFactory.step`) и обработчики `knowledge.extract` и `knowledge.embed`, а также потребителей событий. Отдаёт сервисы: `ToolRegistry`, операции ниже (`StartOperations`, `ControlOperations`, `ViewOperations`), а также сервисы более поздних фич — `AgentsMcp` ([design-mcp-connect.md](../enterprise-access/design-mcp-connect.md#contract-definitions)), `AgentsProviders`, `AgentsEmbeddings` и `ModelClient` с `completeText` ([model-providers/design-core.md](../model-providers/design-core.md#contract-definitions)), `AgentsKnowledge` ([self-learning/design-core.md](../self-learning/design-core.md#contract-definitions)), `AgentsToolResults`. Процедура старта `resolveStart` — [custom-agents/design-runtime.md](../custom-agents/design-runtime.md#contract-definitions).
+- **`AgentsModule.forRootAsync(options)`** — модуль пакета над `DbModule` и `RuntimeModule`: разобранные настройки `AgentsConfig`, шов модели, порт `AccessGate` с хуком аудита и порт библиотеки `RecordLibrary`, которые привязывает `AgentsPortsModule` в `apps/api`. В `onModuleInit` регистрирует в runtime обработчики типов задач `chat`, `agent` и `deep_agent` (`AgentFactory.step`) и крючки конца и прерывания задачи. Отдаёт сервисы: `ToolRegistry`, операции ниже (`StartOperations`, `ControlOperations`, `ViewOperations`), `ConversationOperations`, а также сервисы более поздних фич, среди них `AgentsMcp` ([design-mcp-connect.md](../enterprise-access/design-mcp-connect.md#contract-definitions)), `AgentsProviders`, `AgentsEmbeddings` и `ModelClient` с `completeText` ([model-providers/design-core.md](../model-providers/design-core.md#contract-definitions)). Процедура старта `resolveStart` — [custom-agents/design-runtime.md](../custom-agents/design-runtime.md#contract-definitions).
 - **`parseAgentsConfig(variables)`** — проверяет переменные из `Runtime settings`; неверное значение останавливает старт с именем переменной.
 - **Закрытие реестра инструментов** — в `onApplicationBootstrap` пакет закрывает регистрацию инструментов (`ToolRegistry.seal`). Записи и их модели проверяет каждый старт, MCP-соединений пакет при старте не открывает.
 - **Остановка** — только пишет лог: соединение MCP живёт один вызов, закрывать нечего.
 
 **Определения агентов**
 
-Запуск берёт запись библиотеки на имя запускающего и работает на её снимке; поля записи агента — `AgentContent` ([custom-agents/design-runtime.md](../custom-agents/design-runtime.md), KD-1, KD-2; [ADR-0017](../../adr/ADR-0017-run-snapshots-from-library.md)). `general-purpose` и главный чат — встроенные записи библиотеки (там же, KD-7).
+Старт выбирает версию агента в `agent_versions` от имени запускающего (`resolveStart`), а беседа запуска ссылается на неё; содержимое версии — по схеме вида агента ([data-model/design-agents.md](../data-model/design-agents.md), KD-1, KD-6; [ADR-0017](../../adr/ADR-0017-run-snapshots-from-library.md)). Корень пишет `createAgent`, ребёнка — `startChild` ([agent-launch.md](../../code-system/patterns/agent-launch.md)). `general-purpose` и главный чат — агенты по умолчанию из миграции встроенных строк (там же, KD-4).
 
 **Инструменты (`tools`)**
 
-- **`register(tool)`** — добавляет инструмент верхней части в `onModuleInit`, до закрытия реестра. Инструмент задаёт `name`, `description`, zod-схему аргументов и один из двух способов исполнения. Внутри транзакции итога шага (`mode: 'in_commit'`) он транзакцию не получает — его записи сами входят в открытую транзакцию; он получает `effects` и помощник запуска дочернего агента и внешних вызовов не делает; запросы, которые нельзя делать при открытой транзакции, он делает в необязательном `prepare` до неё. Помощник берёт снимок, задание, описание и ссылку ответвления, а владельца и родителя — от вызывающего агента, и возвращает `agentId` ([custom-agents/design-runtime.md](../custom-agents/design-runtime.md#contract-definitions)). Вне транзакции инструмент может звать внешнюю систему и получает сигнал отмены и `guard` шага. По желанию инструмент объявляет подтверждение: вид запроса, содержимое для сотрудника, признак, можно ли править аргументы, и условие, нужно ли подтверждение этому вызову. Признак `rootOnly` даёт инструмент только корню, `everySession` — каждой сессии.
+- **`register(tool)`** — добавляет инструмент верхней части в `onModuleInit`, до закрытия реестра. Инструмент задаёт `name`, `description`, zod-схему аргументов и один из двух способов исполнения. Внутри транзакции итога шага (`mode: 'in_commit'`) он транзакцию не получает — его записи сами входят в открытую транзакцию; он получает `effects` и помощник запуска дочернего агента и внешних вызовов не делает; запросы, которые нельзя делать при открытой транзакции, он делает в необязательном `prepare` до неё. Помощник берёт версию, задание, описание и ссылку ответвления, а владельца и родителя — от вызывающего агента, и возвращает `agentId` ([custom-agents/design-runtime.md](../custom-agents/design-runtime.md#contract-definitions)). Вне транзакции инструмент может звать внешнюю систему и получает сигнал отмены и `guard` шага. По желанию инструмент объявляет подтверждение: вид запроса, содержимое для сотрудника, признак, можно ли править аргументы, и условие, нужно ли подтверждение этому вызову. Признак `rootOnly` даёт инструмент только корню, `everySession` — каждой сессии.
 - Встроенные инструменты пакета, имена для модели:
-  - `start_agent` — аргументы `description` (несколько слов для списка и карточки), `agent`, `prompt`; `agent` — номер записи или `fork` ([custom-agents/design-runtime.md](../custom-agents/design-runtime.md#contract-definitions)). Запускает ребёнка в транзакции итога и возвращает `agentId` сразу. С `fork` ребёнок получает снимок вызывающего и ссылку на его историю до текущего ответа (KD-7).
+  - `start_agent` — аргументы `description` (несколько слов для списка и карточки), `agent`, `prompt`; `agent` — номер записи или `fork` ([custom-agents/design-runtime.md](../custom-agents/design-runtime.md#contract-definitions)). Запускает ребёнка в транзакции итога и возвращает `agentId` сразу. С `fork` ребёнок получает версию вызывающего и ссылку на его историю до текущего ответа (KD-7).
   - `message_agent` — `agentId`, `message`: кладёт сообщение потомку с `revive`, поэтому законченный потомок продолжает работу.
   - `list_agents` — потомки вызывающего: id, описание, имя запуска, модель, статус.
   - `stop_agent` — `agentId`: останавливает потомка и его потомков.
   - `read_tool_result` и `search_tool_result` есть в каждой сессии: страница и поиск по большому результату MCP своей сессии и своего владельца.
   - `run_code` есть в каждой сессии ([design-code-execution.md](../code-execution/design-code-execution.md), KD-3).
   - Цель `message_agent` и `stop_agent` — только потомок вызывающего; иначе отказ `unknown_agent`.
-- MCP-инструмент виден модели под именем `mcp__<server>__<tool>`, с описанием и схемой сервера. В набор попадают инструменты включённых серверов снимка, чью пару «сервер — инструмент» `AccessGate` разрешает владельцу; у сервера с личным OAuth — только при аккаунте владельца ([design-mcp-connect.md](../enterprise-access/design-mcp-connect.md), KD-2).
+- MCP-инструмент виден модели под именем `mcp__<server>__<tool>`, с описанием и схемой сервера. В набор попадают инструменты включённых серверов версии, чью пару «сервер — инструмент» `AccessGate` разрешает владельцу; у сервера с личным OAuth — только при аккаунте владельца ([design-mcp-connect.md](../enterprise-access/design-mcp-connect.md), KD-2).
 
 **Операции агентов** (`StartOperations`, `ControlOperations`, `ViewOperations`)
 
@@ -753,18 +753,18 @@ sequenceDiagram
 - **`send({ agentId, ownerId, text, record? })`** — сообщение сотрудника, вид `user_message`, с `revive`; `record` — чип сообщения. Возвращает `messageId`. Ошибки: `AGENT_NOT_FOUND`, `PAYLOAD_TOO_LARGE`.
 - **`interrupt({ agentId, ownerId })`** — прерывание по KD-3. Возвращает `interrupted` или `not_active`; свободный агент, который ждёт сообщений, тоже `not_active`.
 - **`stop({ agentId, ownerId })`** — `tasks.stop` и ничего больше. Возвращает список остановленных `agentId`, пустой для законченного агента. Закрытые вызовы и событие остановки показывает `history` (Flow 7).
-- **`restart({ agentId, ownerId })`** — запуск с нуля законченного агента: новый агент с тем же заданием и родителем на снимке, который заново строит процедура старта (AC-09.2; [custom-agents/design-runtime.md](../custom-agents/design-runtime.md), KD-2). Возвращает новый `agentId`. Ошибки: `AGENT_NOT_FOUND`, `NOT_FINISHED`, `START_REFUSED`, `PARENT_FINISHED`.
+- **`restart({ agentId, ownerId })`** — запуск с нуля законченного агента: новый агент с тем же заданием и родителем на версии, которую заново выбирает процедура старта (AC-09.2; [custom-agents/design-runtime.md](../custom-agents/design-runtime.md), KD-2). Возвращает новый `agentId`. Ошибки: `AGENT_NOT_FOUND`, `NOT_FINISHED`, `START_REFUSED`, `PARENT_FINISHED`.
 - **`get(agentId, ownerId)`** — `AgentView`.
 - **`list(rootId, ownerId)`** — все агенты дерева как `AgentView` в порядке создания; корень дерева тоже в списке.
 - **`history({ agentId, ownerId, afterSeq?, limit })`** — записи истории с номером больше `afterSeq` по порядку, не больше `limit` (до 500); у остановленного агента — с выведенными записями остановки (Flow 7).
-- **`confirmations(rootId, ownerId)`** — запросы подтверждения дерева в любом статусе: `decisionId`, `agentId`, описание агента, вид запроса, инструмент, сервер, аргументы, содержимое карточки, статус, решение, время. Строится из `decisions.listTree` ([design-chat.md](./design-chat.md), KD-1).
-- **`resolveConfirmation({ decisionId, ownerId, approve, args? })`** — решение сотрудника. `args` принимаются, только если инструмент разрешает правку. Возвращает `resolved` или `already_resolved`; ошибки `DECISION_NOT_FOUND`, `INVALID_ARGUMENTS`.
-- `snapshot` и операции корневой сессии `root`, `rootOwner`, `roots`, `touchRoot`, `renameRoot`, `titleRootIfEmpty`, `deleteRoot` описаны в [custom-agents/design-runtime.md](../custom-agents/design-runtime.md#contract-definitions) и [design-chat.md](./design-chat.md#contract-definitions) (KD-1). `deleteRoot` одной транзакцией вызывает `tasks.deleteTree` runtime в этой транзакции и помечает корневую сессию удалённой; после неё операции агентов над деревом отвечают `AGENT_NOT_FOUND`, а операции корня беседы не видят.
+- **`confirmations(rootId, ownerId)`** — запросы подтверждения дерева в любом статусе: `decisionId`, `agentId`, описание агента, вид запроса, инструмент, сервер, аргументы, содержимое карточки, статус, решение, время. Строится из задач-вопросов `runtime.question` дерева: вход — запрос, итог — решение ([design-chat.md](./design-chat.md), KD-1).
+- **`resolveConfirmation({ decisionId, ownerId, approve, args? })`** — решение сотрудника. `args` принимаются, только если инструмент разрешает правку. Решение — ответ на вопрос через `tasks.answer`. Возвращает `resolved` или `already_resolved`; ошибки `TASK_NOT_FOUND` runtime (вопроса нет, он чужой или удалён), `INVALID_ARGUMENTS`.
+- Операции корневой сессии `root`, `rootOwner`, `roots`, `touchRoot`, `renameRoot`, `titleRootIfEmpty`, `deleteRoot` описаны в [design-chat.md](./design-chat.md#contract-definitions) (KD-1). `deleteRoot` одной транзакцией вызывает `tasks.deleteTree` runtime в этой транзакции и помечает корневую сессию удалённой; после неё операции агентов над деревом отвечают `AGENT_NOT_FOUND`, а операции корня беседы не видят.
 
 **AgentView**
 
 - `agentId`, `parentId`, `rootId`, `depth`, `description`, `model`, `createdAt`, `finishedAt`.
-- `name`, `origin` и `firstRun` — имя запуска из снимка, запись, с которой он стартовал, и признак первого запуска этой записи ([custom-agents/design-runtime.md](../custom-agents/design-runtime.md#contract-definitions)).
+- `name`, `origin` и `firstRun` — имя запуска, запись, с которой он стартовал, и признак первого запуска этой записи ([custom-agents/design-runtime.md](../custom-agents/design-runtime.md#contract-definitions)).
 - `status` — `working`, `awaiting_confirmation`, `interrupted`, `completed`, `failed`, `stopped` (метки MC-3, отображение — в State Transitions).
 - `failureReason` — при `failed`: значение `AgentFailureReasonSchema` (`turn_limit`, `model_error`, причины провайдера `provider_*` и отказы `AccessGate`) или причина runtime (`handler_error`, `step_timeout`, `recovery_exhausted`, `invalid_step_result`).
 - `forkedFrom` — при ответвлении: `agentId` родителя и `throughSeq`; историю до этого номера читают у родителя.
@@ -786,7 +786,7 @@ sequenceDiagram
 
 - Виды сообщений очереди: `user_message` (сотрудник), `agent_message` (родитель), `interrupt` (прерывание, без данных) и `child_finished` runtime. В историю они встают с тегом источника; данные родителя и детей модель видит в конверте `<data>`.
 - Вид запроса решения: `agents.tool_confirmation`; вид запроса инструмента верхней части задаёт сама часть.
-- Событие `agents.history_appended` с `agentId` и номером последней записи пишется в каждой транзакции, которая дописала историю ([transactional-outbox.md](../../code-system/patterns/transactional-outbox.md)). Статусы приходят событиями `task.*` runtime.
+- История пишется только в коммите шага, а коммит шлёт сигнал `runtime_tree` с id корня; по нему веб перечитывает вид.
 
 **Error handling**
 
@@ -796,12 +796,12 @@ sequenceDiagram
 - `not_active` — прерывание законченного агента, агента, который ждёт подтверждения, или свободного агента, который ждёт сообщений.
 - `NOT_FINISHED` — запуск с нуля работающего агента.
 - `INVALID_ARGUMENTS` — правка аргументов, которую инструмент не разрешает или которая не прошла его схему.
-- `PARENT_FINISHED`, `PAYLOAD_TOO_LARGE`, `DECISION_NOT_FOUND`, `TASK_EXISTS` — из runtime без изменений.
+- `PARENT_FINISHED`, `PAYLOAD_TOO_LARGE`, `TASK_NOT_FOUND`, `TASK_EXISTS` — из runtime без изменений.
 - Причины отказа в результате вызова — `ToolRefusalReasonSchema`. Этой части принадлежат `tool_not_in_definition`, `no_access`, `not_allowed`, `depth_limit`, `unknown_agent`, `invalid_arguments`. Остальные добавили более поздние фичи: `record_unavailable`, `run_limit`, `read_only`, `shared` и отказы старта по модели и провайдеру — [custom-agents/design-runtime.md](../custom-agents/design-runtime.md#contract-definitions) и [model-providers/design-core.md](../model-providers/design-core.md); `not_callable_from_code`, `changing_in_read_run`, `not_in_confirmed_script` — [design-code-execution.md](../code-execution/design-code-execution.md).
 
 **Runtime settings**
 
-Переменные читает `apps/api` и передаёт в `parseAgentsConfig`. Провайдеры моделей, их ключи и модели по умолчанию, реестр MCP-серверов и права живут в базе и в панели администратора, а не в окружении ([model-providers/design-core.md](../model-providers/design-core.md), KD-1, KD-5; [design-mcp-connect.md](../enterprise-access/design-mcp-connect.md), KD-1; [design-access.md](../enterprise-access/design-access.md), KD-1). Пороги больших результатов инструментов — строка `agent_tool_result_settings`. Предел ответа модели — поле `maxOutputTokens` модели в каталоге; у модели без предела вызов берёт 16 000 токенов ([model-catalogue/design-runtime.md](../model-catalogue/design-runtime.md)).
+Переменные читает `apps/api` и передаёт в `parseAgentsConfig`. Провайдеры моделей, их ключи и модели по умолчанию, реестр MCP-серверов и права живут в базе и в панели администратора, а не в окружении ([model-providers/design-core.md](../model-providers/design-core.md), KD-1, KD-5; [design-mcp-connect.md](../enterprise-access/design-mcp-connect.md), KD-1; [design-access.md](../enterprise-access/design-access.md), KD-1). Пороги больших результатов инструментов — настройка `tool_result_settings` в таблице `settings`. Предел ответа модели — поле `maxOutputTokens` модели в каталоге; у модели без предела вызов берёт 16 000 токенов ([model-catalogue/design-runtime.md](../model-catalogue/design-runtime.md)).
 
 - `AGENT_MAX_DEPTH` — default `3`; наибольшая глубина агента, у беседы 0.
 - `MCP_CALL_TIMEOUT_MS` — default `60000`; предел одного MCP-вызова вместе с рукопожатием.
@@ -823,22 +823,22 @@ config:
     lineColor: "#6b7280"
 ---
 erDiagram
-    runtime_tasks ||--|| agent_sessions : "задача агента"
-    agent_sessions ||--o{ agent_messages : "история и записи вызовов"
-    agent_sessions |o..o{ agent_sessions : "родитель, ответвление от"
-    runtime_tasks ||--o{ runtime_decisions : "подтверждение"
+    runtime_tasks ||--|| conversations : "задача агента"
+    conversations ||--o{ messages : "история и записи вызовов"
+    conversations |o..o{ conversations : "родитель, ответвление от"
+    agent_versions ||--o{ conversations : "версия запуска"
     runtime_tasks |o..o{ runtime_model_calls : "журнал токенов"
 ```
 
-- `agent_sessions` — одна строка на агента; ключ — id задачи runtime с внешним ключом и каскадом, который ждёт будущей очистки по сроку хранения: приложение сессий не стирает. Здесь имя и происхождение запуска ([custom-agents/design-runtime.md](../custom-agents/design-runtime.md), KD-3), описание, задание, модель, ссылка ответвления, счётчик ходов и отметка «прерван». Родителя, корень и владельца строка копирует из задачи runtime без внешнего ключа, чтобы цепочку читать из этой таблицы; глубину и статус хранит только runtime. Корень — сессия без родителя: беседа и есть корневая сессия, и только у неё есть заголовок и время последнего изменения.
-- Удалённая беседа — корневая сессия с отметкой `deleted_at`, которую `deleteRoot` ставит вместе с отметками задач дерева в runtime. Сессии и журнал с записями вызовов — аудит и переживают удаление, а id удалённой беседы не становится беседой снова ([design-chat.md](./design-chat.md), KD-1). Операции корня и список бесед владельца видят только корни без отметки, и частичный индекс списка `agent_sessions_owner_page_idx` построен по тому же условию. Сессии удалённых бесед по-прежнему считаются в признаке `firstRun` и в числе запусков записи, по которому упорядочен список записей чата.
-- `agent_messages` — история: номер растёт в пределах сессии, записи только дописываются, ни одна не меняется. У `model_answer` ссылка на строку журнала токенов без внешнего ключа и вызовы ответа — `callId`, инструмент, сервер, аргументы; место в списке — позиция вызова.
-- Записи вызова в той же истории говорят, что стало с вызовом: `tool_confirmation` — вызов поставлен перед сотрудником; `tool_decision` — решение и правленые аргументы; `tool_sent` — намерение; `run_attempt` — попытка читающего прогона `run_code`, не больше двух; `tool_result` — закрывающий результат, у `start_agent` с id задачи ребёнка. Каждого вида, кроме `run_attempt`, у вызова не больше одной записи: это держит частичный уникальный индекс `agent_messages_call_once_idx`. Правленые аргументы модель видит как свой вызов.
+- `conversations` — одна строка на агента; ключ — id задачи runtime с внешним ключом и каскадом. Строка ссылается на родителя и на версию агента, с которой стартовал запуск (`agent_version_id`); здесь же имя запуска, описание, модель, ссылка ответвления, счётчик ходов и отметка «прерван». Корень — беседа без родителя, и только у него есть заголовок и время последнего изменения. Корень, глубину, статус и отметку удаления `deleted_at` хранит `runtime_tasks`.
+- Удалённая беседа — дерево задач с отметкой `deleted_at`, которую `deleteRoot` ставит в runtime. Беседы и записи вызовов — аудит и переживают удаление, а id удалённой беседы не становится беседой снова ([design-chat.md](./design-chat.md), KD-1). Операции корня и список бесед владельца видят только неудалённые корни; частичный индекс списка `conversations_owner_page_idx` построен по корням. Беседы удалённых деревьев по-прежнему считаются в признаке `firstRun` и в числе запусков записи, по которому упорядочен список записей чата.
+- `messages` — история: номер растёт в пределах беседы, записи только дописываются, ни одна не меняется. У `model_answer` ссылка на строку журнала токенов без внешнего ключа и вызовы ответа — `callId`, инструмент, сервер, аргументы; место в списке — позиция вызова.
+- Записи вызова в той же истории говорят, что стало с вызовом: `tool_confirmation` — вызов поставлен перед сотрудником; `tool_decision` — решение и правленые аргументы; `tool_sent` — намерение; `run_attempt` — попытка читающего прогона `run_code`, не больше двух; `tool_result` — закрывающий результат, у `start_agent` с id задачи ребёнка. Каждого вида, кроме `run_attempt`, у вызова не больше одной записи: это держит частичный уникальный индекс `messages_call_once_idx`. Правленые аргументы модель видит как свой вызов.
 - `callId` записи вызова и время конца `tool_result` лежат в своих столбцах, поэтому вызовы читают из истории запросом, не разбирая содержимое записей: так считают число вызовов в отчёте ребёнка и строят страницы `history`. Шаг читает историю один раз, начиная со сводки последнего сжатия. Записи вызова — аудит вызова; сотрудник — владелец задачи.
-- Снимок записи лежит только во входе задачи runtime; сессия хранит имя запуска и его происхождение ([custom-agents/design-runtime.md](../custom-agents/design-runtime.md), KD-3). Запросы подтверждения хранит runtime (`runtime_decisions`).
-- Остальные таблицы `agent_*` принадлежат более поздним фичам: `agent_tool_results` и `agent_code_calls` — [design-code-execution.md](../code-execution/design-code-execution.md) (KD-5, KD-6), `agent_mcp_servers` и `agent_mcp_accounts` — [design-mcp-connect.md](../enterprise-access/design-mcp-connect.md) (KD-1), `agent_model_providers` — [model-providers/design-core.md](../model-providers/design-core.md) (KD-1), `agent_knowledge_*` — [self-learning/design-core.md](../self-learning/design-core.md) (KD-1).
+- Запрос подтверждения — задача-вопрос `runtime.question` в runtime ([design-runtime.md](./design-runtime.md#contract-definitions)).
+- `tool_results` и `code_calls` — [design-code-execution.md](../code-execution/design-code-execution.md) (KD-5, KD-6), `mcp_servers` и `mcp_accounts` — [design-mcp-connect.md](../enterprise-access/design-mcp-connect.md) (KD-1), `model_providers` — [model-providers/design-core.md](../model-providers/design-core.md) (KD-1).
 
-Корень создаёт операция `start`: задачу и сессию одной транзакцией. Ребёнка создаёт транзакция итога родителя вместе со `spawn`. Запуск с нуля дочернего агента создаёт задачу, а затем сессию своей транзакцией; если процесс умер между ними, первый шаг агента создаёт строку из снимка во входе задачи.
+Корень создаёт операция `start`: задачу и беседу одной транзакцией. Ребёнка создаёт транзакция итога родителя вместе со `spawn`. Запуск с нуля тоже создаёт задачу и беседу одной транзакцией.
 
 ### State Transitions and Invariants
 
@@ -847,7 +847,7 @@ erDiagram
 | Статус задачи runtime | Статус агента | Метка MC-3 |
 |---|---|---|
 | `queued`, `running`, `waiting` с причиной `messages` — без признаков ниже | `working` | «Работает» |
-| `waiting` с причиной `decision` | `awaiting_confirmation` | «Ждёт подтверждения» |
+| `waiting` с причиной `children` и открытым вопросом `runtime.question` | `awaiting_confirmation` | «Ждёт подтверждения» |
 | `queued` или `running` с ждущим сообщением `interrupt`; `waiting` с отметкой «прерван» | `interrupted` | «Прерван» |
 | `completed` | `completed` | «Завершён» |
 | `failed` | `failed` | «Сбой» |
@@ -946,7 +946,7 @@ stateDiagram-v2
 - **UC-E8: Выбор модели** — covers AC-04.1, AC-04.2, AC-04.3, AC-13.2, DC-2
   - Given: процедура старта; строки: запись с моделью, запись без модели, запись с моделью, которую сотруднику не разрешили.
   - When: агента запускают.
-  - Then: модель записи, модель чата по умолчанию и отказ `model_not_allowed` до создания агента; `get` показывает модель снимка без токенов и стоимости. Остальные отказы старта проверяют тесты [custom-agents/design-runtime.md](../custom-agents/design-runtime.md) и [model-providers/design-core.md](../model-providers/design-core.md).
+  - Then: модель записи, модель чата по умолчанию и отказ `model_not_allowed` до создания агента; `get` показывает модель версии без токенов и стоимости. Остальные отказы старта проверяют тесты [custom-agents/design-runtime.md](../custom-agents/design-runtime.md) и [model-providers/design-core.md](../model-providers/design-core.md).
 - **UC-E9: История вызова** — covers AC-13.1
   - Given: агент сделал читающий вызов, вызов с ошибкой инструмента и вызов, которому отказано.
   - When: читают историю.
@@ -990,3 +990,4 @@ stateDiagram-v2
 | 1.7 | 2026-11-30 | Решение владельца: `AgentFactory` строит объект агента на каждом шаге, объект живёт один шаг |
 | 1.8 | 2026-11-30 | Чистый репозиторий: из заголовка KD-2 убрана ссылка на сторонний продукт |
 | 1.9 | 2026-12-04 | Сверка с context-window: `AGENT_COMPACT_AT_TOKENS` удалена, порог сжатия считается от окна модели |
+| 1.10 | 2026-12-06 | Чистка от устаревших описаний |

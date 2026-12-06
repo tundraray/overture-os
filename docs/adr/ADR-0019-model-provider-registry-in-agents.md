@@ -20,7 +20,7 @@ Accepted (2026-11-20); связь каталога с реестром — по 
 
 ## Context
 
-Сегодня ключ, адрес и модель по умолчанию сервер читает из `ANTHROPIC_API_KEY`, `AGENTS_ANTHROPIC_BASE_URL` и `AGENT_DEFAULT_MODEL` при старте. PRD фичи `model-providers` требует, чтобы провайдеров и ключи задавал администратор в базе, а переменных окружения для них не было ([prd.md](../features/model-providers/prd.md), FR-01, FR-02). Пакет пишет и читает только таблицы своего префикса, не импортирует `apps/api` и получает порты параметрами ([ADR-0004](ADR-0004-agent-framework-packages.md), [code-system README](../code-system/README.md)).
+На момент решения ключ, адрес и модель по умолчанию сервер читал из `ANTHROPIC_API_KEY`, `AGENTS_ANTHROPIC_BASE_URL` и `AGENT_DEFAULT_MODEL` при старте. PRD фичи `model-providers` требует, чтобы провайдеров и ключи задавал администратор в базе, а переменных окружения для них не было ([prd.md](../features/model-providers/prd.md), FR-01, FR-02). Пакет пишет и читает только таблицы своего префикса, не импортирует `apps/api` и получает порты параметрами ([ADR-0004](ADR-0004-agent-framework-packages.md), [code-system README](../code-system/README.md)).
 
 **Почему это архитектурное решение.**
 

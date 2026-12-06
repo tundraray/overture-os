@@ -150,49 +150,11 @@ Follows the [code system](../../code-system/README.md).
 
 ## Design
 
-### Как устроено сейчас
+### Как устроено
 
 ```mermaid
 ---
-title: "Сейчас: библиотека и общие записи"
-config:
-  theme: base
-  look: classic
-  themeVariables:
-    primaryColor: "#eef1f5"
-    primaryBorderColor: "#4b5563"
-    primaryTextColor: "#1a1a1a"
-    lineColor: "#6b7280"
-  flowchart:
-    curve: step
----
-flowchart TB
-    main["MainView<br/>вид library"]
-    screen["LibraryScreen<br/>Мои, От коллег, От компании"]
-    row["LibraryRow"]
-    page["RecordPage"]
-    editor["RecordEditor и DeepAgentCard<br/>кнопка «Кто видит»"]
-    view["RecordView<br/>чужая запись"]
-    share["ShareDialog<br/>роли сотрудника, роли компании"]
-    panel["LibrarySection панели<br/>Системные, Открытые ролям, Запреты"]
-    main --> screen
-    main --> page
-    screen --> row
-    page --> editor
-    page --> view
-    row --> share
-    editor --> share
-    classDef unchanged fill:#eef1f5,stroke:#4b5563,stroke-width:1.5px,color:#1a1a1a
-    class main,screen,row,page,editor,view,share,panel unchanged
-```
-
-Библиотека и страница записи читают один список `libraryIndex` и запись по id. Своей записью сотрудник делится с ролями из строки и из редактора, администратор открывает системные записи кому угодно и закрывает чужие в панели.
-
-### Куда встаёт изменение
-
-```mermaid
----
-title: "После: плагин на тех же экранах"
+title: "Плагин на тех же экранах"
 config:
   theme: base
   look: classic
@@ -231,7 +193,7 @@ flowchart TB
     class main unchanged
 ```
 
-`ShareDialog` вызывает только страница плагина. Окно «Добавить в плагин» открывают страница плагина (выбор своей записи) и меню своей записи в строке и в редакторе (выбор плагина). Панель администратора меняется отдельно: `LibrarySection` получает вкладки «Встроенные» и «Плагины», а `RolePage` — переключатель права.
+Библиотека и страница записи читают один список `libraryIndex` и запись по id. `ShareDialog` вызывает только страница плагина. Окно «Добавить в плагин» открывают страница плагина (выбор своей записи) и меню своей записи в строке и в редакторе (выбор плагина). Панель администратора меняется отдельно: `LibrarySection` получает вкладки «Встроенные» и «Плагины», а `RolePage` — переключатель права.
 
 ### Architecture (C1–C4)
 
@@ -574,30 +536,6 @@ sequenceDiagram
 - Страница плагина не склеивает ответ действия с прочитанными данными: после каждого действия она перечитывает плагин (KD-3).
 - Получатель не видит кнопок ведущего: их условие — флаги `canEdit`, `canShare`, `canDelete`, которые сервер отдаёт только тому, кто ведёт плагин.
 
-### Что удаляется
-
-Пути — от `apps/web/src`.
-
-- **Файл целиком**: `components/admin/library/employee-record-page.tsx`; `panelRecordHref` переезжает к `systemRow` в `library-section.tsx`.
-- **`components/library/share-dialog.tsx`**: `EmployeeAudience`, `roleOptions`, `Delivery`, выбор «все / выбранные» в `AdminAudience`, вызов `adminApi.library.saveAudience`.
-- **`components/library/editor-header.tsx`**: `EmployeeAudienceButton`, абзац `chatAudience`, `ShareDialog` и пропсы `onShared`, `sharing`, `onSharingChange`; `AudienceButton` и `audienceText` переезжают в `plugin-page.tsx`.
-- **`components/library/library-row.tsx`**: `banText`, пометка запрета, пункт «Поделиться», `ShareDialog`, `shareBlocked`, проп `noRoles`; правило `alone` у «Доработать в чате» — своя запись теперь всегда только у владельца.
-- **`components/library/record-label.tsx`**: `AudienceBadge`, `audienceOf`, `audience` в данных подписи, аудитория в подсказке чипа и в произносимом тексте.
-- **`components/library/deep-agent-card.tsx`**: `banText`, блок запрета, состояние `sharing` и его пропсы (ключ `share.save` его кнопки переезжает в ключи карточки).
-- **`components/library/record-editor.tsx`**: `banText`, баннер запрета, состояния `shared` и `sharing`, уведомление MC-18 с «Поделиться» после создания системной записи, уведомление `everyoneGets`.
-- **`components/library/delete-record-dialog.tsx`**: тексты по аудитории (`delete.everyone`, `delete.roles`) и вариант панели; плагин получает текст MC-24.
-- **`components/library/library-screen.tsx`**: группы `colleagues` и `company`, чтение `libraryApi.myRoles` и `noRoles`.
-- **`components/admin/library/library-section.tsx`**: `sharedColumns`, `bansColumns`, `SharedTab`, `BansTab`, `AuthorCell`, `AudienceCell`, `closable`, `CreateButton`, удаление в `systemRow`, ветка `EmployeeRecordPage`.
-- **`components/admin/library/system-record-page.tsx`**: `NewSystemRecordPage`.
-- **`lib/library/library-api.ts`**: прежнее тело `saveAudience`, `myRoles`.
-- **`lib/admin/admin-api.ts`**: `library.shared`, `library.bans`, `library.saveAudience`, `library.close`, `library.liftBan`, `library.create`, `library.remove`, `BannedRecordListSchema` и их импорты.
-- **`lib/library/library-errors.ts`**: `shareBlockedReason`, поле контекста `role`, причины `role_not_member`, `sharing_banned`, `audience_fixed`.
-- **`lib/library/record-action.ts`**: действия `close` и `unban`.
-- **`lib/library/record-rules.ts`**: роли в `recipientNote` (правило переходит на плагин).
-- **`lib/shell-route.ts`**: вкладки `shared` и `bans`, `adminNewRecordPath` и вид страницы панели `newRecord`.
-- **Каталоги** (`ru` и `en`): `library.json` — `screen.colleagues`, `screen.company`, `screen.noShared`, `screen.noRoles`, `screen.noCompany`, `row.share`, `ban`, `editor.onlyAdmins`, `editor.share`, `editor.everyoneGets`, `editor.header.audience`, `editor.header.everyone`, `editor.header.chosen`, `editor.header.onlyAdmins`, `editor.header.chatAudience`, `label.company`, `label.onlyYou`, `label.spoken.author`, `delete.everyone`, `delete.roles`, блок `share` кроме тех ключей, что берёт новое окно; `admin.json` — `library.tabs.shared`, `library.tabs.bans`, `audience`, `closedAt`, `author`, `roles`, `inChat`, `liftBan`, `banLifted`, `sharedEmpty`, `bansEmpty`, `rolesLine`, `close`, `closeTitle`, `closeBody`, `closed`, `noMatches`, `search` и ключи создания и удаления системной записи; `errors.json` — `library.roleNotMember`, `library.sharingBanned`, блок `library.shareBlocked`. Ключ, который собирается шаблоном (`tabs.${value}`), проверяется по его шаблону.
-- **Тесты**: в `components/shell/custom-agents-web.int.test.tsx` — INT-5 целиком (случай сохранения встроенной записи в панели переезжает в оставшийся тест, случай удаления системной записи уходит), в INT-1 — строка с кнопкой «Кто видит» под запретом и проверка кнопки «Поделиться»; случаи `role_not_member`, `sharing_banned`, `audience_fixed` в `lib/library/library-errors.test.ts`; строки пояснения о ролях в `lib/library/record-rules.test.ts`; строки `shared` и `bans` в `lib/shell-route.test.ts`; поля `ban` и `canShare` личной записи в `test/fixtures.ts`.
-
 ## Тесты
 
 Перечень — вход для общего захода после реализации всех трёх частей; в шагах сборки тестов нет.
@@ -659,3 +597,4 @@ sequenceDiagram
 | Version | Date | Change |
 |---------|------|--------|
 | 1.0 | 2026-11-29 | Initial version |
+| 1.1 | 2026-12-06 | Чистка от устаревших описаний |

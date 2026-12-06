@@ -32,7 +32,7 @@
 
 ## Context
 
-Runtime исследований живёт в `apps/api/src/research`, слой данных схемы `app` — в `src/database`, миграции — в `apps/api/migrations` ([ADR-0003](ADR-0003-drizzle-data-layer.md)). Runtime связан с Nest декораторами DI, `Logger` и `ConfigService`, а владельца беседы проверяет прямо через `ThreadsService`. Поэтому его тесты с Postgres поднимают весь `AppModule` с Mastra и чатом.
+На момент решения runtime исследований жил в `apps/api/src/research`, слой данных схемы `app` — в `src/database`, миграции — в `apps/api/migrations` ([ADR-0003](ADR-0003-drizzle-data-layer.md)). Runtime был связан с Nest декораторами DI, `Logger` и `ConfigService`, а владельца беседы проверял прямо через `ThreadsService`. Поэтому его тесты с Postgres поднимали весь `AppModule` с Mastra и чатом.
 
 Дальше на runtime строятся `mcp-source` (спроектирован, не собран), движок глубокого исследования и оценка; оценка запускает движок без сервера. Ограничения того же PRD (Constraints) требуют фреймворка из приватных пакетов, где `apps/api` — только точка входа, а граница [ADR-0001](ADR-0001-durable-runtime-owner.md) сохраняется.
 
