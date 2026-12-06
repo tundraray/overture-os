@@ -129,15 +129,18 @@ export function ChatHeaderView({
           {...menuButtonProps}
           variant="ghost"
           size="icon-sm"
-          className={cn(ICON_BUTTON, 'relative md:hidden')}
+          className={cn(ICON_BUTTON, 'md:hidden')}
           aria-label={t(hasNews ? 'header.menuWithNews' : 'header.menu')}
           aria-haspopup="dialog"
           // Below 768 px the rail is in the shelf behind "Menu": the tour's "Agents" step stands at it (D-23).
           data-tour={'agents' satisfies TourStepName}
           onClick={toggleSidebar}
         >
-          <MenuIcon aria-hidden />
-          {hasNews && <NewsDot />}
+          {/* The touch button is larger than its icon: the dot keeps to the icon, as on a rail button. */}
+          <span className="relative flex p-1">
+            <MenuIcon aria-hidden />
+            {hasNews && <NewsDot />}
+          </span>
         </Button>
       </WithTooltip>
       {heading ?? <PageTitle title={title} />}
