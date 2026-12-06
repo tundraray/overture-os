@@ -12,15 +12,15 @@
 
 ### Key Decisions
 
-#### KD-1: Два экрана — виды маршрута оболочки по образцу расписаний, а пункт «Задачи» — первый в `SectionNavItems`
+#### KD-1: Два экрана — виды маршрута оболочки по образцу расписаний, а пункт «Задачи» — ссылка полосы иконок после «Бесед»
 
-Экраны ложатся на [shell-route.md](../../code-system/patterns/shell-route.md) так же, как `schedules` и `schedule`: два новых вида в `parseShellRoute`, функции адресов списка и задачи, одна пустая страница `app/(chat)/tasks/[[...path]]/page.tsx`, ветки в `MainView`, `isPageRoute` и `AppSidebar`. Адрес `/tasks` свободен: путь `/agents/:id/tasks` разбирается своей веткой и не меняется. Пункт сайдбара — ещё один `SectionNavItem` перед «Агентами»; отметка текущего раздела, подсказка свёрнутой полосы и закрытие шторки на телефоне у него от этого компонента. Простого варианта проще шаблона нет: шаблон и есть самый короткий путь в оболочку.
+Экраны ложатся на [shell-route.md](../../code-system/patterns/shell-route.md) так же, как `schedules` и `schedule`: два новых вида в `parseShellRoute`, функции адресов списка и задачи, одна пустая страница `app/(chat)/tasks/[[...path]]/page.tsx`, ветки в `MainView` и `isPageRoute`. Адрес `/tasks` свободен: путь `/agents/:id/tasks` разбирается своей веткой. Пункт «Задачи» — `RailLink` в `nav-rail.tsx` после «Бесед»; отметку текущего раздела и подсказку он берёт у этого компонента. Простого варианта проще шаблона нет: шаблон и есть самый короткий путь в оболочку.
 
 #### KD-2: Свежесть — `useResource`, перечитывание после своего действия и по видам `change` бесед; своего канала нет
 
 Оба экрана читают данные `useResource` ([read-on-open.md](../../code-system/patterns/read-on-open.md)), после своего действия зовут `reload()` и перечитывают по подписке живого стора по видам из live-feed ([design-web.md, KD-1](../live-feed/design-web.md#kd-1-виды-изменения-фильтрует-подписка-живого-стора-неизвестный-вид-идёт-путём-ready)):
 
-- **Список** перечитывается по `state`, `summary`, `deleted` любой беседы и по `ready`. Это ровно подписка списка расписаний, поэтому список трекера берёт тот же хук `useReloadOnAnyTree` из `schedule-parts.tsx` в его виде после live-feed; второй пользователь переносит хук в `src/hooks`.
+- **Список** перечитывается по `state`, `summary`, `deleted` любой беседы и по `ready`. Это ровно подписка списка расписаний, поэтому список трекера берёт тот же хук `useReloadOnAnyChange` (`lib/shell/use-reload-on-any-change.ts`).
 - **Экран задачи** перечитывается по `entries` корневого агента, `state`, `summary` и `deleted` своих бесед и по `ready`. Свои беседы — id из `conversations` последнего ответа. Это правило ленты беседы из таблицы live-feed, только по нескольким беседам. `entries` корня нужен, потому что отчёт `tracker_report` пишет чат-корень, и сигнал его коммита — `entries` и `state` беседы ([design-server.md](./design-server.md), C3 «список задач»).
 
 Неудачное перечитывание не стирает экран: экран задачи держит последний прочитанный `TrackerTaskView` сам и при ошибке перечитывания показывает его дальше, а ошибку только пишет в лог. Поле комментария и его текст поэтому не пропадают. Экран ошибки — только при неудаче первого чтения; 404 при перечитывании ведёт на «Задача не найдена». Отвергнуто: держать данные при ошибке в самом `useResource` — общий хук сменил бы поведение страниц библиотеки, панели и расписаний ради одного экрана.
@@ -33,7 +33,7 @@
 
 #### KD-4: Поле «Агент» — одно общее поле над `useChatAgents()`; окно расписания теряет свою копию списка
 
-Сегодня окно расписания строит список агентов сам — тот же конвейер `canUseInChat` и `builtinName`, что `useChatAgents()` для «+» и `@` (`schedule-dialog.tsx`, `agentChoices`), и рисует поле `AdminSelectField` с «Агентом чата» первым. Диалогу поручения нужно то же поле (TT-09, AC-04.3), и сервер принимает поручением тот же набор — правило чипа `inRootLaunchSet` ([design-server.md](./design-server.md)). Это поле выносится из окна расписания в одно общее поле агента; список ему даёт `useChatAgents()`, а «Агент чата» и значки вида он ставит сам. Окно расписания передаёт полю свой список из `useChatAgents()` вместе с сохранённым агентом расписания (`agentChoices` остаётся у окна), а свой конвейер удаляет. Диалог поручения передаёт список как есть. Агент по умолчанию — агент последнего поручения (`conversations[0].agent`), если его id есть в списке, иначе «Агент чата» (UXRD KD-6). Отвергнуто: только общий список без общего поля — двадцать строк поля стояли бы двумя копиями; третий конвейер в диалоге — то, чего просит не делать задача.
+Поле агента — общий компонент `AgentField` (`features/library/agent-field.tsx`): список ему даёт `useChatAgents()`, а «Агент чата» и значки вида он ставит сам. Окно расписания передаёт полю свой список вместе с сохранённым агентом расписания (`agentChoices`), диалог поручения — список как есть (TT-09, AC-04.3). Сервер принимает поручением тот же набор — правило чипа `inRootLaunchSet` ([design-server.md](./design-server.md)). Агент по умолчанию — агент последнего поручения (`conversations[0].agent`), если его id есть в списке, иначе «Агент чата» (UXRD KD-6). Отвергнуто: только общий список без общего поля — двадцать строк поля стояли бы двумя копиями; третий конвейер в диалоге — то, чего просит не делать задача.
 
 #### KD-5: Подпись задачи — из `trackerTask` вида беседы, в ряду действий `ChatHeader` перед `ForksButton`
 
@@ -59,7 +59,7 @@ FR-13 меняет слова, а не устройство: вкладка в `
 
 - **Prerequisite ADRs**: [ADR-0020](../../adr/ADR-0020-next-intl-client-layer.md) — тексты через `next-intl` в React.
 
-Часть покрывает FR-10 – FR-13 и NFR-04 и показывает веб-поверхность критериев `server` (FR-01 – FR-09) через его контракт. Часть строится после live-feed, agent-guidance, chat-scheduling и theming и проектируется на их дизайны там, где они трогают те же файлы: подписка по видам вместо `onTree` и лента окнами — [live-feed design-web.md](../live-feed/design-web.md); окно расписания без «Без вас», с полем «Доступ» — [chat-scheduling design-web.md](../chat-scheduling/design-web.md).
+Часть покрывает FR-10 – FR-13 и NFR-04 и показывает веб-поверхность критериев `server` (FR-01 – FR-09) через его контракт. Часть строится после live-feed, agent-guidance, chat-scheduling и theming и проектируется на их дизайны там, где они трогают те же файлы: подписка по видам и лента окнами — [live-feed design-web.md](../live-feed/design-web.md); окно расписания с полем «Доступ» — [chat-scheduling design-web.md](../chat-scheduling/design-web.md).
 
 **Out of scope**
 
@@ -81,16 +81,16 @@ Follows the [code system](../../code-system/README.md).
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| Виды `/tasks`, `/tasks/:id`, пустая страница, ветки `MainView`, `AppSidebar`, `isPageRoute` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | по образцу `schedules`, `schedule` (KD-1) |
-| `trackerApi`, `describeTrackerError` в `lib/tracker/` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | new | по образцу `schedulesApi`, `describeSchedulesError`; схемы из `@overture-os/contracts` |
+| Виды `/tasks`, `/tasks/:id`, пустая страница, ветки `MainView`, `NavRail`, `isPageRoute` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | по образцу `schedules`, `schedule` (KD-1) |
+| `trackerApi`, `describeTrackerError` в `features/tracker/` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | new | по образцу `schedulesApi`, `describeSchedulesError`; схемы из `@overture-os/contracts` |
 | Экран «Задачи» и экран задачи | [read-on-open.md](../../code-system/patterns/read-on-open.md) | new | как `schedules-screen.tsx` и `schedule-screen.tsx` (KD-2) |
-| Хук перечитывания по любой беседе | [read-on-open.md](../../code-system/patterns/read-on-open.md) | reused | `useReloadOnAnyTree` переезжает в `src/hooks` (KD-2) |
+| Хук перечитывания по любой беседе | [read-on-open.md](../../code-system/patterns/read-on-open.md) | reused | `useReloadOnAnyChange` (KD-2) |
 | Раскладка списка по группам | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | одна функция рядом с экраном (KD-3) |
 | Поле «Агент» | — | extended | вынесено из `ScheduleDialog`, список — `useChatAgents()` (KD-4) |
 | `PageHeader` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | элемент вместо `h1` (KD-6) |
 | `FeedView`, `feedViewOf` | — | extended | поле `trackerTask` (KD-5) |
 | `ThreadNotice` | — | extended | варианты «задача не найдена» и «не удалось загрузить задачу» |
-| Компоненты трекера: статус, список, лента, беседы, диалог | — | new | по спецификациям [tracker-status.md](../../design-system/components/tracker-status.md), [tracker-list.md](../../design-system/components/tracker-list.md), [tracker-feed.md](../../design-system/components/tracker-feed.md), [tracker-conversations.md](../../design-system/components/tracker-conversations.md); искали в `components/agents` и `components/schedules` — список задач плана и `DataTable` не знают групп и поля комментария (UXRD Component Inventory) |
+| Компоненты трекера: статус, список, лента, беседы, диалог | — | new | по спецификациям [tracker-status.md](../../design-system/components/tracker-status.md), [tracker-list.md](../../design-system/components/tracker-list.md), [tracker-feed.md](../../design-system/components/tracker-feed.md), [tracker-conversations.md](../../design-system/components/tracker-conversations.md); искали в `features/agents` и `features/schedules` — список задач плана и `DataTable` не знают групп и поля комментария (UXRD Component Inventory) |
 
 ## Acceptance Criteria
 
@@ -170,7 +170,7 @@ config:
 ---
 flowchart TB
     shell["ChatShell<br/>группа (chat)"]
-    sidebar["AppSidebar<br/>пункт «Задачи»"]
+    sidebar["NavRail<br/>пункт «Задачи»"]
     header["ChatHeader<br/>ряд действий беседы"]
     main["MainView<br/>экран по виду маршрута"]
     caption["подпись «По задаче»"]
@@ -580,27 +580,19 @@ sequenceDiagram
 |---|---|
 | `lib/shell-route.ts` | два вида маршрута, функции адресов `/tasks` и `/tasks/:id`, ветка `parseShellRoute`, `isPageRoute` (KD-1) |
 | `app/(chat)/tasks/[[...path]]/page.tsx` | новая пустая страница (KD-1) |
-| `components/shell/main-view.tsx` | два экрана трекера |
-| `components/shell/app-sidebar.tsx` | пункт «Задачи» первым в `SectionNavItems` |
-| `components/shell/chat-header.tsx` | подпись перед `ForksButton` (KD-5) |
-| `components/shell/page-header.tsx` | элемент вместо `h1` (KD-6) |
-| `components/shell/thread-notice.tsx` | варианты «задача не найдена» и «не удалось загрузить задачу» |
-| `lib/feed/to-feed.ts` | `trackerTask` в `FeedView` и `feedViewOf` (KD-5) |
-| `lib/tracker/` — новые файлы | `trackerApi`, `describeTrackerError` |
-| `components/tracker/` — новые файлы | экраны, статус, список, лента, беседы, диалог, раскладка по группам |
-| `components/schedules/schedule-dialog.tsx` | поле «Агент» — общее поле над `useChatAgents()` (KD-4) |
-| `components/schedules/schedule-parts.tsx`, `schedules-screen.tsx`, `schedule-screen.tsx` | хук перечитывания по любой беседе уезжает в `src/hooks` (KD-2) |
-| общий файл поля «Агент» — новый | поле из окна расписания (KD-4) |
-| `i18n/catalog.ts`, `i18n/translations/{en,ru}/tracker.json` | новая область `tracker`: MC-2 – MC-14 |
-| `i18n/translations/{en,ru}/shell.json` | пункт сайдбара MC-1 |
+| `features/shell/main-view.tsx` | два экрана трекера |
+| `features/shell/nav-rail.tsx` | пункт «Задачи» в полосе иконок |
+| `features/shell/chat-header.tsx` | подпись перед `ForksButton` (KD-5) |
+| `components/page-header.tsx` | элемент вместо `h1` (KD-6) |
+| `components/thread-notice.tsx` | варианты «задача не найдена» и «не удалось загрузить задачу» |
+| `features/chat/feed/to-feed.ts` | `trackerTask` в `FeedView` и `feedViewOf` (KD-5) |
+| `features/tracker/` | `trackerApi`, `describeTrackerError`; экраны, статус, список, лента, беседы, диалог, раскладка по группам |
+| `features/schedules/schedule-dialog.tsx` | поле «Агент» — общее поле над `useChatAgents()` (KD-4) |
+| `features/library/agent-field.tsx` | общее поле «Агент» (KD-4) |
+| `i18n/catalog.ts`, `i18n/translations/{en,ru}/tracker.json` | область `tracker`: MC-2 – MC-14 |
+| `i18n/translations/{en,ru}/shell.json` | пункт полосы MC-1 |
 | `i18n/translations/{en,ru}/agents.json` | значения ключей MC-15 (KD-7) |
-| `i18n/translations/{en,ru}/schedules.json`, `common.json` | подписи поля «Агент» и «Агент чата» переезжают к общему полю |
-
-**Что удаляется в этой части**
-
-- В `schedule-dialog.tsx`: свой конвейер списка агентов (`canUseInChat`, `builtinName` над `libraryIndex`) и встроенное поле `AdminSelectField` агента.
-- В `schedule-parts.tsx`: хук перечитывания по любой беседе — переезжает, копии не остаётся.
-- Ключи `schedules.dialog.agent` и `schedules.dialog.chatAgent`, когда их забирает общее поле.
+| `i18n/translations/{en,ru}/schedules.json`, `common.json` | подписи общего поля «Агент» и «Агент чата» |
 
 ## Test Strategy
 
@@ -651,3 +643,4 @@ jsdom не показывает раскладку, фокус и переход
 | 1.0 | 2026-11-28 | Первая версия |
 | 1.1 | 2026-11-28 | `server` шлёт `summary` бесед задачи при переименовании и удалении: подпись освежает прежняя подписка ленты, операция `ThreadFeeds` убрана (KD-5); список агентов — правило чипа `inRootLaunchSet` (KD-4); два вопроса к `server` закрыты |
 | 1.2 | 2026-11-30 | Из ключей MC-15 убран «шаг {N}» у поручения: поручение `task` со списком задач не связано (UXRD v1.2). Из открытого вопроса убраны ключи `agents.tasksOpen` и `library.taskList`: уведомления об открытых задачах в конце хода и флага списка задач у записи больше нет ([design-task-list.md](../deep-agents/design-task-list.md) v1.2) |
+| 1.3 | 2026-12-06 | Чистка от устаревших описаний |

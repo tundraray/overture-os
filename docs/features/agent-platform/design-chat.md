@@ -30,7 +30,7 @@
 
 #### KD-2: Команды — обычный HTTP, живые изменения — один поток SSE с заметками, данные — перечитывание
 
-Ответ готовит воркер, поэтому запрос не держит ответ модели. Поток `GET /api/events` несёт заметку `tree` с id беседы, когда в её дереве записалось событие runtime ([design-runtime.md](./design-runtime.md#contract-definitions), канал `runtime_events`), и веб перечитывает вид экрана с последнего номера записи. Переподключение после обрыва или рестарта — то же перечитывание по первому событию `ready`, поэтому номер последнего события, буфер повторов и `Last-Event-ID` не нужны. Не взяты: события с данными и дочитывание `listAfter` по курсору — курсор по многим деревьям и его согласование стоят дороже повторного чтения; WebSocket — в коде нет ни одного шлюза, а командам хватает HTTP.
+Ответ готовит воркер, поэтому запрос не держит ответ модели. Поток `GET /api/events` несёт заметку `tree` с id беседы, когда транзакция runtime изменила задачу или очередь её дерева ([design-runtime.md](./design-runtime.md#contract-definitions), канал `runtime_tree`), и веб перечитывает вид экрана с последнего номера записи. Переподключение после обрыва или рестарта — то же перечитывание по первому событию `ready`, поэтому номер последнего события, буфер повторов и `Last-Event-ID` не нужны. Не взяты: события с данными и дочитывание `listAfter` по курсору — курсор по многим деревьям и его согласование стоят дороже повторного чтения; WebSocket — в коде нет ни одного шлюза, а командам хватает HTTP.
 
 #### KD-3: Текст ответа приходит по частям через NOTIFY и нигде не хранится
 
@@ -50,7 +50,7 @@ AC-14.1 и UXRD («ответ стримится») требуют показы�
 
 - в `packages/agents` — порт `ON_TEXT_DELTA`, ради которого `ModelClient` вызывает `Agent.stream` с `maxSteps: 1` (KD-3);
 - в `packages/agents` — `agents.completeText` для заголовка: разовый вызов модели без задачи, который пишет строку журнала токенов без `taskId` (так журнал уже допускает), поэтому Mastra не остаётся в `apps/api`;
-- в `packages/runtime` — `decisions.listTree`, а в `packages/agents` на нём — `agents.sessions.confirmations(rootId, ownerId)`: запросы дерева со статусом `open`, `resolved` или `cancelled` и решением. Без этого беседа после перезагрузки теряла бы решённые копии запросов фоновых агентов (AC-14.2);
+- в `packages/agents` — `confirmations(rootId, ownerId)`: задачи-вопросы `runtime.question` дерева с их статусом и решением. Без этого беседа после перезагрузки теряла бы решённые копии запросов фоновых агентов (AC-14.2);
 - в `packages/agents` — `start` с id, который задаёт вызывающий, и операции корневой сессии `root`, `rootOwner`, `roots`, `touchRoot`, `renameRoot`, `titleRootIfEmpty`, `deleteRoot`: беседа — корневая сессия (KD-1), и `apps/api` не читает таблицы `agents` сам.
 
 Не взято: обходы в `apps/api` (свой вызов Mastra, чтение таблиц `agents` и `runtime`) — они нарушают правила пакетов [ADR-0004](../../adr/ADR-0004-agent-framework-packages.md).
@@ -71,7 +71,7 @@ AC-14.1 и UXRD («ответ стримится») требуют показы�
 
 - **Part**: `chat` — четвёртая часть Delivery Parts в PRD.
 - **Covers**: FR-14, FR-15, FR-16, FR-17; API для FR-21–FR-24 и FR-29; NFR-06 на каждой точке доступа этого API; NFR-02 и NFR-03 в доле беседы.
-- **Depends on**: [design-agents.md, Contract Definitions](./design-agents.md#contract-definitions) — `AgentsModule`, операции агентов `start`, `send`, `interrupt`, `stop`, `restart`, `get`, `list`, `history`, `resolveConfirmation` и операции корня из KD-6, `AgentView`, `HistoryEntry`, событие `agents.history_appended`. Операции агентов — сервисы `StartOperations`, `ControlOperations` и `ViewOperations`, которые `apps/api` внедряет; [design-runtime.md, Contract Definitions](./design-runtime.md#contract-definitions) — `tasks.get`, `inbox.listPending`, канал `runtime_events`, `ledger.monthSpend`, логгер `common`.
+- **Depends on**: [design-agents.md, Contract Definitions](./design-agents.md#contract-definitions) — `AgentsModule`, операции агентов `start`, `send`, `interrupt`, `stop`, `restart`, `get`, `list`, `history`, `resolveConfirmation` и операции корня из KD-6, `AgentView`, `HistoryEntry`. Операции агентов — сервисы `StartOperations`, `ControlOperations` и `ViewOperations`, которые `apps/api` внедряет; [design-runtime.md, Contract Definitions](./design-runtime.md#contract-definitions) — `tasks.get`, `inbox.listPending`, канал `runtime_tree`, `ledger.monthSpend`, логгер `common`.
 - **Prerequisite ADRs**: [ADR-0001](../../adr/ADR-0001-durable-runtime-owner.md) (состояние только в Postgres), [ADR-0003](../../adr/ADR-0003-drizzle-data-layer.md) (Drizzle, миграции вперёд), [ADR-0004](../../adr/ADR-0004-agent-framework-packages.md) (правила пакетов).
 - **Sibling parts**: `runtime`, `agents` — контракты выше; `web` — экраны поверх этого API.
 
@@ -95,15 +95,15 @@ Follows the [code system](../../code-system/README.md).
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
 | `ChatModule` в `apps/api/src/chat/` | обычный провайдер Nest ([composition-root.md](../../code-system/patterns/composition-root.md), Not For) | extended | — |
-| Операции корня в `agents.sessions` (`root`, `rootOwner`, `roots`, `touchRoot`, `renameRoot`, `titleRootIfEmpty`, `deleteRoot`) | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended — KD-1 | над `agent_sessions` |
-| `ConversationsService`, `ThreadsController` | — | extended | маршруты и формы бесед прежние; добавлены история, отправка, прерывание |
+| Операции корня в `agents.sessions` (`root`, `rootOwner`, `roots`, `touchRoot`, `renameRoot`, `titleRootIfEmpty`, `deleteRoot`) | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended — KD-1 | над `conversations` |
+| `ConversationsService`, `ThreadsController` | — | extended | маршруты и формы бесед, история, отправка, прерывание |
 | `AgentControlService`, `AgentsController`, `DecisionsController`, `SpendController` | — | new | тонкие обёртки над операциями `agents`, `runtime` с проверкой владельца |
 | `LiveHub`, `EventsController` | — | new — KD-2 | искали: SSE, WebSocket и `EventSource` в коде нет; NOTIFY слушает только runtime для своих воркеров |
 | `DeltaPublisher` | — | new — KD-3 | `pg_notify` через пул `RUNTIME_DATABASE` |
 | `TitleService` | — | extended | вызов модели — `agents.completeText` |
 | Курсор списка (`thread-cursor.ts`) | — | reused | тот же формат; выборка страницы уходит в SQL |
 | `ModelClient` (`packages/agents`) | — | extended — KD-3, KD-6 | поток, хук `onTextDelta`, `completeText` |
-| `confirmations`, `decisions.listTree` | — | extended — KD-6 | — |
+| `confirmations` | — | extended — KD-6 | — |
 
 ## Acceptance Criteria
 
@@ -189,7 +189,7 @@ flowchart LR
 ```
 
 - `api` принимает команды, отдаёт виды беседы и агентов и держит потоки SSE; отвечает чат в воркерах runtime того же процесса.
-- В `Postgres` беседа — строка `agent_sessions` её корня (Data Model); каналы `runtime_events` и `agent_text_delta` несут сигналы между экземплярами.
+- В `Postgres` беседа — строка `conversations` её корня (Data Model); каналы `runtime_tree`, `conversation_change` и `agent_text_delta` несут сигналы между экземплярами.
 - `web` меняется в своей части; здесь он только потребитель контракта.
 
 #### C3 · Components: api
@@ -304,7 +304,7 @@ flowchart TB
     class e6 r3
 ```
 
-- `LiveHub` держит одно отдельное соединение с `LISTEN runtime_events` и `LISTEN agent_text_delta` на процесс и раздаёт сигналы потокам своих вкладок. `rootId` из `runtime_events` и есть id беседы, поэтому искать беседу не нужно: хаб берёт только владельца корня у `agents.sessions.rootOwner` на каждую заметку, ничего не запоминая, и шлёт заметку `tree` только потокам этого владельца. У помеченного удалённым корня владельца нет, поэтому заметки его дерева не уходят никому. Часть текста несёт владельца и агента, и хаб отдаёт её только потоку того же владельца, который наблюдает этого агента.
+- `LiveHub` держит одно отдельное соединение с `LISTEN runtime_tree` и `LISTEN agent_text_delta` на процесс и раздаёт сигналы потокам своих вкладок. `rootId` из `runtime_tree` и есть id беседы, поэтому искать беседу не нужно: хаб берёт только владельца корня у `agents.sessions.rootOwner` на каждую заметку, ничего не запоминая, и шлёт заметку `tree` только потокам этого владельца. У помеченного удалённым корня владельца нет, поэтому заметки его дерева не уходят никому. Часть текста несёт владельца и агента, и хаб отдаёт её только потоку того же владельца, который наблюдает этого агента.
 - Потерянное соединение `LISTEN` хаб открывает заново и шлёт всем своим потокам `ready`, потому что сигналы за время обрыва потеряны.
 - `EventsController` — точка `@Sse()` NestJS: поток событий `MessageEvent` с полями `type` и `data` и подсказкой переподключения ([NestJS, Server-Sent Events](https://docs.nestjs.com/techniques/server-sent-events)). Каждые 20 с он шлёт `ping`, чтобы прокси не закрыл простаивающий поток.
 
@@ -365,7 +365,7 @@ sequenceDiagram
     A->>C: части текста, onTextDelta
     C->>W: SSE delta наблюдаемому агенту
     A->>R: итог шага с ответом
-    Note over R,DB: model_answer в истории, NOTIFY runtime_events
+    Note over R,DB: model_answer в истории, NOTIFY runtime_tree
     R->>C: NOTIFY с id корня
     C->>W: SSE tree
     W->>C: GET history после номера
@@ -444,7 +444,7 @@ sequenceDiagram
         R->>A: шаг инструментов
         A->>R: итог, сообщение после результата
     end
-    Note over R,DB: история дописана, NOTIFY runtime_events
+    Note over R,DB: история дописана, NOTIFY runtime_tree
     R->>C: NOTIFY с id корня
     C->>W: SSE tree
 ```
@@ -678,7 +678,7 @@ sequenceDiagram
 
 **Outcome:** беседа и её агенты для всех маршрутов не существуют, но ничего не стёрто: задачи, очереди, запросы, события и их доставки, сессии, журнал агентов с записями вызовов, сохранённые результаты, вызовы кода и проходы знаний остаются в базе (KD-1). Строки журнала токенов не тронуты, расход месяца не уменьшился. Отправка и удаление по очереди берут замок задачи корня, а отметку отправка читает из этой же заблокированной строки. Поэтому отправка, которая ждала удаления, видит беседу несуществующей, отвечает 404 `THREAD_NOT_FOUND` и не оживляет корень; отправка после удаления отвечает так же (KD-1).
 
-Остальные части видят удалённое дерево по своим правилам: извлечение знаний — [self-learning/design-core.md](../self-learning/design-core.md), счёт `firstRun` — [design-agents.md, Data Model](./design-agents.md#data-model).
+Остальные части видят удалённое дерево по своим правилам: счёт `firstRun` — [design-agents.md, Data Model](./design-agents.md#data-model).
 
 **Failure handling:**
 
@@ -744,11 +744,11 @@ sequenceDiagram
 
 - **Порт `ON_TEXT_DELTA`** (`OnTextDelta`) — `ModelClient` вызывает хук на каждую часть текста с `ownerId`, `rootId`, `agentId`, `offset`, `text`; ошибка хука логируется и не ломает шаг.
 - **`agents.completeText({ ownerId, system, prompt, maxOutputTokens, signal })`** — один вызов модели вне задачи; пишет строку журнала без `taskId`; возвращает текст.
-- **`agents.sessions.confirmations(rootId, ownerId)`** отдаёт `Confirmation` всех статусов; строится на `decisions.listTree(rootId, ownerId)` runtime, который возвращает запросы дерева со статусом, решением и временем.
+- **`confirmations(rootId, ownerId)`** отдаёт `Confirmation` всех статусов; строится на задачах-вопросах дерева из `tasks.listTree(rootId, ownerId)`: вход вопроса — запрос, итог — решение.
 - **`agents.sessions.start({ agentId?, ownerId, prompt, description, record? })`** — создаёт задачу и корневую сессию в одной транзакции; без `agentId` id новый, а занятый id — `TASK_EXISTS` runtime.
 - **Операции корневой сессии** (KD-1). Чужой корень, удалённый корень, сессия не-корень и отсутствующий id для них одинаково отсутствуют.
   - `root(rootId, ownerId)` — корневая сессия владельца: id, заголовок (пустой, пока не записан), время создания и изменения; иначе ничего.
-  - `rootOwner(rootId)` — владелец корневой сессии, кто бы он ни был; иначе ничего. Нужна `LiveHub`, потому что сигнал `runtime_events` не несёт владельца.
+  - `rootOwner(rootId)` — владелец корневой сессии, кто бы он ни был; иначе ничего. Нужна `LiveHub`, потому что сигнал `runtime_tree` не несёт владельца.
   - `roots({ ownerId, limit?, after? })` — корни владельца по времени изменения, затем по id, по убыванию, строго после `after`.
   - `touchRoot(rootId, ownerId)` поднимает корень в списке; `renameRoot(rootId, ownerId, title)` пишет заголовок, поднимает корень и возвращает его или ничего.
   - `titleRootIfEmpty(rootId, ownerId, title)` пишет заголовок только в пустой и отвечает, записан ли он.
@@ -772,7 +772,7 @@ sequenceDiagram
 
 ### Data Model
 
-Своей таблицы бесед у части нет. Беседа — строка `agent_sessions` её корня ([design-agents.md, Data Model](./design-agents.md#data-model)), а id беседы — `task_id` корня. Только у корня заполнены `title` (пустая строка, пока заголовка нет) и `updated_at` — ключ списка бесед владельца; у остальных сессий оба поля пусты, а `parent_id` и `root_id` есть у каждой сессии. Корень хранит ссылку на встроенную запись «Главный чат» (`record_*`, `builtin_key = 'chat'`), но вид API для корня отдаёт `origin: null`. Удалённая беседа — та же строка с отметкой `deleted_at`: список бесед и операции корня её не видят (KD-1). История, очередь, запросы, статусы и токены живут в таблицах `runtime_*` и `agent_*`.
+Своей таблицы бесед у части нет. Беседа — строка `conversations` её корня ([design-agents.md, Data Model](./design-agents.md#data-model)), а id беседы — id задачи корня. Только у корня заполнены `title` (пустая строка, пока заголовка нет) и `updated_at` — ключ списка бесед владельца. Корень ссылается на версию встроенного агента «Главный чат» (`agent_version_id`), но вид API для корня отдаёт `origin: null`. Удалённая беседа — дерево задач с отметкой `deleted_at`: список бесед и операции корня её не видят (KD-1). История — в `messages`, очередь, статусы и токены — в таблицах `runtime_*`.
 
 ### State Transitions and Invariants
 
@@ -892,3 +892,4 @@ stateDiagram-v2
 | 1.3 | 2026-11-21 | Беседа — корневая сессия |
 | 1.4 | 2026-11-21 | Удаление беседы — пометка `deleted_at` |
 | 1.5 | 2026-11-22 | Удалено описанное, чего нет в коде |
+| 1.6 | 2026-12-06 | Чистка от устаревших описаний |

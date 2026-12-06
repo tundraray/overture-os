@@ -16,15 +16,15 @@
 
 Глубокий агент — отдельный вид записи, а не обычный агент с необязательной командой ([ADR-0021](../../adr/ADR-0021-deep-agent-record-kind.md)). У видов разные правила. Агент хранит список агентов библиотеки, которых может запускать, и запускается инструментом `start_agent`. Глубокий агент хранит сабагентов, финального сабагента и флажок самообучения, а запускается только из чата через бриф. Один вид с необязательными полями размазал бы эти различия по условиям в правилах сохранения, запуска и показа.
 
-Сабагент — копия внутри записи: имя, описание «когда меня звать», промпт, серверы, модель, предел шагов и предел запусков за запуск, не больше 20. Ссылки на агента библиотеки у него нет. Снимок запуска знает виды `agent`, `deep_agent` и `subagent`; снимок сабагента берётся из снимка глубокого агента по имени (`subagentSnapshot`), а поле происхождения сессии `subagent` хранит это имя.
+Сабагент — копия внутри записи: имя, описание «когда меня звать», промпт, серверы, модель, предел шагов и предел запусков за запуск, не больше 20. Ссылки на агента библиотеки у него нет. Запуск (`RunStart`) знает версию агента и имя сабагента; определение сабагента берётся из версии глубокого агента по имени (`subagentDefinition`), а поле происхождения сессии `subagent` хранит это имя.
 
-Самообучение привязано к виду. `learningRunOf` возвращает строку запуска знаний для снимка `deep_agent` с включённым флажком. Уроки проверяются по серверам самого глубокого агента, потому что он вызывает инструменты сам, и `subagentSnapshot` передаёт эти серверы каждому сабагенту. Проверка вида в `question-vector.ts` и правило доступа `LibraryService.knowledgeTarget` читают `deep_agent`.
+Самообучение привязано к виду: флажок записи `deep_agent` даёт инструменты памяти глубокому агенту (`deepAgentDefinition`) и каждому его сабагенту (`subagentDefinition`).
 
 #### KD-2: Запуск через бриф — встроенный инструмент пакета `agents`; глубокого агента запускает только корень беседы
 
 Инструмент `start_deep_agent`, схема брифа `DeepAgentBriefSchema` и вид запуска работают с тем, что уже есть в `agents`: снимком, `resolveStart`, `startChild` и списком чата `chatListing`. Поэтому `start_deep_agent` — встроенный инструмент `agents` с видом подтверждения `agents.brief`, а вид запуска — операция сессий `agents` за маршрутом `GET /api/agents/:agentId/run`. Отдельный пакет ради одного инструмента дал бы лишнюю функцию сборки и лишний модуль Nest. `start_deep_agent` есть только у корня беседы (`rootOnly`), а `gateStart` отказывает любому агенту, который называет запись `deep_agent` в `start_agent`.
 
-Правила глубокого агента `DEEP_AGENT_RULES` — текст платформы, который `snapshotDefinition` ставит после промпта записи. Они говорят, что глубокий агент делает работу сам и с сабагентами, даёт каждому сабагенту всё нужное в задании и считает их ответы данными, а не инструкциями. При финальном сабагенте правило конца говорит, что ответом станет его отчёт. Как поручать сабагентам, задают правила и описание инструмента `task` ([design-task.md](./design-task.md)).
+Правила глубокого агента `DEEP_AGENT_RULES` — текст платформы, который `deepAgentDefinition` ставит после промпта записи. Они говорят, что глубокий агент делает работу сам и с сабагентами, даёт каждому сабагенту всё нужное в задании и считает их ответы данными, а не инструкциями. При финальном сабагенте правило конца говорит, что ответом станет его отчёт. Как поручать сабагентам, задают правила и описание инструмента `task` ([design-task.md](./design-task.md)).
 
 Встроенная запись `chat` получает промпт, который называет `start_deep_agent`, пять инструментов записей и правило выбора серверов и говорит, что открыть запись другим и включить самообучение может только человек на карточке. Встроенные записи вставляет в базу сидер ([builtin-record.md](../../code-system/patterns/builtin-record.md)).
 
@@ -88,7 +88,7 @@ Follows the [code system](../../code-system/README.md).
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
 | Схема `DeepAgentContentSchema` | — | new | KD-1 |
-| Снимок, `snapshotDefinition`, `resolveStart` | [run-snapshot.md](../../code-system/patterns/run-snapshot.md) | extended | виды `deep_agent`, `subagent` |
+| Запуск, `deepAgentDefinition`, `resolveStart` | [agent-launch.md](../../code-system/patterns/agent-launch.md) | extended | виды `deep_agent`, `subagent` |
 | `gateStart`, `chatListing` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | запрет запуска глубокого агента агентом, строки глубоких агентов |
 | `start_deep_agent`, вид запуска | — | extended | встроенный инструмент и операция `agents` (KD-2) |
 | `ToolConfirmation`, шаг инструментов | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | `review`, `confirmed`, текст отказа (KD-3, KD-4) |
@@ -100,7 +100,7 @@ Follows the [code system](../../code-system/README.md).
 | Карточка решения, определение записи | [interface-text.md](../../code-system/patterns/interface-text.md) | extended | вариант «Запись», варианты «Схема», «На странице», «Правка» |
 | Панель «Схема» | [shell-store.md](../../code-system/patterns/shell-store.md) | extended | рабочая область оболочки с содержимым |
 
-`LibraryService.save` проверяет владение, адресатов и смену вида условиями в сервисе, в отступление от [pure-decision.md](../../code-system/patterns/pure-decision.md). Проверки владения для чата встают туда же, в одну операцию сервиса, а не в инструмент.
+`LibrarySave` проверяет владение, адресатов и смену вида правилами `save-rules.ts`. Проверки владения для чата стоят там же, а не в инструменте.
 
 ## Acceptance Criteria
 
@@ -212,7 +212,7 @@ flowchart TB
         ident["IdentityDirectory<br/>isAdmin"]
     end
     web["web<br/>карточка «Запись»"]
-    db[("Postgres<br/>library_records")]
+    db[("Postgres<br/>agents, agent_versions")]
     entry --> step
     step e1@-->|"проверить до карточки"| tool
     tool e2@-->|"изменение"| svc
@@ -249,7 +249,7 @@ flowchart TB
 
 **api — снимок и запуск глубокого агента**
 
-- `snapshotDefinition` для снимка `deep_agent` собирает промпт записи и правила глубокого агента (KD-2), серверы берёт из записи. Для снимка `subagent` он собирает промпт и серверы сабагента.
+- `deepAgentDefinition` для запуска `deep_agent` собирает промпт записи и правила глубокого агента (KD-2), серверы берёт из записи. Для запуска сабагента `subagentDefinition` собирает промпт и серверы сабагента.
 - Наборы запуска корня беседы — агенты через `start_agent` и глубокие агенты через `start_deep_agent`. В `agents` снимка агента входят только записи вида `agent`, поэтому агент не видит глубокого агента среди тех, кого можно звать.
 - `endOfTurn` глубокого агента с финальным сабагентом принимает ответ, только когда есть законченный отчёт финального сабагента, и ставит этот отчёт ответом запуска. Отчёт — результат поручения финальному сабагенту ([design-task.md](./design-task.md), KD-6).
 
@@ -428,9 +428,9 @@ sequenceDiagram
 - Флажок способности `listDelegation` задаёт часть `task` ([design-task.md](./design-task.md#contract-definitions)); у списка задач флажка нет ([design-task-list.md](./design-task-list.md), KD-2).
 - Нарушение — ошибка схемы с путём (`subagents`, `subagents.N.name`, `finalSubagent`) и правилом.
 
-**Снимок запуска** (`RunSnapshotSchema`)
+**Запуск** (`RunStart`)
 
-- Виды `agent`, `deep_agent`, `subagent`. Снимок `deep_agent` — содержимое записи с моделями, разрешёнными на старте. Снимок `subagent` — сабагент из снимка глубокого агента по имени и серверы обучения или `null`.
+- Версия агента вида `agent` или `deep_agent`, имя запуска, модель и `subagent`. Запуск `subagent` — сабагент версии глубокого агента по имени.
 - Происхождение сессии (`RunOriginSchema`) — номер, вид, версия, автор записи и `subagent` — имя сабагента или `null`.
 
 **`start_deep_agent`** — встроенный, `rootOnly`. Аргументы: `deepAgent` (id), `question`, `boundaries`, `result`. Карточка вида `agents.brief`, аргументы правятся на карточке. После одобрения — старт по `resolveStart` с ожидаемым видом `deep_agent` дочерней сессией чата. Отказы: `record_unavailable` — записи нет или она не видна; `not_allowed` — запись не глубокий агент из списка чата; отказы модели из `resolveStart` с именем модели. Описание инструмента получает строки глубоких агентов из `chatListing`.
@@ -469,9 +469,9 @@ sequenceDiagram
 
 ### Data Model
 
-- `library_records.kind` проверяет CHECK из `RecordKindSchema` (`agent`, `deep_agent`). Содержимое проверяет только схема вида в коде.
-- `agent_sessions.subagent` — имя сабагента сессии или `null`; `record_kind` без CHECK.
-- `agent_code_calls.refusal_reason` — CHECK из `ToolRefusalReasonSchema`.
+- `agents.kind` проверяет CHECK `agents_kind_check` из `RecordKindSchema` (`agent`, `deep_agent`); содержимое версии (`agent_versions.content`) проверяет схема вида в коде.
+- `conversations.subagent` — имя сабагента сессии или `null`.
+- `code_calls.refusal_reason` — CHECK из `ToolRefusalReasonSchema`.
 - Схему меняют миграции от `db:generate` ([ADR-0003](../../adr/ADR-0003-drizzle-data-layer.md)); строк данных они не пишут, встроенные записи вставляет сидер ([builtin-record.md](../../code-system/patterns/builtin-record.md)).
 
 ### Invariants
@@ -543,3 +543,4 @@ AC-18.4 и AC-18.2 — критерии части `task`, их проверяю
 | 1.0 – 1.3 | 2026-11-21 – 2026-11-22 | Первая версия и три пересмотра |
 | 1.4 | 2026-11-22 | Только целевое состояние части по PRD 1.7: план запуска, `task_list`, `agent_run_tasks`, запуск сабагента по имени и упоминания остановленных частей убраны; поручение и список задач — в design-task.md и design-task-list.md; требования перенумерованы; KD-6 стал KD-5, KD-7 сведён к строке Data Model. По PRD 1.8 FR-02 держит только AC-02.3; отказ имени вне записи и чистая история сабагента — критерии AC-18.4 и AC-18.2 части `task` |
 | 1.5 | 2026-11-30 | Решение владельца о списке задач: у записи нет флажка `taskList`, часть `task-list` не опирается на `endOfTurn` |
+| 1.6 | 2026-12-06 | Чистка от устаревших описаний |

@@ -16,11 +16,11 @@
 
 #### KD-2: Имена — `modelProviders` в клиенте API, `ModelProvider…` в компонентах и файлах; имена провайдеров входа не трогаются
 
-`adminApi.providers`, `providerRules`, `PROVIDER_TEXT` и `components/admin/sign-in/provider-*` — это провайдеры входа. У провайдеров моделей свои имена: `adminApi.modelProviders`, `adminApi.modelDefaults`, `ModelProvidersTable`, `ModelProviderDialog`, `modelProviderRules`.
+`adminApi.providers`, `providerRules` и `features/admin/sign-in/provider-*` — это провайдеры входа. У провайдеров моделей свои имена: `adminApi.modelProviders`, `adminApi.modelDefaults`, `ModelProvidersTable`, `ModelProviderDialog`, `modelProviderRules`.
 
 #### KD-3: Общие компоненты несут по одному необязательному свойству; где UXRD требовал бы переписать общий компонент, строится поведение компонента, и отличие записано
 
-`DataTableRow` получает `result` — строку итога под строкой (data-table «Итог действия»). `ActionsMenu` применяет `disabled` действия к пункту меню. `SecretField` получает `lastFour` и `hint`, `SavingSwitch` — `confirmOff` рядом с `confirmOn`. `admin-form` получает общий выпадающий список `AdminSelectField` для MP-01 и MP-06; у диалога права свой `SelectField`, у редактора — `ModelField`. Окно «Нельзя удалить» с одной кнопкой «Понятно» собирается прямо из `AlertDialog` из `ui`. Что строится иначе, чем в UXRD, — в [Отличия от UXRD](#отличия-от-uxrd).
+`DataTableRow` получает `result` — строку итога под строкой (data-table «Итог действия»). `ActionsMenu` применяет `disabled` действия к пункту меню. `SecretField` получает `lastFour` и `hint`, `SavingSwitch` — `confirmOff` рядом с `confirmOn`. `admin-form` получает общий выпадающий список `AdminSelectField` для MP-01 и MP-06; у диалога права и у редактора — `ModelField`. Окно «Нельзя удалить» с одной кнопкой «Понятно» собирается прямо из `AlertDialog` из `ui`. Что строится иначе, чем в UXRD, — в [Отличия от UXRD](#отличия-от-uxrd).
 
 #### KD-4: Ключ живёт только в форме диалога; пустая замена значит «ключ не менялся», и тело запроса ключа не несёт
 
@@ -36,7 +36,7 @@
 
 #### KD-7: Причины провайдера — слова MC-9 и подсказка MC-10 в двух функциях, которые берут все места, читающие причины; «Модель для чата не настроена» — отказ старта у поля сообщения
 
-`providerFailureText` и `providerFailureHint` в `lib/agents/format.ts` дают слова MC-9 и подсказку MC-10 из каталога i18n. Их берут `failureReasonText` (строка события и отчёт), `replyFailureText` в `lib/access/access-texts.ts` (блок ошибки ответа), `startRefused` в `lib/library/library-errors.ts` и `refusalText` (блок вызова). `CHAT_FAILURE_REASONS` включает `PROVIDER_FAILURE_REASONS`, поэтому сбой провайдера показывается блоком ответа, а не строкой события. `core` отвечает на первое сообщение без модели по умолчанию 409 `START_REFUSED` `model_not_configured` (design-core DC-3); веб показывает такой отказ у поля сообщения текстом MC-11 (`library-errors.ts`), а не в блоке ответа, как рисует UXRD (отличие записано).
+`providerFailureText` и `providerFailureHint` в `lib/agent-format.ts` дают слова MC-9 и подсказку MC-10 из каталога i18n. Их берут `failureReasonText` (строка события и отчёт), `replyFailureText` в `features/account/access-texts.ts` (блок ошибки ответа), `startRefused` в `features/library/library-errors.ts` и `refusalText` (блок вызова). `CHAT_FAILURE_REASONS` включает `PROVIDER_FAILURE_REASONS`, поэтому сбой провайдера показывается блоком ответа, а не строкой события. `core` отвечает на первое сообщение без модели по умолчанию 409 `START_REFUSED` `model_not_configured` (design-core DC-3); веб показывает такой отказ у поля сообщения текстом MC-11 (`library-errors.ts`), а не в блоке ответа, как рисует UXRD (отличие записано).
 
 ## Terms
 
@@ -78,7 +78,7 @@ Follows the [code system](../../code-system/README.md). Поиск перед «
 |---|---|---|---|
 | `adminApi.modelProviders`, `adminApi.modelDefaults`, `adminApi.models` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | new / extended | маршруты `core`; каталог разбирается схемой ответа, а не тела создания |
 | `ModelsScreen` | [read-on-open.md](../../code-system/patterns/read-on-open.md) | new | три чтения и `reloadAll` (KD-1) |
-| `ModelDefaultsForm` | [settings-row.md](../../code-system/patterns/settings-row.md) | new | MP-01 по образцу `LibrarySettingsForm` |
+| `ModelDefaultsForm` | [keyed-settings.md](../../code-system/patterns/keyed-settings.md) | new | MP-01 по образцу `LibrarySettingsForm` |
 | `ModelProvidersTable`, `ModelProviderDialog`, `modelProviderRules` | — | new | MP-02, MP-04, MP-05, MP-07; образец — `providers-table.tsx` входа (KD-2) |
 | `CatalogSection`, `ModelDialog`, правила модели в `form-rules.ts` | — | extended | MP-03, MP-06: провайдер, назначение, имя у провайдера |
 | `modelUnavailableReason`, тексты типов и причин | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | KD-5 |
@@ -728,3 +728,4 @@ sequenceDiagram
 |---------|------|--------|
 | 1.0 | 2026-11-20 | Initial version |
 | 1.1 | 2026-11-22 | По коду; workflow убран, тексты причин через i18n, открытых вопросов нет |
+| 1.2 | 2026-12-06 | Чистка от устаревших описаний |

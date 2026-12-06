@@ -16,7 +16,7 @@
 
 #### KD-1: Адреса — один вид маршрута `library` для страниц сотрудника и раздел панели `library`, у которого вкладки и форма создания — сегменты пути
 
-Сотрудник открывает `/library`, `/library/<id>` и `/library/new/agent` (UXRD KD-1). `parseShellRoute` разбирает их в один вид `library` со страницей: список, запись по номеру или новый агент; буквальное `new/agent` разбирается раньше номера. Адрес знаний глубокого агента `/library/<id>/knowledge` — того же вида, его экран описывает [self-learning design-web.md](../self-learning/design-web.md). Панель получает раздел `library`: «Системные» — `/admin/library`, «Открытые ролям» — `/admin/library/shared`, «Запреты» — `/admin/library/bans`, форма — `/admin/library/new/agent`, запись — `/admin/library/<id>`. Номер записи — UUID, поэтому со словами `shared`, `bans` и `new` он не совпадёт.
+Сотрудник открывает `/library`, `/library/<id>`, `/library/new/agent` и `/library/new/skill` (UXRD KD-1). `parseShellRoute` разбирает их в один вид `library` со страницей: список, запись по номеру, новая запись или память глубокого агента; буквальные `new/agent` и `new/skill` разбираются раньше номера. Адрес памяти глубокого агента — `/library/<id>/memory`, его экран описывает [self-learning design-web.md](../self-learning/design-web.md). Панель получает раздел `library`: «Встроенные» — `/admin/library`, «Плагины» — `/admin/library/plugins`, запись — `/admin/library/<id>`. Номер записи — UUID, поэтому со словами вкладок он не совпадёт.
 
 Вкладка в пути, а не в состоянии компонента или в `?tab=`: «Назад» и перезагрузка возвращают ту же вкладку, а `useSearchParams` под `cacheComponents` потребовал бы `Suspense` у каждой страницы оболочки (документация Next 16.4.3, `use-search-params.md`).
 
@@ -90,7 +90,7 @@ Follows the [code system](../../code-system/README.md). Поиск перед «
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
 | `parseShellRoute`, `MainView`, `AppSidebar`, `ChatHeader`, `DocumentTitle` | [shell-route.md](../../code-system/patterns/shell-route.md) | extended | вид `library`, раздел панели `library` (KD-1) |
-| `libraryApi` в `lib/library`, `adminApi.library`, `describeLibraryError` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | new | по образцу `adminApi` и `describeAdminError` |
+| `libraryApi` и `systemLibraryApi` в `features/library/library-api.ts`, `describeLibraryError` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | new | по образцу `adminApi` и `describeAdminError` |
 | `threadsApiClient`, `useFeedRuntime` | [web-api-client.md](../../code-system/patterns/web-api-client.md) | extended | `recordId` у сообщения; `getRun` разбирает `DeepAgentRunViewSchema` |
 | `useResource` | [read-on-open.md](../../code-system/patterns/read-on-open.md) | extended | метка лога экрана |
 | `libraryIndex`, `composerSeed`, `createdHandoff`, `leaveGuard` | [shell-store.md](../../code-system/patterns/shell-store.md) | new | KD-2, KD-4–KD-6 |
@@ -203,7 +203,7 @@ flowchart LR
 
 #### C3 · Components: web
 
-**web — библиотека и редактор.** Адрес выбирает экран, экран читает запись и правит её через модуль `lib/library`; список записей держит `libraryIndex`.
+**web — библиотека и редактор.** Адрес выбирает экран, экран читает запись и правит её через модуль `features/library/library-api.ts`; список записей держит `libraryIndex`.
 
 ```mermaid
 ---
@@ -513,8 +513,8 @@ sequenceDiagram
 
 #### Клиент API библиотеки
 
-- **`libraryApi`** (`lib/library`) — по функции на маршрут сотрудника из [design-library.md](./design-library.md#contract-definitions): `list`, `get`, `create`, `save` (с `version`), `saveAudience`, `copy` (с языком страницы), `remove`, `choices`, `myRoles`. Ответы разбирают схемы `packages/contracts/src/library.ts`. Функции знаний глубокого агента описывает [self-learning design-web.md](../self-learning/design-web.md).
-- **`adminApi.library`** — по функции на маршрут панели: `system`, `shared`, `bans`, `get`, `create`, `save`, `saveAudience`, `remove`, `close`, `liftBan`, а также `settings` и `saveSettings` — `GET` и `PUT /api/admin/library/settings` с полем `defaultMaxTurns`.
+- **`libraryApi`** (`features/library/library-api.ts`) — по функции на маршрут сотрудника из [design-library.md](./design-library.md#contract-definitions): `list`, `get`, `create`, `save` (с `version`), `saveAudience`, `copy` (с языком страницы), `remove`, `choices`. Ответы разбирают схемы `packages/contracts/src/library.ts`. Функции памяти глубокого агента описывает [self-learning design-web.md](../self-learning/design-web.md).
+- **`systemLibraryApi`** (тот же файл) — по функции на маршрут панели: `system`, `get`, `save`, а также `settings` и `saveSettings` — `GET` и `PUT /api/admin/library/settings` с полем `defaultMaxTurns`.
 - **`recordAction`** — одно изменение записи с логом итога; при 409 `RECORD_VERSION_CONFLICT` дочитывает сохранённую версию и бросает `RecordConflictError`.
 - **`describeLibraryError(t, error, context)`** — переводит `ApiRequestError` в место и текст: поле формы по имени, форма или экран; правила — [Ошибки и их место](#ошибки-и-их-место). Неизвестный код — «Не удалось сохранить: {причина}» с сообщением сервера.
 - Пределы полей для счётчиков и проверки до отправки — константы `packages/contracts/src/library.ts`; веб своих пределов не держит. Модель и «Максимум шагов» новой записи `blankAgent` берёт из `GET /api/library/choices` (`defaultModel`, `defaultMaxTurns`); второе — настройка, которую администратор меняет в панели. Правило имени записи — без управляющих символов и переводов строки — редактор берёт из схемы контракта.
@@ -713,3 +713,4 @@ stateDiagram-v2
 |---------|------|--------|
 | 1.0–1.3 | 2026-11-17 – 2026-11-18 | Первая версия, сверка с частью `runtime` и с построенным кодом |
 | 1.4 | 2026-11-22 | Сверено с кодом: записи — агент и глубокий агент; редактор только у агента, глубокий агент открывается карточкой deep-agents; `createdHandoff` (KD-6); карточка хода глубокого агента читает `DeepAgentRunView` (KD-7); записи меняет чат через карточку «Запись» deep-agents |
+| 1.5 | 2026-12-06 | Чистка от устаревших описаний |
