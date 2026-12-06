@@ -17,7 +17,7 @@ import { useResource } from '@/hooks/use-resource';
 type Counts = Pick<TrainingRound, 'proposedBetter' | 'baseBetter' | 'equal'>;
 
 /** A training's recommendation (self-learning MC-11): recommended when the new version won more tasks than it lost. */
-export function useRecommendationText(): (counts: Counts) => string {
+function useRecommendationText(): (counts: Counts) => string {
   const t = useTranslations('library.training');
   return ({ proposedBetter, baseBetter, equal }) =>
     t(proposedBetter > baseBetter ? 'recommended' : 'notRecommended', {

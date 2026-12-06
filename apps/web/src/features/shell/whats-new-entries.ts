@@ -41,7 +41,7 @@ export const NEWS_ENTRIES: readonly NewsEntry[] = [
 ];
 
 /** The window shows the last twenty entries; older ones neither show nor light the dot (AC-25.3, Invariant 5). */
-export const NEWS_LIMIT = 20;
+const NEWS_LIMIT = 20;
 
 /** The entries the window shows: the newest {@link NEWS_LIMIT}. */
 export function recentEntries(
