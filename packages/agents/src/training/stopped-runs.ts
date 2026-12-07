@@ -2,7 +2,6 @@ import {
   type Comparison,
   type TaskStatus,
   TaskStatusSchema,
-  type TestRunTest,
 } from '@overture-os/contracts';
 import { isFinished } from '@overture-os/runtime';
 
@@ -31,25 +30,5 @@ export function withStoppedPairsReset(
     return cutOff
       ? { ...comparison, baseReplayId: null, proposedReplayId: null }
       : comparison;
-  });
-}
-
-/**
- * The tests with every test of the round cut off by a stop reset to its start (KD-3): a test without a verdict
- * whose run of the round ended `stopped` loses its slot of the round, so the step starts its run again. A judged
- * test, a running one and the earlier rounds stay as they are.
- */
-export function withStoppedTestsReset(
-  tests: readonly TestRunTest[],
-  round: number,
-  statuses: RunStatuses,
-): TestRunTest[] {
-  return tests.map((test) => {
-    const slot = test.rounds[round - 1];
-    if (slot === undefined || slot.runId === null || slot.verdict !== null)
-      return test;
-    return statuses.get(slot.runId) === stopped
-      ? { ...test, rounds: test.rounds.slice(0, round - 1) }
-      : test;
   });
 }

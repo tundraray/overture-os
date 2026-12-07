@@ -510,13 +510,14 @@ export function describeLibraryError(
           { at: 'composer' },
           t('library.skillGone', { name: context.name }),
         );
+      // Without a kind the message carried several records, and the refusal does not say which is gone.
       if (inMessage)
-        return context.kind === undefined
-          ? null
-          : at(
-              { at: 'composer' },
-              t('library.unavailable', { kind: context.kind }),
-            );
+        return at(
+          { at: 'composer' },
+          context.kind === undefined
+            ? t('library.oneGone')
+            : t('library.unavailable', { kind: context.kind }),
+        );
       break;
     case LibraryErrorCode.RECORD_VERSION_CONFLICT:
       return conflict(t, context);

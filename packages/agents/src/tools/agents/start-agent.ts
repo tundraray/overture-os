@@ -57,16 +57,16 @@ export const StartAgentArgsSchema = z.object({
 export type StartAgentArgs = z.infer<typeof StartAgentArgsSchema>;
 
 /**
- * What a name starts when the message carries a chip, said in the descriptions of `start_agent` and
+ * What a name starts when records were chosen for the message, said in the descriptions of `start_agent` and
  * `start_deep_agent`: `resolveNamedStart` starts the chosen record, not the winner of the name.
  */
-export const CHIP_RULE =
-  'When the user chose a record for the message you are answering, its name starts exactly that record, whoever else has the name.';
+export const CHOSEN_RULE =
+  'When the user chose records for the message you are answering, the name of each starts exactly that record, whoever else has the name.';
 
 /**
  * The description of `start_agent` the model sees: the lines of the agents the caller is shown (the chat
  * listing or the agent's `agents`), each as a list item, the fork, what any other name starts — the agent
- * of that name the owner sees (KD-5), else a temporary agent — and what the name of a message's chip starts.
+ * of that name the owner sees (KD-5), else a temporary agent — and what the name of a record chosen for the message starts.
  */
 function describeStartAgent(startable: readonly string[]): string {
   const lines =
@@ -78,7 +78,7 @@ function describeStartAgent(startable: readonly string[]): string {
     'Agents you may start, by name:',
     ...lines,
     "A name not listed here still starts the agent of that name the user you work for can see — their own first, then a colleague's, then a system one; only a name none of these has starts a temporary general-purpose agent under that name, with your assignment.",
-    CHIP_RULE,
+    CHOSEN_RULE,
   ].join('\n');
 }
 
@@ -97,8 +97,8 @@ export interface StartAgentDeps {
   readonly sessions: Pick<Sessions, 'ensureSession'>;
   /** The fork's link is read from the caller's history. */
   readonly messageRows: MessagesRepository;
-  /** The chip of the message a call by name answers is read from the caller's history. */
-  readonly history: Pick<History, 'answeredChip'>;
+  /** The records chosen for the message a call by name answers are read from the caller's history. */
+  readonly history: Pick<History, 'answeredRecords'>;
   /** The files of the call are checked against the caller's (conversation-files DC-11). */
   readonly files: Pick<ConversationFiles, 'givenBy'>;
   readonly logger: Logger;
@@ -109,8 +109,8 @@ interface PreparedStart {
   readonly startedAt: number;
   readonly target: StartTarget;
   readonly resolution: NamedStartResolution;
-  /** The chip of the message a call by name answers; `null` — none, and for a fork. */
-  readonly chip: ChipRecord | null;
+  /** The records chosen for the message a call by name answers; none for a fork. */
+  readonly chosen: readonly ChipRecord[];
   /** The summaries of the call's `files`; `undefined` when the caller does not see one of them. */
   readonly files: FileSummary[] | undefined;
 }
@@ -119,7 +119,7 @@ interface PreparedStart {
  * `start_agent` (data-model design-agents.md, KD-5, Flow 1). Before the commit,
  * `prepare` asks the start procedure for the child's version and model on behalf of the caller's owner, the
  * caller's model the second link of the chain (KD-3): a fork repeats the caller's start; a name starts the
- * record the user chose for the message the call answers, when it is the chip's name, else the winner of
+ * record the user chose for the message the call answers, when it is that record's name, else the winner of
  * the name among the agents the owner sees, else a temporary general-purpose agent under that name.
  * So neither the library nor the gate is asked while the commit transaction is open (ADR-0017). In the
  * commit the refusals go in order: `gateStart` (`not_allowed` for a deep agent's name), then
@@ -193,11 +193,11 @@ export function createStartAgentTool(
           startedAt,
           target: { kind: 'fork' },
           resolution,
-          chip: null,
+          chosen: [],
           files,
         };
       }
-      const chip = await deps.history.answeredChip(caller.agentId, callId);
+      const chosen = await deps.history.answeredRecords(caller.agentId, callId);
       const resolution = await resolveNamedStart(
         {
           ownerId,
@@ -205,7 +205,7 @@ export function createStartAgentTool(
           name: args.agent,
           kind: 'agent',
           callerModel,
-          chip,
+          chosen,
         },
         deps,
       );
@@ -215,7 +215,7 @@ export function createStartAgentTool(
         startedAt,
         target: { kind: 'name', recordKind },
         resolution,
-        chip,
+        chosen,
         files,
       };
     },
@@ -304,15 +304,15 @@ export function createStartAgentTool(
   };
 }
 
-/** The source, the name, the chip and the start procedure's answer of a call, as its start log names them. */
+/** The source, the name, the chosen records and the start procedure's answer of a call, as its start log names them. */
 function loggedStart(
   args: StartAgentArgs,
-  { target, resolution, chip }: PreparedStart,
-): Pick<StartLogEntry, 'source' | 'name' | 'chipRecordId' | 'resolution'> {
+  { target, resolution, chosen }: PreparedStart,
+): Pick<StartLogEntry, 'source' | 'name' | 'chosenRecordIds' | 'resolution'> {
   return {
     source: target.kind,
     ...(target.kind === 'name' ? { name: args.agent } : {}),
-    ...(chip === null ? {} : { chipRecordId: chip.id }),
+    chosenRecordIds: chosen.map((record) => record.id),
     resolution: resolution.kind === 'other_kind' ? null : resolution,
   };
 }

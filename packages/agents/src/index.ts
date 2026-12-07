@@ -88,22 +88,17 @@ export {
   ReviewOperations,
 } from './operations/review-operations';
 export {
-  type TestRunStart,
-  type TestRunTake,
   type TrainingStart,
   type TrainingStartRequest,
   TrainingOperations,
 } from './training/training-operations';
-export {
-  FIX_TASK,
-  requestedRoundSubject,
-  testRunPoolWrite,
-} from './training/pool';
+export { FIX_TASK, testRunPoolWrite } from './training/pool';
 export {
   roundFailed,
   roundJudged,
   testRunPhase,
 } from './training/test-run-phase';
+export { trainingIdOf, trainingTasks } from './training/training-tree';
 export { MemoryRecords } from './tools/memory/memory-records';
 export {
   type UserAccept,

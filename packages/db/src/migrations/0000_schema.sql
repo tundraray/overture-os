@@ -470,9 +470,7 @@ CREATE TABLE "app"."trainings" (
 	"description" text,
 	"tests" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	"plan" jsonb,
-	"offered_agent_id" uuid,
 	"taken_agent_id" uuid,
-	"taken_thread_id" uuid,
 	CONSTRAINT "trainings_agent_check" CHECK (("app"."trainings"."agent_id" is null) = ("app"."trainings"."base_version_id" is null))
 );
 --> statement-breakpoint
@@ -664,9 +662,7 @@ ALTER TABLE "app"."trainings" ADD CONSTRAINT "trainings_agent_id_agents_id_fk" F
 ALTER TABLE "app"."trainings" ADD CONSTRAINT "trainings_base_version_id_agent_versions_id_fk" FOREIGN KEY ("base_version_id") REFERENCES "app"."agent_versions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."trainings" ADD CONSTRAINT "trainings_proposed_version_id_agent_versions_id_fk" FOREIGN KEY ("proposed_version_id") REFERENCES "app"."agent_versions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."trainings" ADD CONSTRAINT "trainings_activated_by_identity_users_id_fk" FOREIGN KEY ("activated_by") REFERENCES "app"."identity_users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "app"."trainings" ADD CONSTRAINT "trainings_offered_agent_id_agents_id_fk" FOREIGN KEY ("offered_agent_id") REFERENCES "app"."agents"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."trainings" ADD CONSTRAINT "trainings_taken_agent_id_agents_id_fk" FOREIGN KEY ("taken_agent_id") REFERENCES "app"."agents"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "app"."trainings" ADD CONSTRAINT "trainings_taken_thread_id_conversations_id_fk" FOREIGN KEY ("taken_thread_id") REFERENCES "app"."conversations"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."schedules" ADD CONSTRAINT "schedules_owner_id_identity_users_id_fk" FOREIGN KEY ("owner_id") REFERENCES "app"."identity_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."schedules" ADD CONSTRAINT "schedules_agent_id_agents_id_fk" FOREIGN KEY ("agent_id") REFERENCES "app"."agents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "app"."schedules" ADD CONSTRAINT "schedules_conversation_id_conversations_id_fk" FOREIGN KEY ("conversation_id") REFERENCES "app"."conversations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
@@ -733,9 +729,7 @@ CREATE INDEX "trainings_agent_idx" ON "app"."trainings" USING btree ("agent_id")
 CREATE INDEX "trainings_base_version_idx" ON "app"."trainings" USING btree ("base_version_id");--> statement-breakpoint
 CREATE INDEX "trainings_proposed_version_idx" ON "app"."trainings" USING btree ("proposed_version_id");--> statement-breakpoint
 CREATE INDEX "trainings_activated_by_idx" ON "app"."trainings" USING btree ("activated_by");--> statement-breakpoint
-CREATE INDEX "trainings_offered_agent_idx" ON "app"."trainings" USING btree ("offered_agent_id");--> statement-breakpoint
 CREATE INDEX "trainings_taken_agent_idx" ON "app"."trainings" USING btree ("taken_agent_id");--> statement-breakpoint
-CREATE INDEX "trainings_taken_thread_idx" ON "app"."trainings" USING btree ("taken_thread_id");--> statement-breakpoint
 CREATE INDEX "schedules_owner_idx" ON "app"."schedules" USING btree ("owner_id");--> statement-breakpoint
 CREATE INDEX "schedules_agent_idx" ON "app"."schedules" USING btree ("agent_id");--> statement-breakpoint
 CREATE INDEX "schedules_conversation_idx" ON "app"."schedules" USING btree ("conversation_id");--> statement-breakpoint

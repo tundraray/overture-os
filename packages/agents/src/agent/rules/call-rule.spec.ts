@@ -173,6 +173,8 @@ function offer(overrides: Partial<OfferFacts>): OfferFacts {
     attendedOnly: false,
     readOnly: false,
     proposesSteps: false,
+    startsTrainer: false,
+    awaitsTrainer: false,
     planMode: false,
     attendance: USER,
     ...overrides,

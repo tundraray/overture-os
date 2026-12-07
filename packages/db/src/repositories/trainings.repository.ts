@@ -31,7 +31,7 @@ const unfinished = [queued, running, waiting];
 
 /**
  * Drizzle queries of `trainings` (self-learning design-training.md, KD-6): whether a training runs is the
- * status of its root task, whose id is the training's.
+ * status of its `trainer` task, whose id is the training's.
  */
 export class TrainingsRepository {
   constructor(private readonly db: Db) {}
@@ -48,7 +48,7 @@ export class TrainingsRepository {
     return row;
   }
 
-  /** The agent's training whose root task has not finished. */
+  /** The agent's training or test run whose `trainer` task has not finished. */
   async running(agentId: string): Promise<TrainingRow | undefined> {
     const [row] = await this.db.client
       .select({ training: trainings })
@@ -63,15 +63,15 @@ export class TrainingsRepository {
     return row?.training;
   }
 
-  /** The owner's test run whose root task has not finished, with its conversation's title (KD-8). */
+  /** The conversation and its title the owner's unfinished test run — its `trainer` task — is in (KD-8). */
   async runningTestRun(
     ownerId: string,
-  ): Promise<{ id: string; title: string | null } | undefined> {
+  ): Promise<{ threadId: string; title: string | null } | undefined> {
     const [row] = await this.db.client
-      .select({ id: trainings.id, title: conversations.title })
+      .select({ threadId: conversations.id, title: conversations.title })
       .from(trainings)
       .innerJoin(runtimeTasks, eq(runtimeTasks.taskId, trainings.id))
-      .innerJoin(conversations, eq(conversations.id, trainings.id))
+      .innerJoin(conversations, eq(conversations.id, runtimeTasks.rootId))
       .where(
         and(
           eq(runtimeTasks.ownerId, ownerId),
@@ -165,7 +165,7 @@ export class TrainingsRepository {
       .where(eq(trainings.id, id));
   }
 
-  /** Writes a test run's plan and the tests it names. */
+  /** Writes a test run's confirmed plan and the tests it names. */
   async setPlan(
     id: string,
     plan: TestRunPlan,
@@ -177,30 +177,11 @@ export class TrainingsRepository {
       .where(eq(trainings.id, id));
   }
 
-  /** Records the agent the trainer offered, only while there is no plan; false when there is one. */
-  async setOffered(id: string, agentId: string): Promise<boolean> {
-    const changed = await this.db.client
-      .update(trainings)
-      .set({ offeredAgentId: agentId })
-      .where(and(eq(trainings.id, id), isNull(trainings.plan)))
-      .returning({ id: trainings.id });
-    return changed.length > 0;
-  }
-
-  /** Takes the offered agent once; false when the test run was taken already. */
-  async take(id: string): Promise<boolean> {
-    const changed = await this.db.client
-      .update(trainings)
-      .set({ takenAgentId: trainings.offeredAgentId })
-      .where(and(eq(trainings.id, id), isNull(trainings.takenAgentId)))
-      .returning({ id: trainings.id });
-    return changed.length > 0;
-  }
-
-  async setTakenThread(id: string, threadId: string): Promise<void> {
+  /** Records the agent the user took instead of a new one. */
+  async take(id: string, agentId: string): Promise<void> {
     await this.db.client
       .update(trainings)
-      .set({ takenThreadId: threadId })
+      .set({ takenAgentId: agentId })
       .where(eq(trainings.id, id));
   }
 

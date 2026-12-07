@@ -46,7 +46,7 @@ function codeOf(error: unknown): string | undefined {
 }
 
 /**
- * The refusal a send's error leaves on the row (KD-7): a chip out of reach — `agent_unavailable`; a conversation
+ * The refusal a send's error leaves on the row (KD-7): a chosen record out of reach — `agent_unavailable`; a conversation
  * missing, deleted or taking no messages — `conversation_closed`; anything else — `not_accepted`.
  */
 export function refusalOf(error: unknown): DelayedRefusal {

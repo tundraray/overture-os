@@ -1,15 +1,10 @@
-import type {
-  Comparison,
-  TaskStatus,
-  TestRunTest,
-} from '@overture-os/contracts';
+import type { Comparison, TaskStatus } from '@overture-os/contracts';
 
-import { withStoppedPairsReset, withStoppedTestsReset } from './stopped-runs';
+import { withStoppedPairsReset } from './stopped-runs';
 
 const PAST = '00000000-0000-4000-8000-000000000001';
 const BASE = '00000000-0000-4000-8000-000000000002';
 const PROPOSED = '00000000-0000-4000-8000-000000000003';
-const RUN = '00000000-0000-4000-8000-000000000004';
 
 function pair(verdict: Comparison['verdict']): Comparison {
   return {
@@ -73,68 +68,5 @@ describe('withStoppedPairsReset', () => {
       [PROPOSED, proposed],
     ]);
     expect(withStoppedPairsReset([comparison], statuses)).toEqual([expected]);
-  });
-});
-
-function test(
-  ...rounds: (readonly [
-    string | null,
-    TestRunTest['rounds'][number]['verdict'],
-  ])[]
-): TestRunTest {
-  return {
-    task: 'task',
-    expected: 'expected',
-    rounds: rounds.map(([runId, verdict]) => ({
-      runId,
-      verdict,
-      reason: verdict === null ? null : 'reason',
-    })),
-  };
-}
-
-// KD-3, AC-02.3, Invariant 3.
-// Catches: a judged test run again; a test cut off by the failure left without a new start; an earlier round's
-//   slot touched.
-describe('withStoppedTestsReset', () => {
-  it.each([
-    [
-      'a test with a verdict -> unchanged',
-      test([RUN, 'passed']),
-      1,
-      'stopped',
-      test([RUN, 'passed']),
-    ],
-    [
-      'no verdict, its run stopped -> reset',
-      test([RUN, null]),
-      1,
-      'stopped',
-      test(),
-    ],
-    [
-      'no verdict, its run running -> unchanged',
-      test([RUN, null]),
-      1,
-      'running',
-      test([RUN, null]),
-    ],
-    [
-      'no verdict, its run completed -> unchanged',
-      test([RUN, null]),
-      1,
-      'completed',
-      test([RUN, null]),
-    ],
-    [
-      'round 2 stopped -> only round 2 reset',
-      test([null, 'failed'], [RUN, null]),
-      2,
-      'stopped',
-      test([null, 'failed']),
-    ],
-  ] as const)('%s', (_, given, round, status, expected) => {
-    const statuses = new Map<string, TaskStatus>([[RUN, status]]);
-    expect(withStoppedTestsReset([given], round, statuses)).toEqual([expected]);
   });
 });

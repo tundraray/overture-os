@@ -58,7 +58,7 @@ function service(): MentionsService {
           createdAt: new Date(),
           content: {
             text: SECRET,
-            record: null,
+            tools: [],
             schedule: null,
             sentAt: null,
             files: [],

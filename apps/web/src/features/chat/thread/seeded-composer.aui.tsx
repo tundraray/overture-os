@@ -19,6 +19,8 @@ import { useBesideTab, useComposerFocusTarget } from '@/lib/shell/beside-tab';
 import { useTranslations } from 'next-intl';
 import { focusShellTarget } from '@/lib/focus';
 import {
+  isActionChip,
+  isRecordChip,
   NEW_THREAD_TARGET,
   type Pill,
   type SeedChip,
@@ -31,13 +33,15 @@ import { useEffect, type FC } from 'react';
 import { NO_FILES } from './composer-field';
 import { Composer, NO_PILLS } from './composer.aui';
 
+const NO_CHIPS: readonly SeedChip[] = [];
+
 /** Chips already announced (MC-19): a remounted composer, or the chip following a new conversation, stays quiet. */
 const announcedChips = new WeakSet<SeedChip>();
 
 /**
  * custom-agents KD-5, CH-01: the composer of a conversation takes its target's template text once and
- * shows its chip until an accepted send, «✕» or a new chip; a new chip is announced (MC-19) and puts
- * its hint in the field (MC-20). Focus is put in the field by whoever put the seed (`useInChat`).
+ * shows its chips until an accepted send or «✕»; a new chip is announced (MC-19), and a record that stands alone
+ * puts its hint in the field (MC-20). Focus is put in the field by whoever put the seed (`useInChat`).
  */
 export const SeededComposer: FC<{
   sendBlocked: boolean;
@@ -50,9 +54,9 @@ export const SeededComposer: FC<{
     status,
     (state) => state.newThreadSendFailure,
   );
-  const chip = useStore(
+  const chips = useStore(
     composerSeed,
-    (state) => state.chips.get(target) ?? null,
+    (state) => state.chips.get(target) ?? NO_CHIPS,
   );
   const files = useStore(
     composerSeed,
@@ -62,8 +66,9 @@ export const SeededComposer: FC<{
     composerSeed,
     (state) => state.pills.get(target) ?? NO_PILLS,
   );
-  const action = chip !== null && 'action' in chip ? chip : null;
-  const record = chip === null || 'action' in chip ? null : chip;
+  const action = chips.find(isActionChip) ?? null;
+  const records = chips.filter(isRecordChip);
+  const onlyRecord = records.length === 1 ? records[0] : undefined;
   const testRun = slots.testRun.useStart(target, action);
   const attach = useAttachFiles(target);
   const mention = useAgentMention(target);
@@ -78,24 +83,21 @@ export const SeededComposer: FC<{
   // turn-context KD-2: the action chip's message goes to the trainer, so plan mode does not apply to it.
   const plan = usePlanMode(target) && action === null;
   useEffect(() => {
-    if (
-      chip === null ||
-      announcedChips.has(chip) ||
-      composerSeed.isSavedChip(chip)
-    )
-      return;
-    announcedChips.add(chip);
     const { announce } = announcer.getState();
-    if ('action' in chip) announce('announce.testRunInComposer');
-    else
-      announce('announce.chipInComposer', {
-        kind: chip.kind,
-        name: chip.name,
-      });
-  }, [announcer, chip, composerSeed]);
+    for (const chip of chips) {
+      if (announcedChips.has(chip) || composerSeed.isSavedChip(chip)) continue;
+      announcedChips.add(chip);
+      if (isActionChip(chip)) announce('announce.testRunInComposer');
+      else
+        announce('announce.chipInComposer', {
+          kind: chip.kind,
+          name: chip.name,
+        });
+    }
+  }, [announcer, chips, composerSeed]);
 
-  const removeChip = (): void => {
-    composerSeed.clear(target);
+  const removeChip = (chip: SeedChip): void => {
+    composerSeed.removeChip(target, chip);
     // The live region must not keep announcing a chip that is gone.
     announcer.setState({ queue: [] });
     focusShellTarget(focusTarget);
@@ -104,14 +106,15 @@ export const SeededComposer: FC<{
     composerSeed.removePill(target, pill.ref);
     focusShellTarget(focusTarget);
   };
-  // MN-02: Backspace in the empty field removes the last pill, and the chip once no pill is left.
+  // MN-02: Backspace in the empty field removes the last pill, and the last chip once no pill is left.
   const lastPill = pills.at(-1);
+  const lastChip = chips.at(-1);
   const removeLast =
     lastPill !== undefined
       ? () => removePill(lastPill)
-      : chip === null
+      : lastChip === undefined
         ? undefined
-        : removeChip;
+        : () => removeChip(lastChip);
 
   return (
     <Composer
@@ -125,9 +128,12 @@ export const SeededComposer: FC<{
             )
           : plan
             ? t('composer.plan.placeholder')
-            : record === null
+            : onlyRecord === undefined
               ? placeholder
-              : t('chipPlaceholder', { kind: record.kind, name: record.name })
+              : t('chipPlaceholder', {
+                  kind: onlyRecord.kind,
+                  name: onlyRecord.name,
+                })
       }
       newThreadFailure={newThreadFailure}
       textTarget={target}
@@ -141,23 +147,23 @@ export const SeededComposer: FC<{
       picker={<ModelPicker target={target} />}
       mention={mention}
       chip={
-        chip === null && pills.length === 0 ? null : (
+        chips.length === 0 && pills.length === 0 ? null : (
           <>
-            {action !== null ? (
+            {action !== null && (
               <Chip
                 icon={TEST_RUN_ICON}
                 name={t('composer.testRun.name')}
-                onRemove={removeChip}
+                onRemove={() => removeChip(action)}
               />
-            ) : (
-              record !== null && (
-                <RecordLabel
-                  chip={record}
-                  variant="chip"
-                  onRemove={removeChip}
-                />
-              )
             )}
+            {records.map((record) => (
+              <RecordLabel
+                key={record.id}
+                chip={record}
+                variant="chip"
+                onRemove={() => removeChip(record)}
+              />
+            ))}
             {pills.map((pill) => (
               <FieldPill
                 key={mentionKey(pill.ref)}

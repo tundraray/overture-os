@@ -22,7 +22,7 @@ const state = {
 
 // design-trainer-dialog.md, hand-over rules 1–6 in their order.
 // Catches: a model step after "take"; a round before the agent; a second round started while one is unjudged; the
-//   automatic fix skipped or repeated; a requested round not started or not marked as asked for.
+//   automatic fix skipped or repeated.
 describe('testRunMove', () => {
   it.each([
     ['taken -> the code ends', { takenAgentId: 'agent' }, { kind: 'taken' }],
@@ -30,7 +30,7 @@ describe('testRunMove', () => {
     [
       'a test of round 1 unjudged -> round 1',
       { tests: [test('passed'), test(null)] },
-      { kind: 'round', round: 1, requested: false },
+      { kind: 'round', round: 1 },
     ],
     [
       'round 1 failed, no version, the fix open -> the model',
@@ -40,7 +40,7 @@ describe('testRunMove', () => {
     [
       'a version and a test of round 2 without its run -> round 2',
       { tests: [test('failed')], versions: 2 },
-      { kind: 'round', round: 2, requested: false },
+      { kind: 'round', round: 2 },
     ],
     [
       'the fix closed without a version -> nothing to fix',
@@ -56,16 +56,6 @@ describe('testRunMove', () => {
         summaryClosed: true,
       },
       { kind: 'model' },
-    ],
-    [
-      'a third version after the summary -> requested round 3',
-      {
-        tests: [test('failed', 'failed')],
-        versions: 3,
-        fixClosed: true,
-        summaryClosed: true,
-      },
-      { kind: 'round', round: 3, requested: true },
     ],
   ] as const)('%s', (_, change, move) => {
     expect(testRunMove({ ...state, ...change })).toEqual(move);

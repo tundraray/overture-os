@@ -1676,7 +1676,7 @@ describe('newDividerSeq', () => {
         historyEntry({
           kind: 'task',
           seq: 1,
-          content: { text: 'Summary', record: null, schedule },
+          content: { text: 'Summary', tools: [], schedule },
         }),
         answer(2),
       ],
@@ -1701,7 +1701,7 @@ describe('newDividerSeq', () => {
 });
 
 describe('isOwnTextMessage', () => {
-  const own = { record: null, schedule: null, files: [] };
+  const own = { tools: [], schedule: null, files: [] };
   const schedule = { scheduleId: 's1', name: 'Summary', manual: false };
 
   // composer-context KD-6: the arrow up and the star skip a schedule's message, a test run's description, a message

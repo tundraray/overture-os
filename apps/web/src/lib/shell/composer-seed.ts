@@ -23,8 +23,31 @@ export type SeedTarget = string;
 export const TEST_RUN_ACTION = 'test_run';
 export type ActionChip = { action: typeof TEST_RUN_ACTION };
 
-/** One chip per composer: a library record or the action. */
+/** A chip of a composer: a library record, any number of them in one field, or the action, which stands alone. */
 export type SeedChip = ChipRecord | ActionChip;
+
+export const isActionChip = (chip: SeedChip): chip is ActionChip =>
+  'action' in chip;
+
+export const isRecordChip = (chip: SeedChip): chip is ChipRecord =>
+  !isActionChip(chip);
+
+/** `added` after `chips`, a record already there standing once; the action chip and records replace each other. */
+const withChips = (
+  chips: readonly SeedChip[],
+  added: readonly SeedChip[],
+): readonly SeedChip[] => {
+  const records = chips.filter(isRecordChip);
+  const addedRecords = added.filter(isRecordChip);
+  if (records.length < chips.length || addedRecords.length < added.length)
+    return added;
+  return [
+    ...records,
+    ...addedRecords.filter(
+      (chip) => !records.some((other) => other.id === chip.id),
+    ),
+  ];
+};
 
 /** Where a composer file's upload stands (conversation-files, State Transitions). */
 export type ComposerFileState =
@@ -79,9 +102,9 @@ export type FileRefusal = { names: readonly string[]; limitMb: number };
 export type ComposerSeedState = {
   /** The text of each target's field as the user left it (composer-context KD-1). */
   typed: ReadonlyMap<SeedTarget, string>;
-  /** The chip of each target's composer: one chip per conversation (Invariant 4). */
-  chips: ReadonlyMap<SeedTarget, SeedChip>;
-  /** The pills of each target's field, after its chip (composer-context KD-2). */
+  /** The chips of each target's composer in the order they were put; a target without any has no entry. */
+  chips: ReadonlyMap<SeedTarget, readonly SeedChip[]>;
+  /** The pills of each target's field, after its chips (composer-context KD-2). */
   pills: ReadonlyMap<SeedTarget, readonly Pill[]>;
   /** Template text not yet taken by the target's composer. */
   texts: ReadonlyMap<SeedTarget, string>;
@@ -96,24 +119,21 @@ export type ComposerSeedState = {
 };
 
 /**
- * Carries a record chip and a template text to a conversation's composer (design-web.md, KD-5). The text
- * is taken once, when the composer appears; the chip stays until an accepted send, «✕» or a new seed.
+ * Carries record chips and a template text to a conversation's composer (design-web.md, KD-5). The text
+ * is taken once, when the composer appears; a chip stays until an accepted send, «✕» or a seed that replaces it.
  */
 export type ComposerSeed = StoreApi<ComposerSeedState> & {
-  /** The target's seed becomes exactly this: a new chip replaces the previous one, a seed without one drops it. */
+  /** A record joins the target's records, the action replaces every chip, a seed without either drops them; the text becomes the seed's. */
   put: (target: SeedTarget, seed: Seed) => void;
   /** The template text of `target`, once; `null` when there is none or it was already taken. */
   takeText: (target: SeedTarget) => string | null;
-  /**
-   * Drops the target's chip: «✕», or the send of `record` was accepted or refused for it (DC-10) — then
-   * only while the chip is still that one, since a chip put while the message was on its way is new.
-   */
-  clear: (target: SeedTarget, chip?: SeedChip) => void;
+  /** The chip goes: its «✕», Backspace in the empty field, or a send took it; a chip put again since then is new and stays. */
+  removeChip: (target: SeedTarget, chip: SeedChip) => void;
   /** The target's model choice becomes `choice`; `null` drops it once the first message is accepted. */
   choose: (target: SeedTarget, choice: ModelChoice | null) => void;
   /** Turns plan mode of the target's next message on or off; an accepted send turns it off (AC-09.1). */
   setPlan: (target: SeedTarget, on: boolean) => void;
-  /** The conversation `from` is gone: its chip, pills, untaken text, plan mode and files go to `to` (Flow 3, turn-context Flow 2). */
+  /** The conversation `from` is gone: its chips, pills, untaken text, plan mode and files go to `to` (Flow 3, turn-context Flow 2). */
   move: (from: SeedTarget, to: SeedTarget) => void;
   /** Puts files after the target's own: new tiles, or the tiles of a message that did not go; a tile already there stays once. */
   addFiles: (target: SeedTarget, files: readonly ComposerFile[]) => void;
@@ -129,7 +149,7 @@ export type ComposerSeed = StoreApi<ComposerSeedState> & {
   addPills: (target: SeedTarget, pills: readonly Pill[]) => void;
   /** The pill of `ref` goes: its «✕», or Backspace in the empty field. */
   removePill: (target: SeedTarget, ref: MentionRef) => void;
-  /** The target's pills, once: a send takes them with the chip (KD-2). */
+  /** The target's pills, once: a send takes them with the chips (KD-2). */
   takePills: (target: SeedTarget) => readonly Pill[];
   /** The target's refusal line becomes `refusal`; `null` drops it. */
   refuse: (target: SeedTarget, refusal: FileRefusal | null) => void;
@@ -147,7 +167,7 @@ export type ComposerSeed = StoreApi<ComposerSeedState> & {
   isSavedChip: (chip: SeedChip) => boolean;
 };
 
-/** At most one of `record` and `action`; a seed without either drops the chip. */
+/** At most one of `record` and `action`; a seed without either drops the chips. */
 type Seed = {
   record?: ChipRecord;
   action?: typeof TEST_RUN_ACTION;
@@ -175,16 +195,19 @@ function withEntry<V>(
 
 const SavedFieldSchema = z.object({
   text: z.string(),
-  chip: z
-    .union([ChipRecordSchema, z.object({ action: z.literal(TEST_RUN_ACTION) })])
-    .nullable(),
+  chips: z.array(
+    z.union([
+      ChipRecordSchema,
+      z.object({ action: z.literal(TEST_RUN_ACTION) }),
+    ]),
+  ),
   pills: z.array(PillSchema),
   files: z.array(FileSummarySchema),
 });
 
 type SavedField = z.infer<typeof SavedFieldSchema>;
 
-const EMPTY_FIELD: SavedField = { text: '', chip: null, pills: [], files: [] };
+const EMPTY_FIELD: SavedField = { text: '', chips: [], pills: [], files: [] };
 
 /** The user's own key per target (composer-context, Contract «Черновик в localStorage»). */
 const fieldStorageKey = (userId: string, target: SeedTarget): string =>
@@ -217,18 +240,18 @@ const savedTile = (summary: FileSummary): ComposerFile => ({
   summary,
 });
 
-/** What a target's field holds to save: its text, chip, pills and only the uploaded tiles (Invariant 1). */
+/** What a target's field holds to save: its text, chips, pills and only the uploaded tiles (Invariant 1). */
 const fieldOf = (state: ComposerSeedState, target: SeedTarget): SavedField => ({
   text: state.typed.get(target) ?? '',
-  chip: state.chips.get(target) ?? null,
+  chips: [...(state.chips.get(target) ?? [])],
   pills: [...(state.pills.get(target) ?? [])],
   files: (state.files.get(target) ?? []).flatMap((tile) =>
     tile.status === 'uploaded' ? [tile.summary] : [],
   ),
 });
 
-const isEmptyField = ({ text, chip, pills, files }: SavedField): boolean =>
-  text === '' && chip === null && pills.length === 0 && files.length === 0;
+const isEmptyField = ({ text, chips, pills, files }: SavedField): boolean =>
+  text === '' && chips.length === 0 && pills.length === 0 && files.length === 0;
 
 const fieldChanged = (
   next: ComposerSeedState,
@@ -247,7 +270,7 @@ type ComposerSeedDeps = {
 };
 
 /**
- * Besides the seed, the content of every opened field — text, chip, pills and uploaded tiles — is written whole to the
+ * Besides the seed, the content of every opened field — text, chips, pills and uploaded tiles — is written whole to the
  * user's `localStorage` key of its target after every change (composer-context KD-1; shell-store pattern,
  * «Исключение»); an empty field removes the key.
  */
@@ -317,11 +340,14 @@ export function createComposerSeed({
   return Object.assign(store, {
     put: (target: SeedTarget, { record, action, text }: Seed): void => {
       const { chips, texts } = get();
+      const chip = record ?? (action === undefined ? undefined : { action });
       set({
         chips: withEntry(
           chips,
           target,
-          record ?? (action === undefined ? undefined : { action }),
+          chip === undefined
+            ? undefined
+            : withChips(chips.get(target) ?? [], [chip]),
         ),
         texts: withEntry(texts, target, text),
       });
@@ -333,12 +359,12 @@ export function createComposerSeed({
       set({ texts: without(texts, target) });
       return text;
     },
-    clear: (target: SeedTarget, chip?: SeedChip): void => {
+    removeChip: (target: SeedTarget, chip: SeedChip): void => {
       const { chips } = get();
-      const current = chips.get(target);
-      if (current === undefined || (chip !== undefined && current !== chip))
-        return;
-      set({ chips: without(chips, target) });
+      const rest = (chips.get(target) ?? []).filter((other) => other !== chip);
+      set({
+        chips: withEntry(chips, target, rest.length === 0 ? undefined : rest),
+      });
     },
     choose: (target: SeedTarget, choice: ModelChoice | null): void => {
       set({ choices: withEntry(get().choices, target, choice ?? undefined) });
@@ -368,7 +394,9 @@ export function createComposerSeed({
         chips: withEntry(
           without(chips, from),
           to,
-          chips.get(from) ?? chips.get(to),
+          chips.has(from)
+            ? withChips(chips.get(to) ?? [], chips.get(from) ?? [])
+            : chips.get(to),
         ),
         pills: withEntry(
           without(pills, from),
@@ -479,13 +507,14 @@ export function createComposerSeed({
         : typed.has(target)
           ? typed.get(target)
           : saved.text;
-      if (saved.chip !== null) savedChips.add(saved.chip);
+      for (const chip of saved.chips) savedChips.add(chip);
       opened.add(target);
       set({
         typed: text === undefined ? typed : withEntry(typed, target, text),
-        chips: chips.has(target)
-          ? chips
-          : withEntry(chips, target, saved.chip ?? undefined),
+        chips:
+          chips.has(target) || saved.chips.length === 0
+            ? chips
+            : withEntry(chips, target, saved.chips),
         pills:
           pills.has(target) || saved.pills.length === 0
             ? pills

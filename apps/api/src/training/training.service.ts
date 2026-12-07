@@ -2,6 +2,7 @@ import { HttpException, Inject, Injectable } from '@nestjs/common';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   reportOf,
+  trainingIdOf,
   taskQuestion,
   TrainingOperations,
 } from '@overture-os/agents';
@@ -44,7 +45,6 @@ import { LibraryService } from '../library/library.service';
 import type { LibraryActor, TrainingTarget } from '../library/library.types';
 import { SettingsService } from '../settings/settings.service';
 import { runNumbers, sum, versionTexts } from './run-numbers';
-import { runPhase } from './test-run-rules';
 import { testRunSummary } from './test-run-summary';
 import {
   canTrain,
@@ -343,14 +343,26 @@ export class TrainingService {
     });
   }
 
-  /** The `trainings` row of a conversation's root; `undefined` — the conversation is no trainer's. */
-  ofConversation(rootId: string): Promise<TrainingRow | undefined> {
-    return this.trainings.find(rootId);
+  /** The `trainings` row of a trainer, by its conversation; `undefined` — the conversation is no trainer's. */
+  ofConversation(trainerId: string): Promise<TrainingRow | undefined> {
+    return this.trainings.find(trainerId);
+  }
+
+  /** The `trainings` row of the training the agent belongs to (`trainingIdOf`); `undefined` — none. */
+  async ofAgent(
+    agentId: string,
+    ownerId: string,
+  ): Promise<TrainingRow | undefined> {
+    const trainingId = await trainingIdOf(
+      this.tasks,
+      await this.tasks.get(agentId, ownerId),
+    );
+    return trainingId === null ? undefined : this.trainings.find(trainingId);
   }
 
   /**
-   * The `training` field of a view of `agentId` in a trainer's tree (`trainingOf`), with the row's agent read, deleted
-   * ones too; `null` for a tree without a training row.
+   * The `training` field of a view of `agentId`, a trainer or an agent below it (`trainingOf`), with the row's agent
+   * read, deleted ones too; `null` without a training row.
    */
   async conversationTraining(
     row: TrainingRow | undefined,
@@ -370,18 +382,15 @@ export class TrainingService {
   }
 
   /**
-   * The summary of a test run's row in its conversation's view (KD-9) from the row, the root, the pool, the versions and
+   * The summary of a test run's row in its trainer's view (KD-9) from the row, the trainer's status, the pool, the versions and
    * the selection of the trainer's history (`entries`).
    */
   async runSummary(
     row: TrainingRow,
-    root: {
-      readonly status: TaskStatus;
-      readonly finishedAt: Date | null;
-    },
     entries: readonly HistoryEntry[],
   ): Promise<TestRunSummary> {
-    const [pool, proposed, agent, takenAgent] = await Promise.all([
+    const [status, pool, proposed, agent, takenAgent] = await Promise.all([
+      this.rootStatus(row.id),
       this.sessionTasks.list(row.id),
       this.agents.trainingVersions(row.id),
       row.agentId === null ? undefined : this.agents.findAny(row.agentId),
@@ -391,7 +400,7 @@ export class TrainingService {
     ]);
     return testRunSummary({
       row,
-      root,
+      status,
       pool,
       proposed: proposed.length,
       agent,
@@ -402,7 +411,7 @@ export class TrainingService {
 
   /**
    * Why the trainer's conversation of `row` takes no message or retry now, `null` when it takes one (trainer-continue
-   * design-server.md, KD-1): the rule over the root's status, a test run's phase and the agent's deletion.
+   * design-server.md, KD-1): the rule over the trainer's status and the agent's deletion; a test run's takes none.
    */
   async closedReason(row: TrainingRow): Promise<TrainerClosedReason | null> {
     return this.closedReasonAt(row, await this.rootStatus(row.id));
@@ -428,7 +437,6 @@ export class TrainingService {
       agentId: row.agentId,
       ownerId,
       delivery,
-      testRun: row.description !== null,
     };
     const reason = await this.closedReasonAt(row, rootStatus);
     if (reason !== null) {
@@ -467,22 +475,22 @@ export class TrainingService {
       id: ownerId,
       ...(await this.identity.rightsOf(ownerId)),
     };
-    if (row.description === null) {
-      if (row.agentId === null)
-        throw new Error(`Training ${row.id} has no agent`);
-      const { running } = await this.startableTarget(actor, row.agentId);
-      if (running !== undefined) throw httpError('TRAINING_RUNNING');
-      return;
-    }
-    if (!actor.trainOwn) throw httpError('TRAINING_FORBIDDEN');
-    const testRun = await this.trainings.runningTestRun(ownerId);
-    if (testRun !== undefined)
-      throw testRunRunning(testRun.id, testRun.title ?? '');
-    if (
-      row.agentId !== null &&
-      (await this.trainings.running(row.agentId)) !== undefined
-    )
-      throw httpError('TRAINING_RUNNING');
+    if (row.agentId === null)
+      throw new Error(`Training ${row.id} has no agent`);
+    const { running } = await this.startableTarget(actor, row.agentId);
+    if (running !== undefined) throw httpError('TRAINING_RUNNING');
+  }
+
+  /**
+   * The check of a message that asks for the test-run trainer, before anything is written: 403 TRAINING_FORBIDDEN
+   * without `trainOwn`, 409 TEST_RUN_RUNNING while the sender has an unfinished test run.
+   */
+  async checkTestRunStart(ownerId: string): Promise<void> {
+    if (!(await this.identity.rightsOf(ownerId)).trainOwn)
+      throw httpError('TRAINING_FORBIDDEN');
+    const running = await this.trainings.runningTestRun(ownerId);
+    if (running !== undefined)
+      throw testRunRunning(running.threadId, running.title ?? '');
   }
 
   /**
@@ -496,33 +504,29 @@ export class TrainingService {
     const target = await this.allowedTarget(actor, recordId);
     // Before the flag: the agent of a running test run has it off (design-test-run.md, DC-6).
     const running = await this.trainings.running(target.agentId);
-    if (running?.description != null)
+    if (running?.description != null) {
+      const { rootId } = await this.rootRow(running.id);
       throw testRunRunning(
-        running.id,
-        (await this.conversations.find(running.id))?.title ?? '',
+        rootId,
+        (await this.conversations.find(rootId))?.title ?? '',
       );
+    }
     // A default agent never learns; its flag is off by the library's rules.
     if (target.builtinKey !== null || !target.selfLearning)
       throw httpError('SELF_LEARNING_OFF');
     return { target, running };
   }
 
-  /** The closing reason of `row` with its root's status read (KD-1). */
+  /** The closing reason of `row` with its trainer's status read (KD-1). */
   private async closedReasonAt(
     row: TrainingRow,
     rootStatus: TaskStatus,
   ): Promise<TrainerClosedReason | null> {
-    const testRun = row.description !== null;
-    const [agent, pool, proposed] = await Promise.all([
-      row.agentId === null ? undefined : this.agents.findAny(row.agentId),
-      testRun ? this.sessionTasks.list(row.id) : [],
-      testRun ? this.agents.trainingVersions(row.id) : [],
-    ]);
+    const agent =
+      row.agentId === null ? undefined : await this.agents.findAny(row.agentId);
     return trainerClosedReason({
+      testRun: row.description !== null,
       rootStatus,
-      testRunPhase: testRun
-        ? runPhase({ row, rootStatus, pool, proposed: proposed.length }).phase
-        : null,
       agentDeleted: agent !== undefined && agent.deletedAt !== null,
     });
   }
@@ -633,11 +637,11 @@ export class TrainingService {
     return version;
   }
 
-  /** The root task of a training the repository found through it. */
+  /** The `trainer` task of a training the repository found through it. */
   private async rootRow(trainingId: string): Promise<RuntimeTaskRow> {
     const root = await this.taskRows.find(trainingId);
     if (root === undefined)
-      throw new Error(`Training ${trainingId} has no root task`);
+      throw new Error(`Training ${trainingId} has no trainer task`);
     return root;
   }
 

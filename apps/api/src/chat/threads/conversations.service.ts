@@ -30,14 +30,15 @@ import {
   type Mention,
   type MentionRef,
   mentionRefOf,
+  type MessageTool,
   type ModelChoice,
+  choosesTrainer,
   type ReasoningLevel,
   recommendedReasoningLevel,
   type NotificationLevel,
   type ScheduleMark,
   type SendThreadMessageRequest,
   type SendMessageResponse,
-  type TestRunSummary,
   THREAD_PAGE_SIZE,
   type ThreadForksResponse,
   type ThreadListItem,
@@ -48,6 +49,7 @@ import {
   type ThreadListQuery,
   type ThreadPlaceRequest,
   type ThreadSummary,
+  type ToolChoice,
 } from '@overture-os/contracts';
 import {
   ConversationSectionsRepository,
@@ -59,7 +61,6 @@ import {
   RuntimeTasksRepository,
   SendKeysRepository,
   TrackerTasksRepository,
-  type TrainingRow,
 } from '@overture-os/db';
 import {
   Inbox,
@@ -89,7 +90,6 @@ import {
   toWindowFields,
   nextTurnOf,
 } from './conversation-view';
-import { TEST_RUN_SUMMARY_TOOLS } from '../../training/test-run-summary';
 import { decodeThreadCursor, encodeRowCursor } from './thread-cursor';
 import { toThreadSummary } from './thread-summary';
 import { ownedRoot } from './owned-root';
@@ -101,12 +101,12 @@ import { toDelayedMessage } from '../delayed/delayed-message';
 import { httpError } from '../../common/api-error';
 
 /**
- * A message as its sender composed it: the text, the chip, the files, the plan mark and the mentions' references
- * (composer-context KD-3).
+ * A message as its sender composed it: the text, the tools, the files and the mentions' references (composer-context
+ * KD-3).
  */
 export type OutgoingMessage = Pick<
   SendThreadMessageRequest,
-  'text' | 'recordId' | 'files' | 'plan' | 'mentions'
+  'text' | 'tools' | 'files' | 'mentions'
 >;
 
 /**
@@ -349,7 +349,7 @@ export class ConversationsService {
   /**
    * Flow 1 of design-fork.md and Flow 3 of improvements design-server.md: forks the owner's conversation — whole or
    * through the message `throughSeq` into a new one waiting for a message, or before the message `edit.seq` with the
-   * edited text, which the fork answers. The edit's chip is checked first, as a send's. A boundary on no message it
+   * edited text, which the fork answers. The edit's tools are checked first, as a send's. A boundary on no message it
    * may end at is 400 `VALIDATION_FAILED`, a refusal by the tree 409 `FORK_REFUSED` with its reason, a refused start
    * 409 `START_REFUSED`; nothing is created.
    */
@@ -359,10 +359,8 @@ export class ConversationsService {
     { throughSeq, edit }: ForkRequest,
   ): Promise<ThreadSummary> {
     await this.owned(threadId, ownerId);
-    const record =
-      edit?.recordId === undefined
-        ? undefined
-        : await this.chipOf(ownerId, edit.recordId);
+    const tools = await this.resolvedTools(ownerId, edit?.tools);
+    if (choosesTrainer(tools)) await this.training.checkTestRunStart(ownerId);
     // The edit's snapshots are made anew, in new files (DC-4); a refused fork leaves those files unsent (DD Risks).
     const snapshots =
       edit === undefined
@@ -377,7 +375,7 @@ export class ConversationsService {
               kind: 'edit',
               seq: edit.seq,
               text: edit.text,
-              ...(record === undefined ? {} : { record }),
+              tools,
               mentions: snapshots?.mentions ?? [],
               mentionFiles: snapshots?.files ?? [],
             },
@@ -546,8 +544,9 @@ export class ConversationsService {
   /**
    * The send of a whole message without a send key (composer-context KD-3): the user's send after its key, a
    * schedule's trigger (schedules KD-2, KD-6), the tracker's delegation and comment (task-tracker KD-3). The files it
-   * names are the sender's own and the chip one he may use, both checked before any write: another's or a missing
-   * file is 404 `FILE_NOT_FOUND`, a chip out of reach 404 `RECORD_NOT_FOUND` (conversation-files DC-2). A schedule's
+   * names are the sender's own and the chosen records ones he may use, all checked before any write: another's or a missing
+   * file is 404 `FILE_NOT_FOUND`, a record out of reach 404 `RECORD_NOT_FOUND` (conversation-files DC-2); so is the right to ask for the
+   * test-run trainer (`checkTestRunStart`), also of a delayed message when it goes out. A schedule's
    * mark goes into the message or the root's `task` entry; `title` names a new conversation, `trackerTask` marks its
    * root's input and `choice` is the model of a first message. The mentions' snapshots are made after those checks,
    * each after its owner check; an unavailable one is no error (AC-01.7). No title generation starts. It opens no
@@ -557,7 +556,7 @@ export class ConversationsService {
   async sendWithoutKey(
     threadId: string,
     ownerId: string,
-    { text, files: fileIds, recordId, plan, mentions = [] }: OutgoingMessage,
+    { text, files: fileIds, tools: choices, mentions = [] }: OutgoingMessage,
     options: {
       readonly schedule?: ScheduleMark;
       readonly title?: string;
@@ -566,10 +565,11 @@ export class ConversationsService {
     } = {},
   ): Promise<SentMessage> {
     if (!isUuid(threadId)) throw httpError('THREAD_NOT_FOUND');
-    const { files, record } = await this.checkedParts(ownerId, {
+    const { files, tools } = await this.checkedParts(ownerId, {
       files: fileIds,
-      recordId,
+      tools: choices,
     });
+    if (choosesTrainer(tools)) await this.training.checkTestRunStart(ownerId);
     const snapshots = await this.mentions.snapshots(ownerId, mentions);
     const messageFiles = [...files, ...snapshots.files];
     const { schedule, ...opening } = options;
@@ -578,10 +578,8 @@ export class ConversationsService {
       ownerId,
       text,
       {
-        ...(record === undefined ? {} : { record }),
+        tools,
         ...(schedule === undefined ? {} : { schedule }),
-        // Plan mode (turn-context KD-4): the mark goes into the message or the root's `task` entry.
-        ...(plan === true ? { plan } : {}),
         ...(messageFiles.length === 0 ? {} : { files: messageFiles }),
         // A task mention is a snapshot only: no tracker mark, no task link (AC-01.8).
         mentions: snapshots.mentions,
@@ -592,21 +590,20 @@ export class ConversationsService {
   }
 
   /**
-   * The files and chip of a message, checked before any write (conversation-files DC-2): the sender's own files, else
-   * 404 `FILE_NOT_FOUND`, and a chip he may use, else 404 `RECORD_NOT_FOUND`. A send and a delayed message's creation
+   * The files and tools of a message, checked before any write (conversation-files DC-2): the sender's own files, else
+   * 404 `FILE_NOT_FOUND`, and records he may use, else 404 `RECORD_NOT_FOUND`. A send and a delayed message's creation
    * check them alike.
    */
   async checkedParts(
     ownerId: string,
-    {
-      files: fileIds = [],
-      recordId,
-    }: Pick<OutgoingMessage, 'files' | 'recordId'>,
-  ): Promise<{ readonly files: FileSummary[]; readonly record?: ChipRecord }> {
+    { files: fileIds = [], tools }: Pick<OutgoingMessage, 'files' | 'tools'>,
+  ): Promise<{
+    readonly files: FileSummary[];
+    readonly tools: MessageTool[];
+  }> {
     const files = await this.files.ownSummaries(ownerId, fileIds);
     if (files === undefined) throw httpError('FILE_NOT_FOUND');
-    if (recordId === undefined) return { files };
-    return { files, record: await this.chipOf(ownerId, recordId) };
+    return { files, tools: await this.resolvedTools(ownerId, tools) };
   }
 
   /**
@@ -622,10 +619,9 @@ export class ConversationsService {
     threadId: string,
     ownerId: string,
     text: string,
-    chip: {
-      readonly record?: ChipRecord;
+    parts: {
+      readonly tools: readonly MessageTool[];
       readonly schedule?: ScheduleMark;
-      readonly plan?: true;
       readonly files?: readonly FileSummary[];
       readonly mentions?: readonly Mention[];
     },
@@ -646,7 +642,7 @@ export class ConversationsService {
     }
     if (
       existing === undefined &&
-      (await this.start(threadId, ownerId, text, { ...chip, ...opening }))
+      (await this.start(threadId, ownerId, text, { ...parts, ...opening }))
     )
       return { messageId: null, created: true, untitled: true };
     // The id is taken: by the user's root (`start` lost to a simultaneous first send), or by a
@@ -657,7 +653,7 @@ export class ConversationsService {
     const { messageId } = await this.db.transaction(async () => {
       if (trainingRow !== undefined)
         await this.training.admit(trainingRow, ownerId, 'message');
-      return this.control.send({ agentId: threadId, ownerId, text, ...chip });
+      return this.control.send({ agentId: threadId, ownerId, text, ...parts });
     });
     await this.conversations.touchRoot(threadId, ownerId);
     return { messageId, created: false, untitled: root.title === '' };
@@ -987,14 +983,12 @@ export class ConversationsService {
     );
     const [
       focusEntries,
-      run,
       unavailableMentions,
       starredSeqs,
       closedReason,
       compactable,
     ] = await Promise.all([
       this.selection(threadId, ownerId, focusTools(rootDecisions)),
-      this.runSummary(threadId, ownerId, training, task),
       this.mentions.unavailable(ownerId, mentionRefsOf(window.entries)),
       this.prompts.starredSeqs(threadId, ownerId, window.entries),
       training === undefined ? null : this.training.closedReason(training),
@@ -1023,7 +1017,7 @@ export class ConversationsService {
       ),
       training: await this.training.conversationTraining(training, {
         agentId: threadId,
-        run,
+        run: null,
         closedReason,
       }),
       seenThroughSeq: owned.seenThroughSeq,
@@ -1063,24 +1057,6 @@ export class ConversationsService {
     });
   }
 
-  /**
-   * The test run's summary (KD-9), read by `TrainingService` with the selection of the trainer's history; null — the
-   * conversation is not a test run.
-   */
-  private async runSummary(
-    threadId: string,
-    ownerId: string,
-    row: TrainingRow | undefined,
-    root: Task,
-  ): Promise<TestRunSummary | null> {
-    if (row?.description == null) return null;
-    return this.training.runSummary(
-      row,
-      root,
-      await this.selection(threadId, ownerId, TEST_RUN_SUMMARY_TOOLS),
-    );
-  }
-
   /** The successful results of the root's named tools and the user's first message after each (live-feed KD-6). */
   private async selection(
     threadId: string,
@@ -1106,10 +1082,9 @@ export class ConversationsService {
     threadId: string,
     ownerId: string,
     text: string,
-    chip: {
-      readonly record?: ChipRecord;
+    parts: {
+      readonly tools: readonly MessageTool[];
       readonly schedule?: ScheduleMark;
-      readonly plan?: true;
       readonly files?: readonly FileSummary[];
       readonly mentions?: readonly Mention[];
       readonly title?: string;
@@ -1123,7 +1098,7 @@ export class ConversationsService {
         ownerId,
         prompt: text,
         description: rootDescription(text),
-        ...chip,
+        ...parts,
       });
       return true;
     } catch (error) {
@@ -1133,16 +1108,32 @@ export class ConversationsService {
     }
   }
 
+  /** The tools of a message with their records resolved; one record out of reach refuses them all. */
+  private async resolvedTools(
+    ownerId: string,
+    choices: readonly ToolChoice[] = [],
+  ): Promise<MessageTool[]> {
+    const tools: MessageTool[] = [];
+    // One after another: a send inside the caller's transaction shares its one client.
+    for (const choice of choices)
+      tools.push('id' in choice ? await this.chipOf(ownerId, choice) : choice);
+    return tools;
+  }
+
   /**
-   * The chip of a message: a skill of the user's list with any flag (plugins design-skills.md, KD-6),
+   * The chip of a chosen record: a skill of the user's list with any flag (plugins design-skills.md, KD-6),
    * or an agent his main chat may start (the one launch-set rule of `agents`). An invisible, another's
-   * personal, a disabled agent, a deleted or missing record and an id that is not a UUID (`resolve`
+   * personal, a disabled agent, a record of another kind than the choice, a deleted or missing one and an id that is not a UUID (`resolve`
    * answers it without a query) answer alike: 404 RECORD_NOT_FOUND of the library.
    */
-  private async chipOf(ownerId: string, recordId: string): Promise<ChipRecord> {
-    const resolved = await this.library.resolve(ownerId, recordId);
+  private async chipOf(
+    ownerId: string,
+    { kind, id }: Extract<ToolChoice, { id: string }>,
+  ): Promise<ChipRecord> {
+    const resolved = await this.library.resolve(ownerId, id);
     if (
       resolved === null ||
+      (resolved.kind === 'skill') !== (kind === 'skill') ||
       (resolved.kind !== 'skill' && !inRootLaunchSet(resolved))
     )
       throw httpError('RECORD_NOT_FOUND');

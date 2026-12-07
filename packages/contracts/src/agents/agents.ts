@@ -12,7 +12,7 @@ import { z } from 'zod';
 export const AGENT_TASK_TYPE = 'agent';
 export const CHAT_TASK_TYPE = 'chat';
 export const DEEP_AGENT_TASK_TYPE = 'deep_agent';
-/** Task type of a training's root: the trainer of one agent (self-learning design-training.md, KD-1). */
+/** Task type of the trainer of one agent: a training's root, or the chat's sub-agent in a test run (self-learning design-training.md, KD-1). */
 export const TRAINER_TASK_TYPE = 'trainer';
 /**
  * Task type of a nightly review root: one agent reviews its past runs with one user into his memory, on his

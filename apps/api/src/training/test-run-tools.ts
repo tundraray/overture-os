@@ -9,18 +9,21 @@ import {
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
-  type ChipRecord,
   CreateRecordBodySchema,
   DEEP_AGENT_SUBAGENTS_MAX,
   DEEP_AGENT_SUBAGENTS_MIN,
   DeepAgentContentSchema,
   IdSchema,
-  isStartable,
+  isStartableKind,
+  nameWinners,
   RECORD_MAX_TURNS_MIN,
-  TEST_RUN_PLAN_REVISIONS_MAX,
   TEST_RUN_TESTS_MAX,
   TEST_RUN_TOOLS,
   TEST_TEXT_MAX_CHARS,
+  TRAINER_OFFER_CONFIRMATION,
+  TRAINER_PLAN_CONFIRMATION,
+  type TrainerOfferCard,
+  type TrainerPlanCard,
 } from '@overture-os/contracts';
 import type { TrainingRow } from '@overture-os/db';
 import { z } from 'zod';
@@ -35,7 +38,6 @@ import { TestRunService } from './test-run.service';
 const [
   LIBRARY_OVERVIEW_TOOL,
   OFFER_AGENT_TOOL,
-  TAKE_AGENT_TOOL,
   PROPOSE_PLAN_TOOL,
   CREATE_AGENT_TOOL,
 ] = TEST_RUN_TOOLS;
@@ -165,27 +167,27 @@ const LIBRARY_OVERVIEW_DESCRIPTION =
   'List the agents the user can start from the chat — id, kind, name, whose, sharing, description — then the MCP servers he may use with the tools he has the right to call.';
 
 const OFFER_AGENT_DESCRIPTION =
-  'Offer the user one agent from library_overview that already does what he needs, with one or two sentences on how it fits. Once per test run and only before the plan.';
-
-const TAKE_AGENT_DESCRIPTION =
-  'Call when the user answers that he takes the offered agent; nothing else. The test run then ends and the user continues with that agent.';
+  'Offer the user, on a card, one agent from library_overview that already does what he needs, with one or two sentences on how it fits. Only before the plan. The user takes it, and the test run ends, or refuses it, with or without a comment.';
 
 const PROPOSE_PLAN_DESCRIPTION = [
-  `Send the plan of the new agent: its name, one sentence on what it does, the servers from library_overview it needs and 1 to ${TEST_RUN_TESTS_MAX} tests.`,
-  'Each test is a task the user could give the agent and the result he expects; every example task from the description or the history is a test.',
-  `A corrected plan only after the user answered the last one; at most ${TEST_RUN_PLAN_REVISIONS_MAX} plans. The answer names the plan's revision.`,
+  `Show the user, on a card, the plan of the new agent: its name, one sentence on what it does, the servers from library_overview it needs and 1 to ${TEST_RUN_TESTS_MAX} tests.`,
+  'Each test is a task the user could give the agent and the result he expects; every example task from the description is a test.',
+  'The user confirms the plan, or refuses it, with or without a comment on what to change.',
 ].join(' ');
 
 const CREATE_AGENT_DESCRIPTION = [
-  'Create the new deep agent exactly by the last plan, once, after the user answered it (or right after the third plan):',
+  'Create the new deep agent exactly by the plan the user confirmed, once:',
   `the plan's name, its description, a prompt, servers of the plan, and ${DEEP_AGENT_SUBAGENTS_MIN} to ${DEEP_AGENT_SUBAGENTS_MAX} subagents (name, when to call it,`,
   'prompt, servers of the plan); the platform sets the rest. It becomes the user’s private record and the platform runs',
-  'the plan’s tests. A refusal names the field and the rule: fix it and call again, or wait for the user.',
+  'the plan’s tests. A refusal names the field and the rule: fix it and call again.',
 ].join('\n');
 
-/** Who calls a tool: the trainer's tree and its starter. */
+const NOT_LAUNCHABLE =
+  'agentId: no such agent among those library_overview lists.';
+
+/** Who calls a tool: the trainer, whose id is the test run's, and its starter. */
 interface Caller {
-  readonly rootId: string;
+  readonly agentId: string;
   readonly ownerId: string;
 }
 
@@ -207,11 +209,11 @@ const refused = (text: string): Refusal => ({
 });
 
 /**
- * The test run's conversation tools (design-trainer-dialog.md, KD-3, KD-4, Flow 2, Flow 3; design-test-run.md, KD-3),
- * declared only by the trainer in its test-run mode: `library_overview` reads, `offer_agent` and `take_agent` mark the
- * row, `propose_plan` writes the plan and its tests into it, `create_agent` builds exactly the answered plan. The
- * name and the servers are checked by the rules of `create_record` on behalf of the starter outside the transaction;
- * the plan, the answer to it and the row in the step's commit, written by `TestRunService`.
+ * The test run's dialog tools (design-trainer-dialog.md, KD-3, KD-4, Flow 2, Flow 3; design-test-run.md, KD-3),
+ * declared only by the trainer in its test-run mode: `library_overview` reads; `offer_agent` and `propose_plan` run
+ * only once the user approved their cards: the first takes the offered agent, the second writes the plan and its tests;
+ * `create_agent` builds exactly that plan. The name and the servers are checked by the rules of `create_record` on
+ * behalf of the starter outside the transaction; the row is written in the step's commit by `TestRunService`.
  */
 function createTestRunTools(deps: {
   readonly chatLibrary: LibraryChatService;
@@ -228,7 +230,7 @@ function createTestRunTools(deps: {
     accounts: deps.accounts,
     registry: deps.registry,
   };
-  const rowOf = (caller: Caller) => deps.testRuns.toolRow(caller.rootId);
+  const rowOf = (caller: Caller) => deps.testRuns.toolRow(caller.agentId);
 
   /** The check of a deep agent by the rules of `create_record` on behalf of the starter, without a write. */
   async function review(
@@ -256,6 +258,17 @@ function createTestRunTools(deps: {
     return { context, reviewed };
   }
 
+  /** The agents the starter's chat starts by name (`chatListing`): the ones the trainer may offer. */
+  const launchable = async (ownerId: string) =>
+    nameWinners(await deps.library.listVisible(ownerId)).flatMap((header) =>
+      inRootLaunchSet(header) && isStartableKind(header.kind)
+        ? [{ ...header, kind: header.kind }]
+        : [],
+    );
+
+  const launchableAgent = async (ownerId: string, agentId: string) =>
+    (await launchable(ownerId)).find((header) => header.id === agentId);
+
   const libraryOverview: OutsideAgentTool<Record<string, never>> = {
     name: LIBRARY_OVERVIEW_TOOL,
     readOnly: true,
@@ -265,14 +278,12 @@ function createTestRunTools(deps: {
     async execute({ caller }) {
       const [context, headers, servers] = await Promise.all([
         contextOf(contextDeps, caller.ownerId),
-        deps.library.listVisible(caller.ownerId),
+        launchable(caller.ownerId),
         deps.accounts.usableTools(caller.ownerId),
       ]);
-      const launchable = new Set(
-        headers.filter(inRootLaunchSet).map((header) => header.id),
-      );
+      const ids = new Set(headers.map((header) => header.id));
       const records = (await deps.chatLibrary.chatRecords(context)).filter(
-        (record) => launchable.has(record.id),
+        (record) => ids.has(record.id),
       );
       return {
         kind: 'done',
@@ -282,79 +293,58 @@ function createTestRunTools(deps: {
     },
   };
 
-  const offerAgent: InCommitAgentTool<OfferAgentArgs, ChipRecord | null> = {
+  const offerAgent: InCommitAgentTool<OfferAgentArgs, boolean> = {
     name: OFFER_AGENT_TOOL,
     description: OFFER_AGENT_DESCRIPTION,
     argsSchema: OfferAgentArgsSchema,
     mode: 'in_commit',
     loggedArgs: ({ agentId }) => ({ agentId }),
-    // The chip rule of a message: a record the starter's chat may start (DC-3).
-    async prepare({ args, caller }) {
-      const resolved = await deps.library.resolve(caller.ownerId, args.agentId);
-      return resolved === null ||
-        !isStartable(resolved) ||
-        !inRootLaunchSet(resolved)
-        ? null
-        : { id: resolved.id, kind: resolved.kind, name: resolved.name };
+    confirmation: {
+      kind: TRAINER_OFFER_CONFIRMATION,
+      editableArgs: false,
+      content() {
+        throw new Error(`${OFFER_AGENT_TOOL} builds its card in review`);
+      },
+      async review({ agentId, why }, caller) {
+        const row = await rowOf(caller);
+        if (row.takenAgentId !== null || row.plan !== null)
+          return refused('An agent can be offered only before the plan.');
+        const agent = await launchableAgent(caller.ownerId, agentId);
+        if (agent === undefined) return refused(NOT_LAUNCHABLE);
+        const { id, kind, name, description } = agent;
+        return {
+          kind: 'card',
+          content: {
+            agent: { id, kind, name, description },
+            why,
+          } satisfies TrainerOfferCard,
+        };
+      },
     },
+    // The agent may have gone while the card waited.
+    prepare: async ({ args, caller }) =>
+      (await launchableAgent(caller.ownerId, args.agentId)) !== undefined,
     async execute({ args, caller, callId, prepared }) {
-      const row = await rowOf(caller);
-      const call = { testRunId: row.id, callId, agentId: args.agentId };
-      if (prepared == null) {
-        logger.info('offer refused', { ...call, reason: 'not_launchable' });
-        return refused(
-          'agentId: no such agent among those library_overview lists.',
-        );
-      }
-      if (
-        row.offeredAgentId !== null ||
-        !(await deps.testRuns.offer(row.id, prepared.id))
-      ) {
-        logger.info('offer refused', { ...call, reason: 'offered_or_planned' });
-        return refused(
-          'An agent can be offered once per test run and only before the plan.',
-        );
-      }
-      logger.info('agent offered', call);
-      return {
-        kind: 'done',
-        outcome: 'success',
-        text: `Offered: ${prepared.name}. Wait for the user's answer.`,
-      };
-    },
-  };
-
-  const takeAgent: InCommitAgentTool<Record<string, never>> = {
-    name: TAKE_AGENT_TOOL,
-    description: TAKE_AGENT_DESCRIPTION,
-    argsSchema: NoArgsSchema,
-    mode: 'in_commit',
-    async execute({ caller, callId }) {
-      const row = await rowOf(caller);
-      if (
-        row.offeredAgentId === null ||
-        row.plan !== null ||
-        !(await deps.testRuns.markTaken(row.id))
-      ) {
-        logger.info('take refused', { testRunId: row.id, callId });
-        return refused(
-          'There is no offered agent to take: nothing was offered, the plan is sent or it is taken already.',
-        );
-      }
-      logger.info('agent taken', {
-        testRunId: row.id,
+      const call = {
+        testRunId: caller.agentId,
         callId,
-        agentId: row.offeredAgentId,
-      });
+        agentId: args.agentId,
+      };
+      if (prepared !== true) {
+        logger.info('take refused', { ...call, reason: 'not_launchable' });
+        return refused(NOT_LAUNCHABLE);
+      }
+      await deps.testRuns.take(caller.agentId, args.agentId);
+      logger.info('agent taken', call);
       return {
         kind: 'done',
         outcome: 'success',
-        text: 'Taken: the test run ends, and the user continues with that agent.',
+        text: 'The user took this agent: the test run ends.',
       };
     },
   };
 
-  const proposePlan: InCommitAgentTool<ProposePlanArgs, Prepared> = {
+  const proposePlan: InCommitAgentTool<ProposePlanArgs> = {
     name: PROPOSE_PLAN_TOOL,
     description: PROPOSE_PLAN_DESCRIPTION,
     argsSchema: ProposePlanArgsSchema,
@@ -364,70 +354,51 @@ function createTestRunTools(deps: {
       servers: Array.isArray(args.servers) ? args.servers.length : null,
       tests: Array.isArray(args.tests) ? args.tests.length : null,
     }),
-    // The name and the servers by the rules of `create_record`; the subagent only fills the content's minimum.
-    prepare: ({ args, caller }) =>
-      review(caller, {
-        name: args.name,
-        description: args.description,
-        prompt: args.description,
-        servers: args.servers,
-        subagents: [
-          {
-            name: 'worker',
-            description: args.description,
-            prompt: args.description,
-            servers: [],
-          },
-        ],
-      }),
-    async execute({ args, caller, callId, prepared }) {
-      if (prepared === undefined)
-        throw new Error(
-          `${PROPOSE_PLAN_TOOL} of agent ${caller.agentId} runs without its prepare`,
-        );
-      const row = await rowOf(caller);
-      const call = { testRunId: row.id, callId };
-      const revision = (row.plan?.revision ?? 0) + 1;
-      if (
-        row.agentId !== null ||
-        revision > TEST_RUN_PLAN_REVISIONS_MAX ||
-        (row.plan !== null &&
-          !(await deps.testRuns.planAnswered(caller.rootId, row.plan)))
-      ) {
-        logger.info('plan refused', { ...call, revision });
-        return refused(
-          row.agentId !== null || revision > TEST_RUN_PLAN_REVISIONS_MAX
-            ? 'The plan cannot change any more.'
-            : 'Wait for the user to answer the last plan.',
-        );
-      }
-      if (prepared.reviewed.outcome === 'refused') {
-        const refusal = refusalOf(prepared.reviewed);
-        logger.info('plan refused', { ...call, reason: refusal.reason });
-        return { kind: 'refused', ...refusal };
-      }
-      await deps.testRuns.setPlan(
-        row.id,
-        {
-          revision,
+    confirmation: {
+      kind: TRAINER_PLAN_CONFIRMATION,
+      editableArgs: false,
+      content() {
+        throw new Error(`${PROPOSE_PLAN_TOOL} builds its card in review`);
+      },
+      async review(args, caller) {
+        const row = await rowOf(caller);
+        if (row.takenAgentId !== null || row.agentId !== null)
+          return refused('The plan cannot change any more.');
+        // The name and the servers by the rules of `create_record`; the subagent only fills the content's minimum.
+        const { reviewed } = await review(caller, {
           name: args.name,
           description: args.description,
+          prompt: args.description,
           servers: args.servers,
-        },
-        args.tests.map((test) => ({ ...test, rounds: [] })),
+          subagents: [
+            {
+              name: 'worker',
+              description: args.description,
+              prompt: args.description,
+              servers: [],
+            },
+          ],
+        });
+        return reviewed.outcome === 'refused'
+          ? { kind: 'refused', ...refusalOf(reviewed) }
+          : { kind: 'card', content: args satisfies TrainerPlanCard };
+      },
+    },
+    async execute({ args: { tests, ...plan }, caller, callId }) {
+      await deps.testRuns.setPlan(
+        caller.agentId,
+        plan,
+        tests.map((test) => ({ ...test, rounds: [] })),
       );
-      logger.info('plan proposed', {
-        ...call,
-        revision,
-        tests: args.tests.length,
+      logger.info('plan confirmed', {
+        testRunId: caller.agentId,
+        callId,
+        tests: tests.length,
       });
       return {
         kind: 'done',
         outcome: 'success',
-        text:
-          revision === TEST_RUN_PLAN_REVISIONS_MAX
-            ? `Plan revision ${revision}, the final one: create the agent by it now.`
-            : `Plan revision ${revision}. Wait for the user's answer before create_agent.`,
+        text: 'The user confirmed the plan: create the agent by it now with create_agent.',
       };
     },
   };
@@ -447,11 +418,11 @@ function createTestRunTools(deps: {
         );
       const call = {
         ownerId: caller.ownerId,
-        testRunId: caller.rootId,
+        testRunId: caller.agentId,
         callId,
       };
       const row = await rowOf(caller);
-      const refusal = await planRefusal(row, args, caller);
+      const refusal = planRefusal(row, args);
       if (refusal !== null) {
         logger.info('create agent refused', { ...call, reason: 'plan' });
         return refused(refusal);
@@ -471,10 +442,6 @@ function createTestRunTools(deps: {
       const agentId = await deps.testRuns.adoptAgent({
         testRunId: row.id,
         recordId: saved.recordId,
-        sessionId: caller.agentId,
-        rootId: caller.rootId,
-        ownerId: caller.ownerId,
-        name: args.name,
       });
       logger.info('agent created', { ...call, recordId: agentId });
       return {
@@ -486,22 +453,15 @@ function createTestRunTools(deps: {
   };
 
   /**
-   * Why the agent may not be created by these arguments now (KD-3, DC-2), or `null`: once, by the last plan answered
-   * by the user or the third one, with the plan's name and only the plan's servers.
+   * Why the agent may not be created by these arguments now (KD-3, DC-2), or `null`: once, by the plan the user
+   * confirmed, with the plan's name and only the plan's servers.
    */
-  async function planRefusal(
-    row: TrainingRow,
-    args: CreateAgentArgs,
-    caller: Caller,
-  ): Promise<string | null> {
+  function planRefusal(row: TrainingRow, args: CreateAgentArgs): string | null {
     const { plan } = row;
     if (row.agentId !== null) return 'The agent is created already.';
-    if (plan === null) return 'Send the plan with propose_plan first.';
-    if (
-      plan.revision !== TEST_RUN_PLAN_REVISIONS_MAX &&
-      !(await deps.testRuns.planAnswered(caller.rootId, plan))
-    )
-      return 'Wait for the user to answer the plan.';
+    if (row.takenAgentId !== null) return 'The user took an existing agent.';
+    if (plan === null)
+      return 'The user confirmed no plan yet: send it with propose_plan.';
     if (args.name !== plan.name)
       return `name: the plan names the agent ${plan.name}.`;
     const outside = [
@@ -513,16 +473,10 @@ function createTestRunTools(deps: {
       : `servers: ${[...new Set(outside)].join(', ')} not in the plan.`;
   }
 
-  return [
-    libraryOverview,
-    offerAgent,
-    takeAgent,
-    proposePlan,
-    createAgent,
-  ] as const;
+  return [libraryOverview, offerAgent, proposePlan, createAgent] as const;
 }
 
-/** Registers the test run's conversation tools in the tools library of the agents, in `onModuleInit`. */
+/** Registers the test run's dialog tools in the tools library of the agents, in `onModuleInit`. */
 @Injectable()
 export class TestRunToolsRegistration implements OnModuleInit {
   constructor(

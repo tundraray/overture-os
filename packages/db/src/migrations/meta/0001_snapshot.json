@@ -1,6 +1,6 @@
 {
-  "id": "d4faf394-abc3-4d77-95ff-519a15a3dfea",
-  "prevId": "144208ca-f35e-4db4-bde4-4daa60762248",
+  "id": "ee441464-2072-4aa5-b180-a16f2a61935c",
+  "prevId": "d6050a36-de60-45b7-8f88-aa0a08c59960",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4182,20 +4182,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "offered_agent_id": {
-          "name": "offered_agent_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "taken_agent_id": {
           "name": "taken_agent_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "taken_thread_id": {
-          "name": "taken_thread_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -4262,41 +4250,11 @@
           "method": "btree",
           "concurrently": false
         },
-        "trainings_offered_agent_idx": {
-          "name": "trainings_offered_agent_idx",
-          "columns": [
-            {
-              "expression": "offered_agent_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        },
         "trainings_taken_agent_idx": {
           "name": "trainings_taken_agent_idx",
           "columns": [
             {
               "expression": "taken_agent_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        },
-        "trainings_taken_thread_idx": {
-          "name": "trainings_taken_thread_idx",
-          "columns": [
-            {
-              "expression": "taken_thread_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -4379,20 +4337,6 @@
           "onUpdate": "no action",
           "onDelete": "set null"
         },
-        "trainings_offered_agent_id_agents_id_fk": {
-          "name": "trainings_offered_agent_id_agents_id_fk",
-          "tableFrom": "trainings",
-          "columnsFrom": [
-            "offered_agent_id"
-          ],
-          "tableTo": "agents",
-          "schemaTo": "app",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
-        },
         "trainings_taken_agent_id_agents_id_fk": {
           "name": "trainings_taken_agent_id_agents_id_fk",
           "tableFrom": "trainings",
@@ -4400,20 +4344,6 @@
             "taken_agent_id"
           ],
           "tableTo": "agents",
-          "schemaTo": "app",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
-        },
-        "trainings_taken_thread_id_conversations_id_fk": {
-          "name": "trainings_taken_thread_id_conversations_id_fk",
-          "tableFrom": "trainings",
-          "columnsFrom": [
-            "taken_thread_id"
-          ],
-          "tableTo": "conversations",
           "schemaTo": "app",
           "columnsTo": [
             "id"

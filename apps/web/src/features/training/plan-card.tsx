@@ -122,7 +122,7 @@ function PlanCard({ data }: { data: PlanPartData }) {
               onClick={() =>
                 void action.run(
                   'confirm',
-                  async () => feed?.send(t('confirm'), undefined, QUIET),
+                  async () => feed?.send(t('confirm'), QUIET),
                   () => tAgents('decision.sendFailed'),
                 )
               }

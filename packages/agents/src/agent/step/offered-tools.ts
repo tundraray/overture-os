@@ -1,9 +1,12 @@
 import {
   AGENTS_TOOL_CONFIRMATION,
+  inPlanMode,
   PROPOSE_STEPS_TOOL,
+  START_TRAINER_TOOL,
 } from '@overture-os/contracts';
 import type { StepContext } from '@overture-os/runtime';
 
+import { awaitsTrainer } from '../../training/start-trainer';
 import type { Attendance } from '../../tools/tool';
 import { isMcp, type SessionTool } from '../../tools/tool-registry';
 import type { BaseAgent } from '../base-agent';
@@ -18,6 +21,8 @@ export interface MessageMarks {
    * (turn-context KD-4, Invariant 1). A subagent's step never is (AC-03.7).
    */
   readonly planMode: boolean;
+  /** The step is the root's own, and the message asks for the trainer none was started for yet (`awaitsTrainer`). */
+  readonly awaitsTrainer: boolean;
 }
 
 /**
@@ -30,17 +35,22 @@ export async function messageMarksOf(
 ): Promise<MessageMarks> {
   const last = await agent.history.lastMessage(ctx.rootId);
   const scheduleId = last?.content.schedule?.scheduleId ?? null;
-  if (last?.content.plan !== true || ctx.taskId !== ctx.rootId)
-    return { scheduleId, planMode: false };
-  const approved = await agent.messageRows.succeededSinceLastMessage(
-    ctx.rootId,
-    PROPOSE_STEPS_TOOL,
-  );
-  return { scheduleId, planMode: !approved };
+  if (last === undefined || ctx.taskId !== ctx.rootId)
+    return { scheduleId, planMode: false, awaitsTrainer: false };
+  return {
+    scheduleId,
+    planMode:
+      inPlanMode(last.content.tools) &&
+      !(await agent.messageRows.succeededSinceLastMessage(
+        ctx.rootId,
+        PROPOSE_STEPS_TOOL,
+      )),
+    awaitsTrainer: await awaitsTrainer(agent.messageRows, ctx.rootId, last),
+  };
 }
 
 /**
- * Who answers the step's cards (`Attendance`): nobody when the agent's own caller says so (a training tree, a nightly
+ * Who answers the step's cards (`Attendance`): nobody when the agent's own caller says so (a training, a nightly
  * review), whatever the mark; otherwise a schedule's run at the level read by the mark's id and the owner (`read`
  * for a deleted or another's schedule, chat-scheduling KD-3), or the user when the message carries no mark.
  */
@@ -68,7 +78,12 @@ export function toolFactsOf(
   tool: SessionTool,
 ): Pick<
   OfferFacts,
-  'cardKind' | 'cardByArgs' | 'attendedOnly' | 'readOnly' | 'proposesSteps'
+  | 'cardKind'
+  | 'cardByArgs'
+  | 'attendedOnly'
+  | 'readOnly'
+  | 'proposesSteps'
+  | 'startsTrainer'
 > {
   if (isMcp(tool)) {
     return {
@@ -77,6 +92,7 @@ export function toolFactsOf(
       attendedOnly: false,
       readOnly: tool.mcp.readOnly,
       proposesSteps: false,
+      startsTrainer: false,
     };
   }
   const { confirmation, attendedOnly, readOnly, name } = tool.tool;
@@ -86,6 +102,7 @@ export function toolFactsOf(
     attendedOnly: attendedOnly === true,
     readOnly: readOnly === true,
     proposesSteps: name === PROPOSE_STEPS_TOOL,
+    startsTrainer: name === START_TRAINER_TOOL,
   };
 }
 
@@ -112,7 +129,7 @@ export async function offeredTools(
   ctx: StepContext,
   { tools, marks }: { tools: readonly SessionTool[]; marks: MessageMarks },
 ): Promise<SessionTool[]> {
-  const { planMode } = marks;
+  const { planMode, awaitsTrainer } = marks;
   const attendance = await attendanceOf(agent, marks.scheduleId);
 
   const hidden: { tool: string; reason: string }[] = [];
@@ -121,6 +138,7 @@ export async function offeredTools(
     const offer = toolOffer({
       ...toolFactsOf(tool),
       planMode,
+      awaitsTrainer,
       attendance,
     });
     if (offer.kind === 'hidden') {
