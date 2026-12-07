@@ -49,20 +49,32 @@ const REPORT: Pill = {
 const pillTitles = (seed: ComposerSeed, target: string): string[] =>
   (seed.getState().pills.get(target) ?? []).map((pill) => pill.title);
 
-type Chips = Record<string, string>;
+type Chips = Record<string, string[]>;
 
-/** Each row drives a fresh store; `expected` is the chip name of every target that has one afterwards. */
+/** Each row drives a fresh store; `expected` is the chip names of every target that has any afterwards. */
 const cases: Array<
   [title: string, run: (seed: ComposerSeed) => void, expected: Chips]
 > = [
   [
-    'a new chip replaces the previous one of the same conversation and leaves another alone',
+    'records of one conversation join in order, each once, and leave another alone',
     (seed) => {
       seed.put('t2', { record: RESEARCH });
       seed.put('t1', { record: LOGS });
       seed.put('t1', { record: REVIEW });
+      seed.put('t1', { record: { ...LOGS } });
     },
-    { t1: 'Review', t2: 'Research' },
+    { t1: ['Log review', 'Review'], t2: ['Research'] },
+  ],
+  [
+    'the action chip replaces the records, and a record replaces it',
+    (seed) => {
+      seed.put('t1', { record: LOGS });
+      seed.put('t1', { record: REVIEW });
+      seed.put('t1', { action: 'test_run' });
+      seed.put('t2', { action: 'test_run' });
+      seed.put('t2', { record: LOGS });
+    },
+    { t1: ['test_run'], t2: ['Log review'] },
   ],
   [
     'the text is taken once and the chip stays',
@@ -71,16 +83,17 @@ const cases: Array<
       expect(seed.takeText('t1')).toBe('Find the errors');
       expect(seed.takeText('t1')).toBeNull();
     },
-    { t1: 'Log review' },
+    { t1: ['Log review'] },
   ],
   [
-    '«✕» or an accepted send drops the chip of that conversation only',
+    '«✕» drops its chip only',
     (seed) => {
       seed.put('t1', { record: LOGS });
-      seed.put('t2', { record: REVIEW });
-      seed.clear('t1');
+      seed.put('t1', { record: REVIEW });
+      seed.put('t2', { record: LOGS });
+      seed.removeChip('t1', LOGS);
     },
-    { t2: 'Review' },
+    { t1: ['Review'], t2: ['Log review'] },
   ],
   [
     'the conversation is gone: its chip and text move to a new conversation',
@@ -90,7 +103,7 @@ const cases: Array<
       expect(seed.takeText('t1')).toBeNull();
       expect(seed.takeText(NEW_THREAD_TARGET)).toBe('Find the errors');
     },
-    { [NEW_THREAD_TARGET]: 'Log review' },
+    { [NEW_THREAD_TARGET]: ['Log review'] },
   ],
   // turn-context Invariant 2: the first message of a new conversation keeps its plan mode on the created one.
   [
@@ -104,7 +117,7 @@ const cases: Array<
       seed.setPlan('t1', false);
       expect([...seed.getState().plans]).toEqual(['t2']);
     },
-    { t1: 'Log review' },
+    { t1: ['Log review'] },
   ],
   // composer-context DC-4, Invariant 4: the first message of a new conversation carries its pills to the created one.
   [
@@ -117,11 +130,11 @@ const cases: Array<
       expect(pillTitles(seed, NEW_THREAD_TARGET)).toEqual([]);
       expect(pillTitles(seed, 't1')).toEqual(['Q4 report', 'Payment outage']);
     },
-    { t1: 'Log review' },
+    { t1: ['Log review'] },
   ],
 ];
 
-// Invariant 4 (one chip per composer), KD-5: the text is taken once, the chip waits for send or «✕».
+// Invariant 4, KD-5: the text is taken once, the chip waits for send or «✕».
 describe('composerSeed', () => {
   it.each(cases)('%s', (_title, run, expected) => {
     const seed = seedAs(null);
@@ -129,9 +142,9 @@ describe('composerSeed', () => {
     run(seed);
 
     const chips = Object.fromEntries(
-      [...seed.getState().chips].map(([target, chip]) => [
+      [...seed.getState().chips].map(([target, put]) => [
         target,
-        'name' in chip ? chip.name : chip.action,
+        put.map((chip) => ('name' in chip ? chip.name : chip.action)),
       ]),
     );
     expect(chips).toEqual(expected);
@@ -154,14 +167,15 @@ const tileOf = (name: string, state: ComposerFileState): ComposerFile => ({
   ...state,
 });
 
-/** What the field of `t1` opens with on a new page: its text, chip and tiles. */
+/** What the field of `t1` opens with on a new page: its text, chips and tiles. */
 const openField = (seed: ComposerSeed) => {
   const text = seed.open('t1') ?? seed.takeText('t1') ?? '';
   const { chips, files } = seed.getState();
-  const chip = chips.get('t1');
   return {
     text,
-    chip: chip === undefined || !('name' in chip) ? null : chip.name,
+    chips: (chips.get('t1') ?? []).map((chip) =>
+      'name' in chip ? chip.name : chip.action,
+    ),
     pills: pillTitles(seed, 't1'),
     files: (files.get('t1') ?? []).map((tile) => tile.file.name),
   };
@@ -169,19 +183,20 @@ const openField = (seed: ComposerSeed) => {
 
 type Field = ReturnType<typeof openField>;
 
-const EMPTY_FIELD: Field = { text: '', chip: null, pills: [], files: [] };
+const EMPTY_FIELD: Field = { text: '', chips: [], pills: [], files: [] };
 
 // composer-context KD-1, NFR-03, DC-11, DC-12, Invariants 1, 2: the field is saved whole under the user and the
 // target and comes back on a new page; another user, an unknown one and a broken value read an empty field.
 describe('composerSeed saves the field', () => {
   it.each<[string, () => ComposerSeed, Field, number]>([
     [
-      'the text, chip and uploaded tile come back to the same user',
+      'the text, chips and uploaded tile come back to the same user',
       () => {
         const before = seedAs('u-a');
         before.open('t1');
         before.type('t1', 'Find the errors');
         before.put('t1', { record: LOGS });
+        before.put('t1', { record: REVIEW });
         before.addFiles('t1', [
           tileOf('notes.txt', {
             status: 'uploaded',
@@ -192,7 +207,7 @@ describe('composerSeed saves the field', () => {
       },
       {
         text: 'Find the errors',
-        chip: 'Log review',
+        chips: ['Log review', 'Review'],
         pills: [],
         files: ['notes.txt'],
       },
@@ -293,7 +308,7 @@ describe('composerSeed saves the field', () => {
         after.put('t1', { record: REVIEW, text: 'Use the template' });
         return after;
       },
-      { ...EMPTY_FIELD, text: 'Use the template', chip: 'Review' },
+      { ...EMPTY_FIELD, text: 'Use the template', chips: ['Review'] },
       1,
     ],
   ])('%s', (_title, arrange, expected, keys) => {

@@ -47,7 +47,7 @@ function useSendToMain(): {
   const send = async (text: string): Promise<void> => {
     setTransfer('pending');
     try {
-      await feeds.forThread(threadId).send(text, undefined, { quiet: true });
+      await feeds.forThread(threadId).send(text, { quiet: true });
     } catch {
       // Logged once by the store's command with the conversation's ids and the refusal's code.
       setTransfer('failed');

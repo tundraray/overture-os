@@ -164,10 +164,6 @@ const API_ERRORS: Record<
     message: 'The active version changed after the training started',
   },
   TEST_RUN_RUNNING: { status: 409, message: 'A test run is running' },
-  TEST_RUN_NO_OFFER: {
-    status: 409,
-    message: 'The test run has no agent to take',
-  },
   TRAINER_NOT_ACCEPTING: {
     status: 409,
     message: 'The trainer takes no message now',

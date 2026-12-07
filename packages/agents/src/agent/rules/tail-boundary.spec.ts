@@ -56,7 +56,7 @@ function userMessage(seq: number): HistoryEntry {
     createdAt,
     content: {
       text: 'go on',
-      record: null,
+      tools: [],
       schedule: null,
       sentAt: null,
       files: [],

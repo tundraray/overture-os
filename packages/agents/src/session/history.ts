@@ -1,6 +1,7 @@
 import {
   CALL_RECORD_KINDS,
   type ChipRecord,
+  chosenRecords,
   type HistoryEntryKind,
   HistoryEntryKindSchema,
 } from '@overture-os/contracts';
@@ -169,14 +170,11 @@ export class History {
   }
 
   /**
-   * The chip of the message a tool call answers: of the session's last `task` or `user_message` entry before
-   * the `model_answer` that requested the call, whatever was compacted since; `null` — that message carries
-   * none, so the chip of an earlier message never reaches a later one.
+   * The records chosen for the message a tool call answers: of the session's last `task` or `user_message` entry
+   * before the `model_answer` that requested the call, whatever was compacted since; empty — that message carries
+   * none, so the records of an earlier message never reach a later one.
    */
-  async answeredChip(
-    taskId: string,
-    callId: string,
-  ): Promise<ChipRecord | null> {
+  async answeredRecords(taskId: string, callId: string): Promise<ChipRecord[]> {
     const answerSeq = await this.rows.answerSeqOf(taskId, callId);
     if (answerSeq === undefined)
       throw new Error(`No answer of agent ${taskId} requested call ${callId}`);
@@ -186,7 +184,7 @@ export class History {
       ): entry is Extract<HistoryEntry, { kind: 'task' | 'user_message' }> =>
         entry.kind === 'task' || entry.kind === 'user_message',
     );
-    return message?.content.record ?? null;
+    return chosenRecords(message?.content.tools ?? []);
   }
 
   /**

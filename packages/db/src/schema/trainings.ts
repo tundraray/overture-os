@@ -21,8 +21,8 @@ import { conversations } from './conversations';
 import { identityUsers } from './identity-users';
 
 /**
- * One training of one agent (self-learning design-training.md, KD-6, Data Model). The id is the training's
- * conversation and root `trainer` task; who started it and when are theirs. Conversation ids in `comparisons`
+ * One training of one agent (self-learning design-training.md, KD-6, Data Model). The id is its `trainer` task
+ * and that task's conversation: a training's root, or the sub-agent of a chat in a test run; who started it and when are theirs. Conversation ids in `comparisons`
  * have no foreign key — the ADR-0024 exception of KD-6: conversations are never deleted physically.
  */
 export const trainings = app.table(
@@ -65,22 +65,14 @@ export const trainings = app.table(
     activatedBy: uuid('activated_by').references(() => identityUsers.id, {
       onDelete: 'set null',
     }),
-    /** The user's description; set — the row is a test run. */
+    /** What the chat asked the trainer for; set — the row is a test run. */
     description: text('description'),
     /** A test run's tests, up to 5 in order; a training's list is empty. */
     tests: jsonb('tests').$type<TestRunTest[]>().notNull().default([]),
-    /** A test run's latest plan (design-trainer-dialog.md, KD-3); null before the first one. */
+    /** The plan of a test run the user confirmed (design-trainer-dialog.md, KD-3); null before it. */
     plan: jsonb('plan').$type<TestRunPlan>(),
-    /** The agent the trainer offered instead of a new one (KD-4). */
-    offeredAgentId: uuid('offered_agent_id').references(() => agents.id, {
-      onDelete: 'set null',
-    }),
-    /** The offered agent the user took (KD-5); set — the test run is over. */
+    /** The existing agent the user took instead of a new one (KD-5); set — the test run is over. */
     takenAgentId: uuid('taken_agent_id').references(() => agents.id, {
-      onDelete: 'set null',
-    }),
-    /** The conversation with the taken agent the take created, once (KD-5). */
-    takenThreadId: uuid('taken_thread_id').references(() => conversations.id, {
       onDelete: 'set null',
     }),
   },
@@ -93,8 +85,6 @@ export const trainings = app.table(
     index('trainings_base_version_idx').on(t.baseVersionId),
     index('trainings_proposed_version_idx').on(t.proposedVersionId),
     index('trainings_activated_by_idx').on(t.activatedBy),
-    index('trainings_offered_agent_idx').on(t.offeredAgentId),
     index('trainings_taken_agent_idx').on(t.takenAgentId),
-    index('trainings_taken_thread_idx').on(t.takenThreadId),
   ],
 );

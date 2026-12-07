@@ -54,7 +54,7 @@ const [
   AGENT_DEFINITION_TOOL,
 ] = TRAINER_TOOLS;
 const LIST_MODELS_TOOL = TRAINER_TOOLS[7];
-const TEST_RESULTS_TOOL = TEST_RUN_TOOLS[5];
+const TEST_RESULTS_TOOL = TEST_RUN_TOOLS[4];
 
 /** The most past tasks the list shows, newest first (design-training.md). */
 const PAST_TASKS_MAX = 20;

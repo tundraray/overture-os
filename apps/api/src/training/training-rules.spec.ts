@@ -41,34 +41,27 @@ describe('canTrain', () => {
   });
 });
 
-// trainer-continue design-server.md KD-1, AC-01.3 – AC-01.5, DC-2: whether a trainer's conversation takes a message.
-// Catches: a finished training, or a test run ended at the cap, by a stop or a failure, closed again; a working
-//   training taking a message; a test run closed during its round; a test run without an agent closed as `agent_deleted`.
+// trainer-continue design-server.md KD-1, AC-01.3 – AC-01.5, DC-2: whether a trainer takes a message.
+// Catches: a finished training closed; a working trainer taking a message; the trainer of a test run taking one.
 describe('trainerClosedReason', () => {
   it.each([
-    ['a queued training', 'queued', null, false, 'working'],
-    ['a running training', 'running', null, false, 'working'],
-    ['a training waiting on its replays', 'waiting', null, false, 'working'],
-    ['a completed training', 'completed', null, false, null],
-    ['a stopped training', 'stopped', null, false, null],
-    ['a failed training', 'failed', null, false, null],
-    ['a training of a deleted agent', 'completed', null, true, 'agent_deleted'],
-    ['a test run in its dialog', 'waiting', 'dialog', false, null],
-    ['a test run at its result', 'waiting', 'result', false, null],
-    ['a test run ended at the cap', 'stopped', 'ended', false, null],
-    ['a failed test run', 'failed', 'ended', false, null],
-    ['a working test run', 'waiting', 'working', false, null],
-    ['a test run whose agent was taken', 'completed', 'taken', false, 'taken'],
+    ['a running training', false, 'running', false, 'working'],
+    ['a training waiting on its replays', false, 'waiting', false, 'working'],
+    ['a completed training', false, 'completed', false, null],
+    ['a stopped training', false, 'stopped', false, null],
+    ['a failed training', false, 'failed', false, null],
     [
-      'a test run whose created agent was deleted',
-      'waiting',
-      'result',
+      'a training of a deleted agent',
+      false,
+      'completed',
       true,
       'agent_deleted',
     ],
-  ] as const)('%s', (_, rootStatus, testRunPhase, agentDeleted, reason) => {
-    expect(
-      trainerClosedReason({ rootStatus, testRunPhase, agentDeleted }),
-    ).toBe(reason);
+    ['a test run in its dialog', true, 'waiting', false, 'test_run'],
+    ['a finished test run', true, 'completed', false, 'test_run'],
+  ] as const)('%s', (_, testRun, rootStatus, agentDeleted, reason) => {
+    expect(trainerClosedReason({ testRun, rootStatus, agentDeleted })).toBe(
+      reason,
+    );
   });
 });

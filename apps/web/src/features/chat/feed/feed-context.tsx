@@ -67,11 +67,7 @@ export function useFeedStoreSelector<T>(
  * Tabs that name no conversation and read the one whose panel holds them: from the beside conversation's feed they
  * would show the conversation on screen, so its cards offer no «Открыть»; moving it to the centre shows them.
  */
-const PANEL_CONVERSATION_TABS: ReadonlySet<PanelTabKind> = new Set([
-  'plan',
-  'offer',
-  'run',
-]);
+const PANEL_CONVERSATION_TABS: ReadonlySet<PanelTabKind> = new Set(['run']);
 
 /**
  * Opening a tab of `kind` from the feed (feed-widgets KD-6, FW-08, FW-09): in a conversation and its nested feeds the

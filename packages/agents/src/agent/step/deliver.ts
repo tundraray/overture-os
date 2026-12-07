@@ -4,7 +4,7 @@ import {
   CHILD_FINISHED_KIND,
   type ChildFinishedPayload,
   ChildFinishedPayloadSchema,
-  ChipRecordSchema,
+  MessageToolSchema,
   DocumentRefSchema,
   FileSummarySchema,
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
@@ -25,11 +25,10 @@ import { agentOwner } from '../agent-state';
 const MessagePayloadSchemas = {
   user_message: z.object({
     text: z.string(),
-    record: ChipRecordSchema.optional(),
+    /** What the user chose for the message, carried into its entry as it is. */
+    tools: z.array(MessageToolSchema),
     /** The schedule that sent the message (schedules KD-5). */
     schedule: ScheduleMarkSchema.optional(),
-    /** Sent in plan mode (turn-context KD-4). */
-    plan: z.literal(true).optional(),
     /** The message's attachments, carried into its entry as they are (conversation-files KD-2). */
     files: z.array(FileSummarySchema),
     /** The message's mentions with their snapshots, carried into its entry as they are (composer-context KD-1). */
@@ -192,17 +191,16 @@ export async function entriesOf(
   const entries: NewHistoryEntry[] = [];
   for (const message of messages) {
     if (message.kind === userMessage) {
-      const { text, record, schedule, plan, files, mentions } =
+      const { text, tools, schedule, files, mentions } =
         MessagePayloadSchemas.user_message.parse(message.payload);
       entries.push({
         kind: 'user_message',
         content: {
           text,
-          record: record ?? null,
+          tools,
           schedule: schedule ?? null,
           // The time the message waited in the queue from (turn-context KD-1, AC-01.2).
           sentAt: message.createdAt.toISOString(),
-          ...(plan === undefined ? {} : { plan }),
           files,
           mentions,
         },

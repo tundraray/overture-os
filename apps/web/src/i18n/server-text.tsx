@@ -18,7 +18,6 @@ export type FailedAction =
   | 'train'
   | 'activate'
   | 'test_run'
-  | 'take'
   | 'send'
   | 'restore'
   | 'create_task'

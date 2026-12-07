@@ -21,11 +21,9 @@ import {
   Files,
   FlaskConical,
   FolderOpen,
-  ListChecks,
   ListTodo,
   PlusIcon,
   TableOfContents,
-  UserSearch,
   Workflow,
   XIcon,
   type LucideIcon,
@@ -45,8 +43,6 @@ import { fileKindIcon } from '@/features/chat/conversation-file';
 import { FileTab } from '@/features/chat/file-tab';
 import { FilesTab } from '@/features/chat/files-tab';
 import { ReportTab } from '@/features/chat/cards/agent-report';
-import { PlanTab } from '@/features/training/plan-card';
-import { OfferTab } from '@/features/training/offer-card';
 import { ScheduleTab } from '@/features/schedules/schedule-card';
 import { TaskTab } from '@/features/tracker/task-card';
 import { VisualizationTab } from '@/features/chat/inline-vis/visualization-tab';
@@ -88,7 +84,7 @@ export type PanelData = {
   threadId: string | null;
   chatTasks: ChatTasks;
   documents: Resource<ThreadDocumentsView>;
-  /** The run of a test run's or a training's conversation; null elsewhere. */
+  /** The run of a training's own conversation or of a chat's test run; null elsewhere. */
   run: ConversationTraining;
   focus: Parameters<typeof FocusSchema>[0]['focus'];
 };
@@ -190,8 +186,10 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
     Icon: FlaskConical,
     Label: RunName,
     Body: function RunBody() {
-      const { run } = usePanelData();
-      return run === null ? null : <RunTab run={run} />;
+      const { run, threadId } = usePanelData();
+      return run === null || threadId === null ? null : (
+        <RunTab run={run} threadId={threadId} />
+      );
     },
   },
   beside: {
@@ -230,32 +228,6 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
     Icon: FileCheck,
     Label: ItemName,
     Body: ({ tab, onClose }) => <ReportTab report={tab} onClose={onClose} />,
-  },
-  plan: {
-    Icon: ListChecks,
-    Label: ItemName,
-    Body: function PlanBody({ tab, onClose }) {
-      return (
-        <PlanTab
-          threadId={usePanelData().threadId}
-          plan={tab}
-          onClose={onClose}
-        />
-      );
-    },
-  },
-  offer: {
-    Icon: UserSearch,
-    Label: ItemName,
-    Body: function OfferBody({ tab, onClose }) {
-      return (
-        <OfferTab
-          threadId={usePanelData().threadId}
-          offer={tab}
-          onClose={onClose}
-        />
-      );
-    },
   },
   schedule: {
     Icon: ClockIcon,

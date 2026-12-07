@@ -525,7 +525,7 @@ describe('resolveStart', () => {
               listed: await library.listVisible(STARTER),
               ...start,
               callerModel,
-              chip: chip?.(ids) ?? null,
+              chosen: chip === undefined ? [] : [chip(ids)],
             },
             deps,
           )

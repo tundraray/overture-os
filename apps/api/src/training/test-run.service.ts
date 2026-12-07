@@ -1,24 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import {
-  ConversationFiles,
   FIX_TASK,
-  inRootLaunchSet,
   reportOf,
-  signalConversation,
   testRunPoolWrite,
-  TrainingOperations,
+  trainingTasks,
   roundFailed,
   roundJudged,
 } from '@overture-os/agents';
 import {
   DeepAgentContentSchema,
-  isStartable,
   SessionTaskStatusSchema,
-  type StartTestRunBody,
   TaskStatusSchema,
   type TestRunPlan,
-  type TestRunStarted,
-  type TestRunTaken,
   type TestRunTest,
   type TestRunView,
   type TrainingActivated,
@@ -26,7 +19,6 @@ import {
 import {
   AgentsRepository,
   type AgentVersionRow,
-  ConversationsRepository,
   ConversationTasksRepository,
   MessagesRepository,
   RuntimeModelCallsRepository,
@@ -36,34 +28,28 @@ import {
   TrainingsRepository,
 } from '@overture-os/db';
 import { TaskControl } from '@overture-os/runtime';
-import { AuditLog } from '../audit/audit-log';
 import { isUuid } from '../common/is-uuid';
 import type { AuthUser } from '../identity/auth-user';
 import { LibraryService } from '../library/library.service';
-import { SettingsService } from '../settings/settings.service';
 import { runNumbers, sum, versionTexts } from './run-numbers';
-import { planAnswered, requestedRound, runPhase } from './test-run-rules';
+import { requestedRound, runPhase } from './test-run-rules';
 import { trainingStatus } from './training-rules';
 import { type TrainingActor, TrainingService } from './training.service';
-import { testRunRunning } from './training.errors';
 import { httpError } from '../common/api-error';
 
 /** The number of the pool's task «create the agent», which `create_agent` completes. */
 const AGENT_TASK = 1;
 
 /**
- * The test run's routes (design-test-run.md, KD-6; design-trainer-dialog.md): the start by a
- * holder of `trainOwn`, the take, the result and the activation only for the starter — anybody else, a training's
- * id or a deleted conversation is 404 TRAINING_NOT_FOUND. The view's numbers are counted on read.
+ * The test run's routes (design-test-run.md, KD-6; design-trainer-dialog.md) and its tools' writes: the
+ * result and the activation only for the starter — anybody else, a training's id or a deleted conversation is 404
+ * TRAINING_NOT_FOUND. The view's numbers are counted on read.
  */
 @Injectable()
 export class TestRunService {
   constructor(
-    private readonly operations: TrainingOperations,
     private readonly training: TrainingService,
     private readonly library: LibraryService,
-    private readonly settings: SettingsService,
-    private readonly auditLog: AuditLog,
     private readonly tasks: TaskControl,
     private readonly trainings: TrainingsRepository,
     private readonly taskRows: RuntimeTasksRepository,
@@ -71,82 +57,7 @@ export class TestRunService {
     private readonly sessionTasks: ConversationTasksRepository,
     private readonly messages: MessagesRepository,
     private readonly modelCalls: RuntimeModelCallsRepository,
-    private readonly conversations: ConversationsRepository,
-    private readonly files: ConversationFiles,
   ) {}
-
-  /**
-   * POST /api/test-runs (Flow 1). 403 TRAINING_FORBIDDEN, 404 THREAD_NOT_FOUND, FILE_NOT_FOUND, 409 TEST_RUN_RUNNING,
-   * FORK_REFUSED, START_REFUSED; the audit after the start's commit, without the description.
-   */
-  async start(
-    actor: AuthUser,
-    { description, originThreadId, files: fileIds = [] }: StartTestRunBody,
-  ): Promise<TestRunStarted> {
-    if (!actor.trainOwn) throw httpError('TRAINING_FORBIDDEN');
-    if (
-      originThreadId !== undefined &&
-      (await this.conversations.root(originThreadId, actor.id)) === undefined
-    )
-      throw httpError('THREAD_NOT_FOUND');
-    const files = await this.files.ownSummaries(actor.id, fileIds);
-    if (files === undefined) throw httpError('FILE_NOT_FOUND');
-    const capUsd = (await this.settings.read('self_learning_settings')).value
-      .trainingCapUsd;
-    const result = await this.operations.startTestRun({
-      ownerId: actor.id,
-      description,
-      files,
-      capUsd,
-      ...(originThreadId === undefined ? {} : { originThreadId }),
-    });
-    if (result.kind === 'running')
-      throw testRunRunning(result.testRunId, result.title);
-    if (result.kind === 'fork_refused')
-      throw httpError('FORK_REFUSED', result.reason);
-    if (result.kind === 'refused')
-      throw httpError('START_REFUSED', result.reason);
-    await this.auditLog.record({
-      kind: 'test_run_start',
-      actor: actor.id,
-      objectType: 'test_run',
-      objectId: result.testRunId,
-      after: {
-        capUsd,
-        descriptionChars: description.length,
-        forked: originThreadId !== undefined,
-      },
-      outcome: 'ok',
-    });
-    return { testRunId: result.testRunId };
-  }
-
-  /**
-   * POST /api/test-runs/:testRunId/take (KD-5), repeatable. 404 TRAINING_NOT_FOUND, 409 TEST_RUN_NO_OFFER, 404
-   * RECORD_NOT_FOUND — the agent no longer passes the chip rule.
-   */
-  async take(actor: AuthUser, testRunId: string): Promise<TestRunTaken> {
-    const { row } = await this.testRunOf(actor, testRunId);
-    const agentId = row.takenAgentId ?? row.offeredAgentId;
-    if (agentId === null) throw httpError('TEST_RUN_NO_OFFER');
-    const resolved = await this.library.resolve(actor.id, agentId);
-    // A skill never starts: it answers as a missing record (agent-guidance KD-5).
-    if (
-      resolved === null ||
-      !isStartable(resolved) ||
-      !inRootLaunchSet(resolved)
-    )
-      throw httpError('RECORD_NOT_FOUND');
-    const taken = await this.operations.takeTestRun({
-      ownerId: actor.id,
-      testRunId: row.id,
-    });
-    if (taken.kind === 'no_offer') throw httpError('TEST_RUN_NO_OFFER');
-    return {
-      threadId: taken.threadId,
-      record: { id: resolved.id, kind: resolved.kind, name: resolved.name },
-    };
-  }
 
   /** GET /api/test-runs/:testRunId. 404 TRAINING_NOT_FOUND. */
   async view(actor: AuthUser, testRunId: string): Promise<TestRunView> {
@@ -193,37 +104,29 @@ export class TestRunService {
     actor: Pick<TrainingActor, 'id' | 'trainOwn'>,
     testRunId: string,
   ): Promise<{ view: TestRunView; versions: AgentVersionRow[] }> {
-    const {
-      row,
-      root: rootRow,
-      description,
-    } = await this.testRunOf(actor, testRunId);
-    const rootStatus = TaskStatusSchema.parse(rootRow.status);
-    const [tree, pool, spent, agent, base, proposed, offered, taken] =
-      await Promise.all([
-        this.tasks.listTree(row.id, actor.id),
-        this.sessionTasks.list(row.id),
-        this.modelCalls.sumTree(row.id),
-        row.agentId === null ? undefined : this.agents.findAny(row.agentId),
-        row.baseVersionId === null
-          ? undefined
-          : this.agents.findVersion(row.baseVersionId),
-        this.agents.trainingVersions(row.id),
-        row.offeredAgentId === null
-          ? undefined
-          : this.agents.findAny(row.offeredAgentId),
-        row.takenAgentId === null
-          ? undefined
-          : this.agents.findAny(row.takenAgentId),
-      ]);
-    const root = tree.find((task) => task.taskId === row.id);
-    if (root === undefined) throw httpError('TRAINING_NOT_FOUND');
-    const status = trainingStatus(rootStatus);
+    const { row, task, description } = await this.testRunOf(actor, testRunId);
+    const taskStatus = TaskStatusSchema.parse(task.status);
+    const tree = await this.tasks.listTree(task.rootId, actor.id);
+    const [pool, spent, agent, base, proposed, taken] = await Promise.all([
+      this.sessionTasks.list(row.id),
+      this.modelCalls.sumTasks(trainingTasks(tree, row.id)),
+      row.agentId === null ? undefined : this.agents.findAny(row.agentId),
+      row.baseVersionId === null
+        ? undefined
+        : this.agents.findVersion(row.baseVersionId),
+      this.agents.trainingVersions(row.id),
+      row.takenAgentId === null
+        ? undefined
+        : this.agents.findAny(row.takenAgentId),
+    ]);
+    const trainer = tree.find((member) => member.taskId === row.id);
+    if (trainer === undefined) throw httpError('TRAINING_NOT_FOUND');
+    const status = trainingStatus(taskStatus);
     const finished = status !== 'running';
     const live = agent !== undefined && agent.deletedAt === null;
-    const state = runPhase({
+    const phase = runPhase({
       row,
-      rootStatus,
+      status: taskStatus,
       pool,
       proposed: proposed.length,
     });
@@ -250,11 +153,10 @@ export class TestRunService {
         ),
       })),
     );
-    const fixed = proposed.length > 0 && !requestedRound(pool, 2);
     const fixClosed =
       pool.find((task) => task.number === FIX_TASK)?.status === 'completed';
     const fixSkipped =
-      !roundJudged(row.tests, 1) || fixed
+      !roundJudged(row.tests, 1) || proposed.length > 0
         ? null
         : !roundFailed(row.tests, 1)
           ? 'not_needed'
@@ -265,33 +167,21 @@ export class TestRunService {
     const view: TestRunView = {
       id: row.id,
       description,
-      startedAt: root.createdAt.toISOString(),
+      startedAt: trainer.createdAt.toISOString(),
       status,
       failureReason:
-        status === 'failed' ? (root.failure?.reason ?? null) : null,
+        status === 'failed' ? (trainer.failure?.reason ?? null) : null,
       cappedAt: row.cappedAt?.toISOString() ?? null,
       spentUsd,
       capUsd: row.capUsd,
-      pool: pool.map(({ number, subject, status: taskStatus }) => ({
+      pool: pool.map(({ number, subject, status: poolStatus }) => ({
         number,
         subject,
-        status: taskStatus,
+        status: poolStatus,
         skipped: number === FIX_TASK && fixSkipped === 'not_needed',
       })),
-      phase: state.phase,
-      canSend: (await this.training.closedReason(row)) === null,
-      plan:
-        row.plan === null
-          ? null
-          : { ...row.plan, agreed: row.agentId !== null },
-      offered:
-        offered === undefined
-          ? null
-          : {
-              id: offered.id,
-              name: offered.name,
-              description: offered.description,
-            },
+      phase,
+      plan: row.plan,
       taken: taken === undefined ? null : { id: taken.id, name: taken.name },
       agent:
         agent === undefined || base === undefined
@@ -318,17 +208,17 @@ export class TestRunService {
         return {
           versionId: version.id,
           version: version.number,
-          requested: index > 0 && requestedRound(pool, index + 1),
           passed: results.filter((result) => result.verdict === 'passed')
             .length,
           total: tests.length,
           ...sum(results),
           changes: index === 0 ? null : version.changes,
           texts: versionTexts(version.content),
+          requested: index > 0 && requestedRound(pool, index + 1),
           canActivate:
             index > 0 &&
             live &&
-            state.phase !== 'working' &&
+            phase !== 'working' &&
             agent.versionId !== version.id &&
             versions.some((candidate) => candidate.id === agent.versionId) &&
             actor.trainOwn,
@@ -336,8 +226,8 @@ export class TestRunService {
       }),
       fixSkipped,
       fixExplanation:
-        fixSkipped === 'nothing_to_fix' && rootStatus === 'completed'
-          ? reportOf(root.result) || null
+        fixSkipped === 'nothing_to_fix' && taskStatus === 'completed'
+          ? reportOf(trainer.result) || null
           : null,
       activatedAt: row.activatedAt?.toISOString() ?? null,
       activeVersion: live ? agent.version : null,
@@ -356,7 +246,7 @@ export class TestRunService {
     testRunId: string,
     number: number,
   ): Promise<TrainingActivated> {
-    const { row, root } = await this.testRunOf(actor, testRunId);
+    const { row, task } = await this.testRunOf(actor, testRunId);
     if (row.agentId === null || row.baseVersionId === null)
       throw httpError('RECORD_NOT_FOUND');
     const target = await this.library.trainingTarget(actor, row.agentId);
@@ -371,9 +261,9 @@ export class TestRunService {
       throw new Error(`Version 1 of test run ${row.id} is missing`);
     const versions = [base, ...proposed];
     const version = versions.find((candidate) => candidate.number === number);
-    const { phase } = runPhase({
+    const phase = runPhase({
       row,
-      rootStatus: TaskStatusSchema.parse(root.status),
+      status: TaskStatusSchema.parse(task.status),
       pool,
       proposed: proposed.length,
     });
@@ -410,30 +300,20 @@ export class TestRunService {
     );
   }
 
-  /** The test run's row of the trainer's tree `rootId`. */
-  async toolRow(rootId: string): Promise<TrainingRow> {
-    const row = await this.trainings.find(rootId);
+  /** The trainer's test run. */
+  async toolRow(trainerId: string): Promise<TrainingRow> {
+    const row = await this.trainings.find(trainerId);
     if (row === undefined)
-      throw new Error(`Test run ${rootId} has no training row`);
+      throw new Error(`Test run ${trainerId} has no training row`);
     return row;
   }
 
-  /** `offer_agent`: records the offered agent while there is no plan; false when there is one. */
-  offer(testRunId: string, agentId: string): Promise<boolean> {
-    return this.trainings.setOffered(testRunId, agentId);
+  /** `offer_agent`: the user took the offered agent. */
+  take(testRunId: string, agentId: string): Promise<void> {
+    return this.trainings.take(testRunId, agentId);
   }
 
-  /** `take_agent`: takes the offered agent once; false when it was taken already. */
-  markTaken(testRunId: string): Promise<boolean> {
-    return this.trainings.take(testRunId);
-  }
-
-  /** Whether the user answered the last plan in the trainer's history (`planAnswered`). */
-  async planAnswered(rootId: string, plan: TestRunPlan): Promise<boolean> {
-    return planAnswered(await this.messages.after(rootId, 0), plan);
-  }
-
-  /** `propose_plan`: writes the plan and the tests it names. */
+  /** `propose_plan`: writes the confirmed plan and the tests it names. */
   setPlan(
     testRunId: string,
     plan: TestRunPlan,
@@ -443,17 +323,12 @@ export class TestRunService {
   }
 
   /**
-   * `create_agent`: binds the saved record to the test run as its agent with version 1, completes the pool's task
-   * «create the agent» of the trainer's session and titles the conversation after the agent — a forked run keeps
-   * the fork's title (KD-6); a written title tells the owner's list (live-feed KD-2). Returns the agent's id.
+   * `create_agent`: binds the saved record to the test run as its agent with version 1 and completes the pool's
+   * task «create the agent». Returns the agent's id.
    */
   async adoptAgent(created: {
     readonly testRunId: string;
     readonly recordId: string;
-    readonly sessionId: string;
-    readonly rootId: string;
-    readonly ownerId: string;
-    readonly name: string;
   }): Promise<string> {
     const agent = await this.agents.findAny(created.recordId);
     if (
@@ -467,24 +342,9 @@ export class TestRunService {
         `Test run ${created.testRunId} could not take its new agent ${created.recordId}`,
       );
     await this.sessionTasks.write(
-      created.sessionId,
+      created.testRunId,
       testRunPoolWrite([[AGENT_TASK, SessionTaskStatusSchema.enum.completed]]),
     );
-    if (
-      (await this.conversations.find(created.rootId))?.forkedFromId == null &&
-      (await this.conversations.retitleRoot(
-        created.rootId,
-        created.ownerId,
-        `Testing "${created.name}"`,
-      ))
-    )
-      await signalConversation(this.taskRows, {
-        ownerId: created.ownerId,
-        event: {
-          type: 'change',
-          data: { threadId: created.rootId, kind: 'summary' },
-        },
-      });
     return agent.id;
   }
 
@@ -492,21 +352,21 @@ export class TestRunService {
   private async testRunOf(
     actor: Pick<AuthUser, 'id'>,
     testRunId: string,
-  ): Promise<{ row: TrainingRow; root: RuntimeTaskRow; description: string }> {
-    // The root first: a finished root seen here means its last commit is in the row read after it.
-    const root = isUuid(testRunId)
+  ): Promise<{ row: TrainingRow; task: RuntimeTaskRow; description: string }> {
+    // The task first: a finished one seen here means its last commit is in the row read after it.
+    const task = isUuid(testRunId)
       ? await this.taskRows.find(testRunId)
       : undefined;
     const row =
-      root === undefined ? undefined : await this.trainings.find(testRunId);
+      task === undefined ? undefined : await this.trainings.find(testRunId);
     if (
       row === undefined ||
       row.description === null ||
-      root === undefined ||
-      root.deletedAt !== null ||
-      root.ownerId !== actor.id
+      task === undefined ||
+      task.deletedAt !== null ||
+      task.ownerId !== actor.id
     )
       throw httpError('TRAINING_NOT_FOUND');
-    return { row, root, description: row.description };
+    return { row, task, description: row.description };
   }
 }

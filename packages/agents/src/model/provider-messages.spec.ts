@@ -20,7 +20,7 @@ const task = (seq: number, text: string): HistoryEntry => ({
   createdAt: AT,
   content: {
     text,
-    record: null,
+    tools: [],
     schedule: null,
     sentAt: null,
     files: [],
@@ -33,7 +33,7 @@ const userMessage = (seq: number, text: string): HistoryEntry => ({
   createdAt: AT,
   content: {
     text,
-    record: null,
+    tools: [],
     schedule: null,
     sentAt: null,
     files: [],

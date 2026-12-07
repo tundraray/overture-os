@@ -1,5 +1,8 @@
 import {
+  AgentMessageKindSchema,
   SessionTaskStatusSchema,
+  START_AGENT_TOOL,
+  START_DEEP_AGENT_TOOL,
   type TestRunTest,
   type TestVerdict,
 } from '@overture-os/contracts';
@@ -106,7 +109,7 @@ export async function nextTestRunMove(
   readonly move: TestRunMove;
 }> {
   const [row, proposed, pool] = await Promise.all([
-    trainer.trainingRows.find(ctx.rootId),
+    trainer.trainingRows.find(ctx.taskId),
     trainer.agentRows.trainingVersions(ctx.taskId),
     trainer.sessionTaskRows.list(ctx.taskId),
   ]);
@@ -284,6 +287,10 @@ export async function runTestRunStep(
   const delivered = await entriesOf(trainer, ctx);
 
   if (move.kind !== 'round') {
+    const report =
+      move.kind === 'taken'
+        ? await takenReport(trainer, row)
+        : `${lastAnswerText(view)}\n\n${relayNote(ctx.taskId)}`;
     ctx.logger.info(
       move.kind === 'taken'
         ? 'test run ended: agent taken'
@@ -295,7 +302,7 @@ export async function runTestRunStep(
       ctx,
       {
         outcome: 'complete',
-        result: { report: lastAnswerText(view), document: null },
+        result: { report, document: null },
         commit: async () => {
           await trainer.history.append(ctx.taskId, delivered);
           if (move.kind === 'nothing_to_fix')
@@ -317,9 +324,14 @@ export async function runTestRunStep(
   }
 
   const { round, requested } = move;
-  const statuses = startsTurn(ctx.messages)
-    ? await runStatuses(trainer, ctx, row.tests, round)
-    : new Map<string, never>();
+  // A message of the chat that started this trainer is the user's request, as a user's own message is.
+  const statuses =
+    startsTurn(ctx.messages) ||
+    ctx.messages.some(
+      (message) => message.kind === AgentMessageKindSchema.enum.agent_message,
+    )
+      ? await runStatuses(trainer, ctx, row.tests, round)
+      : new Map<string, never>();
   const current = {
     ...row,
     tests: withStoppedTestsReset(row.tests, round, statuses),
@@ -639,4 +651,27 @@ async function judgeNext(
     });
   }
   return { judged, starts };
+}
+
+/** The report of a test run whose user took an existing agent: the chat starts it by its name (`start_trainer`). */
+async function takenReport(
+  trainer: Pick<Trainer, 'agentRows'>,
+  row: TrainingRow,
+): Promise<string> {
+  const agent = await trainer.agentRows.findAny(row.takenAgentId!);
+  if (agent === undefined)
+    throw new Error(
+      `Test run ${row.id} has no taken agent ${row.takenAgentId}`,
+    );
+  const tool =
+    agent.kind === 'deep_agent' ? START_DEEP_AGENT_TOOL : START_AGENT_TOOL;
+  return `The user took the existing agent "${agent.name}" (id ${agent.id}) instead of a new one. Start it now by this name with ${tool} on the user's original request in this conversation.`;
+}
+
+/**
+ * The line a test run's report ends with while its agent exists: the chat passes the user's next request about the
+ * agent to this trainer with `message_agent`, which revives it for the next round.
+ */
+export function relayNote(trainerId: string): string {
+  return `The trainer (agent ${trainerId}) can fix, test again, change or activate this agent. Pass every request of the user about this agent to it word for word with message_agent to agent ${trainerId}, and do not do that work yourself: its answer arrives as a new report.`;
 }

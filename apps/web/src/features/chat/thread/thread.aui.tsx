@@ -165,10 +165,11 @@ const ThreadRoot: FC<{
     FeedHeader,
     Feed,
   } = useContext(ThreadComponentsContext);
-  const training = useFeedSelector(
-    (state) => state.view?.training ?? null,
-    null,
-  );
+  // A chat's `training` carries the test run it started (create-and-test KD-9): the chat stays an ordinary one.
+  const training = useFeedSelector((state) => {
+    const own = state.view?.training ?? null;
+    return own !== null && !own.isRoot && own.run !== null ? null : own;
+  }, null);
   const t = useTranslations('chat');
   const feedRef = useRef<HTMLDivElement>(null);
   const { scrolled, onScroll } = useScrolled();
@@ -179,19 +180,14 @@ const ThreadRoot: FC<{
   // conversation-files CF-03: the column takes files where a composer with tiles stands — the seeded one, or a
   // trainer's while it takes a message (trainer-continue TN-01).
   const attach = useAttachFiles(seedTarget);
-  const trainer = training?.isRoot === true ? training : null;
+  // A test run's trainer never takes a message: the user answers its cards (`closedReason` `test_run`).
+  const trainer =
+    training?.isRoot === true && !training.testRun ? training : null;
   const takesFiles =
     !DeletedNotice &&
     (training === null || (trainer !== null && trainer.closedReason === null));
-  // trainer-continue KD-2: MC-1 in a training; in a test run by whether its agent exists yet (create-and-test MC-4).
-  const trainerPlaceholder =
-    trainer?.run == null
-      ? t('training.placeholder')
-      : t(
-          trainer.run.agent === null
-            ? 'testRun.placeholderDialog'
-            : 'testRun.placeholderResult',
-        );
+  // trainer-continue KD-2: MC-1 in a training.
+  const trainerPlaceholder = t('training.placeholder');
   const windowStart = useFeedSelector(
     (state) => (state.view === null ? null : windowStartOf(state.view)),
     null,

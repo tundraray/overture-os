@@ -52,7 +52,7 @@ export const TEST_RUN_ICON = FlaskConicalIcon;
 /**
  * «+» of a conversation's composer: «Attach files» first (conversation-files CF-01) opens the system file picker, and
  * each chosen file becomes a tile of this composer; a library agent usable in chat or any skill the user sees (plugins CM-01)
- * becomes the composer's chip, and the agent
+ * becomes one more chip of the composer, and the agent
  * commands it shares with `/` put the library's template text or the test-run chip — all stay on this conversation,
  * like "Use in chat" without the move. «My prompts» (composer-context PM-01) opens its dialog, which puts a sent text
  * where the field's selection was; «Send later» opens its dialog, which delays the field's message. In a trainer's
@@ -155,15 +155,13 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
                 hint={t('prompts.hint')}
                 onClick={() => setPromptsOpen(true)}
               />
-              {later !== null && (
-                <ActionRow
-                  icon={ClockIcon}
-                  name={t('later.name')}
-                  hint={t(`later.${later}`)}
-                  disabled={later !== 'hint'}
-                  onClick={() => setLaterOpen(true)}
-                />
-              )}
+              <ActionRow
+                icon={ClockIcon}
+                name={t('later.name')}
+                hint={t(`later.${later}`)}
+                disabled={later !== 'hint'}
+                onClick={() => setLaterOpen(true)}
+              />
               <DropdownMenuSeparator />
               <DropdownMenuGroup>
                 <DropdownMenuLabel>{t('agents')}</DropdownMenuLabel>
@@ -232,35 +230,27 @@ export function ComposerActions({ target }: { target: SeedTarget }) {
         onChoose={insertPrompt}
         finalFocus={() => shellTargetElement(field)}
       />
-      {later !== null && (
-        <SendLaterDialog
-          open={laterOpen}
-          onOpenChange={setLaterOpen}
-          target={target}
-          finalFocus={() => shellTargetElement(field)}
-        />
-      )}
+      <SendLaterDialog
+        open={laterOpen}
+        onOpenChange={setLaterOpen}
+        target={target}
+        finalFocus={() => shellTargetElement(field)}
+      />
     </>
   );
 }
 
 /**
  * «Send later» of «+» (composer-context PM-01, AC-11.5): its hint, or the MC-2 reason it is unavailable — a conversation
- * without messages, a failed or uploading tile, a field without text or tiles. Null — no item: the chip «Create and test
- * an agent» starts a test run instead of sending.
+ * without messages, a failed or uploading tile, a field without text or tiles.
  */
 function useSendLaterState(
   target: SeedTarget,
   withMessages: boolean,
-): 'hint' | 'noMessages' | 'failed' | 'uploading' | 'noText' | null {
+): 'hint' | 'noMessages' | 'failed' | 'uploading' | 'noText' {
   const { composerSeed } = useShellServices();
-  const testRun = useStore(composerSeed, (state) => {
-    const chip = state.chips.get(target);
-    return chip !== undefined && 'action' in chip;
-  });
   const tiles = useStore(composerSeed, (state) => state.files.get(target));
   const empty = useAuiState((s) => s.composer.text.trim() === '');
-  if (testRun) return null;
   if (target === NEW_THREAD_TARGET || !withMessages) return 'noMessages';
   if (tiles?.some((tile) => tile.status === 'failed') === true) return 'failed';
   if (tiles?.some((tile) => tile.status !== 'uploaded') === true)

@@ -261,11 +261,14 @@ export function ChatHeader({
     (state) => state.view?.training ?? null,
     null,
   );
-  // A test run's or a training's own conversation: "Progress and outcome" in place of the panel button (KD-6); a training's view needs its agent.
+  // "Progress and outcome" in place of the panel button (KD-6): in a training's own conversation, whose view needs its
+  // agent, and in a chat whose test run has its first round (UXRD CT-03).
   const run =
     route.kind === 'chat' &&
-    training?.isRoot === true &&
-    (training.testRun || training.agentId !== null)
+    training !== null &&
+    (training.testRun
+      ? (training.run?.rounds.length ?? 0) > 0
+      : training.isRoot && training.agentId !== null)
       ? training
       : null;
 
@@ -296,17 +299,14 @@ export function ChatHeader({
                 </ShellLink>
               </WithTooltip>
             )}
-            {/* A test run's button comes with its first card, under the confirmed plan (UXRD CT-03). */}
-            {run !== null &&
-              (!run.testRun ||
-                run.run?.plans.some((plan) => plan.state === 'confirmed')) && (
-                <WithTooltip label={tSchema('runTitle')} narrowOnly>
-                  <RunButton className={ACTION}>
-                    <PanelRightIcon aria-hidden className={ACTION_ICON} />
-                    <span className={ACTION_TEXT}>{tSchema('runTitle')}</span>
-                  </RunButton>
-                </WithTooltip>
-              )}
+            {run !== null && (
+              <WithTooltip label={tSchema('runTitle')} narrowOnly>
+                <RunButton className={ACTION}>
+                  <PanelRightIcon aria-hidden className={ACTION_ICON} />
+                  <span className={ACTION_TEXT}>{tSchema('runTitle')}</span>
+                </RunButton>
+              </WithTooltip>
+            )}
           </>
         )
       }

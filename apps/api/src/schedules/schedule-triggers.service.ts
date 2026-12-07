@@ -233,7 +233,7 @@ export class ScheduleTriggersService {
             text: schedule.instruction,
             ...(schedule.agentId === null
               ? {}
-              : { recordId: schedule.agentId }),
+              : { tools: [{ kind: 'agent', id: schedule.agentId }] }),
           },
           {
             schedule: {

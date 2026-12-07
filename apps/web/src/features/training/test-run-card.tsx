@@ -9,8 +9,8 @@ import type { TestRunCardPartData } from '@/features/chat/feed/to-feed';
 
 /**
  * The test run in the feed (compact-card.md, «Проверка, обучение»; CT-06, MC-14): the trainer's work on the agent from
- * the conversation's `training.run`. While it runs the line names the step; then it gives the last judged round of the
- * card. «Открыть» opens the conversation's one tab «Test».
+ * the view's `training.run` — the chat's that started the run, or its trainer's page. While it runs the line names the
+ * step; then it gives the last judged round of the card. «Открыть» opens the conversation's one tab «Test».
  */
 export function TestRunCompact({
   data,
@@ -22,8 +22,7 @@ export function TestRunCompact({
   const t = useTranslations('chat.testRun.card');
   const tAgents = useTranslations('agents');
   const run = useFeedSelector(
-    (state) =>
-      state.view?.kind === 'thread' ? (state.view.training?.run ?? null) : null,
+    (state) => state.view?.training?.run ?? null,
     null,
   );
   if (run === null) return null;

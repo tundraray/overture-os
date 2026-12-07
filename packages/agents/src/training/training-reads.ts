@@ -101,7 +101,7 @@ export interface NoAgentYet {
 }
 
 /**
- * The caller's training — the row of its tree's root — with the version the trainer works on: a training's base,
+ * The trainer's training — the row under its id — with the version the trainer works on: a training's base,
  * a test run's latest (design-trainer-dialog.md, KD-7); never from the model's arguments. A test run before its
  * agent is created gets a refusal for the model.
  */
@@ -113,11 +113,11 @@ export async function trainingBase(
       'findVersion' | 'trainingVersions'
     >;
   },
-  caller: Pick<ToolCaller, 'rootId'>,
+  caller: Pick<ToolCaller, 'agentId'>,
 ): Promise<TrainingBase | NoAgentYet> {
-  const row = await deps.trainingRows.find(caller.rootId);
+  const row = await deps.trainingRows.find(caller.agentId);
   if (row === undefined)
-    throw new Error(`Training tree ${caller.rootId} has no training row`);
+    throw new Error(`Trainer ${caller.agentId} has no training row`);
   const { agentId, baseVersionId } = row;
   if (agentId === null || baseVersionId === null)
     return {

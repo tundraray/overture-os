@@ -60,7 +60,7 @@ export type BuiltinKey = z.infer<typeof BuiltinKeySchema>;
 
 /** Built-in key of the main-chat agent, the root of every conversation. */
 export const CHAT_BUILTIN_KEY = BuiltinKeySchema.enum.chat;
-/** Built-in key of the trainer agent, the root of every training. */
+/** Built-in key of the trainer agent, which runs every training and test run. */
 export const TRAINER_BUILTIN_KEY = BuiltinKeySchema.enum.trainer;
 /** Built-in key of the judge agent, a child of the trainer that judges a test run or a pair of replays (judge-agent KD-1). */
 export const JUDGE_BUILTIN_KEY = BuiltinKeySchema.enum.judge;
