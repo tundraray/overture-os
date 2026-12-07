@@ -43,7 +43,7 @@ describe('canTrain', () => {
 
 // trainer-continue design-server.md KD-1, AC-01.3 – AC-01.5, DC-2: whether a trainer's conversation takes a message.
 // Catches: a finished training, or a test run ended at the cap, by a stop or a failure, closed again; a working
-//   trainer taking a message; a test run without an agent closed as `agent_deleted`.
+//   training taking a message; a test run closed during its round; a test run without an agent closed as `agent_deleted`.
 describe('trainerClosedReason', () => {
   it.each([
     ['a queued training', 'queued', null, false, 'working'],
@@ -57,7 +57,7 @@ describe('trainerClosedReason', () => {
     ['a test run at its result', 'waiting', 'result', false, null],
     ['a test run ended at the cap', 'stopped', 'ended', false, null],
     ['a failed test run', 'failed', 'ended', false, null],
-    ['a working test run', 'waiting', 'working', false, 'working'],
+    ['a working test run', 'waiting', 'working', false, null],
     ['a test run whose agent was taken', 'completed', 'taken', false, 'taken'],
     [
       'a test run whose created agent was deleted',

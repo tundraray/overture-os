@@ -18,6 +18,7 @@ import {
 } from '@overture-os/runtime';
 
 import { agentOwner, type SessionHistory } from '../agent/agent-state';
+import { descendantsOf } from '../session/task-tree';
 import type { Trainer } from './trainer';
 import { entriesOf, reportOf, startsTurn } from '../agent/step/deliver';
 import { withPrelude } from '../agent/step/prelude';
@@ -29,11 +30,16 @@ import {
   type StartResolution,
 } from '../start/resolve-start';
 import { startChild } from '../tools/agents/start-child';
-import { judgeAnswer } from './judge';
+import {
+  JUDGE_ANSWER_FIELDS,
+  judgeStart,
+  testBrief,
+  testVerdictOf,
+} from './judge';
+import { runsOf } from './past-run';
 import { type RunStatuses, withStoppedTestsReset } from './stopped-runs';
 import { FIX_TASK, TEST_RUN_POOL_TASKS, testRunPoolWrite } from './pool';
 import {
-  judgeModel,
   lastAnswerText,
   reportDocument,
   trainingClosedPatch,
@@ -131,14 +137,14 @@ interface Judged {
 }
 
 /**
- * The tests with this step's verdicts: a refused start fails every test of the round not started yet, the
- * judged test gets its verdict in its empty place; a verdict once written stays.
+ * The tests with this step's verdicts: a refused start fails every test of the round not started yet, each
+ * decided test gets its verdict in its empty place; a verdict once written stays.
  */
 function withVerdicts(
   tests: readonly TestRunTest[],
   round: number,
   refusal: string | undefined,
-  judged: Judged | undefined,
+  judged: readonly Judged[],
 ): TestRunTest[] {
   return tests.map((test, index) => {
     const slot = test.rounds[round - 1];
@@ -147,12 +153,14 @@ function withVerdicts(
         runId: null,
         verdict: 'failed',
         reason: `The run could not start: ${refusal}.`,
+        judgeRunId: null,
       });
-    if (slot !== undefined && slot.verdict === null && judged?.index === index)
+    const decided = judged.find((each) => each.index === index);
+    if (slot !== undefined && slot.verdict === null && decided !== undefined)
       return withRound(test, round, {
         ...slot,
-        verdict: judged.verdict,
-        reason: judged.reason,
+        verdict: decided.verdict,
+        reason: decided.reason,
       });
     return test;
   });
@@ -167,21 +175,59 @@ function withRound(
   return { ...test, rounds: test.rounds.toSpliced(round - 1, 1, slot) };
 }
 
-/** The judged round as data for the trainer's model: its totals and each test's verdict with its reason. */
+/**
+ * The judged round as data for the trainer's model: its totals, its cost and each test's verdict, cost and reason.
+ * `costs` — the model spend of each test's run with the runs under it, in dollars, by test, and of its judges.
+ */
 function roundNote(
   round: number,
   version: number,
   tests: readonly TestRunTest[],
+  costs: { readonly tests: readonly number[]; readonly judges: number },
 ): string {
   const slots = tests.map((test) => test.rounds[round - 1]);
   const passed = slots.filter((slot) => slot?.verdict === 'passed').length;
+  const total = costs.tests.reduce((sum, cost) => sum + cost, 0);
   return [
     `Round ${round} on version ${version} is judged: passed ${passed} of ${tests.length}.`,
+    `Cost of the round: ${usd(total)}; of its judges: ${usd(costs.judges)}.`,
     ...slots.map(
       (slot, index) =>
-        `Test ${index + 1}: ${slot?.verdict} — ${slot?.reason ?? ''}`,
+        `Test ${index + 1}: ${slot?.verdict}, ${usd(costs.tests[index] ?? 0)} — ${slot?.reason ?? ''}`,
     ),
   ].join('\n');
+}
+
+const usd = (dollars: number): string => `$${dollars.toFixed(4)}`;
+
+/**
+ * The model spend of each test's run of the round and the runs under it, by test, and of the round's judges with
+ * the runs under them; a test with no run costs nothing.
+ */
+async function testCosts(
+  trainer: Trainer,
+  ctx: StepContext,
+  tests: readonly TestRunTest[],
+  round: number,
+): Promise<{ tests: number[]; judges: number }> {
+  const tree = await trainer.tasks.listTree(ctx.rootId, agentOwner(ctx));
+  const costOf = async (runIds: readonly string[]): Promise<number> =>
+    Number(
+      await trainer.modelCallRows.sumTasks(
+        runIds.flatMap((runId) => [
+          runId,
+          ...descendantsOf(tree, runId).map((task) => task.taskId),
+        ]),
+      ),
+    );
+  const slots = tests.map((test) => test.rounds[round - 1]);
+  const [judges, ...each] = await Promise.all([
+    costOf(
+      slots.flatMap((slot) => (slot?.judgeRunId ? [slot.judgeRunId] : [])),
+    ),
+    ...slots.map((slot) => costOf(slot?.runId ? [slot.runId] : [])),
+  ]);
+  return { tests: each, judges: judges! };
 }
 
 /**
@@ -219,8 +265,9 @@ function roundTaskWrite(
  * - In the commit: the tests read again, the runs started as children (`test:{n}:{k}`), a refused start failing
  *   its tests, the verdict written into its empty place, the whole list written back, the pool moved. The round's
  *   task is in progress until its last verdict. The last verdict of round 1 closes task 2 and either reopens task 3
- *   with a notice of the round or, with no failure, skips it and completes; the last verdict of the automatic fix
- *   closes tasks 3 and 4 and completes; that of a requested round closes the task it added and completes.
+ *   with a notice of the round or, with no failure, skips it; the last verdict of the automatic fix
+ *   closes tasks 3 and 4; that of a requested round closes the task it added. A round judged whole hands the turn to
+ *   the model, which sums the round up for the user and ends the trainer with that answer.
  *
  * A step that delivers a message of the user or a `retry` first resets every test of the round a stop cut off
  * (`withStoppedTestsReset`, trainer-continue KD-3): its run starts again in this step.
@@ -295,25 +342,27 @@ export async function runTestRunStep(
     : undefined;
   const refusal =
     resolution?.kind === 'refused' ? resolution.reason : undefined;
-  const next = await judgeNext(
+  const { judged, starts } = await judgeNext(
     trainer,
     ctx,
     current,
     round,
     row.description || agent.description,
   );
-  if (next === undefined) return { outcome: 'continue' };
-  const { judged, moreReady } = next;
+  const judgeResolution =
+    starts.length === 0 ? undefined : await judgeStart(trainer, ctx);
+  if (judgeResolution?.kind === 'refused')
+    for (const { index } of starts)
+      judged.push({
+        index,
+        verdict: 'unchecked',
+        reason: `The judge could not start: ${judgeResolution.reason}.`,
+      });
 
   const settled = withVerdicts(current.tests, round, refusal, judged);
   const done = roundJudged(settled, round);
   const failed = roundFailed(settled, 1);
   const first = round === 1;
-  const note = roundNote(
-    round,
-    first ? 1 : proposed[round - 2]!.number,
-    settled,
-  );
 
   const commit = async (effects: StepEffects) => {
     await trainer.history.append(ctx.taskId, delivered);
@@ -363,18 +412,51 @@ export async function runTestRunStep(
           runId,
           verdict: null,
           reason: null,
+          judgeRunId: null,
         });
       }
     }
     if (resolution?.kind === 'refused')
       await auditStartRefusal(trainer.audit, resolution);
+    if (judgeResolution?.kind === 'started')
+      for (const { index, prompt } of starts) {
+        const slot = tests[index]!.rounds[round - 1];
+        if (slot === undefined || slot.judgeRunId !== null) continue;
+        const judgeRunId = await startChild(
+          { sessions: trainer.sessions, maxDepth: trainer.maxDepth },
+          {
+            effects,
+            caller: trainer.caller,
+            callId: `judge:${index + 1}:${round}`,
+          },
+          {
+            run: judgeResolution.run,
+            prompt,
+            description: `Judge of test ${index + 1}`,
+            answerFields: JUDGE_ANSWER_FIELDS,
+          },
+        );
+        ctx.logger.info('test judge started', {
+          trainingId: row.id,
+          test: index + 1,
+          round,
+          judgeRunId,
+          model: judgeResolution.run.model,
+        });
+        tests[index] = withRound(tests[index]!, round, {
+          ...slot,
+          judgeRunId,
+        });
+      }
+    if (judgeResolution?.kind === 'refused')
+      await auditStartRefusal(trainer.audit, judgeResolution);
     await trainer.trainingRows.writeTests(row.id, tests);
-    if (judged !== undefined)
+    for (const decided of judged)
       ctx.logger.info('test judged', {
         trainingId: row.id,
-        test: judged.index + 1,
+        test: decided.index + 1,
         round,
-        verdict: judged.verdict,
+        verdict: decided.verdict,
       });
     if (!done) {
       await trainer.sessionTaskRows.write(
@@ -392,6 +474,12 @@ export async function runTestRunStep(
       ).length,
       total: tests.length,
     });
+    const note = roundNote(
+      round,
+      first ? 1 : proposed[round - 2]!.number,
+      tests,
+      await testCosts(trainer, ctx, tests, round),
+    );
     await trainer.history.append(ctx.taskId, [
       { kind: 'notice', content: { text: note } },
     ]);
@@ -422,24 +510,12 @@ export async function runTestRunStep(
                 ],
           ),
     );
-    await trainer.conversationRows.update(ctx.taskId, trainingClosedPatch());
   };
 
-  if (done && !(first && failed))
-    return withPrelude(
-      trainer,
-      ctx,
-      {
-        outcome: 'complete',
-        result: { report: note, document: null },
-        commit,
-      },
-      prelude,
-    );
   return withPrelude(
     trainer,
     ctx,
-    { outcome: done || moreReady ? 'continue' : 'wait', commit },
+    { outcome: done ? 'continue' : 'wait', commit },
     prelude,
   );
 }
@@ -453,7 +529,8 @@ async function runStatuses(
 ): Promise<RunStatuses> {
   const ids = tests.flatMap((test) => {
     const slot = test.rounds[round - 1];
-    return slot?.runId == null || slot.verdict !== null ? [] : [slot.runId];
+    if (slot?.runId == null || slot.verdict !== null) return [];
+    return slot.judgeRunId === null ? [slot.runId] : [slot.judgeRunId];
   });
   const runs = await Promise.all(
     ids.map((id) => trainer.tasks.get(id, agentOwner(ctx))),
@@ -495,10 +572,16 @@ async function roundStart(
   );
 }
 
+/** A judge to start on a completed run of the round: the test's index and the judge's task. */
+interface JudgeStart {
+  readonly index: number;
+  readonly prompt: string;
+}
+
 /**
- * The decision on one finished run of the round without a verdict (KD-5): `completed` — one judge call on its
- * report or short answer against `description`; any other end fails the test with its outcome, without the judge.
- * `moreReady` — another such run is left for the next step. `undefined` — the step was cut off by a stop or the cap.
+ * What this step does about the round's runs without a verdict (KD-5; judge-agent KD-2, KD-3): a run that ended
+ * other than `completed` fails its test without a judge; a completed run without a judge gets one started, with its
+ * description, test, answer and tool calls in its task; a finished judge decides its test.
  */
 async function judgeNext(
   trainer: Trainer,
@@ -506,48 +589,54 @@ async function judgeNext(
   row: TrainingRow,
   round: number,
   description: string,
-): Promise<{ judged: Judged | undefined; moreReady: boolean } | undefined> {
-  let judged: Judged | undefined;
+): Promise<{ judged: Judged[]; starts: JudgeStart[] }> {
+  const judged: Judged[] = [];
+  const starts: JudgeStart[] = [];
+  const owner = agentOwner(ctx);
   for (const [index, test] of row.tests.entries()) {
     const slot = test.rounds[round - 1];
     if (slot === undefined || slot.runId === null || slot.verdict !== null)
       continue;
-    const run = await trainer.tasks.get(slot.runId, agentOwner(ctx));
+    if (slot.judgeRunId !== null) {
+      const judge = await trainer.tasks.get(slot.judgeRunId, owner);
+      if (!isFinished(judge.status)) continue;
+      judged.push({
+        index,
+        ...testVerdictOf(
+          {
+            completed: judge.status === 'completed',
+            report: judge.status === 'completed' ? reportOf(judge.result) : '',
+          },
+          judge.failure == null
+            ? null
+            : `The judge ended ${judge.status}: ${judge.failure.message}.`,
+        ),
+      });
+      continue;
+    }
+    const run = await trainer.tasks.get(slot.runId, owner);
     if (!isFinished(run.status)) continue;
-    if (judged !== undefined) return { judged, moreReady: true };
-    const decision =
-      run.status === 'completed'
-        ? await judgeAnswer(
-            trainer,
-            ctx,
-            {
-              ownerId: agentOwner(ctx),
-              rootId: ctx.rootId,
-              taskId: ctx.taskId,
-              agentName: trainer.definition.name,
-              model: await judgeModel(trainer),
-              // A judgement is a structured answer, not a turn of the conversation: it does not reason.
-              reasoning: 'off',
-              streamsText: false,
-              signal: ctx.signal,
-              logger: ctx.logger,
-              payerId: agentOwner(ctx),
-            },
-            {
-              description,
-              task: test.task,
-              expected: test.expected,
-              answer:
-                (await reportDocument(trainer, run.taskId)) ??
-                reportOf(run.result),
-            },
-          )
-        : {
-            verdict: 'failed' as const,
-            reason: `The run ended ${run.status}${run.failure === null || run.failure === undefined ? '' : `: ${run.failure.message}`}.`,
-          };
-    if (decision === undefined) return undefined;
-    judged = { index, ...decision };
+    if (run.status !== 'completed') {
+      judged.push({
+        index,
+        verdict: 'failed',
+        reason: `The run ended ${run.status}${run.failure == null ? '' : `: ${run.failure.message}`}.`,
+      });
+      continue;
+    }
+    starts.push({
+      index,
+      prompt: testBrief({
+        description,
+        task: test.task,
+        expected: test.expected,
+        answer:
+          (await reportDocument(trainer, run.taskId)) ?? reportOf(run.result),
+        calls: JSON.stringify(
+          await runsOf(trainer, run.taskId, ctx.rootId, owner),
+        ),
+      }),
+    });
   }
-  return { judged, moreReady: false };
+  return { judged, starts };
 }

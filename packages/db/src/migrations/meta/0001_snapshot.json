@@ -3057,7 +3057,7 @@
         },
         "agents_builtin_key_check": {
           "name": "agents_builtin_key_check",
-          "value": "\"app\".\"agents\".\"builtin_key\" is null or (\"app\".\"agents\".\"owner_id\" is null and \"app\".\"agents\".\"builtin_key\" in ('chat', 'agent', 'deep_agent', 'trainer'))"
+          "value": "\"app\".\"agents\".\"builtin_key\" is null or (\"app\".\"agents\".\"owner_id\" is null and \"app\".\"agents\".\"builtin_key\" in ('chat', 'agent', 'deep_agent', 'trainer', 'judge'))"
         },
         "agents_plugin_id_check": {
           "name": "agents_plugin_id_check",

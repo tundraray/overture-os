@@ -1,7 +1,7 @@
 import type { Logger } from '@overture-os/common';
 import {
   MEMORY_TOOLS,
-  TRAINER_BUILTIN_KEY,
+  isTrainingBuiltin,
   TRAINER_TASK_TYPE,
 } from '@overture-os/contracts';
 import { type RecordHeader } from '../start/record-library';
@@ -40,11 +40,11 @@ export async function trainingTreeMember(
   return task.taskId !== task.rootId && inTrainingTree(tasks, task);
 }
 
-/** The trainer's record: never listed, never a chip's choice (KD-4). */
+/** The trainer's and the judge's records: never listed, never a chip's choice (KD-4; judge-agent KD-1). */
 export function isTrainerRecord(
   header: Pick<RecordHeader, 'builtinKey'>,
 ): boolean {
-  return header.builtinKey === TRAINER_BUILTIN_KEY;
+  return isTrainingBuiltin(header.builtinKey);
 }
 
 /**

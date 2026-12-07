@@ -75,6 +75,8 @@ export class TrainerTools {
         trainingRows,
         agentRows,
         sessionTaskRows,
+        access,
+        registry,
         logger,
       }),
       createRetrainTool({

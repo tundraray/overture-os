@@ -7,10 +7,11 @@
 //   scripted model for the restart (the last case). Every run starts through a plan: `library_overview` → `propose_plan` → the
 //   user's message → `create_agent`. The trainer is scripted by the user's description; a forked run without one by a marker of
 //   its inherited history (`forkedTrainer`). Each test run is scripted by its test task, answering by the prompt of its version; the
-//   judge — the trainer's name, told apart by its one tool `verdict` — passes an answer that carries `PASS` and fails on a provider error
-//   when it carries `JUDGE_ERROR`. The fixture's call log is the proof that a changing call never left.
+//   judge — the built-in agent `Judge`, a child of the trainer, scripted by its name — answers `passed` in JSON on a run's answer that
+//   carries `PASS`, `failed` on any other, and fails on a provider error when it carries `JUDGE_ERROR`. The fixture's call log is the
+//   proof that a changing call never left.
 //
-// Not repeated here: the hand-over rules (unit `test-run-step.spec.ts`), the judge's mapping of a model error (unit `judge.spec.ts`),
+// Not repeated here: the hand-over rules (unit `test-run-step.spec.ts`), the judge's mapping of its answer and its end (unit `judge.spec.ts`),
 //   `canTrain` rows (unit `training-rules.spec.ts`), the training's own write barrier and cap (self-learning-training), the fork's copy
 //   and its refusals (create-and-test-fork).
 
@@ -26,6 +27,8 @@ import {
 } from '@overture-os/agents/testing';
 import {
   AgentTasksViewSchema,
+  BUILTIN_NAMES,
+  JUDGE_BUILTIN_KEY,
   SelfLearningSettingsSchema,
   TestRunRunningErrorSchema,
   TestRunStartedSchema,
@@ -198,28 +201,29 @@ function scriptTest(
   });
 }
 
+/** The user texts of a judge's call: its task carries the description, the test and the run's answer. */
 function judgeText(recorded: RecordedModelCall): string {
-  const [message] = recorded.messages;
-  return message?.role === 'user' ? userText(message.content) : '';
+  return recorded.messages
+    .flatMap((message) =>
+      message.role === 'user' ? [userText(message.content)] : [],
+    )
+    .join('\n');
 }
 
-function judgeAnswer(
-  recorded: RecordedModelCall,
-): ScriptedAnswer | ReturnType<typeof modelError> {
+/** The judge's final answer: the JSON object of its answer fields, or a provider error. */
+const judgeAnswer: ScriptedReply = (_messages, recorded) => {
   const text = judgeText(recorded);
   if (text.includes(JUDGE_ERROR)) return modelError();
   const passed = text.includes(PASS);
   return {
-    calls: [
-      call('verdict', {
-        passed,
-        reason: passed
-          ? 'The answer gives the result.'
-          : 'The answer misses the result.',
-      }),
-    ],
+    text: JSON.stringify({
+      verdict: passed ? 'passed' : 'failed',
+      reason: passed
+        ? 'The answer gives the result.'
+        : 'The answer misses the result.',
+    }),
   };
-}
+};
 
 /** A forked test run's trainer without a description: no message of its own is a script's task, its history carries `marker`. */
 interface ForkedTrainer {
@@ -238,9 +242,8 @@ function forkedTrainer(
   return trainer;
 }
 
-/** The trainer's name answers the judge and the forked trainers. */
+/** The trainer's name answers the forked trainers. */
 const trainerNameReply: ScriptedReply = (_messages, recorded) => {
-  if (recorded.toolNames.includes('verdict')) return judgeAnswer(recorded);
   const trainer = forkedTrainers.find((one) =>
     JSON.stringify(recorded.messages).includes(one.marker),
   );
@@ -282,7 +285,7 @@ let ownTrainers: RunRole;
 let anyTrainers: RunRole;
 /** Users with no training right. */
 let plain: RunRole;
-let judges: { readonly calls: readonly RecordedModelCall[] }[] = [];
+let judge: { readonly calls: readonly RecordedModelCall[] };
 let restoreModels: (() => Promise<void>) | undefined;
 let restoreBuiltins: (() => Promise<void>) | undefined;
 const made = { users: [] as string[], roles: [] as string[] };
@@ -498,23 +501,6 @@ function startTraining(session: Session, agentId: string) {
   );
 }
 
-/** The 409 TRAINER_NOT_ACCEPTING reason of a message to the run's conversation. */
-async function refusedMessage(
-  session: Session,
-  testRunId: string,
-): Promise<string | undefined> {
-  const error = await expectError(
-    chatApi(harness.app, session).raw(
-      'post',
-      `/threads/${testRunId}/messages`,
-      { text: 'One more', sendKey: randomUUID() },
-    ),
-    409,
-  );
-  expect(error.errorCode).toBe('TRAINER_NOT_ACCEPTING');
-  return error.reason;
-}
-
 /** The calls that reached the back office, by tool. */
 function sentTools(): string[] {
   return readFixtureLog(harness.fixtureLog.callLog).map((entry) => entry.tool);
@@ -522,13 +508,7 @@ function sentTools(): string[] {
 
 /** The judge's calls about the test `task`. */
 function judgeCallsOf(task: string): RecordedModelCall[] {
-  return judges
-    .flatMap((script) => script.calls)
-    .filter(
-      (recorded) =>
-        recorded.toolNames.includes('verdict') &&
-        judgeText(recorded).includes(task),
-    );
+  return judge.calls.filter((recorded) => judgeText(recorded).includes(task));
 }
 
 /** A private deep agent of a new user of `role`. */
@@ -574,11 +554,14 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
     ownTrainers = await runRole('test-run-own', { trainOwn: true });
     anyTrainers = await runRole('test-run-any', { trainAny: true });
     plain = await runRole('test-run-none', {});
-    judges = [
-      harness.model.script({ agent: 'Trainer' }, [], {
-        thereafter: trainerNameReply,
-      }),
-    ];
+    harness.model.script({ agent: 'Trainer' }, [], {
+      thereafter: trainerNameReply,
+    });
+    judge = harness.model.script(
+      { agent: BUILTIN_NAMES[JUDGE_BUILTIN_KEY] },
+      [],
+      { thereafter: judgeAnswer },
+    );
   }, TEST_TIMEOUT_MS);
 
   afterAll(async () => {
@@ -615,6 +598,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       harness.model.script({ task: description }, [
         ...dialog(name, [task]),
         { calls: [createAgentCall(name, prompts)] },
+        { text: 'The order review passed its one test on version 1.' },
       ]);
       const held = createLatch();
       scriptTest(task, prompts, { base: { text: PASS } }, [
@@ -639,9 +623,8 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       );
       const runId = working.tests[0]?.rounds[0]?.conversationId ?? '';
 
-      // Messages while the round goes: the run's conversation refuses with the phase, the test's run as a missing agent
-      expect(working).toMatchObject({ phase: 'working', canSend: false });
-      expect(await refusedMessage(anya, testRunId)).toBe('working');
+      // While the round goes the run's conversation takes a message; the test's run refuses as a missing agent
+      expect(working).toMatchObject({ phase: 'working', canSend: true });
       expect(
         (
           await expectError(
@@ -726,6 +709,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
         ...dialog(name, [task]),
         { calls: [createAgentCall(name, prompts)] },
         { calls: [proposeCall(prompts)] },
+        { text: 'Version 2 reconciles the order that version 1 got wrong.' },
       ]);
       scriptTest(task, prompts, { base: { text: FAIL } });
       const testRunId = await started(anya, description);
@@ -804,7 +788,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
   // Catches: a version proposed before the first round is judged; the fix task closed early ending the run without a fix; a third
   //   round or a second version when the second round fails too.
   it(
-    'TR-3: an early propose_version is refused; failures in both rounds -> one version, exactly two rounds, no further model step',
+    'TR-3: an early propose_version is refused; failures in both rounds -> one version, exactly two rounds, then one model step that sums them up',
     async () => {
       const anya = await user(ownTrainers);
       const prompts = promptsOf('one-fix');
@@ -821,6 +805,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
           ],
         },
         { calls: [proposeCall(prompts)] },
+        { text: 'Version 2 fails the refund check as version 1 did.' },
       ]);
       scriptTest(task, prompts, {
         base: { text: FAIL },
@@ -850,7 +835,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       expect(done.pool.map((one) => one.status)).toEqual(
         Array(4).fill('completed'),
       );
-      expect(trainer.calls).toHaveLength(5);
+      expect(trainer.calls).toHaveLength(6);
     },
     TEST_TIMEOUT_MS,
   );
@@ -878,6 +863,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
         { calls: [createAgentCall(name, prompts)] },
         { calls: [call('test_results')] },
         { calls: [proposeCall(prompts)] },
+        { text: 'Version 2 passes all three tests; version 1 passed one.' },
       ]);
       const held = createLatch();
       const heldFix = createLatch();
@@ -931,7 +917,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       heldFix.open();
       const done = await untilStatus(anya, testRunId, 'done');
 
-      // Round 1: one passed, the crashed run failed without the judge, the judge's error left its test unchecked; round 2 all pass
+      // Round 1: one passed, the crashed run failed without the judge, the failed judge left its test unchecked; round 2 all pass
       expect(done.tests.map((test) => test.rounds[0]?.verdict)).toEqual([
         'passed',
         'failed',
@@ -939,7 +925,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       ]);
       expect(done.tests[1]?.rounds[0]?.reason).toMatch(/^The run ended failed/);
       expect(done.tests[2]?.rounds[0]?.reason).toMatch(
-        /^The judge's model failed/,
+        /^The judge ended failed: /,
       );
       expect(judgeCallsOf(crashing)).toHaveLength(1);
       expect(
@@ -1154,6 +1140,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
         {
           calls: [planCall(name, final), createAgentCall(name, prompts)],
         },
+        { text: 'All four delivery tests passed on version 1.' },
       ]);
       const earlier = [...first, ...second].map((task) =>
         scriptTest(task, prompts, { base: { text: PASS } }),
@@ -1388,10 +1375,13 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       const task = `Reconcile the invoice ${prompts.base}`;
       const name = recordName('Invoices');
       const subagentPrompt = `Read the whole invoice ${prompts.base}.`;
+      const requestedSummary =
+        'Version 3 passes the invoice test as version 2 did.';
       const trainer = harness.model.script({ task: description }, [
         ...dialog(name, [task]),
         { calls: [createAgentCall(name, prompts)] },
         { calls: [proposeCall(prompts)] },
+        { text: 'Version 2 reconciles the invoice that version 1 got wrong.' },
         { text: 'The test failed in the first round.' },
         {
           calls: [
@@ -1402,6 +1392,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
             }),
           ],
         },
+        { text: requestedSummary },
         { text: 'An expensive answer.', usage: PAST_CAP },
         { text: 'An answer in the new window.' },
       ]);
@@ -1440,6 +1431,8 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
         (view) => view.rounds.length === 3 && view.phase === 'result',
         'the requested round',
       );
+      // The judged round goes back to the model, which sums it up and ends the turn
+      await untilAnswered(anya, testRunId, requestedSummary);
       expect(fixed.rounds[2]).toMatchObject({
         version: 3,
         requested: true,
@@ -1516,6 +1509,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       harness.model.script({ task: otherDescription }, [
         ...dialog(otherName, [otherTask]),
         { calls: [createAgentCall(otherName, other)] },
+        { text: 'The stock count passed its test on version 1.' },
       ]);
       scriptTest(otherTask, other, { base: { text: PASS } });
       const otherId = await started(vera, otherDescription);
@@ -1601,6 +1595,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       const trainer = forkedTrainer(tag, [
         ...dialog(name, examples),
         { calls: [createAgentCall(name, prompts)] },
+        { text: 'Both order examples passed on version 1.' },
       ]);
       const held = createLatch();
       for (const example of examples)
@@ -1673,6 +1668,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       harness.model.script({ task: description }, [
         ...dialog(plainName, [plainTask]),
         { calls: [createAgentCall(plainName, plainPrompts)] },
+        { text: 'The order search passed its test on version 1.' },
       ]);
       scriptTest(plainTask, plainPrompts, { base: { text: PASS } });
       const plainId = await started(anya, description);
@@ -1717,6 +1713,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
         { calls: [planCall(name, [task])] },
         { text: PLAN_READY },
         { calls: [createAgentCall(name, prompts)] },
+        { text: 'The order reading passed its test on version 1.' },
       ]);
       scriptTest(task, prompts, { base: { text: PASS } });
 
@@ -1763,6 +1760,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       harness.model.script({ task: resultDescription }, [
         ...dialog(resultName, [resultTask]),
         { calls: [createAgentCall(resultName, result)] },
+        { text: 'The refund count passed its test on version 1.' },
         { text: 'An answer after the summary.' },
       ]);
       scriptTest(resultTask, result, { base: { text: PASS } });

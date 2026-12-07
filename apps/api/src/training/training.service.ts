@@ -1,4 +1,4 @@
-import { HttpException, Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   reportOf,
@@ -54,20 +54,11 @@ import {
   trainingStatus,
 } from './training-rules';
 import { testRunRunning } from './training.errors';
-import { httpError } from '../common/api-error';
-
-/** The machine code of a refusal for the log: an API answer's `errorCode`, else the error's name. */
-function errorCodeOf(error: unknown): string {
-  if (error instanceof HttpException) {
-    const body = error.getResponse();
-    if (typeof body === 'object' && 'errorCode' in body)
-      return String(body.errorCode);
-  }
-  return error instanceof Error ? error.name : 'unknown';
-}
+import { errorCodeOf, httpError } from '../common/api-error';
 
 /** Who acts on a training: the user of a request, or a trainer's starter read by his id. */
-type TrainingActor = LibraryActor & UserRights;
+/** Who trains or activates: the library's actor with the training rights read for the request or the step. */
+export type TrainingActor = LibraryActor & UserRights;
 
 /** What reaches a trainer's root: a message or a retry of its failed turn. */
 type TrainerDelivery = 'message' | 'retry';
@@ -297,7 +288,7 @@ export class TrainingService {
    * once for a training, at every activation for a test run — and the audit.
    */
   async activateFor(
-    actor: AuthUser,
+    actor: TrainingActor,
     target: TrainingTarget,
     change: {
       readonly trainingId: string;
@@ -458,15 +449,17 @@ export class TrainingService {
     this.logger.info('trainer spend window opened', { ...fields, capUsd });
   }
 
+  /** The user as a training actor, with the rights read now: a revival's or a trainer tool's starter. */
+  async actorOf(ownerId: string): Promise<TrainingActor> {
+    return { id: ownerId, ...(await this.identity.rightsOf(ownerId)) };
+  }
+
   /** The start's checks for a revival of `row` by its starter (KD-1), with his rights read now. */
   private async revivalChecks(
     row: TrainingRow,
     ownerId: string,
   ): Promise<void> {
-    const actor: TrainingActor = {
-      id: ownerId,
-      ...(await this.identity.rightsOf(ownerId)),
-    };
+    const actor = await this.actorOf(ownerId);
     if (row.description === null) {
       if (row.agentId === null)
         throw new Error(`Training ${row.id} has no agent`);

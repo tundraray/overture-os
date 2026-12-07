@@ -11,7 +11,8 @@ import { ApiErrorSchema } from '../conversations/threads';
 
 /**
  * The trainer's own tools (design-training.md); `try_script` is `TRY_SCRIPT_TOOL`. Read by position: a new tool goes
- * last. `retrain` starts a new round of a training (trainer-continue design-server.md, KD-4).
+ * last. `retrain` starts a new round of a training (trainer-continue design-server.md, KD-4); `list_models` lists the
+ * chat models the trainer's owner may use now, with prices and features.
  */
 export const TRAINER_TOOLS = [
   'past_tasks',
@@ -21,7 +22,14 @@ export const TRAINER_TOOLS = [
   'agent_definition',
   'propose_version',
   'retrain',
+  'list_models',
 ] as const;
+
+/**
+ * Runs per run of its deep agent of a subagent the trainer creates (`create_agent`) or adds (`propose_version`): the
+ * code's constant, no setting holds it (create-and-test KD-3).
+ */
+export const CREATED_SUBAGENT_MAX_RUNS = 3;
 
 /** The tools only the test-run mode of the trainer has (design-trainer-dialog.md). */
 export const TEST_RUN_TOOLS = [
@@ -31,6 +39,8 @@ export const TEST_RUN_TOOLS = [
   'propose_plan',
   'create_agent',
   'test_results',
+  'activate_version',
+  'list_versions',
 ] as const;
 
 /** The trainer's own tools and those of its test run: their results are the platform's, not an outside server's. */
@@ -60,6 +70,8 @@ export const ComparisonSchema = z.object({
   proposedReplayId: z.uuid().nullable(),
   verdict: VerdictSchema.nullable(),
   reason: z.string().nullable(),
+  /** The judge's run on the pair once both replays finished (judge-agent KD-4); empty until it starts. */
+  judgeRunId: z.uuid().nullable().default(null),
 });
 export type Comparison = z.infer<typeof ComparisonSchema>;
 
@@ -263,6 +275,8 @@ const TestRunRoundSchema = z.object({
   runId: z.uuid().nullable(),
   verdict: TestVerdictSchema.nullable(),
   reason: z.string().nullable(),
+  /** The judge's run on the test's run once it completed (judge-agent KD-4); empty until it starts. */
+  judgeRunId: z.uuid().nullable().default(null),
 });
 
 /** One element of `trainings.tests` (design-trainer-dialog.md, KD-7): round k is position k − 1; none — not started. */

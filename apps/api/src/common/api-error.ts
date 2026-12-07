@@ -240,3 +240,13 @@ export function httpErrorWith<F extends object>(
     status,
   );
 }
+
+/** The machine code of a refusal: an API answer's `errorCode`, else the error's name. */
+export function errorCodeOf(error: unknown): string {
+  if (error instanceof HttpException) {
+    const body = error.getResponse();
+    if (typeof body === 'object' && 'errorCode' in body)
+      return String(body.errorCode);
+  }
+  return error instanceof Error ? error.name : 'unknown';
+}

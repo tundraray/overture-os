@@ -17,7 +17,6 @@ import { McpServerNameSchema } from '../access/mcp';
 
 export const RECORD_NAME_MAX_LENGTH = 80;
 export const RECORD_DESCRIPTION_MAX_LENGTH = 300;
-export const RECORD_PROMPT_MAX_LENGTH = 20_000;
 export const SUBAGENT_NAME_MAX_LENGTH = 80;
 export const SUBAGENT_DESCRIPTION_MAX_LENGTH = 300;
 export const DEEP_AGENT_SUBAGENTS_MIN = 1;
@@ -55,6 +54,7 @@ export const BuiltinKeySchema = z.enum([
   'agent',
   'deep_agent',
   'trainer',
+  'judge',
 ]);
 export type BuiltinKey = z.infer<typeof BuiltinKeySchema>;
 
@@ -62,6 +62,13 @@ export type BuiltinKey = z.infer<typeof BuiltinKeySchema>;
 export const CHAT_BUILTIN_KEY = BuiltinKeySchema.enum.chat;
 /** Built-in key of the trainer agent, the root of every training. */
 export const TRAINER_BUILTIN_KEY = BuiltinKeySchema.enum.trainer;
+/** Built-in key of the judge agent, a child of the trainer that judges a test run or a pair of replays (judge-agent KD-1). */
+export const JUDGE_BUILTIN_KEY = BuiltinKeySchema.enum.judge;
+
+/** The trainer and the judge: started only by a training, never listed, never started by name or chip. */
+export function isTrainingBuiltin(builtinKey: string | null): boolean {
+  return builtinKey === TRAINER_BUILTIN_KEY || builtinKey === JUDGE_BUILTIN_KEY;
+}
 /** Key of the super administrator role in `BUILTIN_NAMES`: a role has no `builtinKey`, it is known by its name. */
 export const BUILTIN_ROLE_KEY = BuiltinRoleKindSchema.enum.super_admin;
 /** Key of the everyone role in `BUILTIN_NAMES` (access-levels KD-5). */
@@ -76,6 +83,7 @@ export const BUILTIN_NAMES = {
   [CHAT_BUILTIN_KEY]: 'Main chat',
   [BuiltinKeySchema.enum.deep_agent]: 'Deep agent',
   [TRAINER_BUILTIN_KEY]: 'Trainer',
+  [JUDGE_BUILTIN_KEY]: 'Judge',
   [BUILTIN_ROLE_KEY]: 'Super administrator',
   [EVERYONE_ROLE_KEY]: 'All users',
 } as const;
@@ -241,7 +249,7 @@ function listWithoutRepeats<T extends z.ZodType<string>>(item: T) {
 
 // ---------- Content ----------
 
-const PromptSchema = z.string().min(1).max(RECORD_PROMPT_MAX_LENGTH);
+const PromptSchema = z.string().min(1);
 const MaxTurnsSchema = z
   .number()
   .int()
@@ -813,7 +821,7 @@ function nameRank(record: NameCandidate): number {
  * The agents a name starts (data-model design-agents.md, KD-5) — the one place of the rule for the start, the
  * tool listings and the web: of the records of one kind and one name without case, the viewer's own, else the
  * colleague's that comes first, else the system one. `records` come in the order of the library list, agents
- * of one name earliest created first. The chat and the trainer are never started by name.
+ * of one name earliest created first. The chat, the trainer and the judge are never started by name.
  */
 export function nameWinners<T extends NameCandidate>(
   records: Iterable<T>,
@@ -822,7 +830,7 @@ export function nameWinners<T extends NameCandidate>(
   for (const record of records) {
     if (
       record.builtinKey === CHAT_BUILTIN_KEY ||
-      record.builtinKey === TRAINER_BUILTIN_KEY
+      isTrainingBuiltin(record.builtinKey)
     )
       continue;
     const key = `${record.kind}:${record.name.toLowerCase()}`;

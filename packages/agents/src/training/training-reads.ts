@@ -32,6 +32,7 @@ export function comparisonsOf(
     pastConversationId,
     baseReplayId: null,
     proposedReplayId: null,
+    judgeRunId: null,
     verdict: null,
     reason: null,
   }));

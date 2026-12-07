@@ -54,10 +54,10 @@ export function recommendation(
 
 /**
  * Why a trainer's conversation takes no message or retry now, `null` when it takes one (trainer-continue
- * design-server.md, KD-1; pure-decision.md): one rule for a training and a test run. Closed only while the trainer
- * works — a training's root has not finished, a test run is in its working phase — and for good once a test run's
- * agent is taken or the trained or created agent is deleted. A finished trainer, at the cap, stopped or failed
- * included, takes a message: it revives.
+ * design-server.md, KD-1; pure-decision.md): one rule for a training and a test run. Closed while a training's root
+ * has not finished, and for good once a test run's agent is taken or the trained or created agent is deleted. A test
+ * run takes a message in every other phase: one sent during a round waits in the history and the trainer answers it
+ * after the round's result. A finished trainer, at the cap, stopped or failed included, takes a message: it revives.
  */
 export function trainerClosedReason(facts: {
   readonly rootStatus: TaskStatus;
@@ -70,9 +70,7 @@ export function trainerClosedReason(facts: {
   if (testRunPhase === 'taken') return 'taken';
   if (facts.agentDeleted) return 'agent_deleted';
   const working =
-    testRunPhase === null
-      ? trainingStatus(facts.rootStatus) === 'running'
-      : testRunPhase === 'working';
+    testRunPhase === null && trainingStatus(facts.rootStatus) === 'running';
   return working ? 'working' : null;
 }
 

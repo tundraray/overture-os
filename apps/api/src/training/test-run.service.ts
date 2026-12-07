@@ -25,6 +25,7 @@ import {
 } from '@overture-os/contracts';
 import {
   AgentsRepository,
+  type AgentVersionRow,
   ConversationsRepository,
   ConversationTasksRepository,
   MessagesRepository,
@@ -43,7 +44,7 @@ import { SettingsService } from '../settings/settings.service';
 import { runNumbers, sum, versionTexts } from './run-numbers';
 import { planAnswered, requestedRound, runPhase } from './test-run-rules';
 import { trainingStatus } from './training-rules';
-import { TrainingService } from './training.service';
+import { type TrainingActor, TrainingService } from './training.service';
 import { testRunRunning } from './training.errors';
 import { httpError } from '../common/api-error';
 
@@ -149,6 +150,49 @@ export class TestRunService {
 
   /** GET /api/test-runs/:testRunId. 404 TRAINING_NOT_FOUND. */
   async view(actor: AuthUser, testRunId: string): Promise<TestRunView> {
+    return (await this.viewOf(actor, testRunId)).view;
+  }
+
+  /**
+   * `list_versions`: every version of the run in order with its models and servers, its round's results and cost, and
+   * whether it is active or may be made active — the panel's rounds read with the starter's rights now.
+   */
+  async versionsForStarter(ownerId: string, testRunId: string) {
+    const { view, versions } = await this.viewOf(
+      await this.training.actorOf(ownerId),
+      testRunId,
+    );
+    return {
+      activeVersion: view.activeVersion,
+      versions: view.rounds.map((round, index) => {
+        const content = DeepAgentContentSchema.parse(versions[index]!.content);
+        return {
+          version: round.version,
+          active: round.version === view.activeVersion,
+          canActivate: round.canActivate,
+          model: content.model,
+          servers: content.servers,
+          subagents: content.subagents.map(({ name, model, servers }) => ({
+            name,
+            model,
+            servers,
+          })),
+          passed: round.passed,
+          total: round.total,
+          costUsd: round.costUsd,
+          errors: round.errors,
+          toolCalls: round.toolCalls,
+          changes: round.changes,
+        };
+      }),
+    };
+  }
+
+  /** The run's view and its versions in order, version 1 first, read once for both callers. */
+  private async viewOf(
+    actor: Pick<TrainingActor, 'id' | 'trainOwn'>,
+    testRunId: string,
+  ): Promise<{ view: TestRunView; versions: AgentVersionRow[] }> {
     const {
       row,
       root: rootRow,
@@ -218,7 +262,7 @@ export class TestRunService {
             ? 'nothing_to_fix'
             : null;
 
-    return {
+    const view: TestRunView = {
       id: row.id,
       description,
       startedAt: root.createdAt.toISOString(),
@@ -299,6 +343,7 @@ export class TestRunService {
       activeVersion: live ? agent.version : null,
       canDelete: finished && live,
     };
+    return { view, versions };
   }
 
   /**
@@ -307,7 +352,7 @@ export class TestRunService {
    * active —, 409 TRAINING_BASE_CHANGED — the active version is not of this run.
    */
   async activate(
-    actor: AuthUser,
+    actor: TrainingActor,
     testRunId: string,
     number: number,
   ): Promise<TrainingActivated> {
@@ -351,6 +396,19 @@ export class TestRunService {
   }
 
   // ---------- The test run's tools: rows written in the step's commit ----------
+
+  /** `activate_version`: the starter's activation of the run's version `number`, with his rights read now. */
+  async activateForStarter(
+    ownerId: string,
+    testRunId: string,
+    number: number,
+  ): Promise<TrainingActivated> {
+    return this.activate(
+      await this.training.actorOf(ownerId),
+      testRunId,
+      number,
+    );
+  }
 
   /** The test run's row of the trainer's tree `rootId`. */
   async toolRow(rootId: string): Promise<TrainingRow> {
@@ -432,7 +490,7 @@ export class TestRunService {
 
   /** The test run its starter reads; another's, a training, a missing one or a deleted conversation — 404 TRAINING_NOT_FOUND. */
   private async testRunOf(
-    actor: AuthUser,
+    actor: Pick<AuthUser, 'id'>,
     testRunId: string,
   ): Promise<{ row: TrainingRow; root: RuntimeTaskRow; description: string }> {
     // The root first: a finished root seen here means its last commit is in the row read after it.

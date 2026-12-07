@@ -10,6 +10,7 @@ import {
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   type ChipRecord,
+  CREATED_SUBAGENT_MAX_RUNS,
   CreateRecordBodySchema,
   DEEP_AGENT_SUBAGENTS_MAX,
   DEEP_AGENT_SUBAGENTS_MIN,
@@ -24,6 +25,7 @@ import {
 } from '@overture-os/contracts';
 import type { TrainingRow } from '@overture-os/db';
 import { z } from 'zod';
+import { errorCodeOf } from '../common/api-error';
 import { LibraryService } from '../library/library.service';
 import type { ChatContext, ChatReview } from '../library/library.types';
 import { recordListText } from '../library/records/record-listing';
@@ -38,10 +40,11 @@ const [
   TAKE_AGENT_TOOL,
   PROPOSE_PLAN_TOOL,
   CREATE_AGENT_TOOL,
+  ,
+  ACTIVATE_VERSION_TOOL,
+  LIST_VERSIONS_TOOL,
 ] = TEST_RUN_TOOLS;
 
-/** Runs of a subagent within one run of the agent: the code's constant, no setting holds it (KD-3). */
-const SUBAGENT_MAX_RUNS = 3;
 /** The longest reason of an offer: one or two sentences (design-trainer-dialog.md, KD-4). */
 const OFFER_WHY_MAX = 500;
 
@@ -75,7 +78,7 @@ function contentOf(fields: AgentFields, maxTurns: number) {
       servers: [...member.servers],
       model: null,
       maxTurns,
-      maxRuns: SUBAGENT_MAX_RUNS,
+      maxRuns: CREATED_SUBAGENT_MAX_RUNS,
     })),
     finalSubagent: null,
   };
@@ -120,6 +123,25 @@ const CreateAgentArgsSchema = CreateAgentArgsShape.superRefine((args, ctx) => {
         message: issue.message,
       });
 });
+
+const ActivateVersionArgsSchema = z.object({
+  version: z
+    .number()
+    .int()
+    .min(1)
+    .describe('The number of the version of this test run to make active'),
+});
+type ActivateVersionArgs = z.infer<typeof ActivateVersionArgsSchema>;
+
+/** The refusals of `activate_version` by the API's code, in the trainer's words (the button's checks). */
+const ACTIVATION_REFUSALS: Readonly<Record<string, string>> = {
+  TRAINING_NOT_ACTIVATABLE:
+    'This version cannot be made active now: tests are running, it is not a version of this run, or it is active already.',
+  TRAINING_BASE_CHANGED:
+    "The agent's active version was changed outside this run: tell the user.",
+  TRAINING_FORBIDDEN: 'The user has no right to activate versions.',
+  RECORD_NOT_FOUND: 'The agent is not created yet or was deleted.',
+};
 
 const testText = (what: string) =>
   z.string().trim().min(1).max(TEST_TEXT_MAX_CHARS).describe(what);
@@ -513,12 +535,64 @@ function createTestRunTools(deps: {
       : `servers: ${[...new Set(outside)].join(', ')} not in the plan.`;
   }
 
+  const activateVersion: OutsideAgentTool<ActivateVersionArgs> = {
+    name: ACTIVATE_VERSION_TOOL,
+    description:
+      "Make a version of this test run the agent's active version: the agent's new runs start on it. Only after a round's result, never while tests run. Call it when the user asks, or on your own after a round when a version passed every test and is better or cheaper than the active one; name the version and why in your answer.",
+    argsSchema: ActivateVersionArgsSchema,
+    mode: 'outside',
+    async execute({ args, caller, callId }) {
+      const call = { testRunId: caller.rootId, callId, version: args.version };
+      try {
+        const activated = await deps.testRuns.activateForStarter(
+          caller.ownerId,
+          caller.rootId,
+          args.version,
+        );
+        logger.info('version activated', call);
+        return {
+          kind: 'done',
+          outcome: 'success',
+          text: `Version ${activated.version} is active.`,
+        };
+      } catch (error) {
+        const reason = errorCodeOf(error);
+        const text = ACTIVATION_REFUSALS[reason];
+        if (text === undefined) throw error;
+        logger.info('activation refused', { ...call, reason });
+        return refused(text);
+      }
+    },
+  };
+
+  const listVersions: OutsideAgentTool<Record<string, never>> = {
+    name: LIST_VERSIONS_TOOL,
+    readOnly: true,
+    description:
+      "List every version of this test run in order: the number of the agent's active version, and for each version whether it is active or may be made active now, the models and servers of the agent and its subagents (model null — the default chat model for the agent, the agent's model for a subagent), its round's tests passed of all, cost in dollars, errors and tool calls, and the changes it made. Read it before you compare versions or name one.",
+    argsSchema: NoArgsSchema,
+    mode: 'outside',
+    async execute({ caller }) {
+      const listed = await deps.testRuns.versionsForStarter(
+        caller.ownerId,
+        caller.rootId,
+      );
+      return {
+        kind: 'done',
+        outcome: 'success',
+        text: JSON.stringify(listed),
+      };
+    },
+  };
+
   return [
     libraryOverview,
     offerAgent,
     takeAgent,
     proposePlan,
     createAgent,
+    activateVersion,
+    listVersions,
   ] as const;
 }
 

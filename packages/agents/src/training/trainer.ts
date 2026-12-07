@@ -12,6 +12,7 @@ import {
   AgentsRepository,
   ConversationTasksRepository,
   DocumentsRepository,
+  RuntimeModelCallsRepository,
   type SessionTask,
   TrainingsRepository,
 } from '@overture-os/db';
@@ -70,6 +71,9 @@ const FINAL_PLAN_NOTICE = `This plan is final (revision ${TEST_RUN_PLAN_REVISION
  * its model as one transcript in the data envelope (KD-6).
  */
 export class Trainer extends BaseAgent {
+  /** The spend of a test run's runs, for the round's notice. */
+  @Inject(RuntimeModelCallsRepository)
+  readonly modelCallRows!: Pick<RuntimeModelCallsRepository, 'sumTasks'>;
   /** A trainer's training row, with its comparisons and tests. */
   @Inject(TrainingsRepository)
   readonly trainingRows!: Pick<
@@ -121,11 +125,12 @@ export class Trainer extends BaseAgent {
   /** Its reads of the trained agent, the trial run and the proposal: no other kind declares them. */
   protected override get kindTools(): readonly string[] {
     if (this.input.testRun === true) {
-      const [, , , , definition, propose] = TRAINER_TOOLS;
+      const [, , , , definition, propose, , listModels] = TRAINER_TOOLS;
       return [
         ...TEST_RUN_TOOLS,
         definition,
         propose,
+        listModels,
         TRY_SCRIPT_TOOL,
         ...FILES_AND_CODE,
       ];

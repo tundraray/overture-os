@@ -45,6 +45,7 @@
     "chat": "Main chat",
     "deep_agent": "Deep agent",
     "trainer": "Trainer",
+    "judge": "Judge",
     "super_admin": "Super administrator",
     "everyone": "All users"
   },

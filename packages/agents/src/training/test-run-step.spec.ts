@@ -7,7 +7,12 @@ function test(...verdicts: (TestVerdict | null)[]): TestRunTest {
   return {
     task: 'task',
     expected: 'expected',
-    rounds: verdicts.map((verdict) => ({ runId: null, verdict, reason: null })),
+    rounds: verdicts.map((verdict) => ({
+      runId: null,
+      verdict,
+      reason: null,
+      judgeRunId: null,
+    })),
   };
 }
 

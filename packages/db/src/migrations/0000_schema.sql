@@ -355,7 +355,7 @@ CREATE TABLE "app"."agents" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "agents_kind_check" CHECK ("app"."agents"."kind" in ('agent', 'deep_agent', 'skill', 'plugin')),
-	CONSTRAINT "agents_builtin_key_check" CHECK ("app"."agents"."builtin_key" is null or ("app"."agents"."owner_id" is null and "app"."agents"."builtin_key" in ('chat', 'agent', 'deep_agent', 'trainer'))),
+	CONSTRAINT "agents_builtin_key_check" CHECK ("app"."agents"."builtin_key" is null or ("app"."agents"."owner_id" is null and "app"."agents"."builtin_key" in ('chat', 'agent', 'deep_agent', 'trainer', 'judge'))),
 	CONSTRAINT "agents_plugin_id_check" CHECK ("app"."agents"."plugin_id" is null or ("app"."agents"."owner_id" is not null and "app"."agents"."builtin_key" is null and "app"."agents"."kind" <> 'plugin')),
 	CONSTRAINT "agents_deleted_at_check" CHECK ("app"."agents"."deleted_at" is null or "app"."agents"."builtin_key" is null)
 );
