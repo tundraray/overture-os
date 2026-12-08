@@ -50,7 +50,7 @@ export function createRetrainTool(deps: {
     mode: 'in_commit',
     // The access gate is asked here, before the commit holds a connection.
     async prepare({ caller }) {
-      const row = await deps.trainingRows.find(caller.rootId);
+      const row = await deps.trainingRows.find(caller.agentId);
       if (row?.agentId == null || row.description !== null) return [];
       return (await pastTaskIds(deps, caller.ownerId, row.agentId)).slice(
         0,
@@ -58,9 +58,9 @@ export function createRetrainTool(deps: {
       );
     },
     async execute({ caller, callId, prepared }) {
-      const row = await deps.trainingRows.find(caller.rootId);
+      const row = await deps.trainingRows.find(caller.agentId);
       if (row === undefined)
-        throw new Error(`Training tree ${caller.rootId} has no training row`);
+        throw new Error(`Trainer ${caller.agentId} has no training row`);
       const refused = (text: string): ToolRunResult => {
         logger.info('retrain refused', {
           trainingId: row.id,

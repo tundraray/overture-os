@@ -40,8 +40,6 @@ import {
   RunningAgentsSettingsSchema,
   SelfLearningSettingsSchema,
   SignInSettingsSchema,
-  TestRunSummarySchema,
-  TestRunViewSchema,
   ThreadListResponseSchema,
   ThreadSummarySchema,
   TOOL_RESULT_PREVIEW_CHARS_DEFAULT,
@@ -94,8 +92,6 @@ import {
   type RunningAgentsSettings,
   type SelfLearningSettings,
   type SignInSettings,
-  type TestRunSummary,
-  type TestRunView,
   type ThreadListResponse,
   type ThreadSummary,
   type ToolResultSettings,
@@ -284,7 +280,7 @@ type EntryContent<K extends FixtureEntryKind> = Extract<
 const ENTRY_CONTENT: { [K in FixtureEntryKind]: EntryContent<K> } = {
   task: {
     text: 'Task',
-    record: null,
+    tools: [],
     schedule: null,
     sentAt: null,
     files: [],
@@ -292,7 +288,7 @@ const ENTRY_CONTENT: { [K in FixtureEntryKind]: EntryContent<K> } = {
   },
   user_message: {
     text: 'Message',
-    record: null,
+    tools: [],
     schedule: null,
     sentAt: null,
     files: [],
@@ -971,62 +967,6 @@ export function deepAgentRunView(
     steps: [],
     limitRefusals: [],
     ...overrides,
-  });
-}
-
-/** `training.run` of a test run's conversation: the dialog with the trainer, the composer open, nothing created yet. */
-export function testRunSummary(
-  overrides: Partial<TestRunSummary> = {},
-): TestRunSummary {
-  return TestRunSummarySchema.parse({
-    phase: 'dialog',
-    status: 'running',
-    capped: false,
-    step: null,
-    agent: null,
-    rounds: [],
-    offer: null,
-    plans: [],
-    taken: null,
-    ...overrides,
-  });
-}
-
-/** GET /api/test-runs/:id: a finished run of agent `agent` with no tests or rounds yet, deletable, never activated. */
-export function testRunView(
-  overrides: Partial<TestRunView> &
-    Pick<TestRunView, 'id'> & { agentId: string },
-): TestRunView {
-  const { agentId, ...view } = overrides;
-  return TestRunViewSchema.parse({
-    description: 'Review order errors',
-    startedAt: FIXTURE_TIME,
-    status: 'done',
-    failureReason: null,
-    cappedAt: null,
-    spentUsd: 0.5,
-    capUsd: 2,
-    pool: [],
-    phase: 'result',
-    canSend: true,
-    plan: null,
-    offered: null,
-    taken: null,
-    agent: {
-      id: agentId,
-      name: 'Order review',
-      description: 'Reviews order errors',
-      deleted: false,
-      content: deepAgentContent(),
-    },
-    tests: [],
-    rounds: [],
-    fixSkipped: null,
-    fixExplanation: null,
-    activatedAt: null,
-    activeVersion: 1,
-    canDelete: true,
-    ...view,
   });
 }
 

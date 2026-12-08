@@ -422,7 +422,7 @@ describe('describeLibraryError, describeRefusal and isHiddenFromViewer (design-w
       null,
     ],
     // trainer-continue MC-3 (DC-5, DC-6, DC-7): a trainer's conversation refused a message or a retry. Catches: a
-    // revival refusal read as the general failure, a retry that says "send", a working or taken conversation read as a
+    // revival refusal read as the general failure, a retry that says "send", a working or test-run conversation read as a
     // deleted agent.
     ...(
       [
@@ -511,9 +511,9 @@ describe('describeLibraryError, describeRefusal and isHiddenFromViewer (design-w
       null,
     ],
     [
-      '409 TRAINER_NOT_ACCEPTING taken on a message → MC-27',
+      '409 TRAINER_NOT_ACCEPTING test_run on a message → MC-27',
       () =>
-        libraryError(trainerRefusal(409, 'TRAINER_NOT_ACCEPTING', 'taken'), {
+        libraryError(trainerRefusal(409, 'TRAINER_NOT_ACCEPTING', 'test_run'), {
           where: 'message',
         }),
       null,
@@ -526,6 +526,18 @@ describe('describeLibraryError, describeRefusal and isHiddenFromViewer (design-w
           { where: 'retry' },
         ),
       null,
+    ],
+    [
+      '409 TEST_RUN_RUNNING on a message for the trainer → create-and-test MC-3 with the running link',
+      () =>
+        libraryError(trainerRefusal(409, 'TEST_RUN_RUNNING'), {
+          where: 'test_run',
+        }),
+      {
+        place: { at: 'composer' },
+        text: `A test run “${RUNNING_LINK}” is already running — wait for its result or stop it.`,
+        open: false,
+      },
     ],
     [
       'network on a retry → MC-7',

@@ -45,9 +45,22 @@ const LINK =
  * CT-04; KD-6): one component — the line "when and from what", the summary and the read states are shared, the middle
  * block is the run's own. Read on open and again on every live change of the conversation (read-on-open).
  */
-export function RunTab({ run }: { run: NonNullable<ConversationTraining> }) {
+export function RunTab({
+  run,
+  threadId,
+}: {
+  run: NonNullable<ConversationTraining>;
+  /** The conversation the tab is in: the chat that started the test run, or the training's own. */
+  threadId: string;
+}) {
   if (run.testRun)
-    return <TestRunTab key={run.trainingId} testRunId={run.trainingId} />;
+    return (
+      <TestRunTab
+        key={run.trainingId}
+        testRunId={run.trainingId}
+        threadId={threadId}
+      />
+    );
   if (run.agentId === null) return <NotFound />;
   return (
     <TrainingTab
@@ -278,13 +291,20 @@ function TrainingSummary({
   );
 }
 
-function TestRunTab({ testRunId }: { testRunId: string }) {
+/** The test run's trainer is the chat's sub-agent: the run re-reads on the chat's live changes. */
+function TestRunTab({
+  testRunId,
+  threadId,
+}: {
+  testRunId: string;
+  threadId: string;
+}) {
   const t = useTranslations('library.testRun');
   const format = useFormatter();
   const view = useRunView(
     () => libraryApi.testRun(testRunId),
     `test-run:${testRunId}`,
-    testRunId,
+    threadId,
   );
   return (
     <RunView view={view}>

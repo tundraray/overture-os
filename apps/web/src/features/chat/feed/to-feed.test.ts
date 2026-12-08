@@ -13,7 +13,6 @@ import {
   historyEntry,
   pendingMessage,
   recordConfirmation,
-  testRunSummary,
   threadSummary,
   DEEP_AGENT_NAME,
   deepAgentOrigin,
@@ -402,26 +401,19 @@ describe('toFeed', () => {
       tray: [],
     },
     {
-      // feed-widgets KD-5: the trainer's plan call is its plan card, not a call row.
-      name: "a trainer's plan call is its plan card",
+      // feed-widgets KD-5: the chat's successful start of the trainer is its run row, not a call row.
+      name: 'a successful start_trainer call is the run row, not a call row',
       view: conversationView({
-        entries: [task, answer(2, [['c1', 'propose_plan']])],
-        training: {
-          agentId: fixtureId(1),
-          trainingId: fixtureId(2),
-          isRoot: true,
-          testRun: true,
-          run: testRunSummary({
-            plans: [{ callId: 'c1', revision: 1, state: 'waiting', at: null }],
-          }),
-          closedReason: null,
-          agentName: null,
-          round: null,
-        },
+        entries: [
+          task,
+          answer(2, [['c1', 'start_trainer']]),
+          result(3, 'c1', 'start_trainer', 'success'),
+        ],
+        agents: [agentNode({ agentId: 'a1', createdAt: fixtureTime(2.5) })],
       }),
       draft: null,
       optimistic: [],
-      feed: ['seq-1', 'seq-2', 'plan-c1 data-plan'],
+      feed: ['seq-1', 'seq-2', 'agent-a1 data-run-card'],
       tray: [],
     },
     {
@@ -1676,7 +1668,7 @@ describe('newDividerSeq', () => {
         historyEntry({
           kind: 'task',
           seq: 1,
-          content: { text: 'Summary', record: null, schedule },
+          content: { text: 'Summary', tools: [], schedule },
         }),
         answer(2),
       ],
@@ -1701,11 +1693,11 @@ describe('newDividerSeq', () => {
 });
 
 describe('isOwnTextMessage', () => {
-  const own = { record: null, schedule: null, files: [] };
+  const own = { tools: [], schedule: null, files: [] };
   const schedule = { scheduleId: 's1', name: 'Summary', manual: false };
 
-  // composer-context KD-6: the arrow up and the star skip a schedule's message, a test run's description, a message
-  // without text and the start message of a tracker task's conversation.
+  // composer-context KD-6: the arrow up and the star skip a schedule's message, a message without text and the start
+  // message of a tracker task's conversation.
   it.each([
     {
       name: 'an own message with text',
@@ -1718,13 +1710,6 @@ describe('isOwnTextMessage', () => {
       name: "a schedule's message",
       custom: { kind: 'user', ...own, schedule },
       text: 'Summary',
-      tracked: false,
-      expected: false,
-    },
-    {
-      name: "a test run's description",
-      custom: { kind: 'user', ...own, testRun: true },
-      text: 'Check the agent',
       tracked: false,
       expected: false,
     },

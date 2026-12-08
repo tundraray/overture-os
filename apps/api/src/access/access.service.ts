@@ -12,6 +12,7 @@ import { LOGGER, type Logger } from '@overture-os/common';
 import {
   modelProvider,
   type CatalogModel,
+  type ChatCatalogModel,
   type ModelChoice,
   type ModelRefusedReason,
   type MyModels,
@@ -44,12 +45,10 @@ export type ProviderReadinessOf = (
   names: readonly string[],
 ) => Promise<ReadonlyMap<string, ProviderReadiness>>;
 
-type ChatModel = Extract<CatalogModel, { purpose: 'chat' }>;
-
 /** The settings key of the default models; also the `objectType` of their `admin_change`. */
 export const MODEL_DEFAULTS = 'model_defaults';
 
-function isChatModel(model: CatalogModel): model is ChatModel {
+function isChatModel(model: CatalogModel): model is ChatCatalogModel {
   return model.purpose === 'chat';
 }
 
@@ -204,6 +203,12 @@ export class AccessService implements AccessGate {
     return verdict;
   }
 
+  /** The enabled chat models the user's rights allow now, in catalogue order (the trainer's `list_models`). */
+  async chatModels(ownerId: string): Promise<readonly ChatCatalogModel[]> {
+    const { catalogue } = await this.allowedOf(ownerId);
+    return catalogue.filter((model) => model.enabled);
+  }
+
   /**
    * "My access": the chat models allowed to the user now, by name, with the month's spend (DC-9), whether the
    * model may be called now (`unavailableReason`: a disabled model, then its provider's readiness, model-catalogue
@@ -335,7 +340,7 @@ export class AccessService implements AccessGate {
   /** The user's rights and the catalogue chat models they allow, in catalogue order (DC-5). */
   private async allowedOf(
     ownerId: string,
-  ): Promise<{ access: EffectiveAccess; catalogue: ChatModel[] }> {
+  ): Promise<{ access: EffectiveAccess; catalogue: ChatCatalogModel[] }> {
     const [access, models] = await Promise.all([
       this.accessOf(ownerId),
       this.models.list(),

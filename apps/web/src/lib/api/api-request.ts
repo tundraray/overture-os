@@ -27,7 +27,7 @@ type ApiRequestErrorInit = {
   bodyMessage?: string;
   /** `model` of the error body when it has one: the refused model of START_REFUSED or MODEL_DEFAULT_INVALID. */
   model?: string | null;
-  /** The running test run of a 409 `TEST_RUN_RUNNING`. */
+  /** The running test run of a 409 `TEST_RUN_RUNNING`: the id and title of the conversation it is in. */
   testRun?: { id: string; title: string };
   /** The size limit, in megabytes, of a 413 `FILE_TOO_LARGE` or `IMPORT_FILE_TOO_LARGE` and a 422 `EXPORT_TOO_LARGE`. */
   limitMb?: number;
@@ -258,8 +258,8 @@ function errorDetailsOf(
     ...(running.success
       ? {
           testRun: {
-            id: running.data.testRunId,
-            title: running.data.testRunTitle,
+            id: running.data.threadId,
+            title: running.data.threadTitle,
           },
         }
       : {}),

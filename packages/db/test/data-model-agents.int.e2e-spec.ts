@@ -60,7 +60,7 @@ describe('data-model / agents: a freshly migrated database holds the default age
   afterAll(() => scratch.dropAll(), ROW_TIMEOUT_MS);
 
   it(
-    'DC-21: a migrated database holds one agent per key chat / agent / deep_agent / trainer and deep-research without a key, each with its active version 1 valid for its kind',
+    'DC-21: a migrated database holds one agent per key chat / agent / deep_agent / judge / trainer and deep-research without a key, each with its active version 1 valid for its kind',
     async () => {
       // Given: an empty database migrated by the initial set; When: every agent is read with its active version and its "everyone" holder
       const agents = await withDatabase(url, async (client) => {
@@ -80,6 +80,7 @@ describe('data-model / agents: a freshly migrated database holds the default age
         ['agent', GENERAL_PURPOSE_ID],
         ['chat', CHAT_ID],
         ['deep_agent', expect.any(String)],
+        ['judge', expect.any(String)],
         ['trainer', expect.any(String)],
         [null, DEEP_RESEARCH_ID],
       ]);
@@ -104,6 +105,7 @@ describe('data-model / agents: a freshly migrated database holds the default age
         }),
       );
       expect(parsed.map((result) => result.error?.issues ?? [])).toEqual([
+        [],
         [],
         [],
         [],

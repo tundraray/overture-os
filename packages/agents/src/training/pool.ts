@@ -19,7 +19,7 @@ const POOL: readonly (readonly [subject: string, description: string])[] = [
   ],
   [
     'Propose a new version',
-    'Propose one new version: prompts and scripts with an explanation of each change. If there is nothing to improve, say so, with the reason, in the answer that marks this task completed.',
+    'Propose one new version: prompts, scripts and the turn limit with an explanation of each change. If there is nothing to improve, say so, with the reason, in the answer that marks this task completed.',
   ],
   [
     'Replay and compare past tasks',

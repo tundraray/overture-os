@@ -47,6 +47,7 @@ import { RunCodeTool } from './tools/run-code/run-code';
 import { ToolRegistry } from './tools/tool-registry';
 import { ToolRunner } from './tools/tool-runner';
 import { ReviewTools } from './review/review-tools';
+import { StartTrainer } from './training/start-trainer';
 import { TrainerTools } from './training/trainer-tool-set';
 import { TrainingBudget } from './training/training-budget';
 
@@ -149,8 +150,9 @@ export class AgentsModule {
         // The runtime tools and the agents' own tools (tool-declaration.md).
         RuntimeTools,
         OwnTools,
-        // The own tools of the trainer and of the nightly review, given by their classes (`kindOwnTools`).
+        // The own tools of the trainer, of the chat and of the nightly review, given by their classes (`kindOwnTools`).
         TrainerTools,
+        StartTrainer,
         ReviewTools,
         // Builds an agent for each step; the agents' own `@Inject` properties are filled from this module (agent-launch.md).
         AgentFactory,

@@ -9,27 +9,22 @@ import {
 } from 'react';
 import { useTranslations } from 'next-intl';
 import { SquareIcon } from 'lucide-react';
-import type {
-  ConversationTraining,
-  TestRunSummary,
-} from '@overture-os/contracts';
-import { useTakeAgent } from '@/features/training/trainer-parts';
+import type { ConversationTraining } from '@overture-os/contracts';
 import { useReloadOnChange } from '@/components/session-task-list';
 import type { SeedTarget } from '@/lib/shell/composer-seed';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { Button } from '@/components/ui/button';
-import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
+import { useFeed } from '@/features/chat/feed/feed-context';
 import { libraryApi } from '@/features/library/library-api';
-import { describeLibraryError } from '@/features/library/library-errors';
 import { useResource } from '@/hooks/use-resource';
 import { focusShellTarget } from '@/lib/focus';
 import { ModelPicker } from '@/features/chat/thread/model-picker';
 
 /**
- * The footer of a trainer's conversation — a training's or a test run's root (trainer-continue KD-1, TN-01), by
- * `training.closedReason` alone: the composer while it is empty; "The trainer is working" with the model and "Stop";
- * the agent chosen instead; the deleted agent. Focus that was in the field or on "Stop" follows the footer: the field to
- * "Stop", "Stop" to the field, either to the closing line's text (UXRD, Accessibility).
+ * The footer of a training's own conversation (trainer-continue KD-1, TN-01), by `training.closedReason` alone: the
+ * composer while it is empty; "The trainer is working" with the model and "Stop"; the deleted agent. Focus that was in
+ * the field or on "Stop" follows the footer: the field to "Stop", "Stop" to the field, either to the closing line's text
+ * (UXRD, Accessibility).
  */
 export function TrainerFooter({
   training,
@@ -42,20 +37,12 @@ export function TrainerFooter({
   composer: ReactNode;
 }) {
   const t = useTranslations('chat');
-  const tErrors = useTranslations('errors');
   const feed = useFeed();
-  const take = useTakeAgent();
-  const forked = useFeedSelector(
-    (state) =>
-      state.view?.kind === 'thread' && state.view.thread.forkedFrom !== null,
-    false,
-  );
-  const [failure, setFailure] = useState<ReactNode>(null);
+  const [failure, setFailure] = useState<string | null>(null);
   const stopRef = useRef<HTMLButtonElement>(null);
   const closedRef = useRef<HTMLParagraphElement>(null);
   const reason = training.closedReason;
   const was = useRef(reason);
-  const { run } = training;
 
   useLayoutEffect(() => {
     const before = was.current;
@@ -68,9 +55,7 @@ export function TrainerFooter({
   }, [reason]);
 
   const ended =
-    run !== null ? (
-      <TestRunEnd run={run} />
-    ) : training.agentId === null ? null : (
+    training.agentId === null ? null : (
       <TrainingEnd
         agentId={training.agentId}
         trainingId={training.trainingId}
@@ -88,19 +73,7 @@ export function TrainerFooter({
   const stop = (): void => {
     setFailure(null);
     // `command` has logged the refusal.
-    void feed
-      ?.stop()
-      .catch(() =>
-        setFailure(
-          t(run === null ? 'training.stopFailed' : 'testRun.stopFailed'),
-        ),
-      );
-  };
-  const openTaken = (): void => {
-    setFailure(null);
-    take().catch((error: unknown) =>
-      setFailure(describeLibraryError(tErrors, error, { where: 'take' }).text),
-    );
+    void feed?.stop().catch(() => setFailure(t('training.stopFailed')));
   };
 
   return (
@@ -109,7 +82,7 @@ export function TrainerFooter({
       <div className="text-muted-foreground @container flex min-h-9 flex-wrap items-center justify-between gap-2 text-sm leading-5">
         {reason === 'working' ? (
           <>
-            <p className="min-w-0">{t('testRun.working')}</p>
+            <p className="min-w-0">{t('training.working')}</p>
             {/* UXRD Accessibility: Tab goes model → "Stop". */}
             <div className="ml-auto flex items-center gap-1">
               {target !== undefined && <ModelPicker target={target} />}
@@ -126,11 +99,7 @@ export function TrainerFooter({
             tabIndex={-1}
             className="min-w-0 outline-none"
           >
-            {reason === 'taken' ? (
-              <TakenLine run={run} forked={forked} onOpen={openTaken} />
-            ) : (
-              t('training.agentDeleted', { name: training.agentName ?? '' })
-            )}
+            {t('training.agentDeleted', { name: training.agentName ?? '' })}
           </p>
         )}
       </div>
@@ -141,54 +110,6 @@ export function TrainerFooter({
       )}
     </div>
   );
-}
-
-/** create-and-test MC-4: the agent chosen instead, and the way to its conversation. */
-function TakenLine({
-  run,
-  forked,
-  onOpen,
-}: {
-  run: TestRunSummary | null;
-  forked: boolean;
-  onOpen: () => void;
-}) {
-  const t = useTranslations('chat.testRun');
-  return (
-    <>
-      {t('taken', { name: run?.taken?.name ?? '' })}{' '}
-      <button
-        type="button"
-        onClick={onOpen}
-        className="text-foreground rounded-sm underline underline-offset-2"
-      >
-        {t('takenLink', { fork: forked ? 'yes' : 'no' })}
-      </button>
-    </>
-  );
-}
-
-/** create-and-test MC-4: "The test is over: {status}" once, when the phase becomes the end during this visit. */
-function TestRunEnd({ run }: { run: TestRunSummary }) {
-  const tStatus = useTranslations('agents.trainingStatus');
-  const { announcer } = useShellServices();
-  const phase = useRef(run.phase);
-  const endWords = tStatus(
-    run.capped
-      ? 'capped'
-      : run.status === 'failed'
-        ? 'failedNoReason'
-        : 'stopped',
-  );
-  useEffect(() => {
-    const before = phase.current;
-    phase.current = run.phase;
-    if (before !== 'ended' && run.phase === 'ended')
-      announcer
-        .getState()
-        .announce('chat.testRun.endedAnnouncement', { status: endWords });
-  }, [run.phase, endWords, announcer]);
-  return null;
 }
 
 /**

@@ -6,7 +6,6 @@
     "train": "Couldn't start training: <server>{text}</server>",
     "activate": "Couldn't activate: <server>{text}</server>",
     "test_run": "Couldn't start: <server>{text}</server>",
-    "take": "Couldn't take the agent: <server>{text}</server>",
     "send": "Couldn't send: <server>{text}</server>",
     "restore": "Couldn't restore: <server>{text}</server>",
     "action": "Couldn't do it: <server>{text}</server>",
@@ -44,6 +43,7 @@
     "notFound": "This agent or deep agent doesn't exist: it was deleted, closed to you, or the link is wrong.",
     "unavailable": "The {kind, select, agent {agent} skill {skill} other {deep agent}} isn't available: it was deleted or closed to you",
     "skillGone": "The skill “{name}” is no longer available to you. Remove it and send again.",
+    "oneGone": "One of the chosen agents and skills is no longer available to you. Remove it and send again.",
     "conflict": {
       "own": "You already saved changes in another window or in a chat.",
       "admin": "Changes were already saved in another window.",
@@ -88,9 +88,7 @@
     "open": "Open",
     "testRun": {
       "forbidden": "Couldn't start: you have no right to train your agents",
-      "forkRefused": "Can't make a branch for the test run right now: {reason}.",
-      "running": "A test run “<link>{title}</link>” is already running — wait for its result or stop it.",
-      "tooLong": "The description is longer than 4,000 characters — shorten it."
+      "running": "A test run “<link>{title}</link>” is already running — wait for its result or stop it."
     },
     "trainer": {
       "forbidden": "{action, select, retry {Couldn't retry} other {Couldn't send}}: your role can no longer train this agent.",

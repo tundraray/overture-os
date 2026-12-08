@@ -164,10 +164,6 @@ const API_ERRORS: Record<
     message: 'The active version changed after the training started',
   },
   TEST_RUN_RUNNING: { status: 409, message: 'A test run is running' },
-  TEST_RUN_NO_OFFER: {
-    status: 409,
-    message: 'The test run has no agent to take',
-  },
   TRAINER_NOT_ACCEPTING: {
     status: 409,
     message: 'The trainer takes no message now',
@@ -239,4 +235,14 @@ export function httpErrorWith<F extends object>(
     },
     status,
   );
+}
+
+/** The machine code of a refusal: an API answer's `errorCode`, else the error's name. */
+export function errorCodeOf(error: unknown): string {
+  if (error instanceof HttpException) {
+    const body = error.getResponse();
+    if (typeof body === 'object' && 'errorCode' in body)
+      return String(body.errorCode);
+  }
+  return error instanceof Error ? error.name : 'unknown';
 }

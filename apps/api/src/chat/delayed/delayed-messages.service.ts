@@ -4,11 +4,12 @@ import {
   ConversationOperations,
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
-import type {
-  DelayedMessage,
-  DelayedRefusal,
-  DelayMessageRequest,
-  SendDelayedResponse,
+import {
+  type DelayedMessage,
+  type DelayedRefusal,
+  type DelayMessageRequest,
+  type SendDelayedResponse,
+  toToolChoice,
 } from '@overture-os/contracts';
 import {
   Db,
@@ -82,13 +83,13 @@ export class DelayedMessagesService implements OnModuleInit {
 
   /**
    * POST /threads/:threadId/delayed (Flow 2): a term not after the runtime's clock is 400 `SEND_AT_PASSED`; the
-   * conversation is the owner's (404 `THREAD_NOT_FOUND`), the files and chip are checked as a send checks them. The
+   * conversation is the owner's (404 `THREAD_NOT_FOUND`), the files and tools are checked as a send checks them. The
    * row keeps the mentions' references without snapshots: the send at the term takes them (AC-03.4).
    */
   async create(
     threadId: string,
     ownerId: string,
-    { sendAt, text, files, recordId, plan, mentions = [] }: DelayMessageRequest,
+    { sendAt, text, files, tools, mentions = [] }: DelayMessageRequest,
   ): Promise<DelayedMessage> {
     const term = new Date(sendAt);
     if (term.getTime() <= this.clock.now().getTime())
@@ -96,7 +97,7 @@ export class DelayedMessagesService implements OnModuleInit {
     await ownedRoot(this.conversationOps, threadId, ownerId);
     const parts = await this.conversations.checkedParts(ownerId, {
       files,
-      recordId,
+      tools,
     });
     const row = await this.db.transaction(async () => {
       const inserted = await this.rows.insert({
@@ -106,8 +107,7 @@ export class DelayedMessagesService implements OnModuleInit {
         message: {
           text,
           files: parts.files,
-          record: parts.record ?? null,
-          plan: plan === true,
+          tools: parts.tools,
           mentions,
         },
       });
@@ -120,7 +120,7 @@ export class DelayedMessagesService implements OnModuleInit {
       ownerId,
       sendAt: row.sendAt.toISOString(),
       fileIds: parts.files.map((file) => file.id),
-      recordId: parts.record?.id ?? null,
+      tools: parts.tools.map(toToolChoice),
       mentions,
     });
     return toDelayedMessage(row);
@@ -228,7 +228,7 @@ export class DelayedMessagesService implements OnModuleInit {
         });
         return undefined;
       }
-      const { text, files, record, plan, mentions } = toDelayedMessage(held);
+      const { text, files, tools, mentions } = toDelayedMessage(held);
       const active = await this.identity.isActive(held.ownerId);
       const sent = active
         ? await inSavepoint(this.db, () =>
@@ -238,8 +238,7 @@ export class DelayedMessagesService implements OnModuleInit {
               {
                 text,
                 files: files.map((file) => file.id),
-                ...(record === null ? {} : { recordId: record.id }),
-                plan,
+                tools: tools.map(toToolChoice),
                 mentions,
               },
             ),

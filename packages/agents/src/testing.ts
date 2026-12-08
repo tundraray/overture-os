@@ -15,6 +15,7 @@ import {
   type ToolOutcome,
   type ToolRefusalReason,
   type ReasoningLevel,
+  type ChatCatalogModel,
 } from '@overture-os/contracts';
 import {
   agents,
@@ -863,6 +864,43 @@ export function createAccessGateDouble(
           kind: 'refused',
           reason: 'model_not_configured',
         }
+      );
+    },
+    async chatModels(ownerId) {
+      if (disabled(ownerId)) return [];
+      return Object.entries(options.prices).map(
+        ([id, { above, ...prices }]): ChatCatalogModel => ({
+          id,
+          name: id,
+          purpose: 'chat',
+          prices,
+          longContext:
+            above === undefined
+              ? null
+              : {
+                  aboveInputTokens: above.inputTokens,
+                  prices: {
+                    inputUsdPerMTok: above.inputUsdPerMTok,
+                    outputUsdPerMTok: above.outputUsdPerMTok,
+                    cacheWriteUsdPerMTok: above.cacheWriteUsdPerMTok,
+                    cacheReadUsdPerMTok: above.cacheReadUsdPerMTok,
+                  },
+                },
+          reasoningLevels:
+            options.reasoningModels?.includes(id) === true
+              ? ['low', 'medium', 'high']
+              : [],
+          vision: options.visionModels?.includes(id) === true,
+          contextWindowTokens:
+            options.contextLimits?.[id]?.contextWindowTokens ?? null,
+          maxOutputTokens: options.contextLimits?.[id]?.maxOutputTokens ?? null,
+          toolCalling: true,
+          pdfInput: false,
+          description: null,
+          main: false,
+          enabled: true,
+          provider: id.split('/')[0]!,
+        }),
       );
     },
   };

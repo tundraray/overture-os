@@ -83,6 +83,7 @@ import {
   type ThreadNotificationLevelRequest,
   type ThreadPlaceRequest,
   type ThreadSummary,
+  type ToolChoice,
   type FileSummary,
 } from '@overture-os/contracts';
 import { apiRequest, downloadFile, readFileBytes } from '@/lib/api/api-request';
@@ -487,7 +488,7 @@ async function rejectThreadDocumentProposal(
   });
 }
 
-/** What a conversation's message carries besides its text: the chip's record (KD-5), and the first message's choice. */
+/** What a conversation's message carries besides its text: its tools, files and mentions, and the first message's choice. */
 type ThreadMessageFields = Omit<SendThreadMessageRequest, 'text' | 'sendKey'>;
 
 /**
@@ -509,29 +510,27 @@ async function sendThreadMessage(
   });
 }
 
-/** A delayed message as the field holds it: no files or mentions are empty lists, no chip is absent. */
+/** A delayed message as the field holds it: no tools, files or mentions are empty lists. */
 type DelayedInput = {
   text: string;
   sendAt: string;
-  recordId?: string;
-  plan: boolean;
+  tools: readonly ToolChoice[];
   files: readonly string[];
   mentions: readonly MentionRef[];
 };
 
 /**
- * 201: the message waits for `sendAt` (composer-context KD-5). `files` and `mentions` go only when not empty, `plan`
- * only when on, as a send's fields do. 400 `SEND_AT_PASSED`; 404 `THREAD_NOT_FOUND`, `FILE_NOT_FOUND`, `RECORD_NOT_FOUND`.
+ * 201: the message waits for `sendAt` (composer-context KD-5). `tools`, `files` and `mentions` go only when not
+ * empty, as a send's fields do. 400 `SEND_AT_PASSED`; 404 `THREAD_NOT_FOUND`, `FILE_NOT_FOUND`, `RECORD_NOT_FOUND`.
  */
 async function delayMessage(
   threadId: string,
-  { text, sendAt, recordId, plan, files, mentions }: DelayedInput,
+  { text, sendAt, tools, files, mentions }: DelayedInput,
 ): Promise<DelayedMessage> {
   const body: DelayMessageRequest = {
     text,
     sendAt,
-    ...(recordId !== undefined && { recordId }),
-    ...(plan && { plan: true }),
+    ...(tools.length > 0 && { tools: [...tools] }),
     ...(files.length > 0 && { files: [...files] }),
     ...(mentions.length > 0 && { mentions: [...mentions] }),
   };

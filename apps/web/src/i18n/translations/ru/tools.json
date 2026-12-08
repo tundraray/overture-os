@@ -213,5 +213,9 @@
   "save_file": {
     "title": "Сохранить файл",
     "args": { "name": "Файл", "content": "Текст" }
+  },
+  "start_trainer": {
+    "title": "Запустить тренера",
+    "args": { "description": "Задача", "files": "Файлы" }
   }
 }

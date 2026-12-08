@@ -53,19 +53,6 @@ const TabSchema = z.discriminatedUnion('kind', [
     seq: z.number().int(),
     name: z.string(),
   }),
-  /** The trainer's plan or offer of the conversation: the answer's `seq` and the call. */
-  z.object({
-    kind: z.literal('plan'),
-    seq: z.number().int(),
-    callId: z.string(),
-    name: z.string(),
-  }),
-  z.object({
-    kind: z.literal('offer'),
-    seq: z.number().int(),
-    callId: z.string(),
-    name: z.string(),
-  }),
   z.object({
     kind: z.literal('schedule'),
     scheduleId: z.string(),
@@ -114,9 +101,6 @@ export function tabKey(tab: PanelTab): string {
       return `visualization:${sourceKeyOf(tab.source)}:${tab.seq}:${tab.start}:${tab.end}`;
     case 'report':
       return `report:${sourceKeyOf(tab.source)}:${tab.seq}`;
-    case 'plan':
-    case 'offer':
-      return `${tab.kind}:${tab.seq}:${tab.callId}`;
     case 'schedule':
       return `schedule:${tab.scheduleId}`;
     case 'task':

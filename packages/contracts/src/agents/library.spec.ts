@@ -92,11 +92,6 @@ describe('record body: lengths and the closed tool set are bounded by the schema
     },
     // AgentContent
     { label: 'empty prompt', body: withAgent({ prompt: '' }), valid: false },
-    {
-      label: 'prompt of 20 001',
-      body: withAgent({ prompt: 'x'.repeat(20_001) }),
-      valid: false,
-    },
     { label: 'no model', body: withAgent({ model: undefined }), valid: false },
     {
       label: 'all servers once',

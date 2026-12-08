@@ -53,7 +53,7 @@ const userMessage = (seq: number, text: string): HistoryEntry => ({
   createdAt: AT,
   content: {
     text,
-    record: null,
+    tools: [],
     schedule: null,
     sentAt: null,
     files: [],

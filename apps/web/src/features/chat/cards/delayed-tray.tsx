@@ -149,7 +149,7 @@ export function DelayedTray({
               const reason =
                 row.refusal === null
                   ? null
-                  : delayedReasonText(tChat, row.refusal, row.record);
+                  : delayedReasonText(tChat, row.refusal, row.tools);
               return (
                 <li
                   key={row.id}
@@ -274,7 +274,7 @@ function useAnnounceRefusals(delayed: readonly DelayedMessage[]): void {
       const before = known.current.get(row.id);
       if (row.refusal !== null && row.refusal !== before)
         announcer.getState().announce('announce.delayedRefused', {
-          reason: delayedReasonText(t, row.refusal, row.record),
+          reason: delayedReasonText(t, row.refusal, row.tools),
         });
     }
     known.current = new Map(delayed.map((row) => [row.id, row.refusal]));

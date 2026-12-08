@@ -43,9 +43,14 @@ const selectRoot = (state: FeedState): string | null =>
   state.view?.kind === 'thread' ? state.view.chat.rootAgentId : null;
 const selectThread = (state: FeedState): string | null =>
   selectThreadId(state.view);
-/** A test run's or a training's own conversation: its run, shown on the tab «Test» or «Training» (KD-6). */
-export const selectRun = (state: FeedState): ConversationTraining =>
-  state.view?.training?.isRoot === true ? state.view.training : null;
+/**
+ * A training's own conversation, or a chat with the test run it started: its run, shown on the tab «Test» or
+ * «Training» (KD-6).
+ */
+export const selectRun = (state: FeedState): ConversationTraining => {
+  const training = state.view?.training ?? null;
+  return training?.isRoot === true || training?.run != null ? training : null;
+};
 
 /** The conversation's own task list as the panel's tab «Plan» and its menu «+» read it. */
 export type ChatTasks = {

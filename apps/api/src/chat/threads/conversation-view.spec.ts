@@ -335,11 +335,9 @@ describe('conversation view maps confirmations, the agent tree and the pending q
         createdAt: CREATED,
         content: {
           text: 'Look into it',
-          record: {
-            id: RECORD_ID,
-            kind: 'deep_agent',
-            name: 'Incident review',
-          },
+          tools: [
+            { id: RECORD_ID, kind: 'deep_agent', name: 'Incident review' },
+          ],
           schedule: null,
           sentAt: '2026-11-14T10:00:00.000Z',
           files: [],
@@ -352,11 +350,9 @@ describe('conversation view maps confirmations, the agent tree and the pending q
         createdAt: '2026-11-14T10:00:00.000Z',
         content: {
           text: 'Look into it',
-          record: {
-            id: RECORD_ID,
-            kind: 'deep_agent',
-            name: 'Incident review',
-          },
+          tools: [
+            { id: RECORD_ID, kind: 'deep_agent', name: 'Incident review' },
+          ],
           schedule: null,
           sentAt: '2026-11-14T10:00:00.000Z',
           files: [],

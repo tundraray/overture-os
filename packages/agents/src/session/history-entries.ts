@@ -2,10 +2,10 @@ import {
   AgentStatusSchema,
   HistoryEventSchema,
   ToolOutcomeSchema,
-  ChipRecordSchema,
   DocumentRefSchema,
   FileSummarySchema,
   MentionSchema,
+  MessageToolSchema,
   ScheduleMarkSchema,
   ToolRefusalReasonSchema,
   TrainingRoundSchema,
@@ -68,34 +68,32 @@ export type AnswerCall = z.infer<typeof AnswerCallSchema>;
  */
 export const HistoryContentSchemas = {
   /**
-   * The task text; the agent's first own entry. At a conversation's root it keeps its first message's chip, the
+   * The task text; the agent's first own entry. At a conversation's root it keeps its first message's tools, the
    * mark of the schedule that started it (schedules KD-5) and when it was sent: the start operation's time; a
    * subagent's `sentAt` is `null` (turn-context KD-1).
    */
   task: z.object({
     text: z.string(),
-    record: ChipRecordSchema.nullable(),
+    /** What the user chose for the message, empty without any: its records (design-runtime.md KD-4) and plan mode. */
+    tools: z.array(MessageToolSchema),
     schedule: ScheduleMarkSchema.nullable(),
     sentAt: z.iso.datetime().nullable(),
-    /** The message was sent in plan mode (turn-context KD-4): `true`, absent otherwise. */
-    plan: z.literal(true).optional(),
     /** The message's attachments, empty without any (conversation-files KD-2); the file tree query reads them. */
     files: z.array(FileSummarySchema),
     /** The message's mentions with their snapshots, empty without any (composer-context KD-1). */
     mentions: z.array(MentionSchema),
   }),
   /**
-   * A message of the user, with the record chip it carries, if any (design-runtime.md KD-4), and the mark
+   * A message of the user, with what he chose for it and the mark
    * of the schedule that sent it; `null` for one typed by hand. `sentAt` — when its queue row was inserted, not
    * when the agent took it (turn-context KD-1).
    */
   user_message: z.object({
     text: z.string(),
-    record: ChipRecordSchema.nullable(),
+    /** What the user chose for the message, empty without any: its records (design-runtime.md KD-4) and plan mode. */
+    tools: z.array(MessageToolSchema),
     schedule: ScheduleMarkSchema.nullable(),
     sentAt: z.iso.datetime().nullable(),
-    /** The message was sent in plan mode (turn-context KD-4): `true`, absent otherwise. */
-    plan: z.literal(true).optional(),
     /** The message's attachments, empty without any (conversation-files KD-2); the file tree query reads them. */
     files: z.array(FileSummarySchema),
     /** The message's mentions with their snapshots, empty without any (composer-context KD-1). */
