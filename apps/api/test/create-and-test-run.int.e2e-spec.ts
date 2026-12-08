@@ -47,6 +47,7 @@ import { readFixtureLog } from '@overture-os/mcp-fixture';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   allowRole,
+  grantTo,
   HAIKU_TEST_PRICES,
   removeRunRows,
   runModel,
@@ -1329,6 +1330,16 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
 
       await harness.close();
       harness = await boot();
+      // The boot registers the run's servers anew, and a server's removal takes its grants with it
+      await grantTo(
+        harness.app,
+        admin,
+        { roleId: ownTrainers.id },
+        {
+          effect: 'allow',
+          target: { kind: 'server', server: BACKOFFICE_SERVER },
+        },
+      );
 
       await confirmPlan(boris, dialogId);
       expect((await untilStatus(boris, dialogId, 'done')).phase).toBe('result');
