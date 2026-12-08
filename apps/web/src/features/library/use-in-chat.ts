@@ -23,9 +23,9 @@ export function useLeaveThenGo(): (go: () => void) => void {
 }
 
 export type InChatSeed = {
-  /** The record chip the composer shows until the message is sent or «✕». */
+  /** The record chip added to the composer's, shown until the message is sent or «✕». */
   record?: ChipRecord;
-  /** The action chip instead of a record («+» of the composer). */
+  /** The action chip instead of any record («+» of the composer). */
   action?: typeof TEST_RUN_ACTION;
   /** A template text the composer takes once ("Create in chat", "Refine in chat"). */
   text?: string;

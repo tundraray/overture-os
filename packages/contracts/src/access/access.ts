@@ -328,6 +328,8 @@ export const CatalogModelSchema = z.discriminatedUnion('purpose', [
   }),
 ]);
 export type CatalogModel = z.infer<typeof CatalogModelSchema>;
+/** A chat row of the catalogue. */
+export type ChatCatalogModel = Extract<CatalogModel, { purpose: 'chat' }>;
 
 /**
  * Body of PATCH /api/admin/models/:id. The id and the purpose never change; a field of the other

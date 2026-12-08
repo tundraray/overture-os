@@ -89,6 +89,7 @@
     "placeholder": "Ask the trainer about the training or ask it to retrain the agent…",
     "agentDeleted": "Agent “{name}” was deleted — this conversation can't be continued.",
     "endedAnnouncement": "Training finished: {status}",
+    "working": "The trainer is working — you can write after the result.",
     "stop": "Stop",
     "stopFailed": "Couldn't stop the training. Try again.",
     "roundResult": "Result of version {version} — {recommendation}",
@@ -99,14 +100,7 @@
     }
   },
   "testRun": {
-    "endedAnnouncement": "The test is over: {status}",
     "openAgent": "Open agent",
-    "placeholderDialog": "Answer the trainer…",
-    "placeholderResult": "Ask to fix the agent or ask about the test…",
-    "working": "The trainer is working — you can write after the result.",
-    "taken": "You chose the agent “{name}”. No new one was created.",
-    "takenLink": "{fork, select, yes {Open the conversation with it} other {Start a conversation with it}}",
-    "stopFailed": "Couldn't stop the test. Try again.",
     "card": {
       "title": "{named, select, yes {Test of “{name}”} other {Test of a new agent}}",
       "fixTitle": "Fix {fix} · “{name}”",
@@ -119,10 +113,7 @@
     "offer": {
       "title": "There is a similar agent",
       "take": "Take this agent",
-      "create": "Create a new one",
-      "hint": "You can also answer with a message.",
-      "taken": "This agent taken · {time}",
-      "declined": "Creating a new one · {time}"
+      "create": "Create a new one"
     },
     "plan": {
       "title": "Plan · {name}",
@@ -133,9 +124,9 @@
       "expected": "Expected: {result}",
       "note": "Only you will see the agent. Tests only read your systems — nothing is written. The whole test costs no more than {cap}.",
       "confirm": "Create and test",
-      "hint": "Or write what to change — the trainer will send a corrected plan.",
-      "confirmed": "Confirmed · {time}",
-      "replaced": "Replaced by the plan below"
+      "change": "Change the plan",
+      "comment": "What to change",
+      "sendChange": "Send to the trainer"
     }
   },
   "chipPlaceholder": "{kind, select, agent {Describe the task for “{name}”…} skill {Describe the task — the model will read “{name}”…} other {Describe what to look into — the chat will prepare a brief for “{name}”…}}",
@@ -161,12 +152,8 @@
       "name": "Create and test an agent",
       "hint": "The trainer will build the agent and tests · up to {cap}",
       "placeholderNew": "Describe what the agent should do. Example tasks will become tests…",
-      "placeholderThread": "Say what agent you need, or send it empty — the trainer will take the task from the conversation…",
-      "noteNew": "No more than {cap} · tests only read your systems",
-      "noteThread": "Starts in a branch of this conversation · no more than {cap}",
-      "starting": "Starting…",
-      "send": "Create and test",
-      "count": "{count} of {max}"
+      "placeholderThread": "Say what agent you need — the task goes to the trainer with this conversation’s context…",
+      "note": "No more than {cap} · tests only read your systems"
     },
     "commands": {
       "label": "Commands",
@@ -335,9 +322,6 @@
     "open": "Open",
     "openLabel": "Open “{name}” in panel",
     "writing": "Writing",
-    "trainerPlan": "Trainer's plan",
-    "similarAgent": "Similar agent · {author}",
-    "similarAgentNoAuthor": "Similar agent",
     "documentDeleted": "Document deleted",
     "proposal": "Suggestion awaits your decision"
   },
@@ -390,6 +374,7 @@
     "notSent": "Not sent: {reason}",
     "reasons": {
       "agent_unavailable": "agent “{name}” is no longer available to you",
+      "one_unavailable": "one of the chosen agents and skills is no longer available to you",
       "conversation_closed": "the conversation no longer accepts messages",
       "not_accepted": "the platform didn't accept the message"
     },

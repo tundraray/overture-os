@@ -9,78 +9,15 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { useFormatter, useLocale } from 'next-intl';
+import { useLocale } from 'next-intl';
 import type { Confirmation, DecisionRequest } from '@overture-os/contracts';
-import { CircleXIcon, LoaderCircleIcon, type LucideIcon } from 'lucide-react';
-import { AgentStatus, FadeSlot, StatusGlyph } from '@/components/agent-status';
+import { CircleXIcon, LoaderCircleIcon } from 'lucide-react';
+import { StatusGlyph } from '@/components/agent-status';
 import { RecordLabel } from '@/features/library/record-label';
 import { Button } from '@/components/ui/button';
 import { builtinName } from '@/i18n/builtin-name';
-import { formatListTime } from '@/i18n/formats';
 import { recordPath } from '@/lib/shell-route';
 import { cn } from '@/lib/utils';
-
-/**
- * A decided card's final line. `failed` — an approved card whose save did not go through: its reason is the
- * platform's text, shown whole (the line wraps), with the icon alone in `--destructive`.
- */
-export type Outcome = {
-  kind: 'approved' | 'rejected' | 'cancelled' | 'failed';
-  text: string;
-  Icon: LucideIcon;
-  tone: string;
-  iconTone?: string;
-};
-
-/** Parts 1–2 while open, the outcome once decided: shared by every card (decision-card.md, Anatomy). */
-export function CardHeader({
-  outcome,
-  createdAt,
-}: {
-  outcome: Outcome | null;
-  createdAt: string;
-}) {
-  const format = useFormatter();
-  if (outcome === null)
-    return (
-      <div className="flex h-5 min-w-0 items-center justify-between gap-3">
-        <AgentStatus
-          variant="label"
-          status="awaiting_confirmation"
-          className="shrink-0"
-        />
-        <time
-          dateTime={createdAt}
-          className="text-muted-foreground shrink-0 text-xs leading-4 tabular-nums"
-        >
-          {formatListTime(format, createdAt)}
-        </time>
-      </div>
-    );
-  return (
-    <p
-      className={cn(
-        'flex min-w-0 gap-1 text-xs leading-4 font-medium tabular-nums',
-        outcome.kind === 'failed' ? 'items-start' : 'h-5 items-center',
-        outcome.tone,
-      )}
-    >
-      <FadeSlot swapKey={outcome.kind} className={outcome.iconTone}>
-        <outcome.Icon aria-hidden className="size-3.5" />
-      </FadeSlot>
-      <span
-        className={cn(
-          'min-w-0 animate-in fade-in-0 duration-(--duration-fast)',
-          outcome.kind === 'failed'
-            ? 'break-words whitespace-pre-wrap'
-            : 'truncate',
-        )}
-      >
-        {outcome.text}
-      </span>
-    </p>
-  );
-}
 
 /** Part 9: the line after a failed send of the decision. */
 export function ErrorLine({ children }: { children: ReactNode }) {
@@ -97,15 +34,6 @@ export function ErrorLine({ children }: { children: ReactNode }) {
     </p>
   );
 }
-
-/** The card's frame: "Waits for" while open, `--card` once decided (decision-card.md, States). */
-export const frameClass = (outcome: Outcome | null): string =>
-  cn(
-    'flex w-full min-w-0 flex-col gap-2 rounded-lg border p-3 transition-colors duration-(--duration-fast)',
-    outcome === null
-      ? 'bg-approval-subtle border-approval-border'
-      : 'bg-card text-card-foreground border-border',
-  );
 
 /**
  * The asking agent's record under the stack's head (RN-04): the head is one line, so the label opens the body; the

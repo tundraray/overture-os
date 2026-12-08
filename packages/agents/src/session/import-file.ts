@@ -1,4 +1,4 @@
-import { THREAD_TITLE_MAX_LENGTH } from '@overture-os/contracts';
+import { chosenRecords, THREAD_TITLE_MAX_LENGTH } from '@overture-os/contracts';
 import { FileNameSchema } from '../files/file-rules';
 import { type ExportFile, ExportFileSchema } from './export-file';
 
@@ -60,10 +60,15 @@ export function importedEntries(
   return entries.map((entry): ExportEntry => {
     switch (entry.kind) {
       case 'task':
-      case 'user_message': {
-        const { plan: _plan, ...content } = entry.content;
-        return { ...entry, content: { ...content, schedule: null } };
-      }
+      case 'user_message':
+        return {
+          ...entry,
+          content: {
+            ...entry.content,
+            tools: chosenRecords(entry.content.tools),
+            schedule: null,
+          },
+        };
       case 'tool_sent': {
         const { taskIds: _taskIds, ...content } = entry.content;
         return { ...entry, content };

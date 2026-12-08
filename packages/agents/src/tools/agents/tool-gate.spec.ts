@@ -90,7 +90,7 @@ const CALLER: ToolCaller = {
   depth: 0,
   run: NO_TOOLS,
   servers: [],
-  training: false,
+  trainingId: null,
   fixedTasks: null,
   memory: null,
   payerId: OWNER,

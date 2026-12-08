@@ -1,143 +1,61 @@
-import type { TestVerdict, Verdict } from '@overture-os/contracts';
+import {
+  JUDGE_BUILTIN_KEY,
+  type TestVerdict,
+  type Verdict,
+} from '@overture-os/contracts';
 import type { StepContext } from '@overture-os/runtime';
-import { z } from 'zod';
 
-import { callUnlessAborted } from '../agent/step/step-common';
-import type { BaseAgent } from '../agent/base-agent';
-import type {
-  ModelAnswer,
-  ModelCallRequest,
-  ModelCallResult,
-} from '../model/model-client';
-import type { AgentTurnMessage } from '../model/mastra-turn';
+import { agentOwner } from '../agent/agent-state';
+import { resolveStart, type StartResolution } from '../start/resolve-start';
+import type { Trainer } from './trainer';
+
 import { envelope, MODEL_AUTHOR } from '../model/provider-messages';
 
-/** The most characters of each text the judge gets (design-training.md, KD-4). */
+/** The most characters of each text the judge's task carries (design-training.md, KD-4). */
 const JUDGE_DOCUMENT_MAX_CHARS = 40_000;
 
 const USER_AUTHOR = 'user';
 
 const REASON_MAX_CHARS = 1000;
 
-const JUDGE_TOOL = {
-  name: 'verdict',
-  description:
-    'Give your verdict on the two answers: which one serves the user better, or that they are equal, and why in one sentence.',
-  schema: z.object({
-    better: z
-      .enum(['first', 'second', 'equal'])
-      .describe(
-        'first — answer 1 is better, second — answer 2, equal — neither',
-      ),
-    reason: z
-      .string()
-      .trim()
-      .min(1)
-      .max(REASON_MAX_CHARS)
-      .describe('Why, in one sentence'),
-  }),
-};
-type JudgeAnswer = z.infer<typeof JUDGE_TOOL.schema>;
+/** The fields of the judge's answer (judge-agent KD-2): the run-time rule makes it one JSON object of them. */
+export const JUDGE_ANSWER_FIELDS = [
+  {
+    name: 'verdict',
+    description: 'The verdict, one of the values the task names',
+  },
+  { name: 'reason', description: 'Why, in one sentence of at most 25 words' },
+] as const;
 
-const INSTRUCTIONS = [
-  'You judge two answers to the same task a user gave an agent.',
-  "The original task, the report the user got then and the user's later messages show what the user wanted.",
-  'Answer 1 and answer 2 are reports of two new runs of the same task. A run that failed shows its failure instead of a report.',
-  'Decide which answer serves what the user wanted better, or that they are equal. Do not prefer an answer for its length.',
-  'In the reason, describe the difference itself: never refer to the answers by number or position.',
-  'Write the reason as one sentence of at most 25 words, entirely in the language of the original task, with no word from another language.',
-  'Call the verdict tool once.',
-].join('\n');
+/** What the judge of one test sees: the user's description, the test, the run's answer and its tool calls. */
+export interface TestAnswer {
+  readonly description: string;
+  readonly task: string;
+  readonly expected: string;
+  readonly answer: string;
+  /** The run's tool calls and those of its subagents with their results, as JSON. */
+  readonly calls: string;
+}
 
-/** What the judge compares: the past task, its report and re-asks, and the reports of its two replays. */
+/** What the judge compares: the past task, its report and re-asks, and the reports and calls of its two replays. */
 export interface Pair {
   readonly task: string;
   readonly original: string;
   readonly reAsks: readonly string[];
-  readonly base: string;
-  readonly proposed: string;
+  readonly base: RunText;
+  readonly proposed: RunText;
+}
+
+/** A replay as the judge reads it: its report, or its failure, and its tool calls as JSON. */
+export interface RunText {
+  readonly answer: string;
+  readonly calls: string;
 }
 
 /** A decided pair: the verdict in terms of the versions and its reason. */
 export interface Decision {
   readonly verdict: Verdict;
   readonly reason: string;
-}
-
-/** How one structured answer of the model ended (tool-call-answer.md). */
-type Round<T> =
-  | { readonly kind: 'answer'; readonly value: T }
-  | { readonly kind: 'invalid_answer' }
-  | Exclude<ModelCallResult, ModelAnswer>;
-
-/**
- * One structured answer of the model by a tool call (tool-call-answer.md): the model is offered the one tool; an
- * answer without its call, with arguments that do not fit, or cut off gets one more attempt with the error — as
- * the result of its calls, or as a new message when it made none; a second such answer is `invalid_answer`.
- * `undefined` — the step was cut off.
- */
-async function toolAnswer<T>(
-  agent: Pick<BaseAgent, 'callModel'>,
-  ctx: StepContext,
-  request: Omit<ModelCallRequest, 'messages' | 'tools'>,
-  tool: {
-    readonly name: string;
-    readonly description: string;
-    readonly schema: z.ZodType<T>;
-  },
-  message: string,
-): Promise<Round<T> | undefined> {
-  const messages: AgentTurnMessage[] = [{ role: 'user', content: message }];
-  for (let attempt = 1; ; attempt += 1) {
-    const result = await callUnlessAborted(ctx, () =>
-      agent.callModel({
-        ...request,
-        messages,
-        tools: [
-          {
-            name: tool.name,
-            description: tool.description,
-            inputSchema: tool.schema,
-          },
-        ],
-      }),
-    );
-    if (result === undefined || result.kind !== 'answer') return result;
-    const call = result.toolCalls.find((each) => each.toolName === tool.name);
-    const parsed =
-      call === undefined || result.cutOff
-        ? undefined
-        : tool.schema.safeParse(call.args);
-    if (parsed?.success === true) return { kind: 'answer', value: parsed.data };
-    ctx.logger.info('structured answer refused', {
-      tool: tool.name,
-      attempt,
-      called: call !== undefined,
-      cutOff: result.cutOff,
-    });
-    if (attempt === 2) return { kind: 'invalid_answer' };
-    const error =
-      parsed === undefined
-        ? `Call the ${tool.name} tool once, with short arguments.`
-        : `The arguments of ${tool.name} do not fit: ${z.prettifyError(parsed.error)}. Call it again.`;
-    messages.push({
-      role: 'assistant',
-      content: result.text,
-      toolCalls: result.toolCalls,
-    });
-    messages.push(
-      result.toolCalls.length === 0
-        ? { role: 'user', content: error }
-        : {
-            role: 'tool',
-            results: result.toolCalls.map((each) => ({
-              toolCallId: each.toolCallId,
-              toolName: each.toolName,
-              output: error,
-            })),
-          },
-    );
-  }
 }
 
 /** A text cut to the judge's limit, with a note when it was cut. */
@@ -147,109 +65,29 @@ function cut(text: string): string {
     : `${text.slice(0, JUDGE_DOCUMENT_MAX_CHARS)}\n[Cut: only the first ${JUDGE_DOCUMENT_MAX_CHARS} characters are shown.]`;
 }
 
-const ANSWER_JUDGE_TOOL = {
-  name: 'verdict',
-  description:
-    'Give your verdict on the answer: whether it gives the expected result, and why in one sentence.',
-  schema: z.object({
-    passed: z.boolean().describe('true — the answer gives the expected result'),
-    reason: JUDGE_TOOL.schema.shape.reason,
-  }),
-};
-
-const ANSWER_INSTRUCTIONS = [
-  'You judge one answer an agent gave to a test task.',
-  "The user's description says what the agent is for; the test names the task and the expected result.",
-  'Decide whether the answer gives the expected result. Do not prefer an answer for its length.',
-  "Write the reason as one sentence of at most 25 words, entirely in the language of the user's description (or of the test task when the description is empty), with no word from another language.",
-  'Call the verdict tool once.',
-].join('\n');
-
-/** What the judge of one answer sees: the user's description, the test and the run's answer. */
-export interface TestAnswer {
-  readonly description: string;
-  readonly task: string;
-  readonly expected: string;
-  readonly answer: string;
-}
-
-/**
- * The judge of one test answer (design-test-run.md, KD-5): one structured answer of the model on the given
- * request, as `judgePair`. A model error, a refused call or a second invalid answer decide the test `unchecked`.
- * `undefined` — the step was cut off, nothing is decided.
- */
-export async function judgeAnswer(
-  agent: Pick<BaseAgent, 'callModel'>,
-  ctx: StepContext,
-  request: Omit<ModelCallRequest, 'messages' | 'tools' | 'instructions'>,
-  test: TestAnswer,
-): Promise<{ verdict: TestVerdict; reason: string } | undefined> {
-  const message = [
+/** The judge's task on one test run (judge-agent FR-02, KD-3): everything it judges, then the answer it owes. */
+export function testBrief(test: TestAnswer): string {
+  return [
+    'Judge whether this run of the agent gives the expected result of the test.',
     envelope('description of the agent', USER_AUTHOR, cut(test.description)),
     envelope('test task', MODEL_AUTHOR, cut(test.task)),
     envelope('expected result', MODEL_AUTHOR, cut(test.expected)),
-    envelope('answer', MODEL_AUTHOR, cut(test.answer)),
+    envelope('answer of the run', MODEL_AUTHOR, cut(test.answer)),
+    envelope('tool calls of the run', MODEL_AUTHOR, cut(test.calls)),
+    'Answer with one JSON object and nothing else: {"verdict": "passed" or "failed", "reason": "…"}.',
   ].join('\n\n');
-  const round = await toolAnswer(
-    agent,
-    ctx,
-    { ...request, instructions: ANSWER_INSTRUCTIONS },
-    ANSWER_JUDGE_TOOL,
-    message,
-  );
-  if (round === undefined) return undefined;
-  switch (round.kind) {
-    case 'answer':
-      return {
-        verdict: round.value.passed ? 'passed' : 'failed',
-        reason: round.value.reason,
-      };
-    case 'invalid_answer':
-      return {
-        verdict: 'unchecked',
-        reason: 'The judge gave no valid verdict twice.',
-      };
-    case 'not_started':
-      return {
-        verdict: 'unchecked',
-        reason: `The judge's model call was refused: ${round.verdict.reason}.`,
-      };
-    case 'model_error':
-      return {
-        verdict: 'unchecked',
-        reason: `The judge's model failed: ${round.reason}.`,
-      };
-  }
-}
-
-/** The judge's answer in terms of the versions, by the order the pair was shown in. */
-export function verdictOf(
-  answer: JudgeAnswer,
-  proposedFirst: boolean,
-): Verdict {
-  if (answer.better === 'equal') return 'equal';
-  return (answer.better === 'first') === proposedFirst
-    ? 'proposed_better'
-    : 'base_better';
 }
 
 /**
- * The blind judge of one pair (design-training.md, KD-4): one structured answer of the model on the given request
- * — the training's model, its starter, the trainer's task and the training budget — with the two replays as
- * answer 1 and answer 2 in random order and no version named. A model error, a refused call or a second invalid
- * answer decide the pair `not_compared`. `undefined` — the step was cut off, nothing is decided.
+ * The judge's task on one pair (design-training.md, KD-4; judge-agent FR-03): the two replays as run 1 and run 2 in
+ * the given order, no version named.
  */
-export async function judgePair(
-  agent: Pick<BaseAgent, 'callModel'>,
-  ctx: StepContext,
-  request: Omit<ModelCallRequest, 'messages' | 'tools' | 'instructions'>,
-  pair: Pair,
-): Promise<Decision | undefined> {
-  const proposedFirst = Math.random() < 0.5;
+export function pairBrief(pair: Pair, proposedFirst: boolean): string {
   const [first, second] = proposedFirst
     ? [pair.proposed, pair.base]
     : [pair.base, pair.proposed];
-  const message = [
+  return [
+    "Judge which of two new runs of the same past task serves what the user wanted better, or that they are equal. The original task, the report the user got then and the user's later messages show what the user wanted. In the reason, describe the difference itself: never refer to the runs by number or position.",
     envelope('original task', USER_AUTHOR, cut(pair.task)),
     envelope('original report', MODEL_AUTHOR, cut(pair.original)),
     ...(pair.reAsks.length === 0
@@ -261,43 +99,106 @@ export async function judgePair(
             cut(pair.reAsks.join('\n\n')),
           ),
         ]),
-    envelope('answer 1', MODEL_AUTHOR, cut(first)),
-    envelope('answer 2', MODEL_AUTHOR, cut(second)),
+    envelope('answer of run 1', MODEL_AUTHOR, cut(first.answer)),
+    envelope('tool calls of run 1', MODEL_AUTHOR, cut(first.calls)),
+    envelope('answer of run 2', MODEL_AUTHOR, cut(second.answer)),
+    envelope('tool calls of run 2', MODEL_AUTHOR, cut(second.calls)),
+    'Answer with one JSON object and nothing else: {"verdict": "first", "second" or "equal", "reason": "…"}.',
   ].join('\n\n');
-  const round = await toolAnswer(
-    agent,
-    ctx,
-    { ...request, instructions: INSTRUCTIONS },
-    JUDGE_TOOL,
-    message,
-  );
-  if (round === undefined) return undefined;
-  switch (round.kind) {
-    case 'answer': {
-      // The model may still name the answers by position: say which was which in this pair.
-      const order = proposedFirst
-        ? ' (first answer: proposed version; second answer: base version)'
-        : ' (first answer: base version; second answer: proposed version)';
-      return {
-        verdict: verdictOf(round.value, proposedFirst),
-        reason:
-          round.value.reason.slice(0, REASON_MAX_CHARS - order.length) + order,
-      };
-    }
-    case 'invalid_answer':
-      return {
-        verdict: 'not_compared',
-        reason: 'The judge gave no valid verdict twice.',
-      };
-    case 'not_started':
-      return {
-        verdict: 'not_compared',
-        reason: `The judge's model call was refused: ${round.verdict.reason}.`,
-      };
-    case 'model_error':
-      return {
-        verdict: 'not_compared',
-        reason: `The judge's model failed: ${round.reason}.`,
-      };
+}
+
+/**
+ * The order a pair is shown to its judge, fixed by the past task so that the step reading the verdict knows it:
+ * the first hex digit of the past conversation's id is even — the proposed replay goes first.
+ */
+export function proposedFirstOf(pastConversationId: string): boolean {
+  return Number.parseInt(pastConversationId[0] ?? '0', 16) % 2 === 0;
+}
+
+/** The judge's answer in terms of the versions, by the order the pair was shown in. */
+export function verdictOf(
+  better: 'first' | 'second' | 'equal',
+  proposedFirst: boolean,
+): Verdict {
+  if (better === 'equal') return 'equal';
+  return (better === 'first') === proposedFirst
+    ? 'proposed_better'
+    : 'base_better';
+}
+
+/** The judge's JSON answer, or `null` when it is not one object with string fields `verdict` and `reason`. */
+function answerOf(report: string): { verdict: string; reason: string } | null {
+  try {
+    const parsed: unknown = JSON.parse(report.trim());
+    if (typeof parsed !== 'object' || parsed === null) return null;
+    const { verdict, reason } = parsed as Record<string, unknown>;
+    return typeof verdict === 'string' && typeof reason === 'string'
+      ? { verdict: verdict.trim(), reason: reason.slice(0, REASON_MAX_CHARS) }
+      : null;
+  } catch {
+    return null;
   }
+}
+
+const NO_VERDICT = 'The judge gave no valid verdict.';
+
+/**
+ * A test's verdict from its finished judge (judge-agent KD-2): `completed` with `passed` or `failed` decides it; any
+ * other answer or end leaves the test `unchecked` with the reason.
+ */
+export function testVerdictOf(
+  judge: { readonly completed: boolean; readonly report: string },
+  failure: string | null,
+): { verdict: TestVerdict; reason: string } {
+  if (!judge.completed)
+    return { verdict: 'unchecked', reason: failure ?? NO_VERDICT };
+  const answer = answerOf(judge.report);
+  return answer !== null &&
+    (answer.verdict === 'passed' || answer.verdict === 'failed')
+    ? { verdict: answer.verdict, reason: answer.reason }
+    : { verdict: 'unchecked', reason: NO_VERDICT };
+}
+
+/**
+ * A pair's verdict from its finished judge (judge-agent KD-2), mapped back to the versions by the order it was shown
+ * in; any other answer or end leaves the pair `not_compared` with the reason.
+ */
+export function pairVerdictOf(
+  judge: { readonly completed: boolean; readonly report: string },
+  failure: string | null,
+  proposedFirst: boolean,
+): Decision {
+  if (!judge.completed)
+    return { verdict: 'not_compared', reason: failure ?? NO_VERDICT };
+  const answer = answerOf(judge.report);
+  if (
+    answer === null ||
+    (answer.verdict !== 'first' &&
+      answer.verdict !== 'second' &&
+      answer.verdict !== 'equal')
+  )
+    return { verdict: 'not_compared', reason: NO_VERDICT };
+  // The model may still name the runs by position: say which was which in this pair.
+  const order = proposedFirst
+    ? ' (first run: proposed version; second run: base version)'
+    : ' (first run: base version; second run: proposed version)';
+  return {
+    verdict: verdictOf(answer.verdict, proposedFirst),
+    reason: answer.reason.slice(0, REASON_MAX_CHARS - order.length) + order,
+  };
+}
+
+/** The judge's start on behalf of the starter (judge-agent KD-1): the `judge` record, on its version's model. */
+export function judgeStart(
+  trainer: Trainer,
+  ctx: StepContext,
+): Promise<StartResolution> {
+  return resolveStart(
+    {
+      ownerId: agentOwner(ctx),
+      source: { kind: 'builtin', builtinKey: JUDGE_BUILTIN_KEY },
+      callerModel: null,
+    },
+    trainer.startDeps,
+  );
 }

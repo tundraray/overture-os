@@ -75,32 +75,33 @@ export function skillReading(skill: {
 
 export interface ReadSkillDeps {
   readonly library: Pick<RecordLibrary, 'skills'>;
-  /** The chip of the message a call answers is read from the caller's history (KD-6). */
-  readonly history: Pick<History, 'answeredChip'>;
+  /** The records chosen for the message a call answers are read from the caller's history (KD-6). */
+  readonly history: Pick<History, 'answeredRecords'>;
   readonly logger: Logger;
 }
 
 /** Where `read_skill` found the skill, for the log. */
-type FoundBy = 'chip' | 'preloaded' | 'name';
+type FoundBy = 'chosen' | 'preloaded' | 'name';
 
 /**
  * The skill a call names, from the step's list (`caller.listed`; plugins design-skills.md, KD-2, KD-6, Flow 1,
- * Flow 2), one way for every session: the skill chip of the message the call answers when the call names it, else
+ * Flow 2), one way for every session: a skill chosen for the message the call answers when the call names it, else
  * the run's preloaded skill of that name, else the winner of the name among the list's skills (`nameWinner`);
  * `null` — the list holds no skill of that name.
  */
 function skillOf(
   caller: ToolCaller,
   name: string,
-  chip: ChipRecord | null,
+  records: readonly ChipRecord[],
 ): { readonly header: RecordHeader; readonly foundBy: FoundBy } | null {
   const key = name.toLowerCase();
   const skills = caller.listed.filter((header) => header.kind === 'skill');
-  const chosen =
-    chip?.kind === 'skill' && chip.name.toLowerCase() === key
-      ? skills.find((header) => header.id === chip.id)
-      : undefined;
-  if (chosen !== undefined) return { header: chosen, foundBy: 'chip' };
+  const [chosen] = records
+    .filter(
+      (record) => record.kind === 'skill' && record.name.toLowerCase() === key,
+    )
+    .flatMap(({ id }) => skills.find((header) => header.id === id) ?? []);
+  if (chosen !== undefined) return { header: chosen, foundBy: 'chosen' };
   // The run's version's list: a subagent's version is its deep agent's.
   const preloaded = caller.run.version.content.skills
     .flatMap((id) => skills.find((header) => header.id === id) ?? [])
@@ -139,8 +140,8 @@ export function createReadSkillTool(
         name: args.name,
         part: args.part ?? null,
       };
-      const chip = await deps.history.answeredChip(caller.agentId, callId);
-      const found = skillOf(caller, args.name, chip);
+      const chosen = await deps.history.answeredRecords(caller.agentId, callId);
+      const found = skillOf(caller, args.name, chosen);
       const [version] =
         found === null
           ? []

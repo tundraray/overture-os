@@ -17,7 +17,7 @@ const positiveInteger = (fallback: number) =>
  * default models live in the database, never here (model-providers FR-02).
  */
 const AgentsEnvSchema = z.object({
-  AGENT_MAX_DEPTH: positiveInteger(3),
+  AGENT_MAX_DEPTH: positiveInteger(4),
   MCP_CALL_TIMEOUT_MS: positiveInteger(60_000),
   // design-code-execution.md, Runtime settings.
   CODE_RUN_TIMEOUT_MS: positiveInteger(30_000),

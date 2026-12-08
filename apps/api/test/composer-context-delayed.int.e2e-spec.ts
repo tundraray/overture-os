@@ -286,7 +286,7 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
       await delayed.create(thread, {
         text: '[cc4] at nine, first',
         sendAt: '2031-01-06T11:00:00+02:00',
-        plan: true,
+        tools: [{ kind: 'plan' }],
         mentions: [{ kind: 'task', id: task.id }],
       });
       await delayed.create(thread, {
@@ -354,7 +354,7 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
       ]);
       expect(userEntries(sent)[1]?.content).toMatchObject({
         schedule: null,
-        plan: true,
+        tools: [{ kind: 'plan' }],
         mentions: [
           {
             kind: 'task',

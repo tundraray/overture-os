@@ -25,13 +25,20 @@ import { withPrelude } from '../agent/step/prelude';
 import type { StepPrelude } from '../agent/step/step-common';
 import {
   auditStartRefusal,
-  chainModel,
   resolveStart,
   type StartRefusal,
 } from '../start/resolve-start';
 import type { RunStart } from '../start/run-definition';
 import { startChild } from '../tools/agents/start-child';
-import { judgePair, type Decision } from './judge';
+import {
+  type Decision,
+  JUDGE_ANSWER_FIELDS,
+  judgeStart,
+  pairBrief,
+  pairVerdictOf,
+  proposedFirstOf,
+} from './judge';
+import { runsOf } from './past-run';
 import { POOL_TASKS } from './pool';
 import { type RunStatuses, withStoppedPairsReset } from './stopped-runs';
 import { reAsksOf } from './training-reads';
@@ -93,7 +100,7 @@ function needsStart(comparison: Comparison): boolean {
 function withVerdicts(
   comparisons: readonly Comparison[],
   starts: ReadonlyMap<number, ReplayStart>,
-  judged: Judged | undefined,
+  judged: readonly Judged[],
 ): Comparison[] {
   return comparisons.map((comparison, index) => {
     if (comparison.verdict !== null) return comparison;
@@ -110,9 +117,10 @@ function withVerdicts(
         verdict: 'not_compared',
         reason: PAST_DELETED,
       };
-    return judged?.index === index
-      ? { ...comparison, ...judged.decision }
-      : comparison;
+    const decided = judged.find((each) => each.index === index);
+    return decided === undefined
+      ? comparison
+      : { ...comparison, ...decided.decision };
   });
 }
 
@@ -290,9 +298,22 @@ export async function runTrainerStep(
   }
 
   const starts = await replayStarts(trainer, ctx, training, version.id);
-  const next = await judgeNext(trainer, ctx, training);
-  if (next === undefined) return { outcome: 'continue' };
-  const { judged, moreReady } = next;
+  const { judged, starts: judgeStarts } = await judgeNext(
+    trainer,
+    ctx,
+    training,
+  );
+  const judgeResolution =
+    judgeStarts.length === 0 ? undefined : await judgeStart(trainer, ctx);
+  if (judgeResolution?.kind === 'refused')
+    for (const { index } of judgeStarts)
+      judged.push({
+        index,
+        decision: {
+          verdict: 'not_compared',
+          reason: `The judge could not start: ${judgeResolution.reason}.`,
+        },
+      });
 
   const settled = withVerdicts(training.comparisons, starts, judged);
   const done = settled.every((comparison) => comparison.verdict !== null);
@@ -335,6 +356,31 @@ export async function runTrainerStep(
     for (const start of starts.values())
       if (start.kind === 'refused')
         await auditStartRefusal(trainer.audit, start.refusal);
+    if (judgeResolution?.kind === 'started')
+      for (const { index, prompt } of judgeStarts) {
+        const comparison = comparisons[index]!;
+        if (comparison.verdict !== null || comparison.judgeRunId !== null)
+          continue;
+        const judgeRunId = await startChild(
+          { sessions: trainer.sessions, maxDepth: trainer.maxDepth },
+          { effects, caller: trainer.caller, callId: `judge:${index + 1}` },
+          {
+            run: judgeResolution.run,
+            prompt,
+            description: `Judge of pair ${index + 1}`,
+            answerFields: JUDGE_ANSWER_FIELDS,
+          },
+        );
+        ctx.logger.info('pair judge started', {
+          trainingId: training.id,
+          pair: index + 1,
+          judgeRunId,
+          model: judgeResolution.run.model,
+        });
+        comparisons[index] = { ...comparison, judgeRunId };
+      }
+    if (judgeResolution?.kind === 'refused')
+      await auditStartRefusal(trainer.audit, judgeResolution);
     await trainer.trainingRows.writeComparisons(training.id, comparisons);
     for (const [index, comparison] of comparisons.entries()) {
       if (
@@ -377,8 +423,8 @@ export async function runTrainerStep(
     replaysStarted: count('start'),
     startsRefused: count('refused'),
     pastDeleted: count('deleted'),
-    pairJudged: judged === undefined ? null : judged.index + 1,
-    moreReady,
+    pairsJudged: judged.length,
+    judgesStarted: judgeResolution?.kind === 'started' ? judgeStarts.length : 0,
     done,
   });
   if (done)
@@ -392,12 +438,7 @@ export async function runTrainerStep(
       },
       prelude,
     );
-  return withPrelude(
-    trainer,
-    ctx,
-    { outcome: moreReady ? 'continue' : 'wait', commit },
-    prelude,
-  );
+  return withPrelude(trainer, ctx, { outcome: 'wait', commit }, prelude);
 }
 
 /** The statuses of the replays of the pairs without a verdict, read for the reset of the pairs a stop cut off (KD-3). */
@@ -408,9 +449,11 @@ async function replayStatuses(
 ): Promise<RunStatuses> {
   const ids = comparisons.flatMap((comparison) =>
     comparison.verdict === null
-      ? [comparison.baseReplayId, comparison.proposedReplayId].filter(
-          (id): id is string => id !== null,
-        )
+      ? [
+          comparison.baseReplayId,
+          comparison.proposedReplayId,
+          comparison.judgeRunId,
+        ].filter((id): id is string => id !== null)
       : [],
   );
   const tasks = await Promise.all(
@@ -421,9 +464,9 @@ async function replayStatuses(
 
 /**
  * The replays of the elements not started yet (KD-3): a deep agent's run of the past task on the base and on the
- * proposed version, under the past run's name and description, on the base version's model or else the past
- * run's — the same for both, since a proposal changes only prompts and scripts — checked once by `resolveStart`
- * on behalf of the starter, as a run already resolved. A past task its owner deleted is not replayed.
+ * proposed version, under the past run's name and description, each on its version's model or else the past run's,
+ * each checked by `resolveStart` on behalf of the starter; a refusal of either refuses the pair. A past task its owner
+ * deleted is not replayed.
  */
 async function replayStarts(
   trainer: Trainer,
@@ -452,118 +495,135 @@ async function replayStarts(
       throw new Error(
         `Past task ${comparison.pastConversationId} has no session`,
       );
-    const base: RunStart = {
-      version: baseVersion,
-      name: past.name,
-      subagent: null,
-      model: baseVersion.content.model ?? past.model,
-    };
-    const resolution = await resolveStart(
-      {
-        ownerId: agentOwner(ctx),
-        source: { kind: 'restart', run: base },
-        callerModel: null,
-      },
-      trainer.startDeps,
-    );
+    const resolve = (version: typeof baseVersion) =>
+      resolveStart(
+        {
+          ownerId: agentOwner(ctx),
+          source: {
+            kind: 'restart',
+            run: {
+              version,
+              name: past.name,
+              subagent: null,
+              model: version.content.model ?? past.model,
+            },
+          },
+          callerModel: null,
+        },
+        trainer.startDeps,
+      );
+    const base = await resolve(baseVersion);
+    const proposed =
+      base.kind === 'refused' ? base : await resolve(proposedVersion);
     starts.set(
       index,
-      resolution.kind === 'refused'
-        ? { kind: 'refused', refusal: resolution }
-        : {
-            kind: 'start',
-            base: resolution.run,
-            proposed: { ...resolution.run, version: proposedVersion },
-            prompt: await trainer.history.taskText(
-              comparison.pastConversationId,
-            ),
-            description: past.description,
-          },
+      base.kind === 'refused'
+        ? { kind: 'refused', refusal: base }
+        : proposed.kind === 'refused'
+          ? { kind: 'refused', refusal: proposed }
+          : {
+              kind: 'start',
+              base: base.run,
+              proposed: proposed.run,
+              prompt: await trainer.history.taskText(
+                comparison.pastConversationId,
+              ),
+              description: past.description,
+            },
     );
   }
   return starts;
 }
 
+/** A judge to start on a pair whose replays both finished: the pair's index and the judge's task. */
+interface PairJudgeStart {
+  readonly index: number;
+  readonly prompt: string;
+}
+
 /**
- * The decision on one pair whose two replays have finished and that has no verdict (KD-4): a replay that ended
- * neither completed nor failed — stopped — decides its pair `not_compared`; otherwise one judge call. `moreReady`
- * — another such pair is left for the next step. `undefined` — the step was cut off by a stop or the cap.
+ * What this step does about the pairs without a verdict (KD-4; judge-agent KD-2, KD-3): a pair with a replay that
+ * ended neither completed nor failed — stopped — or whose past task was deleted is `not_compared`; a pair whose
+ * replays both finished gets a judge started, blind, with both answers and their tool calls in its task; a finished
+ * judge decides its pair.
  */
 async function judgeNext(
   trainer: Trainer,
   ctx: StepContext,
   training: AgentTrainingRow,
-): Promise<{ judged: Judged | undefined; moreReady: boolean } | undefined> {
-  let judged: Judged | undefined;
+): Promise<{ judged: Judged[]; starts: PairJudgeStart[] }> {
+  const judged: Judged[] = [];
+  const starts: PairJudgeStart[] = [];
+  const owner = agentOwner(ctx);
   for (const [index, comparison] of training.comparisons.entries()) {
-    const { baseReplayId, proposedReplayId, verdict } = comparison;
+    const { baseReplayId, proposedReplayId, verdict, judgeRunId } = comparison;
     if (verdict !== null || baseReplayId === null || proposedReplayId === null)
       continue;
+    const proposedFirst = proposedFirstOf(comparison.pastConversationId);
+    if (judgeRunId !== null) {
+      const judge = await trainer.tasks.get(judgeRunId, owner);
+      if (!isFinished(judge.status)) continue;
+      judged.push({
+        index,
+        decision: pairVerdictOf(
+          {
+            completed: judge.status === 'completed',
+            report: judge.status === 'completed' ? reportOf(judge.result) : '',
+          },
+          judge.failure == null
+            ? null
+            : `The judge ended ${judge.status}: ${judge.failure.message}.`,
+          proposedFirst,
+        ),
+      });
+      continue;
+    }
     const [base, proposed] = await Promise.all(
       [baseReplayId, proposedReplayId].map((id) =>
-        trainer.tasks.get(id, agentOwner(ctx)),
+        trainer.tasks.get(id, owner),
       ),
     );
     if (!isFinished(base!.status) || !isFinished(proposed!.status)) continue;
-    if (judged !== undefined) return { judged, moreReady: true };
     const stopped = [base!, proposed!].find(
       (task) => task.status !== 'completed' && task.status !== 'failed',
     );
-    const past =
-      stopped === undefined
-        ? await pastOf(trainer, comparison.pastConversationId)
-        : undefined;
-    const decision =
-      stopped !== undefined
-        ? {
-            verdict: 'not_compared' as const,
-            reason: `A replay ended ${stopped.status}.`,
-          }
-        : past === undefined
-          ? { verdict: 'not_compared' as const, reason: PAST_DELETED }
-          : await judgePair(
-              trainer,
-              ctx,
-              {
-                ownerId: agentOwner(ctx),
-                rootId: ctx.rootId,
-                taskId: ctx.taskId,
-                agentName: trainer.definition.name,
-                model: await judgeModel(trainer),
-                // A judgement is a structured answer, not a turn of the conversation: it does not reason.
-                reasoning: 'off',
-                streamsText: false,
-                signal: ctx.signal,
-                logger: ctx.logger,
-                payerId: agentOwner(ctx),
-              },
-              {
-                ...past,
-                base: await replayAnswer(trainer, base!),
-                proposed: await replayAnswer(trainer, proposed!),
-              },
-            );
-    if (decision === undefined) return undefined;
-    judged = { index, decision };
+    if (stopped !== undefined) {
+      judged.push({
+        index,
+        decision: {
+          verdict: 'not_compared',
+          reason: `A replay ended ${stopped.status}.`,
+        },
+      });
+      continue;
+    }
+    const past = await pastOf(trainer, comparison.pastConversationId);
+    if (past === undefined) {
+      judged.push({
+        index,
+        decision: { verdict: 'not_compared', reason: PAST_DELETED },
+      });
+      continue;
+    }
+    const runText = async (replay: Task) => ({
+      answer: await replayAnswer(trainer, replay),
+      calls: JSON.stringify(
+        await runsOf(trainer, replay.taskId, ctx.rootId, owner),
+      ),
+    });
+    starts.push({
+      index,
+      prompt: pairBrief(
+        {
+          ...past,
+          base: await runText(base!),
+          proposed: await runText(proposed!),
+        },
+        proposedFirst,
+      ),
+    });
   }
-  return { judged, moreReady: false };
-}
-
-/**
- * The judge's model (trainer-continue design-server.md, KD-6): the model of the version the trainer started on, or
- * else the default chat model — the chain its start chose by — never the model the user chose in its conversation.
- */
-export async function judgeModel(
-  trainer: Pick<Trainer, 'caller' | 'startDeps'>,
-): Promise<string> {
-  const model = await chainModel({
-    versionModel: trainer.caller.run.version.content.model,
-    callerModel: null,
-    defaultChatModel: () => trainer.startDeps.access.defaultChatModel(),
-  });
-  if (model === null)
-    throw new Error(`Trainer ${trainer.caller.agentId} has no judge model`);
-  return model;
+  return { judged, starts };
 }
 
 /** A run's report document — the newest marked report since its start (design-notepad.md KD-4) — if it has one. */

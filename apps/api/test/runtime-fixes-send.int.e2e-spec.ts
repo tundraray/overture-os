@@ -412,7 +412,7 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
         api.raw('post', `/threads/${threadId}/messages`, {
           text: TEXT.t4,
           sendKey,
-          recordId: borisRecord.id,
+          tools: [{ kind: 'agent', id: borisRecord.id }],
         }),
         404,
       );

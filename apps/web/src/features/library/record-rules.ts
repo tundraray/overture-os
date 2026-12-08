@@ -1,6 +1,6 @@
 import {
   CHAT_BUILTIN_KEY,
-  TRAINER_BUILTIN_KEY,
+  isTrainingBuiltin,
   type AgentContent,
   type DeepAgentContent,
   nameWinner,
@@ -36,7 +36,7 @@ export function canUseInChat(
   if (record.kind === 'skill') return true;
   if (
     record.builtinKey === CHAT_BUILTIN_KEY ||
-    record.builtinKey === TRAINER_BUILTIN_KEY
+    isTrainingBuiltin(record.builtinKey)
   )
     return false;
   if (!record.mine && !record.offerInChat) return false;

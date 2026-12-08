@@ -6,6 +6,8 @@ import {
   LIBRARY_RECORD_CONFIRMATION,
   type ScheduleAccess,
   ScheduleAccessSchema,
+  TRAINER_OFFER_CONFIRMATION,
+  TRAINER_PLAN_CONFIRMATION,
   type ToolPair,
   ToolRefusalReasonSchema,
   type ToolOutcome,
@@ -66,11 +68,20 @@ const UNASKED_IN_SCHEDULE: readonly string[] = [
   AGENTS_QUESTION_CONFIRMATION,
 ];
 
-/** Cards only the user himself answers: not offered where nobody can answer (`toolOffer`). */
+/**
+ * Cards only the user himself answers: not offered where nobody can answer (`toolOffer`), and the only ones a training
+ * shows, by the trainer of a test run.
+ */
 const ANSWERED_BY_THE_USER: readonly string[] = [
   AGENTS_QUESTION_CONFIRMATION,
   AGENTS_CONNECT_CONFIRMATION,
+  TRAINER_PLAN_CONFIRMATION,
+  TRAINER_OFFER_CONFIRMATION,
 ];
+
+export function answeredByTheUser(cardKind: string | null): boolean {
+  return cardKind !== null && ANSWERED_BY_THE_USER.includes(cardKind);
+}
 
 /** The changing kinds of cards (chat-scheduling Terms): a `full` schedule's run sends them without a card. */
 const CHANGING_CARDS: readonly string[] = [
@@ -159,6 +170,10 @@ export interface OfferFacts {
   readonly readOnly: boolean;
   /** The tool is `propose_steps`, the order of steps of plan mode (turn-context KD-4). */
   readonly proposesSteps: boolean;
+  /** The tool is `start_trainer`. */
+  readonly startsTrainer: boolean;
+  /** `MessageMarks.awaitsTrainer`. */
+  readonly awaitsTrainer: boolean;
   /** The step is the root's own, and its last message is in plan mode with no approved order of steps after it. */
   readonly planMode: boolean;
   /** Who answers the step's cards: the user, a schedule at its level, or nobody. */
@@ -175,7 +190,8 @@ export type ToolOffer =
         | 'unattended'
         | 'nobody_to_answer'
         | 'plan_not_approved'
-        | 'not_in_plan_mode';
+        | 'not_in_plan_mode'
+        | 'trainer_not_awaited';
     };
 
 /** What the model reads for a changing call refused in plan mode (turn-context FR-03). */
@@ -233,10 +249,11 @@ function planOffer(facts: OfferFacts): ToolOffer | null {
  * reason known before the model is called is not offered at all. Decided from the same tables the calls are ruled
  * by, so the two cannot differ: `cardRefusalText` of `callRule`, and `attendedOnly` of `ATTENDED_ONLY_REFUSAL`.
  *
- * - A card only the user answers himself — a question (`ask_user`), a connection (`connect_server`) — where
- *   nobody can answer, a schedule's run, a training tree or a nightly review: hidden (personal-token KD-3).
+ * - A card only the user answers himself — a question (`ask_user`), a connection (`connect_server`), the plan and the
+ *   offer of a test run — where nobody can answer, a schedule's run, a training or a nightly review: hidden (personal-token KD-3).
  * - Plan mode (`planOffer`): only reading tools, `run_code` without its card and `propose_steps`, which is hidden
  *   outside plan mode.
+ * - `start_trainer` is hidden unless the answered message asks for the trainer and none was started for it.
  * - In a schedule's run: an `attendedOnly` tool is hidden; a tool whose card the run refuses is hidden when every
  *   call of it needs the card, and offered `without_card` when only some do (`run_code`: its `write` class).
  * - Everything else is offered: what a call's arguments, the user's rights at the send or the user decide
@@ -244,12 +261,10 @@ function planOffer(facts: OfferFacts): ToolOffer | null {
  */
 export function toolOffer(facts: OfferFacts): ToolOffer {
   const { cardKind, attendance } = facts;
-  if (
-    cardKind !== null &&
-    ANSWERED_BY_THE_USER.includes(cardKind) &&
-    attendance.kind !== 'user'
-  )
+  if (answeredByTheUser(cardKind) && attendance.kind !== 'user')
     return { kind: 'hidden', reason: 'nobody_to_answer' };
+  if (facts.startsTrainer && !facts.awaitsTrainer)
+    return { kind: 'hidden', reason: 'trainer_not_awaited' };
   const plan = planOffer(facts);
   if (plan !== null) return plan;
   if (attendance.kind !== 'schedule') return { kind: 'offered' };

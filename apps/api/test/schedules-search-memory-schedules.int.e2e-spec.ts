@@ -36,7 +36,6 @@ import {
   ScheduleRunsPageSchema,
   ScheduleViewSchema,
   SET_PERSONAL_INSTRUCTIONS_TOOL,
-  TestRunStartedSchema,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
 import { fixtureCallsOf } from '@overture-os/mcp-fixture';
@@ -779,33 +778,6 @@ describe('schedules: due terms trigger one send of the instruction', () => {
         ).errorCode,
       ).toBe('THREAD_NOT_FOUND');
 
-      // Anna's own root that is not a chat (a test run's trainer root) would refuse a trigger's message
-      await apiRequest(harness.app, admin, 'patch', `/admin/roles/${role.id}`, {
-        trainOwn: true,
-      }).expect(200);
-      const testRunDescription = 'UC-4: a test run root';
-      harness.model.script({ task: testRunDescription }, [{ text: 'Ready.' }]);
-      const { testRunId } = await expectBody(
-        anna.raw('post', '/test-runs', { description: testRunDescription }),
-        201,
-        TestRunStartedSchema,
-      );
-      expect(
-        (
-          await expectError(
-            anna.raw(
-              'post',
-              '/schedules',
-              body({
-                rule: { kind: 'daily', time: '09:00' },
-                target: 'this_conversation',
-                conversationId: testRunId,
-              }),
-            ),
-            404,
-          )
-        ).errorCode,
-      ).toBe('THREAD_NOT_FOUND');
       const borisRecord = await createRecord(
         harness.app,
         borisSession,

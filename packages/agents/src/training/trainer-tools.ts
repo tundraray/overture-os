@@ -53,7 +53,8 @@ const [
   AGENT_MEMORY_TOOL,
   AGENT_DEFINITION_TOOL,
 ] = TRAINER_TOOLS;
-const TEST_RESULTS_TOOL = TEST_RUN_TOOLS[5];
+const LIST_MODELS_TOOL = TRAINER_TOOLS[7];
+const TEST_RESULTS_TOOL = TEST_RUN_TOOLS[4];
 
 /** The most past tasks the list shows, newest first (design-training.md). */
 const PAST_TASKS_MAX = 20;
@@ -63,7 +64,7 @@ export interface TrainerToolsDeps {
   readonly trainingRows: Pick<TrainingsRepository, 'find'>;
   readonly agentRows: Pick<
     AgentsRepository,
-    'findVersion' | 'trainingVersions'
+    'findVersion' | 'trainingVersions' | 'findAny'
   >;
   readonly conversationRows: Pick<
     ConversationsRepository,
@@ -77,7 +78,7 @@ export interface TrainerToolsDeps {
   readonly settingsRows: Pick<SettingsRepository, 'read'>;
   readonly history: Pick<History, 'after' | 'taskText'>;
   readonly tasks: Pick<TaskControl, 'get' | 'listTree'>;
-  readonly access: Pick<AccessGate, 'tools'>;
+  readonly access: Pick<AccessGate, 'tools' | 'chatModels'>;
   readonly registry: Pick<ToolRegistry, 'declaredMcpTools'>;
   /** The skills of the trained version for `agent_definition` (agent-guidance DC-5). */
   readonly library: Pick<RecordLibrary, 'skills' | 'listVisible'>;
@@ -270,9 +271,9 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
   const agentDefinition = readTool({
     name: AGENT_DEFINITION_TOOL,
     description:
-      'Read the version of the agent you work on — the base version of a training, the latest version of a test run: its number, its content (prompts, subagents, servers, scripts, flags), the name, description and text of each of its skills, and the tools of its servers, with whether each only reads.',
+      "Read the version of the agent you work on — the base version of a training, the latest version of a test run: its number, the number of the agent's active version now, its content (prompts, subagents, servers, scripts, flags), the name, description and text of each of its skills, and the tools of its servers, with whether each only reads.",
     argsSchema: NoArgsSchema,
-    async run(_args, { number, content }, { caller, callId }) {
+    async run(_args, { training, number, content }, { caller, callId }) {
       const servers = [
         ...new Set([
           ...content.servers,
@@ -286,8 +287,10 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
         await deps.library.listVisible(caller.ownerId),
         content.skills,
       );
+      const agent = await deps.agentRows.findAny(training.agentId);
       return storedAnswer(callId, {
         version: number,
+        activeVersion: agent?.version ?? null,
         content,
         skills: skills.map((skill) => ({
           name: skill.name,
@@ -338,7 +341,34 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
     },
   });
 
+  const listModels = readTool({
+    name: LIST_MODELS_TOOL,
+    description:
+      'List the chat models the user may use now, to pick a model for the agent or a subagent: the id to put in propose_version, prices in USD per million tokens (input, output, cache write, cache read, and higher prices above a long-context threshold), reasoning levels, vision, PDF input, context window, longest answer, whether it can call tools, and its description.',
+    argsSchema: NoArgsSchema,
+    async run(_args, _base, { caller, callId }) {
+      const models = await deps.access.chatModels(caller.ownerId);
+      return storedAnswer(
+        callId,
+        models.map((model) => ({
+          id: model.id,
+          name: model.name,
+          prices: model.prices,
+          longContext: model.longContext,
+          reasoningLevels: model.reasoningLevels,
+          vision: model.vision,
+          pdfInput: model.pdfInput,
+          contextWindowTokens: model.contextWindowTokens,
+          maxOutputTokens: model.maxOutputTokens,
+          toolCalling: model.toolCalling,
+          description: model.description,
+        })),
+      );
+    },
+  });
+
   return [
+    listModels,
     testResults,
     pastTasks,
     readPastTask,

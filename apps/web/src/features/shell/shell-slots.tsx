@@ -8,6 +8,8 @@ import {
   AGENTS_TOOL_CONFIRMATION,
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
   LIBRARY_RECORD_CONFIRMATION,
+  TRAINER_OFFER_CONFIRMATION,
+  TRAINER_PLAN_CONFIRMATION,
 } from '@overture-os/contracts';
 import { ReportCompact } from '@/features/chat/cards/agent-report';
 import { ConnectCard } from '@/features/chat/cards/connect-card';
@@ -29,15 +31,10 @@ import { FEED_PART } from '@/features/chat/feed/to-feed';
 import { FileCompact } from '@/features/chat/file-compact';
 import { ScheduleCard } from '@/features/schedules/schedule-card';
 import { TaskCard } from '@/features/tracker/task-card';
-import { OfferCompact } from '@/features/training/offer-card';
-import { PlanCompact } from '@/features/training/plan-card';
+import { OfferCard } from '@/features/training/offer-card';
+import { PlanCard } from '@/features/training/plan-card';
 import { SelfLearningField } from '@/features/training/self-learning-field';
 import { TestRunCompact } from '@/features/training/test-run-card';
-import {
-  TestRunNote,
-  TestRunSubmit,
-  useTestRunStart,
-} from '@/features/training/test-run-start';
 import { TrainerFooter } from '@/features/training/trainer-footer';
 import { TrainingBlock } from '@/features/training/training-block';
 import { TrainingLine } from '@/features/training/training-line';
@@ -75,26 +72,6 @@ const FEED_WIDGETS = {
       data.inherited || threadId === null
         ? null
         : { kind: 'document', threadId, documentId: data.documentId, name },
-  },
-  [FEED_PART.offer]: {
-    class: 'card',
-    Compact: OfferCompact,
-    tab: (data, name) => ({
-      kind: 'offer',
-      seq: data.seq,
-      callId: data.offer.callId,
-      name,
-    }),
-  },
-  [FEED_PART.plan]: {
-    class: 'card',
-    Compact: PlanCompact,
-    tab: (data, name) => ({
-      kind: 'plan',
-      seq: data.seq,
-      callId: data.plan.callId,
-      name,
-    }),
   },
   // The conversation's one tab «Test»: every test run card selects it.
   [FEED_PART.testRunCard]: {
@@ -134,6 +111,9 @@ const FEED_WIDGETS = {
   [AGENTS_ACTION_PLAN_CONFIRMATION]: { waiting: DecisionCard },
   // A server the agent needs connected (personal-token KD-3, CC-01).
   [AGENTS_CONNECT_CONFIRMATION]: { waiting: ConnectCard },
+  // The test-run trainer's cards (create-and-test KD-3): its plan, and a library agent that already fits the task.
+  [TRAINER_PLAN_CONFIRMATION]: { waiting: PlanCard },
+  [TRAINER_OFFER_CONFIRMATION]: { waiting: OfferCard },
 } satisfies FeedWidgets;
 
 /** The shell's slots (`ShellSlots`): one value for every shell, as the areas' components are. */
@@ -142,11 +122,6 @@ export const SHELL_SLOTS: ShellSlots = {
   feedParts: feedPartComponents(FEED_WIDGETS),
   TrainerFooter,
   TrainingLine,
-  testRun: {
-    useStart: useTestRunStart,
-    Note: TestRunNote,
-    Submit: TestRunSubmit,
-  },
   TrainingBlock,
   SelfLearningField,
 };

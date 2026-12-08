@@ -4,6 +4,7 @@ import type {
   AgentView as AgentsAgentView,
   DeepAgentRun,
   HistoryWindow,
+  ViewOperations,
 } from '@overture-os/agents';
 import {
   AGENTS_BRIEF_CONFIRMATION,
@@ -33,10 +34,13 @@ import {
   type RecordFocus,
   type RecordFocusAction,
   type RunOrigin,
+  type TestRunSummary,
 } from '@overture-os/contracts';
-import type { ConversationRow } from '@overture-os/db';
+import type { ConversationRow, TrainingRow } from '@overture-os/db';
 import type { StepMessage } from '@overture-os/runtime';
 import { z } from 'zod';
+import { TEST_RUN_SUMMARY_TOOLS } from '../../training/test-run-summary';
+import type { TrainingService } from '../../training/training.service';
 
 /**
  * The views of `agents` and `runtime` as the chat API returns them (design-chat.md,
@@ -206,6 +210,9 @@ export function toConfirmation(
             ...(confirmation.resolution.answers === undefined
               ? {}
               : { answers: [...confirmation.resolution.answers] }),
+            ...(confirmation.resolution.comment === undefined
+              ? {}
+              : { comment: confirmation.resolution.comment }),
           },
     createdAt: iso(confirmation.createdAt),
     resolvedAt: isoOrNull(confirmation.resolvedAt),
@@ -436,4 +443,22 @@ export function toPending(
           );
       }
     });
+}
+
+/**
+ * The summary of the test run `row` in a view (create-and-test design-trainer-dialog.md, KD-9): read from its trainer's
+ * successful calls, for the trainer's own page and for the chat that started it.
+ */
+export async function testRunSummaryOf(
+  views: Pick<ViewOperations, 'successfulResults'>,
+  training: Pick<TrainingService, 'runSummary'>,
+  row: TrainingRow,
+  ownerId: string,
+): Promise<TestRunSummary> {
+  const entries = await views.successfulResults(
+    row.id,
+    ownerId,
+    TEST_RUN_SUMMARY_TOOLS,
+  );
+  return training.runSummary(row, entries.map(toHistoryEntry));
 }

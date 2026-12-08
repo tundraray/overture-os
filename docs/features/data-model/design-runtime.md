@@ -124,7 +124,7 @@ Follows the [code system](../../code-system/README.md).
 | `Tasks`, `StepCommitter`, `TaskControl`, `Inbox`, `endTask` | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | `awaited_step` и правило пробуждения, вопрос, остановка потомков, крючок, сигнал, повтор при `40P01` |
 | Репозитории `RuntimeTasksRepository`, `RuntimeInboxRepository` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | подсчёт ждущих детей по `awaited_step` и `step_no` родителя, сигнал, `delivered_at` |
 | Реестр крючков конца задачи в `packages/runtime` | [step-handler.md](../../code-system/patterns/step-handler.md) — KD-5 | new | искал в каталоге и коде: ближе всего `HandlerRegistry` (регистрация в `onModuleInit`); он отдаёт обработчик по типу и одного на тип, а крючок зовётся на конце каждой задачи, поэтому реестр отдельный |
-| Инструмент `task`, `DeepAgent`, `ViewOperations`, `ControlOperations`, шаг инструментов | [tool-call-answer.md](../../code-system/patterns/tool-call-answer.md), [step-handler.md](../../code-system/patterns/step-handler.md) | extended | итоги детей из `child_finished`, вопросы — задачи |
+| Инструмент `task`, `DeepAgent`, `ViewOperations`, `ControlOperations`, шаг инструментов | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | итоги детей из `child_finished`, вопросы — задачи |
 
 Ожидание группы детей построено на отметке шага у ребёнка, номере шага родителя и `child_finished`.
 

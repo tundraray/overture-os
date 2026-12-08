@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import {
-  ChipRecordSchema,
   DeepAgentContentSchema,
   IdSchema,
   ScriptSchema,
@@ -11,7 +10,8 @@ import { ApiErrorSchema } from '../conversations/threads';
 
 /**
  * The trainer's own tools (design-training.md); `try_script` is `TRY_SCRIPT_TOOL`. Read by position: a new tool goes
- * last. `retrain` starts a new round of a training (trainer-continue design-server.md, KD-4).
+ * last. `retrain` starts a new round of a training (trainer-continue design-server.md, KD-4); `list_models` lists the
+ * chat models the trainer's owner may use now, with prices and features.
  */
 export const TRAINER_TOOLS = [
   'past_tasks',
@@ -21,16 +21,32 @@ export const TRAINER_TOOLS = [
   'agent_definition',
   'propose_version',
   'retrain',
+  'list_models',
 ] as const;
+
+/**
+ * Runs per run of its deep agent of a subagent the trainer creates (`create_agent`) or adds (`propose_version`): the
+ * code's constant, no setting holds it (create-and-test KD-3).
+ */
+export const CREATED_SUBAGENT_MAX_RUNS = 3;
+
+/** The chat's tool that starts the trainer of a test run as its sub-agent, offered for a message with `{ kind: 'trainer' }`. */
+export const START_TRAINER_TOOL = 'start_trainer';
+
+/** Decision kind of a `propose_plan` card: the user confirms the plan of the new agent, or refuses it with a comment. */
+export const TRAINER_PLAN_CONFIRMATION = 'trainer.plan';
+/** Decision kind of an `offer_agent` card: the user takes the offered agent, or refuses it with a comment. */
+export const TRAINER_OFFER_CONFIRMATION = 'trainer.offer';
 
 /** The tools only the test-run mode of the trainer has (design-trainer-dialog.md). */
 export const TEST_RUN_TOOLS = [
   'library_overview',
   'offer_agent',
-  'take_agent',
   'propose_plan',
   'create_agent',
   'test_results',
+  'activate_version',
+  'list_versions',
 ] as const;
 
 /** The trainer's own tools and those of its test run: their results are the platform's, not an outside server's. */
@@ -39,7 +55,7 @@ export const TRAINING_TOOLS: readonly string[] = [
   ...TEST_RUN_TOOLS,
 ];
 
-/** Limits of a test run: the user's description (UXRD MC-3), the number of tests and each test text. */
+/** Limits of a test run: the description the chat gives the trainer, the number of tests and each test text. */
 export const TEST_RUN_DESCRIPTION_MAX = 4000;
 export const TEST_RUN_TESTS_MAX = 5;
 export const TEST_TEXT_MAX_CHARS = 2000;
@@ -60,6 +76,8 @@ export const ComparisonSchema = z.object({
   proposedReplayId: z.uuid().nullable(),
   verdict: VerdictSchema.nullable(),
   reason: z.string().nullable(),
+  /** The judge's run on the pair once both replays finished (judge-agent KD-4); empty until it starts. */
+  judgeRunId: z.uuid().nullable().default(null),
 });
 export type Comparison = z.infer<typeof ComparisonSchema>;
 
@@ -86,7 +104,6 @@ export const TrainingErrorCode = {
   TRAINING_NOT_ACTIVATABLE: 'TRAINING_NOT_ACTIVATABLE',
   TRAINING_BASE_CHANGED: 'TRAINING_BASE_CHANGED',
   TEST_RUN_RUNNING: 'TEST_RUN_RUNNING',
-  TEST_RUN_NO_OFFER: 'TEST_RUN_NO_OFFER',
   TRAINER_NOT_ACCEPTING: 'TRAINER_NOT_ACCEPTING',
 } as const;
 export type TrainingErrorCode =
@@ -213,40 +230,13 @@ export const TrainingActivatedSchema = z.object({
 });
 export type TrainingActivated = z.infer<typeof TrainingActivatedSchema>;
 
-/**
- * Body of POST /api/test-runs (design-trainer-dialog.md): the description may be empty only
- * with the user's conversation the run forks; `files` — the user's uploaded files the trainer gets with it.
- */
-export const StartTestRunBodySchema = z
-  .object({
-    description: z.string().trim().max(TEST_RUN_DESCRIPTION_MAX),
-    originThreadId: IdSchema.optional(),
-    files: z.array(z.uuid()).optional(),
-  })
-  .refine(
-    (body) => body.description !== '' || body.originThreadId !== undefined,
-    { path: ['description'], message: 'A description is required' },
-  );
-export type StartTestRunBody = z.infer<typeof StartTestRunBodySchema>;
-
-/** Response of POST /api/test-runs (201): the test run's id, also its conversation's. */
-export const TestRunStartedSchema = z.object({ testRunId: z.uuid() });
-export type TestRunStarted = z.infer<typeof TestRunStartedSchema>;
-
-/** 409 TEST_RUN_RUNNING: the user's running test run, its id and its conversation's title (KD-8). */
+/** 409 TEST_RUN_RUNNING: the conversation the user's unfinished test run is in, and its title (KD-8). */
 export const TestRunRunningErrorSchema = ApiErrorSchema.extend({
   errorCode: z.literal(TrainingErrorCode.TEST_RUN_RUNNING),
-  testRunId: IdSchema,
-  testRunTitle: z.string(),
+  threadId: IdSchema,
+  threadTitle: z.string(),
 });
 export type TestRunRunningError = z.infer<typeof TestRunRunningErrorSchema>;
-
-/** Response of POST /api/test-runs/:testRunId/take: the fork with the taken agent (`null` without a fork) and its chip. */
-export const TestRunTakenSchema = z.object({
-  threadId: IdSchema.nullable(),
-  record: ChipRecordSchema.extend({ kind: StartableKindSchema }),
-});
-export type TestRunTaken = z.infer<typeof TestRunTakenSchema>;
 
 /** Body of POST /api/test-runs/:testRunId/activate: the number of a version of the test run. */
 export const ActivateTestRunBodySchema = z.object({
@@ -263,6 +253,8 @@ const TestRunRoundSchema = z.object({
   runId: z.uuid().nullable(),
   verdict: TestVerdictSchema.nullable(),
   reason: z.string().nullable(),
+  /** The judge's run on the test's run once it completed (judge-agent KD-4); empty until it starts. */
+  judgeRunId: z.uuid().nullable().default(null),
 });
 
 /** One element of `trainings.tests` (design-trainer-dialog.md, KD-7): round k is position k − 1; none — not started. */
@@ -273,19 +265,33 @@ export const TestRunTestSchema = z.object({
 });
 export type TestRunTest = z.infer<typeof TestRunTestSchema>;
 
-/** The most plan revisions of a test run: the plan, the corrected plan, the final one (KD-3). */
-export const TEST_RUN_PLAN_REVISIONS_MAX = 3;
-
-/** `trainings.plan`: the trainer's latest plan of the agent (design-trainer-dialog.md, KD-3). */
+/** `trainings.plan`: the plan of the agent the user confirmed (design-trainer-dialog.md, KD-3). */
 export const TestRunPlanSchema = z.object({
-  revision: z.number().int().min(1).max(TEST_RUN_PLAN_REVISIONS_MAX),
   name: z.string(),
   description: z.string(),
   servers: z.array(z.string()),
 });
 export type TestRunPlan = z.infer<typeof TestRunPlanSchema>;
 
-/** Where a test run is (design-trainer-dialog.md). */
+/** Content of a `trainer.plan` card: the plan and the tests it names. */
+export const TrainerPlanCardSchema = TestRunPlanSchema.extend({
+  tests: z.array(TestRunTestSchema.pick({ task: true, expected: true })),
+});
+export type TrainerPlanCard = z.infer<typeof TrainerPlanCardSchema>;
+
+/** Content of a `trainer.offer` card: the offered agent and how it fits the task. */
+export const TrainerOfferCardSchema = z.object({
+  agent: z.object({
+    id: IdSchema,
+    kind: StartableKindSchema,
+    name: z.string(),
+    description: z.string(),
+  }),
+  why: z.string(),
+});
+export type TrainerOfferCard = z.infer<typeof TrainerOfferCardSchema>;
+
+/** Where a test run is (design-trainer-dialog.md): `ended` — it finished without a result or an agent taken. */
 export const TestRunPhaseSchema = z.enum([
   'dialog',
   'working',
@@ -296,13 +302,14 @@ export const TestRunPhaseSchema = z.enum([
 export type TestRunPhase = z.infer<typeof TestRunPhaseSchema>;
 
 /**
- * Why a trainer's conversation — a training's or a test run's — takes no message now (trainer-continue
- * design-server.md, KD-1): the reason of 409 `TRAINER_NOT_ACCEPTING`; none — it takes one.
+ * Why a trainer takes no message now (trainer-continue design-server.md, KD-1): the reason of 409
+ * `TRAINER_NOT_ACCEPTING`; none — it takes one. `test_run` — the trainer of a test run never does: the user answers
+ * its cards.
  */
 export const TrainerClosedReasonSchema = z.enum([
   'working',
-  'taken',
   'agent_deleted',
+  'test_run',
 ]);
 export type TrainerClosedReason = z.infer<typeof TrainerClosedReasonSchema>;
 
@@ -315,7 +322,7 @@ const TestResultSchema = ReplaySchema.extend({
 /** Response of GET /api/test-runs/:testRunId (design-trainer-dialog.md, `TestRunView`). */
 export const TestRunViewSchema = z.object({
   id: z.uuid(),
-  /** Empty for a forked test run started without one. */
+  /** What the chat asked the trainer for. */
   description: z.string(),
   startedAt: z.iso.datetime(),
   status: TrainingStatusSchema,
@@ -325,13 +332,8 @@ export const TestRunViewSchema = z.object({
   capUsd: z.number(),
   pool: PoolSchema,
   phase: TestRunPhaseSchema,
-  /** The conversation takes a message now. */
-  canSend: z.boolean(),
-  /** `null` until the first plan; `agreed` — the agent is created by it. */
-  plan: TestRunPlanSchema.extend({ agreed: z.boolean() }).nullable(),
-  offered: z
-    .object({ id: IdSchema, name: z.string(), description: z.string() })
-    .nullable(),
+  /** `null` until the user confirms a plan. */
+  plan: TestRunPlanSchema.nullable(),
   taken: z.object({ id: IdSchema, name: z.string() }).nullable(),
   /** `null` until the trainer creates the agent; `content` is version 1. */
   agent: z
@@ -356,14 +358,14 @@ export const TestRunViewSchema = z.object({
     ReplayNumbersSchema.extend({
       versionId: IdSchema,
       version: z.number().int().positive(),
-      /** A round the user asked for after the summary. */
-      requested: z.boolean(),
       passed: z.number().int().nonnegative(),
       total: z.number().int().nonnegative(),
       /** The trainer's explanation of the version; `null` in round 1. */
       changes: z.string().nullable(),
       texts: VersionTextsSchema,
       canActivate: z.boolean(),
+      /** A round the user asked for after the summary. */
+      requested: z.boolean(),
     }),
   ),
   /** What became of the automatic fix: not needed, nothing to fix, or `null` — done, pending or never reached. */
@@ -377,8 +379,8 @@ export const TestRunViewSchema = z.object({
 export type TestRunView = z.infer<typeof TestRunViewSchema>;
 
 /**
- * The summary of a test run in its conversation's view (design-trainer-dialog.md, KD-9):
- * the feed's cards and the composer read it; every state is derived from the row, the pool and the trainer's history.
+ * The summary of a test run in its trainer's history view, GET /agents/:agentId/history (design-trainer-dialog.md,
+ * KD-9): the run's card in the feed reads it; every state is derived from the row, the pool and the trainer's history.
  */
 export const TestRunSummarySchema = z.object({
   phase: TestRunPhaseSchema,
@@ -394,36 +396,11 @@ export const TestRunSummarySchema = z.object({
     z.object({
       /** The call that started the round: `create_agent` for round 1, `propose_version` for the others. */
       startCallId: z.string(),
-      requested: z.boolean(),
       passed: z.number().int().nonnegative().nullable(),
       total: z.number().int().nonnegative().nullable(),
+      requested: z.boolean(),
     }),
   ),
-  offer: z
-    .object({
-      callId: z.string(),
-      agentId: IdSchema,
-      state: z.enum(['waiting', 'answered', 'taken', 'declined']),
-      /** When the state became what it is; `null` while waiting. */
-      at: z.iso.datetime().nullable(),
-    })
-    .nullable(),
-  /** The successful `propose_plan` calls in order: revision k is position k − 1. */
-  plans: z.array(
-    z.object({
-      callId: z.string(),
-      revision: z.number().int().positive(),
-      state: z.enum(['waiting', 'answered', 'replaced', 'confirmed']),
-      at: z.iso.datetime().nullable(),
-    }),
-  ),
-  taken: z
-    .object({
-      agentId: IdSchema,
-      name: z.string(),
-      /** The conversation with the taken agent, once "Take this agent" created it. */
-      threadId: IdSchema.nullable(),
-    })
-    .nullable(),
+  taken: z.object({ agentId: IdSchema, name: z.string() }).nullable(),
 });
 export type TestRunSummary = z.infer<typeof TestRunSummarySchema>;

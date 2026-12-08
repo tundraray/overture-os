@@ -441,6 +441,9 @@ export class ViewOperations {
                   ...(resolved.answers === undefined
                     ? {}
                     : { answers: resolved.answers }),
+                  ...(resolved.comment === undefined
+                    ? {}
+                    : { comment: resolved.comment }),
                 },
           createdAt: question.createdAt,
           resolvedAt: status === 'resolved' ? question.finishedAt : null,

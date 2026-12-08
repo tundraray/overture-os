@@ -5,7 +5,8 @@
 // Harness: one `createTestApp({ workers: true, mcpServers: ['backoffice'] })`; the fixture's call log is the proof that a changing call
 //   never left. Every past task is a real run of the deep agent from its author's chat (`startDeepAgentInChat`). The deep agent of a case
 //   answers by a reply function that tells the past run, the base replay and the proposed replay apart by their version's prompt; the
-//   judge answers by the order of the two reports in its message. The trainer's script is keyed by its first task. TR-4 and TR-5 train
+//   judge — the built-in agent `Judge`, a child of the trainer — answers its JSON by the order of the two reports in its task. The
+//   trainer's script is keyed by its first task. TR-4 and TR-5 train
 //   a plugin's agent (plugins KD-7): its lead copies it into his plugin, gives it to the recipients, and runs the copy for the past task.
 //
 // Not repeated here: the rows of `canTrain` (unit `training-rules.spec.ts`); the judge's mapping of its answer and the random order to a
@@ -23,6 +24,8 @@ import {
 import type { AgentTurnMessage } from '@overture-os/agents';
 import {
   AgentMemoryViewSchema,
+  BUILTIN_NAMES,
+  JUDGE_BUILTIN_KEY,
   RecordDetailSchema,
   TrainingActivatedSchema,
   TrainingStartedSchema,
@@ -78,6 +81,8 @@ import {
 
 const TEST_TIMEOUT_MS = 300_000;
 const MODEL = runModel('haiku-training');
+/** The name of the judge's runs: its built-in record's. */
+const JUDGE_NAME = BUILTIN_NAMES[JUDGE_BUILTIN_KEY];
 
 const CREATE_NOTE = `mcp__${BACKOFFICE_SERVER}__create_incident_note`;
 const GET_ORDER = `mcp__${BACKOFFICE_SERVER}__get_order`;
@@ -153,22 +158,20 @@ function deepAgentReply(
   };
 }
 
-/** The judge: `proposed_better` whatever order the two reports come in. */
+/** The judge's final answer: `proposed_better` whatever order the two reports come in its task. */
 const judgeReply: ScriptedReply = (messages) => {
-  const [message] = messages;
-  const text = message?.role === 'user' ? userText(message.content) : '';
+  const text = messages
+    .flatMap((message) =>
+      message.role === 'user' ? [userText(message.content)] : [],
+    )
+    .join('\n');
   const proposedFirst =
     text.indexOf(PROPOSED_REPORT) < text.indexOf(BASE_REPORT);
   return {
-    calls: [
-      {
-        tool: 'verdict',
-        args: {
-          better: proposedFirst ? 'first' : 'second',
-          reason: 'The proposed report is clearer.',
-        },
-      },
-    ],
+    text: JSON.stringify({
+      verdict: proposedFirst ? 'first' : 'second',
+      reason: 'The proposed report is clearer.',
+    }),
   };
 };
 
@@ -406,9 +409,9 @@ function sentTools(): string[] {
   return readFixtureLog(harness.fixtureLog.callLog).map((entry) => entry.tool);
 }
 
-/** The judge answers every training's pair; the trainer's name is the built-in record's. */
+/** The judge answers every training's pair: the built-in agent `Judge`, a child of the trainer, by its name. */
 function scriptJudge(): void {
-  harness.model.script({ agent: 'Trainer' }, [], { thereafter: judgeReply });
+  harness.model.script({ agent: JUDGE_NAME }, [], { thereafter: judgeReply });
 }
 
 describe('self-learning / training - the trainer changes nothing outside, stays under its cap and its rights, and its version is switched on by its starter only', () => {
@@ -581,21 +584,27 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
       expect(done.comparisons[0]).toMatchObject({
         verdict: 'proposed_better',
         reason: expect.stringMatching(
-          /^The proposed report is clearer\. \(first answer: (base|proposed) version; second answer: (base|proposed) version\)$/,
+          /^The proposed report is clearer\. \((first run: proposed version; second run: base version|first run: base version; second run: proposed version)\)$/,
         ),
       });
       expect(trainer.calls).toHaveLength(4);
 
-      // The tree: the trainer, two replays, each ended with its report; nobody was asked
+      // The tree: the trainer, two replays and the judge of their pair, each ended with its answer; nobody was asked
       const conversation = await api.history(trainingId);
       expect(conversation.decisions).toEqual([]);
-      const replays = treeOf(conversation.agents).filter(
+      const children = treeOf(conversation.agents).filter(
         (agent) => agent.agentId !== trainingId,
       );
+      const replays = children.filter((agent) => agent.name !== JUDGE_NAME);
       expect(replays.map((replay) => replay.status)).toEqual([
         'completed',
         'completed',
       ]);
+      expect(
+        children
+          .filter((agent) => agent.name === JUDGE_NAME)
+          .map((judge) => judge.status),
+      ).toEqual(['completed']);
       const baseId = done.comparisons[0]?.base?.conversationId ?? '';
       const proposedId = done.comparisons[0]?.proposed?.conversationId ?? '';
       expect(new Set([baseId, proposedId])).toEqual(

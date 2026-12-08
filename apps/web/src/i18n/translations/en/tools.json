@@ -207,5 +207,9 @@
   "save_file": {
     "title": "Save file",
     "args": { "name": "File", "content": "Text" }
+  },
+  "start_trainer": {
+    "title": "Start the trainer",
+    "args": { "description": "Task", "files": "Files" }
   }
 }

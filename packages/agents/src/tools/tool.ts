@@ -100,8 +100,11 @@ export interface ToolCaller {
   readonly run: RunStart;
   /** The servers the caller declares (`ToolDeclaration.servers`): a `run_code` run checks its calls against their tools. */
   readonly servers: readonly string[];
-  /** The caller's tree is a training (its root is a `trainer` task): nothing is asked, no changing call is sent (KD-3). */
-  readonly training: boolean;
+  /**
+   * The training the caller belongs to, its `trainer` task's id (`trainingIdOf`): no changing call is sent and the user
+   * is asked only by the trainer of a test run (KD-3); `null` — none.
+   */
+  readonly trainingId: string | null;
   /**
    * The caller's task list is fixed (the trainer's pool, design-task-list.md «Список тренера»): no task is created
    * or deleted, and the tasks with these numbers, and any above them, are moved by code only; `null` — an ordinary

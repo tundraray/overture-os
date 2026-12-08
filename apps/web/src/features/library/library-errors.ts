@@ -10,7 +10,7 @@ import {
   type RecordKind,
   type ToolRefusalReason,
 } from '@overture-os/contracts';
-import { failedText, type FailedAction } from '@/i18n/server-text';
+import { failedText } from '@/i18n/server-text';
 import {
   modelRefusedReasonText,
   replyFailureText,
@@ -64,8 +64,6 @@ export type LibraryErrorWhere =
   | 'activate'
   /** Under the message field with the action chip (create-and-test MC-3). */
   | 'test_run'
-  /** On the "There is a similar agent" card and under the line instead of the field. */
-  | 'take'
   /** The "New plugin" dialog (plugins NP-01). */
   | 'new_plugin'
   /** The plugin page's base form and release block (plugins PL-02). */
@@ -127,7 +125,6 @@ function placeOf(where: LibraryErrorWhere): LibraryErrorPlace {
     case 'script':
     case 'train':
     case 'activate':
-    case 'take':
     case 'new_plugin':
     case 'plugin_release':
     case 'add_to_plugin':
@@ -143,10 +140,6 @@ function placeOf(where: LibraryErrorWhere): LibraryErrorPlace {
       return { at: 'retry' };
   }
 }
-
-/** The opening of the fallback "Couldn't …: {reason}" of a place. */
-const failedActionOf = (where: LibraryErrorWhere): FailedAction =>
-  where === 'take' ? 'take' : 'save';
 
 const at = (
   place: LibraryErrorPlace,
@@ -251,7 +244,7 @@ function startRefused(
     error.reason === 'model_not_allowed' ||
     error.reason === 'model_not_connected';
   if (!byModel || model === null)
-    return at(place, failedText(t, failedActionOf(context.where), error));
+    return at(place, failedText(t, 'save', error));
   return at(place, modelNotStarted(t, model, kind, context.own === true), true);
 }
 
@@ -387,17 +380,34 @@ export function forkRefusalText(t: ErrorsTranslator, error: unknown): string {
   return reason === null ? t('fork.failed') : t('fork.refused', { reason });
 }
 
-/** MC-3 of a refused start; `TEST_RUN_RUNNING` carries a link, so the field builds that one itself. */
+/** A link to the conversation a running test run is in, for a `t.rich` text's `<link>` (create-and-test KD-8). */
+function runningLink(running: { id: string }) {
+  return function RunningLink(chunks: ReactNode): ReactNode {
+    return createElement(
+      ShellLink,
+      {
+        href: threadPath(running.id),
+        className: 'underline underline-offset-2',
+      },
+      chunks,
+    );
+  };
+}
+
+/** MC-3 of a message for the trainer the server refused: a running test run is named by a link to its conversation. */
 function testRunRefused(t: ErrorsTranslator, error: unknown): ReactNode {
-  if (
-    isApiRequestError(error) &&
-    error.code === TrainingErrorCode.TRAINING_FORBIDDEN
-  )
+  if (!isApiRequestError(error)) return failedText(t, 'test_run', error);
+  if (error.code === TrainingErrorCode.TRAINING_FORBIDDEN)
     return t('library.testRun.forbidden');
-  const reason = forkReason(t, error);
-  return reason === null
-    ? failedText(t, 'test_run', error)
-    : t('library.testRun.forkRefused', { reason });
+  if (
+    error.code === TrainingErrorCode.TEST_RUN_RUNNING &&
+    error.testRun !== undefined
+  )
+    return t.rich('library.testRun.running', {
+      title: error.testRun.title,
+      link: runningLink(error.testRun),
+    });
+  return failedText(t, 'test_run', error);
 }
 
 /**
@@ -427,15 +437,7 @@ function trainerRefusal(
       return t.rich('library.trainer.testRunRunning', {
         action,
         title: running.title,
-        link: (chunks) =>
-          createElement(
-            ShellLink,
-            {
-              href: threadPath(running.id),
-              className: 'underline underline-offset-2',
-            },
-            chunks,
-          ),
+        link: runningLink(running),
       });
     }
     case TrainingErrorCode.TRAINER_NOT_ACCEPTING:
@@ -492,31 +494,27 @@ export function describeLibraryError(
   if (!isApiRequestError(error) || error.kind === 'network') {
     return inMessage
       ? null
-      : at(
-          placeOf(context.where),
-          failedText(t, failedActionOf(context.where), error),
-        );
+      : at(placeOf(context.where), failedText(t, 'save', error));
   }
 
   switch (error.code) {
     case LibraryErrorCode.RECORD_NOT_FOUND:
       if (context.where === 'record_page' || context.where === 'editor')
         return at({ at: 'screen' }, t('library.notFound'));
-      if (context.where === 'take')
-        return at({ at: 'form' }, t('library.unavailable', { kind: 'agent' }));
       // plugins MC-8: the skill chip names its skill; the chip and the text stay in the field.
       if (inMessage && context.kind === 'skill' && context.name !== undefined)
         return at(
           { at: 'composer' },
           t('library.skillGone', { name: context.name }),
         );
+      // Without a kind the message carried several records, and the refusal does not say which is gone.
       if (inMessage)
-        return context.kind === undefined
-          ? null
-          : at(
-              { at: 'composer' },
-              t('library.unavailable', { kind: context.kind }),
-            );
+        return at(
+          { at: 'composer' },
+          context.kind === undefined
+            ? t('library.oneGone')
+            : t('library.unavailable', { kind: context.kind }),
+        );
       break;
     case LibraryErrorCode.RECORD_VERSION_CONFLICT:
       return conflict(t, context);
@@ -548,10 +546,7 @@ export function describeLibraryError(
   }
   return inMessage
     ? null
-    : at(
-        placeOf(context.where),
-        failedText(t, failedActionOf(context.where), error),
-      );
+    : at(placeOf(context.where), failedText(t, 'save', error));
 }
 
 /** What the tool-call block knows about the refused call. */

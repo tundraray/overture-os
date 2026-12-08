@@ -18,6 +18,7 @@ function pair(verdict: Comparison['verdict']): Comparison {
     proposedReplayId: PROPOSED,
     verdict,
     reason: verdict === null ? null : 'reason',
+    judgeRunId: null,
   };
 }
 
@@ -89,6 +90,7 @@ function test(
       runId,
       verdict,
       reason: verdict === null ? null : 'reason',
+      judgeRunId: null,
     })),
   };
 }
@@ -136,5 +138,30 @@ describe('withStoppedTestsReset', () => {
   ] as const)('%s', (_, given, round, status, expected) => {
     const statuses = new Map<string, TaskStatus>([[RUN, status]]);
     expect(withStoppedTestsReset([given], round, statuses)).toEqual([expected]);
+  });
+});
+
+// judge-agent KD-4: a stopped judge is started again, its completed run is not.
+// Catches: a test or a pair whose judge a stop cut off left without a verdict for good; its run replayed (paid twice).
+describe('a stopped judge', () => {
+  const JUDGE = '00000000-0000-4000-8000-000000000005';
+  const judged = (status: TaskStatus) => new Map([[JUDGE, status]]);
+
+  it('of a test loses only its judge', () => {
+    const slot = { runId: RUN, verdict: null, reason: null, judgeRunId: JUDGE };
+    const given: TestRunTest = { task: 't', expected: 'e', rounds: [slot] };
+    expect(withStoppedTestsReset([given], 1, judged('stopped'))).toEqual([
+      { ...given, rounds: [{ ...slot, judgeRunId: null }] },
+    ]);
+    expect(withStoppedTestsReset([given], 1, judged('running'))).toEqual([
+      given,
+    ]);
+  });
+
+  it('of a pair loses only its judge', () => {
+    const given = { ...pair(null), judgeRunId: JUDGE };
+    expect(withStoppedPairsReset([given], judged('stopped'))).toEqual([
+      pair(null),
+    ]);
   });
 });

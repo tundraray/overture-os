@@ -3,6 +3,7 @@ import {
   ASK_USER_TOOL,
   PROPOSE_STEPS_TOOL,
   READ_SKILL_TOOL,
+  START_TRAINER_TOOL,
   MANAGE_TASK_TOOL,
   TRACKER_REPORT_TOOL,
 } from '@overture-os/contracts';
@@ -17,7 +18,8 @@ import {
   type ChatListing,
   chatListing,
 } from '../start/chat-listing';
-import type { ToolDeclaration } from '../tools/tool';
+import type { AgentTool, ToolDeclaration } from '../tools/tool';
+import { StartTrainer } from '../training/start-trainer';
 import { BaseAgent, withSkillCatalogue } from './base-agent';
 import { FILES_AND_CODE } from './own-tools';
 import { chatTurns } from './step/deliver';
@@ -34,14 +36,21 @@ import { agentOwner } from './agent-state';
 export class ChatAgent extends BaseAgent {
   /** Logs the chat listing of each model call. */
   @Inject(AGENTS_LOGGER) private readonly logger!: Logger;
+  @Inject(StartTrainer) private readonly startTrainer!: StartTrainer;
 
   protected override get root(): boolean {
     return true;
   }
 
+  /** `start_trainer`. */
+  override get kindOwnTools(): readonly AgentTool[] {
+    return this.startTrainer.tools;
+  }
+
   /**
    * `ask_user` and `read_skill`, which a turn keeps only while its list holds a skill (agent-guidance KD-1;
-   * plugins design-skills.md, KD-3); `propose_steps`, offered only in plan mode (turn-context KD-4); the notepad over
+   * plugins design-skills.md, KD-3); `propose_steps`, offered only in plan mode (turn-context KD-4); `start_trainer`,
+   * offered only for a message that asks for the trainer; the notepad over
    * the whole conversation, without past documents (document-coediting KD-6); in a conversation a tracker delegation
    * opened, `tracker_report` too (task-tracker KD-4), and outside one `manage_task` (tracker-chat design-extras.md).
    */
@@ -50,6 +59,7 @@ export class ChatAgent extends BaseAgent {
       ASK_USER_TOOL,
       READ_SKILL_TOOL,
       PROPOSE_STEPS_TOOL,
+      START_TRAINER_TOOL,
       ...NOTEPAD_TOOLS_WITHOUT_PAST,
       this.input.trackerTask === true ? TRACKER_REPORT_TOOL : MANAGE_TASK_TOOL,
       ...FILES_AND_CODE,

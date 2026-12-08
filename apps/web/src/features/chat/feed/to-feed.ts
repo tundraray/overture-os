@@ -22,6 +22,10 @@ import {
   ScheduleToolActionSchema,
   START_AGENT_TOOL,
   START_DEEP_AGENT_TOOL,
+  START_TRAINER_TOOL,
+  TRAINER_OFFER_CONFIRMATION,
+  TRAINER_PLAN_CONFIRMATION,
+  TrainerPlanCardSchema,
   TaskToolActionSchema,
   type AgentNode,
   type AgentPageView,
@@ -48,6 +52,7 @@ import {
   type ToolCallState,
   type TrainingRound,
   type TRAINER_TOOLS,
+  type MessageTool,
   type ToolOutcome,
   type ToolRefusalReason,
   mentionRefOf,
@@ -213,8 +218,8 @@ export type OptimisticEntry = {
   messageId: string | null;
   /** The conversation's first message: leaves when the `task` entry appears. */
   first: boolean;
-  /** The record chip the message was sent with (KD-5); absent for a message without one. */
-  record?: ChipRecord | null;
+  /** What the user chose for the message (KD-5); absent — nothing. */
+  tools?: readonly MessageTool[];
   /** The field's pills the message was sent with, shown on it until the re-read (composer-context Flow 1); absent — none. */
   pills?: readonly Pill[];
   createdAt: string;
@@ -306,8 +311,6 @@ export const FEED_PART = {
   document: 'document',
   event: 'event',
   answerRefused: 'answer-refused',
-  offer: 'offer',
-  plan: 'plan',
   testRunCard: 'test-run-card',
   trainingCard: 'training-card',
   trainingRound: 'training-round',
@@ -356,26 +359,6 @@ export type DocumentPartData = {
   documentId: number;
   title: string;
   inherited: boolean;
-};
-
-/** The trainer's "There is a similar agent" card (create-and-test KD-4): the state from the summary, the time of the call. */
-export type OfferPartData = {
-  offer: NonNullable<TestRunSummary['offer']>;
-  createdAt: string;
-  /** The trainer's answer that made the call: with the call it is the key of the card's tab (feed-widgets KD-4). */
-  seq: number;
-};
-
-/** The trainer's "Plan" card: the state from the summary, the plan from the call's arguments. */
-export type PlanPartData = {
-  plan: TestRunSummary['plans'][number];
-  createdAt: string;
-  /** The trainer's answer that made the call: with the call it is the key of the card's tab (feed-widgets KD-4). */
-  seq: number;
-  name: string;
-  description: string;
-  servers: readonly string[];
-  tests: readonly { task: string; expected: string }[];
 };
 
 /** A test run card (KD-5): its rounds, numbered from 1; `last` shows the run's status and step. */
@@ -458,8 +441,6 @@ export type FeedPartData = {
   [FEED_PART.document]: DocumentPartData;
   [FEED_PART.event]: EventPartData;
   [FEED_PART.answerRefused]: AnswerRefusedPartData;
-  [FEED_PART.offer]: OfferPartData;
-  [FEED_PART.plan]: PlanPartData;
   [FEED_PART.testRunCard]: TestRunCardPartData;
   [FEED_PART.trainingCard]: TrainingCardPartData;
   [FEED_PART.trainingRound]: TrainingRoundPartData;
@@ -549,31 +530,29 @@ function mentionsAndTiles(
 }
 
 /**
- * `metadata.custom` of a feed message: the source label (MC-9, MC-10, AV-04), the draft mark, the
- * record chip a user's message was sent with (KD-5) and the schedule that sent it (schedules SH-07).
+ * `metadata.custom` of a feed message: the source label (MC-9, MC-10, AV-04), the draft mark, what
+ * the user chose for his message (KD-5) and the schedule that sent it (schedules SH-07).
  * `toolFree` marks an answer without tool calls, the only boundary `throughSeq` takes (improvements KD-3); the
  * fork boundary itself is the message's `seq`, read from its id by `feedSeqOf`.
  */
 export type FeedMessageMeta =
   | {
       kind: 'task';
-      record: ChipRecord | null;
+      tools: readonly MessageTool[];
       schedule: ScheduleMark | null;
       /** The files of the message, in their order (conversation-files AC-09.1, DC-9), without its snapshots' (DC-5). */
       files: readonly FileSummary[];
       /** The pills of the message (composer-context MN-03). */
       mentions: readonly MessageMention[];
-      testRun?: true;
       /** The message's text is starred (composer-context KD-6). */
       starred?: true;
     }
   | {
       kind: 'user';
-      record: ChipRecord | null;
+      tools: readonly MessageTool[];
       schedule: ScheduleMark | null;
       files: readonly FileSummary[];
       mentions: readonly MessageMention[];
-      testRun?: true;
       starred?: true;
     }
   | {
@@ -590,7 +569,11 @@ type ToolCallLikePart = Extract<LikePart, { type: 'tool-call' }>;
 type JsonObject = NonNullable<ToolCallLikePart['args']>;
 
 /** A successful start is its run row instead of the call row (feed-widgets KD-5); any other outcome keeps the row. */
-const STARTS = new Set<string>([START_AGENT_TOOL, START_DEEP_AGENT_TOOL]);
+const STARTS = new Set<string>([
+  START_AGENT_TOOL,
+  START_DEEP_AGENT_TOOL,
+  START_TRAINER_TOOL,
+]);
 const ERROR_OUTCOMES = new Set<ToolOutcome>([
   'tool_error',
   'transport_failure',
@@ -763,15 +746,14 @@ function documentCardOf(
 }
 
 /**
- * Every call has its row, a waiting one too (feed-widgets KD-5, Invariant 5), except the five a card stands for:
- * a successful start, a schedule's call, a task's call, the chat agent's new document and a trainer's offer or plan.
+ * Every call has its row, a waiting one too (feed-widgets KD-5, Invariant 5), except the four a card stands for:
+ * a successful start, a schedule's call, a task's call and the chat agent's new document.
  */
 function isDrawnCall(
   call: AnswerToolCall,
   result: ToolResult | undefined,
   context: EntryContext,
 ): boolean {
-  if (context.cardCalls.has(call.callId)) return false;
   if (scheduleCardOf(call, result) !== null) return false;
   if (taskCardOf(call, result) !== null) return false;
   if (documentCardOf(call, result, context) !== null) return false;
@@ -820,8 +802,6 @@ function answerRefusedOf(
 type EntryContext = {
   results: ReadonlyMap<string, ToolResult>;
   cards: readonly LibraryRecordCard[];
-  /** Calls drawn as the trainer's cards. */
-  cardCalls: ReadonlySet<string>;
   /** Calls of approved record cards by the record they created or changed (`savedRecordsOf`). */
   savedRecords: ReadonlyMap<string, ChipRecord>;
   /** The tools the feed's agent waits on an open decision for (`toolKey`). */
@@ -832,8 +812,6 @@ type EntryContext = {
   inheritedThrough: number;
   /** The feed is a conversation's: the chat agent's `notepad_create` is a document card (KD-7). */
   chatDocuments: boolean;
-  /** The test run's description: its message carries the action chip; null — none. */
-  descriptionSeq: number | null;
 };
 
 function entryMessage(
@@ -848,11 +826,8 @@ function entryMessage(
     awaitedTools,
     fileNames,
     inheritedThrough,
-    descriptionSeq,
   } = context;
   const id = `seq-${entry.seq}`;
-  const testRun =
-    entry.seq === descriptionSeq ? { testRun: true as const } : {};
   const starred =
     view.kind === 'thread' && view.starredSeqs.includes(entry.seq)
       ? { starred: true as const }
@@ -861,10 +836,10 @@ function entryMessage(
   const unavailable = view.kind === 'thread' ? view.unavailableMentions : [];
   switch (entry.kind) {
     case 'task': {
-      // A task carries a chip only at the conversation's root, whose task is the conversation's first message.
+      // A task carries tools only at the conversation's root, whose task is the conversation's first message.
       const atRoot =
         view.kind === 'thread' || view.agent.agentId === view.agent.rootId;
-      const record = atRoot ? entry.content.record : null;
+      const tools = atRoot ? entry.content.tools : [];
       const schedule = atRoot ? entry.content.schedule : null;
       return {
         id,
@@ -873,16 +848,15 @@ function entryMessage(
         content: entry.content.text,
         metadata: meta({
           kind: 'task',
-          record,
+          tools,
           schedule,
           ...mentionsAndTiles(entry.content, unavailable),
-          ...testRun,
           ...starred,
         }),
       };
     }
     case 'user_message': {
-      const { record, schedule } = entry.content;
+      const { tools, schedule } = entry.content;
       return {
         id,
         role: 'user',
@@ -890,10 +864,9 @@ function entryMessage(
         content: entry.content.text,
         metadata: meta({
           kind: 'user',
-          record,
+          tools,
           schedule,
           ...mentionsAndTiles(entry.content, unavailable),
-          ...testRun,
           ...starred,
         }),
       };
@@ -1062,39 +1035,10 @@ function briefQuestionOf(
   );
 }
 
-/** An array field of an unknown value; empty when it is not an array. */
-function arrayField(value: unknown, key: string): readonly unknown[] {
-  if (typeof value !== 'object' || value === null) return [];
-  const field: unknown = Reflect.get(value, key);
-  return Array.isArray(field) ? field : [];
-}
-
-/** The plan card's content from the `propose_plan` call's arguments (plan Notes 3.5: read by field, no schema). */
-export function planPart(
-  plan: PlanPartData['plan'],
-  call: AnswerToolCall,
-  { createdAt, seq }: { createdAt: string; seq: number },
-): PlanPartData {
-  return {
-    plan,
-    createdAt,
-    seq,
-    name: stringField(call.args, 'name') ?? '',
-    description: stringField(call.args, 'description') ?? '',
-    servers: arrayField(call.args, 'servers').filter(
-      (server) => typeof server === 'string',
-    ),
-    tests: arrayField(call.args, 'tests').map((test) => ({
-      task: stringField(test, 'task') ?? '',
-      expected: stringField(test, 'expected') ?? '',
-    })),
-  };
-}
-
 /**
- * The test run's cards of the calls in one trainer's answer (KD-4, KD-5, Invariant 3): the offer and each plan in
- * place of the call; the first test run card at the call that started round 1 (`create_agent`) with the rounds not
- * asked for; a card of its own at the call that started each round asked for after the summary.
+ * The test run's cards of the calls in one trainer's answer (KD-4, KD-5, Invariant 3): the first test run card at the
+ * call that started round 1 (`create_agent`) with the rounds not asked for; a card of its own at the call that started
+ * each round asked for after the summary.
  */
 function runParts(
   run: TestRunSummary,
@@ -1121,27 +1065,6 @@ function runParts(
     } satisfies TestRunCardPartData);
   const parts: ThreadMessageLike[] = [];
   for (const call of entry.content.toolCalls) {
-    if (run.offer?.callId === call.callId) {
-      const data: OfferPartData = {
-        offer: run.offer,
-        createdAt: at,
-        seq: entry.seq,
-      };
-      parts.push(
-        dataMessage(`offer-${call.callId}`, at, FEED_PART.offer, data),
-      );
-    }
-    const plan = run.plans.find((p) => p.callId === call.callId);
-    if (plan !== undefined) {
-      parts.push(
-        dataMessage(
-          `plan-${call.callId}`,
-          at,
-          FEED_PART.plan,
-          planPart(plan, call, { createdAt: at, seq: entry.seq }),
-        ),
-      );
-    }
     if (rounds[0]?.startCallId === call.callId) {
       const first = rounds.filter((round) => !round.requested);
       parts.push(card('first', true, first, asked.length === 0));
@@ -1336,26 +1259,6 @@ function scheduleAndTaskCards(
   });
 }
 
-/**
- * The test run's description (KD-4 table): the first `user_message` right after the fork's `forked` event, or the
- * `task` of a test run without a fork. `empty` — the event is followed by something else: the chip stands alone.
- */
-function descriptionOf(
-  entries: readonly HistoryEntry[],
-): { seq: number } | { emptyAfter: number } | null {
-  const forked = entries.findLastIndex(
-    (entry) => entry.kind === 'event' && entry.content.event === 'forked',
-  );
-  if (forked === -1) {
-    const task = entries.find((entry) => entry.kind === 'task');
-    return task === undefined ? null : { seq: task.seq };
-  }
-  const next = entries[forked + 1];
-  return next?.kind === 'user_message'
-    ? { seq: next.seq }
-    : { emptyAfter: entries[forked].seq };
-}
-
 /** A finished call of the feed's own agent, in `seq` order: its id, its tool, its result and when the result was written. */
 type FinishedCall = {
   callId: string;
@@ -1463,7 +1366,7 @@ function optimisticMessage(entry: OptimisticEntry): ThreadMessageLike {
     content: entry.text,
     metadata: meta({
       kind: 'user',
-      record: entry.record ?? null,
+      tools: entry.tools ?? [],
       schedule: null,
       files: entry.attached,
       mentions: (entry.pills ?? []).map((pill) => ({
@@ -1555,20 +1458,11 @@ export function toFeed(
         });
     }
   }
-  const run = view.kind === 'thread' ? (view.training?.run ?? null) : null;
-  const description = run === null ? null : descriptionOf(entries);
+  const run = view.training?.run ?? null;
   const context: EntryContext = {
     results,
     cards: view.decisions.flatMap(
       (confirmation) => recordCardOf(confirmation) ?? [],
-    ),
-    cardCalls: new Set(
-      run === null
-        ? []
-        : [
-            ...(run.offer === null ? [] : [run.offer.callId]),
-            ...run.plans.map((plan) => plan.callId),
-          ],
     ),
     savedRecords: savedRecordsOf(view, calls),
     awaitedTools: awaitedToolsOf(view),
@@ -1576,8 +1470,6 @@ export function toFeed(
     inheritedThrough:
       view.kind === 'thread' ? (view.thread.forkedFrom?.throughSeq ?? 0) : 0,
     chatDocuments: view.kind === 'thread',
-    descriptionSeq:
-      description !== null && 'seq' in description ? description.seq : null,
   };
 
   // Anchor −1 places an item before every entry.
@@ -1617,25 +1509,6 @@ export function toFeed(
       );
     messages.push(...fileCards(entry, results));
     messages.push(...documentCards(entry, context));
-    if (
-      description !== null &&
-      'emptyAfter' in description &&
-      description.emptyAfter === entry.seq
-    )
-      messages.push({
-        id: 'test-run-description',
-        role: 'user',
-        createdAt: new Date(entry.createdAt),
-        content: '',
-        metadata: meta({
-          kind: 'user',
-          record: null,
-          schedule: null,
-          files: [],
-          mentions: [],
-          testRun: true,
-        }),
-      });
     if (run !== null) turnCards.push(...runParts(run, entry));
     turnCards.push(...scheduleAndTaskCards(entry, results));
     messages.push(...(anchored.get(index) ?? []));
@@ -1753,8 +1626,8 @@ export function isComposerMessage(
 }
 
 /**
- * composer-context KD-6: a message the arrow up and the star take — the user's own from the composer, not a test
- * run's description, with visible text, and not the start message (`task`) of a conversation linked to a tracker task.
+ * composer-context KD-6: a message the arrow up and the star take — the user's own from the composer, with visible
+ * text, and not the start message (`task`) of a conversation linked to a tracker task.
  */
 export function isOwnTextMessage(
   message: { text: string; custom: Record<string, unknown> | undefined },
@@ -1763,7 +1636,6 @@ export function isOwnTextMessage(
   const { text, custom } = message;
   return (
     isComposerMessage(custom) &&
-    custom?.['testRun'] !== true &&
     text.trim() !== '' &&
     !(trackerTask && custom?.['kind'] === 'task')
   );
@@ -1934,6 +1806,18 @@ export function waitingTitleOf(decision: Confirmation): WaitingTitle {
             message: 'agents.connect.title',
             values: { server: decision.server },
           };
+    // create-and-test CT-08: "Plan · {name}" of the trainer's plan.
+    case TRAINER_PLAN_CONFIRMATION: {
+      const plan = TrainerPlanCardSchema.safeParse(decision.content);
+      return plan.success
+        ? {
+            message: 'chat.testRun.plan.title',
+            values: { name: plan.data.name },
+          }
+        : tool;
+    }
+    case TRAINER_OFFER_CONFIRMATION:
+      return { message: 'chat.testRun.offer.title' };
   }
 }
 
@@ -1970,7 +1854,10 @@ export function waitingSourceOf(
           description: decision.description,
         },
       };
+    // The trainer asks as the chat's sub-agent does (create-and-test KD-3).
     case AGENTS_QUESTION_CONFIRMATION:
+    case TRAINER_PLAN_CONFIRMATION:
+    case TRAINER_OFFER_CONFIRMATION:
       return {
         key: 'agents.question.source',
         values: {

@@ -9,7 +9,7 @@
 // message (the scripted model drops the sent line); the one message with a mention is answered by a marker (`support/chat-replies.ts`).
 // A "no event" claim is never a timed wait: signals are handed out in commit order, so the test waits for the event of its last write
 // and counts what came before it. The read-only rule is driven by the `trainings` row of the conversation, written over the pool: it
-// is the row the rule reads (a training whose root is not finished, a test run in its dialog, under or past its cap).
+// is the row the rule reads (a training whose root is not finished, a test run).
 //
 // Budget (part server): Integration 4 of 5, E2E 0.
 //
@@ -829,15 +829,14 @@ describe('document-coediting / server - integration (real AppModule + real Postg
 
   // INT-3 -------------------------------------------------------------------------------------------------------------
   // AC: AC-01.5, AC-04.4 "another user reaches neither the document nor its versions". DC-1, AC-01.4 "a training, a replay and
-  //   a test run that no longer takes messages are read only: 409 on the four writing routes; a test run that takes messages
-  //   writes". trainer-continue KD-1: a trainer's conversation is read only only while it takes no message (its closing reason);
-  //   the cap no longer closes it.
+  //   a test run are read only: 409 on the four writing routes". trainer-continue KD-1: a trainer's conversation is read only
+  //   while it takes no message (its closing reason); a test run's trainer, the chat's sub-agent, never takes one.
   // Business constraints: isolation between users; security of the writing routes.
   // Catches: (1) a document route that answers another user's request or changes the document; (2) a read-only rule that
-  //   differs from the conversation view's (a working training that writes, an open test run - one past its cap too - that is
-  //   refused); (3) a read-only refusal that still writes.
+  //   differs from the conversation view's (a working training or a test run that writes); (3) a read-only refusal that
+  //   still writes.
   it(
-    'INT-3 AC-01.4, AC-01.5, AC-04.4, DC-1: another user gets 404 on every document route and changes nothing; a working training is read only, a test run in its dialog writes, past its cap too',
+    'INT-3 AC-01.4, AC-01.5, AC-04.4, DC-1: another user gets 404 on every document route and changes nothing; a working training and a test run are read only',
     async () => {
       const api = chatApi(harness.app, await user());
       const stranger = chatApi(harness.app, await user());
@@ -921,14 +920,10 @@ describe('document-coediting / server - integration (real AppModule + real Postg
           readOnly: true,
         },
         {
-          case: 'a test run past its cap',
-          training: { description: 'DC3 test run', capUsd: 0 },
-          readOnly: false,
-        },
-        {
-          case: 'a test run that takes messages',
+          // The trainer of a test run is the chat's sub-agent and takes no message: its conversation is read only
+          case: 'a test run',
           training: { description: 'DC3 test run', capUsd: 1000 },
-          readOnly: false,
+          readOnly: true,
         },
       ];
       for (const row of rows) {

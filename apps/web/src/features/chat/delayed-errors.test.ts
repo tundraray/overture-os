@@ -27,37 +27,46 @@ describe('texts of a delayed message', () => {
   it.each<[string, () => string | null, string | null]>([
     [
       'refusal agent_unavailable names the chip',
-      () => delayedReasonText(t, 'agent_unavailable', CHIP),
+      () => delayedReasonText(t, 'agent_unavailable', [CHIP]),
       'agent “Log review” is no longer available to you',
     ],
     [
+      'refusal agent_unavailable of several records names none',
+      () =>
+        delayedReasonText(t, 'agent_unavailable', [
+          CHIP,
+          { ...CHIP, id: 'r2', name: 'Review' },
+        ]),
+      'one of the chosen agents and skills is no longer available to you',
+    ],
+    [
       'refusal conversation_closed',
-      () => delayedReasonText(t, 'conversation_closed', CHIP),
+      () => delayedReasonText(t, 'conversation_closed', [CHIP]),
       'the conversation no longer accepts messages',
     ],
     [
       'refusal not_accepted',
-      () => delayedReasonText(t, 'not_accepted', null),
+      () => delayedReasonText(t, 'not_accepted', []),
       "the platform didn't accept the message",
     ],
     [
       'delay refused with RECORD_NOT_FOUND',
-      () => delayRefusedText(t, refused(404, 'RECORD_NOT_FOUND'), CHIP),
+      () => delayRefusedText(t, refused(404, 'RECORD_NOT_FOUND'), [CHIP]),
       "Couldn't schedule: agent “Log review” is no longer available to you",
     ],
     [
       'delay refused with THREAD_NOT_FOUND',
-      () => delayRefusedText(t, refused(404, 'THREAD_NOT_FOUND'), null),
+      () => delayRefusedText(t, refused(404, 'THREAD_NOT_FOUND'), []),
       "Couldn't schedule: the conversation no longer accepts messages",
     ],
     [
       'delay refused with FILE_NOT_FOUND',
-      () => delayRefusedText(t, refused(404, 'FILE_NOT_FOUND'), null),
+      () => delayRefusedText(t, refused(404, 'FILE_NOT_FOUND'), []),
       "Couldn't schedule: the platform didn't accept the message",
     ],
     [
       'delay refused with VALIDATION_FAILED',
-      () => delayRefusedText(t, refused(400, 'VALIDATION_FAILED'), CHIP),
+      () => delayRefusedText(t, refused(400, 'VALIDATION_FAILED'), [CHIP]),
       "Couldn't schedule: the platform didn't accept the message",
     ],
     [

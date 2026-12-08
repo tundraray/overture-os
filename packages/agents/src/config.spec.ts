@@ -20,7 +20,7 @@ describe('agents configuration refuses to start naming the variable', () => {
 
   it('starts with the defaults of Runtime settings when everything is right', () => {
     const expected: AgentsConfig = {
-      maxDepth: 3,
+      maxDepth: 4,
       mcpCallTimeoutMs: 60_000,
       allowHttpUrls: true,
       codeRun: {

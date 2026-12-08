@@ -64,7 +64,7 @@ import type {
 import { type SessionTool, ToolRegistry } from '../tools/tool-registry';
 import { ToolRunner } from '../tools/tool-runner';
 import { TrainingBudget } from '../training/training-budget';
-import { inTrainingTree } from '../training/training-tree';
+import { trainingIdOf } from '../training/training-tree';
 import {
   type AgentState,
   loadState,
@@ -240,7 +240,7 @@ export abstract class BaseAgent {
   /** The agent's files: the state message of every model call lists them (context-compaction KD-6), `task` checks the files it hands (DC-11). */
   @Inject(ConversationFiles)
   readonly files!: Pick<ConversationFiles, 'listOfAgent' | 'ofAgent'>;
-  /** Children of the agent: the end of a turn waits for the unfinished ones (DC-3); the root's type marks a training tree. */
+  /** Children of the agent: the end of a turn waits for the unfinished ones (DC-3); its ancestors mark a training. */
   @Inject(TaskControl) readonly tasks!: Pick<TaskControl, 'get' | 'listTree'>;
   /** `child_finished` notices still pending in the agent's queue (plan Notes 6). */
   @Inject(Inbox) readonly inbox!: Pick<Inbox, 'listPending'>;
@@ -315,8 +315,8 @@ export abstract class BaseAgent {
   /**
    * Takes the task and enters the agent's session by its id, rebuilding the context from it — the one way an
    * object gets ready, for a new task and after a restart alike: the session row and its entries from the last
-   * compaction on (`loadState`), the version the row names and whether the task is in a training tree
-   * (`inTrainingTree`). An agent task without a session is a defect: the start throws, and the step
+   * compaction on (`loadState`), the version the row names and the training the task belongs to
+   * (`trainingIdOf`). An agent task without a session is a defect: the start throws, and the step
    * fails with `handler_error`.
    */
   async start(task: AgentTask): Promise<void> {
@@ -330,7 +330,7 @@ export abstract class BaseAgent {
       subagent: session.origin.subagent,
       model: session.model,
     };
-    this.launch = this.launchOf(run, await inTrainingTree(this.tasks, task));
+    this.launch = this.launchOf(run, await trainingIdOf(this.tasks, task));
     this.state = state;
   }
 
@@ -350,7 +350,7 @@ export abstract class BaseAgent {
     };
     this.launch = this.launchOf(
       { ...this.run, model: choice.model },
-      this.caller.training,
+      this.caller.trainingId,
     );
   }
 
@@ -360,7 +360,7 @@ export abstract class BaseAgent {
     return this.launch;
   }
 
-  private launchOf(run: RunStart, training: boolean): Launch {
+  private launchOf(run: RunStart, trainingId: string | null): Launch {
     const { task } = this;
     const definition = this.definitionOf(run);
     return {
@@ -375,11 +375,11 @@ export abstract class BaseAgent {
         depth: task.depth,
         run,
         servers: definition.servers,
-        training,
+        trainingId,
         fixedTasks: this.fixedTasks,
-        memory: this.memoryOf(run, training),
+        memory: this.memoryOf(run, trainingId !== null),
         payerId: this.payerId,
-        attendance: this.attendanceOf(training),
+        attendance: this.attendanceOf(trainingId !== null),
         listed: [],
       },
       declaration: {
@@ -416,19 +416,21 @@ export abstract class BaseAgent {
   }
 
   /**
-   * `ToolCaller.attendance` of the agent's own caller: nobody in a training tree, else the user (a step reads a
-   * schedule's run from the root's last message). Overridden by `MemoryReview`.
+   * `ToolCaller.attendance` of the agent's own caller: nobody in a training, else the user (a step reads a
+   * schedule's run from the root's last message). Overridden by `MemoryReview` and `Trainer`.
    */
   protected attendanceOf(training: boolean): Attendance {
     return training ? { kind: 'nobody' } : { kind: 'user' };
   }
 
   /**
-   * The one model call of the agent's steps (model step, compaction step, the trainer's judges): a training tree asks
+   * The one model call of the agent's steps (model step, compaction step, the trainer's judges): a training asks
    * its budget first (`TrainingBudget.ensure`), then `ModelClient.call`.
    */
   async callModel(request: ModelCallRequest): Promise<ModelCallResult> {
-    if (this.caller.training) await this.trainingBudget.ensure(request);
+    const { trainingId } = this.caller;
+    if (trainingId !== null)
+      await this.trainingBudget.ensure({ ...request, trainingId });
     return this.modelClient.call(request);
   }
 
@@ -470,7 +472,7 @@ export abstract class BaseAgent {
 
   /**
    * The own tools the agent's kind builds itself, beyond the common ones of `OwnTools` (tool-declaration.md):
-   * none. Overridden by `DeepAgent` (`task`), `Trainer` (`TrainerTools`) and `MemoryReview` (`read_run`).
+   * none. Overridden by `DeepAgent` (`task`), `ChatAgent` (`start_trainer`), `Trainer` (`TrainerTools`) and `MemoryReview` (`read_run`).
    */
   get kindOwnTools(): readonly AgentTool[] {
     return [];

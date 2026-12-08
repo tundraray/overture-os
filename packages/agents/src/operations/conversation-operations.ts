@@ -6,6 +6,7 @@ import {
   CHAT_TASK_TYPE,
   type FileSummary,
   MAX_FILE_MB_MAX,
+  toToolChoice,
 } from '@overture-os/contracts';
 import {
   ConversationsRepository,
@@ -107,7 +108,7 @@ function boundaryFields(boundary: ForkBoundary | undefined) {
   return {
     kind: boundary.kind,
     seq: boundary.seq,
-    recordId: boundary.record?.id ?? null,
+    tools: boundary.tools.map(toToolChoice),
     mentions: boundary.mentions.length,
     mentionFileIds: boundary.mentionFiles.map((file) => file.id),
   };
@@ -543,7 +544,7 @@ export class ConversationOperations {
     const firstEntry = firstEdited
       ? {
           text: edit.text,
-          record: edit.record ?? null,
+          tools: edit.tools,
           schedule: null,
           files: editedFiles,
           mentions: edit.mentions,
@@ -562,13 +563,10 @@ export class ConversationOperations {
         mentions: firstEntry.mentions,
         description: session.description,
         reasoning: turn.reasoning,
-        ...(firstEntry.record === null ? {} : { record: firstEntry.record }),
+        tools: firstEntry.tools,
         ...(firstEntry.schedule === null
           ? {}
           : { schedule: firstEntry.schedule }),
-        ...(firstEdited || first.content.plan === undefined
-          ? {}
-          : { plan: first.content.plan }),
         // An edited first message is sent now; a kept one keeps its time.
         ...(firstEdited || first.content.sentAt === null
           ? {}
@@ -605,7 +603,7 @@ export class ConversationOperations {
             kind: AgentMessageKindSchema.enum.user_message,
             payload: {
               text: edit.text,
-              ...(edit.record === undefined ? {} : { record: edit.record }),
+              tools: edit.tools,
               files: editedFiles,
               mentions: edit.mentions,
             },
@@ -680,7 +678,7 @@ export class ConversationOperations {
         description: rootDescription(task.text),
         files: task.files,
         mentions: task.mentions,
-        ...(task.record === null ? {} : { record: task.record }),
+        tools: task.tools,
         ...(task.sentAt === null ? {} : { sentAt: task.sentAt }),
         firstEntryAt: new Date(first.createdAt),
       },

@@ -260,7 +260,9 @@ export class TrackerService {
         ownerId,
         {
           text,
-          ...(body.agentId === null ? {} : { recordId: body.agentId }),
+          ...(body.agentId === null
+            ? {}
+            : { tools: [{ kind: 'agent', id: body.agentId }] }),
         },
         { title: before.title, trackerTask: true },
       );

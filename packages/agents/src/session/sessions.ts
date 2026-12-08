@@ -1,8 +1,8 @@
 import {
   CHAT_TASK_TYPE,
-  type ChipRecord,
   type FileSummary,
   type Mention,
+  type MessageTool,
   type ModelChoice,
   type NotificationLevel,
   NotificationLevelSchema,
@@ -47,7 +47,7 @@ export const AnswerFieldSchema = z.strictObject({
  * The input of an agent task (data-model design-runtime.md, KD-8): only what the conversation does not hold —
  * for a subagent a `task` call started, the fields its answer must have. The version, the name, the team
  * member, the model, the description, the fork point and the start call live on the conversation's row; the
- * assignment and the chip are its `task` entry. The row is written in the transaction that creates the task.
+ * assignment and the tools are its `task` entry. The row is written in the transaction that creates the task.
  */
 export const AgentTaskInputSchema = z.object({
   answerFields: z.array(AnswerFieldSchema).optional(),
@@ -93,12 +93,10 @@ export interface SessionStart {
   readonly description: string;
   /** Set on a fork: the parent's history up to this entry precedes the session's. */
   readonly forkedThroughSeq?: number;
-  /** At a conversation's root, the chip of its first message. */
-  readonly record?: ChipRecord;
+  /** At a conversation's root, what the user chose for its first message; none when absent. */
+  readonly tools?: readonly MessageTool[];
   /** At a conversation's root a schedule started, its mark (schedules KD-5). */
   readonly schedule?: ScheduleMark;
-  /** At a conversation's root, its first message is sent in plan mode (turn-context KD-4). */
-  readonly plan?: true;
   /** The parent's tool call that started this child; absent on a root (data-model design-schema.md R3). */
   readonly startCallId?: string;
   /** A fork that keeps its source's first message: when that message was sent; otherwise the start's time. */
@@ -328,13 +326,12 @@ export class Sessions {
         firstRun,
         forkedThroughSeq: start.forkedThroughSeq ?? null,
       },
-      // The chip of a conversation's first message stays on the root's task (plan Notes 9a).
+      // The tools of a conversation's first message stay on the root's task (plan Notes 9a).
       {
         text: start.prompt,
-        record: start.record ?? null,
+        tools: [...(start.tools ?? [])],
         schedule: start.schedule ?? null,
         sentAt: root ? (start.sentAt ?? this.clock.now().toISOString()) : null,
-        ...(start.plan === undefined ? {} : { plan: start.plan }),
         files: [...(start.files ?? [])],
         mentions: [...(start.mentions ?? [])],
       },

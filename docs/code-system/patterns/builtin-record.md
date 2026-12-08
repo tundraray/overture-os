@@ -30,3 +30,4 @@
 - [design-schema.md](../../features/data-model/design-schema.md) — встроенные строки лежат только в своей миграции (KD-7)
 - [design-agents.md](../../features/data-model/design-agents.md) — агенты по умолчанию и `deep-research` в миграции встроенных строк (KD-4)
 - [design-training.md](../../features/self-learning/design-training.md) — встроенный тренер с ключом `trainer` и права обучать у роли «Супер-администратор» (KD-1, KD-8)
+- [judge-agent design-server.md](../../features/judge-agent/design-server.md) — встроенный судья с ключом `judge`, ребёнок тренера (KD-1)

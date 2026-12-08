@@ -1,8 +1,9 @@
 import {
   LibraryErrorCode,
   ThreadsErrorCodeSchema,
-  type ChipRecord,
+  chosenRecords,
   type DelayedRefusal,
+  type MessageTool,
 } from '@overture-os/contracts';
 import type { ChatTranslator } from '@/i18n/catalog';
 import { isApiRequestError } from '@/lib/api/api-request';
@@ -12,7 +13,7 @@ import { isApiRequestError } from '@/lib/api/api-request';
  * own text never shows: each reason has one fixed text.
  */
 
-/** The reason a refused delay names (DC-14): the chip's record is gone, the conversation is gone, or anything else. */
+/** The reason a refused delay names (DC-14): a chosen record is gone, the conversation is gone, or anything else. */
 function delayRefusalOf(error: unknown): DelayedRefusal {
   if (!isApiRequestError(error)) return 'not_accepted';
   if (error.code === LibraryErrorCode.RECORD_NOT_FOUND)
@@ -28,16 +29,19 @@ export const isSendAtPassed = (error: unknown): boolean =>
   error.code === ThreadsErrorCodeSchema.enum.SEND_AT_PASSED;
 
 /**
- * MC-9 reason. «Agent unavailable» names the chip's agent; a row without a chip cannot carry that refusal, and reads as
- * any other.
+ * MC-9 reason. «Agent unavailable» names the message's one record, and none of several: the refusal does not say which.
+ * A row without records cannot carry that refusal, and reads as any other.
  */
 export function delayedReasonText(
   t: ChatTranslator,
   refusal: DelayedRefusal,
-  record: ChipRecord | null,
+  tools: readonly MessageTool[],
 ): string {
-  if (refusal === 'agent_unavailable' && record !== null)
-    return t('delayed.reasons.agent_unavailable', { name: record.name });
+  const [record, ...others] = chosenRecords(tools);
+  if (refusal === 'agent_unavailable' && record !== undefined)
+    return others.length === 0
+      ? t('delayed.reasons.agent_unavailable', { name: record.name })
+      : t('delayed.reasons.one_unavailable');
   if (refusal === 'conversation_closed')
     return t('delayed.reasons.conversation_closed');
   return t('delayed.reasons.not_accepted');
@@ -47,10 +51,10 @@ export function delayedReasonText(
 export const delayRefusedText = (
   t: ChatTranslator,
   error: unknown,
-  record: ChipRecord | null,
+  tools: readonly MessageTool[],
 ): string =>
   t('sendLater.refused', {
-    reason: delayedReasonText(t, delayRefusalOf(error), record),
+    reason: delayedReasonText(t, delayRefusalOf(error), tools),
   });
 
 /**

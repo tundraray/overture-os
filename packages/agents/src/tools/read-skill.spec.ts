@@ -140,7 +140,7 @@ function callerOf(preloaded: readonly string[]): ToolCaller {
       model: 'anthropic/claude-haiku-5-5',
     },
     servers: [],
-    training: false,
+    trainingId: null,
     fixedTasks: null,
     memory: null,
     payerId: OWNER,
@@ -166,7 +166,10 @@ async function read(
           versionIds.includes(entry.version.id) ? [entry.version] : [],
         ),
     },
-    history: { answeredChip: async () => options.chip ?? null },
+    history: {
+      answeredRecords: async () =>
+        options.chip === undefined ? [] : [options.chip],
+    },
     logger,
   });
   const result = await tool.execute({
@@ -243,7 +246,7 @@ describe('read_skill reads only a skill of the step list', () => {
       args: { name: 'Manual' },
       chip: { id: OFF.header.id, kind: 'skill', name: 'Manual' },
       expected: ['success', 'OFF text'],
-      read: { skillId: OFF.header.id, foundBy: 'chip' },
+      read: { skillId: OFF.header.id, foundBy: 'chosen' },
     },
     {
       case: 'a chip naming a skill outside the list opens nothing',

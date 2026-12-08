@@ -88,8 +88,6 @@ export {
   ReviewOperations,
 } from './operations/review-operations';
 export {
-  type TestRunStart,
-  type TestRunTake,
   type TrainingStart,
   type TrainingStartRequest,
   TrainingOperations,
@@ -104,6 +102,7 @@ export {
   roundJudged,
   testRunPhase,
 } from './training/test-run-phase';
+export { trainingIdOf, trainingTasks } from './training/training-tree';
 export { MemoryRecords } from './tools/memory/memory-records';
 export {
   type UserAccept,

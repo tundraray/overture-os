@@ -106,7 +106,7 @@ describe('UC-5: the search of a user with 1 000 conversations stays in its budge
             {
               text: `Quarterly report on the client rare${n}x`,
               sentAt: '2026-12-01T10:00:00.000Z',
-              record: null,
+              tools: [],
               schedule: null,
               files: [],
               mentions: [],
@@ -136,7 +136,7 @@ describe('UC-5: the search of a user with 1 000 conversations stays in its budge
             {
               text: `Review the logs of client ${n}`,
               sentAt: null,
-              record: null,
+              tools: [],
               schedule: null,
               files: [],
               mentions: [],

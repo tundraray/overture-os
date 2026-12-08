@@ -77,7 +77,7 @@ function toolOver(resolution: NamedStartResolution) {
       asked.push(request);
       return resolution;
     },
-    answeredChip: async () => null,
+    history: { answeredRecords: async () => [] },
     auditStartRefusal: async () => undefined,
     sessions: {
       ensureSession: async (_task, start) => {
@@ -194,7 +194,7 @@ describe('start_deep_agent on the confirmed brief', () => {
         name: EDITED_DEEP_AGENT_NAME,
         kind: 'deep_agent',
         callerModel: CHAT_MODEL,
-        chip: null,
+        chosen: [],
       },
     ]);
     expect(started).toEqual(expectedStarts);

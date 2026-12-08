@@ -3,8 +3,8 @@
 import { useTranslations } from 'next-intl';
 
 /**
- * Self-learning TR-01, MC-10: a past-task replay of a training, or a test run's, takes no message
- * (trainer-continue KD-1); the trainer's own conversation has `TrainerFooter`.
+ * Self-learning TR-01, MC-10: a past-task replay of a training, a test run's trainer and the agents below it take no
+ * message (trainer-continue KD-1); a training's own conversation has `TrainerFooter`.
  */
 export function TrainingLine({ testRun }: { testRun: boolean }) {
   const t = useTranslations('chat.training');

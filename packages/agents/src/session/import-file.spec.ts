@@ -142,7 +142,7 @@ describe('importedTitle', () => {
 const AT = '2026-12-01T10:00:00.000Z';
 const message = {
   text: 'Hi',
-  record: null,
+  tools: [],
   sentAt: null,
   files: [],
   mentions: [],
@@ -238,6 +238,11 @@ describe('parseImportFile accepts only a file the import can write', () => {
 // KD-6: an imported conversation keeps no tie to the source's schedules, plan mode, subagent tasks or model
 // reasoning; an open delegated call without its tasks closes as interrupted when the import ends the history.
 describe('importedEntries leaves the ties to the source behind', () => {
+  const AGENT_CHIP = {
+    id: '7f3c1a52-4b8e-4c1d-9a0e-2d6b5f8e1c40',
+    kind: 'agent',
+    name: 'Log review',
+  };
   const parsed = parseImportFile(
     exportText([
       {
@@ -245,7 +250,7 @@ describe('importedEntries leaves the ties to the source behind', () => {
         content: {
           ...task.content,
           schedule: { scheduleId: 's1', name: 'Daily', manual: false },
-          plan: true,
+          tools: [AGENT_CHIP, { kind: 'plan' }],
         },
       },
       {
@@ -255,7 +260,7 @@ describe('importedEntries leaves the ties to the source behind', () => {
         content: {
           ...message,
           schedule: { scheduleId: 's1', name: 'Daily', manual: false },
-          plan: true,
+          tools: [AGENT_CHIP, { kind: 'plan' }],
         },
       },
       {
@@ -282,8 +287,8 @@ describe('importedEntries leaves the ties to the source behind', () => {
     expect(
       importedEntries(parsed.file.entries).map((entry) => entry.content),
     ).toEqual([
-      { ...message, schedule: null },
-      { ...message, schedule: null },
+      { ...message, tools: [AGENT_CHIP], schedule: null },
+      { ...message, tools: [AGENT_CHIP], schedule: null },
       answer.content,
       { callId: 'c1', startedAt: AT },
     ]);

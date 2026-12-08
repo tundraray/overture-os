@@ -130,8 +130,8 @@ export type AgentMention = {
  * conversations, documents and tasks to mention, read after a pause in typing (composer-context KD-2, MN-01); `/` as
  * the field's first character opens "Commands" (chat-scheduling SL-01, KD-6). The field stays assistant-ui's input and
  * takes the combobox role while the list is open; focus never leaves it. A choice removes the sign with what was typed
- * after it: an agent puts the same chip as «+», replacing the previous one; a conversation, document or task puts its
- * pill after the field's pills (MC-4); "Schedule" starts the phrase "Schedule: " and keeps the chip; "Compact context",
+ * after it: an agent puts the same chip as «+» after the field's chips; a conversation, document or task puts its
+ * pill after the field's pills (MC-4); "Schedule" starts the phrase "Schedule: " and keeps the chips; "Compact context",
  * offered while the view says `compactable`, compacts the history at once (context-compaction KD-10); the other commands
  * do what their «+» item does; a skill of "Skills", the group after "Commands", puts the same chip as «+». Nothing is
  * sent.
@@ -186,7 +186,7 @@ export function useAgentMention(target: SeedTarget): AgentMention {
               name: t('commands.schedule'),
               hint: t('commands.scheduleHint'),
               group: 'commands',
-              // Only a phrase, through `setText`: a text seed would drop the agent chip (KD-6).
+              // Only a phrase, through `setText`: a text seed would drop the agent chips (KD-6).
               inserted: t('commands.scheduleText'),
             },
             // context-compaction KD-10: puts nothing in the field and compacts at once (the exception to FR-08).

@@ -1,6 +1,7 @@
 import {
   AgentMessageKindSchema,
   type AgentStatus,
+  TRAINER_TASK_TYPE,
 } from '@overture-os/contracts';
 import type { TaskControl } from '@overture-os/runtime';
 import { z } from 'zod';
@@ -13,10 +14,11 @@ import {
   descendantsOf,
   hasOpenQuestion,
 } from '../../session/task-tree';
+import { trainingIdOf } from '../../training/training-tree';
 import type { InCommitAgentTool, OutsideAgentTool, ToolCaller } from '../tool';
 
 /** The task operations the built-in tools use. */
-export type BuiltinTasks = Pick<TaskControl, 'listTree' | 'stop'>;
+export type BuiltinTasks = Pick<TaskControl, 'get' | 'listTree' | 'stop'>;
 
 const ListAgentsArgsSchema = z.object({});
 type ListAgentsArgs = z.infer<typeof ListAgentsArgsSchema>;
@@ -106,7 +108,9 @@ type MessageAgentArgs = z.infer<typeof MessageAgentArgsSchema>;
 /**
  * `message_agent` in the commit transaction (design-agents.md): the target is only a
  * descendant of the caller (`unknown_agent` otherwise); the message goes with `revive`, so a finished
- * descendant continues. A message to a stopped agent carries the `resume` mark (plan Notes 5).
+ * descendant continues. A message to a stopped agent carries the `resume` mark (plan Notes 5). The agents of a
+ * training are `unknown_agent` outside it: a message would revive a finished one. The one exception is the trainer of
+ * a test run its chat started: the chat passes it the user's requests, and the message revives it for the next round.
  */
 export function createMessageAgentTool(deps: {
   readonly tasks: BuiltinTasks;
@@ -120,7 +124,14 @@ export function createMessageAgentTool(deps: {
     async execute({ args, caller, effects }) {
       const tree = await deps.tasks.listTree(caller.rootId, caller.ownerId);
       const target = descendantOf(tree, caller.agentId, args.agentId);
-      if (target === undefined)
+      const ownTrainer =
+        target?.type === TRAINER_TASK_TYPE &&
+        target.parentId === caller.agentId;
+      if (
+        target === undefined ||
+        (!ownTrainer &&
+          (await trainingIdOf(deps.tasks, target)) !== caller.trainingId)
+      )
         return { kind: 'refused', reason: 'unknown_agent' };
       const targetParent =
         tree.find((task) => task.taskId === target.parentId) ?? null;

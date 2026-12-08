@@ -19,7 +19,6 @@ import {
   RECORD_MAX_TURNS_MAX,
   RECORD_MAX_TURNS_MIN,
   RECORD_NAME_MAX_LENGTH,
-  RECORD_PROMPT_MAX_LENGTH,
   RECORD_SKILLS_MAX,
   SKILL_PART_DESCRIPTION_MAX_LENGTH,
   SKILL_PART_NAME_MAX_LENGTH,
@@ -415,7 +414,6 @@ export function AgentFields({
         label={t('fields.prompt')}
         hint={t('agentFields.promptHint')}
         value={content.prompt}
-        max={RECORD_PROMPT_MAX_LENGTH}
         multiline
         long
         error={errors.prompt}
@@ -748,8 +746,8 @@ type TextFieldProps = {
   label: string;
   hint?: string;
   value: string;
-  /** The contract's limit, shown as "{characters} / {limit}". */
-  max: number;
+  /** The contract's limit, shown as "{characters} / {limit}"; without one only the characters are counted. */
+  max?: number;
   /** `false` — the limit is only counted and checked on save; otherwise the field stops at it. */
   enforceMax?: boolean;
   multiline?: boolean;
@@ -796,7 +794,7 @@ function TextField({
           aria-hidden
           className={cn(CAPTION, 'text-muted-foreground tabular-nums')}
         >
-          {`${value.length} / ${max}`}
+          {max === undefined ? value.length : `${value.length} / ${max}`}
         </span>
       </div>
       {multiline ? (

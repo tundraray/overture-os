@@ -2,14 +2,13 @@ import type {
   Comparison,
   ConversationTraining,
   TaskStatus,
-  TestRunPhase,
   TestRunSummary,
   TrainerClosedReason,
   TrainingStatus,
 } from '@overture-os/contracts';
 import type { AgentRecordRow, TrainingRow } from '@overture-os/db';
 
-/** A training's state from its root task's status (design-training.md). */
+/** A training's or test run's state from its `trainer` task's status (design-training.md). */
 export function trainingStatus(root: TaskStatus): TrainingStatus {
   switch (root) {
     case 'completed':
@@ -53,35 +52,28 @@ export function recommendation(
 }
 
 /**
- * Why a trainer's conversation takes no message or retry now, `null` when it takes one (trainer-continue
- * design-server.md, KD-1; pure-decision.md): one rule for a training and a test run. Closed only while the trainer
- * works — a training's root has not finished, a test run is in its working phase — and for good once a test run's
- * agent is taken or the trained or created agent is deleted. A finished trainer, at the cap, stopped or failed
- * included, takes a message: it revives.
+ * Why a trainer takes no message or retry now, `null` when it takes one (trainer-continue design-server.md, KD-1;
+ * pure-decision.md): a test run's never does — the user answers its cards, and a finished one stays finished. A
+ * training's is closed while it has not finished and for good once its agent is deleted; a finished one, at the cap,
+ * stopped or failed included, takes a message: it revives.
  */
 export function trainerClosedReason(facts: {
+  readonly testRun: boolean;
   readonly rootStatus: TaskStatus;
-  /** The test run's phase; `null` for a training. */
-  readonly testRunPhase: TestRunPhase | null;
-  /** The trained agent, or the one the test run created, is deleted. */
+  /** The trained agent is deleted. */
   readonly agentDeleted: boolean;
 }): TrainerClosedReason | null {
-  const { testRunPhase } = facts;
-  if (testRunPhase === 'taken') return 'taken';
+  if (facts.testRun) return 'test_run';
   if (facts.agentDeleted) return 'agent_deleted';
-  const working =
-    testRunPhase === null
-      ? trainingStatus(facts.rootStatus) === 'running'
-      : testRunPhase === 'working';
-  return working ? 'working' : null;
+  return trainingStatus(facts.rootStatus) === 'running' ? 'working' : null;
 }
 
 /**
  * The `training` field of a view of `agentId` (self-learning design-training.md;
- * design-test-run.md): the `trainings` row of its tree's root, which exists only when
- * the root is a `trainer` task. `agent` — the row's agent as `findAny` reads it, deleted ones too: its name stays, its
- * id only while it is not deleted. `run` — the test run's summary in its own conversation's view, otherwise `null`;
- * `closedReason` — why the tree's trainer takes no message now (trainer-continue design-server.md, KD-1); `round` —
+ * design-test-run.md): the `trainings` row of the training the agent belongs to
+ * (`trainingIdOf`). `agent` — the row's agent as `findAny` reads it, deleted ones too: its name stays, its
+ * id only while it is not deleted. `run` — the test run's summary in its trainer's view, otherwise `null`;
+ * `closedReason` — why the trainer takes no message now (trainer-continue design-server.md, KD-1); `round` —
  * a training's latest round, `null` in a test run.
  */
 export function trainingOf(

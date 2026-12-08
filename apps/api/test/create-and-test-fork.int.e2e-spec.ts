@@ -19,7 +19,6 @@ import {
 } from '@overture-os/agents/testing';
 import {
   AgentTasksViewSchema,
-  TestRunStartedSchema,
   ThreadForksResponseSchema,
   ThreadSummarySchema,
   type ConversationView,
@@ -477,10 +476,10 @@ describe('create-and-test / fork - a conversation forks into an independent copy
   );
 
   // UC-4 (AC-11.3, DC-2).
-  // Catches: a fork of a conversation whose chat answers, that waits for a decision, whose agent works, or that is not a chat; a
+  // Catches: a fork of a conversation whose chat answers, that waits for a decision or whose agent works; a
   //   conversation made by a refused fork.
   it(
-    'FK-4: an answering chat, an open decision, a working agent and a test run -> 409 FORK_REFUSED with the reason, nothing made',
+    'FK-4: an answering chat, an open decision and a working agent -> 409 FORK_REFUSED with the reason, nothing made',
     async () => {
       const session = await user();
       const api = chatApi(harness.app, session);
@@ -526,23 +525,10 @@ describe('create-and-test / fork - a conversation forks into an independent copy
       await untilAnswered(api, delegatingId, 'A reader is on it.');
       await child.called(1);
 
-      // A test run
-      const description = `UC-4: an agent that sorts orders ${randomUUID().slice(0, 8)}`;
-      const trainerHeld = createLatch();
-      const trainer = harness.model.script({ task: description }, [
-        { latch: trainerHeld, text: 'Thinking.' },
-      ]);
-      const { testRunId } = await expectBody(
-        apiRequest(harness.app, session, 'post', '/test-runs', { description }),
-        201,
-        TestRunStartedSchema,
-      );
-      await trainer.called(1);
-
       const threadsBefore = (await api.listThreads()).threads.map(
         (one) => one.id,
       );
-      const sources = [answeringId, awaitingId, delegatingId, testRunId];
+      const sources = [answeringId, awaitingId, delegatingId];
       const reasons: string[] = [];
       for (const sourceId of sources)
         reasons.push(await refusal(api, sourceId));
@@ -551,7 +537,6 @@ describe('create-and-test / fork - a conversation forks into an independent copy
         'answering',
         'awaiting_confirmation',
         'tasks_running',
-        'not_a_chat',
       ]);
       expect(
         (await api.listThreads()).threads.map((one) => one.id).sort(),
@@ -561,7 +546,6 @@ describe('create-and-test / fork - a conversation forks into an independent copy
 
       held.open();
       childHeld.open();
-      await api.stopAgent(testRunId);
     },
     TEST_TIMEOUT_MS,
   );

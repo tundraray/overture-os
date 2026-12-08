@@ -106,7 +106,6 @@ describe('feed-store - send key (KD-3)', () => {
       for (const step of steps) {
         const sent = store.send(
           'retry me',
-          undefined,
           step.quiet ? { quiet: true } : undefined,
         );
         if (step.accepted) await expect(sent).resolves.toBeUndefined();
@@ -325,7 +324,7 @@ describe('feed-store - send order and waiting for files (conversation-files KD-3
       run: async ({ store, snap }) => {
         const a = upload(1, 'a.csv', true);
         const b = upload(2, 'b.png', true);
-        await store.send('look', undefined, { files: [b.tile, a.tile] });
+        await store.send('look', { files: [b.tile, a.tile] });
         snap();
       },
       log: ['waiting: -; sent: look[b.png,a.csv]#k1; failure: -'],
@@ -334,7 +333,7 @@ describe('feed-store - send order and waiting for files (conversation-files KD-3
       row: 'a tile still uploading: the message waits in the tray and goes once the file is uploaded',
       run: async ({ store, snap }) => {
         const a = upload(1, 'a.csv', false);
-        const sent = store.send('look', undefined, { files: [a.tile] });
+        const sent = store.send('look', { files: [a.tile] });
         await Promise.resolve();
         snap();
         a.finish();
@@ -350,7 +349,7 @@ describe('feed-store - send order and waiting for files (conversation-files KD-3
       row: 'a text message sent while the first waits goes after it',
       run: async ({ store, snap }) => {
         const a = upload(1, 'a.csv', false);
-        const first = store.send('first', undefined, { files: [a.tile] });
+        const first = store.send('first', { files: [a.tile] });
         const second = store.send('second');
         await Promise.resolve();
         snap();
@@ -368,7 +367,7 @@ describe('feed-store - send order and waiting for files (conversation-files KD-3
       run: async ({ store, snap }) => {
         const a = upload(1, 'a.csv', false);
         const b = upload(2, 'b.png', true);
-        const first = store.send('first', undefined, {
+        const first = store.send('first', {
           files: [b.tile, a.tile],
         });
         const second = store.send('second');
@@ -386,12 +385,12 @@ describe('feed-store - send order and waiting for files (conversation-files KD-3
       refused: 'look',
       run: async ({ store, snap }) => {
         const a = upload(1, 'a.csv', true);
-        await expect(
-          store.send('look', undefined, { files: [a.tile] }),
-        ).rejects.toThrow('refused');
+        await expect(store.send('look', { files: [a.tile] })).rejects.toThrow(
+          'refused',
+        );
         snap();
         const returned = store.getState().sendFailure?.files ?? [];
-        await store.send('look', undefined, { files: returned });
+        await store.send('look', { files: returned });
         snap();
       },
       log: [

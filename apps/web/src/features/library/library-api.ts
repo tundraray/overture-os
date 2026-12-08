@@ -8,8 +8,6 @@ import {
   PluginEnabledSchema,
   RecordDetailSchema,
   RecordSummarySchema,
-  TestRunStartedSchema,
-  TestRunTakenSchema,
   TestRunViewSchema,
   TrainingActivatedSchema,
   TrainingStartedSchema,
@@ -31,9 +29,6 @@ import {
   type RecordSummary,
   type RevertMemoryBody,
   type RollbackRecordBody,
-  type StartTestRunBody,
-  type TestRunStarted,
-  type TestRunTaken,
   type TestRunView,
   type TrainingActivated,
   type TrainingStarted,
@@ -194,21 +189,8 @@ export const libraryApi = {
       method: 'POST',
       schema: TrainingActivatedSchema,
     }),
-  startTestRun: (body: StartTestRunBody): Promise<TestRunStarted> =>
-    apiRequest({
-      path: '/api/test-runs',
-      method: 'POST',
-      body,
-      schema: TestRunStartedSchema,
-    }),
   testRun: (testRunId: string): Promise<TestRunView> =>
     apiRequest({ path: testRunRoute(testRunId), schema: TestRunViewSchema }),
-  takeTestRun: (testRunId: string): Promise<TestRunTaken> =>
-    apiRequest({
-      path: `${testRunRoute(testRunId)}/take`,
-      method: 'POST',
-      schema: TestRunTakenSchema,
-    }),
   activateTestRun: (
     testRunId: string,
     version: number,

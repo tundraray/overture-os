@@ -10,6 +10,7 @@ import {
 } from '../agents/agents';
 import {
   AgentContentSchema,
+  type ChipRecord,
   ChipRecordSchema,
   DeepAgentContentSchema,
   IdSchema,
@@ -31,6 +32,8 @@ import {
 } from './tracker';
 import {
   TestRunSummarySchema,
+  TRAINER_OFFER_CONFIRMATION,
+  TRAINER_PLAN_CONFIRMATION,
   TrainerClosedReasonSchema,
   TrainingRoundSchema,
 } from '../agents/training';
@@ -301,17 +304,77 @@ export type MentionOptionsResponse = z.infer<
 >;
 
 // ---------------------------------------------------------------------------------------------------
+// What the user chose in the composer
+
+/** The test-run trainer: the chat starts it as its sub-agent to create and test a new agent with the user. */
+const TrainerToolSchema = z.object({ kind: z.literal('trainer') });
+
+/** Plan mode: the agent only reads until the user approves its steps (turn-context KD-4). */
+const PlanToolSchema = z.object({ kind: z.literal('plan') });
+
+/**
+ * One choice of the composer as a request names it: a library agent (`agent` and `deep_agent` records), a skill,
+ * plan mode or the trainer. `id` is not checked as a UUID here: the service answers any id it cannot use with the same 404 as an
+ * invisible record.
+ */
+const ToolChoiceSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('agent'), id: z.string().min(1) }),
+  z.object({ kind: z.literal('skill'), id: z.string().min(1) }),
+  PlanToolSchema,
+  TrainerToolSchema,
+]);
+export type ToolChoice = z.infer<typeof ToolChoiceSchema>;
+
+/** The `tools` of a request: each record once, plan mode and the trainer at most once each. */
+const ToolChoicesSchema = z
+  .array(ToolChoiceSchema)
+  .refine(
+    (tools) =>
+      new Set(tools.map((tool) => ('id' in tool ? tool.id : tool.kind)))
+        .size === tools.length,
+    { message: 'A tool is chosen at most once' },
+  );
+
+/** One choice as a message keeps it: the chip of a chosen record, plan mode or the trainer. */
+export const MessageToolSchema = z.discriminatedUnion('kind', [
+  ChipRecordSchema,
+  PlanToolSchema,
+  TrainerToolSchema,
+]);
+export type MessageTool = z.infer<typeof MessageToolSchema>;
+
+/** The records among a message's tools, in the order they were chosen. */
+export function chosenRecords(tools: readonly MessageTool[]): ChipRecord[] {
+  return tools.filter((tool) => 'id' in tool);
+}
+
+/** The message is sent in plan mode. */
+export function inPlanMode(tools: readonly MessageTool[]): boolean {
+  return tools.some((tool) => tool.kind === 'plan');
+}
+
+/** The message asks for the test-run trainer. */
+export function choosesTrainer(
+  tools: readonly (MessageTool | ToolChoice)[],
+): boolean {
+  return tools.some((tool) => tool.kind === 'trainer');
+}
+
+/** A message's tool as a request names it. */
+export function toToolChoice(tool: MessageTool): ToolChoice {
+  if (!('id' in tool)) return tool;
+  return { kind: tool.kind === 'skill' ? 'skill' : 'agent', id: tool.id };
+}
+
+// ---------------------------------------------------------------------------------------------------
 // Requests
 
 /**
- * Body of POST /threads/:threadId/messages and POST /agents/:agentId/messages. `recordId` is the
- * record chip; it is not checked as a UUID here: the service answers any id it cannot start with the
- * same 404 as an invisible record. `sendKey` is the send's key (runtime-fixes design-send.md, KD-5): one
+ * Body of POST /agents/:agentId/messages. `sendKey` is the send's key (runtime-fixes design-send.md, KD-5): one
  * key is one send of the user, a repeat of it creates nothing.
  */
 export const SendMessageRequestSchema = z.object({
   text: ChatTextSchema,
-  recordId: z.string().min(1).optional(),
   sendKey: z.uuid(),
 });
 export type SendMessageRequest = z.infer<typeof SendMessageRequestSchema>;
@@ -328,8 +391,8 @@ const ThreadMessageBodySchema = SendMessageRequestSchema.extend({
   files: z.array(z.uuid()).optional(),
   model: ModelChoiceSchema.shape.model.optional(),
   reasoning: ModelChoiceSchema.shape.reasoning.optional(),
-  /** The message is sent in plan mode: the agent only reads until the user approves its steps (KD-4). */
-  plan: z.boolean().optional(),
+  /** What the user chose in the composer; absent or empty — nothing. */
+  tools: ToolChoicesSchema.optional(),
   /** The message's mentions (composer-context KD-1): references, snapshotted by the send. */
   mentions: MentionRefsSchema.optional(),
 });
@@ -353,7 +416,7 @@ export type SendThreadMessageRequest = z.infer<
 >;
 
 /**
- * Why a delayed message was not sent (composer-context KD-7): the chip is no longer available to the user, the
+ * Why a delayed message was not sent (composer-context KD-7): a chosen record is no longer available to the user, the
  * conversation does not accept messages, or any other refusal of the send. A model or quota refusal is the turn's.
  */
 export const DelayedRefusalSchema = z.enum([
@@ -370,8 +433,7 @@ export type DelayedRefusal = z.infer<typeof DelayedRefusalSchema>;
 export const DelayMessageRequestSchema = ThreadMessageBodySchema.pick({
   text: true,
   files: true,
-  recordId: true,
-  plan: true,
+  tools: true,
   mentions: true,
 })
   .extend({ sendAt: z.iso.datetime({ offset: true }) })
@@ -379,14 +441,13 @@ export const DelayMessageRequestSchema = ThreadMessageBodySchema.pick({
 export type DelayMessageRequest = z.infer<typeof DelayMessageRequestSchema>;
 
 /**
- * A delayed message as the user composed it, the `message` of its row: the text, the files' summaries, the chip,
- * the plan mark and the mentions' references — no snapshots, the send at its term takes them (AC-03.4).
+ * A delayed message as the user composed it, the `message` of its row: the text, the files' summaries, the
+ * tools and the mentions' references — no snapshots, the send at its term takes them (AC-03.4).
  */
 export const DelayedMessageContentSchema = z.object({
   text: MessageTextSchema,
   files: z.array(FileSummarySchema),
-  record: ChipRecordSchema.nullable(),
-  plan: z.boolean(),
+  tools: z.array(MessageToolSchema),
   mentions: z.array(MentionRefSchema),
 });
 export type DelayedMessageContent = z.infer<typeof DelayedMessageContentSchema>;
@@ -415,7 +476,7 @@ export type SendDelayedResponse = z.infer<typeof SendDelayedResponseSchema>;
 /**
  * Body of POST /threads/:threadId/fork (improvements design-server.md, KD-6), optional: at most one of `throughSeq` —
  * the message the fork inherits the history through — and `edit` — the user's message `seq` replaced by `text`
- * (with its chip, as a send). Neither forks the whole conversation. The edit carries no files: the fork takes the
+ * (with its `tools`, as a send). Neither forks the whole conversation. The edit carries no files: the fork takes the
  * edited message's, and its `text` may be empty only when that message has files (conversation-files KD-2), which
  * the server checks.
  */
@@ -426,6 +487,7 @@ export const ForkRequestSchema = z
       .extend({
         text: MessageTextSchema,
         seq: z.number().int().min(1),
+        tools: ToolChoicesSchema.optional(),
         /** The mentions of the edited text (composer-context DC-4); without them the edit carries none. */
         mentions: MentionRefsSchema.optional(),
       })
@@ -461,7 +523,8 @@ export type AgentListQuery = z.infer<typeof AgentListQuerySchema>;
  * («allow in this conversation») also allows the card's MCP pair to the conversation; only with `approve: true`.
  * `answers` — the user's answers to an `agents.question` card, one per question; without them every question
  * stays unanswered (agent-guidance KD-1). `token` — the user's own token on an `agents.connect` card of a `token`
- * server (personal-token KD-3): it goes to his account, never into the card's resolution.
+ * server (personal-token KD-3): it goes to his account, never into the card's resolution. `comment` — what the user
+ * says with a refusal; the agent reads it.
  */
 export const DecisionRequestSchema = z
   .object({
@@ -473,10 +536,15 @@ export const DecisionRequestSchema = z
       .max(ASK_USER_QUESTIONS_MAX)
       .optional(),
     token: McpTokenSchema.optional(),
+    comment: ChatTextSchema.optional(),
   })
   .refine((body) => body.approve || body.allowInConversation === undefined, {
     message: 'allowInConversation needs approve: true',
     path: ['allowInConversation'],
+  })
+  .refine((body) => !body.approve || body.comment === undefined, {
+    message: 'comment needs approve: false',
+    path: ['comment'],
   });
 export type DecisionRequest = z.infer<typeof DecisionRequestSchema>;
 
@@ -660,10 +728,10 @@ export type ScheduleMark = z.infer<typeof ScheduleMarkSchema>;
 
 /**
  * One entry of an agent's history (design-agents.md, HistoryEntry) as the agents' `history` returns it:
- * a `model_answer` carries its tool calls. A `task` carries a chip only at a conversation's root: its
+ * a `model_answer` carries its tool calls. A `task` carries `tools` only at a conversation's root: its
  * first message becomes the root's task. `schedule` marks a message a schedule sent; `null` for one typed
  * by hand. `sentAt` — when the user sent a `task` or a `user_message`, ISO 8601 in UTC; `null` on a subagent's
- * `task` (turn-context KD-1). `plan` — `true` on a message sent in plan mode, absent otherwise (KD-4). `files` — the
+ * `task` (turn-context KD-1). `tools` — what the user chose for the message, empty without any. `files` — the
  * message's attachments, empty without any (conversation-files KD-2). `mentions` — its mentions with their snapshots,
  * empty without any (composer-context KD-1).
  */
@@ -672,10 +740,9 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
     'task',
     z.object({
       text: z.string(),
-      record: ChipRecordSchema.nullable(),
+      tools: z.array(MessageToolSchema),
       schedule: ScheduleMarkSchema.nullable(),
       sentAt: z.iso.datetime().nullable(),
-      plan: z.boolean().optional(),
       files: z.array(FileSummarySchema),
       mentions: z.array(MentionSchema),
     }),
@@ -684,10 +751,9 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
     'user_message',
     z.object({
       text: z.string(),
-      record: ChipRecordSchema.nullable(),
+      tools: z.array(MessageToolSchema),
       schedule: ScheduleMarkSchema.nullable(),
       sentAt: z.iso.datetime().nullable(),
-      plan: z.boolean().optional(),
       files: z.array(FileSummarySchema),
       mentions: z.array(MentionSchema),
     }),
@@ -811,6 +877,8 @@ export const ConfirmationKindSchema = z.enum([
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
   AGENTS_ACTION_PLAN_CONFIRMATION,
   AGENTS_CONNECT_CONFIRMATION,
+  TRAINER_PLAN_CONFIRMATION,
+  TRAINER_OFFER_CONFIRMATION,
 ]);
 export type ConfirmationKind = z.infer<typeof ConfirmationKindSchema>;
 
@@ -875,7 +943,7 @@ export const ConfirmationSchema = z.object({
   /**
    * Set when `resolved`: the decision and the arguments the call ran with; `allowInConversation` only when the
    * answer was «allow in this conversation»; `answers` only on an answered `agents.question` card, absent on a
-   * skipped one.
+   * skipped one; `comment` only on a refusal the user gave one with.
    */
   resolution: z
     .object({
@@ -883,6 +951,7 @@ export const ConfirmationSchema = z.object({
       args: z.unknown(),
       allowInConversation: z.literal(true).optional(),
       answers: z.array(QuestionAnswerSchema).optional(),
+      comment: z.string().optional(),
     })
     .nullable(),
   createdAt: z.iso.datetime(),
@@ -928,9 +997,9 @@ export const RecordFocusSchema = z.object({
 export type RecordFocus = z.infer<typeof RecordFocusSchema>;
 
 /**
- * The training an agent of a training tree belongs to (self-learning
- * design-training.md): the trained agent, the training — the id of the tree's root — and whether this is the
- * trainer's own conversation rather than a replay. `null` outside a training tree. In a test run
+ * The training an agent belongs to (self-learning design-training.md): the trained agent, the training — its
+ * trainer's id — and whether this is the trainer itself rather than a replay below it. `null` outside a training, the
+ * chat that started a test run included. In a test run
  * (`testRun`) `agentId` is `null` until the agent is created and after it is deleted.
  */
 export const ConversationTrainingSchema = z
@@ -939,7 +1008,7 @@ export const ConversationTrainingSchema = z
     trainingId: IdSchema,
     isRoot: z.boolean(),
     testRun: z.boolean(),
-    /** The test run's summary in its own conversation's view (create-and-test design-trainer-dialog.md, KD-9); otherwise `null`. */
+    /** The test run's summary in its trainer's history view (create-and-test design-trainer-dialog.md, KD-9); otherwise `null`. */
     run: TestRunSummarySchema.nullable(),
     /** Why the tree's trainer takes no message now (trainer-continue design-server.md, KD-1); `null` — it takes one. */
     closedReason: TrainerClosedReasonSchema.nullable(),

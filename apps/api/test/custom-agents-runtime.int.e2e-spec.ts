@@ -239,7 +239,7 @@ function listingHeads(call: ModelCall, tool: string): string[] {
     .map((line) => line.slice(2).split(' — ')[0] ?? '');
 }
 
-/** The user's message as the root's model reads it with a record chip (model-step.ts `withChip`). */
+/** The user's message as the root's model reads it with a record chip (step-common.ts `chosenLine`). */
 function chipText(
   text: string,
   record: { kind: string; id: string; name: string },
@@ -561,8 +561,8 @@ describe('custom-agents / runtime - API integration (real AppModule + real Postg
   //      Given Anya leads a plugin with R, a copy of her agent, the administrator gives it to SRE and Boris turned it on; When Boris writes
   //      any message; Then his root's first model call lists R as `<plugin>:<name>` (author Anya); Boris turns the plugin off and writes again:
   //      R is gone from the list (plugins KD-5; the 'offer in the main chat' switch of a share is gone), while Anya's own root starts her
-  //      personal agent. Boris turns the plugin on; he sends a message with a chip `recordId` of R: 200, the
-  //      root's input carries R's number and the chip appears in the history (`record`: id, kind, name); the root starts R by its name; the child's
+  //      personal agent. Boris turns the plugin on; he sends a message with R in its `tools`: 200, the
+  //      root's input carries R's number and the chip appears in the history (`tools`: id, kind, name); the root starts R by its name; the child's
   //      `AgentView.origin` names R, version 1, author `{ Anya }`, `firstRun: true`, and the second start of R by Boris has `firstRun: false`.
   //      The chip with a number the chat of Boris cannot launch (a personal record of Gleb, a record of a plugin given to Payments, R with the plugin off, a
   //      number that does not exist) -> 404 `RECORD_NOT_FOUND`, the same body for each, and no `runtime_*` queue row or history entry was added
@@ -575,7 +575,7 @@ describe('custom-agents / runtime - API integration (real AppModule + real Postg
   //   user with no role because it asks the audience of the chat record; a list read once per conversation (a colleague's new agent or
   //   a switched-off one appears or lingers until a new conversation); the list built from the AUTHOR's view or including `offerInChat` off;
   //   a chip checked against the whole library instead of what the chat may launch (a colleague's private record is launched through a
-  //   crafted `recordId`), or a rejected chip that still enqueued the message; the author's label missing; a restart whose refusal is a 500 or whose
+  //   crafted id), or a rejected chip that still enqueued the message; the author's label missing; a restart whose refusal is a 500 or whose
   //   `model` is lost; a migrated agent that violates its own content schema and fails only at the first real start.
   // @category: core-functionality
   // @dependency: LibraryService (listVisible, resolve, resolveBuiltin), ConversationsService (chip), ThreadsController, start_agent / start_deep_agent, AccessService, IdentityDirectory, runtime workers, Postgres
@@ -779,7 +779,11 @@ describe('custom-agents / runtime - API integration (real AppModule + real Postg
       const sent = await api(boris).raw(
         'post',
         `/threads/${borisThread}/messages`,
-        { text: chipped, recordId: r.id, sendKey: randomUUID() },
+        {
+          text: chipped,
+          tools: [{ kind: 'agent', id: r.id }],
+          sendKey: randomUUID(),
+        },
       );
       expect(sent.status).toBe(202);
       const chippedView = await untilAnswered(
@@ -790,7 +794,7 @@ describe('custom-agents / runtime - API integration (real AppModule + real Postg
       expect(
         chippedView.entries.flatMap((entry) =>
           entry.kind === 'user_message' && entry.content.text === chipped
-            ? [entry.content.record]
+            ? entry.content.tools
             : [],
         ),
       ).toEqual([{ id: r.id, kind: 'agent', name: rName }]);
@@ -828,7 +832,7 @@ describe('custom-agents / runtime - API integration (real AppModule + real Postg
         expectError(
           api(boris).raw('post', `/threads/${borisThread}/messages`, {
             text: 'INT-3 B: a chip outside what the chat may launch',
-            recordId,
+            tools: [{ kind: 'agent', id: recordId }],
             sendKey: randomUUID(),
           }),
           404,

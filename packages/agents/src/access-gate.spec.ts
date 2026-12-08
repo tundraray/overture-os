@@ -292,6 +292,7 @@ async function agentOver(access: AccessGate, session: Session) {
     conversationRows: sessionRows,
     // The specs hand the steps an empty turn: no group is read.
     runtimeTools: { tools: [], maxDepth: 3 },
+    startTrainer: { tools: [] },
     ownTools: {
       named: [],
       reading: [],
@@ -418,7 +419,12 @@ describe('the model call goes at the level of the turn, only on a model the cata
         messageId: 'm1',
         seq: 1,
         kind: 'user_message',
-        payload: { text: 'what changed?', files: [], mentions: [] },
+        payload: {
+          text: 'what changed?',
+          tools: [],
+          files: [],
+          mentions: [],
+        },
         revive: false,
         createdAt: new Date(0),
       },

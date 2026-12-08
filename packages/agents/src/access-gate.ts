@@ -1,4 +1,7 @@
-import type { ModelReasoningLevel } from '@overture-os/contracts';
+import type {
+  ChatCatalogModel,
+  ModelReasoningLevel,
+} from '@overture-os/contracts';
 import type { ModelPrice } from '@overture-os/runtime';
 
 /** A tool the gate is asked about: its server, its name and its effective class (access-levels KD-4). */
@@ -108,6 +111,8 @@ export interface AccessGate {
   contextLimits(model: string): Promise<ContextLimits>;
   /** `ownerId` `null` — the platform's own call, written to the ledger with no owner. */
   embedding(ownerId: string | null): Promise<EmbeddingVerdict>;
+  /** The enabled chat models the user's rights allow now, in catalogue order: the trainer's `list_models`. */
+  chatModels(ownerId: string): Promise<readonly ChatCatalogModel[]>;
 }
 
 /** A refused tool or model call in the shape of the API audit log's `access_denied` record. */

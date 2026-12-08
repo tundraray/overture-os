@@ -105,8 +105,8 @@ export interface NamedStartRequest {
   /** `agent` for `start_agent`, `deep_agent` for `start_deep_agent`. */
   readonly kind: StartableKind;
   readonly callerModel: string | null;
-  /** The chip of the message the call answers (`History.answeredChip`); `null` — the message carries none. */
-  readonly chip: ChipRecord | null;
+  /** The records chosen for the message the call answers (`History.answeredRecords`). */
+  readonly chosen: readonly ChipRecord[];
 }
 
 /**
@@ -184,26 +184,31 @@ export async function resolveNamedStart(
 }
 
 /**
- * The record a call means by the name of its message's chip: the chip names one record of several the owner
- * may see under that name, so a call of the chip's name — without case, as the name rule compares — starts
- * that record of the step's list. `null` — the name rule decides, exactly as without a chip: the call names
- * another name, or the list does not hold the record (deleted, hidden from the owner), it is of another kind
- * than the call starts, the chat or the trainer.
+ * The record a call means by the name of one chosen for its message: the choice names one record of several the
+ * owner may see under that name, so a call of its name — without case, as the name rule compares — starts that
+ * record of the step's list; the first that passes when several chosen records share the name. `null` — the name
+ * rule decides, exactly as without a choice: the call names another name, or the list does not hold the record
+ * (deleted, hidden from the owner), it is of another kind than the call starts, the chat or the trainer.
  */
 function chosenHeader({
   name,
   kind,
-  chip,
+  chosen,
   listed,
 }: NamedStartRequest): RecordHeader | null {
-  if (chip === null || chip.name.toLowerCase() !== name.toLowerCase())
-    return null;
-  const header = listed.find((candidate) => candidate.id === chip.id);
-  return header?.kind === kind &&
-    header.builtinKey !== CHAT_BUILTIN_KEY &&
-    !isTrainerRecord(header)
-    ? header
-    : null;
+  const headers = chosen
+    .filter((record) => record.name.toLowerCase() === name.toLowerCase())
+    .flatMap(
+      (record) => listed.find((candidate) => candidate.id === record.id) ?? [],
+    );
+  return (
+    headers.find(
+      (header) =>
+        header.kind === kind &&
+        header.builtinKey !== CHAT_BUILTIN_KEY &&
+        !isTrainerRecord(header),
+    ) ?? null
+  );
 }
 
 /** The record of a header of the list with the version it names, read by its id (immutable-versions.md). */

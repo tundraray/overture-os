@@ -36,7 +36,7 @@ export class DelayedMessagesController {
   @RouteRequest((body) =>
     validFields(DelayMessageRequestSchema, body, (request) => ({
       sendAt: request.sendAt,
-      ...(request.recordId === undefined ? {} : { recordId: request.recordId }),
+      tools: request.tools ?? [],
     })),
   )
   @RouteOutcome((message: DelayedMessage) => ({ delayedId: message.id }))

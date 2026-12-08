@@ -311,11 +311,9 @@ export class ThreadsController {
   }
 
   @RouteRequest((body) =>
-    validFields(ForkRequestSchema, body, (request) =>
-      request.edit?.recordId === undefined
-        ? {}
-        : { recordId: request.edit.recordId },
-    ),
+    validFields(ForkRequestSchema, body, (request) => ({
+      tools: request.edit?.tools ?? [],
+    })),
   )
   @RouteOutcome((thread: ThreadSummary) => ({ forkId: thread.id }))
   @Post(':threadId/fork')
@@ -374,12 +372,11 @@ export class ThreadsController {
 
   @RouteRequest((body) =>
     validFields(SendThreadMessageRequestSchema, body, (request) => ({
-      ...(request.recordId === undefined ? {} : { recordId: request.recordId }),
+      tools: request.tools ?? [],
       ...(request.model === undefined ? {} : { model: request.model }),
       ...(request.reasoning === undefined
         ? {}
         : { reasoning: request.reasoning }),
-      plan: request.plan === true,
     })),
   )
   @RouteOutcome((sent: SendMessageResponse) => ({ messageId: sent.messageId }))

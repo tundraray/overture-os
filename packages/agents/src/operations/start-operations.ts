@@ -3,6 +3,7 @@ import {
   CHAT_BUILTIN_KEY,
   CHAT_TASK_TYPE,
   THREAD_TITLE_MAX_LENGTH,
+  toToolChoice,
 } from '@overture-os/contracts';
 import { ConversationsRepository, Db } from '@overture-os/db';
 import { isFinished, TaskControl } from '@overture-os/runtime';
@@ -28,7 +29,7 @@ import {
   type SessionStart,
 } from '../session/sessions';
 import { childTypeOf } from '../tools/agents/start-child';
-import { inTrainingTree } from '../training/training-tree';
+import { trainingIdOf } from '../training/training-tree';
 import type { AgentRef, StartRequest } from './agent-sessions';
 import {
   type AgentCreationDeps,
@@ -109,9 +110,8 @@ export class StartOperations {
     ownerId,
     prompt,
     description,
-    record,
+    tools,
     schedule,
-    plan,
     files,
     mentions,
     title,
@@ -136,9 +136,8 @@ export class StartOperations {
         prompt,
         description,
         ...(choice === undefined ? {} : { reasoning: choice.reasoning }),
-        ...(record === undefined ? {} : { record }),
+        ...(tools === undefined ? {} : { tools }),
         ...(schedule === undefined ? {} : { schedule }),
-        ...(plan === undefined ? {} : { plan }),
         ...(files === undefined ? {} : { files }),
         ...(mentions === undefined ? {} : { mentions }),
       },
@@ -162,12 +161,11 @@ export class StartOperations {
     this.logger.info('agents.start answered', {
       agentId: created.agentId,
       ownerId,
-      recordId: record?.id ?? null,
+      tools: tools?.map(toToolChoice) ?? [],
       scheduleId: schedule?.scheduleId ?? null,
       trackerTask: trackerTask ?? false,
       chosenModel: choice?.model ?? null,
       reasoning: choice?.reasoning ?? null,
-      plan: plan ?? false,
       fileIds: files?.map((file) => file.id) ?? [],
       mentions: mentions?.length ?? 0,
       outcome: 'ok',
@@ -179,8 +177,9 @@ export class StartOperations {
   async restart({ agentId, ownerId }: AgentRef): Promise<{ agentId: string }> {
     const startedAt = Date.now();
     const task = await agentTask(this.tasks, agentId, ownerId);
-    // A training tree is not resumed (self-learning design-training.md KD-3, place 5).
-    if (await inTrainingTree(this.tasks, task)) throw agentNotFound(agentId);
+    // Nothing of a training is restarted (self-learning design-training.md KD-3, place 5).
+    if ((await trainingIdOf(this.tasks, task)) !== null)
+      throw agentNotFound(agentId);
     if (!isFinished(task.status)) {
       throw new AgentsError(
         'NOT_FINISHED',
