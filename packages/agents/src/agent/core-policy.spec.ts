@@ -5,7 +5,9 @@ describe('the core working policy', () => {
     const role = 'Follow this role. Return the required JSON.';
     const prompt = withCoreAgentPolicy(role);
     expect(prompt).toContain('Core working policy');
-    expect(prompt).toContain('follow the specific role, task and output protocol');
+    expect(prompt).toContain(
+      'follow the specific role, task and output protocol',
+    );
     expect(prompt.endsWith(`\n\n${role}`)).toBe(true);
     expect(prompt.split(role)).toHaveLength(2);
   });

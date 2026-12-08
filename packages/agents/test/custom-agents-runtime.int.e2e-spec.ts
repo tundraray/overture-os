@@ -1032,7 +1032,9 @@ describe('custom-agents / runtime - agents package (real runtime + Postgres, scr
 
         // Then: the deep agent starts from its record's prompt, writes the answer itself and sees each subagent's line and limit
         const firstCall = firstRun.calls[0];
-        expect(firstCall?.instructions).toMatch(/^Core working policy \(defaults;/);
+        expect(firstCall?.instructions).toMatch(
+          /^Core working policy \(defaults;/,
+        );
         expect(promptOf(firstCall)).toBe('You review incidents, version 1.');
         expect(firstCall?.instructions).toContain(WRITES_ANSWER_ITSELF);
         expect(teamLinesOf(firstCall)).toEqual(TEAM_V1_LINES);
