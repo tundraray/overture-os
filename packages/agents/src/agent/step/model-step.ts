@@ -235,7 +235,7 @@ export async function runModelStep(
       agentName: definition.name,
       model: session.model,
       reasoning: session.reasoning,
-      instructions: withStepBlocks(definition.prompt, {
+      instructions: withStepBlocks(agent.executionPrompt, {
         ...instructions,
         skills,
         memory,

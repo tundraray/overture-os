@@ -4,6 +4,7 @@ import type { StepContext } from '@overture-os/runtime';
 import { agentLines } from '../start/run-definition';
 import type { ToolDeclaration } from '../tools/tool';
 import { BaseAgent } from './base-agent';
+import { withCoreAgentPolicy } from './core-policy';
 
 /**
  * The ordinary agent, the `agent` task type: runs an agent's version — an agent of the catalogue started by
@@ -11,6 +12,13 @@ import { BaseAgent } from './base-agent';
  * of `BaseAgent`; what it may call (`start_agent`, the version's tools and servers) is the data of its version.
  */
 export class Agent extends BaseAgent {
+  /** Structured answer protocols (including the judge) keep their exact role instructions. */
+  override get executionPrompt(): string {
+    return (this.input.answerFields?.length ?? 0) > 0
+      ? this.definition.prompt
+      : withCoreAgentPolicy(this.definition.prompt);
+  }
+
   /**
    * The declaration lists whom the agent may start as its owner sees the catalogue now (data-model
    * design-agents.md, KD-6): the agents of its version's `agents` the owner's list holds, beside the skill

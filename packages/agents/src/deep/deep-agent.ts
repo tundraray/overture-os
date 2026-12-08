@@ -10,6 +10,7 @@ import { isFinished, type StepContext } from '@overture-os/runtime';
 import { Inject } from '@nestjs/common';
 
 import { type AgentTask, BaseAgent } from '../agent/base-agent';
+import { withCoreAgentPolicy } from '../agent/core-policy';
 import { reportOf } from '../agent/step/deliver';
 import type {
   CallClosing,
@@ -58,6 +59,10 @@ function finishedChildren(ctx: StepContext): Map<string, ChildFinishedPayload> {
  * with a final subagent only that subagent's completed answer ends the run.
  */
 export class DeepAgent extends BaseAgent {
+  override get executionPrompt(): string {
+    return withCoreAgentPolicy(this.definition.prompt);
+  }
+
   /** The run's report document is looked up at the end of each turn. */
   @Inject(DocumentsRepository)
   private readonly documentRows!: Pick<DocumentsRepository, 'latestReport'>;
