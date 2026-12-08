@@ -4,7 +4,7 @@
 //   cap) and design-trainer-dialog.md, Test Strategy UC-1, UC-3, UC-6, UC-7 (UC-2 is folded into TR-1).
 //
 // Harness: one `createTestApp({ workers: true, mcpServers: ['backoffice'] })`, booted again over the same database and the same
-//   scripted model for the restart (the last case). Every run starts from a chat (`start_trainer`) and goes through a plan:
+//   scripted model for the restart (the last case). Every run starts from a chat (`start_trainer`, the chat scripted by its name) and goes through a plan:
 //   `library_overview` → `propose_plan` and its confirmed card → `create_agent`. The trainer is scripted by its description. Each test run is scripted by its test task, answering by the prompt of its version; the
 //   judge — the built-in agent `Judge`, a child of the trainer, scripted by its name — answers `passed` in JSON on a run's answer that
 //   carries `PASS`, `failed` on any other, and fails on a provider error when it carries `JUDGE_ERROR`. A judged round hands the turn
@@ -27,6 +27,7 @@ import {
 import {
   AgentTasksViewSchema,
   BUILTIN_NAMES,
+  CHAT_BUILTIN_KEY,
   JUDGE_BUILTIN_KEY,
   SelfLearningSettingsSchema,
   START_TRAINER_TOOL,
@@ -282,6 +283,30 @@ function threadOf(testRunId: string): string {
   return threadId;
 }
 
+/** The description each chat gives its trainer, by the text of the user's message that asked for it. */
+const trainerAsks = new Map<string, string>();
+
+/**
+ * The chat, scripted by its name: its message carries the platform's trainer line after the user's text, so no task script
+ * matches it. While `start_trainer` is offered it starts the trainer on the description of the message it answers;
+ * afterwards it acknowledges the trainer's report.
+ */
+const chatReply: ScriptedReply = (_messages, recorded) => {
+  if (!recorded.toolNames.includes(START_TRAINER_TOOL))
+    return { text: 'Understood.' };
+  const text = recorded.messages
+    .flatMap((message) =>
+      message.role === 'user' ? [userText(message.content)] : [],
+    )
+    .join('\n');
+  const asked = [...trainerAsks.keys()].findLast((one) => text.includes(one));
+  if (asked === undefined)
+    throw new Error('The chat answers no message that asked for the trainer');
+  return {
+    calls: [call(START_TRAINER_TOOL, { description: trainerAsks.get(asked) })],
+  };
+};
+
 /** A message that asks for the test-run trainer. */
 function askForTrainer(session: Session, threadId: string, text: string) {
   return chatApi(harness.app, session).raw(
@@ -295,11 +320,7 @@ function askForTrainer(session: Session, threadId: string, text: string) {
 async function started(session: Session, description: string): Promise<string> {
   const api = chatApi(harness.app, session);
   const asked = `Build me an agent ${randomUUID()}`;
-  harness.model.script(
-    { task: asked },
-    [{ calls: [call(START_TRAINER_TOOL, { description })] }],
-    { thereafter: { text: 'Understood.' } },
-  );
+  trainerAsks.set(asked, description);
   const { id } = await api.createThread();
   expect((await askForTrainer(session, id, asked)).status).toBe(202);
   const [trainer] = await waitFor(
@@ -498,6 +519,9 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       [],
       { thereafter: judgeAnswer },
     );
+    harness.model.script({ agent: BUILTIN_NAMES[CHAT_BUILTIN_KEY] }, [], {
+      thereafter: chatReply,
+    });
   }, TEST_TIMEOUT_MS);
 
   afterAll(async () => {
