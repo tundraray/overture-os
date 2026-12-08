@@ -1135,7 +1135,12 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
           rounds: [{ passed: 1, total: 1 }],
         },
       });
-      expect((await api.history(threadId)).training).toBeNull();
+      expect((await api.history(threadId)).training).toMatchObject({
+        isRoot: false,
+        testRun: true,
+        closedReason: null,
+        run: { phase: 'result' },
+      });
 
       // A finished run is neither woken nor restarted
       for (const response of [
@@ -1290,6 +1295,7 @@ describe('create-and-test / test-run - the trainer agrees a plan, creates and te
       harness.model.script({ task: dialogDescription }, [
         ...dialog(dialogName, [dialogTask]),
         { calls: [createAgentCall(dialogName, dialogPrompts)] },
+        { text: 'The invoice test passed on version 1.' },
       ]);
       scriptTest(dialogTask, dialogPrompts, { base: { text: PASS } });
       const dialogId = await started(boris, dialogDescription);

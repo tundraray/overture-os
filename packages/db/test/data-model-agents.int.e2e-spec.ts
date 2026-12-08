@@ -110,6 +110,7 @@ describe('data-model / agents: a freshly migrated database holds the default age
         [],
         [],
         [],
+        [],
       ]);
       // Then: the default deep agent has its one subagent; the chat prompt no longer starts a record by its id
       const [, chat, deepAgent] = parsed.map((result) => result.data);
