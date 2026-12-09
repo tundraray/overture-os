@@ -505,6 +505,8 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
   return async (request, call) => {
     const { caller, callId } = call;
     const logger = call.logger.child({ runId: callId });
+    if (caller.procedureReadOnly === true && request.runClass !== 'read')
+      return failure('a procedure operation may only run read code');
     // A `write` run starts only with the list of its decided request (DC-16); a `read` run has none.
     let confirmedNames: readonly string[] | undefined;
     if (request.runClass === 'write') {

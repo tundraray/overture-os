@@ -376,6 +376,9 @@ export abstract class BaseAgent {
         run,
         servers: definition.servers,
         trainingId,
+        ...(this.input.procedureReadOnly === true
+          ? { procedureReadOnly: true as const }
+          : {}),
         fixedTasks: this.fixedTasks,
         memory: this.memoryOf(run, trainingId !== null),
         payerId: this.payerId,

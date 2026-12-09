@@ -50,6 +50,8 @@ export interface StartChildRequest {
   };
   /** Set only for a subagent of `task`: the runtime wakes the parent by the rule of awaited children. */
   readonly awaited?: boolean;
+  /** Set by the procedure executor for a semantic operation only. */
+  readonly procedureReadOnly?: true;
   /** Set only by `start_trainer`: the child runs as the trainer of a test run. */
   readonly testRun?: true;
   /** The fields a subagent of `task` answers with; none when absent or empty. */
@@ -87,6 +89,7 @@ export async function startChild(
   const input: AgentTaskInput = {
     ...(answerFields.length === 0 ? {} : { answerFields: [...answerFields] }),
     ...(testRun === undefined ? {} : { testRun }),
+    ...(request.procedureReadOnly === true ? { procedureReadOnly: true } : {}),
   };
   const agentId = await effects.spawn({
     type: testRun === true ? TRAINER_TASK_TYPE : childTypeOf(run),

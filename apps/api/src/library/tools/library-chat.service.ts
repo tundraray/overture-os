@@ -143,10 +143,10 @@ function keptContentRefusal(record: ChatRecordInput): ChatRefusal | undefined {
   const issues =
     DeepAgentContentSchema.safeParse(body.content).error?.issues ?? [];
   // The tool's schema checked the rest of the content: any other issue here is a defect.
-  const other = issues.find(
-    ({ path }) =>
-      path[0] !== 'procedures' && (path[0] !== 'scripts' || path[2] !== 'owner'),
-  );
+  const other = issues.find(({ path }) => {
+    const keptScript = path[0] === 'scripts' && path[2] === 'owner';
+    return path[0] !== 'procedures' && !keptScript;
+  });
   if (other !== undefined)
     throw new Error(
       `Unexpected deep agent content issue at ${other.path.join('.')}`,

@@ -356,6 +356,9 @@ const ProcedureEvidenceSchema = z.discriminatedUnion('kind', [
     callIdField: ProcedureNameSchema,
   }),
 ]);
+const ProcedureTaskFieldSchema = ProcedureFieldSchema.extend({
+  type: z.literal('string'),
+});
 const procedureOperationShape = {
   id: ProcedureNameSchema,
   inputs: z.array(ProcedureBindingSchema).max(10),
@@ -372,9 +375,7 @@ export const ProcedureOperationSchema = z.discriminatedUnion('kind', [
     kind: z.literal('task'),
     subagent: SubagentSchema.shape.name,
     instruction: z.string().trim().min(1).max(8000),
-    outputs: z
-      .array(ProcedureFieldSchema.extend({ type: z.literal('string') }))
-      .max(10),
+    outputs: z.array(ProcedureTaskFieldSchema).max(10),
   }),
 ]);
 export type ProcedureOperation = z.infer<typeof ProcedureOperationSchema>;
@@ -443,7 +444,9 @@ function checkProcedures(
     procedure.operations.forEach((operation, operationIndex) => {
       const path = ['operations', operationIndex];
       if (operation.kind === 'script') {
-        const script = content.scripts.find(({ name }) => name === operation.script);
+        const script = content.scripts.find(
+          ({ name }) => name === operation.script,
+        );
         if (script?.class !== 'read' || script.owner !== null) {
           issue(
             [index, ...path, 'script'],

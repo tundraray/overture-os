@@ -400,7 +400,9 @@ describe('deep agent procedure references', () => {
               collect,
               {
                 ...analyze,
-                inputs: [{ name: 'logs', from: { ...logsRef, field: 'missing' } }],
+                inputs: [
+                  { name: 'logs', from: { ...logsRef, field: 'missing' } },
+                ],
               },
             ],
           },
@@ -426,7 +428,11 @@ describe('deep agent procedure references', () => {
             completion: {
               ...procedure.completion,
               evidence: [
-                { operationId: 'analyze', kind: 'child_source', callIdField: 'missing' },
+                {
+                  operationId: 'analyze',
+                  kind: 'child_source',
+                  callIdField: 'missing',
+                },
               ],
             },
           },

@@ -105,6 +105,8 @@ export interface ToolCaller {
    * is asked only by the trainer of a test run (KD-3); `null` — none.
    */
   readonly trainingId: string | null;
+  /** Set by the task's immutable input, never by a model's arguments. */
+  readonly procedureReadOnly?: true;
   /**
    * The caller's task list is fixed (the trainer's pool, design-task-list.md «Список тренера»): no task is created
    * or deleted, and the tasks with these numbers, and any above them, are moved by code only; `null` — an ordinary
