@@ -3,6 +3,7 @@ import {
   CREATED_SUBAGENT_MAX_RUNS,
   DeepAgentContentSchema,
   ModelIdSchema,
+  ProcedureDefinitionSchema,
   RECORD_MAX_TURNS_MAX,
   RECORD_MAX_TURNS_MIN,
   ScriptSchema,
@@ -45,6 +46,12 @@ const ProposeArgsSchema = z.object({
     .optional()
     .describe(
       'The full new list of scripts; repeat the base ones to keep them, omit to keep the base list',
+    ),
+  procedures: z
+    .array(ProcedureDefinitionSchema)
+    .optional()
+    .describe(
+      'The full new list of executable procedures; omit to keep the base list. Use only coordinator read scripts and named subagents, with parameter bindings and checked results.',
     ),
   maxTurns: z
     .number()
@@ -179,7 +186,7 @@ async function testRunRefusal(
 
 /**
  * `propose_version`, the trainer's proposal (design-training.md, KD-1): the one new
- * version of the trained agent — the base one with new prompts, models, servers, subagents, scripts and turn limit — created inactive with its changes.
+ * version of the trained agent — the base one with new prompts, models, servers, subagents, scripts, procedures and turn limit — created inactive with its changes.
  */
 export function createProposeVersionTool(deps: {
   readonly trainingRows: Pick<
@@ -199,7 +206,7 @@ export function createProposeVersionTool(deps: {
   return {
     name: PROPOSE_VERSION_TOOL,
     description:
-      "Propose the one new version of the trained agent: new prompts, models and servers of the deep agent and its subagents by name, subagents removed and added, the full new list of scripts and the deep agent's turn limit; everything else stays as in the base version. The version is created inactive; a person decides whether to switch it on. One proposal per round; in a test run each round builds its version from the latest one.",
+      "Propose the one new version of the trained agent: new prompts, models and servers of the deep agent and its subagents by name, subagents removed and added, the full new lists of scripts and procedures and the deep agent's turn limit; everything else stays as in the base version. The version is created inactive; a person decides whether to switch it on. One proposal per round; in a test run each round builds its version from the latest one.",
     argsSchema: ProposeArgsSchema,
     mode: 'in_commit',
     loggedArgs: (args) => ({
@@ -208,6 +215,9 @@ export function createProposeVersionTool(deps: {
         ? args.subagentPrompts.length
         : null,
       scripts: Array.isArray(args.scripts) ? args.scripts.length : null,
+      procedures: Array.isArray(args.procedures)
+        ? args.procedures.length
+        : null,
       maxTurns: typeof args.maxTurns === 'number' ? args.maxTurns : null,
       model: typeof args.model === 'string' ? args.model : null,
       subagentModels: Array.isArray(args.subagentModels)
@@ -325,6 +335,7 @@ export function createProposeVersionTool(deps: {
           })),
         ],
         scripts: args.scripts ?? content.scripts,
+        procedures: args.procedures ?? content.procedures,
         maxTurns: args.maxTurns ?? content.maxTurns,
       });
       if (!parsed.success) return refused(z.prettifyError(parsed.error));
@@ -353,6 +364,7 @@ export function createProposeVersionTool(deps: {
         prompts:
           (args.prompt === undefined ? 0 : 1) + args.subagentPrompts.length,
         scripts: parsed.data.scripts.length,
+        procedures: parsed.data.procedures.length,
         maxTurns: parsed.data.maxTurns,
         model: parsed.data.model,
         subagentModels: args.subagentModels.length,

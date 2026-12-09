@@ -146,11 +146,12 @@ export const TrainingStateSchema = z.object({
 });
 export type TrainingState = z.infer<typeof TrainingStateSchema>;
 
-/** The prompts and scripts of one version, side by side with the other on the result screen. */
+/** The prompts, scripts and procedures of a version, side by side with the other on the result screen. */
 const VersionTextsSchema = z.object({
   prompt: z.string(),
   subagents: z.array(z.object({ name: z.string(), prompt: z.string() })),
   scripts: z.array(ScriptSchema),
+  procedures: DeepAgentContentSchema.shape.procedures,
 });
 
 /** A replay's numbers, counted on read; `conversationId` — `null` once the run's agent is deleted. */
