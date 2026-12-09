@@ -11,6 +11,7 @@ import {
   type DelegationStatus,
   type DelegationView,
   scriptNameOf,
+  procedureNameOf,
   ToolCallStateSchema,
   TaskStatusSchema,
   WaitReasonSchema,
@@ -32,6 +33,7 @@ import { ConfirmationResolutionSchema } from '../agent/step/tool-step';
 import { AGENTS_LOGGER, RECORD_LIBRARY } from '../agents.tokens';
 import { type DeepAgentRun, readDeepAgentRun } from '../deep/deep-agent-run';
 import { foldCalls, openCalls } from '../session/call-state';
+import { procedureView } from '../deep/procedures/procedure-view';
 import type { RecordLibrary } from '../start/record-library';
 import { History, type PageEntry } from '../session/history';
 import { type Session, Sessions } from '../session/sessions';
@@ -411,6 +413,7 @@ export class ViewOperations {
     }));
     const displays = await this.withScripts(
       requests.map(({ payload }) => payload),
+      new Map(),
     );
     const confirmations = requests.map(
       ({ question, kind, payload }, index): AgentConfirmation => {
@@ -596,20 +599,16 @@ export class ViewOperations {
    */
   private async withScripts(
     calls: readonly (ToolTarget & { readonly agentId: string })[],
+    versions: Map<string, Promise<DeepAgentContent | null>>,
   ): Promise<ToolDisplay[]> {
     const displays = await this.registry.displays(calls);
-    const scripts = new Map<string, Promise<DeepAgentContent['scripts']>>();
-    const scriptsOf = (agentId: string) => {
-      const found = scripts.get(agentId) ?? this.versionScripts(agentId);
-      scripts.set(agentId, found);
-      return found;
-    };
     return Promise.all(
       calls.map(async (call, index): Promise<ToolDisplay> => {
         const display = displays[index];
         const name = scriptNameOf(call.tool, call.server);
         if (name === null) return display;
-        const script = (await scriptsOf(call.agentId)).find(
+        const content = await this.versionContent(call.agentId, versions);
+        const script = content?.scripts.find(
           (candidate) => candidate.name === name,
         );
         return script === undefined
@@ -623,15 +622,22 @@ export class ViewOperations {
     );
   }
 
-  /** The scripts of the version the agent's session names; none for a version that is not a deep agent's. */
-  private async versionScripts(
+  /** The immutable definition, read once per agent for this history request. */
+  private versionContent(
     agentId: string,
-  ): Promise<DeepAgentContent['scripts']> {
-    const session = await this.sessions.get(agentId);
-    if (session === undefined)
-      throw new Error(`Agent ${agentId} has no session`);
-    const version = await this.library.version(session.versionId);
-    return version.kind === 'deep_agent' ? version.content.scripts : [];
+    versions: Map<string, Promise<DeepAgentContent | null>>,
+  ): Promise<DeepAgentContent | null> {
+    const existing = versions.get(agentId);
+    if (existing !== undefined) return existing;
+    const pending = (async () => {
+      const session = await this.sessions.get(agentId);
+      if (session === undefined)
+        throw new Error(`Agent ${agentId} has no session`);
+      const version = await this.library.version(session.versionId);
+      return version.kind === 'deep_agent' ? version.content : null;
+    })();
+    versions.set(agentId, pending);
+    return pending;
   }
 
   /** The tool calls of the given answers with their state, by answer and position. */
@@ -644,16 +650,32 @@ export class ViewOperations {
     const callIds = answers.flatMap((answer) =>
       answer.content.toolCalls.map((call) => call.callId),
     );
-    // Only the records of the page's calls are read, by `(conversation_id, call_id)`; the answers go first.
-    const calls = foldCalls([
-      ...answers,
-      ...(await this.entries.callRecords(agentId, callIds)),
+    const parentIds = answers.flatMap((answer) =>
+      answer.content.toolCalls
+        .filter((call) => procedureNameOf(call.tool, call.server) !== null)
+        .map((call) => call.callId),
+    );
+    const [records, operations] = await Promise.all([
+      this.entries.callRecords(agentId, callIds),
+      this.entries.procedureRecords(agentId, parentIds),
     ]);
+    const all = foldCalls(
+      [...answers, ...records, ...operations].sort((a, b) => a.seq - b.seq),
+    );
+    const calls = all.filter((call) => call.origin.kind === 'model');
+    const versions = new Map<string, Promise<DeepAgentContent | null>>();
     const displays = await this.withScripts(
       calls.map((call) => ({ ...call, agentId })),
+      versions,
     );
+    const content =
+      parentIds.length === 0
+        ? null
+        : await this.versionContent(agentId, versions);
     for (const [index, call] of calls.entries()) {
       const ofAnswer = byAnswer.get(call.answerSeq) ?? [];
+      const name = procedureNameOf(call.tool, call.server);
+      const definition = content?.procedures.find((p) => p.name === name);
       ofAnswer.push({
         callId: call.callId,
         tool: call.tool,
@@ -662,6 +684,9 @@ export class ViewOperations {
         // A stopped agent's open calls are shown closed (Flow 7): the stop records follow them.
         state: shownClosed ? ToolCallStateSchema.enum.done : call.state,
         ...displays[index],
+        ...(definition === undefined
+          ? {}
+          : { procedure: procedureView(definition, call, all, shownClosed) }),
       });
       byAnswer.set(call.answerSeq, ofAnswer);
     }
@@ -702,8 +727,12 @@ async function stopEntries(
   // An open call never stands before the last compaction, so the entries a step works on hold them all.
   const visible = await deps.history.visible(task.taskId);
   const lastSeq = await deps.messageRows.lastSeq(task.taskId);
+  const open = openCalls(visible);
+  const internal = new Set(
+    open.filter((call) => call.origin.kind === 'procedure').map((c) => c.callId),
+  );
   const records = [
-    ...interruptedResults(openCalls(visible), stoppedAt),
+    ...interruptedResults(open, stoppedAt),
     stopEvent(stoppedTogether(task, parent)),
   ];
   // Each record keeps its own kind and content; TypeScript cannot correlate them across the spread.
@@ -715,5 +744,7 @@ async function stopEntries(
         createdAt: stoppedAt,
         content: record.content,
       }) as StopEntry,
+  ).filter((entry) =>
+    entry.kind !== 'tool_result' || !internal.has(entry.content.callId),
   );
 }

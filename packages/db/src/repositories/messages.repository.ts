@@ -425,6 +425,35 @@ export class MessagesRepository {
       .orderBy(asc(messages.seq));
   }
 
+  /** The operations and their call records of the given procedure parents. */
+  procedureRecords(
+    taskId: string,
+    parentIds: readonly string[],
+  ): Promise<MessageRow[]> {
+    if (parentIds.length === 0) return Promise.resolve([]);
+    const operation = alias(messages, 'operation');
+    const ids = this.db.client
+      .select({ callId: operation.callId })
+      .from(operation)
+      .where(
+        and(
+          eq(operation.conversationId, taskId),
+          eq(operation.kind, 'procedure_operation'),
+          inArray(
+            sql<string>`${operation.content} ->> 'procedureCallId'`,
+            [...parentIds],
+          ),
+        ),
+      );
+    return this.db.client
+      .select(ENTRY_COLUMNS)
+      .from(messages)
+      .where(
+        and(eq(messages.conversationId, taskId), inArray(messages.callId, ids)),
+      )
+      .orderBy(asc(messages.seq));
+  }
+
   /** Seq of the answer or procedure operation that requested the call. */
   async answerSeqOf(
     taskId: string,

@@ -215,7 +215,9 @@ export function createProposeVersionTool(deps: {
         ? args.subagentPrompts.length
         : null,
       scripts: Array.isArray(args.scripts) ? args.scripts.length : null,
-      procedures: Array.isArray(args.procedures) ? args.procedures.length : null,
+      procedures: Array.isArray(args.procedures)
+        ? args.procedures.length
+        : null,
       maxTurns: typeof args.maxTurns === 'number' ? args.maxTurns : null,
       model: typeof args.model === 'string' ? args.model : null,
       subagentModels: Array.isArray(args.subagentModels)

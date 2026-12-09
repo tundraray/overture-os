@@ -56,11 +56,13 @@ const base = DeepAgentContentSchema.parse({
 });
 
 function proposalTool() {
-  const createVersion = vi.fn(async (_input: { content: DeepAgentContent }) => ({
-    outcome: 'created',
-    id: 'proposal',
-    number: 2,
-  }));
+  const createVersion = vi.fn(
+    async (_input: { content: DeepAgentContent }) => ({
+      outcome: 'created',
+      id: 'proposal',
+      number: 2,
+    }),
+  );
   const setProposedVersion = vi.fn(async () => true);
   const tool = createProposeVersionTool({
     trainingRows: {
@@ -109,9 +111,8 @@ describe('procedure proposals', () => {
       outcome: 'success',
     });
     expect(createVersion).toHaveBeenCalledOnce();
-    expect(createVersion.mock.calls[0]?.[0].content.procedures).toEqual(
-      expected,
-    );
+    const saved = createVersion.mock.calls[0]?.[0].content;
+    expect(saved?.procedures).toEqual(expected);
     expect(setProposedVersion).toHaveBeenCalledWith('training', 'proposal');
   });
 

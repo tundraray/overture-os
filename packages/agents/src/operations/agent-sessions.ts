@@ -6,6 +6,7 @@ import type {
   ForkRefusalReason,
   ModelChoice,
   QuestionAnswer,
+  ProcedureCallView,
   ScheduleMark,
   ToolCallState,
 } from '@overture-os/contracts';
@@ -175,6 +176,7 @@ export interface AnswerToolCall extends ToolDisplay {
   readonly server: string | null;
   readonly args: unknown;
   readonly state: ToolCallState;
+  readonly procedure?: ProcedureCallView;
 }
 
 export type StoredResult = Extract<PageEntry, { kind: 'tool_result' }>;

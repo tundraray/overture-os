@@ -704,6 +704,47 @@ const ToolDisplayShape = {
   scriptCode: z.string().optional(),
 };
 
+/** The public progress of a procedure, derived from its version and committed calls. */
+const ProcedureOperationViewSchema = z
+  .object({
+    id: z.string().min(1),
+    kind: z.enum(['script', 'task']),
+    title: z.string().min(1),
+  })
+  .and(
+    z.discriminatedUnion('status', [
+      z.object({ status: z.enum(['pending', 'not_run']) }),
+      z.object({
+        status: z.enum(['running', 'completed']),
+        callId: z.string().min(1),
+        childTaskId: z.string().min(1).optional(),
+      }),
+      z.object({
+        status: z.enum(['failed', 'stopped']),
+        callId: z.string().min(1),
+        childTaskId: z.string().min(1).optional(),
+        reason: z.string().min(1),
+      }),
+    ]),
+  );
+
+export const ProcedureCallViewSchema = z
+  .object({
+    name: z.string().min(1),
+    description: z.string().min(1),
+    operations: z.array(ProcedureOperationViewSchema),
+  })
+  .and(
+    z.discriminatedUnion('status', [
+      z.object({ status: z.enum(['pending', 'running', 'completed']) }),
+      z.object({
+        status: z.enum(['incomplete', 'stopped']),
+        reason: z.string().min(1),
+      }),
+    ]),
+  );
+export type ProcedureCallView = z.infer<typeof ProcedureCallViewSchema>;
+
 /** A tool call of a model answer; an open call carries its state. */
 export const AnswerToolCallSchema = z.object({
   callId: z.string().min(1),
@@ -711,6 +752,7 @@ export const AnswerToolCallSchema = z.object({
   server: z.string().nullable(),
   args: z.unknown(),
   state: ToolCallStateSchema,
+  procedure: ProcedureCallViewSchema.optional(),
   ...ToolDisplayShape,
 });
 export type AnswerToolCall = z.infer<typeof AnswerToolCallSchema>;
