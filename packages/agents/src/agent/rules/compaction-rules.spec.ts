@@ -170,6 +170,35 @@ describe('the request estimate counts the last call, the new entries and the ans
     ).toBe(estimate);
   });
 
+  it('does not count the internal procedure journal as model input', () => {
+    const operation: HistoryEntry = {
+      seq: 2,
+      kind: 'procedure_operation',
+      createdAt,
+      content: {
+        procedureCallId: 'parent',
+        operationId: 'collect',
+        call: {
+          callId: 'call-1',
+          tool: 'script__collect',
+          server: null,
+          args: {},
+        },
+      },
+    };
+    const input = {
+      lastInputTokens: null,
+      stateMessage: null,
+      outputRoom: 1000,
+    };
+    expect(
+      requestEstimate({
+        ...input,
+        entries: [answer(1), operation, toolResult(3, 'x'.repeat(8000))],
+      }),
+    ).toBe(requestEstimate({ ...input, entries: [answer(1)] }));
+  });
+
   // KD-6, DD §Risks «Много потомков или файлов»: the state message is new on every call, so it is counted even with
   // the provider's count of the last call, which held the previous one.
   it('the state message the call ends with is counted', () => {

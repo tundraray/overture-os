@@ -476,9 +476,17 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
       outcome.status !== 'failed' &&
       outcome.value !== null &&
       (result.outcome === 'success' || result.outcome === 'empty')
-        ? { fullResult: { value: maskValue(parseResult(outcome.value), deps.maskSecrets) } }
+        ? {
+            fullResult: {
+              value: maskValue(parseResult(outcome.value), deps.maskSecrets),
+            },
+          }
         : {};
-    return { ...result, ...raw, ...(recorded.length === 0 ? {} : { recorded }) };
+    return {
+      ...result,
+      ...raw,
+      ...(recorded.length === 0 ? {} : { recorded }),
+    };
   }
 
   /** The attempt of a run: 1 for `write` (it has no `run_attempt` record); for `read`, recorded through `guard` (KD-7). */

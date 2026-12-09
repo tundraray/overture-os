@@ -9,7 +9,11 @@ import {
   ToolOutcomeSchema,
 } from '@overture-os/contracts';
 import { DocumentsRepository } from '@overture-os/db';
-import { isFinished, type StepContext, type StepResult } from '@overture-os/runtime';
+import {
+  isFinished,
+  type StepContext,
+  type StepResult,
+} from '@overture-os/runtime';
 import { Inject } from '@nestjs/common';
 
 import { type AgentTask, BaseAgent } from '../agent/base-agent';
@@ -28,7 +32,12 @@ import type { CallState } from '../session/call-state';
 import type { ProcedureValue } from '../session/history-entries';
 import { MASK_SECRETS } from '../agents.tokens';
 import { wrapperText } from '../tools/results/large-result';
-import { nextProcedureAction, procedureTool, projectOperation, type ProcedureDecision } from './procedures/procedure';
+import {
+  nextProcedureAction,
+  procedureTool,
+  projectOperation,
+  type ProcedureDecision,
+} from './procedures/procedure';
 import type { SessionTool } from '../tools/tool-registry';
 import type { TaskArgs } from './delegation-rules';
 import type { AgentTool } from '../tools/tool';
@@ -85,7 +94,9 @@ export class DeepAgent extends BaseAgent {
       : TASK_TOOL_OF_KIND;
   }
 
-  private procedureOf(call: Pick<CallState, 'tool' | 'server'>): ProcedureDefinition | undefined {
+  private procedureOf(
+    call: Pick<CallState, 'tool' | 'server'>,
+  ): ProcedureDefinition | undefined {
     const name = procedureNameOf(call.tool, call.server);
     const { version } = this.run;
     return name === null || version.kind !== 'deep_agent'
@@ -93,56 +104,125 @@ export class DeepAgent extends BaseAgent {
       : version.content.procedures.find((procedure) => procedure.name === name);
   }
 
-  override operationValue(state: AgentState, call: CallState, raw: unknown): ProcedureValue | undefined {
+  override operationValue(
+    state: AgentState,
+    call: CallState,
+    raw: unknown,
+  ): ProcedureValue | undefined {
     const { origin } = call;
     if (origin.kind !== 'procedure') return undefined;
-    const parent = state.calls.find((candidate) => candidate.callId === origin.procedureCallId);
-    const operation = parent === undefined ? undefined : this.procedureOf(parent)?.operations.find(({ id }) => id === origin.operationId);
+    const parent = state.calls.find(
+      (candidate) => candidate.callId === origin.procedureCallId,
+    );
+    const operation =
+      parent === undefined
+        ? undefined
+        : this.procedureOf(parent)?.operations.find(
+            ({ id }) => id === origin.operationId,
+          );
     if (operation === undefined)
       return { kind: 'invalid', reason: 'operation definition is missing' };
     const value = projectOperation(operation, raw);
     if (value.kind !== 'valid' || operation.kind !== 'task') return value;
     return {
       kind: 'valid',
-      fields: Object.fromEntries(Object.entries(value.fields).map(([name, field]) => [name, typeof field === 'string' ? this.maskProcedureSecrets(field) : field])),
+      fields: Object.fromEntries(
+        Object.entries(value.fields).map(([name, field]) => [
+          name,
+          typeof field === 'string' ? this.maskProcedureSecrets(field) : field,
+        ]),
+      ),
     };
   }
 
-  private async openOperation(taskId: string, parent: CallState, next: Extract<ProcedureDecision, { kind: 'open' }>): Promise<void> {
-    await this.history.append(taskId, [{
-      kind: 'procedure_operation',
-      content: {
-        procedureCallId: parent.callId,
-        operationId: next.operationId,
-        call: { ...next.call, callId: randomUUID() },
+  private async openOperation(
+    taskId: string,
+    parent: CallState,
+    next: Extract<ProcedureDecision, { kind: 'open' }>,
+  ): Promise<void> {
+    await this.history.append(taskId, [
+      {
+        kind: 'procedure_operation',
+        content: {
+          procedureCallId: parent.callId,
+          operationId: next.operationId,
+          call: { ...next.call, callId: randomUUID() },
+        },
       },
-    }]);
+    ]);
   }
 
   /** The child id comes from the operation's actual delegation, and its session must belong to this caller. */
-  private async evidenceExists(ctx: StepContext, ref: { agentId: string; callId: string }, state: AgentState): Promise<boolean> {
+  private async evidenceExists(
+    ctx: StepContext,
+    ref: { agentId: string; callId: string },
+    state: AgentState,
+  ): Promise<boolean> {
     if (ref.agentId === ctx.taskId) {
       const call = state.calls.find(({ callId }) => callId === ref.callId);
-      return call?.origin.kind === 'procedure' && call.result?.procedureValue?.kind === 'valid';
+      return (
+        call?.origin.kind === 'procedure' &&
+        call.result?.procedureValue?.kind === 'valid'
+      );
     }
     const child = await this.sessions.get(ref.agentId);
-    if (child === undefined || child.parentId !== ctx.taskId || child.ownerId !== agentOwner(ctx)) return false;
-    const origin = state.calls.find((call) => call.callId === child.startCallId);
-    if (origin?.origin.kind !== 'procedure' || !origin.delegation?.taskIds.includes(child.taskId)) return false;
+    if (
+      child === undefined ||
+      child.parentId !== ctx.taskId ||
+      child.ownerId !== agentOwner(ctx)
+    )
+      return false;
+    const origin = state.calls.find(
+      (call) => call.callId === child.startCallId,
+    );
+    if (
+      origin?.origin.kind !== 'procedure' ||
+      !origin.delegation?.taskIds.includes(child.taskId)
+    )
+      return false;
     const records = await this.history.callRecords(child.taskId, [ref.callId]);
-    return records.some((record) => record.kind === 'tool_result' && record.content.outcome === 'success');
+    return records.some(
+      (record) =>
+        record.kind === 'tool_result' && record.content.outcome === 'success',
+    );
   }
 
-  override async toolStep(ctx: StepContext, state: AgentState, openCalls: readonly CallState[], turn: TurnTools): Promise<StepResult> {
+  override async toolStep(
+    ctx: StepContext,
+    state: AgentState,
+    openCalls: readonly CallState[],
+    turn: TurnTools,
+  ): Promise<StepResult> {
     // An active parent runs one committed operation at a time; ordinary calls of the answer finish before a new procedure starts.
-    const active = openCalls.find((call) => this.procedureOf(call) !== undefined && state.calls.some(({ origin }) => origin.kind === 'procedure' && origin.procedureCallId === call.callId));
+    const active = openCalls.find(
+      (call) =>
+        this.procedureOf(call) !== undefined &&
+        state.calls.some(
+          ({ origin }) =>
+            origin.kind === 'procedure' &&
+            origin.procedureCallId === call.callId,
+        ),
+    );
     if (active === undefined) {
-      const ordinary = openCalls.filter((call) => this.procedureOf(call) === undefined);
-      return super.toolStep(ctx, state, ordinary.length === 0 ? openCalls.slice(0, 1) : ordinary, turn);
+      const ordinary = openCalls.filter(
+        (call) => this.procedureOf(call) === undefined,
+      );
+      return super.toolStep(
+        ctx,
+        state,
+        ordinary.length === 0 ? openCalls.slice(0, 1) : ordinary,
+        turn,
+      );
     }
     const procedure = this.procedureOf(active)!;
-    const next = nextProcedureAction(procedure, active, state.calls, ctx.taskId);
-    if (next.kind === 'run') return super.toolStep(ctx, state, [next.call], turn);
+    const next = nextProcedureAction(
+      procedure,
+      active,
+      state.calls,
+      ctx.taskId,
+    );
+    if (next.kind === 'run')
+      return super.toolStep(ctx, state, [next.call], turn);
     if (ctx.signal.aborted) return { outcome: 'continue' };
     if (next.kind === 'open') {
       return {
@@ -157,13 +237,23 @@ export class DeepAgent extends BaseAgent {
     if (next.kind === 'completed') {
       for (const ref of next.evidence) {
         if (await this.evidenceExists(ctx, ref, state)) continue;
-        result = { kind: 'incomplete', operationId: null, reason: 'required evidence is missing or inaccessible', completed: next.completed };
+        result = {
+          kind: 'incomplete',
+          operationId: null,
+          reason: 'required evidence is missing or inaccessible',
+          completed: next.completed,
+        };
         break;
       }
     }
-    const value = result.kind === 'completed'
-      ? { kind: result.kind, values: result.values, evidence: result.evidence }
-      : result;
+    const value =
+      result.kind === 'completed'
+        ? {
+            kind: result.kind,
+            values: result.values,
+            evidence: result.evidence,
+          }
+        : result;
     const text = JSON.stringify(value);
     const settings = await this.promptBlocks.toolResultSettings();
     const stored = text.length > settings.storeFromChars;
@@ -172,10 +262,19 @@ export class DeepAgent extends BaseAgent {
       commit: async () => {
         const closed = await this.callRecords.close(ctx.taskId, active, {
           outcome: result.kind === 'completed' ? 'success' : 'tool_error',
-          resultText: stored ? wrapperText({ callId: active.callId, text, previewChars: settings.previewChars }) : text,
+          resultText: stored
+            ? wrapperText({
+                callId: active.callId,
+                text,
+                previewChars: settings.previewChars,
+              })
+            : text,
         });
         if (closed !== undefined && stored)
-          await this.callRecords.storeResult(ctx.taskId, active.callId, { value, text });
+          await this.callRecords.storeResult(ctx.taskId, active.callId, {
+            value,
+            text,
+          });
         await this.history.append(ctx.taskId, await entriesOf(this, ctx));
       },
     };
@@ -226,18 +325,30 @@ export class DeepAgent extends BaseAgent {
       finishedChildren(ctx),
     );
     return results.map((result): CallClosing => () => {
-      const procedureValue = result.ending.outcome === 'success'
-        ? this.operationValue(state, result.call, result.stored?.value ?? result.ending.resultText)
-        : undefined;
+      const procedureValue =
+        result.ending.outcome === 'success'
+          ? this.operationValue(
+              state,
+              result.call,
+              result.stored?.value ?? result.ending.resultText,
+            )
+          : undefined;
       return this.delegations.close(ctx.taskId, {
         ...result,
-        ending: { ...result.ending, ...(procedureValue === undefined ? {} : { procedureValue }) },
+        ending: {
+          ...result.ending,
+          ...(procedureValue === undefined ? {} : { procedureValue }),
+        },
       });
     });
   }
 
   override delegates(tool: Pick<SessionTool, 'kind' | 'name'>): boolean {
-    return tool.kind === 'own' && (tool.name === TASK_TOOL || this.procedureOf({ tool: tool.name, server: null }) !== undefined);
+    return (
+      tool.kind === 'own' &&
+      (tool.name === TASK_TOOL ||
+        this.procedureOf({ tool: tool.name, server: null }) !== undefined)
+    );
   }
 
   /**
@@ -251,12 +362,26 @@ export class DeepAgent extends BaseAgent {
     loggedArgs,
   }: DelegationInput): Promise<Delegation> {
     const first = calls[0];
-    const procedure = first === undefined ? undefined : this.procedureOf(first.call);
+    const procedure =
+      first === undefined ? undefined : this.procedureOf(first.call);
     if (first !== undefined && procedure !== undefined) {
-      const next = nextProcedureAction(procedure, { ...first.call, args: first.args }, [], ctx.taskId);
+      const next = nextProcedureAction(
+        procedure,
+        { ...first.call, args: first.args },
+        [],
+        ctx.taskId,
+      );
       if (next.kind !== 'open') {
         return {
-          refused: [{ call: first.call, ending: { outcome: 'tool_error', resultText: JSON.stringify(next) } }],
+          refused: [
+            {
+              call: first.call,
+              ending: {
+                outcome: 'tool_error',
+                resultText: JSON.stringify(next),
+              },
+            },
+          ],
           accepted: 0,
           open: null,
         };

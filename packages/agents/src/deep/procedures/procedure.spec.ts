@@ -2,7 +2,11 @@ import { ProcedureDefinitionSchema } from '@overture-os/contracts';
 
 import type { CallState } from '../../session/call-state';
 import type { HistoryContent } from '../../session/history-entries';
-import { nextProcedureAction, procedureTool, projectOperation } from './procedure';
+import {
+  nextProcedureAction,
+  procedureTool,
+  projectOperation,
+} from './procedure';
 
 const definition = ProcedureDefinitionSchema.parse({
   name: 'investigate',
@@ -13,7 +17,9 @@ const definition = ProcedureDefinitionSchema.parse({
       id: 'collect',
       kind: 'script',
       script: 'collect',
-      inputs: [{ name: 'customer', from: { kind: 'input', field: 'customer' } }],
+      inputs: [
+        { name: 'customer', from: { kind: 'input', field: 'customer' } },
+      ],
       outputs: [{ name: 'count', description: 'Count', type: 'number' }],
     },
     {
@@ -41,7 +47,11 @@ const definition = ProcedureDefinitionSchema.parse({
   },
 });
 
-const parent = { callId: 'parent', args: { input: { customer: 'A' } }, result: null };
+const parent = {
+  callId: 'parent',
+  args: { input: { customer: 'A' } },
+  result: null,
+};
 
 function operation(
   id: string,
@@ -87,8 +97,12 @@ describe('procedure sequence', () => {
   it('uses the strict typed tool schema', () => {
     const { argsSchema } = procedureTool(definition);
     expect(argsSchema.safeParse(parent.args).success).toBe(true);
-    expect(argsSchema.safeParse({ input: { customer: 1 } }).success).toBe(false);
-    expect(argsSchema.safeParse({ input: { customer: 'A', extra: 1 } }).success).toBe(false);
+    expect(argsSchema.safeParse({ input: { customer: 1 } }).success).toBe(
+      false,
+    );
+    expect(
+      argsSchema.safeParse({ input: { customer: 'A', extra: 1 } }).success,
+    ).toBe(false);
   });
 
   it('binds only checked fields and resumes a committed call without opening it twice', () => {
@@ -97,41 +111,84 @@ describe('procedure sequence', () => {
     expect(next([])).toEqual({
       kind: 'open',
       operationId: 'collect',
-      call: { tool: 'script__collect', server: null, args: { input: { customer: 'A' } } },
+      call: {
+        tool: 'script__collect',
+        server: null,
+        args: { input: { customer: 'A' } },
+      },
     });
     const pending = operation('collect');
     expect(next([pending])).toEqual({ kind: 'run', call: pending });
 
-    const checked = projectOperation(definition.operations[0]!, { count: 4, extra: 'ignored' });
+    const checked = projectOperation(definition.operations[0]!, {
+      count: 4,
+      extra: 'ignored',
+    });
     expect(checked).toEqual({ kind: 'valid', fields: { count: 4 } });
     const collected = operation('collect', result('collect', checked));
     expect(next([collected])).toMatchObject({
       kind: 'open',
       operationId: 'analyze',
-      call: { tool: 'task', args: { subagentType: 'Analyst', description: expect.stringContaining('{"count":4}') } },
+      call: {
+        tool: 'task',
+        args: {
+          subagentType: 'Analyst',
+          description: expect.stringContaining('{&quot;count&quot;:4}'),
+        },
+      },
     });
     const analyzed = operation(
       'analyze',
-      result('analyze', projectOperation(definition.operations[1]!, '{"cause":"timeout"}')),
+      result(
+        'analyze',
+        projectOperation(definition.operations[1]!, '{"cause":"timeout"}'),
+      ),
     );
     expect(next([collected, analyzed])).toEqual({
       kind: 'completed',
       values: { cause: 'timeout' },
       evidence: [{ agentId: 'coordinator', callId: 'collect' }],
-      completed: [{ operationId: 'collect', callId: 'collect' }, { operationId: 'analyze', callId: 'analyze' }],
+      completed: [
+        { operationId: 'collect', callId: 'collect' },
+        { operationId: 'analyze', callId: 'analyze' },
+      ],
     });
   });
 
   it('stops at a wrong field and keeps earlier completed operations', () => {
     const bad = projectOperation(definition.operations[0]!, { count: '4' });
     expect(bad.kind).toBe('invalid');
-    expect(nextProcedureAction(definition, parent, [operation('collect', result('collect', bad))], 'coordinator')).toMatchObject({
-      kind: 'incomplete', operationId: 'collect', completed: [],
+    expect(
+      nextProcedureAction(
+        definition,
+        parent,
+        [operation('collect', result('collect', bad))],
+        'coordinator',
+      ),
+    ).toMatchObject({
+      kind: 'incomplete',
+      operationId: 'collect',
+      completed: [],
     });
-    const collected = operation('collect', result('collect', { kind: 'valid', fields: { count: 4 } }));
-    const failed = operation('analyze', result('analyze', { kind: 'invalid', reason: 'missing cause' }));
-    expect(nextProcedureAction(definition, parent, [collected, failed], 'coordinator')).toMatchObject({
-      kind: 'incomplete', operationId: 'analyze', completed: [{ operationId: 'collect', callId: 'collect' }],
+    const collected = operation(
+      'collect',
+      result('collect', { kind: 'valid', fields: { count: 4 } }),
+    );
+    const failed = operation(
+      'analyze',
+      result('analyze', { kind: 'invalid', reason: 'missing cause' }),
+    );
+    expect(
+      nextProcedureAction(
+        definition,
+        parent,
+        [collected, failed],
+        'coordinator',
+      ),
+    ).toMatchObject({
+      kind: 'incomplete',
+      operationId: 'analyze',
+      completed: [{ operationId: 'collect', callId: 'collect' }],
     });
   });
 });

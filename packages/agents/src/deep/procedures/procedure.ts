@@ -30,7 +30,12 @@ type Incomplete = {
 export type ProcedureDecision =
   | { kind: 'open'; operationId: string; call: Omit<AnswerCall, 'callId'> }
   | { kind: 'run'; call: CallState }
-  | { kind: 'completed'; values: Values; evidence: Evidence[]; completed: Completed[] }
+  | {
+      kind: 'completed';
+      values: Values;
+      evidence: Evidence[];
+      completed: Completed[];
+    }
   | Incomplete;
 
 function fieldSchema(field: Field) {
@@ -104,13 +109,19 @@ export function projectOperation(
         : undefined,
     );
     if (!checked.success || checked.data === undefined)
-      return { kind: 'invalid', reason: `invalid or missing field: ${field.name}` };
+      return {
+        kind: 'invalid',
+        reason: `invalid or missing field: ${field.name}`,
+      };
     fields.push([field.name, checked.data]);
   }
   const result = Object.fromEntries(fields);
   return ScriptToolArgsSchema.safeParse({ input: result }).success
     ? { kind: 'valid', fields: result }
-    : { kind: 'invalid', reason: 'operation projection exceeds the JSON size limit' };
+    : {
+        kind: 'invalid',
+        reason: 'operation projection exceeds the JSON size limit',
+      };
 }
 
 function bind(
@@ -175,7 +186,8 @@ export function nextProcedureAction(
       if (result.procedureValue?.kind !== 'valid')
         return fail(
           operation.id,
-          result.procedureValue?.reason ?? 'checked operation result is missing',
+          result.procedureValue?.reason ??
+            'checked operation result is missing',
         );
       previous.set(operation.id, result.procedureValue.fields);
       completed.push({ operationId: operation.id, callId: existing.callId });
@@ -183,7 +195,8 @@ export function nextProcedureAction(
     }
 
     const values = bind(operation.inputs, input, previous);
-    if (values === null) return fail(operation.id, 'operation input binding failed');
+    if (values === null)
+      return fail(operation.id, 'operation input binding failed');
     if (operation.kind === 'script') {
       return {
         kind: 'open',
@@ -224,7 +237,8 @@ export function nextProcedureAction(
   const evidence: Evidence[] = [];
   for (const ref of procedure.completion.evidence) {
     const call = byOperation.get(ref.operationId);
-    if (call === undefined) return fail(ref.operationId, 'evidence operation missing');
+    if (call === undefined)
+      return fail(ref.operationId, 'evidence operation missing');
     if (ref.kind === 'operation_result') {
       evidence.push({ agentId, callId: call.callId });
       continue;

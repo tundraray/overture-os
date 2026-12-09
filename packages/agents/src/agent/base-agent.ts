@@ -706,7 +706,11 @@ export abstract class BaseAgent {
    * Overridden by `DeepAgent`.
    */
   /** The kind checks an operation's structured return before closing its call. */
-  operationValue(_state: AgentState, _call: CallState, _raw: unknown): ProcedureValue | undefined {
+  operationValue(
+    _state: AgentState,
+    _call: CallState,
+    _raw: unknown,
+  ): ProcedureValue | undefined {
     return undefined;
   }
 

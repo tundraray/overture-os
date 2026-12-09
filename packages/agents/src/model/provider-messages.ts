@@ -9,7 +9,12 @@ import {
 } from '@overture-os/contracts';
 
 import { foldCalls, requestedName } from '../session/call-state';
-import type { HistoryContent, HistoryEntry } from '../session/history-entries';
+import {
+  callIdOf,
+  type HistoryContent,
+  type HistoryEntry,
+} from '../session/history-entries';
+import type { NewHistoryEntry } from '../session/history';
 import { cutText, STORED_RESULT_MARK } from '../tools/results/large-result';
 import type {
   AgentToolCall,
@@ -295,6 +300,21 @@ function answerCalls(
   return byAnswer;
 }
 
+/** Internal procedure calls are journal data, not separate model messages. */
+export function withoutProcedureOperations<T extends NewHistoryEntry>(
+  entries: readonly T[],
+): T[] {
+  const internal = new Set(
+    entries.flatMap((entry) =>
+      entry.kind === 'procedure_operation' ? [entry.content.call.callId] : [],
+    ),
+  );
+  return entries.filter((entry) => {
+    const id = callIdOf(entry.content);
+    return id === null || !internal.has(id);
+  });
+}
+
 /**
  * The provider messages of a history (KD-1, Invariant 3): a model answer is followed by the results of all
  * its calls in one `tool` message, and a message written while some calls of the answer were still open
@@ -320,13 +340,9 @@ export function buildProviderMessages(
     deferred = [];
   };
 
-  for (const segment of visibleSegments(input)) {
+  for (const history of visibleSegments(input)) {
+    const segment = withoutProcedureOperations(history);
     const calls = answerCalls(segment);
-    const internalCalls = new Set(
-      segment.flatMap((entry) =>
-        entry.kind === 'procedure_operation' ? [entry.content.call.callId] : [],
-      ),
-    );
     for (const entry of segment) {
       if (entry.kind === 'event' && STATE_EVENTS.has(entry.content.event))
         continue;
@@ -345,7 +361,6 @@ export function buildProviderMessages(
           break;
         }
         case 'tool_result':
-          if (internalCalls.has(entry.content.callId)) break;
           results.push(toolResultOf(entry.content, previewChars(entry)));
           openCalls.delete(entry.content.callId);
           if (openCalls.size === 0) closeAnswer();
