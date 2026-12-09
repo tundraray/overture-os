@@ -472,7 +472,7 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
       durationMs: Date.now() - startedAt,
     });
     const raw =
-      request.scriptName !== undefined &&
+      request.scriptName !== null &&
       outcome.status !== 'failed' &&
       outcome.value !== null &&
       (result.outcome === 'success' || result.outcome === 'empty')

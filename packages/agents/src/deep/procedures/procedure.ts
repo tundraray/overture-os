@@ -30,7 +30,7 @@ type Incomplete = {
 export type ProcedureDecision =
   | { kind: 'open'; operationId: string; call: Omit<AnswerCall, 'callId'> }
   | { kind: 'run'; call: CallState }
-  | { kind: 'completed'; values: Values; evidence: Evidence[] }
+  | { kind: 'completed'; values: Values; evidence: Evidence[]; completed: Completed[] }
   | Incomplete;
 
 function fieldSchema(field: Field) {
@@ -240,5 +240,5 @@ export function nextProcedureAction(
       return fail(ref.operationId, 'child evidence reference missing');
     evidence.push({ agentId: childId, callId: source });
   }
-  return { kind: 'completed', values, evidence };
+  return { kind: 'completed', values, evidence, completed };
 }

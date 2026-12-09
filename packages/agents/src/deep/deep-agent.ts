@@ -1,17 +1,21 @@
+import { randomUUID } from 'node:crypto';
 import {
   CHILD_FINISHED_KIND,
   type ChildFinishedPayload,
   ChildFinishedPayloadSchema,
   TASK_TOOL,
+  procedureNameOf,
+  type ProcedureDefinition,
   ToolOutcomeSchema,
 } from '@overture-os/contracts';
 import { DocumentsRepository } from '@overture-os/db';
-import { isFinished, type StepContext } from '@overture-os/runtime';
+import { isFinished, type StepContext, type StepResult } from '@overture-os/runtime';
 import { Inject } from '@nestjs/common';
 
 import { type AgentTask, BaseAgent } from '../agent/base-agent';
 import { withCoreAgentPolicy } from '../agent/core-policy';
-import { reportOf } from '../agent/step/deliver';
+import { entriesOf, reportOf } from '../agent/step/deliver';
+import type { TurnTools } from '../agent/step/turn-tools';
 import type {
   CallClosing,
   Delegation,
@@ -21,6 +25,10 @@ import type {
 } from '../agent/step/delegation';
 import type { TurnAnswer, TurnEnd } from '../agent/step/model-step';
 import type { CallState } from '../session/call-state';
+import type { ProcedureValue } from '../session/history-entries';
+import { MASK_SECRETS } from '../agents.tokens';
+import { wrapperText } from '../tools/results/large-result';
+import { nextProcedureAction, procedureTool, projectOperation, type ProcedureDecision } from './procedures/procedure';
 import type { SessionTool } from '../tools/tool-registry';
 import type { TaskArgs } from './delegation-rules';
 import type { AgentTool } from '../tools/tool';
@@ -30,7 +38,7 @@ import {
   type Delegations,
   type TaskCall,
 } from './task-delegation';
-import { agentOwner } from '../agent/agent-state';
+import { agentOwner, type AgentState } from '../agent/agent-state';
 
 const { refused } = ToolOutcomeSchema.enum;
 
@@ -66,9 +74,111 @@ export class DeepAgent extends BaseAgent {
   /** The run's report document is looked up at the end of each turn. */
   @Inject(DocumentsRepository)
   private readonly documentRows!: Pick<DocumentsRepository, 'latestReport'>;
-  /** `task` (`TASK_TOOL_OF_KIND`). */
+  @Inject(MASK_SECRETS)
+  private readonly maskProcedureSecrets!: (text: string) => string;
+
+  /** The task tool and the procedures of this run's immutable version. */
   override get kindOwnTools(): readonly AgentTool[] {
-    return TASK_TOOL_OF_KIND;
+    const { version } = this.run;
+    return version.kind === 'deep_agent'
+      ? [...TASK_TOOL_OF_KIND, ...version.content.procedures.map(procedureTool)]
+      : TASK_TOOL_OF_KIND;
+  }
+
+  private procedureOf(call: Pick<CallState, 'tool' | 'server'>): ProcedureDefinition | undefined {
+    const name = procedureNameOf(call.tool, call.server);
+    const { version } = this.run;
+    return name === null || version.kind !== 'deep_agent'
+      ? undefined
+      : version.content.procedures.find((procedure) => procedure.name === name);
+  }
+
+  override operationValue(state: AgentState, call: CallState, raw: unknown): ProcedureValue | undefined {
+    const { origin } = call;
+    if (origin.kind !== 'procedure') return undefined;
+    const parent = state.calls.find((candidate) => candidate.callId === origin.procedureCallId);
+    const operation = parent === undefined ? undefined : this.procedureOf(parent)?.operations.find(({ id }) => id === origin.operationId);
+    if (operation === undefined)
+      return { kind: 'invalid', reason: 'operation definition is missing' };
+    const value = projectOperation(operation, raw);
+    if (value.kind !== 'valid' || operation.kind !== 'task') return value;
+    return {
+      kind: 'valid',
+      fields: Object.fromEntries(Object.entries(value.fields).map(([name, field]) => [name, typeof field === 'string' ? this.maskProcedureSecrets(field) : field])),
+    };
+  }
+
+  private async openOperation(taskId: string, parent: CallState, next: Extract<ProcedureDecision, { kind: 'open' }>): Promise<void> {
+    await this.history.append(taskId, [{
+      kind: 'procedure_operation',
+      content: {
+        procedureCallId: parent.callId,
+        operationId: next.operationId,
+        call: { ...next.call, callId: randomUUID() },
+      },
+    }]);
+  }
+
+  /** The child id comes from the operation's actual delegation, and its session must belong to this caller. */
+  private async evidenceExists(ctx: StepContext, ref: { agentId: string; callId: string }, state: AgentState): Promise<boolean> {
+    if (ref.agentId === ctx.taskId) {
+      const call = state.calls.find(({ callId }) => callId === ref.callId);
+      return call?.origin.kind === 'procedure' && call.result?.procedureValue?.kind === 'valid';
+    }
+    const child = await this.sessions.get(ref.agentId);
+    if (child === undefined || child.parentId !== ctx.taskId || child.ownerId !== agentOwner(ctx)) return false;
+    const origin = state.calls.find((call) => call.callId === child.startCallId);
+    if (origin?.origin.kind !== 'procedure' || !origin.delegation?.taskIds.includes(child.taskId)) return false;
+    const records = await this.history.callRecords(child.taskId, [ref.callId]);
+    return records.some((record) => record.kind === 'tool_result' && record.content.outcome === 'success');
+  }
+
+  override async toolStep(ctx: StepContext, state: AgentState, openCalls: readonly CallState[], turn: TurnTools): Promise<StepResult> {
+    // An active parent runs one committed operation at a time; ordinary calls of the answer finish before a new procedure starts.
+    const active = openCalls.find((call) => this.procedureOf(call) !== undefined && state.calls.some(({ origin }) => origin.kind === 'procedure' && origin.procedureCallId === call.callId));
+    if (active === undefined) {
+      const ordinary = openCalls.filter((call) => this.procedureOf(call) === undefined);
+      return super.toolStep(ctx, state, ordinary.length === 0 ? openCalls.slice(0, 1) : ordinary, turn);
+    }
+    const procedure = this.procedureOf(active)!;
+    const next = nextProcedureAction(procedure, active, state.calls, ctx.taskId);
+    if (next.kind === 'run') return super.toolStep(ctx, state, [next.call], turn);
+    if (ctx.signal.aborted) return { outcome: 'continue' };
+    if (next.kind === 'open') {
+      return {
+        outcome: 'continue',
+        commit: async () => {
+          await this.openOperation(ctx.taskId, active, next);
+          await this.history.append(ctx.taskId, await entriesOf(this, ctx));
+        },
+      };
+    }
+    let result: Exclude<ProcedureDecision, { kind: 'run' | 'open' }> = next;
+    if (next.kind === 'completed') {
+      for (const ref of next.evidence) {
+        if (await this.evidenceExists(ctx, ref, state)) continue;
+        result = { kind: 'incomplete', operationId: null, reason: 'required evidence is missing or inaccessible', completed: next.completed };
+        break;
+      }
+    }
+    const value = result.kind === 'completed'
+      ? { kind: result.kind, values: result.values, evidence: result.evidence }
+      : result;
+    const text = JSON.stringify(value);
+    const settings = await this.promptBlocks.toolResultSettings();
+    const stored = text.length > settings.storeFromChars;
+    return {
+      outcome: 'continue',
+      commit: async () => {
+        const closed = await this.callRecords.close(ctx.taskId, active, {
+          outcome: result.kind === 'completed' ? 'success' : 'tool_error',
+          resultText: stored ? wrapperText({ callId: active.callId, text, previewChars: settings.previewChars }) : text,
+        });
+        if (closed !== undefined && stored)
+          await this.callRecords.storeResult(ctx.taskId, active.callId, { value, text });
+        await this.history.append(ctx.taskId, await entriesOf(this, ctx));
+      },
+    };
   }
 
   /** The subagent whose answer ends the run, from the version; `null` — the deep agent's own answer does. */
@@ -107,6 +217,7 @@ export class DeepAgent extends BaseAgent {
   override async closeDelegated(
     ctx: StepContext,
     calls: readonly CallState[],
+    state: AgentState,
   ): Promise<CallClosing[]> {
     if (calls.length === 0) return [];
     const results = await this.delegations.closings(
@@ -114,15 +225,19 @@ export class DeepAgent extends BaseAgent {
       calls,
       finishedChildren(ctx),
     );
-    return results.map(
-      (result): CallClosing =>
-        () =>
-          this.delegations.close(ctx.taskId, result),
-    );
+    return results.map((result): CallClosing => () => {
+      const procedureValue = result.ending.outcome === 'success'
+        ? this.operationValue(state, result.call, result.stored?.value ?? result.ending.resultText)
+        : undefined;
+      return this.delegations.close(ctx.taskId, {
+        ...result,
+        ending: { ...result.ending, ...(procedureValue === undefined ? {} : { procedureValue }) },
+      });
+    });
   }
 
   override delegates(tool: Pick<SessionTool, 'kind' | 'name'>): boolean {
-    return tool.kind === 'own' && tool.name === TASK_TOOL;
+    return tool.kind === 'own' && (tool.name === TASK_TOOL || this.procedureOf({ tool: tool.name, server: null }) !== undefined);
   }
 
   /**
@@ -135,6 +250,24 @@ export class DeepAgent extends BaseAgent {
     calls,
     loggedArgs,
   }: DelegationInput): Promise<Delegation> {
+    const first = calls[0];
+    const procedure = first === undefined ? undefined : this.procedureOf(first.call);
+    if (first !== undefined && procedure !== undefined) {
+      const next = nextProcedureAction(procedure, { ...first.call, args: first.args }, [], ctx.taskId);
+      if (next.kind !== 'open') {
+        return {
+          refused: [{ call: first.call, ending: { outcome: 'tool_error', resultText: JSON.stringify(next) } }],
+          accepted: 0,
+          open: null,
+        };
+      }
+      return {
+        refused: [],
+        accepted: 1,
+        outcome: 'continue',
+        open: async () => this.openOperation(ctx.taskId, first.call, next),
+      };
+    }
     // The schema checked the arguments against the session's `task`, as its declaration describes it.
     const taskCalls: TaskCall[] = calls.map(({ call, args }) => ({
       call,

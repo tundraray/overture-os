@@ -479,10 +479,19 @@ export async function runToolStep(
     decided?: CallDecision,
   ): Promise<HistoryEntry | undefined> => {
     const { execution } = run;
+    const procedureValue =
+      execution.kind === 'done' &&
+      (execution.outcome === 'success' || execution.outcome === 'empty')
+        ? agent.operationValue(state, call, execution.fullResult?.value)
+        : undefined;
+    const ending = endingOf(execution, run.startedAt, run.finishedAt);
     const closed = await agent.callRecords.close(
       ctx.taskId,
       call,
-      marked(call, endingOf(execution, run.startedAt, run.finishedAt)),
+      marked(call, {
+        ...ending,
+        ...(procedureValue === undefined ? {} : { procedureValue }),
+      }),
       decided === undefined
         ? undefined
         : {
@@ -575,7 +584,7 @@ export async function runToolStep(
   // Sent delegated calls close in this step from the ends of their subagents it delivers, before any other call
   // runs, like the calls in `sending` below.
   const delegatedOpen = openCalls.filter(isDelegated);
-  closings.push(...(await agent.closeDelegated(ctx, delegatedOpen)));
+  closings.push(...(await agent.closeDelegated(ctx, delegatedOpen, state)));
 
   // Before any other call runs, so a disabled owner's exit (`ownerDisabled`) closes them too: a call left in
   // `sending` precedes every other open call of its answer.
@@ -614,15 +623,16 @@ export async function runToolStep(
     for (const { call, ending } of delegation.refused)
       closings.push(close(call, ending));
     if (delegation.open === null) return done();
+    const outcome = delegation.outcome ?? 'wait';
     ctx.logger.info(
       'agent step finished',
-      stepLogFields(ctx, STEP_KIND, stepStartedAt, 'wait', {
+      stepLogFields(ctx, STEP_KIND, stepStartedAt, outcome, {
         calls: closings.length,
         delegations: delegation.accepted,
       }),
     );
     return {
-      outcome: 'wait',
+      outcome,
       commit: commitOf(
         agent,
         ctx,

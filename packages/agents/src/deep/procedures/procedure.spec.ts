@@ -118,6 +118,7 @@ describe('procedure sequence', () => {
       kind: 'completed',
       values: { cause: 'timeout' },
       evidence: [{ agentId: 'coordinator', callId: 'collect' }],
+      completed: [{ operationId: 'collect', callId: 'collect' }, { operationId: 'analyze', callId: 'analyze' }],
     });
   });
 
