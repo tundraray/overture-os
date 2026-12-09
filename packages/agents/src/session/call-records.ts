@@ -21,6 +21,7 @@ import type {
   AnswerCall,
   HistoryContent,
   HistoryEntry,
+  ProcedureValue,
   SkillRead,
   ToolGrant,
 } from './history-entries';
@@ -35,6 +36,7 @@ export interface CallEnding {
   readonly refusalReason?: ToolRefusalReason;
   readonly refusalDetail?: RefusalDetail;
   readonly resultText?: string;
+  readonly procedureValue?: ProcedureValue;
   /** Script output of a successful `run_code` run (DC-14). */
   readonly output?: string;
   /** The tools a `try_script` run recorded and did not send, in call order (design-training.md). */
@@ -118,6 +120,9 @@ function resultEntry(
       refusalReason: ending.refusalReason ?? null,
       refusalDetail: ending.refusalDetail ?? null,
       text: ending.resultText ?? null,
+      ...(ending.procedureValue === undefined
+        ? {}
+        : { procedureValue: ending.procedureValue }),
       ...(isCodeRunCall(call.tool, call.server)
         ? { output: ending.output ?? null }
         : {}),

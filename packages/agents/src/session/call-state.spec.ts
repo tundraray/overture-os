@@ -135,3 +135,45 @@ describe('the state of a tool call is derived from the records its history holds
     expect(lines(entries)).toEqual(expected);
   });
 });
+
+// AC-02.3: an operation is reconstructed from the same journal as its parent.
+describe('procedure operation records', () => {
+  const operation = (seq: number, callId: string) =>
+    entry(seq, 'procedure_operation', {
+      procedureCallId: 'parent',
+      operationId: 'collect',
+      call: { callId, tool: 'script__collect', server: null, args: {} },
+    });
+
+  it('folds a committed operation, its checked result, and its origin', () => {
+    const procedureValue = { kind: 'valid', fields: { count: 12 } } as const;
+    const calls = foldCalls([
+      answer(1, 'parent'),
+      operation(2, 'c1'),
+      entry(3, 'tool_result', { ...RESULT, procedureValue }),
+    ]);
+    expect(calls.map(({ callId, origin, state }) => ({ callId, origin, state })))
+      .toEqual([
+        { callId: 'parent', origin: { kind: 'model' }, state: 'requested' },
+        {
+          callId: 'c1',
+          origin: {
+            kind: 'procedure',
+            procedureCallId: 'parent',
+            operationId: 'collect',
+          },
+          state: 'done',
+        },
+      ]);
+    expect(calls[1]?.result?.procedureValue).toEqual(procedureValue);
+  });
+
+  it('does not open a new operation after the parent is closed', () => {
+    const calls = foldCalls([
+      answer(1, 'parent'),
+      entry(2, 'tool_result', { ...RESULT, callId: 'parent' }),
+      operation(3, 'c1'),
+    ]);
+    expect(calls.map(({ callId }) => callId)).toEqual(['parent']);
+  });
+});

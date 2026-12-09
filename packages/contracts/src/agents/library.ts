@@ -419,15 +419,27 @@ function checkProcedures(
       if (duplicate !== -1)
         issue([index, ...path, duplicate, key], 'names repeat');
     };
-    unique(procedure.inputs.map(({ name }) => name), ['inputs'], 'name');
-    unique(procedure.operations.map(({ id }) => id), ['operations'], 'id');
+    unique(
+      procedure.inputs.map(({ name }) => name),
+      ['inputs'],
+      'name',
+    );
+    unique(
+      procedure.operations.map(({ id }) => id),
+      ['operations'],
+      'id',
+    );
 
     const available = new Map<string, ProcedureOperation>();
     const checkBindings = (
       bindings: readonly ProcedureBinding[],
       path: (string | number)[],
     ): void => {
-      unique(bindings.map(({ name }) => name), path, 'name');
+      unique(
+        bindings.map(({ name }) => name),
+        path,
+        'name',
+      );
       bindings.forEach(({ from }, bindingIndex) => {
         const fields =
           from.kind === 'input'

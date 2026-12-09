@@ -60,6 +60,13 @@ const AnswerCallSchema = z.object({
 });
 export type AnswerCall = z.infer<typeof AnswerCallSchema>;
 
+/** A checked operation's projection, persisted with its ordinary tool result. */
+const ProcedureValueSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('valid'), fields: z.record(z.string(), z.json()) }),
+  z.object({ kind: z.literal('invalid'), reason: z.string().min(1) }),
+]);
+export type ProcedureValue = z.infer<typeof ProcedureValueSchema>;
+
 /**
  * The content of a history entry by its kind (design-agents.md, Contract «HistoryEntry»): the `content`
  * of an `messages` row. A tool call is an item of its `model_answer`; what happened to it are the
@@ -125,6 +132,12 @@ export const HistoryContentSchemas = {
     toolCalls: z.array(AnswerCallSchema),
     reasoning: z.array(ReasoningPartSchema).optional(),
   }),
+  /** A call opened by the procedure's code, rather than a model answer. */
+  procedure_operation: z.object({
+    procedureCallId: z.string().min(1),
+    operationId: z.string().min(1),
+    call: AnswerCallSchema,
+  }),
   /**
    * The call was put before the user: written in the commit that asks the question (`effects.ask`, KD-3)
    * and ends the step with `wait`; `questionId` — the question's task.
@@ -169,6 +182,7 @@ export const HistoryContentSchemas = {
     /** The refused model of a refusal by model, otherwise `null`. */
     refusalDetail: z.object({ model: z.string().min(1) }).nullable(),
     text: z.string().nullable(),
+    procedureValue: ProcedureValueSchema.optional(),
     /** Script output of a `run_code` call: `null` when the run failed, absent for other tools. */
     output: z.string().nullable().optional(),
     /** A `try_script` call: the tools whose calls were recorded and not sent, in call order; absent for other tools. */
@@ -231,5 +245,6 @@ export type HistoryEntry = {
 export function callIdOf(
   content: HistoryContent<HistoryEntryKind>,
 ): string | null {
+  if ('procedureCallId' in content) return content.call.callId;
   return 'callId' in content ? content.callId : null;
 }

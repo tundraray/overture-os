@@ -44,6 +44,17 @@ function entryLines(entry: HistoryEntry): string[] | null {
             ` ${JSON.stringify(call.args ?? null)}`,
         ),
       ];
+    case 'procedure_operation': {
+      const { procedureCallId, operationId, call } = entry.content;
+      return [
+        header(entry, [
+          `parent=${procedureCallId}`,
+          `operation=${operationId}`,
+          `callId=${call.callId}`,
+          `tool=${call.tool}`,
+        ]),
+      ];
+    }
     case 'tool_result': {
       const { content } = entry;
       return [

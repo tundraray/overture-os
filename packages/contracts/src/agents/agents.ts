@@ -48,6 +48,7 @@ export const HistoryEntryKindSchema = z.enum([
   'agent_message',
   'child_report',
   'model_answer',
+  'procedure_operation',
   'tool_confirmation',
   'tool_decision',
   'tool_sent',
@@ -93,6 +94,7 @@ export type CompactionFailureReason = z.infer<
  * `model_answer`; its state is which of these records exist (`foldCalls` of the agents package).
  */
 export const CALL_RECORD_KINDS = [
+  'procedure_operation',
   'tool_confirmation',
   'tool_decision',
   'tool_sent',
@@ -102,6 +104,7 @@ export const CALL_RECORD_KINDS = [
 
 /** Call records a call has at most one of; a `run_code` read run may have two `run_attempt` records. */
 export const SINGLE_CALL_RECORD_KINDS = [
+  'procedure_operation',
   'tool_confirmation',
   'tool_decision',
   'tool_sent',

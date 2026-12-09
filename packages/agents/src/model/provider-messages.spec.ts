@@ -506,3 +506,27 @@ describe('reasoning parts go back with their answer only to their own model and 
     ).toEqual(expected);
   });
 });
+
+// KD-3: internal calls must never become provider tool messages.
+it('projects only the model call and result of a procedure', () => {
+  const operation: HistoryEntry = {
+    seq: 3,
+    kind: 'procedure_operation',
+    createdAt: AT,
+    content: {
+      procedureCallId: 'parent',
+      operationId: 'collect',
+      call: call('internal'),
+    },
+  };
+  const entries = [
+    task(1, 'investigate'),
+    answer(2, 'working', [call('parent')]),
+    operation,
+    result(4, 'internal', 'raw data'),
+    result(5, 'parent', 'procedure result'),
+  ];
+  expect(buildProviderMessages({ entries })).toEqual(
+    buildProviderMessages({ entries: [entries[0]!, entries[1]!, entries[4]!] }),
+  );
+});

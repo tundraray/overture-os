@@ -16,6 +16,7 @@ import {
   lte,
   max,
   min,
+  notExists,
   notInArray,
   or,
   sql,
@@ -405,7 +406,7 @@ export class MessagesRepository {
       .orderBy(asc(messages.seq));
   }
 
-  /** `seq` of the `model_answer` that requested the call; `undefined` when no answer of the agent did. */
+  /** Seq of the answer or procedure operation that requested the call. */
   async answerSeqOf(
     taskId: string,
     callId: string,
@@ -416,8 +417,16 @@ export class MessagesRepository {
       .where(
         and(
           eq(messages.conversationId, taskId),
-          eq(messages.kind, 'model_answer'),
-          sql`${messages.content} -> 'toolCalls' @> ${JSON.stringify([{ callId }])}::jsonb`,
+          or(
+            and(
+              eq(messages.kind, 'model_answer'),
+              sql`${messages.content} -> 'toolCalls' @> ${JSON.stringify([{ callId }])}::jsonb`,
+            ),
+            and(
+              eq(messages.kind, 'procedure_operation'),
+              eq(messages.callId, callId),
+            ),
+          ),
         ),
       )
       .orderBy(desc(messages.seq))
@@ -425,17 +434,17 @@ export class MessagesRepository {
     return answer?.seq;
   }
 
-  /** How many tool calls the agent's answers requested: the count of a child's report. */
+  /** All requested calls, including a procedure's operations: a child's report count. */
   async toolCallCount(taskId: string): Promise<number> {
     const [row] = await this.db.client
       .select({
-        calls: sql<number>`coalesce(sum(jsonb_array_length(${messages.content} -> 'toolCalls')), 0)::int`,
+        calls: sql<number>`coalesce(sum(case when ${messages.kind} = 'model_answer' then jsonb_array_length(${messages.content} -> 'toolCalls') else 1 end), 0)::int`,
       })
       .from(messages)
       .where(
         and(
           eq(messages.conversationId, taskId),
-          eq(messages.kind, 'model_answer'),
+          inArray(messages.kind, ['model_answer', 'procedure_operation']),
         ),
       );
     return row?.calls ?? 0;
@@ -502,6 +511,7 @@ export class MessagesRepository {
     tool: string,
     subagent: string,
   ): Promise<string | undefined> {
+    const operation = alias(messages, 'procedure_operation');
     const [row] = await this.db.client
       .select({
         childTaskId: sql<string | null>`${messages.content} ->> 'childTaskId'`,
@@ -512,6 +522,18 @@ export class MessagesRepository {
           eq(messages.conversationId, taskId),
           isSingleTaskResult(tool),
           sql`${messages.content} -> 'args' ->> 'subagentType' = ${subagent}`,
+          notExists(
+            this.db.client
+              .select({ seq: operation.seq })
+              .from(operation)
+              .where(
+                and(
+                  eq(operation.conversationId, messages.conversationId),
+                  eq(operation.callId, messages.callId),
+                  eq(operation.kind, 'procedure_operation'),
+                ),
+              ),
+          ),
         ),
       )
       .orderBy(desc(messages.seq))
