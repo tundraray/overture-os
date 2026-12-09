@@ -675,7 +675,9 @@ export class ViewOperations {
     for (const [index, call] of calls.entries()) {
       const ofAnswer = byAnswer.get(call.answerSeq) ?? [];
       const name = procedureNameOf(call.tool, call.server);
-      const definition = content?.procedures.find((p) => p.name === name);
+      const definition = content?.procedures.find(
+        (procedure) => procedure.name === name,
+      );
       ofAnswer.push({
         callId: call.callId,
         tool: call.tool,

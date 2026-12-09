@@ -104,17 +104,20 @@ describe('procedure proposals', () => {
     ['omitted', { prompt: 'Review errors' }, [procedure]],
     ['replaced', { procedures: [revised] }, [revised]],
     ['removed', { procedures: [] }, []],
-  ] as const)('keeps the intended list when %s', async (_, change, expected) => {
-    const { propose, createVersion, setProposedVersion } = proposalTool();
-    expect(await propose(change)).toMatchObject({
-      kind: 'done',
-      outcome: 'success',
-    });
-    expect(createVersion).toHaveBeenCalledOnce();
-    const saved = createVersion.mock.calls[0]?.[0].content;
-    expect(saved?.procedures).toEqual(expected);
-    expect(setProposedVersion).toHaveBeenCalledWith('training', 'proposal');
-  });
+  ] as const)(
+    'keeps the intended list when %s',
+    async (_, change, expected) => {
+      const { propose, createVersion, setProposedVersion } = proposalTool();
+      expect(await propose(change)).toMatchObject({
+        kind: 'done',
+        outcome: 'success',
+      });
+      expect(createVersion).toHaveBeenCalledOnce();
+      const saved = createVersion.mock.calls[0]?.[0].content;
+      expect(saved?.procedures).toEqual(expected);
+      expect(setProposedVersion).toHaveBeenCalledWith('training', 'proposal');
+    },
+  );
 
   it('refuses a proposal that leaves an invalid procedure reference', async () => {
     const { propose, createVersion, setProposedVersion } = proposalTool();
