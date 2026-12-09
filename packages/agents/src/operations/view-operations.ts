@@ -73,6 +73,7 @@ function shownResult(entry: StoredResult): ShownResult {
   const {
     childTaskId: _childTaskId,
     skill: _skill,
+    procedureValue: _procedureValue,
     ...content
   } = entry.content;
   return { ...entry, content };

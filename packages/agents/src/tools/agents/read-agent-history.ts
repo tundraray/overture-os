@@ -44,6 +44,17 @@ function entryLines(entry: HistoryEntry): string[] | null {
             ` ${JSON.stringify(call.args ?? null)}`,
         ),
       ];
+    case 'procedure_operation': {
+      const { procedureCallId, operationId, call } = entry.content;
+      return [
+        header(entry, [
+          `parent=${procedureCallId}`,
+          `operation=${operationId}`,
+          `callId=${call.callId}`,
+          `tool=${call.tool}`,
+        ]),
+      ];
+    }
     case 'tool_result': {
       const { content } = entry;
       return [
@@ -57,6 +68,9 @@ function entryLines(entry: HistoryEntry): string[] | null {
             : [`reason=${content.refusalReason}`]),
         ]),
         ...(content.text === null ? [] : [content.text]),
+        ...(content.procedureValue?.kind === 'invalid'
+          ? [`procedure validation: ${content.procedureValue.reason}`]
+          : []),
         ...(content.output == null ? [] : ['output:', content.output]),
       ];
     }

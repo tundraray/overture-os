@@ -11,34 +11,29 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Regenerate the two-migration layout
+      - name: Format and check
         run: |
-          cp packages/db/src/migrations/0001_builtin_rows.sql /tmp/overture-builtin-rows.sql
-          rm -rf packages/db/src/migrations
-          pnpm --filter @overture-os/db exec drizzle-kit generate --name schema
-          pnpm --filter @overture-os/db exec drizzle-kit generate --custom --name builtin_rows
-          cp /tmp/overture-builtin-rows.sql packages/db/src/migrations/0001_builtin_rows.sql
-          pnpm db:generate
-          pnpm --filter @overture-os/db exec drizzle-kit check
-          ls packages/db/src/migrations
-      - name: Print generated migration files and formatted library
-        run: |
-          pnpm exec prettier --write packages/contracts/src/agents/library.ts
+          mapfile -d '' paths < <(git diff --name-only -z 1bc9872e4a2694df34368bf749b3c5e9b88d8b81 HEAD -- '*.ts' '*.tsx')
+          if [ "${#paths[@]}" -ne 0 ]; then pnpm exec prettier --write "${paths[@]}"; fi
           node --input-type=module -e '
             import {execFileSync} from "node:child_process";
             import {readFileSync} from "node:fs";
-            const files = execFileSync("git", ["ls-files", "-m", "-o", "--exclude-standard", "packages/db/src/migrations", "packages/contracts/src/agents/library.ts"], {encoding:"utf8"}).trim().split("\n").filter(Boolean);
-            for (const file of [...new Set(files)]) {
-              try {
-                const b64 = readFileSync(file).toString("base64");
-                console.log("GENERATED_FILE " + file);
-                for (let i=0; i<b64.length; i+=4000) console.log("GENERATED_CHUNK " + b64.slice(i,i+4000));
-                console.log("GENERATED_END " + file);
-              } catch (e) { if(e.code !== "ENOENT") throw e; console.log("GENERATED_DELETE " + file); }
+            const files = execFileSync("git", ["ls-files", "-m", "--", "*.ts", "*.tsx"], {encoding:"utf8"}).trim().split("\n").filter(Boolean);
+            for (const file of files) {
+              const b64 = readFileSync(file).toString("base64");
+              console.log("GENERATED_FILE " + file);
+              for (let i=0; i<b64.length; i+=4000) console.log("GENERATED_CHUNK " + b64.slice(i,i+4000));
+              console.log("GENERATED_END " + file);
             }'
+      - run: pnpm format:check
+      - run: pnpm knip
+      - run: pnpm turbo lint typecheck build
+      - run: pnpm turbo test --filter=!web
+      - run: pnpm db:generate && git diff --exit-code -- packages/db/src/migrations

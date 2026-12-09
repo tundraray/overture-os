@@ -184,7 +184,7 @@ export type StoredResult = Extract<PageEntry, { kind: 'tool_result' }>;
  * without the skill a `read_skill` read, kept for the step's scripts (plugins design-skills.md, KD-5).
  */
 export type ShownResult = Omit<StoredResult, 'content'> & {
-  readonly content: Omit<StoredResult['content'], 'childTaskId' | 'skill'>;
+  readonly content: Omit<StoredResult['content'], 'childTaskId' | 'skill' | 'procedureValue'>;
 };
 
 /**

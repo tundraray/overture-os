@@ -283,6 +283,7 @@ function answerCalls(
 ): Map<number, AgentToolCall[]> {
   const byAnswer = new Map<number, AgentToolCall[]>();
   for (const call of foldCalls(segment)) {
+    if (call.origin.kind !== 'model') continue;
     const calls = byAnswer.get(call.answerSeq) ?? [];
     calls.push({
       toolCallId: call.callId,
@@ -321,6 +322,11 @@ export function buildProviderMessages(
 
   for (const segment of visibleSegments(input)) {
     const calls = answerCalls(segment);
+    const internalCalls = new Set(
+      segment.flatMap((entry) =>
+        entry.kind === 'procedure_operation' ? [entry.content.call.callId] : [],
+      ),
+    );
     for (const entry of segment) {
       if (entry.kind === 'event' && STATE_EVENTS.has(entry.content.event))
         continue;
@@ -339,10 +345,12 @@ export function buildProviderMessages(
           break;
         }
         case 'tool_result':
+          if (internalCalls.has(entry.content.callId)) break;
           results.push(toolResultOf(entry.content, previewChars(entry)));
           openCalls.delete(entry.content.callId);
           if (openCalls.size === 0) closeAnswer();
           break;
+        case 'procedure_operation':
         case 'tool_confirmation':
         case 'tool_decision':
         case 'tool_sent':
