@@ -729,22 +729,27 @@ async function stopEntries(
   const lastSeq = await deps.messageRows.lastSeq(task.taskId);
   const open = openCalls(visible);
   const internal = new Set(
-    open.filter((call) => call.origin.kind === 'procedure').map((c) => c.callId),
+    open
+      .filter((call) => call.origin.kind === 'procedure')
+      .map((call) => call.callId),
   );
   const records = [
     ...interruptedResults(open, stoppedAt),
     stopEvent(stoppedTogether(task, parent)),
   ];
   // Each record keeps its own kind and content; TypeScript cannot correlate them across the spread.
-  return records.map(
-    (record, index) =>
-      ({
-        seq: lastSeq + index + 1,
-        kind: record.kind,
-        createdAt: stoppedAt,
-        content: record.content,
-      }) as StopEntry,
-  ).filter((entry) =>
-    entry.kind !== 'tool_result' || !internal.has(entry.content.callId),
-  );
+  return records
+    .map(
+      (record, index) =>
+        ({
+          seq: lastSeq + index + 1,
+          kind: record.kind,
+          createdAt: stoppedAt,
+          content: record.content,
+        }) as StopEntry,
+    )
+    .filter(
+      (entry) =>
+        entry.kind !== 'tool_result' || !internal.has(entry.content.callId),
+    );
 }

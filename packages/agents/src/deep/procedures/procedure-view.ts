@@ -9,8 +9,7 @@ type OperationView = ProcedureCallView['operations'][number];
 
 function wasStopped(call: CallState): boolean {
   return (
-    call.result?.outcome === 'interrupted' ||
-    call.result?.outcome === 'unknown'
+    call.result?.outcome === 'interrupted' || call.result?.outcome === 'unknown'
   );
 }
 
