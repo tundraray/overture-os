@@ -152,6 +152,23 @@ export class MessagesRepository {
       .orderBy(asc(messages.seq));
   }
 
+  /** Internal results belong to a procedure's parent rather than a separate public feed entry. */
+  private notProcedureResult() {
+    const operation = alias(messages, 'procedure_operation');
+    return notExists(
+      this.db.client
+        .select({ seq: operation.seq })
+        .from(operation)
+        .where(
+          and(
+            eq(operation.conversationId, messages.conversationId),
+            eq(operation.callId, messages.callId),
+            eq(operation.kind, 'procedure_operation'),
+          ),
+        ),
+    );
+  }
+
   /** Entries with `seq` greater than `afterSeq` of any kind but `hiddenKinds`, in order, at most `limit`. */
   page(
     taskId: string,
@@ -167,6 +184,7 @@ export class MessagesRepository {
           eq(messages.conversationId, taskId),
           gt(messages.seq, afterSeq),
           notInArray(messages.kind, [...hiddenKinds]),
+          or(sql`${messages.kind} <> 'tool_result'`, this.notProcedureResult()),
         ),
       )
       .orderBy(asc(messages.seq))
@@ -191,6 +209,7 @@ export class MessagesRepository {
           eq(messages.conversationId, taskId),
           beforeSeq === undefined ? undefined : lt(messages.seq, beforeSeq),
           notInArray(messages.kind, [...hiddenKinds]),
+          or(sql`${messages.kind} <> 'tool_result'`, this.notProcedureResult()),
         ),
       )
       .orderBy(desc(messages.seq))
@@ -511,7 +530,6 @@ export class MessagesRepository {
     tool: string,
     subagent: string,
   ): Promise<string | undefined> {
-    const operation = alias(messages, 'procedure_operation');
     const [row] = await this.db.client
       .select({
         childTaskId: sql<string | null>`${messages.content} ->> 'childTaskId'`,
@@ -522,18 +540,7 @@ export class MessagesRepository {
           eq(messages.conversationId, taskId),
           isSingleTaskResult(tool),
           sql`${messages.content} -> 'args' ->> 'subagentType' = ${subagent}`,
-          notExists(
-            this.db.client
-              .select({ seq: operation.seq })
-              .from(operation)
-              .where(
-                and(
-                  eq(operation.conversationId, messages.conversationId),
-                  eq(operation.callId, messages.callId),
-                  eq(operation.kind, 'procedure_operation'),
-                ),
-              ),
-          ),
+          this.notProcedureResult(),
         ),
       )
       .orderBy(desc(messages.seq))

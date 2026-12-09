@@ -521,7 +521,14 @@ it('projects only the model call and result of a procedure', () => {
   };
   const entries = [
     task(1, 'investigate'),
-    answer(2, 'working', [call('parent')]),
+    answer(2, 'working', [
+      {
+        callId: 'parent',
+        tool: 'procedure__investigate',
+        server: null,
+        args: {},
+      },
+    ]),
     operation,
     result(4, 'internal', 'raw data'),
     result(5, 'parent', 'procedure result'),

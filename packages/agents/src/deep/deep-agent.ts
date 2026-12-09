@@ -190,6 +190,11 @@ export class DeepAgent extends BaseAgent {
                 effects,
                 caller,
                 accepted: decision.accepted,
+                procedureCallIds: new Set(
+                  calls
+                    .filter(({ call }) => call.origin.kind === 'procedure')
+                    .map(({ call }) => call.callId),
+                ),
                 logger: ctx.logger,
               }),
     };

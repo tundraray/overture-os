@@ -1,4 +1,5 @@
 import {
+  procedureNameOf,
   type ToolCallState,
   ToolCallStateSchema,
 } from '@overture-os/contracts';
@@ -7,7 +8,7 @@ import { mcpToolName } from '../mcp/mcp-tool';
 import type { HistoryContent, HistoryEntry } from './history-entries';
 
 /** The origin of a call is recorded before any attempt to execute it. */
-export type CallOrigin =
+type CallOrigin =
   | { readonly kind: 'model' }
   | {
       readonly kind: 'procedure';
@@ -118,6 +119,7 @@ export function foldCalls(entries: readonly HistoryEntry[]): CallState[] {
         if (
           parent === undefined ||
           parent.call.origin.kind !== 'model' ||
+          procedureNameOf(parent.call.tool, parent.call.server) === null ||
           parent.call.result !== null ||
           calls.has(call.callId)
         )

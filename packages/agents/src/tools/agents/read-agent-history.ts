@@ -68,6 +68,9 @@ function entryLines(entry: HistoryEntry): string[] | null {
             : [`reason=${content.refusalReason}`]),
         ]),
         ...(content.text === null ? [] : [content.text]),
+        ...(content.procedureValue?.kind === 'invalid'
+          ? [`procedure validation: ${content.procedureValue.reason}`]
+          : []),
         ...(content.output == null ? [] : ['output:', content.output]),
       ];
     }

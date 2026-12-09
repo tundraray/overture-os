@@ -20,14 +20,25 @@ function mcp(readOnly: boolean): SessionTool {
   } as SessionTool;
 }
 
-function own(name: string, readOnly = false): SessionTool {
+function own(
+  name: string,
+  readOnly = false,
+): Extract<SessionTool, { tool: unknown }> {
   return {
     kind: 'own',
     name,
     description: name,
     inputSchema: argsSchema,
-    tool: { name, readOnly },
-  } as SessionTool;
+    tool: {
+      name,
+      description: name,
+      argsSchema,
+      readOnly,
+      mode: 'outside',
+      execute: () =>
+        Promise.resolve({ kind: 'done', outcome: 'success', text: '' }),
+    },
+  };
 }
 
 // AC-04: the same check rules direct calls and MCP calls from code.
@@ -53,16 +64,21 @@ describe('procedure read-only scope', () => {
   it('narrows run_code even if a conversation could approve a write', () => {
     const schema = z.object({ class: z.enum(['read', 'write']) });
     const reading = schema.extend({ class: z.literal('read') });
-    const tool = {
-      ...own(RUN_CODE_TOOL),
+    const base = own(RUN_CODE_TOOL);
+    const tool: SessionTool = {
+      ...base,
       inputSchema: schema,
       tool: {
-        name: RUN_CODE_TOOL,
+        ...base.tool,
+        argsSchema: schema,
         confirmation: {
+          kind: 'test_confirmation',
+          editableArgs: false,
+          content: () => ({}),
           withoutCard: { description: 'Read code', argsSchema: reading },
         },
       },
-    } as SessionTool;
+    };
     for (const runClass of ['read', 'write']) {
       const result = checkCall(
         { callId: 'call', toolName: tool.name, args: { class: runClass } },
@@ -73,10 +89,18 @@ describe('procedure read-only scope', () => {
   });
 
   it('refuses a saved write script before confirmation', () => {
-    const tool = {
-      ...own('script__write'),
-      tool: { name: 'script__write', confirmation: {} },
-    } as SessionTool;
+    const base = own('script__write');
+    const tool: SessionTool = {
+      ...base,
+      tool: {
+        ...base.tool,
+        confirmation: {
+          kind: 'test_confirmation',
+          editableArgs: false,
+          content: () => ({}),
+        },
+      },
+    };
     expect(procedureReadTool(tool, caller)).toBeNull();
   });
 });
