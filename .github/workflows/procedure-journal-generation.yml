@@ -17,7 +17,16 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm db:generate
+      - name: Regenerate the two-migration layout
+        run: |
+          cp packages/db/src/migrations/0001_builtin_rows.sql /tmp/overture-builtin-rows.sql
+          rm -rf packages/db/src/migrations
+          pnpm --filter @overture-os/db exec drizzle-kit generate --name schema
+          pnpm --filter @overture-os/db exec drizzle-kit generate --custom --name builtin_rows
+          cp /tmp/overture-builtin-rows.sql packages/db/src/migrations/0001_builtin_rows.sql
+          pnpm db:generate
+          pnpm --filter @overture-os/db exec drizzle-kit check
+          ls packages/db/src/migrations
       - name: Print generated migration files and formatted library
         run: |
           pnpm exec prettier --write packages/contracts/src/agents/library.ts
