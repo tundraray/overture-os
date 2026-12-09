@@ -21,6 +21,7 @@ import {
 import type { AgentTool, ToolDeclaration } from '../tools/tool';
 import { StartTrainer } from '../training/start-trainer';
 import { BaseAgent, withSkillCatalogue } from './base-agent';
+import { withCoreAgentPolicy } from './core-policy';
 import { FILES_AND_CODE } from './own-tools';
 import { chatTurns } from './step/deliver';
 import type { TurnEnd } from './step/model-step';
@@ -34,6 +35,10 @@ import { agentOwner } from './agent-state';
  * user, never ends by itself — it waits for the next message.
  */
 export class ChatAgent extends BaseAgent {
+  override get executionPrompt(): string {
+    return withCoreAgentPolicy(this.definition.prompt);
+  }
+
   /** Logs the chat listing of each model call. */
   @Inject(AGENTS_LOGGER) private readonly logger!: Logger;
   @Inject(StartTrainer) private readonly startTrainer!: StartTrainer;
