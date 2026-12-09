@@ -395,6 +395,11 @@ export abstract class BaseAgent {
     };
   }
 
+  /** Instructions for an execution step; specialized protocols use their own definition unchanged. */
+  get executionPrompt(): string {
+    return this.definition.prompt;
+  }
+
   /** What the run's version hands the model (`runDefinition`). Overridden by `MemoryReview`. */
   protected definitionOf(run: RunStart): RunDefinition {
     return runDefinition(run);

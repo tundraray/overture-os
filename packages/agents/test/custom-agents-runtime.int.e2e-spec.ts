@@ -129,7 +129,7 @@ function withPrompts(scripted: ScriptedModel): {
     model: scripted,
     lineOf: (call) => {
       if (call === undefined) return 'no call';
-      const prompt = call.instructions.split('\n\n')[0];
+      const prompt = promptOf(call);
       return `${prompt} | ${call.model} | ${call.toolNames.join(', ')}`;
     },
   };
@@ -245,9 +245,12 @@ const FIRST_ANSWER =
 const SECOND_RUN_TASK = 'Review the incident of Tuesday.';
 const SECOND_ANSWER = 'Review: the timeline shows a second deploy.';
 
-/** The record's own prompt: the instructions before the platform's text that follows it. */
+/** The record's own prompt after the optional core policy, before the dynamic blocks. */
 function promptOf(call: RecordedModelCall | undefined): string {
-  return (call?.instructions ?? '').split('\n\n')[0] ?? '';
+  const blocks = (call?.instructions ?? '').split('\n\n');
+  return blocks[0]?.startsWith('Core working policy (defaults;')
+    ? (blocks[1] ?? '')
+    : (blocks[0] ?? '');
 }
 
 /** The subagents `task` names, as the model reads them. */
@@ -1029,6 +1032,9 @@ describe('custom-agents / runtime - agents package (real runtime + Postgres, scr
 
         // Then: the deep agent starts from its record's prompt, writes the answer itself and sees each subagent's line and limit
         const firstCall = firstRun.calls[0];
+        expect(firstCall?.instructions).toMatch(
+          /^Core working policy \(defaults;/,
+        );
         expect(promptOf(firstCall)).toBe('You review incidents, version 1.');
         expect(firstCall?.instructions).toContain(WRITES_ANSWER_ITSELF);
         expect(teamLinesOf(firstCall)).toEqual(TEAM_V1_LINES);
