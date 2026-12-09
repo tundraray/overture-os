@@ -148,6 +148,8 @@ export type ToolRunResult =
       readonly recorded?: readonly string[];
       /** The full result the step's commit stores under the call's id; the model got `text` (a wrapper when long). */
       readonly stored?: StoredToolResult;
+      /** The structured return value of a saved script, with secrets masked. */
+      readonly fullResult?: { readonly value: unknown };
       /** The child a `start_agent`-like call started. */
       readonly childAgentId?: string;
       /** The skill and the version a successful `read_skill` call read, kept in its result (KD-5). */

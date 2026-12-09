@@ -357,6 +357,7 @@ const ProcedureEvidenceSchema = z.discriminatedUnion('kind', [
   }),
 ]);
 const ProcedureTaskFieldSchema = ProcedureFieldSchema.extend({
+  description: nameSchema(500),
   type: z.literal('string'),
 });
 const procedureOperationShape = {

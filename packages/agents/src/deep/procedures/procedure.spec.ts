@@ -1,0 +1,136 @@
+import { ProcedureDefinitionSchema } from '@overture-os/contracts';
+
+import type { CallState } from '../../session/call-state';
+import type { HistoryContent } from '../../session/history-entries';
+import { nextProcedureAction, procedureTool, projectOperation } from './procedure';
+
+const definition = ProcedureDefinitionSchema.parse({
+  name: 'investigate',
+  description: 'Investigate the logs',
+  inputs: [{ name: 'customer', description: 'Customer', type: 'string' }],
+  operations: [
+    {
+      id: 'collect',
+      kind: 'script',
+      script: 'collect',
+      inputs: [{ name: 'customer', from: { kind: 'input', field: 'customer' } }],
+      outputs: [{ name: 'count', description: 'Count', type: 'number' }],
+    },
+    {
+      id: 'analyze',
+      kind: 'task',
+      subagent: 'Analyst',
+      instruction: 'Explain the count',
+      inputs: [
+        {
+          name: 'count',
+          from: { kind: 'operation', operationId: 'collect', field: 'count' },
+        },
+      ],
+      outputs: [{ name: 'cause', description: 'Cause', type: 'string' }],
+    },
+  ],
+  completion: {
+    outputs: [
+      {
+        name: 'cause',
+        from: { kind: 'operation', operationId: 'analyze', field: 'cause' },
+      },
+    ],
+    evidence: [{ operationId: 'collect', kind: 'operation_result' }],
+  },
+});
+
+const parent = { callId: 'parent', args: { input: { customer: 'A' } }, result: null };
+
+function operation(
+  id: string,
+  result: HistoryContent<'tool_result'> | null = null,
+): CallState {
+  return {
+    callId: id,
+    origin: { kind: 'procedure', procedureCallId: 'parent', operationId: id },
+    answerSeq: 2,
+    position: 0,
+    tool: id,
+    server: null,
+    args: {},
+    state: result === null ? 'requested' : 'done',
+    sentAt: null,
+    delegation: null,
+    attempts: 0,
+    result,
+  };
+}
+
+function result(
+  id: string,
+  procedureValue: NonNullable<HistoryContent<'tool_result'>['procedureValue']>,
+): HistoryContent<'tool_result'> {
+  return {
+    callId: id,
+    tool: id,
+    server: null,
+    args: {},
+    outcome: 'success',
+    refusalReason: null,
+    refusalDetail: null,
+    text: 'preview only',
+    startedAt: null,
+    finishedAt: null,
+    file: null,
+    procedureValue,
+  };
+}
+
+describe('procedure sequence', () => {
+  it('uses the strict typed tool schema', () => {
+    const { argsSchema } = procedureTool(definition);
+    expect(argsSchema.safeParse(parent.args).success).toBe(true);
+    expect(argsSchema.safeParse({ input: { customer: 1 } }).success).toBe(false);
+    expect(argsSchema.safeParse({ input: { customer: 'A', extra: 1 } }).success).toBe(false);
+  });
+
+  it('binds only checked fields and resumes a committed call without opening it twice', () => {
+    const next = (calls: CallState[]) =>
+      nextProcedureAction(definition, parent, calls, 'coordinator');
+    expect(next([])).toEqual({
+      kind: 'open',
+      operationId: 'collect',
+      call: { tool: 'script__collect', server: null, args: { input: { customer: 'A' } } },
+    });
+    const pending = operation('collect');
+    expect(next([pending])).toEqual({ kind: 'run', call: pending });
+
+    const checked = projectOperation(definition.operations[0]!, { count: 4, extra: 'ignored' });
+    expect(checked).toEqual({ kind: 'valid', fields: { count: 4 } });
+    const collected = operation('collect', result('collect', checked));
+    expect(next([collected])).toMatchObject({
+      kind: 'open',
+      operationId: 'analyze',
+      call: { tool: 'task', args: { subagentType: 'Analyst', description: expect.stringContaining('{"count":4}') } },
+    });
+    const analyzed = operation(
+      'analyze',
+      result('analyze', projectOperation(definition.operations[1]!, '{"cause":"timeout"}')),
+    );
+    expect(next([collected, analyzed])).toEqual({
+      kind: 'completed',
+      values: { cause: 'timeout' },
+      evidence: [{ agentId: 'coordinator', callId: 'collect' }],
+    });
+  });
+
+  it('stops at a wrong field and keeps earlier completed operations', () => {
+    const bad = projectOperation(definition.operations[0]!, { count: '4' });
+    expect(bad.kind).toBe('invalid');
+    expect(nextProcedureAction(definition, parent, [operation('collect', result('collect', bad))], 'coordinator')).toMatchObject({
+      kind: 'incomplete', operationId: 'collect', completed: [],
+    });
+    const collected = operation('collect', result('collect', { kind: 'valid', fields: { count: 4 } }));
+    const failed = operation('analyze', result('analyze', { kind: 'invalid', reason: 'missing cause' }));
+    expect(nextProcedureAction(definition, parent, [collected, failed], 'coordinator')).toMatchObject({
+      kind: 'incomplete', operationId: 'analyze', completed: [{ operationId: 'collect', callId: 'collect' }],
+    });
+  });
+});
