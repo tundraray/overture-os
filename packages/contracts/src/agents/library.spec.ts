@@ -372,45 +372,65 @@ describe('deep agent procedure references', () => {
       label: 'unknown subagent',
       content: {
         ...valid,
-        procedures: [{ ...procedure, operations: [collect, { ...analyze, subagent: 'Writer' }] }],
+        procedures: [
+          {
+            ...procedure,
+            operations: [collect, { ...analyze, subagent: 'Writer' }],
+          },
+        ],
       },
       path: ['procedures', 0, 'operations', 1, 'subagent'],
     },
     {
       label: 'future operation',
-      content: { ...valid, procedures: [{ ...procedure, operations: [analyze, collect] }] },
+      content: {
+        ...valid,
+        procedures: [{ ...procedure, operations: [analyze, collect] }],
+      },
       path: ['procedures', 0, 'operations', 0, 'inputs', 0, 'from'],
     },
     {
       label: 'missing output field',
       content: {
         ...valid,
-        procedures: [{
-          ...procedure,
-          operations: [collect, {
-            ...analyze,
-            inputs: [{ name: 'logs', from: { ...logsRef, field: 'missing' } }],
-          }],
-        }],
+        procedures: [
+          {
+            ...procedure,
+            operations: [
+              collect,
+              {
+                ...analyze,
+                inputs: [{ name: 'logs', from: { ...logsRef, field: 'missing' } }],
+              },
+            ],
+          },
+        ],
       },
       path: ['procedures', 0, 'operations', 1, 'inputs', 0, 'from'],
     },
     {
       label: 'repeated procedure name',
-      content: { ...valid, procedures: [procedure, { ...procedure, name: 'Investigate' }] },
+      content: {
+        ...valid,
+        procedures: [procedure, { ...procedure, name: 'Investigate' }],
+      },
       path: ['procedures', 1, 'name'],
     },
     {
       label: 'missing evidence field',
       content: {
         ...valid,
-        procedures: [{
-          ...procedure,
-          completion: {
-            ...procedure.completion,
-            evidence: [{ operationId: 'analyze', kind: 'child_source', callIdField: 'missing' }],
+        procedures: [
+          {
+            ...procedure,
+            completion: {
+              ...procedure.completion,
+              evidence: [
+                { operationId: 'analyze', kind: 'child_source', callIdField: 'missing' },
+              ],
+            },
           },
-        }],
+        ],
       },
       path: ['procedures', 0, 'completion', 'evidence', 0, 'callIdField'],
     },

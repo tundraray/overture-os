@@ -53,7 +53,7 @@ const RecordIdSchema = z
  */
 const AgentToolContentSchema = AgentContentSchema.omit({ skills: true });
 
-/** The deep agent's content without the self-learning flag, the scripts and the skills: only a person changes them (KD-2). */
+/** The deep agent's content without the self-learning flag, scripts, procedures and skills; the library keeps them. */
 const {
   selfLearning: _selfLearning,
   scripts: _scripts,

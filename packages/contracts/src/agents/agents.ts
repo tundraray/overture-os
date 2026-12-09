@@ -289,7 +289,10 @@ export function procedureToolName(name: string): string {
   return `${PROCEDURE_TOOL_PREFIX}${name}`;
 }
 
-export function procedureNameOf(tool: string, server: string | null): string | null {
+export function procedureNameOf(
+  tool: string,
+  server: string | null,
+): string | null {
   return server === null && tool.startsWith(PROCEDURE_TOOL_PREFIX)
     ? tool.slice(PROCEDURE_TOOL_PREFIX.length)
     : null;

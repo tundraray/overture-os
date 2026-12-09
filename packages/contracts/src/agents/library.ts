@@ -346,7 +346,10 @@ const ProcedureBindingSchema = z.object({
   from: ProcedureValueRefSchema,
 });
 const ProcedureEvidenceSchema = z.discriminatedUnion('kind', [
-  z.object({ operationId: ProcedureNameSchema, kind: z.literal('operation_result') }),
+  z.object({
+    operationId: ProcedureNameSchema,
+    kind: z.literal('operation_result'),
+  }),
   z.object({
     operationId: ProcedureNameSchema,
     kind: z.literal('child_source'),
@@ -369,7 +372,9 @@ export const ProcedureOperationSchema = z.discriminatedUnion('kind', [
     kind: z.literal('task'),
     subagent: SubagentSchema.shape.name,
     instruction: z.string().trim().min(1).max(8000),
-    outputs: z.array(ProcedureFieldSchema.extend({ type: z.literal('string') })).max(10),
+    outputs: z
+      .array(ProcedureFieldSchema.extend({ type: z.literal('string') }))
+      .max(10),
   }),
 ]);
 export type ProcedureOperation = z.infer<typeof ProcedureOperationSchema>;
@@ -404,22 +409,34 @@ function checkProcedures(
   if (repeated !== -1) issue([repeated, 'name'], 'procedure names repeat');
 
   content.procedures.forEach((procedure, index) => {
-    const unique = (names: readonly string[], path: (string | number)[], key: string): void => {
+    const unique = (
+      names: readonly string[],
+      path: (string | number)[],
+      key: string,
+    ): void => {
       const duplicate = firstRepeat(names);
-      if (duplicate !== -1) issue([index, ...path, duplicate, key], 'names repeat');
+      if (duplicate !== -1)
+        issue([index, ...path, duplicate, key], 'names repeat');
     };
     unique(procedure.inputs.map(({ name }) => name), ['inputs'], 'name');
     unique(procedure.operations.map(({ id }) => id), ['operations'], 'id');
 
     const available = new Map<string, ProcedureOperation>();
-    const checkBindings = (bindings: readonly ProcedureBinding[], path: (string | number)[]): void => {
+    const checkBindings = (
+      bindings: readonly ProcedureBinding[],
+      path: (string | number)[],
+    ): void => {
       unique(bindings.map(({ name }) => name), path, 'name');
       bindings.forEach(({ from }, bindingIndex) => {
-        const fields = from.kind === 'input'
-          ? procedure.inputs
-          : available.get(from.operationId)?.outputs;
+        const fields =
+          from.kind === 'input'
+            ? procedure.inputs
+            : available.get(from.operationId)?.outputs;
         if (!fields?.some(({ name }) => name === from.field)) {
-          issue([index, ...path, bindingIndex, 'from'], 'no such input or earlier operation field');
+          issue(
+            [index, ...path, bindingIndex, 'from'],
+            'no such input or earlier operation field',
+          );
         }
       });
     };
@@ -428,13 +445,22 @@ function checkProcedures(
       if (operation.kind === 'script') {
         const script = content.scripts.find(({ name }) => name === operation.script);
         if (script?.class !== 'read' || script.owner !== null) {
-          issue([index, ...path, 'script'], 'the procedure needs a read script owned by the deep agent');
+          issue(
+            [index, ...path, 'script'],
+            'the procedure needs a read script owned by the deep agent',
+          );
         }
-      } else if (!content.subagents.some(({ name }) => name === operation.subagent)) {
+      } else if (
+        !content.subagents.some(({ name }) => name === operation.subagent)
+      ) {
         issue([index, ...path, 'subagent'], 'no such subagent');
       }
       checkBindings(operation.inputs, [...path, 'inputs']);
-      unique(operation.outputs.map(({ name }) => name), [...path, 'outputs'], 'name');
+      unique(
+        operation.outputs.map(({ name }) => name),
+        [...path, 'outputs'],
+        'name',
+      );
       available.set(operation.id, operation);
     });
     checkBindings(procedure.completion.outputs, ['completion', 'outputs']);
@@ -443,8 +469,11 @@ function checkProcedures(
       const operation = available.get(evidence.operationId);
       if (operation === undefined) {
         issue([...path, 'operationId'], 'no such operation');
-      } else if (evidence.kind === 'child_source' &&
-        (operation.kind !== 'task' || !operation.outputs.some(({ name }) => name === evidence.callIdField))) {
+      } else if (
+        evidence.kind === 'child_source' &&
+        (operation.kind !== 'task' ||
+          !operation.outputs.some(({ name }) => name === evidence.callIdField))
+      ) {
         issue([...path, 'callIdField'], 'no such field of a task operation');
       }
     });
