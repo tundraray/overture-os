@@ -57,12 +57,13 @@ const AgentToolContentSchema = AgentContentSchema.omit({ skills: true });
 const {
   selfLearning: _selfLearning,
   scripts: _scripts,
+  procedures: _procedures,
   skills: _skills,
   ...deepAgentFields
 } = DeepAgentContentSchema.shape;
 
 /**
- * The content a record tool takes: the content schema of the kind without `selfLearning`, `scripts` and `skills`. The
+ * The content a record tool takes: the content schema of the kind without `selfLearning`, `scripts`, `procedures` and `skills`. The
  * deep agent's own rules — repeated names, `finalSubagent` outside the team — stay the contract's: they
  * are asked of `DeepAgentContentSchema` itself, so the paths and the rules are the contract's.
  */
@@ -100,7 +101,7 @@ const recordShape = {
   content: z
     .record(z.string(), z.unknown())
     .describe(
-      'The whole definition of the record in the form of its kind (see the tool description), without selfLearning, scripts and skills',
+      'The whole definition of the record in the form of its kind (see the tool description), without selfLearning, scripts, procedures and skills',
     ),
 };
 
@@ -262,6 +263,11 @@ export function refusalOf(refusal: ChatRefusal): {
       return {
         reason: 'invalid_arguments',
         text: 'kind: a record never changes its kind',
+      };
+    case 'procedure_reference':
+      return {
+        reason: 'invalid_arguments',
+        text: `${path}: ${values.join(', ')}; the chat cannot break a saved procedure's references`,
       };
     case 'script_owner':
       return {

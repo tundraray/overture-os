@@ -101,6 +101,7 @@ function selfLearningRun(personalOwnerId: string | null): RunStart {
         listDelegation: false,
         selfLearning: true,
         scripts: [],
+        procedures: [],
         skills: [],
       },
     },

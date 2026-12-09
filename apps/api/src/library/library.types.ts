@@ -187,7 +187,7 @@ export interface ChatContext {
  * administrator — or a system record he creates — (`admin_only`), the user's own record that has holders (`shared`).
  */
 export type ChatRefusalCode =
-  SaveRefusal | 'script_owner' | 'admin_only' | 'shared';
+  SaveRefusal | 'script_owner' | 'procedure_reference' | 'admin_only' | 'shared';
 
 /** A refused chat change, with the part of the record the rule is about when one is. */
 export interface ChatRefusal {

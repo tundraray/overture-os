@@ -261,8 +261,8 @@ export function testSubagent(
  */
 export function testDeepAgent(
   name: string,
-  content: Omit<DeepAgentContent, 'skills'> &
-    Partial<Pick<DeepAgentContent, 'skills'>>,
+  content: Omit<DeepAgentContent, 'skills' | 'procedures'> &
+    Partial<Pick<DeepAgentContent, 'skills' | 'procedures'>>,
   overrides: TestDeepAgentOverrides = {},
 ): TestDeepAgentRecord {
   return {
@@ -272,7 +272,7 @@ export function testDeepAgent(
     everyone: true,
     offerInChat: true,
     ...overrides,
-    content: { skills: [], ...content },
+    content: { skills: [], procedures: [], ...content },
   };
 }
 
@@ -337,6 +337,7 @@ async function addDefaultAgents(library: LibraryDouble): Promise<void> {
         listDelegation: true,
         selfLearning: false,
         scripts: [],
+        procedures: [],
         skills: [],
       },
     });
