@@ -37,6 +37,7 @@ import {
 } from '../model/model-client';
 import { CallRecords } from '../session/call-records';
 import { History } from '../session/history';
+import type { ProcedureValue } from '../session/history-entries';
 import { type RecordLibrary, type RecordHeader } from '../start/record-library';
 import { CHAT_LISTING_BUDGET, chatListing } from '../start/chat-listing';
 import { type CallState, isDelegated } from '../session/call-state';
@@ -405,7 +406,7 @@ export abstract class BaseAgent {
 
   /** What the run's version hands the model (`runDefinition`). Overridden by `MemoryReview`. */
   protected definitionOf(run: RunStart): RunDefinition {
-    return runDefinition(run);
+    return runDefinition(run, this.input.procedureReadOnly === true);
   }
 
   /** `ToolCaller.memory`: the run's memory with the agent's records (`memoryTarget`). Overridden by `MemoryReview`. */
@@ -704,9 +705,15 @@ export abstract class BaseAgent {
    * The closings of the sent delegated calls this step delivers the outcomes of, asked by the tool step first.
    * Overridden by `DeepAgent`.
    */
+  /** The kind checks an operation's structured return before closing its call. */
+  operationValue(_state: AgentState, _call: CallState, _raw: unknown): ProcedureValue | undefined {
+    return undefined;
+  }
+
   async closeDelegated(
     _ctx: StepContext,
     _calls: readonly CallState[],
+    _state: AgentState,
   ): Promise<CallClosing[]> {
     return [];
   }

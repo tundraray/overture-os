@@ -141,7 +141,14 @@ describe('the state of a tool call is derived from the records its history holds
 describe('procedure operation records', () => {
   const parent = entry(1, 'model_answer', {
     text: 'working',
-    toolCalls: [{ callId: 'parent', tool: procedureToolName('investigate'), server: null, args: {} }],
+    toolCalls: [
+      {
+        callId: 'parent',
+        tool: procedureToolName('investigate'),
+        server: null,
+        args: {},
+      },
+    ],
   });
   const operation = (seq: number, callId: string) =>
     entry(seq, 'procedure_operation', {
@@ -157,19 +164,20 @@ describe('procedure operation records', () => {
       operation(2, 'c1'),
       entry(3, 'tool_result', { ...RESULT, procedureValue }),
     ]);
-    expect(calls.map(({ callId, origin, state }) => ({ callId, origin, state })))
-      .toEqual([
-        { callId: 'parent', origin: { kind: 'model' }, state: 'requested' },
-        {
-          callId: 'c1',
-          origin: {
-            kind: 'procedure',
-            procedureCallId: 'parent',
-            operationId: 'collect',
-          },
-          state: 'done',
+    expect(
+      calls.map(({ callId, origin, state }) => ({ callId, origin, state })),
+    ).toEqual([
+      { callId: 'parent', origin: { kind: 'model' }, state: 'requested' },
+      {
+        callId: 'c1',
+        origin: {
+          kind: 'procedure',
+          procedureCallId: 'parent',
+          operationId: 'collect',
         },
-      ]);
+        state: 'done',
+      },
+    ]);
     expect(calls[1]?.result?.procedureValue).toEqual(procedureValue);
   });
 

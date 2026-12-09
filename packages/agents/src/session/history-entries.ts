@@ -62,7 +62,10 @@ export type AnswerCall = z.infer<typeof AnswerCallSchema>;
 
 /** A checked operation's projection, persisted with its ordinary tool result. */
 const ProcedureValueSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('valid'), fields: z.record(z.string(), z.json()) }),
+  z.object({
+    kind: z.literal('valid'),
+    fields: z.record(z.string(), z.json()),
+  }),
   z.object({ kind: z.literal('invalid'), reason: z.string().min(1) }),
 ]);
 export type ProcedureValue = z.infer<typeof ProcedureValueSchema>;

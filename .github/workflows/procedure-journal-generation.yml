@@ -1,0 +1,39 @@
+name: Procedure journal generation
+on:
+  push:
+    branches: [tech/procedure-journal-generation]
+permissions:
+  contents: read
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Format and capture changed source
+        run: |
+          mapfile -d '' paths < <(git diff --name-only -z 7eea8deab74317fcd5a8d99a89619746c83f990e HEAD -- '*.ts' '*.tsx' '*.md')
+          if [ "${#paths[@]}" -ne 0 ]; then pnpm exec prettier --write "${paths[@]}"; fi
+          node --input-type=module -e '
+            import {execFileSync} from "node:child_process";
+            import {readFileSync} from "node:fs";
+            const files = execFileSync("git", ["ls-files", "-m", "--", "*.ts", "*.tsx", "*.md"], {encoding:"utf8"}).trim().split("\n").filter(Boolean);
+            for (const file of files) {
+              const b64 = readFileSync(file).toString("base64");
+              console.log("GENERATED_FILE " + file);
+              for (let i=0; i<b64.length; i+=4000) console.log("GENERATED_CHUNK " + b64.slice(i,i+4000));
+              console.log("GENERATED_END " + file);
+            }'
+      - run: pnpm format:check
+      - run: pnpm knip
+      - run: pnpm turbo lint typecheck build
+      - run: pnpm --filter @overture-os/agents test
+      - run: pnpm --filter @overture-os/contracts test
