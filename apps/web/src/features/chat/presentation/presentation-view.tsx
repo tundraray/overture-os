@@ -11,6 +11,7 @@ import {
 } from '@/features/chat/feed/search-target';
 import { cn } from '@/lib/utils';
 import { PresentationChart } from './presentation-chart';
+import { PresentationDiagram } from './presentation-diagram';
 
 type Leaf = Exclude<PresentArgs['blocks'][number], { kind: 'card' }>;
 
@@ -142,22 +143,7 @@ function LeafView({ block }: { block: Leaf }) {
     case 'chart':
       return <PresentationChart chart={block} />;
     case 'diagram':
-      return (
-        <figure className="min-w-0">
-          <figcaption className="font-medium">{block.title}</figcaption>
-          <p className="text-muted-foreground break-words">
-            {block.description}
-          </p>
-          <details className="mt-2 text-xs">
-            <summary className="focus-inset cursor-pointer">
-              {t('diagramSource')}
-            </summary>
-            <pre className="bg-muted mt-1 overflow-x-auto rounded-md p-2">
-              {block.source}
-            </pre>
-          </details>
-        </figure>
-      );
+      return <PresentationDiagram diagram={block} />;
   }
 }
 

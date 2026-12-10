@@ -413,6 +413,7 @@
     "values": "Data values",
     "label": "Label",
     "unknown": "Unknown",
+    "diagramFailed": "The diagram could not be drawn; its description and source are below.",
     "diagramSource": "Mermaid source",
     "details": "Report details",
     "status": {
