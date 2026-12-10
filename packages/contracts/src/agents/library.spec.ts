@@ -293,3 +293,157 @@ describe('the agent a name starts among agents of one name', () => {
     }).toEqual({ withOwn: 'own', withoutOwn: 'colleague' });
   });
 });
+
+// agent-procedures AC-01.2/01.4: a stored definition must resolve only earlier results
+// and read-only scripts owned by the coordinator, and must use its actual team.
+describe('deep agent procedure references', () => {
+  const script = {
+    name: 'collect',
+    description: 'Collect the logs.',
+    input: 'customer',
+    code: 'return { logs: input.customer };',
+    class: 'read',
+    owner: null,
+  };
+  const field = (name: string) => ({
+    name,
+    description: name,
+    type: 'string',
+  });
+  const inputRef = { kind: 'input', field: 'customer' };
+  const logsRef = { kind: 'operation', operationId: 'collect', field: 'logs' };
+  const collect = {
+    id: 'collect',
+    kind: 'script',
+    script: 'collect',
+    inputs: [{ name: 'customer', from: inputRef }],
+    outputs: [field('logs')],
+  };
+  const analyze = {
+    id: 'analyze',
+    kind: 'task',
+    subagent: 'Analyst',
+    instruction: 'Identify the cause in the logs.',
+    inputs: [{ name: 'logs', from: logsRef }],
+    outputs: [field('cause'), field('source')],
+  };
+  const procedure = {
+    name: 'investigate',
+    description: 'Investigate the payment failure.',
+    inputs: [field('customer')],
+    operations: [collect, analyze],
+    completion: {
+      outputs: [
+        {
+          name: 'cause',
+          from: { kind: 'operation', operationId: 'analyze', field: 'cause' },
+        },
+      ],
+      evidence: [
+        { operationId: 'collect', kind: 'operation_result' },
+        { operationId: 'analyze', kind: 'child_source', callIdField: 'source' },
+      ],
+    },
+  };
+  const valid = { scripts: [script], procedures: [procedure] };
+
+  it('keeps a valid mixed procedure in the parsed version', () => {
+    const parsed = DeepAgentContentSchema.parse(deepAgent(valid));
+    expect(parsed.procedures).toEqual([procedure]);
+  });
+
+  it.each([
+    {
+      label: 'missing script',
+      content: { ...valid, scripts: [] },
+      path: ['procedures', 0, 'operations', 0, 'script'],
+    },
+    {
+      label: 'write script',
+      content: { ...valid, scripts: [{ ...script, class: 'write' }] },
+      path: ['procedures', 0, 'operations', 0, 'script'],
+    },
+    {
+      label: 'script of another agent',
+      content: { ...valid, scripts: [{ ...script, owner: 'Analyst' }] },
+      path: ['procedures', 0, 'operations', 0, 'script'],
+    },
+    {
+      label: 'unknown subagent',
+      content: {
+        ...valid,
+        procedures: [
+          {
+            ...procedure,
+            operations: [collect, { ...analyze, subagent: 'Writer' }],
+          },
+        ],
+      },
+      path: ['procedures', 0, 'operations', 1, 'subagent'],
+    },
+    {
+      label: 'future operation',
+      content: {
+        ...valid,
+        procedures: [{ ...procedure, operations: [analyze, collect] }],
+      },
+      path: ['procedures', 0, 'operations', 0, 'inputs', 0, 'from'],
+    },
+    {
+      label: 'missing output field',
+      content: {
+        ...valid,
+        procedures: [
+          {
+            ...procedure,
+            operations: [
+              collect,
+              {
+                ...analyze,
+                inputs: [
+                  { name: 'logs', from: { ...logsRef, field: 'missing' } },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      path: ['procedures', 0, 'operations', 1, 'inputs', 0, 'from'],
+    },
+    {
+      label: 'repeated procedure name',
+      content: {
+        ...valid,
+        procedures: [procedure, { ...procedure, name: 'Investigate' }],
+      },
+      path: ['procedures', 1, 'name'],
+    },
+    {
+      label: 'missing evidence field',
+      content: {
+        ...valid,
+        procedures: [
+          {
+            ...procedure,
+            completion: {
+              ...procedure.completion,
+              evidence: [
+                {
+                  operationId: 'analyze',
+                  kind: 'child_source',
+                  callIdField: 'missing',
+                },
+              ],
+            },
+          },
+        ],
+      },
+      path: ['procedures', 0, 'completion', 'evidence', 0, 'callIdField'],
+    },
+  ])('$label', ({ content, path }) => {
+    const result = DeepAgentContentSchema.safeParse(deepAgent(content));
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({ code: 'custom', path }),
+    );
+  });
+});

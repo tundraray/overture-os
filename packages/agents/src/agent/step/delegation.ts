@@ -39,7 +39,9 @@ export interface Delegation {
   }[];
   /** How many calls were accepted. */
   readonly accepted: number;
-  /** Starts the accepted calls' work in the step's commit, after which the step waits; `null` — none accepted. */
+  /** A procedure opens a local operation and continues instead of waiting for children. */
+  readonly outcome?: 'continue';
+  /** Starts accepted work in the step's commit; null — none accepted. */
   readonly open: ((effects: StepEffects) => Promise<void>) | null;
 }
 

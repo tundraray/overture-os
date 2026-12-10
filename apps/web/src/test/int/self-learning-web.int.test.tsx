@@ -190,7 +190,12 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
       title: `Training "${AGENT_NAME}"`,
       forkable: false,
     });
-    const texts = (prompt: string) => ({ prompt, subagents: [], scripts: [] });
+    const texts = (prompt: string) => ({
+      prompt,
+      subagents: [],
+      scripts: [],
+      procedures: [],
+    });
     const activations: string[] = [];
     server.use(
       ...serveConversation(() =>

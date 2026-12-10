@@ -4,6 +4,7 @@ import type { StepContext } from '@overture-os/runtime';
 import { runtimeToolsOf } from '../../tools/agents/runtime-tools';
 import { createLoadToolsTool, loadedMcpTools } from '../../tools/load-tools';
 import type { ToolDeclaration } from '../../tools/tool';
+import { procedureReadTool } from '../../tools/procedure-read-only';
 import {
   type ConnectableServer,
   isMcp,
@@ -107,7 +108,7 @@ export interface StepTools {
 export async function stepToolsOf(
   agent: Pick<
     BaseAgent,
-    'library' | 'ownTools' | 'definition' | 'offeredDeclaration'
+    'library' | 'ownTools' | 'definition' | 'offeredDeclaration' | 'caller'
   >,
   ctx: StepContext,
   turn: TurnTools,
@@ -120,7 +121,9 @@ export async function stepToolsOf(
   const turnTools = turn.tools.map((tool) =>
     isMcp(tool) ? tool : sessionToolOf(tool.tool, tool.kind, declaration),
   );
-  const mcpTools = turnTools.filter(isMcp);
+  const mcpTools = turnTools
+    .filter(isMcp)
+    .filter((tool) => procedureReadTool(tool, agent.caller) !== null);
   const loadTools =
     mcpTools.length === 0
       ? []

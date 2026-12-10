@@ -1,6 +1,10 @@
 import { HistoryEventSchema } from '@overture-os/contracts';
 
-import { previewCharsOf, resultText } from '../../model/provider-messages';
+import {
+  previewCharsOf,
+  resultText,
+  withoutProcedureOperations,
+} from '../../model/provider-messages';
 import { tokensOfBytes, utf8Bytes } from '../../model/token-estimate';
 import type { NewHistoryEntry } from '../../session/history';
 import type { HistoryEntry } from '../../session/history-entries';
@@ -116,7 +120,8 @@ export function requestEstimate(input: {
   /** The answer limit the call goes with (KD-3). */
   readonly outputRoom: number;
 }): number {
-  const { lastInputTokens, entries, stateMessage, outputRoom } = input;
+  const { lastInputTokens, stateMessage, outputRoom } = input;
+  const entries = withoutProcedureOperations(input.entries);
   const since =
     lastInputTokens === null
       ? 0

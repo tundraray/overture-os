@@ -48,6 +48,7 @@ export const HistoryEntryKindSchema = z.enum([
   'agent_message',
   'child_report',
   'model_answer',
+  'procedure_operation',
   'tool_confirmation',
   'tool_decision',
   'tool_sent',
@@ -93,6 +94,7 @@ export type CompactionFailureReason = z.infer<
  * `model_answer`; its state is which of these records exist (`foldCalls` of the agents package).
  */
 export const CALL_RECORD_KINDS = [
+  'procedure_operation',
   'tool_confirmation',
   'tool_decision',
   'tool_sent',
@@ -102,6 +104,7 @@ export const CALL_RECORD_KINDS = [
 
 /** Call records a call has at most one of; a `run_code` read run may have two `run_attempt` records. */
 export const SINGLE_CALL_RECORD_KINDS = [
+  'procedure_operation',
   'tool_confirmation',
   'tool_decision',
   'tool_sent',
@@ -281,6 +284,22 @@ export type RunCodeArgs = z.infer<typeof RunCodeArgsSchema>;
 
 /** The prefix of a script's tool name: a saved script's and a skill's script's (KD-4, plugins design-skills.md KD-5). */
 export const SCRIPT_TOOL_PREFIX = 'script__';
+
+/** The name of a saved procedure tool of a deep agent's version. */
+export const PROCEDURE_TOOL_PREFIX = 'procedure__';
+
+export function procedureToolName(name: string): string {
+  return `${PROCEDURE_TOOL_PREFIX}${name}`;
+}
+
+export function procedureNameOf(
+  tool: string,
+  server: string | null,
+): string | null {
+  return server === null && tool.startsWith(PROCEDURE_TOOL_PREFIX)
+    ? tool.slice(PROCEDURE_TOOL_PREFIX.length)
+    : null;
+}
 
 /** The script's name of a call of a saved script, without the prefix; null for any other call. */
 export function scriptNameOf(

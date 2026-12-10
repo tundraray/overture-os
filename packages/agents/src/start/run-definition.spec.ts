@@ -117,6 +117,7 @@ function deepAgent(
         listDelegation,
         selfLearning: false,
         scripts: [],
+        procedures: [],
         skills: [],
       },
     },

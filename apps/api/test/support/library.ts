@@ -91,6 +91,7 @@ export function deepAgentBody(
     listDelegation: true,
     selfLearning: false,
     scripts: [],
+    procedures: [],
     skills: [],
   };
   return {

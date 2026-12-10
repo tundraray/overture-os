@@ -6,6 +6,10 @@ import { z } from 'zod';
 import type { AccessAudit, ToolCallRefusedEntry } from '../access-gate';
 import type { McpTool } from '../mcp/mcp-tool';
 import { cutText } from './results/large-result';
+import {
+  PROCEDURE_READ_ONLY_TEXT,
+  procedureReadTool,
+} from './procedure-read-only';
 import type { InCommitAgentTool, ToolCaller } from './tool';
 import { isMcp, type McpSessionTool, type SessionTool } from './tool-registry';
 
@@ -49,6 +53,7 @@ export type CallCheck =
       readonly reason: ToolRefusalReason;
       /** With `invalid_arguments`: each wrong argument by its path and what was expected (AC-02.2). */
       readonly text?: string;
+      readonly scopeDenied?: true;
     };
 
 /** The `tool_call_refused` record of an MCP call refused for its arguments or as a repeat (KD-6): one per refusal. */
@@ -98,6 +103,16 @@ export async function reportCheck(
       server,
       tool,
       reason: checked.unchecked,
+    });
+  }
+  if (checked.kind === 'refused' && checked.scopeDenied === true) {
+    await scope.audit({
+      kind: 'access_denied',
+      actor: scope.ownerId,
+      objectType: 'tool',
+      objectId: `${server}/${tool}`,
+      outcome: 'rejected',
+      reason: 'procedure_read_only',
     });
   }
   if (checked.kind === 'refused' && checked.reason === 'invalid_arguments') {
@@ -221,11 +236,19 @@ export function checkCall(
   },
 ): CallCheck {
   const { sessionTools, caller } = scope;
-  const tool = sessionTools.find(
+  const listed = sessionTools.find(
     (candidate) => candidate.name === requested.toolName,
   );
-  if (tool === undefined)
+  if (listed === undefined)
     return { kind: 'refused', reason: 'tool_not_in_definition' };
+  const tool = procedureReadTool(listed, caller);
+  if (tool === null)
+    return {
+      kind: 'refused',
+      reason: 'tool_not_in_definition',
+      text: PROCEDURE_READ_ONLY_TEXT,
+      scopeDenied: true,
+    };
   const schema = isMcp(tool) ? MCP_ARGS_SCHEMA : tool.inputSchema;
   const parsed = schema.safeParse(requested.args);
   if (!parsed.success) return invalidArguments(zodErrorText(parsed.error));

@@ -46,15 +46,17 @@ export async function runNumbers(
   };
 }
 
-/** The prompts and scripts of a version, side by side with the other on a result screen. */
+/** The prompts, scripts and procedures of a version, side by side with the other on a result screen. */
 export function versionTexts(
   content: unknown,
 ): NonNullable<TrainingView['proposal']['base']> {
-  const { prompt, subagents, scripts } = DeepAgentContentSchema.parse(content);
+  const { prompt, subagents, scripts, procedures } =
+    DeepAgentContentSchema.parse(content);
   return {
     prompt,
     subagents: subagents.map(({ name, prompt }) => ({ name, prompt })),
     scripts,
+    procedures,
   };
 }
 

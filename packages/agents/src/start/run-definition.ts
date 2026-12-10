@@ -64,12 +64,15 @@ export interface RunDefinition {
  * The definition of a run of any kind — the single entry every reader of a run's version goes through. An
  * agent is read here; a deep agent and its team member in `deep/`.
  */
-export function runDefinition(run: RunStart): RunDefinition {
+export function runDefinition(
+  run: RunStart,
+  procedureReadOnly = false,
+): RunDefinition {
   const { version } = run;
   if (version.kind === 'deep_agent') {
     return run.subagent === null
       ? deepAgentDefinition(run, version)
-      : subagentDefinition(run, version, run.subagent);
+      : subagentDefinition(run, version, run.subagent, procedureReadOnly);
   }
   if (run.subagent !== null) {
     throw new Error(

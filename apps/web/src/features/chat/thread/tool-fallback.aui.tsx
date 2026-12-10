@@ -11,11 +11,13 @@ import {
   ChipRecordSchema,
   MEMORY_TOOLS,
   NOTEPAD_TOOLS,
+  ProcedureCallViewSchema,
   scriptNameOf,
   TRY_SCRIPT_TOOL,
   type ChatRecordTool,
 } from '@overture-os/contracts';
 import { FadeSlot, StatusGlyph } from '@/components/agent-status';
+import { ProcedureProgress } from './procedure-progress';
 import { ValueRows } from '@/features/chat/cards/value-rows';
 import { NO_RUN_VALUE, runCodeView } from '@/features/chat/cards/run-code';
 import { flatRows, valueRows } from '@/features/chat/cards/value-row-format';
@@ -118,7 +120,16 @@ function ToolBlock({
   title,
 }: ToolBlockProps) {
   // The block an opened search match points at is expanded and marked (search-result.md, the match target).
-  const [open, setOpen] = useOpenOnMark((mark) => mark.callId === callId);
+  const procedure = ProcedureCallViewSchema.safeParse(
+    field(artifact, 'procedure'),
+  ).data;
+  const [open, setOpen] = useOpenOnMark(
+    (mark) =>
+      mark.callId === callId ||
+      procedure?.operations.some(
+        (op) => 'callId' in op && op.callId === mark.callId,
+      ) === true,
+  );
   const markProps = useCallMarkProps(callId);
   const messageCreatedAt = useAuiState((s) => s.message.createdAt);
   const format = useFormatter();
@@ -127,7 +138,16 @@ function ToolBlock({
   const tAgents = useTranslations('agents');
   const { tools } = useMessages();
 
-  const outcome = outcomeOf(artifact, toolName);
+  const outcome =
+    procedure === undefined
+      ? outcomeOf(artifact, toolName)
+      : procedure.status === 'completed'
+        ? 'success'
+        : procedure.status === 'incomplete'
+          ? 'tool_error'
+          : procedure.status === 'stopped'
+            ? 'interrupted'
+            : 'running';
   const look = OUTCOME_LOOK[outcome];
   const outcomeText = tChat(`tool.outcome.${outcome}`);
   const server = textField(artifact, 'server');
@@ -151,7 +171,7 @@ function ToolBlock({
     toolTitle,
     argLabels: sentLabels.success ? sentLabels.data : undefined,
   });
-  const toolLabel = title ?? scriptName ?? catalogueTitle;
+  const toolLabel = procedure?.name ?? title ?? scriptName ?? catalogueTitle;
   const runCode = runCodeView(
     {
       tool: toolName,
@@ -183,6 +203,7 @@ function ToolBlock({
    * «name · server» of a titled MCP tool; without a title the server alone.
    */
   const detail =
+    procedure?.description ??
     (scriptName !== null && toolTitle !== null
       ? tChat('tool.savedScript', { description: toolTitle })
       : null) ??
@@ -260,6 +281,16 @@ function ToolBlock({
         >
           {toolLabel}
         </span>
+        {procedure !== undefined && (
+          <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
+            {tChat('tool.procedure.progress', {
+              done: procedure.operations.filter(
+                (op) => op.status === 'completed',
+              ).length,
+              total: procedure.operations.length,
+            })}
+          </span>
+        )}
         {detail !== null ? (
           <span
             data-slot="tool-fallback-detail"
@@ -285,7 +316,11 @@ function ToolBlock({
         </span>
         <TimelineChevron />
       </CollapsibleTrigger>
-      {libraryRefusal ? (
+      {procedure !== undefined && 'reason' in procedure ? (
+        <p className="text-muted-foreground px-2 text-xs leading-4 break-words">
+          {procedure.reason}
+        </p>
+      ) : libraryRefusal ? (
         <LibraryRefusalLine
           toolName={toolName}
           args={args}
@@ -302,6 +337,9 @@ function ToolBlock({
         )}
       >
         <div className={DETAIL_BLOCK_CLASS}>
+          {procedure !== undefined && (
+            <ProcedureProgress procedure={procedure} />
+          )}
           <ValueRows
             label={tChat('tool.arguments')}
             rows={
