@@ -8,6 +8,7 @@ import {
   SUBAGENT_MAX_RUNS_MAX,
   type Subagent,
   TASK_TOOL,
+  procedureToolName,
 } from '@overture-os/contracts';
 
 import { descriptionLine } from '../start/chat-listing';
@@ -112,6 +113,7 @@ export function deepAgentDefinition(
     // Every deep agent keeps a notepad (design-notepad.md KD-3); with self-learning on it also gets the memory tools.
     tools: [
       TASK_TOOL,
+      ...content.procedures.map(({ name }) => procedureToolName(name)),
       ...NOTEPAD_TOOLS,
       ...(content.selfLearning ? MEMORY_TOOLS : []),
     ],
@@ -140,6 +142,7 @@ export function subagentDefinition(
   run: RunStart,
   version: DeepAgentVersion,
   name: string,
+  procedureReadOnly = false,
 ): RunDefinition {
   const member = teamMember(version.content, name);
   if (member === null) {
@@ -150,7 +153,7 @@ export function subagentDefinition(
   return {
     name: run.name,
     prompt:
-      name === version.content.finalSubagent
+      !procedureReadOnly && name === version.content.finalSubagent
         ? `${member.prompt}\n\n${REPORT_RULE}`
         : member.prompt,
     model: run.model,

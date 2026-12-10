@@ -5,7 +5,10 @@ import { presentationSpec } from './presentation-spec';
 const report = {
   title: 'Report',
   blocks: [
-    { kind: 'card', blocks: [{ kind: 'progress', label: 'Tasks', completed: 2, total: 3 }] },
+    {
+      kind: 'card',
+      blocks: [{ kind: 'progress', label: 'Tasks', completed: 2, total: 3 }],
+    },
   ],
 };
 const success = { server: null, state: 'done', outcome: 'success' };
@@ -25,11 +28,19 @@ describe('committed presentation', () => {
     { ...success, state: 'requested' },
     { ...success, outcome: 'refused' },
     { ...success, outcome: 'interrupted' },
-  ])('leaves an unsuccessful or external call on the ordinary tool path', (artifact) => {
-    expect(presentationSpec(report, artifact)).toBeNull();
-  });
+  ])(
+    'leaves an unsuccessful or external call on the ordinary tool path',
+    (artifact) => {
+      expect(presentationSpec(report, artifact)).toBeNull();
+    },
+  );
 
   it('refuses invalid data even when the result says success', () => {
-    expect(presentationSpec({ blocks: [{ kind: 'html', html: '<script/>' }] }, success)).toBeNull();
+    expect(
+      presentationSpec(
+        { blocks: [{ kind: 'html', html: '<script/>' }] },
+        success,
+      ),
+    ).toBeNull();
   });
 });

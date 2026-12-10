@@ -45,14 +45,21 @@ describe('visual report contract', () => {
     },
     { kind: 'card', blocks: [{ kind: 'card', blocks: [] }] },
   ])('rejects unsupported or inconsistent blocks: $kind', (block) => {
-    expect(PresentArgsSchema.safeParse({ blocks: [block] }).success).toBe(false);
+    expect(PresentArgsSchema.safeParse({ blocks: [block] }).success).toBe(
+      false,
+    );
   });
 
   it('rejects a composition whose nested blocks exceed the total limit', () => {
     const card = {
       kind: 'card',
-      blocks: Array.from({ length: 7 }, () => ({ kind: 'text', text: 'Detail' })),
+      blocks: Array.from({ length: 7 }, () => ({
+        kind: 'text',
+        text: 'Detail',
+      })),
     };
-    expect(PresentArgsSchema.safeParse({ blocks: [card, card] }).success).toBe(false);
+    expect(PresentArgsSchema.safeParse({ blocks: [card, card] }).success).toBe(
+      false,
+    );
   });
 });

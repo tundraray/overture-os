@@ -1,9 +1,6 @@
 'use client';
 
-import {
-  GenerativeUIRender,
-  type GenerativeUISpec,
-} from '@assistant-ui/react';
+import { GenerativeUIRender, type GenerativeUISpec } from '@assistant-ui/react';
 import type { PresentArgs } from '@overture-os/contracts';
 import { useFormatter, useTranslations } from 'next-intl';
 import type { PropsWithChildren } from 'react';
@@ -55,9 +52,22 @@ function LeafView({ block }: { block: Leaf }) {
         <dl className="grid grid-cols-[repeat(auto-fit,minmax(100px,1fr))] gap-3">
           {block.items.map((item, i) => (
             <div key={i} className="min-w-0">
-              <dt className="text-muted-foreground text-xs break-words">{item.label}</dt>
-              <dd className="text-xl font-medium break-words tabular-nums">{item.value}</dd>
-              {item.detail && <dd className={cn('text-xs break-words', tone[item.status ?? 'neutral'])}>{item.detail}</dd>}
+              <dt className="text-muted-foreground text-xs break-words">
+                {item.label}
+              </dt>
+              <dd className="text-xl font-medium break-words tabular-nums">
+                {item.value}
+              </dd>
+              {item.detail && (
+                <dd
+                  className={cn(
+                    'text-xs break-words',
+                    tone[item.status ?? 'neutral'],
+                  )}
+                >
+                  {item.detail}
+                </dd>
+              )}
             </div>
           ))}
         </dl>
@@ -69,9 +79,15 @@ function LeafView({ block }: { block: Leaf }) {
             <li key={i} className="flex items-start gap-2 py-1.5">
               <div className="min-w-0 flex-1">
                 <p className="break-words">{item.label}</p>
-                {item.detail && <p className="text-muted-foreground text-xs break-words">{item.detail}</p>}
+                {item.detail && (
+                  <p className="text-muted-foreground text-xs break-words">
+                    {item.detail}
+                  </p>
+                )}
               </div>
-              <span className={cn('shrink-0 text-xs', tone[item.status])}>{t(`status.${item.status}`)}</span>
+              <span className={cn('shrink-0 text-xs', tone[item.status])}>
+                {t(`status.${item.status}`)}
+              </span>
             </li>
           ))}
         </ul>
@@ -82,10 +98,18 @@ function LeafView({ block }: { block: Leaf }) {
           <div className="flex justify-between gap-2 text-xs">
             <span className="break-words">{block.label}</span>
             <span className="shrink-0 tabular-nums">
-              {format.number(block.completed / block.total, { style: 'percent', maximumFractionDigits: 1 })}
+              {format.number(block.completed / block.total, {
+                style: 'percent',
+                maximumFractionDigits: 1,
+              })}
             </span>
           </div>
-          <progress className="mt-1 h-2 w-full accent-primary" value={block.completed} max={block.total} aria-label={block.label} />
+          <progress
+            className="mt-1 h-2 w-full accent-primary"
+            value={block.completed}
+            max={block.total}
+            aria-label={block.label}
+          />
         </div>
       );
     case 'table':
@@ -95,14 +119,20 @@ function LeafView({ block }: { block: Leaf }) {
             <thead>
               <tr>
                 {block.columns.map((column, i) => (
-                  <th key={i} scope="col" className="p-2 font-medium">{column}</th>
+                  <th key={i} scope="col" className="p-2 font-medium">
+                    {column}
+                  </th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {block.rows.map((row, i) => (
                 <tr key={i} className="border-border border-t">
-                  {row.map((cell, j) => <td key={j} className="p-2 align-top break-words">{cell}</td>)}
+                  {row.map((cell, j) => (
+                    <td key={j} className="p-2 align-top break-words">
+                      {cell}
+                    </td>
+                  ))}
                 </tr>
               ))}
             </tbody>
@@ -115,10 +145,16 @@ function LeafView({ block }: { block: Leaf }) {
       return (
         <figure className="min-w-0">
           <figcaption className="font-medium">{block.title}</figcaption>
-          <p className="text-muted-foreground break-words">{block.description}</p>
+          <p className="text-muted-foreground break-words">
+            {block.description}
+          </p>
           <details className="mt-2 text-xs">
-            <summary className="focus-inset cursor-pointer">{t('diagramSource')}</summary>
-            <pre className="bg-muted mt-1 overflow-x-auto rounded-md p-2">{block.source}</pre>
+            <summary className="focus-inset cursor-pointer">
+              {t('diagramSource')}
+            </summary>
+            <pre className="bg-muted mt-1 overflow-x-auto rounded-md p-2">
+              {block.source}
+            </pre>
           </details>
         </figure>
       );
@@ -141,7 +177,9 @@ export function PresentationView({
       <GenerativeUIRender spec={spec} components={COMPONENTS} />
       <details className="text-muted-foreground text-xs">
         <summary className="focus-inset cursor-pointer">{t('details')}</summary>
-        <pre className="bg-muted mt-1 overflow-x-auto rounded-md p-2">{JSON.stringify(spec, null, 2)}</pre>
+        <pre className="bg-muted mt-1 overflow-x-auto rounded-md p-2">
+          {JSON.stringify(spec, null, 2)}
+        </pre>
       </details>
     </div>
   );

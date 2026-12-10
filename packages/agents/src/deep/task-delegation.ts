@@ -213,6 +213,7 @@ export interface Delegations {
     readonly effects: StepEffects;
     readonly caller: ToolCaller;
     readonly accepted: readonly AcceptedDelegation[];
+    readonly procedureCallIds?: ReadonlySet<string>;
     readonly logger: Logger;
   }): Promise<void>;
   /**
@@ -428,7 +429,7 @@ export function createDelegations(deps: DelegationsDeps): Delegations {
       });
     },
 
-    async open({ effects, caller, accepted, logger }) {
+    async open({ effects, caller, accepted, procedureCallIds, logger }) {
       const deepAgent = deepAgentOf(caller);
       const brief = await briefOf(history, caller.agentId);
       const children = accepted.flatMap((delegation) =>
@@ -445,6 +446,9 @@ export function createDelegations(deps: DelegationsDeps): Delegations {
             files,
             awaited: true,
             answerFields: delegation.answerFields,
+            ...(procedureCallIds?.has(delegation.callId) === true
+              ? { procedureReadOnly: true }
+              : {}),
           };
           return { delegation, request };
         }),

@@ -261,7 +261,24 @@
     "recordedLine": "Не выполнено, только записано:",
     "connectUnattended": "Ответить некому: работа идёт без вас",
     "connectNoAccess": "Нет доступа к серверу",
-    "tokenRejected": "{server} отклонил токен — введите новый в разделе «<link>Мой доступ</link>»"
+    "tokenRejected": "{server} отклонил токен — введите новый в разделе «<link>Мой доступ</link>»",
+    "procedure": {
+      "operations": "Операции процедуры",
+      "progress": "{done}/{total}",
+      "openAgent": "Открыть агента для {name}",
+      "kind": {
+        "script": "Скрипт",
+        "task": "Агент"
+      },
+      "status": {
+        "pending": "Ожидает",
+        "running": "Выполняется",
+        "completed": "Выполнено",
+        "failed": "Ошибка",
+        "stopped": "Остановлено",
+        "not_run": "Не выполнено"
+      }
+    }
   },
   "files": {
     "download": "Скачать «{name}», {size}",

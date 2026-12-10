@@ -99,8 +99,8 @@ CREATE TABLE "app"."messages" (
 	"call_id" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "messages_conversation_id_seq_pk" PRIMARY KEY("conversation_id","seq"),
-	CONSTRAINT "messages_kind_check" CHECK ("app"."messages"."kind" in ('task', 'user_message', 'agent_message', 'child_report', 'model_answer', 'tool_confirmation', 'tool_decision', 'tool_sent', 'run_attempt', 'tool_result', 'notice', 'event', 'compaction')),
-	CONSTRAINT "messages_call_id_check" CHECK (("app"."messages"."call_id" is not null) = ("app"."messages"."kind" in ('tool_confirmation', 'tool_decision', 'tool_sent', 'run_attempt', 'tool_result')))
+	CONSTRAINT "messages_kind_check" CHECK ("app"."messages"."kind" in ('task', 'user_message', 'agent_message', 'child_report', 'model_answer', 'procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'run_attempt', 'tool_result', 'notice', 'event', 'compaction')),
+	CONSTRAINT "messages_call_id_check" CHECK (("app"."messages"."call_id" is not null) = ("app"."messages"."kind" in ('procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'run_attempt', 'tool_result')))
 );
 --> statement-breakpoint
 CREATE TABLE "app"."tool_results" (
@@ -697,7 +697,7 @@ CREATE INDEX "conversations_section_idx" ON "app"."conversations" USING btree ("
 CREATE INDEX "conversations_owner_page_idx" ON "app"."conversations" USING btree ("owner_id","updated_at" DESC NULLS LAST,"id" DESC NULLS LAST) WHERE "app"."conversations"."parent_id" IS NULL;--> statement-breakpoint
 CREATE INDEX "conversations_title_search_idx" ON "app"."conversations" USING gin (to_tsvector('russian'::regconfig, left("title", 100000))) WHERE "app"."conversations"."parent_id" IS NULL;--> statement-breakpoint
 CREATE INDEX "messages_call_idx" ON "app"."messages" USING btree ("conversation_id","call_id");--> statement-breakpoint
-CREATE UNIQUE INDEX "messages_call_once_idx" ON "app"."messages" USING btree ("conversation_id","call_id","kind") WHERE "app"."messages"."kind" in ('tool_confirmation', 'tool_decision', 'tool_sent', 'tool_result');--> statement-breakpoint
+CREATE UNIQUE INDEX "messages_call_once_idx" ON "app"."messages" USING btree ("conversation_id","call_id","kind") WHERE "app"."messages"."kind" in ('procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'tool_result');--> statement-breakpoint
 CREATE INDEX "messages_text_search_idx" ON "app"."messages" USING gin (to_tsvector('russian'::regconfig, left(("content" ->> 'text'), 100000))) WHERE "app"."messages"."kind" in ('task', 'user_message', 'agent_message', 'model_answer', 'tool_result');--> statement-breakpoint
 CREATE INDEX "tool_results_text_search_idx" ON "app"."tool_results" USING gin (to_tsvector('russian'::regconfig, left("text", 100000)));--> statement-breakpoint
 CREATE INDEX "conversation_sections_owner_idx" ON "app"."conversation_sections" USING btree ("owner_id","position","created_at");--> statement-breakpoint

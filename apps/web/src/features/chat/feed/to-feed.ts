@@ -470,6 +470,7 @@ export type ToolCallArtifact = {
   argLabels?: AnswerToolCall['argLabels'];
   /** The code of a saved script, on a call of that script. */
   scriptCode?: AnswerToolCall['scriptCode'];
+  procedure?: AnswerToolCall['procedure'];
   refusalReason: ToolRefusalReason | null;
   /** The refused model of a refusal by model (MC-16); absent or null otherwise. */
   refusalDetail?: ToolResult['refusalDetail'];
@@ -644,6 +645,7 @@ function toolCallPart(
     toolTitle: call.toolTitle,
     argLabels: call.argLabels,
     scriptCode: call.scriptCode,
+    ...(call.procedure === undefined ? {} : { procedure: call.procedure }),
     refusalReason: result?.refusalReason ?? null,
     refusalDetail: result?.refusalDetail ?? null,
     output: result?.output ?? null,

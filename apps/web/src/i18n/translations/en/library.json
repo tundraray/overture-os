@@ -507,5 +507,16 @@
     "versionLineAnon": "Version {version} · {date}",
     "activeBadge": "Active",
     "showAll": "Show all"
+  },
+  "procedures": {
+    "title": "Procedures",
+    "operationCount": "{count, plural, one {# operation} other {# operations}}",
+    "inputs": "Inputs",
+    "operations": "Operations",
+    "completion": "Completion",
+    "script": "Script: {name}",
+    "task": "Agent: {name}",
+    "operationEvidence": "Evidence: {name}",
+    "childEvidence": "Evidence: {name}.{field}"
   }
 }

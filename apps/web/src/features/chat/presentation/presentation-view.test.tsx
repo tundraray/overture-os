@@ -37,9 +37,13 @@ describe('visual report renderer', () => {
     if (spec === null) throw new Error('valid report has no spec');
     render(<PresentationView spec={spec} callId="report-call" />);
 
-    expect(screen.getByRole('heading', { name: 'Execution report' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Execution report' }),
+    ).toBeInTheDocument();
     expect(screen.getByText('12')).toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: 'Completion' })).toHaveAttribute('value', '3');
+    expect(
+      screen.getByRole('progressbar', { name: 'Completion' }),
+    ).toHaveAttribute('value', '3');
     expect(screen.getByRole('img', { name: 'Latency' })).toBeInTheDocument();
     expect(screen.getByText('Unknown')).toBeInTheDocument();
   });

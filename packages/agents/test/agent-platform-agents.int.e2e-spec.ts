@@ -900,6 +900,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
           listDelegation: true,
           selfLearning: false,
           scripts: [],
+          procedures: [],
           skills: [],
         },
       });

@@ -74,7 +74,9 @@ const leaf = z.discriminatedUnion('kind', [
       .string()
       .min(1)
       .max(8000)
-      .describe('Mermaid flowchart or sequenceDiagram, without links or directives'),
+      .describe(
+        'Mermaid flowchart or sequenceDiagram, without links or directives',
+      ),
     description: detail.min(1).describe('Text alternative for the diagram'),
   }),
 ]);

@@ -253,7 +253,7 @@ export class ConversationSearchRepository {
         to_char(${root.archivedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "rootArchivedAt",
         page.conversation_id as "conversationId", ${place.parentId} is not null as subagent,
         coalesce(${place.subagent}, ${agents.name}) as name,
-        page.seq, page.call_id as "callId", page.tool, fragment.headline,
+        coalesce(procedure_parent.seq, page.seq) as seq, page.call_id as "callId", page.tool, fragment.headline,
         coalesce(fragment.found_at = 0
           or left(source.text, fragment.found_at - 1) ~ '[[:alnum:]]', false) as "continuesBefore",
         coalesce(fragment.found_at = 0
@@ -268,6 +268,17 @@ export class ConversationSearchRepository {
         on ${entry.conversationId} = page.conversation_id and ${entry.seq} = page.entry_seq
       left join ${toolResults} ${result} on page.entry_seq is null
         and ${result.conversationId} = page.conversation_id and ${result.callId} = page.call_id
+      left join lateral (
+        select answer.seq
+        from ${messages} operation
+        join ${messages} answer on answer.conversation_id = operation.conversation_id
+          and answer.kind = 'model_answer'
+          and answer.content -> 'toolCalls' @> jsonb_build_array(
+            jsonb_build_object('callId', operation.content ->> 'procedureCallId'))
+        where operation.conversation_id = page.conversation_id
+          and operation.call_id = page.call_id and operation.kind = 'procedure_operation'
+        limit 1
+      ) procedure_parent on true
       cross join lateral (
         select case when page.place = ${literal(title)} then ${place.title}
           when page.entry_seq is not null then ${messageText(entry.content)}

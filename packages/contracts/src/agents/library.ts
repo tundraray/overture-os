@@ -326,6 +326,176 @@ export const TryScriptArgsSchema = ScriptSchema.pick({
 });
 export type TryScriptArgs = z.infer<typeof TryScriptArgsSchema>;
 
+/** A procedure is a versioned linear sequence of read scripts and named subagents (agent-procedures DD). */
+const ProcedureNameSchema = ScriptSchema.shape.name;
+const ProcedureFieldSchema = z.object({
+  name: ProcedureNameSchema,
+  description: nameSchema(1000),
+  type: z.enum(['string', 'number', 'boolean', 'json']),
+});
+const ProcedureValueRefSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('input'), field: ProcedureNameSchema }),
+  z.object({
+    kind: z.literal('operation'),
+    operationId: ProcedureNameSchema,
+    field: ProcedureNameSchema,
+  }),
+]);
+const ProcedureBindingSchema = z.object({
+  name: ProcedureNameSchema,
+  from: ProcedureValueRefSchema,
+});
+const ProcedureEvidenceSchema = z.discriminatedUnion('kind', [
+  z.object({
+    operationId: ProcedureNameSchema,
+    kind: z.literal('operation_result'),
+  }),
+  z.object({
+    operationId: ProcedureNameSchema,
+    kind: z.literal('child_source'),
+    callIdField: ProcedureNameSchema,
+  }),
+]);
+const ProcedureTaskFieldSchema = ProcedureFieldSchema.extend({
+  description: nameSchema(500),
+  type: z.literal('string'),
+});
+const procedureOperationShape = {
+  id: ProcedureNameSchema,
+  inputs: z.array(ProcedureBindingSchema).max(10),
+};
+export const ProcedureOperationSchema = z.discriminatedUnion('kind', [
+  z.object({
+    ...procedureOperationShape,
+    kind: z.literal('script'),
+    script: ScriptSchema.shape.name,
+    outputs: z.array(ProcedureFieldSchema).max(10),
+  }),
+  z.object({
+    ...procedureOperationShape,
+    kind: z.literal('task'),
+    subagent: SubagentSchema.shape.name,
+    instruction: z.string().trim().min(1).max(8000),
+    outputs: z.array(ProcedureTaskFieldSchema).max(10),
+  }),
+]);
+export type ProcedureOperation = z.infer<typeof ProcedureOperationSchema>;
+
+export const ProcedureDefinitionSchema = z.object({
+  name: ProcedureNameSchema,
+  description: nameSchema(1000),
+  inputs: z.array(ProcedureFieldSchema).max(10),
+  operations: z.array(ProcedureOperationSchema).min(1).max(10),
+  completion: z.object({
+    outputs: z.array(ProcedureBindingSchema).min(1).max(10),
+    evidence: z.array(ProcedureEvidenceSchema).min(1).max(10),
+  }),
+});
+export type ProcedureDefinition = z.infer<typeof ProcedureDefinitionSchema>;
+
+type ProcedureBinding = z.infer<typeof ProcedureBindingSchema>;
+
+/** Check the definition's references against the same immutable version, never against a live agent. */
+function checkProcedures(
+  content: {
+    procedures: readonly ProcedureDefinition[];
+    scripts: readonly Script[];
+    subagents: readonly { name: string }[];
+  },
+  ctx: z.RefinementCtx,
+): void {
+  const issue = (path: (string | number)[], message: string): void => {
+    ctx.addIssue({ code: 'custom', path: ['procedures', ...path], message });
+  };
+  const repeated = firstRepeat(content.procedures.map(({ name }) => name));
+  if (repeated !== -1) issue([repeated, 'name'], 'procedure names repeat');
+
+  content.procedures.forEach((procedure, index) => {
+    const unique = (
+      names: readonly string[],
+      path: (string | number)[],
+      key: string,
+    ): void => {
+      const duplicate = firstRepeat(names);
+      if (duplicate !== -1)
+        issue([index, ...path, duplicate, key], 'names repeat');
+    };
+    unique(
+      procedure.inputs.map(({ name }) => name),
+      ['inputs'],
+      'name',
+    );
+    unique(
+      procedure.operations.map(({ id }) => id),
+      ['operations'],
+      'id',
+    );
+
+    const available = new Map<string, ProcedureOperation>();
+    const checkBindings = (
+      bindings: readonly ProcedureBinding[],
+      path: (string | number)[],
+    ): void => {
+      unique(
+        bindings.map(({ name }) => name),
+        path,
+        'name',
+      );
+      bindings.forEach(({ from }, bindingIndex) => {
+        const fields =
+          from.kind === 'input'
+            ? procedure.inputs
+            : available.get(from.operationId)?.outputs;
+        if (!fields?.some(({ name }) => name === from.field)) {
+          issue(
+            [index, ...path, bindingIndex, 'from'],
+            'no such input or earlier operation field',
+          );
+        }
+      });
+    };
+    procedure.operations.forEach((operation, operationIndex) => {
+      const path = ['operations', operationIndex];
+      if (operation.kind === 'script') {
+        const script = content.scripts.find(
+          ({ name }) => name === operation.script,
+        );
+        if (script?.class !== 'read' || script.owner !== null) {
+          issue(
+            [index, ...path, 'script'],
+            'the procedure needs a read script owned by the deep agent',
+          );
+        }
+      } else if (
+        !content.subagents.some(({ name }) => name === operation.subagent)
+      ) {
+        issue([index, ...path, 'subagent'], 'no such subagent');
+      }
+      checkBindings(operation.inputs, [...path, 'inputs']);
+      unique(
+        operation.outputs.map(({ name }) => name),
+        [...path, 'outputs'],
+        'name',
+      );
+      available.set(operation.id, operation);
+    });
+    checkBindings(procedure.completion.outputs, ['completion', 'outputs']);
+    procedure.completion.evidence.forEach((evidence, evidenceIndex) => {
+      const path = [index, 'completion', 'evidence', evidenceIndex];
+      const operation = available.get(evidence.operationId);
+      if (operation === undefined) {
+        issue([...path, 'operationId'], 'no such operation');
+      } else if (
+        evidence.kind === 'child_source' &&
+        (operation.kind !== 'task' ||
+          !operation.outputs.some(({ name }) => name === evidence.callIdField))
+      ) {
+        issue([...path, 'callIdField'], 'no such field of a task operation');
+      }
+    });
+  });
+}
+
 export const DeepAgentContentSchema = z
   .object({
     prompt: PromptSchema,
@@ -343,6 +513,7 @@ export const DeepAgentContentSchema = z
     /** Runs of the deep agent and its subagents keep a memory; only people change it, never on a default agent. */
     selfLearning: z.boolean().default(false),
     scripts: z.array(ScriptSchema).max(100).default([]),
+    procedures: z.array(ProcedureDefinitionSchema).max(10).default([]),
     skills: SkillsSchema,
   })
   .superRefine((content, ctx) => {
@@ -393,6 +564,7 @@ export const DeepAgentContentSchema = z
         });
       }
     });
+    checkProcedures(content, ctx);
   });
 export type DeepAgentContent = z.infer<typeof DeepAgentContentSchema>;
 

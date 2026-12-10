@@ -51,6 +51,8 @@ export const AnswerFieldSchema = z.strictObject({
  */
 export const AgentTaskInputSchema = z.object({
   answerFields: z.array(AnswerFieldSchema).optional(),
+  /** Trusted execution mode of a procedure's semantic operation. */
+  procedureReadOnly: z.literal(true).optional(),
   /** A trainer task that runs a test run, not a training (design-test-run.md, KD-1). */
   testRun: z.literal(true).optional(),
   /**

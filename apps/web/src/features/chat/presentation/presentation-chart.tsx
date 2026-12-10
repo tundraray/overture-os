@@ -137,7 +137,9 @@ export function PresentationChart({ chart }: { chart: Chart }) {
               fontSize="10"
               fill="var(--muted-foreground)"
             >
-              {point.label.length > 12 ? `${point.label.slice(0, 11)}…` : point.label}
+              {point.label.length > 12
+                ? `${point.label.slice(0, 11)}…`
+                : point.label}
             </text>
           ) : null,
         )}
@@ -145,7 +147,10 @@ export function PresentationChart({ chart }: { chart: Chart }) {
       <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
         {chart.series.map((name, i) => (
           <span key={i} className="flex items-center gap-1">
-            <span className="size-2 rounded-sm" style={{ backgroundColor: color(i) }} />
+            <span
+              className="size-2 rounded-sm"
+              style={{ backgroundColor: color(i) }}
+            />
             {name}
           </span>
         ))}
@@ -156,14 +161,22 @@ export function PresentationChart({ chart }: { chart: Chart }) {
           <table className="w-full text-left tabular-nums">
             <thead>
               <tr>
-                <th scope="col" className="p-1">{t('label')}</th>
-                {chart.series.map((name, i) => <th key={i} scope="col" className="p-1">{name}</th>)}
+                <th scope="col" className="p-1">
+                  {t('label')}
+                </th>
+                {chart.series.map((name, i) => (
+                  <th key={i} scope="col" className="p-1">
+                    {name}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
               {chart.points.map((point, i) => (
                 <tr key={i} className="border-border border-t">
-                  <th scope="row" className="p-1 font-normal">{point.label}</th>
+                  <th scope="row" className="p-1 font-normal">
+                    {point.label}
+                  </th>
                   {point.values.map((value, j) => (
                     <td key={j} className="p-1">
                       {value === null ? t('unknown') : format.number(value)}

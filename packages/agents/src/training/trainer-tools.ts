@@ -197,7 +197,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
   const readPastTask = readTool({
     name: READ_PAST_TASK_TOOL,
     description:
-      "Read one past task of the trained agent by its conversation id: the task, the tool calls of the deep agent and its subagents with their outcomes, the short answer, the user's messages after the report and the documents of its notepad.",
+      "Read one past task of the trained agent by its conversation id: the task, the tool calls of the deep agent and its subagents with their outcomes, call IDs and procedure operation origins, the short answer, the user's messages after the report and the documents of its notepad.",
     argsSchema: ConversationArgsSchema,
     async run({ conversation }, { training }, { caller, callId }) {
       if (!(await isPastTask(caller, training, conversation)))
@@ -271,7 +271,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
   const agentDefinition = readTool({
     name: AGENT_DEFINITION_TOOL,
     description:
-      "Read the version of the agent you work on — the base version of a training, the latest version of a test run: its number, the number of the agent's active version now, its content (prompts, subagents, servers, scripts, flags), the name, description and text of each of its skills, and the tools of its servers, with whether each only reads.",
+      "Read the version of the agent you work on — the base version of a training, the latest version of a test run: its number, the number of the agent's active version now, its content (prompts, subagents, servers, scripts, procedures, flags), the name, description and text of each of its skills, and the tools of its servers, with whether each only reads.",
     argsSchema: NoArgsSchema,
     async run(_args, { training, number, content }, { caller, callId }) {
       const servers = [
@@ -309,7 +309,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
   const testResults = readTool({
     name: TEST_RESULTS_TOOL,
     description:
-      'Read the tests of the last judged round: each task and expected result, the verdict and its reason, and the runs of its test with their tool calls and outcomes (recorded — a changing call that was not sent) and its report.',
+      'Read the tests of the last judged round: each task and expected result, the verdict and its reason, and the runs of its test with their tool calls, call IDs, procedure operation origins and outcomes (recorded — a changing call that was not sent) and its report.',
     argsSchema: NoArgsSchema,
     async run(_args, { training }, { caller, callId }) {
       let round = Math.max(
