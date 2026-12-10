@@ -91,7 +91,7 @@ export const MarkdownText = memo(MarkdownTextImpl);
  * The header of a code block in the reply: language and "Copy"; the visualization block reuses it. With the `pre`
  * under it, it draws one recessed box with radius md and no rule of its own between them (TH-01).
  */
-export const CodeHeader: FC<CodeHeaderProps> = ({ language, code }) => {
+const CodeHeader: FC<CodeHeaderProps> = ({ language, code }) => {
   const t = useTranslations('chat');
   const { isCopied, copyToClipboard } = useCopyToClipboard();
   const onCopy = () => {
