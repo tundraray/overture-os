@@ -252,7 +252,7 @@ describe('createMastraTurnClient streams a turn (KD-3)', () => {
   });
 
   // The model answer must keep the call so the tool step can refuse it; a call without `args` broke the step's commit.
-  it('carries arguments that are not JSON as null', async () => {
+  it('carries arguments that are not JSON as null, with the text the model wrote', async () => {
     const run = runTurn([SEARCH_LOGS], () =>
       streamedAnswer(['{"query": {"type":"object"', ',"properties":{}}']),
     );
@@ -263,6 +263,7 @@ describe('createMastraTurnClient streams a turn (KD-3)', () => {
         toolCallId: 'toolu_probe',
         toolName: 'mcp__logs__search_logs',
         args: null,
+        unparsedArgs: '{"query": {"type":"object","properties":{}}',
       },
     ]);
   });

@@ -65,6 +65,12 @@ export function useMessageMarkProps() {
   };
 }
 
+/** The props of an earlier answer's text inside a joined message: its own `data-seq` and the mark when it is the target. */
+export function useSeqMarkProps(seq: number) {
+  const mark = useContext(SearchMarkContext);
+  return { 'data-seq': seq, ...markedProps(mark?.seq === seq) };
+}
+
 /** The root props of a tool-call block: `data-call-id` the feed finds it by, and the mark when it is the target. */
 export function useCallMarkProps(callId: string) {
   const mark = useContext(SearchMarkContext);

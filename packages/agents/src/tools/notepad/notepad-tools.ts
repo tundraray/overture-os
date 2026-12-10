@@ -23,6 +23,7 @@ import {
   pageAnswer,
   readPage,
 } from '../results/large-result';
+import { REPORT_BLOCK_RULE } from '../presentation/report-block';
 import type { InCommitAgentTool, ToolCaller, ToolRunResult } from '../tool';
 import {
   type DocumentEdit,
@@ -92,13 +93,14 @@ const CREATE_DESCRIPTION = [
   'One answer cannot hold a long text: write a large document in parts, notepad_create with the first part, then notepad_append.',
   'The full result for the user is a document with report true.',
   'The answer gives the number and the size of the document, never its text.',
+  REPORT_BLOCK_RULE,
 ].join(' ');
 
 /** How a write behaves once the user edited the document (KD-3). */
 const PROPOSAL_RULE =
   'Once the user has edited a document, a change goes into its proposal, which waits for their decision.';
 
-const APPEND_DESCRIPTION = `Add text to the end of a document of your notepad by its number. The answer gives the new size, never the text. ${PROPOSAL_RULE}`;
+const APPEND_DESCRIPTION = `Add text to the end of a document of your notepad by its number. The answer gives the new size, never the text. ${PROPOSAL_RULE} ${REPORT_BLOCK_RULE}`;
 
 const REPLACE_DESCRIPTION =
   'Replace a fragment of a document of your notepad by its number: old is copied exactly from the document and occurs ' +

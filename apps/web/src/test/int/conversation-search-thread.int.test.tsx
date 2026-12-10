@@ -127,6 +127,7 @@ const MATCHES: ConversationMatch[] = [
     seq: null,
     callId: AGENT_CALL.callId,
   }),
+  conversationMatch({ threadId: 't-1', title: 'Payment failures', seq: 2 }),
 ];
 
 const markedElements = (): Element[] =>
@@ -141,9 +142,9 @@ describe('Thread: the target of an opened match (UC-3)', () => {
   // Behavior: a target in the store + a long history that the feed loads to the end -> Thread finds the element by its data attribute
   //   (message `seq`; tool-call block by `callId`) -> scrolls it to the upper third, marks it and focuses it; the call block is expanded.
   //   Rows: an old message in a long conversation, then another one in the same feed; a tool result on the sub-agent's agent screen (its path to the user's conversation is present); a target that has
-  //   no element (card) -> no mark, no scroll, no error.
+  //   no element (card) -> no mark, no scroll, no error; an earlier answer of a turn -> its commentary inside the activity row.
   // Catches: the result's target being the message instead of the call block (collapsed block, nothing marked); the mark staying on a
-  //   previous match or the feed throwing when the target element does not exist.
+  //   previous match or the feed throwing when the target element does not exist; a commentary target left inside a closed activity row.
   // @category: core-functionality
   // @dependency: Thread, tool-fallback block, search store, FeedStore, MSW
   // @complexity: high
@@ -270,10 +271,8 @@ describe('Thread: the target of an opened match (UC-3)', () => {
     // Act (row 3): the start of a sub-agent, which the conversation draws as its card
     await openMatch(3, '/chat/t-1');
 
-    // Assert (row 3): the conversation is open as usual, nothing is marked or scrolled, the previous mark is gone
-    expect(
-      await screen.findByText('Starting the analysis.'),
-    ).toBeInTheDocument();
+    // Assert (row 3): the conversation is open as usual, nothing is marked or scrolled, the previous mark is gone; the
+    // turn's earlier text «Starting the analysis.» is commentary inside its closed activity row
     expect(await screen.findByText('Done.')).toBeInTheDocument();
     // Gives the feed the frames in which it would look for the target.
     await new Promise((resolve) => setTimeout(resolve, 100));
@@ -282,5 +281,21 @@ describe('Thread: the target of an opened match (UC-3)', () => {
       document.querySelector(`[data-call-id="${AGENT_CALL.callId}"]`),
     ).toBeNull();
     expect(scrolled.mock.contexts).toEqual([answer, task, block]);
+
+    // Act (row 4): an earlier answer of a turn, drawn as commentary inside the turn's closed activity row
+    await openMatch(4, '/chat/t-1');
+
+    // Assert (row 4): the activity row opens and the commentary itself, not its message, is marked and focused
+    const commentary = (await screen.findByText('Checking the logs.')).closest(
+      '[data-seq="2"]',
+    );
+    await waitFor(() => expect(commentary).toHaveFocus());
+    expect(markedElements()).toEqual([commentary]);
+    expect(
+      commentary
+        ?.closest('[data-slot="run-activity"]')
+        ?.querySelector('[data-slot="tool-group-trigger"]'),
+    ).toHaveAttribute('aria-expanded', 'true');
+    expect(scrolled.mock.contexts).toEqual([answer, task, block, commentary]);
   });
 });

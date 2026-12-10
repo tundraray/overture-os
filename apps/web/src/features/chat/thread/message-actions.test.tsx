@@ -298,7 +298,7 @@ describe('Message action bar — replies without text (TH-10 «Reply without tex
     ).toBeInTheDocument();
   });
 
-  it('a reply with only reasoning renders the reasoning but has no «Copy»', () => {
+  it('a reply with only reasoning renders its activity row but has no «Copy»', () => {
     const { container } = renderThread([
       { id: 'u1', role: 'user', content: 'Think it over' },
       {
@@ -310,7 +310,7 @@ describe('Message action bar — replies without text (TH-10 «Reply without tex
 
     const reply = messageRoots(container)[1];
     expect(
-      within(reply).getByRole('button', { name: /Reasoning/i }),
+      within(reply).getByRole('button', { name: /Done/i }),
     ).toBeInTheDocument();
     expect(within(reply).queryByRole('button', { name: COPY })).toBeNull();
   });

@@ -8,7 +8,9 @@
 // conversations per test, no sleeps (synchronise on rows and the scripted model's calls). The API is the lowest level that holds these
 // defects: `set_personal_instructions`, the library behind `read_skill` and the decision route are wired in `apps/api`.
 //
-// Budget: Integration 4 of 4, E2E 0. INT-4 is the skills isolation of plugins design-skills.md (Tests) on the real library.
+// Budget: Integration 5 of 5, E2E 0. INT-4 is the skills isolation of plugins design-skills.md (Tests) on the real library.
+// INT-5 is the main path of the chat's `present` of generative-ui design.md (Tests); its schema rules and its place in the chat's
+// declaration are unit rows in `packages/contracts` and `packages/agents`.
 //
 // Proven elsewhere and not repeated here:
 // - unit, `packages/agents/src/agent/rules/call-rule.spec.ts`: in a schedule's run a question card is sent without asking and a card of any other
@@ -29,6 +31,7 @@ import {
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
   INSTRUCTIONS_MAX_LENGTH,
   OrganisationInstructionsSchema,
+  PRESENT_TOOL,
   READ_SKILL_TOOL,
   SET_PERSONAL_INSTRUCTIONS_TOOL,
   type AgentPageView,
@@ -911,6 +914,75 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
           allCalls.includes(secret),
         ),
       ).toEqual([]);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  // INT-5 -------------------------------------------------------------------------------------------------------------
+  // generative-ui design.md (Tests): the main chat shows a visual report through its own `present` call; malformed input never becomes UI.
+  // Catches: (1) `present` not offered to the main chat or not run there; (2) the report's arguments not kept in the history the web
+  //   renders from; (3) a report that fails the schema accepted instead of refused with the field path the model must correct.
+  it(
+    'INT-5 generative-ui: the chat present call keeps its report in the history; a malformed report is refused naming the field',
+    async () => {
+      const a = await user();
+      const apiA = chatApi(harness.app, a);
+      const report = {
+        title: 'AG5 report',
+        blocks: [
+          { kind: 'section', title: 'Results' },
+          { kind: 'metrics', items: [{ label: 'Tasks', value: '3' }] },
+        ],
+      };
+      const malformed = {
+        blocks: [
+          { kind: 'table', columns: ['Task', 'State'], rows: [['Build']] },
+        ],
+      };
+      const task = 'AG-INT-5: show the results';
+      harness.model.script(
+        { task },
+        [
+          {
+            calls: [
+              { tool: PRESENT_TOOL, args: report },
+              { tool: PRESENT_TOOL, args: malformed },
+            ],
+          },
+        ],
+        { thereafter: { text: 'Shown.' } },
+      );
+      const { id: threadId } = await apiA.createThread();
+      await apiA.send(threadId, task);
+      const view = await untilAnswered(apiA, threadId, 'Shown.');
+
+      expect(resultsOf(view, PRESENT_TOOL)).toEqual([
+        ['success', null, 'Visual report added to the conversation.'],
+        [
+          'refused',
+          'invalid_arguments',
+          'blocks.0.rows.0: One cell per column is required',
+        ],
+      ]);
+      // The arguments the web renders the report from come back as the model wrote them
+      expect(
+        view.entries.flatMap((entry) =>
+          entry.kind === 'model_answer'
+            ? entry.content.toolCalls.map((call) => [call.tool, call.args])
+            : [],
+        ),
+      ).toEqual([
+        [PRESENT_TOOL, report],
+        [PRESENT_TOOL, malformed],
+      ]);
+      expect(
+        view.entries.find(
+          (entry) =>
+            entry.kind === 'tool_result' &&
+            entry.content.tool === PRESENT_TOOL &&
+            entry.content.outcome === 'success',
+        )?.content,
+      ).toMatchObject({ args: report });
     },
     TEST_TIMEOUT_MS,
   );

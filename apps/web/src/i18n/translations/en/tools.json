@@ -211,5 +211,6 @@
   "start_trainer": {
     "title": "Start the trainer",
     "args": { "description": "Task", "files": "Files" }
-  }
+  },
+  "present": { "title": "Visual report", "args": {} }
 }

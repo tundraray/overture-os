@@ -11,18 +11,18 @@ import {
   ChipRecordSchema,
   MEMORY_TOOLS,
   NOTEPAD_TOOLS,
-  ProcedureCallViewSchema,
-  scriptNameOf,
+  PRESENT_TOOL,
   TRY_SCRIPT_TOOL,
   type ChatRecordTool,
 } from '@overture-os/contracts';
 import { FadeSlot, StatusGlyph } from '@/components/agent-status';
 import { ProcedureProgress } from './procedure-progress';
 import { ValueRows } from '@/features/chat/cards/value-rows';
+import { presentationSpec } from '@/features/chat/presentation/presentation-spec';
+import { PresentationView } from '@/features/chat/presentation/presentation-view';
 import { NO_RUN_VALUE, runCodeView } from '@/features/chat/cards/run-code';
 import { flatRows, valueRows } from '@/features/chat/cards/value-row-format';
 import { isRecordTool } from '@/features/chat/feed/to-feed';
-import { toolCallLabels } from '@/i18n/builtin-name';
 import { formatListTime } from '@/i18n/formats';
 import { cn } from '@/lib/utils';
 import {
@@ -41,7 +41,6 @@ import {
   useOpenOnMark,
 } from '@/features/chat/feed/search-target';
 import {
-  ArgLabelsSchema,
   LIBRARY_TOOLS,
   MemoryArgsSchema,
   OUTCOME_LOOK,
@@ -51,6 +50,7 @@ import {
   notepadTitle,
   outcomeOf,
   textField,
+  toolCallNaming,
   useKnownConnections,
 } from './tool-call-outcome';
 import {
@@ -91,6 +91,11 @@ const ToolFallbackImpl: ToolCallMessagePartComponent = ({
     result,
     artifact,
   };
+  if (toolName === PRESENT_TOOL) {
+    const spec = presentationSpec(args, artifact);
+    if (spec !== null)
+      return <PresentationView spec={spec} callId={toolCallId} />;
+  }
   return isRecordTool(toolName) ? (
     <RecordToolBlock {...props} toolName={toolName} />
   ) : (
@@ -120,9 +125,9 @@ function ToolBlock({
   title,
 }: ToolBlockProps) {
   // The block an opened search match points at is expanded and marked (search-result.md, the match target).
-  const procedure = ProcedureCallViewSchema.safeParse(
-    field(artifact, 'procedure'),
-  ).data;
+  const { tools } = useMessages();
+  const { procedure, server, scriptName, toolTitle, labels, name } =
+    toolCallNaming(tools, toolName, artifact);
   const [open, setOpen] = useOpenOnMark(
     (mark) =>
       mark.callId === callId ||
@@ -136,7 +141,6 @@ function ToolBlock({
   const t = useTranslations('errors');
   const tChat = useTranslations('chat');
   const tAgents = useTranslations('agents');
-  const { tools } = useMessages();
 
   const outcome =
     procedure === undefined
@@ -150,7 +154,6 @@ function ToolBlock({
             : 'running';
   const look = OUTCOME_LOOK[outcome];
   const outcomeText = tChat(`tool.outcome.${outcome}`);
-  const server = textField(artifact, 'server');
   const connections = useKnownConnections();
   const connectServer = connectServerOf(toolName, server, args);
   /** CC-02: the expanded row shows the asked server's address beside its name, when the shell knows it. */
@@ -158,20 +161,9 @@ function ToolBlock({
     connectServer === null
       ? undefined
       : connections.find((row) => row.server === connectServer)?.url;
-  const scriptName = scriptNameOf(toolName, server);
   const trial = server === null && toolName === TRY_SCRIPT_TOOL;
-  const toolTitle =
-    server !== null || scriptName !== null
-      ? textField(artifact, 'toolTitle')
-      : null;
-  const sentLabels = ArgLabelsSchema.safeParse(field(artifact, 'argLabels'));
-  const { title: catalogueTitle, args: labels } = toolCallLabels(tools, {
-    tool: toolName,
-    server,
-    toolTitle,
-    argLabels: sentLabels.success ? sentLabels.data : undefined,
-  });
-  const toolLabel = procedure?.name ?? title ?? scriptName ?? catalogueTitle;
+  // A record tool's own title; a record tool runs no procedure and no script.
+  const toolLabel = title ?? name;
   const runCode = runCodeView(
     {
       tool: toolName,
