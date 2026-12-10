@@ -20,17 +20,19 @@ export function PresentationChart({ chart }: { chart: Chart }) {
   const values = chart.points.flatMap(({ values }) =>
     values.filter((value): value is number => value !== null),
   );
-  const min = Math.min(0, ...values);
-  const max = Math.max(0, ...values);
-  const span = max - min || 1;
+  const scale = Math.max(1, ...values.map(Math.abs));
+  const min = Math.min(0, ...values.map((value) => value / scale));
+  const upper = Math.max(0, ...values.map((value) => value / scale));
+  const max = min === upper ? 1 / scale : upper;
+  const span = max - min;
   const width = W - LEFT - RIGHT;
   const height = H - TOP - BOTTOM;
   const band = width / chart.points.length;
   const barWidth = (band * 0.8) / chart.series.length;
   const x = (i: number) => LEFT + (i + 0.5) * band;
-  const y = (value: number) => TOP + ((max - value) / span) * height;
+  const y = (value: number) => TOP + ((max - value / scale) / span) * height;
   const color = (i: number) => `var(--chart-${i + 1})`;
-  const ticks = [min, min + span / 2, max];
+  const ticks = [min, min + span / 2, max].map((value) => value * scale);
   const shownLabels = Math.max(1, Math.ceil(chart.points.length / 5));
 
   return (
@@ -63,7 +65,10 @@ export function PresentationChart({ chart }: { chart: Chart }) {
               fontSize="10"
               fill="var(--muted-foreground)"
             >
-              {format.number(value, { notation: 'compact', maximumFractionDigits: 1 })}
+              {format.number(value, {
+                notation: 'compact',
+                maximumFractionDigits: 1,
+              })}
             </text>
           </g>
         ))}
@@ -107,12 +112,18 @@ export function PresentationChart({ chart }: { chart: Chart }) {
                 stroke={color(seriesIndex)}
                 strokeWidth="2"
               />
-              {chart.points.map((point, i) =>
-                point.values[seriesIndex] === null ? null : (
-                  <circle key={i} cx={x(i)} cy={y(point.values[seriesIndex])}
-                    r="2" fill={color(seriesIndex)} />
-                ),
-              )}
+              {chart.points.map((point, i) => {
+                const value = point.values[seriesIndex];
+                return value === null ? null : (
+                  <circle
+                    key={i}
+                    cx={x(i)}
+                    cy={y(value)}
+                    r="2"
+                    fill={color(seriesIndex)}
+                  />
+                );
+              })}
             </g>
           );
         })}
