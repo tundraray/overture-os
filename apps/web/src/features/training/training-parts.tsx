@@ -128,7 +128,9 @@ export function VersionChanges({
       before: base.procedures.find((p) => p.name.toLowerCase() === name),
       after: proposed.procedures.find((p) => p.name.toLowerCase() === name),
     }))
-    .filter(({ before, after }) => JSON.stringify(before) !== JSON.stringify(after));
+    .filter(
+      ({ before, after }) => JSON.stringify(before) !== JSON.stringify(after),
+    );
 
   return (
     <section className="flex flex-col gap-3">

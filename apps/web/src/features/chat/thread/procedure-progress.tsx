@@ -7,7 +7,10 @@ import type { ProcedureCallView } from '@overture-os/contracts';
 import { StatusGlyph } from '@/components/agent-status';
 import { agentPath } from '@/lib/shell-route';
 import { cn } from '@/lib/utils';
-import { SEARCH_MARK_CLASS, useCallMarkProps } from '@/features/chat/feed/search-target';
+import {
+  SEARCH_MARK_CLASS,
+  useCallMarkProps,
+} from '@/features/chat/feed/search-target';
 import { OUTCOME_LOOK } from './tool-call-outcome';
 
 type Operation = ProcedureCallView['operations'][number];
@@ -36,7 +39,10 @@ function OperationRow({ operation }: { operation: Operation }) {
       )}
     >
       <span className={cn('mt-0.5 shrink-0', look.tone)}>
-        <StatusGlyph Icon={look.Icon} spinning={operation.status === 'running'} />
+        <StatusGlyph
+          Icon={look.Icon}
+          spinning={operation.status === 'running'}
+        />
       </span>
       <div className="min-w-0 flex-1 text-xs leading-4">
         <p className="text-foreground break-words">{operation.title}</p>
@@ -45,7 +51,9 @@ function OperationRow({ operation }: { operation: Operation }) {
           {t(`status.${operation.status}`)}
         </p>
         {'reason' in operation && (
-          <p className="text-muted-foreground break-words">{operation.reason}</p>
+          <p className="text-muted-foreground break-words">
+            {operation.reason}
+          </p>
         )}
       </div>
       {child !== undefined && (
@@ -61,7 +69,11 @@ function OperationRow({ operation }: { operation: Operation }) {
   );
 }
 
-export function ProcedureProgress({ procedure }: { procedure: ProcedureCallView }) {
+export function ProcedureProgress({
+  procedure,
+}: {
+  procedure: ProcedureCallView;
+}) {
   const t = useTranslations('chat.tool.procedure');
   return (
     <ul aria-label={t('operations')} className="divide-border divide-y">

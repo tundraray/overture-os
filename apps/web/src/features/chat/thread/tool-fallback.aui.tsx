@@ -138,15 +138,16 @@ function ToolBlock({
   const tAgents = useTranslations('agents');
   const { tools } = useMessages();
 
-  const outcome = procedure === undefined
-    ? outcomeOf(artifact, toolName)
-    : procedure.status === 'completed'
-      ? 'success'
-      : procedure.status === 'incomplete'
-        ? 'tool_error'
-        : procedure.status === 'stopped'
-          ? 'interrupted'
-          : 'running';
+  const outcome =
+    procedure === undefined
+      ? outcomeOf(artifact, toolName)
+      : procedure.status === 'completed'
+        ? 'success'
+        : procedure.status === 'incomplete'
+          ? 'tool_error'
+          : procedure.status === 'stopped'
+            ? 'interrupted'
+            : 'running';
   const look = OUTCOME_LOOK[outcome];
   const outcomeText = tChat(`tool.outcome.${outcome}`);
   const server = textField(artifact, 'server');
@@ -283,7 +284,9 @@ function ToolBlock({
         {procedure !== undefined && (
           <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
             {tChat('tool.procedure.progress', {
-              done: procedure.operations.filter((op) => op.status === 'completed').length,
+              done: procedure.operations.filter(
+                (op) => op.status === 'completed',
+              ).length,
               total: procedure.operations.length,
             })}
           </span>

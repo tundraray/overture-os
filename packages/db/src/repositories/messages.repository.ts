@@ -439,10 +439,9 @@ export class MessagesRepository {
         and(
           eq(operation.conversationId, taskId),
           eq(operation.kind, 'procedure_operation'),
-          inArray(
-            sql<string>`${operation.content} ->> 'procedureCallId'`,
-            [...parentIds],
-          ),
+          inArray(sql<string>`${operation.content} ->> 'procedureCallId'`, [
+            ...parentIds,
+          ]),
         ),
       );
     return this.db.client
