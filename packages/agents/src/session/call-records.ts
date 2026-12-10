@@ -52,6 +52,16 @@ export interface CallEnding {
   readonly finishedAt?: Date;
 }
 
+/** Make checked operation results readable through the existing result reader. */
+export function procedureStoredResult(
+  value: ProcedureValue | undefined,
+  stored: StoredToolResult | null | undefined,
+): StoredToolResult | undefined {
+  if (stored != null) return stored;
+  if (value?.kind !== 'valid') return undefined;
+  return { value: value.fields, text: JSON.stringify(value.fields, null, 2) };
+}
+
 /** The user's decision on a call, as its `tool_decision` record keeps it. */
 export interface CallDecision {
   readonly approved: boolean;

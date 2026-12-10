@@ -29,6 +29,7 @@ import type {
 } from '../agent/step/delegation';
 import type { TurnAnswer, TurnEnd } from '../agent/step/model-step';
 import type { CallState } from '../session/call-state';
+import { procedureStoredResult } from '../session/call-records';
 import type { ProcedureValue } from '../session/history-entries';
 import { MASK_SECRETS } from '../agents.tokens';
 import { wrapperText } from '../tools/results/large-result';
@@ -335,6 +336,7 @@ export class DeepAgent extends BaseAgent {
           : undefined;
       return this.delegations.close(ctx.taskId, {
         ...result,
+        stored: procedureStoredResult(procedureValue, result.stored) ?? null,
         ending: {
           ...result.ending,
           ...(procedureValue === undefined ? {} : { procedureValue }),

@@ -1,5 +1,6 @@
 import { ProcedureDefinitionSchema } from '@overture-os/contracts';
 
+import { procedureStoredResult } from '../../session/call-records';
 import type { CallState } from '../../session/call-state';
 import type { HistoryContent } from '../../session/history-entries';
 import {
@@ -190,5 +191,25 @@ describe('procedure sequence', () => {
       operationId: 'analyze',
       completed: [{ operationId: 'collect', callId: 'collect' }],
     });
+  });
+});
+
+// A partial result names call IDs; the ordinary reader must have the checked output.
+describe('stored procedure results', () => {
+  it('stores checked fields when the ordinary tool did not store a result', () => {
+    expect(
+      procedureStoredResult({ kind: 'valid', fields: { count: 4 } }, undefined),
+    ).toEqual({ value: { count: 4 }, text: '{\n  "count": 4\n}' });
+  });
+
+  it('preserves an existing full result and never stores invalid fields', () => {
+    const full = { value: { count: 4 }, text: 'original' };
+    expect(
+      procedureStoredResult({ kind: 'valid', fields: { count: 4 } }, full),
+    ).toBe(full);
+    expect(
+      procedureStoredResult({ kind: 'invalid', reason: 'missing' }, null),
+    ).toBeUndefined();
+    expect(procedureStoredResult(undefined, undefined)).toBeUndefined();
   });
 });

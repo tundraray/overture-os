@@ -27,7 +27,11 @@ import {
   requestedName,
 } from '../../session/call-state';
 import type { HistoryEntry } from '../../session/history-entries';
-import { ANSWER_LOST_TEXT, type CallEnding } from '../../session/call-records';
+import {
+  ANSWER_LOST_TEXT,
+  type CallEnding,
+  procedureStoredResult,
+} from '../../session/call-records';
 import {
   checkCall,
   isInCommit,
@@ -499,16 +503,10 @@ export async function runToolStep(
             ...(decided.args === undefined ? {} : { args: decided.args }),
           },
     );
-    if (
-      closed !== undefined &&
-      execution.kind === 'done' &&
-      execution.stored !== undefined
-    ) {
-      await agent.callRecords.storeResult(
-        ctx.taskId,
-        call.callId,
-        execution.stored,
-      );
+    if (closed !== undefined && execution.kind === 'done') {
+      const stored = procedureStoredResult(procedureValue, execution.stored);
+      if (stored !== undefined)
+        await agent.callRecords.storeResult(ctx.taskId, call.callId, stored);
     }
     return closed;
   };
