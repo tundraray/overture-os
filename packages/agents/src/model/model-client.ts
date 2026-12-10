@@ -90,6 +90,9 @@ export const CODE_RULE = [
  */
 const DEFAULT_MAX_OUTPUT_TOKENS = 16_000;
 
+/** How much of the start and of the end of a tool call's non-JSON arguments the log keeps. */
+const UNPARSED_ARGS_LOGGED_CHARS = 500;
+
 /**
  * The output limit of the model by its verdict or its catalogue limits, or the default for a model without one
  * (KD-4); the compaction step's answer room is this limit (context-compaction KD-3).
@@ -437,6 +440,16 @@ function withResolvedFiles(
  * The usage of a request that did not finish: the provider reports usage only when the stream finishes,
  * so the row is an estimate — the whole request as uncached input, the streamed text as output.
  */
+/** Why a text is not JSON, as the parser says; `null` when it is. */
+function jsonErrorOf(text: string): string | null {
+  try {
+    JSON.parse(text);
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
 function estimatedUsage(sentBytes: number, streamedBytes: number): CallUsage {
   return {
     inputTokens: tokensOfBytes(sentBytes),
@@ -859,6 +872,20 @@ export class ModelClient {
     }
     const answered = withReportedInput(generation, sentBytes);
     const { callId } = await sent.record(answered.usage);
+    for (const call of answered.toolCalls) {
+      if (call.unparsedArgs === undefined) continue;
+      // The tool step refuses such a call; the text shows what the model wrote, which no history keeps.
+      sent.logger.warn('model tool call arguments are not JSON', {
+        model: sent.call.model,
+        callId,
+        toolCallId: call.toolCallId,
+        tool: call.toolName,
+        chars: call.unparsedArgs.length,
+        parseError: jsonErrorOf(call.unparsedArgs),
+        argsHead: call.unparsedArgs.slice(0, UNPARSED_ARGS_LOGGED_CHARS),
+        argsTail: call.unparsedArgs.slice(-UNPARSED_ARGS_LOGGED_CHARS),
+      });
+    }
     if (answered !== generation) {
       sent.logger.warn(
         'model answer without input tokens recorded with estimated usage',

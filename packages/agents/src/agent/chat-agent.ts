@@ -2,6 +2,7 @@ import type { Logger } from '@overture-os/common';
 import {
   ASK_USER_TOOL,
   PROPOSE_STEPS_TOOL,
+  PRESENT_TOOL,
   READ_SKILL_TOOL,
   START_TRAINER_TOOL,
   MANAGE_TASK_TOOL,
@@ -19,6 +20,7 @@ import {
   chatListing,
 } from '../start/chat-listing';
 import type { AgentTool, ToolDeclaration } from '../tools/tool';
+import { presentTool } from '../tools/presentation/present';
 import { StartTrainer } from '../training/start-trainer';
 import { BaseAgent, withSkillCatalogue } from './base-agent';
 import { withCoreAgentPolicy } from './core-policy';
@@ -47,9 +49,11 @@ export class ChatAgent extends BaseAgent {
     return true;
   }
 
-  /** `start_trainer`. */
+  /** The chat's trainer and user-facing visual report tools. */
   override get kindOwnTools(): readonly AgentTool[] {
-    return this.startTrainer.tools;
+    return this.input.trackerTask === true
+      ? this.startTrainer.tools
+      : [...this.startTrainer.tools, presentTool];
   }
 
   /**
@@ -65,6 +69,7 @@ export class ChatAgent extends BaseAgent {
       READ_SKILL_TOOL,
       PROPOSE_STEPS_TOOL,
       START_TRAINER_TOOL,
+      ...(this.input.trackerTask === true ? [] : [PRESENT_TOOL]),
       ...NOTEPAD_TOOLS_WITHOUT_PAST,
       this.input.trackerTask === true ? TRACKER_REPORT_TOOL : MANAGE_TASK_TOOL,
       ...FILES_AND_CODE,

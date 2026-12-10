@@ -155,12 +155,15 @@ function describeFeedItem(item: HTMLElement): string {
   if (item.dataset.slot === 'aui_assistant-message-root') {
     const answer = textWithout(
       item.querySelector('[data-slot="aui_assistant-message-content"]'),
-      '[data-slot="aui_message-source"], [data-slot="tool-group-root"]',
+      '[data-slot="aui_message-source"], [data-slot="run-activity"]',
     );
-    const tools = item.querySelector('[data-slot="tool-group-trigger-label"]');
-    return tools === null
+    // The turn's reasoning and calls are one activity row above the answer (run activity).
+    const activity = item.querySelector(
+      '[data-slot="run-activity"] [data-slot="tool-group-trigger-label"]',
+    );
+    return activity === null
       ? `Answer: ${answer}`
-      : `Answer: ${answer} · ${text(tools)}`;
+      : `Answer: ${answer} · ${text(activity)}`;
   }
   const run = item.querySelector('[data-slot="run-card"]');
   if (run !== null) {
@@ -440,7 +443,7 @@ describe('Agent platform web: the conversation feed, live and after a re-read (U
         agents: [run('working')],
       }),
     );
-    const { live } = await openConversation('Looking at the logs.');
+    const { live } = await openConversation('Preparing a brief.');
 
     // Act: `ready` re-reads from the last seq; the root's answer streams in as `delta` parts
     live.emit('ready', {});
@@ -460,10 +463,10 @@ describe('Agent platform web: the conversation feed, live and after a re-read (U
     });
 
     // Assert (live): the draft is last; the run row stands for its successful start, which is not drawn (MC-23)
+    // The turn's two answers are one message: the first one's text is commentary inside its activity row.
     const head = [
       'You: Find out why the nightly export fails',
-      'Answer: Looking at the logs. · 1 tool call',
-      'Answer: Preparing a brief.',
+      'Answer: Preparing a brief. · Worked for 3 s · 1 tool call',
     ];
     await waitFor(() =>
       expect(feedItems()).toEqual([
@@ -1249,7 +1252,7 @@ describe('Agent platform web: tree, agent page and controls (UC-4)', () => {
     await waitFor(() =>
       expect(feedItems()).toEqual([
         'You: Find errors in the logs',
-        'Answer: Looking at the logs. · 1 tool call',
+        'Answer: Looking at the logs. · Worked for 1 s · 1 tool call',
       ]),
     );
     live.emit('ready', {});
@@ -1434,7 +1437,11 @@ describe('Agent platform web: the stream drops and comes back (UC-E1)', () => {
     // Assert (back): the line goes, the recovery is announced once, the feed adds the answer once in place of the draft
     await waitFor(() => expect(screen.queryByText(CONNECTION_LINE)).toBeNull());
     await waitFor(() =>
-      expect(feedItems()).toEqual([...head, 'Answer: Preparing the result.']),
+      // The turn's two answers are one message: «Starting.» is its commentary inside the activity row.
+      expect(feedItems()).toEqual([
+        'You: Build a sales report',
+        'Answer: Preparing the result. · Thought for 2 s',
+      ]),
     );
     expect(spoken).toEqual([
       'Connection to the server lost',

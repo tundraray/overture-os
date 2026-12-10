@@ -19,6 +19,7 @@ import {
 } from '@/test/fixtures';
 
 import {
+  commentarySeqOf,
   applyDraftPart,
   canFork,
   draftAfterRead,
@@ -43,7 +44,10 @@ function summary(messages: readonly ThreadMessageLike[]): string[] {
   return messages.map((message) => {
     const parts = typeof message.content === 'string' ? [] : message.content;
     const marks = parts.flatMap((part) => {
-      if (part.type === 'text') return [];
+      if (part.type === 'text') {
+        const seq = commentarySeqOf(part);
+        return seq === null ? [] : [`commentary:${seq}`];
+      }
       if (part.type === 'tool-call')
         return [`tool:${part.toolName}#${part.toolCallId}`];
       if (part.type === 'data-answer-refused') {
@@ -255,7 +259,8 @@ describe('toFeed', () => {
       }),
       draft: null,
       optimistic: [],
-      feed: ['seq-1', 'seq-2 tool:create_ticket#c1', 'seq-4'],
+      // A turn's answers are one message: the earlier text is commentary, the id and flags are the last answer's.
+      feed: ['seq-1', 'seq-4 tool:create_ticket#c1 commentary:2'],
       tray: [],
       toolFree: ['seq-4'],
     },
@@ -1180,7 +1185,7 @@ describe('toFeed', () => {
       name: 'a save without a file has no card',
       calls: [['c1', 'save_file']],
       file: null,
-      feed: ['seq-1', 'seq-2 tool:save_file#c1', 'seq-4'],
+      feed: ['seq-1', 'seq-4 tool:save_file#c1 commentary:2'],
     },
   ])('$name', ({ calls, file, feed }) => {
     const view = feedViewOf(

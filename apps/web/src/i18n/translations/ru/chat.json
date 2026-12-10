@@ -233,6 +233,13 @@
     "movedOn": "Беседу уже продолжили — этот ответ не повторить.",
     "failed": "Не удалось повторить. Попробуйте ещё раз."
   },
+  "activity": {
+    "steps": "Шаги",
+    "working": "Работает",
+    "worked": "Работал {duration}",
+    "thought": "Думал {duration}",
+    "done": "Готово"
+  },
   "reasoning": "Рассуждения",
   "reasoningWithDuration": "Рассуждения ({seconds} с)",
   "tool": {
@@ -408,5 +415,20 @@
   },
   "branch": {
     "fromHere": "Ветка отсюда"
+  },
+  "presentation": {
+    "values": "Значения",
+    "label": "Название",
+    "unknown": "Неизвестно",
+    "diagramFailed": "Диаграмму не удалось нарисовать; ниже её описание и исходный текст.",
+    "diagramSource": "Исходный код Mermaid",
+    "details": "Детали отчёта",
+    "status": {
+      "pending": "Ожидает",
+      "running": "Выполняется",
+      "success": "Выполнено",
+      "warning": "Предупреждение",
+      "error": "Ошибка"
+    }
   }
 }

@@ -207,6 +207,7 @@
     var(--background)
   );
 
+  --subtle-foreground: var(--muted-foreground);
   --card-foreground: var(--foreground);
   --popover-foreground: var(--foreground);
   --sidebar-foreground: var(--foreground);
@@ -274,16 +275,15 @@
 :root,
 [data-theme='graphite'] {
   --background: oklch(0.972 0 0);
-  --foreground: oklch(0.27 0 0);
+  --foreground: oklch(0.22 0 0);
   --card: oklch(0.985 0 0);
   --popover: oklch(0.99 0 0);
   --sidebar: oklch(0.955 0 0);
   --muted: oklch(0.935 0 0);
   --sidebar-accent: oklch(0.915 0 0);
-  --muted-foreground: oklch(0.47 0 0);
-  --subtle-foreground: oklch(0.5 0 0);
+  --muted-foreground: oklch(0.4 0 0);
   --border: oklch(0.885 0 0);
-  --primary: oklch(0.27 0 0);
+  --primary: oklch(0.22 0 0);
   --primary-foreground: oklch(0.98 0 0);
   --destructive: oklch(0.53 0.2 27);
   --destructive-foreground: oklch(0.985 0 0);
@@ -317,8 +317,7 @@
   --sidebar: oklch(0.235 0 0);
   --muted: oklch(0.28 0 0);
   --sidebar-accent: oklch(0.3 0 0);
-  --muted-foreground: oklch(0.76 0 0);
-  --subtle-foreground: oklch(0.7 0 0);
+  --muted-foreground: oklch(0.82 0 0);
   --border: oklch(0.34 0 0);
   --primary: oklch(0.88 0 0);
   --primary-foreground: oklch(0.2 0 0);
@@ -348,14 +347,13 @@
 /* «Petrol» — defined here. */
 [data-theme='petrol'] {
   --background: oklch(0.975 0.004 85);
-  --foreground: oklch(0.28 0.004 85);
+  --foreground: oklch(0.23 0.004 85);
   --card: oklch(0.99 0.004 85);
   --popover: oklch(0.99 0.004 85);
   --sidebar: oklch(0.962 0.004 85);
   --muted: oklch(0.947 0.004 85);
   --sidebar-accent: oklch(0.932 0.004 85);
-  --muted-foreground: oklch(0.48 0.004 85);
-  --subtle-foreground: oklch(0.5 0.004 85);
+  --muted-foreground: oklch(0.4 0.004 85);
   --border: oklch(0.9 0.004 85);
   --primary: oklch(0.47 0.08 200);
   --primary-foreground: oklch(0.985 0 0);
@@ -390,8 +388,7 @@
   --sidebar: oklch(0.235 0.003 85);
   --muted: oklch(0.275 0.003 85);
   --sidebar-accent: oklch(0.29 0.003 85);
-  --muted-foreground: oklch(0.76 0.003 85);
-  --subtle-foreground: oklch(0.7 0.003 85);
+  --muted-foreground: oklch(0.82 0.003 85);
   --border: oklch(1 0 0 / 10%);
   --primary: oklch(0.76 0.08 200);
   --primary-foreground: oklch(0.145 0 0);
@@ -425,14 +422,13 @@
 [data-theme='nord'] {
   /* Snow Storm canvas, Polar Night ink. Floating surfaces lift above nord6; the sidebar and fills step down to nord4. */
   --background: #eceff4; /* nord6 */
-  --foreground: oklch(0.26 0.023 264); /* nord0 deepened for the 12:1 band */
+  --foreground: oklch(0.21 0.023 264); /* nord0 deepened for the band */
   --card: oklch(0.964 0.006 261);
   --popover: oklch(0.971 0.005 261);
   --sidebar: #e5e9f0; /* nord5 */
   --muted: oklch(0.916 0.013 262);
   --sidebar-accent: #d8dee9; /* nord4 */
-  --muted-foreground: #4c566a; /* nord3 */
-  --subtle-foreground: oklch(0.492 0.035 264);
+  --muted-foreground: oklch(0.39 0.035 264); /* nord3 deepened */
   --border: oklch(0.865 0.02 263);
   --primary: oklch(0.48 0.077 254); /* nord10 deepened to carry nord6 text */
   --primary-foreground: #eceff4; /* nord6 */
@@ -470,8 +466,7 @@
   --sidebar: oklch(0.252 0.021 264);
   --muted: oklch(0.3 0.022 264);
   --sidebar-accent: #2e3440; /* nord0 */
-  --muted-foreground: oklch(0.77 0.016 263);
-  --subtle-foreground: oklch(0.715 0.016 263);
+  --muted-foreground: oklch(0.82 0.016 263);
   --border: #3b4252; /* nord1 */
   --primary: #81a1c1; /* nord9 */
   --primary-foreground: oklch(0.24 0.02 264);
@@ -511,39 +506,39 @@
 @media (prefers-contrast: more) {
   :root,
   [data-theme='graphite'] {
-    --foreground: oklch(0.2 0 0);
-    --muted-foreground: oklch(0.4 0 0);
+    --foreground: oklch(0.18 0 0);
+    --muted-foreground: oklch(0.34 0 0);
     --border: oklch(0.62 0 0);
   }
 
   .dark,
   [data-theme='graphite'].dark {
     --foreground: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.82 0 0);
+    --muted-foreground: oklch(0.87 0 0);
     --border: oklch(0.56 0 0);
   }
 
   [data-theme='petrol'] {
-    --foreground: oklch(0.2 0.004 85);
-    --muted-foreground: oklch(0.4 0.004 85);
+    --foreground: oklch(0.18 0.004 85);
+    --muted-foreground: oklch(0.34 0.004 85);
     --border: oklch(0.62 0.004 85);
   }
 
   [data-theme='petrol'].dark {
     --foreground: oklch(0.97 0.003 85);
-    --muted-foreground: oklch(0.82 0.003 85);
+    --muted-foreground: oklch(0.87 0.003 85);
     --border: oklch(1 0 0 / 35%);
   }
 
   [data-theme='nord'] {
-    --foreground: oklch(0.215 0.023 264);
-    --muted-foreground: oklch(0.39 0.035 264);
+    --foreground: oklch(0.18 0.023 264);
+    --muted-foreground: oklch(0.33 0.035 264);
     --border: oklch(0.625 0.03 264);
   }
 
   [data-theme='nord'].dark {
     --foreground: oklch(0.975 0.008 261);
-    --muted-foreground: oklch(0.82 0.016 263);
+    --muted-foreground: oklch(0.87 0.016 263);
     --border: oklch(0.53 0.03 264);
   }
 
@@ -552,7 +547,6 @@
   [data-theme],
   .dark,
   [data-theme].dark {
-    --subtle-foreground: var(--muted-foreground);
     --input: var(--border);
   }
 }

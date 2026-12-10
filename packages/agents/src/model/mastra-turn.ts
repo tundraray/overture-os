@@ -39,6 +39,8 @@ export interface AgentToolCall {
   readonly toolName: string;
   /** null when the model wrote arguments that are not JSON. */
   readonly args: unknown;
+  /** The text the model wrote as arguments when it is not JSON (`args` is null then); absent otherwise. */
+  readonly unparsedArgs?: string;
 }
 
 /** A JSON value: what a tool result carries back to the model. */
@@ -332,13 +334,22 @@ function turnTools(
 async function readParts(
   fullStream: AsyncIterable<ChunkType>,
   { onText, onReasoning }: Pick<StreamTurnOptions, 'onText' | 'onReasoning'>,
-): Promise<void> {
+): Promise<Map<string, string>> {
+  const argsTexts = new Map<string, string>();
   for await (const part of fullStream) {
     if (part.type === 'text-delta' && part.payload.text !== '')
       onText(part.payload.text);
     else if (part.type === 'reasoning-delta' && part.payload.text !== '')
       onReasoning?.(part.payload.text);
+    else if (part.type === 'tool-call-delta') {
+      const { toolCallId, argsTextDelta } = part.payload;
+      argsTexts.set(
+        toolCallId,
+        (argsTexts.get(toolCallId) ?? '') + argsTextDelta,
+      );
+    }
   }
+  return argsTexts;
 }
 
 /** Whether the provider reported any token: a request rejected before the stream reports none. */
@@ -402,7 +413,10 @@ export function createMastraTurnClient(): AgentTurnModelClient {
           abortSignal: signal,
         },
       );
-      await readParts(output.fullStream, { onText, onReasoning });
+      const argsTexts = await readParts(output.fullStream, {
+        onText,
+        onReasoning,
+      });
       if (output.error !== undefined) {
         // Mastra still gives the usage the provider reported before the failure (build check A, model-catalogue KD-5).
         // A usage that fails too is just absent: the provider's error is what the turn reports.
@@ -432,12 +446,21 @@ export function createMastraTurnClient(): AgentTurnModelClient {
           providerMetadata: payload.providerMetadata ?? null,
           model: call.model,
         })),
-        toolCalls: toolCalls.map(({ payload }) => ({
-          toolCallId: payload.toolCallId,
-          toolName: payload.toolName,
+        toolCalls: toolCalls.map(({ payload }) =>
           // Mastra leaves `args` out when it cannot parse the model's JSON; null keeps the call, the tool step refuses it.
-          args: payload.args ?? null,
-        })),
+          payload.args === undefined
+            ? {
+                toolCallId: payload.toolCallId,
+                toolName: payload.toolName,
+                args: null,
+                unparsedArgs: argsTexts.get(payload.toolCallId) ?? '',
+              }
+            : {
+                toolCallId: payload.toolCallId,
+                toolName: payload.toolName,
+                args: payload.args,
+              },
+        ),
         usage: callUsage(usage),
       };
     },

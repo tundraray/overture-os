@@ -128,6 +128,10 @@ export const MCP_ARGS_SCHEMA = z.record(z.string(), z.unknown());
 /** The longest argument error a refusal's text carries (design-core.md). */
 const ARGUMENT_ERROR_MAX_CHARS = 1_000;
 
+/** The refusal of a call whose arguments are not JSON. */
+const NOT_JSON_TEXT =
+  'arguments: not valid JSON, so the call did not run. Send all arguments again as one JSON object with every quote and line break inside strings escaped; if the object is large, make it smaller.';
+
 /** What the tool's JSON Schema says of an MCP call's arguments (KD-2). */
 type SchemaCheck =
   | { readonly kind: 'valid' }
@@ -249,6 +253,9 @@ export function checkCall(
       text: PROCEDURE_READ_ONLY_TEXT,
       scopeDenied: true,
     };
+  // The model client gives null for arguments the model wrote that are not JSON: the model is told so, not that
+  // an object was expected, or it repeats the same broken call.
+  if (requested.args === null) return invalidArguments(NOT_JSON_TEXT);
   const schema = isMcp(tool) ? MCP_ARGS_SCHEMA : tool.inputSchema;
   const parsed = schema.safeParse(requested.args);
   if (!parsed.success) return invalidArguments(zodErrorText(parsed.error));

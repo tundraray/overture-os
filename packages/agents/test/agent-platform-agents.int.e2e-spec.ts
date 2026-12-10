@@ -161,6 +161,7 @@ const ROOT_TOOLS = [
   'task_list',
   'start_deep_agent',
   'ask_user',
+  'present',
   'notepad_create',
   'notepad_append',
   'notepad_replace',

@@ -27,7 +27,9 @@ import {
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { StatusGlyph } from '@/components/agent-status';
-import { CodeHeader } from '@/features/chat/content/markdown-text';
+import { PlainCodeBlock } from '@/features/chat/content/markdown-text';
+import { REPORT_FENCE_LANGUAGE } from '@overture-os/contracts';
+import { ReportFence } from '@/features/chat/presentation/report-fence';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { Button } from '@/components/ui/button';
 import { logger } from '@/lib/logger';
@@ -182,22 +184,6 @@ type CodeBlockProps = Pick<
   SyntaxHighlighterProps,
   'node' | 'components' | 'code'
 >;
-
-/** The ordinary code block of the reply: header with "Copy", then the code. */
-function PlainCodeBlock({
-  node,
-  components: { Pre, Code },
-  code,
-}: CodeBlockProps) {
-  return (
-    <>
-      <CodeHeader node={node} language={INLINE_VIS_LANGUAGE} code={code} />
-      <Pre>
-        <Code node={node}>{code}</Code>
-      </Pre>
-    </>
-  );
-}
 
 /**
  * The visualization block of a closed, non-empty fragment (design-inline-vis.md, State Transitions): the status line
@@ -445,7 +431,7 @@ function VisualizationBlock({
             )}
           >
             <div className="min-h-0 overflow-hidden">
-              <PlainCodeBlock {...codeBlock} />
+              <PlainCodeBlock {...codeBlock} language={INLINE_VIS_LANGUAGE} />
             </div>
           </div>
         </>
@@ -500,7 +486,14 @@ const InlineVisualization: FC<SyntaxHighlighterProps> = ({
   const writing = !closed && running;
 
   if (!writing && (!closed || code.trim() === '')) {
-    return <PlainCodeBlock node={node} components={components} code={code} />;
+    return (
+      <PlainCodeBlock
+        node={node}
+        components={components}
+        code={code}
+        language={INLINE_VIS_LANGUAGE}
+      />
+    );
   }
   return (
     <VisualizationBlock
@@ -517,10 +510,17 @@ const InlineVisualization: FC<SyntaxHighlighterProps> = ({
 /** The fragment draws its own header, or the ordinary code block's. */
 const NoCodeHeader: FC<CodeHeaderProps> = () => null;
 
-/** The languages the reply's text draws itself: the feed, the agent report and the notepad document (KD-1). */
+/**
+ * The languages the reply's text draws itself: the feed, the agent report and the notepad document (KD-1) — the
+ * visualization page and the visual report of the `present` tool's data.
+ */
 export const visualizationLanguages = {
   [INLINE_VIS_LANGUAGE]: {
     CodeHeader: NoCodeHeader,
     SyntaxHighlighter: InlineVisualization,
+  },
+  [REPORT_FENCE_LANGUAGE]: {
+    CodeHeader: NoCodeHeader,
+    SyntaxHighlighter: ReportFence,
   },
 } satisfies NonNullable<MarkdownTextPrimitiveProps['componentsByLanguage']>;
