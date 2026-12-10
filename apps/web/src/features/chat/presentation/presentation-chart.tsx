@@ -342,14 +342,18 @@ export function PresentationChart({ chart }: { chart: Chart }) {
           <span className="text-muted-foreground"> · {chart.unit}</span>
         )}
       </figcaption>
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        className="mt-2 w-full"
-        role="img"
-        aria-label={chart.title}
-      >
-        <Plot chart={chart} />
-      </svg>
+      {/* Never narrower than its drawing, so its 10 px labels stay readable; a narrow column scrolls the block. */}
+      <div className="mt-2 overflow-x-auto">
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          className="w-full"
+          style={{ minWidth: W }}
+          role="img"
+          aria-label={chart.title}
+        >
+          <Plot chart={chart} />
+        </svg>
+      </div>
       <Legend
         names={
           chart.variant === 'pie'

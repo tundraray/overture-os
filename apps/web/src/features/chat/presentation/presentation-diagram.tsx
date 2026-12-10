@@ -47,6 +47,18 @@ const THEME_CSS = `
   .today { stroke: var(--destructive) !important; }
 `;
 
+/** The widest a diagram is kept at its natural size in a narrow column before it scrolls instead of shrinking. */
+const DIAGRAM_MIN_WIDTH = 560;
+
+/**
+ * How narrow a drawing may get: its natural width up to `DIAGRAM_MIN_WIDTH`, so its text never shrinks in a narrow
+ * column (the block scrolls) and a small diagram is never stretched; 0 when the SVG has no `viewBox`.
+ */
+function minWidthOf(svg: string): number {
+  const width = Number(/viewBox="[\d.-]+ [\d.-]+ ([\d.]+)/.exec(svg)?.[1]);
+  return Number.isFinite(width) ? Math.min(width, DIAGRAM_MIN_WIDTH) : 0;
+}
+
 /** The drawing of one source: its SVG, or `null` when Mermaid refused it. */
 interface Drawing {
   source: string;
@@ -101,13 +113,16 @@ export function PresentationDiagram({ diagram }: { diagram: Diagram }) {
     <figure className="min-w-0">
       <figcaption className="font-medium">{diagram.title}</figcaption>
       {shown?.svg && (
-        <div
-          role="img"
-          aria-label={diagram.description}
-          className="mt-2 overflow-x-auto [&_svg]:mx-auto [&_svg]:h-auto [&_svg]:max-w-full"
-          // Mermaid's own output in strict security: sanitized SVG without scripts, links or HTML labels.
-          dangerouslySetInnerHTML={{ __html: shown.svg }}
-        />
+        <div className="mt-2 overflow-x-auto">
+          <div
+            role="img"
+            aria-label={diagram.description}
+            className="[&_svg]:mx-auto [&_svg]:h-auto [&_svg]:max-w-full"
+            style={{ minWidth: minWidthOf(shown.svg) }}
+            // Mermaid's own output in strict security: sanitized SVG without scripts, links or HTML labels.
+            dangerouslySetInnerHTML={{ __html: shown.svg }}
+          />
+        </div>
       )}
       {shown?.svg === null && (
         <p className="text-muted-foreground mt-2 text-xs">
