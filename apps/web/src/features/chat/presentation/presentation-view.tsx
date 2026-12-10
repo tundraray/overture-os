@@ -1,7 +1,7 @@
 'use client';
 
 import { GenerativeUIRender, type GenerativeUISpec } from '@assistant-ui/react';
-import type { PresentArgs } from '@overture-os/contracts';
+import type { PresentBlock } from '@overture-os/contracts';
 import { useFormatter, useTranslations } from 'next-intl';
 import type { PropsWithChildren } from 'react';
 
@@ -12,8 +12,12 @@ import {
 import { cn } from '@/lib/utils';
 import { PresentationChart } from './presentation-chart';
 import { PresentationDiagram } from './presentation-diagram';
+import { PresentationHeatmap } from './presentation-heatmap';
+import { PresentationTable } from './presentation-table';
+import { PresentationTimeline } from './presentation-timeline';
+import { STATUS_TONE } from './presentation-tone';
 
-type Leaf = Exclude<PresentArgs['blocks'][number], { kind: 'card' }>;
+type Leaf = Exclude<PresentBlock, { kind: 'section' }>;
 
 function Report({ title, children }: PropsWithChildren<{ title?: string }>) {
   return (
@@ -32,15 +36,6 @@ function Card({ title, children }: PropsWithChildren<{ title?: string }>) {
     </section>
   );
 }
-
-const tone = {
-  neutral: 'text-foreground',
-  pending: 'text-muted-foreground',
-  running: 'text-info',
-  success: 'text-success',
-  warning: 'text-warning',
-  error: 'text-destructive',
-};
 
 function LeafView({ block }: { block: Leaf }) {
   const t = useTranslations('chat.presentation');
@@ -63,7 +58,7 @@ function LeafView({ block }: { block: Leaf }) {
                 <dd
                   className={cn(
                     'text-xs break-words',
-                    tone[item.status ?? 'neutral'],
+                    STATUS_TONE[item.status ?? 'neutral'],
                   )}
                 >
                   {item.detail}
@@ -86,7 +81,9 @@ function LeafView({ block }: { block: Leaf }) {
                   </p>
                 )}
               </div>
-              <span className={cn('shrink-0 text-xs', tone[item.status])}>
+              <span
+                className={cn('shrink-0 text-xs', STATUS_TONE[item.status])}
+              >
                 {t(`status.${item.status}`)}
               </span>
             </li>
@@ -114,34 +111,13 @@ function LeafView({ block }: { block: Leaf }) {
         </div>
       );
     case 'table':
-      return (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr>
-                {block.columns.map((column, i) => (
-                  <th key={i} scope="col" className="p-2 font-medium">
-                    {column}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {block.rows.map((row, i) => (
-                <tr key={i} className="border-border border-t">
-                  {row.map((cell, j) => (
-                    <td key={j} className="p-2 align-top break-words">
-                      {cell}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      );
+      return <PresentationTable table={block} />;
     case 'chart':
       return <PresentationChart chart={block} />;
+    case 'timeline':
+      return <PresentationTimeline timeline={block} />;
+    case 'heatmap':
+      return <PresentationHeatmap heatmap={block} />;
     case 'diagram':
       return <PresentationDiagram diagram={block} />;
   }
@@ -149,6 +125,23 @@ function LeafView({ block }: { block: Leaf }) {
 
 const COMPONENTS = { Report, Card, Leaf: LeafView };
 
+/** A checked report through the renderer's allowlist, with its data on request. */
+export function ReportView({ spec }: { spec: GenerativeUISpec }) {
+  const t = useTranslations('chat.presentation');
+  return (
+    <>
+      <GenerativeUIRender spec={spec} components={COMPONENTS} />
+      <details className="text-muted-foreground text-xs">
+        <summary className="focus-inset cursor-pointer">{t('details')}</summary>
+        <pre className="bg-muted mt-1 overflow-x-auto rounded-md p-2">
+          {JSON.stringify(spec, null, 2)}
+        </pre>
+      </details>
+    </>
+  );
+}
+
+/** The report of a `present` call at its place in the feed, found and marked by conversation search as the call. */
 export function PresentationView({
   spec,
   callId,
@@ -157,16 +150,9 @@ export function PresentationView({
   callId: string;
 }) {
   const mark = useCallMarkProps(callId);
-  const t = useTranslations('chat.presentation');
   return (
     <div {...mark} className={cn('min-w-0', SEARCH_MARK_CLASS)}>
-      <GenerativeUIRender spec={spec} components={COMPONENTS} />
-      <details className="text-muted-foreground text-xs">
-        <summary className="focus-inset cursor-pointer">{t('details')}</summary>
-        <pre className="bg-muted mt-1 overflow-x-auto rounded-md p-2">
-          {JSON.stringify(spec, null, 2)}
-        </pre>
-      </details>
+      <ReportView spec={spec} />
     </div>
   );
 }

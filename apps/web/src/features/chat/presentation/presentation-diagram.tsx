@@ -1,35 +1,50 @@
 'use client';
 
-import type { PresentArgs } from '@overture-os/contracts';
+import type { PresentBlock } from '@overture-os/contracts';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useState } from 'react';
 
 import { logger } from '@/lib/logger';
 
-type Diagram = Extract<
-  Exclude<PresentArgs['blocks'][number], { kind: 'card' }>,
-  { kind: 'diagram' }
->;
+type Diagram = Extract<PresentBlock, { kind: 'diagram' }>;
 
 /**
- * The theme's tokens in place of Mermaid's palette: the drawing follows the current theme, and a theme switch,
- * without a new render. Mermaid scopes these rules to the diagram's id after its own, so they win.
+ * The theme's tokens in place of Mermaid's palette for every admitted diagram type: the drawing follows the current
+ * theme, and a theme switch, without a new render. Mermaid scopes these rules to the diagram's id; `!important`
+ * outranks its own more specific per-type rules.
  */
 const THEME_CSS = `
-  .node rect, .node polygon, .node circle, .node ellipse, .node path, .actor, .labelBox {
-    fill: var(--card); stroke: var(--border);
+  .node rect, .node polygon, .node circle, .node ellipse, .node path, .actor, .labelBox,
+  .classGroup rect, .statediagram-state rect, .stateGroup rect, .er.entityBox, .er.attributeBoxEven {
+    fill: var(--card) !important; stroke: var(--border) !important;
   }
-  .cluster rect, .note { fill: var(--muted); stroke: var(--border); }
-  .flowchart-link, .edgePath .path, .messageLine0, .messageLine1, .actor-line, .loopLine {
-    stroke: var(--muted-foreground);
+  .cluster rect, .note, .er.attributeBoxOdd, .section0, .section2 {
+    fill: var(--muted) !important; stroke: var(--border) !important;
   }
-  marker path, .arrowheadPath, #arrowhead path, .sequenceNumber {
-    fill: var(--muted-foreground); stroke: var(--muted-foreground);
+  .section1, .section3 { fill: var(--background) !important; }
+  .flowchart-link, .edgePath .path, .messageLine0, .messageLine1, .actor-line, .loopLine, .relation, .divider,
+  .transition, .er.relationshipLine, .grid .tick line, .grid path {
+    stroke: var(--muted-foreground) !important;
   }
-  text, tspan, .nodeLabel, .edgeLabel, .messageText, .labelText, .loopText, .noteText {
-    fill: var(--foreground); color: var(--foreground);
+  marker path, .arrowheadPath, #arrowhead path, .sequenceNumber, .state-start, .start-state, .end-state-inner {
+    fill: var(--muted-foreground) !important; stroke: var(--muted-foreground) !important;
   }
-  .edgeLabel rect, .labelBkg { fill: var(--background); background-color: var(--background); }
+  text, tspan, .nodeLabel, .edgeLabel, .messageText, .labelText, .loopText, .noteText, .sectionTitle,
+  .taskTextOutsideLeft, .taskTextOutsideRight, .titleText, .grid .tick text {
+    fill: var(--foreground) !important; color: var(--foreground) !important;
+  }
+  .edgeLabel rect, .edgeLabel .label rect, .labelBkg, .er.relationshipLabelBox {
+    fill: var(--background) !important; background-color: var(--background) !important; opacity: 1 !important;
+  }
+  rect.task, rect.active0, rect.active1, rect.active2, rect.active3 {
+    fill: var(--chart-1) !important; stroke: var(--chart-1) !important;
+  }
+  rect.done0, rect.done1, rect.done2, rect.done3 {
+    fill: var(--muted-foreground) !important; stroke: var(--muted-foreground) !important;
+  }
+  rect.crit0, rect.crit1, rect.crit2, rect.crit3 { stroke: var(--destructive) !important; }
+  .taskText, .taskText0, .taskText1, .taskText2, .taskText3 { fill: var(--background) !important; }
+  .today { stroke: var(--destructive) !important; }
 `;
 
 /** The drawing of one source: its SVG, or `null` when Mermaid refused it. */
@@ -40,8 +55,8 @@ interface Drawing {
 
 /**
  * A `diagram` block: the title, the drawing, the text alternative and the source. Mermaid loads on first use and
- * runs in `strict` security without HTML labels; the contract already admits only a plain flowchart or sequence
- * diagram without links, styles or directives.
+ * runs in `strict` security without HTML labels; the contract already admits only a plain diagram of a supported type
+ * without links, styles or directives.
  */
 export function PresentationDiagram({ diagram }: { diagram: Diagram }) {
   const t = useTranslations('chat.presentation');

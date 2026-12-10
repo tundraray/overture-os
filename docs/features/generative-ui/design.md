@@ -12,34 +12,32 @@
 
 В packages/contracts разместить закрытый, независимый от React Zod-контракт PresentArgsSchema. Типы и описания каждого поля формируются в одной схеме: её получает model tool declaration, она же проверяет фактический вызов и передаётся web. Не вводить отдельный JSON-файл промпта или независимый каталог допустимых props. Семантический контракт принадлежит Overture OS, внешний renderer получает только проверенную форму через небольшой адаптер.
 
-Первый контракт — ограниченный плоский список смысловых блоков, без рекурсивного произвольного дерева. Карточка может содержать один список листовых блоков; глубже композиция не требуется. Это уменьшает размер provider tool schema и упрощает генерацию для малых моделей. Одна форма для всех моделей; выбор моделей не меняет API.
-
-Предлагаемая форма (поля и имена уточнить при проверке renderer/provider, до реализации):
+Контракт — плоский список смысловых блоков без вложенности: группу задаёт блок section, который открывает её до следующего section. Массив блоков внутри элемента массива слабые модели не пишут корректным JSON. Одна форма для всех моделей; выбор модели не меняет API.
 
 ```ts
-type PresentArgs = {
-  title?: string;
-  blocks: Array<Leaf | { kind: 'card'; title?: string; blocks: Leaf[] }>;
-};
+type PresentArgs = { title?: string; blocks: Block[] };
 
-type Leaf =
+type Block =
+  | { kind: 'section'; title: string }
   | { kind: 'text'; text: string }
   | { kind: 'metrics'; items: Array<{
       label: string; value: string; detail?: string;
       status?: 'neutral' | 'success' | 'warning' | 'error';
     }> }
-  | { kind: 'status_list'; items: Array<{
-      label: string; status: 'pending' | 'running' | 'success' | 'warning' | 'error';
-      detail?: string;
-    }> }
+  | { kind: 'status_list'; items: Array<{ label: string; status: Step; detail?: string }> }
   | { kind: 'progress'; label: string; completed: number; total: number }
   | { kind: 'table'; columns: string[]; rows: string[][] }
-  | { kind: 'chart'; title: string; variant: 'bar' | 'line'; unit?: string;
-      series: string[]; points: Array<{ label: string; values: Array<number | null> }> }
+  | { kind: 'chart'; title: string; variant: 'bar' | 'line' | 'area' | 'pie' | 'scatter';
+      unit?: string; series: string[]; points: Array<{ label: string; values: Array<number | null> }> }
+  | { kind: 'timeline'; phases: Array<{ title: string; when?: string; status?: Step; detail?: string }> }
+  | { kind: 'heatmap'; title: string; unit?: string; columns: string[];
+      matrix: Array<{ label: string; values: Array<number | null> }> }
   | { kind: 'diagram'; title: string; source: string; description: string };
+
+type Step = 'pending' | 'running' | 'success' | 'warning' | 'error';
 ```
 
-Строгие объекты; неизвестные поля отклоняются. Предлагаемые пределы PoC: максимум 12 листовых блоков суммарно, 8 показателей/состояний в группе, 8 столбцов и 50 строк таблицы, 4 ряда и 100 точек графика, 8000 символов Mermaid, 64 KiB сериализованных аргументов. В строках таблицы число ячеек совпадает с числом столбцов, в каждой точке — с series.length; числа конечные, null обозначает отсутствие. Progress имеет total > 0 и 0 ≤ completed ≤ total. Текстовые поля и подписи ограничить в контракте. Размеры — границы первого среза, без настроек. Компоненты не получают произвольные стили, HTML, URL или выражения. Схема должна быть проверена на фактическом пути Zod → tool JSON schema → используемые провайдеры; top-level object обязателен. Если provider не принимает вложенный union, компактное описание плюс проверка сервера решают это одним контрактом, без второй модели.
+Строгие объекты; неизвестные поля отклоняются. Пределы: 12 содержательных блоков и 4 section, 8 показателей или состояний в группе, 8 столбцов и 50 строк таблицы, 4 ряда и 100 точек графика, 12 этапов timeline, 12 строк и 31 столбец heatmap, 8000 знаков схемы, 64 KiB аргументов. Число ячеек строки таблицы равно числу столбцов, значений точки — числу рядов, значений строки matrix у heatmap — числу столбцов; null обозначает отсутствие. У pie ровно один ряд и нет отрицательных долей; у scatter первый ряд — X, остальные — Y, рядов не меньше двух. Progress имеет total > 0 и 0 ≤ completed ≤ total. Имя поля с данными уникально по всему каталогу (у timeline — phases, у heatmap — matrix): провайдер может приводить аргументы к схеме по имени поля без учёта kind. Схема — Mermaid flowchart, sequenceDiagram, gantt, stateDiagram, classDiagram, erDiagram или timeline без click, href, style, classDef, директив `%%{`, front matter и HTML-тегов; стрелки любых видов допустимы. Компоненты не получают произвольные стили, HTML, URL или выражения. Пределы — границы PoC, без настроек.
 
 ### KD-3. Инструкция модели
 
@@ -75,8 +73,12 @@ present — собственный in_commit/readOnly инструмент ча�
 
 Существующий toolCallPart в to-feed.ts уже передаёт args, outcome и artifact. ToolFallback для успешного встроенного present строит проверенную спецификацию через presentationSpec, сохраняет callId и возможность поиска. Группировка по имени инструмента выводит present вне сворачиваемой группы инструментов. При отказе или невалидных данных сохраняется обычный ToolBlock. FeedStore и транспорт остаются прежними.
 
-Адаптер преобразует общую Zod-схему в разрешённые Report, Card, Leaf. Leaf выбирает только собственные типизированные компоненты, произвольные свойства DOM, HTML и действия не передаются. График — статический SVG над числами и существующими токенами темы с таблицей значений. Существующий inline-vis остаётся для отдельно запрошенных sandboxed HTML визуализаций и не используется как исполнитель сгенерированного кода отчёта. Схему рисует закреплённая зависимость mermaid 12.4.1: загружается при первой схеме, securityLevel strict, без HTML labels; click/link, init directives и произвольный CSS отсекает контракт, допускаются только flowchart и sequenceDiagram. Цвета рисунка — токены темы через themeCSS, поэтому смена темы не требует новой отрисовки. Ошибка отрисовки локальна: блок показывает строку об ошибке, описание и исходный текст. Не вводить отдельный engine или клиентский tool runtime. Вид блоков — [Визуальный отчёт](../../design-system/components/visual-report.md).
+Адаптер преобразует общую Zod-схему в разрешённые Report, Card, Leaf: блоки до первого section — прямо в Report, каждый section — Card со своими блоками. Leaf выбирает только собственные типизированные компоненты, произвольные свойства DOM, HTML и действия не передаются. Графики — статический SVG над числами и токенами темы (столбцы, линия, область, кольцо долей, точки) с таблицей значений. Таблица сортируется по клику на заголовок в браузере, числа сравниваются как числа. Timeline — этапы по вертикальной линии, heatmap — таблица чисел с подложкой `--chart-1` по доле значения. Существующий inline-vis остаётся для отдельно запрошенных sandboxed HTML визуализаций и не используется как исполнитель сгенерированного кода отчёта.
 
+
+### KD-6. Отчёт в тексте документа
+
+Тот же отчёт пишется в тексте ответа, отчёта агента или документа блокнота fenced-блоком с языком `report` и JSON аргументов present (`REPORT_FENCE_LANGUAGE` в contracts). Веб рисует его через существующий `visualizationLanguages` — тот же путь, что `inline-vis`, — проверяя JSON той же схемой `PresentArgsSchema` и показывая тем же `ReportView`. Текст, который ещё пишется, не JSON или не проходит схему, остаётся обычным блоком кода. Агенты узнают форму из одного абзаца в описаниях `notepad_create` и `notepad_append` — сжатый перечень блоков вместо полной схемы, которая добавила бы около 7.7 тыс. знаков к каждому вызову. Отдельного инструмента, хранилища или рендерера нет.
 
 ## Architecture
 
@@ -118,4 +120,5 @@ Check two critical defects at the lowest existing test level: a call outside Cha
 | Date | Change |
 |---|---|
 | 2026-12-10 | First design: main-chat scope, semantic catalog, model guidance, durable tool and web renderer. |
+| 2026-12-10 | Flat catalog with section; area, pie and scatter charts; timeline, heatmap, sortable table; more Mermaid types; the `report` fence in documents (KD-6). |
 

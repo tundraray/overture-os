@@ -7,6 +7,7 @@ import {
   MarkdownTextPrimitive,
   type MarkdownTextPrimitiveProps,
   memoizeMarkdownComponents,
+  type SyntaxHighlighterProps,
   useIsMarkdownCodeBlock,
 } from '@assistant-ui/react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -118,6 +119,28 @@ export const CodeHeader: FC<CodeHeaderProps> = ({ language, code }) => {
     </div>
   );
 };
+
+/**
+ * The ordinary code block of the reply — header with "Copy", then the code — for a fragment of a language the reply
+ * draws itself (`inline-vis`, `report`) when it cannot draw it.
+ */
+export function PlainCodeBlock({
+  node,
+  components: { Pre, Code },
+  code,
+  language,
+}: Pick<SyntaxHighlighterProps, 'node' | 'components' | 'code'> & {
+  language: string;
+}) {
+  return (
+    <>
+      <CodeHeader node={node} language={language} code={code} />
+      <Pre>
+        <Code node={node}>{code}</Code>
+      </Pre>
+    </>
+  );
+}
 
 const NewTabHint: FC = () => {
   const t = useTranslations('chat');

@@ -1,16 +1,42 @@
 import type { GenerativeUISpec, GenerativeUINode } from '@assistant-ui/react';
-import { PresentArgsSchema, type PresentArgs } from '@overture-os/contracts';
+import {
+  PresentArgsSchema,
+  type PresentArgs,
+  type PresentBlock,
+} from '@overture-os/contracts';
 
-type Block = PresentArgs['blocks'][number];
+/** The report's flat list as the renderer's tree: blocks before the first section, then one card per section. */
+function nodes(blocks: PresentArgs['blocks']): GenerativeUINode[] {
+  const tree: GenerativeUINode[] = [];
+  let group: GenerativeUINode[] = tree;
+  for (const block of blocks) {
+    if (block.kind === 'section') {
+      group = [];
+      tree.push({
+        component: 'Card',
+        props: { title: block.title },
+        children: group,
+      });
+    } else group.push(leaf(block));
+  }
+  return tree;
+}
 
-function node(block: Block): GenerativeUINode {
-  if (block.kind === 'card')
-    return {
-      component: 'Card',
-      props: { title: block.title },
-      children: block.blocks.map(node),
-    };
+function leaf(block: Exclude<PresentBlock, { kind: 'section' }>) {
   return { component: 'Leaf', props: { block } };
+}
+
+/** A report's data checked against the shared schema, as the renderer's spec; `null` when it does not fit. */
+export function reportSpec(data: unknown): GenerativeUISpec | null {
+  const parsed = PresentArgsSchema.safeParse(data);
+  if (!parsed.success) return null;
+  return {
+    root: {
+      component: 'Report',
+      props: { title: parsed.data.title },
+      children: nodes(parsed.data.blocks),
+    },
+  };
 }
 
 /** Only a committed built-in call can produce a visual part. Never pass raw model props to the renderer. */
@@ -29,13 +55,5 @@ export function presentationSpec(
     artifact.outcome !== 'success'
   )
     return null;
-  const parsed = PresentArgsSchema.safeParse(args);
-  if (!parsed.success) return null;
-  return {
-    root: {
-      component: 'Report',
-      props: { title: parsed.data.title },
-      children: parsed.data.blocks.map(node),
-    },
-  };
+  return reportSpec(args);
 }

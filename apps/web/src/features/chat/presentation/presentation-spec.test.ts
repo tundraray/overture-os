@@ -5,20 +5,26 @@ import { presentationSpec } from './presentation-spec';
 const report = {
   title: 'Report',
   blocks: [
-    {
-      kind: 'card',
-      blocks: [{ kind: 'progress', label: 'Tasks', completed: 2, total: 3 }],
-    },
+    { kind: 'text', text: 'Summary' },
+    { kind: 'section', title: 'Progress' },
+    { kind: 'progress', label: 'Tasks', completed: 2, total: 3 },
   ],
 };
 const success = { server: null, state: 'done', outcome: 'success' };
 
 describe('committed presentation', () => {
-  it('maps a valid report to an allowlisted tree', () => {
+  it('maps a valid report to an allowlisted tree, a section grouping the blocks after it', () => {
     expect(presentationSpec(report, success)).toMatchObject({
       root: {
         component: 'Report',
-        children: [{ component: 'Card', children: [{ component: 'Leaf' }] }],
+        children: [
+          { component: 'Leaf' },
+          {
+            component: 'Card',
+            props: { title: 'Progress' },
+            children: [{ component: 'Leaf' }],
+          },
+        ],
       },
     });
   });
