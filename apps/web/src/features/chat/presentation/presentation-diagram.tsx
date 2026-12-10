@@ -58,6 +58,8 @@ export function PresentationDiagram({ diagram }: { diagram: Diagram }) {
         securityLevel: 'strict',
         htmlLabels: false,
         suppressErrorRendering: true,
+        // Classic look: no gradient outline and drop shadow of the default look, only the theme's tokens.
+        look: 'classic',
         theme: 'base',
         fontFamily: getComputedStyle(document.body).fontFamily,
         themeCSS: THEME_CSS,

@@ -106,7 +106,7 @@ function LeafView({ block }: { block: Leaf }) {
             </span>
           </div>
           <progress
-            className="mt-1 h-2 w-full accent-primary"
+            className="bg-muted [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-primary [&::-moz-progress-bar]:bg-primary mt-1 h-2 w-full appearance-none overflow-hidden rounded-full"
             value={block.completed}
             max={block.total}
             aria-label={block.label}
