@@ -43,7 +43,7 @@ type Leaf =
 
 ### KD-3. Инструкция модели
 
-Предлагаемый текст policy добавляется только к executionPrompt ChatAgent, когда ему объявлен present; схема и описания props автоматически идут через текущий tool declaration. Общая policy про источники и подтверждение успеха сохраняется. Английский текст является предложением собственной продуктовой инструкции:
+Текст policy входит в description инструмента present; схема и описания props автоматически идут через текущий tool declaration. Поэтому даже в ChatAgent инструкция не попадает в контекст расписания, где attendedOnly исключает сам инструмент. Общая policy про источники и подтверждение успеха сохраняется. Английский текст является предложением собственной продуктовой инструкции:
 
 ```text
 Use the present tool when visual structure helps the user understand the answer:
@@ -102,7 +102,7 @@ flowchart TD
 | Existing building block | Change |
 |---|---|
 | contracts | PresentArgsSchema, tool name, descriptions |
-| ChatAgent.kindTools/kindOwnTools/executionPrompt | Tool only in ordinary main chat; concise policy |
+| ChatAgent.kindTools/kindOwnTools | Tool only in ordinary main chat; policy in tool description |
 | Existing tool execution / call records | Validate, return success and persist normally |
 | to-feed.ts / ToolFallback | Render successful call at its existing position |
 | Design System | Visual blocks with theme and accessibility |

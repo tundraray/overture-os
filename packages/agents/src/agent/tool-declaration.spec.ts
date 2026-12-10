@@ -243,6 +243,7 @@ describe('the root alone gets the root tools; every kind has the task tools', ()
         ...TASK_LIST_TOOLS,
         'start_deep_agent',
         'ask_user',
+        'present',
         'notepad_create',
         'notepad_append',
         'notepad_replace',
