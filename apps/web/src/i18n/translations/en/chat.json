@@ -234,6 +234,7 @@
     "failed": "Couldn't retry. Try again."
   },
   "activity": {
+    "steps": "Steps",
     "working": "Working",
     "worked": "Worked for {duration}",
     "thought": "Thought for {duration}",

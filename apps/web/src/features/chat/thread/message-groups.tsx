@@ -8,6 +8,7 @@ import {
   type FeedMessageMeta,
 } from '@/features/chat/feed/to-feed';
 import { formatDuration } from '@/i18n/formats';
+import { presentationSpec } from '@/features/chat/presentation/presentation-spec';
 import {
   ToolGroupContent,
   ToolGroupRoot,
@@ -59,22 +60,34 @@ export const reasoningDuration = (timing: ThreadGroupPart['timing']) =>
     : Math.round((timing.completedAt - timing.startedAt) / 1000);
 const groupByType = groupPartByType({
   reasoning: ['group-activity', 'group-reasoning'],
-  [`tool-call:${PRESENT_TOOL}`]: [],
   'tool-call': ['group-activity', 'group-tool'],
   'standalone-tool-call': [],
 });
 
+type GroupedPart = Parameters<typeof groupByType>[0];
+
+/** A `present` call that draws its visual report; a refused one is an ordinary call of the activity. */
+const showsReport = (part: GroupedPart): boolean =>
+  part.type === 'tool-call' &&
+  part.toolName === PRESENT_TOOL &&
+  presentationSpec(part.args, part.artifact) !== null;
+
 /**
- * A turn's reasoning, calls and commentary under one activity row (run activity); the visual report of `present`, a
- * standalone tool and the turn's answer stand outside it.
+ * A turn's reasoning, calls and commentary under one activity row (run activity); a drawn visual report, a standalone
+ * tool and the turn's answer stand outside it.
  */
 export const messageGroupBy = (
-  part: Parameters<typeof groupByType>[0],
+  part: GroupedPart,
   context?: GroupByContext,
-): readonly `group-${string}`[] =>
-  part.type === 'text' && commentarySeqOf(part) !== null
-    ? ['group-activity']
-    : groupByType(part, context);
+): readonly `group-${string}`[] => {
+  if (part.type === 'text')
+    return commentarySeqOf(part) === null ? [] : ['group-activity'];
+  return showsReport(part) ? [] : groupByType(part, context);
+};
+
+/** The part belongs to a turn's activity row. */
+const inActivity = (part: GroupedPart): boolean =>
+  messageGroupBy(part)[0] === 'group-activity';
 
 type AnswerMeta = Extract<FeedMessageMeta, { kind: 'answer' }>;
 
@@ -101,13 +114,34 @@ export const RunActivity: FC<PropsWithChildren<{ group: ThreadGroupPart }>> = ({
       .filter((id) => id !== '')
       .join('\n'),
   );
+  // The earlier answers whose text this row holds: a search target among them opens it.
+  const commentarySeqs = useAuiState((s) =>
+    group.indices
+      .map((index) => {
+        const part = s.message.parts[index];
+        return part?.type === 'text' ? (commentarySeqOf(part) ?? '') : '';
+      })
+      .filter((seq) => seq !== '')
+      .join('\n'),
+  );
+  // A drawn report may split the turn's work into several rows: the turn's time stands on the last one only.
+  const last = useAuiState((s) =>
+    s.message.parts
+      .slice((group.indices.at(-1) ?? 0) + 1)
+      .every((part) => !inActivity(part)),
+  );
+  // «Thought» or «Worked» names the whole turn: whether any of its rows made a call.
+  const turnCalls = useAuiState((s) =>
+    s.message.parts.some(
+      (part) => part.type === 'tool-call' && inActivity(part),
+    ),
+  );
   const answer = useAuiState((s) => answerMetaOf(s.message.metadata.custom));
-  // The earlier answers' text lies inside; the last answer's own seq marks the message, not the row.
-  const innerSeqs = answer?.seqs.slice(0, -1) ?? [];
   const [open, setOpen] = useOpenOnMark(
     (mark) =>
       (mark.callId !== null && callIds.split('\n').includes(mark.callId)) ||
-      (mark.seq !== null && innerSeqs.includes(mark.seq)),
+      (mark.seq !== null &&
+        commentarySeqs.split('\n').includes(String(mark.seq))),
   );
   const running = group.status.type === 'running';
   const calls = callIds === '' ? 0 : callIds.split('\n').length;
@@ -123,11 +157,15 @@ export const RunActivity: FC<PropsWithChildren<{ group: ThreadGroupPart }>> = ({
         );
   const summary = running
     ? t('working')
-    : duration === null
-      ? t('done')
-      : calls === 0
-        ? t('thought', { duration })
-        : t('worked', { duration });
+    : !last
+      ? calls === 0
+        ? t('steps')
+        : null
+      : duration === null
+        ? t('done')
+        : turnCalls
+          ? t('worked', { duration })
+          : t('thought', { duration });
 
   return (
     <ToolGroupRoot
@@ -136,7 +174,7 @@ export const RunActivity: FC<PropsWithChildren<{ group: ThreadGroupPart }>> = ({
       onOpenChange={setOpen}
     >
       <ToolGroupTrigger
-        label={count === null ? summary : `${summary} · ${count}`}
+        label={[summary, count].filter((text) => text !== null).join(' · ')}
         active={running}
       />
       <ToolGroupContent>{children}</ToolGroupContent>

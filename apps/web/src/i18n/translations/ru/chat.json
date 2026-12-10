@@ -234,6 +234,7 @@
     "failed": "Не удалось повторить. Попробуйте ещё раз."
   },
   "activity": {
+    "steps": "Шаги",
     "working": "Работает",
     "worked": "Работал {duration}",
     "thought": "Думал {duration}",
