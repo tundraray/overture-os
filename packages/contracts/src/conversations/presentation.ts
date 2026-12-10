@@ -121,8 +121,9 @@ export const PresentArgsSchema = z
         case 'diagram':
           if (
             !/^(flowchart\s|sequenceDiagram\b)/.test(item.source.trim()) ||
-            /%%\{|^\s*---|\b(?:click|href|linkStyle|classDef|style|link|links)\s|<|>/im.test(
-              item.source.replace(/-->|->>|-->>|<--|<->/g, ''),
+            // Arrows (`-->>`, `==>`, `<-->`) are syntax; only the start of an HTML tag is refused.
+            /%%\{|^\s*---|\b(?:click|href|linkStyle|classDef|style|link|links)\s|<\s*[a-z!/?]/im.test(
+              item.source,
             )
           )
             issue(

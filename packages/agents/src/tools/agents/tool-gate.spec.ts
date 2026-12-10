@@ -735,6 +735,15 @@ describe('the arguments of a call are held against the tool schema: a refusal na
       },
     ],
     [
+      'a call whose arguments the model did not write as JSON',
+      () => argumentCheckOf(START_AGENT_TOOL, null),
+      {
+        kind: 'refused',
+        reason: 'invalid_arguments',
+        text: 'arguments: not valid JSON, so the call did not run. Send all arguments again as one JSON object with every quote and line break inside strings escaped; if the object is large, make it smaller.',
+      },
+    ],
+    [
       'an MCP call that fits the schema',
       () => argumentCheckOf(searchWith(SEARCH_SCHEMA), { query: 'error' }),
       { kind: 'allowed' },

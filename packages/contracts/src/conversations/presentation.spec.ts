@@ -44,11 +44,30 @@ describe('visual report contract', () => {
       source: 'flowchart TD\n A --> B\n click A "https://example.com"',
       description: 'Link',
     },
+    {
+      kind: 'diagram',
+      title: 'Markup',
+      source: 'flowchart TD\n A["<b>Bold</b>"] --> B',
+      description: 'HTML label',
+    },
     { kind: 'card', blocks: [{ kind: 'card', blocks: [] }] },
   ])('rejects unsupported or inconsistent blocks: $kind', (block) => {
     expect(PresentArgsSchema.safeParse({ blocks: [block] }).success).toBe(
       false,
     );
+  });
+
+  it.each([
+    'sequenceDiagram\n participant B as Browser\n B->>W: Sign in\n W-->>B: 200 OK\n B-)W: Ping\n W--xB: Lost',
+    'flowchart LR\n A ==> B\n B -.-> C\n C <--> D\n D --- E',
+  ])('accepts the arrows of a plain diagram: %s', (source) => {
+    expect(
+      PresentArgsSchema.safeParse({
+        blocks: [
+          { kind: 'diagram', title: 'Flow', source, description: 'Steps' },
+        ],
+      }).success,
+    ).toBe(true);
   });
 
   it('rejects a composition whose nested blocks exceed the total limit', () => {
