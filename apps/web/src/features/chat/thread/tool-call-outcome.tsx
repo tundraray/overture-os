@@ -19,7 +19,9 @@ import {
   CONNECT_SERVER_TOOL,
   NOTEPAD_CREATE_TOOL,
   parseDocumentLine,
+  ProcedureCallViewSchema,
   PROPOSE_STEPS_TOOL,
+  scriptNameOf,
   START_AGENT_TOOL,
   START_DEEP_AGENT_TOOL,
   ToolCallStateSchema,
@@ -35,7 +37,8 @@ import { agentStatusGlyph } from '@/components/agent-status';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { refusalText } from '@/features/account/access-texts';
 import { type ToolCallArtifact } from '@/features/chat/feed/to-feed';
-import type { ErrorsTranslator } from '@/i18n/catalog';
+import type { ErrorsTranslator, Messages } from '@/i18n/catalog';
+import { toolCallLabels } from '@/i18n/builtin-name';
 import { logger } from '@/lib/logger';
 
 /**
@@ -152,6 +155,41 @@ export function textField(
 ): string | null {
   const value = field(artifact, key);
   return typeof value === 'string' ? value : null;
+}
+
+/**
+ * How a call is named (tool-call.md, part 4): its procedure, its saved script or its catalogue title, with the labels
+ * of its arguments. `name` is the row's text when the block has no title of its own.
+ */
+export function toolCallNaming(
+  tools: Messages['tools'],
+  toolName: string,
+  artifact: unknown,
+) {
+  const procedure = ProcedureCallViewSchema.safeParse(
+    field(artifact, 'procedure'),
+  ).data;
+  const server = textField(artifact, 'server');
+  const scriptName = scriptNameOf(toolName, server);
+  const toolTitle =
+    server !== null || scriptName !== null
+      ? textField(artifact, 'toolTitle')
+      : null;
+  const sentLabels = ArgLabelsSchema.safeParse(field(artifact, 'argLabels'));
+  const { title: catalogueTitle, args: labels } = toolCallLabels(tools, {
+    tool: toolName,
+    server,
+    toolTitle,
+    argLabels: sentLabels.success ? sentLabels.data : undefined,
+  });
+  return {
+    procedure,
+    server,
+    scriptName,
+    toolTitle,
+    labels,
+    name: procedure?.name ?? scriptName ?? catalogueTitle,
+  };
 }
 
 /**

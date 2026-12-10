@@ -1,7 +1,7 @@
 'use client';
 
 import { PRESENT_TOOL } from '@overture-os/contracts';
-import { useTranslations } from 'next-intl';
+import { useMessages, useTranslations } from 'next-intl';
 import { useOpenOnMark } from '@/features/chat/feed/search-target';
 import {
   commentarySeqOf,
@@ -9,6 +9,7 @@ import {
 } from '@/features/chat/feed/to-feed';
 import { formatDuration } from '@/i18n/formats';
 import { presentationSpec } from '@/features/chat/presentation/presentation-spec';
+import { outcomeOf, toolCallNaming } from './tool-call-outcome';
 import {
   ToolGroupContent,
   ToolGroupRoot,
@@ -24,31 +25,44 @@ import { type FC, type PropsWithChildren } from 'react';
 
 export type ThreadGroupPart = MessagePrimitive.GroupedParts.GroupPart;
 
+/**
+ * The calls of a group with their outcomes. The feed's messages are complete for the library, so a call's own outcome
+ * tells that it runs or waits on the user; its id lets a search target among them open the group (KD-7).
+ */
+function useGroupCalls(group: ThreadGroupPart) {
+  const calls = useAuiState((s) =>
+    group.indices
+      .flatMap((index) => {
+        const part = s.message.parts[index];
+        return part?.type === 'tool-call'
+          ? [`${part.toolCallId}\t${outcomeOf(part.artifact, part.toolName)}`]
+          : [];
+      })
+      .join('\n'),
+  );
+  const rows =
+    calls === '' ? [] : calls.split('\n').map((row) => row.split('\t'));
+  return {
+    ids: rows.map(([id]) => id),
+    running: rows.some(([, outcome]) => outcome === 'running'),
+    awaiting: rows.some(([, outcome]) => outcome === 'awaiting_confirmation'),
+  };
+}
+
 export const DefaultToolGroup: FC<
   PropsWithChildren<{ group: ThreadGroupPart }>
 > = ({ group, children }) => {
   const t = useTranslations('formats');
-  // The calls of the group, so a search target among them opens it (KD-7).
-  const callIds = useAuiState((s) =>
-    group.indices
-      .map((index) => {
-        const part = s.message.parts[index];
-        return part?.type === 'tool-call' ? part.toolCallId : '';
-      })
-      .join('\n'),
-  );
+  const calls = useGroupCalls(group);
   const [open, setOpen] = useOpenOnMark(
-    (mark) => mark.callId !== null && callIds.split('\n').includes(mark.callId),
+    (mark) => mark.callId !== null && calls.ids.includes(mark.callId),
   );
 
   return (
-    <ToolGroupRoot
-      open={open || group.counts.requiresAction > 0}
-      onOpenChange={setOpen}
-    >
+    <ToolGroupRoot open={open || calls.awaiting} onOpenChange={setOpen}>
       <ToolGroupTrigger
         label={t('toolCallCount', { count: group.indices.length })}
-        active={group.status.type === 'running'}
+        active={calls.running}
       />
       <ToolGroupContent>{children}</ToolGroupContent>
     </ToolGroupRoot>
@@ -105,15 +119,29 @@ export const RunActivity: FC<PropsWithChildren<{ group: ThreadGroupPart }>> = ({
 }) => {
   const t = useTranslations('chat.activity');
   const tFormats = useTranslations('formats');
-  const callIds = useAuiState((s) =>
-    group.indices
-      .map((index) => {
-        const part = s.message.parts[index];
-        return part?.type === 'tool-call' ? part.toolCallId : '';
-      })
-      .filter((id) => id !== '')
-      .join('\n'),
+  const { tools } = useMessages();
+  const calls = useGroupCalls(group);
+  // The draft reasons before its text arrives (model-catalogue KD-5).
+  const draftReasons = useAuiState(
+    (s) =>
+      s.message.metadata.custom['kind'] === 'draft' &&
+      !s.message.parts.some((part) => part.type === 'text'),
   );
+  const running = calls.running || draftReasons;
+  // While the turn runs, the row names the call that runs (run activity), as that call's own row does.
+  const currentCall = useAuiState((s) => {
+    const index = group.indices.findLast((i) => {
+      const part = s.message.parts[i];
+      return (
+        part?.type === 'tool-call' &&
+        outcomeOf(part.artifact, part.toolName) === 'running'
+      );
+    });
+    const part = index === undefined ? undefined : s.message.parts[index];
+    return part?.type === 'tool-call'
+      ? toolCallNaming(tools, part.toolName, part.artifact).name
+      : null;
+  });
   // The earlier answers whose text this row holds: a search target among them opens it.
   const commentarySeqs = useAuiState((s) =>
     group.indices
@@ -139,14 +167,14 @@ export const RunActivity: FC<PropsWithChildren<{ group: ThreadGroupPart }>> = ({
   const answer = useAuiState((s) => answerMetaOf(s.message.metadata.custom));
   const [open, setOpen] = useOpenOnMark(
     (mark) =>
-      (mark.callId !== null && callIds.split('\n').includes(mark.callId)) ||
+      (mark.callId !== null && calls.ids.includes(mark.callId)) ||
       (mark.seq !== null &&
         commentarySeqs.split('\n').includes(String(mark.seq))),
   );
-  const running = group.status.type === 'running';
-  const calls = callIds === '' ? 0 : callIds.split('\n').length;
   const count =
-    calls === 0 ? null : tFormats('toolCallCount', { count: calls });
+    calls.ids.length === 0
+      ? null
+      : tFormats('toolCallCount', { count: calls.ids.length });
   const span = answer?.span ?? null;
   const duration =
     span === null
@@ -156,9 +184,11 @@ export const RunActivity: FC<PropsWithChildren<{ group: ThreadGroupPart }>> = ({
           new Date(span.endedAt).getTime() - new Date(span.startedAt).getTime(),
         );
   const summary = running
-    ? t('working')
+    ? currentCall === null
+      ? t('working')
+      : `${t('working')} · ${currentCall}`
     : !last
-      ? calls === 0
+      ? calls.ids.length === 0
         ? t('steps')
         : null
       : duration === null
@@ -170,11 +200,13 @@ export const RunActivity: FC<PropsWithChildren<{ group: ThreadGroupPart }>> = ({
   return (
     <ToolGroupRoot
       data-slot="run-activity"
-      open={open || group.counts.requiresAction > 0}
+      open={open || calls.awaiting}
       onOpenChange={setOpen}
     >
       <ToolGroupTrigger
-        label={[summary, count].filter((text) => text !== null).join(' · ')}
+        label={[summary, running ? null : count]
+          .filter((text) => text !== null)
+          .join(' · ')}
         active={running}
       />
       <ToolGroupContent>{children}</ToolGroupContent>
