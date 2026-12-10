@@ -4,6 +4,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import type { Script, TrainingView } from '@overture-os/contracts';
 import { TaskStatusGlyph } from '@/components/agent-status';
 import { AgentScriptChange } from '@/features/library/agent-script-change';
+import { ProcedureDefinitionView } from '@/features/library/procedure-definition';
 
 export const HEADING = 'text-foreground text-base leading-6 font-semibold';
 
@@ -115,6 +116,19 @@ export function VersionChanges({
       after: proposed.scripts.find((s) => s.name === name) ?? null,
     }))
     .filter(({ before, after }) => !sameScript(before, after));
+  const procedures = [
+    ...new Set(
+      [...base.procedures, ...proposed.procedures].map((p) =>
+        p.name.toLowerCase(),
+      ),
+    ),
+  ]
+    .map((name) => ({
+      name,
+      before: base.procedures.find((p) => p.name.toLowerCase() === name),
+      after: proposed.procedures.find((p) => p.name.toLowerCase() === name),
+    }))
+    .filter(({ before, after }) => JSON.stringify(before) !== JSON.stringify(after));
 
   return (
     <section className="flex flex-col gap-3">
@@ -140,6 +154,37 @@ export function VersionChanges({
               before={script.before}
               after={script.after}
             />
+          ))}
+        </div>
+      )}
+      {procedures.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h3 className="text-foreground text-sm leading-5 font-medium">
+            {t('procedures.title')}
+          </h3>
+          {procedures.map(({ name, before, after }) => (
+            <article key={name} className="flex flex-col gap-2">
+              {before !== undefined && (
+                <ProcedureDefinitionView
+                  procedure={before}
+                  mark={t(
+                    after === undefined
+                      ? 'scripts.change.removed'
+                      : 'scripts.change.before',
+                  )}
+                />
+              )}
+              {after !== undefined && (
+                <ProcedureDefinitionView
+                  procedure={after}
+                  mark={t(
+                    before === undefined
+                      ? 'scripts.change.new'
+                      : 'scripts.change.after',
+                  )}
+                />
+              )}
+            </article>
           ))}
         </div>
       )}

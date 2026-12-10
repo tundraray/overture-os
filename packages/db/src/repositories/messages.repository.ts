@@ -426,7 +426,10 @@ export class MessagesRepository {
   }
 
   /** The operations and their call records of the given procedure parents. */
-  procedureRecords(taskId: string, parentIds: readonly string[]): Promise<MessageRow[]> {
+  procedureRecords(
+    taskId: string,
+    parentIds: readonly string[],
+  ): Promise<MessageRow[]> {
     if (parentIds.length === 0) return Promise.resolve([]);
     const operation = alias(messages, 'operation');
     const ids = this.db.client

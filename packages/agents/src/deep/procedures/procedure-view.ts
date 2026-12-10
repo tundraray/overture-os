@@ -46,8 +46,7 @@ export function procedureView(
   calls: readonly CallState[],
   stopped: boolean,
 ): ProcedureCallView {
-  const parentStopped =
-    wasStopped(parent) || (parent.result === null && stopped);
+  const parentStopped = wasStopped(parent) || (parent.result === null && stopped);
   const closed = parent.result !== null || parentStopped;
   const own = new Map(
     calls.flatMap((call) =>
@@ -66,8 +65,7 @@ export function procedureView(
     const call = own.get(operation.id);
     if (call === undefined)
       return { ...identity, status: closed ? 'not_run' : 'pending' };
-    const childTaskId =
-      call.result?.childTaskId ?? call.delegation?.taskIds[0];
+    const childTaskId = call.result?.childTaskId ?? call.delegation?.taskIds[0];
     const started = {
       ...identity,
       callId: call.callId,

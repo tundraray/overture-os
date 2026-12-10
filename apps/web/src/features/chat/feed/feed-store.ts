@@ -369,7 +369,8 @@ export function createFeedStore({
           entry.kind === 'model_answer' &&
           entry.content.toolCalls.some(
             ({ procedure }) =>
-              procedure?.status === 'pending' || procedure?.status === 'running',
+              procedure?.status === 'pending' ||
+              procedure?.status === 'running',
           ),
       );
       await Promise.all(

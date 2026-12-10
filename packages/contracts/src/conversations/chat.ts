@@ -728,7 +728,7 @@ const ProcedureOperationViewSchema = z
     ]),
   );
 
-const ProcedureCallViewSchema = z
+export const ProcedureCallViewSchema = z
   .object({
     name: z.string().min(1),
     description: z.string().min(1),
