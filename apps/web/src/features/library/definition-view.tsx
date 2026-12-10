@@ -26,6 +26,7 @@ import { StateBadge } from '@/components/state-badge';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { RecordLabel } from '@/features/library/record-label';
 import { SkillScriptsView } from '@/features/library/agent-script';
+import { ProcedureDefinitionView } from './procedure-definition';
 import { formatRecordModel, type ModelNames } from '@/lib/agent-format';
 import type {
   ChangedField,
@@ -613,6 +614,18 @@ function DeepAgentRows({
             })}
           </span>
         </Row>
+        {content.procedures.length > 0 && (
+          <Row label={tLibrary('procedures.title')}>
+            <div className="flex flex-col gap-2">
+              {content.procedures.map((procedure) => (
+                <ProcedureDefinitionView
+                  key={procedure.name}
+                  procedure={procedure}
+                />
+              ))}
+            </div>
+          </Row>
+        )}
       </dl>
     </>
   );

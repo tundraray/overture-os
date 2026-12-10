@@ -90,6 +90,7 @@ function deepAgentContent(): DeepAgentContent {
     listDelegation: true,
     selfLearning: false,
     scripts: [],
+    procedures: [],
     skills: [],
   };
 }

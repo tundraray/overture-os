@@ -214,6 +214,15 @@ export class History {
     return (await this.rows.through(taskId, throughSeq)).map(toEntry);
   }
 
+  /** The operation records of the page's procedures, regardless of the window. */
+  async procedureRecords(
+    taskId: string,
+    parentIds: readonly string[],
+  ): Promise<CallRecord[]> {
+    const rows = await this.rows.procedureRecords(taskId, parentIds);
+    return rows.map(toEntry) as CallRecord[];
+  }
+
   /** The records of the given calls, in order. */
   async callRecords(
     taskId: string,

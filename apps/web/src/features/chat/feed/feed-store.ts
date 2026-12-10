@@ -359,8 +359,27 @@ export function createFeedStore({
     if (!refreshing) setHistory('loading');
 
     let result: Awaited<ReturnType<typeof readToEnd>>;
+    const updated = new Map<number, HistoryEntry>();
     try {
       result = await readToEnd(refreshing ? before.lastSeq : null);
+      // A procedure's model answer stays at its original seq while its
+      // committed operations change. Re-read only the loaded open parents.
+      const parents = (before.view?.entries ?? []).filter(
+        (entry) =>
+          entry.kind === 'model_answer' &&
+          entry.content.toolCalls.some(
+            ({ procedure }) =>
+              procedure?.status === 'pending' ||
+              procedure?.status === 'running',
+          ),
+      );
+      await Promise.all(
+        parents.map(async ({ seq }) => {
+          const page = await readPage({ afterSeq: seq - 1 });
+          const entry = page.entries.find((candidate) => candidate.seq === seq);
+          if (entry !== undefined) updated.set(seq, entry);
+        }),
+      );
     } catch (error) {
       const description = describeApiError(error);
       if (description.kind === 'not_found') {
@@ -388,7 +407,12 @@ export function createFeedStore({
               {
                 ...pageView,
                 hasOlder: current.view.hasOlder,
-                entries: [...current.view.entries, ...added],
+                entries: [
+                  ...current.view.entries.map(
+                    (entry) => updated.get(entry.seq) ?? entry,
+                  ),
+                  ...added,
+                ],
               },
               current.view,
               before.lastSeq,

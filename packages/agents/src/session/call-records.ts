@@ -21,6 +21,7 @@ import type {
   AnswerCall,
   HistoryContent,
   HistoryEntry,
+  ProcedureValue,
   SkillRead,
   ToolGrant,
 } from './history-entries';
@@ -35,6 +36,7 @@ export interface CallEnding {
   readonly refusalReason?: ToolRefusalReason;
   readonly refusalDetail?: RefusalDetail;
   readonly resultText?: string;
+  readonly procedureValue?: ProcedureValue;
   /** Script output of a successful `run_code` run (DC-14). */
   readonly output?: string;
   /** The tools a `try_script` run recorded and did not send, in call order (design-training.md). */
@@ -48,6 +50,16 @@ export interface CallEnding {
   /** When the call went to its tool; the time of its `tool_sent` record wins. */
   readonly startedAt?: Date;
   readonly finishedAt?: Date;
+}
+
+/** Make checked operation results readable through the existing result reader. */
+export function procedureStoredResult(
+  value: ProcedureValue | undefined,
+  stored: StoredToolResult | null | undefined,
+): StoredToolResult | undefined {
+  if (stored != null) return stored;
+  if (value?.kind !== 'valid') return undefined;
+  return { value: value.fields, text: JSON.stringify(value.fields, null, 2) };
 }
 
 /** The user's decision on a call, as its `tool_decision` record keeps it. */
@@ -118,6 +130,9 @@ function resultEntry(
       refusalReason: ending.refusalReason ?? null,
       refusalDetail: ending.refusalDetail ?? null,
       text: ending.resultText ?? null,
+      ...(ending.procedureValue === undefined
+        ? {}
+        : { procedureValue: ending.procedureValue }),
       ...(isCodeRunCall(call.tool, call.server)
         ? { output: ending.output ?? null }
         : {}),

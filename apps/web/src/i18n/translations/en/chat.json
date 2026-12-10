@@ -261,7 +261,24 @@
     "recordedLine": "Not executed, only recorded:",
     "connectUnattended": "No one to answer: this run goes on without you",
     "connectNoAccess": "No access to the server",
-    "tokenRejected": "{server} rejected the token — enter a new one in “<link>My access</link>”"
+    "tokenRejected": "{server} rejected the token — enter a new one in “<link>My access</link>”",
+    "procedure": {
+      "operations": "Procedure operations",
+      "progress": "{done}/{total}",
+      "openAgent": "Open agent for {name}",
+      "kind": {
+        "script": "Script",
+        "task": "Agent"
+      },
+      "status": {
+        "pending": "Pending",
+        "running": "Running",
+        "completed": "Completed",
+        "failed": "Failed",
+        "stopped": "Stopped",
+        "not_run": "Not run"
+      }
+    }
   },
   "files": {
     "download": "Download “{name}”, {size}",

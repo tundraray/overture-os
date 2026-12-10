@@ -1,4 +1,5 @@
 import {
+  procedureNameOf,
   type ToolCallState,
   ToolCallStateSchema,
 } from '@overture-os/contracts';
@@ -6,10 +7,20 @@ import {
 import { mcpToolName } from '../mcp/mcp-tool';
 import type { HistoryContent, HistoryEntry } from './history-entries';
 
-/** One tool call of a model answer with what its records say about it. */
+/** The origin of a call is recorded before any attempt to execute it. */
+type CallOrigin =
+  | { readonly kind: 'model' }
+  | {
+      readonly kind: 'procedure';
+      readonly procedureCallId: string;
+      readonly operationId: string;
+    };
+
+/** One tool call with what its records say about it. */
 export interface CallState {
   readonly callId: string;
-  /** `seq` of the `model_answer` that requested the call. */
+  readonly origin: CallOrigin;
+  /** The seq of the model answer or the procedure's operation record. */
   readonly answerSeq: number;
   /** Position of the call within its answer. */
   readonly position: number;
@@ -90,6 +101,7 @@ export function foldCalls(entries: readonly HistoryEntry[]): CallState[] {
           calls.set(call.callId, {
             call: {
               ...call,
+              origin: { kind: 'model' },
               answerSeq: entry.seq,
               position,
               sentAt: null,
@@ -101,6 +113,32 @@ export function foldCalls(entries: readonly HistoryEntry[]): CallState[] {
           });
         });
         break;
+      case 'procedure_operation': {
+        const { call, procedureCallId, operationId } = entry.content;
+        const parent = calls.get(procedureCallId);
+        if (
+          parent === undefined ||
+          parent.call.origin.kind !== 'model' ||
+          procedureNameOf(parent.call.tool, parent.call.server) === null ||
+          parent.call.result !== null ||
+          calls.has(call.callId)
+        )
+          break;
+        calls.set(call.callId, {
+          call: {
+            ...call,
+            origin: { kind: 'procedure', procedureCallId, operationId },
+            answerSeq: entry.seq,
+            position: 0,
+            sentAt: null,
+            delegation: null,
+            attempts: 0,
+            result: null,
+          },
+          confirmationAsked: false,
+        });
+        break;
+      }
       case 'tool_confirmation':
         update(entry.content.callId, (folding) => {
           folding.confirmationAsked = true;

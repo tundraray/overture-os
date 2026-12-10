@@ -183,3 +183,51 @@ describe('feed-store - windows (KD-2, KD-4)', () => {
     expect(starredOf()).toEqual([52]);
   });
 });
+
+// A late operation changes the projection of an existing answer, not its seq.
+it('refreshes an open procedure in an older loaded answer without appending it', async () => {
+  const parent = (done: boolean) =>
+    historyEntry({
+      kind: 'model_answer',
+      seq: 10,
+      content: {
+        toolCalls: [
+          {
+            callId: 'procedure-call',
+            tool: 'procedure__investigate',
+            server: null,
+            args: {},
+            state: done ? 'done' : 'requested',
+            procedure: {
+              name: 'investigate',
+              description: 'Investigate the failure',
+              status: done ? 'completed' : 'running',
+              operations: [
+                {
+                  id: 'analyze',
+                  title: 'analyze',
+                  kind: 'task',
+                  callId: 'operation',
+                  status: done ? 'completed' : 'running',
+                },
+              ],
+            },
+          },
+        ],
+      },
+    });
+  const { store, queries } = storeOver([
+    () => conversationView({ entries: [parent(false), ...answers(11)] }),
+    () => conversationView({ entries: answers(12) }),
+    () => conversationView({ entries: [parent(true), ...answers(11, 12)] }),
+    () => conversationView({ entries: [] }),
+  ]);
+  await store.load();
+  await store.load();
+  expect(seqsOf(store)).toEqual([10, 11, 12]);
+  expect(store.getState().view?.entries[0]).toEqual(parent(true));
+  expect(queries).toEqual([{}, { afterSeq: 11 }, { afterSeq: 9 }]);
+  await store.load();
+  expect(queries.at(-1)).toEqual({ afterSeq: 12 });
+  expect(queries).toHaveLength(4);
+});

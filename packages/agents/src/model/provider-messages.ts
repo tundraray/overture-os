@@ -9,7 +9,12 @@ import {
 } from '@overture-os/contracts';
 
 import { foldCalls, requestedName } from '../session/call-state';
-import type { HistoryContent, HistoryEntry } from '../session/history-entries';
+import {
+  callIdOf,
+  type HistoryContent,
+  type HistoryEntry,
+} from '../session/history-entries';
+import type { NewHistoryEntry } from '../session/history';
 import { cutText, STORED_RESULT_MARK } from '../tools/results/large-result';
 import type {
   AgentToolCall,
@@ -283,6 +288,7 @@ function answerCalls(
 ): Map<number, AgentToolCall[]> {
   const byAnswer = new Map<number, AgentToolCall[]>();
   for (const call of foldCalls(segment)) {
+    if (call.origin.kind !== 'model') continue;
     const calls = byAnswer.get(call.answerSeq) ?? [];
     calls.push({
       toolCallId: call.callId,
@@ -292,6 +298,21 @@ function answerCalls(
     byAnswer.set(call.answerSeq, calls);
   }
   return byAnswer;
+}
+
+/** Internal procedure calls are journal data, not separate model messages. */
+export function withoutProcedureOperations<T extends NewHistoryEntry>(
+  entries: readonly T[],
+): T[] {
+  const internal = new Set(
+    entries.flatMap((entry) =>
+      entry.kind === 'procedure_operation' ? [entry.content.call.callId] : [],
+    ),
+  );
+  return entries.filter((entry) => {
+    const id = callIdOf(entry.content);
+    return id === null || !internal.has(id);
+  });
 }
 
 /**
@@ -319,7 +340,8 @@ export function buildProviderMessages(
     deferred = [];
   };
 
-  for (const segment of visibleSegments(input)) {
+  for (const history of visibleSegments(input)) {
+    const segment = withoutProcedureOperations(history);
     const calls = answerCalls(segment);
     for (const entry of segment) {
       if (entry.kind === 'event' && STATE_EVENTS.has(entry.content.event))
@@ -343,6 +365,7 @@ export function buildProviderMessages(
           openCalls.delete(entry.content.callId);
           if (openCalls.size === 0) closeAnswer();
           break;
+        case 'procedure_operation':
         case 'tool_confirmation':
         case 'tool_decision':
         case 'tool_sent':

@@ -8,6 +8,7 @@ import type { TaskControl } from '@overture-os/runtime';
 
 import { reportOf } from '../agent/step/deliver';
 import { taskQuestion } from '../start/brief';
+import { foldCalls } from '../session/call-state';
 import type { History } from '../session/history';
 import { descendantsOf } from '../session/task-tree';
 import {
@@ -88,15 +89,28 @@ export function answerOf(task: {
  */
 async function callsOf(history: PastRunDeps['history'], runId: string) {
   const entries = await history.after(runId, 0);
+  const origins = new Map(
+    foldCalls(entries).map(({ callId, origin }) => [callId, origin]),
+  );
   return entries.flatMap((entry) => {
     if (entry.kind !== 'tool_result') return [];
-    const { tool, server, args, outcome, refusalReason, text } = entry.content;
+    const { callId, tool, server, args, outcome, refusalReason, text } =
+      entry.content;
+    const origin = origins.get(callId);
     const hidden = hidesRecord({ tool, server, args });
     const rejected =
       refusalReason === 'looks_like_secret' ||
       refusalReason === 'looks_like_instruction';
     return [
       {
+        callId,
+        ...(origin?.kind === 'procedure' ? { origin } : {}),
+        ...(entry.content.childTaskId === undefined
+          ? {}
+          : { childTaskId: entry.content.childTaskId }),
+        ...(entry.content.procedureValue?.kind === 'invalid'
+          ? { contractError: entry.content.procedureValue.reason }
+          : {}),
         tool,
         server,
         args: hidden ? { scope: 'user' } : rejected ? { scope: 'agent' } : args,
@@ -123,6 +137,7 @@ export async function runsOf(
   const runRows = await deps.conversationRows.findMany(runIds);
   return Promise.all(
     runIds.map(async (id) => ({
+      conversation: id,
       name: runRows.find((run) => run.id === id)?.name ?? null,
       calls: await callsOf(deps.history, id),
     })),

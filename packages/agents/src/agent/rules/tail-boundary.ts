@@ -1,4 +1,5 @@
 import { tokensOfBytes } from '../../model/token-estimate';
+import { withoutProcedureOperations } from '../../model/provider-messages';
 import type { HistoryEntry } from '../../session/history-entries';
 import { entryBytes } from './compaction-rules';
 
@@ -59,7 +60,10 @@ function wholeSteps(entries: readonly HistoryEntry[]): HistoryEntry[][] {
 
 function tokensOf(entries: readonly HistoryEntry[]): number {
   return tokensOfBytes(
-    entries.reduce((sum, entry) => sum + entryBytes(entry), 0),
+    withoutProcedureOperations(entries).reduce(
+      (sum, entry) => sum + entryBytes(entry),
+      0,
+    ),
   );
 }
 

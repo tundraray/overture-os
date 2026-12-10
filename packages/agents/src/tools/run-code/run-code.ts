@@ -28,7 +28,7 @@ import { AGENTS_CONFIG, CODE_RUNNER, MASK_SECRETS } from '../../agents.tokens';
 import type { AgentsConfig, CodeRunConfig } from '../../config';
 import { CallRecords } from '../../session/call-records';
 import type { CodeCallScope } from '../code-call';
-import { RESULT_NOT_FOUND } from '../results/large-result';
+import { maskValue, RESULT_NOT_FOUND } from '../results/large-result';
 import type {
   AgentTool,
   OutsideAgentTool,
@@ -471,7 +471,22 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
       calls,
       durationMs: Date.now() - startedAt,
     });
-    return recorded.length === 0 ? result : { ...result, recorded };
+    const raw =
+      request.scriptName !== null &&
+      outcome.status !== 'failed' &&
+      outcome.value !== null &&
+      (result.outcome === 'success' || result.outcome === 'empty')
+        ? {
+            fullResult: {
+              value: maskValue(parseResult(outcome.value), deps.maskSecrets),
+            },
+          }
+        : {};
+    return {
+      ...result,
+      ...raw,
+      ...(recorded.length === 0 ? {} : { recorded }),
+    };
   }
 
   /** The attempt of a run: 1 for `write` (it has no `run_attempt` record); for `read`, recorded through `guard` (KD-7). */
@@ -505,6 +520,8 @@ function createCodeRun(deps: RunCodeDeps): CodeRun {
   return async (request, call) => {
     const { caller, callId } = call;
     const logger = call.logger.child({ runId: callId });
+    if (caller.procedureReadOnly === true && request.runClass !== 'read')
+      return failure('a procedure operation may only run read code');
     // A `write` run starts only with the list of its decided request (DC-16); a `read` run has none.
     let confirmedNames: readonly string[] | undefined;
     if (request.runClass === 'write') {

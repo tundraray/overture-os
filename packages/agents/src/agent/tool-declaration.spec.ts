@@ -167,6 +167,7 @@ const DEEP_CONTENT: DeepAgentContent = {
   listDelegation: true,
   selfLearning: false,
   scripts: [],
+  procedures: [],
   skills: [],
 };
 

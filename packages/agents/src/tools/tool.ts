@@ -105,6 +105,8 @@ export interface ToolCaller {
    * is asked only by the trainer of a test run (KD-3); `null` — none.
    */
   readonly trainingId: string | null;
+  /** Set by the task's immutable input, never by a model's arguments. */
+  readonly procedureReadOnly?: true;
   /**
    * The caller's task list is fixed (the trainer's pool, design-task-list.md «Список тренера»): no task is created
    * or deleted, and the tasks with these numbers, and any above them, are moved by code only; `null` — an ordinary
@@ -146,6 +148,8 @@ export type ToolRunResult =
       readonly recorded?: readonly string[];
       /** The full result the step's commit stores under the call's id; the model got `text` (a wrapper when long). */
       readonly stored?: StoredToolResult;
+      /** The structured return value of a saved script, with secrets masked. */
+      readonly fullResult?: { readonly value: unknown };
       /** The child a `start_agent`-like call started. */
       readonly childAgentId?: string;
       /** The skill and the version a successful `read_skill` call read, kept in its result (KD-5). */

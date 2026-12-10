@@ -216,6 +216,7 @@ function teamV1(): DeepAgentContent {
     listDelegation: true,
     selfLearning: false,
     scripts: [],
+    procedures: [],
     skills: [],
   };
 }
@@ -600,6 +601,7 @@ describe('custom-agents / runtime - agents package (real runtime + Postgres, scr
           listDelegation: true,
           selfLearning: false,
           scripts: [],
+          procedures: [],
           skills: [],
         },
       });

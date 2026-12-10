@@ -1,5 +1,5 @@
 {
-  "id": "d6050a36-de60-45b7-8f88-aa0a08c59960",
+  "id": "21a13d8f-f8ac-4d51-ae5b-6bf827bb4b73",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1100,7 +1100,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"app\".\"messages\".\"kind\" in ('tool_confirmation', 'tool_decision', 'tool_sent', 'tool_result')",
+          "where": "\"app\".\"messages\".\"kind\" in ('procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'tool_result')",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -1152,11 +1152,11 @@
       "checkConstraints": {
         "messages_kind_check": {
           "name": "messages_kind_check",
-          "value": "\"app\".\"messages\".\"kind\" in ('task', 'user_message', 'agent_message', 'child_report', 'model_answer', 'tool_confirmation', 'tool_decision', 'tool_sent', 'run_attempt', 'tool_result', 'notice', 'event', 'compaction')"
+          "value": "\"app\".\"messages\".\"kind\" in ('task', 'user_message', 'agent_message', 'child_report', 'model_answer', 'procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'run_attempt', 'tool_result', 'notice', 'event', 'compaction')"
         },
         "messages_call_id_check": {
           "name": "messages_call_id_check",
-          "value": "(\"app\".\"messages\".\"call_id\" is not null) = (\"app\".\"messages\".\"kind\" in ('tool_confirmation', 'tool_decision', 'tool_sent', 'run_attempt', 'tool_result'))"
+          "value": "(\"app\".\"messages\".\"call_id\" is not null) = (\"app\".\"messages\".\"kind\" in ('procedure_operation', 'tool_confirmation', 'tool_decision', 'tool_sent', 'run_attempt', 'tool_result'))"
         }
       },
       "isRLSEnabled": false

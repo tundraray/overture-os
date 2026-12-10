@@ -8,6 +8,7 @@ import type { StepContext } from '@overture-os/runtime';
 
 import { awaitsTrainer } from '../../training/start-trainer';
 import type { Attendance } from '../../tools/tool';
+import { procedureReadTool } from '../../tools/procedure-read-only';
 import { isMcp, type SessionTool } from '../../tools/tool-registry';
 import type { BaseAgent } from '../base-agent';
 import { type OfferFacts, toolOffer } from '../rules/call-rule';
@@ -134,7 +135,12 @@ export async function offeredTools(
 
   const hidden: { tool: string; reason: string }[] = [];
   const narrowed: string[] = [];
-  const shown = tools.flatMap((tool): SessionTool[] => {
+  const shown = tools.flatMap((listed): SessionTool[] => {
+    const tool = procedureReadTool(listed, agent.caller);
+    if (tool === null) {
+      hidden.push({ tool: listed.name, reason: 'procedure_read_only' });
+      return [];
+    }
     const offer = toolOffer({
       ...toolFactsOf(tool),
       planMode,

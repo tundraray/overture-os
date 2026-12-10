@@ -110,7 +110,7 @@ function saveScopeOf(record: LibraryRecord): 'system' | 'user' {
 
 /**
  * The record with the fields the chat never sets (KD-2; agent-guidance KD-5): the skills of `previous`, and a
- * deep agent's self-learning flag and scripts of `previous`; none, off and none on a create.
+ * deep agent's self-learning flag, scripts and procedures of `previous`; none, off and none on a create.
  */
 function withKeptFields(
   record: ChatRecordInput,
@@ -123,35 +123,42 @@ function withKeptFields(
       ...record,
       body: { kind: 'agent', content: { ...body.content, skills } },
     };
-  const { selfLearning, scripts } =
+  const { selfLearning, scripts, procedures } =
     previous?.kind === 'deep_agent'
       ? previous.content
-      : { selfLearning: false, scripts: [] };
+      : { selfLearning: false, scripts: [], procedures: [] };
   return {
     ...record,
     body: {
       kind: 'deep_agent',
-      content: { ...body.content, selfLearning, scripts, skills },
+      content: { ...body.content, selfLearning, scripts, procedures, skills },
     },
   };
 }
 
-/** A chat edit that leaves a kept script without its owner, by the content's own rule (KD-2). */
-function scriptOwnerRefusal(record: ChatRecordInput): ChatRefusal | undefined {
+/** A chat edit that breaks a kept script or procedure reference, by the content's own rule. */
+function keptContentRefusal(record: ChatRecordInput): ChatRefusal | undefined {
   const { body } = record;
   if (body.kind !== 'deep_agent') return undefined;
   const issues =
     DeepAgentContentSchema.safeParse(body.content).error?.issues ?? [];
   // The tool's schema checked the rest of the content: any other issue here is a defect.
-  const other = issues.find(
-    ({ path }) => path[0] !== 'scripts' || path[2] !== 'owner',
-  );
+  const other = issues.find(({ path }) => {
+    const keptScript = path[0] === 'scripts' && path[2] === 'owner';
+    return path[0] !== 'procedures' && !keptScript;
+  });
   if (other !== undefined)
     throw new Error(
       `Unexpected deep agent content issue at ${other.path.join('.')}`,
     );
   const [issue] = issues;
   if (issue === undefined) return undefined;
+  if (issue.path[0] === 'procedures') {
+    return chatRefused('procedure_reference', {
+      path: issue.path.join('.'),
+      values: [issue.message],
+    });
+  }
   const owner = body.content.scripts[Number(issue.path[1])]?.owner;
   return chatRefused('script_owner', {
     path: issue.path.join('.'),
@@ -377,7 +384,7 @@ export class LibraryChatService {
       };
     }
     const next = withKeptFields(change.record, previous.body);
-    const ownerless = scriptOwnerRefusal(next);
+    const ownerless = keptContentRefusal(next);
     if (ownerless !== undefined) return ownerless;
     const request = this.chatSaveRequest(
       context,
@@ -439,7 +446,7 @@ export class LibraryChatService {
     if (next === null)
       throw new Error(`edit card of record ${card.recordId} has no record`);
     const kept = withKeptFields(next, current.body);
-    const ownerless = scriptOwnerRefusal(kept);
+    const ownerless = keptContentRefusal(kept);
     if (ownerless !== undefined) return ownerless;
     const request = this.chatSaveRequest(
       context,

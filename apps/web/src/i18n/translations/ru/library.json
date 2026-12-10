@@ -507,5 +507,16 @@
     "versionLineAnon": "Версия {version} · {date}",
     "activeBadge": "Активна",
     "showAll": "Показать все"
+  },
+  "procedures": {
+    "title": "Процедуры",
+    "operationCount": "{count, plural, one {# операция} few {# операции} many {# операций} other {# операции}}",
+    "inputs": "Входные параметры",
+    "operations": "Операции",
+    "completion": "Условия завершения",
+    "script": "Скрипт: {name}",
+    "task": "Агент: {name}",
+    "operationEvidence": "Доказательство: {name}",
+    "childEvidence": "Доказательство: {name}.{field}"
   }
 }

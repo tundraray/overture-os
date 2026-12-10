@@ -418,6 +418,7 @@ const HELPER_RUN: RunStart = {
 /** A changing tool the turn's tools lack, so the model step stored the name as asked, without a server. */
 const OPEN_PURGE: CallState = {
   callId: 'call-1',
+  origin: { kind: 'model' },
   answerSeq: 2,
   position: 0,
   tool: 'mcp__logs__purge',

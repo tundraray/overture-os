@@ -47,6 +47,7 @@ const deepAgent: RecordBody = {
     listDelegation: true,
     selfLearning: false,
     scripts: [],
+    procedures: [],
     skills: [],
   },
 };
