@@ -11,12 +11,15 @@ import {
   ChipRecordSchema,
   MEMORY_TOOLS,
   NOTEPAD_TOOLS,
+  PRESENT_TOOL,
   scriptNameOf,
   TRY_SCRIPT_TOOL,
   type ChatRecordTool,
 } from '@overture-os/contracts';
 import { FadeSlot, StatusGlyph } from '@/components/agent-status';
 import { ValueRows } from '@/features/chat/cards/value-rows';
+import { presentationSpec } from '@/features/chat/presentation/presentation-spec';
+import { PresentationView } from '@/features/chat/presentation/presentation-view';
 import { NO_RUN_VALUE, runCodeView } from '@/features/chat/cards/run-code';
 import { flatRows, valueRows } from '@/features/chat/cards/value-row-format';
 import { isRecordTool } from '@/features/chat/feed/to-feed';
@@ -89,6 +92,11 @@ const ToolFallbackImpl: ToolCallMessagePartComponent = ({
     result,
     artifact,
   };
+  if (toolName === PRESENT_TOOL) {
+    const spec = presentationSpec(args, artifact);
+    if (spec !== null)
+      return <PresentationView spec={spec} callId={toolCallId} />;
+  }
   return isRecordTool(toolName) ? (
     <RecordToolBlock {...props} toolName={toolName} />
   ) : (

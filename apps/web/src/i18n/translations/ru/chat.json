@@ -391,5 +391,19 @@
   },
   "branch": {
     "fromHere": "Ветка отсюда"
+  },
+  "presentation": {
+    "values": "Значения",
+    "label": "Название",
+    "unknown": "Неизвестно",
+    "diagramSource": "Исходный код Mermaid",
+    "details": "Детали отчёта",
+    "status": {
+      "pending": "Ожидает",
+      "running": "Выполняется",
+      "success": "Выполнено",
+      "warning": "Предупреждение",
+      "error": "Ошибка"
+    }
   }
 }

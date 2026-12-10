@@ -110,7 +110,10 @@ export const PresentArgsSchema = z
         case 'chart':
           item.points.forEach((point, i) => {
             if (point.values.length !== item.series.length)
-              issue([...path, 'points', i, 'values'], 'One value per series is required');
+              issue(
+                [...path, 'points', i, 'values'],
+                'One value per series is required',
+              );
           });
           break;
         case 'diagram':
@@ -120,7 +123,10 @@ export const PresentArgsSchema = z
               item.source.replace(/-->|->>|-->>|<--|<->/g, ''),
             )
           )
-            issue([...path, 'source'], 'Use a plain flowchart or sequence diagram without HTML, links, styles or directives');
+            issue(
+              [...path, 'source'],
+              'Use a plain flowchart or sequence diagram without HTML, links, styles or directives',
+            );
           break;
       }
     };
@@ -128,7 +134,9 @@ export const PresentArgsSchema = z
     report.blocks.forEach((item, i) => {
       if (item.kind === 'card') {
         count += item.blocks.length;
-        item.blocks.forEach((child, j) => check(child, ['blocks', i, 'blocks', j]));
+        item.blocks.forEach((child, j) =>
+          check(child, ['blocks', i, 'blocks', j]),
+        );
       } else {
         count += 1;
         check(item, ['blocks', i]);

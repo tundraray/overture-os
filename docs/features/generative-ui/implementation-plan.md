@@ -18,3 +18,7 @@ The renderer package compatibility and exact component API have not been verifie
 ## Implementation status (2026-12-10)
 
 Public documentation confirms a standalone rendering API and framework-neutral package; actual dependency installation and provider smoke tests remain open. The server contract and tool can be implemented independently of the selected renderer. Model guidance lives entirely in the tool description so scheduled turns do not receive it. No browser renderer yet.
+
+## Renderer implementation (2026-12-10)
+
+Verified exact installed assistant-ui source and used its existing headless GenerativeUIRender. No additional dependency for report layout. Added native static charts and a data table; Mermaid remains text/source until dependency integration. Fixed existing root tool-list expectations from CI. The new web code and server fixes require CI and a real browser check.

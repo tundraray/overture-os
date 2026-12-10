@@ -391,5 +391,19 @@
   },
   "branch": {
     "fromHere": "Branch from here"
+  },
+  "presentation": {
+    "values": "Data values",
+    "label": "Label",
+    "unknown": "Unknown",
+    "diagramSource": "Mermaid source",
+    "details": "Report details",
+    "status": {
+      "pending": "Pending",
+      "running": "Running",
+      "success": "Completed",
+      "warning": "Warning",
+      "error": "Failed"
+    }
   }
 }

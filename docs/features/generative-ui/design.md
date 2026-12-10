@@ -117,3 +117,7 @@ Check two critical defects at the lowest existing test level: a call outside Cha
 | Date | Change |
 |---|---|
 | 2026-12-10 | First design: main-chat scope, semantic catalog, model guidance, durable tool and web renderer. |
+
+## Renderer spike result (2026-12-10)
+
+The exact installed assistant-ui release [0.15.37](https://github.com/assistant-ui/assistant-ui/tree/8d69ac5074775af0a0ab6745684c6349d75d6a68) exports GenerativeUIRender and GenerativeUISpec from @assistant-ui/react. Use its allowlisted React renderer directly with the existing successful tool artifact, and the library's tool-name grouping rule to keep present outside collapsed tool groups. No new generative-ui package, compiler, runtime or lockfile change is required. This is a narrower implementation of KD-5. The shared schema validates before mapping to Report, Card and Leaf. The chart is a small static SVG over checked values using existing chart theme tokens with a table alternative. Existing inline-vis handles arbitrary sandboxed HTML; this feature does not generate or execute that HTML. Mermaid rendering still requires a verified dependency; until then the diagram block shows its description and source, not a rendered graph. Browser and CI verification remain open.

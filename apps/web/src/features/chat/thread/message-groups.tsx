@@ -1,5 +1,6 @@
 'use client';
 
+import { PRESENT_TOOL } from '@overture-os/contracts';
 import { useOpenOnMark } from '@/features/chat/feed/search-target';
 import {
   ToolGroupContent,
@@ -50,6 +51,7 @@ export const reasoningDuration = (timing: ThreadGroupPart['timing']) =>
     : Math.round((timing.completedAt - timing.startedAt) / 1000);
 export const messageGroupBy = groupPartByType({
   reasoning: ['group-chainOfThought', 'group-reasoning'],
+  [`tool-call:${PRESENT_TOOL}`]: [],
   'tool-call': ['group-chainOfThought', 'group-tool'],
   'standalone-tool-call': [],
 });

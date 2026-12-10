@@ -13,7 +13,7 @@ export const presentTool: InCommitAgentTool<PresentArgs> = {
     'Show a compact visual report in the current chat using collected facts.',
     'Use when visuals clarify metrics, comparisons, progress, trends or relationships. Answer simple questions directly in text.',
     'Use metrics for key values, status_list for task states, table for exact comparisons, bar for categories, line for trends, and diagram for architecture or processes.',
-    'Gather or calculate facts first. Use the user\'s language, readable labels and units. Mark estimates and examples; never invent data, sources or completed work.',
+    "Gather or calculate facts first. Use the user's language, readable labels and units. Mark estimates and examples; never invent data, sources or completed work.",
     'Use progress only with a known total. Include a text alternative to diagrams and a concise interpretation in your normal answer. Avoid repeating the report in prose.',
     'Compose subagent reports here. Display information only; no actions. If refused, correct the indicated field or answer in text.',
   ].join('\n'),

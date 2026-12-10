@@ -101,6 +101,7 @@ const SESSION_TOOLS = [
   'start_deep_agent',
   // Every session is offered ask_user (agent-guidance KD-1).
   'ask_user',
+  'present',
   'notepad_create',
   'notepad_append',
   'notepad_replace',
