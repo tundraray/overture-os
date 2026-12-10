@@ -78,7 +78,7 @@ present — собственный in_commit/readOnly инструмент ча�
 
 ### KD-6. Отчёт в тексте документа
 
-Тот же отчёт пишется в тексте ответа, отчёта агента или документа блокнота fenced-блоком с языком `report` и JSON аргументов present (`REPORT_FENCE_LANGUAGE` в contracts). Веб рисует его через существующий `visualizationLanguages` — тот же путь, что `inline-vis`, — проверяя JSON той же схемой `PresentArgsSchema` и показывая тем же `ReportView`. Текст, который ещё пишется, не JSON или не проходит схему, остаётся обычным блоком кода. Агенты узнают форму из одного абзаца в описаниях `notepad_create` и `notepad_append` — сжатый перечень блоков вместо полной схемы, которая добавила бы около 7.7 тыс. знаков к каждому вызову. Отдельного инструмента, хранилища или рендерера нет.
+Тот же отчёт пишется в тексте ответа, отчёта агента или документа блокнота fenced-блоком с языком `report` и JSON аргументов present (`REPORT_FENCE_LANGUAGE` в contracts). Веб рисует его через существующий `visualizationLanguages` — тот же путь, что `inline-vis`, — проверяя JSON той же схемой `PresentArgsSchema` и показывая тем же `ReportView`. Текст, который ещё пишется, не JSON или не проходит схему, остаётся обычным блоком кода. Агенты узнают форму из одного абзаца (`REPORT_BLOCK_RULE` в packages/agents) — сжатый перечень блоков вместо полной схемы, которая добавила бы около 7.7 тыс. знаков к каждому вызову. Его несут описания `notepad_create` и `notepad_append` (основной чат, глубокие агенты и их сабагенты) и промпт обычного агента со свободным ответом после общей политики; агент со структурным ответом (судья) и тренер его не получают. Отдельного инструмента, хранилища или рендерера нет.
 
 ## Architecture
 
@@ -121,4 +121,5 @@ Check two critical defects at the lowest existing test level: a call outside Cha
 |---|---|
 | 2026-12-10 | First design: main-chat scope, semantic catalog, model guidance, durable tool and web renderer. |
 | 2026-12-10 | Flat catalog with section; area, pie and scatter charts; timeline, heatmap, sortable table; more Mermaid types; the `report` fence in documents (KD-6). |
+| 2026-12-10 | The ordinary agent's prompt carries the `report` block rule (KD-6). |
 

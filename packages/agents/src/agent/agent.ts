@@ -2,6 +2,7 @@ import { type RecordHeader } from '../start/record-library';
 import type { StepContext } from '@overture-os/runtime';
 
 import { agentLines } from '../start/run-definition';
+import { REPORT_BLOCK_RULE } from '../tools/presentation/report-block';
 import type { ToolDeclaration } from '../tools/tool';
 import { BaseAgent } from './base-agent';
 import { withCoreAgentPolicy } from './core-policy';
@@ -12,11 +13,16 @@ import { withCoreAgentPolicy } from './core-policy';
  * of `BaseAgent`; what it may call (`start_agent`, the version's tools and servers) is the data of its version.
  */
 export class Agent extends BaseAgent {
-  /** Structured answer protocols (including the judge) keep their exact role instructions. */
+  /**
+   * Structured answer protocols (including the judge) keep their exact role instructions; a free answer gets the
+   * shared policy and the form of a visual report its report may carry (generative-ui design, KD-6).
+   */
   override get executionPrompt(): string {
     return (this.input.answerFields?.length ?? 0) > 0
       ? this.definition.prompt
-      : withCoreAgentPolicy(this.definition.prompt);
+      : withCoreAgentPolicy(
+          `${this.definition.prompt}\n\n${REPORT_BLOCK_RULE}`,
+        );
   }
 
   /**

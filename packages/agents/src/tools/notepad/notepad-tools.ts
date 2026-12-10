@@ -8,7 +8,6 @@ import {
   NOTEPAD_PAST_TOOL,
   NOTEPAD_READ_TOOL,
   NOTEPAD_REPLACE_TOOL,
-  REPORT_FENCE_LANGUAGE,
 } from '@overture-os/contracts';
 import type {
   DocumentsRepository,
@@ -24,6 +23,7 @@ import {
   pageAnswer,
   readPage,
 } from '../results/large-result';
+import { REPORT_BLOCK_RULE } from '../presentation/report-block';
 import type { InCommitAgentTool, ToolCaller, ToolRunResult } from '../tool';
 import {
   type DocumentEdit,
@@ -87,23 +87,6 @@ type ReadArgs = z.infer<typeof ReadArgsSchema>;
 
 const NoArgsSchema = z.object({});
 type NoArgs = z.infer<typeof NoArgsSchema>;
-
-/**
- * How a document shows a visual report: the `present` tool's arguments in a fenced block, which the documents and
- * reports draw as the chat's visual report (generative-ui design, KD-5). The compact form stands in for the schema.
- */
-const REPORT_BLOCK_RULE = [
-  `A document may show a visual report built only from collected facts: a fenced block \`\`\`${REPORT_FENCE_LANGUAGE} holding one JSON object {"title"?, "blocks": [...]} with a flat list of at most 12 blocks:`,
-  '{"kind":"section","title"} starts a titled group of the blocks after it; {"kind":"text","text"};',
-  '{"kind":"metrics","items":[{"label","value","detail"?,"status"?: neutral|success|warning|error}]};',
-  '{"kind":"status_list","items":[{"label","status": pending|running|success|warning|error,"detail"?}]};',
-  '{"kind":"progress","label","completed","total"}; {"kind":"table","columns":[...],"rows":[[one cell per column]]};',
-  '{"kind":"chart","title","variant": bar|line|area|pie|scatter,"unit"?,"series":[...],"points":[{"label","values":[one number or null per series]}]} (pie: one series; scatter: the first series is X);',
-  '{"kind":"timeline","phases":[{"title","when"?,"status"?,"detail"?}]};',
-  '{"kind":"heatmap","title","unit"?,"columns":[...],"matrix":[{"label","values":[one number or null per column]}]};',
-  '{"kind":"diagram","title","source": a Mermaid flowchart, sequenceDiagram, gantt, stateDiagram, classDiagram, erDiagram or timeline without links, styles or HTML,"description"}.',
-  'A block that is not valid JSON of this form is shown as code.',
-].join(' ');
 
 const CREATE_DESCRIPTION = [
   'Create a document in your notepad, which the user sees in the conversation and the agents working with you share.',
