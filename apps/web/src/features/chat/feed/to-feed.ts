@@ -561,7 +561,15 @@ export type FeedMessageMeta =
       fromConversation: boolean;
       senderDescription: string | null;
     }
-  | { kind: 'answer'; report: boolean; toolFree: boolean }
+  | {
+      kind: 'answer';
+      report: boolean;
+      toolFree: boolean;
+      /** The `seq` of each model answer the message joins, in order; its id is the last one's (`joinAnswers`). */
+      seqs: readonly number[];
+      /** From the start of the answers' turn to the last answer; null for a failure's error block. */
+      span: { startedAt: string; endedAt: string } | null;
+    }
   | { kind: 'draft' }
   | { kind: 'part' };
 
@@ -814,7 +822,64 @@ type EntryContext = {
   inheritedThrough: number;
   /** The feed is a conversation's: the chat agent's `notepad_create` is a document card (KD-7). */
   chatDocuments: boolean;
+  /** When the entry's turn began: its opening message, or the entry itself before any. */
+  turnStartedAt: string | null;
 };
+
+/** The `parentId` prefix of an earlier answer's text in a joined message: the turn's commentary, with its `seq`. */
+const COMMENTARY_PREFIX = 'commentary:';
+
+/** The `seq` of the answer a commentary text part came from; null for the message's own answer text or any other part. */
+export function commentarySeqOf(part: {
+  readonly parentId?: string;
+}): number | null {
+  return part.parentId?.startsWith(COMMENTARY_PREFIX) === true
+    ? Number(part.parentId.slice(COMMENTARY_PREFIX.length))
+    : null;
+}
+
+/** A model answer that joins the answers next to it: not a failure's error block. */
+function isJoinedAnswer(message: ThreadMessageLike): boolean {
+  const custom = message.metadata?.custom as FeedMessageMeta | undefined;
+  return custom?.kind === 'answer' && custom.span !== null;
+}
+
+/**
+ * Two answers of one turn as one feed message, so its reasoning, calls and commentary fold into one activity row
+ * (generative-ui run activity). The earlier answer's text becomes commentary marked with its `seq`; the later answer's
+ * text stays the message's answer. The message keeps the later answer's id, flags and end, and the turn's start.
+ */
+function joinAnswers(
+  earlier: ThreadMessageLike,
+  later: ThreadMessageLike,
+): ThreadMessageLike {
+  const first = earlier.metadata?.custom as Extract<
+    FeedMessageMeta,
+    { kind: 'answer' }
+  >;
+  const last = later.metadata?.custom as Extract<
+    FeedMessageMeta,
+    { kind: 'answer' }
+  >;
+  const commentary = `${COMMENTARY_PREFIX}${first.seqs.at(-1)}`;
+  const earlierParts = (earlier.content as readonly LikePart[]).map((part) =>
+    part.type === 'text' && part.parentId === undefined
+      ? { ...part, parentId: commentary }
+      : part,
+  );
+  return {
+    ...later,
+    content: [...earlierParts, ...(later.content as readonly LikePart[])],
+    metadata: meta({
+      ...last,
+      seqs: [...first.seqs, ...last.seqs],
+      span:
+        first.span === null || last.span === null
+          ? null
+          : { startedAt: first.span.startedAt, endedAt: last.span.endedAt },
+    }),
+  };
+}
 
 function entryMessage(
   view: FeedView,
@@ -828,6 +893,7 @@ function entryMessage(
     awaitedTools,
     fileNames,
     inheritedThrough,
+    turnStartedAt,
   } = context;
   const id = `seq-${entry.seq}`;
   const starred =
@@ -898,8 +964,6 @@ function entryMessage(
       // turn-context AC-02.6: the model's reasoning stands before its answer, drawn by the reasoning row.
       if (entry.content.reasoning !== null)
         parts.push({ type: 'reasoning', text: entry.content.reasoning });
-      if (entry.content.text !== '')
-        parts.push({ type: 'text', text: entry.content.text });
       for (const call of entry.content.toolCalls) {
         const result = results.get(call.callId);
         if (isDrawnCall(call, result, context))
@@ -912,6 +976,9 @@ function entryMessage(
             }),
           );
       }
+      // The text after the calls: the turn's work folds into one activity row above it (run activity).
+      if (entry.content.text !== '')
+        parts.push({ type: 'text', text: entry.content.text });
       if (parts.length === 0) return null;
       const toolFree = entry.content.toolCalls.length === 0;
       // AV-04: on an agent page the answer that ends a turn without calls is the agent's report.
@@ -921,7 +988,16 @@ function entryMessage(
         role: 'assistant',
         createdAt,
         content: parts,
-        metadata: meta({ kind: 'answer', report, toolFree }),
+        metadata: meta({
+          kind: 'answer',
+          report,
+          toolFree,
+          seqs: [entry.seq],
+          span: {
+            startedAt: turnStartedAt ?? entry.createdAt,
+            endedAt: entry.createdAt,
+          },
+        }),
       };
     }
     case 'child_report': {
@@ -968,6 +1044,8 @@ function entryMessage(
             kind: 'answer',
             report: false,
             toolFree: false,
+            seqs: [entry.seq],
+            span: null,
           }),
         };
       }
@@ -1472,6 +1550,7 @@ export function toFeed(
     inheritedThrough:
       view.kind === 'thread' ? (view.thread.forkedFrom?.throughSeq ?? 0) : 0,
     chatDocuments: view.kind === 'thread',
+    turnStartedAt: null,
   };
 
   // Anchor −1 places an item before every entry.
@@ -1496,13 +1575,23 @@ export function toFeed(
   // The trainer's cards and the schedule and task cards wait for the end of the turn: the agent's text, often in a later
   // answer, explains them first, so a card stands under the reply.
   let turnCards: ThreadMessageLike[] = [];
+  let turnStartedAt: string | null = null;
   entries.forEach((entry, index) => {
     if (OPENS_TURN.has(entry.kind)) {
       messages.push(...turnCards);
       turnCards = [];
+      turnStartedAt = entry.createdAt;
     }
-    const message = entryMessage(view, entry, context);
-    if (message !== null) messages.push(message);
+    const message = entryMessage(view, entry, { ...context, turnStartedAt });
+    const previous = messages.at(-1);
+    if (
+      message !== null &&
+      previous !== undefined &&
+      isJoinedAnswer(previous) &&
+      isJoinedAnswer(message)
+    )
+      messages[messages.length - 1] = joinAnswers(previous, message);
+    else if (message !== null) messages.push(message);
     // A training card stands right under the answer that started the training, not at the end of its long turn.
     const trainingCard = trainingCards.get(entry.seq);
     if (trainingCard !== undefined)

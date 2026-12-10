@@ -205,8 +205,14 @@ describe('Scaffold localisation (UXRD 10.2): key screens carry no English string
       .closest<HTMLElement>('[data-role="assistant"]');
     expect(reply).not.toBeNull();
     if (reply === null) return;
+    // The reply's reasoning and calls fold into one activity row; opened, it shows them in Russian too.
+    await user.click(
+      within(reply).getByRole('button', {
+        name: 'Готово · 2 вызова инструментов',
+      }),
+    );
     expect(
-      within(reply).getByRole('button', { name: /^Рассуждения/ }),
+      await within(reply).findByRole('button', { name: /^Рассуждения/ }),
     ).toBeInTheDocument();
     expect(
       within(reply).getByRole('button', { name: '2 вызова инструментов' }),

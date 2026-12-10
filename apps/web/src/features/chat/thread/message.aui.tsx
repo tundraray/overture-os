@@ -17,13 +17,14 @@ import {
 import {
   SEARCH_MARK_CLASS,
   useMessageMarkProps,
+  useSeqMarkProps,
 } from '@/features/chat/feed/search-target';
 import { ToolFallback } from '@/features/chat/thread/tool-fallback.aui';
 import { viewSourceKeyOf } from '@/features/chat/feed/feed-store';
 import { sourceOfKey } from '@/lib/shell/feed-source';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { useFeedSelector, useOpenTab } from '@/features/chat/feed/feed-context';
-import { feedSeqOf } from '@/features/chat/feed/to-feed';
+import { commentarySeqOf, feedSeqOf } from '@/features/chat/feed/to-feed';
 import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 import {
@@ -34,7 +35,7 @@ import {
   useAui,
   useAuiState,
 } from '@assistant-ui/react';
-import { useContext, type FC } from 'react';
+import { useContext, type FC, type PropsWithChildren } from 'react';
 import { CopyTextButton } from './copy-text-button';
 import { MESSAGE_ACTIONS_CLASS } from './message-action';
 import {
@@ -51,6 +52,7 @@ import {
   DefaultToolGroup,
   messageGroupBy,
   reasoningDuration,
+  RunActivity,
 } from './message-groups';
 import { SourceCaption, useSourceCaption } from './source-caption';
 
@@ -84,14 +86,22 @@ const MessageError: FC = () => (
  */
 const AnswerText: FC = () => {
   const openTab = useOpenTab('visualization');
-  const seq = useAuiState((s) => feedSeqOf(s.message.id));
+  // An earlier answer's text in a joined message keeps its own entry: its `seq` opens its visualizations and marks it.
+  const commentarySeq = useAuiState((s) =>
+    s.part.type === 'text' ? commentarySeqOf(s.part) : null,
+  );
+  const messageSeq = useAuiState((s) => feedSeqOf(s.message.id));
+  const caption = useSourceCaption();
+  const seq = commentarySeq ?? messageSeq;
   const { SelectionAction: selectionTakesAnswer } = useContext(
     ThreadComponentsContext,
   );
   // DC-3: "Ask aside" cuts its branch only after an answer without tool calls (improvements KD-3); a nested feed's answers
   // stand under no such action.
   const toolFree = useAuiState(
-    (s) => s.message.metadata.custom['toolFree'] === true,
+    (s) =>
+      s.message.metadata.custom['toolFree'] === true &&
+      (s.part.type !== 'text' || commentarySeqOf(s.part) === null),
   );
   const sourceKey = useFeedSelector(
     (state) => viewSourceKeyOf(state.view),
@@ -112,8 +122,12 @@ const AnswerText: FC = () => {
             },
             button,
           );
-  return (
+  return commentarySeq === null ? (
     <>
+      {/* «Report» names the answer that ends the turn, so it stands over the answer's text, under the activity row. */}
+      {caption !== null && (
+        <SourceCaption text={caption} className="mt-1 mb-1" />
+      )}
       <div
         {...MESSAGE_TEXT_PROPS}
         {...answerSeqProps(
@@ -127,6 +141,25 @@ const AnswerText: FC = () => {
       </div>
       <SelectionActionsPlace />
     </>
+  ) : (
+    <CommentaryText seq={commentarySeq}>
+      <VisualizationPlaceContext value={{ kind: 'answer', open }}>
+        <MarkdownText componentsByLanguage={visualizationLanguages} />
+      </VisualizationPlaceContext>
+    </CommentaryText>
+  );
+};
+
+/** An earlier answer's text inside the turn's activity row: found and marked by its own `seq`. */
+const CommentaryText: FC<PropsWithChildren<{ seq: number }>> = ({
+  seq,
+  children,
+}) => {
+  const markProps = useSeqMarkProps(seq);
+  return (
+    <div {...markProps} className={cn('px-2 py-1', SEARCH_MARK_CLASS)}>
+      {children}
+    </div>
   );
 };
 
@@ -134,7 +167,6 @@ export const AssistantMessage: FC = () => {
   const t = useTranslations('chat');
   const isBlank = useAuiState(isBlankReply);
   const isDraftReasoning = useAuiState(reasonsInDraft);
-  const caption = useSourceCaption();
   const markProps = useMessageMarkProps();
 
   return (
@@ -158,16 +190,11 @@ export const AssistantMessage: FC = () => {
             data-slot="aui_assistant-message-content"
             className="text-foreground px-2 text-sm leading-relaxed wrap-break-word"
           >
-            {caption !== null && (
-              <SourceCaption text={caption} className="mb-1" />
-            )}
             <MessagePrimitive.GroupedParts groupBy={messageGroupBy}>
               {({ part, children }) => {
                 switch (part.type) {
-                  case 'group-chainOfThought':
-                    return (
-                      <div data-slot="aui_chain-of-thought">{children}</div>
-                    );
+                  case 'group-activity':
+                    return <RunActivity group={part}>{children}</RunActivity>;
                   case 'group-tool':
                     return (
                       <DefaultToolGroup group={part}>

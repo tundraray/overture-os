@@ -233,6 +233,12 @@
     "movedOn": "The conversation has moved on — this answer can't be retried.",
     "failed": "Couldn't retry. Try again."
   },
+  "activity": {
+    "working": "Working",
+    "worked": "Worked for {duration}",
+    "thought": "Thought for {duration}",
+    "done": "Done"
+  },
   "reasoning": "Reasoning",
   "reasoningWithDuration": "Reasoning ({seconds} s)",
   "tool": {

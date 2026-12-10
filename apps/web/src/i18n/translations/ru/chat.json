@@ -233,6 +233,12 @@
     "movedOn": "Беседу уже продолжили — этот ответ не повторить.",
     "failed": "Не удалось повторить. Попробуйте ещё раз."
   },
+  "activity": {
+    "working": "Работает",
+    "worked": "Работал {duration}",
+    "thought": "Думал {duration}",
+    "done": "Готово"
+  },
   "reasoning": "Рассуждения",
   "reasoningWithDuration": "Рассуждения ({seconds} с)",
   "tool": {

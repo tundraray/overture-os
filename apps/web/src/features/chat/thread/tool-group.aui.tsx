@@ -2,7 +2,6 @@
 
 import { useCallback, useRef, type ComponentProps } from 'react';
 import { useScrollLock } from '@assistant-ui/react';
-import { useTranslations } from 'next-intl';
 import { StatusGlyph } from '@/components/agent-status';
 import { LoaderCircleIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -51,14 +50,14 @@ function ToolGroupRoot({
   );
 }
 
+/** A collapsed row's text — a group's count of calls, an activity's summary — with the spinner while it runs. */
 function ToolGroupTrigger({
-  count,
+  label,
   active,
 }: {
-  count: number;
+  label: string;
   active: boolean;
 }) {
-  const t = useTranslations('formats');
   return (
     <CollapsibleTrigger
       data-slot="tool-group-trigger"
@@ -73,7 +72,7 @@ function ToolGroupTrigger({
         data-slot="tool-group-trigger-label"
         className={cn('min-w-0 truncate', active && 'shimmer')}
       >
-        {t('toolCallCount', { count })}
+        {label}
       </span>
       <TimelineChevron />
     </CollapsibleTrigger>

@@ -270,10 +270,8 @@ describe('Thread: the target of an opened match (UC-3)', () => {
     // Act (row 3): the start of a sub-agent, which the conversation draws as its card
     await openMatch(3, '/chat/t-1');
 
-    // Assert (row 3): the conversation is open as usual, nothing is marked or scrolled, the previous mark is gone
-    expect(
-      await screen.findByText('Starting the analysis.'),
-    ).toBeInTheDocument();
+    // Assert (row 3): the conversation is open as usual, nothing is marked or scrolled, the previous mark is gone; the
+    // turn's earlier text «Starting the analysis.» is commentary inside its closed activity row
     expect(await screen.findByText('Done.')).toBeInTheDocument();
     // Gives the feed the frames in which it would look for the target.
     await new Promise((resolve) => setTimeout(resolve, 100));
