@@ -76,13 +76,16 @@ export function useSeedText(target: SeedTarget | undefined): void {
 
 /**
  * composer-context KD-1: the field of `target` is saved after every change and, once the user is read, opens with
- * its saved content — the text only into an empty field; the caret lands after it as the value is set.
+ * its saved content — the text only into an empty field; the caret lands after it as the value is set. The quote over
+ * the field is saved and restored with it (KD-3): the target's quote in memory — the user's, or the one a branch of
+ * "Ask aside" waits with — replaces the field's.
  */
 export function useSavedField(target: SeedTarget | undefined): void {
   const aui = useAui();
   const { composerSeed, currentUser } = useShellServices();
   const known = useStore(currentUser, (state) => state.user !== null);
   const text = useAuiState((s) => s.composer.text);
+  const quote = useAuiState((s) => s.composer.quote);
   const openedRef = useRef<SeedTarget | null>(null);
   useEffect(() => {
     if (!known || target === undefined) return;
@@ -90,12 +93,16 @@ export function useSavedField(target: SeedTarget | undefined): void {
     const saved = composerSeed.open(target);
     if (saved !== null && aui.composer.getState().text === '')
       aui.composer.setText(saved);
+    const savedQuote = composerSeed.getState().quotes.get(target);
+    if (savedQuote !== undefined) aui.composer.setQuote(savedQuote);
   }, [aui, composerSeed, known, target]);
   // Runs after the open above: it reads the field as the open left it, not the text this render saw.
   useEffect(() => {
     if (target === undefined || openedRef.current !== target) return;
-    composerSeed.type(target, aui.composer.getState().text);
-  }, [aui, composerSeed, target, text]);
+    const field = aui.composer.getState();
+    composerSeed.type(target, field.text);
+    composerSeed.quote(target, field.quote);
+  }, [aui, composerSeed, target, text, quote]);
 }
 
 type FieldMessage = {

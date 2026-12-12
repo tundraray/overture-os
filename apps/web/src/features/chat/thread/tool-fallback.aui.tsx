@@ -1,29 +1,27 @@
 'use client';
 
 import { memo } from 'react';
-import { useFormatter, useMessages, useTranslations } from 'next-intl';
+import { useMessages, useTranslations } from 'next-intl';
 import { PencilOffIcon } from 'lucide-react';
-import {
-  useAuiState,
-  type ToolCallMessagePartComponent,
+import type {
+  ToolCallMessagePartComponent,
+  ToolCallMessagePartProps,
 } from '@assistant-ui/react';
 import {
+  ASK_USER_TOOL,
   ChipRecordSchema,
   MEMORY_TOOLS,
   NOTEPAD_TOOLS,
-  PRESENT_TOOL,
   TRY_SCRIPT_TOOL,
   type ChatRecordTool,
+  type ProcedureCallView,
 } from '@overture-os/contracts';
 import { FadeSlot, StatusGlyph } from '@/components/agent-status';
 import { ProcedureProgress } from './procedure-progress';
 import { ValueRows } from '@/features/chat/cards/value-rows';
-import { presentationSpec } from '@/features/chat/presentation/presentation-spec';
-import { PresentationView } from '@/features/chat/presentation/presentation-view';
 import { NO_RUN_VALUE, runCodeView } from '@/features/chat/cards/run-code';
 import { flatRows, valueRows } from '@/features/chat/cards/value-row-format';
 import { isRecordTool } from '@/features/chat/feed/to-feed';
-import { formatListTime } from '@/i18n/formats';
 import { cn } from '@/lib/utils';
 import {
   CollapsibleRoot as Collapsible,
@@ -51,6 +49,7 @@ import {
   outcomeOf,
   textField,
   toolCallNaming,
+  useCallTime,
   useKnownConnections,
 } from './tool-call-outcome';
 import {
@@ -75,33 +74,40 @@ function RecordToolBlock(props: ToolBlockProps & { toolName: ChatRecordTool }) {
  * and, for a finished call with a result, the result — as rows when it is a flat object. Decisions are
  * not taken here — the waiting stack does that (feed-widgets KD-5).
  */
-const ToolFallbackImpl: ToolCallMessagePartComponent = ({
+const ToolFallbackImpl: ToolCallMessagePartComponent = (call) => {
+  const props = blockProps(call);
+  return isRecordTool(call.toolName) ? (
+    <RecordToolBlock {...props} toolName={call.toolName} />
+  ) : (
+    <ToolBlock {...props} />
+  );
+};
+
+/** The block's props from a call's part. */
+function blockProps({
   toolCallId,
   toolName,
   args,
   argsText,
   result,
   artifact,
-}) => {
-  const props = {
-    callId: toolCallId,
-    toolName,
-    args,
-    argsText,
-    result,
-    artifact,
-  };
-  if (toolName === PRESENT_TOOL) {
-    const spec = presentationSpec(args, artifact);
-    if (spec !== null)
-      return <PresentationView spec={spec} callId={toolCallId} />;
-  }
-  return isRecordTool(toolName) ? (
-    <RecordToolBlock {...props} toolName={toolName} />
-  ) : (
-    <ToolBlock {...props} />
-  );
-};
+}: ToolCallMessagePartProps): ToolBlockProps {
+  return { callId: toolCallId, toolName, args, argsText, result, artifact };
+}
+
+/**
+ * The `procedure` record's row (agent-procedures KD-2): the shared block, its outcome from the procedure's status and
+ * its operations in the details.
+ */
+export function ProcedureRow({
+  data,
+  call,
+}: {
+  data: ProcedureCallView;
+  call: ToolCallMessagePartProps;
+}) {
+  return <ToolBlock {...blockProps(call)} procedure={data} />;
+}
 
 type ToolBlockProps = {
   /** The call's id: an opened search match finds the block by it (KD-7). */
@@ -113,6 +119,8 @@ type ToolBlockProps = {
   artifact: unknown;
   /** The block's own title (a record tool's, MC-23); the catalogue's or the server's when absent or null. */
   title?: string | null;
+  /** The procedure the call runs, given by its record (agent-procedures KD-2). */
+  procedure?: ProcedureCallView;
 };
 
 function ToolBlock({
@@ -123,11 +131,15 @@ function ToolBlock({
   result,
   artifact,
   title,
+  procedure,
 }: ToolBlockProps) {
   // The block an opened search match points at is expanded and marked (search-result.md, the match target).
   const { tools } = useMessages();
-  const { procedure, server, scriptName, toolTitle, labels, name } =
-    toolCallNaming(tools, toolName, artifact);
+  const { server, scriptName, toolTitle, labels, name } = toolCallNaming(
+    tools,
+    toolName,
+    artifact,
+  );
   const [open, setOpen] = useOpenOnMark(
     (mark) =>
       mark.callId === callId ||
@@ -136,8 +148,6 @@ function ToolBlock({
       ) === true,
   );
   const markProps = useCallMarkProps(callId);
-  const messageCreatedAt = useAuiState((s) => s.message.createdAt);
-  const format = useFormatter();
   const t = useTranslations('errors');
   const tChat = useTranslations('chat');
   const tAgents = useTranslations('agents');
@@ -153,7 +163,11 @@ function ToolBlock({
             ? 'interrupted'
             : 'running';
   const look = OUTCOME_LOOK[outcome];
-  const outcomeText = tChat(`tool.outcome.${outcome}`);
+  // A waiting question reads «Waiting for your answer» (question-card.md, «Квитанция в ленте»).
+  const outcomeText =
+    outcome === 'awaiting_confirmation' && toolName === ASK_USER_TOOL
+      ? tAgents('question.receipt.waiting')
+      : tChat(`tool.outcome.${outcome}`);
   const connections = useKnownConnections();
   const connectServer = connectServerOf(toolName, server, args);
   /** CC-02: the expanded row shows the asked server's address beside its name, when the shell knows it. */
@@ -205,11 +219,7 @@ function ToolBlock({
     textField(artifact, 'fileName') ??
     connectServer ??
     technicalName;
-  const at =
-    textField(artifact, 'startedAt') ??
-    textField(artifact, 'finishedAt') ??
-    messageCreatedAt.toISOString();
-  const time = formatListTime(format, at);
+  const { at, time } = useCallTime(artifact);
   // The library line reads the library list from the shell, so other blocks never mount it.
   const libraryRefusal = outcome === 'refused' && LIBRARY_TOOLS.has(toolName);
   const reason = libraryRefusal
@@ -274,7 +284,7 @@ function ToolBlock({
           {toolLabel}
         </span>
         {procedure !== undefined && (
-          <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
+          <span className="text-muted-foreground shrink-0 text-caption tabular-nums">
             {tChat('tool.procedure.progress', {
               done: procedure.operations.filter(
                 (op) => op.status === 'completed',
@@ -288,7 +298,7 @@ function ToolBlock({
             data-slot="tool-fallback-detail"
             title={detail}
             className={cn(
-              'text-subtle-foreground min-w-0 shrink-[2] truncate text-xs',
+              'text-subtle-foreground min-w-0 shrink-[2] truncate text-caption',
               (detail === technicalName || detail === connectServer || trial) &&
                 'font-mono',
             )}
@@ -298,7 +308,7 @@ function ToolBlock({
         ) : null}
         {/* Below 768 px the outcome text and the time give their place to the tool's name: the outcome icon
             stays, and the row's accessible name keeps both. */}
-        <span className="flex shrink-0 items-center gap-1 text-xs whitespace-nowrap max-md:hidden">
+        <span className="flex shrink-0 items-center gap-1 text-caption whitespace-nowrap max-md:hidden">
           <span aria-hidden>·</span>
           <span className={look.tone}>{outcomeText}</span>
           <span aria-hidden>·</span>
@@ -309,7 +319,7 @@ function ToolBlock({
         <TimelineChevron />
       </CollapsibleTrigger>
       {procedure !== undefined && 'reason' in procedure ? (
-        <p className="text-muted-foreground px-2 text-xs leading-4 break-words">
+        <p className="text-muted-foreground px-2 text-caption break-words">
           {procedure.reason}
         </p>
       ) : libraryRefusal ? (
@@ -367,7 +377,7 @@ function ToolBlock({
             />
           ) : null}
           {recorded !== null ? (
-            <p className="text-muted-foreground flex items-start gap-1.5 text-xs leading-4">
+            <p className="text-muted-foreground flex items-start gap-1.5 text-caption">
               <PencilOffIcon aria-hidden className="size-3.5 shrink-0" />
               <span className="min-w-0 break-words">
                 {tChat('tool.recordedLine')}{' '}

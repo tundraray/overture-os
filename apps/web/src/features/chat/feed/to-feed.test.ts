@@ -1,4 +1,4 @@
-import type { FileSummary, HistoryEntry } from '@overture-os/contracts';
+import type { FileSummary, Form, HistoryEntry } from '@overture-os/contracts';
 import type { ThreadMessageLike } from '@assistant-ui/react';
 import { describe, expect, it } from 'vitest';
 
@@ -26,13 +26,16 @@ import {
   feedViewOf,
   isOwnTextMessage,
   newDividerSeq,
+  scheduleCardOf,
   stripAgents,
+  taskCardOf,
   toFeed,
   trayEntries,
   waitingDecisions,
   type Draft,
   type DraftPart,
   type OptimisticEntry,
+  type ToolCallOf,
   type AnswerRefusedPartData,
   type EventPartData,
   type TrainingCardPartData,
@@ -61,6 +64,17 @@ function summary(messages: readonly ThreadMessageLike[]): string[] {
 }
 
 const task = historyEntry({ kind: 'task', seq: 1 });
+
+/** A built-in call with `args` that succeeded with `result`, as its part carries it. */
+const succeeded = (
+  args: Record<string, unknown>,
+  result: string,
+): ToolCallOf => ({
+  toolName: 'tool',
+  args,
+  result,
+  artifact: { server: null, outcome: 'success' },
+});
 
 /** A model answer at `seq` with text and finished calls `calls` (callId, tool). */
 function answer(
@@ -102,17 +116,24 @@ function result(
   });
 }
 
-/** The chat's `ask_user` call at `seq` with one question. */
-const ASKED = [
-  {
-    question: 'Which service should I review?',
-    options: [
-      { label: 'payments', description: 'Checkout desk' },
-      { label: 'checkout', description: 'Cart' },
-    ],
-    multiSelect: false,
-  },
-];
+/** The form of the chat's `ask_user` call: one step with options. */
+const ASKED = {
+  title: 'Review scope',
+  steps: [
+    {
+      kind: 'choice',
+      id: 'service',
+      header: 'Service',
+      question: 'Which service should I review?',
+      options: [
+        { label: 'payments', description: 'Checkout desk' },
+        { label: 'checkout', description: 'Cart' },
+      ],
+      multiSelect: false,
+      allowOther: true,
+    },
+  ],
+} satisfies Form;
 const askAnswer = (seq: number, callId: string): HistoryEntry =>
   historyEntry({
     kind: 'model_answer',
@@ -124,7 +145,7 @@ const askAnswer = (seq: number, callId: string): HistoryEntry =>
           callId,
           tool: 'ask_user',
           server: null,
-          args: { questions: ASKED },
+          args: ASKED,
           state: 'done' as const,
         },
       ],
@@ -137,8 +158,8 @@ const questionCard = (agentId: string) =>
     kind: 'agents.question',
     tool: 'ask_user',
     server: null,
-    args: { questions: ASKED },
-    content: { questions: ASKED },
+    args: ASKED,
+    content: ASKED,
     createdAt: fixtureTime(2.5),
   });
 
@@ -324,85 +345,6 @@ describe('toFeed', () => {
         'seq-2 tool:start_agent#c2 tool:start_agent#c3',
         'agent-a1 data-run-card',
       ],
-      tray: [],
-    },
-    {
-      // feed-widgets KD-5: a schedule's successful call is its schedule card, not a call row.
-      name: 'a successful manage_schedule call is its schedule card',
-      view: conversationView({
-        entries: [
-          task,
-          historyEntry({
-            kind: 'model_answer',
-            seq: 2,
-            content: {
-              text: 'Reply',
-              toolCalls: [
-                {
-                  callId: 'c1',
-                  tool: 'manage_schedule',
-                  server: null,
-                  args: { action: 'create' },
-                  state: 'done' as const,
-                },
-              ],
-            },
-          }),
-          historyEntry({
-            kind: 'tool_result',
-            seq: 3,
-            content: {
-              callId: 'c1',
-              tool: 'manage_schedule',
-              server: null,
-              outcome: 'success',
-              text: 'Schedule s-1: Payments summary',
-            },
-          }),
-        ],
-      }),
-      draft: null,
-      optimistic: [],
-      feed: ['seq-1', 'seq-2', 'schedule-c1 data-schedule-card'],
-      tray: [],
-    },
-    {
-      // tracker-chat KD-4, AC-07.1, AC-07.5: a successful manage_task is its task card; a refused one keeps its row.
-      name: 'a successful manage_task call is its task card, a refused one stays a row',
-      view: conversationView({
-        entries: [
-          task,
-          historyEntry({
-            kind: 'model_answer',
-            seq: 2,
-            content: {
-              text: 'Reply',
-              toolCalls: ['c1', 'c2'].map((callId) => ({
-                callId,
-                tool: 'manage_task',
-                server: null,
-                args: { action: 'change' },
-                state: 'done' as const,
-              })),
-            },
-          }),
-          historyEntry({
-            kind: 'tool_result',
-            seq: 3,
-            content: {
-              callId: 'c1',
-              tool: 'manage_task',
-              server: null,
-              outcome: 'success',
-              text: 'Task t-1: Alerts: prod\nChanged. Status: done.',
-            },
-          }),
-          result(4, 'c2', 'manage_task', 'refused'),
-        ],
-      }),
-      draft: null,
-      optimistic: [],
-      feed: ['seq-1', 'seq-2 tool:manage_task#c2', 'task-c1 data-task-card'],
       tray: [],
     },
     {
@@ -955,56 +897,72 @@ describe('toFeed', () => {
     });
   });
 
-  // tracker-chat design-extras KD-5, AC-09.2: a delegated task's card names its agent from the result's second line,
-  // not from the call's arguments, which hold only the agent's id.
-  it("a delegated task's card carries the agent the result names", () => {
-    const view = conversationView({
-      entries: [
-        task,
-        historyEntry({
-          kind: 'model_answer',
-          seq: 2,
-          content: {
-            text: 'Reply',
-            toolCalls: [
-              {
-                callId: 'c1',
-                tool: 'manage_task',
-                server: null,
-                args: { action: 'delegate', taskId: 't-1', agentId: 'a-1' },
-                state: 'done' as const,
-              },
-            ],
-          },
-        }),
-        historyEntry({
-          kind: 'tool_result',
-          seq: 3,
-          content: {
-            callId: 'c1',
-            tool: 'manage_task',
-            server: null,
-            outcome: 'success',
-            text: 'Task t-1: Alerts\nDelegated to agent "Log analyst". Status: in_progress.',
-          },
-        }),
-      ],
-    });
-
-    const card = toFeed(feedViewOf(view), null, [])
-      .flatMap((message) =>
-        typeof message.content === 'string' ? [] : message.content,
-      )
-      .find((part) => part.type === 'data-task-card');
-
-    expect(card).toMatchObject({
-      data: {
+  // chat-scheduling KD-1, tracker-chat KD-4 and design-extras KD-5 (AC-07.1, AC-07.5, AC-09.2): what a tool record's card
+  // reads from its call. A delegated task names its agent from the result's second line, not from the call's arguments,
+  // which hold only the agent's id; a refused call or a first line of another kind is no card (null: the call's row).
+  it.each<{
+    name: string;
+    read: (call: ToolCallOf) => unknown;
+    call: ToolCallOf;
+    card: unknown;
+  }>([
+    {
+      name: 'a successful manage_schedule call',
+      read: scheduleCardOf,
+      call: succeeded({ action: 'create' }, 'Schedule s-1: Payments summary'),
+      card: {
+        scheduleId: 's-1',
+        name: 'Payments summary',
+        action: 'create',
+        accessDropped: false,
+      },
+    },
+    {
+      name: 'a successful manage_task call',
+      read: taskCardOf,
+      call: succeeded(
+        { action: 'change' },
+        'Task t-1: Alerts: prod\nChanged. Status: done.',
+      ),
+      card: {
         taskId: 't-1',
+        title: 'Alerts: prod',
+        action: 'change',
+        forwarded: false,
+      },
+    },
+    {
+      name: 'a delegated task',
+      read: taskCardOf,
+      call: succeeded(
+        { action: 'delegate', taskId: 't-1', agentId: 'a-1' },
+        'Task t-1: Alerts\nDelegated to agent "Log analyst". Status: in_progress.',
+      ),
+      card: {
+        taskId: 't-1',
+        title: 'Alerts',
         action: 'delegate',
         forwarded: false,
         agent: 'Log analyst',
       },
-    });
+    },
+    {
+      name: 'a refused manage_task call',
+      read: taskCardOf,
+      call: {
+        ...succeeded({ action: 'change' }, 'Refused'),
+        artifact: { server: null, outcome: 'refused' },
+      },
+      card: null,
+    },
+    {
+      name: 'a manage_schedule result that names no schedule',
+      read: scheduleCardOf,
+      call: succeeded({ action: 'create' }, 'Done'),
+      card: null,
+    },
+  ])('$name', ({ read, call, card }) => {
+    expect(read(call)).toEqual(card);
   });
 
   // The `delta` rule, per kind (model-catalogue KD-5, AC-20.1): a part delivered twice or after a gap neither doubles
@@ -1258,6 +1216,60 @@ describe('toFeed', () => {
     });
 
     expect(summary(toFeed(view, draft, []))).toEqual(feed);
+  });
+
+  // chat-forms KD-5, AC-05.1, «Часть вызова в ленте»: only a successful MCP call whose result names a `ui://` widget
+  // carries `mcp.app`. Catches a widget drawn over a failed call, or a call without a widget handed to the MCP App slot.
+  it.each<{
+    name: string;
+    outcome: 'success' | 'tool_error';
+    resourceUri?: string;
+    app: unknown;
+  }>([
+    {
+      name: 'a successful call with a widget',
+      outcome: 'success',
+      resourceUri: 'ui://tracker/ticket-card',
+      app: { resourceUri: 'ui://tracker/ticket-card', serverId: 'tracker' },
+    },
+    {
+      name: 'a failed call with a widget',
+      outcome: 'tool_error',
+      resourceUri: 'ui://tracker/ticket-card',
+      app: undefined,
+    },
+    {
+      name: 'a successful call without a widget',
+      outcome: 'success',
+      app: undefined,
+    },
+  ])('toFeed sets mcp.app for $name', ({ outcome, resourceUri, app }) => {
+    const call = { callId: 'c1', tool: 'show_ticket_card', server: 'tracker' };
+    const view = feedViewOf(
+      conversationView({
+        entries: [
+          task,
+          historyEntry({
+            kind: 'model_answer',
+            seq: 2,
+            content: {
+              text: '',
+              toolCalls: [{ ...call, args: {}, state: 'done' as const }],
+            },
+          }),
+          historyEntry({
+            kind: 'tool_result',
+            seq: 3,
+            content: { ...call, outcome, refusalReason: null, resourceUri },
+          }),
+        ],
+      }),
+    );
+    const parts = toFeed(view, null, []).flatMap((message) =>
+      typeof message.content === 'string' ? [] : message.content,
+    );
+    const part = parts.find((p) => p.type === 'tool-call');
+    expect(part?.type === 'tool-call' ? part.mcp?.app : null).toEqual(app);
   });
 
   // trainer-continue KD-5, DC-3, AC-03.5, AC-08.4, Invariant 4: a card per training of the read window — the first at

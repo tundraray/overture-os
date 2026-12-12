@@ -39,7 +39,7 @@
 
 #### KD-5: Карточка задачи узнаёт о передаче и об агенте из второй строки итога; вторую строку пишет и разбирает пара функций в `contracts`
 
-Карточка из `core` строится по первой строке итога и действию из аргументов ([design-core.md](./design-core.md) KD-4). Две новые подписи карточки зависят от того, что сделал инструмент, а не от аргументов: передан ли комментарий агенту и какому агенту поручена задача. Поэтому лента разбирает и вторую строку итога. Вторую строку, как и первую, пишет и разбирает пара чистых функций в `packages/contracts`, рядом с `taskLine` и `parseTaskLine`, так что формат живёт в одном месте. Данные части `task-card` получают два поля: `forwarded` и `agent`. Карточка удалённой задачи нового кода не требует: она, как и в `core`, читает задачу при показе, получает 404 и показывает «Задача удалена» (AC-08.2, AC-07.4).
+Карточка из `core` строится по первой строке итога и действию из аргументов ([design-core.md](./design-core.md) KD-4). Две новые подписи карточки зависят от того, что сделал инструмент, а не от аргументов: передан ли комментарий агенту и какому агенту поручена задача. Поэтому запись `manage_task` разбирает и вторую строку итога. Вторую строку, как и первую, пишет и разбирает пара чистых функций в `packages/contracts`, рядом с `taskLine` и `parseTaskLine`, так что формат живёт в одном месте. Данные карточки получают два поля: `forwarded` и `agent`. Карточка удалённой задачи нового кода не требует: она, как и в `core`, читает задачу при показе, получает 404 и показывает «Задача удалена» (AC-08.2, AC-07.4).
 
 ## Terms
 
@@ -84,7 +84,7 @@ Follows the [code system](../../code-system/README.md).
 | Содержимое карточки подтверждения `manage_task` | — | new | схема в `contracts`, как содержимое `run_code`; содержимое `run_code` не подошло: оно перечисляет инструменты скрипта, а здесь задача и агент |
 | Вторая строка итога `manage_task` | — | new | пара чистых функций в `contracts` рядом с парой первой строки (KD-5) |
 | `DecisionCard` | [feed-widget.md](../../code-system/patterns/feed-widget.md) | extended | строки задачи и агента из содержимого вместо сырых аргументов, как вид `run_code` |
-| Карточка задачи `task-card`, `toFeed` | [feed-widget.md](../../code-system/patterns/feed-widget.md) | extended | подписи «поручена», «комментарий передан агенту»; поля `forwarded` и `agent` (KD-5) |
+| Карточка задачи, запись `manage_task` | [feed-widget.md](../../code-system/patterns/feed-widget.md) | extended | подписи «поручена», «комментарий передан агенту»; поля `forwarded` и `agent` (KD-5) |
 | Тексты интерфейса | [interface-text.md](../../code-system/patterns/interface-text.md) | extended | подписи карточек и новых аргументов в `tracker.json`, `agents.json` и `tools.json` обоих языков |
 
 ## Acceptance Criteria
@@ -191,15 +191,15 @@ config:
 flowchart TB
     entry(["▶ в истории беседы<br/>вызов manage_task"])
     subgraph web["web"]
-        tofeed["1 · toFeed<br/>часть task-card"]
-        widgets["2 · FEED_WIDGETS"]
+        tofeed["1 · toFeed<br/>вызов manage_task"]
+        widgets["2 · FEED_WIDGETS<br/>первая и вторая строки"]
         card["3 · карточка задачи<br/>действие · статус"]
         client["4 · trackerApi"]
         decision["DecisionCard<br/>задача и агент"]
     end
     api["api"]
     entry --> tofeed
-    tofeed e1@-->|"первая и вторая строки"| widgets
+    tofeed e1@-->|"часть вызова"| widgets
     widgets e2@-->|"компактный вид"| card
     card e3@-->|"читает задачу"| client
     client e4@-->|"GET задачи"| api
@@ -216,8 +216,8 @@ flowchart TB
     classDef r4 stroke:#9ec1f7,stroke-width:2px,animation:litr_txweb 6s linear 3.6s infinite
     classDef r5 stroke:#9ec1f7,stroke-width:2px,animation:litr_txweb 6s linear 4.8s infinite
     class entry entry
-    class tofeed,card,decision changed
-    class widgets,client,api unchanged
+    class widgets,card,decision changed
+    class tofeed,client,api unchanged
     class e1 r1
     class e2 r2
     class e3 r3
@@ -225,7 +225,7 @@ flowchart TB
     class e5 r5
 ```
 
-Пока вызов ждёт ответа, лента показывает запрос подтверждения карточкой `DecisionCard`. Для `manage_task` она вместо сырых аргументов показывает строки из содержимого, которое отдал `review`: задачу, число подзадач, агента и уточнение — так же, как для `run_code` она показывает свой вид. После успешного вызова `toFeed` строит часть `task-card` по первой и второй строкам итога. Отклонённый сотрудником или инструментом вызов остаётся строкой вызова, как в `core` (AC-10.1, AC-09.4).
+Пока вызов ждёт ответа, лента показывает запрос подтверждения карточкой `DecisionCard`. Для `manage_task` она вместо сырых аргументов показывает строки из содержимого, которое отдал `review`: задачу, число подзадач, агента и уточнение — так же, как для `run_code` она показывает свой вид. После успешного вызова запись `manage_task` строит карточку по первой и второй строкам итога. Отклонённый сотрудником или инструментом вызов остаётся строкой вызова, как в `core` (AC-10.1, AC-09.4).
 
 ### Runtime Flows
 
@@ -431,7 +431,7 @@ sequenceDiagram
 
 #### Карточка задачи
 
-- Данные части `task-card` — данные `core` (`taskId`, `title`, `action`) и два поля из второй строки: `forwarded` и `agent`.
+- Данные карточки — данные `core` (`taskId`, `title`, `action`) и два поля из второй строки: `forwarded` и `agent`.
 - Строка под названием — «действие · статус», как в `core`. Новые действия: «Поручена агенту «имя»» или «Поручена агенту чата» для `delegate`, «Комментарий передан агенту» для `comment` с `forwarded`. В английском каталоге — «Delegated to “name”», «Delegated to the chat agent», «Comment sent to the agent».
 - Карточка `delete` читает задачу, как любая карточка задачи, и на 404 показывает состояние `gone` со строкой «Задача удалена» из `core`.
 
@@ -463,3 +463,4 @@ sequenceDiagram
 | 1.1 | 2026-12-05 | По PRD 1.2 `manage_task` нет в беседе задачи (решено в `core` KD-1): сняты AC-10.3, AC-11.5 и проверка «`forwardTo` — не беседа вызова» |
 | 1.2 | 2026-12-06 | Чистка от устаревших описаний |
 | 1.3 | 2026-12-06 | Проверка `agentId` в `review` — по `inRootLaunchSet`, как отправка сообщения в главном чате |
+| 1.4 | 2026-12-12 | Фича chat-library: карточку задачи строит запись реестра `manage_task` по имени инструмента (KD-5) |

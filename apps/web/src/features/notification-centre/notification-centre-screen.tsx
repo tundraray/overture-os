@@ -127,7 +127,7 @@ export function NotificationCentreScreen() {
           <ReadError text={t('loadFailed')} onRetry={store.retry} />
         )}
         {status === 'ready' && ids.length === 0 && (
-          <div className="flex flex-1 flex-col items-center justify-center gap-1 text-center text-sm leading-5">
+          <div className="flex flex-1 flex-col items-center justify-center gap-1 text-center text-ui">
             <BellIcon
               aria-hidden
               className="mb-2 size-6 text-subtle-foreground"
@@ -179,7 +179,7 @@ function MarkAllButton({
       <Button
         variant="outline"
         size="sm"
-        className="h-7 text-xs max-md:h-9 max-md:w-full"
+        className="h-7 text-caption max-md:h-9 max-md:w-full"
         aria-disabled={marking || undefined}
         onClick={() => void onMark()}
       >
@@ -207,10 +207,10 @@ function GroupSection({
   const name = t(`groups.${group}`);
   return (
     <section className="flex flex-col gap-1">
-      <h2 className="px-2 text-sm font-semibold">
+      <h2 className="px-2 text-ui font-semibold">
         <span aria-hidden>
           {name}
-          <span className="text-xs font-normal text-muted-foreground">
+          <span className="text-caption font-normal text-muted-foreground">
             {' · '}
             {count}
           </span>
@@ -259,7 +259,7 @@ function MorePages({ store }: { store: NotificationCentreStore }) {
 function ReadError({ text, onRetry }: { text: string; onRetry: () => void }) {
   const t = useTranslations('notificationCentre');
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-3 py-6 text-center text-sm leading-5">
+    <div className="flex flex-1 flex-col items-center justify-center gap-3 py-6 text-center text-ui">
       <p role="alert">{text}</p>
       <Button variant="outline" size="sm" onClick={onRetry}>
         <RotateCwIcon aria-hidden />

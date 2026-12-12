@@ -9,7 +9,7 @@ import { useTranslations } from 'next-intl';
 export function TrainingLine({ testRun }: { testRun: boolean }) {
   const t = useTranslations('chat.training');
   return (
-    <p className="text-muted-foreground flex min-h-9 items-center px-2 text-sm leading-5">
+    <p className="text-muted-foreground flex min-h-9 items-center px-2 text-body">
       {t(testRun ? 'testRunReadOnly' : 'readOnly')}
     </p>
   );

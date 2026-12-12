@@ -122,7 +122,7 @@ export const ReplyErrorBlock: FC = () => {
   return (
     <div
       data-slot="message-error"
-      className="border-destructive-border bg-destructive-subtle mt-2 flex items-start gap-2 rounded-md border p-3 text-sm"
+      className="border-destructive-border bg-destructive-subtle mt-2 flex items-start gap-2 rounded-md border p-3 text-ui"
     >
       <TriangleAlertIcon
         aria-hidden
@@ -158,17 +158,17 @@ export const ReplyErrorBlock: FC = () => {
           </Button>
         )}
         {state === 'movedOn' && (
-          <p role="status" className="text-muted-foreground text-xs">
+          <p role="status" className="text-muted-foreground text-caption">
             {tChat('replyRetry.movedOn')}
           </p>
         )}
         {state === 'failed' && showButton && (
-          <p role="alert" className="text-destructive text-xs">
+          <p role="alert" className="text-destructive text-caption">
             {tChat('replyRetry.failed')}
           </p>
         )}
         {state === 'refused' && showButton && (
-          <p role="alert" className="text-destructive text-xs">
+          <p role="alert" className="text-destructive text-caption">
             {refusal}
           </p>
         )}

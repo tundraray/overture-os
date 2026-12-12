@@ -127,7 +127,11 @@ const BACKOFFICE_TOOLS = [
 const GET_TRACE = `mcp__${LOGS_SERVER}__get_trace`;
 const SEARCH_ORDERS = `mcp__${BACKOFFICE_SERVER}__search_orders`;
 const SEARCH_TICKETS = `mcp__${TRACKER_SERVER}__search_tickets`;
-const TRACKER_TOOLS = [SEARCH_TICKETS];
+const TRACKER_TOOLS = [
+  SEARCH_TICKETS,
+  `mcp__${TRACKER_SERVER}__show_ticket_card`,
+  `mcp__${TRACKER_SERVER}__suggest_meeting_slots`,
+];
 /** The tool the fixture gains in step 7 (`control.addTool`), and its name in the model's set. */
 const ADDED_TOOL = 'count_errors';
 const ADDED_TOOL_NAME = `mcp__${LOGS_SERVER}__${ADDED_TOOL}`;
@@ -1061,7 +1065,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
             ownerId: anya,
             approve: true,
           }),
-        ).toBe('resolved');
+        ).toEqual({ outcome: 'resolved' });
         await waitFor(
           () =>
             fixtureCallsOf(fixture.callLog, {

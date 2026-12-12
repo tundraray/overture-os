@@ -11,7 +11,7 @@ import {
 import { CircleX, LoaderCircle, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { DialogClose, DialogFooter } from '@/components/ui/dialog';
 import {
@@ -64,7 +64,7 @@ export const RECORD_TABS = {
 } as const;
 
 /** Caption 12 / 16 under a field or a switch (foundations, typography). */
-export const CAPTION = 'text-xs leading-4';
+export const CAPTION = 'text-caption';
 
 /**
  * The one handling of a refused change for the panel's forms, confirmations and switches: logged once,
@@ -100,7 +100,7 @@ export function FormError({ children }: { children: ReactNode }) {
       ref={ref}
       role="alert"
       tabIndex={-1}
-      className="flex items-start gap-2 rounded-md border border-destructive-border bg-destructive-subtle px-3 py-2 text-sm text-foreground outline-none"
+      className="flex items-start gap-2 rounded-md border border-destructive-border bg-destructive-subtle px-3 py-2 text-ui text-foreground outline-none"
     >
       <CircleX
         className="mt-0.5 size-4 shrink-0 text-destructive"
@@ -114,7 +114,7 @@ export function FormError({ children }: { children: ReactNode }) {
 /** settings-form, warning: the consequence of a setting, placed at its field; it does not block saving. */
 export function FormWarning({ children }: { children: ReactNode }) {
   return (
-    <div className="flex items-start gap-2 rounded-md border border-warning-border bg-warning-subtle px-3 py-2 text-sm text-foreground">
+    <div className="flex items-start gap-2 rounded-md border border-warning-border bg-warning-subtle px-3 py-2 text-ui text-foreground">
       <TriangleAlert
         className="mt-0.5 size-4 shrink-0 text-warning"
         aria-hidden
@@ -142,7 +142,7 @@ export function FormChoice({
       ref={ref}
       role="alert"
       tabIndex={-1}
-      className="flex flex-col gap-2 rounded-md border border-warning-border bg-warning-subtle px-3 py-2 text-sm text-foreground outline-none"
+      className="flex flex-col gap-2 rounded-md border border-warning-border bg-warning-subtle px-3 py-2 text-ui text-foreground outline-none"
     >
       <p className="flex items-start gap-2">
         <TriangleAlert
@@ -228,7 +228,7 @@ export function AdminTextField({
       type={type}
       inputMode={inputMode}
       autoComplete="off"
-      className={cn(mono && 'font-mono text-code', inputClassName)}
+      className={cn(mono && 'font-mono text-mono', inputClassName)}
       onChange={(event) => onChange(event.target.value)}
     />
   );
@@ -246,7 +246,7 @@ export function AdminTextField({
         <div className="flex items-center gap-2">
           {input}
           {suffix !== undefined && (
-            <span className="text-sm text-muted-foreground">{suffix}</span>
+            <span className="text-ui text-muted-foreground">{suffix}</span>
           )}
           {action}
         </div>
@@ -296,7 +296,7 @@ export function AdminRadioField<Value extends string>({
       <FieldLegend
         id={id}
         variant="label"
-        className="mb-0 text-sm font-medium text-foreground"
+        className="mb-0 text-ui font-medium text-foreground"
       >
         {label}
       </FieldLegend>
@@ -311,7 +311,7 @@ export function AdminRadioField<Value extends string>({
       >
         {options.map((option) => (
           <div key={option.value} className="flex flex-col gap-0.5">
-            <Label className="flex w-fit items-center gap-2 text-sm font-normal text-foreground has-disabled:text-muted-foreground">
+            <Label className="flex w-fit items-center gap-2 text-ui font-normal text-foreground has-disabled:text-muted-foreground">
               <RadioGroupItem
                 value={option.value}
                 disabled={option.disabled}

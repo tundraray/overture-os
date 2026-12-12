@@ -36,11 +36,6 @@ import {
 import { useContext, type FC, type ReactNode } from 'react';
 import { useMessageTools } from './message-tools';
 import { MESSAGE_ACTIONS_CLASS } from './message-action';
-import {
-  MESSAGE_TEXT_PROPS,
-  SELECTION_HOST_CLASS,
-  SelectionActionsPlace,
-} from './selection-actions';
 import { quotePieces } from '@/features/chat/quote';
 import {
   ThreadComponentsContext,
@@ -49,6 +44,7 @@ import {
 } from '@/features/chat/thread/thread-context';
 import {
   MessageCopy,
+  MessageQuote,
   hasVisibleText,
   useActionBarVisibility,
 } from './message.aui';
@@ -108,7 +104,6 @@ export const UserMessage: FC = () => {
       data-slot="aui_user-message-root"
       className={cn(
         'group/message flex flex-col items-end gap-1 [contain-intrinsic-size:auto_120px] [content-visibility:auto]',
-        SELECTION_HOST_CLASS,
         UPPER_THIRD_CLASS,
       )}
       data-role="user"
@@ -138,15 +133,16 @@ export const UserMessage: FC = () => {
       <MessagePills mentions={mentions} />
       <UserMessageFiles files={files} />
 
-      {/* TH-01: the bubble on the right, at most 70 % of the column; TH-10: its actions under it at its right edge. */}
+      {/* The bubble (foundations, Conversation) on the right, at most 70 % of the column: Reading, 10 / 16 px padding, so one line
+          is 46 px — its 1 px seam is an inset ring and adds no height; TH-10: its actions under it at its right edge. */}
       <UserMessageBody>
         <div className="flex w-full min-w-0 flex-col items-end">
           {bubbleShown && (
             <div
               // A task's brief is not the message's text: no selection actions over it (DC-1).
-              {...(Brief ? {} : MESSAGE_TEXT_PROPS)}
+              {...(Brief && { 'data-aui-quote-selectable': 'false' })}
               className={cn(
-                'aui-user-message-content peer border-border-seam bg-surface-recessed text-foreground max-w-[70%] rounded-xl border px-4 py-2.5 text-sm leading-relaxed wrap-break-word outline-none empty:hidden',
+                'aui-user-message-content peer ring-border-seam bg-surface-recessed text-foreground text-reading max-w-[70%] rounded-2xl px-4 py-2.5 ring-1 ring-inset wrap-break-word outline-none empty:hidden',
                 SEARCH_MARK_USER_BUBBLE_CLASS,
               )}
             >
@@ -157,7 +153,6 @@ export const UserMessage: FC = () => {
               )}
             </div>
           )}
-          {bubbleShown && Brief === undefined && <SelectionActionsPlace />}
           {/* A message of files only keeps its actions: it can be edited (CF-11). */}
           <div
             className={cn(
@@ -183,7 +178,7 @@ const UserText: TextMessagePartComponent = ({ text }) => (
       piece.quote ? (
         <blockquote
           key={index}
-          className="text-muted-foreground my-1 border-s-2 ps-3 whitespace-pre-line first:mt-0 last:mb-0"
+          className="text-muted-foreground border-border my-4 border-s-2 ps-4 whitespace-pre-line first:mt-0 last:mb-0"
         >
           {piece.text}
         </blockquote>
@@ -207,9 +202,14 @@ const UserActionBar: FC = () => {
   );
   const visibility = useActionBarVisibility();
   return (
-    <ActionBarPrimitive.Root className={cn(MESSAGE_ACTIONS_CLASS, visibility)}>
+    // AC-07.2: hidden while the feed's own agent works, as the reply's.
+    <ActionBarPrimitive.Root
+      hideWhenRunning
+      className={cn(MESSAGE_ACTIONS_CLASS, visibility)}
+    >
       {UserActions !== undefined && <UserActions />}
       <MessageCopy />
+      <MessageQuote />
       {MessageLink !== undefined && <MessageLink />}
       {UserTrailingActions !== undefined && <UserTrailingActions />}
     </ActionBarPrimitive.Root>

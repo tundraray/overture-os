@@ -103,9 +103,7 @@ describe('Shell: the beside conversation (improvements FR-09; feed-widgets FR-11
   it('UC-4: «Ask aside» forks through the answer and opens the branch as the beside conversation', async () => {
     // 40 five-letter words: 239 characters, cut to the 33 words that fit in 200 with «…».
     const answer = Array<string>(40).fill('words').join(' ');
-    const quote = `> ${Array<string>(33).fill('words').join(' ')}…
-
-`;
+    const quote = `${Array<string>(33).fill('words').join(' ')}…`;
     const thread = threadSummary({ id: SOURCE, title: 'Incident analysis' });
     const entries = [
       historyEntry({
@@ -188,7 +186,7 @@ describe('Shell: the beside conversation (improvements FR-09; feed-widgets FR-11
     ).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Analysis' })).toBeNull();
 
-    // Created: the tab shows the branch with the quote in its own field; the conversation stays
+    // Created: the tab shows the branch with the quote over its own field, its text empty; the conversation stays
     forkAnswer = 'created';
     await user.click(await screen.findByRole('button', { name: 'Ask aside' }));
     const tab = await screen.findByRole('tab', { name: 'Analysis' });
@@ -201,7 +199,10 @@ describe('Shell: the beside conversation (improvements FR-09; feed-widgets FR-11
       await within(panel).findByText('What failed overnight?'),
     ).toBeVisible();
     const field = within(panel).getByRole('textbox', { name: 'Message' });
-    await waitFor(() => expect(field).toHaveValue(quote));
+    expect(
+      await within(panel).findByRole('group', { name: 'Quote' }),
+    ).toHaveTextContent(quote);
+    expect(field).toHaveValue('');
     await waitFor(() => expect(field).toHaveFocus());
     expect(forkBodies).toEqual([{ throughSeq: 2 }, { throughSeq: 2 }]);
     expect(view.router.push).not.toHaveBeenCalled();

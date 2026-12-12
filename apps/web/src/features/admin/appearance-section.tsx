@@ -67,7 +67,7 @@ export function AppearanceSection() {
         aria-labelledby={headingId}
         className="flex max-w-160 flex-col gap-3"
       >
-        <h2 id={headingId} className="text-base leading-6 font-semibold">
+        <h2 id={headingId} className="text-heading font-semibold">
           {t('heading')}
         </h2>
         {data === undefined ? (

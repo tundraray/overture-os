@@ -63,7 +63,7 @@ export function TabClosed({
       className="flex flex-1 flex-col items-center justify-center gap-3 py-10 text-center"
     >
       <FileX aria-hidden className="text-muted-foreground size-6" />
-      <p className="text-foreground text-sm leading-5">{text}</p>
+      <p className="text-foreground text-ui">{text}</p>
       <Button variant="outline" size="sm" onClick={onClose}>
         {t('closeTab')}
       </Button>
@@ -85,7 +85,7 @@ export function TabError({
       role="status"
       className="flex flex-1 flex-col items-center justify-center gap-3 py-10 text-center"
     >
-      <p className="text-foreground text-sm leading-5">{text}</p>
+      <p className="text-foreground text-ui">{text}</p>
       <Button variant="outline" size="sm" onClick={onRetry}>
         {t('retry')}
       </Button>

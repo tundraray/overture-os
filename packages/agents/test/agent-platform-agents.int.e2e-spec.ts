@@ -1397,7 +1397,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
             ownerId,
             approve: true,
           }),
-        ).toBe('resolved');
+        ).toEqual({ outcome: 'resolved' });
         await waitFor(
           () =>
             fixtureCallsOf(fixture.callLog, {
@@ -1953,7 +1953,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
             ownerId,
             approve: true,
           }),
-        ).toBe('resolved');
+        ).toEqual({ outcome: 'resolved' });
         await writer.called(2);
         await waitForTaskStatus(second, agentId, ownerId, 'waiting');
 
@@ -1995,7 +1995,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
             ownerId,
             approve: true,
           }),
-        ).toBe('already_resolved');
+        ).toEqual({ outcome: 'already_resolved' });
         expect(
           fixtureCallsOf(fixture.callLog, { tool: 'create_incident_note' }),
         ).toHaveLength(1);
@@ -2045,7 +2045,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
             ownerId,
             approve: false,
           }),
-        ).toBe('resolved');
+        ).toEqual({ outcome: 'resolved' });
         await writer.called(2);
         await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
 
@@ -2160,7 +2160,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
             ownerId,
             approve: true,
           }),
-        ).toBe('resolved');
+        ).toEqual({ outcome: 'resolved' });
         await waitFor(
           () =>
             fixtureCallsOf(fixture.callLog, {
@@ -2260,7 +2260,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
             ownerId,
             approve: true,
           }),
-        ).toBe('resolved');
+        ).toEqual({ outcome: 'resolved' });
         await waitFor(
           () =>
             fixtureCallsOf(fixture.callLog, { tool: 'create_incident_note' }),
@@ -2637,7 +2637,7 @@ describe('agent-platform / agents - integration (in-process runtime + agents, re
             ownerId: ownerA,
             approve: true,
           }),
-        ).toBe('resolved');
+        ).toEqual({ outcome: 'resolved' });
         await waitFor(
           () => toolCallRowsOf(harness.db, rootId),
           (calls) => calls.every((call) => call.outcome !== null),

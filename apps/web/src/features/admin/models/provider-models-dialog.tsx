@@ -555,7 +555,7 @@ function PickStep({
         />
       </div>
       <div className="flex flex-col gap-2 md:flex-row md:items-center">
-        <p className="text-sm text-muted-foreground">
+        <p className="text-body text-muted-foreground">
           {t('load.selected', { count: ticked.size })}
         </p>
         <div className="flex flex-col-reverse gap-2 md:ml-auto md:flex-row">
@@ -600,7 +600,7 @@ function useLoadedAnnouncement(loaded: ProviderModelsLoad | undefined): void {
   }, [loaded, announcer]);
 }
 
-const HEAD_TEXT = 'text-xs leading-4 font-medium text-muted-foreground';
+const HEAD_TEXT = 'text-caption font-medium text-muted-foreground';
 const HEAD = cn('h-8 px-2', HEAD_TEXT);
 const CELL = 'px-2 py-1.5 align-middle';
 const SKELETON_WIDTHS = ['w-1/2', 'w-2/3', 'w-2/5', 'w-3/5', 'w-1/3', 'w-1/2'];
@@ -634,7 +634,7 @@ function PickTable({
     return (
       <div
         role="alert"
-        className="flex flex-col items-center gap-3 py-8 text-center text-sm leading-5 text-foreground"
+        className="flex flex-col items-center gap-3 py-8 text-center text-ui text-foreground"
       >
         <p className="wrap-break-word">
           {loaded === undefined || loaded.result === 'works'
@@ -653,7 +653,7 @@ function PickTable({
   if (loaded === undefined)
     return (
       <div role="status" aria-label={t('load.loading', { name: provider })}>
-        <Table aria-hidden className="text-sm">
+        <Table aria-hidden className="text-ui">
           <TableBody>
             {SKELETON_WIDTHS.map((width, index) => (
               <TableRow key={index} className="h-9 hover:bg-transparent">
@@ -672,7 +672,7 @@ function PickTable({
 
   if (loaded.models.length === 0)
     return (
-      <p className="py-12 text-center text-sm text-muted-foreground">
+      <p className="py-12 text-center text-body text-muted-foreground">
         {t('load.empty')}
       </p>
     );
@@ -690,7 +690,7 @@ function PickTable({
   };
 
   return (
-    <Table className="text-sm text-foreground">
+    <Table className="text-ui text-foreground">
       <TableCaption className="sr-only">
         {t('load.title', { name: provider })}
       </TableCaption>

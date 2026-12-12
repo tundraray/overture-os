@@ -109,6 +109,7 @@ export type ShellServices = {
   /** The pinned ones and the sections of the conversation list, and their actions (history-organisation KD-1). */
   places: PlacesStore;
   listAdapter: ReturnType<typeof createThreadListAdapter>;
+  /** The scopes every feed's assistant-ui runtime takes: the views of tool calls (`FeedRuntimeProvider`). */
   auiConfig: AuiConfig;
   /** Loads `url` in the whole tab (a page outside the shell, an OAuth connect redirect). */
   navigate: (url: string) => void;

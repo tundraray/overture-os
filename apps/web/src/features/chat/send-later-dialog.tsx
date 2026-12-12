@@ -67,7 +67,7 @@ export function SendLaterDialog({
         className="sm:max-w-110"
       >
         <DialogHeader>
-          <DialogTitle className="text-base leading-6 font-semibold">
+          <DialogTitle className="text-heading font-semibold">
             {t('title')}
           </DialogTitle>
         </DialogHeader>
@@ -185,7 +185,7 @@ function SendLaterBody({
         ))}
       </div>
       <div className="flex flex-col gap-2">
-        <span className="text-foreground text-sm font-medium">
+        <span className="text-foreground text-ui font-medium">
           {t('sendLater.custom')}
         </span>
         <p className={cn(CAPTION, 'text-muted-foreground')}>

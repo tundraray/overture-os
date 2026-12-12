@@ -125,7 +125,7 @@ function useObjectUrl(file: File, wanted: boolean): string | undefined {
 /** The name on one line, cut in the middle so the extension always shows (Anatomy 3). */
 export const FileName: FC<{ name: string; className?: string }> = ({
   name,
-  className = 'text-sm',
+  className = 'text-ui',
 }) => {
   const { base, extension } = splitName(name);
   return (
@@ -161,7 +161,7 @@ const FileTileText: FC<{
     )}
     <span className={cn('flex min-w-0 flex-1 flex-col', className)}>
       <FileName name={name} />
-      <span id={infoId} className="text-muted-foreground text-xs">
+      <span id={infoId} className="text-muted-foreground text-caption">
         {info}
       </span>
     </span>

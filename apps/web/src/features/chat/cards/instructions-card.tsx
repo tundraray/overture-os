@@ -80,15 +80,15 @@ export function InstructionsCard({ confirmation, onDecide }: WaitingCardProps) {
       label={tAgents('decision.groupAction', { tool: title })}
       confirmation={confirmation}
       state={editing ? 'editing' : 'open'}
-      column
+      narrow="column"
       onKeyDown={editing ? onKeyDown : undefined}
       body={
         <>
           <div className="flex min-w-0 flex-col gap-0.5">
-            <h3 id={titleId} className="text-base leading-6 font-semibold">
+            <h3 id={titleId} className="text-heading font-semibold">
               {title}
             </h3>
-            <p className="text-muted-foreground text-xs leading-4 font-medium">
+            <p className="text-muted-foreground text-caption font-medium">
               {t('description')}
             </p>
           </div>

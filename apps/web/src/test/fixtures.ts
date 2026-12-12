@@ -354,12 +354,19 @@ export function pendingMessage(
   });
 }
 
+/** The fields of a card of any kind a test sets; the schema checks the card they make. */
+type CardOverrides = { readonly decisionId: string } & {
+  readonly [Key in KeysOf<Confirmation>]?: unknown;
+};
+
+/** The keys of every kind of a union, not only those all kinds share. */
+type KeysOf<Union> = Union extends unknown ? keyof Union : never;
+
 /** An open tool confirmation of agent `a1`. */
-export function confirmation(
-  overrides: Partial<Confirmation> & Pick<Confirmation, 'decisionId'>,
-): Confirmation {
+export function confirmation(overrides: CardOverrides): Confirmation {
   return ConfirmationSchema.parse({
     agentId: 'a1',
+    callId: 'c1',
     description: 'Agent',
     origin: null,
     kind: AGENTS_TOOL_CONFIRMATION,
@@ -381,7 +388,7 @@ export function confirmation(
  */
 export function recordConfirmation(
   card: LibraryRecordCard,
-  overrides: Partial<Confirmation> & Pick<Confirmation, 'decisionId'>,
+  overrides: CardOverrides,
 ): Confirmation {
   const content = LibraryRecordCardSchema.parse(card);
   const recordId =

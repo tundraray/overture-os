@@ -151,7 +151,7 @@ function NewsWindow({
         <PopoverPrimitive.Title
           ref={titleRef}
           tabIndex={-1}
-          className="text-base font-semibold outline-none"
+          className="text-heading font-semibold outline-none"
         >
           {t('title')}
         </PopoverPrimitive.Title>
@@ -164,7 +164,7 @@ function NewsWindow({
         </PopoverPrimitive.Close>
       </div>
       {entries.length === 0 ? (
-        <p className="p-6 text-center text-sm leading-5.25 text-muted-foreground">
+        <p className="p-6 text-center text-body text-muted-foreground">
           {t('empty')}
         </p>
       ) : (
@@ -198,11 +198,11 @@ function NewsItem({
   const format = useFormatter();
   return (
     <article className="flex flex-col">
-      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+      <p className="flex items-center gap-1.5 text-caption text-muted-foreground">
         {unseen && (
           <>
             <span aria-hidden className="size-1.5 rounded-full bg-primary" />
-            <span className="text-2xs font-medium tracking-wider text-foreground uppercase">
+            <span className="text-micro font-medium tracking-wider text-foreground uppercase">
               {t('new')}
             </span>
             <span aria-hidden>·</span>
@@ -210,17 +210,17 @@ function NewsItem({
         )}
         <span>{formatDay(format, entry.date)}</span>
       </p>
-      <h3 className="mt-1 text-sm font-medium">
+      <h3 className="mt-1 text-ui font-medium">
         {t(`entries.${entry.key}.title`)}
       </h3>
-      <p className="mt-0.5 text-sm leading-5.25 text-muted-foreground">
+      <p className="mt-0.5 text-body text-muted-foreground">
         {t(`entries.${entry.key}.text`)}
       </p>
       {entry.href !== undefined && (
         <ShellLink
           href={entry.href}
           onClick={onTry}
-          className="mt-2 inline-flex w-fit items-center gap-1 rounded-sm text-xs font-medium text-foreground underline underline-offset-2 hover:decoration-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-md:h-10"
+          className="mt-2 inline-flex w-fit items-center gap-1 rounded-sm text-caption font-medium text-foreground underline underline-offset-2 hover:decoration-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-md:h-10"
         >
           {t('tryIt')}
           <ArrowRightIcon aria-hidden className="size-3" />

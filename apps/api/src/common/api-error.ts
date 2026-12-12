@@ -9,6 +9,7 @@ import type {
   IdentityValidationReason,
   LibraryErrorCode,
   LibraryRejectReason,
+  McpAppRefusalReason,
   ModelRefusedReason,
   ProviderCheckFailure,
   RecordNameTakenReason,
@@ -131,6 +132,8 @@ const API_ERRORS: Record<
   },
   TITLE_NOT_GENERATED: { status: 502, message: 'Title not generated' },
   TITLE_SET_BY_HAND: { status: 409, message: 'Title set by hand' },
+  MCP_APP_REFUSED: { status: 409, message: 'MCP App request refused' },
+  MCP_APP_FAILED: { status: 502, message: 'MCP server did not answer' },
 
   // Tracker (task-tracker design-server.md, «Error handling»).
   TRACKER_TASK_NOT_FOUND: { status: 404, message: 'Task not found' },
@@ -202,6 +205,7 @@ interface ApiErrorReasons {
   RECORD_REJECTED: LibraryRejectReason;
   FORK_REFUSED: ForkRefusalReason;
   MODEL_REFUSED: ModelRefusedReason;
+  MCP_APP_REFUSED: McpAppRefusalReason;
   START_REFUSED: StartRefusedError['reason'];
   TRAINER_NOT_ACCEPTING: TrainerClosedReason;
 }

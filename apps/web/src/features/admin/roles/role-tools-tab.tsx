@@ -167,7 +167,7 @@ export function RoleToolsTab({
       {builtinKind === 'everyone' && (
         <FormWarning>{t('everyoneWarning')}</FormWarning>
       )}
-      <p className="text-sm text-muted-foreground">{t('description')}</p>
+      <p className="text-body text-muted-foreground">{t('description')}</p>
       <LevelEditor caption={caption} servers={servers} draft={levels.draft} />
     </div>
   );
@@ -178,9 +178,7 @@ function NoServers() {
   const t = useTranslations('admin.roles.tools');
   return (
     <div className="flex flex-col items-center gap-1 py-12 text-center">
-      <p className="text-sm leading-5 font-medium text-foreground">
-        {t('noServers')}
-      </p>
+      <p className="text-ui font-medium text-foreground">{t('noServers')}</p>
       <p className={cn(CAPTION, 'text-muted-foreground')}>
         {t('noServersBefore')}
         <ShellLink
@@ -339,7 +337,7 @@ function LevelEditor({
           aria-label={t('searchServer')}
           placeholder={t('searchServer')}
           disabled={saving}
-          className="text-sm md:w-72"
+          className="text-ui md:w-72"
         />
         <FilterRadios value={filter} onChange={setFilter} disabled={saving} />
         {filtered && (
@@ -371,7 +369,7 @@ function LevelEditor({
                 colSpan={4}
                 className={cn(table.pickerCell, 'px-3 py-3')}
               >
-                <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                <span className="flex flex-wrap items-center gap-2 text-ui text-muted-foreground">
                   {t('noMatches')}
                   <Button
                     type="button"

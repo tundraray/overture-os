@@ -1,20 +1,16 @@
 'use client';
 
 import { useState, type FC } from 'react';
-import { useAuiState, type AssistantState } from '@assistant-ui/react';
+import { useAuiState, type QuoteInfo } from '@assistant-ui/react';
 import { LoaderCircle, MessageSquareQuote } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
-import {
-  canFork,
-  feedSeqOf,
-  selectThreadId,
-} from '@/features/chat/feed/to-feed';
-import { appendQuote } from '@/features/chat/quote';
+import { canFork, selectThreadId } from '@/features/chat/feed/to-feed';
+import { toolFreeSeqOf } from '@/features/chat/thread/message.aui';
 import {
   SELECTION_ACTION_CLASS,
-  type SelectionAction,
+  useSelectedFragment,
 } from '@/features/chat/thread/selection-actions';
 import { messageTextOf } from '@/features/chat/thread/to-main-chat';
 import { useForkThread } from '@/features/chat/thread/use-open-branch';
@@ -22,8 +18,8 @@ import { useShellServices } from '@/lib/shell/shell-services';
 
 /**
  * "Ask aside" (improvements IM-05; composer-context SQ-03): a branch of the conversation on screen, cut after an
- * answer, opens as the beside conversation's tab of its panel with the quote in its field (feed-widgets
- * design-beside.md, KD-1, KD-4; AC-13.2).
+ * answer, opens as the beside conversation's tab of its panel with the quote over its field (feed-widgets
+ * design-beside.md, KD-1, KD-4; AC-13.2; composer-context KD-3).
  */
 
 /** The longest quote put in the branch's field (IM-05). */
@@ -38,20 +34,12 @@ function startOf(text: string): string {
   return `${(boundary > 0 ? head.slice(0, boundary) : head).trimEnd()}…`;
 }
 
-/** The answer's history number when it is an answer without tool calls, the only boundary a branch takes (KD-3). */
-export const toolFreeSeqOf = (s: AssistantState): number | null => {
-  const custom = s.message.metadata.custom;
-  return custom['kind'] === 'answer' && custom['toolFree'] === true
-    ? feedSeqOf(s.message.id)
-    : null;
-};
-
 type AskAside = {
   pending: boolean;
-  /** Opens the branch cut after the answer `seq` with `quote` in its field; false when the fork was refused. */
+  /** Opens the branch cut after the answer `seq` with `quote` over its field; false when the fork was refused. */
   ask: (
     seq: number,
-    quote: string,
+    quote: QuoteInfo,
     opener: HTMLElement | null,
   ) => Promise<boolean>;
 };
@@ -69,7 +57,7 @@ function useAskAside(): AskAside | null {
 
   const ask = async (
     seq: number,
-    quote: string,
+    quote: QuoteInfo,
     opener: HTMLElement | null,
   ): Promise<boolean> => {
     setPending(true);
@@ -79,7 +67,8 @@ function useAskAside(): AskAside | null {
     if (branch === null) return false;
     // The conversation stays on screen: its re-read brings the header's count of branches.
     void feed?.load();
-    composerSeed.put(branch.id, { text: quote });
+    // The quote waits under the branch's target and stands over its field when the tab opens; never in its text.
+    composerSeed.put(branch.id, { quote });
     // The branch takes the beside conversation's tab in place (AC-13.2); focus goes into its field on any width.
     panel.open(
       threadId,
@@ -106,6 +95,7 @@ export const AskAsideButton: FC = () => {
   const t = useTranslations('chat.aside');
   const seq = useAuiState(toolFreeSeqOf);
   const text = useAuiState(messageTextOf);
+  const messageId = useAuiState((s) => s.message.id);
   const aside = useAskAside();
 
   if (seq === null || aside === null) return null;
@@ -116,7 +106,11 @@ export const AskAsideButton: FC = () => {
       size="sm"
       disabled={aside.pending}
       onClick={(event) =>
-        void aside.ask(seq, appendQuote('', startOf(text)), event.currentTarget)
+        void aside.ask(
+          seq,
+          { text: startOf(text), messageId },
+          event.currentTarget,
+        )
       }
     >
       <AskAsideIcon pending={aside.pending} />
@@ -129,19 +123,17 @@ export const AskAsideButton: FC = () => {
  * "Ask aside" of the selection actions (composer-context SQ-01, SQ-03): on a selection in an answer a branch can be
  * cut after (DC-3); the quote is the whole fragment.
  */
-export const AskAsideSelectionAction: SelectionAction = ({
-  text,
-  answerSeq,
-  done,
-}) => {
+export const AskAsideSelectionAction: FC = () => {
   const t = useTranslations('chat.aside');
+  const { quote, answerSeq } = useSelectedFragment();
   const aside = useAskAside();
 
   if (answerSeq === null || aside === null) return null;
 
   const ask = async (): Promise<void> => {
     // The panel leaves with the selection; Esc on the tab row has no opener to return to.
-    if (await aside.ask(answerSeq, appendQuote('', text), null)) done();
+    if (await aside.ask(answerSeq, quote, null))
+      document.getSelection()?.removeAllRanges();
   };
 
   return (
@@ -149,9 +141,9 @@ export const AskAsideSelectionAction: SelectionAction = ({
       variant="outline"
       size="sm"
       className={SELECTION_ACTION_CLASS}
+      // The panel is the pointer's path: Tab does not reach it (selection-actions.md, Accessibility).
+      tabIndex={-1}
       disabled={aside.pending}
-      // The selection stays until the tab opens.
-      onMouseDown={(event) => event.preventDefault()}
       onClick={() => void ask()}
     >
       <AskAsideIcon pending={aside.pending} />

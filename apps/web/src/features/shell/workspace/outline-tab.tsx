@@ -84,7 +84,7 @@ export function OutlineTab({ threadId }: { threadId: string | null }) {
         : read.rows.filter((row) => row.author === AUTHOR_OF[filter]);
     body =
       rows.length === 0 || threadId === null ? (
-        <p className="text-muted-foreground flex flex-1 items-center justify-center p-6 text-center text-sm leading-5">
+        <p className="text-muted-foreground flex flex-1 items-center justify-center p-6 text-center text-body">
           {t(`empty.${filter}`)}
         </p>
       ) : (
@@ -232,12 +232,12 @@ function OutlineList({
               onClick={() => show(row.seq)}
               className="hover:bg-state-hover aria-[current=true]:bg-state-active focus-visible:ring-ring flex h-7 w-full items-center gap-2 rounded-md px-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset touch:h-10"
             >
-              <span className="text-muted-foreground w-10 shrink-0 text-xs leading-4">
+              <span className="text-muted-foreground w-10 shrink-0 text-caption">
                 {author}
               </span>
               <span
                 className={cn(
-                  'min-w-0 flex-1 truncate text-sm leading-5',
+                  'min-w-0 flex-1 truncate text-ui',
                   text === null ? 'text-muted-foreground' : 'text-foreground',
                 )}
               >
@@ -249,7 +249,7 @@ function OutlineList({
                   className="text-subtle-foreground size-3.5 shrink-0"
                 />
               )}
-              <span className="text-muted-foreground shrink-0 text-xs leading-4 tabular-nums">
+              <span className="text-muted-foreground shrink-0 text-caption tabular-nums">
                 {time}
               </span>
             </button>

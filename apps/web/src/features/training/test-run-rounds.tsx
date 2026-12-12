@@ -86,14 +86,14 @@ export function TestRunRounds({
           >
             {view.tests.map((test, number) => (
               <li key={number} className="flex gap-2 py-2">
-                <span className="text-muted-foreground font-mono text-xs leading-5 tabular-nums">
+                <span className="text-muted-foreground font-mono text-caption leading-5 tabular-nums">
                   {number + 1}
                 </span>
                 <div className="flex min-w-0 flex-col gap-1">
-                  <h3 className="text-foreground text-sm leading-5 break-words whitespace-pre-wrap">
+                  <h3 className="text-foreground text-ui break-words whitespace-pre-wrap">
                     {test.task}
                   </h3>
-                  <p className="text-muted-foreground text-xs leading-4 break-words whitespace-pre-wrap">
+                  <p className="text-muted-foreground text-caption break-words whitespace-pre-wrap">
                     {tChat('expected', { result: test.expected })}
                   </p>
                   {rounds.map((round) => {
@@ -113,7 +113,7 @@ export function TestRunRounds({
                     return (
                       <div key={round.versionId} className="flex flex-col">
                         <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                          <span className="text-foreground text-sm leading-5">
+                          <span className="text-foreground text-ui">
                             {roundName(round.version)}
                           </span>
                           <StateBadge state={VERDICT_STATE[verdict]}>
@@ -126,14 +126,14 @@ export function TestRunRounds({
                                 number: number + 1,
                                 round: roundName(round.version),
                               })}
-                              className="text-primary text-xs leading-4 underline-offset-4 hover:underline"
+                              className="text-primary text-caption underline-offset-4 hover:underline"
                             >
                               {t('run')}
                             </ShellLink>
                           )}
                         </p>
                         {reason !== null && (
-                          <p className="text-muted-foreground text-xs leading-4 break-words whitespace-pre-wrap">
+                          <p className="text-muted-foreground text-caption break-words whitespace-pre-wrap">
                             {reason}
                           </p>
                         )}

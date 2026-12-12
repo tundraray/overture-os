@@ -74,7 +74,7 @@ export function TaskFeed({
         ))}
       </div>
       {!hasComments && (
-        <p className="text-xs leading-4 text-muted-foreground">{t('empty')}</p>
+        <p className="text-caption text-muted-foreground">{t('empty')}</p>
       )}
       <CommentField task={task} onChanged={onChanged} />
     </div>
@@ -171,14 +171,14 @@ function FeedItem({
           aria-label={t('feed.article', { author, time })}
           className="flex flex-col gap-1 pt-4 first:pt-0"
         >
-          <p className="flex flex-wrap items-center gap-x-1 text-xs leading-4">
+          <p className="flex flex-wrap items-center gap-x-1 text-caption">
             {byAgent && (
               <AgentIcon
                 aria-hidden
                 className="size-3.5 shrink-0 text-muted-foreground"
               />
             )}
-            <span className="text-sm leading-5 font-medium text-foreground">
+            <span className="text-ui font-medium text-foreground">
               {author}
             </span>
             <span className="text-muted-foreground tabular-nums">· {time}</span>
@@ -191,11 +191,11 @@ function FeedItem({
               </span>
             )}
           </p>
-          <p className="text-sm leading-5 whitespace-pre-wrap wrap-break-word text-foreground">
+          <p className="text-ui whitespace-pre-wrap wrap-break-word text-foreground">
             {item.text}
           </p>
           {!byAgent && conversation !== undefined && (
-            <p className="flex items-start gap-1 text-xs leading-4 text-muted-foreground">
+            <p className="flex items-start gap-1 text-caption text-muted-foreground">
               <ArrowUpRightIcon aria-hidden className="size-3.5 shrink-0" />
               <span className="min-w-0 wrap-break-word">
                 {deleted
@@ -224,7 +224,7 @@ function FeedEvent({
   children: ReactNode;
 }) {
   return (
-    <p className="flex items-start gap-1 pt-2 text-xs leading-4 text-muted-foreground first:pt-0">
+    <p className="flex items-start gap-1 pt-2 text-caption text-muted-foreground first:pt-0">
       {icon}
       <span>
         {children} · <span className="tabular-nums">{time}</span>
@@ -336,7 +336,7 @@ function CommentField({
         aria-describedby={error === null ? undefined : errorId}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={onKeyDown}
-        className="max-h-60 min-h-18 text-sm leading-5"
+        className="max-h-60 min-h-18 text-ui"
       />
       {error !== null && (
         <p id={errorId} className={cn(CAPTION, 'text-destructive')}>
@@ -345,7 +345,7 @@ function CommentField({
       )}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <div className="flex min-w-0 flex-1 basis-full flex-wrap items-center gap-x-2 gap-y-1 sm:basis-0">
-          <label className="flex shrink-0 items-center gap-2 text-sm leading-5 text-foreground">
+          <label className="flex shrink-0 items-center gap-2 text-ui text-foreground">
             <Switch
               checked={forwarding}
               disabled={target === null || sending}
@@ -357,7 +357,7 @@ function CommentField({
           <span
             id={describedById}
             title={target === null ? undefined : targetTitle}
-            className="min-w-0 truncate text-xs leading-4 text-muted-foreground max-sm:basis-full"
+            className="min-w-0 truncate text-caption text-muted-foreground max-sm:basis-full"
           >
             {target === null
               ? reason

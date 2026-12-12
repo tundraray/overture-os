@@ -80,7 +80,7 @@ export function MyPromptsDialog({
         className="flex max-h-[70dvh] flex-col max-md:max-h-[70dvh]! sm:max-w-160"
       >
         <DialogHeader>
-          <DialogTitle className="text-base leading-6 font-semibold">
+          <DialogTitle className="text-heading font-semibold">
             {t('title')}
           </DialogTitle>
         </DialogHeader>
@@ -217,7 +217,7 @@ function PromptsList({
     return (
       <div
         role="status"
-        className="flex flex-col items-center gap-2 py-6 text-sm"
+        className="flex flex-col items-center gap-2 py-6 text-ui"
       >
         <p className="text-muted-foreground">{t('loadFailed')}</p>
         <Button variant="outline" size="sm" onClick={list.reload}>
@@ -229,12 +229,12 @@ function PromptsList({
     return searched ? (
       <p
         role="status"
-        className="text-muted-foreground py-6 text-center text-sm"
+        className="text-muted-foreground py-6 text-center text-ui"
       >
         {t('nothingFound')}
       </p>
     ) : (
-      <div className="flex flex-col items-center gap-1 py-6 text-center text-sm">
+      <div className="flex flex-col items-center gap-1 py-6 text-center text-ui">
         <StarIcon aria-hidden className="text-subtle-foreground mb-1 size-6" />
         <p className="text-foreground">{t('empty')}</p>
         <p className="text-muted-foreground">{t('emptyHint')}</p>
@@ -265,7 +265,7 @@ function PromptGroup({
   if (rows.length === 0) return null;
   return (
     <div role="group" aria-labelledby={id} className="flex flex-col gap-0.5">
-      <span id={id} className="text-muted-foreground text-xs font-medium">
+      <span id={id} className="text-muted-foreground text-caption font-medium">
         {name}
       </span>
       <ul className="flex flex-col gap-0.5">
@@ -342,10 +342,10 @@ function PromptRow({
           className="focus-inset flex min-w-0 flex-1 flex-col gap-0.5 rounded-md p-2 text-start touch:min-h-11"
           onClick={() => onChoose(row.text)}
         >
-          <span className="text-foreground line-clamp-3 text-sm break-words">
+          <span className="text-foreground line-clamp-3 text-ui break-words">
             <MarkedTextView text={flat} marks={row.marks} />
           </span>
-          <span className="text-muted-foreground truncate text-xs">
+          <span className="text-muted-foreground truncate text-caption">
             {t('where', { title, time })}
           </span>
         </button>
@@ -364,7 +364,7 @@ function PromptRow({
         </button>
       </div>
       {failed && (
-        <p role="alert" className="text-destructive px-2 text-xs">
+        <p role="alert" className="text-destructive px-2 text-caption">
           {tStar('failed')}
         </p>
       )}
@@ -393,7 +393,7 @@ function MoreRows({ list }: { list: PagedResource<PromptHistoryRow> }) {
     return (
       <div
         role="status"
-        className="flex items-center justify-center gap-2 py-2 text-sm"
+        className="flex items-center justify-center gap-2 py-2 text-ui"
       >
         <span className="text-muted-foreground">{t('loadFailed')}</span>
         <Button variant="outline" size="sm" onClick={list.loadMore}>
@@ -402,7 +402,7 @@ function MoreRows({ list }: { list: PagedResource<PromptHistoryRow> }) {
       </div>
     );
   return (
-    <p ref={ref} className="text-muted-foreground py-2 text-center text-sm">
+    <p ref={ref} className="text-muted-foreground py-2 text-center text-ui">
       {t('loading')}
     </p>
   );

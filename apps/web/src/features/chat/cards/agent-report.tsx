@@ -144,7 +144,7 @@ function ReportView({ data }: { data: ReportPartData }) {
       className="flex flex-col"
     >
       <div className="flex min-w-0 items-center justify-between gap-3">
-        <h2 className="flex min-w-0 text-base font-semibold">
+        <h2 className="flex min-w-0 text-heading font-semibold">
           {tAgents.rich('report.title', {
             description: data.description,
             prefix: (chunks) => (
@@ -172,17 +172,17 @@ function ReportView({ data }: { data: ReportPartData }) {
           className="shrink-0"
         />
       </div>
-      <p className="text-muted-foreground mt-1 text-xs leading-4 tabular-nums">
+      <p className="text-muted-foreground mt-1 text-caption tabular-nums">
         {notice}
       </p>
       {reason !== null && (
-        <p title={reason.hint ?? undefined} className="mt-1 text-sm leading-5">
+        <p title={reason.hint ?? undefined} className="mt-1 text-ui">
           {reason.text}
         </p>
       )}
       <div className="mt-3">
         {text === null ? (
-          <p className="text-muted-foreground text-sm leading-5">
+          <p className="text-muted-foreground text-body">
             {tAgents('report.empty')}
           </p>
         ) : (

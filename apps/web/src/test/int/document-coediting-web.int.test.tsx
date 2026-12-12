@@ -16,8 +16,8 @@
 //   a write's answer (contracts). The server's refusals and their order: apps/api document-coediting-server INT-2.
 // Not automated: the field's caret across a width change (DC-1; jsdom has no layout, the hidden panel already remounts the tab);
 //   the edit holding the question when the user leaves the conversation (DC-3; the same `leaveGuard` key the closing paths
-//   read); the `notepad_create` row in a subagent's feed (DC-15; toFeed's `chatDocuments` switch, one flag of the feed's
-//   context).
+//   read); the `notepad_create` row in a subagent's feed (DC-15; the `notepad_create` record's rule `documentCardOf` reads
+//   no card outside a conversation's feed).
 
 import { DOCUMENT_MAX_CHARS, type Document } from '@overture-os/contracts';
 import { screen, waitFor, within } from '@testing-library/react';

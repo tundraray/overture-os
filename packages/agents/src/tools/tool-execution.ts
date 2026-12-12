@@ -6,14 +6,21 @@ import type {
 } from '@overture-os/contracts';
 
 import type { McpAccounts } from '../mcp/mcp-accounts';
-import type { McpCallResponse, McpClient } from '../mcp/mcp-client';
+import type {
+  McpCallResponse,
+  McpClient,
+  McpElicitationHandler,
+} from '../mcp/mcp-client';
+import type { McpElicitations } from '../mcp/mcp-elicitations';
 import type { McpFailureReason } from '../mcp/mcp-failure';
+import { sendToMcp } from '../mcp/mcp-send';
 import { type McpOutcome, scriptValueOf, toOutcome } from '../mcp/mcp-outcome';
 import type { StoredToolResult } from '@overture-os/db';
 import type { SkillRead } from '../session/history-entries';
 import { MCP_ARGS_SCHEMA, type McpCall, type ResolvedCall } from './call-check';
 import { cutText, maskValue, wrapperText } from './results/large-result';
 import { callTarget, loggedArgs } from './tool-registry';
+import type { OutsideContext } from './tool-runner';
 import { recordedMcpCall } from '../training/training-tree';
 
 /** How a tool call the runner ran ended; a refusal reached no external system. */
@@ -41,6 +48,8 @@ export type ToolExecution =
       readonly skill?: SkillRead;
       /** The file a `save_file` call saved (conversation-files DC-10). */
       readonly file?: FileSummary;
+      /** The `ui://` widget the listing of a direct MCP call's tool named (chat-forms KD-5). */
+      readonly resourceUri?: string;
     }
   | {
       readonly kind: 'refused';
@@ -143,83 +152,82 @@ export interface McpCallOptions {
   readonly resultSettings: () => Promise<SettingsValue<'tool_result_settings'>>;
   /** The logger's redaction by value: every MCP text the model gets and every stored result passes it. */
   readonly maskSecrets: (text: string) => string;
+  /** Answers a server's request for data during a direct call of a user's turn (chat-forms KD-4). */
+  readonly elicitations: Pick<McpElicitations, 'answer'>;
 }
+
+/** The step a direct MCP call runs in: its signal and logger, its limit and the caller's session description. */
+type DirectStep = Pick<
+  OutsideContext,
+  'signal' | 'logger' | 'deadline' | 'description' | 'yieldSlot'
+>;
+
+/** The step a script's MCP call runs in. */
+type CodeStep = Pick<OutsideContext, 'signal' | 'logger'>;
 
 /** The two ways an MCP call goes out: a direct call of the model, and a script's call. */
 export interface McpCalls {
   /** A direct call: its answer masked, a large one wrapped, the full result kept for the step's commit. */
   readonly direct: (
     call: McpCall,
-    signal: AbortSignal,
-    logger: Logger,
+    step: DirectStep,
   ) => Promise<ToolExecution | AbortedExecution>;
   /** A script's call: the whole text and, with `success` or `empty`, the value. */
   readonly fromCode: (
     call: McpCall,
-    signal: AbortSignal,
-    logger: Logger,
+    step: CodeStep,
   ) => Promise<ToolExecution | AbortedExecution>;
 }
 
 export function createMcpCalls(options: McpCallOptions): McpCalls {
-  const { client, accounts, callTimeoutMs, resultSettings, maskSecrets } =
-    options;
+  const {
+    client,
+    accounts,
+    callTimeoutMs,
+    resultSettings,
+    maskSecrets,
+    elicitations,
+  } = options;
 
   /**
-   * Sends one MCP call with the owner's credentials (KD-5): without an account the call is `auth_required`
-   * and reaches no server (DC-3); an `oauth` call that ends `auth_required` loses the account it used. A
-   * server removed or switched off after the call check is `server_gone`, and nothing is sent (DC-2).
-   */
-  async function sendMcp(request: {
-    readonly server: string;
-    readonly tool: string;
-    readonly args: Readonly<Record<string, unknown>>;
-    readonly ownerId: string;
-    readonly signal: AbortSignal;
-  }): Promise<McpCallResponse | { readonly kind: 'server_gone' }> {
-    const credentials = await accounts.credentialsFor(
-      request.server,
-      request.ownerId,
-      'call',
-    );
-    if (credentials.kind !== 'ready') return credentials;
-    const response = await client.callTool({
-      url: credentials.url,
-      auth: credentials.auth,
-      timeoutMs: callTimeoutMs,
-      signal: request.signal,
-      request: { name: request.tool, arguments: request.args },
-    });
-    if (response.kind === 'auth_required') await credentials.rejected();
-    return response;
-  }
-
-  /**
-   * Sends an MCP call and turns its answer into an execution with `finish`; the step's signal and a server
-   * gone since the check end it before. The one place every MCP call goes out from: a training tree's call is
-   * first offered to `recordedMcpCall`.
+   * Sends an MCP call with the owner's credentials (`sendToMcp`) and turns its answer into an execution with
+   * `finish`; the step's signal and a server gone since the check end it before. The one place every MCP call goes
+   * out from: a training tree's call is first offered to `recordedMcpCall`. `elicitation` — the call answers its
+   * server's requests for data; absent — it declares none.
    */
   async function callMcp(
     call: McpCall,
-    signal: AbortSignal,
-    logger: Logger,
+    step: CodeStep,
     finish: (
       response: McpCallResponse,
     ) => ToolExecution | Promise<ToolExecution>,
+    elicitation?: (
+      serverUrl: string,
+      args: Readonly<Record<string, unknown>>,
+    ) => McpElicitationHandler,
   ): Promise<ToolExecution | AbortedExecution> {
+    const { signal } = step;
     if (signal.aborted) return { kind: 'aborted' };
     const args = MCP_ARGS_SCHEMA.parse(call.args);
-    const recorded = recordedMcpCall(call, logger);
+    const recorded = recordedMcpCall(call, step.logger);
     if (recorded !== null) return recorded;
     const { server, tool } = call.tool.mcp;
     try {
-      const response = await sendMcp({
-        server,
-        tool,
-        args,
-        ownerId: call.caller.ownerId,
-        signal,
-      });
+      const response = await sendToMcp(
+        accounts,
+        { server, ownerId: call.caller.ownerId },
+        ({ url, auth }) =>
+          client.callTool({
+            url,
+            auth,
+            timeoutMs: callTimeoutMs,
+            signal,
+            request: { name: tool, arguments: args },
+            ...(elicitation === undefined
+              ? {}
+              : { elicitation: elicitation(url, args) }),
+          }),
+      );
       if (signal.aborted) return { kind: 'aborted' };
       if (response.kind === 'server_gone')
         return { kind: 'refused', reason: 'tool_not_in_definition' };
@@ -241,12 +249,13 @@ export function createMcpCalls(options: McpCallOptions): McpCalls {
     response: McpCallResponse,
     logger: Logger,
   ): Promise<ToolExecution> {
-    const { server, tool, readOnly } = call.tool.mcp;
+    const { server, tool, readOnly, resourceUri } = call.tool.mcp;
     const result = toOutcome(response, { server, readOnly });
     const done = {
       kind: 'done',
       outcome: result.outcome,
       ...(result.reason === undefined ? {} : { failureReason: result.reason }),
+      ...(resourceUri === undefined ? {} : { resourceUri }),
     } as const;
     if (response.kind !== 'result') return { ...done, text: result.text };
     const text = maskSecrets(result.text);
@@ -299,14 +308,54 @@ export function createMcpCalls(options: McpCallOptions): McpCalls {
     };
   }
 
+  /**
+   * The answer of a direct call to its server's requests (KD-4): the wait ends `MCP_CALL_TIMEOUT_MS` before the
+   * step's limit, which leaves the server the time of a call to finish after the answer.
+   */
+  function elicitationOf(
+    call: McpCall,
+    scope: DirectStep & {
+      readonly serverUrl: string;
+      readonly args: Readonly<Record<string, unknown>>;
+    },
+  ): McpElicitationHandler {
+    const waitUntil = scope.deadline - callTimeoutMs;
+    const { server, tool } = call.tool.mcp;
+    return {
+      maxWaitMs: Math.max(0, waitUntil - Date.now()),
+      answer: (params, signal) =>
+        elicitations.answer(
+          {
+            agentId: call.caller.agentId,
+            ownerId: call.caller.ownerId,
+            description: scope.description,
+            callId: call.callId,
+            server,
+            serverUrl: scope.serverUrl,
+            tool,
+            args: scope.args,
+            waitUntil,
+            yieldSlot: scope.yieldSlot,
+            logger: scope.logger,
+          },
+          params,
+          signal,
+        ),
+    };
+  }
+
   return {
-    direct: (call, signal, logger) =>
-      callMcp(call, signal, logger, (response) =>
-        directExecution(call, response, logger),
+    direct: (call, step) =>
+      callMcp(
+        call,
+        step,
+        (response) => directExecution(call, response, step.logger),
+        call.caller.attendance.kind === 'user'
+          ? (serverUrl, args) =>
+              elicitationOf(call, { ...step, serverUrl, args })
+          : undefined,
       ),
-    fromCode: (call, signal, logger) =>
-      callMcp(call, signal, logger, (response) =>
-        codeExecution(call, response),
-      ),
+    fromCode: (call, step) =>
+      callMcp(call, step, (response) => codeExecution(call, response)),
   };
 }

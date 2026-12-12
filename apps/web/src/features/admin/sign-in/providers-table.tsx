@@ -125,7 +125,7 @@ export function ProvidersTable() {
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h2 id={headingId} className="text-base leading-6 font-semibold">
+      <h2 id={headingId} className="text-heading font-semibold">
         {t('methods')}
       </h2>
       <DataTable caption={t('methods')} columns={columns(t)} state={state} />

@@ -15,10 +15,10 @@ import { libraryApi } from '@/features/library/library-api';
 import { describeLibraryError } from '@/features/library/library-errors';
 import { logger } from '@/lib/logger';
 import { threadPath } from '@/lib/shell-route';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 
 const LINK =
-  'text-primary w-fit text-sm leading-5 font-medium underline-offset-4 hover:underline touch:min-h-10';
+  'text-primary w-fit text-ui font-medium underline-offset-4 hover:underline touch:min-h-10';
 
 /** Starts a training of the record and opens its conversation; a refusal shows its text and calls `onRefused`. */
 function useStartTraining(id: string, onRefused?: () => void) {
@@ -82,7 +82,7 @@ export function TrainingBlock({
   return (
     <div className="flex flex-col gap-1.5">
       {selfLearning === null && (
-        <p className="text-foreground text-sm leading-5">
+        <p className="text-foreground text-ui">
           {t(on ? 'selfLearning.on' : 'selfLearning.off')}
         </p>
       )}
@@ -104,7 +104,7 @@ export function TrainingBlock({
             </div>
           ) : (
             <>
-              <p className="text-muted-foreground flex flex-wrap items-center gap-1 text-xs leading-4">
+              <p className="text-muted-foreground flex flex-wrap items-center gap-1 text-caption">
                 <TrainingStatusLabel
                   status="running"
                   capped={false}
@@ -126,7 +126,7 @@ export function TrainingBlock({
           {startError !== null && <FormError>{startError}</FormError>}
           {lastFinished !== null && (
             <>
-              <p className="text-muted-foreground flex flex-wrap items-center gap-1 text-xs leading-4">
+              <p className="text-muted-foreground flex flex-wrap items-center gap-1 text-caption">
                 {t('training.last', {
                   at: formatListTime(format, lastFinished.finishedAt),
                 })}

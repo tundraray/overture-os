@@ -14,7 +14,7 @@
 …ответ шлюза: timeout payment-service после 30 с, повтор…                 6 фрагмент (поиск)
 ```
 
-1. **Название** — UI 13 / 20, `--foreground`, одна строка с усечением в конце; беседа без названия — «Новая беседа».
+1. **Название** — UI, `--foreground`, одна строка с усечением в конце; беседа без названия — «Новая беседа».
 2. **Дата** — когда беседу убрали в архив; Caption, `--muted-foreground`, табличные цифры, формат — [foundations → Language & Formats](../foundations.md#language--formats), строка «Время в списках и ленте».
 3. **«Вернуть»** — кнопка `outline` высотой 28 px с текстом 12 px.
 4. **«⋯»** — иконочная кнопка `ghost` 28 × 28 px, значок 16 px; меню строки.
@@ -63,3 +63,7 @@
 ## Used In
 
 - [docs/features/history-organisation/uxrd.md](../../features/history-organisation/uxrd.md) — экран «Архив» (HO-07).
+
+## Update History
+
+- 2026-12-12 — название по роли UI без размеров.

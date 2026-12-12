@@ -80,7 +80,7 @@ export function ThemeSection({
       aria-labelledby={headingId}
       className="flex flex-col gap-4"
     >
-      <h2 id={headingId} className="text-base leading-6 font-semibold">
+      <h2 id={headingId} className="text-heading font-semibold">
         {t('heading')}
       </h2>
       <ThemePicker

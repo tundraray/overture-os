@@ -144,6 +144,35 @@ function textWithout(element: Element | null, selector: string): string {
   return text(copy);
 }
 
+/**
+ * An answer's rows in order (run-activity.md): a chain of thought by its row's text, a call row by its tool and
+ * outcome, a reasoning row by its label, and each text — the turn's commentary and its answer — as it reads.
+ */
+function answerRows(content: Element | null): string[] {
+  if (content === null) return [];
+  return Array.from(content.children).flatMap((row) => {
+    switch (row.getAttribute('data-slot')) {
+      case 'aui_message-source':
+      case 'aui_assistant-message-indicator':
+        return [];
+      case 'run-activity':
+        return [text(row.querySelector('[data-slot="chain-trigger-label"]'))];
+      case 'tool-fallback-root':
+        return [
+          `${text(row.querySelector('[data-slot="tool-fallback-trigger"] [title]'))} (${row.getAttribute('data-outcome') ?? '?'})`,
+        ];
+      case 'reasoning-root':
+        return [
+          text(row.querySelector('[data-slot="reasoning-trigger-label"]')),
+        ];
+      default: {
+        const line = text(row);
+        return line === '' ? [] : [line];
+      }
+    }
+  });
+}
+
 const FEED_ITEM =
   '[data-slot="aui_user-message-root"], [data-slot="aui_assistant-message-root"], [data-slot="aui_feed-part"]';
 
@@ -153,17 +182,9 @@ function describeFeedItem(item: HTMLElement): string {
     return `You: ${text(item.querySelector('.aui-user-message-content'))}`;
   }
   if (item.dataset.slot === 'aui_assistant-message-root') {
-    const answer = textWithout(
+    return `Answer: ${answerRows(
       item.querySelector('[data-slot="aui_assistant-message-content"]'),
-      '[data-slot="aui_message-source"], [data-slot="run-activity"]',
-    );
-    // The turn's reasoning and calls are one activity row above the answer (run activity).
-    const activity = item.querySelector(
-      '[data-slot="run-activity"] [data-slot="tool-group-trigger-label"]',
-    );
-    return activity === null
-      ? `Answer: ${answer}`
-      : `Answer: ${answer} · ${text(activity)}`;
+    ).join(' · ')}`;
   }
   const run = item.querySelector('[data-slot="run-card"]');
   if (run !== null) {
@@ -177,14 +198,17 @@ function describeFeedItem(item: HTMLElement): string {
   return `? ${text(item)}`;
 }
 
-/** The feed of the open screen, top to bottom. */
+/**
+ * The feed of the open screen, top to bottom. While the agent works and the user's message is last, the library adds
+ * an empty assistant placeholder that is no feed item.
+ */
 function feedItems(): string[] {
   const group = document.querySelector('[data-slot="aui_message-group"]');
   if (group === null) return [];
   return Array.from(
     group.querySelectorAll<HTMLElement>(FEED_ITEM),
     describeFeedItem,
-  );
+  ).filter((item) => item !== 'Answer: ');
 }
 
 const tray = (): HTMLElement | null =>
@@ -463,10 +487,10 @@ describe('Agent platform web: the conversation feed, live and after a re-read (U
     });
 
     // Assert (live): the draft is last; the run row stands for its successful start, which is not drawn (MC-23)
-    // The turn's two answers are one message: the first one's text is commentary inside its activity row.
+    // The turn's two answers are one message: its one call is its own row, the first answer's text stands under it.
     const head = [
       'You: Find out why the nightly export fails',
-      'Answer: Preparing a brief. · Worked for 3 s · 1 tool call',
+      'Answer: search (success) · Looking at the logs. · Preparing a brief.',
     ];
     await waitFor(() =>
       expect(feedItems()).toEqual([
@@ -528,20 +552,19 @@ describe('Agent platform web: the queue tray and "Interrupt" (UC-2)', () => {
   // Behavior: /chat/a with chat status `working`
   //   → send message 1: POST messages answers 202 → the composer clears, the message stands in the tray; the re-read now has it in history
   //     → the tray is empty, the message is in the feed at its delivery place
-  //   → type text 2 and press "Interrupt": POST interrupt carries no body → the text stays in the field, focus in the field;
-  //     the re-read adds the interrupt event → the text is neither in the feed nor in the tray
+  //   → press "Interrupt": POST interrupt carries no body → the re-read adds the interrupt event
   //   → send message 3: POST messages answers 500 → the text is back in the field with the MC-27 line, nothing in the tray
   // Catches: an accepted message not visible between the 202 and the re-read (silent pause), a tray entry that outlives its delivery
-  //   or duplicates a `pending` record that the feed already draws (invariant 3), an interrupt that sends or clears the typed text,
-  //   a rejected message that is kept in the tray or loses the user's text
+  //   or duplicates a `pending` record that the feed already draws (invariant 3), an interrupt with a body or without its event
+  //   after the re-read, a rejected message that is kept in the tray or loses the user's text
   // Verification items:
-  // - "Send" stays enabled while the chat is `working` (no isRunning passed to assistant-ui, KD-1)
+  // - "Send" stays enabled while the chat is `working` (isRunning is passed to assistant-ui together with a queue, FR-09)
   // - tray entry removed only when the same messageId shows up in the feed (invariant 3)
   // - after the 500 the field holds the original text and the line «Couldn't send the message. Try again.» is shown
   // @category: core-functionality
-  // @dependency: FeedStore (optimistic entries), toFeed, QueueTray, InterruptButton, Composer, threadsApiClient, MSW
+  // @dependency: FeedStore (optimistic entries), toFeed, useFeedRuntime (onCancel), QueueTray, Composer (ComposerPrimitive.Cancel), threadsApiClient, MSW
   // @complexity: high
-  it('AC-23.1 / AC-16.1 / AC-16.2 / DC-2: an accepted message stands in the tray then in the feed; "Interrupt" sends no text and keeps the field; a 500 returns the text with MC-27', async () => {
+  it('AC-23.1 / AC-16.1 / AC-16.2 / DC-2: an accepted message stands in the tray then in the feed; "Interrupt" sends no body; a 500 returns the text with MC-27', async () => {
     // Arrange: the chat is `working`; the first message is accepted, the next one fails with 500
     const firstEntries = [
       historyEntry({
@@ -573,7 +596,6 @@ describe('Agent platform web: the queue tray and "Interrupt" (UC-2)', () => {
       }),
     );
     const queued = 'Add the quarter totals';
-    const typed = 'Enough, make it shorter';
     const refused = 'One more question';
     const sendBodies: SendMessageRequest[] = [];
     const interruptBodies: string[] = [];
@@ -669,11 +691,10 @@ describe('Agent platform web: the queue tray and "Interrupt" (UC-2)', () => {
     ]);
     expect(breaches).toEqual([]);
 
-    // Act 2: «Interrupt» with text in the field: the button keeps its name and takes no text along
-    await user.type(composer, typed);
+    // Act 2: «Interrupt»; that it keeps the typed text is proven in composer.aui.test.tsx
     await user.click(screen.getByRole('button', { name: 'Interrupt' }));
 
-    // Assert 2: the request has no body; the re-read adds the event; the text stays in the focused field only
+    // Assert 2: the request has no body; the re-read adds the event
     await waitFor(() =>
       expect(feedItems()).toEqual([
         'You: Build a sales report',
@@ -683,9 +704,6 @@ describe('Agent platform web: the queue tray and "Interrupt" (UC-2)', () => {
       ]),
     );
     expect(interruptBodies).toEqual(['']);
-    expect(tray()).toBeNull();
-    expect(composer).toHaveValue(typed);
-    expect(composer).toHaveFocus();
 
     // Act 3: the server refuses the next message
     await user.clear(composer);
@@ -1252,7 +1270,7 @@ describe('Agent platform web: tree, agent page and controls (UC-4)', () => {
     await waitFor(() =>
       expect(feedItems()).toEqual([
         'You: Find errors in the logs',
-        'Answer: Looking at the logs. · Worked for 1 s · 1 tool call',
+        'Answer: search (success) · Looking at the logs.',
       ]),
     );
     live.emit('ready', {});
@@ -1437,10 +1455,10 @@ describe('Agent platform web: the stream drops and comes back (UC-E1)', () => {
     // Assert (back): the line goes, the recovery is announced once, the feed adds the answer once in place of the draft
     await waitFor(() => expect(screen.queryByText(CONNECTION_LINE)).toBeNull());
     await waitFor(() =>
-      // The turn's two answers are one message: «Starting.» is its commentary inside the activity row.
+      // The turn's two answers are one message: «Starting.» is its commentary, above the later answer.
       expect(feedItems()).toEqual([
         'You: Build a sales report',
-        'Answer: Preparing the result. · Thought for 2 s',
+        'Answer: Starting. · Preparing the result.',
       ]),
     );
     expect(spoken).toEqual([

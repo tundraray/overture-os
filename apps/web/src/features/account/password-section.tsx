@@ -99,7 +99,7 @@ export function PasswordSection({ hasPassword }: { hasPassword: boolean }) {
       <h2
         id={headingId}
         {...settingsHeading('password')}
-        className="text-base leading-6 font-semibold outline-none"
+        className="text-heading font-semibold outline-none"
       >
         {t('heading')}
       </h2>
@@ -137,7 +137,7 @@ export function PasswordSection({ hasPassword }: { hasPassword: boolean }) {
               ref={formErrorRef}
               role="alert"
               tabIndex={-1}
-              className="flex items-start gap-2 rounded-lg border border-destructive-border bg-destructive-subtle px-3 py-2.5 text-sm text-foreground outline-none"
+              className="flex items-start gap-2 rounded-lg border border-destructive-border bg-destructive-subtle px-3 py-2.5 text-ui text-foreground outline-none"
             >
               <CircleX
                 className="mt-0.5 size-4 shrink-0 text-destructive"

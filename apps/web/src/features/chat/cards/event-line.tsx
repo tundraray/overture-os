@@ -145,7 +145,7 @@ function ForkDivider({ at }: { at: string }) {
   return (
     <div data-slot="feed-divider" className={DIVIDER_CLASS}>
       <span aria-hidden className={DIVIDER_LINE} />
-      <p className="text-muted-foreground max-w-full text-center text-xs leading-4 font-medium">
+      <p className="text-muted-foreground max-w-full text-center text-caption font-medium">
         <Icon aria-hidden className="me-1 inline size-3.5 align-[-2px]" />
         {imported
           ? t('imported')
@@ -184,7 +184,7 @@ export function NewDivider({ className }: { className?: string }) {
       data-variant="new"
       className={cn(DIVIDER_CLASS, 'gap-2 ps-2', className)}
     >
-      <p className="text-muted-foreground text-2xs font-medium tracking-wider uppercase">
+      <p className="text-muted-foreground text-micro font-medium tracking-wider uppercase">
         {t('newMessages')}
       </p>
       <span aria-hidden className="bg-border h-px min-w-4 flex-1" />
@@ -206,7 +206,7 @@ export function MarkLine({
   return (
     <p
       data-slot="agent-status-event"
-      className="text-muted-foreground flex h-5 min-w-0 items-center gap-1 text-xs leading-4"
+      className="text-muted-foreground flex h-5 min-w-0 items-center gap-1 text-caption"
     >
       <span className="inline-flex size-4 shrink-0 items-center justify-center">
         <StatusGlyph Icon={Icon} spinning={false} />
@@ -242,7 +242,7 @@ export function QueuedLine() {
   return (
     <p
       data-slot="queued-line"
-      className="text-muted-foreground flex min-h-5 min-w-0 items-start gap-1 text-xs leading-4"
+      className="text-muted-foreground flex min-h-5 min-w-0 items-start gap-1 text-caption"
     >
       <AgentStatus variant="label" status="queued" className="shrink-0" />
       <span aria-hidden className="shrink-0 py-0.5">
@@ -310,7 +310,7 @@ function QuotaFailureLine({ data }: { data: EventPartData }) {
   return (
     <div data-slot="quota-failure" className="flex min-w-0 flex-col">
       <AgentStatus variant="event" status="failed" text={text} at={createdAt} />
-      <p className="text-muted-foreground pl-5 text-xs leading-4 font-medium">
+      <p className="text-muted-foreground pl-5 text-caption font-medium">
         {t('quota.hint')}
       </p>
       <span aria-live="polite" className="sr-only">
@@ -376,7 +376,7 @@ function ProviderFailureLine({
         text={t('failedEvent', { reason: text })}
         at={createdAt}
       />
-      <p className="text-muted-foreground pl-5 text-xs leading-4 font-medium">
+      <p className="text-muted-foreground pl-5 text-caption font-medium">
         {providerFailureHint(t, reason)}
       </p>
       <span aria-live="polite" className="sr-only">

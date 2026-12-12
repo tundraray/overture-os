@@ -1,11 +1,14 @@
 import {
   ProtocolError,
+  isInitializeRequest,
   ProtocolErrorCode,
   ResourceNotFoundError,
   Server,
   WebStandardStreamableHTTPServerTransport,
   type CallToolResult,
+  type RequestId,
 } from '@modelcontextprotocol/server';
+import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { z } from 'zod';
@@ -21,6 +24,15 @@ import { getTraceTool } from './tools/get-trace';
 import { searchLogsTool } from './tools/search-logs';
 import { searchOrdersTool } from './tools/search-orders';
 import { searchTicketsTool } from './tools/search-tickets';
+import { suggestMeetingSlotsTool } from './tools/suggest-meeting-slots';
+import {
+  MCP_APP_MIME_TYPE,
+  TICKET_CARD_HTML,
+  TICKET_CARD_URI,
+  closeTicketTool,
+  getTicketTool,
+  showTicketCardTool,
+} from './tools/ticket-card';
 import { trackerTickets } from './tracker';
 import type { DatasetVersion } from './versions';
 
@@ -43,8 +55,34 @@ export type FixtureSource = z.infer<typeof FixtureSourceSchema>;
 const TOOLS: Readonly<Record<FixtureSource, readonly FixtureTool[]>> = {
   logs: [searchLogsTool, aggregateLogsTool, getTraceTool],
   backoffice: [searchOrdersTool, getOrderTool, createIncidentNoteTool],
-  tracker: [searchTicketsTool],
+  tracker: [
+    searchTicketsTool,
+    suggestMeetingSlotsTool,
+    showTicketCardTool,
+    getTicketTool,
+    closeTicketTool,
+  ],
 };
+
+/** The widgets the fixture serves by their `ui://` address; a source serves those its tools name. */
+const WIDGETS: Readonly<Record<string, string>> = {
+  [TICKET_CARD_URI]: TICKET_CARD_HTML,
+};
+
+/** How long the server waits for the user's answer to its request for data: longer than a step of the platform. */
+const ELICITATION_TIMEOUT_MS = 30 * 60_000;
+
+/** A connection whose client declared elicitation: its transport, and the fault of the request it serves now. */
+interface FixtureSession {
+  transport: WebStandardStreamableHTTPServerTransport;
+  fault: ResultFaultRule | undefined;
+}
+
+/** An `initialize` whose client declares elicitation: its answer to a request comes in a later request of a session. */
+function declaresElicitation(body: unknown): boolean {
+  if (!isInitializeRequest(body)) return false;
+  return body.params.capabilities.elicitation !== undefined;
+}
 
 /**
  * MCP server over one synthetic dataset, serving its logs, its back office or the tracker, built on the low-level `Server` so the
@@ -55,6 +93,8 @@ const TOOLS: Readonly<Record<FixtureSource, readonly FixtureTool[]>> = {
  */
 export class FixtureServer {
   private readonly tools: FixtureTool[];
+  /** The sessions of clients that declared elicitation, by session id; a session lives until the client deletes it. */
+  private readonly sessions = new Map<string, FixtureSession>();
 
   constructor(
     private dataset: LogDataset,
@@ -65,14 +105,26 @@ export class FixtureServer {
 
   /**
    * Answers one Streamable HTTP request without a session: a fresh transport and protocol server per request
-   * over this source's state (dataset, added tools), JSON responses instead of an SSE stream. `resultFault`
-   * applies to the `tools/call` the request carries.
+   * over this source's state (dataset, added tools), JSON responses instead of an SSE stream. A client that declares
+   * elicitation gets a session instead, with SSE responses, so the server can ask it during a call and get the
+   * answer in the client's next request. `resultFault` applies to the `tools/call` the request carries.
    */
   async handleHttp(
     request: Request,
     options: { parsedBody?: unknown; resultFault?: ResultFaultRule },
   ): Promise<Response> {
-    const server = this.createServer(options.resultFault);
+    const sessionId = request.headers.get('mcp-session-id');
+    const session =
+      sessionId === null ? undefined : this.sessions.get(sessionId);
+    if (session !== undefined) {
+      session.fault = options.resultFault;
+      return session.transport.handleRequest(request, {
+        parsedBody: options.parsedBody,
+      });
+    }
+    if (declaresElicitation(options.parsedBody))
+      return this.openSession(request, options);
+    const server = this.createServer(() => options.resultFault);
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
@@ -87,12 +139,36 @@ export class FixtureServer {
     }
   }
 
+  /** A session for a client that declared elicitation, opened by its `initialize`. */
+  private async openSession(
+    request: Request,
+    options: { parsedBody?: unknown; resultFault?: ResultFaultRule },
+  ): Promise<Response> {
+    const transport = new WebStandardStreamableHTTPServerTransport({
+      sessionIdGenerator: () => randomUUID(),
+      onsessioninitialized: (id) => {
+        this.sessions.set(id, session);
+      },
+      onsessionclosed: (id) => {
+        this.sessions.delete(id);
+      },
+    });
+    const session: FixtureSession = {
+      transport,
+      fault: options.resultFault,
+    };
+    await this.createServer(() => session.fault).connect(transport);
+    return transport.handleRequest(request, {
+      parsedBody: options.parsedBody,
+    });
+  }
+
   /** Lists `tool` from now on, next to the source's own tools. */
   addTool(tool: FixtureTool): void {
     this.tools.push(tool);
   }
 
-  private createServer(resultFault: ResultFaultRule | undefined): Server {
+  private createServer(resultFault: () => ResultFaultRule | undefined): Server {
     const server = new Server(SERVER_INFO, {
       capabilities: { tools: {}, resources: {} },
     });
@@ -106,14 +182,15 @@ export class FixtureServer {
           ? {}
           : { outputSchema: tool.outputSchema }),
         ...(tool.readOnly ? { annotations: { readOnlyHint: true } } : {}),
+        ...(tool.ui === undefined ? {} : { _meta: { ui: tool.ui } }),
       })),
     }));
-    server.setRequestHandler('tools/call', (request) =>
+    server.setRequestHandler('tools/call', (request, ctx) =>
       this.callTool(
         server,
-        request.params.name,
-        request.params.arguments,
-        resultFault,
+        { name: request.params.name, args: request.params.arguments },
+        ctx.mcpReq.id,
+        resultFault(),
       ),
     );
     server.setRequestHandler('resources/list', () => ({
@@ -126,8 +203,15 @@ export class FixtureServer {
       ],
     }));
     server.setRequestHandler('resources/read', (request) => {
-      if (request.params.uri !== SOURCE_INFO_URI) {
-        throw new ResourceNotFoundError(request.params.uri);
+      const { uri } = request.params;
+      const widget = this.widgetAt(uri);
+      if (widget !== undefined) {
+        return {
+          contents: [{ uri, mimeType: MCP_APP_MIME_TYPE, text: widget }],
+        };
+      }
+      if (uri !== SOURCE_INFO_URI) {
+        throw new ResourceNotFoundError(uri);
       }
       const info = {
         snapshot: this.dataset.snapshot,
@@ -147,6 +231,13 @@ export class FixtureServer {
     return server;
   }
 
+  /** The widget at `uri` when one of the source's tools names it. */
+  private widgetAt(uri: string): string | undefined {
+    return this.tools.some((tool) => tool.ui?.resourceUri === uri)
+      ? WIDGETS[uri]
+      : undefined;
+  }
+
   /** Items the source serves: log records, distinct orders or tickets. */
   private recordCount(): number {
     switch (this.source) {
@@ -161,10 +252,11 @@ export class FixtureServer {
 
   private async callTool(
     server: Server,
-    name: string,
-    args: unknown,
+    call: { name: string; args: unknown },
+    requestId: RequestId,
     fault: ResultFaultRule | undefined,
   ): Promise<CallToolResult> {
+    const { name, args } = call;
     const tool = this.tools.find((candidate) => candidate.name === name);
     if (tool === undefined) {
       throw new ProtocolError(
@@ -192,6 +284,19 @@ export class FixtureServer {
     const outcome = tool.call(args, this.dataset);
     if (!outcome.ok) {
       return toolError(outcome.error);
+    }
+    if (tool.elicitation !== undefined) {
+      if (server.getClientCapabilities()?.elicitation === undefined)
+        return toolError(`${name} asks the user, and the client cannot`);
+      // The request goes on the stream of this call, answered in the client's next request of the session.
+      const answer = await server.elicitInput(tool.elicitation.request, {
+        relatedRequestId: requestId,
+        timeout: ELICITATION_TIMEOUT_MS,
+      });
+      return jsonResult({
+        ...outcome.result,
+        ...tool.elicitation.result(answer),
+      });
     }
     if (fault?.mode === 'snapshot_flip') {
       this.dataset = flipped(this.dataset, fault.version);

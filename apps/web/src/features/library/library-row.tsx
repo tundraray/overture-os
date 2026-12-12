@@ -15,7 +15,7 @@ import type {
   RecordKind,
   RecordSummary,
 } from '@overture-os/contracts';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { useAdminRight } from '@/lib/shell/use-admin-right';
 import {
@@ -155,7 +155,7 @@ function RowNotes({ notes }: { notes: RowNote[] }) {
       {notes.map(({ icon: Icon, text }) => (
         <li
           key={text}
-          className="text-muted-foreground flex items-start gap-1.5 text-xs leading-4"
+          className="text-muted-foreground flex items-start gap-1.5 text-caption"
         >
           <Icon aria-hidden className="mt-px size-3.5 shrink-0" />
           <span>{text}</span>
@@ -169,7 +169,7 @@ function RowNotes({ notes }: { notes: RowNote[] }) {
 function KindLine({ record }: { record: RecordSummary }) {
   const t = useTranslations('library');
   return (
-    <p className="text-foreground line-clamp-2 text-sm leading-5">
+    <p className="text-foreground line-clamp-2 text-ui">
       <span className="sr-only">{t('kind', { kind: record.kind })} · </span>
       {record.description}
     </p>
@@ -212,7 +212,7 @@ function RecordRow({ record, showSource }: LibraryRowProps) {
           <p
             id={errorId}
             role="alert"
-            className="text-destructive text-xs leading-4"
+            className="text-destructive text-caption"
           >
             {copy.error}
           </p>
@@ -288,9 +288,7 @@ function PluginRow({ record }: { record: RecordSummary }) {
         />
         <KindLine record={record} />
         {composition !== '' && (
-          <p className="text-muted-foreground text-xs leading-4">
-            {composition}
-          </p>
+          <p className="text-muted-foreground text-caption">{composition}</p>
         )}
         <RowNotes notes={notes} />
       </div>

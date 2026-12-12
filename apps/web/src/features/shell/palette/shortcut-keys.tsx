@@ -12,6 +12,7 @@ import {
   shortcutKeys,
   type Shortcut,
 } from '@/lib/keyboard-shortcuts';
+import { KeyPlate } from '@/components/key-plate';
 import { cn } from '@/lib/utils';
 import { useApplePlatform } from '../use-global-shortcuts';
 import { useShellDialog } from '@/features/shell/shell-actions-provider';
@@ -55,12 +56,7 @@ export function ShortcutKeys({
   return (
     <kbd aria-hidden className={cn('flex shrink-0 gap-0.5', className)}>
       {shortcutKeys(shortcut, apple).map((key) => (
-        <kbd
-          key={key}
-          className="flex h-4.5 min-w-4.5 items-center justify-center rounded-sm bg-muted px-1 font-sans text-xs text-muted-foreground tabular-nums"
-        >
-          {key}
-        </kbd>
+        <KeyPlate key={key}>{key}</KeyPlate>
       ))}
     </kbd>
   );
@@ -89,8 +85,8 @@ export function ShortcutsDialog() {
           <DialogTitle>{t('title')}</DialogTitle>
         </DialogHeader>
         {SHORTCUT_GROUPS.map(({ group, shortcuts }) => (
-          <table key={group} className="w-full text-sm">
-            <caption className="h-7 text-left text-xs font-medium text-muted-foreground">
+          <table key={group} className="w-full text-ui">
+            <caption className="h-7 text-left text-caption font-medium text-muted-foreground">
               {t(`groups.${group}`)}
             </caption>
             <thead className="sr-only">

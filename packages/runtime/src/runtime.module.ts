@@ -42,6 +42,7 @@ const PUBLIC_SERVICES = [
   Inbox,
   TokenLedger,
   RuntimeWorkers,
+  Dispatcher,
 ];
 
 /**
@@ -84,7 +85,6 @@ export class RuntimeModule {
         RunningTaskRegistry,
         Tasks,
         StepCommitter,
-        Dispatcher,
         RecoverySweeper,
         ...PUBLIC_SERVICES,
       ],

@@ -47,19 +47,19 @@ export function OfferCard({ confirmation, onDecide }: WaitingCardProps) {
       label={tAgents('decision.groupAction', { tool: title })}
       confirmation={confirmation}
       state="open"
-      column
+      narrow="column"
       body={
         <>
-          <h3 className="text-base leading-6 font-semibold">{title}</h3>
+          <h3 className="text-heading font-semibold">{title}</h3>
           <RecordLabel
             chip={{ id: agent.id, kind: agent.kind, name: agent.name }}
             variant="row"
             href={recordPath(agent.id)}
           />
-          <p className="text-foreground text-sm leading-5 break-words whitespace-pre-wrap">
+          <p className="text-foreground text-ui break-words whitespace-pre-wrap">
             {agent.description}
           </p>
-          <p className="text-muted-foreground text-sm leading-5 break-words whitespace-pre-wrap">
+          <p className="text-muted-foreground text-body break-words whitespace-pre-wrap">
             {why}
           </p>
           {failed && <ErrorLine>{tAgents('decision.sendFailed')}</ErrorLine>}

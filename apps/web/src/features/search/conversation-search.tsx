@@ -178,7 +178,7 @@ function SearchMatches({ store, rootRef }: SearchMatchesProps) {
       {status === 'failed' && <SearchError onRetry={() => store.retry()} />}
       {status === 'loading' && matches.length === 0 && <MatchSkeleton />}
       {status === 'ready' && matches.length === 0 && (
-        <div className="flex flex-col items-center px-4 py-6 text-center text-sm">
+        <div className="flex flex-col items-center px-4 py-6 text-center text-ui">
           <p className="text-foreground">{t('empty')}</p>
           <p className="text-muted-foreground">{t('emptyHint')}</p>
         </div>
@@ -228,7 +228,7 @@ function SearchMatches({ store, rootRef }: SearchMatchesProps) {
 function SearchError({ onRetry }: { onRetry: () => void }) {
   const t = useTranslations('shell.search');
   return (
-    <div className="flex flex-col items-start gap-2 px-4 py-2 text-sm">
+    <div className="flex flex-col items-start gap-2 px-4 py-2 text-ui">
       <p role="alert">{t('failed')}</p>
       <Button variant="outline" size="sm" onClick={onRetry}>
         <RotateCwIcon aria-hidden />

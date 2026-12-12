@@ -1,11 +1,14 @@
 'use client';
 
 import { useEffect, useMemo } from 'react';
-import { AssistantRuntimeProvider, useAuiState } from '@assistant-ui/react';
+import { useAuiState } from '@assistant-ui/react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
-import { FeedProvider } from '@/features/chat/feed/feed-context';
+import {
+  FeedProvider,
+  FeedRuntimeProvider,
+} from '@/features/chat/feed/feed-context';
 import type { FeedStore } from '@/features/chat/feed/feed-store';
 import {
   sendFromSeat,
@@ -147,14 +150,14 @@ export function BesideTabBody({
           <BesideRow threadId={threadId} title={title} onClose={onClose} />
           <div className="min-h-0 flex-1">
             <MessageEditProvider>
-              <AssistantRuntimeProvider runtime={runtime}>
+              <FeedRuntimeProvider runtime={runtime}>
                 <Thread
                   components={BESIDE_COMPONENTS}
                   // Until the store has read the conversation: the feed's skeleton, sending blocked (FW-11, Loading).
                   historyPending={!loaded}
                   seedTarget={threadId}
                 />
-              </AssistantRuntimeProvider>
+              </FeedRuntimeProvider>
             </MessageEditProvider>
           </div>
         </div>
@@ -189,7 +192,7 @@ function BesideRow({
     });
   return (
     <div className="flex h-10 shrink-0 items-center gap-2 border-b">
-      <p className="text-foreground min-w-0 flex-1 truncate text-sm leading-5 font-medium">
+      <p className="text-foreground min-w-0 flex-1 truncate text-ui font-medium">
         {title}
       </p>
       <Button

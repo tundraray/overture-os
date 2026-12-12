@@ -21,7 +21,7 @@ import { focusShellTarget } from '@/lib/focus';
 import { builtinName } from '@/i18n/builtin-name';
 import type { Locale } from '@/i18n/pick-locale';
 import { newRecordPath, recordPath } from '@/lib/shell-route';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 import { LibraryRow } from './library-row';
 import { sharedWithViewer } from './record-rules';
 import { NewPluginDialog, useMayLeadPlugins } from './plugins/plugin-dialogs';
@@ -110,7 +110,7 @@ export function LibraryScreen() {
         <NewPluginDialog open={creating} onOpenChange={setCreating} />
       )}
       {records === null && status === 'error' ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center text-sm leading-5">
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center text-ui">
           <p role="alert">{t('screen.failed')}</p>
           <Button
             variant="outline"
@@ -151,7 +151,7 @@ function LibraryGroups({
         records={groups.mine}
         showSource={false}
         empty={
-          <div className="flex flex-col items-start gap-2 px-4 py-3 text-sm leading-5">
+          <div className="flex flex-col items-start gap-2 px-4 py-3 text-ui">
             <p className="text-foreground font-medium">{t('screen.noOwn')}</p>
             <p className="text-muted-foreground">{t('screen.noOwnHint')}</p>
             <Button variant="outline" size="sm" onClick={onCreateInChat}>
@@ -219,7 +219,7 @@ function Group({ title, records, showSource, empty, action }: GroupProps) {
       <div className="flex min-h-7 items-center justify-between gap-2 px-4">
         <h2
           id={headingId}
-          className="text-muted-foreground text-xs leading-4 font-medium"
+          className="text-muted-foreground text-caption font-medium"
         >
           {t('screen.groupCount', { title, count: records.length })}
         </h2>
@@ -282,7 +282,7 @@ function PluginGroupSection({ group }: { group: PluginGroup }) {
         </Button>
         <h2
           id={headingId}
-          className="text-muted-foreground text-xs leading-4 font-medium"
+          className="text-muted-foreground text-caption font-medium"
         >
           <Link
             href={recordPath(group.plugin.id)}
@@ -306,9 +306,7 @@ function PluginGroupSection({ group }: { group: PluginGroup }) {
 
 function EmptyLine({ children }: { children: string }) {
   return (
-    <p className="text-muted-foreground px-4 py-3 text-sm leading-5">
-      {children}
-    </p>
+    <p className="text-muted-foreground px-4 py-3 text-body">{children}</p>
   );
 }
 
@@ -323,7 +321,7 @@ function LoadingGroups() {
       {[t('screen.mine'), t('screen.plugins'), t('screen.system')].map(
         (title) => (
           <section key={title} aria-hidden className="flex flex-col gap-1">
-            <h2 className="text-muted-foreground px-4 text-xs leading-4 font-medium">
+            <h2 className="text-muted-foreground px-4 text-caption font-medium">
               {title}
             </h2>
             {SKELETON_ROWS.map((row) => (

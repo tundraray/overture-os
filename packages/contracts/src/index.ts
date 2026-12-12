@@ -11,6 +11,8 @@ export * from './agents/runtime';
 export * from './agents/training';
 export * from './conversations/chat';
 export * from './conversations/files';
+export * from './conversations/form';
+export * from './conversations/mcp-apps';
 export * from './conversations/presentation';
 export * from './conversations/schedules';
 export * from './conversations/threads';

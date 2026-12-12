@@ -216,12 +216,12 @@ function HistoryBody({
         <DialogTitle
           ref={titleRef}
           tabIndex={-1}
-          className="text-base leading-6 font-semibold outline-none"
+          className="text-heading font-semibold outline-none"
         >
           {t('title')}
         </DialogTitle>
         {shown !== undefined && (
-          <p className="text-sm leading-5 wrap-break-word text-muted-foreground">
+          <p className="text-body wrap-break-word text-muted-foreground">
             {shown.description}
           </p>
         )}
@@ -310,14 +310,14 @@ function VersionItem({
         <h3
           id={headingId}
           tabIndex={-1}
-          className="rounded-sm text-xs leading-4 font-normal"
+          className="rounded-sm text-caption font-normal"
         >
           <VersionLine kind={kindText} who={who} at={at} />
         </h3>
         {current && <CurrentVersionBadge />}
       </div>
       {version.text !== null && (
-        <p className="text-sm leading-5 wrap-break-word whitespace-pre-wrap text-foreground">
+        <p className="text-ui wrap-break-word whitespace-pre-wrap text-foreground">
           {version.text}
         </p>
       )}
@@ -339,10 +339,7 @@ function VersionItem({
         </div>
       )}
       {error !== null && (
-        <p
-          role="alert"
-          className="text-xs leading-4 font-medium text-destructive"
-        >
+        <p role="alert" className="text-caption font-medium text-destructive">
           {error}
         </p>
       )}

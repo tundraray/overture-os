@@ -18,7 +18,7 @@ import { logger } from '@/lib/logger';
 
 type Pressed = 'confirm' | 'change';
 
-const HINT_CLASS = 'text-muted-foreground text-xs leading-4 font-medium';
+const HINT_CLASS = 'text-muted-foreground text-caption font-medium';
 
 /**
  * "Plan" (CT-08, MC-16) in the waiting stack: the card of a `trainer.plan` decision — the agent the trainer will create
@@ -98,20 +98,18 @@ export function PlanCard({ confirmation, onDecide }: WaitingCardProps) {
       label={tAgents('decision.groupAction', { tool: title })}
       confirmation={confirmation}
       state={editing ? 'editing' : 'open'}
-      column
+      narrow="column"
       onKeyDown={editing ? onKeyDown : undefined}
       body={
         <>
-          <h3 className="text-base leading-6 font-semibold break-words">
-            {title}
-          </h3>
+          <h3 className="text-heading font-semibold break-words">{title}</h3>
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 max-[30rem]:grid-cols-1">
             {rows.map(([label, value]) => (
               <div key={label} className="contents">
-                <dt className="text-muted-foreground pt-0.5 text-xs leading-4 font-medium">
+                <dt className="text-muted-foreground pt-0.5 text-caption font-medium">
                   {label}
                 </dt>
-                <dd className="text-foreground text-sm leading-5 break-words whitespace-pre-wrap">
+                <dd className="text-foreground text-ui break-words whitespace-pre-wrap">
                   {value}
                 </dd>
               </div>
@@ -133,7 +131,7 @@ export function PlanCard({ confirmation, onDecide }: WaitingCardProps) {
                 value={draft}
                 disabled={busy}
                 onChange={(event) => setDraft(event.target.value)}
-                className="min-h-0 text-sm leading-5 md:text-sm"
+                className="min-h-0 text-ui"
               />
             </div>
           )}

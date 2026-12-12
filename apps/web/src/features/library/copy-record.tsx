@@ -258,7 +258,7 @@ export function useCopyRecord(): CopyRecord {
               })}
             </DialogTitle>
           </DialogHeader>
-          <div className="flex flex-col gap-3 text-sm leading-5">
+          <div className="flex flex-col gap-3 text-ui">
             <p>{tLibrary('copy.onlyYou')}</p>
             <CopyLines
               heading={tLibrary('copy.dropped')}

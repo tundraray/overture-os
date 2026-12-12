@@ -189,7 +189,7 @@ export function DecisionCard({
     body = (
       <>
         <div className="flex flex-wrap items-center gap-1.5">
-          <h3 className="text-base font-semibold break-words">
+          <h3 className="text-heading font-semibold break-words">
             {recordHeadingText}
           </h3>
           {/* MC-24: a record every user will see says so before the approval (DA-11). */}
@@ -226,18 +226,18 @@ export function DecisionCard({
         <OriginLabel confirmation={confirmation} byChat={byChat} />
         <div className="flex min-w-0 flex-col">
           <p className="flex min-w-0 items-baseline gap-1.5">
-            <span className="text-foreground min-w-0 text-sm leading-5 font-medium break-words">
+            <span className="text-foreground min-w-0 text-ui font-medium break-words">
               {toolName}
             </span>
             {toolTitle === undefined && server !== null && (
-              <span className="text-muted-foreground shrink-0 text-xs leading-4 font-medium">
+              <span className="text-muted-foreground shrink-0 text-caption font-medium">
                 · {server}
               </span>
             )}
           </p>
           {/* A built-in tool's title stands alone, without the technical line (decision-card.md, part 4). */}
           {toolTitle !== undefined && server !== null && (
-            <p className="text-muted-foreground text-xs leading-4 font-medium break-words">{`${tool} · ${server}`}</p>
+            <p className="text-muted-foreground text-caption font-medium break-words">{`${tool} · ${server}`}</p>
           )}
         </div>
         <ValueRows
@@ -293,7 +293,7 @@ export function DecisionCard({
               <div key={field} className="flex flex-col gap-1">
                 <label
                   htmlFor={id}
-                  className="text-muted-foreground text-xs leading-4 font-medium"
+                  className="text-muted-foreground text-caption font-medium"
                 >
                   {tAgents(`brief.${field}`)}
                 </label>
@@ -305,12 +305,12 @@ export function DecisionCard({
                   aria-invalid={invalid || undefined}
                   aria-describedby={invalid ? errorId : undefined}
                   onChange={(event) => changeField(field, event.target.value)}
-                  className="min-h-0 text-sm leading-5 md:text-sm"
+                  className="min-h-0 text-ui"
                 />
                 {invalid && (
                   <p
                     id={errorId}
-                    className="text-destructive text-xs leading-4 font-medium"
+                    className="text-destructive text-caption font-medium"
                   >
                     {tAgents('decision.emptyQuestion')}
                   </p>
@@ -346,10 +346,10 @@ export function DecisionCard({
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
           {BRIEF_PARTS.map((field) => (
             <div key={field} className="contents">
-              <dt className="text-muted-foreground pt-0.5 text-xs leading-4 font-medium">
+              <dt className="text-muted-foreground pt-0.5 text-caption font-medium">
                 {tAgents(`brief.${field}`)}
               </dt>
-              <dd className="text-foreground text-sm leading-5 break-words whitespace-pre-wrap">
+              <dd className="text-foreground text-ui break-words whitespace-pre-wrap">
                 {brief.text[field]}
               </dd>
             </div>
@@ -394,7 +394,7 @@ export function DecisionCard({
       state={editing ? 'editing' : 'open'}
       // A record's buttons, and the three answers, stand in a full-width column below 480 px
       // (decision-card.md, Sizes; UXRD Responsive, the IM-04 card).
-      column={record !== null || thirdAnswer}
+      narrow={record !== null || thirdAnswer ? 'column' : 'row'}
       body={
         <>
           {body}

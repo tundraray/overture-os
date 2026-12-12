@@ -2,6 +2,8 @@
 
 import { type ReactNode } from 'react';
 import { useStore } from 'zustand';
+import { useFormatter } from 'next-intl';
+import { useAuiState } from '@assistant-ui/react';
 import {
   BanIcon,
   CircleCheckIcon,
@@ -39,6 +41,7 @@ import { refusalText } from '@/features/account/access-texts';
 import { type ToolCallArtifact } from '@/features/chat/feed/to-feed';
 import type { ErrorsTranslator, Messages } from '@/i18n/catalog';
 import { toolCallLabels } from '@/i18n/builtin-name';
+import { formatListTime } from '@/i18n/formats';
 import { logger } from '@/lib/logger';
 
 /**
@@ -157,6 +160,17 @@ export function textField(
   return typeof value === 'string' ? value : null;
 }
 
+/** A call row's time (tool-call.md, part 6): its start, else its end, else its message's; `at` is the ISO moment. */
+export function useCallTime(artifact: unknown): { at: string; time: string } {
+  const messageCreatedAt = useAuiState((s) => s.message.createdAt);
+  const format = useFormatter();
+  const at =
+    textField(artifact, 'startedAt') ??
+    textField(artifact, 'finishedAt') ??
+    messageCreatedAt.toISOString();
+  return { at, time: formatListTime(format, at) };
+}
+
 /**
  * How a call is named (tool-call.md, part 4): its procedure, its saved script or its catalogue title, with the labels
  * of its arguments. `name` is the row's text when the block has no title of its own.
@@ -183,7 +197,6 @@ export function toolCallNaming(
     argLabels: sentLabels.success ? sentLabels.data : undefined,
   });
   return {
-    procedure,
     server,
     scriptName,
     toolTitle,

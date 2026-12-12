@@ -146,7 +146,7 @@ function rowOf(
         <span className="wrap-break-word">{schedule.name}</span>
         {/* The link reads "{name}, {second line}" (UXRD Accessibility, SP-03). */}
         <span className="sr-only">, </span>
-        <span className="text-xs leading-4 wrap-break-word text-muted-foreground">
+        <span className="text-caption wrap-break-word text-muted-foreground">
           {line}
         </span>
       </span>,

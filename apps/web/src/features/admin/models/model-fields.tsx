@@ -307,7 +307,7 @@ export function LongContextPrices({
         />
         <FieldLabel
           htmlFor={checkboxId}
-          className="text-sm font-normal text-foreground"
+          className="text-ui font-normal text-foreground"
         >
           {t('longContext')}
         </FieldLabel>
@@ -377,7 +377,7 @@ function CapabilityField({
       <div className="flex flex-col gap-1">
         <FieldLabel
           htmlFor={checkboxId}
-          className="text-sm font-normal text-foreground"
+          className="text-ui font-normal text-foreground"
         >
           {t(mark)}
         </FieldLabel>
@@ -420,7 +420,7 @@ function ReasoningLevelsField({ form }: { form: AdminFormApi<ModelValues> }) {
       <FieldLegend
         id={legendId}
         variant="label"
-        className="mb-0 text-sm font-medium text-foreground"
+        className="mb-0 text-ui font-medium text-foreground"
       >
         {t('reasoningLevels')}
         <span className="font-normal text-muted-foreground">
@@ -432,7 +432,7 @@ function ReasoningLevelsField({ form }: { form: AdminFormApi<ModelValues> }) {
         {ModelReasoningLevelSchema.options.map((level) => (
           <label
             key={level}
-            className="flex items-center gap-2 rounded-full border border-border px-3 py-1 text-sm text-foreground has-data-checked:border-primary has-data-checked:bg-state-active"
+            className="flex items-center gap-2 rounded-full border border-border px-3 py-1 text-ui text-foreground has-data-checked:border-primary has-data-checked:bg-state-active"
           >
             <Checkbox
               checked={chosen.has(level)}
@@ -440,7 +440,7 @@ function ReasoningLevelsField({ form }: { form: AdminFormApi<ModelValues> }) {
               onCheckedChange={(checked) => toggle(level, checked)}
             />
             <span>{tLevel(level)}</span>
-            <span className="font-mono text-xs text-muted-foreground">
+            <span className="font-mono text-caption text-muted-foreground">
               {level}
             </span>
           </label>

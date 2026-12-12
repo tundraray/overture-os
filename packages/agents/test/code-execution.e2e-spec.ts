@@ -371,7 +371,7 @@ describe('E2E-1: a server restart in the middle of a run (killed process, second
             ownerId: scene.ownerId,
             approve: true,
           }),
-        ).toBe('resolved');
+        ).toEqual({ outcome: 'resolved' });
 
         // When: the API process dies while its first note is held on the server, and a second one starts
         const killedExecutors = await killDuringCall(scene, first, agentId, {

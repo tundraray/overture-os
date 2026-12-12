@@ -25,7 +25,7 @@ export function RailBadge({
     >
       <span
         className={cn(
-          'flex h-3.5 min-w-3.5 items-center justify-center rounded-full px-1 text-2xs leading-none font-semibold text-background tabular-nums',
+          'flex h-3.5 min-w-3.5 items-center justify-center rounded-full px-1 text-micro leading-none font-semibold text-background tabular-nums',
           BADGE_TONE[tone],
         )}
       >

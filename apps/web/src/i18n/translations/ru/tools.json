@@ -154,7 +154,7 @@
   },
   "ask_user": {
     "title": "Вопрос пользователю",
-    "args": { "questions": "Вопросы" }
+    "args": { "title": "Заголовок", "steps": "Шаги" }
   },
   "read_skill": { "title": "Чтение скилла", "args": { "name": "Скилл" } },
   "connect_server": {

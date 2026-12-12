@@ -1,7 +1,7 @@
 'use client';
 
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 import { useTranslations } from 'next-intl';
 
 import { Button } from '@/components/ui/button';
@@ -62,7 +62,7 @@ function PopoverContent({
         <PopoverPrimitive.Popup
           data-slot="popover-content"
           className={cn(
-            'z-50 flex w-72 origin-(--transform-origin) flex-col gap-3 rounded-md border bg-popover p-4 text-sm text-popover-foreground shadow-md duration-(--duration-fast) ease-out data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+            'z-50 flex w-72 origin-(--transform-origin) flex-col gap-3 rounded-md border bg-popover p-4 text-ui text-popover-foreground shadow-md duration-(--duration-fast) ease-out data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
             SHEET_POPUP,
             SHEET_DIALOG_PADDING,
             className,

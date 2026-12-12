@@ -309,8 +309,11 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
               {
                 tool: ASK_USER_TOOL,
                 args: {
-                  questions: [
+                  steps: [
                     {
+                      kind: 'choice',
+                      id: 'period',
+                      header: 'Period',
                       question: 'Which period?',
                       options: [
                         { label: 'Week', description: 'The last week' },

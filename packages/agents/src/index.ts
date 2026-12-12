@@ -45,6 +45,7 @@ export {
   type McpTokenSource,
   type UsableMcpServer,
 } from './mcp/mcp-accounts';
+export { McpApps, type McpAppAnswer, type McpAppScope } from './mcp/mcp-apps';
 export { McpError, type McpRefusalCode } from './mcp/mcp-errors';
 export {
   McpRegistry,
@@ -72,6 +73,7 @@ export type {
   HistoryWindow,
 } from './operations/agent-sessions';
 export { ControlOperations } from './operations/control-operations';
+export { agentTask } from './operations/operation-support';
 export { isRetryable } from './operations/control-rules';
 export {
   type ConversationExport,

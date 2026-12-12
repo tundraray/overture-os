@@ -358,6 +358,8 @@ export const ThreadsErrorCodeSchema = z.enum([
   'IMPORT_FILE_TOO_LARGE',
   'TITLE_NOT_GENERATED',
   'TITLE_SET_BY_HAND',
+  'MCP_APP_REFUSED',
+  'MCP_APP_FAILED',
 ]);
 export type ThreadsErrorCode = z.infer<typeof ThreadsErrorCodeSchema>;
 

@@ -9,7 +9,7 @@ import {
   type NotificationLevel,
   type PushOutcome,
 } from '@overture-os/contracts';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { useEnableNotifications } from '@/lib/shell/use-enable-notifications';
 import { Button } from '@/components/ui/button';
@@ -151,7 +151,7 @@ export function NotificationsSection({
       <h2
         id={headingId}
         {...settingsHeading(NOTIFICATIONS_SECTION_ID)}
-        className="text-base leading-6 font-semibold outline-none"
+        className="text-heading font-semibold outline-none"
       >
         {t('heading')}
       </h2>
@@ -161,10 +161,7 @@ export function NotificationsSection({
         ) : (
           <p
             aria-live={announce ? 'polite' : 'off'}
-            className={cn(
-              'text-sm leading-5',
-              line === 'connecting' && 'animate-pulse',
-            )}
+            className={cn('text-ui', line === 'connecting' && 'animate-pulse')}
           >
             {line === 'connected' ||
             line === 'connecting' ||
@@ -208,18 +205,18 @@ export function NotificationsSection({
           {sending ? t('test.sending') : t('test.send')}
         </Button>
         {testResult === 'sent' && (
-          <p role="status" className="text-xs leading-4 text-muted-foreground">
+          <p role="status" className="text-caption text-muted-foreground">
             {t('test.sent')}
           </p>
         )}
         {(testResult === 'gone' || testResult === 'unreachable') && (
-          <p role="alert" className="text-xs leading-4 text-destructive">
+          <p role="alert" className="text-caption text-destructive">
             {t(`test.${testResult}`)}
           </p>
         )}
       </div>
       <div className="flex flex-col gap-1.5">
-        <p id={levelHeadingId} className="text-sm leading-5 font-medium">
+        <p id={levelHeadingId} className="text-ui font-medium">
           {t('defaultLevel')}
         </p>
         <RadioGroup
@@ -238,7 +235,7 @@ export function NotificationsSection({
             return (
               <Label
                 key={option}
-                className="flex w-fit items-start gap-2 text-sm leading-5 font-normal text-foreground touch:min-h-10"
+                className="flex w-fit items-start gap-2 text-ui font-normal text-foreground touch:min-h-10"
               >
                 <RadioGroupItem
                   value={option}
@@ -251,7 +248,7 @@ export function NotificationsSection({
                 <span className="flex flex-col sm:flex-row sm:gap-3">
                   <span>{t(`level.${option}`)}</span>
                   {hint !== null && (
-                    <span className="text-xs leading-5 text-muted-foreground">
+                    <span className="text-caption leading-5 text-muted-foreground">
                       {t(hint)}
                     </span>
                   )}
@@ -261,15 +258,11 @@ export function NotificationsSection({
           })}
         </RadioGroup>
         {failed ? (
-          <p
-            id={hintId}
-            role="alert"
-            className="text-xs leading-4 text-destructive"
-          >
+          <p id={hintId} role="alert" className="text-caption text-destructive">
             {t('saveFailed')}
           </p>
         ) : (
-          <p id={hintId} className="text-xs leading-4 text-muted-foreground">
+          <p id={hintId} className="text-caption text-muted-foreground">
             {t('appliesEverywhere')}
           </p>
         )}
@@ -286,8 +279,8 @@ function AppleHint() {
   const t = useTranslations('account.notifications.appleHint');
   return (
     <>
-      <p className="text-sm leading-5">{t('lead')}</p>
-      <ol className="flex list-decimal flex-col gap-2 ps-5 text-sm leading-5">
+      <p className="text-ui">{t('lead')}</p>
+      <ol className="flex list-decimal flex-col gap-2 ps-5 text-ui">
         <li>
           {t.rich('share', {
             icon: () => (

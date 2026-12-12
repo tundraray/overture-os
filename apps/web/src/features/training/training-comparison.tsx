@@ -93,14 +93,14 @@ export function Comparison({ view }: { view: TrainingView }) {
       >
         {view.comparisons.map((element, index) => (
           <li key={index} className="flex gap-2 py-2">
-            <span className="text-muted-foreground font-mono text-xs leading-5 tabular-nums">
+            <span className="text-muted-foreground font-mono text-caption leading-5 tabular-nums">
               {index + 1}
             </span>
             <div className="flex min-w-0 flex-col gap-0.5">
-              <p className="text-foreground text-sm leading-5 break-words">
+              <p className="text-foreground text-ui break-words">
                 {element.task ?? ''}
               </p>
-              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs leading-4">
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption">
                 <StateBadge
                   state={VERDICT_STATE[element.verdict ?? 'not_compared']}
                 >
@@ -116,11 +116,11 @@ export function Comparison({ view }: { view: TrainingView }) {
                 />
               </p>
               {element.reason !== null && (
-                <p className="text-muted-foreground text-xs leading-4 break-words">
+                <p className="text-muted-foreground text-caption break-words">
                   {element.reason}
                 </p>
               )}
-              <p className="text-muted-foreground text-xs leading-4 tabular-nums">
+              <p className="text-muted-foreground text-caption tabular-nums">
                 {[
                   `${t('columns.errors')} ${pair(element.base, element.proposed, (replay) => String(replay.errors))}`,
                   `${t('columns.calls')} ${pair(element.base, element.proposed, (replay) => String(replay.toolCalls))}`,

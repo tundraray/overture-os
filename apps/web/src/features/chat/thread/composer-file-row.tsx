@@ -167,4 +167,4 @@ export const ComposerFileLines: FC<{
 
 /** The composer's line of failure (send failure, refusal, failed upload) — one look for all. */
 export const FILE_LINE_CLASS =
-  'text-destructive mt-1 px-2.5 text-xs leading-4 font-medium';
+  'text-destructive mt-1 px-2.5 text-caption font-medium';

@@ -227,17 +227,17 @@ function TourHint({ onClose }: { onClose: () => void }) {
           )}
           <p
             id={counterId}
-            className="text-xs text-muted-foreground tabular-nums"
+            className="text-caption text-muted-foreground tabular-nums"
           >
             {t('counter', { n: index + 1, total: steps.length })}
           </p>
           <DialogPrimitive.Title
             id={titleId}
-            className="mt-1 text-base font-semibold"
+            className="mt-1 text-heading font-semibold"
           >
             {t(`steps.${step}.title`)}
           </DialogPrimitive.Title>
-          <p id={textId} className="mt-1 text-sm leading-5.25 max-md:text-base">
+          <p id={textId} className="mt-1 text-body">
             {step === 'agents' && isMobile
               ? t('steps.agents.textNarrow')
               : t(`steps.${step}.text`)}
@@ -317,13 +317,13 @@ function DeviceStatus({
   const tSection = useTranslations('account.notifications');
   if (refused)
     return (
-      <p role="alert" className="mt-3 text-xs text-destructive">
+      <p role="alert" className="mt-3 text-caption text-destructive">
         {t('notifications.denied')}
       </p>
     );
   if (line === 'default') return null;
   return (
-    <p role="status" className="mt-3 text-xs text-muted-foreground">
+    <p role="status" className="mt-3 text-caption text-muted-foreground">
       {line === 'appleHint'
         ? t('tour.appleHint')
         : line === 'connected' ||

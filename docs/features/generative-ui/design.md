@@ -58,8 +58,11 @@ Include a textual description of a diagram and a concise interpretation
 in the normal answer. Avoid repeating the entire visual report in prose.
 Subagents return facts and reports; compose their user-facing visuals here.
 Use present only for information display, not for executing actions.
+To collect input from the user, call ask_user with a form; present only displays information.
 If it is refused, correct the stated problem or provide the answer in text.
 ```
+
+Формы ввода в этот каталог не входят: их собирает модель инструментом `ask_user`, а рисуют компоненты полей формы ([chat-forms design.md](../chat-forms/design.md), KD-3).
 
 Описание инструмента: "Show a compact visual report in the current chat from facts already collected. Select only the supported blocks. The report is saved with the conversation; the tool does not perform external actions." Не вводить обязательный preflight, маршрутизатор, critic, отдельный UI model или длинные примеры в каждом запросе. После реальных измерений можно сокращать описания; базовая работа должна идти без них у сабагентов.
 
@@ -69,9 +72,9 @@ present — собственный in_commit/readOnly инструмент ча�
 
 ### KD-5. Renderer в существующем web
 
-В установленной версии [@assistant-ui/react 0.15.37](https://github.com/assistant-ui/assistant-ui/tree/8d69ac5074775af0a0ab6745684c6349d75d6a68) есть публичный headless renderer GenerativeUIRender и GenerativeUISpec. Используем его напрямую, без @assistant-ui/generative-ui, дополнительного toolkit, компилятора или отдельного AI SDK runtime. Проверены экспорт и исходник точной версии; сборка и браузер ещё должны подтвердить совместимость.
+В установленной версии [@assistant-ui/react 0.15.40](https://www.npmjs.com/package/@assistant-ui/react/v/0.15.40) есть публичный headless renderer GenerativeUIRender и GenerativeUISpec. Используем его напрямую, без @assistant-ui/generative-ui, дополнительного toolkit, компилятора или отдельного AI SDK runtime. Проверены экспорт и исходник точной версии; сборка и браузер ещё должны подтвердить совместимость.
 
-Существующий toolCallPart в to-feed.ts уже передаёт args, outcome и artifact. ToolFallback для успешного встроенного present строит проверенную спецификацию через presentationSpec, сохраняет callId и возможность поиска. Группировка по имени инструмента выводит present вне сворачиваемой группы инструментов. При отказе или невалидных данных сохраняется обычный ToolBlock. FeedStore и транспорт остаются прежними.
+Существующий toolCallPart в to-feed.ts уже передаёт args, outcome и artifact. Вид present даёт запись реестра видов `FEED_WIDGETS` с ключом `present` и классом `answer` ([feed-widgets design-web.md](../feed-widgets/design-web.md), KD-1): отчёт стоит целиком на месте вызова, как визуализация в тексте ответа. Запись строит проверенную спецификацию через presentationSpec и сохраняет callId и возможность поиска. Вызов класса `answer` прерывает цепочку рассуждений, поэтому present стоит вне свёрнутой цепочки. При отказе или невалидных данных запись отдаёт вызов общей строке вызова `ToolFallback`. FeedStore и транспорт остаются прежними.
 
 Адаптер преобразует общую Zod-схему в разрешённые Report, Card, Leaf: блоки до первого section — прямо в Report, каждый section — Card со своими блоками. Leaf выбирает только собственные типизированные компоненты, произвольные свойства DOM, HTML и действия не передаются. Графики — статический SVG над числами и токенами темы (столбцы, линия, область, кольцо долей, точки) с таблицей значений. Таблица сортируется по клику на заголовок в браузере, числа сравниваются как числа. Timeline — этапы по вертикальной линии, heatmap — таблица чисел с подложкой `--chart-1` по доле значения. Существующий inline-vis остаётся для отдельно запрошенных sandboxed HTML визуализаций и не используется как исполнитель сгенерированного кода отчёта.
 
@@ -107,7 +110,7 @@ flowchart TD
 | contracts | PresentArgsSchema, tool name, descriptions |
 | ChatAgent.kindTools/kindOwnTools | Tool only in ordinary main chat; policy in tool description |
 | Existing tool execution / call records | Validate, return success and persist normally |
-| to-feed.ts / ToolFallback | Render successful call at its existing position |
+| `FEED_WIDGETS` entry `present` (class `answer`) | Render successful call at its existing position; failures fall back to ToolFallback |
 | Design System | Visual blocks with theme and accessibility |
 | Agent runtime, DB, permissions, subagents | Reused as-is |
 
@@ -122,4 +125,6 @@ Check two critical defects at the lowest existing test level: a call outside Cha
 | 2026-12-10 | First design: main-chat scope, semantic catalog, model guidance, durable tool and web renderer. |
 | 2026-12-10 | Flat catalog with section; area, pie and scatter charts; timeline, heatmap, sortable table; more Mermaid types; the `report` fence in documents (KD-6). |
 | 2026-12-10 | The ordinary agent's prompt carries the `report` block rule (KD-6). |
+| 2026-12-12 | chat-library: installed `@assistant-ui/react` is 0.15.40; `GenerativeUIRender` is still exported. The present view is the `FEED_WIDGETS` entry `present` of class `answer` (KD-5). |
+| 2026-12-12 | KD-3: the policy sends input collection to `ask_user` with a form; input forms live in [chat-forms design.md](../chat-forms/design.md) (KD-3). |
 

@@ -1,4 +1,8 @@
-import { McpServerModeSchema } from '@overture-os/contracts';
+import {
+  MCP_APP_URI_PREFIX,
+  McpServerModeSchema,
+  type McpAppRefusalReason,
+} from '@overture-os/contracts';
 import type { McpServerRow } from '@overture-os/db';
 import type { Tool } from '@modelcontextprotocol/client';
 import { z } from 'zod';
@@ -25,6 +29,10 @@ export interface ListedMcpTool {
    * server declared none (tool-output-shapes KD-1).
    */
   readonly outputSchema?: Readonly<Record<string, unknown>>;
+  /** The `ui://` widget `_meta.ui.resourceUri` names (chat-forms KD-5); absent when the tool has none. */
+  readonly resourceUri?: string;
+  /** Set when `_meta.ui.visibility` leaves out `model`: only the widget of its server calls it (AC-05.6). */
+  readonly modelVisible?: false;
 }
 
 /**
@@ -65,6 +73,8 @@ const StoredMcpToolSchema = z.object({
     argLabels: z.record(z.string(), z.string()).optional(),
   }),
   outputSchema: z.record(z.string(), z.unknown()).optional(),
+  resourceUri: z.string().optional(),
+  modelVisible: z.literal(false).optional(),
 });
 
 const StoredMcpToolsSchema = z.array(StoredMcpToolSchema).nullable();
@@ -110,6 +120,50 @@ export function allowedServerTools(
   );
 }
 
+/** The listing offers the tool to the model: every tool but one shown only to its widget (AC-05.6). */
+export function isModelVisible(
+  tool: Pick<ListedMcpTool, 'modelVisible'>,
+): boolean {
+  return tool.modelVisible !== false;
+}
+
+/**
+ * A server as a widget's request finds it (chat-forms KD-6): its row and the user's rights. Whether he has an
+ * account on a personal server is the send's to find out (`sendToMcp`: `auth_required`).
+ */
+export interface McpAppServer {
+  readonly row: McpServerRow | undefined;
+  readonly access: ToolAccess;
+}
+
+/** The tools of the server a widget may reach: those of the turn's list rule (`allowedServerTools`), app-only included. */
+function mcpAppTools({ row, access }: McpAppServer): McpTool[] {
+  return row === undefined ? [] : allowedServerTools(row, access);
+}
+
+/** A widget may read its server's resources: the server is open to the user as for the turn's list. */
+export function mcpAppServerOpen(server: McpAppServer): boolean {
+  return mcpAppTools(server).length > 0;
+}
+
+/**
+ * The one rule of a widget's tool call (KD-6): a tool of the same server, open to the user as for the turn's
+ * list, whose effective class reads; anything else is refused before the server gets the call.
+ */
+export function mcpAppCallVerdict(
+  server: McpAppServer,
+  toolName: string,
+):
+  | { readonly kind: 'allowed'; readonly tool: McpTool }
+  | { readonly kind: 'refused'; readonly reason: McpAppRefusalReason } {
+  const tool = mcpAppTools(server).find(
+    (candidate) => candidate.tool === toolName,
+  );
+  if (tool === undefined) return { kind: 'refused', reason: 'no_access' };
+  if (!tool.readOnly) return { kind: 'refused', reason: 'not_read_only' };
+  return { kind: 'allowed', tool };
+}
+
 /** A server the user may use: at least one of its allowed tools (`allowedServerTools`). */
 export function usableServer(row: McpServerRow, access: ToolAccess): boolean {
   return allowedServerTools(row, access).length > 0;
@@ -139,6 +193,29 @@ export function isMcpToolName(name: string): boolean {
   return name.startsWith(`${MCP_TOOL_PREFIX}__`);
 }
 
+/** The MCP Apps part of a listed tool's `_meta` (chat-forms KD-5); a malformed one is read as absent. */
+const ToolUiMetaSchema = z.object({
+  ui: z.object({
+    resourceUri: z.string().startsWith(MCP_APP_URI_PREFIX).optional(),
+    visibility: z.array(z.string()).optional(),
+  }),
+});
+
+/** The widget and the model's visibility of a listed tool, from `_meta.ui`; absent fields when it has none. */
+function uiOf(
+  listed: Tool,
+): Pick<ListedMcpTool, 'resourceUri' | 'modelVisible'> {
+  const meta = ToolUiMetaSchema.safeParse(listed._meta);
+  if (!meta.success) return {};
+  const { resourceUri, visibility } = meta.data.ui;
+  return {
+    ...(resourceUri === undefined ? {} : { resourceUri }),
+    ...(visibility === undefined || visibility.includes('model')
+      ? {}
+      : { modelVisible: false as const }),
+  };
+}
+
 /** A tool as the server listed it; its human name is its `title`, or `annotations.title` when it has only that. */
 export function toMcpTool(serverId: string, listed: Tool): ListedMcpTool {
   const title = listed.title ?? listed.annotations?.title;
@@ -160,6 +237,7 @@ export function toMcpTool(serverId: string, listed: Tool): ListedMcpTool {
     ...(listed.outputSchema === undefined
       ? {}
       : { outputSchema: listed.outputSchema }),
+    ...uiOf(listed),
   };
 }
 

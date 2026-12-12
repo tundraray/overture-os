@@ -204,6 +204,8 @@ export const HistoryContentSchemas = {
     skill: SkillReadSchema.optional(),
     /** The file a `save_file` call saved (conversation-files KD-2, DC-10); `null` for every other call. */
     file: FileSummarySchema.nullable(),
+    /** The `ui://` widget the listing of the called MCP tool named (chat-forms KD-5); absent for every other call. */
+    resourceUri: z.string().optional(),
   }),
   /** A message of the package's code to the model, such as a refusal to finish. */
   notice: z.object({

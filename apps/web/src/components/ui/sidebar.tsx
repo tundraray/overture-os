@@ -4,7 +4,7 @@ import * as React from 'react';
 import { Drawer } from '@base-ui/react/drawer';
 import { mergeProps } from '@base-ui/react/merge-props';
 import { useRender } from '@base-ui/react/use-render';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 import { XIcon } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -605,7 +605,7 @@ function SidebarGroupLabel({
     props: mergeProps<'div'>(
       {
         className: cn(
-          'flex h-6 shrink-0 items-center rounded-md px-2 text-xs leading-5 font-normal text-subtle-foreground focus-inset [&>svg]:size-4 [&>svg]:shrink-0',
+          'flex h-7 shrink-0 items-center rounded-md px-2 text-caption leading-5 font-normal text-subtle-foreground focus-inset [&>svg]:size-4 [&>svg]:shrink-0',
           className,
         ),
       },
@@ -646,7 +646,7 @@ function SidebarMenuItem({ className, ...props }: React.ComponentProps<'li'>) {
  * the `--state-active` fill alone, same text and weight, unchanged under hover (foundations, «Выбор»).
  */
 const SIDEBAR_MENU_BUTTON =
-  'peer/menu-button group/menu-button flex h-(--sidebar-row) w-full items-center gap-2 overflow-hidden rounded-md px-2 text-left text-sm font-normal text-sidebar-foreground focus-inset group-has-data-[sidebar=menu-action]/menu-item:pr-8 hover:bg-state-hover active:bg-state-active disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-active:bg-state-active data-active:hover:bg-state-active [&_svg]:size-4 [&_svg]:shrink-0 [&>span:last-child]:truncate';
+  'peer/menu-button group/menu-button flex h-(--sidebar-row) w-full items-center gap-2 overflow-hidden rounded-md px-2 text-left text-ui font-normal text-sidebar-foreground focus-inset group-has-data-[sidebar=menu-action]/menu-item:pr-8 hover:bg-state-hover active:bg-state-active disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-active:bg-state-active data-active:hover:bg-state-active [&_svg]:size-4 [&_svg]:shrink-0 [&>span:last-child]:truncate';
 
 function SidebarMenuButton({
   render,

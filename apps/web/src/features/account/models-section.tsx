@@ -85,7 +85,7 @@ export function ModelsSection() {
       <h2
         id={headingId}
         {...settingsHeading('models')}
-        className="text-base leading-6 font-semibold outline-none"
+        className="text-heading font-semibold outline-none"
       >
         {title}
       </h2>
@@ -99,7 +99,7 @@ export function ModelsSection() {
       )}
 
       {load.status === 'error' && (
-        <div className="flex flex-col items-center gap-3 text-sm leading-5">
+        <div className="flex flex-col items-center gap-3 text-ui">
           <p role="alert">{t('models.loadFailed')}</p>
           <Button variant="outline" size="sm" onClick={read.reload}>
             <RotateCwIcon aria-hidden />
@@ -109,7 +109,7 @@ export function ModelsSection() {
       )}
 
       {load.status === 'ready' && load.data.models.length === 0 && (
-        <p className="text-sm leading-5 font-medium text-foreground">
+        <p className="text-ui font-medium text-foreground">
           {tErrors('noModelsAllowed')}
         </p>
       )}
@@ -128,7 +128,7 @@ export function ModelsSection() {
 function ExhaustedLabel() {
   const t = useTranslations('account.models');
   return (
-    <span className="inline-flex items-center gap-1 text-xs leading-4 font-medium text-warning">
+    <span className="inline-flex items-center gap-1 text-caption font-medium text-warning">
       <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
       {t('exhausted')}
     </span>
@@ -149,7 +149,7 @@ function ModelName({ row }: { row: MyModel }) {
           <StateBadge state="off">{t('unavailable')}</StateBadge>
         )}
       </span>
-      <span className="text-xs leading-4 font-medium text-muted-foreground">
+      <span className="text-caption font-medium text-muted-foreground">
         {modelProvider(row.model)}
       </span>
     </span>
@@ -157,7 +157,7 @@ function ModelName({ row }: { row: MyModel }) {
 }
 
 const headClass =
-  'border-b border-border px-3 py-2 text-xs leading-4 font-medium text-muted-foreground';
+  'border-b border-border px-3 py-2 text-caption font-medium text-muted-foreground';
 const cellClass = 'border-b border-border px-3 py-2.5';
 const numberClass = 'text-right tabular-nums';
 
@@ -172,7 +172,7 @@ function ModelsTable({
   const valuesOf = useModelValues();
   return (
     <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-sm leading-5 text-foreground">
+      <table className="w-full border-collapse text-ui text-foreground">
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr>
@@ -234,10 +234,10 @@ function ModelsTwoLines({ models }: { models: MyModel[] }) {
         ];
         return (
           <li key={row.model} className="flex flex-col gap-0.5 py-3">
-            <span className="text-sm leading-5 font-medium break-words text-foreground">
+            <span className="text-ui font-medium break-words text-foreground">
               <ModelName row={row} />
             </span>
-            <span className="flex flex-wrap items-center gap-x-2 text-xs leading-4 font-medium text-muted-foreground tabular-nums">
+            <span className="flex flex-wrap items-center gap-x-2 text-caption font-medium text-muted-foreground tabular-nums">
               <span>
                 {cells.map((cell, index) => (
                   <Fragment key={cell.label}>

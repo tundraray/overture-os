@@ -83,6 +83,11 @@ const joined = (
 
 const PillSchema = z.object({ ref: MentionRefSchema, title: z.string() });
 
+const QuoteSchema = z.object({ text: z.string(), messageId: z.string() });
+
+/** The quote over a field (composer-context KD-3): the library's `QuoteInfo`, kept with the field's draft. */
+export type FieldQuote = z.infer<typeof QuoteSchema>;
+
 /** A mention in the field before its message goes (composer-context KD-2): the reference and the title of its list row. */
 export type Pill = z.infer<typeof PillSchema>;
 
@@ -102,6 +107,11 @@ export type FileRefusal = { names: readonly string[]; limitMb: number };
 export type ComposerSeedState = {
   /** The text of each target's field as the user left it (composer-context KD-1). */
   typed: ReadonlyMap<SeedTarget, string>;
+  /**
+   * The quote over each target's field (composer-context KD-1, KD-3): as the user left it, or the one a branch of
+   * "Ask aside" waits with until its field opens.
+   */
+  quotes: ReadonlyMap<SeedTarget, FieldQuote>;
   /** The chips of each target's composer in the order they were put; a target without any has no entry. */
   chips: ReadonlyMap<SeedTarget, readonly SeedChip[]>;
   /** The pills of each target's field, after its chips (composer-context KD-2). */
@@ -163,15 +173,18 @@ export type ComposerSeed = StoreApi<ComposerSeedState> & {
   open: (target: SeedTarget) => string | null;
   /** The text of the target's field changed. */
   type: (target: SeedTarget, text: string) => void;
+  /** The quote over the target's field changed; `undefined` — it went. */
+  quote: (target: SeedTarget, quote: FieldQuote | undefined) => void;
   /** Whether the chip came back from a saved field rather than being put: it is not announced again. */
   isSavedChip: (chip: SeedChip) => boolean;
 };
 
-/** At most one of `record` and `action`; a seed without either drops the chips. */
+/** At most one of `record` and `action`; a seed without either drops the chips. A `quote` replaces the field's one. */
 type Seed = {
   record?: ChipRecord;
   action?: typeof TEST_RUN_ACTION;
   text?: string;
+  quote?: FieldQuote;
 };
 
 function without<V>(
@@ -195,6 +208,7 @@ function withEntry<V>(
 
 const SavedFieldSchema = z.object({
   text: z.string(),
+  quote: QuoteSchema.nullable(),
   chips: z.array(
     z.union([
       ChipRecordSchema,
@@ -207,7 +221,13 @@ const SavedFieldSchema = z.object({
 
 type SavedField = z.infer<typeof SavedFieldSchema>;
 
-const EMPTY_FIELD: SavedField = { text: '', chips: [], pills: [], files: [] };
+const EMPTY_FIELD: SavedField = {
+  text: '',
+  quote: null,
+  chips: [],
+  pills: [],
+  files: [],
+};
 
 /** The user's own key per target (composer-context, Contract «Черновик в localStorage»). */
 const fieldStorageKey = (userId: string, target: SeedTarget): string =>
@@ -240,9 +260,10 @@ const savedTile = (summary: FileSummary): ComposerFile => ({
   summary,
 });
 
-/** What a target's field holds to save: its text, chips, pills and only the uploaded tiles (Invariant 1). */
+/** What a target's field holds to save: its text, quote, chips, pills and only the uploaded tiles (Invariant 1). */
 const fieldOf = (state: ComposerSeedState, target: SeedTarget): SavedField => ({
   text: state.typed.get(target) ?? '',
+  quote: state.quotes.get(target) ?? null,
   chips: [...(state.chips.get(target) ?? [])],
   pills: [...(state.pills.get(target) ?? [])],
   files: (state.files.get(target) ?? []).flatMap((tile) =>
@@ -250,8 +271,18 @@ const fieldOf = (state: ComposerSeedState, target: SeedTarget): SavedField => ({
   ),
 });
 
-const isEmptyField = ({ text, chips, pills, files }: SavedField): boolean =>
-  text === '' && chips.length === 0 && pills.length === 0 && files.length === 0;
+const isEmptyField = ({
+  text,
+  quote,
+  chips,
+  pills,
+  files,
+}: SavedField): boolean =>
+  text === '' &&
+  quote === null &&
+  chips.length === 0 &&
+  pills.length === 0 &&
+  files.length === 0;
 
 const fieldChanged = (
   next: ComposerSeedState,
@@ -259,6 +290,7 @@ const fieldChanged = (
   target: SeedTarget,
 ): boolean =>
   next.typed.get(target) !== prev.typed.get(target) ||
+  next.quotes.get(target) !== prev.quotes.get(target) ||
   next.chips.get(target) !== prev.chips.get(target) ||
   next.pills.get(target) !== prev.pills.get(target) ||
   next.files.get(target) !== prev.files.get(target);
@@ -270,7 +302,7 @@ type ComposerSeedDeps = {
 };
 
 /**
- * Besides the seed, the content of every opened field — text, chips, pills and uploaded tiles — is written whole to the
+ * Besides the seed, the content of every opened field — text, quote, chips, pills and uploaded tiles — is written whole to the
  * user's `localStorage` key of its target after every change (composer-context KD-1; shell-store pattern,
  * «Исключение»); an empty field removes the key.
  */
@@ -280,6 +312,7 @@ export function createComposerSeed({
 }: ComposerSeedDeps): ComposerSeed {
   const store = createStore<ComposerSeedState>()(() => ({
     typed: new Map(),
+    quotes: new Map(),
     chips: new Map(),
     pills: new Map(),
     texts: new Map(),
@@ -338,8 +371,8 @@ export function createComposerSeed({
   });
 
   return Object.assign(store, {
-    put: (target: SeedTarget, { record, action, text }: Seed): void => {
-      const { chips, texts } = get();
+    put: (target: SeedTarget, { record, action, text, quote }: Seed): void => {
+      const { chips, texts, quotes } = get();
       const chip = record ?? (action === undefined ? undefined : { action });
       set({
         chips: withEntry(
@@ -350,6 +383,7 @@ export function createComposerSeed({
             : withChips(chips.get(target) ?? [], [chip]),
         ),
         texts: withEntry(texts, target, text),
+        quotes: quote === undefined ? quotes : withEntry(quotes, target, quote),
       });
     },
     takeText: (target: SeedTarget): string | null => {
@@ -378,7 +412,7 @@ export function createComposerSeed({
       set({ plans: next });
     },
     move: (from: SeedTarget, to: SeedTarget): void => {
-      const { typed, chips, pills, texts, plans, files } = get();
+      const { typed, quotes, chips, pills, texts, plans, files } = get();
       const plan = plans.has(from) || plans.has(to);
       const nextPlans = new Set(plans);
       nextPlans.delete(from);
@@ -390,6 +424,11 @@ export function createComposerSeed({
           without(typed, from),
           to,
           typed.get(from) ?? typed.get(to),
+        ),
+        quotes: withEntry(
+          without(quotes, from),
+          to,
+          quotes.get(from) ?? quotes.get(to),
         ),
         chips: withEntry(
           without(chips, from),
@@ -500,7 +539,7 @@ export function createComposerSeed({
       const user = userId();
       if (user === null) return null;
       const saved = read(user, target);
-      const { typed, chips, pills, files, texts } = get();
+      const { typed, quotes, chips, pills, files, texts } = get();
       // A waiting template text replaces the saved one (DC-11); the field takes it through `takeText`.
       const text = texts.has(target)
         ? undefined
@@ -511,6 +550,10 @@ export function createComposerSeed({
       opened.add(target);
       set({
         typed: text === undefined ? typed : withEntry(typed, target, text),
+        quotes:
+          quotes.has(target) || saved.quote === null
+            ? quotes
+            : withEntry(quotes, target, saved.quote),
         chips:
           chips.has(target) || saved.chips.length === 0
             ? chips
@@ -530,6 +573,11 @@ export function createComposerSeed({
       const { typed } = get();
       if (typed.get(target) === text) return;
       set({ typed: withEntry(typed, target, text) });
+    },
+    quote: (target: SeedTarget, quote: FieldQuote | undefined): void => {
+      const { quotes } = get();
+      if (quotes.get(target) === quote) return;
+      set({ quotes: withEntry(quotes, target, quote) });
     },
     isSavedChip: (chip: SeedChip): boolean => savedChips.has(chip),
   });

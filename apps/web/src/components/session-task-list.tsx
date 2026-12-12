@@ -121,7 +121,7 @@ export function SessionTaskList(props: SessionTaskListProps) {
   if (tasks.status === 'error' || tasks.data === undefined) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 p-6 text-center">
-        <p className="text-foreground text-sm leading-5">{t('loadError')}</p>
+        <p className="text-foreground text-ui">{t('loadError')}</p>
         <Button variant="outline" size="sm" onClick={tasks.reload}>
           {t('retry')}
         </Button>
@@ -135,10 +135,10 @@ export function SessionTaskList(props: SessionTaskListProps) {
     return (
       <div className="flex flex-col items-center justify-center gap-2 p-6 text-center">
         <ListTodo aria-hidden className="text-muted-foreground size-6" />
-        <h3 className="text-foreground text-base leading-6 font-semibold">
+        <h3 className="text-foreground text-heading font-semibold">
           {t('emptyTitle')}
         </h3>
-        <p className="text-muted-foreground max-w-xs text-sm leading-5">
+        <p className="text-muted-foreground max-w-xs text-body">
           {t('emptyHint')}
         </p>
       </div>
@@ -227,12 +227,12 @@ function TaskRow({ task, expanded, onToggle }: TaskRowProps) {
         className="grid w-full grid-cols-[1rem_var(--task-number-width)_minmax(0,1fr)_1.25rem] items-center gap-x-2 rounded-md px-1 py-1 text-left focus-inset hover:bg-state-hover touch:min-h-10"
       >
         <TaskStatusGlyph status={task.status} />
-        <span className="text-muted-foreground text-right text-sm leading-5 tabular-nums">
+        <span className="text-muted-foreground text-right text-ui tabular-nums">
           {task.id}
         </span>
         <span
           className={cn(
-            'min-w-0 truncate text-sm leading-5',
+            'min-w-0 truncate text-ui',
             task.status === 'completed'
               ? 'text-muted-foreground'
               : 'text-foreground',
@@ -251,7 +251,7 @@ function TaskRow({ task, expanded, onToggle }: TaskRowProps) {
         </span>
         <span
           className={cn(
-            'text-muted-foreground col-start-3 row-start-2 min-w-0 text-xs leading-4',
+            'text-muted-foreground col-start-3 row-start-2 min-w-0 text-caption',
             expanded ? 'wrap-break-word' : 'truncate',
           )}
         >
@@ -261,7 +261,7 @@ function TaskRow({ task, expanded, onToggle }: TaskRowProps) {
       <div
         id={descriptionId}
         hidden={!expanded}
-        className="text-foreground pr-1 pb-2 pl-[calc(1rem+var(--task-number-width)+1.25rem)] text-sm leading-5 wrap-break-word whitespace-pre-wrap"
+        className="text-foreground pr-1 pb-2 pl-[calc(1rem+var(--task-number-width)+1.25rem)] text-ui wrap-break-word whitespace-pre-wrap"
       >
         {expanded && task.description}
       </div>
@@ -300,10 +300,12 @@ function DelegationSection({
   return (
     <section className="flex flex-col pt-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-1 pb-1">
-        <h3 className="text-foreground text-base leading-6 font-semibold">
+        <h3 className="text-foreground text-heading font-semibold">
           {t('title', { count: delegations.length })}
         </h3>
-        <p className="text-muted-foreground text-xs leading-5">{summary}</p>
+        <p className="text-muted-foreground text-caption leading-5">
+          {summary}
+        </p>
       </div>
       <ul
         aria-label={t('listLabel')}
@@ -361,10 +363,10 @@ function DelegationRow({
         className="grid w-full grid-cols-[1rem_var(--subagent-width)_minmax(0,1fr)_1.25rem] items-center gap-x-2 rounded-md px-1 py-1 text-left focus-inset hover:bg-state-hover touch:min-h-10"
       >
         <DelegationStatusGlyph status={delegation.status} awaiting={awaiting} />
-        <span className="text-foreground min-w-0 truncate text-sm leading-5 font-medium">
+        <span className="text-foreground min-w-0 truncate text-ui font-medium">
           {delegation.subagent}
         </span>
-        <span className="text-foreground min-w-0 truncate text-sm leading-5">
+        <span className="text-foreground min-w-0 truncate text-ui">
           {delegation.item}
         </span>
         <span className="col-start-4 row-start-1 flex size-5 items-center justify-center justify-self-end">
@@ -375,7 +377,7 @@ function DelegationRow({
         </span>
         <span
           className={cn(
-            'text-muted-foreground col-start-3 row-start-2 min-w-0 text-xs leading-4',
+            'text-muted-foreground col-start-3 row-start-2 min-w-0 text-caption',
             delegation.status === 'completed'
               ? 'line-clamp-2 wrap-break-word'
               : 'truncate',

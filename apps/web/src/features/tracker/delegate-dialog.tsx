@@ -67,7 +67,7 @@ export function DelegateDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-140">
         <DialogHeader>
-          <DialogTitle className="text-base leading-6 font-semibold">
+          <DialogTitle className="text-heading font-semibold">
             {t('title')}
           </DialogTitle>
         </DialogHeader>

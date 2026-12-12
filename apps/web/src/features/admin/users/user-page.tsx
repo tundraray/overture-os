@@ -240,7 +240,7 @@ export function UserPage({ id, tab = 'tools' }: UserPageProps) {
           <>
             {/* The email gives way before the name does: the title stays readable in a narrow header. */}
             <span
-              className="min-w-0 shrink-[100] truncate text-xs leading-4 text-muted-foreground"
+              className="min-w-0 shrink-[100] truncate text-caption text-muted-foreground"
               title={detail.email}
             >
               {detail.email}
@@ -364,10 +364,10 @@ export function UserPage({ id, tab = 'tools' }: UserPageProps) {
           {tab === 'rights' && (
             <div className="flex flex-col gap-1.5">
               <div className="flex flex-wrap items-center gap-3">
-                <h2 className="text-base leading-6 font-semibold">
+                <h2 className="text-heading font-semibold">
                   {tAdmin('roles.adminRight')}
                 </h2>
-                <span className="text-sm">
+                <span className="text-ui">
                   {adminRightText(detail.adminRight, { t, locale })}
                 </span>
                 <ActionButton

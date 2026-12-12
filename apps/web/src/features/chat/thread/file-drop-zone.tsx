@@ -57,9 +57,9 @@ export const FileDropZone: FC<{
         >
           <div className="border-primary bg-surface-scrim pointer-events-none flex size-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed">
             <DownloadIcon className="text-foreground size-6" />
-            <p className="text-foreground text-sm font-medium">{t('drop')}</p>
+            <p className="text-foreground text-ui font-medium">{t('drop')}</p>
             {maxFileMb !== undefined && (
-              <p className="text-muted-foreground text-xs">
+              <p className="text-muted-foreground text-caption">
                 {t('dropHint', { max: maxFileMb })}
               </p>
             )}

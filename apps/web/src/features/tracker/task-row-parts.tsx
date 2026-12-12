@@ -66,7 +66,7 @@ export function TaskNarrowLine({
     time ?? null,
   ].filter((part) => part !== null);
   return (
-    <span className="truncate text-xs leading-4 text-muted-foreground @3xl:hidden">
+    <span className="truncate text-caption text-muted-foreground @3xl:hidden">
       {parts.map((part, index) => (
         <Fragment key={index}>
           {index > 0 && ' · '}

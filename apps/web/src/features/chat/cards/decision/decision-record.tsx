@@ -94,11 +94,11 @@ export function RecordBody({ view }: { view: RecordView }) {
   if (view.action === 'create') {
     return (
       <>
-        <p className="text-foreground text-sm leading-5 font-medium break-words">
+        <p className="text-foreground text-ui font-medium break-words">
           {view.next.name}
         </p>
         {view.card.system && (
-          <p className="text-muted-foreground text-sm leading-5">
+          <p className="text-muted-foreground text-body">
             {t('systemAudience')}
           </p>
         )}
@@ -114,7 +114,7 @@ export function RecordBody({ view }: { view: RecordView }) {
     return (
       <>
         {view.previous.name !== view.next.name && (
-          <p className="text-foreground flex flex-wrap items-center gap-1.5 text-sm leading-5 font-medium break-words">
+          <p className="text-foreground flex flex-wrap items-center gap-1.5 text-ui font-medium break-words">
             {view.next.name}
             <StateBadge variant="source">{t('changed')}</StateBadge>
           </p>
@@ -138,10 +138,10 @@ export function RecordBody({ view }: { view: RecordView }) {
         }}
         variant="under"
       />
-      <p className="text-foreground text-sm leading-5 break-words whitespace-pre-wrap">
+      <p className="text-foreground text-ui break-words whitespace-pre-wrap">
         {view.previous.description}
       </p>
-      <p className="text-muted-foreground text-xs leading-4 font-medium">
+      <p className="text-muted-foreground text-caption font-medium">
         {t('deleteNote', { kind: view.card.kind })}
       </p>
     </>

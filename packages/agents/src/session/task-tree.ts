@@ -1,4 +1,6 @@
+import { FormAnswersSchema } from '@overture-os/contracts';
 import { QUESTION_TASK_TYPE, type Task } from '@overture-os/runtime';
+import { z } from 'zod';
 
 /** A question to a human (data-model/design-runtime.md, KD-3): a task of the tree that is not an agent. */
 export function isQuestion(task: Pick<Task, 'type'>): boolean {
@@ -51,3 +53,17 @@ export function descendantOf(
 ): Task | undefined {
   return descendantsOf(tree, callerId).find((task) => task.taskId === targetId);
 }
+
+/**
+ * The answer `resolveConfirmation` gives the question; `args` — the user's edit, if the tool allows one;
+ * `allowInConversation` — the third answer «allow in this conversation» (improvements design-server.md Flow 2).
+ */
+export const ConfirmationResolutionSchema = z.object({
+  approve: z.boolean(),
+  args: z.unknown().optional(),
+  allowInConversation: z.boolean().optional(),
+  /** The user's answers to an `agents.question` card; absent — he skipped it (agent-guidance KD-1). */
+  answers: FormAnswersSchema.optional(),
+  /** What the user said with a refusal: the text of the rejected call's result. */
+  comment: z.string().optional(),
+});

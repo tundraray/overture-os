@@ -23,20 +23,20 @@ export function PresentationTimeline({ timeline }: { timeline: Timeline }) {
             )}
           />
           {item.when && (
-            <p className="text-muted-foreground text-xs break-words">
+            <p className="text-muted-foreground text-caption break-words">
               {item.when}
             </p>
           )}
           <p className="flex flex-wrap items-baseline gap-x-2 break-words">
             <span className="font-medium">{item.title}</span>
             {item.status && (
-              <span className={cn('text-xs', STATUS_TONE[item.status])}>
+              <span className={cn('text-caption', STATUS_TONE[item.status])}>
                 {t(`status.${item.status}`)}
               </span>
             )}
           </p>
           {item.detail && (
-            <p className="text-muted-foreground text-xs break-words">
+            <p className="text-muted-foreground text-caption break-words">
               {item.detail}
             </p>
           )}

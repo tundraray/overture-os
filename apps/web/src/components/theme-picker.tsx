@@ -70,7 +70,7 @@ function ThemeCard({
         <SampleHalf theme={sample} dark />
       </span>
       <span className="flex flex-col gap-0.5 rounded-md px-1 py-0.5 group-hover/card:bg-state-hover">
-        <span className="flex items-center gap-2 text-sm leading-5 text-foreground group-data-checked/card:font-medium">
+        <span className="flex items-center gap-2 text-ui text-foreground group-data-checked/card:font-medium">
           <span id={nameId}>{name}</span>
           {checked && (
             <CircleCheckIcon
@@ -80,10 +80,7 @@ function ThemeCard({
           )}
         </span>
         {caption !== undefined && (
-          <span
-            id={captionId}
-            className="text-xs leading-4 text-muted-foreground"
-          >
+          <span id={captionId} className="text-caption text-muted-foreground">
             {caption}
           </span>
         )}
@@ -149,15 +146,11 @@ export function ThemePicker({
         ))}
       </RadioGroup>
       {error === null ? (
-        <p id={hintId} className="text-xs leading-4 text-muted-foreground">
+        <p id={hintId} className="text-caption text-muted-foreground">
           {hint}
         </p>
       ) : (
-        <p
-          id={hintId}
-          role="alert"
-          className="text-xs leading-4 text-destructive"
-        >
+        <p id={hintId} role="alert" className="text-caption text-destructive">
           {error}
         </p>
       )}

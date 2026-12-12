@@ -183,20 +183,17 @@ export function ConnectionsSection() {
         <h2
           id={headingId}
           {...settingsHeading('connections')}
-          className="text-base leading-6 font-semibold outline-none"
+          className="text-heading font-semibold outline-none"
         >
           {t('connections.title')}
         </h2>
-        <p className="text-sm leading-5 text-muted-foreground">
+        <p className="text-body text-muted-foreground">
           {t('connections.caption')}
         </p>
       </div>
 
       {failedUnknown && (
-        <p
-          role="alert"
-          className="text-xs leading-4 font-medium text-destructive"
-        >
+        <p role="alert" className="text-caption font-medium text-destructive">
           {t('connections.connectFailedUnknown')}
         </p>
       )}
@@ -213,7 +210,7 @@ export function ConnectionsSection() {
       )}
 
       {load.status === 'error' && (
-        <div className="flex flex-col items-start gap-3 text-sm leading-5">
+        <div className="flex flex-col items-start gap-3 text-ui">
           <p role="alert">{t('connections.loadFailed')}</p>
           <Button variant="outline" size="sm" onClick={read.reload}>
             <RotateCwIcon aria-hidden />
@@ -223,11 +220,11 @@ export function ConnectionsSection() {
       )}
 
       {load.status === 'ready' && load.connections.length === 0 && (
-        <div className="flex flex-col gap-1 text-sm leading-5">
+        <div className="flex flex-col gap-1 text-ui">
           <p className="font-medium text-foreground">
             {t('connections.empty')}
           </p>
-          <p className="text-xs leading-4 font-medium text-muted-foreground">
+          <p className="text-caption font-medium text-muted-foreground">
             {t('connections.emptyCaption')}
           </p>
         </div>
@@ -305,13 +302,10 @@ function ConnectionRow({
     <li aria-labelledby={nameId} className="flex flex-col gap-2 py-3">
       <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-4">
         <div className="flex min-w-0 flex-col">
-          <span
-            id={nameId}
-            className="text-sm leading-5 font-medium break-words"
-          >
+          <span id={nameId} className="text-ui font-medium break-words">
             {row.server}
           </span>
-          <span className="text-xs leading-4 font-medium break-all text-muted-foreground">
+          <span className="text-caption font-medium break-all text-muted-foreground">
             {hostOf(row.url)}
             {row.mode === 'token' && t('tokenSuffix')}
           </span>
@@ -373,10 +367,7 @@ function ConnectionRow({
       </div>
       {tokenForm}
       {failed && !connected && (
-        <p
-          role="alert"
-          className="text-xs leading-4 font-medium text-destructive"
-        >
+        <p role="alert" className="text-caption font-medium text-destructive">
           {t('connectFailed', { server: row.server })}
         </p>
       )}

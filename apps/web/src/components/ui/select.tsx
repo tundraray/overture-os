@@ -1,7 +1,7 @@
 'use client';
 
 import { Select as SelectPrimitive } from '@base-ui/react/select';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from 'lucide-react';
 
 import {
@@ -26,7 +26,7 @@ function SelectValue({ className, ...props }: SelectPrimitive.Value.Props) {
 
 /** The closed field of a choice; a field that opens another list (`ModelList` with search) looks the same. */
 export const SELECT_TRIGGER =
-  "flex w-fit items-center justify-between gap-1.5 rounded-md border border-input bg-transparent pr-2 pl-3 text-sm whitespace-nowrap select-none control-transition hover:bg-state-hover data-popup-open:bg-state-active disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive data-placeholder:text-muted-foreground touch:h-10 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
+  "flex w-fit items-center justify-between gap-1.5 rounded-md border border-input bg-transparent pr-2 pl-3 text-ui whitespace-nowrap select-none control-transition hover:bg-state-hover data-popup-open:bg-state-active disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive data-placeholder:text-muted-foreground touch:h-10 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
 
 const TRIGGER_SIZE = { default: 'h-9', sm: 'h-8' } as const;
 
@@ -113,7 +113,7 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex w-full cursor-default items-center gap-2 rounded-sm py-[0.3125rem] pr-8 pl-2 text-xs select-none focus-inset data-highlighted:bg-state-hover data-highlighted:text-foreground active:bg-state-active data-disabled:pointer-events-none data-disabled:opacity-50 touch:py-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
+        "relative flex w-full cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-ui select-none focus-inset data-highlighted:bg-state-hover data-highlighted:text-foreground active:bg-state-active data-disabled:pointer-events-none data-disabled:opacity-50 touch:py-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
         className,
       )}
       {...props}

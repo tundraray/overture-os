@@ -11,7 +11,10 @@ import type {
   RuntimeTaskRow,
 } from '@overture-os/db';
 import type { Inbox, InsertedMessage } from '../messaging/inbox';
-import type { StepSignalReason } from '../steps/step-contract';
+import {
+  QUESTION_TASK_TYPE,
+  type StepSignalReason,
+} from '../steps/step-contract';
 import {
   type TaskChange,
   type TaskFailure,
@@ -157,15 +160,23 @@ export async function writeHeld(
 }
 
 /**
+ * A question asked in the middle of its asker's step (step-handler.md, chat-forms KD-4): the only question
+ * no step waits for. The step that asked learns of its end from the tree's signal.
+ */
+const isMidStepQuestion = (task: RuntimeTaskRow): boolean =>
+  task.type === QUESTION_TASK_TYPE && task.awaitedStep === null;
+
+/**
  * The child's one end notice in the parent's inbox (KD-2, message `child_finished`): never with
  * `revive`, so it does not wake a finished parent; the parent's wake-up rule reads the child's
- * `awaited_step` and status.
+ * `awaited_step` and status. A mid-step question writes none: its end neither wakes the asker nor
+ * enters its history.
  */
 async function notifyParent(
   inbox: Inbox,
   child: RuntimeTaskRow,
 ): Promise<InsertedMessage | undefined> {
-  if (child.parentId === null) return undefined;
+  if (child.parentId === null || isMidStepQuestion(child)) return undefined;
   const finishedAt = child.finishedAt ?? new Date();
   const status = TaskEndStatusSchema.parse(child.status);
   const payload: ChildFinishedPayload = {

@@ -3,16 +3,24 @@
 import {
   useId,
   useLayoutEffect,
-  useRef,
+  useMemo,
   useState,
-  type ChangeEvent,
+  type ComponentProps,
   type KeyboardEvent,
   type ReactNode,
   type SyntheticEvent,
   type TextareaHTMLAttributes,
 } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useAui, useAuiState } from '@assistant-ui/react';
+import {
+  ComposerPrimitive,
+  useAui,
+  useAuiState,
+  type TriggerAdapter,
+  type TriggerCategory,
+  type TriggerItem,
+  type TriggerMatcher,
+} from '@assistant-ui/react';
 import { ClockIcon, FoldVerticalIcon } from 'lucide-react';
 import type { MentionOptionsResponse } from '@overture-os/contracts';
 import {
@@ -39,27 +47,25 @@ import {
 } from '@/hooks/use-debounced-value';
 import { useResource } from '@/hooks/use-resource';
 import { formatListTime } from '@/i18n/formats';
-import { cn } from '@/lib/utils';
 
 /** GET /api/mentions takes at most this many characters of the text after `@`. */
 const MENTION_QUERY_MAX = 200;
 
-/** The sign being typed — `@` of an agent or `/` of a command —, where it stands and what follows it up to the caret. */
-type Mention = { sign: '@' | '/'; start: number; query: string };
+/** `/` as the field's first character, with no whitespace up to the caret (chat-scheduling SL-01, KD-6). */
+const COMMAND_MATCHER: TriggerMatcher = (text, _sign, caret) => {
+  const typed = /^\/(\S*)$/.exec(text.slice(0, caret));
+  return typed === null
+    ? null
+    : { query: typed[1] ?? '', offset: 0, endOffset: caret };
+};
 
-/**
- * `@` at the start of the field or after whitespace (IM-12), or `/` as the field's first character (SL-01), with no
- * whitespace between it and the caret.
- */
-function mentionAt(text: string, caret: number): Mention | null {
-  const before = text.slice(0, caret);
-  const command = /^\/(\S*)$/.exec(before);
-  if (command !== null) return { sign: '/', start: 0, query: command[1] ?? '' };
-  const match = /(?:^|\s)@(\S*)$/.exec(before);
-  if (match === null) return null;
-  const query = match[1] ?? '';
-  return { sign: '@', start: caret - query.length - 1, query };
-}
+/** `@` at the start of the field or after whitespace, with no whitespace up to the caret (improvements IM-12). */
+const MENTION_MATCHER: TriggerMatcher = (text, _sign, caret) => {
+  const typed = /(?:^|\s)@(\S*)$/.exec(text.slice(0, caret));
+  if (typed === null) return null;
+  const query = typed[1] ?? '';
+  return { query, offset: caret - query.length - 1, endOffset: caret };
+};
 
 /** The groups of the `@` list (UXRD MN-01) and of the `/` list, each in its order. */
 type Group =
@@ -72,18 +78,23 @@ const MENTION_GROUPS: readonly Group[] = [
   'tasks',
 ];
 
-const SLASH_GROUPS: readonly Group[] = ['commands', 'skills'];
+const COMMAND_GROUPS: readonly Group[] = ['commands', 'skills'];
+
+/** The server matched these groups to the text already; the others narrow by name. */
+const SERVER_MATCHED: ReadonlySet<string> = new Set<Group>([
+  'conversations',
+  'documents',
+  'tasks',
+]);
 
 /**
- * A row of the list — an agent or skill of «+», a conversation, document or task to mention, or a command. Choosing it removes
- * the typed sign, puts `inserted` in its place and runs `run`.
+ * A row of a list — an agent or skill of «+», a conversation, document or task to mention, or a command. Choosing it
+ * removes the typed sign with what follows it, then runs `run`.
  */
-type Row = Omit<ComposerCommand, 'run'> & {
+type Row = ComposerCommand & {
+  group: Group;
   /** A plugin's agent names its plugin, as in «+». */
   source?: string | null;
-  inserted?: string;
-  run?: () => void;
-  group: Group;
   /** A skill agents do not take by themselves says so, as in «+» (CM-01). */
   mark?: string | null;
   /** The option's accessible name when its text is not it: «{name}, {kind}» of a mention (mention.md). */
@@ -91,7 +102,7 @@ type Row = Omit<ComposerCommand, 'run'> & {
 };
 
 /** A mention's row: choosing it puts its pill. */
-type MentionRow = Row & {
+type MentionRow = Omit<Row, 'run'> & {
   group: 'conversations' | 'documents' | 'tasks';
   pill: Pill;
 };
@@ -99,45 +110,37 @@ type MentionRow = Row & {
 /** Where the read of the mentions stands for the text as it is now typed. */
 type MentionStatus = 'searching' | 'ready' | 'error';
 
-function matching(rows: Row[], query: string): Row[] {
-  const wanted = query.toLocaleLowerCase();
-  return rows.filter((row) => row.name.toLocaleLowerCase().includes(wanted));
-}
-
 type FieldProps = Pick<
   TextareaHTMLAttributes<HTMLTextAreaElement>,
-  | 'role'
-  | 'aria-expanded'
-  | 'aria-controls'
-  | 'aria-activedescendant'
-  | 'aria-autocomplete'
-  | 'onChange'
-  | 'onSelect'
-  | 'onBlur'
+  'role' | 'aria-expanded' | 'aria-autocomplete' | 'onChange' | 'onSelect'
 >;
 
 export type AgentMention = {
-  /** The field's combobox attributes and the handlers that follow its caret. */
+  /** The field's combobox role while a list is open, and the handlers that follow its caret. */
   fieldProps: FieldProps;
-  /** Handles the list's keys while it is open; `true` when the key was the list's. */
-  onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => boolean;
-  /** The list above the field; `null` while closed. */
-  list: ReactNode;
+  /** Esc closes the open list until the caret moves again, as the library's own Esc does. */
+  onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
+  /** The `@` and `/` lists above the field, inside the field's `TriggerPopoverRoot`. */
+  lists: ReactNode;
 };
 
 /**
  * improvements IM-12, KD-7: `@` in the field of a conversation with «+» opens the rows of "Agents" above it, then the
  * conversations, documents and tasks to mention, read after a pause in typing (composer-context KD-2, MN-01); `/` as
- * the field's first character opens "Commands" (chat-scheduling SL-01, KD-6). The field stays assistant-ui's input and
- * takes the combobox role while the list is open; focus never leaves it. A choice removes the sign with what was typed
- * after it: an agent puts the same chip as «+» after the field's chips; a conversation, document or task puts its
- * pill after the field's pills (MC-4); "Schedule" starts the phrase "Schedule: " and keeps the chips; "Compact context",
- * offered while the view says `compactable`, compacts the history at once (context-compaction KD-10); the other commands
- * do what their «+» item does; a skill of "Skills", the group after "Commands", puts the same chip as «+». Nothing is
- * sent.
+ * the field's first character opens "Commands" (chat-scheduling SL-01, KD-6). Both are the library's trigger popovers
+ * with the `Action` behaviour; it keeps focus in the field, moves the active row and removes the sign with what was
+ * typed after it. A choice then runs its row: an agent puts the same chip as «+» after the field's chips; a
+ * conversation, document or task puts its pill after the field's pills (MC-4); "Schedule" starts the phrase
+ * "Schedule: " and keeps the chips; "Compact context", offered while the view says `compactable`, compacts the history
+ * at once (context-compaction KD-10); the other commands do what their «+» item does; a skill of "Skills", the group
+ * after "Commands", puts the same chip as «+». Nothing is sent.
+ *
+ * The caret is followed here too, with the same matchers the popovers take: the text after `@` keys the read of the
+ * mentions, and the field names itself a combobox only while a list is open.
  */
 export function useAgentMention(target: SeedTarget): AgentMention {
   const t = useTranslations('chat.composer');
+  const tMention = useTranslations('chat.mention');
   const aui = useAui();
   const { composerSeed, announcer } = useShellServices();
   const agents = useChatAgents();
@@ -148,218 +151,239 @@ export function useAgentMention(target: SeedTarget): AgentMention {
     (state) => state.view?.kind === 'thread' && state.view.chat.compactable,
     false,
   );
-  const tMention = useTranslations('chat.mention');
   const text = useAuiState((state) => state.composer.text);
-  const listId = useId();
-  const field = useRef<HTMLTextAreaElement | null>(null);
-  // The caret the person put; `null` while the field is not theirs to type in (blurred, or text set by code).
-  const [caret, setCaret] = useState<number | null>(null);
-  const [active, setActive] = useState(0);
-  // Esc closes the list of this `@` only: a new `@` opens it again.
-  const [dismissedAt, setDismissedAt] = useState<number | null>(null);
-  const restoreCaret = useRef<number | null>(null);
-
-  useLayoutEffect(() => {
-    const at = restoreCaret.current;
-    const element = field.current;
-    if (at === null || element === null || element.value !== text) return;
-    restoreCaret.current = null;
-    element.setSelectionRange(at, at);
-  }, [text]);
-
+  // The library starts with the caret at the end of the text the field opens with, and follows the field's events.
+  const [caret, setCaret] = useState(text.length);
+  const [dismissed, setDismissed] = useState(false);
+  const at = Math.min(caret, text.length);
+  const command = dismissed ? null : COMMAND_MATCHER(text, '/', at);
   const mention =
-    caret === null ? null : mentionAt(text, Math.min(caret, text.length));
-  const open = mention !== null && mention.start !== dismissedAt;
-  const options = useMentionOptions(
-    target,
-    open && mention.sign === '@' ? mention.query : null,
-  );
+    dismissed || command !== null ? null : MENTION_MATCHER(text, '@', at);
+  const open = command !== null || mention !== null;
+  const options = useMentionOptions(target, mention?.query ?? null);
   const mentionRows = useMentionRows(options.data);
-  const shown: Row[] = !open
-    ? []
-    : mention.sign === '/'
-      ? matching(
-          [
-            {
-              key: 'schedule',
-              icon: ClockIcon,
-              name: t('commands.schedule'),
-              hint: t('commands.scheduleHint'),
-              group: 'commands',
-              // Only a phrase, through `setText`: a text seed would drop the agent chips (KD-6).
-              inserted: t('commands.scheduleText'),
-            },
-            // context-compaction KD-10: puts nothing in the field and compacts at once (the exception to FR-08).
-            ...(feed !== null && compactable
-              ? [
-                  {
-                    key: 'compact',
-                    icon: FoldVerticalIcon,
-                    name: t('commands.compact'),
-                    hint: t('commands.compactHint'),
-                    group: 'commands' as const,
-                    run: () => {
-                      // A failure is logged by the store; 409 re-reads the view and the row goes.
-                      feed.compact().catch(() => undefined);
-                    },
-                  },
-                ]
-              : []),
-            ...agentCommands.map((command) => ({
-              ...command,
-              group: 'commands' as const,
-            })),
-            ...skills.map((skill) => ({
-              key: skill.chip.id,
-              icon: skill.icon,
-              name: skill.chip.name,
-              hint: skill.hint,
-              source: skill.source,
-              mark: skill.manual ? t('manual') : null,
-              group: 'skills' as const,
-              run: () => composerSeed.put(target, { record: skill.chip }),
-            })),
-          ],
-          mention.query,
-        )
-      : [
-          ...matching(
-            agents.map((agent) => ({
-              key: agent.chip.id,
-              icon: agent.icon,
-              name: agent.chip.name,
-              hint: agent.hint,
-              source: agent.source,
-              group: 'agents',
-              run: () => composerSeed.put(target, { record: agent.chip }),
-            })),
-            mention.query,
-          ),
-          // The server has matched these to the text already.
-          ...mentionRows.map((row) => ({
-            ...row,
-            run: () => {
-              composerSeed.addPills(target, [row.pill]);
-              announcer
-                .getState()
-                .announce('announce.mentionAdded', { name: row.pill.title });
-            },
-          })),
-        ];
-  const activeIndex = Math.min(active, Math.max(shown.length - 1, 0));
-  const optionId = (index: number): string => `${listId}-${index}`;
-  const activeId = open && shown.length > 0 ? optionId(activeIndex) : null;
 
-  // ↑ ↓ past the visible rows keep the active row in view.
-  useLayoutEffect(() => {
-    if (activeId === null) return;
-    document.getElementById(activeId)?.scrollIntoView?.({ block: 'nearest' });
-  }, [activeId]);
+  const commandRows: Row[] = [
+    {
+      key: 'schedule',
+      icon: ClockIcon,
+      name: t('commands.schedule'),
+      hint: t('commands.scheduleHint'),
+      group: 'commands',
+      // Only a phrase, through `setText`: a text seed would drop the agent chips (KD-6).
+      run: () =>
+        aui.composer.setText(
+          t('commands.scheduleText') + aui.composer.getState().text,
+        ),
+    },
+    // context-compaction KD-10: puts nothing in the field and compacts at once (the exception to FR-08).
+    ...(feed !== null && compactable
+      ? [
+          {
+            key: 'compact',
+            icon: FoldVerticalIcon,
+            name: t('commands.compact'),
+            hint: t('commands.compactHint'),
+            group: 'commands' as const,
+            run: () => {
+              // A failure is logged by the store; 409 re-reads the view and the row goes.
+              feed.compact().catch(() => undefined);
+            },
+          },
+        ]
+      : []),
+    ...agentCommands.map((agentCommand) => ({
+      ...agentCommand,
+      group: 'commands' as const,
+    })),
+    ...skills.map((skill) => ({
+      key: skill.chip.id,
+      icon: skill.icon,
+      name: skill.chip.name,
+      hint: skill.hint,
+      source: skill.source,
+      mark: skill.manual ? t('manual') : null,
+      group: 'skills' as const,
+      run: () => composerSeed.put(target, { record: skill.chip }),
+    })),
+  ];
+  const agentRows: Row[] = [
+    ...agents.map((agent) => ({
+      key: agent.chip.id,
+      icon: agent.icon,
+      name: agent.chip.name,
+      hint: agent.hint,
+      source: agent.source,
+      group: 'agents' as const,
+      run: () => composerSeed.put(target, { record: agent.chip }),
+    })),
+    ...mentionRows.map((row) => ({
+      ...row,
+      run: () => {
+        composerSeed.addPills(target, [row.pill]);
+        announcer
+          .getState()
+          .announce('announce.mentionAdded', { name: row.pill.title });
+      },
+    })),
+  ];
 
   const follow = (event: SyntheticEvent<HTMLTextAreaElement>): void => {
-    field.current = event.currentTarget;
     setCaret(event.currentTarget.selectionStart);
+    setDismissed(false);
   };
-
-  const choose = (row: Row): void => {
-    if (mention === null || caret === null) return;
-    const inserted = row.inserted ?? '';
-    restoreCaret.current = mention.start + inserted.length;
-    setCaret(restoreCaret.current);
-    aui.composer.setText(
-      text.slice(0, mention.start) + inserted + text.slice(caret),
-    );
-    row.run?.();
-  };
-
-  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): boolean => {
-    if (!open || event.nativeEvent.isComposing) return false;
-    const chosen = shown[activeIndex];
-    switch (event.key) {
-      case 'ArrowDown':
-      case 'ArrowUp': {
-        if (shown.length === 0) return false;
-        const step = event.key === 'ArrowDown' ? 1 : -1;
-        setActive((activeIndex + step + shown.length) % shown.length);
-        break;
-      }
-      case 'Enter':
-      case 'Tab':
-        if (chosen === undefined || event.shiftKey) return false;
-        choose(chosen);
-        break;
-      case 'Escape':
-        setDismissedAt(mention.start);
-        break;
-      default:
-        return false;
-    }
-    event.preventDefault();
-    return true;
-  };
-
-  const optionOf = (row: Row, index: number): ReactNode => (
-    <Option
-      key={row.key}
-      row={row}
-      id={optionId(index)}
-      selected={index === activeIndex}
-      onChoose={() => choose(row)}
-    />
-  );
 
   return {
     fieldProps: {
       ...(open && {
         role: 'combobox',
         'aria-expanded': true,
-        'aria-controls': listId,
         'aria-autocomplete': 'list',
-        'aria-activedescendant': activeId ?? undefined,
       }),
-      onChange: (event: ChangeEvent<HTMLTextAreaElement>) => {
-        follow(event);
-        setActive(0);
-        const { value, selectionStart } = event.currentTarget;
-        if (mentionAt(value, selectionStart) === null) setDismissedAt(null);
-      },
+      onChange: follow,
       onSelect: follow,
-      onBlur: () => setCaret(null),
     },
-    onKeyDown,
-    list: open && (
-      <div
-        id={listId}
-        role="listbox"
-        aria-label={t(mention.sign === '/' ? 'commands.label' : 'agents')}
-        className="bg-popover text-popover-foreground ring-foreground/10 absolute bottom-full left-0 z-20 mb-2 max-h-80 w-max max-w-full min-w-80 overflow-y-auto rounded-lg p-1 shadow-lg ring-1 max-[480px]:w-full max-[480px]:min-w-0"
-      >
-        {mention.sign === '/' ? (
-          <MentionGroups
-            groups={SLASH_GROUPS}
-            rows={shown}
-            line={shown.length === 0 ? t('commands.none') : null}
-            optionOf={optionOf}
-          />
-        ) : (
-          <MentionGroups
-            groups={MENTION_GROUPS}
-            rows={shown}
-            line={
-              options.status === 'searching'
-                ? tMention('searching')
-                : options.status === 'error'
-                  ? tMention('loadFailed')
-                  : shown.length === 0
-                    ? tMention('nothingFound')
-                    : null
-            }
-            optionOf={optionOf}
-          />
-        )}
-      </div>
+    onKeyDown: (event) => {
+      if (open && event.key === 'Escape') setDismissed(true);
+    },
+    lists: (
+      <>
+        <TriggerList
+          sign="/"
+          matcher={COMMAND_MATCHER}
+          label={t('commands.label')}
+          groups={COMMAND_GROUPS}
+          rows={commandRows}
+          lineOf={(count) => (count === 0 ? t('commands.none') : null)}
+        />
+        <TriggerList
+          sign="@"
+          matcher={MENTION_MATCHER}
+          label={t('agents')}
+          groups={MENTION_GROUPS}
+          rows={agentRows}
+          isLoading={options.status === 'searching'}
+          lineOf={(count) =>
+            options.status === 'searching'
+              ? tMention('searching')
+              : options.status === 'error'
+                ? tMention('loadFailed')
+                : count === 0
+                  ? tMention('nothingFound')
+                  : null
+          }
+        />
+      </>
     ),
   };
+}
+
+const NO_CATEGORIES: readonly TriggerCategory[] = [];
+const NO_ITEMS: readonly TriggerItem[] = [];
+
+/** A row's id in its list: the group keeps an agent apart from a skill or command of the same key. */
+const itemId = (row: Row): string => `${row.group}:${row.key}`;
+
+/**
+ * mention.md, «Список над полем»: the groups are flat, so the list is the adapter's search alone — no category to step
+ * into. A group the server matched stays as it is; the others narrow by name.
+ */
+function listAdapter(items: readonly TriggerItem[]): TriggerAdapter {
+  return {
+    categories: () => NO_CATEGORIES,
+    categoryItems: () => NO_ITEMS,
+    search: (query) => {
+      const wanted = query.toLocaleLowerCase();
+      return items.filter(
+        (item) =>
+          SERVER_MATCHED.has(item.type) ||
+          item.label.toLocaleLowerCase().includes(wanted),
+      );
+    },
+  };
+}
+
+const sameItems = (
+  a: readonly TriggerItem[],
+  b: readonly TriggerItem[],
+): boolean =>
+  a.length === b.length &&
+  a.every(
+    (item, index) =>
+      item.id === b[index]?.id &&
+      item.label === b[index].label &&
+      item.description === b[index].description,
+  );
+
+/**
+ * The list's items, the same array while their rows read the same: a new array is a new list to the library, which
+ * makes its first row active again — right after the text or the answer changes, wrong on any other render.
+ */
+function useStableItems(rows: readonly Row[]): readonly TriggerItem[] {
+  const items = rows.map((row) => ({
+    id: itemId(row),
+    type: row.group,
+    label: row.name,
+    description: row.hint,
+  }));
+  const [stable, setStable] = useState<readonly TriggerItem[]>(items);
+  if (sameItems(stable, items)) return stable;
+  setStable(items);
+  return items;
+}
+
+/**
+ * One list over the field — the `@` or the `/` one (mention.md, «Список над полем»): its rows in `groups`, the line of
+ * `lineOf` — searching, the error or nothing found — under the first group.
+ */
+function TriggerList({
+  sign,
+  matcher,
+  label,
+  groups,
+  rows,
+  isLoading = false,
+  lineOf,
+}: {
+  sign: '@' | '/';
+  matcher: TriggerMatcher;
+  label: string;
+  groups: readonly Group[];
+  rows: readonly Row[];
+  isLoading?: boolean;
+  lineOf: (count: number) => string | null;
+}) {
+  const byId = new Map(rows.map((row) => [itemId(row), row]));
+  const items = useStableItems(rows);
+  const adapter = useMemo(() => listAdapter(items), [items]);
+  return (
+    <ComposerPrimitive.TriggerPopover
+      char={sign}
+      matcher={matcher}
+      adapter={adapter}
+      isLoading={isLoading}
+      aria-label={label}
+      className="bg-popover text-popover-foreground ring-foreground/10 absolute bottom-full left-0 z-20 mb-2 max-h-80 w-max max-w-full min-w-80 overflow-y-auto rounded-lg p-1 shadow-lg ring-1 max-[480px]:w-full max-[480px]:min-w-0"
+    >
+      <ComposerPrimitive.TriggerPopover.Action
+        removeOnExecute
+        onExecute={(item) => byId.get(item.id)?.run()}
+      />
+      {/* The library wraps the rows in a group of its own; the groups of the list are ours. */}
+      <ComposerPrimitive.TriggerPopoverItems role="presentation" aria-label="">
+        {(shown) => (
+          <ListGroups
+            groups={groups}
+            entries={shown.flatMap((item) => {
+              const row = byId.get(item.id);
+              return row === undefined ? [] : [{ row, item }];
+            })}
+            line={lineOf(shown.length)}
+          />
+        )}
+      </ComposerPrimitive.TriggerPopoverItems>
+    </ComposerPrimitive.TriggerPopover>
+  );
 }
 
 /**
@@ -464,91 +488,85 @@ const GROUP_TITLE = {
   tasks: 'mention.groups.tasks',
 } as const satisfies Record<Group, string>;
 
+/** A row with the library's item it stands for; its place in the list is its index. */
+type Entry = { row: Row; item: TriggerItem };
+
 /**
- * UXRD MN-01: the rows of the list in `groups`, a group without rows not shown; `line` — searching, the error or
- * nothing found — stands under the first group.
+ * UXRD MN-01: the entries in `groups`, a group without rows not shown; `line` — searching, the error or nothing found —
+ * stands under the first group.
  */
-function MentionGroups({
+function ListGroups({
   groups,
-  rows,
+  entries,
   line,
-  optionOf,
 }: {
   groups: readonly Group[];
-  rows: readonly Row[];
+  entries: readonly Entry[];
   line: string | null;
-  optionOf: (row: Row, index: number) => ReactNode;
 }) {
   const t = useTranslations('chat');
   const groupId = useId();
   const [first, ...rest] = groups.map((group) => ({
     group,
-    rows: rows.flatMap((row, index) =>
-      row.group === group ? [{ row, index }] : [],
+    entries: entries.flatMap((entry, index) =>
+      entry.row.group === group ? [{ ...entry, index }] : [],
     ),
   }));
   const groupOf = ({
     group,
-    rows: grouped,
+    entries: grouped,
   }: {
     group: Group;
-    rows: { row: Row; index: number }[];
+    entries: (Entry & { index: number })[];
   }): ReactNode =>
     grouped.length > 0 && (
       <div key={group} role="group" aria-labelledby={`${groupId}-${group}`}>
         <div
           id={`${groupId}-${group}`}
           role="presentation"
-          className="text-muted-foreground px-1.5 pt-1.5 pb-1 text-xs leading-4"
+          className="text-muted-foreground px-1.5 pt-1.5 pb-1 text-caption"
         >
           {t(GROUP_TITLE[group])}
         </div>
-        {grouped.map(({ row, index }) => optionOf(row, index))}
+        {grouped.map(({ row, item, index }) => (
+          <Option key={item.id} row={row} item={item} index={index} />
+        ))}
       </div>
     );
   return (
     <>
       {first !== undefined && groupOf(first)}
-      {line !== null && <ListLine>{line}</ListLine>}
+      {line !== null && (
+        <p role="status" className="text-muted-foreground px-1.5 py-1 text-ui">
+          {line}
+        </p>
+      )}
       {rest.map(groupOf)}
     </>
   );
 }
 
-/** A line of the list that is not a row: searching, the error, nothing found. */
-function ListLine({ children }: { children: ReactNode }) {
-  return (
-    <p className="text-muted-foreground px-1.5 py-1 text-sm">{children}</p>
-  );
-}
-
 function Option({
   row,
-  id,
-  selected,
-  onChoose,
+  item,
+  index,
 }: {
   row: Row;
-  id: string;
-  selected: boolean;
-  onChoose: () => void;
+  item: TriggerItem;
+  index: number;
 }) {
   const Icon = row.icon;
-  const hintId = `${id}-hint`;
+  const hintId = `${useId()}-hint`;
   return (
-    <div
-      id={id}
-      role="option"
-      aria-selected={selected}
+    <ComposerPrimitive.TriggerPopoverItem
+      item={item}
+      index={index}
+      render={<OptionButton />}
       aria-label={row.label}
       aria-describedby={row.label === undefined ? undefined : hintId}
       // The field keeps focus: a press must not blur it before the choice.
       onMouseDown={(event) => event.preventDefault()}
-      onClick={onChoose}
-      className={cn(
-        'flex cursor-default items-start gap-1.5 rounded-md px-1.5 py-1.5 text-sm select-none',
-        selected && 'bg-accent text-accent-foreground',
-      )}
+      className="aria-selected:bg-accent aria-selected:text-accent-foreground flex w-full cursor-default items-start gap-1.5 rounded-md px-1.5 py-1.5 text-left text-ui outline-none select-none"
     >
       <Icon
         aria-hidden
@@ -566,12 +584,22 @@ function Option({
         {/* SL-01, 360 px: the hints wrap in a list as wide as the field. */}
         <span
           id={hintId}
-          className="text-muted-foreground truncate text-xs leading-4 max-[480px]:whitespace-normal"
+          className="text-muted-foreground truncate text-caption max-[480px]:whitespace-normal"
         >
           {row.hint}
         </span>
       </span>
       {row.mark != null && <StateBadge variant="source">{row.mark}</StateBadge>}
-    </div>
+    </ComposerPrimitive.TriggerPopoverItem>
   );
+}
+
+/** The option's button: ↑ ↓ past the visible rows keep the active one, which the library marks selected, in view. */
+function OptionButton(props: ComponentProps<'button'>) {
+  const { id, 'aria-selected': selected } = props;
+  useLayoutEffect(() => {
+    if (selected !== true || id === undefined) return;
+    document.getElementById(id)?.scrollIntoView?.({ block: 'nearest' });
+  }, [id, selected]);
+  return <button {...props} />;
 }

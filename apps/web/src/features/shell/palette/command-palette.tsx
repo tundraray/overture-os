@@ -64,6 +64,7 @@ import { matchShortcut } from '@/lib/keyboard-shortcuts';
 import { foldForMatch } from '@/lib/fold-for-match';
 import { plainLine } from '@/lib/plain-line';
 import { parseShellRoute } from '@/lib/shell-route';
+import { KeyPlate } from '@/components/key-plate';
 import { cn } from '@/lib/utils';
 import { useMainViewState } from '@/lib/shell/main-view-state';
 import { useShellDialog } from '@/features/shell/shell-actions-provider';
@@ -90,10 +91,10 @@ const POPUP =
   'fixed top-24 left-1/2 z-50 flex max-h-[60dvh] w-[560px] max-w-[calc(100%-2rem)] -translate-x-1/2 flex-col overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-lg duration-(--duration-normal) ease-out data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 motion-reduce:animate-none max-md:top-4';
 
 const ROW =
-  'flex h-8 cursor-default items-center gap-2 rounded-md px-2 text-sm text-foreground outline-hidden select-none data-highlighted:bg-state-active max-md:h-10 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-subtle-foreground';
+  'flex h-8 cursor-default items-center gap-2 rounded-md px-2 text-ui text-foreground outline-hidden select-none data-highlighted:bg-state-active max-md:h-10 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-subtle-foreground';
 
 const GROUP_LABEL =
-  'flex h-7 items-center px-2 text-xs font-medium text-muted-foreground';
+  'flex h-7 items-center px-2 text-caption font-medium text-muted-foreground';
 
 const COMMAND_ICONS: Readonly<
   Record<Exclude<PaletteCommand['kind'], 'view' | 'go' | 'setting'>, LucideIcon>
@@ -491,7 +492,7 @@ function PaletteBody({ chatTasks, step, onStep, onRun }: PaletteBodyProps) {
         (search.status === 'ready' && search.matches.length === 0));
     if (nothing)
       return (
-        <p className="flex h-16 items-center justify-center text-xs text-muted-foreground">
+        <p className="flex h-16 items-center justify-center text-caption text-muted-foreground">
           {t('palette.nothingFound')}
         </p>
       );
@@ -535,7 +536,7 @@ function PaletteBody({ chatTasks, step, onStep, onRun }: PaletteBodyProps) {
             </Combobox.GroupLabel>
             {search.status === 'failed' ? (
               <>
-                <p className="flex h-8 items-center px-2 text-xs text-muted-foreground">
+                <p className="flex h-8 items-center px-2 text-caption text-muted-foreground">
                   {t('palette.searchFailed')}
                 </p>
                 <Combobox.Item value={{ kind: 'retry' }} className={ROW}>
@@ -546,7 +547,7 @@ function PaletteBody({ chatTasks, step, onStep, onRun }: PaletteBodyProps) {
               </>
             ) : search.matches.length === 0 ? (
               search.status === 'loading' && (
-                <p className="flex h-8 items-center px-2 text-xs text-muted-foreground">
+                <p className="flex h-8 items-center px-2 text-caption text-muted-foreground">
                   {t('palette.searching')}
                 </p>
               )
@@ -588,7 +589,7 @@ function PaletteBody({ chatTasks, step, onStep, onRun }: PaletteBodyProps) {
       itemToStringLabel={() => ''}
     >
       {stepTitle !== null && (
-        <div className="flex h-7 shrink-0 items-center gap-1 px-2 text-xs text-muted-foreground">
+        <div className="flex h-7 shrink-0 items-center gap-1 px-2 text-caption text-muted-foreground">
           <button
             type="button"
             aria-label={t('palette.back')}
@@ -611,20 +612,15 @@ function PaletteBody({ chatTasks, step, onStep, onRun }: PaletteBodyProps) {
           aria-label={placeholder}
           aria-invalid={nameError || undefined}
           onKeyDown={onInputKeyDown}
-          className="h-full min-w-0 flex-1 bg-transparent text-sm text-foreground outline-hidden placeholder:text-muted-foreground"
+          className="h-full min-w-0 flex-1 bg-transparent text-ui text-foreground outline-hidden placeholder:text-muted-foreground"
         />
         {/* No Esc key under a finger; its room keeps the placeholder whole at 360 px. */}
-        <kbd
-          aria-hidden
-          className="flex h-4.5 min-w-4.5 shrink-0 items-center justify-center rounded-sm bg-muted px-1 font-sans text-xs text-muted-foreground touch:hidden"
-        >
-          Esc
-        </kbd>
+        <KeyPlate className="touch:hidden">Esc</KeyPlate>
       </div>
       {nameError && (
         <p
           role="alert"
-          className="shrink-0 px-3 pt-1.5 text-xs text-destructive"
+          className="shrink-0 px-3 pt-1.5 text-caption text-destructive"
         >
           {t('section.nameRequired')}
         </p>
@@ -662,12 +658,14 @@ function PaletteMatch({
     >
       <span className="flex items-baseline gap-2">
         <span className="min-w-0 flex-1 truncate">{title}</span>
-        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+        <span className="shrink-0 text-caption text-muted-foreground tabular-nums">
           {date}
         </span>
       </span>
       {detail !== '' && (
-        <span className="truncate text-xs text-muted-foreground">{detail}</span>
+        <span className="truncate text-caption text-muted-foreground">
+          {detail}
+        </span>
       )}
     </Combobox.Item>
   );

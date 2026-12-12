@@ -41,7 +41,7 @@ export function PlanToggle({ target }: { target: SeedTarget }) {
       )}
     >
       <ListChecksIcon className="size-4" />
-      {on && <span className="text-sm @max-[30rem]:hidden">{t('name')}</span>}
+      {on && <span className="text-ui @max-[30rem]:hidden">{t('name')}</span>}
     </TooltipIconButton>
   );
 }

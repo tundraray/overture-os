@@ -50,7 +50,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 import { describeApiError } from '@/lib/api/api-request';
 import { logger } from '@/lib/logger';
 import { startTimer } from '@/lib/timer';
@@ -93,7 +93,7 @@ export function ScheduleDialog({
         className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-140"
       >
         <DialogHeader>
-          <DialogTitle className="text-base leading-6 font-semibold">
+          <DialogTitle className="text-heading font-semibold">
             {t(mode.kind === 'edit' ? 'editTitle' : 'createTitle')}
           </DialogTitle>
         </DialogHeader>
@@ -436,7 +436,7 @@ export function ScheduleForm({
             }))}
           />
           {values.access === 'full' && (
-            <label className="flex animate-in items-start gap-2 rounded-md border border-border bg-card p-2 text-sm leading-5 text-foreground fade-in-0 duration-(--duration-fast)">
+            <label className="flex animate-in items-start gap-2 rounded-md border border-border bg-card p-2 text-ui text-foreground fade-in-0 duration-(--duration-fast)">
               <Checkbox
                 ref={consentRef}
                 checked={consent}

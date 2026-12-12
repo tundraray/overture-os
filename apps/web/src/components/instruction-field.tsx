@@ -144,9 +144,9 @@ function CardField({
     return (
       <div className="flex min-w-0 flex-col gap-1">
         {text === '' ? (
-          <p className="text-muted-foreground text-sm leading-5">{emptyText}</p>
+          <p className="text-muted-foreground text-body">{emptyText}</p>
         ) : (
-          <p className="text-foreground text-sm leading-5 break-words whitespace-pre-wrap">
+          <p className="text-foreground text-ui break-words whitespace-pre-wrap">
             {text}
           </p>
         )}
@@ -165,7 +165,7 @@ function CardField({
         aria-invalid={tooLong || undefined}
         aria-describedby={tooLong ? `${counterId} ${errorId}` : counterId}
         onChange={(event) => onDraftChange(event.target.value)}
-        className="min-h-0 text-sm leading-5"
+        className="min-h-0 text-ui"
       />
       <Counter id={counterId} text={draft} limit={limit} />
       {tooLong && (
@@ -215,9 +215,9 @@ function OrganisationField(props: OrganisationVariantProps) {
         </>
       ) : saved === undefined ? (
         <>
-          <h2 className="text-base leading-6 font-semibold">{props.title}</h2>
+          <h2 className="text-heading font-semibold">{props.title}</h2>
           <div className="flex flex-col items-start gap-2">
-            <p className="text-foreground text-sm">{t('loadFailed')}</p>
+            <p className="text-foreground text-ui">{t('loadFailed')}</p>
             <Button
               type="button"
               variant="outline"
@@ -328,7 +328,7 @@ function OrganisationEditor({
   return (
     <>
       <div className="flex flex-col gap-1">
-        <h2 id={headingId} className="text-base leading-6 font-semibold">
+        <h2 id={headingId} className="text-heading font-semibold">
           {title}
         </h2>
         <p id={descriptionId} className={cn(CAPTION, 'text-muted-foreground')}>
@@ -347,7 +347,7 @@ function OrganisationEditor({
           aria-invalid={tooLong || undefined}
           onChange={(event) => change(event.target.value)}
           onKeyDown={onFieldKeyDown}
-          className="min-h-[calc(6*26px+18px)] text-base leading-6.5 md:max-h-[50vh] md:overflow-y-auto md:text-base"
+          className="min-h-[calc(6*26px+18px)] text-reading md:max-h-[50vh] md:overflow-y-auto"
         />
         <Counter id={counterId} text={text} limit={limit} />
         {tooLong && (

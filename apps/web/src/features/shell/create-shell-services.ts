@@ -1,5 +1,6 @@
 import { createElement } from 'react';
-import { AuiConfig } from '@assistant-ui/react';
+import { AuiConfig, Tools } from '@assistant-ui/react';
+import { McpAppSlot } from '@/features/chat/mcp-app/mcp-app-frame';
 import type { SignOutBody } from '@overture-os/contracts';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
@@ -392,7 +393,11 @@ export function createShellServices({
     panel,
     places,
     listAdapter,
-    auiConfig: AuiConfig({}),
+    // Every feed's runtime renders tool calls by the registry's records (feed-widgets KD-1), and an MCP call with a
+    // widget and no record by the MCP App slot (chat-forms KD-5).
+    auiConfig: AuiConfig({
+      tools: Tools({ toolkit: SHELL_SLOTS.feedTools, mcpApp: McpAppSlot() }),
+    }),
     // `window` is read at the call: the services are also built during server rendering.
     navigate: (url) => (location ?? window.location).assign(url),
     slots: SHELL_SLOTS,

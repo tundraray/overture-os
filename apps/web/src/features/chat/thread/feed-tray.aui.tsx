@@ -1,6 +1,5 @@
 'use client';
 
-import { InterruptButton } from '@/features/chat/cards/interrupt-button';
 import { AgentsStrip } from '@/features/chat/cards/agents-strip';
 import { QueueTray } from '@/features/chat/cards/queue-tray';
 import { DelayedTray } from '@/features/chat/cards/delayed-tray';
@@ -15,7 +14,6 @@ import {
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
 import {
-  canInterrupt,
   stripAgents,
   trayEntries,
   waitingDecisions,
@@ -50,10 +48,12 @@ const FeedTrayArea: FC = () => {
   const mobile = useIsMobile();
   const earliest = decisions[0]?.decisionId;
   const delayed = view?.kind === 'thread' ? view.delayed : NO_DELAYED;
+  // The 8 px down to the composer stands outside the height limit, which the waiting stack's step fills to the pixel
+  // at 360 × 780 (question-card.md, «Ширина < 480 px»).
   return (
     <div
       ref={area}
-      className="flex max-h-[40dvh] min-h-0 flex-col gap-2 empty:hidden md:max-h-[50dvh]"
+      className="mb-2 flex max-h-[40dvh] min-h-0 flex-col gap-2 empty:hidden md:max-h-[50dvh]"
     >
       <DelayedTray delayed={delayed} folded={mobile && decisions.length > 0} />
       <AgentsStrip agents={agents} onOpenDecision={stack.reveal} />
@@ -69,18 +69,4 @@ const FeedTrayArea: FC = () => {
       </ConnectReturnProvider>
     </div>
   );
-};
-
-/**
- * KD-2 UXRD: "Interrupt" next to "Send" while the agent works (`canInterrupt`); a pending
- * decision, an idle agent and a screen without a feed have none.
- */
-export const FeedInterrupt: FC = () => {
-  const feed = useFeed();
-  const interruptible = useFeedSelector(
-    (state) => canInterrupt(state.view),
-    false,
-  );
-  if (feed === null || !interruptible) return null;
-  return <InterruptButton onInterrupt={() => feed.interrupt()} />;
 };

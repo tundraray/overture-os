@@ -1,7 +1,7 @@
 // agent-guidance / web - the question card and the personal instruction card (RTL; the card's `onDecide` is its only way out).
-// UXRD: docs/features/agent-guidance/uxrd.md v1.2 (KD-3, MC-2, MC-3, Screen 2). Design Doc: design-web.md v1.2 (DC-1, KD-4, KD-8).
+// UXRD: docs/features/agent-guidance/uxrd.md (MC-2, MC-3). Design Doc: docs/features/chat-forms/design.md (KD-1 – KD-3).
 //
-// Not tested here: the conversion of the marks into `answers` (question-answers.test.ts), the server's check of `answers`
+// Not tested here: the rule of the shared check (packages/contracts form.spec.ts), the server's check of `answers`
 // (apps/api).
 
 import type { ReactElement } from 'react';
@@ -15,6 +15,7 @@ import {
   type DecisionRequest,
 } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
+import { ApiRequestError } from '@/lib/api/api-request';
 import { confirmation } from '@/test/fixtures';
 import { WaitingFrameContext } from './card-parts';
 import { InstructionsCard } from './instructions-card';
@@ -23,7 +24,12 @@ import { QuestionCard } from './question-card';
 /** A card as the open card of the waiting stack shows it. */
 const inStack = (card: ReactElement) => (
   <WaitingFrameContext.Provider
-    value={{ head: null, expanded: true, bodyId: 'body' }}
+    value={{
+      head: null,
+      expanded: true,
+      bodyId: 'body',
+      fold: () => undefined,
+    }}
   >
     {card}
   </WaitingFrameContext.Provider>
@@ -37,21 +43,27 @@ function decisions() {
     // What leaves the card must pass the contract as it is: no field is dropped or defaulted on the way.
     expect(DecisionRequestSchema.parse(decision)).toEqual(decision);
     sent.push(decision);
-    if (state.refuse) throw new Error('400 answers_mismatch');
+    if (state.refuse)
+      throw new ApiRequestError({
+        kind: 'http',
+        method: 'POST',
+        path: '/api/decisions/q1',
+        status: 400,
+        code: 'VALIDATION_FAILED',
+        reason: 'answers_invalid',
+        violations: [{ id: 'email', kind: 'bad_format' }],
+      });
   };
   return { sent, state, onDecide };
 }
 
-describe('QuestionCard (QC-01, KD-3)', () => {
-  // AC-09.2, DC-1, MC-2, MC-3. Catches: «Answer» that sends an empty card as an answer (the agent reads "answered" with
-  //   nothing in it); answers that lose a question's place (the server answers 400 `answers_mismatch`); a refusal that
-  //   closes the card or wipes the marks; «Skip» that sends `answers` (the card would read «Answered»).
-  it('«Answer» waits for one answer, sends an answer per question, keeps the card after a refusal; «Skip» sends no answers', async () => {
+describe('QuestionCard (chat-forms KD-1, KD-2)', () => {
+  // AC-01.1, AC-01.2, AC-01.4, AC-02.1. Catches: a step that goes on with an empty required field (the agent reads a
+  //   form without the value it asked for); answers that leave by step instead of in one decision, or lose a field's
+  //   id or a number's type (the server answers 400); a 400 with violations that closes the card, wipes what was typed
+  //   or shows only a line instead of the error under its field; «Skip» that sends `answers`.
+  it('checks a step before it goes on, sends every answer by id from «Review», shows a refused field under itself; «Skip» sends no answers', async () => {
     const { sent, state, onDecide } = decisions();
-    const option = (label: string) => ({
-      label,
-      description: `About ${label}`,
-    });
     const user = userEvent.setup();
     render(
       inStack(
@@ -64,16 +76,39 @@ describe('QuestionCard (QC-01, KD-3)', () => {
             tool: 'ask_user',
             server: null,
             content: {
-              questions: [
+              steps: [
                 {
+                  kind: 'choice',
+                  id: 'service',
+                  header: 'Service',
                   question: 'Which service should I review?',
-                  options: [option('payments'), option('checkout')],
-                  multiSelect: false,
+                  options: [{ label: 'payments' }, { label: 'checkout' }],
                 },
                 {
-                  question: 'What should go into the report?',
-                  options: [option('Chart'), option('Top errors')],
-                  multiSelect: true,
+                  kind: 'fields',
+                  id: 'details',
+                  header: 'Details',
+                  title: 'Ticket data',
+                  sections: [
+                    {
+                      fields: [
+                        {
+                          kind: 'text',
+                          id: 'email',
+                          label: 'Email',
+                          format: 'email',
+                        },
+                        {
+                          kind: 'number',
+                          id: 'orders',
+                          label: 'Orders',
+                          integer: true,
+                          unit: 'pcs',
+                          required: false,
+                        },
+                      ],
+                    },
+                  ],
                 },
               ],
             },
@@ -81,38 +116,45 @@ describe('QuestionCard (QC-01, KD-3)', () => {
         />,
       ),
     );
-    const answer = screen.getByRole('button', { name: 'Answer' });
 
-    // Nothing marked: the button is in the Tab order, says why it is unavailable and sends nothing
-    expect(answer).toHaveAttribute('aria-disabled', 'true');
-    expect(answer).toBeEnabled();
-    expect(answer).toHaveAccessibleDescription(
-      'Choose an answer to at least one question or press “Skip”',
-    );
-    await user.click(answer);
-    expect(sent).toEqual([]);
+    // A picked option of a one-answer step leads on by itself
+    await user.click(screen.getByRole('radio', { name: 'checkout' }));
+    expect(await screen.findByText('Ticket data')).toBeInTheDocument();
 
-    // One question answered: the summary names the other, the request carries both in order; the server refuses
-    await user.click(screen.getByRole('radio', { name: /checkout/ }));
-    expect(answer).not.toHaveAttribute('aria-disabled');
-    expect(answer).toHaveAccessibleDescription(
-      'No answer: question 2 — the agent decides itself',
-    );
+    // An empty required field holds the step: its error stands under it and takes the focus
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    const email = screen.getByRole('textbox', { name: 'Email' });
+    expect(email).toHaveAttribute('aria-invalid', 'true');
+    expect(email).toHaveAccessibleDescription('Fill in this field');
+    expect(email).toHaveFocus();
+    expect(screen.queryByText('Check your answers')).not.toBeInTheDocument();
+
+    await user.type(email, 'b.kim@corp.example');
+    await user.type(screen.getByRole('textbox', { name: 'Orders' }), '12');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('Check your answers')).toBeInTheDocument();
+    expect(screen.getByText('12 pcs')).toBeInTheDocument();
+
+    // The server refuses a value: the card goes back to its field and keeps everything typed
     state.refuse = true;
-    await user.click(answer);
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      "Couldn't send the answer. Try again.",
-    );
+    await user.click(screen.getByRole('button', { name: 'Answer' }));
     expect(sent).toEqual([
       {
         approve: true,
-        answers: [
-          { selected: ['checkout'], other: null },
-          { selected: [], other: null },
-        ],
+        answers: {
+          values: {
+            service: ['checkout'],
+            email: 'b.kim@corp.example',
+            orders: 12,
+          },
+          other: {},
+        },
       },
     ]);
-    expect(screen.getByRole('radio', { name: /checkout/ })).toBeChecked();
+    const refused = await screen.findByRole('textbox', { name: 'Email' });
+    expect(refused).toHaveValue('b.kim@corp.example');
+    expect(refused).toHaveAccessibleDescription('Enter an email address');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(
       screen.getByRole('group', { name: 'Question from the chat' }),
     ).toHaveAttribute('data-state', 'open');

@@ -66,15 +66,12 @@ interface Drawing {
 }
 
 /**
- * A `diagram` block: the title, the drawing, the text alternative and the source. Mermaid loads on first use and
- * runs in `strict` security without HTML labels; the contract already admits only a plain diagram of a supported type
- * without links, styles or directives.
+ * The drawing of a Mermaid source: `undefined` while Mermaid loads and draws, the SVG, or `null` when it refused the
+ * source. Mermaid loads on first use and runs in `strict` security without HTML labels, in the theme's tokens.
  */
-export function PresentationDiagram({ diagram }: { diagram: Diagram }) {
-  const t = useTranslations('chat.presentation');
+export function useDiagramDrawing(source: string): string | null | undefined {
   const id = `diagram-${useId().replace(/[^a-zA-Z0-9-]/g, '')}`;
   const [drawing, setDrawing] = useState<Drawing | null>(null);
-  const { source } = diagram;
 
   useEffect(() => {
     let current = true;
@@ -95,7 +92,7 @@ export function PresentationDiagram({ diagram }: { diagram: Diagram }) {
         const { svg } = await mermaid.render(id, source);
         if (current) setDrawing({ source, svg });
       } catch (error) {
-        logger.warn('chat report: diagram not drawn', {
+        logger.warn('chat: diagram not drawn', {
           diagramId: id,
           sourceChars: source.length,
           error: error instanceof Error ? error.message : String(error),
@@ -108,36 +105,54 @@ export function PresentationDiagram({ diagram }: { diagram: Diagram }) {
     };
   }, [id, source]);
 
-  const shown = drawing?.source === source ? drawing : null;
+  return drawing?.source === source ? drawing.svg : undefined;
+}
+
+/** A drawn diagram across the column, named by its text alternative; wider than the column, it scrolls inside itself. */
+export function DiagramDrawing({ svg, label }: { svg: string; label: string }) {
+  return (
+    <div className="overflow-x-auto">
+      <div
+        role="img"
+        aria-label={label}
+        className="[&_svg]:mx-auto [&_svg]:h-auto [&_svg]:max-w-full"
+        style={{ minWidth: minWidthOf(svg) }}
+        // Mermaid's own output in strict security: sanitized SVG without scripts, links or HTML labels.
+        dangerouslySetInnerHTML={{ __html: svg }}
+      />
+    </div>
+  );
+}
+
+/**
+ * A `diagram` block: the title, the drawing, the text alternative and the source. The contract already admits only a
+ * plain diagram of a supported type without links, styles or directives.
+ */
+export function PresentationDiagram({ diagram }: { diagram: Diagram }) {
+  const t = useTranslations('chat.presentation');
+  const svg = useDiagramDrawing(diagram.source);
   return (
     <figure className="min-w-0">
       <figcaption className="font-medium">{diagram.title}</figcaption>
-      {shown?.svg && (
-        <div className="mt-2 overflow-x-auto">
-          <div
-            role="img"
-            aria-label={diagram.description}
-            className="[&_svg]:mx-auto [&_svg]:h-auto [&_svg]:max-w-full"
-            style={{ minWidth: minWidthOf(shown.svg) }}
-            // Mermaid's own output in strict security: sanitized SVG without scripts, links or HTML labels.
-            dangerouslySetInnerHTML={{ __html: shown.svg }}
-          />
+      {typeof svg === 'string' && (
+        <div className="mt-2">
+          <DiagramDrawing svg={svg} label={diagram.description} />
         </div>
       )}
-      {shown?.svg === null && (
-        <p className="text-muted-foreground mt-2 text-xs">
+      {svg === null && (
+        <p className="text-muted-foreground mt-2 text-caption">
           {t('diagramFailed')}
         </p>
       )}
       <p className="text-muted-foreground mt-2 break-words">
         {diagram.description}
       </p>
-      <details className="mt-2 text-xs">
+      <details className="mt-2 text-caption">
         <summary className="focus-inset cursor-pointer">
           {t('diagramSource')}
         </summary>
         <pre className="bg-muted mt-1 overflow-x-auto rounded-md p-2">
-          {source}
+          {diagram.source}
         </pre>
       </details>
     </figure>

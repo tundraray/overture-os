@@ -1,3 +1,5 @@
+import type { SyntaxHighlighterProps } from '@assistant-ui/react-markdown';
+
 const OPENING_FENCE = /^ {0,3}(`{3,}|~{3,})/;
 // The closing line may carry the prefixes of an enclosing blockquote or list item.
 const CLOSING_FENCE = /^[ \t>]*(`{3,}|~{3,})[ \t]*$/;
@@ -13,4 +15,16 @@ export function isClosedFence(source: string): boolean {
   const closing = CLOSING_FENCE.exec(lines[lines.length - 1] ?? '')?.[1];
   if (opening === undefined || closing === undefined) return false;
   return closing[0] === opening[0] && closing.length >= opening.length;
+}
+
+/** The block title from the fence line after the language (KD-1); hast keeps it in `data.meta`. */
+export function fenceTitle(
+  node: SyntaxHighlighterProps['node'],
+): string | null {
+  const data: unknown = node?.data;
+  if (typeof data !== 'object' || data === null || !('meta' in data))
+    return null;
+  return typeof data.meta === 'string' && data.meta.trim() !== ''
+    ? data.meta.trim()
+    : null;
 }

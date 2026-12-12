@@ -1,7 +1,7 @@
 'use client';
 
 import { Avatar as AvatarPrimitive } from '@base-ui/react/avatar';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 
 /** 24 px, the size of the avatar in the rail (design system, rail-button). */
 function Avatar({ className, ...props }: AvatarPrimitive.Root.Props) {
@@ -38,7 +38,7 @@ function AvatarFallback({
     <AvatarPrimitive.Fallback
       data-slot="avatar-fallback"
       className={cn(
-        'flex size-full items-center justify-center rounded-full bg-muted text-2xs font-medium text-muted-foreground',
+        'flex size-full items-center justify-center rounded-full bg-muted text-micro font-medium text-muted-foreground',
         className,
       )}
       {...props}

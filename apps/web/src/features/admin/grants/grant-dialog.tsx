@@ -202,7 +202,7 @@ function ModelField({
   const errorId = `${id}-error`;
   return (
     <Field data-invalid={error !== undefined} className="gap-1.5">
-      <FieldLabel htmlFor={id} className="text-sm font-medium text-foreground">
+      <FieldLabel htmlFor={id} className="text-ui font-medium text-foreground">
         {label}
       </FieldLabel>
       <ModelList

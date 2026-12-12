@@ -6,7 +6,7 @@ import { TaskStatusGlyph } from '@/components/agent-status';
 import { AgentScriptChange } from '@/features/library/agent-script-change';
 import { ProcedureDefinitionView } from '@/features/library/procedure-definition';
 
-export const HEADING = 'text-foreground text-base leading-6 font-semibold';
+export const HEADING = 'text-foreground text-heading font-semibold';
 
 /** Money on the run tab; a cost under a cent reads «< 0,01 $» instead of «0,00 $». */
 export function useUsdAmount(): (value: number) => string {
@@ -33,8 +33,8 @@ export function TwoLines({
     <ul aria-label={caption} className="divide-border flex flex-col divide-y">
       {rows.map((row) => (
         <li key={row.key} className="flex flex-col gap-0.5 py-2">
-          <span className="text-foreground text-sm leading-5">{row.name}</span>
-          <span className="text-muted-foreground text-xs leading-4 tabular-nums">
+          <span className="text-foreground text-ui">{row.name}</span>
+          <span className="text-muted-foreground text-caption tabular-nums">
             {row.cells.join(' · ')}
           </span>
         </li>
@@ -66,14 +66,14 @@ export function PoolProgress({
               status={skipped ? 'pending' : task.status}
               ended={ended}
             />
-            <span className="text-muted-foreground font-mono text-xs leading-5 tabular-nums">
+            <span className="text-muted-foreground font-mono text-caption leading-5 tabular-nums">
               {task.number}
             </span>
             <span className="flex min-w-0 flex-col">
-              <span className="text-foreground text-sm leading-5 break-words">
+              <span className="text-foreground text-ui break-words">
                 {task.subject}
               </span>
-              <span className="text-muted-foreground text-xs leading-5">
+              <span className="text-muted-foreground text-caption leading-5">
                 {tTaskStatus(
                   skipped ? 'skipped' : unfinished ? 'unfinished' : task.status,
                 )}
@@ -161,7 +161,7 @@ export function VersionChanges({
       )}
       {procedures.length > 0 && (
         <div className="flex flex-col gap-2">
-          <h3 className="text-foreground text-sm leading-5 font-medium">
+          <h3 className="text-foreground text-ui font-medium">
             {t('procedures.title')}
           </h3>
           {procedures.map(({ name, before, after }) => (
@@ -192,10 +192,10 @@ export function VersionChanges({
       )}
       {changes !== null && (
         <div className="flex flex-col gap-1">
-          <h3 className="text-foreground text-sm leading-5 font-medium">
+          <h3 className="text-foreground text-ui font-medium">
             {t('training.why')}
           </h3>
-          <p className="text-foreground text-sm leading-5 whitespace-pre-wrap">
+          <p className="text-foreground text-ui whitespace-pre-wrap">
             {changes}
           </p>
         </div>
@@ -219,15 +219,15 @@ function PromptColumns({
   const t = useTranslations('library.scripts.change');
   const column = (label: string, text: string) => (
     <div className="flex min-w-0 flex-1 flex-col gap-1">
-      <p className="text-muted-foreground text-xs leading-4">{label}</p>
-      <p className="text-foreground text-sm leading-5 break-words whitespace-pre-wrap">
+      <p className="text-muted-foreground text-caption">{label}</p>
+      <p className="text-foreground text-ui break-words whitespace-pre-wrap">
         {text}
       </p>
     </div>
   );
   return (
     <div className="flex flex-col gap-1">
-      <h3 className="text-foreground text-sm leading-5 font-medium">{title}</h3>
+      <h3 className="text-foreground text-ui font-medium">{title}</h3>
       <div className="flex flex-col gap-3">
         {column(t('before'), before)}
         {column(t('after'), after)}

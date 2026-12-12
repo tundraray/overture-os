@@ -1,17 +1,31 @@
+import type { QuoteInfo } from '@assistant-ui/react';
+
 /**
- * The field's text with a fragment quoted at its end (composer-context UXRD SQ-02, design-web.md KD-3): every line of
- * the fragment behind «> », an empty line between the earlier text and the quote, and an empty line under the quote for
- * what is typed next. The fragment is taken whole.
+ * The text a message goes with when the field holds a quote (composer-context UXRD SQ-02, design-web.md KD-3): every
+ * line of the quote behind «> », an empty line, then the typed text. Without a quote the text goes as typed; a quote
+ * without text is no message — null.
  */
-export function appendQuote(text: string, fragment: string): string {
-  const quote = fragment
+export function quotedText(
+  quote: string | undefined,
+  text: string,
+): string | null {
+  if (quote === undefined) return text;
+  if (text.trim() === '') return null;
+  const lines = quote
     .split(/\r?\n/)
     .map((line) => `> ${line}`)
     .join('\n');
-  // The earlier text keeps its own words; only the line ends before the quote are replaced by one empty line.
-  const before = text.replace(/\n+$/, '');
-  return before === '' ? `${quote}\n\n` : `${before}\n\n${quote}\n\n`;
+  return `${lines}\n\n${text}`;
 }
+
+/** The library's quote as a sent message's metadata carries it (`metadata.custom.quote`). */
+export const isQuoteInfo = (value: unknown): value is QuoteInfo =>
+  typeof value === 'object' &&
+  value !== null &&
+  'text' in value &&
+  typeof value.text === 'string' &&
+  'messageId' in value &&
+  typeof value.messageId === 'string';
 
 /** A run of lines of a user's text: a quote without its «> » marks, or plain text. */
 export type QuotePiece = { quote: boolean; text: string };

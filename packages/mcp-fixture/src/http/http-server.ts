@@ -60,7 +60,8 @@ interface Caller {
 
 /**
  * One fixture process over HTTP: the three sources at their two paths each, the fixture's authorization
- * server and the test controls. Every MCP request gets its own sessionless transport (`FixtureServer.handleHttp`).
+ * server and the test controls. Every MCP request gets its own sessionless transport, and a client that declares
+ * elicitation a session (`FixtureServer.handleHttp`).
  */
 export function createFixtureHttpServer(options: FixtureHttpOptions): Server {
   const sources = Object.fromEntries(

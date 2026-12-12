@@ -1,7 +1,7 @@
 'use client';
 
 import { Menu as MenuPrimitive } from '@base-ui/react/menu';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 import { ChevronRightIcon, CheckIcon } from 'lucide-react';
 
 import {
@@ -38,7 +38,7 @@ const POPUP = cn(
  * menu that builds its own row on the menu primitives (the model picker's radio row with its mark on the left).
  */
 export const DROPDOWN_MENU_ROW =
-  "relative flex cursor-default items-center gap-2 rounded-sm px-2 py-[0.3125rem] text-xs select-none focus-inset data-highlighted:bg-state-hover data-highlighted:text-foreground active:bg-state-active data-disabled:pointer-events-none data-disabled:opacity-50 touch:py-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
+  "relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-ui select-none focus-inset data-highlighted:bg-state-hover data-highlighted:text-foreground active:bg-state-active data-disabled:pointer-events-none data-disabled:opacity-50 touch:py-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
 
 function DropdownMenuContent({
   align = 'start',
@@ -84,7 +84,7 @@ function DropdownMenuLabel({
     <MenuPrimitive.GroupLabel
       data-slot="dropdown-menu-label"
       className={cn(
-        'px-2 py-[0.3125rem] text-xs font-medium text-muted-foreground touch:py-1.5',
+        'px-2 py-[0.3125rem] text-caption font-medium text-muted-foreground touch:py-1.5',
         className,
       )}
       {...props}

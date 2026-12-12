@@ -2,7 +2,7 @@ import type { Logger } from '@overture-os/common';
 import type {
   DeepAgentContent,
   FileSummary,
-  QuestionAnswer,
+  FormAnswers,
   ScheduleAccess,
   ToolOutcome,
   ToolRefusalReason,
@@ -193,10 +193,10 @@ export interface OutsideToolInput<Args> {
   readonly confirmed?: unknown;
   /**
    * Set only when the call runs on the user's decision (agent-guidance KD-1): his answers to an
-   * `agents.question` card, `null` — a decision without answers, he skipped the card. Absent when the call runs
+   * `agents.question` card (chat-forms KD-2), `null` — a decision without answers, he skipped the card. Absent when the call runs
    * without a decision (`sendUnasked`): nobody was there to answer (KD-2).
    */
-  readonly answers?: readonly QuestionAnswer[] | null;
+  readonly answers?: FormAnswers | null;
 }
 
 /** What `review` answers: the call is refused with its reason and text, or the card shows `content`. */

@@ -43,6 +43,7 @@ export {
   withTxRetry,
 } from './tasks/transaction-retry';
 export { RUNTIME_TREE_CHANNEL } from './tasks/tasks';
+export { Dispatcher } from './steps/dispatcher';
 export {
   type BackgroundPass,
   BackgroundPasses,

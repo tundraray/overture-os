@@ -95,7 +95,7 @@ export function FileTab({
   const { file, text } = data;
   const truncated = text !== null && file.size > TEXT_PREVIEW_BYTES;
   const note = truncated ? (
-    <p className="text-muted-foreground flex items-start gap-1 text-xs leading-4">
+    <p className="text-muted-foreground flex items-start gap-1 text-caption">
       <InfoIcon aria-hidden className="mt-px size-3.5 shrink-0" />
       {t('tab.truncated', {
         size: formatFileSize(tFormats, file.size),
@@ -113,14 +113,9 @@ export function FileTab({
         className="flex flex-col gap-1"
       >
         <h2 title={file.name} className="min-w-0">
-          <FileName
-            name={file.name}
-            className="text-base leading-6 font-semibold"
-          />
+          <FileName name={file.name} className="text-heading font-semibold" />
         </h2>
-        <p className="text-muted-foreground text-xs leading-4">
-          {lineOf(file)}
-        </p>
+        <p className="text-muted-foreground text-caption">{lineOf(file)}</p>
         <div className="flex items-center gap-1 py-2">
           <Button
             variant="ghost"

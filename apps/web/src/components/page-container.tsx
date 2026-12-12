@@ -19,7 +19,7 @@ const COLUMN_WIDTH: Record<PageVariant, string> = {
   full: 'max-w-none',
 };
 
-/** The screen column: centred in the content card, 16 px gutters (page-container, Anatomy 2). The feed takes it too. */
+/** The screen column: centred in the content card, 20 px gutters, 16 px on a narrow screen (page-container, Anatomy 2). The feed takes it too. */
 export function pageColumn(variant: PageVariant): string {
   return cn('mx-auto w-full px-(--column-gutter)', COLUMN_WIDTH[variant]);
 }

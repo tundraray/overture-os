@@ -17,7 +17,8 @@ export type TitlePollDeps = {
 
 export type TitlePollInput = {
   remoteId: string;
-  messages: readonly ThreadMessage[];
+  /** Only whether the model answered matters. */
+  messages: readonly Pick<ThreadMessage, 'role'>[];
   deps: TitlePollDeps;
 };
 

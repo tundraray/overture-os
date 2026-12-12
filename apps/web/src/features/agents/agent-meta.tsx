@@ -86,7 +86,7 @@ function AgentMetaLine({ agent }: { agent: AgentPageView['agent'] }) {
   return (
     <p
       data-slot="agent-meta"
-      className="text-muted-foreground flex min-h-5 flex-wrap items-center gap-x-1 text-xs leading-4"
+      className="text-muted-foreground flex min-h-5 flex-wrap items-center gap-x-1 text-caption"
     >
       <AgentStatus
         variant="label"

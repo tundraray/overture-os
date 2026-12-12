@@ -54,12 +54,17 @@ function agent(
   };
 }
 
-function confirmation(
-  overrides: Partial<AgentConfirmation>,
-): AgentConfirmation {
+/** A card of a kind without a form. */
+type PlainCard = Exclude<
+  AgentConfirmation,
+  { kind: 'agents.question' | 'agents.elicitation' }
+>;
+
+function confirmation(overrides: Partial<PlainCard>): PlainCard {
   return {
     decisionId: 'd1',
     agentId: 'a1',
+    callId: 'call-1',
     description: 'agent a1',
     kind: 'agents.tool_confirmation',
     tool: 'create_issue',
@@ -96,6 +101,7 @@ describe('conversation view maps confirmations, the agent tree and the pending q
       expected: {
         decisionId: 'd1',
         agentId: 'a1',
+        callId: 'call-1',
         description: 'agent a1',
         origin: STEP_ORIGIN,
         kind: 'agents.tool_confirmation',
@@ -119,6 +125,7 @@ describe('conversation view maps confirmations, the agent tree and the pending q
       expected: {
         decisionId: 'd1',
         agentId: 'a1',
+        callId: 'call-1',
         description: 'agent a1',
         origin: STEP_ORIGIN,
         kind: 'agents.tool_confirmation',
@@ -156,6 +163,7 @@ describe('conversation view maps confirmations, the agent tree and the pending q
       expected: {
         decisionId: 'd1',
         agentId: 'root',
+        callId: 'call-1',
         description: 'agent root',
         origin: null,
         kind: 'agents.brief',

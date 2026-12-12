@@ -95,19 +95,19 @@ export function ArchiveRow({
             className="focus-inset flex min-w-0 flex-1 flex-col gap-0.5 self-stretch rounded-md px-2 py-2.5 text-foreground"
           >
             <span className="flex min-w-0 items-baseline gap-2 max-sm:flex-col max-sm:gap-0">
-              <span className="w-full min-w-0 flex-1 truncate text-sm">
+              <span className="w-full min-w-0 flex-1 truncate text-ui">
                 {label}
               </span>
-              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+              <span className="shrink-0 text-caption text-muted-foreground tabular-nums">
                 {date}
               </span>
             </span>
             {found !== null && (
               <>
-                <span className="truncate text-xs text-muted-foreground">
+                <span className="truncate text-caption text-muted-foreground">
                   {found.where}
                 </span>
-                <span className="line-clamp-2 text-xs break-words text-muted-foreground">
+                <span className="line-clamp-2 text-caption break-words text-muted-foreground">
                   <MarkedTextView {...found.snippet} />
                 </span>
               </>

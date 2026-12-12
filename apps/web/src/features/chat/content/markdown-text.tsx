@@ -1,16 +1,21 @@
 'use client';
 
 import '@assistant-ui/react-markdown/styles/dot.css';
+import 'katex/dist/katex.min.css';
 
 import {
   type CodeHeaderProps,
+  escapeCurrencyDollars,
   MarkdownTextPrimitive,
   type MarkdownTextPrimitiveProps,
   memoizeMarkdownComponents,
+  normalizeMathDelimiters,
   type SyntaxHighlighterProps,
   useIsMarkdownCodeBlock,
 } from '@assistant-ui/react-markdown';
+import rehypeKatex, { type Options as KatexOptions } from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
 import { type FC, memo, useMemo, useState } from 'react';
 import type { TextMessagePartProps } from '@assistant-ui/react';
 import { CheckIcon, CopyIcon } from 'lucide-react';
@@ -24,6 +29,7 @@ import {
 } from '@/features/chat/content/markdown-policy';
 import { cn } from '@/lib/utils';
 import { ACTION_BUTTON_CLASS } from '@/features/chat/thread/message-action';
+import { HighlightedCode } from './code-highlight';
 
 type MarkdownTextProps = Partial<TextMessagePartProps> & {
   components?: Parameters<typeof memoizeMarkdownComponents>[0];
@@ -55,6 +61,50 @@ const useShallowStable = <T extends Record<string, unknown> | undefined>(
   return stable;
 };
 
+/**
+ * Formulas (chat-shell design, untrusted markdown): `trust` off, so no command yields a link, an HTML class or an
+ * attribute; a formula KaTeX cannot parse stays its own source, which the `katex-error` rule sets as inline code.
+ */
+const KATEX_OPTIONS: KatexOptions = {
+  trust: false,
+  strict: 'ignore',
+  errorColor: 'var(--foreground)',
+};
+
+type MdNode = {
+  type: string;
+  children?: MdNode[];
+  data?: { hProperties?: { className?: string[] } };
+};
+
+/**
+ * A paragraph that is one formula and nothing else is display math: remark-math parses a one-line `$$…$$` as inline
+ * math, which models write for a formula on its own line.
+ */
+const markLoneFormula = (node: MdNode) => {
+  const only = node.children?.length === 1 ? node.children[0] : undefined;
+  if (node.type === 'paragraph' && only?.type === 'inlineMath') {
+    only.data = {
+      ...only.data,
+      hProperties: { className: ['language-math', 'math-display'] },
+    };
+    return;
+  }
+  node.children?.forEach(markLoneFormula);
+};
+const remarkLoneFormulaAsDisplay = () => markLoneFormula;
+
+const REMARK_PLUGINS = [remarkGfm, remarkMath, remarkLoneFormulaAsDisplay];
+const REHYPE_PLUGINS: NonNullable<MarkdownTextPrimitiveProps['rehypePlugins']> =
+  [[rehypeKatex, KATEX_OPTIONS]];
+
+/**
+ * The text the markdown is parsed from: `\(…\)`, `\[…\]` and the like become dollar math, and a price such as
+ * "$5 to $10" stays text. A fragment's node offsets count in this text, so whoever slices by them slices it too.
+ */
+export const preprocessMath = (text: string) =>
+  escapeCurrencyDollars(normalizeMathDelimiters(text));
+
 const MarkdownTextImpl: FC<MarkdownTextProps> = ({
   components,
   componentsByLanguage,
@@ -75,11 +125,16 @@ const MarkdownTextImpl: FC<MarkdownTextProps> = ({
 
   return (
     <MarkdownTextPrimitive
-      remarkPlugins={[remarkGfm]}
-      // Body 13 / 21 here, so a report card or a document reads like an answer whatever wraps it.
-      className="aui-md text-sm leading-relaxed"
+      remarkPlugins={REMARK_PLUGINS}
+      rehypePlugins={REHYPE_PLUGINS}
+      preprocess={preprocessMath}
+      // The answer text (foundations, Typography): Reading here, so a report or a document reads like an answer whatever
+      // wraps it. Its blocks stand in normal flow, so the larger of two neighbouring gaps wins.
+      className="aui-md text-reading"
       components={markdownComponents}
       componentsByLanguage={stableComponentsByLanguage}
+      // The library's smooth reveal (on by default) evens out text still arriving: the first text shows at once, a
+      // finished answer opens whole, and reduced motion turns it off.
       defer
     />
   );
@@ -88,8 +143,9 @@ const MarkdownTextImpl: FC<MarkdownTextProps> = ({
 export const MarkdownText = memo(MarkdownTextImpl);
 
 /**
- * The header of a code block in the reply: language and "Copy"; the visualization block reuses it. With the `pre`
- * under it, it draws one recessed box with radius md and no rule of its own between them (TH-01).
+ * The header of a code block in the reply, a 36 px row: language in Caption and "Copy"; the visualization block reuses
+ * it. With the `pre` under it, it draws one recessed box with a 1 px border and radius lg (foundations, code, formulas
+ * and diagrams in an answer).
  */
 const CodeHeader: FC<CodeHeaderProps> = ({ language, code }) => {
   const t = useTranslations('chat');
@@ -100,8 +156,8 @@ const CodeHeader: FC<CodeHeaderProps> = ({ language, code }) => {
   };
 
   return (
-    <div className="aui-code-header-root bg-surface-recessed mt-2 flex items-center justify-between rounded-t-md border border-b-0 pt-1.5 pr-1.5 pl-3 first:mt-0">
-      <span className="aui-code-header-language text-muted-foreground font-mono text-xs uppercase">
+    <div className="aui-code-header-root bg-surface-recessed mt-4 flex h-9 items-center justify-between rounded-t-lg border border-b-0 pr-1 pl-4 first:mt-0">
+      <span className="aui-code-header-language text-muted-foreground text-caption">
         {language}
       </span>
       <TooltipIconButton
@@ -120,24 +176,33 @@ const CodeHeader: FC<CodeHeaderProps> = ({ language, code }) => {
   );
 };
 
-/**
- * The ordinary code block of the reply — header with "Copy", then the code — for a fragment of a language the reply
- * draws itself (`inline-vis`, `report`) when it cannot draw it.
- */
-export function PlainCodeBlock({
+/** The body of a code block: the code coloured by Shiki inside the reply's `pre`. */
+const CodeBody: FC<SyntaxHighlighterProps> = ({
   node,
   components: { Pre, Code },
   code,
   language,
-}: Pick<SyntaxHighlighterProps, 'node' | 'components' | 'code'> & {
-  language: string;
-}) {
+}) => (
+  <Pre>
+    <Code node={node}>
+      <HighlightedCode code={code} language={language} />
+    </Code>
+  </Pre>
+);
+
+/**
+ * The ordinary code block of the reply — header with "Copy", then the code — for a fragment of a language the reply
+ * draws itself (`inline-vis`, `report`, `mermaid`) when it cannot draw it, and for that fragment's "Show code".
+ */
+export function PlainCodeBlock(props: SyntaxHighlighterProps) {
   return (
     <>
-      <CodeHeader node={node} language={language} code={code} />
-      <Pre>
-        <Code node={node}>{code}</Code>
-      </Pre>
+      <CodeHeader
+        node={props.node}
+        language={props.language}
+        code={props.code}
+      />
+      <CodeBody {...props} />
     </>
   );
 }
@@ -183,11 +248,18 @@ const fallbackImages = memoizeMarkdownComponents({
   img: ({ src, alt }) => <MarkdownImageFallback src={src} alt={alt} />,
 });
 
+/** Headings 4–6: Reading in 600, 16 px above, 4 px below (foundations, answer text). */
+const HEADING_MINOR =
+  'mt-4 mb-1 scroll-m-20 font-semibold first:mt-0 last:mb-0';
+
+/** A list: items without a gap, the marker in a 26 px indent that a nested list repeats; 16 px around a top list. */
+const LIST = 'my-4 ps-[26px] first:mt-0 last:mb-0 [li>&]:my-0';
+
 const defaultComponents = memoizeMarkdownComponents({
   h1: ({ className, ...props }) => (
     <h1
       className={cn(
-        'aui-md-h1 max-w-(--prose-max-width) mt-4 mb-2 scroll-m-20 text-lg font-semibold first:mt-0 last:mb-0',
+        'aui-md-h1 mt-6 mb-2 scroll-m-20 text-display first:mt-0 last:mb-0',
         className,
       )}
       {...props}
@@ -196,7 +268,7 @@ const defaultComponents = memoizeMarkdownComponents({
   h2: ({ className, ...props }) => (
     <h2
       className={cn(
-        'aui-md-h2 max-w-(--prose-max-width) mt-4 mb-2 scroll-m-20 text-base font-semibold first:mt-0 last:mb-0',
+        'aui-md-h2 mt-4 mb-1 scroll-m-20 text-title first:mt-0 last:mb-0',
         className,
       )}
       {...props}
@@ -205,45 +277,24 @@ const defaultComponents = memoizeMarkdownComponents({
   h3: ({ className, ...props }) => (
     <h3
       className={cn(
-        'aui-md-h3 max-w-(--prose-max-width) mt-3 mb-2 scroll-m-20 text-sm font-semibold first:mt-0 last:mb-0',
+        'aui-md-h3 mt-4 mb-1 scroll-m-20 text-heading first:mt-0 last:mb-0',
         className,
       )}
       {...props}
     />
   ),
   h4: ({ className, ...props }) => (
-    <h4
-      className={cn(
-        'aui-md-h4 max-w-(--prose-max-width) mt-3 mb-1 scroll-m-20 text-sm font-medium first:mt-0 last:mb-0',
-        className,
-      )}
-      {...props}
-    />
+    <h4 className={cn(HEADING_MINOR, 'aui-md-h4', className)} {...props} />
   ),
   h5: ({ className, ...props }) => (
-    <h5
-      className={cn(
-        'aui-md-h5 max-w-(--prose-max-width) text-muted-foreground mt-2 mb-1 text-sm font-semibold uppercase first:mt-0 last:mb-0',
-        className,
-      )}
-      {...props}
-    />
+    <h5 className={cn(HEADING_MINOR, 'aui-md-h5', className)} {...props} />
   ),
   h6: ({ className, ...props }) => (
-    <h6
-      className={cn(
-        'aui-md-h6 max-w-(--prose-max-width) text-muted-foreground mt-2 mb-1 text-xs font-semibold uppercase first:mt-0 last:mb-0',
-        className,
-      )}
-      {...props}
-    />
+    <h6 className={cn(HEADING_MINOR, 'aui-md-h6', className)} {...props} />
   ),
   p: ({ className, ...props }) => (
     <p
-      className={cn(
-        'aui-md-p max-w-(--prose-max-width) mb-2 leading-relaxed last:mb-0',
-        className,
-      )}
+      className={cn('aui-md-p my-4 first:mt-0 last:mb-0', className)}
       {...props}
     />
   ),
@@ -298,42 +349,36 @@ const defaultComponents = memoizeMarkdownComponents({
   blockquote: ({ className, ...props }) => (
     <blockquote
       className={cn(
-        'aui-md-blockquote max-w-(--prose-max-width) text-muted-foreground my-2 border-s-2 ps-3',
+        'aui-md-blockquote text-muted-foreground border-border my-4 border-s-2 ps-4 first:mt-0 last:mb-0',
         className,
       )}
       {...props}
     />
   ),
   ul: ({ className, ...props }) => (
-    <ul
-      className={cn(
-        'aui-md-ul max-w-(--prose-max-width) mb-2 ps-5 list-disc last:mb-0',
-        className,
-      )}
-      {...props}
-    />
+    <ul className={cn(LIST, 'aui-md-ul list-disc', className)} {...props} />
   ),
   ol: ({ className, ...props }) => (
-    <ol
+    <ol className={cn(LIST, 'aui-md-ol list-decimal', className)} {...props} />
+  ),
+  hr: ({ className, ...props }) => (
+    <hr
       className={cn(
-        'aui-md-ol max-w-(--prose-max-width) mb-2 ps-5 list-decimal last:mb-0',
+        'aui-md-hr border-border my-7 first:mt-0 last:mb-0',
         className,
       )}
       {...props}
     />
   ),
-  hr: ({ className, ...props }) => (
-    <hr className={cn('aui-md-hr my-4', className)} {...props} />
-  ),
   table: ({ className, ...props }) => (
-    <div className="aui-md-table-wrapper my-2 max-w-full overflow-x-auto">
-      <table className={cn('aui-md-table border', className)} {...props} />
+    <div className="aui-md-table-wrapper my-4 max-w-full overflow-x-auto first:mt-0 last:mb-0">
+      <table className={cn('aui-md-table', className)} {...props} />
     </div>
   ),
   th: ({ className, ...props }) => (
     <th
       className={cn(
-        'aui-md-th bg-surface-recessed border px-2 py-1 text-start font-medium [[align=center]]:text-center [[align=right]]:text-right',
+        'aui-md-th text-ui border-border border-b py-2 pr-6 pl-0 text-start font-semibold [[align=center]]:text-center [[align=right]]:text-right',
         className,
       )}
       {...props}
@@ -342,20 +387,23 @@ const defaultComponents = memoizeMarkdownComponents({
   td: ({ className, ...props }) => (
     <td
       className={cn(
-        'aui-md-td border px-2 py-1 text-start [[align=center]]:text-center [[align=right]]:text-right',
+        'aui-md-td text-body py-2.5 pr-6 pl-0 text-start [[align=center]]:text-center [[align=right]]:text-right [[align=right]]:tabular-nums',
         className,
       )}
       {...props}
     />
   ),
   tr: ({ className, ...props }) => (
-    <tr className={cn('aui-md-tr', className)} {...props} />
-  ),
-  li: ({ className, ...props }) => (
-    <li
-      className={cn('aui-md-li mb-1 leading-relaxed last:mb-0', className)}
+    <tr
+      className={cn(
+        'aui-md-tr border-border-hairline [tbody>&]:border-b [tbody>&:last-child]:border-b-0',
+        className,
+      )}
       {...props}
     />
+  ),
+  li: ({ className, ...props }) => (
+    <li className={cn('aui-md-li', className)} {...props} />
   ),
   strong: ({ className, ...props }) => (
     <strong
@@ -365,14 +413,17 @@ const defaultComponents = memoizeMarkdownComponents({
   ),
   sup: ({ className, ...props }) => (
     <sup
-      className={cn('aui-md-sup [&>a]:text-xs [&>a]:no-underline', className)}
+      className={cn(
+        'aui-md-sup [&>a]:text-caption [&>a]:no-underline',
+        className,
+      )}
       {...props}
     />
   ),
   pre: ({ className, ...props }) => (
     <pre
       className={cn(
-        'aui-md-pre bg-surface-recessed mb-2 overflow-x-auto rounded-b-md border border-t-0 px-3 pt-1 pb-3 font-mono text-code last:mb-0',
+        'aui-md-pre bg-surface-recessed mb-4 overflow-x-auto rounded-b-lg border border-t-0 px-4 py-3 font-mono text-code last:mb-0',
         className,
       )}
       {...props}
@@ -384,7 +435,7 @@ const defaultComponents = memoizeMarkdownComponents({
       <code
         className={cn(
           !isCodeBlock &&
-            'aui-md-inline-code bg-surface-recessed rounded-sm px-1.5 py-0.5 font-mono text-xs',
+            'aui-md-inline-code bg-surface-recessed rounded-sm px-1 py-px font-mono text-code',
           className,
         )}
         {...props}
@@ -392,4 +443,5 @@ const defaultComponents = memoizeMarkdownComponents({
     );
   },
   CodeHeader,
+  SyntaxHighlighter: CodeBody,
 });

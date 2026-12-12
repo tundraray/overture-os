@@ -191,7 +191,7 @@ function ReasoningContent({
     <CollapsibleContent
       data-slot="reasoning-content"
       className={cn(
-        'text-muted-foreground relative overflow-hidden text-sm',
+        'text-muted-foreground relative overflow-hidden text-ui',
         'group/collapsible-content ease-(--ease-out)',
         'data-closed:animate-collapsible-up',
         'data-open:animate-collapsible-down',
@@ -267,7 +267,7 @@ function ReasoningText({
       ref={scrollRef}
       data-slot="reasoning-text"
       className={cn(
-        'relative z-0 max-h-64 overflow-y-auto py-1 leading-relaxed text-pretty',
+        'relative z-0 max-h-64 overflow-y-auto py-1 text-ui text-pretty',
         className,
       )}
       {...props}

@@ -5,7 +5,7 @@
 // at most 50 ms (p95) to the time to the first token.
 //
 // One boot of the real `AppModule` with the fixture MCP servers registered under the run's names. One user sits in
-// ten roles of the run that hold a hundred rights between them (the three servers and the seven tools of the fixture
+// ten roles of the run that hold 140 rights between them (the three servers and the eleven tools of the fixture
 // sources), and one of the roles allows the run's model with a quota. The script times `AccessService.model` itself:
 // the time to the first token with and without the check differs by exactly this call (the provider here is scripted).
 
@@ -38,7 +38,13 @@ const MEASUREMENT_MS = 120_000;
 const TOOLS_OF_SOURCE = {
   logs: ['search_logs', 'aggregate_logs', 'get_trace'],
   backoffice: ['search_orders', 'get_order', 'create_incident_note'],
-  tracker: ['search_tickets'],
+  tracker: [
+    'search_tickets',
+    'suggest_meeting_slots',
+    'show_ticket_card',
+    'get_ticket',
+    'close_ticket',
+  ],
 } as const;
 
 /** The nearest-rank percentile `fraction` (0.5, 0.95). */
@@ -47,9 +53,9 @@ function percentile(values: readonly number[], fraction: number): number {
   return sorted[Math.ceil(sorted.length * fraction) - 1] ?? Number.NaN;
 }
 
-describe('UC-N1: the check before a model call stays in its budget for a user with a hundred rights', () => {
+describe('UC-N1: the check before a model call stays in its budget for a user with over a hundred rights', () => {
   it(
-    'AccessService.model of a user in ten roles and a hundred rights, with a quota, is within the p95 budget',
+    'AccessService.model of a user in ten roles and 140 rights, with a quota, is within the p95 budget',
     async () => {
       // Given: one app with the run's servers registered and the run's model as the default
       const harness = await createTestApp({
@@ -70,7 +76,7 @@ describe('UC-N1: the check before a model call stays in its budget for a user wi
         const owner = await createUser(harness.app, admin);
         users.push(owner.id);
 
-        // Given: ten roles of ten rights each — the three servers and the seven tools — and the model with a quota
+        // Given: ten roles of fourteen rights each — the three servers and the eleven tools — and the model with a quota
         const servers = Object.keys(TOOLS_OF_SOURCE) as Array<
           keyof typeof TOOLS_OF_SOURCE
         >;

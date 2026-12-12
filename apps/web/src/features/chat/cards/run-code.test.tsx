@@ -165,7 +165,12 @@ function renderBlock(messages: ThreadMessageLike[], callId: string) {
 /** A card as the open card of the waiting stack shows it. */
 const inStack = (card: ReactElement) => (
   <WaitingFrameContext.Provider
-    value={{ head: null, expanded: true, bodyId: 'body' }}
+    value={{
+      head: null,
+      expanded: true,
+      bodyId: 'body',
+      fold: () => undefined,
+    }}
   >
     {card}
   </WaitingFrameContext.Provider>

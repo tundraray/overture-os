@@ -13,7 +13,7 @@ export default function LoginPage({ searchParams }: PageProps<'/login'>) {
     <main className="flex min-h-svh flex-col items-center bg-background px-4 pt-[16svh] pb-12">
       <div className="flex w-full max-w-[400px] flex-col gap-6">
         <div className="flex flex-col items-center gap-2 text-center">
-          <p className="text-sm font-medium text-muted-foreground">
+          <p className="text-body font-medium text-muted-foreground">
             ◆ Overture OS
           </p>
           <LoginHeading />

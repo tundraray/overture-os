@@ -1,3 +1,7 @@
+import type {
+  ElicitRequestFormParams,
+  ElicitResult,
+} from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { LogDataset } from '../dataset';
 
@@ -18,6 +22,22 @@ export interface FixtureTool {
   /** JSON Schema of the result, generated from the tool's result schema; absent for a tool that declares no shape. */
   outputSchema?: { type: 'object'; [keyword: string]: unknown };
   call(args: unknown, dataset: LogDataset): ToolCallOutcome;
+  /**
+   * The tool asks the user for data before it answers (MCP elicitation): the server sends `request` during the call
+   * and answers with `result` of the user's answer. A client that does not declare elicitation gets a tool error.
+   */
+  elicitation?: {
+    request: ElicitRequestFormParams;
+    result(answer: ElicitResult): Record<string, unknown>;
+  };
+  /**
+   * Listed as the tool's `_meta.ui` (MCP Apps): the `ui://` widget the host shows after the call, and who sees the
+   * tool — a tool without `model` is called only by its server's widget.
+   */
+  ui?: {
+    resourceUri?: string;
+    visibility?: readonly ('model' | 'app')[];
+  };
 }
 
 interface ToolDefinition<Schema extends z.ZodType> {

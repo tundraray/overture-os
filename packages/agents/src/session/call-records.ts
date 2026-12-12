@@ -47,6 +47,8 @@ export interface CallEnding {
   readonly skill?: SkillRead;
   /** The file a `save_file` call saved (conversation-files DC-10). */
   readonly file?: FileSummary;
+  /** The `ui://` widget the listing of the called MCP tool named (chat-forms KD-5). */
+  readonly resourceUri?: string;
   /** When the call went to its tool; the time of its `tool_sent` record wins. */
   readonly startedAt?: Date;
   readonly finishedAt?: Date;
@@ -148,6 +150,9 @@ function resultEntry(
         : { childTaskId: ending.childTaskId }),
       ...(ending.skill === undefined ? {} : { skill: ending.skill }),
       file: ending.file ?? null,
+      ...(ending.resourceUri === undefined
+        ? {}
+        : { resourceUri: ending.resourceUri }),
     },
   };
 }

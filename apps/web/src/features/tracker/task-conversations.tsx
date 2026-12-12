@@ -31,14 +31,14 @@ export function TaskConversations({
       <h2
         id={headingId}
         tabIndex={-1}
-        className="flex min-h-8 items-center text-sm leading-5 font-medium outline-none tabular-nums"
+        className="flex min-h-8 items-center text-ui font-medium outline-none tabular-nums"
       >
         {conversations.length === 0
           ? t('titleEmpty')
           : t('title', { count: conversations.length })}
       </h2>
       {conversations.length === 0 ? (
-        <p className="text-xs leading-4 text-muted-foreground">{t('empty')}</p>
+        <p className="text-caption text-muted-foreground">{t('empty')}</p>
       ) : (
         <ul className="flex flex-col">
           {conversations.map((conversation) => (
@@ -76,7 +76,7 @@ function ConversationRow({
     time: formatListTime(format, conversation.delegatedAt),
   });
   const agentLine = (
-    <span className="flex min-w-0 items-center gap-1 text-xs leading-4 text-muted-foreground">
+    <span className="flex min-w-0 items-center gap-1 text-caption text-muted-foreground">
       <AgentIcon aria-hidden className="size-3.5 shrink-0" />
       <span className="truncate">
         {agentName} · {delegated}
@@ -87,7 +87,7 @@ function ConversationRow({
   if (conversation.deleted)
     return (
       <li className="flex flex-col gap-0.5 border-b border-border px-1 py-2 last:border-b-0">
-        <span className="line-clamp-2 text-sm leading-5 text-muted-foreground">
+        <span className="line-clamp-2 text-ui text-muted-foreground">
           {title} · {t('deleted')}
         </span>
         {agentLine}
@@ -114,7 +114,7 @@ function ConversationRow({
         )}
         <span
           aria-hidden
-          className="flex items-start gap-1 text-sm leading-5 text-foreground"
+          className="flex items-start gap-1 text-ui text-foreground"
         >
           <span className="line-clamp-2">{title}</span>
           <ArrowUpRightIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />

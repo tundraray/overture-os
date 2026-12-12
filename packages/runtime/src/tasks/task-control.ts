@@ -22,6 +22,7 @@ import {
 import { HandlerRegistry } from '../steps/handler.registry';
 import {
   type EnqueueMessage,
+  type Question,
   QUESTION_TASK_TYPE,
 } from '../steps/step-contract';
 import {
@@ -333,9 +334,54 @@ export class TaskControl {
   }
 
   /**
+   * Asks a human in the middle of the asker's step, in its own transaction (step-handler.md, chat-forms KD-4):
+   * a question child of `askerId` in `waiting` (`human`) that no step waits for. Its answer, a stop of it or of
+   * the asker's tree ends it as any question, but writes the asker no `child_finished`: the end neither wakes
+   * the asker nor enters its history, and the asking step learns of it from the tree's signal. Returns the
+   * question's id. `TASK_NOT_FOUND` for a missing or another owner's asker or a question,
+   * `PARENT_FINISHED` for a finished one, `PAYLOAD_TOO_LARGE` for a payload over `INBOX_PAYLOAD_MAX_BYTES`.
+   */
+  async ask(
+    askerId: string,
+    ownerId: string,
+    question: Question,
+  ): Promise<string> {
+    const { db, logger, tasks, inboxPayloadMaxBytes } = this.deps;
+    const startedAt = Date.now();
+    const fields = { askerId, ownerId, kind: question.kind };
+    try {
+      const tooLarge = payloadTooLarge(question.payload, inboxPayloadMaxBytes);
+      if (tooLarge) throw tooLarge;
+      const asked = await withTxRetry(
+        { db, logger, operation: 'tasks.ask', taskId: askerId },
+        async () =>
+          tasks.insertQuestion(
+            await this.heldParent(askerId, ownerId),
+            question,
+            null,
+          ),
+      );
+      logger.info('question asked in step', {
+        ...fields,
+        ...taskLogFields(asked),
+        questionId: asked.taskId,
+        durationMs: Date.now() - startedAt,
+      });
+      return asked.taskId;
+    } catch (error) {
+      logger.warn('question not asked in step', {
+        ...fields,
+        durationMs: Date.now() - startedAt,
+        error,
+      });
+      throw error;
+    }
+  }
+
+  /**
    * The human's answer to a question (KD-3) in its own transaction: `answered` — the question is
    * `completed` with `answer` as its `result`, and its `child_finished` wakes the asking task by the
-   * wake-up rule (KD-2); `already_answered` — answered or stopped before, nothing written.
+   * wake-up rule (KD-2) — a mid-step question ({@link ask}) writes none; `already_answered` — answered or stopped before, nothing written.
    * `TASK_NOT_FOUND` for a missing question, another owner's, one of a deleted tree or a task that
    * is no question; `PAYLOAD_TOO_LARGE` for an answer over `INBOX_PAYLOAD_MAX_BYTES`, as it travels
    * in `child_finished`.
@@ -524,7 +570,7 @@ export class TaskControl {
     request: CreateTask,
     input: unknown,
   ): Promise<RuntimeTaskRow | null> {
-    const { tasks, taskRows } = this.deps;
+    const { tasks } = this.deps;
     const taskId: string = request.taskId ?? randomUUID();
     let lineage: { parentId: string | null; rootId: string; depth: number } = {
       parentId: null,
@@ -532,26 +578,7 @@ export class TaskControl {
       depth: 0,
     };
     if (request.parentId !== undefined) {
-      const found = await taskRows.findOwned(request.parentId, request.ownerId);
-      // A question task has no children: it is ended only by its answer or a stop (KD-3).
-      if (!found || found.type === QUESTION_TASK_TYPE) {
-        throw new RuntimeError(
-          'TASK_NOT_FOUND',
-          `Task ${request.parentId} not found`,
-        );
-      }
-      // A write of the parent's row: a stop of the parent comes before it, and the child is
-      // refused, or after this creation, and stops the child too.
-      const parent = await tasks.hold({
-        taskId: found.taskId,
-        from: UNFINISHED_STATUSES,
-      });
-      if (!parent) {
-        throw new RuntimeError(
-          'PARENT_FINISHED',
-          `Parent task ${found.taskId} is finished`,
-        );
-      }
+      const parent = await this.heldParent(request.parentId, request.ownerId);
       lineage = {
         parentId: parent.taskId,
         rootId: parent.rootId,
@@ -567,6 +594,34 @@ export class TaskControl {
       waiting: request.waiting,
       ...lineage,
     });
+  }
+
+  /**
+   * The owner's unfinished task that takes a child outside a step, its row held by this transaction: a
+   * stop of it comes before the hold, and the child is refused (`PARENT_FINISHED`), or after the child's
+   * creation, and stops the child too. `TASK_NOT_FOUND` for a missing, another owner's task or a question,
+   * which has no children: it is ended only by its answer or a stop (KD-3).
+   */
+  private async heldParent(
+    parentId: string,
+    ownerId: string | null,
+  ): Promise<RuntimeTaskRow> {
+    const { tasks, taskRows } = this.deps;
+    const found = await taskRows.findOwned(parentId, ownerId);
+    if (!found || found.type === QUESTION_TASK_TYPE) {
+      throw new RuntimeError('TASK_NOT_FOUND', `Task ${parentId} not found`);
+    }
+    const parent = await tasks.hold({
+      taskId: found.taskId,
+      from: UNFINISHED_STATUSES,
+    });
+    if (!parent) {
+      throw new RuntimeError(
+        'PARENT_FINISHED',
+        `Parent task ${found.taskId} is finished`,
+      );
+    }
+    return parent;
   }
 
   /** The interrupt's writes; `undefined` when the task is not active. */

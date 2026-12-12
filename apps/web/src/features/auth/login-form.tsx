@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CircleX, Info, LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 import {
   IdentityErrorCode,
   nextPath,
@@ -213,7 +213,7 @@ function ReasonBlock({ reason }: { reason: LoginReasonView }) {
     <div
       role={neutral ? 'status' : 'alert'}
       className={cn(
-        'flex items-start gap-2 rounded-lg border px-3 py-2.5 text-sm text-foreground',
+        'flex items-start gap-2 rounded-lg border px-3 py-2.5 text-ui text-foreground',
         neutral
           ? 'border-border bg-muted'
           : 'border-destructive-border bg-destructive-subtle',

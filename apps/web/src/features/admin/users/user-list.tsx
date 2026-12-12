@@ -69,7 +69,7 @@ function UserCell({ user }: { user: AdminUserSummary }) {
         {local && <StateBadge variant="source">{t('local')}</StateBadge>}
       </span>
       <span
-        className="truncate text-xs leading-4 text-muted-foreground"
+        className="truncate text-caption text-muted-foreground"
         title={contact}
       >
         {contact}
@@ -170,7 +170,7 @@ export function UserList() {
           onChange={(event) => setQuery(event.target.value)}
           aria-label={t('search')}
           placeholder={t('search')}
-          className="min-w-0 flex-1 text-sm md:w-72 md:flex-none"
+          className="min-w-0 flex-1 text-ui md:w-72 md:flex-none"
         />
         <Button size="sm" onClick={() => setCreating(true)}>
           {t('create')}

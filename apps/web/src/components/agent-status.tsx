@@ -216,7 +216,7 @@ export function AgentStatus(props: AgentStatusProps) {
       data-status={status}
       title={props.hint ?? undefined}
       className={cn(
-        'text-muted-foreground flex min-h-5 min-w-0 items-start gap-1 py-0.5 text-xs leading-4',
+        'text-muted-foreground flex min-h-5 min-w-0 items-start gap-1 py-0.5 text-caption',
         className,
       )}
     >
@@ -372,7 +372,7 @@ export function ConversationStateLabel({
     <span
       aria-hidden
       className={cn(
-        'inline-flex min-w-0 items-center gap-1 text-xs leading-4',
+        'inline-flex min-w-0 items-center gap-1 text-caption',
         look?.tone ?? 'text-foreground',
         toneTransition,
       )}
@@ -457,7 +457,7 @@ function StatusView({
       data-slot="agent-status"
       data-status={status}
       className={cn(
-        'inline-flex h-5 items-center gap-1 text-xs leading-4 whitespace-nowrap',
+        'inline-flex h-5 items-center gap-1 text-caption whitespace-nowrap',
         className,
       )}
     >

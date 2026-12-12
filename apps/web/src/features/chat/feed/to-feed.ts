@@ -2,10 +2,12 @@ import {
   AGENTS_ACTION_PLAN_CONFIRMATION,
   AGENTS_BRIEF_CONFIRMATION,
   AGENTS_CONNECT_CONFIRMATION,
+  AGENTS_ELICITATION_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
-  AskUserArgsSchema,
+  ASK_USER_TOOL,
   ChatRecordToolSchema,
+  FormSchema,
   CREATE_RECORD_TOOL,
   DELETE_RECORD_TOOL,
   EDIT_RECORD_TOOL,
@@ -15,6 +17,8 @@ import {
   MANAGE_SCHEDULE_TOOL,
   MANAGE_TASK_TOOL,
   NOTEPAD_CREATE_TOOL,
+  PRESENT_TOOL,
+  ProcedureCallViewSchema,
   PROPOSE_STEPS_TOOL,
   READ_FILE_TOOL,
   SAVE_FILE_TOOL,
@@ -40,11 +44,13 @@ import {
   type ConversationView,
   type DeltaKind,
   type FileSummary,
+  type Form,
   type HistoryEntry,
   type LibraryRecordCard,
   type Mention,
   type MentionRef,
   type PendingMessage,
+  type ProcedureCallView,
   type ScheduleMark,
   type ScheduleToolAction,
   type TaskToolAction,
@@ -61,7 +67,11 @@ import {
   parseTaskLine,
   sameMentionRef,
 } from '@overture-os/contracts';
-import type { ThreadMessageLike } from '@assistant-ui/react';
+import type {
+  GenerativeUISpec,
+  ThreadMessageLike,
+  ToolCallMessagePartProps,
+} from '@assistant-ui/react';
 import type { Pill } from '@/lib/shell/composer-seed';
 import {
   isChatFailureReason,
@@ -314,8 +324,6 @@ export const FEED_PART = {
   testRunCard: 'test-run-card',
   trainingCard: 'training-card',
   trainingRound: 'training-round',
-  scheduleCard: 'schedule-card',
-  taskCard: 'task-card',
   queued: 'queued',
   file: 'file',
 } as const;
@@ -390,7 +398,7 @@ export type TrainingRoundPartData = {
 };
 
 /** The schedule card of a successful `manage_schedule` call (chat-scheduling KD-1), read from the call and its result. */
-export type ScheduleCardPartData = {
+export type ScheduleCardData = {
   /** The schedule of the call: the first line of its result, `Schedule <id>: <name>`. */
   scheduleId: string;
   name: string;
@@ -400,7 +408,7 @@ export type ScheduleCardPartData = {
   accessDropped: boolean;
 };
 /** The task card of a successful `manage_task` call (tracker-chat KD-4), read from the call and its result. */
-export type TaskCardPartData = {
+export type TaskCardData = {
   /** The task of the call: the first line of its result, `Task <id>: <title>`. */
   taskId: string;
   title: string;
@@ -444,10 +452,30 @@ export type FeedPartData = {
   [FEED_PART.testRunCard]: TestRunCardPartData;
   [FEED_PART.trainingCard]: TrainingCardPartData;
   [FEED_PART.trainingRound]: TrainingRoundPartData;
-  [FEED_PART.scheduleCard]: ScheduleCardPartData;
-  [FEED_PART.taskCard]: TaskCardPartData;
   [FEED_PART.queued]: QueuedPartData;
   [FEED_PART.file]: FilePartData;
+};
+
+/**
+ * The tool name every procedure call's part carries (agent-procedures KD-2): the `procedure__*` names come from an
+ * agent's version, and the library finds a call's view by its exact name, so one record draws them all.
+ */
+export const PROCEDURE_TOOL = 'procedure';
+
+/** A tool call as its part carries it: what a tool record of the feed widget registry reads (feed-widgets KD-1). */
+export type ToolCallOf = Pick<
+  ToolCallMessagePartProps,
+  'toolName' | 'args' | 'result' | 'artifact' | 'mcp'
+>;
+
+/** What the view of each tool that has a record in the registry reads from its call (feed-widgets KD-1). */
+export type FeedToolData = {
+  [ASK_USER_TOOL]: Form;
+  [MANAGE_SCHEDULE_TOOL]: ScheduleCardData;
+  [MANAGE_TASK_TOOL]: TaskCardData;
+  [NOTEPAD_CREATE_TOOL]: DocumentPartData;
+  [PRESENT_TOOL]: GenerativeUISpec;
+  [PROCEDURE_TOOL]: ProcedureCallView;
 };
 
 /**
@@ -471,6 +499,8 @@ export type ToolCallArtifact = {
   /** The code of a saved script, on a call of that script. */
   scriptCode?: AnswerToolCall['scriptCode'];
   procedure?: AnswerToolCall['procedure'];
+  /** Copied into a fork: the item the call made stays with the source conversation (KD-9). */
+  inherited?: true;
   refusalReason: ToolRefusalReason | null;
   /** The refused model of a refusal by model (MC-16); absent or null otherwise. */
   refusalDetail?: ToolResult['refusalDetail'];
@@ -567,8 +597,8 @@ export type FeedMessageMeta =
       toolFree: boolean;
       /** The `seq` of each model answer the message joins, in order; its id is the last one's (`joinAnswers`). */
       seqs: readonly number[];
-      /** From the start of the answers' turn to the last answer; null for a failure's error block. */
-      span: { startedAt: string; endedAt: string } | null;
+      /** A failure's error block: it joins no answer next to it. */
+      failed: boolean;
     }
   | { kind: 'draft' }
   | { kind: 'part' };
@@ -636,8 +666,10 @@ function toolCallPart(
     savedRecord,
     fileName,
     awaiting,
+    inherited,
   }: Pick<ToolCallArtifact, 'recordName' | 'savedRecord' | 'fileName'> & {
     awaiting: boolean;
+    inherited: boolean;
   },
 ): ToolCallLikePart {
   const outcome = result?.outcome ?? null;
@@ -654,6 +686,7 @@ function toolCallPart(
     argLabels: call.argLabels,
     scriptCode: call.scriptCode,
     ...(call.procedure === undefined ? {} : { procedure: call.procedure }),
+    ...(inherited ? { inherited: true as const } : {}),
     refusalReason: result?.refusalReason ?? null,
     refusalDetail: result?.refusalDetail ?? null,
     output: result?.output ?? null,
@@ -667,33 +700,95 @@ function toolCallPart(
   return {
     type: 'tool-call',
     toolCallId: call.callId,
-    toolName: call.tool,
+    // A procedure's own name stays in its projection (agent-procedures KD-2).
+    toolName: call.procedure === undefined ? call.tool : PROCEDURE_TOOL,
     args: isJsonObject(call.args) ? call.args : {},
     argsText: JSON.stringify(call.args ?? null),
     result: result?.text ?? undefined,
     isError: outcome !== null && ERROR_OUTCOMES.has(outcome),
     artifact,
+    ...mcpAppOf(call, result),
+    // The call's run, so a chain of thought tells how long its steps took (run-activity.md, «Готово»).
+    ...(result === undefined || result.startedAt === null
+      ? {}
+      : {
+          timing: {
+            startedAt: time(result.startedAt),
+            ...(result.finishedAt === null
+              ? {}
+              : { completedAt: time(result.finishedAt) }),
+          },
+        }),
   };
+}
+
+/**
+ * `mcp.app` of a call's part (chat-forms KD-5, «Часть вызова в ленте»): the `ui://` widget its result names and the
+ * server's name, only on a successful MCP call; the library draws such a part with the MCP App slot.
+ */
+function mcpAppOf(
+  call: AnswerToolCall,
+  result: ToolResult | undefined,
+): Pick<ToolCallLikePart, 'mcp'> {
+  return call.server === null ||
+    result?.outcome !== 'success' ||
+    result.resourceUri === undefined
+    ? {}
+    : {
+        mcp: {
+          app: { resourceUri: result.resourceUri, serverId: call.server },
+        },
+      };
+}
+
+/**
+ * The part of the call `callId` among `entries`, as the feed builds it, when it carries a widget (`mcp.app`): what the
+ * `mcp_app` tab draws (chat-forms KD-5). Null while `entries` lack the call or its result, or the call has no widget.
+ */
+export function mcpAppCallOf(
+  entries: readonly HistoryEntry[],
+  callId: string,
+): ToolCallLikePart | null {
+  let call: AnswerToolCall | undefined;
+  let result: ToolResult | undefined;
+  for (const entry of entries) {
+    if (entry.kind === 'model_answer')
+      call ??= entry.content.toolCalls.find(
+        (candidate) => candidate.callId === callId,
+      );
+    if (entry.kind === 'tool_result' && entry.content.callId === callId)
+      result = entry.content;
+  }
+  if (call === undefined || result === undefined) return null;
+  const part = toolCallPart(call, result, {
+    awaiting: false,
+    inherited: false,
+  });
+  return part.mcp === undefined ? null : part;
+}
+
+/** The result text of a built-in call that succeeded; null for an MCP call, before the result and for any other outcome. */
+function successText({ result, artifact }: ToolCallOf): string | null {
+  return isJsonObject(artifact) &&
+    artifact['server'] === null &&
+    artifact['outcome'] === 'success' &&
+    typeof result === 'string'
+    ? result
+    : null;
 }
 
 /** The first line of a `manage_schedule` result (chat-scheduling design-server.md). */
 const SCHEDULE_RESULT_TITLE = /^Schedule (\S+): (.+)$/;
 
 /**
- * The schedule card of a `manage_schedule` call; null for any other call, before the result, for a call that did not
- * succeed and for a result whose first line does not name a schedule — those stay the call's block.
+ * The schedule card of a `manage_schedule` call (chat-scheduling KD-1); null before the result, for a call that did not
+ * succeed and for a result whose first line does not name a schedule or whose action is unknown — those stay the
+ * call's row.
  */
-function scheduleCardOf(
-  call: AnswerToolCall,
-  result: ToolResult | undefined,
-): ScheduleCardPartData | null {
-  if (
-    call.tool !== MANAGE_SCHEDULE_TOOL ||
-    call.server !== null ||
-    result?.outcome !== 'success'
-  )
-    return null;
-  const lines = (result.text ?? '').split('\n');
+export function scheduleCardOf(call: ToolCallOf): ScheduleCardData | null {
+  const text = successText(call);
+  if (text === null) return null;
+  const lines = text.split('\n');
   const title = SCHEDULE_RESULT_TITLE.exec(lines[0]);
   const action = ScheduleToolActionSchema.safeParse(
     stringField(call.args, 'action'),
@@ -708,20 +803,13 @@ function scheduleCardOf(
 }
 
 /**
- * The task card of a `manage_task` call (tracker-chat KD-4); null for any other call, before the result, for a call
- * that did not succeed and for a result whose first line names no task — those stay the call's row.
+ * The task card of a `manage_task` call (tracker-chat KD-4); null before the result, for a call that did not succeed
+ * and for a result whose first line names no task — those stay the call's row.
  */
-function taskCardOf(
-  call: AnswerToolCall,
-  result: ToolResult | undefined,
-): TaskCardPartData | null {
-  if (
-    call.tool !== MANAGE_TASK_TOOL ||
-    call.server !== null ||
-    result?.outcome !== 'success'
-  )
-    return null;
-  const named = parseTaskLine(result.text ?? '');
+export function taskCardOf(call: ToolCallOf): TaskCardData | null {
+  const text = successText(call);
+  if (text === null) return null;
+  const named = parseTaskLine(text);
   const action = TaskToolActionSchema.safeParse(
     stringField(call.args, 'action'),
   );
@@ -730,43 +818,47 @@ function taskCardOf(
     taskId: named.id,
     title: named.title,
     action: action.data,
-    ...parseTaskDoneLine(result.text ?? ''),
+    ...parseTaskDoneLine(text),
   };
 }
 
 /**
- * The document card of the chat agent's `notepad_create` call (document-coediting KD-7); null for any other call,
- * before the result, for a call that did not succeed and for a result whose first line names no document — those
- * stay the call's row. Subagent and deep agent feeds build no such card: their document comes under the report.
+ * The document card of the chat agent's `notepad_create` call (document-coediting KD-7); null outside a conversation's
+ * feed, before the result, for a call that did not succeed and for a result whose first line names no document — those
+ * stay the call's row. A subagent's or deep agent's document comes under its report instead.
  */
-function documentCardOf(
-  call: AnswerToolCall,
-  result: ToolResult | undefined,
-  { chatDocuments }: Pick<EntryContext, 'chatDocuments'>,
-): Omit<DocumentPartData, 'inherited'> | null {
-  if (
-    !chatDocuments ||
-    call.tool !== NOTEPAD_CREATE_TOOL ||
-    call.server !== null ||
-    result?.outcome !== 'success'
-  )
-    return null;
-  const named = parseDocumentLine(result.text ?? '');
-  return named === null ? null : { documentId: named.id, title: named.title };
+export function documentCardOf(
+  call: ToolCallOf,
+  feedKind: FeedView['kind'] | null,
+): DocumentPartData | null {
+  const text = feedKind === 'thread' ? successText(call) : null;
+  const named = text === null ? null : parseDocumentLine(text);
+  return named === null
+    ? null
+    : {
+        documentId: named.id,
+        title: named.title,
+        inherited:
+          isJsonObject(call.artifact) && call.artifact['inherited'] === true,
+      };
 }
 
-/**
- * Every call has its row, a waiting one too (feed-widgets KD-5, Invariant 5), except the four a card stands for:
- * a successful start, a schedule's call, a task's call and the chat agent's new document.
- */
+/** The operations of a procedure call (agent-procedures KD-2); null when its projection is missing or unreadable. */
+export function procedureOf({
+  artifact,
+}: ToolCallOf): ProcedureCallView | null {
+  return (
+    ProcedureCallViewSchema.safeParse(
+      isJsonObject(artifact) ? artifact['procedure'] : undefined,
+    ).data ?? null
+  );
+}
+
+/** Every call has its row, a waiting one too (feed-widgets KD-5, Invariant 5), except a successful start: its run row. */
 function isDrawnCall(
   call: AnswerToolCall,
   result: ToolResult | undefined,
-  context: EntryContext,
 ): boolean {
-  if (scheduleCardOf(call, result) !== null) return false;
-  if (taskCardOf(call, result) !== null) return false;
-  if (documentCardOf(call, result, context) !== null) return false;
   return !(STARTS.has(call.tool) && result?.outcome === 'success');
 }
 
@@ -820,10 +912,8 @@ type EntryContext = {
   fileNames: ReadonlyMap<string, string>;
   /** Entries up to this `seq` are a fork's copy; 0 — none. */
   inheritedThrough: number;
-  /** The feed is a conversation's: the chat agent's `notepad_create` is a document card (KD-7). */
-  chatDocuments: boolean;
-  /** When the entry's turn began: its opening message, or the entry itself before any. */
-  turnStartedAt: string | null;
+  /** When the entry's step began: the entry before it in its turn; null for a turn's first entry or before any turn. */
+  stepStartedAt: string | null;
 };
 
 /** The `parentId` prefix of an earlier answer's text in a joined message: the turn's commentary, with its `seq`. */
@@ -841,12 +931,12 @@ export function commentarySeqOf(part: {
 /** A model answer that joins the answers next to it: not a failure's error block. */
 function isJoinedAnswer(message: ThreadMessageLike): boolean {
   const custom = message.metadata?.custom as FeedMessageMeta | undefined;
-  return custom?.kind === 'answer' && custom.span !== null;
+  return custom?.kind === 'answer' && !custom.failed;
 }
 
 /**
- * Two answers of one turn as one feed message, so its reasoning, calls and commentary fold into one activity row
- * (generative-ui run activity). The earlier answer's text becomes commentary marked with its `seq`; the later answer's
+ * Two answers of one turn as one feed message: its reasoning and calls fold into chains of thought between the answers'
+ * texts (run-activity.md). The earlier answer's text becomes commentary marked with its `seq`; the later answer's
  * text stays the message's answer. The message keeps the later answer's id, flags and end, and the turn's start.
  */
 function joinAnswers(
@@ -873,10 +963,6 @@ function joinAnswers(
     metadata: meta({
       ...last,
       seqs: [...first.seqs, ...last.seqs],
-      span:
-        first.span === null || last.span === null
-          ? null
-          : { startedAt: first.span.startedAt, endedAt: last.span.endedAt },
     }),
   };
 }
@@ -893,7 +979,7 @@ function entryMessage(
     awaitedTools,
     fileNames,
     inheritedThrough,
-    turnStartedAt,
+    stepStartedAt,
   } = context;
   const id = `seq-${entry.seq}`;
   const starred =
@@ -962,21 +1048,34 @@ function entryMessage(
     case 'model_answer': {
       const parts: LikePart[] = [];
       // turn-context AC-02.6: the model's reasoning stands before its answer, drawn by the reasoning row.
+      // The model reasons from the step's start until its answer is stored: the reasoning row's duration.
       if (entry.content.reasoning !== null)
-        parts.push({ type: 'reasoning', text: entry.content.reasoning });
+        parts.push({
+          type: 'reasoning',
+          text: entry.content.reasoning,
+          ...(stepStartedAt === null
+            ? {}
+            : {
+                timing: {
+                  startedAt: time(stepStartedAt),
+                  completedAt: time(entry.createdAt),
+                },
+              }),
+        });
       for (const call of entry.content.toolCalls) {
         const result = results.get(call.callId);
-        if (isDrawnCall(call, result, context))
+        if (isDrawnCall(call, result))
           parts.push(
             toolCallPart(call, result, {
               recordName: recordNameOf(call, cards),
               savedRecord: savedRecords.get(call.callId) ?? null,
               fileName: fileNameOf(call, fileNames),
               awaiting: awaitedTools.has(toolKey(call)),
+              inherited: entry.seq <= inheritedThrough,
             }),
           );
       }
-      // The text after the calls: the turn's work folds into one activity row above it (run activity).
+      // The text after the calls: the step's work folds into a chain of thought above it (run-activity.md).
       if (entry.content.text !== '')
         parts.push({ type: 'text', text: entry.content.text });
       if (parts.length === 0) return null;
@@ -993,10 +1092,7 @@ function entryMessage(
           report,
           toolFree,
           seqs: [entry.seq],
-          span: {
-            startedAt: turnStartedAt ?? entry.createdAt,
-            endedAt: entry.createdAt,
-          },
+          failed: false,
         }),
       };
     }
@@ -1045,7 +1141,7 @@ function entryMessage(
             report: false,
             toolFree: false,
             seqs: [entry.seq],
-            span: null,
+            failed: true,
           }),
         };
       }
@@ -1278,67 +1374,6 @@ function fileCards(
   });
 }
 
-/**
- * The document cards of one answer's `notepad_create` calls in a conversation's feed (document-coediting KD-7), in
- * call order, right under the answer like a file card. A fork's copied card stays with the source conversation.
- */
-function documentCards(
-  entry: HistoryEntry,
-  context: EntryContext,
-): ThreadMessageLike[] {
-  if (entry.kind !== 'model_answer') return [];
-  const inherited = entry.seq <= context.inheritedThrough;
-  return entry.content.toolCalls.flatMap((call) => {
-    const card = documentCardOf(
-      call,
-      context.results.get(call.callId),
-      context,
-    );
-    return card === null
-      ? []
-      : dataMessage(
-          `document-${call.callId}`,
-          entry.createdAt,
-          FEED_PART.document,
-          {
-            ...card,
-            inherited,
-          },
-        );
-  });
-}
-
-/**
- * The schedule and task cards of the calls in one answer, in call order (chat-scheduling KD-1, tracker-chat KD-4):
- * each call has its own card.
- */
-function scheduleAndTaskCards(
-  entry: HistoryEntry,
-  results: ReadonlyMap<string, ToolResult>,
-): ThreadMessageLike[] {
-  if (entry.kind !== 'model_answer') return [];
-  return entry.content.toolCalls.flatMap((call) => {
-    const result = results.get(call.callId);
-    const schedule = scheduleCardOf(call, result);
-    if (schedule !== null)
-      return dataMessage(
-        `schedule-${call.callId}`,
-        entry.createdAt,
-        FEED_PART.scheduleCard,
-        schedule,
-      );
-    const task = taskCardOf(call, result);
-    return task === null
-      ? []
-      : dataMessage(
-          `task-${call.callId}`,
-          entry.createdAt,
-          FEED_PART.taskCard,
-          task,
-        );
-  });
-}
-
 /** A finished call of the feed's own agent, in `seq` order: its id, its tool, its result and when the result was written. */
 type FinishedCall = {
   callId: string;
@@ -1357,8 +1392,7 @@ function savedRecordsOf(
   view: FeedView,
   calls: readonly FinishedCall[],
 ): Map<string, ChipRecord> {
-  const ownerId =
-    view.kind === 'thread' ? view.chat.rootAgentId : view.agent.agentId;
+  const ownerId = feedAgentIdOf(view);
   const saved = new Map<string, ChipRecord>();
   for (const confirmation of view.decisions) {
     const card = recordCardOf(confirmation);
@@ -1392,8 +1426,7 @@ const toolKey = ({ tool, server }: { tool: string; server: string | null }) =>
  * call of such a tool is the one that waits — the state a full read gives the call.
  */
 function awaitedToolsOf(view: FeedView): Set<string> {
-  const ownerId =
-    view.kind === 'thread' ? view.chat.rootAgentId : view.agent.agentId;
+  const ownerId = feedAgentIdOf(view);
   return new Set(
     view.decisions
       .filter((d) => d.status === 'open' && d.agentId === ownerId)
@@ -1458,9 +1491,9 @@ function optimisticMessage(entry: OptimisticEntry): ThreadMessageLike {
 }
 
 /**
- * The draft is complete for assistant-ui on purpose: a `running` last message makes the library
- * derive `isRunning` and disable "Send" (spike S-1, b2), while FR-16 keeps sending open. So the reasoning row cannot
- * learn from the part's status that it is still going; the feed reads that from a draft without answer text (model-catalogue KD-5).
+ * The draft is complete for assistant-ui: the agent's work reaches the library as the runtime's `isRunning`
+ * (`useFeedRuntime`), not as a message status, so the draft's status tells nothing. The reasoning row reads that the
+ * reasoning is still going from a draft without answer text (model-catalogue KD-5).
  * The reasoning stands before the answer; it ends when the answer's first part came after it.
  */
 function draftMessage(draft: Draft): ThreadMessageLike {
@@ -1486,7 +1519,7 @@ function draftMessage(draft: Draft): ThreadMessageLike {
 
 /**
  * The root waiting for a place under the running-agents limit (turn-context KD-5): an assistant message with the one
- * queued row, complete for assistant-ui like the draft, so "Send" and "Interrupt" stay open.
+ * queued row. Complete for assistant-ui like the draft: the queued row, not the message's status, says the root waits.
  */
 function queuedMessage(): ThreadMessageLike {
   const data: QueuedPartData = {};
@@ -1549,8 +1582,7 @@ export function toFeed(
     fileNames: fileNamesOf(entries),
     inheritedThrough:
       view.kind === 'thread' ? (view.thread.forkedFrom?.throughSeq ?? 0) : 0,
-    chatDocuments: view.kind === 'thread',
-    turnStartedAt: null,
+    stepStartedAt: null,
   };
 
   // Anchor −1 places an item before every entry.
@@ -1572,17 +1604,20 @@ export function toFeed(
       : [trainingCardMessage(-1, entries[0].createdAt, startCard)]),
     ...(anchored.get(-1) ?? []),
   ];
-  // The trainer's cards and the schedule and task cards wait for the end of the turn: the agent's text, often in a later
-  // answer, explains them first, so a card stands under the reply.
+  // The trainer's cards wait for the end of the turn: the agent's text, often in a later answer, explains them first,
+  // so a card stands under the reply.
   let turnCards: ThreadMessageLike[] = [];
-  let turnStartedAt: string | null = null;
+  let inTurn = false;
   entries.forEach((entry, index) => {
-    if (OPENS_TURN.has(entry.kind)) {
+    const opensTurn = OPENS_TURN.has(entry.kind);
+    const stepStartedAt =
+      inTurn && !opensTurn ? (entries[index - 1]?.createdAt ?? null) : null;
+    if (opensTurn) {
       messages.push(...turnCards);
       turnCards = [];
-      turnStartedAt = entry.createdAt;
+      inTurn = true;
     }
-    const message = entryMessage(view, entry, { ...context, turnStartedAt });
+    const message = entryMessage(view, entry, { ...context, stepStartedAt });
     const previous = messages.at(-1);
     if (
       message !== null &&
@@ -1599,9 +1634,7 @@ export function toFeed(
         trainingCardMessage(entry.seq, entry.createdAt, trainingCard),
       );
     messages.push(...fileCards(entry, results));
-    messages.push(...documentCards(entry, context));
     if (run !== null) turnCards.push(...runParts(run, entry));
-    turnCards.push(...scheduleAndTaskCards(entry, results));
     messages.push(...(anchored.get(index) ?? []));
   });
   messages.push(...turnCards);
@@ -1635,9 +1668,17 @@ export function accessDroppedOf(
     .sort((a, b) => a.seq - b.seq)
     .flatMap((entry) =>
       entry.kind === 'model_answer'
-        ? entry.content.toolCalls.map((call) =>
-            scheduleCardOf(call, results.get(call.callId)),
-          )
+        ? entry.content.toolCalls.map((call) => {
+            const result = results.get(call.callId);
+            return call.tool === MANAGE_SCHEDULE_TOOL
+              ? scheduleCardOf({
+                  toolName: call.tool,
+                  args: call.args,
+                  result: result?.text ?? undefined,
+                  artifact: { server: call.server, outcome: result?.outcome },
+                })
+              : null;
+          })
         : [],
     )
     .filter((card) => card?.scheduleId === scheduleId);
@@ -1671,6 +1712,10 @@ export const feedThreadIdOf = (view: FeedView | null): string | null =>
     : view.kind === 'thread'
       ? view.threadId
       : view.agent.threadId;
+
+/** The agent whose feed this is: a conversation's root, or the agent of an agent page or a nested feed. */
+export const feedAgentIdOf = (view: FeedView): string =>
+  view.kind === 'thread' ? view.chat.rootAgentId : view.agent.agentId;
 
 /** The status the controls follow: a conversation's `chat.status`, an agent's own; null before the first read. */
 const statusOf = (view: FeedView | null): ChatStatus | AgentStatus | null =>
@@ -1884,9 +1929,18 @@ export function waitingTitleOf(decision: Confirmation): WaitingTitle {
         : { message: RECORD_HEADING[card.action], values: { name } };
     }
     case AGENTS_QUESTION_CONFIRMATION: {
-      const asked = AskUserArgsSchema.safeParse(decision.content);
-      return asked.success ? asked.data.questions[0].question : tool;
+      // question-card.md, part 3: the form's title, else the question or the title of its first step.
+      const asked = FormSchema.safeParse(decision.content);
+      if (!asked.success) return tool;
+      const [first] = asked.data.steps;
+      return (
+        asked.data.title ??
+        (first.kind === 'choice' ? first.question : first.title)
+      );
     }
+    // question-card.md, part 3: a server's request is titled by the called tool.
+    case AGENTS_ELICITATION_CONFIRMATION:
+      return tool;
     case IDENTITY_INSTRUCTIONS_CONFIRMATION:
       return { message: 'agents.instructions.title' };
     // MC-44: "Connect {server}"; the card's `server` is the server it asks for.
@@ -1956,6 +2010,14 @@ export function waitingSourceOf(
           description: decision.description,
         },
       };
+    // question-card.md, part 3: the server asks, not the agent — "Server {name} asks for data:".
+    case AGENTS_ELICITATION_CONFIRMATION:
+      return decision.server === null
+        ? null
+        : {
+            key: 'agents.elicitation.source',
+            values: { server: decision.server },
+          };
     case AGENTS_BRIEF_CONFIRMATION:
     case IDENTITY_INSTRUCTIONS_CONFIRMATION:
       return null;

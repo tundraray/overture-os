@@ -55,7 +55,7 @@ export function Description({
     <section aria-labelledby={headingId} className="flex flex-col gap-2">
       {/* One 32 px heading row with or without "Edit", as tall as the side column's heading row. */}
       <div className="flex min-h-8 items-center gap-2">
-        <h2 id={headingId} className="text-sm leading-5 font-medium">
+        <h2 id={headingId} className="text-ui font-medium">
           {t('description')}
         </h2>
         {draft === null && !empty && (
@@ -79,7 +79,7 @@ export function Description({
             readOnly={saving}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={onKeyDown}
-            className="max-h-96 min-h-24 text-sm leading-5"
+            className="max-h-96 min-h-24 text-ui"
           />
           <div className="flex gap-2">
             <Button size="sm" disabled={saving} onClick={() => void save()}>
@@ -107,7 +107,7 @@ export function Description({
           </Button>
         </div>
       ) : (
-        <p className="max-w-160 text-sm leading-5 whitespace-pre-wrap wrap-break-word text-foreground">
+        <p className="max-w-160 text-ui whitespace-pre-wrap wrap-break-word text-foreground">
           {description}
         </p>
       )}

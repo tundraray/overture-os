@@ -215,7 +215,7 @@ function PageTitle({ title }: { title: HeaderTitle }) {
       tabIndex={-1}
       data-shell-focus="page-title"
       aria-busy={title.kind === 'loading' ? true : undefined}
-      className="min-w-0 flex-1 truncate px-1 text-sm font-medium outline-none"
+      className="min-w-0 flex-1 truncate px-1 text-ui font-medium outline-none"
     >
       {title.kind === 'hidden' && (
         <span className="sr-only">{t('newChat')}</span>
@@ -361,7 +361,7 @@ function TrackerTaskCaption() {
   );
 }
 
-const MENU_LINE = 'text-muted-foreground px-1.5 py-1 text-xs leading-4';
+const MENU_LINE = 'text-muted-foreground px-1.5 py-1 text-caption';
 
 /** FK-04: the source conversation's forks, while it has one (KD-10); the menu reads the list at every open. */
 function ForksButton() {
@@ -424,7 +424,7 @@ function ForksList({ threadId }: { threadId: string }) {
       className="flex-col items-start gap-0"
     >
       <span>{fork.title ?? tThread('untitled')}</span>
-      <span className="text-muted-foreground text-xs leading-4">
+      <span className="text-muted-foreground text-caption">
         {format.dateTime(new Date(fork.createdAt), 'dayTime')}
       </span>
     </DropdownMenuItem>

@@ -284,7 +284,7 @@ function BoardColumnView({
     >
       <h2
         id={headingId}
-        className="mb-2 flex h-7 shrink-0 items-center gap-1 text-sm leading-5 text-foreground"
+        className="mb-2 flex h-7 shrink-0 items-center gap-1 text-ui text-foreground"
       >
         <TrackerStatusGlyph status={status} />
         <span className="truncate">
@@ -300,7 +300,7 @@ function BoardColumnView({
         </span>
       </h2>
       {count === 0 ? (
-        <p className="py-2 text-center text-xs leading-4 text-subtle-foreground">
+        <p className="py-2 text-center text-caption text-subtle-foreground">
           {t('board.empty')}
         </p>
       ) : (
@@ -363,10 +363,7 @@ function BoardCard({
       )}
     >
       {task.parent !== null && (
-        <TaskParentPrefix
-          title={task.parent.title}
-          className="text-xs leading-4"
-        />
+        <TaskParentPrefix title={task.parent.title} className="text-caption" />
       )}
       <div className="flex items-start gap-1.5">
         <span
@@ -386,7 +383,7 @@ function BoardCard({
           href={trackerTaskPath(task.id)}
           data-task-id={task.id}
           data-card-part="link"
-          className="min-w-0 text-sm leading-5 outline-none"
+          className="min-w-0 text-ui outline-none"
         >
           <span className="sr-only">
             <TaskSummaryName

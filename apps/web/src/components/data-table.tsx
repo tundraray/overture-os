@@ -27,6 +27,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
+import { prefersReducedMotion } from '@/lib/motion';
 import {
   Table,
   TableBody,
@@ -192,9 +193,6 @@ const NO_ROWS: readonly DataTableRow[] = [];
 const isEmptyCell = (cell: ReactNode): boolean =>
   cell === '' || cell === null || cell === undefined || cell === false;
 
-const prefersReducedMotion = (): boolean =>
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 /** The rows of `before` missing from `after`, each placed after the nearest earlier row that stays. */
 function rowsThatLeft(
   before: readonly DataTableRow[],
@@ -352,7 +350,7 @@ export function DataTable({
                 row.href !== undefined && 'relative',
               )}
             >
-              <div className="text-sm leading-5 text-foreground">
+              <div className="text-ui text-foreground">
                 {row.href === undefined ? (
                   row.cells[0]
                 ) : (
@@ -365,7 +363,7 @@ export function DataTable({
                 neither the first line nor one a wrap starts begins with a separator. Empty cells are left out.
               */}
               <div className="overflow-x-clip">
-                <div className="-ml-3 flex flex-wrap items-center gap-y-0.5 text-xs leading-4 text-muted-foreground">
+                <div className="-ml-3 flex flex-wrap items-center gap-y-0.5 text-caption text-muted-foreground">
                   {row.cells.map((cell, index) =>
                     index === 0 || isEmptyCell(cell) ? null : (
                       <span
@@ -388,7 +386,7 @@ export function DataTable({
       {/* `mb-px`: the table's scroll container would cut the last row's 3 px focus ring by its last pixel. */}
       <Table
         className={cn(
-          'mb-px text-sm text-foreground',
+          'mb-px text-ui text-foreground',
           twoLines && 'max-md:hidden',
         )}
       >
@@ -425,7 +423,7 @@ export function DataTable({
 
 /** data-table, Anatomy: 8 px between cells, 12 px from the table's edges. */
 const headClass =
-  'h-8 px-2 text-xs leading-4 font-medium text-muted-foreground first:pl-3 last:pr-3';
+  'h-8 px-2 text-caption font-medium text-muted-foreground first:pl-3 last:pr-3';
 const cellClass = 'px-2 py-0 align-middle first:pl-3 last:pr-3';
 
 const alignClass = (column: DataTableColumn | undefined): string | undefined =>
@@ -609,7 +607,7 @@ function RowGroup({
             <Collapsible shrinks>
               <p
                 id={textId}
-                className="text-sm leading-5 wrap-break-word whitespace-pre-wrap text-foreground"
+                className="text-ui wrap-break-word whitespace-pre-wrap text-foreground"
               >
                 {row.text}
               </p>
@@ -674,7 +672,7 @@ function RowGroup({
             <Collapsible shrinks>
               <p
                 role="alert"
-                className="text-xs leading-4 font-medium text-destructive"
+                className="text-caption font-medium text-destructive"
               >
                 {row.error}
               </p>
@@ -700,7 +698,7 @@ function ResultLine({ result }: { result: DataTableResult }) {
         <p
           aria-hidden
           className={cn(
-            'flex items-start gap-1 text-xs leading-4 font-medium',
+            'flex items-start gap-1 text-caption font-medium',
             result.state === 'failed'
               ? 'text-destructive'
               : 'text-muted-foreground',
@@ -853,7 +851,7 @@ function LoadingTable({
   const count = Math.max(columns.length, 1);
   return (
     <div role="status" aria-label={caption}>
-      <Table aria-hidden className="text-sm">
+      <Table aria-hidden className="text-ui">
         {columns.length > 0 && (
           <HeaderRow columns={columns} withActions={false} />
         )}
@@ -887,7 +885,7 @@ export function LoadError({
   return (
     <div
       role="status"
-      className="flex flex-col items-center gap-3 py-8 text-sm leading-5 text-foreground"
+      className="flex flex-col items-center gap-3 py-8 text-ui text-foreground"
     >
       <p>{message}</p>
       <RetryButton onClick={onRetry} />
@@ -910,9 +908,9 @@ function EmptyTable({ Icon, title, description }: DataTableEmpty) {
   return (
     <div className="flex flex-col items-center gap-1 py-12 text-center">
       <Icon aria-hidden className="mb-2 size-6 text-muted-foreground" />
-      <p className="text-sm leading-5 font-medium text-foreground">{title}</p>
+      <p className="text-ui font-medium text-foreground">{title}</p>
       {description !== undefined && (
-        <p className="text-xs leading-4 text-muted-foreground">{description}</p>
+        <p className="text-caption text-muted-foreground">{description}</p>
       )}
     </div>
   );
@@ -923,10 +921,7 @@ function LoadMore({ onLoadMore, loading, error }: DataTableMore) {
   if (error !== undefined) {
     return (
       <div className="flex flex-col items-center gap-2 py-2">
-        <p
-          role="alert"
-          className="text-xs leading-4 font-medium text-destructive"
-        >
+        <p role="alert" className="text-caption font-medium text-destructive">
           {error}
         </p>
         <RetryButton onClick={onLoadMore} />

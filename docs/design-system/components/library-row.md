@@ -29,7 +29,7 @@
 6. **Переключатель** — shadcn `switch` с подписью «Включён» / «Выключен» Caption слева от него, перед меню.
 7. **Состав** — Caption `--muted-foreground`: число записей по видам, затем системы плагина по отображаемым именам.
 
-Строки лежат в карточке списка: фон `--card`, рамка 1 px `--border`, радиус lg, поля 16 px по горизонтали и 4 px по вертикали; строка — поля 12 px по вертикали, название 13 px начертания 500, описание 12 px `--muted-foreground`; строки делит 1 px `--border`. Ширина — колонка 1024 px [контейнера страницы](./page-container.md) (shell-layout AC-08.2).
+Строки лежат в карточке списка: фон `--card`, рамка 1 px `--border`, радиус lg, поля 16 px по горизонтали и 4 px по вертикали; строка — поля 12 px по вертикали, название UI начертания 500, описание Caption `--muted-foreground`; строки делит 1 px `--border`. Ширина — колонка 1024 px [контейнера страницы](./page-container.md) (shell-layout AC-08.2).
 
 ## Variants & Sizes
 
@@ -79,3 +79,7 @@
 - [docs/features/custom-agents/uxrd.md](../../features/custom-agents/uxrd.md) — экран «Библиотека».
 - [docs/features/deep-agents/uxrd.md](../../features/deep-agents/uxrd.md) — вид «глубокий агент» и «Доработать в чате» (DA-01).
 - [docs/features/plugins/uxrd.md](../../features/plugins/uxrd.md) — группы «Мои», «Плагины», группа плагина, «Системные» (LB-10 – LB-13).
+
+## Update History
+
+- 2026-12-12 — название и описание по ролям UI и Caption без размеров.

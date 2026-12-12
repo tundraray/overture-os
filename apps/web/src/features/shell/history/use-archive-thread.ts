@@ -22,17 +22,9 @@ export function useArchiveThread(): (row: ArchivedRow) => Promise<boolean> {
   const { listAdapter } = useShellServices();
   return useCallback(
     async (row) => {
-      // The library's item runtime: `updateCustom` resolves once the server has answered.
-      const item = aui.threads.item({ id: row.id }).__internal_getRuntime?.();
-      if (item === undefined) {
-        logger.error(
-          '[web-shell] thread archive unavailable: no item runtime',
-          {
-            threadId: row.id,
-          },
-        );
-        return false;
-      }
+      // The library's item: `updateCustom` returns the list adapter's promise (typed `void`), which settles once the
+      // server has answered.
+      const item = aui.threads.item({ id: row.id });
       const custom =
         item.getState().custom ??
         (row.remoteId === undefined

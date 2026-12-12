@@ -10,7 +10,7 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from 'lucide-react';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 
 /**
  * States of the state variant (design-system state-badge): `ok` good, `action` action needed,
@@ -51,7 +51,7 @@ export type StateBadgeProps = { children: string } & (
 export function StateBadge(props: StateBadgeProps) {
   if (props.variant === 'source') {
     return (
-      <span className="inline-flex items-center rounded-sm border border-border px-1.5 py-0.5 text-xs leading-4 font-medium text-muted-foreground">
+      <span className="inline-flex items-center rounded-sm border border-border px-1.5 py-0.5 text-caption font-medium text-muted-foreground">
         {props.children}
       </span>
     );
@@ -60,7 +60,7 @@ export function StateBadge(props: StateBadgeProps) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 text-xs leading-4 font-medium transition-colors duration-150',
+        'inline-flex items-center gap-1 text-caption font-medium transition-colors duration-150',
         className,
       )}
     >

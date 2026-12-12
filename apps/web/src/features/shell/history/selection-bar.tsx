@@ -142,7 +142,7 @@ export function SelectionBar({
 
   return (
     <div className="sticky top-0 z-10 flex items-center gap-1 border-b border-sidebar-border bg-sidebar px-2 py-1">
-      <p role="status" className="min-w-0 flex-1 truncate px-1 text-xs">
+      <p role="status" className="min-w-0 flex-1 truncate px-1 text-caption">
         {t('selection.count', { count: entries.length })}
       </p>
       <BarButton

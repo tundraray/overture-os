@@ -20,7 +20,10 @@
   },
   "selection": {
     "label": "Действия с выделением",
-    "toComposer": "В поле сообщения"
+    "toComposer": "В поле сообщения",
+    "quote": "Цитировать",
+    "quoteBlock": "Цитата",
+    "removeQuote": "Убрать цитату"
   },
   "mention": {
     "groups": {
@@ -234,11 +237,8 @@
     "failed": "Не удалось повторить. Попробуйте ещё раз."
   },
   "activity": {
-    "steps": "Шаги",
     "working": "Работает",
-    "worked": "Работал {duration}",
-    "thought": "Думал {duration}",
-    "done": "Готово"
+    "worked": "Работал {duration}"
   },
   "reasoning": "Рассуждения",
   "reasoningWithDuration": "Рассуждения ({seconds} с)",
@@ -324,12 +324,18 @@
     "unavailable": "[Изображение недоступно: {alt}]",
     "unavailableNoAlt": "[Изображение недоступно]"
   },
+  "codeFence": {
+    "show": "Показать код",
+    "hide": "Скрыть код"
+  },
+  "diagram": {
+    "untitled": "Схема",
+    "named": "Схема: {title}"
+  },
   "inlineVis": {
     "drawing": "Рисуем визуализацию…",
     "untitled": "Визуализация",
     "named": "Визуализация: {title}",
-    "showCode": "Показать код",
-    "hideCode": "Скрыть код",
     "failed": "Визуализация не отрисовалась",
     "failedAfter": "В визуализации ошибка: {text}",
     "confirmTitle": "Открыть адрес из визуализации?",
@@ -338,6 +344,18 @@
     "openInPanel": "Открыть в панели",
     "openNamedInPanel": "Открыть «{title}» в панели",
     "openUntitledInPanel": "Открыть визуализацию в панели"
+  },
+  "mcpApp": {
+    "loading": "Загружаем {name}…",
+    "label": "Виджет «{name}» сервера {server}",
+    "failed": "Не удалось открыть виджет «{name}»",
+    "reload": "Перезагрузить",
+    "noAccess": "Нет доступа к серверу {server}",
+    "refused": "{name} не может менять данные. Попросите агента.",
+    "textInserted": "{name} вставил текст в поле сообщения",
+    "confirmTitle": "Открыть адрес из виджета «{name}»?",
+    "openInPanel": "Открыть в панели",
+    "openNamedInPanel": "Открыть «{name}» в панели"
   },
   "waitingStack": {
     "region": "Ждут вашего ответа"

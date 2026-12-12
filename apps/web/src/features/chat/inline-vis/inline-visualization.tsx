@@ -1,6 +1,6 @@
 'use client';
 
-import { INTERNAL, useAuiState } from '@assistant-ui/react';
+import { INTERNAL } from '@assistant-ui/react';
 import type {
   CodeHeaderProps,
   MarkdownTextPrimitiveProps,
@@ -8,7 +8,6 @@ import type {
 } from '@assistant-ui/react-markdown';
 import {
   CircleXIcon,
-  CodeXmlIcon,
   LoaderCircleIcon,
   PanelRightOpenIcon,
 } from 'lucide-react';
@@ -17,7 +16,6 @@ import {
   createContext,
   useContext,
   useEffect,
-  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -25,7 +23,6 @@ import {
   type RefObject,
 } from 'react';
 
-import { ConfirmDialog } from '@/components/confirm-dialog';
 import { StatusGlyph } from '@/components/agent-status';
 import { PlainCodeBlock } from '@/features/chat/content/markdown-text';
 import { REPORT_FENCE_LANGUAGE } from '@overture-os/contracts';
@@ -34,12 +31,20 @@ import { useShellServices } from '@/lib/shell/shell-services';
 import { Button } from '@/components/ui/button';
 import { logger } from '@/lib/logger';
 import {
-  linkPolicy,
-  type LinkPolicy,
-} from '@/features/chat/content/markdown-policy';
+  AddressConfirmDialog,
+  offeredAddressOf,
+  type OfferedAddress,
+} from '@/features/chat/content/address-confirm';
 import { cn } from '@/lib/utils';
+import { subscribeThemeChange } from '@/lib/theme';
 
-import { isClosedFence } from './fence';
+import { FenceCaption } from '@/features/chat/content/fence-caption';
+import {
+  MERMAID_LANGUAGE,
+  MermaidFence,
+} from '@/features/chat/presentation/mermaid-fence';
+import { fenceTitle } from './fence';
+import { useFenceInText } from './use-fence-in-text';
 import {
   buildFrameDocument,
   ERROR_TEXT_LIMIT,
@@ -120,34 +125,6 @@ type Frame =
       error: string | null;
     };
 
-/** The block title from the fence line after the language (KD-1); hast keeps it in `data.meta`. */
-function fenceTitle(node: SyntaxHighlighterProps['node']): string | null {
-  const data: unknown = node?.data;
-  if (typeof data !== 'object' || data === null || !('meta' in data))
-    return null;
-  return typeof data.meta === 'string' && data.meta.trim() !== ''
-    ? data.meta.trim()
-    : null;
-}
-
-/** An address the page offers that a link of the same kind in the reply would open (KD-9). */
-type OfferedAddress = Extract<LinkPolicy, { kind: 'new-tab' | 'mail' }>;
-
-/** Opens the address exactly as the reply's link of that kind: a new tab without `opener`, or the mail client. */
-function openAddress(address: OfferedAddress): void {
-  const link = document.createElement('a');
-  link.href = address.href;
-  if (address.kind === 'new-tab') {
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-  }
-  link.click();
-  logger.info('inline-vis: address opened', {
-    kind: address.kind,
-    host: new URL(address.href, window.location.href).host,
-  });
-}
-
 function applyMessage(
   frame: Frame,
   message: Exclude<FrameMessage, { type: 'link' }>,
@@ -172,7 +149,7 @@ function StatusLine() {
   return (
     <div
       role="status"
-      className="text-muted-foreground flex h-9 items-center gap-2 text-sm"
+      className="text-muted-foreground flex h-9 items-center gap-2 text-ui"
     >
       <StatusGlyph Icon={LoaderCircleIcon} spinning />
       <span className="shimmer">{t('drawing')}</span>
@@ -206,10 +183,8 @@ function VisualizationBlock({
     place.kind === 'answer' && offsets !== null ? place.open : null;
   const { announcer } = useShellServices();
   const { code } = codeBlock;
-  const codeId = useId();
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [frame, setFrame] = useState<Frame | null>(null);
-  const [codeShown, setCodeShown] = useState(false);
   const [address, setAddress] = useState<OfferedAddress | null>(null);
 
   // Built once per code; a late result for a code that changed, or after unmount, is dropped.
@@ -245,10 +220,9 @@ function VisualizationBlock({
       const message = readFrameMessage(event.data);
       if (message === null) return;
       if (message.type === 'link') {
-        const policy = linkPolicy(message.href);
+        const offered = offeredAddressOf(message.href);
         // Unsafe addresses and anchors open nothing; one offered while the dialog is open is dropped.
-        if (policy.kind === 'new-tab' || policy.kind === 'mail')
-          setAddress((current) => current ?? policy);
+        if (offered !== null) setAddress((current) => current ?? offered);
         return;
       }
       setFrame((previous) =>
@@ -268,18 +242,7 @@ function VisualizationBlock({
   // New theme, mode or contrast values go to the page without restarting it (KD-5, Flow 2).
   useEffect(() => {
     if (srcdoc === null) return;
-    const send = () => sendTokens(iframeRef.current);
-    const observer = new MutationObserver(send);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['data-theme', 'class'],
-    });
-    const contrast = window.matchMedia('(prefers-contrast: more)');
-    contrast.addEventListener('change', send);
-    return () => {
-      observer.disconnect();
-      contrast.removeEventListener('change', send);
-    };
+    return subscribeThemeChange(() => sendTokens(iframeRef.current));
   }, [srcdoc]);
 
   const failure =
@@ -330,8 +293,8 @@ function VisualizationBlock({
             className="text-destructive size-4 shrink-0"
           />
           <div className="flex min-w-0 flex-col gap-1">
-            <p className="text-sm leading-5">{t('failed')}</p>
-            <p className="text-muted-foreground line-clamp-3 font-mono text-xs leading-4 break-all">
+            <p className="text-ui">{t('failed')}</p>
+            <p className="text-muted-foreground line-clamp-3 font-mono text-caption break-all">
               {failure?.text}
             </p>
           </div>
@@ -368,7 +331,7 @@ function VisualizationBlock({
       {!preparing && (
         <>
           {failure !== null && !failure.before && (
-            <p className="mt-1 flex items-start gap-1.5 text-xs leading-4">
+            <p className="mt-1 flex items-start gap-1.5 text-caption">
               <CircleXIcon
                 aria-hidden
                 className="text-destructive size-3.5 shrink-0"
@@ -378,80 +341,45 @@ function VisualizationBlock({
               </span>
             </p>
           )}
-          <div
+          <FenceCaption
             ref={captionRef}
-            className="mt-1 flex min-w-0 items-center justify-between gap-2"
-          >
-            <span
-              title={title ?? undefined}
-              className="text-muted-foreground min-w-0 flex-1 truncate text-xs leading-4"
-            >
-              {title ?? t('untitled')}
-            </span>
-            {openInPanel !== null && offsets !== null && (
-              // In the Tab order always; shown under hover, focus inside the block and a coarse pointer, its room kept.
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label={
-                  title === null
-                    ? t('openUntitledInPanel')
-                    : t('openNamedInPanel', { title })
-                }
-                className="shrink-0 opacity-0 group-focus-within/vis:opacity-100 group-hover/vis:opacity-100 touch:opacity-100"
-                onClick={(event) =>
-                  openInPanel(
-                    { ...offsets, name: title ?? t('untitled') },
-                    event.currentTarget,
-                  )
-                }
-              >
-                <PanelRightOpenIcon aria-hidden />
-                {t('openInPanel')}
-              </Button>
-            )}
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-pressed={codeShown}
-              aria-controls={codeId}
-              className="aria-pressed:bg-muted shrink-0"
-              onClick={() => setCodeShown((current) => !current)}
-            >
-              <CodeXmlIcon aria-hidden />
-              {t(codeShown ? 'hideCode' : 'showCode')}
-            </Button>
-          </div>
-          <div
-            id={codeId}
-            inert={!codeShown}
-            className={cn(
-              'grid transition-[grid-template-rows] duration-(--duration-fast)',
-              codeShown ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
-            )}
-          >
-            <div className="min-h-0 overflow-hidden">
-              <PlainCodeBlock {...codeBlock} language={INLINE_VIS_LANGUAGE} />
-            </div>
-          </div>
+            label={title ?? t('untitled')}
+            {...codeBlock}
+            language={INLINE_VIS_LANGUAGE}
+            actions={
+              openInPanel !== null &&
+              offsets !== null && (
+                // In the Tab order always; shown under hover, focus inside the block and a coarse pointer, its room kept.
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={
+                    title === null
+                      ? t('openUntitledInPanel')
+                      : t('openNamedInPanel', { title })
+                  }
+                  className="shrink-0 opacity-0 group-focus-within/vis:opacity-100 group-hover/vis:opacity-100 touch:opacity-100"
+                  onClick={(event) =>
+                    openInPanel(
+                      { ...offsets, name: title ?? t('untitled') },
+                      event.currentTarget,
+                    )
+                  }
+                >
+                  <PanelRightOpenIcon aria-hidden />
+                  {t('openInPanel')}
+                </Button>
+              )
+            }
+          />
         </>
       )}
-      <ConfirmDialog
-        open={address !== null}
-        onOpenChange={(open) => {
-          if (!open) setAddress(null);
-        }}
+      <AddressConfirmDialog
+        address={address}
+        onClose={() => setAddress(null)}
         title={t('confirmTitle')}
-        body={t('confirmText')}
-        address={address?.href}
-        confirmLabel={t('open')}
-        confirmVariant="default"
+        source="inline-vis"
         returnFocus={iframeRef}
-        logEvent="inline-vis: open address"
-        // Synchronous up to here: the new tab opens in the click and the browser does not block it.
-        onConfirm={async () => {
-          if (address !== null) openAddress(address);
-        }}
       />
     </div>
   );
@@ -471,18 +399,10 @@ const InlineVisualization: FC<SyntaxHighlighterProps> = ({
   components,
   code,
 }) => {
-  const partText = useAuiState((s) =>
-    s.part.type === 'text' ? s.part.text : '',
-  );
+  const { closed, offsets } = useFenceInText(node);
   const running = INTERNAL.useSmoothStatus(
     (status) => status.type === 'running',
   );
-  const start = node?.position?.start.offset;
-  const end = node?.position?.end.offset;
-  const closed =
-    start !== undefined &&
-    end !== undefined &&
-    isClosedFence(partText.slice(start, end));
   const writing = !closed && running;
 
   if (!writing && (!closed || code.trim() === '')) {
@@ -502,7 +422,7 @@ const InlineVisualization: FC<SyntaxHighlighterProps> = ({
       code={code}
       title={fenceTitle(node)}
       writing={writing}
-      offsets={start === undefined || end === undefined ? null : { start, end }}
+      offsets={offsets}
     />
   );
 };
@@ -522,5 +442,9 @@ export const visualizationLanguages = {
   [REPORT_FENCE_LANGUAGE]: {
     CodeHeader: NoCodeHeader,
     SyntaxHighlighter: ReportFence,
+  },
+  [MERMAID_LANGUAGE]: {
+    CodeHeader: NoCodeHeader,
+    SyntaxHighlighter: MermaidFence,
   },
 } satisfies NonNullable<MarkdownTextPrimitiveProps['componentsByLanguage']>;

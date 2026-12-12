@@ -161,9 +161,26 @@ export interface McpTokenChangedEntry {
   readonly outcome: 'saved' | 'removed';
 }
 
+/**
+ * A tool call of an MCP App's widget that the rights let through (chat-forms KD-6, Security Considerations): how
+ * the call ended, without its arguments or result. A refused one is an `access_denied` record.
+ */
+export interface McpAppToolCallEntry {
+  readonly kind: 'mcp_app_tool_call';
+  readonly actor: string;
+  readonly objectType: 'tool';
+  /** `<server>/<tool>`. */
+  readonly objectId: string;
+  readonly outcome:
+    'success' | 'tool_error' | 'transport_failure' | 'auth_required';
+}
+
 /** A record the agents write to the audit. */
 export type AuditRecord =
-  AccessDeniedEntry | ToolCallRefusedEntry | McpTokenChangedEntry;
+  | AccessDeniedEntry
+  | ToolCallRefusedEntry
+  | McpTokenChangedEntry
+  | McpAppToolCallEntry;
 
 /**
  * Writes an audit record; supplied by the upper part together with the gate. A refusal is written on its own,

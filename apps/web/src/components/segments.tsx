@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 /** A segment of a two-to-four-way choice (schedule-rule.md, part «Вид»). */
 const SEGMENT_CLASS = cn(
   'h-9 touch:h-10',
-  'inline-flex items-center justify-center rounded-md border border-border px-3 text-sm text-muted-foreground hover:bg-state-hover data-checked:bg-secondary data-checked:font-medium data-checked:text-foreground data-disabled:cursor-not-allowed data-disabled:opacity-50',
+  'inline-flex items-center justify-center rounded-md border border-border px-3 text-ui text-muted-foreground hover:bg-state-hover data-checked:bg-secondary data-checked:font-medium data-checked:text-foreground data-disabled:cursor-not-allowed data-disabled:opacity-50',
 );
 
 /**
@@ -25,13 +25,16 @@ export function Segments<V extends string>({
   ...name
 }: {
   items: readonly { value: V; label: string }[];
-  value: V;
+  /** Null — no segment chosen yet. */
+  value: V | null;
   onChange: (value: V) => void;
   disabled?: boolean;
   /** The row's layout. */
   className?: string;
   /** A segment's size where its place needs another. */
   segmentClassName?: string;
+  id?: string;
+  'aria-describedby'?: string;
 } & ({ 'aria-label': string } | { 'aria-labelledby': string })) {
   return (
     <RadioGroup

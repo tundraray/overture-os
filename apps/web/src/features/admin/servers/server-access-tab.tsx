@@ -187,7 +187,7 @@ export function ServerAccessTab({
       className={cn(table.container, 'flex flex-col gap-3')}
       onKeyDown={(event) => saveOnShortcut(event, draft.submit)}
     >
-      <p className="text-sm text-muted-foreground">
+      <p className="text-body text-muted-foreground">
         {t('description', { server })}
       </p>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -205,7 +205,7 @@ export function ServerAccessTab({
           aria-label={t('search')}
           placeholder={t('search')}
           disabled={saving}
-          className="text-sm md:w-72"
+          className="text-ui md:w-72"
         />
         <GrantRoles
           roles={addable.map((role) => ({ id: role.id, name: nameOf(role) }))}
@@ -242,7 +242,7 @@ export function ServerAccessTab({
                 <RoleName role={superAdmin} name={nameOf(superAdmin)} />
               </TableCell>
               <TableCell className={cn(table.cell, table.line)}>
-                <span className="text-sm text-foreground">
+                <span className="text-ui text-foreground">
                   {t('superAdmin')}
                 </span>
               </TableCell>
@@ -308,7 +308,7 @@ export function ServerAccessTab({
                   'px-3 py-6 whitespace-normal text-center',
                 )}
               >
-                <p className="text-sm leading-5 font-medium text-foreground">
+                <p className="text-ui font-medium text-foreground">
                   {t('none')}
                 </p>
                 <p className={cn(CAPTION, 'text-muted-foreground')}>
@@ -323,7 +323,7 @@ export function ServerAccessTab({
                 colSpan={4}
                 className={cn(table.pickerCell, 'px-3 py-3')}
               >
-                <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                <span className="flex flex-wrap items-center gap-2 text-ui text-muted-foreground">
                   {t('noMatches')}
                   <Button
                     type="button"
@@ -368,7 +368,7 @@ function RoleName({
   return (
     <span className="flex min-w-0 flex-col">
       <span className="flex min-w-0 items-center gap-2">
-        <span className="min-w-0 text-sm text-foreground [overflow-wrap:anywhere]">
+        <span className="min-w-0 text-ui text-foreground [overflow-wrap:anywhere]">
           {name}
         </span>
         {changed && <ChangedDot />}
@@ -447,7 +447,7 @@ function GrantRoles({
           onChange={(event) => setQuery(event.target.value)}
           aria-label={t('search')}
           placeholder={t('search')}
-          className="text-sm"
+          className="text-ui"
         />
         <div className="flex max-h-64 flex-col overflow-y-auto">
           {shown.length === 0 ? (
@@ -458,7 +458,7 @@ function GrantRoles({
             shown.map((role) => (
               <Label
                 key={role.id}
-                className="flex min-h-8 items-center gap-2 text-sm font-normal text-foreground touch:min-h-10"
+                className="flex min-h-8 items-center gap-2 text-ui font-normal text-foreground touch:min-h-10"
               >
                 <Checkbox
                   className={CONTROL_EDGE}

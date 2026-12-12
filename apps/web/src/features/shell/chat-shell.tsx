@@ -427,7 +427,7 @@ function SkipLink() {
     <a
       href={panel ? '#page-title' : '#composer'}
       onClick={onClick}
-      className="bg-background text-foreground sr-only z-50 rounded-md px-3 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+      className="bg-background text-foreground sr-only z-50 rounded-md px-3 py-2 text-ui font-medium focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
     >
       {panel ? t('content') : t('message')}
     </a>
@@ -571,7 +571,7 @@ function ConnectionBar({ live }: { live: LiveStore }) {
   const lost = useStore(live, (state) => state.connection === 'lost');
   if (!lost) return null;
   return (
-    <div className="bg-muted text-foreground flex h-8 w-full shrink-0 items-center gap-2 px-4 text-sm">
+    <div className="bg-muted text-foreground flex h-8 w-full shrink-0 items-center gap-2 px-4 text-ui">
       <CloudOff aria-hidden="true" className="size-4 shrink-0" />
       <span className="min-w-0 truncate">{t('connectionLost')}</span>
     </div>

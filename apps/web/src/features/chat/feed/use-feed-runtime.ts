@@ -5,6 +5,8 @@ import {
   useExternalStoreRuntime,
   type AppendMessage,
   type AssistantRuntime,
+  type ExternalThreadQueueAdapter,
+  type QueueItemState,
   type ThreadMessageLike,
 } from '@assistant-ui/react';
 // The thread hook runs inside assistant-ui's tap resources, where every thread of the list shares one
@@ -42,17 +44,27 @@ import {
 import type { ShellServices } from '@/lib/shell/shell-services';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 
+import { isQuoteInfo, quotedText } from '@/features/chat/quote';
+
 import type { FeedState, FeedStore } from './feed-store';
-import { toFeed } from './to-feed';
+import { canInterrupt, toFeed } from './to-feed';
 
 const NO_MESSAGES: ThreadMessageLike[] = [];
 const noSubscription = (): (() => void) => () => {};
+/** One empty list, so the composer sees no change in the queue on every render. */
+const NO_QUEUE_ITEMS: readonly QueueItemState[] = [];
 
-/** The text of a composer message; attachments are hidden (D-04), so only text parts count. */
+/**
+ * The text of a composer message; attachments are hidden (D-04), so only text parts count. The field's quote, which the
+ * library carries in the message's metadata, goes first (composer-context KD-3): the send contract keeps one text.
+ */
 function textOf(message: AppendMessage): string {
-  return message.content
+  const text = message.content
     .map((part) => (part.type === 'text' ? part.text : ''))
     .join('');
+  const quote = message.metadata.custom['quote'];
+  // The library sends nothing without text, so a quote never goes alone here.
+  return quotedText(isQuoteInfo(quote) ? quote.text : undefined, text) ?? text;
 }
 
 /** Where a composer stands: its message carries this target's chips, pills and plan mode (Invariant 4, turn-context KD-2). */
@@ -188,10 +200,40 @@ function useFeedState(feed: FeedStore | null): FeedState | null {
   );
 }
 
+/** The queue lane's operations the feed has no use for: the tray shows the server's pending list and edits nothing. */
+const noQueueEdit = (): never => {
+  throw new Error('The feed queue does not move, edit or remove a message');
+};
+
+/**
+ * The library's queue over the server's: a message sent while the agent works goes to the server at once, which keeps
+ * it pending and the tray shows it (FR-09). The library holds no items of its own, so it never re-sends one.
+ */
+function feedQueue(
+  send: (text: string) => Promise<void>,
+): ExternalThreadQueueAdapter {
+  const enqueue = (message: AppendMessage): void => {
+    // `send` handles its own failure (`sendToFeed`); a working feed always exists, so it never rejects here.
+    void send(textOf(message));
+  };
+  return {
+    items: NO_QUEUE_ITEMS,
+    steerItems: NO_QUEUE_ITEMS,
+    enqueue,
+    steer: enqueue,
+    move: noQueueEdit,
+    edit: noQueueEdit,
+    remove: noQueueEdit,
+  };
+}
+
 /**
  * assistant-ui over a feed store (design-web.md, KD-1, Contract «useFeedRuntime»): messages from
- * `toFeed`, `onNew` → `send`, `isLoading` until the first read, `hasEarlier` and `onLoadEarlier` for an earlier window. No `isRunning`, `onCancel`, `onEdit`
- * or `onReload`: with `isRunning` the library disables "Send", and FR-16 keeps sending open.
+ * `toFeed`, `onNew` → `send`, `isLoading` until the first read, `hasEarlier` and `onLoadEarlier` for an earlier window.
+ * `isRunning` is the feed's own agent working (`canInterrupt`; background agents do not count); with it the library
+ * would close "Send", so the `queue` keeps it open and takes the message straight to the server (FR-09). `onCancel`
+ * interrupts this feed's agent: the composer's `ComposerPrimitive.Cancel` is "Interrupt" (agent-platform KD-1). No
+ * `onEdit` or `onReload`.
  * `feed` is null for a conversation not created yet; `send` then decides where the text goes.
  */
 export function useFeedRuntime(
@@ -207,14 +249,21 @@ export function useFeedRuntime(
         : toFeed(state.view, state.draft, state.optimistic),
     [state],
   );
+  const queue = useMemo(() => feedQueue(send), [send]);
 
   return useExternalStoreRuntime<ThreadMessageLike>({
     messages,
     convertMessage: (message) => message,
     isLoading: state !== null && !state.loaded && state.loadError === null,
+    isRunning: canInterrupt(state?.view ?? null),
+    queue,
     // "Show earlier messages" (live-feed KD-2); the store keeps a failure itself and never rejects here.
     hasEarlier: state?.view?.hasOlder ?? false,
-    ...(feed !== null && { onLoadEarlier: feed.loadEarlier }),
+    ...(feed !== null && {
+      onLoadEarlier: feed.loadEarlier,
+      // The store logs a refused interrupt once; the library would log the rejection again.
+      onCancel: () => feed.interrupt().catch(() => {}),
+    }),
     onNew: (message) => send(textOf(message)),
   });
 }

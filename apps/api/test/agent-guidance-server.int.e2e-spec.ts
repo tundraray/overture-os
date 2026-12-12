@@ -27,6 +27,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   AGENTS_QUESTION_CONFIRMATION,
+  AnswersInvalidErrorSchema,
   ASK_USER_TOOL,
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
   INSTRUCTIONS_MAX_LENGTH,
@@ -382,22 +383,25 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
   );
 
   // INT-2 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-01.1 the agent's question reaches the user as a card with the questions. AC-01.2 the answers reach the model as the call's result.
-  // AC: AC-01.3 the model learns what the user left unanswered. DC-1 answers that do not match the questions are 400 VALIDATION_FAILED, the
-  //   card stays open. NFR-02 isolation. AC-01.6 the call is audited like any tool.
+  // AC: AC-01.1 the agent's question reaches the user as a card with the form. AC-01.2 the answers reach the model as the call's result.
+  // AC: AC-01.3 the model learns what the user left unanswered. chat-forms AC-01.4, KD-2 answers that fail the form's check are 400
+  //   VALIDATION_FAILED with the violations by id, the card stays open. NFR-02 isolation. AC-01.6 the call is audited like any tool.
   // Catches: (1) a question that opens no card, or a card without the questions; (2) answers that never reach the model, or reach it for the
   //   wrong question; (3) a skipped card told to the model as "nobody can answer" (or the reverse), so it cannot tell a silent user from
   //   an unattended run; (4) answers that do not fit the questions accepted, or closing the card with the error; (5) another user
   //   answering the owner's question; (6) zero or two result records for one question call.
   it(
-    'INT-2 AC-01.1, AC-01.2, AC-01.3, AC-01.6, DC-1: a question waits as a card of its owner, wrong answers leave it open, the answers or the skip reach the model',
+    'INT-2 AC-01.1, AC-01.2, AC-01.3, AC-01.6, chat-forms AC-01.4: a question waits as a card of its owner, wrong answers leave it open with violations by id, the answers or the skip reach the model',
     async () => {
       const a = await user();
       const b = await user();
       const apiA = chatApi(harness.app, a);
       const apiB = chatApi(harness.app, b);
-      const questions = [
+      const steps = [
         {
+          kind: 'choice',
+          id: 'period',
+          header: 'Period',
           question: 'Which period should the report cover?',
           options: [
             { label: 'Week', description: 'The last seven days' },
@@ -405,6 +409,9 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
           ],
         },
         {
+          kind: 'choice',
+          id: 'parts',
+          header: 'Parts',
           question: 'Which parts do you need?',
           multiSelect: true,
           options: [
@@ -418,7 +425,7 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
       const skipTask = 'AG-INT-2: and one more report';
       const asking = harness.model.script(
         { task: askTask },
-        [{ calls: [{ tool: ASK_USER_TOOL, args: { questions } }] }],
+        [{ calls: [{ tool: ASK_USER_TOOL, args: { steps } }] }],
         { thereafter: { text: 'Report built.' } },
       );
       const skipping = harness.model.script(
@@ -428,23 +435,23 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
             calls: [
               {
                 tool: ASK_USER_TOOL,
-                args: { questions: questions.slice(0, 1) },
+                args: { steps: steps.slice(0, 1) },
               },
             ],
           },
         ],
         { thereafter: { text: 'Second report built.' } },
       );
-      const answers = [
-        { selected: ['Month'], other: null },
-        { selected: ['Tables', 'Charts'], other: 'Also the totals' },
-      ];
+      const answers = {
+        values: { period: ['Month'], parts: ['Tables', 'Charts'] },
+        other: { parts: 'Also the totals' },
+      };
       const { id: threadId } = await apiA.createThread();
 
-      // The card carries the questions and the conversation waits for its owner
+      // The card carries the form and the conversation waits for its owner
       await apiA.send(threadId, askTask);
       const card = await openCard(apiA, threadId, AGENTS_QUESTION_CONFIRMATION);
-      expect(card.content).toMatchObject({ questions });
+      expect(card.content).toMatchObject({ steps });
       expect((await apiA.awaiting()).count).toBe(1);
 
       // Another user's answers are a missing decision; the owner's wrong answers are 400; the card stays open
@@ -456,24 +463,15 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
         404,
       );
       expect(foreign.errorCode).toBe('DECISION_NOT_FOUND');
-      for (const wrong of [
-        [answers[0]],
-        [{ selected: ['Year'], other: null }, answers[1]],
-        [{ selected: ['Week', 'Month'], other: null }, answers[1]],
-        [{ selected: ['Week'], other: 'and a day' }, answers[1]],
-      ]) {
-        const refused = await expectError(
-          apiA.raw('post', `/decisions/${card.decisionId}`, {
-            approve: true,
-            answers: wrong,
-          }),
-          400,
-        );
-        expect([refused.errorCode, refused.reason]).toEqual([
-          'VALIDATION_FAILED',
-          'answers_mismatch',
-        ]);
-      }
+      const refused = await expectBody(
+        apiA.raw('post', `/decisions/${card.decisionId}`, {
+          approve: true,
+          answers: { values: { city: 'Paris' }, other: {} },
+        }),
+        400,
+        AnswersInvalidErrorSchema,
+      );
+      expect(refused.violations).toEqual([{ id: 'city', kind: 'unknown_id' }]);
       expect(
         (await openCard(apiA, threadId, AGENTS_QUESTION_CONFIRMATION))
           .decisionId,
@@ -487,10 +485,10 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
       const answered = await untilAnswered(apiA, threadId, 'Report built.');
       const answeredInput = JSON.stringify(asking.calls.at(-1)?.messages);
       expect(answeredInput).toContain(
-        '1. Which period should the report cover?\\nAnswer: Month',
+        '1. Period: Which period should the report cover?\\nAnswer: Month',
       );
       expect(answeredInput).toContain(
-        '2. Which parts do you need?\\nAnswer: Tables; Charts; own answer: Also the totals',
+        '2. Parts: Which parts do you need?\\nAnswer: Tables; Charts; own answer: Also the totals',
       );
       expect(
         answered.decisions.find(
@@ -511,7 +509,7 @@ describe('agent-guidance / server - integration (real AppModule + real Postgres,
       const done = await untilAnswered(apiA, threadId, 'Second report built.');
       const skippedInput = JSON.stringify(skipping.calls.at(-1)?.messages);
       expect(skippedInput).toContain(
-        '1. Which period should the report cover?\\nAnswer: no answer',
+        '1. Period: Which period should the report cover?\\nAnswer: no answer',
       );
       expect(skippedInput).not.toContain('Nobody can answer');
       expect(

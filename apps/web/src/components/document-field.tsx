@@ -92,7 +92,7 @@ function ModeSwitch({
 }) {
   const t = useTranslations('common.instructionField.document');
   const item =
-    'text-muted-foreground hover:text-foreground data-checked:bg-background data-checked:text-foreground data-checked:shadow-xs inline-flex h-full items-center rounded-md px-3 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring';
+    'text-muted-foreground hover:text-foreground data-checked:bg-background data-checked:text-foreground data-checked:shadow-xs inline-flex h-full items-center rounded-md px-3 text-ui font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring';
   return (
     <RadioGroupPrimitive
       aria-label={t('modeLabel')}
@@ -289,7 +289,7 @@ export function DocumentField({
                   onChange({ cursor: event.currentTarget.selectionStart })
                 }
                 onKeyDown={onFieldKeyDown}
-                className="min-h-[calc(6*26px+18px)] text-base leading-6.5 md:text-base"
+                className="min-h-[calc(6*26px+18px)] text-reading"
               />
             ) : (
               <div className="min-h-[calc(6*26px+18px)]">{preview}</div>

@@ -267,7 +267,7 @@ function PiePlot({ chart }: { chart: Chart }) {
 
 function Legend({ names }: { names: readonly string[] }) {
   return (
-    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+    <div className="flex flex-wrap gap-x-3 gap-y-1 text-caption">
       {names.map((name, i) => (
         <span key={i} className="flex items-center gap-1">
           <span
@@ -286,7 +286,7 @@ function ValuesTable({ chart }: { chart: Chart }) {
   const t = useTranslations('chat.presentation');
   const format = useFormatter();
   return (
-    <details className="text-muted-foreground mt-2 text-xs">
+    <details className="text-muted-foreground mt-2 text-caption">
       <summary className="focus-inset cursor-pointer">{t('values')}</summary>
       <div className="overflow-x-auto">
         <table className="w-full text-left tabular-nums">

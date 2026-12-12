@@ -17,7 +17,7 @@ import {
   type ModelChoice,
   type ReasoningLevel,
 } from '@overture-os/contracts';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 
 import { MenuCheckItem, ModelList } from '@/components/model-list';
 import type { ModelListRow } from '@/components/model-list-view';
@@ -59,7 +59,7 @@ import { formatModel } from '@/lib/agent-format';
 
 /** The button: ghost, 32 px (40 px under a finger), radius md, 8 px sides, UI text 13 px (model-picker.md, item 1). */
 const BUTTON =
-  'h-8 gap-1 rounded-md px-2 text-sm font-normal text-muted-foreground hover:bg-state-hover hover:text-foreground data-popup-open:bg-state-active touch:h-10';
+  'h-8 gap-1 rounded-md px-2 text-ui font-normal text-muted-foreground hover:bg-state-hover hover:text-foreground data-popup-open:bg-state-active touch:h-10';
 
 /** The part of the menu a choice was made in: the menu itself or one of its submenus (model-picker.md, item 11). */
 type MenuPart = 'menu' | 'depth' | 'others';
@@ -366,7 +366,7 @@ function ModelMenu({ target }: { target: SeedTarget }) {
                 aria-label={t('depthItem', { depth: levelWord })}
               >
                 <span className="flex-1">{t('depth')}</span>
-                <span className="text-xs text-muted-foreground">
+                <span className="text-caption text-muted-foreground">
                   {levelWord}
                 </span>
               </DropdownMenuSubTrigger>
@@ -379,7 +379,7 @@ function ModelMenu({ target }: { target: SeedTarget }) {
                 <BackRow title={t('depth')} onBack={() => setSubmenu(null)} />
                 <p
                   id={depthHintId}
-                  className="px-2 py-[0.3125rem] text-xs text-muted-foreground"
+                  className="px-2 py-[0.3125rem] text-caption text-muted-foreground"
                 >
                   {t('depthHint')}
                 </p>
@@ -441,7 +441,7 @@ function ModelMenu({ target }: { target: SeedTarget }) {
               >
                 <span className="flex-1">{t('more')}</span>
                 {inOthers !== undefined && (
-                  <span className="max-w-30 truncate text-xs text-muted-foreground">
+                  <span className="max-w-30 truncate text-caption text-muted-foreground">
                     {inOthers.model.name}
                   </span>
                 )}
@@ -457,7 +457,7 @@ function ModelMenu({ target }: { target: SeedTarget }) {
         {trainer && (
           <p
             id={trainerId}
-            className="px-2 py-[0.3125rem] text-xs text-muted-foreground"
+            className="px-2 py-[0.3125rem] text-caption text-muted-foreground"
           >
             {t('trainerHint')}
           </p>
@@ -514,7 +514,7 @@ function MainModelItem({
 function BackRow({ title, onBack }: { title: string; onBack: () => void }) {
   const t = useTranslations('chat.composer.model');
   return (
-    <div className="hidden h-10 items-center gap-1 px-1 text-sm text-foreground max-md:flex">
+    <div className="hidden h-10 items-center gap-1 px-1 text-ui text-foreground max-md:flex">
       <button
         type="button"
         aria-label={t('back')}
@@ -555,7 +555,7 @@ function MenuLine({
     <p
       id={id}
       role={role}
-      className="flex items-start gap-2 px-2 py-[0.3125rem] text-xs text-foreground [&_svg]:mt-0.5 [&_svg]:size-3.5 [&_svg]:shrink-0"
+      className="flex items-start gap-2 px-2 py-[0.3125rem] text-caption text-foreground [&_svg]:mt-0.5 [&_svg]:size-3.5 [&_svg]:shrink-0"
     >
       {icon}
       <span>{children}</span>
