@@ -1,7 +1,7 @@
 import type pg from 'pg';
 
 /** What a listener does with the notifications of its channel. */
-export interface ChannelHandlers {
+interface ChannelHandlers {
   /** The payload of each notification on the channel. */
   onPayload(payload: string): void;
   /** The connection was lost: no notification comes any more. */

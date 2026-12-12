@@ -84,11 +84,14 @@ const NO_ANSWERS: FormAnswers = { values: {}, other: {} };
  * `comment_refused` — a comment on a server's request, which takes none.
  */
 type ConfirmationOutcome =
-  | DecisionResponse['outcome']
-  | 'not_mcp_card'
-  | 'not_question_card'
-  | 'connect_mismatch'
-  | 'comment_refused'
+  | {
+      readonly outcome:
+        | DecisionResponse['outcome']
+        | 'not_mcp_card'
+        | 'not_question_card'
+        | 'connect_mismatch'
+        | 'comment_refused';
+    }
   | {
       readonly outcome: 'answers_invalid';
       readonly violations: FormViolation[];
@@ -359,9 +362,11 @@ export class ControlOperations {
         answers === undefined ? null : Object.keys(answers.values).length,
       withToken: request.token !== undefined,
       commentChars: request.comment?.length ?? null,
-      outcome: typeof outcome === 'string' ? outcome : outcome.outcome,
+      outcome: outcome.outcome,
       violations:
-        typeof outcome === 'string' ? undefined : outcome.violations.length,
+        outcome.outcome === 'answers_invalid'
+          ? outcome.violations.length
+          : undefined,
       durationMs: Date.now() - startedAt,
     });
     return outcome;
@@ -400,11 +405,12 @@ export class ControlOperations {
       card !== undefined &&
       !isMcpCard(card)
     ) {
-      return 'not_mcp_card';
+      return { outcome: 'not_mcp_card' };
     }
     const elicitation = card?.kind === AGENTS_ELICITATION_CONFIRMATION;
     // A server's request is answered with its form or «Не отправлять», never with a comment (chat-forms «Операции»).
-    if (elicitation && comment !== undefined) return 'comment_refused';
+    if (elicitation && comment !== undefined)
+      return { outcome: 'comment_refused' };
     // The server gets the answers only on an accept, so a refusal keeps none and an accept always has them.
     const given = elicitation
       ? approve
@@ -430,7 +436,9 @@ export class ControlOperations {
       ...(given === undefined ? {} : { answers: given }),
       ...(comment === undefined ? {} : { comment }),
     });
-    return outcome === 'answered' ? 'resolved' : 'already_resolved';
+    return {
+      outcome: outcome === 'answered' ? 'resolved' : 'already_resolved',
+    };
   }
 
   /** Why the answers do not fit the open card, `null` when they do: no other card than a form card takes answers. */
@@ -438,7 +446,7 @@ export class ControlOperations {
     card: z.infer<typeof QuestionInputSchema>,
     answers: FormAnswers,
   ): ConfirmationOutcome | null {
-    if (!FORM_CARDS.has(card.kind)) return 'not_question_card';
+    if (!FORM_CARDS.has(card.kind)) return { outcome: 'not_question_card' };
     const violations = formViolations(
       FormSchema.parse(card.payload.content),
       answers,
@@ -461,7 +469,7 @@ export class ControlOperations {
     card: z.infer<typeof QuestionInputSchema>,
     approve: boolean,
     token: string | undefined,
-  ): Promise<'resolved' | 'already_resolved' | 'connect_mismatch' | undefined> {
+  ): Promise<ConfirmationOutcome | undefined> {
     const isConnect = card.kind === AGENTS_CONNECT_CONFIRMATION;
     if (!isConnect && token === undefined) return undefined;
     const content = isConnect
@@ -477,7 +485,7 @@ export class ControlOperations {
         ownerId,
         reason: mismatch,
       });
-      return 'connect_mismatch';
+      return { outcome: 'connect_mismatch' };
     }
     if (!approve || content === undefined || token === undefined)
       return undefined;
@@ -487,7 +495,9 @@ export class ControlOperations {
       token,
       source: 'card',
     });
-    return closed.includes(decisionId) ? 'resolved' : 'already_resolved';
+    return {
+      outcome: closed.includes(decisionId) ? 'resolved' : 'already_resolved',
+    };
   }
 
   /** The edited arguments parsed by the tool's schema; `INVALID_ARGUMENTS` unless the tool allows the edit. */

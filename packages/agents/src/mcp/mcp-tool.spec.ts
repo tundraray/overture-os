@@ -151,7 +151,7 @@ describe('storedMcpTools', () => {
 
 // chat-forms AC-05.4, KD-6: a widget calls only a read tool of its own server that the user may use as in the turn's
 // list. Catches: a changing tool sent, a tool of another server, one the admin switched off, one the gate does not
-// allow, a personal server without the user's account, a switched-off server or a disabled user let through.
+// allow, a switched-off server or a disabled user let through.
 describe('mcpAppCallVerdict', () => {
   /** The `tracker` server with a reading `read`, a changing `write` and a reading `off` the admin switched off. */
   function tracker(mode: string, enabled = true): McpServerRow {
@@ -182,38 +182,26 @@ describe('mcpAppCallVerdict', () => {
     allows: (tool) => tool.server === 'tracker' && tool.tool !== 'denied',
   };
 
-  it.each<
-    [string, McpServerRow | undefined, ToolAccess, boolean, string, string]
-  >([
+  it.each<[string, McpServerRow | undefined, ToolAccess, string, string]>([
     [
       'a read tool of a shared server',
       tracker('shared'),
       allowed,
-      false,
       'read',
       'allowed',
     ],
     [
-      'a read tool of a connected personal server',
+      'a read tool of a personal server',
       tracker('oauth'),
       allowed,
-      true,
       'read',
       'allowed',
     ],
-    [
-      'a changing tool',
-      tracker('shared'),
-      allowed,
-      false,
-      'write',
-      'not_read_only',
-    ],
+    ['a changing tool', tracker('shared'), allowed, 'write', 'not_read_only'],
     [
       'a tool the server does not list',
       tracker('shared'),
       allowed,
-      false,
       'other',
       'no_access',
     ],
@@ -221,7 +209,6 @@ describe('mcpAppCallVerdict', () => {
       'a tool the admin switched off',
       tracker('shared'),
       allowed,
-      false,
       'off',
       'no_access',
     ],
@@ -229,37 +216,26 @@ describe('mcpAppCallVerdict', () => {
       'a tool the gate does not allow',
       tracker('shared'),
       allowed,
-      false,
       'denied',
-      'no_access',
-    ],
-    [
-      'a personal server without an account',
-      tracker('token'),
-      allowed,
-      false,
-      'read',
       'no_access',
     ],
     [
       'a switched-off server',
       tracker('shared', false),
       allowed,
-      false,
       'read',
       'no_access',
     ],
-    ['an unknown server', undefined, allowed, false, 'read', 'no_access'],
+    ['an unknown server', undefined, allowed, 'read', 'no_access'],
     [
       'a disabled user',
       tracker('shared'),
       { kind: 'owner_disabled' },
-      false,
       'read',
       'no_access',
     ],
-  ])('%s', (_, row, access, connected, tool, expected) => {
-    const verdict = mcpAppCallVerdict({ row, access, connected }, tool);
+  ])('%s', (_, row, access, tool, expected) => {
+    const verdict = mcpAppCallVerdict({ row, access }, tool);
 
     expect(verdict.kind === 'allowed' ? 'allowed' : verdict.reason).toBe(
       expected,

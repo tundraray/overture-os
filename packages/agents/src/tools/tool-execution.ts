@@ -13,13 +13,14 @@ import type {
 } from '../mcp/mcp-client';
 import type { McpElicitations } from '../mcp/mcp-elicitations';
 import type { McpFailureReason } from '../mcp/mcp-failure';
-import { sendAsOwner } from '../mcp/mcp-send';
+import { sendToMcp } from '../mcp/mcp-send';
 import { type McpOutcome, scriptValueOf, toOutcome } from '../mcp/mcp-outcome';
 import type { StoredToolResult } from '@overture-os/db';
 import type { SkillRead } from '../session/history-entries';
 import { MCP_ARGS_SCHEMA, type McpCall, type ResolvedCall } from './call-check';
 import { cutText, maskValue, wrapperText } from './results/large-result';
 import { callTarget, loggedArgs } from './tool-registry';
+import type { OutsideContext } from './tool-runner';
 import { recordedMcpCall } from '../training/training-tree';
 
 /** How a tool call the runner ran ended; a refusal reached no external system. */
@@ -156,26 +157,25 @@ export interface McpCallOptions {
 }
 
 /** The step a direct MCP call runs in: its signal and logger, its limit and the caller's session description. */
-export interface McpStep {
-  readonly signal: AbortSignal;
-  readonly logger: Logger;
-  /** When `RUNTIME_STEP_MS` cuts the step off, epoch ms. */
-  readonly deadline: number;
-  readonly description: string;
-}
+type DirectStep = Pick<
+  OutsideContext,
+  'signal' | 'logger' | 'deadline' | 'description' | 'yieldSlot'
+>;
+
+/** The step a script's MCP call runs in. */
+type CodeStep = Pick<OutsideContext, 'signal' | 'logger'>;
 
 /** The two ways an MCP call goes out: a direct call of the model, and a script's call. */
 export interface McpCalls {
   /** A direct call: its answer masked, a large one wrapped, the full result kept for the step's commit. */
   readonly direct: (
     call: McpCall,
-    step: McpStep,
+    step: DirectStep,
   ) => Promise<ToolExecution | AbortedExecution>;
   /** A script's call: the whole text and, with `success` or `empty`, the value. */
   readonly fromCode: (
     call: McpCall,
-    signal: AbortSignal,
-    logger: Logger,
+    step: CodeStep,
   ) => Promise<ToolExecution | AbortedExecution>;
 }
 
@@ -189,63 +189,45 @@ export function createMcpCalls(options: McpCallOptions): McpCalls {
     elicitations,
   } = options;
 
-  /** Sends one MCP call with the owner's credentials (`sendAsOwner`). */
-  function sendMcp(request: {
-    readonly server: string;
-    readonly tool: string;
-    readonly args: Readonly<Record<string, unknown>>;
-    readonly ownerId: string;
-    readonly signal: AbortSignal;
-    /** Builds the call's answer to a server's request from the server's address; absent — none is declared. */
-    readonly elicitation?: (serverUrl: string) => McpElicitationHandler;
-  }): Promise<McpCallResponse | { readonly kind: 'server_gone' }> {
-    return sendAsOwner(accounts, request, ({ url, auth }) =>
-      client.callTool({
-        url,
-        auth,
-        timeoutMs: callTimeoutMs,
-        signal: request.signal,
-        request: { name: request.tool, arguments: request.args },
-        ...(request.elicitation === undefined
-          ? {}
-          : { elicitation: request.elicitation(url) }),
-      }),
-    );
-  }
-
   /**
-   * Sends an MCP call and turns its answer into an execution with `finish`; the step's signal and a server
-   * gone since the check end it before. The one place every MCP call goes out from: a training tree's call is
-   * first offered to `recordedMcpCall`.
+   * Sends an MCP call with the owner's credentials (`sendToMcp`) and turns its answer into an execution with
+   * `finish`; the step's signal and a server gone since the check end it before. The one place every MCP call goes
+   * out from: a training tree's call is first offered to `recordedMcpCall`. `elicitation` — the call answers its
+   * server's requests for data; absent — it declares none.
    */
   async function callMcp(
     call: McpCall,
-    signal: AbortSignal,
-    logger: Logger,
+    step: CodeStep,
     finish: (
       response: McpCallResponse,
     ) => ToolExecution | Promise<ToolExecution>,
-    step?: McpStep,
+    elicitation?: (
+      serverUrl: string,
+      args: Readonly<Record<string, unknown>>,
+    ) => McpElicitationHandler,
   ): Promise<ToolExecution | AbortedExecution> {
+    const { signal } = step;
     if (signal.aborted) return { kind: 'aborted' };
     const args = MCP_ARGS_SCHEMA.parse(call.args);
-    const recorded = recordedMcpCall(call, logger);
+    const recorded = recordedMcpCall(call, step.logger);
     if (recorded !== null) return recorded;
     const { server, tool } = call.tool.mcp;
     try {
-      const response = await sendMcp({
-        server,
-        tool,
-        args,
-        ownerId: call.caller.ownerId,
-        signal,
-        ...(step !== undefined && call.caller.attendance.kind === 'user'
-          ? {
-              elicitation: (serverUrl: string) =>
-                elicitationOf(call, { ...step, serverUrl, args }),
-            }
-          : {}),
-      });
+      const response = await sendToMcp(
+        accounts,
+        { server, ownerId: call.caller.ownerId },
+        ({ url, auth }) =>
+          client.callTool({
+            url,
+            auth,
+            timeoutMs: callTimeoutMs,
+            signal,
+            request: { name: tool, arguments: args },
+            ...(elicitation === undefined
+              ? {}
+              : { elicitation: elicitation(url, args) }),
+          }),
+      );
       if (signal.aborted) return { kind: 'aborted' };
       if (response.kind === 'server_gone')
         return { kind: 'refused', reason: 'tool_not_in_definition' };
@@ -332,7 +314,7 @@ export function createMcpCalls(options: McpCallOptions): McpCalls {
    */
   function elicitationOf(
     call: McpCall,
-    scope: McpStep & {
+    scope: DirectStep & {
       readonly serverUrl: string;
       readonly args: Readonly<Record<string, unknown>>;
     },
@@ -353,6 +335,7 @@ export function createMcpCalls(options: McpCallOptions): McpCalls {
             tool,
             args: scope.args,
             waitUntil,
+            yieldSlot: scope.yieldSlot,
             logger: scope.logger,
           },
           params,
@@ -365,14 +348,14 @@ export function createMcpCalls(options: McpCallOptions): McpCalls {
     direct: (call, step) =>
       callMcp(
         call,
-        step.signal,
-        step.logger,
-        (response) => directExecution(call, response, step.logger),
         step,
+        (response) => directExecution(call, response, step.logger),
+        call.caller.attendance.kind === 'user'
+          ? (serverUrl, args) =>
+              elicitationOf(call, { ...step, serverUrl, args })
+          : undefined,
       ),
-    fromCode: (call, signal, logger) =>
-      callMcp(call, signal, logger, (response) =>
-        codeExecution(call, response),
-      ),
+    fromCode: (call, step) =>
+      callMcp(call, step, (response) => codeExecution(call, response)),
   };
 }

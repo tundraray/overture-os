@@ -437,6 +437,7 @@ export async function runToolStep(
     deadline: ctx.deadline,
     description: session.description,
     guard: (work) => ctx.guard(work),
+    yieldSlot: () => ctx.yieldSlot(),
   };
   const argsOf = (call: CallState): unknown =>
     loggedArgsOf(sessionTools, { name: requestedName(call), args: call.args });

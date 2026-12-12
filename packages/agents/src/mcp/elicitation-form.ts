@@ -11,13 +11,12 @@ import {
   FORM_SELECT_OPTIONS_MAX,
   type Form,
   type FormAnswers,
+  FormAnswersSchema,
   FormSchema,
   isFormValueEmpty,
   type TaskStatus,
 } from '@overture-os/contracts';
-import type { z } from 'zod';
-
-import { ConfirmationResolutionSchema } from '../session/task-tree';
+import { z } from 'zod';
 
 /** The schema an MCP server sends with `elicitation/create`: a flat object of primitive properties. */
 type RequestedSchema = ElicitRequestFormParams['requestedSchema'];
@@ -235,11 +234,9 @@ function elicitationContent(
     if (isFormValueEmpty(value)) continue;
     const options = optionsOf(property);
     if (options !== null && Array.isArray(value)) {
-      const values = value.map(
-        (label) =>
-          options.find((option) => option.label === label)?.value ?? label,
-      );
-      content[id] = property.type === 'array' ? values : (values[0] ?? '');
+      const values = value.map((label) => optionValue(options, label));
+      // A single choice holds one label: the answers passed the form's check.
+      content[id] = property.type === 'array' ? values : values.join('');
       continue;
     }
     content[id] =
@@ -250,8 +247,22 @@ function elicitationContent(
   return content;
 }
 
-const CANCEL: ElicitResult = { action: 'cancel' };
-const NO_ANSWERS: FormAnswers = { values: {}, other: {} };
+/** A label of the answers is one of the form's: they passed its check (`formViolations`) before they were saved. */
+function optionValue(options: readonly ListOption[], label: string): string {
+  const option = options.find((candidate) => candidate.label === label);
+  if (option === undefined)
+    throw new Error(`the answer "${label}" is none of the form's options`);
+  return option.value;
+}
+
+/** What the server gets when nobody answered its request. */
+export const CANCEL: ElicitResult = { action: 'cancel' };
+
+/** The decision on a server's request as the decision operation saves it: an accept always with its answers. */
+const ElicitationDecisionSchema = z.discriminatedUnion('approve', [
+  z.object({ approve: z.literal(true), answers: FormAnswersSchema }),
+  z.object({ approve: z.literal(false) }),
+]);
 
 /**
  * What the server gets for its request from the question it became (AC-04.2, AC-04.3): an answer — `accept` with
@@ -263,11 +274,11 @@ export function elicitResultOf(
   schema: RequestedSchema,
 ): ElicitResult {
   if (question.status !== 'completed') return CANCEL;
-  const decision = ConfirmationResolutionSchema.parse(question.result);
+  const decision = ElicitationDecisionSchema.parse(question.result);
   return decision.approve
     ? {
         action: 'accept',
-        content: elicitationContent(schema, decision.answers ?? NO_ANSWERS),
+        content: elicitationContent(schema, decision.answers),
       }
     : { action: 'decline' };
 }

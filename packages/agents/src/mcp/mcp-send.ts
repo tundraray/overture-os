@@ -2,7 +2,7 @@ import type { McpAccounts } from './mcp-accounts';
 import type { McpAnswer, McpAuth } from './mcp-client';
 
 /** Where one request goes and with whose credentials: the server's address and the owner's token. */
-interface McpOwnerConnection {
+interface McpServerConnection {
   readonly url: string;
   readonly auth: McpAuth;
 }
@@ -13,10 +13,10 @@ interface McpOwnerConnection {
  * loses the account it used. A server removed or switched off meanwhile is `server_gone`, and nothing is sent
  * (DC-2). The model's calls and the widgets' requests (chat-forms KD-6) both go out through it.
  */
-export async function sendAsOwner<T>(
+export async function sendToMcp<T>(
   accounts: Pick<McpAccounts, 'credentialsFor'>,
   target: { readonly server: string; readonly ownerId: string },
-  send: (connection: McpOwnerConnection) => Promise<McpAnswer<T>>,
+  send: (connection: McpServerConnection) => Promise<McpAnswer<T>>,
 ): Promise<McpAnswer<T> | { readonly kind: 'server_gone' }> {
   const credentials = await accounts.credentialsFor(
     target.server,

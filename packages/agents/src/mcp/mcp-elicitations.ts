@@ -9,19 +9,10 @@ import {
   type Form,
   RuntimeTreeSignalSchema,
 } from '@overture-os/contracts';
-import {
-  DATABASE_CONNECTION,
-  type DatabaseConnection,
-  listenChannel,
-} from '@overture-os/db';
-import {
-  isFinished,
-  RUNTIME_TREE_CHANNEL,
-  TaskControl,
-} from '@overture-os/runtime';
+import { Dispatcher, isFinished, TaskControl } from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
 
-import { elicitationForm, elicitResultOf } from './elicitation-form';
+import { CANCEL, elicitationForm, elicitResultOf } from './elicitation-form';
 
 /** The MCP call a server's request comes in, and until when it may wait for the user. */
 interface ElicitationScope {
@@ -37,10 +28,10 @@ interface ElicitationScope {
   readonly args: Readonly<Record<string, unknown>>;
   /** Epoch ms: the wait ends here with `cancel`, before the step's limit (KD-4). */
   readonly waitUntil: number;
+  /** Frees the step's slot of the runtime while the call waits for the user (`StepContext.yieldSlot`). */
+  readonly yieldSlot: () => void;
   readonly logger: Logger;
 }
-
-const CANCEL: ElicitResult = { action: 'cancel' };
 
 /**
  * An MCP server's request for data during a call (chat-forms KD-4, Flow 2): the request becomes an
@@ -53,8 +44,8 @@ export class McpElicitations {
   constructor(
     @Inject(TaskControl)
     private readonly tasks: Pick<TaskControl, 'ask' | 'get' | 'stop'>,
-    @Inject(DATABASE_CONNECTION)
-    private readonly connection: Pick<DatabaseConnection, 'pool'>,
+    @Inject(Dispatcher)
+    private readonly dispatcher: Pick<Dispatcher, 'subscribeTree'>,
   ) {}
 
   async answer(
@@ -89,6 +80,7 @@ export class McpElicitations {
       waitMs,
     });
     const startedAt = Date.now();
+    scope.yieldSlot();
     try {
       const { questionId, result } = await this.waitForAnswer(
         scope,
@@ -113,9 +105,11 @@ export class McpElicitations {
   }
 
   /**
-   * Listens to the runtime's tree signal first, so the question's end cannot pass unseen, then asks the question
-   * and waits for its end, the limit, the call's end or a lost signal. A question still open then is stopped: the
-   * card leaves the stack, and the end read after it decides what the server gets.
+   * Subscribes to the runtime's tree signal of the process's one listener first, so the question's end cannot pass
+   * unseen, then asks the question and waits for its end, the limit or the call's end. A question still open then
+   * is stopped: the card leaves the stack, and the end read after it decides what the server gets. Without the
+   * signal (`RUNTIME_NOTIFY` off, the listener lost) the wait ends at its limit, and an answer given meanwhile is
+   * still the one the server gets.
    */
   private async waitForAnswer(
     scope: ElicitationScope,
@@ -124,27 +118,12 @@ export class McpElicitations {
   ): Promise<{ readonly questionId: string; readonly result: ElicitResult }> {
     const finished = new Set<string>();
     let wake = () => {};
-    let lost = false;
-    const release = await listenChannel(
-      this.connection.pool,
-      RUNTIME_TREE_CHANNEL,
-      {
-        onPayload: (payload) => {
-          const notice = RuntimeTreeSignalSchema.parse(JSON.parse(payload));
-          if (notice.status === undefined || !isFinished(notice.status)) return;
-          finished.add(notice.taskId);
-          wake();
-        },
-        onLost: (error) => {
-          scope.logger.warn('mcp elicitation lost the tree signal', {
-            callId: scope.callId,
-            error,
-          });
-          lost = true;
-          wake();
-        },
-      },
-    );
+    const unsubscribe = this.dispatcher.subscribeTree((payload) => {
+      const notice = RuntimeTreeSignalSchema.parse(JSON.parse(payload));
+      if (notice.status === undefined || !isFinished(notice.status)) return;
+      finished.add(notice.taskId);
+      wake();
+    });
     try {
       const questionId = await this.tasks.ask(scope.agentId, scope.ownerId, {
         kind: AGENTS_ELICITATION_CONFIRMATION,
@@ -159,7 +138,7 @@ export class McpElicitations {
         }
         wait.signal.addEventListener('abort', done, { once: true });
         wake = () => {
-          if (lost || finished.has(questionId)) done();
+          if (finished.has(questionId)) done();
         };
         if (wait.signal.aborted) done();
         wake();
@@ -172,7 +151,7 @@ export class McpElicitations {
         result: elicitResultOf(question, request.params.requestedSchema),
       };
     } finally {
-      release();
+      unsubscribe();
     }
   }
 }

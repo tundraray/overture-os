@@ -11,7 +11,6 @@ import {
   AgentMessageKindSchema,
   CHILD_FINISHED_KIND,
   ChildFinishedPayloadSchema,
-  ConfirmationKindSchema,
   CREATE_RECORD_TOOL,
   DELETE_RECORD_TOOL,
   EDIT_RECORD_TOOL,
@@ -188,46 +187,10 @@ export function toConfirmation(
   const origin =
     views.find((view) => view.agentId === confirmation.agentId)?.origin ?? null;
   return {
-    decisionId: confirmation.decisionId,
-    agentId: confirmation.agentId,
-    callId: confirmation.callId,
-    description: confirmation.description,
+    ...confirmation,
     origin: origin === null ? null : toRunOrigin(origin),
-    kind: ConfirmationKindSchema.parse(confirmation.kind),
-    tool: confirmation.tool,
-    server: confirmation.server,
-    serverMessage: confirmation.serverMessage,
-    serverUrl: confirmation.serverUrl,
-    args: confirmation.args,
-    content: confirmation.content,
-    status: confirmation.status,
-    resolution:
-      confirmation.resolution === null
-        ? null
-        : {
-            approve: confirmation.resolution.approve,
-            args: confirmation.resolution.args,
-            ...(confirmation.resolution.allowInConversation === true
-              ? { allowInConversation: true }
-              : {}),
-            ...(confirmation.resolution.answers === undefined
-              ? {}
-              : { answers: confirmation.resolution.answers }),
-            ...(confirmation.resolution.comment === undefined
-              ? {}
-              : { comment: confirmation.resolution.comment }),
-          },
     createdAt: iso(confirmation.createdAt),
     resolvedAt: isoOrNull(confirmation.resolvedAt),
-    ...(confirmation.toolTitle === undefined
-      ? {}
-      : { toolTitle: confirmation.toolTitle }),
-    ...(confirmation.argLabels === undefined
-      ? {}
-      : { argLabels: confirmation.argLabels }),
-    ...(confirmation.scriptCode === undefined
-      ? {}
-      : { scriptCode: confirmation.scriptCode }),
   };
 }
 

@@ -54,9 +54,13 @@ function agent(
   };
 }
 
-function confirmation(
-  overrides: Partial<AgentConfirmation>,
-): AgentConfirmation {
+/** A card of a kind without a form. */
+type PlainCard = Exclude<
+  AgentConfirmation,
+  { kind: 'agents.question' | 'agents.elicitation' }
+>;
+
+function confirmation(overrides: Partial<PlainCard>): PlainCard {
   return {
     decisionId: 'd1',
     agentId: 'a1',
@@ -65,8 +69,6 @@ function confirmation(
     kind: 'agents.tool_confirmation',
     tool: 'create_issue',
     server: 'jira',
-    serverMessage: null,
-    serverUrl: null,
     args: { summary: 'Bug' },
     content: { toolDescription: 'Creates an issue' },
     status: 'open',
@@ -105,8 +107,6 @@ describe('conversation view maps confirmations, the agent tree and the pending q
         kind: 'agents.tool_confirmation',
         tool: 'create_issue',
         server: 'jira',
-        serverMessage: null,
-        serverUrl: null,
         args: { summary: 'Bug' },
         content: { toolDescription: 'Creates an issue' },
         status: 'open',
@@ -131,8 +131,6 @@ describe('conversation view maps confirmations, the agent tree and the pending q
         kind: 'agents.tool_confirmation',
         tool: 'create_issue',
         server: 'jira',
-        serverMessage: null,
-        serverUrl: null,
         args: { summary: 'Bug' },
         content: { toolDescription: 'Creates an issue' },
         status: 'resolved',
@@ -171,8 +169,6 @@ describe('conversation view maps confirmations, the agent tree and the pending q
         kind: 'agents.brief',
         tool: 'start_deep_agent',
         server: null,
-        serverMessage: null,
-        serverUrl: null,
         args: {
           deepAgent: RECORD_ID,
           question: 'Q',

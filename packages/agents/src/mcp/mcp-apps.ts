@@ -5,7 +5,7 @@ import {
   type McpAppResource,
   type McpAppToolResult,
 } from '@overture-os/contracts';
-import { McpAccountsRepository, McpServersRepository } from '@overture-os/db';
+import { McpServersRepository } from '@overture-os/db';
 import type { ReadResourceResult } from '@modelcontextprotocol/client';
 import { Inject, Injectable } from '@nestjs/common';
 import { z } from 'zod';
@@ -26,11 +26,9 @@ import type { AgentsConfig } from '../config';
 import { maskValue } from '../tools/results/large-result';
 import { McpAccounts } from './mcp-accounts';
 import { type McpAnswer, McpClient } from './mcp-client';
-import type { McpFailureReason } from './mcp-failure';
-import { sendAsOwner } from './mcp-send';
+import { sendToMcp } from './mcp-send';
 import {
   type McpAppServer,
-  isPersonalServer,
   mcpAppCallVerdict,
   mcpAppServerOpen,
 } from './mcp-tool';
@@ -51,10 +49,7 @@ export type McpAppAnswer<T> =
   | { readonly kind: 'result'; readonly result: T }
   | { readonly kind: 'refused'; readonly reason: McpAppRefusalReason }
   | { readonly kind: 'not_app_resource' }
-  | {
-      readonly kind: 'failed';
-      readonly reason: McpFailureReason | 'auth_required';
-    };
+  | { readonly kind: 'failed' };
 
 /** The MCP Apps part of a resource's `_meta`: its CSP and permissions; a malformed one is read as absent. */
 const ResourceUiMetaSchema = z.object({
@@ -74,8 +69,6 @@ export class McpApps {
   constructor(
     @Inject(McpServersRepository)
     private readonly mcpServerRows: McpServersRepository,
-    @Inject(McpAccountsRepository)
-    private readonly mcpAccountRows: McpAccountsRepository,
     @Inject(ACCESS_GATE) private readonly access: Pick<AccessGate, 'tools'>,
     @Inject(ACCESS_AUDIT) private readonly audit: AccessAudit,
     @Inject(McpClient) private readonly client: McpClient,
@@ -108,7 +101,7 @@ export class McpApps {
       });
       return { kind: 'refused', reason: 'no_access' };
     }
-    const answer = await sendAsOwner(this.accounts, scope, (connection) =>
+    const answer = await sendToMcp(this.accounts, scope, (connection) =>
       this.client.readResource({
         ...connection,
         timeoutMs: this.callTimeoutMs,
@@ -117,11 +110,11 @@ export class McpApps {
     );
     const read = resourceOf(answer, uri);
     const durationMs = Date.now() - startedAt;
-    if (read.kind === 'failed')
+    if (answer.kind === 'auth_required' || answer.kind === 'failure')
       this.logger.warn('mcp app resource read failed', {
         ...fields,
         outcome: 'failed',
-        reason: read.reason,
+        reason: answer.kind === 'failure' ? answer.reason : answer.kind,
         durationMs,
       });
     else
@@ -148,7 +141,7 @@ export class McpApps {
     const verdict = mcpAppCallVerdict(await this.serverOf(scope), call.tool);
     if (verdict.kind === 'refused')
       return this.refuseCall(scope, call.tool, verdict.reason);
-    const answer = await sendAsOwner(this.accounts, scope, (connection) =>
+    const answer = await sendToMcp(this.accounts, scope, (connection) =>
       this.client.callTool({
         ...connection,
         timeoutMs: this.callTimeoutMs,
@@ -172,10 +165,7 @@ export class McpApps {
       reason: answer.kind === 'failure' ? answer.reason : null,
       durationMs: Date.now() - startedAt,
     });
-    if (answer.kind === 'auth_required')
-      return { kind: 'failed', reason: 'auth_required' };
-    if (answer.kind === 'failure')
-      return { kind: 'failed', reason: answer.reason };
+    if (answer.kind !== 'result') return { kind: 'failed' };
     const { content, structuredContent, isError } = answer.result;
     return {
       kind: 'result',
@@ -213,18 +203,13 @@ export class McpApps {
     return { kind: 'refused', reason };
   }
 
-  /** The server's row, the user's rights and, for a personal server, whether he has an account on it. */
+  /** The server's row and the user's rights. */
   private async serverOf(scope: McpAppScope): Promise<McpAppServer> {
     const [row, access] = await Promise.all([
       this.mcpServerRows.find(scope.server),
       this.access.tools(scope.ownerId),
     ]);
-    const connected =
-      row !== undefined &&
-      isPersonalServer(row) &&
-      (await this.mcpAccountRows.find(scope.server, scope.ownerId)) !==
-        undefined;
-    return { row, access, connected };
+    return { row, access };
   }
 }
 
@@ -244,10 +229,7 @@ function resourceOf(
 ): McpAppAnswer<McpAppResource> {
   if (answer.kind === 'server_gone')
     return { kind: 'refused', reason: 'no_access' };
-  if (answer.kind === 'auth_required')
-    return { kind: 'failed', reason: 'auth_required' };
-  if (answer.kind === 'failure')
-    return { kind: 'failed', reason: answer.reason };
+  if (answer.kind !== 'result') return { kind: 'failed' };
   const content = answer.result.contents.find(
     (candidate) => candidate.mimeType === MCP_APP_MIME_TYPE,
   );

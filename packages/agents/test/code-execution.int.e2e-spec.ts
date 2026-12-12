@@ -852,7 +852,7 @@ describe('INT-2: a write run - nothing moves before the decision, and only the c
             ownerId,
             approve: true,
           }),
-        ).toBe('resolved');
+        ).toEqual({ outcome: 'resolved' });
 
         // Then: while the script's first note is at the server, the run's row is in `sending`: the run started only
         // after the intent was written (Invariant 3)
@@ -946,7 +946,7 @@ describe('INT-2: a write run - nothing moves before the decision, and only the c
             ownerId,
             approve: false,
           }),
-        ).toBe('resolved');
+        ).toEqual({ outcome: 'resolved' });
         await untilTurnEnds(writer, writerScript, 2);
 
         // Then: the script never ran: no call reached a server, no executor process started, no call from code was written
@@ -1085,7 +1085,7 @@ describe('INT-2: a write run - nothing moves before the decision, and only the c
             ownerId,
             approve: true,
           }),
-        ).toBe('resolved');
+        ).toEqual({ outcome: 'resolved' });
         await writerScript.called(2);
         await waitForTaskStatus(second, agentId, ownerId, 'waiting');
 
@@ -1155,7 +1155,7 @@ describe('INT-2: a write run - nothing moves before the decision, and only the c
             ownerId,
             approve: true,
           }),
-        ).toBe('resolved');
+        ).toEqual({ outcome: 'resolved' });
         await untilTurnEnds(writer, writerScript, 2);
 
         // Then: the built name was refused not_in_confirmed_script with a text naming the tool, and the server never saw it
@@ -1808,7 +1808,7 @@ describe('INT-4: a run that is cancelled or limited - interrupt, stop, the per-u
             ownerId,
             approve: true,
           }),
-        ).toBe('resolved');
+        ).toEqual({ outcome: 'resolved' });
         await waitFor(
           () =>
             fixtureCallsOf(fixture.callLog, { tool: 'create_incident_note' }),

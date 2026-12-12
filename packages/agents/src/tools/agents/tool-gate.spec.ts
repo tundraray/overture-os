@@ -168,6 +168,7 @@ const OUTSIDE = {
   logger: SILENT,
   guard: NO_SERVER_CALLS,
   deadline: Number.MAX_SAFE_INTEGER,
+  yieldSlot: () => {},
   description: 'Agent',
 };
 
@@ -480,6 +481,7 @@ function stepContext(): StepContext {
     messages: [],
     signal: new AbortController().signal,
     deadline: Number.MAX_SAFE_INTEGER,
+    yieldSlot: () => {},
     logger: SILENT,
     guard: NO_SERVER_CALLS,
     guardWithDelivery: NO_SERVER_CALLS,

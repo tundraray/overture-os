@@ -93,7 +93,7 @@ export type ConfirmationCard =
  */
 export type OutsideContext = Pick<
   StepContext,
-  'signal' | 'logger' | 'guard' | 'deadline'
+  'signal' | 'logger' | 'guard' | 'deadline' | 'yieldSlot'
 > & { readonly description: string };
 
 /** The user's decision a confirmed call is sent with (`sendConfirmed`). */

@@ -178,12 +178,15 @@ export type FormStep = z.infer<typeof FormStepSchema>;
 export type ChoiceStep = z.infer<typeof ChoiceStepSchema>;
 export type FieldsStep = z.infer<typeof FieldsStepSchema>;
 
-/** The fields of a form in their order: each section of each `fields` step. */
+/** The fields of a `fields` step in their order: each field of each section. */
+export function stepFields(step: Pick<FieldsStep, 'sections'>): FormField[] {
+  return step.sections.flatMap((section) => section.fields);
+}
+
+/** The fields of a form in their order: each field of each `fields` step. */
 export function formFields(form: Pick<Form, 'steps'>): FormField[] {
   return form.steps.flatMap((step) =>
-    step.kind === 'fields'
-      ? step.sections.flatMap((section) => section.fields)
-      : [],
+    step.kind === 'fields' ? stepFields(step) : [],
   );
 }
 

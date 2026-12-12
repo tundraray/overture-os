@@ -416,7 +416,7 @@ async function startDeepResearch(
       ownerId,
       approve: true,
     }),
-  ).toBe('resolved');
+  ).toEqual({ outcome: 'resolved' });
   const [coordinator] = await waitFor(
     () => deepAgentsUnder(harness, root.rootId, ownerId),
     (found) => found.length > 0,
@@ -564,7 +564,7 @@ describe('deep-agents / agent-types - the brief and the deep agent run (in-proce
               result: 'causes with the evidence for each',
             },
           }),
-        ).toBe('resolved');
+        ).toEqual({ outcome: 'resolved' });
         const [coordinator] = await waitFor(
           () => deepAgentsUnder(harness, a.rootId, ownerA),
           (found) => found.length > 0,
@@ -630,7 +630,7 @@ describe('deep-agents / agent-types - the brief and the deep agent run (in-proce
             ownerId: ownerA,
             approve: true,
           }),
-        ).toBe('already_resolved');
+        ).toEqual({ outcome: 'already_resolved' });
         expect(await deepAgentsUnder(harness, a.rootId, ownerA)).toHaveLength(
           1,
         );
@@ -683,7 +683,7 @@ describe('deep-agents / agent-types - the brief and the deep agent run (in-proce
             ownerId: ownerB,
             approve: true,
           }),
-        ).toBe('resolved');
+        ).toEqual({ outcome: 'resolved' });
         const coordinatorsB = await waitFor(
           () => deepAgentsUnder(harness, b.rootId, ownerB),
           (found) => found.length > 0,
@@ -723,7 +723,7 @@ describe('deep-agents / agent-types - the brief and the deep agent run (in-proce
             ownerId: ownerC,
             approve: false,
           }),
-        ).toBe('resolved');
+        ).toEqual({ outcome: 'resolved' });
         await c.rootScript.called(3);
         expect(lastToolOutput(c.rootScript, 3)).toEqual([
           {
@@ -1116,7 +1116,7 @@ describe('deep-agents / agent-types - the brief and the deep agent run (in-proce
             ownerId,
             approve: true,
           }),
-        ).toBe('resolved');
+        ).toEqual({ outcome: 'resolved' });
         const [coordinator] = await waitFor(
           () => deepAgentsUnder(harness, root.rootId, ownerId),
           (found) => found.length > 0,

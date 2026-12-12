@@ -8,6 +8,8 @@ import {
   DATABASE_CONNECTION,
   type DatabaseConnection,
   Db,
+  // oxlint-disable-next-line no-restricted-imports -- the db package's one LISTEN, not a table (KD-6 bans tables).
+  listenChannel,
   type RuntimeInboxRow,
   RuntimeTasksRepository,
   type RuntimeTaskRow,
@@ -112,7 +114,9 @@ export class Dispatcher {
   private tickInFlight: Promise<void> | undefined;
   private tickRequested = false;
   private loopFailures = 0;
-  private listener: pg.PoolClient | undefined;
+  private releaseListener: (() => void) | undefined;
+  /** Who hears the `runtime_tree` notifications of the process's one listener besides the dispatcher. */
+  private readonly treeSubscribers = new Set<(payload: string) => void>();
   private shutdownSignal = deferred();
   private readonly deps: DispatcherDeps;
 
@@ -170,7 +174,17 @@ export class Dispatcher {
     this.shutdownSignal.resolve();
     await this.deps.running.abortAll('shutdown');
     await Promise.all(this.steps);
-    this.dropListener();
+    this.releaseListener?.();
+    this.releaseListener = undefined;
+  }
+
+  /**
+   * Hears each `runtime_tree` notification the process's one listener gets, while `RUNTIME_NOTIFY` is on and the
+   * listener holds; returns the unsubscribe. A missed notification is not repeated.
+   */
+  subscribeTree(subscriber: (payload: string) => void): () => void {
+    this.treeSubscribers.add(subscriber);
+    return () => this.treeSubscribers.delete(subscriber);
   }
 
   /** Runs a tick soon: a hint (NOTIFY, a freed slot), never the guarantee — that is the poll. */
@@ -218,17 +232,28 @@ export class Dispatcher {
         if (!claimed) this.busySlots -= 1;
       }
       if (!claimed) return;
-      this.track(this.runStep(claimed));
+      const freeSlot = this.slotFreer();
+      this.track(this.runStep(claimed, freeSlot), freeSlot);
     }
   }
 
-  private track(step: Promise<void>): void {
+  private track(step: Promise<void>, freeSlot: () => void): void {
     this.steps.add(step);
     void step.finally(() => {
       this.steps.delete(step);
+      freeSlot();
+    });
+  }
+
+  /** Frees one taken slot and ticks, once: at the step's end or earlier through `yieldSlot`. */
+  private slotFreer(): () => void {
+    let freed = false;
+    return () => {
+      if (freed) return;
+      freed = true;
       this.busySlots -= 1;
       this.wake();
-    });
+    };
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -298,7 +323,10 @@ export class Dispatcher {
   // ---------------------------------------------------------------------------------------------
 
   /** Runs the claimed step to its write; never rejects. */
-  private async runStep(claimed: ClaimedTask): Promise<void> {
+  private async runStep(
+    claimed: ClaimedTask,
+    freeSlot: () => void,
+  ): Promise<void> {
     const { task, messages, handle } = claimed;
     const step = new TaskStepContext(
       {
@@ -313,6 +341,7 @@ export class Dispatcher {
         messages,
         signal: handle.signal,
         deadline: this.deps.clock.now().getTime() + this.deps.config.stepMs,
+        freeSlot,
       },
     );
     const startedAt = Date.now();
@@ -555,29 +584,22 @@ export class Dispatcher {
    */
   private async listen(): Promise<void> {
     const { config, pool, logger } = this.deps;
-    if (!config.notify || this.listener || !this.started) return;
-    let client: pg.PoolClient | undefined;
+    if (!config.notify || this.releaseListener || !this.started) return;
     try {
-      client = await pool.connect();
-      client.on('notification', () => this.wake());
-      client.on('error', (error) => {
-        logger.warn('listen connection lost, polling until it is back', {
-          error,
-        });
-        this.dropListener(error);
+      this.releaseListener = await listenChannel(pool, RUNTIME_TREE_CHANNEL, {
+        onPayload: (payload) => {
+          this.wake();
+          for (const subscriber of this.treeSubscribers) subscriber(payload);
+        },
+        onLost: (error) => {
+          this.releaseListener = undefined;
+          logger.warn('listen connection lost, polling until it is back', {
+            error,
+          });
+        },
       });
-      await client.query(`LISTEN "${RUNTIME_TREE_CHANNEL}"`);
-      this.listener = client;
     } catch (error) {
-      client?.release(error instanceof Error ? error : true);
       logger.warn('listen failed, polling only', { error });
     }
-  }
-
-  private dropListener(error?: Error): void {
-    const client = this.listener;
-    this.listener = undefined;
-    // A connection that was listening goes back destroyed: it must not serve queries.
-    client?.release(error ?? true);
   }
 }

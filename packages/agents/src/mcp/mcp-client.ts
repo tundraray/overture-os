@@ -171,7 +171,10 @@ async function withConnection<T>(
   if (elicitation !== undefined)
     client.setRequestHandler('elicitation/create', async ({ params }) => {
       // Only the form mode is declared, so the SDK refuses a request by address before this handler.
-      if (params.mode === 'url') return { action: 'cancel' };
+      if (params.mode === 'url')
+        throw new Error(
+          'an undeclared url-mode elicitation reached the handler',
+        );
       budget.pause();
       try {
         return await elicitation.answer(

@@ -6,7 +6,7 @@ export {
   type DatabaseOptions,
 } from './database';
 export { Db } from './db';
-export { type ChannelHandlers, listenChannel } from './listen-channel';
+export { listenChannel } from './listen-channel';
 export { DbModule } from './db.module';
 export { DATABASE, DATABASE_CONNECTION } from './db.tokens';
 export * from './repositories';

@@ -127,18 +127,18 @@ export function isModelVisible(
   return tool.modelVisible !== false;
 }
 
-/** A server as a widget's request finds it (chat-forms KD-6): its row, the user's rights and whether he has an account on it. */
+/**
+ * A server as a widget's request finds it (chat-forms KD-6): its row and the user's rights. Whether he has an
+ * account on a personal server is the send's to find out (`sendToMcp`: `auth_required`).
+ */
 export interface McpAppServer {
   readonly row: McpServerRow | undefined;
   readonly access: ToolAccess;
-  /** The user has an account on the server; read only for a personal server. */
-  readonly connected: boolean;
 }
 
 /** The tools of the server a widget may reach: those of the turn's list rule (`allowedServerTools`), app-only included. */
-function mcpAppTools({ row, access, connected }: McpAppServer): McpTool[] {
-  if (row === undefined || (isPersonalServer(row) && !connected)) return [];
-  return allowedServerTools(row, access);
+function mcpAppTools({ row, access }: McpAppServer): McpTool[] {
+  return row === undefined ? [] : allowedServerTools(row, access);
 }
 
 /** A widget may read its server's resources: the server is open to the user as for the turn's list. */

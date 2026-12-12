@@ -20,7 +20,7 @@ import {
   VersionSchema,
 } from '../agents/library';
 import { SessionTaskStatusSchema, TaskStatusSchema } from '../agents/runtime';
-import { FormAnswersSchema, FormViolationSchema } from './form';
+import { FormAnswersSchema, FormSchema, FormViolationSchema } from './form';
 import {
   ApiErrorSchema,
   DocumentRefSchema,
@@ -921,8 +921,8 @@ export const ConfirmationStatusSchema = z.enum([
 ]);
 export type ConfirmationStatus = z.infer<typeof ConfirmationStatusSchema>;
 
-/** A decision request in any status. */
-export const ConfirmationSchema = z.object({
+/** The fields of a decision request every kind has. */
+const ConfirmationShape = {
   decisionId: z.string().min(1),
   agentId: z.string().min(1),
   /** The tool call that asked: an `ask_user` row finds its decision by it (chat-forms, «Операции»). */
@@ -931,13 +931,8 @@ export const ConfirmationSchema = z.object({
   description: z.string(),
   /** The record the asking agent started from; `null` for a conversation's root. */
   origin: RunOriginSchema.nullable(),
-  kind: ConfirmationKindSchema,
   tool: z.string().min(1),
   server: z.string().nullable(),
-  /** The server's message of an `agents.elicitation` card, whole; `null` on other kinds. */
-  serverMessage: z.string().nullable(),
-  /** The server's address from the registry on an `agents.elicitation` card; `null` on other kinds. */
-  serverUrl: z.string().nullable(),
   /** The arguments the model requested. */
   args: z.unknown(),
   /** The card content: the tool's confirmation content (for a brief: the deep agent and its three fields). */
@@ -960,7 +955,35 @@ export const ConfirmationSchema = z.object({
   createdAt: z.iso.datetime(),
   resolvedAt: z.iso.datetime().nullable(),
   ...ToolDisplayShape,
-});
+};
+
+/**
+ * A decision request in any status, by kind: an `agents.question` card holds its form; an `agents.elicitation`
+ * card holds the form of the server's request, the server's name, its address from the registry and its message
+ * whole (chat-forms KD-4).
+ */
+export const ConfirmationSchema = z.discriminatedUnion('kind', [
+  z.object({
+    ...ConfirmationShape,
+    kind: ConfirmationKindSchema.exclude([
+      AGENTS_QUESTION_CONFIRMATION,
+      AGENTS_ELICITATION_CONFIRMATION,
+    ]),
+  }),
+  z.object({
+    ...ConfirmationShape,
+    kind: z.literal(AGENTS_QUESTION_CONFIRMATION),
+    content: FormSchema,
+  }),
+  z.object({
+    ...ConfirmationShape,
+    kind: z.literal(AGENTS_ELICITATION_CONFIRMATION),
+    content: FormSchema,
+    server: z.string(),
+    serverUrl: z.string(),
+    serverMessage: z.string(),
+  }),
+]);
 export type Confirmation = z.infer<typeof ConfirmationSchema>;
 
 // ---------------------------------------------------------------------------------------------------

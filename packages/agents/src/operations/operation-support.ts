@@ -1,5 +1,8 @@
 import type { Logger } from '@overture-os/common';
-import { AGENTS_ELICITATION_CONFIRMATION } from '@overture-os/contracts';
+import {
+  AGENTS_ELICITATION_CONFIRMATION,
+  FormSchema,
+} from '@overture-os/contracts';
 import type { Db } from '@overture-os/db';
 import {
   RuntimeError,
@@ -52,6 +55,7 @@ export const ElicitationQuestionSchema = z.object({
   kind: z.literal(AGENTS_ELICITATION_CONFIRMATION),
   payload: ConfirmationPayloadSchema.extend({
     server: z.string(),
+    content: FormSchema,
     requestedSchema: z.record(z.string(), z.unknown()),
     serverMessage: z.string(),
     serverUrl: z.string(),

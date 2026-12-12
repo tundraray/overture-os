@@ -1,5 +1,5 @@
 import type {
-  ConfirmationStatus,
+  Confirmation,
   FileSummary,
   Mention,
   MessageTool,
@@ -211,38 +211,16 @@ export type AgentHistoryEntry =
       };
     };
 
-/** A confirmation request of a tree in any status (design-chat.md, Confirmation; KD-6). */
-export interface AgentConfirmation extends ToolDisplay {
-  readonly decisionId: string;
-  readonly agentId: string;
-  /** The tool call that asked. */
-  readonly callId: string;
-  /** The agent's description. */
-  readonly description: string;
-  /** Decision kind: `agents.tool_confirmation` or the kind of an upper part's tool. */
-  readonly kind: string;
-  readonly tool: string;
-  readonly server: string | null;
-  /** The server's message of an `agents.elicitation` card, whole; `null` on other kinds. */
-  readonly serverMessage: string | null;
-  /** The server's address from the registry on an `agents.elicitation` card; `null` on other kinds. */
-  readonly serverUrl: string | null;
-  /** The arguments the model requested. */
-  readonly args: unknown;
-  /** The card content: the tool's `confirmation.content(args)`, or `{ toolDescription }`. */
-  readonly content: unknown;
-  readonly status: ConfirmationStatus;
-  /** Set when `resolved`: the decision and the arguments the call ran with (edited or requested). */
-  readonly resolution: {
-    readonly approve: boolean;
-    readonly args: unknown;
-    /** Only when the answer was «allow in this conversation». */
-    readonly allowInConversation?: true;
-    /** Only on an answered `agents.question` card (agent-guidance KD-1) and an accepted `agents.elicitation` one. */
-    readonly answers?: FormAnswers;
-    /** Only on a refusal the user gave one with. */
-    readonly comment?: string;
-  } | null;
-  readonly createdAt: Date;
-  readonly resolvedAt: Date | null;
-}
+/**
+ * A confirmation request of a tree in any status (design-chat.md, Confirmation; KD-6): the contract's card by kind,
+ * without the record the asking agent started from, its times as dates.
+ */
+export type AgentConfirmation = AgentCard<Confirmation>;
+
+/** One kind of the card at a time, so `kind` still tells the kinds apart. */
+type AgentCard<Card> = Card extends unknown
+  ? Omit<Card, 'origin' | 'createdAt' | 'resolvedAt'> & {
+      readonly createdAt: Date;
+      readonly resolvedAt: Date | null;
+    }
+  : never;

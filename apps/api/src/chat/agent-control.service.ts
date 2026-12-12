@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   AgentsError,
+  agentTask,
   McpApps,
   type McpAppAnswer,
   ViewOperations,
@@ -40,7 +41,7 @@ import {
   Db,
   SendKeysRepository,
 } from '@overture-os/db';
-import { Inbox, monthOf, TokenLedger } from '@overture-os/runtime';
+import { Inbox, monthOf, TaskControl, TokenLedger } from '@overture-os/runtime';
 import { mcpAnswer } from '../agents/mcp.errors';
 import { apiError, httpError, httpErrorWith } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
@@ -101,6 +102,8 @@ export class AgentControlService {
     private readonly training: TrainingService,
     /** The bridge of MCP App widgets (chat-forms KD-5, KD-6). */
     @Inject(McpApps) private readonly mcpApps: McpApps,
+    @Inject(TaskControl)
+    private readonly taskControl: Pick<TaskControl, 'get'>,
     @Inject(LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'chat.agent-control' });
@@ -335,25 +338,26 @@ export class AgentControlService {
           : { comment: decision.comment }),
       }),
     );
-    if (
-      outcome === 'not_mcp_card' ||
-      outcome === 'not_question_card' ||
-      outcome === 'comment_refused'
-    )
-      throw httpError('VALIDATION_FAILED');
-    if (typeof outcome !== 'string')
-      throw httpErrorWith('VALIDATION_FAILED', {
-        reason: 'answers_invalid',
-        violations: outcome.violations,
-      } satisfies Pick<AnswersInvalidError, 'reason' | 'violations'>);
-    if (outcome === 'connect_mismatch')
-      throw apiError(
-        400,
-        'VALIDATION_FAILED',
-        'The decision does not match the connection card',
-        'connect_mismatch',
-      );
-    return { outcome };
+    switch (outcome.outcome) {
+      case 'not_mcp_card':
+      case 'not_question_card':
+      case 'comment_refused':
+        throw httpError('VALIDATION_FAILED');
+      case 'answers_invalid':
+        throw httpErrorWith('VALIDATION_FAILED', {
+          reason: 'answers_invalid',
+          violations: outcome.violations,
+        } satisfies Pick<AnswersInvalidError, 'reason' | 'violations'>);
+      case 'connect_mismatch':
+        throw apiError(
+          400,
+          'VALIDATION_FAILED',
+          'The decision does not match the connection card',
+          'connect_mismatch',
+        );
+      default:
+        return { outcome: outcome.outcome };
+    }
   }
 
   /**
@@ -367,7 +371,7 @@ export class AgentControlService {
     request: McpAppRequest,
   ): Promise<McpAppResponse> {
     if (!isUuid(agentId)) throw agentNotFound();
-    await this.views.get(agentId, ownerId);
+    await agentTask(this.taskControl, agentId, ownerId);
     if (request.method === 'resources/list') return { resources: [] };
     const scope = { ownerId, agentId, server: request.params.serverId };
     if (request.method === 'tools/call')

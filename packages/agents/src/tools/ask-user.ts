@@ -10,6 +10,7 @@ import {
   FormSchema,
   type FormValue,
   isFormValueEmpty,
+  stepFields,
 } from '@overture-os/contracts';
 
 import type { OutsideAgentTool } from './tool';
@@ -81,11 +82,9 @@ function answersText(form: Form, answers: FormAnswers | null): string {
       ];
     return [
       `${head}: ${step.title}`,
-      ...step.sections.flatMap((section) =>
-        section.fields.map(
-          (field) =>
-            `- ${field.label}: ${shown(fieldText(field, answers?.values[field.id]))}`,
-        ),
+      ...stepFields(step).map(
+        (field) =>
+          `- ${field.label}: ${shown(fieldText(field, answers?.values[field.id]))}`,
       ),
     ];
   });

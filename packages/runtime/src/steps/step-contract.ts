@@ -57,6 +57,12 @@ export interface StepContext {
    * for data, chat-forms KD-4) ends before it, so the step is not failed with `step_timeout`.
    */
   readonly deadline: number;
+  /**
+   * Gives the step's slot of `RUNTIME_CONCURRENCY` back while the step goes on, so other tasks run meanwhile: for a
+   * step about to wait for a human inside it (an MCP server's request for data, chat-forms KD-4). A second call
+   * does nothing, and the step's end frees no second slot.
+   */
+  yieldSlot(): void;
   /** Bound to `taskId`, `rootId`, `ownerId`, `stepNo` and the attempt. */
   readonly logger: Logger;
   /**
