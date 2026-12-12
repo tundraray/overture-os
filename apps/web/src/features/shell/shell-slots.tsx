@@ -4,10 +4,17 @@ import {
   AGENTS_ACTION_PLAN_CONFIRMATION,
   AGENTS_BRIEF_CONFIRMATION,
   AGENTS_CONNECT_CONFIRMATION,
+  AGENTS_ELICITATION_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
+  ASK_USER_TOOL,
+  FormSchema,
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
   LIBRARY_RECORD_CONFIRMATION,
+  MANAGE_SCHEDULE_TOOL,
+  MANAGE_TASK_TOOL,
+  NOTEPAD_CREATE_TOOL,
+  PRESENT_TOOL,
   TRAINER_OFFER_CONFIRMATION,
   TRAINER_PLAN_CONFIRMATION,
 } from '@overture-os/contracts';
@@ -21,13 +28,29 @@ import {
 } from '@/features/chat/cards/event-line';
 import { InstructionsCard } from '@/features/chat/cards/instructions-card';
 import { DocumentCompact } from '@/features/chat/cards/notepad-document';
-import { QuestionCard } from '@/features/chat/cards/question-card';
+import {
+  ElicitationCard,
+  QuestionCard,
+} from '@/features/chat/cards/question-card';
+import { QuestionReceipt } from '@/features/chat/cards/question-receipt';
 import { RunCard } from '@/features/chat/cards/run-card';
 import {
   feedPartComponents,
+  feedToolkit,
   type FeedWidgets,
 } from '@/features/chat/feed/feed-widgets';
-import { FEED_PART } from '@/features/chat/feed/to-feed';
+import {
+  documentCardOf,
+  FEED_PART,
+  PROCEDURE_TOOL,
+  procedureOf,
+  scheduleCardOf,
+  taskCardOf,
+  type DocumentPartData,
+} from '@/features/chat/feed/to-feed';
+import { presentationSpec } from '@/features/chat/presentation/presentation-spec';
+import { PresentationView } from '@/features/chat/presentation/presentation-view';
+import { ProcedureRow } from '@/features/chat/thread/tool-fallback.aui';
 import { FileCompact } from '@/features/chat/file-compact';
 import { ScheduleCard } from '@/features/schedules/schedule-card';
 import { TaskCard } from '@/features/tracker/task-card';
@@ -42,7 +65,18 @@ import {
   TrainingCompact,
   TrainingRoundLine,
 } from '@/features/training/training-card';
+import type { PanelTab } from '@/lib/shell/panel-store';
 import type { ShellSlots } from '@/lib/shell/shell-slots';
+
+/** A document card's tab; an inherited document stays with the source conversation: no «Открыть» (compact-card.md, «В ветке»). */
+const documentTab = (
+  data: DocumentPartData,
+  name: string,
+  { threadId }: { threadId: string | null },
+): PanelTab | null =>
+  data.inherited || threadId === null
+    ? null
+    : { kind: 'document', threadId, documentId: data.documentId, name };
 
 /**
  * The registry of feed widget kinds (feed-widgets design-web.md, KD-1; code-system feed-widget.md): each part and
@@ -67,11 +101,7 @@ const FEED_WIDGETS = {
   [FEED_PART.document]: {
     class: 'card',
     Compact: DocumentCompact,
-    // An inherited document stays with the source conversation: no «Открыть» (compact-card.md, «В ветке»).
-    tab: (data, name, { threadId }) =>
-      data.inherited || threadId === null
-        ? null
-        : { kind: 'document', threadId, documentId: data.documentId, name },
+    tab: documentTab,
   },
   // The conversation's one tab «Test»: every test run card selects it.
   [FEED_PART.testRunCard]: {
@@ -85,20 +115,6 @@ const FEED_WIDGETS = {
     Compact: TrainingCompact,
     tab: () => ({ kind: 'run' }),
   },
-  [FEED_PART.scheduleCard]: {
-    class: 'card',
-    Compact: ScheduleCard,
-    tab: (data, name) => ({
-      kind: 'schedule',
-      scheduleId: data.scheduleId,
-      name,
-    }),
-  },
-  [FEED_PART.taskCard]: {
-    class: 'card',
-    Compact: TaskCard,
-    tab: (data, name) => ({ kind: 'task', taskId: data.taskId, name }),
-  },
   // A file's card opens it by its kind itself — a panel tab, a new browser tab or the download — so the registry builds
   // no tab for it (file-preview KD-5).
   [FEED_PART.file]: { class: 'card', Compact: FileCompact, tab: () => null },
@@ -106,6 +122,8 @@ const FEED_WIDGETS = {
   [AGENTS_BRIEF_CONFIRMATION]: { waiting: DecisionCard },
   [LIBRARY_RECORD_CONFIRMATION]: { waiting: DecisionCard },
   [AGENTS_QUESTION_CONFIRMATION]: { waiting: QuestionCard },
+  // A server's request in the middle of its tool's call: the question card's body (chat-forms KD-4).
+  [AGENTS_ELICITATION_CONFIRMATION]: { waiting: ElicitationCard },
   [IDENTITY_INSTRUCTIONS_CONFIRMATION]: { waiting: InstructionsCard },
   // The order of steps (turn-context KD-3): DecisionCard picks its «Proposed steps» variant by the kind.
   [AGENTS_ACTION_PLAN_CONFIRMATION]: { waiting: DecisionCard },
@@ -114,12 +132,51 @@ const FEED_WIDGETS = {
   // The test-run trainer's cards (create-and-test KD-3): its plan, and a library agent that already fits the task.
   [TRAINER_PLAN_CONFIRMATION]: { waiting: PlanCard },
   [TRAINER_OFFER_CONFIRMATION]: { waiting: OfferCard },
+  // The tools whose calls have their own view, by the exact name the call carries.
+  tools: {
+    [MANAGE_SCHEDULE_TOOL]: {
+      class: 'card',
+      dataOf: scheduleCardOf,
+      Compact: ScheduleCard,
+      tab: (data, name) => ({
+        kind: 'schedule',
+        scheduleId: data.scheduleId,
+        name,
+      }),
+    },
+    [MANAGE_TASK_TOOL]: {
+      class: 'card',
+      dataOf: taskCardOf,
+      Compact: TaskCard,
+      tab: (data, name) => ({ kind: 'task', taskId: data.taskId, name }),
+    },
+    // Only the chat agent's document is a card: a subagent's comes under its report (document-coediting KD-7).
+    [NOTEPAD_CREATE_TOOL]: {
+      class: 'card',
+      dataOf: documentCardOf,
+      Compact: DocumentCompact,
+      tab: documentTab,
+    },
+    [PRESENT_TOOL]: {
+      class: 'answer',
+      dataOf: ({ args, artifact }) => presentationSpec(args, artifact),
+      Answer: PresentationView,
+    },
+    [PROCEDURE_TOOL]: { class: 'row', dataOf: procedureOf, Row: ProcedureRow },
+    // The receipt of a closed question (chat-forms C3 web): its form from the call's arguments.
+    [ASK_USER_TOOL]: {
+      class: 'row',
+      dataOf: ({ args }) => FormSchema.safeParse(args).data ?? null,
+      Row: QuestionReceipt,
+    },
+  },
 } satisfies FeedWidgets;
 
 /** The shell's slots (`ShellSlots`): one value for every shell, as the areas' components are. */
 export const SHELL_SLOTS: ShellSlots = {
   feedWidgets: FEED_WIDGETS,
   feedParts: feedPartComponents(FEED_WIDGETS),
+  feedTools: feedToolkit(FEED_WIDGETS),
   TrainerFooter,
   TrainingLine,
   TrainingBlock,

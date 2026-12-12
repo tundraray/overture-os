@@ -410,7 +410,7 @@ function ActionRow({
             </span>
           )}
         </span>
-        <span className="text-muted-foreground truncate text-xs leading-4">
+        <span className="text-muted-foreground truncate text-caption">
           {hint}
         </span>
       </span>

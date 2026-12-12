@@ -35,10 +35,10 @@ import {
   VersionChanges,
 } from '@/features/training/training-parts';
 
-const CAPTION = 'text-muted-foreground text-xs leading-4';
-const TEXT = 'text-foreground text-sm leading-5 whitespace-pre-wrap';
+const CAPTION = 'text-muted-foreground text-caption';
+const TEXT = 'text-foreground text-ui whitespace-pre-wrap';
 const LINK =
-  'text-primary w-fit text-sm leading-5 font-medium underline-offset-4 hover:underline touch:min-h-10';
+  'text-primary w-fit text-ui font-medium underline-offset-4 hover:underline touch:min-h-10';
 
 /**
  * The tab "Test" / "Training" of the run's own conversation (self-learning UXRD TR-02, create-and-test UXRD
@@ -94,7 +94,7 @@ function RunView<T>({
   if (view.status === 'error') {
     return (
       <div className="flex flex-col items-center gap-3 py-6 text-center">
-        <p className="text-foreground text-sm leading-5">{t('loadFailed')}</p>
+        <p className="text-foreground text-ui">{t('loadFailed')}</p>
         <Button variant="outline" size="sm" onClick={view.reload}>
           {t('retry')}
         </Button>
@@ -108,7 +108,7 @@ function RunView<T>({
 function NotFound() {
   const t = useTranslations('shell.notice.libraryNotFound');
   return (
-    <p className="text-muted-foreground py-6 text-center text-sm leading-5">
+    <p className="text-muted-foreground py-6 text-center text-body">
       {t('title')}
     </p>
   );
@@ -430,7 +430,7 @@ function TestRunSummary({
           key={round.versionId}
           className="flex flex-wrap items-center gap-x-3 gap-y-1"
         >
-          <span className="text-foreground text-sm leading-5">
+          <span className="text-foreground text-ui">
             {t('round', { fix: round.version - 1 })}
           </span>
           {round.canActivate ? (

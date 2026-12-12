@@ -223,9 +223,7 @@ function NoServers() {
   const t = useTranslations('admin.users.tools');
   return (
     <div className="flex flex-col items-center gap-1 py-12 text-center">
-      <p className="text-sm leading-5 font-medium text-foreground">
-        {t('noServers')}
-      </p>
+      <p className="text-ui font-medium text-foreground">{t('noServers')}</p>
       <p className={cn(CAPTION, 'text-muted-foreground')}>
         {t('noServersBefore')}
         <ShellLink
@@ -308,7 +306,7 @@ function LevelEditor({
           aria-label={t('searchServer')}
           placeholder={t('searchServer')}
           disabled={saving}
-          className="text-sm md:w-72"
+          className="text-ui md:w-72"
         />
         <FilterRadios value={filter} onChange={setFilter} disabled={saving} />
         {filtered && (
@@ -344,7 +342,7 @@ function LevelEditor({
                 colSpan={5}
                 className={cn(table.pickerCell, 'px-3 py-3')}
               >
-                <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                <span className="flex flex-wrap items-center gap-2 text-ui text-muted-foreground">
                   {t('noMatches')}
                   <Button
                     type="button"
@@ -485,7 +483,7 @@ function AccessFrom({
       ];
   const denied = !superAdmin && value.level === 'denied';
   if (parts.length === 0 && !denied)
-    return <span className="text-sm">{t('nothing')}</span>;
+    return <span className="text-ui">{t('nothing')}</span>;
   // A line breaks between the sources only; a source longer than the column is cut with an ellipsis.
   return (
     <span

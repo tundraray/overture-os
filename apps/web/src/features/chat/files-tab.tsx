@@ -93,14 +93,10 @@ export function FilesTab({ threadId }: { threadId: string | null }) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-2 py-10 text-center">
         <FolderOpen aria-hidden className="text-muted-foreground size-6" />
-        <p
-          ref={emptyRef}
-          tabIndex={-1}
-          className="text-foreground text-sm leading-5"
-        >
+        <p ref={emptyRef} tabIndex={-1} className="text-foreground text-ui">
           {t('empty')}
         </p>
-        <p className="text-muted-foreground max-w-80 text-xs leading-4">
+        <p className="text-muted-foreground max-w-80 text-caption">
           {t('emptyHint')}
         </p>
       </div>

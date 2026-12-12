@@ -37,7 +37,7 @@ import type { Locale } from '@/i18n/pick-locale';
 import { libraryApi } from '@/features/library/library-api';
 import { describeLibraryError } from '@/features/library/library-errors';
 import { recordAction } from '@/features/library/record-action';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 
 /** What the dialog reads of a record: a plugin, or one's own agent, skill or deep agent. */
 export type ShareRecord = Pick<
@@ -294,7 +294,7 @@ function AdminAudience({ record, onDone }: AudienceProps) {
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-4">
       <fieldset disabled={saving} className="flex min-w-0 flex-col gap-2">
-        <legend className="text-foreground mb-2 text-sm leading-5 font-medium">
+        <legend className="text-foreground mb-2 text-ui font-medium">
           {t('share.who')}
         </legend>
         {roles.status === 'loading' && <RowSkeletons />}
@@ -357,7 +357,7 @@ function UserAudience({ record, onDone }: AudienceProps) {
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-4">
       <fieldset disabled={saving} className="flex min-w-0 flex-col gap-2">
-        <legend className="text-foreground mb-2 text-sm leading-5 font-medium">
+        <legend className="text-foreground mb-2 text-ui font-medium">
           {t('share.who')}
         </legend>
         <HolderSearch
@@ -452,7 +452,7 @@ function HolderSearch({
       onInputValueChange={setQuery}
     >
       <Combobox.Input
-        render={<Input className="text-sm" />}
+        render={<Input className="text-ui" />}
         aria-label={t(lead ? 'share.searchUser' : 'share.search')}
         placeholder={t(
           lead ? 'share.searchUserPlaceholder' : 'share.searchPlaceholder',
@@ -481,7 +481,7 @@ function HolderSearch({
                     name: holder.name,
                     holder: holder.kind,
                   })}
-                  className="flex cursor-default items-center gap-2 rounded-md px-2 py-1 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground touch:min-h-10"
+                  className="flex cursor-default items-center gap-2 rounded-md px-2 py-1 text-ui outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground touch:min-h-10"
                 >
                   <HolderIcon kind={holder.kind} />
                   <span className="flex min-w-0 flex-1 flex-col">
@@ -547,7 +547,7 @@ function HolderRows({
       {chosen.map((holder) => (
         <li
           key={holderKey(holder)}
-          className="border-border flex min-h-9 items-center gap-2 border-b py-1 text-sm text-foreground last:border-b-0 touch:min-h-10"
+          className="border-border flex min-h-9 items-center gap-2 border-b py-1 text-ui text-foreground last:border-b-0 touch:min-h-10"
         >
           <HolderIcon kind={holder.kind} />
           <span className="min-w-0 flex-1 truncate">{holder.name}</span>
@@ -603,7 +603,7 @@ function RowSkeletons() {
 function LoadFailed({ onRetry }: { onRetry: () => void }) {
   const t = useTranslations('library');
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-2 text-ui text-muted-foreground">
       {t('share.rolesFailed')}
       <Button type="button" variant="outline" size="sm" onClick={onRetry}>
         {t('retry')}

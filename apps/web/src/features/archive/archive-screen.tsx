@@ -218,7 +218,7 @@ export function ArchiveScreen() {
     <PageContainer variant="wide">
       <div ref={rootRef} className="flex flex-1 flex-col gap-2">
         {empty ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-1 text-center text-sm leading-5">
+          <div className="flex flex-1 flex-col items-center justify-center gap-1 text-center text-ui">
             <ArchiveIcon
               aria-hidden
               className="mb-2 size-6 text-subtle-foreground"
@@ -417,7 +417,7 @@ function FoundRows({
     return <ReadError text={t('loadFailed')} onRetry={() => store.retry()} />;
   if (matches.length === 0)
     return status === 'ready' ? (
-      <p role="status" className="px-2 py-2 text-sm text-muted-foreground">
+      <p role="status" className="px-2 py-2 text-ui text-muted-foreground">
         {t('nothingFound')}
       </p>
     ) : (
@@ -463,7 +463,7 @@ function RowList({ children }: { children: ReactNode }) {
 function ReadError({ text, onRetry }: { text: string; onRetry: () => void }) {
   const t = useTranslations('shell.archive');
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-3 py-6 text-center text-sm leading-5">
+    <div className="flex flex-1 flex-col items-center justify-center gap-3 py-6 text-center text-ui">
       <p role="alert">{text}</p>
       <Button variant="outline" size="sm" onClick={onRetry}>
         <RotateCwIcon aria-hidden />

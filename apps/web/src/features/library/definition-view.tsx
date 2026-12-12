@@ -34,7 +34,7 @@ import type {
   RecordField,
   SubagentField,
 } from '@/features/library/record-rules';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 
 /**
  * The card variant — a decision card that creates a record; the edit variant — one that edits it, with the changes marked;
@@ -65,7 +65,7 @@ export type DefinitionViewProps = {
   skillsAction?: ReactNode;
 };
 
-const CAPTION = 'text-muted-foreground text-xs leading-4 font-medium';
+const CAPTION = 'text-muted-foreground text-caption font-medium';
 
 /**
  * A record's definition, read-only (design-system definition-view.md; custom-agents UXRD MC-9, MC-12;
@@ -144,7 +144,7 @@ export function RecipientNoteView({ note }: { note: RecipientNote }) {
       className="bg-info-subtle border-info-border flex gap-2 rounded-md border p-3"
     >
       <Info aria-hidden className="text-info mt-px size-4 shrink-0" />
-      <p className="text-foreground text-xs leading-4 font-medium">
+      <p className="text-foreground text-caption font-medium">
         {t('definition.recipient', note)}
       </p>
     </div>
@@ -241,7 +241,7 @@ function Row({ label, changed = false, stacked = false, children }: RowProps) {
         {label}
         {changed && <ChangeBadge change="changed" />}
       </dt>
-      <dd className="text-foreground min-w-0 text-sm leading-5">{children}</dd>
+      <dd className="text-foreground min-w-0 text-ui">{children}</dd>
     </div>
   );
 }
@@ -773,7 +773,7 @@ function SchemaRows({
       : [];
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-foreground text-sm leading-5 break-words whitespace-pre-wrap">
+      <p className="text-foreground text-ui break-words whitespace-pre-wrap">
         {definition.description === '' ? '—' : definition.description}
       </p>
       <dl className="flex flex-col gap-2">
@@ -854,7 +854,7 @@ function LongText({
         ref={ref}
         id={textId}
         className={cn(
-          'text-foreground text-base leading-6.5 break-words whitespace-pre-wrap',
+          'text-foreground text-reading break-words whitespace-pre-wrap',
           clamped && 'line-clamp-6',
         )}
       >

@@ -51,7 +51,7 @@ export function ProposalBlock({
       aria-label={t('label')}
       className="bg-approval-subtle border-approval-border mt-1 flex flex-col gap-1 rounded-md border px-3 py-2"
     >
-      <p className="text-foreground flex items-start gap-2 text-sm">
+      <p className="text-foreground flex items-start gap-2 text-ui">
         <Hand aria-hidden className="text-approval mt-0.5 size-4 shrink-0" />
         {t('suggests', {
           agent: proposal.writer,
@@ -126,7 +126,7 @@ export function ProposalView({
         <p
           ref={focusOnAttach}
           tabIndex={-1}
-          className="text-foreground text-sm outline-none"
+          className="text-foreground text-ui outline-none"
         >
           {t('proposal.gone')}
         </p>

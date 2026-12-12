@@ -79,7 +79,7 @@ export function TrainerFooter({
   return (
     <div className="flex flex-col gap-1 px-2">
       {ended}
-      <div className="text-muted-foreground @container flex min-h-9 flex-wrap items-center justify-between gap-2 text-sm leading-5">
+      <div className="text-muted-foreground @container flex min-h-9 flex-wrap items-center justify-between gap-2 text-ui">
         {reason === 'working' ? (
           <>
             <p className="min-w-0">{t('training.working')}</p>
@@ -104,7 +104,7 @@ export function TrainerFooter({
         )}
       </div>
       {failure !== null && (
-        <p role="alert" className="text-destructive text-xs leading-4">
+        <p role="alert" className="text-destructive text-caption">
           {failure}
         </p>
       )}

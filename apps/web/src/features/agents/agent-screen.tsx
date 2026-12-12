@@ -10,7 +10,6 @@ import {
   type ReactNode,
 } from 'react';
 import { usePathname } from 'next/navigation';
-import { AssistantRuntimeProvider } from '@assistant-ui/react';
 import { useTranslations } from 'next-intl';
 import type {
   AgentNode,
@@ -29,7 +28,11 @@ import { ThreadNotice } from '@/components/thread-notice';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { Resource } from '@/hooks/use-resource';
 import { BRIEF_PARTS } from '@/lib/agent-format';
-import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
+import {
+  FeedRuntimeProvider,
+  useFeed,
+  useFeedSelector,
+} from '@/features/chat/feed/feed-context';
 import { isDeepAgentRun, selectAgent } from '@/features/chat/feed/to-feed';
 import { useFeedRuntime } from '@/features/chat/feed/use-feed-runtime';
 import { logger } from '@/lib/logger';
@@ -68,7 +71,7 @@ function TaskBrief() {
     <dl className="flex flex-col gap-2">
       {BRIEF_PARTS.filter((key) => brief[key].trim() !== '').map((key) => (
         <div key={key} className="flex flex-col gap-0.5">
-          <dt className="text-muted-foreground text-xs leading-4 font-medium">
+          <dt className="text-muted-foreground text-caption font-medium">
             {t(key)}
           </dt>
           <dd className="whitespace-pre-wrap">{brief[key]}</dd>
@@ -197,7 +200,7 @@ function useDeepAgentBrief(
 
 /**
  * UXRD Screen 3 under the agent's `AgentFeedProvider`: the same `Thread` as a conversation on its own
- * `AssistantRuntimeProvider` (KD-1), with the meta line, the inherited history, the task or brief and
+ * `FeedRuntimeProvider` (KD-1), with the meta line, the inherited history, the task or brief and
  * the composer with the MC-12 placeholder; a deep agent's page adds its tabs (deep-agents DA-04). A missing
  * agent is MC-15, any other failed read MC-16.
  */
@@ -241,7 +244,7 @@ export function AgentScreen() {
       ? COMPONENTS
       : BRIEF_COMPONENTS;
   const thread = (
-    <AssistantRuntimeProvider runtime={runtime}>
+    <FeedRuntimeProvider runtime={runtime}>
       <BriefContext.Provider value={brief}>
         <Thread
           components={components}
@@ -251,7 +254,7 @@ export function AgentScreen() {
           })}
         />
       </BriefContext.Provider>
-    </AssistantRuntimeProvider>
+    </FeedRuntimeProvider>
   );
   if (agent === null || !deepAgent) return thread;
   return (

@@ -124,7 +124,7 @@ export function ProviderPage({ id }: { id: string }) {
           </StateBadge>
         }
       />
-      <div className="flex flex-col gap-6 text-sm leading-5">
+      <div className="flex flex-col gap-6 text-ui">
         <ProviderEnabledSwitch
           key={saves}
           provider={data}
@@ -235,7 +235,7 @@ function Group({
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4 pt-2">
       <div className="flex flex-col gap-1">
-        <h2 id={headingId} className="text-base leading-6 font-semibold">
+        <h2 id={headingId} className="text-heading font-semibold">
           {title}
         </h2>
         {hint !== undefined && (
@@ -262,10 +262,10 @@ function ReadOnlyValue({
       aria-labelledby={labelId}
       className="flex flex-col gap-1.5"
     >
-      <div id={labelId} className="text-sm font-medium text-foreground">
+      <div id={labelId} className="text-ui font-medium text-foreground">
         {label}
       </div>
-      <p className="text-sm text-foreground">{children}</p>
+      <p className="text-ui text-foreground">{children}</p>
     </div>
   );
 }

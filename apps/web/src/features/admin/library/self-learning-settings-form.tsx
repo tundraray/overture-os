@@ -22,7 +22,7 @@ import { DataTable, resourceTableState } from '@/components/data-table';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 
 /** Called after `selfLearningSettingsRules` passed, so both texts read as numbers. */
 async function save({
@@ -70,7 +70,7 @@ function NightlyReviewRun({ lastStartedAt }: { lastStartedAt: string | null }) {
 
   return (
     <div className="flex flex-col items-start gap-2">
-      <p className="text-sm leading-5 text-foreground">
+      <p className="text-ui text-foreground">
         {startedAt === null
           ? t('noReview')
           : t('lastReview', {
@@ -110,7 +110,7 @@ export function SelfLearningSettingsForm() {
       <h2
         id={headingId}
         {...settingsHeading('self-learning')}
-        className="text-base leading-6 font-semibold outline-none"
+        className="text-heading font-semibold outline-none"
       >
         {t('title')}
       </h2>
@@ -163,7 +163,7 @@ export function SelfLearningSettingsForm() {
                 onChange={(value) => form.set('trainingCapUsd', value)}
               />
               <div className="flex flex-col gap-0.5">
-                <Label className="flex w-fit items-center gap-2 text-sm leading-5 font-medium text-foreground touch:min-h-10">
+                <Label className="flex w-fit items-center gap-2 text-ui font-medium text-foreground touch:min-h-10">
                   <Switch
                     checked={form.values.nightlyReview}
                     aria-describedby={reviewHintId}

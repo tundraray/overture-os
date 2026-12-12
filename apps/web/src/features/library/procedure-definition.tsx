@@ -23,7 +23,7 @@ export function ProcedureDefinitionView({
 }) {
   const t = useTranslations('library.procedures');
   return (
-    <details className="min-w-0 text-sm leading-5">
+    <details className="min-w-0 text-ui">
       <summary className="focus-inset cursor-pointer rounded-sm break-words">
         <span className="font-mono">{procedure.name}</span>
         {mark !== undefined && (
@@ -41,9 +41,7 @@ export function ProcedureDefinitionView({
       </p>
       <dl className="border-border mt-2 ml-1 flex flex-col gap-2 border-l pl-3">
         <div>
-          <dt className="text-muted-foreground text-xs leading-4">
-            {t('inputs')}
-          </dt>
+          <dt className="text-muted-foreground text-caption">{t('inputs')}</dt>
           <dd className="break-words">
             {procedure.inputs.length === 0 && '—'}
             {procedure.inputs.map((field) => (
@@ -58,7 +56,7 @@ export function ProcedureDefinitionView({
           </dd>
         </div>
         <div>
-          <dt className="text-muted-foreground text-xs leading-4">
+          <dt className="text-muted-foreground text-caption">
             {t('operations')}
           </dt>
           <dd>
@@ -78,12 +76,12 @@ export function ProcedureDefinitionView({
                     </p>
                   )}
                   {operation.inputs.map((binding) => (
-                    <p key={binding.name} className="font-mono text-xs">
+                    <p key={binding.name} className="font-mono text-caption">
                       {bindingText(binding)}
                     </p>
                   ))}
                   {operation.outputs.map((field) => (
-                    <p key={field.name} className="text-xs">
+                    <p key={field.name} className="text-caption">
                       <span className="font-mono">{field.name}</span>
                       {' · '}
                       {field.type}
@@ -97,17 +95,17 @@ export function ProcedureDefinitionView({
           </dd>
         </div>
         <div>
-          <dt className="text-muted-foreground text-xs leading-4">
+          <dt className="text-muted-foreground text-caption">
             {t('completion')}
           </dt>
           <dd className="break-words">
             {procedure.completion.outputs.map((binding) => (
-              <p key={binding.name} className="font-mono text-xs">
+              <p key={binding.name} className="font-mono text-caption">
                 {bindingText(binding)}
               </p>
             ))}
             {procedure.completion.evidence.map((evidence, index) => (
-              <p key={index} className="text-xs">
+              <p key={index} className="text-caption">
                 {evidence.kind === 'operation_result'
                   ? t('operationEvidence', { name: evidence.operationId })
                   : t('childEvidence', {

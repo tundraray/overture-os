@@ -23,7 +23,7 @@ import { useShellServices } from '@/lib/shell/shell-services';
 import { builtinName, builtinRoleName } from '@/i18n/builtin-name';
 import type { LibraryTranslator } from '@/i18n/catalog';
 import type { Locale } from '@/i18n/pick-locale';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 import { sharedWithViewer } from './record-rules';
 
 /**
@@ -100,15 +100,13 @@ export function RecordLabel(props: RecordLabelProps) {
   const under = props.variant === 'under';
   const nameClass = under
     ? 'text-muted-foreground'
-    : 'text-foreground text-sm leading-5 font-medium';
+    : 'text-foreground text-ui font-medium';
 
   return (
     <span
       className={cn(
         'flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1',
-        under
-          ? 'text-muted-foreground text-xs leading-4 font-medium'
-          : 'text-sm leading-5',
+        under ? 'text-muted-foreground text-caption font-medium' : 'text-ui',
         props.className,
       )}
     >
@@ -157,7 +155,7 @@ export function RecordLabel(props: RecordLabelProps) {
       {props.showVersion === true && (
         <span
           aria-hidden
-          className="text-muted-foreground text-xs leading-4 tabular-nums"
+          className="text-muted-foreground text-caption tabular-nums"
         >
           {t('label.version', { version: data.version })}
         </span>
@@ -232,14 +230,14 @@ export function Chip({
       <Icon aria-hidden className="text-muted-foreground size-3.5 shrink-0" />
       <span
         className={cn(
-          'text-foreground min-w-0 truncate text-sm leading-5 font-medium',
+          'text-foreground min-w-0 truncate text-ui font-medium',
           nameClassName,
         )}
       >
         {name}
       </span>
       {plugin !== undefined && (
-        <span className="text-muted-foreground shrink-0 text-xs leading-4">
+        <span className="text-muted-foreground shrink-0 text-caption">
           · {plugin}
         </span>
       )}

@@ -98,7 +98,7 @@ export function CompactCard({
           <span
             title={name}
             className={cn(
-              'min-w-0 flex-1 truncate text-sm font-medium',
+              'min-w-0 flex-1 truncate text-ui font-medium',
               muted ? 'text-muted-foreground' : 'text-foreground',
             )}
           >
@@ -153,7 +153,7 @@ export function CompactCard({
       <p
         id={lineId}
         title={line ?? undefined}
-        className="text-muted-foreground flex min-h-[18px] min-w-0 items-center gap-1 ps-6 text-xs"
+        className="text-muted-foreground flex min-h-[18px] min-w-0 items-center gap-1 ps-6 text-caption"
       >
         {state === 'working' && (
           <LoaderCircle

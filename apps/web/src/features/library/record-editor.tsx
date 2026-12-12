@@ -44,7 +44,7 @@ import {
   libraryPath,
   recordPath,
 } from '@/lib/shell-route';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 import {
   AgentFields,
   SkillFields,
@@ -441,19 +441,19 @@ export function RecordEditor({
             <RecordLabel variant="under" summary={record} showSource={false} />
             {plugin !== null && (
               // MC-23 in place of the launch hint.
-              <p className="text-muted-foreground text-sm leading-5">
+              <p className="text-muted-foreground text-body">
                 {tLibrary('editor.pluginHint', { plugin: plugin.name })}
               </p>
             )}
             {usable && record.kind !== 'skill' && (
               // MC-6 under the header of one's own saved record; a skill has its own hint below.
-              <p className="text-muted-foreground text-sm leading-5">
+              <p className="text-muted-foreground text-body">
                 {tLibrary('editor.launchHint', { kind: record.kind })}
               </p>
             )}
             {!system && plugin === null && record.kind === 'skill' && (
               // plugins MC-5: how the saved skill reaches the agents, by its saved auto-invocation.
-              <p className="text-muted-foreground text-sm leading-5">
+              <p className="text-muted-foreground text-body">
                 {tLibrary(
                   record.offerInChat
                     ? 'editor.skillHintOn'
@@ -465,7 +465,7 @@ export function RecordEditor({
               <p
                 id={copyErrorId}
                 role="alert"
-                className="text-destructive text-xs leading-4"
+                className="text-destructive text-caption"
               >
                 {copy.error}
               </p>

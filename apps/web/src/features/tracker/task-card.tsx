@@ -4,7 +4,7 @@ import { ListChecksIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { ShellLink } from '@/components/shell-link';
 import { CompactCard, type OpenCard } from '@/features/chat/cards/compact-card';
-import type { TaskCardPartData } from '@/features/chat/feed/to-feed';
+import type { TaskCardData } from '@/features/chat/feed/to-feed';
 import { TabState } from '@/components/tab-state';
 import { useResource } from '@/hooks/use-resource';
 import { isNotFound } from '@/lib/admin-errors';
@@ -21,7 +21,7 @@ export const TRACKER_ICON = ListChecksIcon;
  */
 function actionWord(
   t: ReturnType<typeof useTranslations<'tracker'>>,
-  { action, forwarded, agent }: TaskCardPartData,
+  { action, forwarded, agent }: TaskCardData,
 ): string {
   if (action === 'delegate')
     return agent == null
@@ -40,7 +40,7 @@ export function TaskCard({
   data,
   onOpen,
 }: {
-  data: TaskCardPartData;
+  data: TaskCardData;
   onOpen: OpenCard;
 }) {
   const { taskId, title } = data;
@@ -113,7 +113,7 @@ function TabTaskHeader({
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       {titleField ?? (
-        <h2 className="min-w-0 flex-1 truncate text-base font-semibold">
+        <h2 className="min-w-0 flex-1 truncate text-heading font-semibold">
           {title}
         </h2>
       )}
@@ -121,7 +121,7 @@ function TabTaskHeader({
       {actions}
       <ShellLink
         href={trackerTaskPath(taskId)}
-        className="text-muted-foreground hover:text-foreground shrink-0 text-sm underline underline-offset-2"
+        className="text-muted-foreground hover:text-foreground shrink-0 text-ui underline underline-offset-2"
       >
         {t('tab.details')}
       </ShellLink>

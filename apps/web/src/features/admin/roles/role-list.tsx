@@ -107,7 +107,7 @@ export function RoleList() {
           onChange={(event) => setQuery(event.target.value)}
           aria-label={t('search')}
           placeholder={t('search')}
-          className="text-sm md:w-72"
+          className="text-ui md:w-72"
         />
         <DataTable
           caption={titles.section('roles')}

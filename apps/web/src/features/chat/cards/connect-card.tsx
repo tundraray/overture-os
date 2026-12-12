@@ -139,19 +139,17 @@ export function ConnectCard({
       label={t('title', { server })}
       confirmation={confirmation}
       state="open"
-      column
+      narrow="column"
       body={
         <>
           <OriginLabel confirmation={confirmation} byChat={byChat} />
           <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="text-sm leading-5 font-medium break-words">
-              {server}
-            </span>
-            <span className="text-muted-foreground font-mono text-xs leading-[18px] break-all">
+            <span className="text-ui font-medium break-words">{server}</span>
+            <span className="text-muted-foreground font-mono text-caption break-all">
               {url}
             </span>
           </div>
-          <p className="text-muted-foreground text-sm leading-5">
+          <p className="text-muted-foreground text-body">
             {mode === 'token'
               ? t('explainToken', { server })
               : t('explainOauth', { server })}

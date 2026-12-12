@@ -136,7 +136,7 @@ export function SearchResult({
         )}
       >
         <span className="flex items-baseline gap-2">
-          <span className="min-w-0 flex-1 truncate text-sm">
+          <span className="min-w-0 flex-1 truncate text-ui">
             {match.place === 'title' ? (
               <MarkedTextView
                 {...titleAroundMark({ text: title, marks: match.titleMarks })}
@@ -145,17 +145,17 @@ export function SearchResult({
               title
             )}
           </span>
-          <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+          <span className="shrink-0 text-caption text-muted-foreground tabular-nums">
             {date}
           </span>
         </span>
         {where !== null && (
-          <span className="truncate text-xs text-muted-foreground">
+          <span className="truncate text-caption text-muted-foreground">
             {where}
           </span>
         )}
         {match.snippet !== null && (
-          <span className="line-clamp-2 text-xs break-words text-muted-foreground">
+          <span className="line-clamp-2 text-caption break-words text-muted-foreground">
             <MarkedTextView {...match.snippet} />
           </span>
         )}

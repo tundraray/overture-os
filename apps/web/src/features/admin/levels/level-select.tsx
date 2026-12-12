@@ -73,7 +73,7 @@ export function LevelSelect<L extends UserLevel>({
       <SelectTrigger
         size="sm"
         aria-label={label}
-        className="w-full max-w-sm text-sm"
+        className="w-full max-w-sm text-ui"
       >
         <SelectValue />
       </SelectTrigger>
@@ -91,7 +91,7 @@ export function LevelSelect<L extends UserLevel>({
               disabled={level === 'pick' && !canPick}
             >
               <span className="flex flex-col whitespace-normal">
-                <span className="text-sm">{name}</span>
+                <span className="text-ui">{name}</span>
                 <span className={cn(CAPTION, 'text-muted-foreground')}>
                   {hint}
                 </span>
@@ -112,7 +112,7 @@ export function LevelTotal({
 }) {
   const t = useTranslations('admin.levels');
   return (
-    <span className="text-sm tabular-nums">
+    <span className="text-ui tabular-nums">
       {gives === null ? t('nothing') : t('total', gives)}
     </span>
   );
@@ -141,7 +141,7 @@ export function ServerName({
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
       <span className="flex min-w-0 items-center gap-2">
-        <span className="truncate font-mono text-code" title={name}>
+        <span className="truncate font-mono text-mono" title={name}>
           {name}
         </span>
         {changed && <ChangedDot />}
@@ -176,7 +176,7 @@ export function FilterRadios({
       {(['all', 'granted'] as const).map((option) => (
         <Label
           key={option}
-          className="flex items-center gap-2 text-sm font-normal text-foreground touch:min-h-10"
+          className="flex items-center gap-2 text-ui font-normal text-foreground touch:min-h-10"
         >
           <RadioGroupItem
             value={option}

@@ -1,10 +1,18 @@
 'use client';
 
 import type { ComponentType, FC } from 'react';
-import type { DataMessagePartComponent } from '@assistant-ui/react';
+import { getMcpAppFromToolPart } from '@assistant-ui/react';
+import type {
+  DataMessagePartComponent,
+  ToolCallMessagePartComponent,
+  ToolCallMessagePartProps,
+  Toolkit,
+} from '@assistant-ui/react';
 import type { ConfirmationKind } from '@overture-os/contracts';
 import type { WaitingCardProps } from '@/features/chat/cards/card-parts';
 import type { OpenCard } from '@/features/chat/cards/compact-card';
+import { ToolFallback } from '@/features/chat/thread/tool-fallback.aui';
+import { outcomeOf } from '@/features/chat/thread/tool-call-outcome';
 import type { PanelTab } from '@/lib/shell/panel-store';
 import { useFeedSelector, useOpenTab } from './feed-context';
 import { viewSourceKeyOf } from './feed-store';
@@ -14,6 +22,9 @@ import {
   feedThreadIdOf,
   type FeedPartData,
   type FeedPartName,
+  type FeedToolData,
+  type FeedView,
+  type ToolCallOf,
 } from './to-feed';
 
 /** Where a card stands: its feed's source and the conversation the feed stands in. */
@@ -22,9 +33,11 @@ type CardFeed = { source: FeedSource; threadId: string | null };
 /**
  * The shape of the feed widget registry (feed-widgets design-web.md, KD-1; code-system feed-widget.md). A part of the
  * feed is a light row, which expands in place and leaves the panel alone, or a content card: its compact view and the
- * tab «Открыть» opens. A decision kind names its card in the waiting stack. The shell fills the registry from the
- * areas that own the widgets (`ShellSlots.feedWidgets`); a part or a kind without its entry, or an entry without every
- * view of its class, fails the typecheck.
+ * tab «Открыть» opens. A decision kind names its card in the waiting stack. A tool may have a record by the exact name
+ * its call carries: a row, a card or `answer` (the whole view in the call's place), with the rule that reads its data
+ * from the call; a call without a record, or one its rule reads nothing from, is the general call row. The shell fills
+ * the registry from the areas that own the widgets (`ShellSlots.feedWidgets`); a part or a kind without its entry, or an
+ * entry without every view of its class, fails the typecheck.
  */
 export type FeedWidgets = {
   [K in FeedPartName]:
@@ -39,47 +52,87 @@ export type FeedWidgets = {
           feed: CardFeed,
         ) => PanelTab | null;
       };
-} & { [K in ConfirmationKind]: { waiting: ComponentType<WaitingCardProps> } };
+} & {
+  [K in ConfirmationKind]: { waiting: ComponentType<WaitingCardProps> };
+} & {
+  tools: {
+    [K in keyof FeedToolData]?: {
+      /** The view's data from the call and the kind of its feed; null hands the call to the general call row. */
+      dataOf: (
+        call: ToolCallOf,
+        feedKind: FeedView['kind'] | null,
+      ) => FeedToolData[K] | null;
+    } & (
+      | {
+          class: 'row';
+          Row: FC<{ data: FeedToolData[K]; call: ToolCallMessagePartProps }>;
+        }
+      | {
+          class: 'answer';
+          Answer: FC<{ data: FeedToolData[K]; call: ToolCallMessagePartProps }>;
+        }
+      | {
+          class: 'card';
+          Compact: FC<{ data: FeedToolData[K]; onOpen: OpenCard }>;
+          tab: (
+            data: FeedToolData[K],
+            name: string,
+            feed: CardFeed,
+          ) => PanelTab | null;
+        }
+    );
+  };
+};
 
-/** Any card entry: TypeScript does not pair a part's name with its entry inside a loop; the registry's type does. */
+/** Any card entry: TypeScript does not pair a name with its entry inside a loop; the registry's type does. */
 type AnyCardEntry = {
   class: 'card';
   Compact: FC<{ data: unknown; onOpen: OpenCard }>;
   tab: (data: unknown, name: string, feed: CardFeed) => PanelTab | null;
 };
 
-/** A content card's part: its compact view, with «Открыть» opening the tab its entry names. */
-function cardPart(entry: AnyCardEntry): DataMessagePartComponent {
+/** Any tool record, as `AnyCardEntry` is any card. */
+type AnyToolEntry = {
+  dataOf: (call: ToolCallOf, feedKind: FeedView['kind'] | null) => unknown;
+} & (
+  | {
+      class: 'row';
+      Row: FC<{ data: unknown; call: ToolCallMessagePartProps }>;
+    }
+  | {
+      class: 'answer';
+      Answer: FC<{ data: unknown; call: ToolCallMessagePartProps }>;
+    }
+  | AnyCardEntry
+);
+
+/** A content card: its compact view, with «Открыть» opening the tab its entry names. */
+function CardView({ entry, data }: { entry: AnyCardEntry; data: unknown }) {
   const { Compact } = entry;
-  return function CardPart({ data }: { data: unknown }) {
-    const sourceKey = useFeedSelector(
-      (state) => viewSourceKeyOf(state.view),
-      null,
-    );
-    const threadId = useFeedSelector(
-      (state) => feedThreadIdOf(state.view),
-      null,
-    );
-    const feed: CardFeed | null =
-      sourceKey === null ? null : { source: sourceOfKey(sourceKey), threadId };
-    // A card without a tab (an inherited document) has no «Открыть»; the name is only known on the press.
-    const openTab = useOpenTab(
-      feed === null ? null : (entry.tab(data, '', feed)?.kind ?? null),
-    );
-    return (
-      <Compact
-        data={data}
-        onOpen={
-          feed === null || openTab === null
-            ? null
-            : (button, name) => {
-                const tab = entry.tab(data, name, feed);
-                if (tab !== null) openTab(tab, button);
-              }
-        }
-      />
-    );
-  };
+  const sourceKey = useFeedSelector(
+    (state) => viewSourceKeyOf(state.view),
+    null,
+  );
+  const threadId = useFeedSelector((state) => feedThreadIdOf(state.view), null);
+  const feed: CardFeed | null =
+    sourceKey === null ? null : { source: sourceOfKey(sourceKey), threadId };
+  // A card without a tab (an inherited document) has no «Открыть»; the name is only known on the press.
+  const openTab = useOpenTab(
+    feed === null ? null : (entry.tab(data, '', feed)?.kind ?? null),
+  );
+  return (
+    <Compact
+      data={data}
+      onOpen={
+        feed === null || openTab === null
+          ? null
+          : (button, name) => {
+              const tab = entry.tab(data, name, feed);
+              if (tab !== null) openTab(tab, button);
+            }
+      }
+    />
+  );
 }
 
 /** The feed's `data-*` parts by name for assistant-ui, derived from the registry once by the shell (KD-1). */
@@ -89,14 +142,84 @@ export function feedPartComponents(widgets: FeedWidgets) {
       by_name: Object.fromEntries(
         Object.values(FEED_PART).map((name) => {
           const entry = widgets[name];
+          if (entry.class === 'row')
+            return [name, entry.Row as DataMessagePartComponent];
+          const card = entry as AnyCardEntry;
           return [
             name,
-            entry.class === 'row'
-              ? (entry.Row as DataMessagePartComponent)
-              : cardPart(entry as AnyCardEntry),
+            function CardPart({ data }: { data: unknown }) {
+              return <CardView entry={card} data={data} />;
+            },
           ];
         }),
       ),
     },
   };
+}
+
+/**
+ * The data a tool record draws its call with. A call that waits on a decision, and one its rule reads no data from (a
+ * refusal, an unparsed result), has none: the general call row draws it (feed-widgets KD-1, KD-8).
+ */
+function viewDataOf(
+  entry: AnyToolEntry,
+  call: ToolCallOf,
+  feedKind: FeedView['kind'] | null,
+): unknown {
+  return outcomeOf(call.artifact, call.toolName) === 'awaiting_confirmation'
+    ? null
+    : entry.dataOf(call, feedKind);
+}
+
+const recordOf = (
+  tools: FeedWidgets['tools'],
+  toolName: string,
+): AnyToolEntry | undefined =>
+  (tools as Partial<Record<string, AnyToolEntry>>)[toolName];
+
+/**
+ * Whether a call stands on its own place in the answer and breaks the chain of thought: a card or an answer its record
+ * draws, or the MCP App frame of a call without a record (chat-forms KD-5). A row and the general call row — a refused
+ * or waiting card call among them — stand in the chain (KD-1).
+ */
+export function standsAlone(
+  tools: FeedWidgets['tools'],
+  call: ToolCallOf,
+  feedKind: FeedView['kind'] | null,
+): boolean {
+  const entry = recordOf(tools, call.toolName);
+  if (entry === undefined) return getMcpAppFromToolPart(call) !== undefined;
+  return entry.class !== 'row' && viewDataOf(entry, call, feedKind) !== null;
+}
+
+/** A tool record's view of a call; a call without the record's data is the general call row. */
+function toolView(entry: AnyToolEntry): ToolCallMessagePartComponent {
+  return function ToolView(call) {
+    const feedKind = useFeedSelector((state) => state.view?.kind ?? null, null);
+    const data = viewDataOf(entry, call, feedKind);
+    if (data === null) return <ToolFallback {...call} />;
+    switch (entry.class) {
+      case 'row':
+        return <entry.Row data={data} call={call} />;
+      case 'answer':
+        return <entry.Answer data={data} call={call} />;
+      case 'card':
+        return <CardView entry={entry} data={data} />;
+    }
+  };
+}
+
+/**
+ * The registry's tool records as the library's `Toolkit`, derived once by the shell (KD-1): each record renders its
+ * calls by name. Where a call stands — in the chain of thought or on its own — follows what it draws (`standsAlone`).
+ */
+export function feedToolkit(widgets: FeedWidgets): Toolkit {
+  return Object.fromEntries(
+    Object.keys(widgets.tools).flatMap((name) => {
+      const entry = recordOf(widgets.tools, name);
+      return entry === undefined
+        ? []
+        : [[name, { type: 'backend', render: toolView(entry) }]];
+    }),
+  );
 }

@@ -7,5 +7,5 @@ import { pageTitle, useDocumentTitle } from '@/hooks/use-document-title';
 export function LoginHeading() {
   const t = useTranslations('login');
   useDocumentTitle(pageTitle(t('title')));
-  return <h1 className="text-xl font-semibold">{t('heading')}</h1>;
+  return <h1 className="text-display font-semibold">{t('heading')}</h1>;
 }

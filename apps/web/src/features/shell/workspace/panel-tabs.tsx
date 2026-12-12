@@ -14,6 +14,7 @@ import {
   type RefObject,
 } from 'react';
 import {
+  AppWindow,
   ChartColumn,
   ClockIcon,
   FileCheck,
@@ -43,6 +44,7 @@ import { fileKindIcon } from '@/features/chat/conversation-file';
 import { FileTab } from '@/features/chat/file-tab';
 import { FilesTab } from '@/features/chat/files-tab';
 import { ReportTab } from '@/features/chat/cards/agent-report';
+import { McpAppTab } from '@/features/chat/mcp-app/mcp-app-tab';
 import { ScheduleTab } from '@/features/schedules/schedule-card';
 import { TaskTab } from '@/features/tracker/task-card';
 import { VisualizationTab } from '@/features/chat/inline-vis/visualization-tab';
@@ -101,10 +103,14 @@ type TabOf<K extends PanelTabKind> = Extract<PanelTab, { kind: K }>;
 
 type BodyProps<T> = { tab: T; onClose: () => void };
 
-/** A kind of tab (feed-widgets design-web.md, «Вид вкладки»): its icon, the pill's name and the body. */
+/**
+ * A kind of tab (feed-widgets design-web.md, «Вид вкладки»): its icon, the pill's name and the body; `Hint` — what the
+ * pill's tooltip always shows, where the name alone does not say it (a widget's server).
+ */
 type TabView<K extends PanelTabKind> = {
   Icon: LucideIcon;
   Label: FC<{ tab: TabOf<K> }>;
+  Hint?: FC<{ tab: TabOf<K> }>;
   Body: FC<BodyProps<TabOf<K>>>;
 };
 
@@ -112,6 +118,7 @@ type TabView<K extends PanelTabKind> = {
 type AnyTabView = {
   Icon: LucideIcon;
   Label: FC<{ tab: PanelTab }>;
+  Hint?: FC<{ tab: PanelTab }>;
   Body: FC<BodyProps<PanelTab>>;
 };
 
@@ -228,6 +235,16 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
     Icon: FileCheck,
     Label: ItemName,
     Body: ({ tab, onClose }) => <ReportTab report={tab} onClose={onClose} />,
+  },
+  mcp_app: {
+    Icon: AppWindow,
+    Label: ItemName,
+    // The server's name is in the pill's tooltip (mcp-app-frame.md, «Во вкладке панели»).
+    Hint: ({ tab }) => `${tab.name} · ${tab.server}`,
+    Body: ({ tab, onClose }) => (
+      // Another call's tab loads its own page.
+      <McpAppTab key={tabKey(tab)} app={tab} onClose={onClose} />
+    ),
   },
   schedule: {
     Icon: ClockIcon,
@@ -402,7 +419,7 @@ export function PanelTabs({
           </TooltipIconButton>
         </div>
         {selected === null || selectedKey === null ? (
-          <p className="text-muted-foreground flex flex-1 items-center justify-center p-6 text-center text-sm leading-5">
+          <p className="text-muted-foreground flex flex-1 items-center justify-center p-6 text-center text-body">
             {t('empty')}
           </p>
         ) : (
@@ -508,7 +525,7 @@ function Pill({
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
   onClose: () => void;
 }) {
-  const { Label } = viewOf(tab);
+  const { Label, Hint } = viewOf(tab);
   const nameRef = useRef<HTMLSpanElement>(null);
   const [truncated, setTruncated] = useState(false);
   // The name arrives after its first read and may cross the 160 px limit: measured on every change of its text or size.
@@ -536,7 +553,7 @@ function Pill({
       data-pill-wrapper=""
       className="group/pill text-muted-foreground hover:bg-state-hover has-data-active:bg-state-active has-data-active:text-foreground flex h-7 shrink-0 items-center rounded-md pr-1"
     >
-      <Tooltip disabled={!truncated}>
+      <Tooltip disabled={!truncated && Hint === undefined}>
         <TooltipTrigger
           render={
             <TabsTrigger
@@ -553,7 +570,7 @@ function Pill({
           </span>
         </TooltipTrigger>
         <TooltipContent side="bottom">
-          <Label tab={tab} />
+          {Hint === undefined ? <Label tab={tab} /> : <Hint tab={tab} />}
         </TooltipContent>
       </Tooltip>
       {/* Pointer only: the keyboard closes a tab with Delete (tab-pill, Accessibility). */}

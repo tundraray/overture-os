@@ -69,7 +69,7 @@ import type {
   AgentDefinition,
   SkillDefinition,
 } from '@/features/library/record-rules';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 import { SkillScripts } from './agent-script';
 import { Chip, RECORD_KIND_ICON, RecordLabel } from './record-label';
 
@@ -447,7 +447,7 @@ export function AgentFields({
               type="button"
               variant="ghost"
               size="sm"
-              className="group/advanced -ml-2.5 h-auto min-h-7 text-left whitespace-normal text-sm"
+              className="group/advanced -ml-2.5 h-auto min-h-7 text-left whitespace-normal text-ui"
             />
           }
         >
@@ -575,7 +575,7 @@ function OfferInChatField({
   const hintId = `${id}-hint`;
   return (
     <div className="flex flex-col gap-0.5">
-      <Label className="flex w-fit items-center gap-2 text-sm leading-5 font-medium text-foreground touch:min-h-10">
+      <Label className="flex w-fit items-center gap-2 text-ui font-medium text-foreground touch:min-h-10">
         <Switch
           id={id}
           checked={checked}
@@ -733,7 +733,7 @@ function PartsField({
   );
 }
 
-const LABEL = 'text-sm leading-5 font-medium text-foreground';
+const LABEL = 'text-ui font-medium text-foreground';
 const HINT = cn(CAPTION, 'text-muted-foreground');
 
 const describedBy = (...ids: (string | null)[]): string | undefined => {
@@ -801,9 +801,9 @@ function TextField({
         <Textarea
           {...control}
           className={cn(
-            'touch:text-base',
+            'touch:text-reading',
             long
-              ? 'min-h-52 text-base leading-6.5 md:max-h-[60vh] md:overflow-y-auto md:text-base'
+              ? 'min-h-52 text-reading md:max-h-[60vh] md:overflow-y-auto'
               : 'min-h-16',
           )}
           onChange={(event) => onChange(event.target.value)}
@@ -879,7 +879,7 @@ function ServersField({
       </FieldDescription>
       {allowAll && (
         <div className="flex flex-col gap-0.5">
-          <Label className="flex w-fit items-center gap-2 text-sm leading-5 font-normal text-foreground touch:min-h-10">
+          <Label className="flex w-fit items-center gap-2 text-ui font-normal text-foreground touch:min-h-10">
             <Switch
               checked={all}
               aria-describedby={allHintId}
@@ -901,7 +901,7 @@ function ServersField({
             key={server}
             className="flex flex-wrap items-center gap-x-2 gap-y-0.5"
           >
-            <Label className="flex w-fit items-center gap-2 text-sm leading-5 font-normal text-foreground touch:min-h-10">
+            <Label className="flex w-fit items-center gap-2 text-ui font-normal text-foreground touch:min-h-10">
               <Checkbox
                 checked={checked}
                 // A lost system, once unticked, cannot come back: the author has no right to it.
@@ -1313,7 +1313,7 @@ export function AgentsField({
                     value={record}
                     // At the limit a sixth skill cannot be chosen: its row turns unavailable while the list is open.
                     disabled={full && !chosen.includes(record.id)}
-                    className="flex cursor-default items-center gap-2 rounded-md px-2 py-1 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:text-muted-foreground touch:min-h-10"
+                    className="flex cursor-default items-center gap-2 rounded-md px-2 py-1 text-ui outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:text-muted-foreground touch:min-h-10"
                   >
                     <span className="min-w-0 flex-1 truncate">
                       {record.name}

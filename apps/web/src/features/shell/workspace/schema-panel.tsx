@@ -34,7 +34,7 @@ const SKELETON_ROWS = ['w-11/12', 'w-2/3', 'w-5/6', 'w-1/2', 'w-3/4', 'w-2/5'];
 const NO_DECISIONS: readonly Confirmation[] = [];
 
 const LINK_CLASS =
-  'text-foreground self-start rounded-sm text-sm leading-5 underline underline-offset-2';
+  'text-foreground self-start rounded-sm text-ui underline underline-offset-2';
 
 /** The record the conversation last touched (KD-6); null off a conversation and while it touched none. */
 export const selectFocus = (state: FeedState): RecordFocus | null =>
@@ -88,10 +88,10 @@ export function FocusSchema({ focus }: { focus: RecordFocus | null }) {
     return (
       <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
         <Workflow aria-hidden className="text-muted-foreground size-6" />
-        <h3 className="text-foreground text-base leading-6 font-semibold">
+        <h3 className="text-foreground text-heading font-semibold">
           {t('emptyTitle')}
         </h3>
-        <p className="text-muted-foreground max-w-xs text-sm leading-5">
+        <p className="text-muted-foreground max-w-xs text-body">
           {t('emptyHint')}
         </p>
       </div>
@@ -147,14 +147,14 @@ function FocusRecord({ focus }: { focus: RecordFocus }) {
       known !== null
     ) {
       return (
-        <p className="text-muted-foreground py-6 text-center text-sm leading-5">
+        <p className="text-muted-foreground py-6 text-center text-body">
           {t('gone', known)}
         </p>
       );
     }
     return (
       <div className="flex flex-col items-center gap-3 py-6 text-center">
-        <p className="text-foreground text-sm leading-5">{t('loadError')}</p>
+        <p className="text-foreground text-ui">{t('loadError')}</p>
         <Button variant="outline" size="sm" onClick={reload}>
           {t('retry')}
         </Button>
@@ -168,7 +168,7 @@ function FocusRecord({ focus }: { focus: RecordFocus }) {
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-0.5">
         <RecordLabel variant="row" summary={data} />
-        <span className="text-muted-foreground text-xs leading-4 font-medium">
+        <span className="text-muted-foreground text-caption font-medium">
           {tLibrary('kind', { kind: data.kind })}
           {changedHere && (
             <>

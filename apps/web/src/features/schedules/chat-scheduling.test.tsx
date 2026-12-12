@@ -16,12 +16,10 @@ import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { ShellServicesContext } from '@/lib/shell/shell-services';
 import {
-  feedViewOf,
-  toFeed,
-  type ScheduleCardPartData,
+  scheduleCardOf,
+  type ScheduleCardData,
 } from '@/features/chat/feed/to-feed';
 import { createShellServices } from '@/features/shell/create-shell-services';
-import { conversationView, historyEntry } from '@/test/fixtures';
 import { server } from '@/test/msw-server';
 import { ScheduleCard } from './schedule-card';
 import { ScheduleDialog, type ScheduleDialogMode } from './schedule-dialog';
@@ -130,44 +128,16 @@ describe('ScheduleDialog — the consent of «Full access» (KD-3, AC-04.3)', ()
   });
 });
 
-/** The schedule card the feed draws for a `manage_schedule` call with this result text. */
-function cardOfResult(text: string): ScheduleCardPartData {
-  const call = { callId: 'c1', tool: 'manage_schedule', server: null };
-  const messages = toFeed(
-    feedViewOf(
-      conversationView({
-        entries: [
-          historyEntry({ kind: 'task', seq: 1 }),
-          historyEntry({
-            kind: 'model_answer',
-            seq: 2,
-            content: {
-              text: '',
-              toolCalls: [
-                {
-                  ...call,
-                  args: { action: 'change', id: 's-1' },
-                  state: 'done',
-                },
-              ],
-            },
-          }),
-          historyEntry({
-            kind: 'tool_result',
-            seq: 3,
-            content: { ...call, args: {}, outcome: 'success', text },
-          }),
-        ],
-      }),
-    ),
-    null,
-    [],
-  );
-  const part = messages.find((message) => message.id === 'schedule-c1')
-    ?.content?.[0];
-  if (typeof part !== 'object' || !('data' in part))
-    throw new Error('the feed drew no schedule card');
-  return part.data as ScheduleCardPartData;
+/** The schedule card the `manage_schedule` record reads from a successful call with this result text. */
+function cardOfResult(text: string): ScheduleCardData {
+  const card = scheduleCardOf({
+    toolName: 'manage_schedule',
+    args: { action: 'change', id: 's-1' },
+    result: text,
+    artifact: { server: null, outcome: 'success' },
+  });
+  if (card === null) throw new Error('the record read no schedule card');
+  return card;
 }
 
 describe('ScheduleCard (CS-01, CS-02)', () => {

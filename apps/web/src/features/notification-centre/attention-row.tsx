@@ -51,10 +51,10 @@ export function AttentionRow({
         })}
         title={label}
         onFocus={onFocus}
-        className="focus-inset flex h-7 min-w-0 items-center gap-3 rounded-md px-2 text-sm text-foreground hover:bg-state-hover active:bg-state-active max-md:h-10"
+        className="focus-inset flex h-7 min-w-0 items-center gap-3 rounded-md px-2 text-ui text-foreground hover:bg-state-hover active:bg-state-active max-md:h-10"
       >
         <span className="min-w-0 flex-1 truncate">{label}</span>
-        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+        <span className="shrink-0 text-caption text-muted-foreground tabular-nums">
           {time}
         </span>
         <span className="flex w-4 shrink-0 justify-center">

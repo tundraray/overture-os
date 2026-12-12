@@ -85,7 +85,7 @@ export function MemoryPage({ id, variant }: MemoryPageProps) {
   const content = (
     <>
       {memory.data?.selfLearning === false && (
-        <p className="flex items-start gap-1.5 text-sm leading-5 text-foreground">
+        <p className="flex items-start gap-1.5 text-ui text-foreground">
           <Info aria-hidden className="mt-0.5 size-3.5 shrink-0 text-info" />
           {t('memory.selfLearningOff')}
         </p>

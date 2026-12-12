@@ -97,7 +97,7 @@ export function LanguageSection({
       <h2
         id={headingId}
         {...settingsHeading('language')}
-        className="text-base leading-6 font-semibold outline-none"
+        className="text-heading font-semibold outline-none"
       >
         {t('heading')}
       </h2>
@@ -119,7 +119,7 @@ export function LanguageSection({
             <Label
               key={option.value}
               lang={option.value}
-              className="flex w-fit items-center gap-2 text-sm leading-5 font-normal text-foreground touch:min-h-10"
+              className="flex w-fit items-center gap-2 text-ui font-normal text-foreground touch:min-h-10"
             >
               <RadioGroupItem
                 value={option.value}
@@ -133,15 +133,11 @@ export function LanguageSection({
           ))}
         </RadioGroup>
         {failed ? (
-          <p
-            id={hintId}
-            role="alert"
-            className="text-xs leading-4 text-destructive"
-          >
+          <p id={hintId} role="alert" className="text-caption text-destructive">
             {t('saveFailed')}
           </p>
         ) : (
-          <p id={hintId} className="text-xs leading-4 text-muted-foreground">
+          <p id={hintId} className="text-caption text-muted-foreground">
             {checked === null ? t('notChosen') : t('appliesEverywhere')}
           </p>
         )}

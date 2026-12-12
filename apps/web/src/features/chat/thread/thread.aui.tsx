@@ -15,7 +15,11 @@ import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useShellServices } from '@/lib/shell/shell-services';
-import { useFeed, useFeedSelector } from '@/features/chat/feed/feed-context';
+import {
+  FeedRuntimeProvider,
+  useFeed,
+  useFeedSelector,
+} from '@/features/chat/feed/feed-context';
 import { useSeenMark } from '@/features/chat/feed/use-seen-mark';
 import { useFeedRuntime } from '@/features/chat/feed/use-feed-runtime';
 import {
@@ -28,7 +32,6 @@ import { useTranslations } from 'next-intl';
 import { type SeedTarget } from '@/lib/shell/composer-seed';
 import { cn } from '@/lib/utils';
 import {
-  AssistantRuntimeProvider,
   AuiIf,
   type AssistantState,
   SuggestionPrimitive,
@@ -50,10 +53,12 @@ import {
 import { PageFade, pageColumn, useScrolled } from '@/components/page-container';
 import { ShellWelcome } from '@/features/chat/thread/shell-welcome';
 import {
+  PlaceQuoteContext,
   QuoteInComposer,
   SelectionActions,
-  type SelectionAction,
+  type PlaceQuote,
 } from './selection-actions';
+import { focusShellTarget } from '@/lib/focus';
 import {
   type ThreadComponents,
   EMPTY_COMPONENTS,
@@ -67,7 +72,11 @@ import {
 } from '@/features/chat/thread/message.aui';
 import { UserMessage } from '@/features/chat/thread/user-message.aui';
 import { Composer } from '@/features/chat/thread/composer.aui';
-import { useBesideTab } from '@/lib/shell/beside-tab';
+import {
+  PlaceTextContext,
+  usePlaceText,
+} from '@/features/chat/thread/place-text';
+import { useBesideTab, useComposerFocusTarget } from '@/lib/shell/beside-tab';
 import {
   SeededComposer,
   TrainerComposer,
@@ -114,13 +123,13 @@ const ThreadHistorySkeleton: FC = () => {
       className="animate-in fade-in fill-mode-both flex flex-col gap-y-6 [animation-delay:150ms] [animation-duration:200ms]"
     >
       <span className="sr-only">{t('historyLoading')}</span>
-      <Skeleton className="ml-auto h-9 w-2/5 rounded-xl" />
+      <Skeleton className="ml-auto h-11.5 w-2/5 rounded-2xl" />
       <div className="flex flex-col gap-y-2">
         <Skeleton className="h-4 w-11/12" />
         <Skeleton className="h-4 w-4/5" />
         <Skeleton className="h-4 w-3/5" />
       </div>
-      <Skeleton className="ml-auto h-9 w-1/3 rounded-xl" />
+      <Skeleton className="ml-auto h-11.5 w-1/3 rounded-2xl" />
       <div className="flex flex-col gap-y-2">
         <Skeleton className="h-4 w-10/12" />
         <Skeleton className="h-4 w-2/3" />
@@ -203,166 +212,186 @@ const ThreadRoot: FC<{
     mark,
     historyPending,
   });
+  // KD-3: a quote goes over the field only where the seeded composer stands — the conversation and the beside one.
+  const takesQuote =
+    seedTarget !== undefined && !DeletedNotice && training === null;
+  const placeQuote = usePlaceQuote();
+  const placeText = usePlaceText();
 
   return (
-    <SearchMarkProvider value={mark}>
-      <NewDividerContext.Provider value={dividerSeq}>
-        <FileDropZone attach={takesFiles ? attach : null}>
-          <ThreadPrimitive.Root className="bg-background @container relative flex h-full flex-col">
-            {/* KD-5: the viewport owns the feed's scrolling, so the feed takes the page column's fade and class. */}
-            <PageFade visible={scrolled} />
-            <ThreadPrimitive.Viewport
-              onScroll={onScroll}
-              turnAnchor="top"
-              // Off by default with a top anchor: a card appended after the turn (a plan, a decision) is scrolled into view
-              // unless the person has scrolled up; during a run the anchor still holds.
-              autoScroll
-              data-slot="aui_thread-viewport"
-              // Below 768 px the header lies over the feed (HD-01): the feed starts and anchors its turns under it.
-              className="relative flex flex-1 flex-col overflow-x-auto overflow-y-scroll scroll-smooth motion-reduce:scroll-auto max-md:pt-(--page-top,0px) max-md:scroll-pt-(--page-top,0px)"
-            >
-              <div
-                ref={feedRef}
-                className={cn(
-                  pageColumn('narrow'),
-                  'flex flex-1 flex-col pt-2',
-                  isEmpty && 'md:justify-center',
-                )}
-              >
-                {Feed ? (
-                  <div data-slot="aui_feed-replacement" className="mb-6 px-2">
-                    <Feed />
-                  </div>
-                ) : historyPending ? (
-                  <ThreadHistorySkeleton />
-                ) : (
-                  <>
-                    <AuiIf condition={isNewChatView}>
-                      <Welcome />
-                    </AuiIf>
-                    <AuiIf condition={isHistoryLoadingView}>
-                      <ThreadHistorySkeleton />
-                    </AuiIf>
-
-                    {FeedHeader && (
+    <PlaceQuoteContext value={takesQuote ? placeQuote : null}>
+      <PlaceTextContext value={takesQuote ? placeText : null}>
+        <SearchMarkProvider value={mark}>
+          <NewDividerContext.Provider value={dividerSeq}>
+            <FileDropZone attach={takesFiles ? attach : null}>
+              <ThreadPrimitive.Root className="bg-background @container relative flex h-full flex-col">
+                {/* KD-5: the viewport owns the feed's scrolling, so the feed takes the page column's fade and class. */}
+                <PageFade visible={scrolled} />
+                <ThreadPrimitive.Viewport
+                  onScroll={onScroll}
+                  // A sent turn stands at the top and the answer grows under it; the feed never follows the answer down
+                  // (agent-platform KD-1, AC-06.1–06.3).
+                  turnAnchor="top"
+                  data-slot="aui_thread-viewport"
+                  // Below 768 px the header lies over the feed (HD-01): the feed starts and anchors its turns under it.
+                  className="relative flex flex-1 flex-col overflow-x-auto overflow-y-scroll scroll-smooth motion-reduce:scroll-auto max-md:pt-(--page-top,0px) max-md:scroll-pt-(--page-top,0px)"
+                >
+                  <div
+                    ref={feedRef}
+                    className={cn(
+                      pageColumn('narrow'),
+                      'flex flex-1 flex-col pt-2',
+                      isEmpty && 'md:justify-center',
+                    )}
+                  >
+                    {Feed ? (
                       <div
-                        data-slot="aui_feed-header"
-                        className="mb-6 flex flex-col gap-y-3 px-2"
+                        data-slot="aui_feed-replacement"
+                        className="mb-6 px-2"
                       >
-                        <FeedHeader />
+                        <Feed />
                       </div>
+                    ) : historyPending ? (
+                      <ThreadHistorySkeleton />
+                    ) : (
+                      <>
+                        <AuiIf condition={isNewChatView}>
+                          <Welcome />
+                        </AuiIf>
+                        <AuiIf condition={isHistoryLoadingView}>
+                          <ThreadHistorySkeleton />
+                        </AuiIf>
+
+                        {FeedHeader && (
+                          <div
+                            data-slot="aui_feed-header"
+                            className="mb-6 flex flex-col gap-y-3 px-2"
+                          >
+                            <FeedHeader />
+                          </div>
+                        )}
+
+                        <ThreadLoadEarlier />
+
+                        <div
+                          data-slot="aui_message-group"
+                          className="feed mb-4 empty:hidden"
+                        >
+                          <FeedMessages />
+                        </div>
+                      </>
                     )}
 
-                    <ThreadLoadEarlier />
-
-                    <div
-                      data-slot="aui_message-group"
-                      className="mb-4 flex flex-col gap-y-2 empty:hidden"
+                    <ThreadPrimitive.ViewportFooter
+                      className={cn(
+                        // TH-04: 16 px under the composer to the card's edge plus the safe area; a docked composer has a
+                        // 24 px fade above it into the feed.
+                        'bg-background flex flex-col gap-2 overflow-visible pb-[max(1rem,env(safe-area-inset-bottom))]',
+                        'before:from-background before:pointer-events-none before:absolute before:inset-x-0 before:-top-6 before:h-6 before:bg-linear-to-t before:to-transparent',
+                        // Below 768 px the composer stays at the bottom even in an empty thread (D-10).
+                        isEmpty
+                          ? 'max-md:sticky max-md:bottom-0 max-md:mt-auto md:before:hidden'
+                          : 'sticky bottom-0 mt-auto',
+                      )}
                     >
-                      <FeedMessages />
-                    </div>
-                  </>
-                )}
-
-                <ThreadPrimitive.ViewportFooter
-                  className={cn(
-                    // TH-04: 16 px under the composer to the card's edge plus the safe area; a docked composer has a
-                    // 24 px fade above it into the feed.
-                    'bg-background flex flex-col gap-2 overflow-visible pb-[max(1rem,env(safe-area-inset-bottom))]',
-                    'before:from-background before:pointer-events-none before:absolute before:inset-x-0 before:-top-6 before:h-6 before:bg-linear-to-t before:to-transparent',
-                    // Below 768 px the composer stays at the bottom even in an empty thread (D-10).
-                    isEmpty
-                      ? 'max-md:sticky max-md:bottom-0 max-md:mt-auto md:before:hidden'
-                      : 'sticky bottom-0 mt-auto',
-                  )}
-                >
-                  <ThreadScrollToBottom />
-                  {DeletedNotice ? (
-                    <DeletedNotice />
-                  ) : trainer !== null ? (
-                    <TrainerFooter
-                      training={trainer}
-                      target={seedTarget}
-                      composer={
+                      <ThreadScrollToBottom />
+                      {DeletedNotice ? (
+                        <DeletedNotice />
+                      ) : trainer !== null ? (
+                        <TrainerFooter
+                          training={trainer}
+                          target={seedTarget}
+                          composer={
+                            <>
+                              <FeedTray />
+                              {seedTarget === undefined ? (
+                                <Composer
+                                  sendBlocked={historyPending}
+                                  placeholder={trainerPlaceholder}
+                                  chip={null}
+                                />
+                              ) : (
+                                <TrainerComposer
+                                  sendBlocked={historyPending}
+                                  placeholder={trainerPlaceholder}
+                                  target={seedTarget}
+                                />
+                              )}
+                            </>
+                          }
+                        />
+                      ) : training !== null ? (
+                        <TrainingLine testRun={training.testRun} />
+                      ) : (
                         <>
+                          {ArchivedNotice && <ArchivedNotice />}
                           <FeedTray />
                           {seedTarget === undefined ? (
                             <Composer
                               sendBlocked={historyPending}
-                              placeholder={trainerPlaceholder}
+                              placeholder={placeholder}
                               chip={null}
                             />
                           ) : (
-                            <TrainerComposer
+                            <SeededComposer
                               sendBlocked={historyPending}
-                              placeholder={trainerPlaceholder}
+                              placeholder={placeholder}
                               target={seedTarget}
                             />
                           )}
                         </>
-                      }
-                    />
-                  ) : training !== null ? (
-                    <TrainingLine testRun={training.testRun} />
-                  ) : (
-                    <>
-                      {ArchivedNotice && <ArchivedNotice />}
-                      <FeedTray />
-                      {seedTarget === undefined ? (
-                        <Composer
-                          sendBlocked={historyPending}
-                          placeholder={placeholder}
-                          chip={null}
-                        />
-                      ) : (
-                        <SeededComposer
-                          sendBlocked={historyPending}
-                          placeholder={placeholder}
-                          target={seedTarget}
-                        />
                       )}
-                    </>
-                  )}
-                  {!historyPending && (
-                    <AuiIf
-                      condition={(s) => isNewChatView(s) && s.composer.isEmpty}
-                    >
-                      <ThreadSuggestions />
-                    </AuiIf>
-                  )}
-                </ThreadPrimitive.ViewportFooter>
-              </div>
-            </ThreadPrimitive.Viewport>
-            {/* KD-3: the variant "Main conversation" stands only where the seeded composer takes the quote. */}
-            {seedTarget !== undefined &&
-              !DeletedNotice &&
-              training === null && (
-                <SelectionActions
-                  root={feedRef}
-                  Actions={MainConversationActions}
-                />
-              )}
-          </ThreadPrimitive.Root>
-        </FileDropZone>
-      </NewDividerContext.Provider>
-    </SearchMarkProvider>
+                      {!historyPending && (
+                        <AuiIf
+                          condition={(s) =>
+                            isNewChatView(s) && s.composer.isEmpty
+                          }
+                        >
+                          <ThreadSuggestions />
+                        </AuiIf>
+                      )}
+                    </ThreadPrimitive.ViewportFooter>
+                  </div>
+                </ThreadPrimitive.Viewport>
+                {takesQuote && <FeedSelectionActions />}
+              </ThreadPrimitive.Root>
+            </FileDropZone>
+          </NewDividerContext.Provider>
+        </SearchMarkProvider>
+      </PlaceTextContext>
+    </PlaceQuoteContext>
   );
 };
+
+/** The feed's quote over its field (`PlaceQuote`, composer-context SQ-02): this thread's composer, its focus target. */
+function usePlaceQuote(): PlaceQuote {
+  const aui = useAui();
+  const { announcer } = useShellServices();
+  const field = useComposerFocusTarget();
+  return (quote) => {
+    if (quote !== undefined) {
+      aui.composer.setQuote(quote);
+      document.getSelection()?.removeAllRanges();
+    }
+    focusShellTarget(field);
+    announcer.getState().announce('announce.quoteInComposer');
+  };
+}
 
 /**
  * The variant "Main conversation" (composer-context SQ-01): "Quote in message", then the screen's own button; the
  * variant "Beside conversation" puts its "To main chat" first (selection-actions.md, Variants).
  */
-const MainConversationActions: SelectionAction = (props) => {
+const FeedSelectionActions: FC = () => {
   const { SelectionAction: Extra } = useContext(ThreadComponentsContext);
-  const extra = Extra === undefined ? null : <Extra {...props} />;
+  const extra = Extra === undefined ? null : <Extra />;
   const beside = useBesideTab() !== null;
   return (
-    <>
+    <SelectionActions>
       {beside && extra}
-      <QuoteInComposer {...props} />
+      <QuoteInComposer />
       {!beside && extra}
-    </>
+    </SelectionActions>
   );
 };
 
@@ -386,7 +415,7 @@ const NestedFeed: FC<{ withoutTask: boolean }> = ({ withoutTask }) => {
     throw new Error('NestedFeed must be used inside a FeedProvider');
   const runtime = useFeedRuntime(feed);
   return (
-    <AssistantRuntimeProvider runtime={runtime}>
+    <FeedRuntimeProvider runtime={runtime}>
       <ThreadComponentsContext.Provider value={EMPTY_COMPONENTS}>
         <SearchMarkProvider value={null}>
           <NewDividerContext.Provider value={null}>
@@ -402,7 +431,7 @@ const NestedFeed: FC<{ withoutTask: boolean }> = ({ withoutTask }) => {
           </NewDividerContext.Provider>
         </SearchMarkProvider>
       </ThreadComponentsContext.Provider>
-    </AssistantRuntimeProvider>
+    </FeedRuntimeProvider>
   );
 };
 
@@ -553,7 +582,7 @@ const ThreadLoadEarlier: FC = () => {
         ref={slotRef}
         role="status"
         data-slot="aui_thread-load-earlier-failed"
-        className="text-muted-foreground mb-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 self-center text-sm"
+        className="text-muted-foreground mb-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 self-center text-ui"
       >
         <span>{t('loadEarlierFailed')}</span>
         <Button
@@ -646,8 +675,8 @@ const ThreadSuggestionItem: FC = () => {
         />
       }
     >
-      <SuggestionPrimitive.Title className="text-foreground text-sm font-medium" />{' '}
-      <SuggestionPrimitive.Description className="text-muted-foreground text-xs empty:hidden" />
+      <SuggestionPrimitive.Title className="text-foreground text-ui font-medium" />{' '}
+      <SuggestionPrimitive.Description className="text-muted-foreground text-caption empty:hidden" />
     </SuggestionPrimitive.Trigger>
   );
 };

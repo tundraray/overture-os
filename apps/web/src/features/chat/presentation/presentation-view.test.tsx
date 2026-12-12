@@ -33,7 +33,9 @@ describe('visual report renderer', () => {
       { server: null, state: 'done', outcome: 'success' },
     );
     if (spec === null) throw new Error('valid report has no spec');
-    render(<PresentationView spec={spec} callId="report-call" />);
+    render(
+      <PresentationView data={spec} call={{ toolCallId: 'report-call' }} />,
+    );
 
     expect(
       screen.getByRole('heading', { name: 'Execution report' }),

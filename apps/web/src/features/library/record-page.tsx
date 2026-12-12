@@ -293,7 +293,7 @@ function RecordView({ record }: { record: ShownRecord }) {
           <p
             id={errorId}
             role="alert"
-            className="text-destructive text-xs leading-4"
+            className="text-destructive text-caption"
           >
             {copy.error}
           </p>
@@ -321,7 +321,7 @@ function RecordView({ record }: { record: ShownRecord }) {
 }
 
 function Hint({ children }: { children: ReactNode }) {
-  return <p className="text-muted-foreground text-sm leading-5">{children}</p>;
+  return <p className="text-muted-foreground text-body">{children}</p>;
 }
 
 /**

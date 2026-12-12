@@ -8,7 +8,7 @@ import { useStore } from 'zustand';
 import { Button } from '@/components/ui/button';
 import {
   SELECTION_ACTION_CLASS,
-  type SelectionAction,
+  useSelectedFragment,
 } from '@/features/chat/thread/selection-actions';
 import { useShellServices } from '@/lib/shell/shell-services';
 
@@ -80,7 +80,7 @@ const ToMainFailure: FC<{ transfer: Transfer }> = ({ transfer }) => {
   const t = useTranslations('chat.aside');
   if (transfer !== 'failed') return null;
   return (
-    <p className="text-destructive max-w-60 px-1 text-xs leading-4">
+    <p className="text-destructive max-w-60 px-1 text-caption">
       {t('toMainFailed')}
     </p>
   );
@@ -119,7 +119,8 @@ export const ToMainChatButton: FC = () => {
  * "To main chat" of the selection actions (selection-actions.md, variant "Beside conversation"; FW-13): the selection
  * and the focus stay.
  */
-export const ToMainSelectionAction: SelectionAction = ({ text }) => {
+export const ToMainSelectionAction: FC = () => {
+  const { quote } = useSelectedFragment();
   const toMain = useSendToMain();
   if (toMain === null) return null;
   const { transfer, send } = toMain;
@@ -129,10 +130,11 @@ export const ToMainSelectionAction: SelectionAction = ({ text }) => {
         variant="outline"
         size="sm"
         className={SELECTION_ACTION_CLASS}
+        // The panel is the pointer's path: Tab does not reach it (selection-actions.md, Accessibility).
+        tabIndex={-1}
         disabled={transfer === 'pending'}
-        // The selection and the focus stay where they are (UXRD Accessibility).
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={() => void send(text)}
+        // The selection stays where it is (UXRD Accessibility).
+        onClick={() => void send(quote.text)}
       >
         <ToMainLabel transfer={transfer} />
       </Button>

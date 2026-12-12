@@ -2,7 +2,10 @@
 
 import { TextMessagePartProvider } from '@assistant-ui/react';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import { MarkdownText } from '@/features/chat/content/markdown-text';
+import {
+  MarkdownText,
+  preprocessMath,
+} from '@/features/chat/content/markdown-text';
 import { sourceKeyOf, type FeedSource } from '@/lib/shell/feed-source';
 import { readEntry } from '@/features/chat/feed/read-entry';
 import { useShellServices } from '@/lib/shell/shell-services';
@@ -29,7 +32,8 @@ async function readBlock(
 ): Promise<string | null> {
   const read = await readEntry(api, { source, seq });
   if (read?.entry.kind !== 'model_answer') return null;
-  const block = read.entry.content.text.slice(start, end);
+  // The offsets count in the text the answer's markdown was parsed from.
+  const block = preprocessMath(read.entry.content.text).slice(start, end);
   return block.trimStart().startsWith('```') ? block : null;
 }
 

@@ -31,7 +31,7 @@ export function PresentationHeatmap({ heatmap }: { heatmap: Heatmap }) {
         )}
       </figcaption>
       <div className="mt-2 overflow-x-auto">
-        <table className="border-separate border-spacing-0.5 text-center text-xs tabular-nums">
+        <table className="border-separate border-spacing-0.5 text-center text-caption tabular-nums">
           <thead>
             <tr>
               <th scope="col" className="sr-only">

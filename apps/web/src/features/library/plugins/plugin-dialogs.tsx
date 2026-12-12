@@ -45,7 +45,7 @@ import { libraryApi } from '@/features/library/library-api';
 import { describeLibraryError } from '@/features/library/library-errors';
 import { recordAction } from '@/features/library/record-action';
 import { recordPath } from '@/lib/shell-route';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 import { validateRecordText } from '../agent-fields';
 import { RECORD_KIND_ICON } from '../record-label';
 import { useLeaveThenGo } from '../use-in-chat';
@@ -137,23 +137,20 @@ export function TextInput({
   };
   return (
     <Field data-invalid={invalid} className="gap-1.5">
-      <FieldLabel
-        htmlFor={id}
-        className="text-foreground text-sm leading-5 font-medium"
-      >
+      <FieldLabel htmlFor={id} className="text-foreground text-ui font-medium">
         {label}
       </FieldLabel>
       {multiline ? (
         <Textarea
           {...shared}
-          className="text-sm md:text-sm"
+          className="text-ui"
           onChange={(event) => onChange(event.target.value)}
         />
       ) : (
         <Input
           {...shared}
           autoComplete="off"
-          className="h-9 text-sm md:text-sm"
+          className="h-9 text-ui"
           onChange={(event) => onChange(event.target.value)}
         />
       )}
@@ -458,7 +455,7 @@ function AddToPluginForm(props: AddToPluginDialogProps) {
       <Field data-invalid={invalid} className="gap-1.5">
         <FieldLabel
           htmlFor={id}
-          className="text-foreground text-sm leading-5 font-medium"
+          className="text-foreground text-ui font-medium"
         >
           {label}
         </FieldLabel>
@@ -477,7 +474,7 @@ function AddToPluginForm(props: AddToPluginDialogProps) {
           <Combobox.Input
             id={id}
             ref={inputRef}
-            render={<Input className="h-9 text-sm md:text-sm" />}
+            render={<Input className="h-9 text-ui" />}
             placeholder={
               choosesPlugin
                 ? t('addToPlugin.findPlugin')
@@ -532,7 +529,7 @@ function ChoiceItem({ row, locale }: { row: RecordSummary; locale: Locale }) {
   return (
     <Combobox.Item
       value={row}
-      className="data-highlighted:bg-accent data-highlighted:text-accent-foreground flex cursor-default items-center gap-2 rounded-md px-2 py-1 text-sm outline-hidden select-none touch:min-h-10"
+      className="data-highlighted:bg-accent data-highlighted:text-accent-foreground flex cursor-default items-center gap-2 rounded-md px-2 py-1 text-ui outline-hidden select-none touch:min-h-10"
     >
       <Icon aria-hidden className="text-muted-foreground size-4 shrink-0" />
       <span className="min-w-0 flex-1 truncate">

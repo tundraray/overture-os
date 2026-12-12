@@ -1,0 +1,171 @@
+// chat-library / phase 2 - the conversation's composer over a feed runtime: "Interrupt" is the library's cancel and
+// every send goes through the form (unit: a real FeedStore over a stub api, the shell's real services).
+// PRD: docs/features/chat-library/prd.md (AC-08.1, FR-09); design: agent-platform design-web.md KD-1.
+//
+// Not tested: the queue tray (queue-tray), the store's own send and interrupt (feed-store tests), the library's queue
+// adapter (use-feed-runtime.test.tsx).
+
+import { describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { AssistantRuntimeProvider } from '@assistant-ui/react';
+import type { ChipRecord, ConversationView } from '@overture-os/contracts';
+import type { ThreadsApiClient } from '@/features/chat/threads-api-client';
+import { createAnnouncerStore } from '@/lib/live/announcer-store';
+import {
+  ShellServicesContext,
+  type ShellServices,
+} from '@/lib/shell/shell-services';
+import type { Pill } from '@/lib/shell/composer-seed';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import { createShellServices } from '@/features/shell/create-shell-services';
+import { conversationView } from '@/test/fixtures';
+import { render, screen, waitFor } from '@/test/render';
+import { createFeedStore, type FeedStore } from '../feed/feed-store';
+import { FeedProvider } from '../feed/feed-context';
+import { sendFromSeat, useFeedRuntime } from '../feed/use-feed-runtime';
+import { Composer } from './composer.aui';
+
+const LOGS: ChipRecord = {
+  id: '7f3c1a52-4b8e-4c1d-9a0e-2d6b5f8e1c40',
+  kind: 'agent',
+  name: 'Log review',
+};
+const OUTAGE: Pill = {
+  ref: { kind: 'conversation', id: '9c1e7b40-2f5a-4d8e-a3b6-1e0f4c7d2a95' },
+  title: 'Payment outage',
+};
+
+function stubApi(view: ConversationView) {
+  return {
+    getConversation: vi.fn(() => Promise.resolve(view)),
+    sendThreadMessage: vi.fn(() => Promise.resolve({ messageId: 'm-1' })),
+    interruptThread: vi.fn(() =>
+      Promise.resolve({ outcome: 'interrupted' as const }),
+    ),
+  };
+}
+
+async function loadedFeed(
+  view: ConversationView,
+  api: ReturnType<typeof stubApi>,
+): Promise<FeedStore> {
+  const feed = createFeedStore({
+    source: { kind: 'thread', threadId: view.thread.id },
+    api: api as unknown as ThreadsApiClient,
+    announcer: createAnnouncerStore(),
+    logger: { info: vi.fn(), warn: vi.fn() },
+  });
+  await feed.load();
+  return feed;
+}
+
+/** The conversation's place: its runtime sends from its seat, as the thread's and the beside tab's do. */
+function Place({
+  feed,
+  services,
+  target,
+}: {
+  feed: FeedStore;
+  services: ShellServices;
+  target: string;
+}) {
+  const runtime = useFeedRuntime(feed, (text) =>
+    sendFromSeat(feed, text, { composerSeed: services.composerSeed, target }),
+  );
+  return (
+    <AssistantRuntimeProvider runtime={runtime}>
+      <Composer sendBlocked={false} placeholder="Ask" chip={null} />
+    </AssistantRuntimeProvider>
+  );
+}
+
+async function renderPlace(status: 'working' | 'idle') {
+  const view = conversationView({
+    chat: { ...conversationView().chat, status },
+  });
+  const api = stubApi(view);
+  const feed = await loadedFeed(view, api);
+  const services = createShellServices();
+  const target = view.thread.id;
+  const submitted = vi.fn();
+  render(
+    <ShellServicesContext.Provider value={services}>
+      <FeedProvider feed={feed}>
+        <TooltipProvider>
+          {/* React's submit bubbles: a form submit of the composer reaches this wrapper. */}
+          <div onSubmit={submitted}>
+            <Place feed={feed} services={services} target={target} />
+          </div>
+        </TooltipProvider>
+      </FeedProvider>
+    </ShellServicesContext.Provider>,
+  );
+  return { api, services, target, submitted, threadId: view.thread.id };
+}
+
+describe('Composer - "Interrupt" is the library cancel of this place (AC-08.1, AC-08.2)', () => {
+  // Catches: the cancel going to the library's local cancel instead of this feed's interrupt, clearing the field, or
+  //   standing while the agent is idle.
+  it('while the agent works «Interrupt» interrupts this conversation and keeps the typed text', async () => {
+    const user = userEvent.setup();
+    const { api, threadId } = await renderPlace('working');
+    const field = screen.getByRole('textbox', { name: 'Message' });
+    await user.type(field, 'keep me');
+
+    await user.click(screen.getByRole('button', { name: 'Interrupt' }));
+
+    await waitFor(() =>
+      expect(api.interruptThread).toHaveBeenCalledWith(threadId),
+    );
+    expect(field).toHaveValue('keep me');
+    expect(api.sendThreadMessage).not.toHaveBeenCalled();
+  });
+
+  it('an idle agent has no «Interrupt»', async () => {
+    await renderPlace('idle');
+    expect(
+      screen.getByRole('textbox', { name: 'Message' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Interrupt' })).toBeNull();
+  });
+});
+
+describe('Composer - Ctrl/⌘+Shift+Enter goes through the form (FR-09, agent-platform KD-1)', () => {
+  // Catches: the combination taking the library's `steer` path past the form, which takes the chip, pills, files and
+  //   quote of the message.
+  it.each([
+    {
+      row: 'Ctrl+Shift+Enter',
+      keys: '{Control>}{Shift>}{Enter}{/Shift}{/Control}',
+    },
+    { row: '⌘+Shift+Enter', keys: '{Meta>}{Shift>}{Enter}{/Shift}{/Meta}' },
+  ])(
+    '$row to a working agent sends the text with its chip and pill through the form',
+    async ({ keys }) => {
+      const user = userEvent.setup();
+      const { api, services, target, submitted, threadId } =
+        await renderPlace('working');
+      services.composerSeed.put(target, { record: LOGS });
+      services.composerSeed.addPills(target, [OUTAGE]);
+      await user.type(
+        screen.getByRole('textbox', { name: 'Message' }),
+        'later',
+      );
+
+      await user.keyboard(keys);
+
+      await waitFor(() =>
+        expect(api.sendThreadMessage).toHaveBeenCalledWith(
+          threadId,
+          'later',
+          expect.any(String),
+          expect.objectContaining({
+            tools: [{ kind: 'agent', id: LOGS.id }],
+            mentions: [OUTAGE.ref],
+          }),
+        ),
+      );
+      expect(submitted).toHaveBeenCalledTimes(1);
+    },
+  );
+});

@@ -147,7 +147,7 @@ function ProviderFields({
       ) : (
         // KD-3: name and type are fixed once added — text, not fields.
         <div className="flex flex-col gap-0.5">
-          <p className="text-sm wrap-break-word text-foreground">
+          <p className="text-ui wrap-break-word text-foreground">
             {t('providerDialog.fixed', {
               name: provider.name,
               kind: providerKindText(t, provider.kind).label,

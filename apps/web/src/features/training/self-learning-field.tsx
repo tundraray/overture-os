@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { CAPTION } from '@/components/admin-form';
 import { ShellLink } from '@/components/shell-link';
 import { Switch } from '@/components/ui/switch';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 
 export type SelfLearningFieldProps = {
   /** The flag of the saved record. */
@@ -73,7 +73,7 @@ export function SelfLearningField({
         <span
           id={labelId}
           className={cn(
-            'text-foreground text-sm leading-5 font-medium',
+            'text-foreground text-ui font-medium',
             saving && 'opacity-50',
           )}
         >
@@ -110,7 +110,7 @@ export function SelfLearningField({
       {memoryHref !== null && (
         <ShellLink
           href={memoryHref}
-          className="text-primary inline-flex w-fit items-center gap-1 rounded-sm text-sm leading-5 font-medium underline-offset-4 hover:underline touch:min-h-10"
+          className="text-primary inline-flex w-fit items-center gap-1 rounded-sm text-ui font-medium underline-offset-4 hover:underline touch:min-h-10"
         >
           {t('memory.entry')}
           <ArrowRight aria-hidden className="size-3.5" />

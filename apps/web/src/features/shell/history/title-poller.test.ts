@@ -1,4 +1,3 @@
-import { fromThreadMessageLike, type ThreadMessage } from '@assistant-ui/react';
 import type { AssistantStream } from 'assistant-stream';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,25 +8,12 @@ import {
   type ShellStatusStore,
 } from '@/lib/shell/shell-status-store';
 import { threadsApiClient } from '@/features/chat/threads-api-client';
-import { createTitlePollStream } from './title-poller';
+import { createTitlePollStream, type TitlePollInput } from './title-poller';
 
 const REMOTE_ID = 't-1';
 const THREAD_URL = `http://api.test/api/threads/${REMOTE_ID}`;
 
-const message = (
-  role: 'user' | 'assistant',
-  text: string,
-  id: string,
-): ThreadMessage =>
-  fromThreadMessageLike({ role, content: text }, id, {
-    type: 'complete',
-    reason: 'stop',
-  });
-
-const firstExchange = [
-  message('user', 'Hello', 'm1'),
-  message('assistant', 'Hi there', 'm2'),
-];
+const firstExchange = [{ role: 'user' }, { role: 'assistant' }] as const;
 
 /** Reads the stream to its end and returns the concatenated text it emitted. */
 async function readText(stream: AssistantStream): Promise<string> {
@@ -76,7 +62,7 @@ describe('features/shell/history/title-poller: createTitlePollStream', () => {
     vi.useRealTimers();
   });
 
-  const startPoll = (messages: readonly ThreadMessage[]) =>
+  const startPoll = (messages: TitlePollInput['messages']) =>
     readText(
       createTitlePollStream({
         remoteId: REMOTE_ID,
@@ -91,7 +77,7 @@ describe('features/shell/history/title-poller: createTitlePollStream', () => {
     );
     const waiting = recordTitleWaiting(status);
 
-    const text = startPoll([message('user', 'Hello', 'm1')]);
+    const text = startPoll([{ role: 'user' }]);
     await vi.advanceTimersByTimeAsync(15_000);
 
     expect(await text).toBe('');

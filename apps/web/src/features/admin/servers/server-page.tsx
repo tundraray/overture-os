@@ -222,7 +222,7 @@ export function ServerPage({
           actions={[{ label: t('remove'), onSelect: () => setDeleting(true) }]}
         />
       </PageHeader>
-      <div className="flex flex-col gap-6 text-sm leading-5">
+      <div className="flex flex-col gap-6 text-ui">
         {/* Under the header, as on a provider's page: a refusal reads under the switch, which the header would clip. */}
         <SavingSwitch
           label={t('enabled')}
@@ -323,8 +323,8 @@ function ServerAddress({ server }: { server: McpServerView }) {
   const t = useTranslations('admin.servers');
   return (
     <div className="flex flex-col gap-1">
-      <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm text-foreground">
-        <span className="truncate font-mono text-code" title={server.url}>
+      <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-ui text-foreground">
+        <span className="truncate font-mono text-mono" title={server.url}>
           {server.url}
         </span>
         <span aria-hidden className="text-muted-foreground">
@@ -333,7 +333,7 @@ function ServerAddress({ server }: { server: McpServerView }) {
         <span>{serverModeLabel(t, server.mode)}</span>
       </p>
       {server.mode === 'token' && (
-        <p className="text-sm text-foreground">
+        <p className="text-ui text-foreground">
           {t.rich('page.ownTokenLine', { link: myAccessLink })}
         </p>
       )}
@@ -364,10 +364,10 @@ function OAuthClient({
   const t = useTranslations('admin.servers');
   const tSecret = useTranslations('admin.secret');
   return (
-    <dl className="flex flex-col gap-1 text-sm text-foreground">
+    <dl className="flex flex-col gap-1 text-ui text-foreground">
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
         <dt className="text-muted-foreground">{t('oauthClientId')}:</dt>
-        <dd className="min-w-0 font-mono text-code [overflow-wrap:anywhere]">
+        <dd className="min-w-0 font-mono text-mono [overflow-wrap:anywhere]">
           {clientId}
         </dd>
       </div>

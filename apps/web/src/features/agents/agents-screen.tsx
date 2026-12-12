@@ -47,7 +47,7 @@ export function AgentsScreen({ store }: { store: AgentListStore }) {
       {(status === 'idle' || status === 'loading') && <AgentTreeSkeleton />}
 
       {status === 'error' && (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center text-sm leading-5">
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center text-ui">
           <p role="alert">{t('loadFailed')}</p>
           <Button variant="outline" size="sm" onClick={() => void store.load()}>
             <RotateCwIcon aria-hidden />
@@ -57,7 +57,7 @@ export function AgentsScreen({ store }: { store: AgentListStore }) {
       )}
 
       {status === 'ready' && agents.length === 0 && (
-        <div className="flex flex-1 flex-col items-center justify-center gap-1 text-center text-sm leading-5">
+        <div className="flex flex-1 flex-col items-center justify-center gap-1 text-center text-ui">
           <p className="text-foreground font-medium">{t('empty')}</p>
           <p className="text-muted-foreground">{t('emptyHint')}</p>
         </div>

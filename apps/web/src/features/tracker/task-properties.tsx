@@ -58,7 +58,7 @@ export function TaskProperties({
             <ShellLink
               href={trackerTaskPath(task.parent.id)}
               title={task.parent.title}
-              className="block truncate rounded-sm px-2 py-1.5 text-sm leading-5 text-foreground underline-offset-2 hover:underline focus-inset"
+              className="block truncate rounded-sm px-2 py-1.5 text-ui text-foreground underline-offset-2 hover:underline focus-inset"
             >
               {task.parent.title}
             </ShellLink>
@@ -98,7 +98,7 @@ export function TaskProperties({
 function Pair({ label, children }: { label: string; children: ReactNode }) {
   return (
     <>
-      <dt className="flex min-h-8 items-center text-xs leading-4 text-muted-foreground">
+      <dt className="flex min-h-8 items-center text-caption text-muted-foreground">
         {label}
       </dt>
       <dd className="min-w-0">{children}</dd>

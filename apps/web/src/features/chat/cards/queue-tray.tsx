@@ -98,14 +98,14 @@ export function QueueTray({ tray, onToRequest, folded }: QueueTrayProps) {
       aria-label={t('region')}
       data-slot="queue-tray"
       data-state={blocked ? 'blocked' : 'queued'}
-      className="bg-muted flex w-full min-w-0 shrink-0 flex-col gap-1 rounded-lg border px-3 py-2 last:mb-2"
+      className="bg-muted flex w-full min-w-0 shrink-0 flex-col gap-1 rounded-lg border px-3 py-2"
     >
       {folded ? (
         <button
           type="button"
           aria-expanded={!shut}
           onClick={() => setUnfolded((value) => !value)}
-          className="text-muted-foreground flex h-4 items-center gap-1.5 rounded-sm text-xs leading-4 font-medium tabular-nums touch:h-10"
+          className="text-muted-foreground flex h-4 items-center gap-1.5 rounded-sm text-caption font-medium tabular-nums touch:h-10"
         >
           <ClockIcon aria-hidden className="size-3.5 shrink-0" />
           <span className="min-w-0 flex-1 text-start">{heading}</span>
@@ -118,7 +118,7 @@ export function QueueTray({ tray, onToRequest, folded }: QueueTrayProps) {
           />
         </button>
       ) : (
-        <p className="text-muted-foreground flex h-4 items-center gap-1.5 text-xs leading-4 font-medium tabular-nums">
+        <p className="text-muted-foreground flex h-4 items-center gap-1.5 text-caption font-medium tabular-nums">
           <ClockIcon aria-hidden className="size-3.5 shrink-0" />
           {heading}
         </p>
@@ -136,10 +136,10 @@ export function QueueTray({ tray, onToRequest, folded }: QueueTrayProps) {
                 )}
               >
                 <div className="flex min-h-0 min-w-0 items-baseline gap-2 overflow-hidden py-0.5">
-                  <span className="text-muted-foreground w-20 shrink-0 text-xs leading-4 font-medium">
+                  <span className="text-muted-foreground w-20 shrink-0 text-caption font-medium">
                     {t(`source.${entry.source}`)}
                   </span>
-                  <span className="text-foreground line-clamp-2 min-w-0 flex-1 text-sm leading-5 break-words">
+                  <span className="text-foreground line-clamp-2 min-w-0 flex-1 text-ui break-words">
                     {entryText(entry, t('files', { count: entry.files }))}
                   </span>
                 </div>
@@ -147,12 +147,12 @@ export function QueueTray({ tray, onToRequest, folded }: QueueTrayProps) {
             ))}
           </ul>
           {hidden > 0 && (
-            <p className="text-muted-foreground pl-22 text-xs leading-4 font-medium tabular-nums">
+            <p className="text-muted-foreground pl-22 text-caption font-medium tabular-nums">
               {t('more', { count: hidden })}
             </p>
           )}
           {blocked && (
-            <p className="text-foreground flex items-start gap-1.5 text-sm leading-5">
+            <p className="text-foreground flex items-start gap-1.5 text-ui">
               <InfoIcon
                 aria-hidden
                 className="text-info mt-0.5 size-4 shrink-0"

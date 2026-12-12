@@ -85,7 +85,7 @@ export function BriefHeading({ deepAgentName }: { deepAgentName: string }) {
     found == null ? found : { ...found, name: builtinName(found, locale) };
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
-      <h3 className="text-base font-semibold break-words">
+      <h3 className="text-heading font-semibold break-words">
         {briefTitleName(tLibrary, deepAgentName)}
       </h3>
       {live != null && (
@@ -124,7 +124,7 @@ function SelfLearningLine({ deepAgentId }: { deepAgentId: string }) {
     record.data?.kind === 'deep_agent' && record.data.content.selfLearning;
   if (!learns) return null;
   return (
-    <p className="text-foreground flex items-start gap-1.5 text-xs leading-4 font-medium">
+    <p className="text-foreground flex items-start gap-1.5 text-caption font-medium">
       <InfoIcon aria-hidden className="text-info mt-px size-3.5 shrink-0" />
       {t('decision.selfLearning')}
     </p>

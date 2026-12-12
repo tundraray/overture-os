@@ -117,7 +117,7 @@ export function DelayedTray({
           type="button"
           aria-expanded={!shut}
           onClick={() => setUnfolded((value) => !value)}
-          className="text-muted-foreground flex h-4 items-center gap-1.5 rounded-sm text-xs leading-4 font-medium tabular-nums touch:h-10"
+          className="text-muted-foreground flex h-4 items-center gap-1.5 rounded-sm text-caption font-medium tabular-nums touch:h-10"
         >
           <ClockIcon aria-hidden className="size-3.5 shrink-0" />
           <span className="min-w-0 flex-1 text-start">{heading}</span>
@@ -130,7 +130,7 @@ export function DelayedTray({
           />
         </button>
       ) : (
-        <p className="text-muted-foreground flex h-4 items-center gap-1.5 text-xs leading-4 font-medium tabular-nums">
+        <p className="text-muted-foreground flex h-4 items-center gap-1.5 text-caption font-medium tabular-nums">
           <ClockIcon aria-hidden className="size-3.5 shrink-0" />
           {heading}
         </p>
@@ -170,13 +170,13 @@ export function DelayedTray({
                         aria-hidden
                         className="flex min-w-0 flex-1 flex-col min-[480px]:flex-row min-[480px]:items-baseline min-[480px]:gap-2"
                       >
-                        <span className="text-muted-foreground flex w-24 shrink-0 items-center gap-1 text-xs leading-4 font-medium tabular-nums">
+                        <span className="text-muted-foreground flex w-24 shrink-0 items-center gap-1 text-caption font-medium tabular-nums">
                           {reason !== null && (
                             <TriangleAlertIcon className="text-destructive size-3.5 shrink-0" />
                           )}
                           {time}
                         </span>
-                        <span className="text-foreground min-w-0 flex-1 truncate text-sm leading-5">
+                        <span className="text-foreground min-w-0 flex-1 truncate text-ui">
                           {text}
                         </span>
                       </div>
@@ -226,7 +226,7 @@ export function DelayedTray({
                     {reason !== null && (
                       <p
                         aria-hidden
-                        className="text-destructive text-xs leading-4 min-[480px]:pl-26"
+                        className="text-destructive text-caption min-[480px]:pl-26"
                       >
                         {t('notSent', { reason })}
                       </p>
@@ -234,7 +234,7 @@ export function DelayedTray({
                     {state !== undefined && 'error' in state && (
                       <p
                         role="alert"
-                        className="text-destructive text-xs leading-4 min-[480px]:pl-26"
+                        className="text-destructive text-caption min-[480px]:pl-26"
                       >
                         {state.error}
                       </p>
@@ -248,7 +248,7 @@ export function DelayedTray({
             <button
               type="button"
               onClick={() => setExpanded((value) => !value)}
-              className="text-muted-foreground self-start rounded-sm text-xs leading-4 font-medium tabular-nums hover:underline touch:h-10"
+              className="text-muted-foreground self-start rounded-sm text-caption font-medium tabular-nums hover:underline touch:h-10"
             >
               {expanded ? t('collapse') : t('more', { count: hidden })}
             </button>

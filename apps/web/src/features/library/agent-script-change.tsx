@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import type { Script } from '@overture-os/contracts';
 import { CAPTION } from '@/components/admin-form';
 import { StateBadge } from '@/components/state-badge';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 
 /** The script's name, class, description and "Called by · Input" line (agent-script.md, parts 1–5). */
 export function ScriptHead({
@@ -30,7 +30,7 @@ export function ScriptHead({
     <>
       <div className="flex min-w-0 items-center gap-2">
         <span
-          className="text-foreground min-w-0 truncate font-mono text-sm leading-5"
+          className="text-foreground min-w-0 truncate font-mono text-ui"
           title={script.name}
         >
           {script.name}
@@ -38,7 +38,7 @@ export function ScriptHead({
         <StateBadge variant="source">{t(`class.${script.class}`)}</StateBadge>
         {mark !== undefined && <StateBadge variant="source">{mark}</StateBadge>}
       </div>
-      <p className="text-foreground text-sm leading-5 break-words">
+      <p className="text-foreground text-ui break-words">
         {script.description}
       </p>
       {line !== '' && (
@@ -74,7 +74,7 @@ export function AgentScriptChange({
     script !== null && (
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className={cn(CAPTION, 'text-muted-foreground')}>{label}</p>
-        <pre className="bg-muted text-foreground overflow-x-auto rounded-md p-2.5 font-mono text-sm leading-5 whitespace-pre-wrap">
+        <pre className="bg-muted text-foreground overflow-x-auto rounded-md p-2.5 font-mono text-ui whitespace-pre-wrap">
           {script.code}
         </pre>
       </div>
