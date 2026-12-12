@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 
 /** The look of a label: the source variant of the state badge, one line up to 160 px (tracker-labels.md, Anatomy). */
 const LABEL =
-  'inline-flex max-w-40 items-center rounded-sm border border-border text-xs leading-4 text-muted-foreground';
+  'inline-flex max-w-40 items-center rounded-sm border border-border text-caption text-muted-foreground';
 
 /** A label's ×: 16 px with a 12 px icon, 36 px under a finger (tracker-labels.md, Anatomy 3). */
 const REMOVE =
@@ -49,7 +49,7 @@ export function TrackerLabelsText({ labels }: { labels: readonly string[] }) {
       {more > 0 && (
         <span
           title={t('moreLabels', { count: more })}
-          className="text-xs leading-4 whitespace-nowrap text-muted-foreground"
+          className="text-caption whitespace-nowrap text-muted-foreground"
         >
           +{more}
         </span>
@@ -184,7 +184,7 @@ export function TrackerLabelsEditor({
           onBlur={() => {
             if (text.trim() === '') setText(null);
           }}
-          className="h-6 max-w-50 min-w-24 rounded-sm border border-input bg-transparent px-1.5 text-xs leading-4 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-6 max-w-50 min-w-24 rounded-sm border border-input bg-transparent px-1.5 text-caption text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       )}
     </div>
@@ -202,7 +202,7 @@ export function TrackerLabelFilter({
   const t = useTranslations('tracker.list');
   return (
     <div className="flex min-w-0 items-center gap-1">
-      <span className="text-xs leading-4 text-muted-foreground">
+      <span className="text-caption text-muted-foreground">
         {t('labelFilter')}
       </span>
       <span className={LABEL}>

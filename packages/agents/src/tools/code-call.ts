@@ -253,7 +253,7 @@ export function createCodeCall(options: {
       return refuse('changing_in_read_run');
     }
     const mcpCall: McpCall = { ...call, tool: call.tool };
-    const execution = await callMcp(mcpCall, scope.signal, scope.logger);
+    const execution = await callMcp(mcpCall, scope);
     return execution.kind === 'refused' ? refuse(execution.reason) : execution;
   }
 

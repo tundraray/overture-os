@@ -10,13 +10,14 @@
 // Budget (part web): Integration 4, E2E 0.
 //
 // Proven elsewhere and not repeated here:
-// - unit `quote.test.ts`: the quote's format and the bubble's split (AC-05.1, AC-05.3, SQ-02, SQ-04).
+// - unit `quote.test.ts`: the quote put first in the message, no message of a quote alone, the bubble's split (AC-05.1,
+//   AC-05.3, SQ-02, SQ-04; chat-library AC-11.4).
 // - unit `composer-seed.test.ts`: the draft's key per user, unparsable values, tiles that do not go into the draft, pills
 //   moving with the chip into a created conversation (NFR-03, DC-12, AC-10.2, DC-4).
 // - unit `to-feed.test.ts`: which own message the arrow and the star take (KD-6); how a pill of a sent message reads (DC-5, DC-6).
 // - unit `delayed-errors.test.ts`, `send-later-terms.test.ts`: the refusal texts and the preset terms (DC-13 .. DC-15, LT-01).
 // - unit `feed-store.window.test.ts`: the stars of every read page kept through a re-read.
-// - `shell.workspace.int.test.tsx` UC-4: «Ask aside» forks through the answer and puts the quote in the branch's field.
+// - `shell.workspace.int.test.tsx` UC-4: «Ask aside» forks through the answer and puts the quote over the branch's field.
 // - not automated: the selection's actions and «Ask aside» from a fragment (AC-05.1, AC-06.1, AC-06.2; jsdom has no selection
 //   layout, checked in the browser); AC-10.5 (another browser has another `localStorage`).
 

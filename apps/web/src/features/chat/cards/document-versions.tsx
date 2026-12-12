@@ -143,7 +143,7 @@ export function DocumentHistory({
       <h2
         ref={view.from === null ? focusOnAttach : undefined}
         tabIndex={-1}
-        className="text-base leading-6 font-semibold outline-none"
+        className="text-heading font-semibold outline-none"
       >
         {t('title')}
       </h2>
@@ -225,7 +225,7 @@ function VersionRow({
         aria-label={t('openLabel', { at: description.at })}
         aria-describedby={lineId}
         onClick={onOpen}
-        className="hover:bg-state-hover flex w-full items-center gap-2 px-1 py-3 text-left text-xs leading-4 touch:min-h-10 focus-inset"
+        className="hover:bg-state-hover flex w-full items-center gap-2 px-1 py-3 text-left text-caption touch:min-h-10 focus-inset"
       >
         <span id={lineId} className="min-w-0 flex-1 wrap-break-word">
           <VersionLine {...description} />
@@ -318,7 +318,7 @@ function VersionView({
         <h2
           ref={focusOnAttach}
           tabIndex={-1}
-          className="text-xs leading-4 font-normal outline-none"
+          className="text-caption font-normal outline-none"
         >
           <VersionLine {...description} />
         </h2>
@@ -342,10 +342,7 @@ function VersionView({
         </div>
       )}
       {failed && (
-        <p
-          role="alert"
-          className="text-destructive text-xs leading-4 font-medium"
-        >
+        <p role="alert" className="text-destructive text-caption font-medium">
           {t('revertFailed')}
         </p>
       )}

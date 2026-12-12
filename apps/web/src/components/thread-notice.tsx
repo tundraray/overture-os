@@ -210,11 +210,11 @@ function NoticeScreen({ variant, Icon, tab, children }: NoticeScreenProps) {
         ref={headingRef}
         id={headingId}
         tabIndex={-1}
-        className="text-xl font-semibold outline-none"
+        className="text-display font-semibold outline-none"
       >
         {t(`${COPY[variant]}.title`)}
       </h1>
-      <p className="text-muted-foreground text-sm">
+      <p className="text-muted-foreground text-body">
         {t(`${COPY[variant]}.description`)}
       </p>
       <div className="mt-4 flex flex-wrap justify-center gap-2">{children}</div>
@@ -240,7 +240,7 @@ function DeletedInlineNotice({ onNewChat }: { onNewChat: () => void }) {
   return (
     <section
       aria-labelledby={headingId}
-      className="border-border bg-background mt-2 flex flex-col items-start gap-1 rounded-md border p-3 text-sm"
+      className="border-border bg-background mt-2 flex flex-col items-start gap-1 rounded-md border p-3 text-ui"
     >
       <h2 id={headingId} className="text-foreground font-medium">
         {t('notice.deleted.title')}

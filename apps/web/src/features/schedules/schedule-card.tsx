@@ -9,7 +9,7 @@ import { CompactCard, type OpenCard } from '@/features/chat/cards/compact-card';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import {
   accessDroppedOf,
-  type ScheduleCardPartData,
+  type ScheduleCardData,
 } from '@/features/chat/feed/to-feed';
 import { TabState } from '@/components/tab-state';
 import { useResource } from '@/hooks/use-resource';
@@ -34,7 +34,7 @@ export function ScheduleCard({
   data,
   onOpen,
 }: {
-  data: ScheduleCardPartData;
+  data: ScheduleCardData;
   onOpen: OpenCard;
 }) {
   const { scheduleId, name, action, accessDropped } = data;
@@ -112,18 +112,18 @@ export function ScheduleTab({
         return (
           <div className="flex min-h-0 flex-1 flex-col gap-4">
             <div className="flex min-w-0 items-center justify-between gap-3">
-              <h2 className="min-w-0 truncate text-base font-semibold">
+              <h2 className="min-w-0 truncate text-heading font-semibold">
                 {schedule.name}
               </h2>
               <ShellLink
                 href={schedulePath(schedule.id)}
-                className="text-muted-foreground hover:text-foreground shrink-0 text-sm underline underline-offset-2"
+                className="text-muted-foreground hover:text-foreground shrink-0 text-ui underline underline-offset-2"
               >
                 {t('tab.details')}
               </ShellLink>
             </div>
             {accessDropped && schedule.access === 'read' && (
-              <p className="text-foreground text-sm leading-5">
+              <p className="text-foreground text-ui">
                 {t('tab.accessDropped')}
               </p>
             )}

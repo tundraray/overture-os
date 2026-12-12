@@ -10,11 +10,11 @@ import type {
 } from '@/features/chat/cards/value-row-format';
 import { cn } from '@/lib/utils';
 
-const CAPTION = 'text-muted-foreground text-xs leading-4 font-medium';
+const CAPTION = 'text-muted-foreground text-caption font-medium';
 /** Value text: Data in the tool-call block, UI in the decision card (tool-call.md, argument rows). */
 const VALUE_TEXT = {
-  data: 'text-xs',
-  ui: 'text-sm leading-5',
+  data: 'text-caption',
+  ui: 'text-ui',
 } as const;
 
 /** Exact JSON or a result as it came: Mono 12 / 18 on `--surface-recessed`, at most 320 px high, scrolls inside. */
@@ -36,7 +36,7 @@ function RawBlock({
       aria-label={label}
       tabIndex={0}
       className={cn(
-        'bg-surface-recessed text-foreground max-h-80 overflow-auto rounded-md p-2.5 font-mono text-code break-words whitespace-pre-wrap',
+        'bg-surface-recessed text-foreground max-h-80 overflow-auto rounded-md p-2.5 font-mono text-mono break-words whitespace-pre-wrap',
         className,
       )}
     >
@@ -104,7 +104,7 @@ export function ValueRows({
                 className={cn(
                   'text-foreground min-w-0 break-words whitespace-pre-wrap',
                   row.value.kind === 'json'
-                    ? 'col-span-2 font-mono text-code'
+                    ? 'col-span-2 font-mono text-mono'
                     : VALUE_TEXT[density],
                 )}
               >

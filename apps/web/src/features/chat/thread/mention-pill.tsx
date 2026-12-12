@@ -21,7 +21,7 @@ import { Chip } from '@/features/library/record-label';
 import { useBesideTab } from '@/lib/shell/beside-tab';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { threadPath, trackerTaskPath } from '@/lib/shell-route';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 
 /** mention.md, Anatomy: the kind's icon of a list row and a pill. */
 export const MENTION_KIND_ICON: Record<MentionKind, LucideIcon> = {
@@ -85,7 +85,7 @@ export function useMessageMentions(): readonly MessageMention[] {
 }
 
 const PILL_CLASS =
-  'inline-flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-md px-2.5 text-sm leading-5 font-medium';
+  'inline-flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-md px-2.5 text-ui font-medium';
 const PILL_NAME_CLASS = 'min-w-0 max-w-50 truncate max-[480px]:max-w-40';
 
 /** Where a pill leads (UXRD MN-03): a conversation, a document's conversation, a task's page in the tracker. */

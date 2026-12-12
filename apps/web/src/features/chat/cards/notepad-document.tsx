@@ -94,7 +94,7 @@ function DocumentError({ onRetry }: { onRetry: () => void }) {
   const t = useTranslations('agents.documents');
   return (
     <div className="flex flex-col items-center gap-3 py-6 text-center">
-      <p className="text-foreground text-sm leading-5">{t('loadError')}</p>
+      <p className="text-foreground text-ui">{t('loadError')}</p>
       <Button variant="outline" size="sm" onClick={onRetry}>
         {t('retry')}
       </Button>
@@ -138,7 +138,7 @@ const writingDirectly = (document: DocumentSummary): boolean =>
 function Writing() {
   const t = useTranslations('agents.documents');
   return (
-    <span className="text-muted-foreground flex shrink-0 items-center gap-1 text-xs leading-4">
+    <span className="text-muted-foreground flex shrink-0 items-center gap-1 text-caption">
       <LoaderCircle aria-hidden className="size-3.5 animate-spin" />
       {t('writing')}
     </span>
@@ -252,15 +252,15 @@ function DocumentList({
             className="hover:bg-state-hover flex w-full flex-col gap-0.5 px-1 py-1.5 text-left touch:min-h-10 focus-inset"
           >
             <span className="flex w-full min-w-0 items-center justify-between gap-2">
-              <span className="text-foreground min-w-0 truncate text-sm leading-5">
+              <span className="text-foreground min-w-0 truncate text-ui">
                 {document.title}
               </span>
               {writingDirectly(document) && <Writing />}
             </span>
-            <span className="text-muted-foreground w-full truncate text-xs leading-4">
+            <span className="text-muted-foreground w-full truncate text-caption">
               {document.description}
             </span>
-            <span className="text-muted-foreground text-xs leading-4 tabular-nums">
+            <span className="text-muted-foreground text-caption tabular-nums">
               {`${document.writer ?? t('you')} · ${formatListTime(format, document.updatedAt)}`}
             </span>
           </button>
@@ -424,12 +424,12 @@ export function DocumentTab({
         ) : draft === undefined ? (
           <article aria-label={data.title} className="flex flex-col gap-1">
             <div className="flex min-w-0 items-center gap-2">
-              <h2 className="min-w-0 flex-1 text-base leading-6 font-semibold">
+              <h2 className="min-w-0 flex-1 text-heading font-semibold">
                 {data.title}
               </h2>
               {writingDirectly(data) && <Writing />}
             </div>
-            <p className="text-muted-foreground text-xs leading-4 font-medium">
+            <p className="text-muted-foreground text-caption font-medium">
               {data.description}
             </p>
             <div className="flex items-center gap-1 py-2">
@@ -470,7 +470,7 @@ export function DocumentTab({
             aria-label={data.title}
             className="flex flex-1 flex-col gap-3"
           >
-            <h2 className="text-base leading-6 font-semibold">{data.title}</h2>
+            <h2 className="text-heading font-semibold">{data.title}</h2>
             <DocumentEditor
               threadId={threadId}
               document={data}
@@ -498,7 +498,7 @@ export function DocumentTab({
 function ReadOnlyLine() {
   const t = useTranslations('agents.documents');
   return (
-    <p className="text-muted-foreground flex items-center gap-1 text-xs leading-4">
+    <p className="text-muted-foreground flex items-center gap-1 text-caption">
       <PencilOff aria-hidden className="size-3.5 shrink-0" />
       {t('readOnly')}
     </p>

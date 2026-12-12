@@ -8,8 +8,13 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Combobox } from '@base-ui/react/combobox';
-import { CheckIcon, ChevronRightIcon, X } from 'lucide-react';
+import {
+  Combobox,
+  ComboboxDropdown,
+  ComboboxInput,
+  ComboboxOption,
+} from '@/components/ui/combobox';
+import { ChevronRightIcon, X } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
 import {
@@ -69,7 +74,7 @@ import type {
   AgentDefinition,
   SkillDefinition,
 } from '@/features/library/record-rules';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 import { SkillScripts } from './agent-script';
 import { Chip, RECORD_KIND_ICON, RecordLabel } from './record-label';
 
@@ -447,7 +452,7 @@ export function AgentFields({
               type="button"
               variant="ghost"
               size="sm"
-              className="group/advanced -ml-2.5 h-auto min-h-7 text-left whitespace-normal text-sm"
+              className="group/advanced -ml-2.5 h-auto min-h-7 text-left whitespace-normal text-ui"
             />
           }
         >
@@ -575,7 +580,7 @@ function OfferInChatField({
   const hintId = `${id}-hint`;
   return (
     <div className="flex flex-col gap-0.5">
-      <Label className="flex w-fit items-center gap-2 text-sm leading-5 font-medium text-foreground touch:min-h-10">
+      <Label className="flex w-fit items-center gap-2 text-ui font-medium text-foreground touch:min-h-10">
         <Switch
           id={id}
           checked={checked}
@@ -733,7 +738,7 @@ function PartsField({
   );
 }
 
-const LABEL = 'text-sm leading-5 font-medium text-foreground';
+const LABEL = 'text-ui font-medium text-foreground';
 const HINT = cn(CAPTION, 'text-muted-foreground');
 
 const describedBy = (...ids: (string | null)[]): string | undefined => {
@@ -801,9 +806,9 @@ function TextField({
         <Textarea
           {...control}
           className={cn(
-            'touch:text-base',
+            'touch:text-reading',
             long
-              ? 'min-h-52 text-base leading-6.5 md:max-h-[60vh] md:overflow-y-auto md:text-base'
+              ? 'min-h-52 text-reading md:max-h-[60vh] md:overflow-y-auto'
               : 'min-h-16',
           )}
           onChange={(event) => onChange(event.target.value)}
@@ -879,7 +884,7 @@ function ServersField({
       </FieldDescription>
       {allowAll && (
         <div className="flex flex-col gap-0.5">
-          <Label className="flex w-fit items-center gap-2 text-sm leading-5 font-normal text-foreground touch:min-h-10">
+          <Label className="flex w-fit items-center gap-2 text-ui font-normal text-foreground touch:min-h-10">
             <Switch
               checked={all}
               aria-describedby={allHintId}
@@ -901,7 +906,7 @@ function ServersField({
             key={server}
             className="flex flex-wrap items-center gap-x-2 gap-y-0.5"
           >
-            <Label className="flex w-fit items-center gap-2 text-sm leading-5 font-normal text-foreground touch:min-h-10">
+            <Label className="flex w-fit items-center gap-2 text-ui font-normal text-foreground touch:min-h-10">
               <Checkbox
                 checked={checked}
                 // A lost system, once unticked, cannot come back: the author has no right to it.
@@ -1271,7 +1276,7 @@ export function AgentsField({
             : t('skillFields.pluginHint', { plugin: offered.plugin })}
         </FieldDescription>
       )}
-      <Combobox.Root
+      <Combobox
         multiple
         items={candidates}
         value={selected}
@@ -1282,7 +1287,7 @@ export function AgentsField({
         itemToStringLabel={(record: FieldCandidate) => record.name}
         readOnly={full}
       >
-        <Combobox.Input
+        <ComboboxInput
           id={id}
           ref={inputRef}
           render={<Input className="max-w-90" />}
@@ -1295,39 +1300,19 @@ export function AgentsField({
             error === undefined ? null : errorId,
           )}
         />
-        <Combobox.Portal>
-          <Combobox.Positioner sideOffset={4} className="isolate z-50">
-            <Combobox.Popup className="max-h-[min(var(--available-height),16rem)] w-(--anchor-width) overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10">
-              <Combobox.Empty
-                className={cn(
-                  CAPTION,
-                  'px-2 py-1.5 text-muted-foreground empty:hidden',
-                )}
-              >
-                {t(text.none)}
-              </Combobox.Empty>
-              <Combobox.List>
-                {(record: FieldCandidate) => (
-                  <Combobox.Item
-                    key={record.id}
-                    value={record}
-                    // At the limit a sixth skill cannot be chosen: its row turns unavailable while the list is open.
-                    disabled={full && !chosen.includes(record.id)}
-                    className="flex cursor-default items-center gap-2 rounded-md px-2 py-1 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:text-muted-foreground touch:min-h-10"
-                  >
-                    <span className="min-w-0 flex-1 truncate">
-                      {record.name}
-                    </span>
-                    <Combobox.ItemIndicator>
-                      <CheckIcon className="size-4" aria-hidden />
-                    </Combobox.ItemIndicator>
-                  </Combobox.Item>
-                )}
-              </Combobox.List>
-            </Combobox.Popup>
-          </Combobox.Positioner>
-        </Combobox.Portal>
-      </Combobox.Root>
+        <ComboboxDropdown empty={t(text.none)}>
+          {(record: FieldCandidate) => (
+            <ComboboxOption
+              key={record.id}
+              value={record}
+              // At the limit a sixth skill cannot be chosen: its row turns unavailable while the list is open.
+              disabled={full && !chosen.includes(record.id)}
+            >
+              <span className="min-w-0 flex-1 truncate">{record.name}</span>
+            </ComboboxOption>
+          )}
+        </ComboboxDropdown>
+      </Combobox>
       {fullId !== null && (
         <p id={fullId} className={HINT}>
           {t('skillFields.full', { max: RECORD_SKILLS_MAX })}

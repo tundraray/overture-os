@@ -563,7 +563,7 @@ export function ThreadHistoryListView({
       )}
       {state.kind === 'loading' && <ListSkeleton />}
       {state.kind === 'error' && (
-        <div className="flex flex-col items-start gap-2 px-4 py-2 text-xs">
+        <div className="flex flex-col items-start gap-2 px-4 py-2 text-caption">
           <p role="alert">{t('list.loadFailed')}</p>
           <Button
             data-list-retry=""
@@ -581,7 +581,7 @@ export function ThreadHistoryListView({
         </div>
       )}
       {state.kind === 'ready' && state.groups.length === 0 && (
-        <div className="px-4 py-2 text-xs">
+        <div className="px-4 py-2 text-caption">
           <p className="text-sidebar-foreground">{t('list.empty')}</p>
           <p className="text-muted-foreground">{t('list.emptyHint')}</p>
         </div>
@@ -689,7 +689,7 @@ function ListGroup({
           </SidebarGroupLabel>
         )}
         {group.entries.length === 0 ? (
-          <p className="flex h-(--sidebar-row) items-center px-2 text-xs text-subtle-foreground">
+          <p className="flex h-(--sidebar-row) items-center px-2 text-caption text-subtle-foreground">
             {t('section.empty')}
           </p>
         ) : (
@@ -747,7 +747,7 @@ function NextPage({
   }
   if (loadMoreFailed) {
     return (
-      <div className="flex flex-col items-start gap-2 px-4 py-2 text-xs">
+      <div className="flex flex-col items-start gap-2 px-4 py-2 text-caption">
         <p role="alert">{t('loadMoreFailed')}</p>
         <Button
           data-load-more-retry=""
@@ -1092,18 +1092,12 @@ export function ThreadHistoryList() {
     }
   };
 
-  // The library's item runtime: its `delete()` resolves once the server has answered, and a refusal shows the row again.
+  // The library's item: its `delete()` returns the list adapter's promise (typed `void`), which settles once the server
+  // has answered; a refusal shows the row again.
   const deleteEntry = async (entry: ThreadListEntry): Promise<boolean> => {
     if (entry.id === mainThreadId) focusOnRoot.current = true;
-    const item = aui.threads.item({ id: entry.id }).__internal_getRuntime?.();
-    if (item === undefined) {
-      logger.error('[web-shell] thread delete unavailable: no item runtime', {
-        threadId: entry.id,
-      });
-      return false;
-    }
     try {
-      await item.delete();
+      await aui.threads.item({ id: entry.id }).delete();
       return true;
     } catch (error) {
       // A failed DELETE is already reported by the list adapter (toast, rollback, log).
@@ -1118,10 +1112,8 @@ export function ThreadHistoryList() {
   };
 
   // read-marks KD-7: each row goes the way of its menu's action; the adapter keeps quiet and the panel reports once.
-  // A row without an item runtime never reaches the adapter, so it is not marked quiet.
   const quietly = (entry: ThreadListEntry): void => {
-    const item = aui.threads.item({ id: entry.id }).__internal_getRuntime?.();
-    if (entry.remoteId !== undefined && item !== undefined)
+    if (entry.remoteId !== undefined)
       services.listAdapter.quiet(entry.remoteId);
   };
   const eachOf = async (

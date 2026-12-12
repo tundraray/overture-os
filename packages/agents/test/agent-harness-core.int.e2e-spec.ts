@@ -411,7 +411,7 @@ describe('agent-harness / core - the loop tells the model what went wrong and st
             ownerId,
             approve: true,
           }),
-        ).toBe('resolved');
+        ).toEqual({ outcome: 'resolved' });
         await writer.called(2);
         await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
 

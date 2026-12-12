@@ -121,9 +121,7 @@ export function ServerToolsTab({
   if (tools.length === 0)
     return (
       <div className="flex flex-col items-center gap-1 py-12 text-center">
-        <p className="text-sm leading-5 font-medium text-foreground">
-          {t('empty')}
-        </p>
+        <p className="text-ui font-medium text-foreground">{t('empty')}</p>
         <p className={cn(CAPTION, 'max-w-md text-muted-foreground')}>
           {server.status === 'awaiting_admin_account'
             ? t('awaitingHint', { server: server.name })
@@ -190,7 +188,7 @@ export function ServerToolsTab({
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-muted-foreground">{t('description')}</p>
+      <p className="text-body text-muted-foreground">{t('description')}</p>
       {newCount > 0 && (
         <FormWarning>
           <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -234,10 +232,10 @@ export function ServerToolsTab({
         }}
         aria-label={t('search')}
         placeholder={t('search')}
-        className="text-sm md:w-72"
+        className="text-ui md:w-72"
       />
       {nothingShown ? (
-        <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+        <p className="flex flex-wrap items-center gap-2 text-body text-muted-foreground">
           {t('noMatches')}
           <Button
             type="button"
@@ -342,7 +340,7 @@ function ToolGroupBlock({
             )}
           />
         </Button>
-        <span className="text-sm font-medium">
+        <span className="text-ui font-medium">
           {t(`group.${group}`, { m: total })}
         </span>
         {disabledCount > 0 && (
@@ -472,14 +470,14 @@ function ToolSettingsRow({
             <span
               className={cn(
                 // A long title without spaces wraps instead of widening the page.
-                'min-w-0 text-sm [overflow-wrap:anywhere]',
+                'min-w-0 text-ui [overflow-wrap:anywhere]',
                 enabled ? 'text-foreground' : 'text-muted-foreground',
               )}
             >
               {title}
             </span>
             <span
-              className="max-w-full min-w-0 truncate font-mono text-code text-muted-foreground"
+              className="max-w-full min-w-0 truncate font-mono text-mono text-muted-foreground"
               title={tool.name}
             >
               {tool.name}
@@ -508,7 +506,7 @@ function ToolSettingsRow({
             />
             <span
               aria-hidden
-              className={cn('text-sm text-foreground', saving && 'opacity-50')}
+              className={cn('text-ui text-foreground', saving && 'opacity-50')}
             >
               {t('available')}
             </span>
@@ -528,7 +526,7 @@ function ToolSettingsRow({
             <SelectTrigger
               size="sm"
               aria-label={t('className', { title })}
-              className="w-30 text-sm"
+              className="w-30 text-ui"
             >
               <SelectValue />
             </SelectTrigger>

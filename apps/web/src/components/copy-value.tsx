@@ -37,11 +37,11 @@ export function CopyValue({ label, value }: { label: string; value: string }) {
       aria-labelledby={labelId}
       className="flex flex-col gap-1.5"
     >
-      <div id={labelId} className="text-sm font-medium text-foreground">
+      <div id={labelId} className="text-ui font-medium text-foreground">
         {label}
       </div>
       <div className="flex items-start gap-2">
-        <code className="min-w-0 flex-1 rounded-md bg-muted px-2.5 py-1 font-mono text-code break-all text-foreground">
+        <code className="min-w-0 flex-1 rounded-md bg-muted px-2.5 py-1 font-mono text-mono break-all text-foreground">
           {value}
         </code>
         <TooltipProvider>

@@ -1,10 +1,10 @@
 import { Button as ButtonPrimitive } from '@base-ui/react/button';
 import { cva, type VariantProps } from 'class-variance-authority';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 
 // Heights 36, 32 and 28 px grow to 40 and 36 px under a finger (design system, Spacing & Density).
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap select-none control-transition disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md border border-transparent bg-clip-padding text-ui font-medium whitespace-nowrap select-none control-transition disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -21,7 +21,7 @@ const buttonVariants = cva(
       },
       size: {
         default: 'h-9 px-4 touch:h-10',
-        sm: 'h-8 gap-1.5 px-3 text-xs touch:h-10',
+        sm: 'h-8 gap-1.5 px-3 text-caption touch:h-10',
         icon: 'size-9 touch:size-10',
         'icon-sm': 'size-7 touch:size-9',
       },

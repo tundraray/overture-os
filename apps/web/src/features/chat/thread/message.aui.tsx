@@ -38,22 +38,19 @@ import {
 import { useContext, type FC, type PropsWithChildren } from 'react';
 import { CopyTextButton } from './copy-text-button';
 import { MESSAGE_ACTIONS_CLASS } from './message-action';
-import {
-  answerSeqProps,
-  MESSAGE_TEXT_PROPS,
-  SELECTION_HOST_CLASS,
-  SelectionActionsPlace,
-} from './selection-actions';
+import { answerSeqProps } from './selection-actions';
+import { ComposerPlacementContext } from './composer-placement';
+import { TooltipIconButton } from '@/components/tooltip-icon-button';
+import { Quote } from 'lucide-react';
 import {
   ThreadComponentsContext,
   feedKindOf,
 } from '@/features/chat/thread/thread-context';
 import {
-  DefaultToolGroup,
-  messageGroupBy,
+  ChainOfThought,
   reasoningDuration,
-  RunActivity,
-} from './message-groups';
+  useChainGroupBy,
+} from './chain-of-thought';
 import { SourceCaption, useSourceCaption } from './source-caption';
 
 /**
@@ -66,6 +63,8 @@ export const FeedPartMessage: FC = () => {
   return (
     <MessagePrimitive.Root
       data-slot="aui_feed-part"
+      // A card or an event line is no message's text: no selection actions over it (DC-1).
+      data-aui-quote-selectable="false"
       {...markProps}
       className={cn('relative flex flex-col gap-2', SEARCH_MARK_CLASS)}
     >
@@ -93,16 +92,6 @@ const AnswerText: FC = () => {
   const messageSeq = useAuiState((s) => feedSeqOf(s.message.id));
   const caption = useSourceCaption();
   const seq = commentarySeq ?? messageSeq;
-  const { SelectionAction: selectionTakesAnswer } = useContext(
-    ThreadComponentsContext,
-  );
-  // DC-3: "Ask aside" cuts its branch only after an answer without tool calls (improvements KD-3); a nested feed's answers
-  // stand under no such action.
-  const toolFree = useAuiState(
-    (s) =>
-      s.message.metadata.custom['toolFree'] === true &&
-      (s.part.type !== 'text' || commentarySeqOf(s.part) === null),
-  );
   const sourceKey = useFeedSelector(
     (state) => viewSourceKeyOf(state.view),
     null,
@@ -123,24 +112,13 @@ const AnswerText: FC = () => {
             button,
           );
   return commentarySeq === null ? (
-    <>
-      {/* «Report» names the answer that ends the turn, so it stands over the answer's text, under the activity row. */}
-      {caption !== null && (
-        <SourceCaption text={caption} className="mt-1 mb-1" />
-      )}
-      <div
-        {...MESSAGE_TEXT_PROPS}
-        {...answerSeqProps(
-          selectionTakesAnswer !== undefined && toolFree ? seq : null,
-        )}
-        className="outline-none"
-      >
-        <VisualizationPlaceContext value={{ kind: 'answer', open }}>
-          <MarkdownText componentsByLanguage={visualizationLanguages} />
-        </VisualizationPlaceContext>
-      </div>
-      <SelectionActionsPlace />
-    </>
+    <div data-slot="answer-text">
+      {/* «Report» names the answer that ends the turn, so it stands over the answer's text, under the chain of thought. */}
+      {caption !== null && <SourceCaption text={caption} className="mb-1" />}
+      <VisualizationPlaceContext value={{ kind: 'answer', open }}>
+        <MarkdownText componentsByLanguage={visualizationLanguages} />
+      </VisualizationPlaceContext>
+    </div>
   ) : (
     <CommentaryText seq={commentarySeq}>
       <VisualizationPlaceContext value={{ kind: 'answer', open }}>
@@ -150,14 +128,14 @@ const AnswerText: FC = () => {
   );
 };
 
-/** An earlier answer's text inside the turn's activity row: found and marked by its own `seq`. */
+/** An earlier answer's text between the turn's chains of thought: found and marked by its own `seq`. */
 const CommentaryText: FC<PropsWithChildren<{ seq: number }>> = ({
   seq,
   children,
 }) => {
   const markProps = useSeqMarkProps(seq);
   return (
-    <div {...markProps} className={cn('px-2 py-1', SEARCH_MARK_CLASS)}>
+    <div data-slot="answer-text" {...markProps} className={SEARCH_MARK_CLASS}>
       {children}
     </div>
   );
@@ -168,15 +146,22 @@ export const AssistantMessage: FC = () => {
   const isBlank = useAuiState(isBlankReply);
   const isDraftReasoning = useAuiState(reasonsInDraft);
   const markProps = useMessageMarkProps();
+  // DC-3: "Ask aside" on a selection cuts its branch only after an answer without tool calls (improvements KD-3), and
+  // only in the feed whose screen gives that action; a nested feed's answers stand under none.
+  const { SelectionAction: selectionTakesAnswer } = useContext(
+    ThreadComponentsContext,
+  );
+  const answerSeq = useAuiState(toolFreeSeqOf);
+  const groupBy = useChainGroupBy();
 
   return (
     <MessagePrimitive.Root
       data-slot="aui_assistant-message-root"
       data-role="assistant"
       {...markProps}
+      {...answerSeqProps(selectionTakesAnswer === undefined ? null : answerSeq)}
       className={cn(
         'group/message relative [contain-intrinsic-size:auto_200px] [content-visibility:auto]',
-        SELECTION_HOST_CLASS,
         SEARCH_MARK_CLASS,
         // The band reaches 4 px past the message on each side, half the feed's 8 px gap; the margin keeps the layout.
         'data-search-target:-my-1 data-search-target:py-1',
@@ -186,20 +171,18 @@ export const AssistantMessage: FC = () => {
         <MessageError />
       ) : (
         <>
+          {/* The answer starts at the column's text edge; its rows follow the turn's rhythm (foundations, Conversation). Rows are UI,
+              the answer's text sets its own Reading. */}
           <div
             data-slot="aui_assistant-message-content"
-            className="text-foreground px-2 text-sm leading-relaxed wrap-break-word"
+            className="turn text-foreground text-ui wrap-break-word"
           >
-            <MessagePrimitive.GroupedParts groupBy={messageGroupBy}>
+            <MessagePrimitive.GroupedParts groupBy={groupBy}>
               {({ part, children }) => {
                 switch (part.type) {
-                  case 'group-activity':
-                    return <RunActivity group={part}>{children}</RunActivity>;
-                  case 'group-tool':
+                  case 'group-chainOfThought':
                     return (
-                      <DefaultToolGroup group={part}>
-                        {children}
-                      </DefaultToolGroup>
+                      <ChainOfThought group={part}>{children}</ChainOfThought>
                     );
                   case 'group-reasoning': {
                     const running =
@@ -242,13 +225,17 @@ export const AssistantMessage: FC = () => {
             <MessageError />
           </div>
 
-          {/* TH-10: the row's place is kept while the answer is written, so the end of a reply does not shift the feed. */}
-          <div
-            data-slot="aui_assistant-message-footer"
-            className="ms-1 min-h-6 pt-1 touch:min-h-10"
-          >
-            <AssistantActionBar />
-          </div>
+          {/* TH-10: the row's place is kept while the answer is written, so the end of a reply does not shift the feed; a
+              finished reply without text has no row at all («Reply without text»). Its first icon stands on the text's
+              edge: the 28 px button centres a 16 px icon (36 and 20 px under a finger). */}
+          <AuiIf condition={hasActionRow}>
+            <div
+              data-slot="aui_assistant-message-footer"
+              className="-ms-1.5 min-h-8 pt-1 touch:-ms-2 touch:min-h-10"
+            >
+              <AssistantActionBar />
+            </div>
+          </AuiIf>
         </>
       )}
     </MessagePrimitive.Root>
@@ -265,19 +252,21 @@ export const hasVisibleText = (s: AssistantState) =>
     (part) => part.type === 'text' && part.text.trim() !== '',
   );
 
+/** The action row: under a reply with text, and in its place while the reply is still written. */
+const hasActionRow = (s: AssistantState) =>
+  hasVisibleText(s) ||
+  feedKindOf(s) === 'draft' ||
+  s.message.status?.type === 'running';
+
 /** The feed's draft is `complete` for the library, so its reasoning is going while the answer has no text (model-catalogue KD-5). */
 const reasonsInDraft = (s: AssistantState) =>
   feedKindOf(s) === 'draft' &&
   !s.message.parts.some((part) => part.type === 'text');
 
-// The feed's draft is `complete` for the library (so "Send" stays open) and is still being written.
-const isGeneratingReply = (s: AssistantState) =>
-  s.message.status?.type === 'running' || feedKindOf(s) === 'draft';
-
 /**
- * TH-10: the action bar stays rendered (and in Tab order) on every message. Only the last message
- * shows it at rest; earlier ones reveal it on hover or focus within the message, and a coarse
- * pointer always shows it. Hidden by opacity only — never display:none or visibility:hidden.
+ * TH-10: the action bar stays rendered (and in Tab order) on every message while the agent is idle. Only the last
+ * message shows it at rest; earlier ones reveal it on hover or focus within the message, and a coarse pointer always
+ * shows it. Hidden by opacity only — never display:none or visibility:hidden.
  */
 export const useActionBarVisibility = () => {
   const isLast = useAuiState((s) => s.message.isLast);
@@ -297,18 +286,80 @@ export const MessageCopy: FC = () => {
   );
 };
 
+/** The answer's history number when it is an answer without tool calls, the only boundary a branch takes (KD-3). */
+export const toolFreeSeqOf = (s: AssistantState): number | null => {
+  const custom = s.message.metadata.custom;
+  return custom['kind'] === 'answer' && custom['toolFree'] === true
+    ? feedSeqOf(s.message.id)
+    : null;
+};
+
+/**
+ * The selection when it lies whole in the message `root` (composer-context DC-16): its text as the browser copies it;
+ * null without one there.
+ */
+function selectionIn(root: Element | null): string | null {
+  const selection = document.getSelection();
+  if (root === null || selection === null || selection.isCollapsed) return null;
+  const inside = (node: Node | null) =>
+    node !== null &&
+    root.contains(node) &&
+    (node instanceof Element ? node : node.parentElement)?.closest(
+      '[data-message-id]',
+    ) === root;
+  const text = selection.toString().trim();
+  return text !== '' &&
+    inside(selection.anchorNode) &&
+    inside(selection.focusNode)
+    ? text
+    : null;
+}
+
+/**
+ * "Quote" (composer-context KD-9, SQ-05) right after "Copy", on a message with text in a feed with a field: the
+ * selection inside this message, else the whole text "Copy" takes, becomes the quote over the field — the keyboard's path
+ * to what the selection panel does.
+ */
+export const MessageQuote: FC = () => {
+  const t = useTranslations('chat.selection');
+  const aui = useAui();
+  const place = useContext(ComposerPlacementContext)?.quote ?? null;
+  const messageId = useAuiState((s) => s.message.id);
+  if (place === null) return null;
+  return (
+    <AuiIf condition={hasVisibleText}>
+      <TooltipIconButton
+        tooltip={t('quote')}
+        // A press keeps the selection until the button reads it.
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={(event) =>
+          place({
+            text:
+              selectionIn(event.currentTarget.closest('[data-message-id]')) ??
+              aui.message.getCopyText(),
+            messageId,
+          })
+        }
+      >
+        <Quote />
+      </TooltipIconButton>
+    </AuiIf>
+  );
+};
+
+/** AC-07.2: no message of the feed has its actions while the feed's own agent works. */
 const AssistantActionBar: FC = () => {
   const { AssistantActions, MessageLink } = useContext(ThreadComponentsContext);
   const visibility = useActionBarVisibility();
   return (
-    <AuiIf condition={(s) => !isGeneratingReply(s)}>
-      <ActionBarPrimitive.Root
-        className={cn(MESSAGE_ACTIONS_CLASS, visibility)}
-      >
-        <MessageCopy />
-        {MessageLink !== undefined && <MessageLink />}
-        {AssistantActions !== undefined && <AssistantActions />}
-      </ActionBarPrimitive.Root>
-    </AuiIf>
+    <ActionBarPrimitive.Root
+      hideWhenRunning
+      className={cn(MESSAGE_ACTIONS_CLASS, visibility)}
+    >
+      <MessageCopy />
+      <MessageQuote />
+      {MessageLink !== undefined && <MessageLink />}
+      {AssistantActions !== undefined && <AssistantActions />}
+    </ActionBarPrimitive.Root>
   );
 };

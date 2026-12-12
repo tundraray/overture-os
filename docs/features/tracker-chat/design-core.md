@@ -24,9 +24,9 @@
 
 Инструмент ловит только ответы `TrackerService` с кодом трекера и переводит их в отказ по таблице из [Contract Definitions](#отказы-manage_task); любая другая ошибка летит дальше и закрывает вызов ошибкой, как у инструментов расписаний. Новой причины отказа нет: модель исправляет аргумент по тексту, а лента показывает строку вызова с отказом (AC-07.5). На несуществующий, чужой и не похожий на UUID id сервис отвечает одним кодом `TRACKER_TASK_NOT_FOUND`, и инструмент даёт на него один текст, поэтому модель не узнаёт о задачах другого сотрудника (AC-05.1). Передачу комментария агенту и код `TRACKER_NO_CONVERSATION` разбирает [design-extras.md](./design-extras.md) (KD-3): инструмент передаёт комментарий, только когда живая беседа есть, поэтому код приходит, лишь если беседу удалили между чтением задачи и отправкой, и тогда вызов закрывается ошибкой.
 
-#### KD-4: Карточку задачи лента строит из первой строки итога `manage_task`; первую строку пишет и читает одна пара функций в `contracts`
+#### KD-4: Карточка задачи — запись реестра `manage_task` по первой строке итога; первую строку пишет и читает одна пара функций в `contracts`
 
-Итог успешного `manage_task` начинается строкой `Task <id>: <title>`. Её пишет и разбирает пара чистых функций в `packages/contracts`, как строку документа блокнота (`documentLine`, `parseDocumentLine`), поэтому формат живёт в одном месте для `apps/api` и `apps/web`. Лента берёт из строки id и название, из аргументов вызова — действие, и ставит часть `task-card` вместо строки вызова, как часть `schedule-card` для `manage_schedule`. Статус в карточке не берётся из итога: карточка читает задачу по id при показе, поэтому показывает нынешние название и статус (AC-07.3), а на 404 говорит, что задачи больше нет (AC-07.4). Отдельное поле в записи итога для веба не понадобилось: модель всё равно читает итог текстом, и лента уже строит две карточки по первой строке.
+Итог успешного `manage_task` начинается строкой `Task <id>: <title>`. Её пишет и разбирает пара чистых функций в `packages/contracts`, как строку документа блокнота (`documentLine`, `parseDocumentLine`), поэтому формат живёт в одном месте для `apps/api` и `apps/web`. Вид вызову даёт запись реестра видов `FEED_WIDGETS` с ключом `manage_task` и классом `card`, как запись `manage_schedule` ([feed-widgets design-web.md](../feed-widgets/design-web.md), KD-1): она берёт из строки id и название, из аргументов вызова — действие, и рисует карточку задачи вместо строки вызова. Статус в карточке не берётся из итога: карточка читает задачу по id при показе, поэтому показывает нынешние название и статус (AC-07.3), а на 404 говорит, что задачи больше нет (AC-07.4). Отдельное поле в записи итога для веба не понадобилось: модель всё равно читает итог текстом, и лента уже строит две карточки по первой строке.
 
 #### KD-5: Вкладка `task` показывает тело экрана задачи; экран делится на рамку страницы и общее тело
 
@@ -76,7 +76,7 @@ Follows the [code system](../../code-system/README.md).
 | `TrackerModule` | [composition-root.md](../../code-system/patterns/composition-root.md) | extended | регистрирует два инструмента в `onModuleInit` (KD-1) |
 | `TrackerService` | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | reused | его транзакция входит в транзакцию коммита шага |
 | Первая строка итога `manage_task` | — | new | пара чистых функций в `contracts`, как строка документа блокнота; строку документа не взять: у неё другой предмет и числовой id (KD-4) |
-| Карточка задачи, часть `task-card` | [feed-widget.md](../../code-system/patterns/feed-widget.md) | new | вид карточки содержимого на общей `CompactCard`, по образцу `schedule-card` |
+| Карточка задачи, запись `manage_task` | [feed-widget.md](../../code-system/patterns/feed-widget.md) | new | вид вызова класса `card` на общей `CompactCard`, по образцу записи `manage_schedule` |
 | Вкладка `task` | [feed-widget.md](../../code-system/patterns/feed-widget.md), [read-on-open.md](../../code-system/patterns/read-on-open.md) | new | запись `PANEL_TABS`, параметры — id задачи и имя с карточки |
 | `TabState` | [read-on-open.md](../../code-system/patterns/read-on-open.md) | extended | текст «больше нет» получает вид `task` |
 | `TaskScreen` | [page-container.md](../../code-system/patterns/page-container.md) | extended | делится на рамку страницы и тело задачи, общее с вкладкой (KD-5) |
@@ -202,8 +202,8 @@ config:
 flowchart TB
     entry(["▶ в истории беседы<br/>успешный manage_task"])
     subgraph web["web"]
-        tofeed["1 · toFeed<br/>часть task-card"]
-        widgets["2 · FEED_WIDGETS<br/>вид карточки"]
+        tofeed["1 · toFeed<br/>вызов manage_task"]
+        widgets["2 · FEED_WIDGETS<br/>запись manage_task"]
         card["3 · карточка задачи<br/>CompactCard"]
         panel["4 · стор панели<br/>вкладка task"]
         tab["5 · вкладка задачи<br/>рамка и TabState"]
@@ -213,7 +213,7 @@ flowchart TB
     end
     api["api<br/>маршруты трекера"]
     entry --> tofeed
-    tofeed e1@-->|"данные части"| widgets
+    tofeed e1@-->|"часть вызова"| widgets
     widgets e2@-->|"компактный вид"| card
     card e3@-->|"Открыть"| panel
     panel e4@-->|"тело вкладки"| tab
@@ -234,7 +234,8 @@ flowchart TB
     classDef r5 stroke:#9ec1f7,stroke-width:2px,animation:litr_tcweb 7.2s linear 4.8s infinite
     classDef r6 stroke:#9ec1f7,stroke-width:2px,animation:litr_tcweb 7.2s linear 6s infinite
     class entry entry
-    class tofeed,widgets,panel,body,screen changed
+    class widgets,panel,body,screen changed
+    class tofeed unchanged
     class card,tab new
     class client,api unchanged
     class e1 r1
@@ -245,7 +246,7 @@ flowchart TB
     class e6 r6
 ```
 
-`toFeed` строит часть `task-card` из вызова `manage_task` с итогом `success`, чья первая строка разбирается (KD-4), и тогда не рисует строку этого вызова. Вызов с отказом и вызов `list_tasks` остаются строками вызова (AC-01.3, AC-07.5). Каждый успешный вызов даёт свою карточку, поэтому два вызова по одной задаче дают две карточки. Вкладка задачи, кроме бесед задачи, перечитывает задачу и по новым записям своей беседы. Так статус во вкладке меняется, когда чат изменил открытую задачу словами.
+Запись `manage_task` рисует карточку для вызова с итогом `success`, чья первая строка разбирается (KD-4), и тогда строки этого вызова нет. Вызов с отказом запись отдаёт общей строке вызова, а у `list_tasks` записи нет, поэтому оба остаются строками вызова (AC-01.3, AC-07.5). Каждый успешный вызов даёт свою карточку, поэтому два вызова по одной задаче дают две карточки. Вкладка задачи, кроме бесед задачи, перечитывает задачу и по новым записям своей беседы. Так статус во вкладке меняется, когда чат изменил открытую задачу словами.
 
 ### Runtime Flows
 
@@ -452,3 +453,4 @@ sequenceDiagram
 | 1.1 | 2026-12-05 | Удаление, поручение, передача комментария и вторая строка итога — ссылками на часть `extras` |
 | 1.2 | 2026-12-05 | По PRD 1.2 `manage_task` не предлагается в беседе задачи: без `rootOnly`, его называет `ChatAgent` без отметки `trackerTask`; `list_tasks` там остаётся |
 | 1.3 | 2026-12-06 | Чистка от устаревших описаний |
+| 1.4 | 2026-12-12 | Фича chat-library: карточка задачи — запись реестра `manage_task` класса `card` по имени инструмента (KD-4) |

@@ -1,5 +1,6 @@
 import { z, type ZodType } from 'zod';
 import {
+  AnswersInvalidErrorSchema,
   ApiErrorSchema,
   ExportTooLargeErrorSchema,
   FileSummarySchema,
@@ -8,6 +9,7 @@ import {
   ImportFileTooLargeErrorSchema,
   TestRunRunningErrorSchema,
   type FileSummary,
+  type FormViolation,
 } from '@overture-os/contracts';
 
 export type ApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -33,6 +35,8 @@ type ApiRequestErrorInit = {
   limitMb?: number;
   /** The file inside an export file that is over the limit, of a 413 `IMPORT_FILE_TOO_LARGE`. */
   fileName?: string;
+  /** The violations by the id of a step or a field, of a 400 `answers_invalid` (chat-forms KD-2). */
+  violations?: FormViolation[];
 };
 
 export class ApiRequestError extends Error {
@@ -47,6 +51,7 @@ export class ApiRequestError extends Error {
   readonly testRun?: { id: string; title: string };
   readonly limitMb?: number;
   readonly fileName?: string;
+  readonly violations?: FormViolation[];
 
   constructor({
     kind,
@@ -60,6 +65,7 @@ export class ApiRequestError extends Error {
     testRun,
     limitMb,
     fileName,
+    violations,
   }: ApiRequestErrorInit) {
     super(
       bodyMessage ??
@@ -76,6 +82,7 @@ export class ApiRequestError extends Error {
     this.testRun = testRun;
     this.limitMb = limitMb;
     this.fileName = fileName;
+    this.violations = violations;
   }
 }
 
@@ -232,8 +239,8 @@ async function bodyOf(response: Response): Promise<unknown> {
 }
 
 /**
- * Code, reason and message of an ApiError body, its `model`, running test run, size limit and the file over it when
- * the body has them; a body that is not an ApiError has none.
+ * Code, reason and message of an ApiError body, its `model`, running test run, size limit and the file over it, and the
+ * violations of refused answers when the body has them; a body that is not an ApiError has none.
  */
 function errorDetailsOf(
   data: unknown,
@@ -243,6 +250,7 @@ function errorDetailsOf(
   const { errorCode, reason, message } = result.data;
   const model = ErrorModelSchema.safeParse(data);
   const running = TestRunRunningErrorSchema.safeParse(data);
+  const answersInvalid = AnswersInvalidErrorSchema.safeParse(data);
   const tooLarge = z
     .union([
       FileTooLargeErrorSchema,
@@ -266,6 +274,9 @@ function errorDetailsOf(
     ...(tooLarge.success ? { limitMb: tooLarge.data.limitMb } : {}),
     ...(tooLarge.success && 'fileName' in tooLarge.data
       ? { fileName: tooLarge.data.fileName }
+      : {}),
+    ...(answersInvalid.success
+      ? { violations: answersInvalid.data.violations }
       : {}),
   };
 }

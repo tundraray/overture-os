@@ -145,7 +145,7 @@ export function AppSidebar() {
                 {showShortcutHint && (
                   <span
                     aria-hidden
-                    className="text-subtle-foreground ml-auto text-xs"
+                    className="text-subtle-foreground ml-auto text-caption"
                   >
                     {newChatShortcut.replaceAll('+', ' ')}
                   </span>
@@ -249,7 +249,7 @@ function NotificationOffer() {
 
   return (
     <div className="relative mx-2 mb-2 flex flex-col items-start gap-2 rounded-md border border-border bg-sidebar p-3 pr-9">
-      <p className="text-xs leading-4">{t('offer')}</p>
+      <p className="text-caption">{t('offer')}</p>
       <Button variant="outline" size="sm" onClick={() => void enable()}>
         {t('enable')}
       </Button>

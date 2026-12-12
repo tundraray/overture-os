@@ -49,7 +49,7 @@ export function PresentationTable({ table }: { table: Table }) {
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left text-xs">
+      <table className="w-full text-left text-caption">
         <thead>
           <tr>
             {table.columns.map((column, i) => (

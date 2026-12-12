@@ -30,7 +30,7 @@ export default function ShellError({ error }: ShellErrorProps) {
 
   return (
     <div className="bg-background flex min-h-dvh w-full flex-col items-center justify-center gap-4 p-6 text-center">
-      <h1 className="text-lg font-medium">{t('title')}</h1>
+      <h1 className="text-display">{t('title')}</h1>
       <Button onClick={() => window.location.reload()}>{t('reload')}</Button>
     </div>
   );

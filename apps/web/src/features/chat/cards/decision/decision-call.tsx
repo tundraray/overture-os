@@ -99,18 +99,18 @@ export function CanCallList({ items }: { items: CanCall }) {
     <div data-slot="can-call" className="flex flex-col gap-1">
       <p
         id={titleId}
-        className="text-muted-foreground text-xs leading-4 font-medium"
+        className="text-muted-foreground text-caption font-medium"
       >
         {t('title')}
       </p>
       {items.length === 0 ? (
-        <p className="text-muted-foreground text-sm leading-5">{t('none')}</p>
+        <p className="text-muted-foreground text-body">{t('none')}</p>
       ) : (
         <>
           <ul aria-labelledby={titleId} className="flex flex-col gap-0.5">
             {items.map(({ name, changes }) => (
-              <li key={name} className="text-sm leading-5">
-                <span className="text-foreground font-mono text-sm leading-5 break-all">
+              <li key={name} className="text-ui">
+                <span className="text-foreground font-mono text-ui break-all">
                   {name}
                 </span>
                 {' — '}
@@ -126,7 +126,7 @@ export function CanCallList({ items }: { items: CanCall }) {
               </li>
             ))}
           </ul>
-          <p className="text-muted-foreground text-xs leading-4 font-medium">
+          <p className="text-muted-foreground text-caption font-medium">
             {t('note')}
           </p>
         </>
@@ -165,18 +165,18 @@ export function StepsBody({
   const t = useTranslations('agents.actionPlan');
   return (
     <>
-      <h3 className="text-base font-semibold break-words">{title}</h3>
-      <ol className="marker:text-muted-foreground flex list-decimal flex-col gap-1 ps-5 marker:text-xs marker:tabular-nums">
+      <h3 className="text-heading font-semibold break-words">{title}</h3>
+      <ol className="marker:text-muted-foreground flex list-decimal flex-col gap-1 ps-5 marker:text-caption marker:tabular-nums">
         {steps.map((step, index) => (
           <li
             key={index}
-            className="text-foreground text-sm leading-5 break-words whitespace-pre-wrap"
+            className="text-foreground text-ui break-words whitespace-pre-wrap"
           >
             {step}
           </li>
         ))}
       </ol>
-      <p className="text-muted-foreground text-xs leading-4 font-medium">
+      <p className="text-muted-foreground text-caption font-medium">
         {t('hint')}
       </p>
     </>

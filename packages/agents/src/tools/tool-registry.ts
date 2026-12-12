@@ -12,6 +12,7 @@ import { ACCESS_GATE } from '../agents.tokens';
 import {
   type McpTool,
   allowedServerTools,
+  isModelVisible,
   isPersonalServer,
   storedMcpTools,
   usableServer,
@@ -253,7 +254,8 @@ export class ToolRegistry {
    * - The MCP tools of the declared servers (`*` — all) that are enabled in the registry, not switched off by the
    *   admin (access-levels KD-2), whose server–tool pair the gate allows the owner (one `AccessGate.tools` per
    *   set; a disabled owner gets no MCP tool, and his model call fails the step) and, for an `oauth` or `token`
-   *   server, that the owner has an account on.
+   *   server, that the owner has an account on; a tool the listing shows only to its widget is never among them
+   *   (chat-forms AC-05.6).
    * - From the same two reads, the declared servers he may still connect (`connectableServers`, personal-token KD-2).
    */
   async toolsFor(
@@ -275,9 +277,9 @@ export class ToolRegistry {
         ...rows
           .filter((row) => !isPersonalServer(row) || connected.has(row.name))
           .flatMap((row) =>
-            allowedServerTools(row, access).map((mcp) =>
-              mcpSessionToolOf(row, mcp),
-            ),
+            allowedServerTools(row, access)
+              .filter(isModelVisible)
+              .map((mcp) => mcpSessionToolOf(row, mcp)),
           ),
       ],
       connectable: connectableServers(rows, connected, access),
@@ -293,7 +295,9 @@ export class ToolRegistry {
     servers: readonly string[],
   ): Promise<McpSessionTool[]> {
     return (await this.enabledServers(servers)).flatMap((row) =>
-      (storedMcpTools(row) ?? []).map((mcp) => mcpSessionToolOf(row, mcp)),
+      (storedMcpTools(row) ?? [])
+        .filter(isModelVisible)
+        .map((mcp) => mcpSessionToolOf(row, mcp)),
     );
   }
 

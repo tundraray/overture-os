@@ -164,7 +164,7 @@ export function RolePage({ id, tab = 'tools' }: { id: string; tab?: RoleTab }) {
           )}
           {tab === 'members' &&
             (kind === 'everyone' ? (
-              <p className="text-sm text-muted-foreground">
+              <p className="text-body text-muted-foreground">
                 {t('everyoneMembers')}
               </p>
             ) : (
@@ -229,7 +229,7 @@ function RightsTab({
   const builtin = role.builtinKind !== null;
   const superAdmin = role.builtinKind === 'super_admin';
   return (
-    <div className="flex flex-col gap-6 text-sm leading-5">
+    <div className="flex flex-col gap-6 text-ui">
       <SavingSwitch
         label={t('adminRight')}
         checked={superAdmin || role.isAdmin}

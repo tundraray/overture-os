@@ -24,7 +24,9 @@ import { createEmbeddingClient } from './model/embeddings/embedding-client';
 import { AgentsEmbeddings } from './model/embeddings/embeddings';
 import { ConnectRequests } from './mcp/connect-requests';
 import { McpAccounts } from './mcp/mcp-accounts';
+import { McpApps } from './mcp/mcp-apps';
 import { McpClient } from './mcp/mcp-client';
+import { McpElicitations } from './mcp/mcp-elicitations';
 import { McpRegistry } from './mcp/mcp-registry';
 import { createMastraTurnClient } from './model/mastra-turn';
 import { ModelClient } from './model/model-client';
@@ -81,6 +83,8 @@ const PUBLIC_SERVICES = [
   // The MCP registry and the users' connections (ADR-0014).
   McpRegistry,
   McpAccounts,
+  // The bridge of MCP App widgets to their servers (chat-forms KD-5, KD-6).
+  McpApps,
   // The model provider registry: the only entry point of `apps/api` to `model_providers` (ADR-0019).
   AgentsProviders,
   // Vectors on the default embedding model for the platform's own features (KD-6).
@@ -143,6 +147,7 @@ export class AgentsModule {
         // The data of the blocks of every model and compaction call (step-prompt-block.md).
         PromptBlocks,
         McpClient,
+        McpElicitations,
         ConnectRequests,
         ToolRunner,
         TrainingBudget,

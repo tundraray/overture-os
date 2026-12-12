@@ -55,7 +55,7 @@ export function TaskSubtasks({
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-2">
       <div className="flex min-h-8 items-center gap-2">
-        <h2 id={headingId} className="text-sm leading-5 font-medium">
+        <h2 id={headingId} className="text-ui font-medium">
           {t('subtasks.title')}
         </h2>
         {task.subtaskCounts.total > 0 && (
@@ -151,7 +151,7 @@ function SubtaskRow({
           <span
             title={subtask.title}
             className={cn(
-              'truncate text-sm leading-5',
+              'truncate text-ui',
               facts.closed ? 'text-muted-foreground' : 'text-foreground',
             )}
           >
@@ -187,7 +187,7 @@ function SubtaskRow({
           ) : (
             <BotIcon aria-hidden className="lg:hidden" />
           )}
-          <span className="hidden text-xs lg:inline">
+          <span className="hidden text-caption lg:inline">
             {t('subtasks.delegate')}
           </span>
         </TooltipTrigger>

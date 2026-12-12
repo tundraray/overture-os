@@ -44,7 +44,7 @@ function OperationRow({ operation }: { operation: Operation }) {
           spinning={operation.status === 'running'}
         />
       </span>
-      <div className="min-w-0 flex-1 text-xs leading-4">
+      <div className="min-w-0 flex-1 text-caption">
         <p className="text-foreground break-words">{operation.title}</p>
         <p className="text-muted-foreground">
           {t(`kind.${operation.kind}`)} {' · '}

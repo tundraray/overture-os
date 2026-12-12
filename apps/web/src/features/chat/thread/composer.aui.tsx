@@ -6,9 +6,11 @@ import {
 } from '@/features/chat/thread/composer-file-row';
 import { type AgentMention } from '@/features/chat/thread/agent-mention';
 import { TooltipIconButton } from '@/components/tooltip-icon-button';
+import { Button } from '@/components/ui/button';
 import { useFeedSelector } from '@/features/chat/feed/feed-context';
 import { useTranslations } from 'next-intl';
 import { useComposerFocusTarget } from '@/lib/shell/beside-tab';
+import { focusShellTarget } from '@/lib/focus';
 import {
   type ComposerFile,
   type Pill,
@@ -17,12 +19,13 @@ import {
 import type { SendFailure } from '@/lib/shell/shell-status-store';
 import { cn } from '@/lib/utils';
 import {
+  AuiIf,
   ComposerPrimitive,
   useAui,
   useAuiState,
-  useThreadViewport,
 } from '@assistant-ui/react';
-import { CornerDownLeftIcon } from 'lucide-react';
+import { CornerDownLeftIcon, SquareIcon, X } from 'lucide-react';
+import { quotedText } from '@/features/chat/quote';
 import { useId, type FC, type FormEvent, type ReactNode } from 'react';
 import { COMPOSER_SEND_BUTTON } from './composer-classes';
 import {
@@ -32,7 +35,6 @@ import {
   useSeedText,
   useSendFailure,
 } from './composer-field';
-import { FeedInterrupt } from './feed-tray.aui';
 
 export const NO_PILLS: readonly Pill[] = [];
 
@@ -44,7 +46,10 @@ export const Composer: FC<{
   actions?: ReactNode;
   /** The start of the row's right group: the model picker, where the user writes (trainer-continue KD-4). */
   picker?: ReactNode;
-  /** The `@` list of agents (improvements IM-12): where «+» is; elsewhere `@` is a plain character. */
+  /**
+   * The `@` and `/` lists (improvements IM-12, chat-scheduling KD-6): where «+» is, in the field's `TriggerPopoverRoot`;
+   * elsewhere `@` and `/` are plain characters.
+   */
   mention?: AgentMention;
   newThreadFailure?: SendFailure | null;
   /** Backspace in the empty field removes the last pill, else the chip (UXRD KD-2, composer-context MN-02); none without either. */
@@ -101,7 +106,6 @@ export const Composer: FC<{
       : lastOwnText(s.thread.messages, trackerTask),
   );
   const failure = useSendFailure(newThreadFailure, textTarget);
-  const scrollToBottom = useThreadViewport((state) => state.scrollToBottom);
   const sendFailed = failure !== null;
   const failureId = useId();
   const noteId = useId();
@@ -125,10 +129,12 @@ export const Composer: FC<{
     (!textSendable && files.length === 0);
 
   /**
-   * Every submit of this form comes here: Enter (ComposerPrimitive.Input calls `form.requestSubmit()`) and the
-   * send button alike. assistant-ui's own send runs after this handler only when the submit is not prevented. With
-   * tiles the form sends by itself through `thread.append` (conversation-files KD-2): the library's send refuses a
-   * message without text, since it counts only its own attachments; the runtime's send takes the tiles.
+   * Every submit of this form comes here: Enter and Ctrl/⌘+Shift+Enter (the field calls `form.requestSubmit()`) and the
+   * send button alike. assistant-ui's own send runs after this handler only when the submit is not prevented; it carries
+   * the field's quote, which the runtime puts first in the text (composer-context KD-3). With tiles the form sends by
+   * itself through `thread.append` (conversation-files KD-2): the library's send refuses a message without text, since it
+   * counts only its own attachments; the runtime's send takes the tiles. A quote goes with them only above text: alone
+   * it is no message (SQ-02) and stays over the field.
    */
   const submit = (event: FormEvent<HTMLFormElement>) => {
     const withFiles = files.length > 0;
@@ -136,35 +142,34 @@ export const Composer: FC<{
       event.preventDefault();
       return;
     }
-    // The feed has no library run, so nothing brings a person who scrolled up back down: their own send does, and
-    // from there the viewport follows the answer again.
-    scrollToBottom();
     if (withFiles) {
       event.preventDefault();
-      const { text } = aui.composer.getState();
+      const { text, quote } = aui.composer.getState();
+      const sent = quotedText(quote?.text, text);
       aui.composer.setText('');
-      aui.thread.append(text);
+      if (sent !== null) aui.composer.setQuote(undefined);
+      aui.thread.append(sent ?? text);
     }
   };
 
-  return (
+  const composer = (
     <ComposerPrimitive.Root
       className="relative flex w-full flex-col"
       onSubmit={submit}
     >
-      {mention?.list}
-      {/* TH-04: one solid box, radius xl, its shadow upward onto the feed. The seeded composer takes files (conversation-files KD-2).
+      {mention?.lists}
+      {/* The capsule (foundations, Conversation): radius 3xl, a 1 px border, its shadow upward onto the feed. The seeded composer takes files (conversation-files KD-2).
           AC-11.1: the field's focus draws the one focus ring (2 px `--ring`, 1 px outside) around the whole box. */}
       <div
         data-slot="aui_composer-shell"
-        className="bg-background shadow-lift @container focus-within:border-input has-[textarea:focus-visible]:outline-ring flex w-full cursor-text flex-col rounded-xl border has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-1"
+        className="bg-background shadow-lift @container focus-within:border-input has-[textarea:focus-visible]:outline-ring flex w-full cursor-text flex-col rounded-3xl border has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-1"
       >
         {/* The field comes first in the DOM, so Tab goes field → chip → tiles' × → the row (conversation-files,
             Accessibility); `order` keeps the chip and the tiles above it. The field draws no ring of its own: the box
             shows the focus. */}
         <ComposerPrimitive.Input
           placeholder={placeholder}
-          className="order-3 caret-primary placeholder:text-subtle-foreground max-h-[50dvh] min-h-9 w-full resize-none bg-transparent px-4 pt-3 pb-1 text-sm leading-[1.7] outline-none"
+          className="order-3 caret-primary placeholder:text-subtle-foreground max-h-[50dvh] min-h-9 w-full resize-none bg-transparent px-4 pt-3 pb-1 text-reading outline-none"
           rows={1}
           autoFocus={false}
           enterKeyHint="send"
@@ -191,8 +196,20 @@ export const Composer: FC<{
           data-shell-focus={focusTarget}
           {...mention?.fieldProps}
           onKeyDown={(event) => {
-            // A key of the open `@` list is not the field's: Enter chooses instead of sending.
-            if (mention?.onKeyDown(event) === true) return;
+            // The keys of an open list reach it after this handler: Enter and Tab choose instead of sending.
+            mention?.onKeyDown(event);
+            // With a queue the library sends Ctrl/⌘+Shift+Enter past the form (`composer.send` with `steer`), and the
+            // form is what takes the chip, pills, files and quote: the combination submits the form like Enter
+            // (agent-platform KD-1). A prevented key never reaches the library's own handler.
+            if (
+              event.key === 'Enter' &&
+              event.shiftKey &&
+              (event.ctrlKey || event.metaKey)
+            ) {
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+              return;
+            }
             const empty = aui.composer.getState().text === '';
             if (
               event.key === 'Backspace' &&
@@ -207,6 +224,7 @@ export const Composer: FC<{
             }
           }}
         />
+        <FieldQuote />
         {/* MN-02: the chip, then the pills, in one row that wraps. */}
         {chip !== null && (
           <div className="order-1 flex flex-wrap items-start gap-1.5 px-3 pt-3">
@@ -238,12 +256,19 @@ export const Composer: FC<{
       {note !== undefined && (
         <p
           id={noteId}
-          className="text-muted-foreground mt-1 px-2.5 text-xs leading-4"
+          className="text-muted-foreground mt-1 px-2.5 text-caption"
         >
           {note}
         </p>
       )}
     </ComposerPrimitive.Root>
+  );
+  return mention === undefined ? (
+    composer
+  ) : (
+    <ComposerPrimitive.TriggerPopoverRoot>
+      {composer}
+    </ComposerPrimitive.TriggerPopoverRoot>
   );
 };
 
@@ -264,7 +289,7 @@ const ComposerAction: FC<{
       <div className="flex min-w-8 items-center gap-1">{actions}</div>
       <div className="flex min-w-0 items-center gap-1">
         {picker}
-        <FeedInterrupt />
+        <ComposerInterrupt />
         {/* The form's own submit button (conversation-files KD-2): the library's "Send" stays disabled without
             text, so a message with only files could not go. */}
         <TooltipIconButton
@@ -284,5 +309,59 @@ const ComposerAction: FC<{
         </TooltipIconButton>
       </div>
     </div>
+  );
+};
+
+/**
+ * "Interrupt" next to "Send" while the feed's own agent works (UXRD KD-2, CV-05, MC-13): the library's cancel, whose
+ * `onCancel` interrupts this place's agent (agent-platform KD-1). The text in the field stays, and focus goes back to it.
+ */
+const ComposerInterrupt: FC = () => {
+  const t = useTranslations('agents');
+  const field = useComposerFocusTarget();
+  return (
+    <AuiIf condition={(s) => s.thread.isRunning}>
+      <ComposerPrimitive.Cancel
+        onClick={() => focusShellTarget(field)}
+        render={
+          <Button
+            size="sm"
+            variant="secondary"
+            // Below 480 px the composer's full row (turn-context DD §Risks) leaves room for the icon only; the name stays.
+            className="max-[30rem]:aspect-square max-[30rem]:px-0"
+          />
+        }
+      >
+        <SquareIcon aria-hidden className="size-3.5 fill-current" />
+        <span className="max-[30rem]:sr-only">{t('interrupt')}</span>
+      </ComposerPrimitive.Cancel>
+    </AuiIf>
+  );
+};
+
+/**
+ * The quote over the field (selection-actions.md, «Цитата над полем»; composer-context SQ-02): the capsule's first row,
+ * at most three lines, the group «Quote»; «Remove quote» comes right after the field in Tab order and puts focus back in
+ * it. Its leaving is not announced: focus is already in the field.
+ */
+const FieldQuote: FC = () => {
+  const t = useTranslations('chat.selection');
+  const field = useComposerFocusTarget();
+  return (
+    <ComposerPrimitive.Quote
+      role="group"
+      aria-label={t('quoteBlock')}
+      data-slot="aui_composer-quote"
+      className="order-0 flex items-start gap-2 px-3 pt-3 duration-(--duration-fast) ease-out animate-in fade-in-0 motion-reduce:animate-none"
+    >
+      <ComposerPrimitive.QuoteText className="text-muted-foreground line-clamp-3 min-w-0 flex-1 border-s-2 ps-3 text-reading whitespace-pre-line" />
+      <ComposerPrimitive.QuoteDismiss
+        aria-label={t('removeQuote')}
+        onClick={() => focusShellTarget(field)}
+        className="text-muted-foreground hover:bg-state-hover focus-visible:bg-accent inline-flex size-5 shrink-0 items-center justify-center rounded-sm"
+      >
+        <X aria-hidden className="size-3.5" />
+      </ComposerPrimitive.QuoteDismiss>
+    </ComposerPrimitive.Quote>
   );
 };

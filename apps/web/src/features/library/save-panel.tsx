@@ -12,7 +12,7 @@ import { LoaderCircle, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { CAPTION } from '@/components/admin-form';
 import { Button } from '@/components/ui/button';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 import type { RecordFormStatus } from './use-record-form';
 
 /** "Saved" stays this long, then the state line is empty (record-editor.md, States). */
@@ -204,7 +204,7 @@ export function ConflictBlock({
       ref={ref}
       role="alert"
       tabIndex={-1}
-      className="flex items-start gap-2 rounded-md border border-warning-border bg-warning-subtle px-3 py-2 text-sm leading-5 text-foreground"
+      className="flex items-start gap-2 rounded-md border border-warning-border bg-warning-subtle px-3 py-2 text-ui text-foreground"
     >
       <TriangleAlert
         aria-hidden

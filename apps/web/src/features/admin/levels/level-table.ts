@@ -80,4 +80,4 @@ export const USER_LEVEL_TABLE: LevelTableClasses = {
 
 /** The column heads of every level table. */
 export const LEVEL_HEAD =
-  'h-8 px-3 text-xs leading-4 font-medium text-muted-foreground';
+  'h-8 px-3 text-caption font-medium text-muted-foreground';

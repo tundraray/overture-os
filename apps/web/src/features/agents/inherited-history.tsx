@@ -117,7 +117,7 @@ export function InheritedHistory({ agentId }: { agentId: string }) {
     return (
       <p
         data-slot="inherited-history"
-        className="text-muted-foreground flex h-8 items-center gap-1 text-xs leading-4 font-medium"
+        className="text-muted-foreground flex h-8 items-center gap-1 text-caption font-medium"
       >
         <ChevronRightIcon aria-hidden className="size-3.5" />
         {t('inheritedHistory')}
@@ -132,7 +132,7 @@ export function InheritedHistory({ agentId }: { agentId: string }) {
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((value) => !value)}
-        className="text-muted-foreground hover:text-foreground flex h-8 items-center gap-1 self-start rounded-md text-xs leading-4 font-medium touch:h-10"
+        className="text-muted-foreground hover:text-foreground flex h-8 items-center gap-1 self-start rounded-md text-caption font-medium touch:h-10"
       >
         <ChevronRightIcon
           aria-hidden
@@ -143,7 +143,7 @@ export function InheritedHistory({ agentId }: { agentId: string }) {
       {open && (
         <ol
           id={panelId}
-          className="border-border mt-2 flex flex-col gap-3 border-s ps-3 text-sm leading-relaxed"
+          className="border-border mt-2 flex flex-col gap-3 border-s ps-3 text-reading"
         >
           {read.messages.map((message) => (
             <li
@@ -154,15 +154,15 @@ export function InheritedHistory({ agentId }: { agentId: string }) {
               )}
             >
               {message.caption !== null && (
-                <span className="text-muted-foreground text-xs leading-4 font-medium">
+                <span className="text-muted-foreground text-caption font-medium">
                   {tChat(message.caption)}
                 </span>
               )}
               <p
                 className={cn(
-                  'text-foreground text-sm leading-relaxed whitespace-pre-wrap wrap-break-word',
+                  'text-foreground text-reading whitespace-pre-wrap wrap-break-word',
                   message.side === 'sent' &&
-                    'border-border-seam bg-surface-recessed max-w-[70%] rounded-xl border px-4 py-2.5',
+                    'ring-border-seam bg-surface-recessed max-w-[70%] rounded-2xl px-4 py-2.5 ring-1 ring-inset',
                 )}
               >
                 {message.text}

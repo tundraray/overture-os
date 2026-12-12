@@ -56,10 +56,7 @@ export const SourceCaption: FC<{ text: string; className?: string }> = ({
 }) => (
   <p
     data-slot="aui_message-source"
-    className={cn(
-      'text-muted-foreground text-xs leading-4 font-medium',
-      className,
-    )}
+    className={cn('text-muted-foreground text-caption font-medium', className)}
   >
     {text}
   </p>
@@ -75,7 +72,7 @@ export const ScheduleCaption: FC<{
     <p
       data-slot="aui_message-source"
       className={cn(
-        'text-muted-foreground flex items-center gap-1 text-xs leading-4 font-medium',
+        'text-muted-foreground flex items-center gap-1 text-caption font-medium',
         className,
       )}
     >

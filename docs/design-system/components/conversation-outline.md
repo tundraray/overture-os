@@ -19,7 +19,7 @@
 1. **Отбор** — три сегмента в стиле [правила расписания](./schedule-rule.md) (часть «Вид»): «Все», «Мои», «Агента». Стоит над списком и не прокручивается; под ним 8 px.
 2. **Строка** — высота 28 px, радиус md, поля 8 px, между строками 0:
    - **автор** — Caption, `--muted-foreground`, колонка 40 px: «Вы» или «Чат»;
-   - **текст** — UI 13 / 20, `--foreground`, одна строка с усечением в конце;
+   - **текст** — UI, `--foreground`, одна строка с усечением в конце;
    - **вложение** — значок скрепки 14 px `--subtle-foreground`, только у сообщения с файлами;
    - **время** — Caption, `--muted-foreground`, табличные цифры, по правому краю; формат — [foundations → Language & Formats](../foundations.md#language--formats), строка «Время в списках и ленте».
 
@@ -64,3 +64,7 @@
 ## Used In
 
 - [docs/features/history-organisation/uxrd.md](../../features/history-organisation/uxrd.md) — вид беседы «Оглавление» (HO-15).
+
+## Update History
+
+- 2026-12-12 — текст строки по роли UI без размеров.

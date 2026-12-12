@@ -36,7 +36,7 @@
 └────────────────────────────────────┘
 ```
 
-1. **Кнопка** — shadcn `button`, вариант `ghost`, 32 px (40 px под пальцем на узком экране), радиус md, поля 8 px; текст UI 13 px цветом `--muted-foreground`.
+1. **Кнопка** — shadcn `button`, вариант `ghost`, 32 px (40 px под пальцем на узком экране), радиус md, поля 8 px; текст UI цветом `--muted-foreground`.
 2. **Пометка** — `TriangleAlert` 14 px цветом `--warning`, только когда модель беседы сейчас не работает.
 3. **Модель** — название модели из каталога, одной строкой, не шире 160 px, усечение в конце.
 4. **Глубина** — `Brain` 14 px и слово глубины строчными, через « · » после модели; только у рассуждающей модели.
@@ -114,3 +114,7 @@
 - [docs/features/trainer-continue/uxrd.md](../../features/trainer-continue/uxrd.md) — беседа тренера (TN-05), поле ветки на панели (TN-06).
 - [docs/features/feed-widgets/uxrd.md](../../features/feed-widgets/uxrd.md) — поле беседы рядом (FW-11, KD-11).
 - [docs/features/model-catalogue/uxrd.md](../../features/model-catalogue/uxrd.md) — основные модели, глубина, другие модели (MK-06).
+
+## Update History
+
+- 2026-12-12 — текст кнопки по роли UI без размеров.

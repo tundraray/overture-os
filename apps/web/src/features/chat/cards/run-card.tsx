@@ -67,14 +67,14 @@ export const NestedFeedContext = createContext<
 >(null);
 
 const LINK_CLASS =
-  'text-primary inline-flex shrink-0 items-center gap-1 rounded-sm text-sm leading-5 hover:underline touch:min-h-9';
+  'text-primary inline-flex shrink-0 items-center gap-1 rounded-sm text-ui hover:underline touch:min-h-9';
 
 /**
  * A run is a light row of the feed (agent-run-card.md): one 24 px row along the answer's guide line, the nested
  * feed under it while open. `data-agent-id` sits on the row's button, the focus target of the strip "Conversation agents".
  */
 const ROW_CLASS =
-  'group/run flex min-h-6 min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-2 text-sm leading-5 touch:min-h-9';
+  'group/run flex min-h-6 min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-2 text-ui touch:min-h-9';
 const TRIGGER_CLASS =
   'focus-inset flex min-w-0 items-center gap-1.5 overflow-hidden rounded-sm text-start touch:min-h-9';
 /** The name shrinks last and keeps at least 64 px; past that it truncates. */
@@ -225,7 +225,7 @@ function RecipientLine({
           href={recordPath(origin.recordId)}
         />
       )}
-      <p className="text-muted-foreground line-clamp-3 text-xs leading-4">
+      <p className="text-muted-foreground line-clamp-3 text-caption">
         {t('definition.recipient', note)}
       </p>
     </div>
@@ -331,7 +331,7 @@ export function RunCard({ data }: RunCardProps) {
           <Dot className="max-sm:hidden" />
           <time
             dateTime={data.createdAt}
-            className="text-muted-foreground shrink-0 text-xs tabular-nums max-sm:hidden"
+            className="text-muted-foreground shrink-0 text-caption tabular-nums max-sm:hidden"
           >
             {formatListTime(format, data.createdAt)}
           </time>
@@ -370,7 +370,7 @@ export function RunCard({ data }: RunCardProps) {
         )}
       >
         {deepAgent && data.briefQuestion !== undefined && (
-          <p className="text-muted-foreground text-sm leading-5">
+          <p className="text-muted-foreground text-body">
             {data.briefQuestion}
           </p>
         )}
@@ -429,7 +429,7 @@ function RunFeed({ withoutTask }: { withoutTask: boolean }) {
 
   if (loadError !== null && !retrying)
     return (
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1 text-sm leading-5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1 text-ui">
         <span className="flex min-w-0 items-center gap-1.5">
           <CircleAlertIcon
             aria-hidden
@@ -524,7 +524,7 @@ function NotCalledRows({
       {notCalled.map((member) => (
         <li
           key={member.name}
-          className="flex h-6 min-w-0 items-center gap-1.5 overflow-hidden px-2 text-sm leading-5 transition-[height] duration-(--duration-fast) starting:h-0 motion-reduce:transition-none touch:h-9"
+          className="flex h-6 min-w-0 items-center gap-1.5 overflow-hidden px-2 text-ui transition-[height] duration-(--duration-fast) starting:h-0 motion-reduce:transition-none touch:h-9"
         >
           <CircleIcon
             aria-hidden

@@ -1,15 +1,19 @@
 import type { Logger } from '@overture-os/common';
 import {
   AGENT_TASK_TYPES,
+  AGENTS_ELICITATION_CONFIRMATION,
+  AGENTS_QUESTION_CONFIRMATION,
   AgentMessageKindSchema,
   type AgentVersion,
   type AgentTasksView,
+  ConfirmationKindSchema,
   type ConfirmationStatus,
   type DeepAgentContent,
   DELEGATION_ANSWER_MAX_CHARS,
   DELEGATION_ITEM_MAX_CHARS,
   type DelegationStatus,
   type DelegationView,
+  FormSchema,
   scriptNameOf,
   procedureNameOf,
   ToolCallStateSchema,
@@ -29,7 +33,6 @@ import {
   toAgentView,
 } from '../session/agent-view';
 import { reportOf } from '../agent/step/deliver';
-import { ConfirmationResolutionSchema } from '../agent/step/tool-step';
 import { AGENTS_LOGGER, RECORD_LIBRARY } from '../agents.tokens';
 import { type DeepAgentRun, readDeepAgentRun } from '../deep/deep-agent-run';
 import { foldCalls, openCalls } from '../session/call-state';
@@ -52,12 +55,14 @@ import type {
 import {
   agentNotFound,
   agentTask,
+  ElicitationQuestionSchema,
   parentOf,
   QuestionInputSchema,
 } from './operation-support';
 import { agentOwner } from '../agent/agent-state';
 import {
   agentTasksOf,
+  ConfirmationResolutionSchema,
   hasOpenQuestion,
   isQuestion,
 } from '../session/task-tree';
@@ -422,11 +427,11 @@ export class ViewOperations {
           status === 'resolved'
             ? ConfirmationResolutionSchema.parse(question.result)
             : null;
-        return {
+        const card = {
           decisionId: question.taskId,
           agentId: payload.agentId,
+          callId: payload.callId,
           description: payload.description,
-          kind,
           tool: payload.tool,
           server: payload.server,
           args: payload.args,
@@ -453,6 +458,27 @@ export class ViewOperations {
           resolvedAt: status === 'resolved' ? question.finishedAt : null,
           ...displays[index],
         };
+        const confirmationKind = ConfirmationKindSchema.parse(kind);
+        if (confirmationKind === AGENTS_ELICITATION_CONFIRMATION) {
+          const request = ElicitationQuestionSchema.parse(
+            question.input,
+          ).payload;
+          return {
+            ...card,
+            kind: confirmationKind,
+            content: request.content,
+            server: request.server,
+            serverUrl: request.serverUrl,
+            serverMessage: request.serverMessage,
+          };
+        }
+        if (confirmationKind === AGENTS_QUESTION_CONFIRMATION)
+          return {
+            ...card,
+            kind: confirmationKind,
+            content: FormSchema.parse(payload.content),
+          };
+        return { ...card, kind: confirmationKind };
       },
     );
     this.logger.info('agents.confirmations answered', {

@@ -20,7 +20,10 @@
   },
   "selection": {
     "label": "Selection actions",
-    "toComposer": "Quote in message"
+    "toComposer": "Quote in message",
+    "quote": "Quote",
+    "quoteBlock": "Quote",
+    "removeQuote": "Remove quote"
   },
   "mention": {
     "groups": {
@@ -234,11 +237,8 @@
     "failed": "Couldn't retry. Try again."
   },
   "activity": {
-    "steps": "Steps",
     "working": "Working",
-    "worked": "Worked for {duration}",
-    "thought": "Thought for {duration}",
-    "done": "Done"
+    "worked": "Worked for {duration}"
   },
   "reasoning": "Reasoning",
   "reasoningWithDuration": "Reasoning ({seconds} s)",
@@ -324,12 +324,18 @@
     "unavailable": "[Image unavailable: {alt}]",
     "unavailableNoAlt": "[Image unavailable]"
   },
+  "codeFence": {
+    "show": "Show code",
+    "hide": "Hide code"
+  },
+  "diagram": {
+    "untitled": "Diagram",
+    "named": "Diagram: {title}"
+  },
   "inlineVis": {
     "drawing": "Drawing a visualization…",
     "untitled": "Visualization",
     "named": "Visualization: {title}",
-    "showCode": "Show code",
-    "hideCode": "Hide code",
     "failed": "The visualization didn't render",
     "failedAfter": "The visualization hit an error: {text}",
     "confirmTitle": "Open an address from the visualization?",
@@ -338,6 +344,18 @@
     "openInPanel": "Open in panel",
     "openNamedInPanel": "Open “{title}” in panel",
     "openUntitledInPanel": "Open visualization in panel"
+  },
+  "mcpApp": {
+    "loading": "Loading {name}…",
+    "label": "“{name}” widget of server {server}",
+    "failed": "Couldn't open the “{name}” widget",
+    "reload": "Reload",
+    "noAccess": "No access to server {server}",
+    "refused": "{name} can't change data. Ask the agent.",
+    "textInserted": "{name} put text in the message field",
+    "confirmTitle": "Open an address from the “{name}” widget?",
+    "openInPanel": "Open in panel",
+    "openNamedInPanel": "Open “{name}” in panel"
   },
   "waitingStack": {
     "region": "Waiting for your answer"

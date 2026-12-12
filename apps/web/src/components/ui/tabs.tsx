@@ -2,7 +2,7 @@
 
 import { Tabs as TabsPrimitive } from '@base-ui/react/tabs';
 import { cva, type VariantProps } from 'class-variance-authority';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 
 function Tabs({
   className,
@@ -65,11 +65,11 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
       data-slot="tabs-trigger"
       className={cn(
         "relative inline-flex items-center justify-center gap-1.5 rounded-md whitespace-nowrap disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:justify-start [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        'group-data-[variant=default]/tabs-list:h-full group-data-[variant=default]/tabs-list:flex-1 group-data-[variant=default]/tabs-list:px-3 group-data-[variant=default]/tabs-list:text-sm group-data-[variant=default]/tabs-list:font-medium group-data-[variant=default]/tabs-list:hover:text-foreground group-data-[variant=default]/tabs-list:data-active:bg-background group-data-[variant=default]/tabs-list:data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-xs',
-        'group-data-[variant=line]/tabs-list:h-full group-data-[variant=line]/tabs-list:flex-1 group-data-[variant=line]/tabs-list:px-3 group-data-[variant=line]/tabs-list:text-sm group-data-[variant=line]/tabs-list:font-medium group-data-[variant=line]/tabs-list:hover:text-foreground group-data-[variant=line]/tabs-list:data-active:text-foreground',
+        'group-data-[variant=default]/tabs-list:h-full group-data-[variant=default]/tabs-list:flex-1 group-data-[variant=default]/tabs-list:px-3 group-data-[variant=default]/tabs-list:text-ui group-data-[variant=default]/tabs-list:font-medium group-data-[variant=default]/tabs-list:hover:text-foreground group-data-[variant=default]/tabs-list:data-active:bg-background group-data-[variant=default]/tabs-list:data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-xs',
+        'group-data-[variant=line]/tabs-list:h-full group-data-[variant=line]/tabs-list:flex-1 group-data-[variant=line]/tabs-list:px-3 group-data-[variant=line]/tabs-list:text-ui group-data-[variant=line]/tabs-list:font-medium group-data-[variant=line]/tabs-list:hover:text-foreground group-data-[variant=line]/tabs-list:data-active:text-foreground',
         'after:absolute after:bg-foreground after:opacity-0 after:transition-opacity group-data-[orientation=horizontal]/tabs:after:inset-x-0 group-data-[orientation=horizontal]/tabs:after:-bottom-[5px] group-data-[orientation=horizontal]/tabs:after:h-0.5 group-data-[variant=line]/tabs-list:data-active:after:opacity-100',
         // A pill's fill and its «×» belong to its wrapper in the panel's tab row (tab-pill): the tab is the icon and the name.
-        "group-data-[variant=pill]/tabs-list:h-full group-data-[variant=pill]/tabs-list:focus-inset group-data-[variant=pill]/tabs-list:shrink-0 group-data-[variant=pill]/tabs-list:pr-1 group-data-[variant=pill]/tabs-list:pl-1.5 group-data-[variant=pill]/tabs-list:text-xs group-data-[variant=pill]/tabs-list:[&_svg:not([class*='size-'])]:size-3.5 group-data-[variant=pill]/tabs-list:*:[span]:max-w-40 group-data-[variant=pill]/tabs-list:*:[span]:truncate",
+        "group-data-[variant=pill]/tabs-list:h-full group-data-[variant=pill]/tabs-list:focus-inset group-data-[variant=pill]/tabs-list:shrink-0 group-data-[variant=pill]/tabs-list:pr-1 group-data-[variant=pill]/tabs-list:pl-1.5 group-data-[variant=pill]/tabs-list:text-caption group-data-[variant=pill]/tabs-list:[&_svg:not([class*='size-'])]:size-3.5 group-data-[variant=pill]/tabs-list:*:[span]:max-w-40 group-data-[variant=pill]/tabs-list:*:[span]:truncate",
         className,
       )}
       {...props}
@@ -81,7 +81,7 @@ function TabsContent({ className, ...props }: TabsPrimitive.Panel.Props) {
   return (
     <TabsPrimitive.Panel
       data-slot="tabs-content"
-      className={cn('flex-1 text-sm', className)}
+      className={cn('flex-1 text-ui', className)}
       {...props}
     />
   );

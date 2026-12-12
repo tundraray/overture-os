@@ -41,3 +41,21 @@ export function chooseTheme(id: ThemeId): void {
   document.cookie = `${THEME_COOKIE}=${id}; path=/; max-age=${COOKIE_MAX_AGE_SECONDS}; samesite=lax`;
   logger.info('theme: chosen', { previous, theme: id });
 }
+
+/**
+ * Calls `listener` whenever the page's theme values may have changed: the theme or the mode on `<html>`, or the
+ * contrast preference. Returns the unsubscribe.
+ */
+export function subscribeThemeChange(listener: () => void): () => void {
+  const observer = new MutationObserver(listener);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: [THEME_ATTRIBUTE, 'class'],
+  });
+  const contrast = window.matchMedia('(prefers-contrast: more)');
+  contrast.addEventListener('change', listener);
+  return () => {
+    observer.disconnect();
+    contrast.removeEventListener('change', listener);
+  };
+}

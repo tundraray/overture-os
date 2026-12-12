@@ -1,7 +1,7 @@
 import { errorText, type Logger, maskSecrets } from '@overture-os/common';
 import {
   AGENTS_TOOL_CONFIRMATION,
-  type QuestionAnswer,
+  type FormAnswers,
 } from '@overture-os/contracts';
 import { type CallKey, SettingsRepository } from '@overture-os/db';
 import type { StepContext, StepEffects } from '@overture-os/runtime';
@@ -21,6 +21,7 @@ import {
 import type { AgentsConfig } from '../config';
 import { McpAccounts } from '../mcp/mcp-accounts';
 import { McpClient } from '../mcp/mcp-client';
+import { McpElicitations } from '../mcp/mcp-elicitations';
 import { CallRecords, type SendGrant } from '../session/call-records';
 import type { Session } from '../session/sessions';
 import { type InCommitCall, isInCommit, type ResolvedCall } from './call-check';
@@ -85,22 +86,26 @@ export type ConfirmationCard =
   | { readonly kind: 'request'; readonly request: ConfirmationRequest }
   | Extract<ToolReview, { readonly kind: 'refused' }>;
 
-/** The step context the runner needs for an outside call; the tool gets it in its input. */
-export type OutsideContext = Pick<StepContext, 'signal' | 'logger' | 'guard'>;
+/**
+ * The step context the runner needs for an outside call; the tool gets the signal, logger and guard in its input. An
+ * MCP call waits for a server's request no later than `deadline`, and its card carries the caller's session
+ * `description` (chat-forms KD-4).
+ */
+export type OutsideContext = Pick<
+  StepContext,
+  'signal' | 'logger' | 'guard' | 'deadline' | 'yieldSlot'
+> & { readonly description: string };
 
 /** The user's decision a confirmed call is sent with (`sendConfirmed`). */
 export interface ConfirmedDecision {
   readonly editedArgs?: unknown;
   readonly confirmed?: unknown;
-  readonly answers?: readonly QuestionAnswer[];
+  readonly answers?: FormAnswers;
   readonly grant?: SendGrant;
 }
 
 /** The step context of a confirmed call: the intent goes through `guard`. */
-export type ConfirmContext = Pick<
-  StepContext,
-  'taskId' | 'signal' | 'logger' | 'guard'
->;
+export type ConfirmContext = OutsideContext & Pick<StepContext, 'taskId'>;
 
 /** The tool runner of the step (C3 `ToolRunner`; KD-4, KD-5, Flow 5). */
 @Injectable()
@@ -134,6 +139,8 @@ export class ToolRunner {
     settingsRows: Pick<SettingsRepository, 'read'>,
     /** The logger's redaction by value: every MCP text the model gets and every stored result passes it. */
     @Inject(MASK_SECRETS) mask: (text: string) => string,
+    /** Answers a server's request for data during a direct MCP call of a user's turn (chat-forms KD-4). */
+    @Inject(McpElicitations) elicitations: Pick<McpElicitations, 'answer'>,
   ) {
     this.mcpCalls = createMcpCalls({
       client,
@@ -141,6 +148,7 @@ export class ToolRunner {
       callTimeoutMs: config.mcpCallTimeoutMs,
       resultSettings: () => readToolResultSettings(settingsRows),
       maskSecrets: mask,
+      elicitations,
     });
     this.codeCall = createCodeCall({
       access,
@@ -331,7 +339,7 @@ export class ToolRunner {
     mark: (key: CallKey & { readonly args?: unknown }) => Promise<boolean>,
     editedArgs?: unknown,
     confirmed?: unknown,
-    answers?: readonly QuestionAnswer[] | null,
+    answers?: FormAnswers | null,
   ): Promise<ConfirmedSend> {
     const sent: ResolvedCall =
       editedArgs === undefined ? call : { ...call, args: editedArgs };
@@ -394,12 +402,12 @@ export class ToolRunner {
     call: ResolvedCall,
     ctx: OutsideContext,
     confirmed?: unknown,
-    answers?: readonly QuestionAnswer[] | null,
+    answers?: FormAnswers | null,
   ): Promise<ToolExecution | AbortedExecution> {
     const { tool } = call;
     if (isMcp(tool)) {
       return this.caught(call, ctx.logger, () =>
-        this.mcpCalls.direct({ ...call, tool }, ctx.signal, ctx.logger),
+        this.mcpCalls.direct({ ...call, tool }, ctx),
       );
     }
     if (tool.tool.mode !== 'outside') {

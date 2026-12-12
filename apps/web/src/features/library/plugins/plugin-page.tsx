@@ -9,7 +9,12 @@ import {
   type RefObject,
 } from 'react';
 import Link from 'next/link';
-import { Combobox } from '@base-ui/react/combobox';
+import {
+  Combobox,
+  ComboboxDropdown,
+  ComboboxInput,
+  ComboboxOption,
+} from '@/components/ui/combobox';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { LoaderCircle, MoreHorizontalIcon, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -51,7 +56,7 @@ import { recipientNote } from '@/features/library/record-rules';
 import { logger } from '@/lib/logger';
 import { schedulesApi } from '@/lib/api/schedules-api';
 import { libraryPath, recordPath } from '@/lib/shell-route';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 import { validateRecordText } from '../agent-fields';
 import { DeleteRecordDialog } from '../delete-record-dialog';
 import { RecipientNoteView } from '../definition-view';
@@ -590,7 +595,7 @@ function Composition({
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id={headingId} className="text-sm leading-5 font-medium">
+        <h2 id={headingId} className="text-ui font-medium">
           {tPage('composition')}
         </h2>
         <Button variant="outline" size="sm" onClick={onAdd}>
@@ -598,9 +603,7 @@ function Composition({
         </Button>
       </div>
       {records.length === 0 ? (
-        <p className="text-muted-foreground text-sm leading-5">
-          {tPage('empty')}
-        </p>
+        <p className="text-muted-foreground text-body">{tPage('empty')}</p>
       ) : (
         COMPOSITION_KINDS.map((kind) => {
           const rows = records.filter((record) => record.kind === kind);
@@ -703,7 +706,7 @@ function CompositionLine({
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
           <span
             className={cn(
-              'min-w-0 truncate text-sm leading-5 font-medium',
+              'min-w-0 truncate text-ui font-medium',
               removed ? 'text-muted-foreground' : 'text-foreground',
             )}
           >
@@ -833,7 +836,7 @@ function Servers({
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h2 id={headingId} className="text-sm leading-5 font-medium">
+      <h2 id={headingId} className="text-ui font-medium">
         {tPage('servers', { count: shown.length })}
       </h2>
       <p id={hintId} className={cn(CAPTION, 'text-muted-foreground')}>
@@ -850,9 +853,7 @@ function Servers({
                 className="border-border flex items-center gap-2 border-b py-2 last:border-b-0"
               >
                 <div className="flex min-w-0 flex-1 flex-col gap-x-2 md:flex-row md:items-baseline">
-                  <span className="text-foreground text-sm leading-5">
-                    {server}
-                  </span>
+                  <span className="text-foreground text-ui">{server}</span>
                   <span className={cn(CAPTION, 'text-muted-foreground')}>
                     {records === undefined
                       ? tPage('manual')
@@ -880,49 +881,31 @@ function Servers({
       <div className="flex flex-col gap-1.5">
         <label
           htmlFor={inputId}
-          className="text-foreground text-sm leading-5 font-medium"
+          className="text-foreground text-ui font-medium"
         >
           {tPage('addServer')}
         </label>
-        <Combobox.Root
+        <Combobox
           items={offered}
           value={null}
           onValueChange={(next: string | null) => {
             if (next !== null) onChange([...servers, next]);
           }}
         >
-          <Combobox.Input
+          <ComboboxInput
             id={inputId}
-            render={<Input className="max-w-90 text-sm md:text-sm" />}
+            render={<Input className="max-w-90 text-ui" />}
             placeholder={tPage('findServer')}
             aria-describedby={hintId}
           />
-          <Combobox.Portal>
-            <Combobox.Positioner sideOffset={4} className="isolate z-50">
-              <Combobox.Popup className="bg-popover text-popover-foreground ring-foreground/10 max-h-[min(var(--available-height),16rem)] w-(--anchor-width) overflow-y-auto rounded-lg p-1 shadow-md ring-1">
-                <Combobox.Empty
-                  className={cn(
-                    CAPTION,
-                    'text-muted-foreground px-2 py-1.5 empty:hidden',
-                  )}
-                >
-                  {tPage('noServers')}
-                </Combobox.Empty>
-                <Combobox.List>
-                  {(server: string) => (
-                    <Combobox.Item
-                      key={server}
-                      value={server}
-                      className="data-highlighted:bg-accent data-highlighted:text-accent-foreground flex cursor-default items-center rounded-md px-2 py-1 text-sm outline-hidden select-none touch:min-h-10"
-                    >
-                      {server}
-                    </Combobox.Item>
-                  )}
-                </Combobox.List>
-              </Combobox.Popup>
-            </Combobox.Positioner>
-          </Combobox.Portal>
-        </Combobox.Root>
+          <ComboboxDropdown empty={tPage('noServers')}>
+            {(server: string) => (
+              <ComboboxOption key={server} value={server}>
+                {server}
+              </ComboboxOption>
+            )}
+          </ComboboxDropdown>
+        </Combobox>
       </div>
     </section>
   );
@@ -942,7 +925,7 @@ function Versions({
   const shown = all ? versions : versions.slice(0, VERSIONS_SHOWN);
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-2">
-      <h2 id={headingId} className="text-sm leading-5 font-medium">
+      <h2 id={headingId} className="text-ui font-medium">
         {tPage('versions')}
       </h2>
       <ul className="flex flex-col gap-1">
@@ -951,7 +934,7 @@ function Versions({
           return (
             <li
               key={version.version}
-              className="flex flex-wrap items-center justify-between gap-x-2 text-sm leading-5"
+              className="flex flex-wrap items-center justify-between gap-x-2 text-ui"
             >
               <span className="text-foreground tabular-nums">
                 {version.author === null
@@ -1008,7 +991,7 @@ function RecipientPlugin({
   return (
     <>
       {note !== null && <RecipientNoteView note={note} />}
-      <dl className="flex flex-col gap-3 text-sm leading-5">
+      <dl className="flex flex-col gap-3 text-ui">
         <DefinitionLine term={t('fields.description')}>
           {plugin.description}
         </DefinitionLine>

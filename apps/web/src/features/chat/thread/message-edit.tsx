@@ -226,9 +226,9 @@ const MessageEditField: FC<{ seq: number }> = ({ seq }) => {
         disabled={sending}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={onKeyDown}
-        className="rounded-xl px-4 py-2.5 leading-relaxed"
+        className="text-reading rounded-2xl px-4 py-2.5"
       />
-      <p id={hintId} className="text-muted-foreground text-xs leading-4">
+      <p id={hintId} className="text-muted-foreground text-caption">
         {t('hint')}
       </p>
       <div className="flex justify-end gap-2">

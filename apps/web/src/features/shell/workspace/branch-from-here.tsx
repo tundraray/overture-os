@@ -11,7 +11,7 @@ import {
   feedSeqOf,
   selectThreadId,
 } from '@/features/chat/feed/to-feed';
-import { toolFreeSeqOf } from './ask-aside';
+import { toolFreeSeqOf } from '@/features/chat/thread/message.aui';
 import { useOpenBranch } from '@/features/chat/thread/use-open-branch';
 
 /** The history number of the user's message; null for an answer. */

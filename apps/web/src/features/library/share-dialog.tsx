@@ -2,9 +2,14 @@
 
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useStore } from 'zustand';
-import { Combobox } from '@base-ui/react/combobox';
+import {
+  Combobox,
+  ComboboxDropdown,
+  ComboboxInput,
+  ComboboxOption,
+} from '@/components/ui/combobox';
 import { useLocale, useTranslations } from 'next-intl';
-import { CheckIcon, Info, LoaderCircle, User, Users, X } from 'lucide-react';
+import { Info, LoaderCircle, User, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
 import type {
   RecordAudience,
@@ -37,7 +42,7 @@ import type { Locale } from '@/i18n/pick-locale';
 import { libraryApi } from '@/features/library/library-api';
 import { describeLibraryError } from '@/features/library/library-errors';
 import { recordAction } from '@/features/library/record-action';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 
 /** What the dialog reads of a record: a plugin, or one's own agent, skill or deep agent. */
 export type ShareRecord = Pick<
@@ -294,7 +299,7 @@ function AdminAudience({ record, onDone }: AudienceProps) {
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-4">
       <fieldset disabled={saving} className="flex min-w-0 flex-col gap-2">
-        <legend className="text-foreground mb-2 text-sm leading-5 font-medium">
+        <legend className="text-foreground mb-2 text-ui font-medium">
           {t('share.who')}
         </legend>
         {roles.status === 'loading' && <RowSkeletons />}
@@ -357,7 +362,7 @@ function UserAudience({ record, onDone }: AudienceProps) {
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-4">
       <fieldset disabled={saving} className="flex min-w-0 flex-col gap-2">
-        <legend className="text-foreground mb-2 text-sm leading-5 font-medium">
+        <legend className="text-foreground mb-2 text-ui font-medium">
           {t('share.who')}
         </legend>
         <HolderSearch
@@ -437,7 +442,7 @@ function HolderSearch({
   }, [roles, users.data, query, locale, t]);
 
   return (
-    <Combobox.Root
+    <Combobox
       multiple
       items={candidates}
       // The list is already narrowed: roles here, users by the server.
@@ -451,62 +456,43 @@ function HolderSearch({
       inputValue={query}
       onInputValueChange={setQuery}
     >
-      <Combobox.Input
-        render={<Input className="text-sm" />}
+      <ComboboxInput
+        render={<Input className="text-ui" />}
         aria-label={t(lead ? 'share.searchUser' : 'share.search')}
         placeholder={t(
           lead ? 'share.searchUserPlaceholder' : 'share.searchPlaceholder',
         )}
       />
-      <Combobox.Portal>
-        <Combobox.Positioner sideOffset={4} className="isolate z-50">
-          <Combobox.Popup className="max-h-[min(var(--available-height),16rem)] w-(--anchor-width) overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10">
-            <Combobox.Empty
-              className={cn(
-                CAPTION,
-                'px-2 py-1.5 text-muted-foreground empty:hidden',
+      <ComboboxDropdown
+        empty={
+          users.status === 'error'
+            ? t('share.usersFailed')
+            : t('share.noMatches')
+        }
+      >
+        {(holder: Holder) => (
+          <ComboboxOption
+            key={holderKey(holder)}
+            value={holder}
+            // The kind is part of the option's name (share-dialog.md, Accessibility).
+            aria-label={t('share.option', {
+              name: holder.name,
+              holder: holder.kind,
+            })}
+          >
+            <HolderIcon kind={holder.kind} />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate">{holder.name}</span>
+              {holder.email !== undefined && (
+                <span className={cn(CAPTION, 'truncate text-muted-foreground')}>
+                  {holder.email}
+                </span>
               )}
-            >
-              {users.status === 'error'
-                ? t('share.usersFailed')
-                : t('share.noMatches')}
-            </Combobox.Empty>
-            <Combobox.List>
-              {(holder: Holder) => (
-                <Combobox.Item
-                  key={holderKey(holder)}
-                  value={holder}
-                  // The kind is part of the option's name (share-dialog.md, Accessibility).
-                  aria-label={t('share.option', {
-                    name: holder.name,
-                    holder: holder.kind,
-                  })}
-                  className="flex cursor-default items-center gap-2 rounded-md px-2 py-1 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground touch:min-h-10"
-                >
-                  <HolderIcon kind={holder.kind} />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate">{holder.name}</span>
-                    {holder.email !== undefined && (
-                      <span
-                        className={cn(
-                          CAPTION,
-                          'truncate text-muted-foreground',
-                        )}
-                      >
-                        {holder.email}
-                      </span>
-                    )}
-                  </span>
-                  <Combobox.ItemIndicator>
-                    <CheckIcon className="size-4" aria-hidden />
-                  </Combobox.ItemIndicator>
-                </Combobox.Item>
-              )}
-            </Combobox.List>
-          </Combobox.Popup>
-        </Combobox.Positioner>
-      </Combobox.Portal>
-    </Combobox.Root>
+            </span>
+          </ComboboxOption>
+        )}
+      </ComboboxDropdown>
+    </Combobox>
   );
 }
 
@@ -547,7 +533,7 @@ function HolderRows({
       {chosen.map((holder) => (
         <li
           key={holderKey(holder)}
-          className="border-border flex min-h-9 items-center gap-2 border-b py-1 text-sm text-foreground last:border-b-0 touch:min-h-10"
+          className="border-border flex min-h-9 items-center gap-2 border-b py-1 text-ui text-foreground last:border-b-0 touch:min-h-10"
         >
           <HolderIcon kind={holder.kind} />
           <span className="min-w-0 flex-1 truncate">{holder.name}</span>
@@ -603,7 +589,7 @@ function RowSkeletons() {
 function LoadFailed({ onRetry }: { onRetry: () => void }) {
   const t = useTranslations('library');
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-2 text-ui text-muted-foreground">
       {t('share.rolesFailed')}
       <Button type="button" variant="outline" size="sm" onClick={onRetry}>
         {t('retry')}

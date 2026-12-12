@@ -63,7 +63,7 @@ const toRow = (
   href: adminRecordPath('servers', server.name),
   cells: [
     <span key="server" className="flex min-w-0 flex-col">
-      <span className="truncate font-mono text-code" title={server.name}>
+      <span className="truncate font-mono text-mono" title={server.name}>
         {server.name}
       </span>
       <span

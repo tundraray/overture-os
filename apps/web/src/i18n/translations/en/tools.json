@@ -151,7 +151,7 @@
   },
   "ask_user": {
     "title": "Question to the user",
-    "args": { "questions": "Questions" }
+    "args": { "title": "Title", "steps": "Steps" }
   },
   "read_skill": { "title": "Reading a skill", "args": { "name": "Skill" } },
   "load_tools": { "title": "Loading tools", "args": { "names": "Tools" } },

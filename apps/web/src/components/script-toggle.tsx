@@ -7,8 +7,8 @@ import { cn } from '@/lib/utils';
 
 /** Mono 12 / 18: up to 320 px in the tool-call block, whole in the decision card (tool-call.md). */
 const CODE = {
-  data: { block: 'max-h-80 overflow-auto text-code', line: 'min-h-[18px]' },
-  ui: { block: 'text-code', line: 'min-h-[18px]' },
+  data: { block: 'max-h-80 overflow-auto text-mono', line: 'min-h-[18px]' },
+  ui: { block: 'text-mono', line: 'min-h-[18px]' },
 } as const;
 
 export type ScriptToggleProps = {
@@ -40,7 +40,7 @@ export function ScriptToggle({ script, density }: ScriptToggleProps) {
           aria-expanded={open}
           aria-controls={open ? blockId : undefined}
           onClick={() => setOpen((value) => !value)}
-          className="text-muted-foreground hover:text-foreground flex h-6 items-center gap-1 rounded-sm text-xs leading-4 font-medium touch:h-9"
+          className="text-muted-foreground hover:text-foreground flex h-6 items-center gap-1 rounded-sm text-caption font-medium touch:h-9"
         >
           <ChevronRightIcon
             aria-hidden

@@ -80,7 +80,7 @@ function Line({ line, focus }: { line: DiffLine; focus: boolean }) {
       ref={focus ? focusOnAttach : undefined}
       tabIndex={focus ? -1 : undefined}
       className={cn(
-        'text-foreground flex min-w-0 text-sm leading-5.25 outline-none',
+        'text-foreground flex min-w-0 text-body outline-none',
         look,
       )}
     >
@@ -137,7 +137,7 @@ export function TextDiff({
           id={headingId}
           ref={focusOnAttach}
           tabIndex={-1}
-          className="min-w-0 text-base leading-6 font-semibold outline-none"
+          className="min-w-0 text-heading font-semibold outline-none"
         >
           {title}
         </h2>
@@ -159,11 +159,11 @@ export function TextDiff({
         )}
       </div>
       {diff === undefined || unchanged ? (
-        <p className="text-muted-foreground text-sm">
+        <p className="text-muted-foreground text-body">
           {diff === undefined ? t('tooLarge') : t('noChanges')}
         </p>
       ) : (
-        <ul className="flex max-w-(--prose-max-width) flex-col">
+        <ul className="flex flex-col">
           {diff.rows.map((row, index) => {
             if (row.kind !== 'folded')
               return <Line key={index} line={row} focus={false} />;

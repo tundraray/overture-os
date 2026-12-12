@@ -42,7 +42,7 @@ export function ArchivedStrip() {
       className="flex h-9 shrink-0 items-center gap-2 rounded-lg border border-border bg-surface-raised px-3"
     >
       <ArchiveIcon aria-hidden className="size-3.5 text-muted-foreground" />
-      <span className="min-w-0 flex-1 truncate text-sm text-foreground">
+      <span className="min-w-0 flex-1 truncate text-ui text-foreground">
         {t('label')}
       </span>
       <Button

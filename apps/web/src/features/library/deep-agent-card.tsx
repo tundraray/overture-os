@@ -134,7 +134,7 @@ export function DeepAgentCard({
         <RecordLabel variant="under" summary={record} showSource={false} />
         {!system && (
           // MC-23 on a plugin's deep agent: the chat does not change it (AC-10.6).
-          <p className="text-muted-foreground text-sm leading-5">
+          <p className="text-muted-foreground text-body">
             {plugin === null
               ? t('card.refineHint')
               : t('editor.pluginHint', { plugin: plugin.name })}
@@ -144,7 +144,7 @@ export function DeepAgentCard({
           <p
             id={copyErrorId}
             role="alert"
-            className="text-destructive text-xs leading-4"
+            className="text-destructive text-caption"
           >
             {copy.error}
           </p>

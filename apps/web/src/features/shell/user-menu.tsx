@@ -211,16 +211,16 @@ export function UserMenu({
             </div>
           ) : (
             <>
-              <p className="truncate text-sm font-medium">
+              <p className="truncate text-ui font-medium">
                 {displayName(user)}
               </p>
-              <p className="truncate text-xs text-muted-foreground">
+              <p className="truncate text-caption text-muted-foreground">
                 {user.email}
               </p>
             </>
           )}
           {/* Fixed line height: the skeleton and the text occupy the same box, so nothing shifts. */}
-          <p className="flex h-4 items-center text-xs text-muted-foreground tabular-nums">
+          <p className="flex h-4 items-center text-caption text-muted-foreground tabular-nums">
             {spend.kind === 'loading' ? (
               <>
                 <Skeleton aria-hidden className="h-3 w-30" />

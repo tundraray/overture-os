@@ -1,11 +1,11 @@
 import type {
-  ConfirmationStatus,
+  Confirmation,
   FileSummary,
   Mention,
   MessageTool,
   ForkRefusalReason,
   ModelChoice,
-  QuestionAnswer,
+  FormAnswers,
   ProcedureCallView,
   ScheduleMark,
   ToolCallState,
@@ -160,8 +160,8 @@ export interface ResolveConfirmationRequest {
   readonly args?: unknown;
   /** The third answer «allow in this conversation»: only with `approve` and only on a changing MCP tool's card. */
   readonly allowInConversation?: true;
-  /** The user's answers, one per question: only on an `agents.question` card (agent-guidance KD-1). */
-  readonly answers?: readonly QuestionAnswer[];
+  /** The user's answers by the id of a step or a field: only on an `agents.question` card (chat-forms KD-2). */
+  readonly answers?: FormAnswers;
   /** The user's own token: only on an `agents.connect` card of a `token` server (personal-token DC-3). */
   readonly token?: string;
   /** What the user says with a refusal: only without `approve`; the agent reads it. */
@@ -211,32 +211,16 @@ export type AgentHistoryEntry =
       };
     };
 
-/** A confirmation request of a tree in any status (design-chat.md, Confirmation; KD-6). */
-export interface AgentConfirmation extends ToolDisplay {
-  readonly decisionId: string;
-  readonly agentId: string;
-  /** The agent's description. */
-  readonly description: string;
-  /** Decision kind: `agents.tool_confirmation` or the kind of an upper part's tool. */
-  readonly kind: string;
-  readonly tool: string;
-  readonly server: string | null;
-  /** The arguments the model requested. */
-  readonly args: unknown;
-  /** The card content: the tool's `confirmation.content(args)`, or `{ toolDescription }`. */
-  readonly content: unknown;
-  readonly status: ConfirmationStatus;
-  /** Set when `resolved`: the decision and the arguments the call ran with (edited or requested). */
-  readonly resolution: {
-    readonly approve: boolean;
-    readonly args: unknown;
-    /** Only when the answer was «allow in this conversation». */
-    readonly allowInConversation?: true;
-    /** Only on an answered `agents.question` card (agent-guidance KD-1). */
-    readonly answers?: readonly QuestionAnswer[];
-    /** Only on a refusal the user gave one with. */
-    readonly comment?: string;
-  } | null;
-  readonly createdAt: Date;
-  readonly resolvedAt: Date | null;
-}
+/**
+ * A confirmation request of a tree in any status (design-chat.md, Confirmation; KD-6): the contract's card by kind,
+ * without the record the asking agent started from, its times as dates.
+ */
+export type AgentConfirmation = AgentCard<Confirmation>;
+
+/** One kind of the card at a time, so `kind` still tells the kinds apart. */
+type AgentCard<Card> = Card extends unknown
+  ? Omit<Card, 'origin' | 'createdAt' | 'resolvedAt'> & {
+      readonly createdAt: Date;
+      readonly resolvedAt: Date | null;
+    }
+  : never;

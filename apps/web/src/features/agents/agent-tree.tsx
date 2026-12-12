@@ -199,7 +199,7 @@ function AgentRow({
               href={agentPath(node.agentId)}
               data-agent-link=""
               title={description}
-              className="text-foreground min-w-0 truncate text-sm leading-5 outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
+              className="text-foreground min-w-0 truncate text-ui outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
             >
               {description}
             </Link>
@@ -212,7 +212,7 @@ function AgentRow({
           />
 
           {/* Wide: "From library" (order 1) stands before the status and the meta cells (order 2); narrow: it opens the meta line. */}
-          <div className="text-muted-foreground col-start-2 flex min-w-0 items-center gap-1 text-sm leading-4.5 touch:leading-5 @min-[720px]:contents">
+          <div className="text-muted-foreground col-start-2 flex min-w-0 items-center gap-1 text-ui @min-[720px]:contents">
             {record !== null ? (
               <>
                 {/* One 20 px line, the row height stays. Narrow: the name truncates before its source and badges;
@@ -490,7 +490,7 @@ function ColumnHeader() {
       aria-hidden
       className={cn(
         ROW_GRID,
-        'text-muted-foreground hidden h-8 border-b px-2 text-xs leading-4 font-medium @min-[720px]:grid',
+        'text-muted-foreground hidden h-8 border-b px-2 text-caption font-medium @min-[720px]:grid',
       )}
     >
       <span className="col-span-2">{t('agent')}</span>
@@ -513,7 +513,7 @@ function NextPage({
   if (loadingMore) return <AgentTreeSkeleton rows={3} header={false} />;
   if (loadMoreFailed) {
     return (
-      <div className="flex flex-col items-start gap-2 px-2 py-3 text-sm leading-5">
+      <div className="flex flex-col items-start gap-2 px-2 py-3 text-ui">
         <p role="alert">{t('loadFailed')}</p>
         <Button variant="outline" size="sm" onClick={onLoadMore}>
           <RotateCwIcon aria-hidden />

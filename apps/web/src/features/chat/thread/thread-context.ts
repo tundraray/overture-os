@@ -1,6 +1,5 @@
 import type { AssistantState } from '@assistant-ui/react';
 import { createContext, type ComponentType, type ReactNode } from 'react';
-import type { SelectionAction } from './selection-actions';
 
 /**
  * Optional component overrides for the thread. `Welcome` replaces the empty thread's section.
@@ -17,8 +16,9 @@ import type { SelectionAction } from './selection-actions';
  * in the action bar of an answer; `MessageLink` goes right after "Copy" in both action bars ("Link to message",
  * history-organisation HO-14); `ArchivedNotice` stands above the area over the composer (the row «Archived», HO-08); `UserMessageBody` wraps a user message's bubble and its action bar and may put something in
  * their place (the conversation's "Edit", improvements IM-13). Without them a message has only "Copy".
- * `SelectionAction` adds a button after "Quote in message" to the selection actions of the conversation's feed
- * ("Ask aside", composer-context SQ-01); with it, the feed's answers "Ask aside" can cut a branch after carry their `seq`.
+ * `SelectionAction` adds the screen's own button to the selection actions of the feed — after "Quote in message" in the
+ * conversation ("Ask aside", composer-context SQ-01), before it in the beside one ("To main chat"); it reads the fragment
+ * with `useSelectedFragment`. With it, the feed's answers "Ask aside" can cut a branch after carry their `seq`.
  */
 export type ThreadComponents = {
   UserActions?: ComponentType | undefined;
@@ -27,7 +27,7 @@ export type ThreadComponents = {
   MessageLink?: ComponentType | undefined;
   ArchivedNotice?: ComponentType | undefined;
   UserMessageBody?: ComponentType<{ children: ReactNode }> | undefined;
-  SelectionAction?: SelectionAction | undefined;
+  SelectionAction?: ComponentType | undefined;
   Welcome?: ComponentType | undefined;
   DeletedNotice?: ComponentType | undefined;
   FeedHeader?: ComponentType | undefined;

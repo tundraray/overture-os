@@ -402,7 +402,7 @@ export function ModelProvidersTable({
         <h2
           id={headingId}
           {...settingsHeading('model-providers')}
-          className="text-base leading-6 font-semibold outline-none"
+          className="text-heading font-semibold outline-none"
         >
           {t('providersTitle')}
         </h2>

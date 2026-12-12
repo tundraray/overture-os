@@ -174,7 +174,8 @@ describe('Message action bar — without overrides only «Copy», always reachab
     ]);
   });
 
-  it('during a run the reply being generated has no «Copy»; earlier messages keep theirs in Tab order; it appears once the run ends', async () => {
+  // chat-library AC-07.2: while the feed's own agent works no message has its actions; they come back when it ends.
+  it('during a run no message has «Copy»; every message has it again once the run ends', async () => {
     const user = userEvent.setup();
     const gate = createGate();
     const adapter: ChatModelAdapter = {
@@ -199,32 +200,17 @@ describe('Message action bar — without overrides only «Copy», always reachab
       'user',
       'assistant',
     ]);
-    expect(
-      within(running[0]).getByRole('button', { name: COPY }),
-    ).toBeInTheDocument();
-    expect(
-      within(running[1]).getByRole('button', { name: COPY }),
-    ).toBeInTheDocument();
-    expect(
-      within(running[2]).getByRole('button', { name: COPY }),
-    ).toBeInTheDocument();
-    expect(within(running[3]).queryByRole('button', { name: COPY })).toBeNull();
-
-    screen.getByRole('textbox', { name: 'Message' }).blur();
-    expect(await copyTabStops(user, container)).toEqual([
-      'user#0',
-      'assistant#1',
-      'user#2',
-    ]);
+    expect(screen.queryByRole('button', { name: COPY })).toBeNull();
 
     await act(async () => {
       gate.open();
     });
     expect(await screen.findByText('Partial answer')).toBeInTheDocument();
     await waitFor(() => {
-      expect(
-        within(messageRoots(container)[3]).getByRole('button', { name: COPY }),
-      ).toBeInTheDocument();
+      for (const root of messageRoots(container))
+        expect(
+          within(root).getByRole('button', { name: COPY }),
+        ).toBeInTheDocument();
     });
   });
 
@@ -267,7 +253,8 @@ describe('Message action bar — without overrides only «Copy», always reachab
 });
 
 describe('Message action bar — replies without text (TH-10 «Reply without text», «Empty reply»)', () => {
-  it('a reply with only a tool call renders the call but has no «Copy»', () => {
+  // Catches: a waiting call's reply keeps an action row of its own, where «Link to message» stands alone under the call.
+  it('a reply with only a tool call renders the call but has no «Copy» and no action row', () => {
     const { container } = renderThread([
       { id: 'u1', role: 'user', content: 'Find it' },
       {
@@ -289,16 +276,21 @@ describe('Message action bar — replies without text (TH-10 «Reply without tex
 
     const roots = messageRoots(container);
     expect(
-      within(roots[1]).getByRole('button', { name: /1 tool call/ }),
+      // One call is its own row, named by the tool (run-activity.md: a series of one step).
+      within(roots[1]).getByRole('button', { name: /search/ }),
     ).toBeInTheDocument();
     expect(within(roots[1]).queryByRole('button', { name: COPY })).toBeNull();
     expect(within(roots[3]).queryByRole('button', { name: COPY })).toBeNull();
+    for (const reply of [roots[1], roots[3]])
+      expect(
+        reply.querySelector('[data-slot="aui_assistant-message-footer"]'),
+      ).toBeNull();
     expect(
       within(roots[0]).getByRole('button', { name: COPY }),
     ).toBeInTheDocument();
   });
 
-  it('a reply with only reasoning renders its activity row but has no «Copy»', () => {
+  it('a reply with only reasoning renders its reasoning row but has no «Copy»', () => {
     const { container } = renderThread([
       { id: 'u1', role: 'user', content: 'Think it over' },
       {
@@ -310,7 +302,7 @@ describe('Message action bar — replies without text (TH-10 «Reply without tex
 
     const reply = messageRoots(container)[1];
     expect(
-      within(reply).getByRole('button', { name: /Done/i }),
+      within(reply).getByRole('button', { name: /Reasoning/ }),
     ).toBeInTheDocument();
     expect(within(reply).queryByRole('button', { name: COPY })).toBeNull();
   });

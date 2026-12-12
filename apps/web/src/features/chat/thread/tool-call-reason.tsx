@@ -41,7 +41,7 @@ export function ReasonParagraph({ content }: ReasonLine) {
   return (
     <p
       data-slot="tool-fallback-reason"
-      className="text-muted-foreground ps-7 pe-2 pb-0.5 text-xs leading-4"
+      className="text-muted-foreground ps-7 pe-2 pb-0.5 text-caption"
     >
       {content}
     </p>
@@ -146,7 +146,7 @@ export function SavedRecordActions({ record }: { record: ChipRecord }) {
       )}
       <ShellLink
         href={recordPath(record.id)}
-        className={cn(LINK_CLASS, 'rounded-sm text-sm leading-5')}
+        className={cn(LINK_CLASS, 'rounded-sm text-ui')}
       >
         {tLibrary('open')}
       </ShellLink>

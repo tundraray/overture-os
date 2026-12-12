@@ -104,7 +104,7 @@ export function TrackerDueIcon({
     <span
       aria-hidden
       className={cn(
-        'inline-flex items-center gap-1 text-xs leading-4 whitespace-nowrap tabular-nums',
+        'inline-flex items-center gap-1 text-caption whitespace-nowrap tabular-nums',
         overdue ? 'text-destructive' : 'text-muted-foreground',
       )}
     >
@@ -133,7 +133,7 @@ export function TrackerSubtaskCount({
   if (counts.total === 0) return null;
   return (
     <TrackerHint hint={t('subtasksHint', counts)}>
-      <span className="inline-flex items-center gap-1 text-xs leading-4 text-muted-foreground tabular-nums">
+      <span className="inline-flex items-center gap-1 text-caption text-muted-foreground tabular-nums">
         <ListChecksIcon className="size-3.5 shrink-0 text-subtle-foreground" />
         {counts.done}/{counts.total}
       </span>
@@ -258,7 +258,7 @@ export function TrackerDueSelect({
                 id={fieldId}
                 type="date"
                 autoFocus
-                className="w-40 text-sm"
+                className="w-40 text-ui"
                 value={draft ?? ''}
                 onChange={(event) => setDraft(event.target.value)}
               />

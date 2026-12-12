@@ -24,7 +24,7 @@ export function ErrorLine({ children }: { children: ReactNode }) {
   return (
     <p
       role="alert"
-      className="text-foreground flex items-start gap-1.5 text-sm leading-5"
+      className="text-foreground flex items-start gap-1.5 text-ui"
     >
       <CircleXIcon
         aria-hidden
@@ -60,11 +60,15 @@ export function OriginLabel({
   );
 }
 
-/** What the waiting stack gives each of its cards: the head, whether the card is open and the id of its body. */
+/**
+ * What the waiting stack gives each of its cards: the head, whether the card is open, the id of its body, and the fold
+ * into the head with the focus into the composer.
+ */
 export type WaitingFrame = {
   head: ReactNode;
   expanded: boolean;
   bodyId: string;
+  fold: () => void;
 };
 
 export const WaitingFrameContext = createContext<WaitingFrame | null>(null);
@@ -89,7 +93,7 @@ export function WaitingCard({
   state,
   body,
   actions,
-  column,
+  narrow,
   onKeyDown,
 }: {
   /** The card's group name (decision-card.md, Accessibility). */
@@ -98,8 +102,11 @@ export function WaitingCard({
   state: 'open' | 'editing';
   body: ReactNode;
   actions: ReactNode;
-  /** Below 480 px the buttons stand in a full-width column (decision-card.md, Sizes). */
-  column: boolean;
+  /**
+   * Below 480 px: the buttons stand in a full-width column (decision-card.md, Sizes), stay a wrapping row, or — a form
+   * step (question-card.md, «Ширина < 480 px») — stay one row 12 px under the body.
+   */
+  narrow: 'column' | 'row' | 'form';
   onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void;
 }) {
   const frame = useContext(WaitingFrameContext);
@@ -123,13 +130,22 @@ export function WaitingCard({
         hidden={!frame.expanded}
         className="flex min-h-0 flex-1 flex-col"
       >
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pb-3 text-sm">
+        {/* The scroll area reaches into the stack's side padding, so an overlay scrollbar runs there and not over the
+            body's right edge (the step counter, the end of a row). */}
+        <div
+          className={cn(
+            '-me-3 flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto pe-3 pb-3 text-ui',
+            // 8 px over the step, and 3 + the 1 px border + 8 = 12 px down to the buttons.
+            narrow === 'form' && 'max-[30rem]:pt-2 max-[30rem]:pb-0.75',
+          )}
+        >
           {body}
         </div>
         <div
           className={cn(
             'border-approval-border flex shrink-0 flex-wrap items-center gap-2 border-t py-2',
-            column && 'max-[30rem]:flex-col max-[30rem]:items-stretch',
+            narrow === 'column' &&
+              'max-[30rem]:flex-col max-[30rem]:items-stretch',
           )}
         >
           {actions}
@@ -152,8 +168,10 @@ export function DecisionButton({
   buttonRef,
   unavailable,
   describedBy,
+  keyShortcuts,
+  className,
 }: {
-  label: string;
+  label: ReactNode;
   variant: 'default' | 'destructive' | 'outline' | 'ghost';
   pressed: boolean;
   busy: boolean;
@@ -161,6 +179,10 @@ export function DecisionButton({
   buttonRef?: (element: HTMLButtonElement | null) => void;
   unavailable?: boolean;
   describedBy?: string;
+  /** The keys that press it (`aria-keyshortcuts`). */
+  keyShortcuts?: string;
+  /** Its place in the row where the card needs another, such as the main button on top of a column. */
+  className?: string;
 }) {
   return (
     <Button
@@ -172,10 +194,13 @@ export function DecisionButton({
       aria-busy={pressed || undefined}
       aria-disabled={unavailable || undefined}
       aria-describedby={describedBy}
+      aria-keyshortcuts={keyShortcuts}
       onClick={onClick}
-      className="relative aria-disabled:opacity-50"
+      className={cn('relative aria-disabled:opacity-50', className)}
     >
-      <span className={cn(pressed && 'opacity-0')}>{label}</span>
+      <span className={cn('flex items-center gap-1.5', pressed && 'opacity-0')}>
+        {label}
+      </span>
       {pressed && (
         <span
           aria-hidden

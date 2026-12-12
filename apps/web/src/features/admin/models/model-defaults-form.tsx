@@ -115,7 +115,7 @@ export function ModelDefaultsForm({
       <h2
         id={headingId}
         {...settingsHeading('model-defaults')}
-        className="text-base leading-6 font-semibold outline-none"
+        className="text-heading font-semibold outline-none"
       >
         {t('defaultsTitle')}
       </h2>

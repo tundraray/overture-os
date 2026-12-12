@@ -364,7 +364,7 @@ function Settings({ schedule }: { schedule: ScheduleView }) {
           });
 
   return (
-    <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-sm leading-5 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-y-2">
+    <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-ui sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-y-2">
       <Pair label={t('page.instruction')}>
         <span className="whitespace-pre-wrap wrap-break-word">
           {schedule.instruction}
@@ -459,7 +459,7 @@ function History({
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-2">
-      <h2 id={headingId} className="text-sm leading-5 font-medium">
+      <h2 id={headingId} className="text-ui font-medium">
         {t('history.title')}
       </h2>
       <DataTable

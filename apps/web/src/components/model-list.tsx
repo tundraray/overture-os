@@ -1,33 +1,27 @@
 'use client';
 
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type ReactNode,
-  type Ref,
-} from 'react';
-import { Combobox } from '@base-ui/react/combobox';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Menu as MenuPrimitive } from '@base-ui/react/menu';
 import { Select as SelectPrimitive } from '@base-ui/react/select';
-import {
-  CheckIcon,
-  ChevronDownIcon,
-  LoaderCircleIcon,
-  SearchIcon,
-} from 'lucide-react';
+import { CheckIcon, LoaderCircleIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { modelProvider } from '@overture-os/contracts';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 
 import { StateBadge } from '@/components/state-badge';
 import {
-  SHEET_BACKDROP,
-  SHEET_POPUP,
-  SHEET_POSITIONER,
-  SheetHandle,
-} from '@/components/ui/bottom-sheet';
+  Combobox,
+  ComboboxGroup,
+  ComboboxGroupLabel,
+  ComboboxList,
+  ComboboxSeparator,
+  ComboboxSearchInput,
+  ComboboxSearchItem,
+  ComboboxSearchPopup,
+  ComboboxTrigger,
+  ROW_MARK,
+  SEARCH_EMPTY,
+} from '@/components/ui/combobox';
 import { Button } from '@/components/ui/button';
 import {
   DROPDOWN_MENU_ROW,
@@ -35,7 +29,6 @@ import {
   DropdownMenuRadioGroup,
 } from '@/components/ui/dropdown-menu';
 import {
-  SELECT_TRIGGER,
   Select,
   SelectContent,
   SelectItem,
@@ -54,16 +47,8 @@ import {
   type ModelListRow,
 } from './model-list-view';
 
-/** A row of the long list: 32 px, 40 px in the sheet (model-list.md, item 3 and Variants). */
-const SEARCH_ROW =
-  'relative flex h-8 cursor-default items-center gap-2 rounded-md pr-2 pl-7 text-sm text-foreground outline-hidden select-none data-disabled:text-muted-foreground data-highlighted:bg-state-active max-md:h-10';
-
 const GROUP_LABEL =
-  'flex h-7 items-center px-2 text-xs font-medium text-muted-foreground';
-
-/** The slot of the check (or the saving spinner) on the left of a row. */
-const MARK_SLOT =
-  'pointer-events-none absolute left-2 flex items-center justify-center';
+  'flex h-7 items-center px-2 text-caption font-medium text-muted-foreground';
 
 /**
  * A radio row of a menu on the menu primitives: the check (or the saving spinner) on the left, the name, a description
@@ -102,7 +87,7 @@ export function MenuCheckItem({
         disabled && 'text-muted-foreground',
       )}
     >
-      <span className={MARK_SLOT}>
+      <span className={ROW_MARK}>
         {pending ? (
           <LoaderCircleIcon className="size-3.5 animate-spin" aria-hidden />
         ) : (
@@ -116,7 +101,7 @@ export function MenuCheckItem({
         {described && (
           <span
             id={descriptionId}
-            className="line-clamp-2 text-xs text-muted-foreground"
+            className="line-clamp-2 text-caption text-muted-foreground"
           >
             {description}
           </span>
@@ -194,7 +179,7 @@ function MenuList(props: MenuListProps) {
   if (state === 'error')
     return (
       <>
-        <p className="px-2 py-[0.3125rem] text-xs text-destructive">
+        <p className="px-2 py-[0.3125rem] text-caption text-destructive">
           {t('loadFailed')}
         </p>
         <DropdownMenuItem closeOnClick={false} onClick={props.onRetry}>
@@ -241,10 +226,10 @@ function RowAside({ row, provider }: { row: ModelListRow; provider: boolean }) {
   return (
     <>
       {row.detail !== null && (
-        <span className="text-xs text-muted-foreground">{row.detail}</span>
+        <span className="text-caption text-muted-foreground">{row.detail}</span>
       )}
       {provider && (
-        <span className="text-xs text-muted-foreground">
+        <span className="text-caption text-muted-foreground">
           {modelProvider(row.model)}
         </span>
       )}
@@ -293,7 +278,7 @@ function SearchList({
         if (event.key !== 'Escape') event.stopPropagation();
       }}
     >
-      <Combobox.Root
+      <Combobox
         inline
         open
         value={selected}
@@ -313,12 +298,12 @@ function SearchList({
         autoHighlight
         itemToStringLabel={() => ''}
       >
-        <SearchInput inputRef={input} />
-        <Combobox.List className="max-h-90 overflow-y-auto p-1 max-md:max-h-none">
+        <ComboboxSearchInput label={t('find')} inputRef={input} />
+        <ComboboxList className="max-h-90 overflow-y-auto p-1 max-md:max-h-none">
           <SearchRows view={view} item={item} />
-        </Combobox.List>
+        </ComboboxList>
         <NothingFound view={view} />
-      </Combobox.Root>
+      </Combobox>
     </div>
   );
 }
@@ -362,24 +347,19 @@ function SearchItem({
   pending: boolean;
 }) {
   return (
-    <Combobox.Item
+    <ComboboxSearchItem
       value={row.model}
       disabled={disabled || row.unavailable !== null}
       aria-label={label}
-      className={SEARCH_ROW}
-    >
-      <span className={MARK_SLOT}>
-        {pending ? (
+      mark={
+        pending ? (
           <LoaderCircleIcon className="size-3.5 animate-spin" aria-hidden />
-        ) : (
-          <Combobox.ItemIndicator>
-            <CheckIcon className="size-3.5" />
-          </Combobox.ItemIndicator>
-        )}
-      </span>
+        ) : undefined
+      }
+    >
       <span className="min-w-0 flex-1 truncate">{row.name}</span>
       <RowAside row={row} provider={false} />
-    </Combobox.Item>
+    </ComboboxSearchItem>
   );
 }
 
@@ -396,12 +376,12 @@ function SearchRows({
     <>
       {view.lead !== null && item(view.lead)}
       {view.groups.map((group) => (
-        <Combobox.Group key={group.provider}>
-          <Combobox.GroupLabel className={GROUP_LABEL}>
+        <ComboboxGroup key={group.provider}>
+          <ComboboxGroupLabel className={GROUP_LABEL}>
             {group.provider}
-          </Combobox.GroupLabel>
+          </ComboboxGroupLabel>
           {group.rows.map(item)}
-        </Combobox.Group>
+        </ComboboxGroup>
       ))}
     </>
   );
@@ -410,30 +390,7 @@ function SearchRows({
 function NothingFound({ view }: { view: SearchView }) {
   const t = useTranslations('common.modelList');
   if (foundCount(view) > 0) return null;
-  return (
-    <p className="flex h-8 items-center justify-center text-xs text-muted-foreground">
-      {t('nothing')}
-    </p>
-  );
-}
-
-/** The search field on top of the long list (model-list.md, item 1). */
-function SearchInput({ inputRef }: { inputRef?: Ref<HTMLInputElement> }) {
-  const t = useTranslations('common.modelList');
-  return (
-    <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border px-2">
-      <SearchIcon
-        aria-hidden
-        className="size-4 shrink-0 text-subtle-foreground"
-      />
-      <Combobox.Input
-        ref={inputRef}
-        placeholder={t('find')}
-        aria-label={t('find')}
-        className="h-full min-w-0 flex-1 bg-transparent text-sm text-foreground outline-hidden placeholder:text-muted-foreground"
-      />
-    </div>
-  );
+  return <p className={SEARCH_EMPTY}>{t('nothing')}</p>;
 }
 
 /** A model id always holds «/», so this value of the pinned row never collides with one. */
@@ -470,7 +427,7 @@ function FieldList(props: FieldListProps) {
   if (props.state === 'error')
     return (
       <div className="flex flex-col items-start gap-1">
-        <p className="text-xs leading-4 text-destructive">{t('loadFailed')}</p>
+        <p className="text-caption text-destructive">{t('loadFailed')}</p>
         {props.onRetry !== undefined && (
           <Button
             type="button"
@@ -581,7 +538,7 @@ function FieldSearch({
     />
   );
   return (
-    <Combobox.Root
+    <Combobox
       value={selected ?? (pinned === null ? null : PINNED)}
       onValueChange={(next: string | null) => {
         if (next !== null) onSelect(next === PINNED ? null : next);
@@ -603,54 +560,32 @@ function FieldSearch({
       itemToStringLabel={() => ''}
       disabled={disabled || state === 'loading'}
     >
-      <Combobox.Trigger
+      <ComboboxTrigger
         id={id}
         aria-invalid={invalid}
         aria-describedby={describedBy}
-        className={cn(SELECT_TRIGGER, 'h-9 w-full')}
       >
         <span className="flex min-w-0 flex-1 text-left">
           <ClosedValue rows={rows} selected={selected} pinned={pinned} />
         </span>
-        <ChevronDownIcon className="pointer-events-none size-4 text-muted-foreground" />
-      </Combobox.Trigger>
-      <Combobox.Portal>
-        <Combobox.Backdrop className={SHEET_BACKDROP} />
-        <Combobox.Positioner
-          sideOffset={4}
-          align="start"
-          className={cn('isolate z-50', SHEET_POSITIONER)}
-        >
-          <Combobox.Popup
-            className={cn(
-              'flex max-h-[min(var(--available-height),22.5rem)] w-(--anchor-width) min-w-80 flex-col overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md',
-              SHEET_POPUP,
-            )}
-          >
-            <SheetHandle />
-            <SearchInput />
-            <Combobox.List className="min-h-0 flex-1 overflow-y-auto p-1">
-              {view.pinned !== null && (
-                <>
-                  <Combobox.Item value={PINNED} className={SEARCH_ROW}>
-                    <span className={MARK_SLOT}>
-                      <Combobox.ItemIndicator>
-                        <CheckIcon className="size-3.5" />
-                      </Combobox.ItemIndicator>
-                    </span>
-                    <span className="min-w-0 flex-1 truncate">
-                      {view.pinned.label}
-                    </span>
-                  </Combobox.Item>
-                  <Combobox.Separator className="my-1 h-px bg-border" />
-                </>
-              )}
-              <SearchRows view={view} item={item} />
-            </Combobox.List>
-            <NothingFound view={view} />
-          </Combobox.Popup>
-        </Combobox.Positioner>
-      </Combobox.Portal>
-    </Combobox.Root>
+      </ComboboxTrigger>
+      <ComboboxSearchPopup
+        searchLabel={t('find')}
+        empty={<NothingFound view={view} />}
+        className="min-w-80"
+      >
+        {view.pinned !== null && (
+          <>
+            <ComboboxSearchItem value={PINNED}>
+              <span className="min-w-0 flex-1 truncate">
+                {view.pinned.label}
+              </span>
+            </ComboboxSearchItem>
+            <ComboboxSeparator className="my-1 h-px bg-border" />
+          </>
+        )}
+        <SearchRows view={view} item={item} />
+      </ComboboxSearchPopup>
+    </Combobox>
   );
 }

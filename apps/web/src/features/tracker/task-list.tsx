@@ -56,7 +56,7 @@ export function TaskList({
     <div className="flex flex-col gap-4">
       {groupOpenTasks(tasks).map((group) => (
         <section key={group.status} className="flex flex-col">
-          <h2 className="flex h-6 items-center text-xs leading-4 text-subtle-foreground tabular-nums">
+          <h2 className="flex h-6 items-center text-caption text-subtle-foreground tabular-nums">
             {t('list.group', {
               status: t(`status.${group.status}`),
               count: group.tasks.length,
@@ -116,7 +116,7 @@ function TaskRow({ task }: { task: TrackerTaskSummary }) {
         <TrackerStatusIcon status={task.status} />
         <span aria-hidden className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-center gap-2">
-            <span className="flex min-w-0 shrink items-center text-sm leading-5">
+            <span className="flex min-w-0 shrink items-center text-ui">
               {task.parent !== null && (
                 <TaskParentPrefix
                   title={task.parent.title}
@@ -152,7 +152,7 @@ function TaskRow({ task }: { task: TrackerTaskSummary }) {
         <TaskStateCell task={task} facts={facts} />
         <span
           aria-hidden
-          className="hidden w-24 shrink-0 text-right text-xs leading-4 text-muted-foreground tabular-nums @3xl:block"
+          className="hidden w-24 shrink-0 text-right text-caption text-muted-foreground tabular-nums @3xl:block"
         >
           {time}
         </span>
@@ -177,9 +177,9 @@ export function EmptyList({
         aria-hidden
         className="mb-2 size-6 text-muted-foreground"
       />
-      <p className="text-sm leading-5 text-foreground">{title}</p>
+      <p className="text-ui text-foreground">{title}</p>
       {hint !== undefined && (
-        <p className="text-xs leading-4 text-muted-foreground">{hint}</p>
+        <p className="text-caption text-muted-foreground">{hint}</p>
       )}
       {children !== undefined && <div className="mt-2">{children}</div>}
     </div>

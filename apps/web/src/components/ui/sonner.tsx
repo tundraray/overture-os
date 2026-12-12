@@ -44,8 +44,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
         classNames: {
           toast: 'items-start! gap-3! px-4! py-3! pr-10! font-sans! shadow-sm!',
           icon: 'mt-0.5 text-foreground',
-          title: 'text-sm! leading-5! font-medium!',
-          description: 'text-xs! leading-5! text-muted-foreground!',
+          title: 'text-ui! font-medium!',
+          description: 'text-body! text-muted-foreground!',
           closeButton:
             'top-2! right-2! left-auto! size-6! transform-none! rounded-md! border-0! bg-transparent! text-muted-foreground! hover:bg-state-hover! hover:text-foreground! touch:size-9! [&_svg]:size-3.5',
         },

@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -21,7 +21,7 @@ export const DIALOG_OVERLAY =
 
 /** Centred above 768 px; below it the bottom sheet, its buttons at full width with the main one on top. */
 export const DIALOG_POPUP = cn(
-  'fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-lg border bg-background p-6 text-sm text-foreground duration-(--duration-normal) ease-out data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+  'fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-lg border bg-background p-6 text-ui text-foreground duration-(--duration-normal) ease-out data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
   SHEET_POSITIONER,
   SHEET_POPUP,
   SHEET_DIALOG_PADDING,
@@ -32,10 +32,10 @@ export const DIALOG_HEADER = 'flex flex-col gap-1.5 text-left';
 export const DIALOG_FOOTER =
   'flex flex-col-reverse gap-2 md:flex-row md:justify-end';
 
-export const DIALOG_TITLE = 'text-base font-semibold';
+export const DIALOG_TITLE = 'text-heading font-semibold';
 
 export const DIALOG_DESCRIPTION =
-  'text-sm text-muted-foreground *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground';
+  'text-body text-muted-foreground *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground';
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;

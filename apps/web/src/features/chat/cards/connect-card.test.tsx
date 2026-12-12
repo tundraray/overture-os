@@ -35,7 +35,12 @@ describe('ConnectCard (CC-01, KD-14)', () => {
     const user = userEvent.setup();
     render(
       <WaitingFrameContext.Provider
-        value={{ head: null, expanded: true, bodyId: 'body' }}
+        value={{
+          head: null,
+          expanded: true,
+          bodyId: 'body',
+          fold: () => undefined,
+        }}
       >
         <ConnectCard
           byChat

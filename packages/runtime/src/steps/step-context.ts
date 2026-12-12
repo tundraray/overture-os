@@ -27,6 +27,10 @@ export interface ClaimedStep {
   /** Messages pending at the start of the step, read in the claim transaction. */
   messages: readonly RuntimeInboxRow[];
   signal: AbortSignal;
+  /** `RUNTIME_STEP_MS` after the claim, epoch ms. */
+  deadline: number;
+  /** Frees the step's slot of the dispatcher, once. */
+  freeSlot: () => void;
 }
 
 /**
@@ -45,6 +49,8 @@ export class TaskStepContext implements StepContext {
   readonly resumedAfterLoss: boolean;
   readonly messages: readonly StepMessage[];
   readonly signal: AbortSignal;
+  readonly deadline: number;
+  readonly yieldSlot: () => void;
   readonly logger: Logger;
   /** The claim's attempt: only it may write (Invariant 1). */
   readonly attempt: number;
@@ -69,6 +75,8 @@ export class TaskStepContext implements StepContext {
       .sort((left, right) => left.seq - right.seq)
       .map(toStepMessage);
     this.signal = claimed.signal;
+    this.deadline = claimed.deadline;
+    this.yieldSlot = claimed.freeSlot;
     this.logger = deps.logger.child({
       taskId: task.taskId,
       rootId: task.rootId,

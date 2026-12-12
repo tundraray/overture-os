@@ -104,7 +104,7 @@ export function FileSettingsForm() {
       <h2
         id={headingId}
         {...settingsHeading('file-settings')}
-        className="text-base leading-6 font-semibold outline-none"
+        className="text-heading font-semibold outline-none"
       >
         {t('title')}
       </h2>

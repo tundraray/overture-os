@@ -15,7 +15,7 @@
 // - Postgres 16 from infra/docker-compose.yml, migrations applied once by the global setup. Real `RuntimeModule` and real `createAgents` over a real pool. No mock of Postgres, of the runtime or of any agents component.
 // - The model is the only double: a scripted `ModelClient` double at the wrapper boundary ("the model is replaced at the `ModelClient` boundary by a script of answers"); it records the input of every call, which is the assertion surface for "the next model call sees X".
 // - MCP is real: the `packages/mcp-fixture` HTTP process each harness starts, its sources registered in the registry under the run's names (`LOGS_SERVER`, `BACKOFFICE_SERVER` of
-//   test/support/mcp-servers.ts; `logs` read-only with `search_logs` over a week of logs and a result larger than the slice; `backoffice` with `create_incident_note` and `close_ticket`; `tracker`). `FIXTURE_CALL_LOG` (JSONL journal) is the
+//   test/support/mcp-servers.ts; `logs` read-only with `search_logs` over a week of logs and a result larger than the slice; `backoffice` with `create_incident_note`; `tracker`). `FIXTURE_CALL_LOG` (JSONL journal) is the
 //   evidence of what reached a server: "the server received nothing" is an empty filtered journal, never a mock's call count.
 // - The executor is the real `packages/code-runner` process with production limits shortened through the `CODE_RUN_*` settings; only INT-4 row C substitutes the `CodeRunner` (a double that holds each run until the test releases it), because that row proves the
 //   admission rule, not the engine.
@@ -852,7 +852,7 @@ describe('INT-2: a write run - nothing moves before the decision, and only the c
             ownerId,
             approve: true,
           }),
-        ).toBe('resolved');
+        ).toEqual({ outcome: 'resolved' });
 
         // Then: while the script's first note is at the server, the run's row is in `sending`: the run started only
         // after the intent was written (Invariant 3)
@@ -946,7 +946,7 @@ describe('INT-2: a write run - nothing moves before the decision, and only the c
             ownerId,
             approve: false,
           }),
-        ).toBe('resolved');
+        ).toEqual({ outcome: 'resolved' });
         await untilTurnEnds(writer, writerScript, 2);
 
         // Then: the script never ran: no call reached a server, no executor process started, no call from code was written
@@ -1085,7 +1085,7 @@ describe('INT-2: a write run - nothing moves before the decision, and only the c
             ownerId,
             approve: true,
           }),
-        ).toBe('resolved');
+        ).toEqual({ outcome: 'resolved' });
         await writerScript.called(2);
         await waitForTaskStatus(second, agentId, ownerId, 'waiting');
 
@@ -1155,7 +1155,7 @@ describe('INT-2: a write run - nothing moves before the decision, and only the c
             ownerId,
             approve: true,
           }),
-        ).toBe('resolved');
+        ).toEqual({ outcome: 'resolved' });
         await untilTurnEnds(writer, writerScript, 2);
 
         // Then: the built name was refused not_in_confirmed_script with a text naming the tool, and the server never saw it
@@ -1808,7 +1808,7 @@ describe('INT-4: a run that is cancelled or limited - interrupt, stop, the per-u
             ownerId,
             approve: true,
           }),
-        ).toBe('resolved');
+        ).toEqual({ outcome: 'resolved' });
         await waitFor(
           () =>
             fixtureCallsOf(fixture.callLog, { tool: 'create_incident_note' }),

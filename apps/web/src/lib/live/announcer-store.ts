@@ -26,14 +26,14 @@ export type Announcement = {
   values?: AnnouncementValues;
 };
 
-/** A phrase in the queue; `seq` grows with every `announce`, so a repeated phrase is a new one. */
+/** A phrase of the live message; `seq` grows with every `announce`, so a repeated phrase is a new one. */
 export type QueuedAnnouncement = { seq: number; announcement: Announcement };
 
 export type AnnouncerState = {
   /**
-   * The latest phrases for the shell's only polite live region, oldest first: each is its own node there, so
-   * phrases announced together are spoken in turn (agent-guidance UXRD, Accessibility); empty before the first
-   * `announce`.
+   * The one live message of the shell's only polite live region: the phrases announced in the same task, each its own
+   * node, so phrases announced together are spoken in turn (agent-guidance UXRD, Accessibility). A later `announce`
+   * replaces the whole message; empty before the first `announce`.
    */
   queue: readonly QueuedAnnouncement[];
   announce: (key: AnnouncementKey, values?: AnnouncementValues) => void;
@@ -41,19 +41,24 @@ export type AnnouncerState = {
 
 export type AnnouncerStore = StoreApi<AnnouncerState>;
 
-/** Phrases kept in the region; older nodes are already spoken and only grow the page. */
-const QUEUE_LENGTH = 8;
-
 export function createAnnouncerStore(): AnnouncerStore {
   let seq = 0;
+  /** Whether an earlier `announce` of the current task started the live message. */
+  let batching = false;
   return createStore<AnnouncerState>()((set) => ({
     queue: [],
     announce: (key, values) => {
       seq += 1;
       const next = { seq, announcement: { key, values } };
-      set((state) => ({
-        queue: [...state.queue, next].slice(-QUEUE_LENGTH),
-      }));
+      if (batching) {
+        set((state) => ({ queue: [...state.queue, next] }));
+        return;
+      }
+      batching = true;
+      queueMicrotask(() => {
+        batching = false;
+      });
+      set({ queue: [next] });
     },
   }));
 }

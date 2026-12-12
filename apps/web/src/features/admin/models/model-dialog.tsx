@@ -266,7 +266,7 @@ function ModelFields({ form, model, providers }: ModelFieldsProps) {
       {model === null ? (
         <NewModelHead form={form} providers={providers} />
       ) : (
-        <p className="text-sm wrap-break-word text-foreground">
+        <p className="text-ui wrap-break-word text-foreground">
           {t('fixed', { id: model.id, purpose: t(model.purpose) })}
           {model.purpose === 'embedding' &&
             t('fixedDimensions', { dimensions: model.dimensions })}

@@ -34,7 +34,7 @@ import {
   type LibraryErrorText,
 } from '@/features/library/library-errors';
 import { logger } from '@/lib/logger';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 import { ScriptHead } from './agent-script-change';
 
 /** The fields a form error can name; class and owner are chosen, never typed. */
@@ -241,7 +241,7 @@ function ScriptForm({
         <Field data-invalid={errors.code !== undefined} className="gap-1.5">
           <FieldLabel
             htmlFor={`${id}-code`}
-            className="text-sm text-foreground font-medium"
+            className="text-ui text-foreground font-medium"
           >
             {t('fields.code')}
           </FieldLabel>
@@ -253,7 +253,7 @@ function ScriptForm({
             aria-invalid={errors.code !== undefined}
             aria-describedby={`${id}-code-error`}
             onChange={(event) => set('code', event.target.value)}
-            className="min-h-[calc(12*22px+18px)] font-mono text-sm leading-[22px]"
+            className="min-h-[calc(12*22px+18px)] font-mono text-code"
           />
           <FieldError id={`${id}-code-error`} className={CAPTION}>
             {errors.code}
@@ -373,11 +373,11 @@ export function AgentScripts({ scripts, edit }: AgentScriptsProps) {
 
   return (
     <section ref={sectionRef} className="flex flex-col gap-1">
-      <h2 className="text-foreground text-base leading-6 font-semibold">
+      <h2 className="text-foreground text-heading font-semibold">
         {t('title', { count: scripts.length })}
       </h2>
       {scripts.length === 0 && (
-        <p className="text-muted-foreground text-sm leading-5">{t('empty')}</p>
+        <p className="text-muted-foreground text-body">{t('empty')}</p>
       )}
       <div className="divide-border flex flex-col divide-y">
         {scripts.map((script, index) =>
@@ -543,7 +543,7 @@ export function SkillScripts({
   return (
     <section ref={sectionRef} className="flex flex-col gap-1">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-foreground text-sm leading-5 font-medium">
+        <h2 className="text-foreground text-ui font-medium">
           {t('title', { count: scripts.length })}
         </h2>
         {editing === null && (

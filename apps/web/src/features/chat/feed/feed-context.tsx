@@ -7,6 +7,10 @@ import {
   type ReactNode,
 } from 'react';
 import { usePathname } from 'next/navigation';
+import {
+  AssistantRuntimeProvider,
+  type AssistantRuntime,
+} from '@assistant-ui/react';
 import { useBesideTab } from '@/lib/shell/beside-tab';
 import { ShellActionsContext } from '@/lib/shell/shell-actions';
 import { useShellServices } from '@/lib/shell/shell-services';
@@ -29,6 +33,26 @@ export function FeedProvider({
   children: ReactNode;
 }) {
   return <FeedContext.Provider value={feed}>{children}</FeedContext.Provider>;
+}
+
+/**
+ * A feed's own assistant-ui runtime inside the shell's (a conversation beside, an agent page, a sub-agent's nested
+ * feed). It takes no scope of the runtime around it, so it takes the shell's config itself: without it a tool call
+ * with its own view would be the general call row there (feed-widgets KD-1).
+ */
+export function FeedRuntimeProvider({
+  runtime,
+  children,
+}: {
+  runtime: AssistantRuntime;
+  children: ReactNode;
+}) {
+  const { auiConfig } = useShellServices();
+  return (
+    <AssistantRuntimeProvider runtime={runtime} config={auiConfig}>
+      {children}
+    </AssistantRuntimeProvider>
+  );
 }
 
 /** The screen's feed store; null outside `FeedProvider` and for a conversation not created yet. */

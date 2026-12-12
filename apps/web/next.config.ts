@@ -44,9 +44,11 @@ const nextConfig: NextConfig = {
         source: '/:path*',
         headers: [
           {
-            // `frame-src 'none'`: a visualization frame cannot navigate itself away (design-inline-vis.md, KD-3).
+            // `frame-src` takes only the shell of the MCP App frame, `SafeContentFrame`, on assistant-ui's domain
+            // (chat-forms KD-5): a visualization frame cannot navigate itself anywhere else (design-inline-vis.md, KD-3).
             key: 'Content-Security-Policy',
-            value: "frame-ancestors 'none'; frame-src 'none'",
+            value:
+              "frame-ancestors 'none'; frame-src https://*.scf.auiusercontent.com",
           },
           { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },

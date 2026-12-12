@@ -194,7 +194,7 @@ export function AgentHeader() {
         tabIndex={-1}
         data-shell-focus="page-title"
         aria-busy={agent === null && loadError === null ? true : undefined}
-        className="min-w-0 shrink truncate px-1 text-sm font-medium outline-none"
+        className="min-w-0 shrink truncate px-1 text-ui font-medium outline-none"
       >
         {agent !== null && (
           <span title={agent.description}>{agent.description}</span>
@@ -253,7 +253,7 @@ export function AgentHeader() {
                   {tAgents(`header.${control.name}`)}
                   {/* A touch screen has no tooltip: the menu shows the hint under the label. */}
                   {hint !== null && (
-                    <span className="text-muted-foreground text-xs leading-4">
+                    <span className="text-muted-foreground text-caption">
                       {hint.text}
                     </span>
                   )}

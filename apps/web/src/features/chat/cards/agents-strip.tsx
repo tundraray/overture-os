@@ -3,10 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { AgentStatus, agentStatusView } from '@/components/agent-status';
-import {
-  focusFeedCard,
-  prefersReducedMotion,
-} from '@/features/chat/cards/queue-tray';
+import { focusFeedCard } from '@/features/chat/cards/queue-tray';
+import { prefersReducedMotion } from '@/lib/motion';
 import { Button } from '@/components/ui/button';
 import { builtinName } from '@/i18n/builtin-name';
 import type { StripAgent } from '@/features/chat/feed/to-feed';
@@ -74,9 +72,9 @@ export function AgentsStrip({ agents, onOpenDecision }: AgentsStripProps) {
     <section
       aria-label={t('region')}
       data-slot="agents-strip"
-      className="bg-muted flex w-full min-w-0 shrink-0 items-center gap-2 rounded-lg border px-3 py-1 last:mb-2"
+      className="bg-muted flex w-full min-w-0 shrink-0 items-center gap-2 rounded-lg border px-3 py-1"
     >
-      <p className="text-muted-foreground shrink-0 text-xs leading-4 font-medium tabular-nums">
+      <p className="text-muted-foreground shrink-0 text-caption font-medium tabular-nums">
         {t('heading', { count: shown.length })}
       </p>
       {/* Buttons that do not fit scroll sideways inside the strip (UXRD Responsive, the IM-11 strip). */}
@@ -105,9 +103,7 @@ export function AgentsStrip({ agents, onOpenDecision }: AgentsStripProps) {
                 }
                 className="focus-inset gap-2"
               >
-                <span className="text-foreground text-sm leading-5">
-                  {name}
-                </span>
+                <span className="text-foreground text-ui">{name}</span>
                 <AgentStatus variant="label" status={status} />
               </Button>
             </li>

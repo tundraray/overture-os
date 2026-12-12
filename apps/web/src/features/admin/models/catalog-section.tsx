@@ -327,7 +327,7 @@ export function CatalogSection({
         <h2
           id={headingId}
           {...settingsHeading('model-catalog')}
-          className="text-base leading-6 font-semibold outline-none"
+          className="text-heading font-semibold outline-none"
         >
           {t('catalogTitle')}
         </h2>

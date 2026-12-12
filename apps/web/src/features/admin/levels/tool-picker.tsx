@@ -114,7 +114,7 @@ function PickerFrame({
         placeholder={t('searchTool')}
         aria-label={t('searchTool')}
         disabled={disabled}
-        className="text-sm md:max-w-80"
+        className="text-ui md:max-w-80"
       />
       {children}
     </div>
@@ -125,7 +125,7 @@ function PickerFrame({
 function NoTools({ onReset }: { onReset: () => void }) {
   const t = useTranslations('admin.levels');
   return (
-    <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+    <p className="flex flex-wrap items-center gap-2 text-body text-muted-foreground">
       {t('noTools')}
       <Button type="button" variant="ghost" size="sm" onClick={onReset}>
         {t('resetSearch')}
@@ -366,7 +366,7 @@ export function PersonalToolPicker({
           size="sm"
           aria-label={t('choiceName', { title })}
           aria-describedby={badgesIdOf(id, name)}
-          className="w-35 text-sm"
+          className="w-35 text-ui"
         >
           <SelectValue />
         </SelectTrigger>
@@ -519,7 +519,7 @@ function ToolGroupBlock({
           />
         </Button>
         {head}
-        <span className="text-sm font-medium">{t(`group.${group}`)}</span>
+        <span className="text-ui font-medium">{t(`group.${group}`)}</span>
         <span className={cn(CAPTION, 'text-muted-foreground')}>{summary}</span>
       </div>
       {open && (
@@ -573,7 +573,7 @@ function ToolLine({
           <span
             className={cn(
               // A long title without spaces wraps instead of widening the editor.
-              'min-w-0 text-sm [overflow-wrap:anywhere]',
+              'min-w-0 text-ui [overflow-wrap:anywhere]',
               muted ? 'text-muted-foreground' : 'text-foreground',
             )}
           >
@@ -581,7 +581,7 @@ function ToolLine({
           </span>
         )}
         <span
-          className="max-w-full min-w-0 truncate font-mono text-code text-muted-foreground max-md:basis-full"
+          className="max-w-full min-w-0 truncate font-mono text-mono text-muted-foreground max-md:basis-full"
           title={name}
         >
           {name}
