@@ -3,10 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { AgentStatus, agentStatusView } from '@/components/agent-status';
-import {
-  focusFeedCard,
-  prefersReducedMotion,
-} from '@/features/chat/cards/queue-tray';
+import { focusFeedCard } from '@/features/chat/cards/queue-tray';
+import { prefersReducedMotion } from '@/lib/motion';
 import { Button } from '@/components/ui/button';
 import { builtinName } from '@/i18n/builtin-name';
 import type { StripAgent } from '@/features/chat/feed/to-feed';

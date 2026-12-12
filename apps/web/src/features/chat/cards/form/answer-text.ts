@@ -1,11 +1,12 @@
 'use client';
 
 import { useFormatter, useTranslations } from 'next-intl';
-import type {
-  ChoiceStep,
-  Form,
-  FormAnswers,
-  FormField,
+import {
+  stepFields,
+  type ChoiceStep,
+  type Form,
+  type FormAnswers,
+  type FormField,
 } from '@overture-os/contracts';
 import type { Formatter } from '@/i18n/formats';
 
@@ -41,9 +42,7 @@ function answerParts(form: Form): AnswerPart[] {
   return form.steps.flatMap((step, index): AnswerPart[] =>
     step.kind === 'choice'
       ? [{ part: step, step: index }]
-      : step.sections.flatMap((section) =>
-          section.fields.map((field) => ({ part: field, step: index })),
-        ),
+      : stepFields(step).map((field) => ({ part: field, step: index })),
   );
 }
 

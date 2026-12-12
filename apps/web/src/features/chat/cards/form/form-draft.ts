@@ -2,6 +2,7 @@ import {
   formFields,
   formViolations,
   isFormValueEmpty,
+  stepFields,
   type ChoiceStep,
   type Form,
   type FormAnswers,
@@ -65,10 +66,10 @@ export function initialDraft(form: Form): FormDraft {
   };
 }
 
-/** The typed number: a comma reads as the decimal point; text that is not a number goes as it is and fails the check. */
-function numberValue(text: string): number | string {
+/** The number a typed text holds, a comma read as the decimal point; null — the text is not a number. */
+export function typedNumber(text: string): number | null {
   const value = Number(text.trim().replace(',', '.'));
-  return Number.isFinite(value) ? value : text;
+  return Number.isFinite(value) ? value : null;
 }
 
 function fieldValue(
@@ -77,7 +78,8 @@ function fieldValue(
 ): FormValue {
   if (draft === undefined) return null;
   if (field.kind === 'number' && typeof draft === 'string')
-    return draft.trim() === '' ? null : numberValue(draft);
+    // Text that is not a number goes as it is and fails the check.
+    return draft.trim() === '' ? null : (typedNumber(draft) ?? draft);
   if (typeof draft === 'string' || typeof draft === 'boolean') return draft;
   return [...draft];
 }
@@ -123,7 +125,7 @@ export function formAnswers(form: Form, draft: FormDraft): FormAnswers {
 export function stepIds(step: FormStep): string[] {
   return step.kind === 'choice'
     ? [step.id]
-    : step.sections.flatMap((section) => section.fields.map(({ id }) => id));
+    : stepFields(step).map(({ id }) => id);
 }
 
 /** The step has an answer: an option, an own text or a non-empty field. */
@@ -133,11 +135,14 @@ export function isStepAnswered(step: FormStep, answers: FormAnswers): boolean {
   );
 }
 
+/** A violation of the shared check with the index of the step it belongs to. */
+export type StepViolation = FormViolation & { readonly step: number };
+
 /** The violations of the whole form (KD-2), each with the index of the step it belongs to, in the steps' order. */
 export function draftViolations(
   form: Form,
   answers: FormAnswers,
-): (FormViolation & { readonly step: number })[] {
+): StepViolation[] {
   const stepOf = new Map(
     form.steps.flatMap((step, index) =>
       stepIds(step).map((id) => [id, index] as const),

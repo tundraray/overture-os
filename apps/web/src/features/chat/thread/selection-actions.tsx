@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  createContext,
   useContext,
   useSyncExternalStore,
   type FC,
@@ -11,6 +10,7 @@ import { SelectionToolbarPrimitive, type QuoteInfo } from '@assistant-ui/react';
 import { Quote } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
+import { ComposerPlacementContext } from './composer-placement';
 
 /**
  * Selection actions (DS selection-actions; composer-context design-web.md KD-3): the library's panel over text selected
@@ -20,15 +20,6 @@ import { Button } from '@/components/ui/button';
 
 /** The panel's buttons: `outline` `sm`, 40 px under a coarse pointer (DS selection-actions, "Variants & Sizes"). */
 export const SELECTION_ACTION_CLASS = 'pointer-coarse:h-10 [&_svg]:size-3.5';
-
-/**
- * Puts a quote over the feed's field (SQ-02): a given quote replaces the field's; then the selection goes, focus goes into
- * the field and MC-1 is announced. Without a quote only the second half runs — the panel's quote is set by the library.
- * Null in a feed without a field: no panel and no "Quote" there.
- */
-export type PlaceQuote = (quote?: QuoteInfo) => void;
-
-export const PlaceQuoteContext = createContext<PlaceQuote | null>(null);
 
 /** Marks an answer "Ask aside" can cut a branch after (DC-3): its history number on the message's root. */
 export const answerSeqProps = (seq: number | null) =>
@@ -110,12 +101,12 @@ export function SelectionActions({ children }: { children: ReactNode }) {
 /** "Quote in message" (SQ-02): the library sets the fragment as the field's quote; the field takes focus. */
 export const QuoteInComposer: FC = () => {
   const t = useTranslations('chat.selection');
-  const place = useContext(PlaceQuoteContext);
+  const placement = useContext(ComposerPlacementContext);
   return (
     <SelectionToolbarPrimitive.Quote
       // The panel is the pointer's path: Tab does not reach it (selection-actions.md, Accessibility).
       tabIndex={-1}
-      onClick={() => place?.()}
+      onClick={() => placement?.quote()}
       render={
         <Button
           variant="outline"

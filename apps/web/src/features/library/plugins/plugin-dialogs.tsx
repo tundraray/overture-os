@@ -9,7 +9,12 @@ import {
   type ReactNode,
 } from 'react';
 import { useRouter } from 'next/navigation';
-import { Combobox } from '@base-ui/react/combobox';
+import {
+  Combobox,
+  ComboboxDropdown,
+  ComboboxInput,
+  ComboboxOption,
+} from '@/components/ui/combobox';
 import { useLocale, useTranslations } from 'next-intl';
 import { LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -459,7 +464,7 @@ function AddToPluginForm(props: AddToPluginDialogProps) {
         >
           {label}
         </FieldLabel>
-        <Combobox.Root
+        <Combobox
           items={candidates}
           value={chosen}
           onValueChange={(next: RecordSummary | null) => {
@@ -471,7 +476,7 @@ function AddToPluginForm(props: AddToPluginDialogProps) {
           }
           itemToStringLabel={(row: RecordSummary) => builtinName(row, locale)}
         >
-          <Combobox.Input
+          <ComboboxInput
             id={id}
             ref={inputRef}
             render={<Input className="h-9 text-ui" />}
@@ -483,26 +488,12 @@ function AddToPluginForm(props: AddToPluginDialogProps) {
             aria-invalid={invalid}
             aria-describedby={invalid ? `${hintId} ${errorId}` : hintId}
           />
-          <Combobox.Portal>
-            <Combobox.Positioner sideOffset={4} className="isolate z-50">
-              <Combobox.Popup className="bg-popover text-popover-foreground ring-foreground/10 max-h-[min(var(--available-height),16rem)] w-(--anchor-width) overflow-y-auto rounded-lg p-1 shadow-md ring-1">
-                <Combobox.Empty
-                  className={cn(
-                    CAPTION,
-                    'text-muted-foreground px-2 py-1.5 empty:hidden',
-                  )}
-                >
-                  {t('addToPlugin.none')}
-                </Combobox.Empty>
-                <Combobox.List>
-                  {(row: RecordSummary) => (
-                    <ChoiceItem key={row.id} row={row} locale={locale} />
-                  )}
-                </Combobox.List>
-              </Combobox.Popup>
-            </Combobox.Positioner>
-          </Combobox.Portal>
-        </Combobox.Root>
+          <ComboboxDropdown empty={t('addToPlugin.none')}>
+            {(row: RecordSummary) => (
+              <ChoiceItem key={row.id} row={row} locale={locale} />
+            )}
+          </ComboboxDropdown>
+        </Combobox>
         <div
           id={hintId}
           className={cn(CAPTION, 'text-muted-foreground flex flex-col gap-1')}
@@ -527,14 +518,11 @@ function AddToPluginForm(props: AddToPluginDialogProps) {
 function ChoiceItem({ row, locale }: { row: RecordSummary; locale: Locale }) {
   const Icon = RECORD_KIND_ICON[row.kind];
   return (
-    <Combobox.Item
-      value={row}
-      className="data-highlighted:bg-accent data-highlighted:text-accent-foreground flex cursor-default items-center gap-2 rounded-md px-2 py-1 text-ui outline-hidden select-none touch:min-h-10"
-    >
+    <ComboboxOption value={row}>
       <Icon aria-hidden className="text-muted-foreground size-4 shrink-0" />
       <span className="min-w-0 flex-1 truncate">
         {builtinName(row, locale)}
       </span>
-    </Combobox.Item>
+    </ComboboxOption>
   );
 }

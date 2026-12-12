@@ -9,7 +9,12 @@ import {
   type RefObject,
 } from 'react';
 import Link from 'next/link';
-import { Combobox } from '@base-ui/react/combobox';
+import {
+  Combobox,
+  ComboboxDropdown,
+  ComboboxInput,
+  ComboboxOption,
+} from '@/components/ui/combobox';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { LoaderCircle, MoreHorizontalIcon, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -880,45 +885,27 @@ function Servers({
         >
           {tPage('addServer')}
         </label>
-        <Combobox.Root
+        <Combobox
           items={offered}
           value={null}
           onValueChange={(next: string | null) => {
             if (next !== null) onChange([...servers, next]);
           }}
         >
-          <Combobox.Input
+          <ComboboxInput
             id={inputId}
             render={<Input className="max-w-90 text-ui" />}
             placeholder={tPage('findServer')}
             aria-describedby={hintId}
           />
-          <Combobox.Portal>
-            <Combobox.Positioner sideOffset={4} className="isolate z-50">
-              <Combobox.Popup className="bg-popover text-popover-foreground ring-foreground/10 max-h-[min(var(--available-height),16rem)] w-(--anchor-width) overflow-y-auto rounded-lg p-1 shadow-md ring-1">
-                <Combobox.Empty
-                  className={cn(
-                    CAPTION,
-                    'text-muted-foreground px-2 py-1.5 empty:hidden',
-                  )}
-                >
-                  {tPage('noServers')}
-                </Combobox.Empty>
-                <Combobox.List>
-                  {(server: string) => (
-                    <Combobox.Item
-                      key={server}
-                      value={server}
-                      className="data-highlighted:bg-accent data-highlighted:text-accent-foreground flex cursor-default items-center rounded-md px-2 py-1 text-ui outline-hidden select-none touch:min-h-10"
-                    >
-                      {server}
-                    </Combobox.Item>
-                  )}
-                </Combobox.List>
-              </Combobox.Popup>
-            </Combobox.Positioner>
-          </Combobox.Portal>
-        </Combobox.Root>
+          <ComboboxDropdown empty={tPage('noServers')}>
+            {(server: string) => (
+              <ComboboxOption key={server} value={server}>
+                {server}
+              </ComboboxOption>
+            )}
+          </ComboboxDropdown>
+        </Combobox>
       </div>
     </section>
   );

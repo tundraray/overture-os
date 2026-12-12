@@ -13,7 +13,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
-import type { FieldDraft, FormDraft } from './form-draft';
+import { typedNumber, type FieldDraft, type FormDraft } from './form-draft';
 import { DateField } from './date-field';
 import { SelectField } from './select-field';
 
@@ -38,8 +38,7 @@ const INTEGER_TEXT = /^-?\d*$/;
 
 /** One step of ↑/↓ on a typed number; text that is not a number yet starts from zero. */
 function stepped(text: string, by: number): string {
-  const value = Number(text.trim().replace(',', '.'));
-  return String((Number.isFinite(value) ? value : 0) + by);
+  return String((typedNumber(text) ?? 0) + by);
 }
 
 /** The input of a field by its kind (question-card.md, «Виды полей»); a checkbox has its own row. */

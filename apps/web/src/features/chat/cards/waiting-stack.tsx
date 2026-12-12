@@ -3,7 +3,6 @@
 import {
   useEffect,
   useId,
-  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -23,7 +22,8 @@ import {
   type FeedView,
 } from '@/features/chat/feed/to-feed';
 import { useValueText } from '@/components/announcer';
-import { prefersReducedMotion } from '@/features/chat/cards/queue-tray';
+import { useHeightFollow } from '@/hooks/use-height-follow';
+import { prefersReducedMotion } from '@/lib/motion';
 import { formatListTime } from '@/i18n/formats';
 import { cn } from '@/lib/utils';
 
@@ -238,15 +238,7 @@ function StackRow({
   children: ReactNode;
 }) {
   const row = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const element = row.current;
-    if (!leaving || element === null) return;
-    element.style.height = `${element.offsetHeight}px`;
-    // The start height is laid out before the transition to zero begins.
-    void element.offsetHeight;
-    element.style.height = '0px';
-    element.style.opacity = '0';
-  }, [leaving]);
+  useHeightFollow(row, leaving, leaving ? 0 : 'content');
   return (
     <div
       ref={row}
@@ -254,7 +246,7 @@ function StackRow({
       className={cn(
         open && 'flex min-h-0 flex-col',
         leaving &&
-          'overflow-hidden transition-[height,opacity] duration-(--duration-fast) ease-out',
+          'overflow-hidden opacity-0 transition-[height,opacity] duration-(--duration-fast) ease-out',
       )}
     >
       {children}

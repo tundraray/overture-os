@@ -2,18 +2,17 @@
 
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Combobox } from '@base-ui/react/combobox';
-import { CheckIcon, ChevronDownIcon, SearchIcon, XIcon } from 'lucide-react';
+import { CheckIcon, XIcon } from 'lucide-react';
 import type { FormField } from '@overture-os/contracts';
 import { Segments } from '@/components/segments';
 import {
-  SHEET_BACKDROP,
-  SHEET_POPUP,
-  SHEET_POSITIONER,
-  SheetHandle,
-} from '@/components/ui/bottom-sheet';
+  Combobox,
+  ComboboxSearchEmpty,
+  ComboboxSearchItem,
+  ComboboxSearchPopup,
+  ComboboxTrigger,
+} from '@/components/ui/combobox';
 import {
-  SELECT_TRIGGER,
   Select,
   SelectContent,
   SelectItem,
@@ -201,9 +200,6 @@ function ChipsSelect({
   );
 }
 
-const SEARCH_ROW =
-  'relative flex h-8 cursor-default items-center gap-2 rounded-md pr-2 pl-7 text-ui text-foreground outline-hidden select-none data-disabled:text-subtle-foreground data-highlighted:bg-state-active max-md:h-10';
-
 /**
  * More than twelve options: the list opens with «Search…», which filters by substring regardless of case. With several
  * answers the list stays open after a choice and the chosen ones stand under the field as chips with «×».
@@ -225,62 +221,29 @@ function SearchSelect({
     value.length >= field.maxSelected;
   const shown = field.multi ? null : (value[0] ?? null);
   const list = (
-    <Combobox.Portal>
-      <Combobox.Backdrop className={SHEET_BACKDROP} />
-      <Combobox.Positioner
-        sideOffset={4}
-        align="start"
-        className={cn('isolate z-50', SHEET_POSITIONER)}
-      >
-        <Combobox.Popup
-          className={cn(
-            'flex max-h-[min(var(--available-height),22.5rem)] w-(--anchor-width) min-w-60 flex-col overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md',
-            SHEET_POPUP,
-          )}
+    <ComboboxSearchPopup
+      searchLabel={t('search')}
+      empty={<ComboboxSearchEmpty>{t('nothingFound')}</ComboboxSearchEmpty>}
+      className="min-w-60"
+    >
+      {(option: string) => (
+        <ComboboxSearchItem
+          key={option}
+          value={option}
+          disabled={full && !value.includes(option)}
         >
-          <SheetHandle />
-          <div className="border-border flex h-9 shrink-0 items-center gap-2 border-b px-2">
-            <SearchIcon
-              aria-hidden
-              className="text-subtle-foreground size-4 shrink-0"
-            />
-            <Combobox.Input
-              placeholder={t('search')}
-              aria-label={t('search')}
-              className="text-foreground placeholder:text-muted-foreground h-full min-w-0 flex-1 bg-transparent text-ui outline-hidden"
-            />
-          </div>
-          <Combobox.Empty className="text-muted-foreground flex h-8 items-center justify-center text-caption empty:hidden">
-            {t('nothingFound')}
-          </Combobox.Empty>
-          <Combobox.List className="min-h-0 flex-1 overflow-y-auto p-1 empty:hidden">
-            {(option: string) => (
-              <Combobox.Item
-                key={option}
-                value={option}
-                disabled={full && !value.includes(option)}
-                className={SEARCH_ROW}
-              >
-                <span className="pointer-events-none absolute left-2 flex items-center">
-                  <Combobox.ItemIndicator>
-                    <CheckIcon className="size-3.5" />
-                  </Combobox.ItemIndicator>
-                </span>
-                <span className="min-w-0 flex-1 truncate">{option}</span>
-              </Combobox.Item>
-            )}
-          </Combobox.List>
-        </Combobox.Popup>
-      </Combobox.Positioner>
-    </Combobox.Portal>
+          <span className="min-w-0 flex-1 truncate">{option}</span>
+        </ComboboxSearchItem>
+      )}
+    </ComboboxSearchPopup>
   );
   const trigger = (
-    <Combobox.Trigger
+    <ComboboxTrigger
       id={id}
       aria-describedby={describedBy}
       aria-invalid={invalid || undefined}
       aria-required={field.required || undefined}
-      className={cn(SELECT_TRIGGER, FIELD_SURFACE, 'h-9 w-full')}
+      className={FIELD_SURFACE}
     >
       <span
         className={cn(
@@ -290,8 +253,7 @@ function SearchSelect({
       >
         {shown ?? ''}
       </span>
-      <ChevronDownIcon aria-hidden className="text-muted-foreground size-4" />
-    </Combobox.Trigger>
+    </ComboboxTrigger>
   );
   const onOpenChange = (open: boolean) => {
     if (!open) onBlur();
@@ -299,7 +261,7 @@ function SearchSelect({
   if (field.multi)
     return (
       <div className="flex flex-col gap-1.5">
-        <Combobox.Root
+        <Combobox
           multiple
           items={field.options}
           value={[...value]}
@@ -309,7 +271,7 @@ function SearchSelect({
         >
           {trigger}
           {list}
-        </Combobox.Root>
+        </Combobox>
         {value.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {value.map((label) => (
@@ -336,7 +298,7 @@ function SearchSelect({
       </div>
     );
   return (
-    <Combobox.Root
+    <Combobox
       items={field.options}
       value={shown}
       onValueChange={(next: string | null) =>
@@ -347,7 +309,7 @@ function SearchSelect({
     >
       {trigger}
       {list}
-    </Combobox.Root>
+    </Combobox>
   );
 }
 

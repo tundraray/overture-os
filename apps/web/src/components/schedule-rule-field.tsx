@@ -1,8 +1,12 @@
 'use client';
 
 import { useId, useMemo, useState } from 'react';
-import { Combobox } from '@base-ui/react/combobox';
-import { CheckIcon } from 'lucide-react';
+import {
+  Combobox,
+  ComboboxDropdown,
+  ComboboxInput,
+  ComboboxOption,
+} from '@/components/ui/combobox';
 import { useFormatter, useTranslations } from 'next-intl';
 import {
   SCHEDULE_EVERY_HOURS_MAX,
@@ -540,7 +544,7 @@ function TimeZoneField({
       <label htmlFor={id} className="text-ui font-medium text-foreground">
         {t('zoneLabel')}
       </label>
-      <Combobox.Root
+      <Combobox
         items={zones}
         value={chosen}
         disabled={disabled}
@@ -550,42 +554,19 @@ function TimeZoneField({
         isItemEqualToValue={(item, current) => item.value === current.value}
         itemToStringLabel={(zone) => zone.label}
       >
-        <Combobox.Input
+        <ComboboxInput
           id={id}
           render={<Input className="text-ui" />}
           placeholder={t('zoneSearch')}
         />
-        <Combobox.Portal>
-          <Combobox.Positioner sideOffset={4} className="isolate z-50">
-            <Combobox.Popup className="max-h-[min(var(--available-height),16rem)] w-(--anchor-width) overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10">
-              <Combobox.Empty
-                className={cn(
-                  CAPTION,
-                  'px-2 py-1.5 text-muted-foreground empty:hidden',
-                )}
-              >
-                {t('zoneNotFound')}
-              </Combobox.Empty>
-              <Combobox.List>
-                {(zone: { value: string; label: string }) => (
-                  <Combobox.Item
-                    key={zone.value}
-                    value={zone}
-                    className="flex cursor-default items-center gap-2 rounded-md px-2 py-1 text-ui outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground touch:min-h-10"
-                  >
-                    <span className="min-w-0 flex-1 truncate">
-                      {zone.label}
-                    </span>
-                    <Combobox.ItemIndicator>
-                      <CheckIcon className="size-4" aria-hidden />
-                    </Combobox.ItemIndicator>
-                  </Combobox.Item>
-                )}
-              </Combobox.List>
-            </Combobox.Popup>
-          </Combobox.Positioner>
-        </Combobox.Portal>
-      </Combobox.Root>
+        <ComboboxDropdown empty={t('zoneNotFound')}>
+          {(zone: { value: string; label: string }) => (
+            <ComboboxOption key={zone.value} value={zone}>
+              <span className="min-w-0 flex-1 truncate">{zone.label}</span>
+            </ComboboxOption>
+          )}
+        </ComboboxDropdown>
+      </Combobox>
     </div>
   );
 }

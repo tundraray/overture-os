@@ -37,9 +37,9 @@ import { useFeedSelector, useOpenTab } from '@/features/chat/feed/feed-context';
 import { viewSourceKeyOf } from '@/features/chat/feed/feed-store';
 import { feedAgentIdOf } from '@/features/chat/feed/to-feed';
 import {
-  PlaceTextContext,
-  usePlaceText,
-} from '@/features/chat/thread/place-text';
+  ComposerPlacementContext,
+  useThreadComposerPlacement,
+} from '@/features/chat/thread/composer-placement';
 import { ToolFallback } from '@/features/chat/thread/tool-fallback.aui';
 import { toolCallNaming } from '@/features/chat/thread/tool-call-outcome';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
@@ -188,7 +188,7 @@ function useMcpAppWidget({
   const { tools } = useMessages();
   const name = toolCallNaming(tools, part.toolName, part.artifact).name;
   const { announcer } = useShellServices();
-  const placeText = useContext(PlaceTextContext);
+  const placeText = useContext(ComposerPlacementContext)?.text ?? null;
   const hostContext = useMcpAppHostContext();
   const [attempt, setAttempt] = useState(0);
   const [frameFailed, setFrameFailed] = useState(false);
@@ -428,11 +428,11 @@ export function McpAppTabBody({
   serverId: string;
   agentId: string;
 }) {
-  const placeText = usePlaceText();
+  const placement = useThreadComposerPlacement();
   return (
-    <PlaceTextContext value={placeText}>
+    <ComposerPlacementContext value={placement}>
       <McpAppTabWidget part={part} serverId={serverId} agentId={agentId} />
-    </PlaceTextContext>
+    </ComposerPlacementContext>
   );
 }
 

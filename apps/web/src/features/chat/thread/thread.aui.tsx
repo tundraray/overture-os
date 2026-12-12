@@ -52,13 +52,7 @@ import {
 } from 'react';
 import { PageFade, pageColumn, useScrolled } from '@/components/page-container';
 import { ShellWelcome } from '@/features/chat/thread/shell-welcome';
-import {
-  PlaceQuoteContext,
-  QuoteInComposer,
-  SelectionActions,
-  type PlaceQuote,
-} from './selection-actions';
-import { focusShellTarget } from '@/lib/focus';
+import { QuoteInComposer, SelectionActions } from './selection-actions';
 import {
   type ThreadComponents,
   EMPTY_COMPONENTS,
@@ -73,10 +67,10 @@ import {
 import { UserMessage } from '@/features/chat/thread/user-message.aui';
 import { Composer } from '@/features/chat/thread/composer.aui';
 import {
-  PlaceTextContext,
-  usePlaceText,
-} from '@/features/chat/thread/place-text';
-import { useBesideTab, useComposerFocusTarget } from '@/lib/shell/beside-tab';
+  ComposerPlacementContext,
+  useThreadComposerPlacement,
+} from '@/features/chat/thread/composer-placement';
+import { useBesideTab } from '@/lib/shell/beside-tab';
 import {
   SeededComposer,
   TrainerComposer,
@@ -215,168 +209,147 @@ const ThreadRoot: FC<{
   // KD-3: a quote goes over the field only where the seeded composer stands — the conversation and the beside one.
   const takesQuote =
     seedTarget !== undefined && !DeletedNotice && training === null;
-  const placeQuote = usePlaceQuote();
-  const placeText = usePlaceText();
+  const placement = useThreadComposerPlacement();
 
   return (
-    <PlaceQuoteContext value={takesQuote ? placeQuote : null}>
-      <PlaceTextContext value={takesQuote ? placeText : null}>
-        <SearchMarkProvider value={mark}>
-          <NewDividerContext.Provider value={dividerSeq}>
-            <FileDropZone attach={takesFiles ? attach : null}>
-              <ThreadPrimitive.Root className="bg-background @container relative flex h-full flex-col">
-                {/* KD-5: the viewport owns the feed's scrolling, so the feed takes the page column's fade and class. */}
-                <PageFade visible={scrolled} />
-                <ThreadPrimitive.Viewport
-                  onScroll={onScroll}
-                  // A sent turn stands at the top and the answer grows under it; the feed never follows the answer down
-                  // (agent-platform KD-1, AC-06.1–06.3).
-                  turnAnchor="top"
-                  data-slot="aui_thread-viewport"
-                  // Below 768 px the header lies over the feed (HD-01): the feed starts and anchors its turns under it.
-                  className="relative flex flex-1 flex-col overflow-x-auto overflow-y-scroll scroll-smooth motion-reduce:scroll-auto max-md:pt-(--page-top,0px) max-md:scroll-pt-(--page-top,0px)"
+    <ComposerPlacementContext value={takesQuote ? placement : null}>
+      <SearchMarkProvider value={mark}>
+        <NewDividerContext.Provider value={dividerSeq}>
+          <FileDropZone attach={takesFiles ? attach : null}>
+            <ThreadPrimitive.Root className="bg-background @container relative flex h-full flex-col">
+              {/* KD-5: the viewport owns the feed's scrolling, so the feed takes the page column's fade and class. */}
+              <PageFade visible={scrolled} />
+              <ThreadPrimitive.Viewport
+                onScroll={onScroll}
+                // A sent turn stands at the top and the answer grows under it; the feed never follows the answer down
+                // (agent-platform KD-1, AC-06.1–06.3).
+                turnAnchor="top"
+                data-slot="aui_thread-viewport"
+                // Below 768 px the header lies over the feed (HD-01): the feed starts and anchors its turns under it.
+                className="relative flex flex-1 flex-col overflow-x-auto overflow-y-scroll scroll-smooth motion-reduce:scroll-auto max-md:pt-(--page-top,0px) max-md:scroll-pt-(--page-top,0px)"
+              >
+                <div
+                  ref={feedRef}
+                  className={cn(
+                    pageColumn('narrow'),
+                    'flex flex-1 flex-col pt-2',
+                    isEmpty && 'md:justify-center',
+                  )}
                 >
-                  <div
-                    ref={feedRef}
+                  {Feed ? (
+                    <div data-slot="aui_feed-replacement" className="mb-6 px-2">
+                      <Feed />
+                    </div>
+                  ) : historyPending ? (
+                    <ThreadHistorySkeleton />
+                  ) : (
+                    <>
+                      <AuiIf condition={isNewChatView}>
+                        <Welcome />
+                      </AuiIf>
+                      <AuiIf condition={isHistoryLoadingView}>
+                        <ThreadHistorySkeleton />
+                      </AuiIf>
+
+                      {FeedHeader && (
+                        <div
+                          data-slot="aui_feed-header"
+                          className="mb-6 flex flex-col gap-y-3 px-2"
+                        >
+                          <FeedHeader />
+                        </div>
+                      )}
+
+                      <ThreadLoadEarlier />
+
+                      <div
+                        data-slot="aui_message-group"
+                        className="feed mb-4 empty:hidden"
+                      >
+                        <FeedMessages />
+                      </div>
+                    </>
+                  )}
+
+                  <ThreadPrimitive.ViewportFooter
                     className={cn(
-                      pageColumn('narrow'),
-                      'flex flex-1 flex-col pt-2',
-                      isEmpty && 'md:justify-center',
+                      // TH-04: 16 px under the composer to the card's edge plus the safe area; a docked composer has a
+                      // 24 px fade above it into the feed.
+                      'bg-background flex flex-col gap-2 overflow-visible pb-[max(1rem,env(safe-area-inset-bottom))]',
+                      'before:from-background before:pointer-events-none before:absolute before:inset-x-0 before:-top-6 before:h-6 before:bg-linear-to-t before:to-transparent',
+                      // Below 768 px the composer stays at the bottom even in an empty thread (D-10).
+                      isEmpty
+                        ? 'max-md:sticky max-md:bottom-0 max-md:mt-auto md:before:hidden'
+                        : 'sticky bottom-0 mt-auto',
                     )}
                   >
-                    {Feed ? (
-                      <div
-                        data-slot="aui_feed-replacement"
-                        className="mb-6 px-2"
-                      >
-                        <Feed />
-                      </div>
-                    ) : historyPending ? (
-                      <ThreadHistorySkeleton />
+                    <ThreadScrollToBottom />
+                    {DeletedNotice ? (
+                      <DeletedNotice />
+                    ) : trainer !== null ? (
+                      <TrainerFooter
+                        training={trainer}
+                        target={seedTarget}
+                        composer={
+                          <>
+                            <FeedTray />
+                            {seedTarget === undefined ? (
+                              <Composer
+                                sendBlocked={historyPending}
+                                placeholder={trainerPlaceholder}
+                                chip={null}
+                              />
+                            ) : (
+                              <TrainerComposer
+                                sendBlocked={historyPending}
+                                placeholder={trainerPlaceholder}
+                                target={seedTarget}
+                              />
+                            )}
+                          </>
+                        }
+                      />
+                    ) : training !== null ? (
+                      <TrainingLine testRun={training.testRun} />
                     ) : (
                       <>
-                        <AuiIf condition={isNewChatView}>
-                          <Welcome />
-                        </AuiIf>
-                        <AuiIf condition={isHistoryLoadingView}>
-                          <ThreadHistorySkeleton />
-                        </AuiIf>
-
-                        {FeedHeader && (
-                          <div
-                            data-slot="aui_feed-header"
-                            className="mb-6 flex flex-col gap-y-3 px-2"
-                          >
-                            <FeedHeader />
-                          </div>
+                        {ArchivedNotice && <ArchivedNotice />}
+                        <FeedTray />
+                        {seedTarget === undefined ? (
+                          <Composer
+                            sendBlocked={historyPending}
+                            placeholder={placeholder}
+                            chip={null}
+                          />
+                        ) : (
+                          <SeededComposer
+                            sendBlocked={historyPending}
+                            placeholder={placeholder}
+                            target={seedTarget}
+                          />
                         )}
-
-                        <ThreadLoadEarlier />
-
-                        <div
-                          data-slot="aui_message-group"
-                          className="feed mb-4 empty:hidden"
-                        >
-                          <FeedMessages />
-                        </div>
                       </>
                     )}
-
-                    <ThreadPrimitive.ViewportFooter
-                      className={cn(
-                        // TH-04: 16 px under the composer to the card's edge plus the safe area; a docked composer has a
-                        // 24 px fade above it into the feed.
-                        'bg-background flex flex-col gap-2 overflow-visible pb-[max(1rem,env(safe-area-inset-bottom))]',
-                        'before:from-background before:pointer-events-none before:absolute before:inset-x-0 before:-top-6 before:h-6 before:bg-linear-to-t before:to-transparent',
-                        // Below 768 px the composer stays at the bottom even in an empty thread (D-10).
-                        isEmpty
-                          ? 'max-md:sticky max-md:bottom-0 max-md:mt-auto md:before:hidden'
-                          : 'sticky bottom-0 mt-auto',
-                      )}
-                    >
-                      <ThreadScrollToBottom />
-                      {DeletedNotice ? (
-                        <DeletedNotice />
-                      ) : trainer !== null ? (
-                        <TrainerFooter
-                          training={trainer}
-                          target={seedTarget}
-                          composer={
-                            <>
-                              <FeedTray />
-                              {seedTarget === undefined ? (
-                                <Composer
-                                  sendBlocked={historyPending}
-                                  placeholder={trainerPlaceholder}
-                                  chip={null}
-                                />
-                              ) : (
-                                <TrainerComposer
-                                  sendBlocked={historyPending}
-                                  placeholder={trainerPlaceholder}
-                                  target={seedTarget}
-                                />
-                              )}
-                            </>
-                          }
-                        />
-                      ) : training !== null ? (
-                        <TrainingLine testRun={training.testRun} />
-                      ) : (
-                        <>
-                          {ArchivedNotice && <ArchivedNotice />}
-                          <FeedTray />
-                          {seedTarget === undefined ? (
-                            <Composer
-                              sendBlocked={historyPending}
-                              placeholder={placeholder}
-                              chip={null}
-                            />
-                          ) : (
-                            <SeededComposer
-                              sendBlocked={historyPending}
-                              placeholder={placeholder}
-                              target={seedTarget}
-                            />
-                          )}
-                        </>
-                      )}
-                      {!historyPending && (
-                        <AuiIf
-                          condition={(s) =>
-                            isNewChatView(s) && s.composer.isEmpty
-                          }
-                        >
-                          <ThreadSuggestions />
-                        </AuiIf>
-                      )}
-                    </ThreadPrimitive.ViewportFooter>
-                  </div>
-                </ThreadPrimitive.Viewport>
-                {takesQuote && <FeedSelectionActions />}
-              </ThreadPrimitive.Root>
-            </FileDropZone>
-          </NewDividerContext.Provider>
-        </SearchMarkProvider>
-      </PlaceTextContext>
-    </PlaceQuoteContext>
+                    {!historyPending && (
+                      <AuiIf
+                        condition={(s) =>
+                          isNewChatView(s) && s.composer.isEmpty
+                        }
+                      >
+                        <ThreadSuggestions />
+                      </AuiIf>
+                    )}
+                  </ThreadPrimitive.ViewportFooter>
+                </div>
+              </ThreadPrimitive.Viewport>
+              {takesQuote && <FeedSelectionActions />}
+            </ThreadPrimitive.Root>
+          </FileDropZone>
+        </NewDividerContext.Provider>
+      </SearchMarkProvider>
+    </ComposerPlacementContext>
   );
 };
-
-/** The feed's quote over its field (`PlaceQuote`, composer-context SQ-02): this thread's composer, its focus target. */
-function usePlaceQuote(): PlaceQuote {
-  const aui = useAui();
-  const { announcer } = useShellServices();
-  const field = useComposerFocusTarget();
-  return (quote) => {
-    if (quote !== undefined) {
-      aui.composer.setQuote(quote);
-      document.getSelection()?.removeAllRanges();
-    }
-    focusShellTarget(field);
-    announcer.getState().announce('announce.quoteInComposer');
-  };
-}
 
 /**
  * The variant "Main conversation" (composer-context SQ-01): "Quote in message", then the screen's own button; the

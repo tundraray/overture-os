@@ -12,6 +12,7 @@ import {
   type PartState,
 } from '@assistant-ui/react';
 import { LoaderCircleIcon } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 import { StatusGlyph } from '@/components/agent-status';
 import {
   CollapsibleContent,
@@ -63,29 +64,26 @@ export const reasoningDuration = (timing: ThreadGroupPart['timing']) =>
  */
 function useChainCalls(group: ThreadGroupPart) {
   const { tools } = useMessages();
-  const calls = useAuiState((s) =>
-    group.indices
-      .flatMap((index) => {
+  // The parts keep their identity while they do not change, so the shallow compare re-renders only on a change.
+  const parts = useAuiState(
+    useShallow((s) =>
+      group.indices.flatMap((index) => {
         const part = s.message.parts[index];
-        return part?.type === 'tool-call'
-          ? [
-              [
-                part.toolCallId,
-                outcomeOf(part.artifact, part.toolName),
-                toolCallNaming(tools, part.toolName, part.artifact).name,
-              ].join('\t'),
-            ]
-          : [];
-      })
-      .join('\n'),
+        return part?.type === 'tool-call' ? [part] : [];
+      }),
+    ),
   );
-  const rows =
-    calls === '' ? [] : calls.split('\n').map((row) => row.split('\t'));
+  const rows = parts.map((part) => ({
+    id: part.toolCallId,
+    outcome: outcomeOf(part.artifact, part.toolName),
+    name: toolCallNaming(tools, part.toolName, part.artifact).name,
+  }));
   return {
-    ids: rows.map(([id]) => id),
+    ids: rows.map(({ id }) => id),
     // While the chain runs, its row names the call that runs, as that call's own row does.
-    running: rows.findLast(([, outcome]) => outcome === 'running')?.[2] ?? null,
-    awaiting: rows.some(([, outcome]) => outcome === 'awaiting_confirmation'),
+    running:
+      rows.findLast(({ outcome }) => outcome === 'running')?.name ?? null,
+    awaiting: rows.some(({ outcome }) => outcome === 'awaiting_confirmation'),
   };
 }
 

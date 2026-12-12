@@ -10,14 +10,11 @@ import {
 } from 'lucide-react';
 import { useShellServices } from '@/lib/shell/shell-services';
 import type { Tray, TrayEntry } from '@/features/chat/feed/to-feed';
+import { prefersReducedMotion } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 
 /** message-queue.md, Variants: three entries are shown, the rest fold into "and {N} more". */
 const VISIBLE_ENTRIES = 3;
-
-export const prefersReducedMotion = (): boolean =>
-  typeof window !== 'undefined' &&
-  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 
 /**
  * A working agent of the strip "Conversation agents": scrolls the feed to its run row (`data-agent-id`) and moves focus

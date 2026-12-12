@@ -38,7 +38,8 @@ import {
 import { useContext, type FC, type PropsWithChildren } from 'react';
 import { CopyTextButton } from './copy-text-button';
 import { MESSAGE_ACTIONS_CLASS } from './message-action';
-import { answerSeqProps, PlaceQuoteContext } from './selection-actions';
+import { answerSeqProps } from './selection-actions';
+import { ComposerPlacementContext } from './composer-placement';
 import { TooltipIconButton } from '@/components/tooltip-icon-button';
 import { Quote } from 'lucide-react';
 import {
@@ -322,7 +323,7 @@ function selectionIn(root: Element | null): string | null {
 export const MessageQuote: FC = () => {
   const t = useTranslations('chat.selection');
   const aui = useAui();
-  const place = useContext(PlaceQuoteContext);
+  const place = useContext(ComposerPlacementContext)?.quote ?? null;
   const messageId = useAuiState((s) => s.message.id);
   if (place === null) return null;
   return (

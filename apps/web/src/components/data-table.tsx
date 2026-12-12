@@ -27,6 +27,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
+import { prefersReducedMotion } from '@/lib/motion';
 import {
   Table,
   TableBody,
@@ -191,9 +192,6 @@ const NO_ROWS: readonly DataTableRow[] = [];
 /** A cell with nothing to show: the two-line variant leaves it and its separator out. */
 const isEmptyCell = (cell: ReactNode): boolean =>
   cell === '' || cell === null || cell === undefined || cell === false;
-
-const prefersReducedMotion = (): boolean =>
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** The rows of `before` missing from `after`, each placed after the nearest earlier row that stays. */
 function rowsThatLeft(
