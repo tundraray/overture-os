@@ -3,7 +3,7 @@
 import { useState, type ComponentProps } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -95,7 +95,7 @@ export function PasswordField({
     >
       <FieldLabel
         htmlFor={id}
-        className={cn(panel && 'text-sm font-medium text-foreground')}
+        className={cn(panel && 'text-ui font-medium text-foreground')}
       >
         {label}
       </FieldLabel>
@@ -105,7 +105,7 @@ export function PasswordField({
         id={id}
         name={id}
         autoComplete={autoComplete}
-        className={cn(panel && 'text-sm')}
+        className={cn(panel && 'text-ui')}
         showLabel={t('showPassword')}
         hideLabel={t('hidePassword')}
         value={value}
@@ -114,7 +114,7 @@ export function PasswordField({
         aria-describedby={error !== undefined ? errorId : undefined}
         onChange={(event) => onChange(event.target.value)}
       />
-      <FieldError id={errorId} className={cn(panel && 'text-xs leading-4')}>
+      <FieldError id={errorId} className={cn(panel && 'text-caption')}>
         {error}
       </FieldError>
     </Field>

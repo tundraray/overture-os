@@ -360,11 +360,14 @@ export function confirmation(
 ): Confirmation {
   return ConfirmationSchema.parse({
     agentId: 'a1',
+    callId: 'c1',
     description: 'Agent',
     origin: null,
     kind: AGENTS_TOOL_CONFIRMATION,
     tool: 'create_ticket',
     server: 'backoffice',
+    serverMessage: null,
+    serverUrl: null,
     args: { title: 'Ticket' },
     content: { title: 'Ticket' },
     status: 'open',

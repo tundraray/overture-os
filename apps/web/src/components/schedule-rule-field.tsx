@@ -18,7 +18,7 @@ import { useResource } from '@/hooks/use-resource';
 import { formats, localDate, pad, type Formatter } from '@/i18n/formats';
 import { isApiRequestError } from '@/lib/api/api-request';
 import { schedulesApi } from '@/lib/api/schedules-api';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 
 /**
  * "When" and "Time zone" of the schedule dialog (schedule-rule.md): the kind of rule, its parameters, the
@@ -290,7 +290,7 @@ export function ScheduleRuleField({
 
   const timeInput = (value: string, apply: (time: string) => void) => (
     <span className="flex items-center gap-2">
-      <span aria-hidden className="text-sm text-muted-foreground">
+      <span aria-hidden className="text-ui text-muted-foreground">
         {t('at')}
       </span>
       <label htmlFor={`${id}-time`} className="sr-only">
@@ -307,7 +307,7 @@ export function ScheduleRuleField({
 
   return (
     <div className="flex flex-col gap-2">
-      <span id={labelId} className="text-sm font-medium text-foreground">
+      <span id={labelId} className="text-ui font-medium text-foreground">
         {t('label')}
       </span>
       <Segments
@@ -355,7 +355,7 @@ export function ScheduleRuleField({
                     onClick={() => toggleDay(day)}
                     className={cn(
                       'h-9 touch:h-10',
-                      'w-full rounded-md border text-sm sm:w-10 hover:bg-state-hover',
+                      'w-full rounded-md border text-ui sm:w-10 hover:bg-state-hover',
                       invalid('noDays')
                         ? 'border-destructive'
                         : 'border-border',
@@ -386,7 +386,7 @@ export function ScheduleRuleField({
               id={`${id}-hours`}
               inputMode="numeric"
               autoComplete="off"
-              className="w-20 text-sm"
+              className="w-20 text-ui"
               value={draft.every_hours.hours}
               aria-invalid={invalid('hours')}
               aria-describedby={describedBy('hours')}
@@ -440,7 +440,7 @@ function TimeInput({
       autoComplete="off"
       maxLength={5}
       placeholder={t('timePlaceholder')}
-      className="w-20 text-sm tabular-nums"
+      className="w-20 text-ui tabular-nums"
       value={value}
       aria-invalid={errorId !== undefined}
       aria-describedby={errorId}
@@ -481,7 +481,7 @@ export function OnceFields({
         <Input
           id={`${id}-date`}
           type="date"
-          className="w-40 text-sm"
+          className="w-40 text-ui"
           value={value.date}
           aria-invalid={error === 'past'}
           aria-describedby={error === 'past' ? errorId : undefined}
@@ -537,7 +537,7 @@ function TimeZoneField({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium text-foreground">
+      <label htmlFor={id} className="text-ui font-medium text-foreground">
         {t('zoneLabel')}
       </label>
       <Combobox.Root
@@ -552,7 +552,7 @@ function TimeZoneField({
       >
         <Combobox.Input
           id={id}
-          render={<Input className="text-sm" />}
+          render={<Input className="text-ui" />}
           placeholder={t('zoneSearch')}
         />
         <Combobox.Portal>
@@ -571,7 +571,7 @@ function TimeZoneField({
                   <Combobox.Item
                     key={zone.value}
                     value={zone}
-                    className="flex cursor-default items-center gap-2 rounded-md px-2 py-1 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground touch:min-h-10"
+                    className="flex cursor-default items-center gap-2 rounded-md px-2 py-1 text-ui outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground touch:min-h-10"
                   >
                     <span className="min-w-0 flex-1 truncate">
                       {zone.label}

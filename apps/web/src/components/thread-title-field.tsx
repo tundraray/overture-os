@@ -91,7 +91,7 @@ export function ThreadTitleField({
         className="bg-background h-8 touch:h-10"
       />
       {invalid && (
-        <p id={errorId} className="text-destructive px-0.5 text-xs">
+        <p id={errorId} className="text-destructive px-0.5 text-caption">
           {requiredText ?? t('titleRequired')}
         </p>
       )}

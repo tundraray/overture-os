@@ -53,6 +53,17 @@ const TabSchema = z.discriminatedUnion('kind', [
     seq: z.number().int(),
     name: z.string(),
   }),
+  /**
+   * The MCP App widget of a call (chat-forms KD-5): its feed's source and the call's `callId`; the widget's name for the
+   * pill and its server for the pill's tooltip (mcp-app-frame.md, «Во вкладке панели»).
+   */
+  z.object({
+    kind: z.literal('mcp_app'),
+    source: SourceSchema,
+    callId: z.string(),
+    name: z.string(),
+    server: z.string(),
+  }),
   z.object({
     kind: z.literal('schedule'),
     scheduleId: z.string(),
@@ -101,6 +112,8 @@ export function tabKey(tab: PanelTab): string {
       return `visualization:${sourceKeyOf(tab.source)}:${tab.seq}:${tab.start}:${tab.end}`;
     case 'report':
       return `report:${sourceKeyOf(tab.source)}:${tab.seq}`;
+    case 'mcp_app':
+      return `mcp_app:${sourceKeyOf(tab.source)}:${tab.callId}`;
     case 'schedule':
       return `schedule:${tab.scheduleId}`;
     case 'task':

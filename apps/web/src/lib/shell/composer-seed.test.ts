@@ -167,12 +167,13 @@ const tileOf = (name: string, state: ComposerFileState): ComposerFile => ({
   ...state,
 });
 
-/** What the field of `t1` opens with on a new page: its text, chips and tiles. */
+/** What the field of `t1` opens with on a new page: its text, quote, chips and tiles. */
 const openField = (seed: ComposerSeed) => {
   const text = seed.open('t1') ?? seed.takeText('t1') ?? '';
-  const { chips, files } = seed.getState();
+  const { chips, files, quotes } = seed.getState();
   return {
     text,
+    quote: quotes.get('t1')?.text ?? null,
     chips: (chips.get('t1') ?? []).map((chip) =>
       'name' in chip ? chip.name : chip.action,
     ),
@@ -183,7 +184,13 @@ const openField = (seed: ComposerSeed) => {
 
 type Field = ReturnType<typeof openField>;
 
-const EMPTY_FIELD: Field = { text: '', chips: [], pills: [], files: [] };
+const EMPTY_FIELD: Field = {
+  text: '',
+  quote: null,
+  chips: [],
+  pills: [],
+  files: [],
+};
 
 // composer-context KD-1, NFR-03, DC-11, DC-12, Invariants 1, 2: the field is saved whole under the user and the
 // target and comes back on a new page; another user, an unknown one and a broken value read an empty field.
@@ -207,6 +214,7 @@ describe('composerSeed saves the field', () => {
       },
       {
         text: 'Find the errors',
+        quote: null,
         chips: ['Log review', 'Review'],
         pills: [],
         files: ['notes.txt'],
@@ -223,6 +231,18 @@ describe('composerSeed saves the field', () => {
         return seedAs('u-a');
       },
       { ...EMPTY_FIELD, pills: ['Payment outage'] },
+      1,
+    ],
+    // chat-library AC-11.6: the quote over the field comes back with the draft, and alone it keeps the key.
+    [
+      'the quote comes back, alone too',
+      () => {
+        const before = seedAs('u-a');
+        before.open('t1');
+        before.quote('t1', { text: 'upstream stopped', messageId: 'm1' });
+        return seedAs('u-a');
+      },
+      { ...EMPTY_FIELD, quote: 'upstream stopped' },
       1,
     ],
     [

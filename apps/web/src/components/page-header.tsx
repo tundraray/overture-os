@@ -94,7 +94,7 @@ export function PageHeader({
             {/* Below 768 px the title needs the line: the parents stay one tap away in the sidebar. */}
             <ShellLink
               href={parent.href}
-              className="hidden min-w-0 shrink truncate rounded-sm px-1 text-sm text-muted-foreground hover:text-foreground md:inline touch:py-3"
+              className="hidden min-w-0 shrink truncate rounded-sm px-1 text-ui text-muted-foreground hover:text-foreground md:inline touch:py-3"
             >
               {parent.title}
             </ShellLink>
@@ -109,7 +109,7 @@ export function PageHeader({
             tabIndex={-1}
             data-shell-focus="page-title"
             title={title}
-            className="min-w-16 shrink truncate px-1 text-sm font-medium outline-none"
+            className="min-w-16 shrink truncate px-1 text-ui font-medium outline-none"
           >
             {title}
           </h1>

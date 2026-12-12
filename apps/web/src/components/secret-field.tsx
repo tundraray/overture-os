@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type Ref } from 'react';
 import { useTranslations } from 'next-intl';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 import { NO_PASSWORD_MANAGER, RevealInput } from '@/components/password-field';
 import { StateBadge } from '@/components/state-badge';
 import { Button } from '@/components/ui/button';
@@ -91,7 +91,7 @@ export function SecretField({
         aria-describedby={hint !== undefined ? hintId : undefined}
         className="gap-1.5"
       >
-        <div id={labelId} className="text-sm font-medium text-foreground">
+        <div id={labelId} className="text-ui font-medium text-foreground">
           {label}
         </div>
         <div className="flex items-center justify-between gap-2">
@@ -102,7 +102,7 @@ export function SecretField({
               {badge}
               <span
                 aria-hidden
-                className="font-mono text-code text-muted-foreground"
+                className="font-mono text-mono text-muted-foreground"
               >
                 …{tail}
               </span>
@@ -130,7 +130,7 @@ export function SecretField({
 
   return (
     <Field data-invalid={error !== undefined} className="gap-1.5">
-      <FieldLabel htmlFor={id} className="text-sm font-medium text-foreground">
+      <FieldLabel htmlFor={id} className="text-ui font-medium text-foreground">
         {label}
       </FieldLabel>
       <div className="flex items-center gap-2">
@@ -145,7 +145,7 @@ export function SecretField({
             spellCheck={false}
             // "New value" names a replacement; a field with nothing held yet takes a first value.
             placeholder={isSet ? t('placeholder') : undefined}
-            className="font-mono text-code"
+            className="font-mono text-mono"
             showLabel={t('show')}
             value={value ?? ''}
             aria-invalid={error !== undefined}
@@ -213,7 +213,7 @@ export function TokenField({
   const errorId = `${id}-error`;
   return (
     <Field data-invalid={error !== undefined} className="gap-1.5">
-      <FieldLabel htmlFor={id} className="text-sm font-medium text-foreground">
+      <FieldLabel htmlFor={id} className="text-ui font-medium text-foreground">
         {label}
       </FieldLabel>
       <Input
@@ -225,7 +225,7 @@ export function TokenField({
         autoComplete="off"
         spellCheck={false}
         placeholder={placeholder}
-        className="font-mono text-code"
+        className="font-mono text-mono"
         aria-label={name}
         aria-invalid={error !== undefined}
         aria-describedby={error === undefined ? hintId : `${hintId} ${errorId}`}

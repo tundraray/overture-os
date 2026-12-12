@@ -15,8 +15,8 @@ export default function NotFound() {
 
   return (
     <div className="bg-background flex min-h-dvh w-full flex-col items-center justify-center gap-4 p-6 text-center">
-      <h1 className="text-lg font-medium">{t('title')}</h1>
-      <p className="text-sm text-muted-foreground">{t('description')}</p>
+      <h1 className="text-display">{t('title')}</h1>
+      <p className="text-body text-muted-foreground">{t('description')}</p>
       <Link href="/" className={buttonVariants()}>
         {t('home')}
       </Link>

@@ -1,3 +1,4 @@
+import type { Toolkit } from '@assistant-ui/react';
 import type {
   FeedWidgets,
   feedPartComponents,
@@ -17,6 +18,8 @@ export type ShellSlots = {
   feedWidgets: FeedWidgets;
   /** Chat: the feed's `data-*` parts for assistant-ui, derived once from `feedWidgets`. */
   feedParts: ReturnType<typeof feedPartComponents>;
+  /** Chat: the views of tool calls by tool name as assistant-ui's `Toolkit`, derived once from `feedWidgets`. */
+  feedTools: Toolkit;
   /** Chat: the footer of a trainer's conversation around its composer. */
   TrainerFooter: typeof TrainerFooter;
   /** Chat: the line in place of the composer under a training's past-task replay or a test run. */

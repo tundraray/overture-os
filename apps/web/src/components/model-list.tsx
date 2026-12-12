@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { modelProvider } from '@overture-os/contracts';
-import { cn } from 'cn';
+import { cn } from '@/lib/utils';
 
 import { StateBadge } from '@/components/state-badge';
 import {
@@ -56,10 +56,10 @@ import {
 
 /** A row of the long list: 32 px, 40 px in the sheet (model-list.md, item 3 and Variants). */
 const SEARCH_ROW =
-  'relative flex h-8 cursor-default items-center gap-2 rounded-md pr-2 pl-7 text-sm text-foreground outline-hidden select-none data-disabled:text-muted-foreground data-highlighted:bg-state-active max-md:h-10';
+  'relative flex h-8 cursor-default items-center gap-2 rounded-md pr-2 pl-7 text-ui text-foreground outline-hidden select-none data-disabled:text-muted-foreground data-highlighted:bg-state-active max-md:h-10';
 
 const GROUP_LABEL =
-  'flex h-7 items-center px-2 text-xs font-medium text-muted-foreground';
+  'flex h-7 items-center px-2 text-caption font-medium text-muted-foreground';
 
 /** The slot of the check (or the saving spinner) on the left of a row. */
 const MARK_SLOT =
@@ -116,7 +116,7 @@ export function MenuCheckItem({
         {described && (
           <span
             id={descriptionId}
-            className="line-clamp-2 text-xs text-muted-foreground"
+            className="line-clamp-2 text-caption text-muted-foreground"
           >
             {description}
           </span>
@@ -194,7 +194,7 @@ function MenuList(props: MenuListProps) {
   if (state === 'error')
     return (
       <>
-        <p className="px-2 py-[0.3125rem] text-xs text-destructive">
+        <p className="px-2 py-[0.3125rem] text-caption text-destructive">
           {t('loadFailed')}
         </p>
         <DropdownMenuItem closeOnClick={false} onClick={props.onRetry}>
@@ -241,10 +241,10 @@ function RowAside({ row, provider }: { row: ModelListRow; provider: boolean }) {
   return (
     <>
       {row.detail !== null && (
-        <span className="text-xs text-muted-foreground">{row.detail}</span>
+        <span className="text-caption text-muted-foreground">{row.detail}</span>
       )}
       {provider && (
-        <span className="text-xs text-muted-foreground">
+        <span className="text-caption text-muted-foreground">
           {modelProvider(row.model)}
         </span>
       )}
@@ -411,7 +411,7 @@ function NothingFound({ view }: { view: SearchView }) {
   const t = useTranslations('common.modelList');
   if (foundCount(view) > 0) return null;
   return (
-    <p className="flex h-8 items-center justify-center text-xs text-muted-foreground">
+    <p className="flex h-8 items-center justify-center text-caption text-muted-foreground">
       {t('nothing')}
     </p>
   );
@@ -430,7 +430,7 @@ function SearchInput({ inputRef }: { inputRef?: Ref<HTMLInputElement> }) {
         ref={inputRef}
         placeholder={t('find')}
         aria-label={t('find')}
-        className="h-full min-w-0 flex-1 bg-transparent text-sm text-foreground outline-hidden placeholder:text-muted-foreground"
+        className="h-full min-w-0 flex-1 bg-transparent text-ui text-foreground outline-hidden placeholder:text-muted-foreground"
       />
     </div>
   );
@@ -470,7 +470,7 @@ function FieldList(props: FieldListProps) {
   if (props.state === 'error')
     return (
       <div className="flex flex-col items-start gap-1">
-        <p className="text-xs leading-4 text-destructive">{t('loadFailed')}</p>
+        <p className="text-caption text-destructive">{t('loadFailed')}</p>
         {props.onRetry !== undefined && (
           <Button
             type="button"
