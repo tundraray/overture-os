@@ -82,6 +82,7 @@ anya@corp.example
 - [docs/features/chat-scheduling/uxrd.md](../../features/chat-scheduling/uxrd.md) — список «Расписания» в две строки с «Подробнее» (SP-03).
 - [docs/features/context-window/uxrd.md](../../features/context-window/uxrd.md) — колонка «Окно, токенов» каталога моделей (CW-02).
 - [docs/features/model-catalogue/uxrd.md](../../features/model-catalogue/uxrd.md) — загрузка моделей провайдера: строки выбора и строки правки (MK-02, MK-03); переключатели «Основная» и «Включена» каталога (MK-05).
+- [docs/features/chat-elements/uxrd.md](../../features/chat-elements/uxrd.md) — таблица «Моей памяти» в виде «Память» панели (EL-12).
 
 ## Update History
 

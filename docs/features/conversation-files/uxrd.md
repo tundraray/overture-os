@@ -290,7 +290,7 @@ flowchart LR
     340 КБ · Вы · 14:31
 ```
 
-**CF-08. Вид «Файлы»** — вид беседы в правой панели (KD-6; AC-10.1). Пункт «Файлы» стоит в меню «+» ряда вкладок каждой беседы последним (feed-widgets FW-01). Вид открывается и закрывается вкладкой, как другие виды беседы, и возвращается после перезагрузки (feed-widgets FW-10).
+**CF-08. Вид «Файлы»** — вид беседы в правой панели (KD-6; AC-10.1). Пункт «Файлы» стоит в меню «+» ряда вкладок каждой беседы перед «Памятью» (feed-widgets FW-01; chat-elements UXRD, EL-12). Вид открывается и закрывается вкладкой, как другие виды беседы, и возвращается после перезагрузки (feed-widgets FW-10).
 
 - **Тело** — список [файлов беседы](../../design-system/components/conversation-file.md), вариант «Строка списка»: все вложения сотрудника и файлы агентов беседы и агентов, которых она запустила (AC-06.1). Новые сверху.
 - **Кто добавил** (AC-04.4) — «Вы» или агент. Чат-агент самой беседы — «Чат»; любой другой агент, в том числе агент библиотеки на своей странице и временный сабагент, — имя, с которым он запущен, как в его строке хода.
@@ -379,3 +379,4 @@ flowchart LR
 | 1.3 | 2026-12-04 | The test-run conversation's field takes files while the trainer waits for a message; its «+» shows only «Приложить файлы» and «Мои промпты» |
 | 1.4 | 2026-12-05 | Image, PDF and text tiles, cards and list rows open the file tab of file-preview; other files still download |
 | 1.5 | 2026-12-06 | Files attach in the field of the conversation beside (feed-widgets FW-11) |
+| 1.6 | 2026-12-12 | «Файлы» stands before «Память» in the «+» menu (CF-08; chat-elements EL-12) |

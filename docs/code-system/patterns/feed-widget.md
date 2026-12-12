@@ -51,3 +51,4 @@ view.decisions ──open──▶ стопка ──ConfirmationKind──▶ 
 - [history-organisation/design-web.md](../../features/history-organisation/design-web.md) — вид беседы «Оглавление» сразу после «Схемы» в меню «+»
 - [file-preview/design-web.md](../../features/file-preview/design-web.md) — KD-4, KD-5: вкладка `file` с ключом по id файла, «Открыть» и «Скачать» на карточке файла
 - [document-coediting/design-web.md](../../features/document-coediting/design-web.md) — KD-3, KD-7: запись `notepad_create` класса `card` в ленте беседы, состояние `proposal` у `CompactCard`, карточка читает список сводок
+- [chat-elements/design-web.md](../../features/chat-elements/design-web.md) — KD-2: одна запись класса `card` под четыре инструмента списка задач для первого вызова хода; часть класса `row` для строк сабагентов одного шага; карточка `file` у любого вызова с файлом; вид беседы «Память» после «Файлов»

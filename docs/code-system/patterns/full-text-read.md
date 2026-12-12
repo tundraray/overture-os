@@ -29,3 +29,4 @@
 - [schedules-search-memory/design-conversation-search.md](../../features/schedules-search-memory/design-conversation-search.md) — поиск по беседам (KD-1)
 - [composer-context/design-server.md](../../features/composer-context/design-server.md) — история отправленного (KD-5)
 - [history-organisation/design-server.md](../../features/history-organisation/design-server.md) — фильтр «только архив» на корне найденного места (KD-3)
+- [chat-elements/design-api.md](../../features/chat-elements/design-api.md) — отбор мест одной беседы (KD-6)
