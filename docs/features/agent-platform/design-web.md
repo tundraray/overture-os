@@ -12,9 +12,15 @@
 
 ### Key Decisions
 
-#### KD-1: assistant-ui получает ленту из нашего хранилища
+#### KD-1: assistant-ui получает ленту, признак работы и отправку из нашего хранилища
 
-Список бесед стоит на `useRemoteThreadListRuntime`, а хук беседы строится на `useExternalStoreRuntime`: сообщения, `onNew` и признак загрузки даёт хранилище `FeedStore` ([assistant-ui, External Store](https://www.assistant-ui.com/docs/runtimes/custom/external-store)). Для новой беседы `onNew` сначала ждёт `initialize()` элемента списка ([assistant-ui, Threads](https://www.assistant-ui.com/docs/runtimes/concepts/threads)). Признак `isRunning` библиотеке не передаётся: с ним она блокирует «Отправить», а писать нужно в любой момент (FR-16). Занятость агента кнопка «Прервать», лоток и плейсхолдер читают из хранилища. Страница агента ставит вокруг той же `Thread` свой `AssistantRuntimeProvider`.
+Список бесед стоит на `useRemoteThreadListRuntime`, а хук беседы строится на `useExternalStoreRuntime`: сообщения, признак загрузки и признак работы даёт хранилище `FeedStore` ([assistant-ui, External Store](https://www.assistant-ui.com/docs/runtimes/custom/external-store)). Для новой беседы отправка сначала ждёт `initialize()` элемента списка ([assistant-ui, Threads](https://www.assistant-ui.com/docs/runtimes/concepts/threads)). Страница агента ставит вокруг той же `Thread` свой `AssistantRuntimeProvider`.
+
+Признак `isRunning` истинен, пока работает собственный агент ленты, то есть ровно тогда, когда композер показывает «Прервать» ([State Transitions and Invariants](#state-transitions-and-invariants)); фоновые агенты, запущенные чатом, его не включают. По этому признаку библиотека показывает работу у последнего ответа (пока ответа ещё нет, она сама ставит после сообщения сотрудника пустой ответ со статусом `running`), прячет панели действий сообщений и ставит в композер `ComposerPrimitive.Cancel` — кнопку «Прервать»; её `onCancel` зовёт `FeedStore.interrupt()`.
+
+Отправка открыта и во время работы (FR-16). С адаптером очереди `queue` (`ExternalThreadQueueAdapter`) библиотека 0.15.40 не блокирует «Отправить» по `isRunning` и отдаёт адаптеру каждое новое сообщение — и пока агент работает, и когда он свободен. Наш адаптер сразу шлёт сообщение `feed.send`, а записи очереди строит из `pending` беседы и оптимистичных записей (KD-4): сообщения держит сервер, а готовая очередь библиотеки `createMessageQueue`, которая держит сообщения до конца работы, не подключается. Лоток рисует `QueueTray` по этим записям. С очередью поле библиотеки отправляет по Ctrl/⌘+Shift+Enter мимо формы (`composer.send` с `steer`), поэтому композер перехватывает и это сочетание: каждая отправка идёт через форму, которая забирает чип, пилюли, файлы и цитату. `onEdit` и `onReload` библиотеке не передаются: правка уходит в ответвление, а перегенерации ответа нет.
+
+Вьюпорт ленты ставит новый ход к верху (`turnAnchor` `top`): отправленное сообщение встаёт у верха видимой части, ответ растёт под ним, и лента сама за ответом не прокручивается.
 
 #### KD-2: Один `EventSource` на вкладку; заметка вызывает перечитывание, а смена экрана — переподключение
 
@@ -30,7 +36,7 @@
 
 #### KD-5: Одно окно решения — `DecisionCard`
 
-Блок инструмента `ToolFallback` (`tool-fallback.aui.tsx`) рисуется по [tool-call.md](../../design-system/components/tool-call.md): исход, сервер, время, строка причины отказа. Своего подтверждения у него нет: изменяющие действия и брифы решает только `DecisionCard`, иначе для одного вызова было бы две кнопки «Подтвердить».
+Блок инструмента `ToolFallback` (`tool-fallback.aui.tsx`) рисуется по [tool-call.md](../../design-system/components/tool-call.md): исход, сервер, время, строка причины отказа. Вызов инструмента со своим видом рисует запись реестра видов ([feed-widgets design-web.md](../feed-widgets/design-web.md), KD-1), а вызов, который ждёт решения, — снова `ToolFallback`. Своего подтверждения нет ни у одного вида вызова: изменяющие действия и брифы решает только `DecisionCard`, иначе для одного вызова было бы две кнопки «Подтвердить».
 
 #### KD-6: Тексты, которых нет в UXRD
 
@@ -200,7 +206,7 @@ flowchart TB
     - беседа — `Thread`, экран выбирает `resolveMainView`;
     - `/agents` — `AgentsScreen`: `AgentTree` и состояния Screen 2;
     - `/agents/<id>` — `AgentScreen`: свой `AssistantRuntimeProvider`, `Thread` со строкой мета (AV-02), `InheritedHistory` (AV-05) и композером; «не найден» и «ошибка» — `ThreadNotice` с MC-15 и MC-16.
-  - `Thread` — в `ViewportFooter` над композером `QueueTray`; в ряду композера `InterruptButton` рядом с «Отправить» (KD-2 UXRD); плейсхолдер агента — MC-12.
+  - `Thread` — в `ViewportFooter` над композером `QueueTray`; в ряду композера «Прервать» (`ComposerPrimitive.Cancel`, KD-1) рядом с «Отправить» (KD-2 UXRD); плейсхолдер агента — MC-12.
   - `DocumentTitle` — MC-4, MC-8, MC-15.
   - `DeleteThreadDialog` — абзац MC-26.
 
@@ -215,7 +221,7 @@ flowchart TB
 | Строка события (MC-14) | `AgentStatus`, вариант «Строка события» | `event`; сбой модели корня беседы — блок TH-08 |
 | Лоток (CV-04) | `QueueTray` | `pending` и оптимистичные записи |
 
-Запись `compaction` — для модели, в ленте её нет; отметку сжатия показывает `event` `compacted`. Из записей `notice` в ленту попадает только отказ закончить ответ: без отчёта финального сабагента или, у тренера, при незакрытых задачах его модели ([deep-agents/design-task-list.md](../deep-agents/design-task-list.md), Список тренера). Карточки, отчёт и строка события доходят до assistant-ui частями `data-*`, и `AssistantMessage` рисует их своими компонентами.
+Запись `compaction` — для модели, в ленте её нет; отметку сжатия показывает `event` `compacted`. Из записей `notice` в ленту попадает только отказ закончить ответ: без отчёта финального сабагента или, у тренера, при незакрытых задачах его модели ([deep-agents/design-task-list.md](../deep-agents/design-task-list.md), Список тренера). Карточки, отчёт и строка события доходят до assistant-ui частями `data-*`, и `AssistantMessage` рисует их своими компонентами. Рассуждения и вызовы инструментов, которые идут в ответе подряд, `AssistantMessage` собирает через `MessagePrimitive.GroupedParts` в одну свёрнутую цепочку `ChainOfThoughtPrimitive` на их месте между кусками текста; внутри по порядку стоят строки рассуждений и вызовов, а серия из одной части стоит своей строкой без цепочки. Вызов с видом класса `card` или `answer` из реестра стоит на своём месте в ответе и прерывает цепочку ([feed-widgets design-web.md](../feed-widgets/design-web.md), KD-1).
 
 ### Runtime Flows
 
@@ -474,7 +480,7 @@ sequenceDiagram
 
 **`toFeed(view, draft, optimistic)`** — элементы ленты по KD-3 и таблице выше; на выходе сообщения `ThreadMessageLike` со стабильными id (`seq`, `decisionId`, `agentId`), чтобы assistant-ui не перерисовывал прежние строки.
 
-**`useFeedRuntime(feed)`** — `useExternalStoreRuntime` с сообщениями из `toFeed`, `onNew` → `feed.send`, `isLoading` до первой загрузки; без `isRunning`, `onCancel`, `onEdit`, `onReload` (KD-1).
+**`useFeedRuntime(feed)`** — `useExternalStoreRuntime` с сообщениями из `toFeed`, `isLoading` до первой загрузки, `isRunning` по статусу собственного агента, `onCancel` → `feed.interrupt()`, а `onNew` и адаптер очереди `queue` шлют новое сообщение `feed.send`; записи очереди — `pending` и оптимистичные записи лотка; без `onEdit` и `onReload` (KD-1).
 
 **Компоненты дизайн-системы** — свойства соответствуют частям спецификаций, без своего состояния данных:
 
@@ -497,7 +503,7 @@ sequenceDiagram
 
 ### State Transitions and Invariants
 
-Управление агентом в шапке и композере берётся из статуса по таблице UXRD, Screen 3, «Управление по статусу»; у беседы — из `chat.status`: `working` даёт «Прервать», `awaiting_confirmation` — подсказку в лотке без «Прервать», остальные статусы — только «Отправить».
+Управление агентом в шапке и композере берётся из статуса по таблице UXRD, Screen 3, «Управление по статусу»; у беседы — из `chat.status`: `working` даёт «Прервать», `awaiting_confirmation` — подсказку в лотке без «Прервать», остальные статусы — только «Отправить». Признак `isRunning` библиотеки истинен при тех же статусах, при которых стоит «Прервать» (KD-1).
 
 **Invariants**
 
@@ -582,3 +588,4 @@ sequenceDiagram
 | 1.1 | 2026-11-14 | Утверждён |
 | 1.2 | 2026-11-22 | Приведён к коду: глубокий агент и бриф `agents.brief`, поле `origin`, запросы через `/api` веба |
 | 1.3 | 2026-11-30 | Решение владельца о списке задач: общего отказа при открытых задачах нет, остался отказ тренера |
+| 1.4 | 2026-12-12 | Фича chat-library: `isRunning` по собственному агенту, «Прервать» — `ComposerPrimitive.Cancel` с `onCancel`, адаптер очереди над `pending`, вьюпорт `turnAnchor` `top`, цепочка рассуждений, виды вызовов из реестра (KD-1, KD-5) |

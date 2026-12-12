@@ -14,9 +14,9 @@
 
 Определение берётся из снимка беседы. Курсор истории, сигналы SSE, перечитывание вида беседы и существующая загрузка старых сообщений сохраняются. После коммита очередного результата та же подписка обновляет родительский вызов. Для открытого вызова первый запрос может показать операции в ожидании; состояние Running определяется на сервере по началу операции, а не таймером.
 
-### KD-2. Один ToolBlock с вложенными строками
+### KD-2. Запись реестра `procedure`: ToolBlock с вложенными строками
 
-`features/chat/feed/to-feed` переносит поле procedure из AnswerToolCall в artifact текущего tool call message part. `ToolFallback` / `ToolBlock` (features/chat/thread/tool-fallback.aui.tsx) узнаёт вариант через общий helper имени и данные контракта, сохраняет обычное раскрытие, поиск по callId, отображение аргументов и финального результата. В деталях добавляется список операций. Не создаётся второй общий блок вызова.
+`features/chat/feed/to-feed` переносит поле procedure из AnswerToolCall в artifact текущего tool call message part и даёт этой части имя инструмента `procedure`; собственное имя процедуры остаётся в проекции. Имена `procedure__*` рождаются из определения версии агента, а библиотека ищет вид вызова по точному имени, поэтому одна запись реестра видов `FEED_WIDGETS` с ключом `procedure` и классом `row` держит все процедуры ([feed-widgets design-web.md](../feed-widgets/design-web.md), KD-1). Компонент записи — общий `ToolBlock` (features/chat/thread/tool-fallback.aui.tsx) с обычным раскрытием, поиском по callId, аргументами и финальным результатом; в деталях добавляется список операций. Второй общий блок вызова не создаётся. Строка процедуры стоит в цепочке рассуждений, как любая строка вызова.
 
 - Заголовок: имя процедуры, описание, статус и число проверенных операций.
 - Раскрытие: текущие StatusGlyph, ValueRows, Collapsible и текстовое представление причин. Неполученные данные не подменяются placeholder-успехом.
@@ -50,7 +50,7 @@ flowchart LR
     subgraph web["apps/web"]
         F["Существующая загрузка истории"]
         A["to-feed / artifact"]
-        B["ToolBlock"]
+        B["Запись procedure<br/>ToolBlock"]
         O["Строки операций"]
         D["DefinitionView"]
         C["VersionChanges"]
@@ -102,6 +102,7 @@ type ProcedureCallView = {
 | Компонент | Статус | Изменение |
 |---|---|---|
 | HistoryEntry / AnswerToolCall / feed adapter | extended | Свёрнутая проекция прогресса |
+| Запись `procedure` в `FEED_WIDGETS` ([feed-widget.md](../../code-system/patterns/feed-widget.md)) | extended | Вид вызова процедуры по имени инструмента `procedure` |
 | ToolBlock, StatusGlyph, ValueRows, Collapsible | extended/reused | Один вызов с вложенными строками |
 | DefinitionView | extended | Read-only список процедур |
 | DeepAgentCard / record save | reused | Сохранение полного определения |
@@ -127,3 +128,4 @@ type ProcedureCallView = {
 | Date | Change |
 |---|---|
 | 2026-12-09 | Первый проект дизайна: проекция хода, лента, определение версии и обучение. |
+| 2026-12-12 | Фича chat-library: вид вызова процедуры — запись реестра `procedure` класса `row`; `to-feed` даёт части имя `procedure` (KD-2). |
