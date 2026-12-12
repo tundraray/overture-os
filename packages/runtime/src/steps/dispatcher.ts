@@ -308,7 +308,12 @@ export class Dispatcher {
         crashPoints: this.deps.crashPoints,
         logger: this.deps.logger,
       },
-      { task, messages, signal: handle.signal },
+      {
+        task,
+        messages,
+        signal: handle.signal,
+        deadline: this.deps.clock.now().getTime() + this.deps.config.stepMs,
+      },
     );
     const startedAt = Date.now();
     step.logger.info('step started', {

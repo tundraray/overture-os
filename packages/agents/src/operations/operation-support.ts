@@ -1,4 +1,5 @@
 import type { Logger } from '@overture-os/common';
+import { AGENTS_ELICITATION_CONFIRMATION } from '@overture-os/contracts';
 import type { Db } from '@overture-os/db';
 import {
   RuntimeError,
@@ -40,6 +41,21 @@ export const ConfirmationPayloadSchema = z.object({
 export const QuestionInputSchema = z.object({
   kind: z.string(),
   payload: ConfirmationPayloadSchema,
+});
+
+/**
+ * The input of an MCP server's request for data, a question asked in the middle of the call's step (chat-forms KD-4,
+ * Data Model): the request with its server, the form in `content`, the server's requested schema the answers are
+ * mapped back by, the server's message whole and its address from the registry.
+ */
+export const ElicitationQuestionSchema = z.object({
+  kind: z.literal(AGENTS_ELICITATION_CONFIRMATION),
+  payload: ConfirmationPayloadSchema.extend({
+    server: z.string(),
+    requestedSchema: z.record(z.string(), z.unknown()),
+    serverMessage: z.string(),
+    serverUrl: z.string(),
+  }),
 });
 
 /** `TASK_NOT_FOUND` of the runtime is `AGENT_NOT_FOUND` here; other runtime codes pass unchanged (Notes 2). */

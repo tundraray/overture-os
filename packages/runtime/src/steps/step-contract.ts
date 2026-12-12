@@ -52,6 +52,11 @@ export interface StepContext {
   readonly messages: readonly StepMessage[];
   /** Aborted with a {@link StepSignalReason} as `signal.reason`. */
   readonly signal: AbortSignal;
+  /**
+   * When `RUNTIME_STEP_MS` cuts the step off, epoch ms: work that waits inside the step (an MCP server's request
+   * for data, chat-forms KD-4) ends before it, so the step is not failed with `step_timeout`.
+   */
+  readonly deadline: number;
   /** Bound to `taskId`, `rootId`, `ownerId`, `stepNo` and the attempt. */
   readonly logger: Logger;
   /**

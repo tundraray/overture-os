@@ -5,7 +5,7 @@ import type {
   MessageTool,
   ForkRefusalReason,
   ModelChoice,
-  QuestionAnswer,
+  FormAnswers,
   ProcedureCallView,
   ScheduleMark,
   ToolCallState,
@@ -160,8 +160,8 @@ export interface ResolveConfirmationRequest {
   readonly args?: unknown;
   /** The third answer «allow in this conversation»: only with `approve` and only on a changing MCP tool's card. */
   readonly allowInConversation?: true;
-  /** The user's answers, one per question: only on an `agents.question` card (agent-guidance KD-1). */
-  readonly answers?: readonly QuestionAnswer[];
+  /** The user's answers by the id of a step or a field: only on an `agents.question` card (chat-forms KD-2). */
+  readonly answers?: FormAnswers;
   /** The user's own token: only on an `agents.connect` card of a `token` server (personal-token DC-3). */
   readonly token?: string;
   /** What the user says with a refusal: only without `approve`; the agent reads it. */
@@ -215,12 +215,18 @@ export type AgentHistoryEntry =
 export interface AgentConfirmation extends ToolDisplay {
   readonly decisionId: string;
   readonly agentId: string;
+  /** The tool call that asked. */
+  readonly callId: string;
   /** The agent's description. */
   readonly description: string;
   /** Decision kind: `agents.tool_confirmation` or the kind of an upper part's tool. */
   readonly kind: string;
   readonly tool: string;
   readonly server: string | null;
+  /** The server's message of an `agents.elicitation` card, whole; `null` on other kinds. */
+  readonly serverMessage: string | null;
+  /** The server's address from the registry on an `agents.elicitation` card; `null` on other kinds. */
+  readonly serverUrl: string | null;
   /** The arguments the model requested. */
   readonly args: unknown;
   /** The card content: the tool's `confirmation.content(args)`, or `{ toolDescription }`. */
@@ -232,8 +238,8 @@ export interface AgentConfirmation extends ToolDisplay {
     readonly args: unknown;
     /** Only when the answer was «allow in this conversation». */
     readonly allowInConversation?: true;
-    /** Only on an answered `agents.question` card (agent-guidance KD-1). */
-    readonly answers?: readonly QuestionAnswer[];
+    /** Only on an answered `agents.question` card (agent-guidance KD-1) and an accepted `agents.elicitation` one. */
+    readonly answers?: FormAnswers;
     /** Only on a refusal the user gave one with. */
     readonly comment?: string;
   } | null;

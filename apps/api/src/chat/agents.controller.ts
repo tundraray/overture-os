@@ -11,6 +11,7 @@ import {
 import {
   AgentListQuerySchema,
   HistoryQuerySchema,
+  McpAppRequestSchema,
   SendMessageRequestSchema,
   type AgentListPage,
   type AgentListQuery,
@@ -20,6 +21,8 @@ import {
   type HistoryQuery,
   type InheritedHistory,
   type InterruptResponse,
+  type McpAppRequest,
+  type McpAppResponse,
   type RestartResponse,
   type AgentTasksView,
   type SendMessageRequest,
@@ -31,7 +34,9 @@ import type { AuthedRequest } from '../identity/auth-user';
 import { AgentControlService } from './agent-control.service';
 import {
   RouteOutcome,
+  RouteRequest,
   PackageErrors,
+  validFields,
 } from '../common/route-logging.interceptor';
 
 /**
@@ -123,6 +128,25 @@ export class AgentsController {
   ): Promise<SendMessageResponse> {
     const ownerId = req.user.id;
     return this.control.send(agentId, ownerId, body);
+  }
+
+  /** A widget's request of an MCP App in the agent's conversation (chat-forms KD-5, KD-6). */
+  @RouteRequest((body) =>
+    validFields(McpAppRequestSchema, body, (request) => ({
+      method: request.method,
+      server:
+        request.method === 'resources/list' ? null : request.params.serverId,
+    })),
+  )
+  @Post(':agentId/mcp-apps')
+  @HttpCode(200)
+  mcpApp(
+    @Param('agentId') agentId: string,
+    @Body(new ZodValidationPipe(McpAppRequestSchema)) body: McpAppRequest,
+    @Req() req: AuthedRequest,
+  ): Promise<McpAppResponse> {
+    const ownerId = req.user.id;
+    return this.control.mcpApp(agentId, ownerId, body);
   }
 
   @RouteOutcome((answer: InterruptResponse) => ({

@@ -2,6 +2,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   AgentsError,
+  McpApps,
+  type McpAppAnswer,
   ViewOperations,
   ConversationOperations,
   ControlOperations,
@@ -15,6 +17,7 @@ import {
   type AgentListNode,
   type AgentListPage,
   type AgentPageView,
+  type AnswersInvalidError,
   type AwaitingCount,
   type DecisionRequest,
   type DecisionResponse,
@@ -23,6 +26,8 @@ import {
   type HistoryQuery,
   type InheritedHistory,
   type InterruptResponse,
+  type McpAppRequest,
+  type McpAppResponse,
   type RestartResponse,
   type SendMessageRequest,
   type SendMessageResponse,
@@ -37,7 +42,7 @@ import {
 } from '@overture-os/db';
 import { Inbox, monthOf, TokenLedger } from '@overture-os/runtime';
 import { mcpAnswer } from '../agents/mcp.errors';
-import { apiError, httpError } from '../common/api-error';
+import { apiError, httpError, httpErrorWith } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
 import { AGENT_LIST_PAGE_SIZE } from './chat.tokens';
 import {
@@ -94,6 +99,8 @@ export class AgentControlService {
     private readonly conversations: ConversationsRepository,
     /** The training of an agent for its page and its closing reason (trainer-continue KD-1). */
     private readonly training: TrainingService,
+    /** The bridge of MCP App widgets (chat-forms KD-5, KD-6). */
+    @Inject(McpApps) private readonly mcpApps: McpApps,
     @Inject(LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'chat.agent-control' });
@@ -300,7 +307,9 @@ export class AgentControlService {
    * «Allow in this conversation» on a card that is not a changing MCP tool's is 400, and the card stays open
    * (improvements design-server.md Flow 2). A token goes only on a connection card of a `token` server, and such a
    * card is approved only with one (personal-token DC-3): 400 `connect_mismatch` otherwise; a server gone or no
-   * longer his answers the registry's 404 `MCP_SERVER_NOT_FOUND`.
+   * longer his answers the registry's 404 `MCP_SERVER_NOT_FOUND`. Answers that fail the check of the open question
+   * card's form are 400 `answers_invalid` with the violations by id, and the card stays open (chat-forms KD-2); a
+   * server's request (`agents.elicitation`) is checked so on an accept, and a comment on it is 400.
    */
   async decide(
     decisionId: string,
@@ -326,14 +335,17 @@ export class AgentControlService {
           : { comment: decision.comment }),
       }),
     );
-    if (outcome === 'not_mcp_card') throw httpError('VALIDATION_FAILED');
-    if (outcome === 'answers_mismatch')
-      throw apiError(
-        400,
-        'VALIDATION_FAILED',
-        'Answers do not match the questions of the card',
-        'answers_mismatch',
-      );
+    if (
+      outcome === 'not_mcp_card' ||
+      outcome === 'not_question_card' ||
+      outcome === 'comment_refused'
+    )
+      throw httpError('VALIDATION_FAILED');
+    if (typeof outcome !== 'string')
+      throw httpErrorWith('VALIDATION_FAILED', {
+        reason: 'answers_invalid',
+        violations: outcome.violations,
+      } satisfies Pick<AnswersInvalidError, 'reason' | 'violations'>);
     if (outcome === 'connect_mismatch')
       throw apiError(
         400,
@@ -342,6 +354,32 @@ export class AgentControlService {
         'connect_mismatch',
       );
     return { outcome };
+  }
+
+  /**
+   * A widget's request of an MCP App in a conversation of the owner (chat-forms, «Операции»): any agent of it, the
+   * conversation's root included, since the root calls tools too; a malformed, missing or foreign id is
+   * `AGENT_NOT_FOUND` before the server gets anything. `resources/list` lists nothing.
+   */
+  async mcpApp(
+    agentId: string,
+    ownerId: string,
+    request: McpAppRequest,
+  ): Promise<McpAppResponse> {
+    if (!isUuid(agentId)) throw agentNotFound();
+    await this.views.get(agentId, ownerId);
+    if (request.method === 'resources/list') return { resources: [] };
+    const scope = { ownerId, agentId, server: request.params.serverId };
+    if (request.method === 'tools/call')
+      return mcpAppResult(
+        await this.mcpApps.callTool(scope, {
+          tool: request.params.name,
+          args: request.params.arguments ?? {},
+        }),
+      );
+    return mcpAppResult(
+      await this.mcpApps.readResource(scope, request.params.uri),
+    );
   }
 
   /** The owner's spend in the current UTC month (AC-29.1). */
@@ -377,6 +415,20 @@ export class AgentControlService {
       id: node.agentId,
       node: { ...node, threadId: root.rootId, threadTitle },
     }));
+  }
+}
+
+/** The HTTP answer of a widget's request: its result, 409 `MCP_APP_REFUSED`, 400 or 502. */
+function mcpAppResult<T>(answer: McpAppAnswer<T>): T {
+  switch (answer.kind) {
+    case 'result':
+      return answer.result;
+    case 'refused':
+      throw httpError('MCP_APP_REFUSED', answer.reason);
+    case 'not_app_resource':
+      throw httpError('VALIDATION_FAILED');
+    case 'failed':
+      throw httpError('MCP_APP_FAILED');
   }
 }
 

@@ -1,6 +1,7 @@
 import type { Logger } from '@overture-os/common';
 import {
   AGENT_TASK_TYPES,
+  AGENTS_ELICITATION_CONFIRMATION,
   AgentMessageKindSchema,
   type AgentVersion,
   type AgentTasksView,
@@ -29,7 +30,6 @@ import {
   toAgentView,
 } from '../session/agent-view';
 import { reportOf } from '../agent/step/deliver';
-import { ConfirmationResolutionSchema } from '../agent/step/tool-step';
 import { AGENTS_LOGGER, RECORD_LIBRARY } from '../agents.tokens';
 import { type DeepAgentRun, readDeepAgentRun } from '../deep/deep-agent-run';
 import { foldCalls, openCalls } from '../session/call-state';
@@ -52,12 +52,14 @@ import type {
 import {
   agentNotFound,
   agentTask,
+  ElicitationQuestionSchema,
   parentOf,
   QuestionInputSchema,
 } from './operation-support';
 import { agentOwner } from '../agent/agent-state';
 import {
   agentTasksOf,
+  ConfirmationResolutionSchema,
   hasOpenQuestion,
   isQuestion,
 } from '../session/task-tree';
@@ -422,13 +424,20 @@ export class ViewOperations {
           status === 'resolved'
             ? ConfirmationResolutionSchema.parse(question.result)
             : null;
+        const elicitation =
+          kind === AGENTS_ELICITATION_CONFIRMATION
+            ? ElicitationQuestionSchema.parse(question.input).payload
+            : null;
         return {
           decisionId: question.taskId,
           agentId: payload.agentId,
+          callId: payload.callId,
           description: payload.description,
           kind,
           tool: payload.tool,
           server: payload.server,
+          serverMessage: elicitation?.serverMessage ?? null,
+          serverUrl: elicitation?.serverUrl ?? null,
           args: payload.args,
           content: payload.content,
           status,

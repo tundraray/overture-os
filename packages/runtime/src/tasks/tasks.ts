@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import {
   type RuntimeTreeSignal,
   type TaskStatus,
   TaskStatusSchema,
+  WaitReasonSchema,
 } from '@overture-os/contracts';
 import {
   type NewRuntimeTaskRow,
@@ -12,13 +14,14 @@ import {
 } from '@overture-os/db';
 import { Inject, Injectable } from '@nestjs/common';
 import { RuntimeError } from '../errors';
+import { type Question, QUESTION_TASK_TYPE } from '../steps/step-contract';
 import {
   assertAllowed,
   isFinished,
   type TaskChange,
 } from './guarded-transition';
 
-const { running, waiting } = TaskStatusSchema.enum;
+const { queued, running, waiting } = TaskStatusSchema.enum;
 
 /**
  * The `LISTEN` channel of the runtime: a notification `{rootId, taskId, status?}` (`RuntimeTreeSignal`)
@@ -83,6 +86,37 @@ export class Tasks {
     }
     // Created in `queued` or `waiting`: the signal carries no status (live-feed design-server.md, KD-1).
     await this.signal(row);
+    return row;
+  }
+
+  /**
+   * Inserts a question to a human (KD-3) as a child of `asker`, `waiting` for its answer; no handler ever claims it.
+   * `awaitedStep` — the asker's step that waits for it (a step commit's `ask`); `null` for a question asked in the
+   * middle of a step, whose end tells the asker nothing (step-handler.md, chat-forms KD-4).
+   */
+  async insertQuestion(
+    asker: RuntimeTaskRow,
+    question: Question,
+    awaitedStep: number | null,
+  ): Promise<RuntimeTaskRow> {
+    const inserted = await this.insert({
+      taskId: randomUUID(),
+      type: QUESTION_TASK_TYPE,
+      ownerId: asker.ownerId,
+      parentId: asker.taskId,
+      rootId: asker.rootId,
+      depth: asker.depth + 1,
+      input: question,
+      awaitedStep,
+    });
+    const row = await this.transition(
+      { taskId: inserted.taskId, from: [queued], attempt: inserted.attempt },
+      { kind: 'wait', reason: WaitReasonSchema.enum.human },
+    );
+    if (!row)
+      throw new Error(
+        `Write of new question ${inserted.taskId} matched no row`,
+      );
     return row;
   }
 

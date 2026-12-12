@@ -45,6 +45,7 @@ export {
   type McpTokenSource,
   type UsableMcpServer,
 } from './mcp/mcp-accounts';
+export { McpApps, type McpAppAnswer, type McpAppScope } from './mcp/mcp-apps';
 export { McpError, type McpRefusalCode } from './mcp/mcp-errors';
 export {
   McpRegistry,

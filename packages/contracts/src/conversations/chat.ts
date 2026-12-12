@@ -20,7 +20,9 @@ import {
   VersionSchema,
 } from '../agents/library';
 import { SessionTaskStatusSchema, TaskStatusSchema } from '../agents/runtime';
+import { FormAnswersSchema, FormViolationSchema } from './form';
 import {
+  ApiErrorSchema,
   DocumentRefSchema,
   PageQuerySchema,
   ThreadSummarySchema,
@@ -56,8 +58,13 @@ export const AGENT_PAGE_SIZE = 20;
 export const AGENTS_BRIEF_CONFIRMATION = 'agents.brief';
 /** Decision kind of a record tool's card: create, edit or delete a library record (KD-3). */
 export const LIBRARY_RECORD_CONFIRMATION = 'library.record';
-/** Decision kind of an `ask_user` card: the user answers the agent's questions (agent-guidance KD-1). */
+/** Decision kind of an `ask_user` card: the user fills the agent's form (chat-forms KD-1); its content is a `Form`. */
 export const AGENTS_QUESTION_CONFIRMATION = 'agents.question';
+/**
+ * Decision kind of an MCP server's request for data in the middle of a tool call (chat-forms KD-4): its content is a
+ * `Form`; the server gets `accept` with the answers, `decline` on «Не отправлять», `cancel` when the call ends first.
+ */
+export const AGENTS_ELICITATION_CONFIRMATION = 'agents.elicitation';
 /**
  * Decision kind of a `connect_server` card: the user connects his own account on a server (personal-token KD-3);
  * its resolution is only `approve`, the token goes in the decision's body and never into the card.
@@ -67,60 +74,6 @@ export const AGENTS_CONNECT_CONFIRMATION = 'agents.connect';
 export const IDENTITY_INSTRUCTIONS_CONFIRMATION = 'identity.instructions';
 /** Decision kind of a `propose_steps` card: the user approves the order of steps (turn-context KD-4). */
 export const AGENTS_ACTION_PLAN_CONFIRMATION = 'agents.action_plan';
-
-// Limits of a question card (agent-guidance design-server.md).
-export const ASK_USER_QUESTIONS_MAX = 4;
-export const QUESTION_TEXT_MAX_LENGTH = 500;
-export const QUESTION_OPTIONS_MIN = 2;
-export const QUESTION_OPTIONS_MAX = 4;
-export const QUESTION_OPTION_LABEL_MAX_LENGTH = 80;
-export const QUESTION_OPTION_DESCRIPTION_MAX_LENGTH = 300;
-export const ANSWER_OTHER_MAX_LENGTH = 2_000;
-
-/** One question of `ask_user` (form "Question"): options with labels unique within the question. */
-export const QuestionSchema = z.object({
-  question: z
-    .string()
-    .min(1)
-    .max(QUESTION_TEXT_MAX_LENGTH)
-    .describe('The question, one clear sentence'),
-  options: z
-    .array(
-      z.object({
-        label: z
-          .string()
-          .min(1)
-          .max(QUESTION_OPTION_LABEL_MAX_LENGTH)
-          .describe('A short answer the user picks'),
-        description: z
-          .string()
-          .min(1)
-          .max(QUESTION_OPTION_DESCRIPTION_MAX_LENGTH)
-          .describe('What this answer means or leads to'),
-      }),
-    )
-    .min(QUESTION_OPTIONS_MIN)
-    .max(QUESTION_OPTIONS_MAX)
-    .refine(
-      (options) =>
-        new Set(options.map((option) => option.label)).size === options.length,
-      { message: 'option labels repeat' },
-    ),
-  multiSelect: z
-    .boolean()
-    .default(false)
-    .describe('Whether the user may pick several options'),
-});
-export type Question = z.infer<typeof QuestionSchema>;
-
-/**
- * Arguments of `ask_user` and the content of its `agents.question` card (`content` and `args` of the
- * `Confirmation`): one to four questions. The user can always write his own answer under "Other".
- */
-export const AskUserArgsSchema = z.object({
-  questions: z.array(QuestionSchema).min(1).max(ASK_USER_QUESTIONS_MAX),
-});
-export type AskUserArgs = z.infer<typeof AskUserArgsSchema>;
 
 /** Bounds of an order of steps (turn-context design-server.md, «Карточка `agents.action_plan`»). */
 export const ACTION_PLAN_STEPS_MIN = 1;
@@ -138,15 +91,6 @@ export const ProposeStepsArgsSchema = z.object({
     .describe('The steps you will take, in order'),
 });
 export type ProposeStepsArgs = z.infer<typeof ProposeStepsArgsSchema>;
-
-/** The user's answer to one question (form "Reply"); no answer — empty `selected` and `other: null`. */
-export const QuestionAnswerSchema = z.object({
-  /** Labels of the chosen options; at most one without `multiSelect`. */
-  selected: z.array(z.string().min(1).max(QUESTION_OPTION_LABEL_MAX_LENGTH)),
-  /** The user's own text from "Other". */
-  other: z.string().min(1).max(ANSWER_OTHER_MAX_LENGTH).nullable(),
-});
-export type QuestionAnswer = z.infer<typeof QuestionAnswerSchema>;
 
 /**
  * Arguments of `set_personal_instructions` and the content of its `identity.instructions` card: the whole new
@@ -521,8 +465,8 @@ export type AgentListQuery = z.infer<typeof AgentListQuerySchema>;
 /**
  * Body of POST /decisions/:decisionId: `args` are the tool's full arguments when edited. `allowInConversation`
  * («allow in this conversation») also allows the card's MCP pair to the conversation; only with `approve: true`.
- * `answers` — the user's answers to an `agents.question` card, one per question; without them every question
- * stays unanswered (agent-guidance KD-1). `token` — the user's own token on an `agents.connect` card of a `token`
+ * `answers` — the user's answers to an `agents.question` card, by the id of a step or a field; without them nothing
+ * is answered (chat-forms KD-2). `token` — the user's own token on an `agents.connect` card of a `token`
  * server (personal-token KD-3): it goes to his account, never into the card's resolution. `comment` — what the user
  * says with a refusal; the agent reads it.
  */
@@ -531,10 +475,7 @@ export const DecisionRequestSchema = z
     approve: z.boolean(),
     args: z.record(z.string(), z.unknown()).optional(),
     allowInConversation: z.literal(true).optional(),
-    answers: z
-      .array(QuestionAnswerSchema)
-      .max(ASK_USER_QUESTIONS_MAX)
-      .optional(),
+    answers: FormAnswersSchema.optional(),
     token: McpTokenSchema.optional(),
     comment: ChatTextSchema.optional(),
   })
@@ -584,6 +525,17 @@ export const DecisionResponseSchema = z.object({
   outcome: z.enum(['resolved', 'already_resolved']),
 });
 export type DecisionResponse = z.infer<typeof DecisionResponseSchema>;
+
+/**
+ * 400 VALIDATION_FAILED of POST /decisions/:decisionId whose answers fail the check of the card's form
+ * (chat-forms KD-2): the violations by the id of a step or a field; the card stays open.
+ */
+export const AnswersInvalidErrorSchema = ApiErrorSchema.extend({
+  errorCode: z.literal('VALIDATION_FAILED'),
+  reason: z.literal('answers_invalid'),
+  violations: z.array(FormViolationSchema).min(1),
+});
+export type AnswersInvalidError = z.infer<typeof AnswersInvalidErrorSchema>;
 
 /** GET /spend: the current UTC month and the owner's cost in it. */
 export const SpendResponseSchema = z.object({
@@ -843,6 +795,8 @@ export const HistoryEntrySchema = z.discriminatedUnion('kind', [
       finishedAt: z.iso.datetime().nullable(),
       /** The file a `save_file` call saved (conversation-files DC-10); `null` for every other call. */
       file: FileSummarySchema.nullable(),
+      /** The `ui://` widget the listing of the called MCP tool named (chat-forms KD-5); absent for every other call. */
+      resourceUri: z.string().optional(),
     }),
   ),
   entry(
@@ -916,6 +870,7 @@ export const ConfirmationKindSchema = z.enum([
   AGENTS_BRIEF_CONFIRMATION,
   LIBRARY_RECORD_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
+  AGENTS_ELICITATION_CONFIRMATION,
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
   AGENTS_ACTION_PLAN_CONFIRMATION,
   AGENTS_CONNECT_CONFIRMATION,
@@ -970,6 +925,8 @@ export type ConfirmationStatus = z.infer<typeof ConfirmationStatusSchema>;
 export const ConfirmationSchema = z.object({
   decisionId: z.string().min(1),
   agentId: z.string().min(1),
+  /** The tool call that asked: an `ask_user` row finds its decision by it (chat-forms, «Операции»). */
+  callId: z.string().min(1),
   /** The agent's description. */
   description: z.string(),
   /** The record the asking agent started from; `null` for a conversation's root. */
@@ -977,6 +934,10 @@ export const ConfirmationSchema = z.object({
   kind: ConfirmationKindSchema,
   tool: z.string().min(1),
   server: z.string().nullable(),
+  /** The server's message of an `agents.elicitation` card, whole; `null` on other kinds. */
+  serverMessage: z.string().nullable(),
+  /** The server's address from the registry on an `agents.elicitation` card; `null` on other kinds. */
+  serverUrl: z.string().nullable(),
   /** The arguments the model requested. */
   args: z.unknown(),
   /** The card content: the tool's confirmation content (for a brief: the deep agent and its three fields). */
@@ -985,14 +946,14 @@ export const ConfirmationSchema = z.object({
   /**
    * Set when `resolved`: the decision and the arguments the call ran with; `allowInConversation` only when the
    * answer was «allow in this conversation»; `answers` only on an answered `agents.question` card, absent on a
-   * skipped one; `comment` only on a refusal the user gave one with.
+   * skipped one, and on an accepted `agents.elicitation` card; `comment` only on a refusal the user gave one with.
    */
   resolution: z
     .object({
       approve: z.boolean(),
       args: z.unknown(),
       allowInConversation: z.literal(true).optional(),
-      answers: z.array(QuestionAnswerSchema).optional(),
+      answers: FormAnswersSchema.optional(),
       comment: z.string().optional(),
     })
     .nullable(),

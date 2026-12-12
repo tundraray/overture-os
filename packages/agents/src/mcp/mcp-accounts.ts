@@ -64,7 +64,12 @@ import {
   failureName,
   transportFailureReason,
 } from './mcp-failure';
-import { allowedServerTools, isPersonalServer, usableServer } from './mcp-tool';
+import {
+  allowedServerTools,
+  isModelVisible,
+  isPersonalServer,
+  usableServer,
+} from './mcp-tool';
 import { checkServerUrl } from './server-url';
 
 /** A token closer than this to its end is refreshed before the call (Runtime settings). */
@@ -723,13 +728,16 @@ export class McpAccounts {
 
   /**
    * The servers of `usable` with the names of their tools the gate allows the user, in the server's
-   * list order (deep-agents KD-3, DC-7); none for a disabled user.
+   * list order (deep-agents KD-3, DC-7); none for a disabled user. A tool only a widget calls is left out: these
+   * names reach the model (chat-forms AC-05.6).
    */
   async usableTools(ownerId: string): Promise<UsableMcpServer[]> {
     const { rows, access } = await this.usableServers(ownerId);
     return rows.map((row) => ({
       server: row.name,
-      tools: allowedServerTools(row, access).map((tool) => tool.tool),
+      tools: allowedServerTools(row, access)
+        .filter(isModelVisible)
+        .map((tool) => tool.tool),
     }));
   }
 

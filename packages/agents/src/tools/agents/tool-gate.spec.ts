@@ -163,6 +163,14 @@ const NO_SERVER_CALLS = async (): Promise<never> => {
 
 const SILENT = createLogger({ sinks: [], minLevel: 'error' });
 
+const OUTSIDE = {
+  signal: new AbortController().signal,
+  logger: SILENT,
+  guard: NO_SERVER_CALLS,
+  deadline: Number.MAX_SAFE_INTEGER,
+  description: 'Agent',
+};
+
 /** The gate double: the owner is on and has `pairs`, or is disabled. */
 function gateOf(
   pairs: readonly string[] | 'owner_disabled',
@@ -214,6 +222,7 @@ function runnerOf(doubles: RunnerDoubles = {}): ToolRunner {
       }),
     },
     (text) => text,
+    { answer: NO_SERVER_CALLS },
   );
   return runner;
 }
@@ -234,11 +243,7 @@ async function sendToGoneServer(): Promise<Gate> {
   const checked = checkOf(MCP_CALL);
   if (checked.kind !== 'allowed')
     throw new Error('the call must pass the check');
-  const execution = await runner.runOutside(checked.call, {
-    signal: new AbortController().signal,
-    logger: SILENT,
-    guard: NO_SERVER_CALLS,
-  });
+  const execution = await runner.runOutside(checked.call, OUTSIDE);
   return kindOf(execution);
 }
 
@@ -474,6 +479,7 @@ function stepContext(): StepContext {
     resumedAfterLoss: false,
     messages: [],
     signal: new AbortController().signal,
+    deadline: Number.MAX_SAFE_INTEGER,
     logger: SILENT,
     guard: NO_SERVER_CALLS,
     guardWithDelivery: NO_SERVER_CALLS,
@@ -537,12 +543,6 @@ function resolvedSearch() {
     throw new Error('the call must pass the check');
   return checked.call;
 }
-
-const OUTSIDE = {
-  signal: new AbortController().signal,
-  logger: SILENT,
-  guard: NO_SERVER_CALLS,
-};
 
 describe("a call from code is admitted only when the gate allows its server–tool pair, with one audit record and no credentials asked otherwise; a call of the turn's tools runs without asking the gate again; a call outside them is refused without a confirmation", () => {
   it.each<[string, () => Promise<Admission>, Admission]>([

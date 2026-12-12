@@ -15,7 +15,7 @@
 // - Postgres 16 from infra/docker-compose.yml, migrations applied once by the global setup. Real `RuntimeModule` and real `createAgents` over a real pool. No mock of Postgres, of the runtime or of any agents component.
 // - The model is the only double: a scripted `ModelClient` double at the wrapper boundary ("the model is replaced at the `ModelClient` boundary by a script of answers"); it records the input of every call, which is the assertion surface for "the next model call sees X".
 // - MCP is real: the `packages/mcp-fixture` HTTP process each harness starts, its sources registered in the registry under the run's names (`LOGS_SERVER`, `BACKOFFICE_SERVER` of
-//   test/support/mcp-servers.ts; `logs` read-only with `search_logs` over a week of logs and a result larger than the slice; `backoffice` with `create_incident_note` and `close_ticket`; `tracker`). `FIXTURE_CALL_LOG` (JSONL journal) is the
+//   test/support/mcp-servers.ts; `logs` read-only with `search_logs` over a week of logs and a result larger than the slice; `backoffice` with `create_incident_note`; `tracker`). `FIXTURE_CALL_LOG` (JSONL journal) is the
 //   evidence of what reached a server: "the server received nothing" is an empty filtered journal, never a mock's call count.
 // - The executor is the real `packages/code-runner` process with production limits shortened through the `CODE_RUN_*` settings; only INT-4 row C substitutes the `CodeRunner` (a double that holds each run until the test releases it), because that row proves the
 //   admission rule, not the engine.

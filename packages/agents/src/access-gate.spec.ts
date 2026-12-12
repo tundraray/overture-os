@@ -161,6 +161,7 @@ function stepContext(logger: Logger): StepContext {
     resumedAfterLoss: false,
     messages: [],
     signal: new AbortController().signal,
+    deadline: Number.MAX_SAFE_INTEGER,
     logger,
     guard: async () => {
       throw new Error('a refused call writes nothing outside the commit');
@@ -261,6 +262,11 @@ async function agentOver(access: AccessGate, session: Session) {
       }),
     },
     (text) => text,
+    {
+      answer: async () => {
+        throw new Error('no server asks for data here');
+      },
+    },
   );
   const modelClient = new ModelClient(
     model.turnClient,

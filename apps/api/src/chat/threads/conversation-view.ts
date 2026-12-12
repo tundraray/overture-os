@@ -190,11 +190,14 @@ export function toConfirmation(
   return {
     decisionId: confirmation.decisionId,
     agentId: confirmation.agentId,
+    callId: confirmation.callId,
     description: confirmation.description,
     origin: origin === null ? null : toRunOrigin(origin),
     kind: ConfirmationKindSchema.parse(confirmation.kind),
     tool: confirmation.tool,
     server: confirmation.server,
+    serverMessage: confirmation.serverMessage,
+    serverUrl: confirmation.serverUrl,
     args: confirmation.args,
     content: confirmation.content,
     status: confirmation.status,
@@ -209,7 +212,7 @@ export function toConfirmation(
               : {}),
             ...(confirmation.resolution.answers === undefined
               ? {}
-              : { answers: [...confirmation.resolution.answers] }),
+              : { answers: confirmation.resolution.answers }),
             ...(confirmation.resolution.comment === undefined
               ? {}
               : { comment: confirmation.resolution.comment }),

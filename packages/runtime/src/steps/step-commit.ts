@@ -27,7 +27,6 @@ import {
   type ChildTask,
   type EnqueueMessage,
   type EnqueuedMessage,
-  QUESTION_TASK_TYPE,
   type Question,
   type StepEffects,
   type StepResult,
@@ -47,7 +46,7 @@ import { inSavepoint, withTxRetry } from '../tasks/transaction-retry';
 import type { TaskStepContext } from './step-context';
 
 const { queued, running, completed, failed } = TaskStatusSchema.enum;
-const { messages, human, children: childrenReason } = WaitReasonSchema.enum;
+const { messages, children: childrenReason } = WaitReasonSchema.enum;
 
 /** Retries of a failed commit transaction; then the step is left to the recovery sweeper (Flow 1). */
 const COMMIT_RETRIES = 3;
@@ -489,22 +488,8 @@ export class StepCommitter {
     const insertQuestion = async (question: Question): Promise<string> => {
       const input = checkQuestion(question);
       asked = true;
-      const inserted = await tasks.insert({
-        taskId: randomUUID(),
-        type: QUESTION_TASK_TYPE,
-        ownerId: task.ownerId,
-        parentId: task.taskId,
-        rootId: task.rootId,
-        depth: task.depth + 1,
-        input,
-        // Awaited as a child: the `step_no` this commit writes to the parent.
-        awaitedStep: task.stepNo + 1,
-      });
-      // Created waiting for its answer; no handler ever claims it.
-      const row = await writeHeld(tasks, inserted, {
-        kind: 'wait',
-        reason: human,
-      });
+      // Awaited as a child: the `step_no` this commit writes to the parent.
+      const row = await tasks.insertQuestion(task, input, task.stepNo + 1);
       state.question = { questionId: row.taskId, kind: input.kind };
       return row.taskId;
     };

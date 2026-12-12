@@ -1,18 +1,21 @@
 import type { Logger } from '@overture-os/common';
 import {
   AGENTS_CONNECT_CONFIRMATION,
+  AGENTS_ELICITATION_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
   AgentMessageKindSchema,
-  AskUserArgsSchema,
-  McpConnectCardSchema,
-  type QuestionAnswer,
   type DecisionResponse,
+  type FormAnswers,
+  FormSchema,
+  type FormViolation,
+  formViolations,
+  McpConnectCardSchema,
   TaskStatusSchema,
   toToolChoice,
   WaitReasonSchema,
 } from '@overture-os/contracts';
-import { answersMismatch, isRetryable } from './control-rules';
+import { isRetryable } from './control-rules';
 import { Db, MessagesRepository } from '@overture-os/db';
 import {
   Inbox,
@@ -67,26 +70,29 @@ function isMcpCard(card: z.infer<typeof QuestionInputSchema>): boolean {
   );
 }
 
-/**
- * Why `answers` do not fit the open card (agent-guidance DC-1), `null` when they do: a card of another kind has
- * no questions, so any answers miss it.
- */
-function answersMismatchOf(
-  card: z.infer<typeof QuestionInputSchema>,
-  answers: readonly QuestionAnswer[],
-): string | null {
-  if (card.kind !== AGENTS_QUESTION_CONFIRMATION)
-    return `answers on a ${card.kind} card`;
-  const { questions } = AskUserArgsSchema.parse(card.payload.content);
-  return answersMismatch(questions, answers);
-}
+/** The cards whose content is a form the user fills (chat-forms KD-2, KD-4). */
+const FORM_CARDS: ReadonlySet<string> = new Set([
+  AGENTS_QUESTION_CONFIRMATION,
+  AGENTS_ELICITATION_CONFIRMATION,
+]);
 
-/** The answer to a user's decision on a card. */
+/** The answers of an accepted server's request sent with none: checked as an empty fill. */
+const NO_ANSWERS: FormAnswers = { values: {}, other: {} };
+
+/**
+ * The answer to a user's decision on a card; `answers_invalid` — the answers fail the check of the card's form;
+ * `comment_refused` — a comment on a server's request, which takes none.
+ */
 type ConfirmationOutcome =
   | DecisionResponse['outcome']
   | 'not_mcp_card'
-  | 'answers_mismatch'
-  | 'connect_mismatch';
+  | 'not_question_card'
+  | 'connect_mismatch'
+  | 'comment_refused'
+  | {
+      readonly outcome: 'answers_invalid';
+      readonly violations: FormViolation[];
+    };
 
 /**
  * The operations that change a live agent: a message, a retry, a compaction, an interrupt, a stop and the decision
@@ -349,10 +355,13 @@ export class ControlOperations {
       approve,
       withArgs: args !== undefined,
       allowInConversation: allowInConversation === true,
-      answers: answers?.length ?? null,
+      answers:
+        answers === undefined ? null : Object.keys(answers.values).length,
       withToken: request.token !== undefined,
       commentChars: request.comment?.length ?? null,
-      outcome,
+      outcome: typeof outcome === 'string' ? outcome : outcome.outcome,
+      violations:
+        typeof outcome === 'string' ? undefined : outcome.violations.length,
       durationMs: Date.now() - startedAt,
     });
     return outcome;
@@ -393,17 +402,20 @@ export class ControlOperations {
     ) {
       return 'not_mcp_card';
     }
+    const elicitation = card?.kind === AGENTS_ELICITATION_CONFIRMATION;
+    // A server's request is answered with its form or «Не отправлять», never with a comment (chat-forms «Операции»).
+    if (elicitation && comment !== undefined) return 'comment_refused';
+    // The server gets the answers only on an accept, so a refusal keeps none and an accept always has them.
+    const given = elicitation
+      ? approve
+        ? (answers ?? NO_ANSWERS)
+        : undefined
+      : answers;
     const open = card !== undefined && question?.status === waiting;
-    // The answers are checked against the open card's questions before the answer (agent-guidance DC-1).
-    const mismatch =
-      answers !== undefined && open ? answersMismatchOf(card, answers) : null;
-    if (mismatch !== null) {
-      this.logger.info('decision answers rejected', {
-        decisionId,
-        ownerId,
-        reason: mismatch,
-      });
-      return 'answers_mismatch';
+    // Answers go only on a form card, and on an open one they pass the one check of its form (chat-forms KD-2).
+    if (given !== undefined && open) {
+      const checked = this.answersCheck(card, given);
+      if (checked !== null) return checked;
     }
     const edited =
       args !== undefined && open
@@ -415,10 +427,25 @@ export class ControlOperations {
       approve,
       ...edited,
       ...(allowInConversation === true ? { allowInConversation: true } : {}),
-      ...(answers === undefined ? {} : { answers }),
+      ...(given === undefined ? {} : { answers: given }),
       ...(comment === undefined ? {} : { comment }),
     });
     return outcome === 'answered' ? 'resolved' : 'already_resolved';
+  }
+
+  /** Why the answers do not fit the open card, `null` when they do: no other card than a form card takes answers. */
+  private answersCheck(
+    card: z.infer<typeof QuestionInputSchema>,
+    answers: FormAnswers,
+  ): ConfirmationOutcome | null {
+    if (!FORM_CARDS.has(card.kind)) return 'not_question_card';
+    const violations = formViolations(
+      FormSchema.parse(card.payload.content),
+      answers,
+    );
+    return violations.length === 0
+      ? null
+      : { outcome: 'answers_invalid', violations };
   }
 
   /**
