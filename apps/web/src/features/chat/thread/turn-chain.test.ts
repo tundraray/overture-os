@@ -61,7 +61,7 @@ describe('turnPathOf', () => {
       'launch-8',
     ],
     ['test run card', line('test-run-card'), false, 'chain'],
-    ['training round line', line('training-round'), false, 'steps'],
+    ['training round line', line('training-round'), false, 'none'],
     [
       'event inside the turn',
       line('event', { event: 'continued' }),
@@ -111,7 +111,7 @@ describe('chainCountsOf', () => {
     ],
     [
       'a line between reasoning parts is a step of its own',
-      [{ type: 'reasoning' }, line('training-round'), { type: 'reasoning' }],
+      [{ type: 'reasoning' }, line('answer-refused'), { type: 'reasoning' }],
       { calls: 0, failed: 0, steps: 3, thoughtOnly: false },
     ],
     [

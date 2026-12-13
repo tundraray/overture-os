@@ -103,7 +103,6 @@ function eventOf(part: TurnPart): HistoryEvent | null {
 /** The lines of a turn that are steps; every other `data-*` part of a turn is a result (KD-5). */
 const STEP_LINES: ReadonlySet<unknown> = new Set([
   FEED_PART.event,
-  FEED_PART.trainingRound,
   FEED_PART.answerRefused,
 ]);
 
@@ -111,8 +110,9 @@ const STEP_LINES: ReadonlySet<unknown> = new Set([
  * A part's group path in its turn's message (KD-2): reasoning, intermediate text, the general call row, a source and a
  * line are steps the collapsed chain hides; a launch call and a document its step's agents named join the step's
  * subagent block outside the chain; a result — a call its record draws as a card or an answer, the file `save_file` saved, a trainer's or
- * a report's card — stays in view. The waiting call, the final answer and the event that ended the turn get no path:
- * they stand under the chain. `alone` — the call's record draws it on its own (`standsAlone`).
+ * a report's card — stays in view. The waiting call, the final answer, the trainer's training-round line (MC-15) and
+ * the event that ended the turn get no path: they stand outside the chain. `alone` — the call's record draws it on its
+ * own (`standsAlone`).
  */
 export function turnPathOf(
   part: TurnPart,
@@ -147,6 +147,7 @@ export function turnPathOf(
           : undefined;
       if (name === FEED_PART.document && typeof stepSeq === 'number')
         return launchPath(stepSeq);
+      if (name === FEED_PART.trainingRound) return NO_GROUP;
       return STEP_LINES.has(name) ? STEPS : CHAIN;
     }
     default:

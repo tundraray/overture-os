@@ -1533,7 +1533,8 @@ const drawsMessage = (turn: Turn): boolean =>
   turn.failure !== null;
 
 /**
- * The turn's message (KD-1, KD-2): the chain, the waiting calls, the final answer, the event that ended the turn.
+ * The turn's message (KD-1, KD-2): the chain, the waiting calls, the final answer, the training's result line after
+ * it, the event that ended the turn.
  * `running` while the feed's agent works on the open turn, so a call without a result reads «running»; a chat's
  * failure is `incomplete` with the error block's data.
  */
@@ -1548,8 +1549,15 @@ function turnMessage(
   const isFinal = (part: LikePart, index: number): boolean =>
     index >= answerFrom && part.type === 'text' && !('intermediate' in part);
   const final = turn.parts.filter(isFinal);
+  // A training's result line a notice gave after the final answer stays under it, where the trainer's line reads.
+  const lastFinal = turn.parts.findLastIndex(isFinal);
+  const isClosingLine = (part: LikePart, index: number): boolean =>
+    lastFinal !== -1 &&
+    index > lastFinal &&
+    part.type === `data-${FEED_PART.trainingRound}`;
+  const closing = turn.parts.filter(isClosingLine);
   const chain = turn.parts.flatMap((part, index): LikePart[] => {
-    if (isFinal(part, index)) return [];
+    if (isFinal(part, index) || isClosingLine(part, index)) return [];
     if (part.type !== 'text') return [part];
     const step = { ...part, intermediate: true as const };
     return [step];
@@ -1574,6 +1582,7 @@ function turnMessage(
       ...chain,
       ...turn.awaiting,
       ...final,
+      ...closing,
       ...(turn.end === null ? [] : [turn.end]),
     ],
     status:

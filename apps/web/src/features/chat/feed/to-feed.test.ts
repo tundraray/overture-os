@@ -1708,24 +1708,6 @@ describe('toFeed', () => {
         ],
       },
       {
-        name: 'a training that ended without a version after its answer leaves a line in its turn',
-        view: trainingView([
-          task,
-          answer(2),
-          {
-            seq: 3,
-            kind: 'notice',
-            createdAt: fixtureTime(3),
-            content: { text: 'No version', trainingRound: null },
-          },
-        ]),
-        feed: [
-          'training-card-start card:1:Payments:true:-',
-          'seq-1',
-          'turn-1 result:none',
-        ],
-      },
-      {
         name: 'three cards number 1, 2, 3 back from training.round; the name survives the agent',
         view: trainingView(
           [
@@ -1756,6 +1738,26 @@ describe('toFeed', () => {
       },
     ])('$name', ({ view, feed }) => {
       expect(cards(view)).toEqual(feed);
+    });
+
+    // MC-15: the line of a training that ended without a version after the trainer's answer stands under that answer,
+    // outside the turn's chain.
+    it('a training that ended without a version after its answer leaves a line under the answer', () => {
+      const view = trainingView([
+        task,
+        answer(2, [['c1', 'search']]),
+        result(3, 'c1', 'search', 'success'),
+        answer(4),
+        {
+          seq: 5,
+          kind: 'notice',
+          createdAt: fixtureTime(5),
+          content: { text: 'No version', trainingRound: null },
+        },
+      ]);
+      expect(summary(toFeed(view, null, [], new Map())).at(-1)).toBe(
+        'turn-1 text~ tool:search#c1 text data-training-round',
+      );
     });
   });
 });
