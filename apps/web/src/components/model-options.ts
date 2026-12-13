@@ -1,7 +1,7 @@
 import {
   modelProvider,
+  providerRefusalReason,
   type CatalogModel,
-  type ModelProviderState,
   type ModelProviderView,
   type ModelPurpose,
   type ModelUnavailableReason,
@@ -15,25 +15,17 @@ import type { ModelListRow } from '@/components/model-list-view';
  * of a model choice and their short reasons.
  */
 
-/** A provider's `state` from `core` decides readiness: the web never repeats which kind needs a key. */
-const REASON_OF_STATE: Readonly<
-  Record<ModelProviderState, ModelUnavailableReason | null>
-> = {
-  ready: null,
-  disabled: 'provider_disabled',
-  key_missing: 'provider_key_missing',
-};
-
-/** Why a model does not work now: its provider is missing, off or without a needed key; `null` — it works. */
+/**
+ * Why a model does not work now: its provider is missing, off or without a needed key; `null` — it works. A
+ * provider's `state` from `core` decides it: the web never repeats which kind needs a key.
+ */
 export function modelUnavailableReason(
   modelId: string,
   providers: readonly Pick<ModelProviderView, 'name' | 'state'>[],
 ): ModelUnavailableReason | null {
   const name = modelProvider(modelId);
   const provider = providers.find((candidate) => candidate.name === name);
-  return provider === undefined
-    ? 'provider_missing'
-    : REASON_OF_STATE[provider.state];
+  return providerRefusalReason(provider?.state ?? 'missing');
 }
 
 /**

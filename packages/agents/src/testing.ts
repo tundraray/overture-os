@@ -16,6 +16,9 @@ import {
   type ToolRefusalReason,
   type ReasoningLevel,
   type ChatCatalogModel,
+  type ModelPrice,
+  modelProvider,
+  type ProviderReadiness,
 } from '@overture-os/contracts';
 import {
   agents,
@@ -30,18 +33,13 @@ import {
   type FixtureProcess,
   type FixtureSource,
 } from '@overture-os/mcp-fixture';
-import type { CallUsage, ModelPrice } from '@overture-os/runtime';
+import type { CallUsage } from '@overture-os/runtime';
 
 import { COMPACTION_REQUEST } from './agent/step/compaction-step';
 import { STATE_HEADING } from './agent/step/state-message';
 import { LEADING_SENT_LINE } from './agent/step/turn-context';
 import { REPORT_DOCUMENT_NOTICE } from './deep/deep-agent';
-import type {
-  AccessGate,
-  ContextLimits,
-  EmbeddingVerdict,
-  ModelVerdict,
-} from './access-gate';
+import type { AccessGate, EmbeddingVerdict, ModelVerdict } from './access-gate';
 import type { EmbeddingClient } from './model/embeddings/embedding-client';
 import { SUMMARY_HEADING } from './model/provider-messages';
 import { foldCalls } from './session/call-state';
@@ -51,8 +49,10 @@ import { McpError } from './mcp/mcp-errors';
 import type { McpServerWrite } from './mcp/mcp-registry';
 import { History } from './session/history';
 import type { EmbeddingInputType } from './model/providers/adapters';
-import type { ProviderReadiness } from './model/providers/provider-readiness';
-import type { AgentsProviders } from './model/providers/provider-registry';
+import {
+  type AgentsProviders,
+  readyConnectionOf,
+} from './model/providers/provider-registry';
 import {
   type RecordLibrary,
   type RecordHeader,
@@ -790,10 +790,16 @@ export interface AccessGateDoubleOptions {
   /** The default chat model; `null` (no model chosen) by default. */
   readonly defaultChatModel?: string | null;
   /**
-   * `{ <model>: <limits> }`: the context window and the longest answer of a catalogue model (context-compaction
-   * KD-3); a model not listed has neither. Read on every question, so a test may change them mid-run.
+   * `{ <model>: <limits> }`: the context window and the longest answer an allowed verdict on the model carries
+   * (context-compaction KD-3); a model not listed has neither. Read on every question, so a test may change them
+   * mid-run.
    */
-  readonly contextLimits?: Readonly<Record<string, ContextLimits>>;
+  readonly contextLimits?: Readonly<
+    Record<
+      string,
+      Pick<AllowedVerdict, 'contextWindowTokens' | 'maxOutputTokens'>
+    >
+  >;
   /**
    * What `embedding` answers an owner that is not refused; `model_not_configured` by default. Asked on every
    * question, so a test may switch the embedding model, or take it away, mid-run.
@@ -802,6 +808,7 @@ export interface AccessGateDoubleOptions {
 }
 
 type ModelRefusal = Extract<ModelVerdict, { readonly kind: 'refused' }>;
+type AllowedVerdict = Extract<ModelVerdict, { readonly kind: 'allowed' }>;
 
 /** Row of the `servers` option whose servers every owner has. */
 const EVERY_OWNER = '*';
@@ -848,19 +855,14 @@ export function createAccessGateDouble(
                 : [],
             vision: options.visionModels?.includes(model) === true,
             pdfInput: false,
-            maxOutputTokens: null,
+            maxOutputTokens:
+              options.contextLimits?.[model]?.maxOutputTokens ?? null,
+            contextWindowTokens:
+              options.contextLimits?.[model]?.contextWindowTokens ?? null,
           };
     },
     async defaultChatModel() {
       return options.defaultChatModel ?? null;
-    },
-    async contextLimits(model) {
-      return (
-        options.contextLimits?.[model] ?? {
-          contextWindowTokens: null,
-          maxOutputTokens: null,
-        }
-      );
     },
     async embedding(ownerId) {
       if (ownerId !== null && disabled(ownerId))
@@ -875,23 +877,12 @@ export function createAccessGateDouble(
     async chatModels(ownerId) {
       if (disabled(ownerId)) return [];
       return Object.entries(options.prices).map(
-        ([id, { above, ...prices }]): ChatCatalogModel => ({
+        ([id, { prices, longContext }]): ChatCatalogModel => ({
           id,
           name: id,
           purpose: 'chat',
           prices,
-          longContext:
-            above === undefined
-              ? null
-              : {
-                  aboveInputTokens: above.inputTokens,
-                  prices: {
-                    inputUsdPerMTok: above.inputUsdPerMTok,
-                    outputUsdPerMTok: above.outputUsdPerMTok,
-                    cacheWriteUsdPerMTok: above.cacheWriteUsdPerMTok,
-                    cacheReadUsdPerMTok: above.cacheReadUsdPerMTok,
-                  },
-                },
+          longContext,
           reasoningLevels:
             options.reasoningModels?.includes(id) === true
               ? ['low', 'medium', 'high']
@@ -923,19 +914,20 @@ const DOUBLE_PROVIDER_KEY = 'test-provider-key';
  */
 export function createProviderRegistryDouble(
   states: Readonly<Record<string, ModelProviderState>>,
-): Pick<AgentsProviders, 'connection' | 'readiness'> {
+): Pick<AgentsProviders, 'readyConnection' | 'readiness'> {
   return {
-    async connection(name) {
+    async readyConnection(model) {
+      const name = modelProvider(model);
       const state = states[name];
-      if (state === undefined) return null;
+      if (state === undefined) return readyConnectionOf(null);
       const kind = ModelProviderKindSchema.safeParse(name);
-      return {
+      return readyConnectionOf({
         name,
         kind: kind.success ? kind.data : 'anthropic',
         baseUrl: `http://${name}.provider.test`,
         apiKey: state === 'key_missing' ? null : DOUBLE_PROVIDER_KEY,
         enabled: state !== 'disabled',
-      };
+      });
     },
     async readiness(names) {
       return new Map(

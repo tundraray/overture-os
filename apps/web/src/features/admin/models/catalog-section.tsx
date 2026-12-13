@@ -10,6 +10,7 @@ import {
   type CatalogModel,
   type ModelDefaults,
   type ModelProviderView,
+  PRICE_FIELDS,
   type PriceRates,
 } from '@overture-os/contracts';
 import { StateBadge } from '@/components/state-badge';
@@ -31,18 +32,17 @@ import {
   type DataTableRow,
 } from '@/components/data-table';
 import { ModelDialog } from './model-dialog';
-import { PRICES } from './model-fields';
 import type { ModelsTranslator } from '@/i18n/catalog';
 
 const priceCells = (format: Formatter, prices: PriceRates): string[] =>
-  PRICES.map((field) => format.number(prices[field], 'usdPrice'));
+  PRICE_FIELDS.map((field) => format.number(prices[field], 'usdPrice'));
 
 /** An embedding model has the input price only: output and both cache prices read «—» (MP-03). */
 const embeddingPriceCells = (
   format: Formatter,
   inputUsdPerMTok: number,
 ): string[] =>
-  PRICES.map((field) =>
+  PRICE_FIELDS.map((field) =>
     field === 'inputUsdPerMTok'
       ? format.number(inputUsdPerMTok, 'usdPrice')
       : '—',
@@ -220,7 +220,7 @@ export function CatalogSection({
     { header: t('dialog.purpose') },
     { header: t('catalog.window'), align: 'end' },
     { header: t('catalog.output'), align: 'end' },
-    ...PRICES.map((field) => ({
+    ...PRICE_FIELDS.map((field) => ({
       header: tPrice(field),
       align: 'end' as const,
     })),

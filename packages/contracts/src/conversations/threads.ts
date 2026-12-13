@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { ToolRefusalReasonSchema } from '../agents/agents';
 import { NotificationLevelSchema } from '../access/identity';
+import { ProviderRefusalReasonSchema } from '../access/model-providers';
 
 /** Page size of GET /api/threads (user decision 2026-10-28). */
 export const THREAD_PAGE_SIZE = 20;
@@ -438,9 +439,7 @@ export const StartRefusedErrorSchema = ApiErrorSchema.extend({
     'model_not_configured',
     'model_disabled',
     'tools_not_supported',
-    'provider_missing',
-    'provider_disabled',
-    'provider_key_missing',
+    ...ProviderRefusalReasonSchema.options,
   ]),
   model: z.string().min(1).nullable(),
 });

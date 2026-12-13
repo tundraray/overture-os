@@ -3,7 +3,6 @@ import {
   CHAT_BUILTIN_KEY,
   type ChipRecord,
   isStartable,
-  modelProvider,
   nameWinner,
   type StartableKind,
   type StartRefusedError,
@@ -17,7 +16,6 @@ import {
   OwnerDisabledError,
 } from '../access-gate';
 import { modelDeniedEntry } from '../model/model-client';
-import { providerReadiness } from '../model/providers/provider-readiness';
 import type { AgentsProviders } from '../model/providers/provider-registry';
 import {
   type RecordLibrary,
@@ -75,7 +73,7 @@ export interface StartDeps {
   readonly library: RecordLibrary;
   readonly access: AccessGate;
   /** The readiness of the provider of the run's model (model-providers design-core.md KD-2). */
-  readonly providers: Pick<AgentsProviders, 'connection'>;
+  readonly providers: Pick<AgentsProviders, 'readyConnection'>;
 }
 
 /**
@@ -350,20 +348,18 @@ function startReasonOf(
 }
 
 /**
- * The readiness of the model's provider (KD-2, `providerReadiness`): a provider that is missing,
+ * The readiness of the model's provider (KD-2): a provider that is missing,
  * disabled or without its key refuses the start with the model; not a refusal of rights, so no record.
  */
 async function providerRefusal(
   model: string,
   providers: StartDeps['providers'],
 ): Promise<StartRefusal | undefined> {
-  const readiness = providerReadiness(
-    await providers.connection(modelProvider(model)),
-  );
-  if (readiness === 'ready') return undefined;
+  const ready = await providers.readyConnection(model);
+  if (ready.kind === 'ready') return undefined;
   return {
     kind: 'refused',
-    reason: `provider_${readiness}`,
+    reason: ready.reason,
     model,
     denied: null,
   };

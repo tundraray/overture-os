@@ -5,15 +5,15 @@ import {
   ModelProviderError,
   type ProviderRegistryView,
 } from '@overture-os/agents';
-import type {
-  CreateModelProviderBody,
-  ModelProviderCheck,
+import {
+  type CreateModelProviderBody,
+  type ModelProviderCheck,
   ModelProviderErrorCode,
-  ModelProviderView,
-  ProviderModelsLoad,
-  UpdateModelProviderBody,
+  type ModelProviderView,
+  type ProviderModelsLoad,
+  type UpdateModelProviderBody,
 } from '@overture-os/contracts';
-import { AccessAdminService } from '../access/access-admin.service';
+import { ModelsRepository } from '@overture-os/db';
 import { AuditLog } from '../audit/audit-log';
 import { apiError } from '../common/api-error';
 
@@ -26,21 +26,40 @@ const STATUS_OF: Record<ModelProviderErrorCode, number> = {
 
 /**
  * Runs an `AgentsProviders` operation and answers its `ModelProviderError` with its status, body
- * `ApiErrorSchema`; `MODEL_PROVIDER_HAS_MODELS` carries the number of catalogue models in `count`. Any
- * other error leaves as it came.
+ * `ApiErrorSchema`. Any other error leaves as it came.
  */
 async function providerAnswer<T>(operation: Promise<T>): Promise<T> {
   try {
     return await operation;
   } catch (error) {
     if (!(error instanceof ModelProviderError)) throw error;
-    const answer = apiError(STATUS_OF[error.code], error.code, error.message);
-    if (error.count === undefined) throw answer;
-    throw new HttpException(
-      { ...(answer.getResponse() as object), count: error.count },
-      answer.getStatus(),
-    );
+    throw apiError(STATUS_OF[error.code], error.code, error.message);
   }
+}
+
+/** 409 `MODEL_PROVIDER_HAS_MODELS` with the number of the provider's catalogue models in `count` (AC-01.3). */
+function providerHasModels(name: string, count: number): HttpException {
+  const code = ModelProviderErrorCode.MODEL_PROVIDER_HAS_MODELS;
+  const answer = apiError(
+    STATUS_OF[code],
+    code,
+    `Model provider ${name} has ${count} models in the catalogue`,
+  );
+  return new HttpException(
+    { ...(answer.getResponse() as object), count },
+    answer.getStatus(),
+  );
+}
+
+/** The provider with the number of its models among `catalogue`, the catalogue rows of the providers asked. */
+function withCatalogModels(
+  view: ProviderRegistryView,
+  catalogue: readonly { provider: string }[],
+): ModelProviderView {
+  return {
+    ...view,
+    catalogModels: catalogue.filter((row) => row.provider === view.name).length,
+  };
 }
 
 const MODEL_PROVIDER_OBJECT_TYPE = 'model_provider';
@@ -79,21 +98,24 @@ async function recordProviderChange(
 /**
  * The model provider registry for an administrator (design-core.md of model-providers, Contract
  * Definitions). Every write goes through `AgentsProviders` and is audited after it as `admin_change` on
- * `model_provider`; no answer carries a key value, only `apiKeySet` and `apiKeyLast4` (DC-2). The number of
- * the provider's catalogue models comes from `AccessAdminService` (KD-1): the registry does not read the catalogue.
+ * `model_provider`; no answer carries a key value, only `apiKeySet` and `apiKeyLast4` (DC-2). The provider's
+ * catalogue models are read here from `ModelsRepository` (KD-1): the registry does not read the catalogue.
  */
 @Injectable()
 export class ModelProvidersAdminService {
   constructor(
     @Inject(AgentsProviders) private readonly providers: AgentsProviders,
-    private readonly access: AccessAdminService,
+    private readonly catalogue: ModelsRepository,
     private readonly auditLog: AuditLog,
   ) {}
 
   /** The providers by name. */
   async list(): Promise<ModelProviderView[]> {
     const views = await this.providers.list();
-    return Promise.all(views.map((view) => this.withCatalogModels(view)));
+    const catalogue = await this.catalogue.idsOfProviders(
+      views.map((view) => view.name),
+    );
+    return views.map((view) => withCatalogModels(view, catalogue));
   }
 
   /** The provider enabled; 409 MODEL_PROVIDER_NAME_TAKEN. */
@@ -107,13 +129,10 @@ export class ModelProvidersAdminService {
       provider: body.name,
       change: write,
     });
-    return this.withCatalogModels(write.view);
-  }
-
-  /** 404 MODEL_PROVIDER_NOT_FOUND. */
-  async detail(name: string): Promise<ModelProviderView> {
-    const view = await providerAnswer(this.providers.get(name));
-    return this.withCatalogModels(view);
+    return withCatalogModels(
+      write.view,
+      await this.catalogue.idsOfProviders([body.name]),
+    );
   }
 
   /** `baseUrl: null` — the kind's default address, `apiKey: null` — remove the key. 404 MODEL_PROVIDER_NOT_FOUND. */
@@ -128,17 +147,19 @@ export class ModelProvidersAdminService {
       provider: name,
       change: write,
     });
-    return this.withCatalogModels(write.view);
+    return withCatalogModels(
+      write.view,
+      await this.catalogue.idsOfProviders([name]),
+    );
   }
 
   /** 409 MODEL_PROVIDER_HAS_MODELS with `count` while the catalogue has its models (AC-01.3); 404. */
   async remove(actor: string, name: string): Promise<void> {
-    // A registered name holds no LIKE wildcard, so the count below reads only this provider's models.
-    await providerAnswer(this.providers.get(name));
-    const catalogModels = await this.access.countModelsOfProvider(name);
-    const removal = await providerAnswer(
-      this.providers.remove({ name, catalogModels }),
-    );
+    const { length: catalogModels } = await this.catalogue.idsOfProviders([
+      name,
+    ]);
+    if (catalogModels > 0) throw providerHasModels(name, catalogModels);
+    const removal = await providerAnswer(this.providers.remove(name));
     await recordProviderChange(this.auditLog, {
       actor,
       provider: name,
@@ -159,22 +180,15 @@ export class ModelProvidersAdminService {
   async models(name: string): Promise<ProviderModelsLoad> {
     const load = await providerAnswer(this.providers.loadModels(name));
     if (load.result !== 'works') return load;
-    const catalogue = await this.access.modelIdsOfProvider(name);
+    const catalogue = new Set(
+      (await this.catalogue.idsOfProviders([name])).map((row) => row.id),
+    );
     return {
       result: 'works',
       models: load.models.map((model) => ({
         ...model,
         inCatalogue: catalogue.has(model.id),
       })),
-    };
-  }
-
-  private async withCatalogModels(
-    view: ProviderRegistryView,
-  ): Promise<ModelProviderView> {
-    return {
-      ...view,
-      catalogModels: await this.access.countModelsOfProvider(view.name),
     };
   }
 }

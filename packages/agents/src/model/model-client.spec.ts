@@ -4,10 +4,10 @@
 // cancel or failed after its answer began is one with an estimate from UTF-8 bytes. The port, the gate, the
 // provider registry and the ledger are doubles.
 import type { Logger } from '@overture-os/common';
+import type { ModelPrice } from '@overture-os/contracts';
 import {
   type Clock,
   type ModelCallRecord,
-  type ModelPrice,
   systemClock,
 } from '@overture-os/runtime';
 import type {
@@ -41,22 +41,29 @@ const LEDGER_USAGE = {
 
 /** The price the allowing gate double answers with; the ledger row must carry it unchanged. */
 const VERDICT_PRICE: ModelPrice = {
-  inputUsdPerMTok: 3,
-  outputUsdPerMTok: 15,
-  cacheReadUsdPerMTok: 0.3,
-  cacheWriteUsdPerMTok: 3.75,
+  prices: {
+    inputUsdPerMTok: 3,
+    outputUsdPerMTok: 15,
+    cacheReadUsdPerMTok: 0.3,
+    cacheWriteUsdPerMTok: 3.75,
+  },
+  longContext: null,
+};
+
+/** The verdict that allows a model at `VERDICT_PRICE`. */
+const ALLOWED: ModelVerdict = {
+  kind: 'allowed',
+  price: VERDICT_PRICE,
+  reasoningLevels: [],
+  vision: false,
+  pdfInput: false,
+  maxOutputTokens: null,
+  contextWindowTokens: null,
 };
 
 /** A gate that allows every model at `VERDICT_PRICE`, with `anthropic/claude-default` as the default chat model. */
 const ALLOWING_GATE: Pick<AccessGate, 'model' | 'defaultChatModel'> = {
-  model: async () => ({
-    kind: 'allowed',
-    price: VERDICT_PRICE,
-    reasoningLevels: [],
-    vision: false,
-    pdfInput: false,
-    maxOutputTokens: null,
-  }),
+  model: async () => ALLOWED,
   defaultChatModel: async () => 'anthropic/claude-default',
 };
 
@@ -307,6 +314,7 @@ describe('ModelClient streams text parts with running offsets, records a failed 
               streamsText: true,
               reasoning: 'off',
               payerId: row.platformSpend === true ? null : 'owner-1',
+              verdict: ALLOWED,
               signal: new AbortController().signal,
               logger,
             })
@@ -387,6 +395,7 @@ describe('ModelClient instructions', () => {
       streamsText: false,
       reasoning: 'off',
       payerId: 'owner-1',
+      verdict: ALLOWED,
       signal: new AbortController().signal,
       logger,
     });
@@ -435,10 +444,13 @@ const QUOTA_REFUSAL: ModelVerdict = {
 };
 
 const OTHER_PRICE: ModelPrice = {
-  inputUsdPerMTok: 1,
-  outputUsdPerMTok: 5,
-  cacheReadUsdPerMTok: 0.1,
-  cacheWriteUsdPerMTok: 1.25,
+  prices: {
+    inputUsdPerMTok: 1,
+    outputUsdPerMTok: 5,
+    cacheReadUsdPerMTok: 0.1,
+    cacheWriteUsdPerMTok: 1.25,
+  },
+  longContext: null,
 };
 
 function deniedTitle(reason: string): AccessDeniedEntry {
@@ -478,6 +490,7 @@ describe("the model verdict comes before the request: a refusal makes no call, e
           vision: false,
           pdfInput: false,
           maxOutputTokens: null,
+          contextWindowTokens: null,
         },
         // 12 characters, 22 bytes (quotes and ellipses take three each): 6 tokens, where a character count would give 3.
         attempts: [{ parts: ['“Half…”', ' “an…'], cancelled: true }],
@@ -498,6 +511,7 @@ describe("the model verdict comes before the request: a refusal makes no call, e
           vision: false,
           pdfInput: false,
           maxOutputTokens: null,
+          contextWindowTokens: null,
         },
         attempts: [{ parts: ['ok'] }],
         outcome: 'answer',
@@ -591,6 +605,7 @@ describe("the model verdict comes before the request: a refusal makes no call, e
               streamsText: false,
               reasoning: 'off',
               payerId: 'owner-1',
+              verdict: row.verdict,
               signal: cancel.signal,
               logger,
             })
@@ -612,11 +627,10 @@ describe("the model verdict comes before the request: a refusal makes no call, e
             .catch(() => 'rejects');
 
     expect(outcome).toBe(row.outcome);
-    expect(verdictAsks).toEqual([
-      row.act === 'call'
-        ? 'owner-1 anthropic/claude-turn'
-        : 'owner-1 anthropic/claude-default',
-    ]);
+    // An agent's call goes with its step's verdict; only a title asks the gate.
+    expect(verdictAsks).toEqual(
+      row.act === 'call' ? [] : ['owner-1 anthropic/claude-default'],
+    );
     expect(providerCalls).toBe(row.providerCalls);
     // The input of an estimate is the sent request in UTF-8 bytes, four to a token (these calls have no tools).
     const sentBytes =
@@ -683,6 +697,7 @@ describe('ModelClient marks an answer cut off at the length limit', () => {
       streamsText: false,
       reasoning: 'off',
       payerId: 'owner-1',
+      verdict: ALLOWED,
       signal: new AbortController().signal,
       logger,
     });

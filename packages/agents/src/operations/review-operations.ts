@@ -92,7 +92,7 @@ export class ReviewOperations {
     @Inject(ToolRegistry)
     private readonly registry: Pick<ToolRegistry, 'declaredMcpTools'>,
     @Inject(AgentsProviders)
-    private readonly providers: Pick<AgentsProviders, 'connection'>,
+    private readonly providers: Pick<AgentsProviders, 'readyConnection'>,
     @Inject(MASK_SECRETS)
     private readonly maskSecrets: (text: string) => string,
     @Inject(AGENTS_LOGGER) logger: Logger,

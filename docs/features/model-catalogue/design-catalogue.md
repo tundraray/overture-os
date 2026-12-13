@@ -22,7 +22,7 @@
 
 Проверка подключения уже шлёт `GET` списка моделей с адресом и ключом из базы и раскладывает ответ на `works`, `key_rejected`, `unreachable`. Загрузка шлёт этот же запрос (`checkRequest` адаптера) и раскладывает отказ тем же правилом, а при ответе 2xx ещё читает тело. Чтение тела зависит от вида провайдера, поэтому оно живёт в адаптере вида, как всё остальное, что зависит от вида ([model-providers/design-core.md](../model-providers/design-core.md), KD-3): адаптер добавляет к запросу параметр страницы и разбирает страницу в модели и курсор следующей. Один таймаут проверки, 10 секунд, покрывает все страницы, поэтому загрузка ждёт не дольше проверки (NFR-02).
 
-Список нигде не сохраняется (AC-01.6): сервер отдаёт его в ответе и забывает, а повторная загрузка снова спрашивает провайдера. Отметку «уже в каталоге» ставит контроллер по id из `AccessService`, как он уже ставит провайдеру число его моделей ([port-module-split.md](../../code-system/patterns/port-module-split.md)): пакет `agents` каталог не читает.
+Список нигде не сохраняется (AC-01.6): сервер отдаёт его в ответе и забывает, а повторная загрузка снова спрашивает провайдера. Отметку «уже в каталоге» ставит служба провайдеров `ModelProvidersAdminService` по id из `ModelsRepository`, как она уже ставит провайдеру число его моделей: пакет `agents` каталог не читает.
 
 #### KD-3: Добавление — тот же `POST /api/admin/models`, но тело — список моделей в одной транзакции
 
@@ -87,7 +87,7 @@ Follows the [code system](../../code-system/README.md).
 | Новые колонки `models`, их поля в контрактах и правилах каталога | [model-capability-flag.md](../../code-system/patterns/model-capability-flag.md) | extended | Список уровней вместо булевой отметки, nullable целое и текст рядом с отметками (KD-1) |
 | Вердикт модели и вердикт эмбеддингов | [model-capability-flag.md](../../code-system/patterns/model-capability-flag.md), [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | Отказы `model_disabled` и `tools_not_supported`; разрешение несёт уровни, предел и PDF (KD-4, KD-5) |
 | Чтение списка моделей в адаптере вида | [outbound-call.md](../../code-system/patterns/outbound-call.md) | extended | Запрос проверки с параметром страницы, разбор страницы по виду, исход проверки (KD-2) |
-| `GET /api/admin/model-providers/:name/models` | [port-module-split.md](../../code-system/patterns/port-module-split.md), [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | extended | Маршрут контроллера провайдеров; отметку каталога даёт `AccessService` |
+| `GET /api/admin/model-providers/:name/models` | [auth-boundary.md](../../code-system/patterns/auth-boundary.md) | extended | Маршрут контроллера провайдеров; отметку каталога ставит `ModelProvidersAdminService` по `ModelsRepository` |
 | Форма `ProviderModel` в `contracts` | — | new | `CreateCatalogModelBody` и `CatalogModel` требуют цены и не знают «не сообщено»; у модели провайдера любое значение может быть пустым, и есть отметка «уже в каталоге» |
 | Создание моделей списком | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended | Тело `POST /api/admin/models` — список, одна транзакция, запись аудита на модель (KD-3) |
 | Правила сохранения агента и моделей по умолчанию | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | Отказ новой модели без вызова инструментов (KD-5) |
@@ -223,44 +223,47 @@ config:
   flowchart:
     curve: step
   themeCSS: |
-    @keyframes litr_mcc3a{0%,10%{stroke:#1d4ed8;stroke-width:6px}11.11%,100%{stroke:#9ec1f7;stroke-width:2px}}
+    @keyframes litr_mcc3a{0%,9%{stroke:#1d4ed8;stroke-width:6px}10%,100%{stroke:#9ec1f7;stroke-width:2px}}
 ---
 flowchart TB
     entry(["▶ GET модели провайдера"])
     subgraph apibox["api"]
-        ctl["1 · AdminModelProvidersController<br/>маршрут и отметка каталога"]
-        reg["2 · AgentsProviders<br/>подключение и лог"]
-        adapter["3 · адаптер вида<br/>страница и её разбор"]
-        access["4 · AccessService<br/>id моделей каталога"]
+        ctl["1 · AdminModelProvidersController<br/>маршрут"]
+        svc["2 · ModelProvidersAdminService<br/>отметка каталога"]
+        reg["3 · AgentsProviders<br/>подключение и лог"]
+        adapter["4 · адаптер вида<br/>страница и её разбор"]
+        repo["5 · ModelsRepository<br/>id моделей каталога"]
     end
     db[("Postgres")]
     provider(["провайдер модели"])
     entry --> ctl
-    ctl e1@-->|"имя провайдера"| reg
-    reg e2@-->|"строка провайдера"| db
-    reg e3@-->|"подключение"| adapter
-    adapter e4@-->|"GET страницы"| provider
-    provider e5@-->|"страница"| adapter
-    adapter e6@-->|"модели и курсор"| reg
-    reg e7@-->|"модели провайдера"| ctl
-    ctl e8@-->|"id моделей"| access
-    access e9@-->|"модели каталога"| db
+    ctl e1@-->|"имя провайдера"| svc
+    svc e2@-->|"имя провайдера"| reg
+    reg e3@-->|"строка провайдера"| db
+    reg e4@-->|"подключение"| adapter
+    adapter e5@-->|"GET страницы"| provider
+    provider e6@-->|"страница"| adapter
+    adapter e7@-->|"модели и курсор"| reg
+    reg e8@-->|"модели провайдера"| svc
+    svc e9@-->|"id моделей"| repo
+    repo e10@-->|"модели каталога"| db
     classDef entry fill:#ffffff,stroke:#1f2937,stroke-width:1.5px,color:#1a1a1a
     classDef changed fill:#fde8e8,stroke:#dc2626,stroke-width:2px,color:#1a1a1a
     classDef new fill:#e6f4ea,stroke:#16a34a,stroke-width:2px,color:#1a1a1a
     classDef unchanged fill:#eef1f5,stroke:#4b5563,stroke-width:1.5px,color:#1a1a1a
-    classDef r1 stroke:#9ec1f7,stroke-width:2px,animation:litr_mcc3a 10.8s linear 0s infinite
-    classDef r2 stroke:#9ec1f7,stroke-width:2px,animation:litr_mcc3a 10.8s linear 1.2s infinite
-    classDef r3 stroke:#9ec1f7,stroke-width:2px,animation:litr_mcc3a 10.8s linear 2.4s infinite
-    classDef r4 stroke:#9ec1f7,stroke-width:2px,animation:litr_mcc3a 10.8s linear 3.6s infinite
-    classDef r5 stroke:#9ec1f7,stroke-width:2px,animation:litr_mcc3a 10.8s linear 4.8s infinite
-    classDef r6 stroke:#9ec1f7,stroke-width:2px,animation:litr_mcc3a 10.8s linear 6s infinite
-    classDef r7 stroke:#9ec1f7,stroke-width:2px,animation:litr_mcc3a 10.8s linear 7.2s infinite
-    classDef r8 stroke:#9ec1f7,stroke-width:2px,animation:litr_mcc3a 10.8s linear 8.4s infinite
-    classDef r9 stroke:#9ec1f7,stroke-width:2px,animation:litr_mcc3a 10.8s linear 9.6s infinite
+    classDef r1 stroke:#9ec1f7,stroke-width:2px,animation:litr_mcc3a 12s linear 0s infinite
+    classDef r2 stroke:#9ec1f7,stroke-width:2px,animation:litr_mcc3a 12s linear 1.2s infinite
+    classDef r3 stroke:#9ec1f7,stroke-width:2px,animation:litr_mcc3a 12s linear 2.4s infinite
+    classDef r4 stroke:#9ec1f7,stroke-width:2px,animation:litr_mcc3a 12s linear 3.6s infinite
+    classDef r5 stroke:#9ec1f7,stroke-width:2px,animation:litr_mcc3a 12s linear 4.8s infinite
+    classDef r6 stroke:#9ec1f7,stroke-width:2px,animation:litr_mcc3a 12s linear 6s infinite
+    classDef r7 stroke:#9ec1f7,stroke-width:2px,animation:litr_mcc3a 12s linear 7.2s infinite
+    classDef r8 stroke:#9ec1f7,stroke-width:2px,animation:litr_mcc3a 12s linear 8.4s infinite
+    classDef r9 stroke:#9ec1f7,stroke-width:2px,animation:litr_mcc3a 12s linear 9.6s infinite
+    classDef r10 stroke:#9ec1f7,stroke-width:2px,animation:litr_mcc3a 12s linear 10.8s infinite
     class entry entry
-    class ctl,reg,adapter,access changed
-    class db,provider unchanged
+    class ctl,svc,reg,adapter changed
+    class repo,db,provider unchanged
     class e1 r1
     class e2 r2
     class e3 r3
@@ -270,9 +273,10 @@ flowchart TB
     class e7 r7
     class e8 r8
     class e9 r9
+    class e10 r10
 ```
 
-`AgentsProviders` читает строку провайдера так же, как для проверки, и пишет одну запись лога загрузки. Адаптер вида строит запрос страницы из запроса проверки и разбирает ответ в модели провайдера; адаптер просит следующую страницу, пока провайдер отдаёт курсор. Отказ, ошибка сети и истёкший таймаут раскладываются тем же правилом, что у проверки. Адаптер отдаёт модели новыми первыми по дате появления, когда провайдер её сообщает, иначе в порядке ответа (AC-01.2). Контроллер только спрашивает у `AccessService` id моделей каталога этого провайдера и ставит каждой модели отметку `inCatalogue`.
+`AgentsProviders` читает строку провайдера так же, как для проверки, и пишет одну запись лога загрузки. Адаптер вида строит запрос страницы из запроса проверки и разбирает ответ в модели провайдера; адаптер просит следующую страницу, пока провайдер отдаёт курсор. Отказ, ошибка сети и истёкший таймаут раскладываются тем же правилом, что у проверки. Адаптер отдаёт модели новыми первыми по дате появления, когда провайдер её сообщает, иначе в порядке ответа (AC-01.2). Служба провайдеров берёт id моделей каталога этого провайдера из `ModelsRepository` и ставит каждой модели отметку `inCatalogue`.
 
 #### Как адаптер читает список каждого вида
 
@@ -586,17 +590,24 @@ sequenceDiagram
 - `result: 'works'` — `models`: список `ProviderModel`, новые модели первыми, когда провайдер сообщает дату появления, иначе в порядке ответа провайдера.
 - `result: 'key_rejected' | 'unreachable'` — `message`: статус и текст ответа провайдера до 500 символов через маску секретов, как у `ModelProviderCheck`. Ответ 2xx, который не читается как список моделей, — `unreachable`.
 
-**`ProviderModel`** — модель из ответа провайдера. Значение, о котором провайдер не сообщил, пусто (`null`), а отметки и уровни — как у модели, добавленной руками.
+**`ProviderModel`** — модель из ответа провайдера, объединение по `purpose` (AC-01.4). Значение, о котором провайдер не сообщил, у модели чата пусто (`null`), а отметки и уровни берутся из `NEW_CHAT_MODEL_FIELDS` в `contracts` — как у модели чата, добавленной руками.
+
+У обоих назначений:
 
 - `id` — id для каталога: `<провайдер>/<имя у провайдера>`.
-- `purpose` — `chat` или `embedding` (AC-01.4).
+- `purpose` — `chat` или `embedding`.
 - `name` — имя у провайдера, не длиннее 80 символов, или `null`.
+- `inCatalogue` — модель с этим id уже есть в каталоге.
+
+Только у `chat`:
+
 - `contextWindowTokens`, `maxOutputTokens` — целое больше нуля или `null`.
 - `reasoningLevels` — уровни модели по возрастанию; пустой список, если провайдер не сообщил.
 - `toolCalling` — по умолчанию `true`; `vision`, `pdfInput` — по умолчанию `false`.
 - `description` — текст не длиннее 500 символов или `null`.
-- `prices` — `inputUsdPerMTok`, `outputUsdPerMTok`, `cacheWriteUsdPerMTok`, `cacheReadUsdPerMTok`: доллары за миллион токенов или `null` каждое.
-- `inCatalogue` — модель с этим id уже есть в каталоге.
+- `prices` — по одному значению на каждое поле цены из `PRICE_FIELDS` в `contracts`: доллары за миллион токенов или `null`.
+
+У `embedding` нет полей чата и цены: администратор вводит цену ввода и размерность сам, когда добавляет модель в каталог.
 
 **Поля модели каталога** — в `CatalogModel`, в `CreateCatalogModelBody` и в теле правки. У модели эмбеддингов из них есть только `enabled`; поле чата в теле модели эмбеддингов — 400 `VALIDATION_FAILED`.
 
@@ -623,7 +634,7 @@ sequenceDiagram
 
 #### Внутри платформы
 
-- **`AccessGate.model`** — разрешающий вердикт несёт `price`, `reasoningLevels`, `vision`, `pdfInput` и `maxOutputTokens` (`null` — предел не задан). Отказ получает причины `model_disabled` и `tools_not_supported`. Часть `runtime` читает уровни, предел и PDF только отсюда: своих копий каталога пакет `agents` не держит.
+- **`AccessGate.model`** — разрешающий вердикт несёт `price` — `ModelPrice` из `contracts` (`prices` и `longContext`), по которому считается стоимость вызова, — `reasoningLevels`, `vision`, `pdfInput` и `maxOutputTokens` (`null` — предел не задан). Отказ получает причины `model_disabled` и `tools_not_supported`. Часть `runtime` читает уровни, предел и PDF только отсюда: своих копий каталога пакет `agents` не держит.
 - **`AccessGate.embedding`** — отказ получает причину `model_disabled`, когда выключена модель эмбеддингов по умолчанию.
 
 ### Data Model
@@ -659,3 +670,4 @@ sequenceDiagram
 | 1.0 | 2026-12-05 | Первая версия |
 | 1.1 | 2026-12-05 | Убрана дата отключения модели: колонка `shutdown_at`, поле `shutdownAt` и его разбор в ответах провайдеров |
 | 1.2 | 2026-12-06 | Чистка от устаревших описаний |
+| 1.3 | 2026-12-13 | Сверка с кодом: отметку `inCatalogue` ставит `ModelProvidersAdminService` по `ModelsRepository`; `ProviderModel` — объединение по `purpose`; цена вердикта — `ModelPrice`, поля цены — `PRICE_FIELDS` |

@@ -1,6 +1,5 @@
 import type { EmbeddingVerdict, ModelVerdict } from '@overture-os/agents';
 import type { CatalogModel } from '@overture-os/contracts';
-import type { ModelPrice } from '@overture-os/runtime';
 import type { EffectiveAccess } from './effective-access';
 
 export interface ModelVerdictInput {
@@ -18,26 +17,11 @@ export interface ModelVerdictInput {
   readonly month: string;
 }
 
-/** Catalogue prices as the token ledger takes them: `above` is the long-context tier. */
-function priceOf(
-  model: Extract<CatalogModel, { purpose: 'chat' }>,
-): ModelPrice {
-  const { longContext } = model;
-  if (longContext === null) return { ...model.prices };
-  return {
-    ...model.prices,
-    above: {
-      ...longContext.prices,
-      inputTokens: longContext.aboveInputTokens,
-    },
-  };
-}
-
 /**
  * Whether the user may call the model (design-access.md): enabled, a chat model in the catalogue, the model
  * enabled and calling tools (model-catalogue KD-4, KD-5), allowed and not denied, spend below the quota unless the
  * platform pays — in this order. An
- * allowed call carries the catalogue price (KD-3), the reasoning levels, the vision and PDF marks and the answer limit (model-catalogue KD-1, KD-7). An embedding model is not connected for a call: it
+ * allowed call carries the catalogue price (KD-3), the reasoning levels, the vision and PDF marks, the answer limit and the context window (model-catalogue KD-1, KD-7). An embedding model is not connected for a call: it
  * goes through `AccessGate.embedding` (model-providers design-core.md).
  */
 export function modelVerdict(input: ModelVerdictInput): ModelVerdict {
@@ -72,11 +56,15 @@ export function modelVerdict(input: ModelVerdictInput): ModelVerdict {
   }
   return {
     kind: 'allowed',
-    price: priceOf(input.catalogued),
+    price: {
+      prices: input.catalogued.prices,
+      longContext: input.catalogued.longContext,
+    },
     reasoningLevels: input.catalogued.reasoningLevels,
     vision: input.catalogued.vision,
     pdfInput: input.catalogued.pdfInput,
     maxOutputTokens: input.catalogued.maxOutputTokens,
+    contextWindowTokens: input.catalogued.contextWindowTokens,
   };
 }
 

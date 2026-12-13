@@ -1,4 +1,5 @@
 import { createLogger, type LogRecord } from '@overture-os/common';
+import type { ModelPrice } from '@overture-os/contracts';
 import { memorySink } from '@overture-os/common/testing';
 import { DATABASE, type Database, Db } from '@overture-os/db';
 import { databaseUrl } from '@overture-os/db/testing';
@@ -7,7 +8,6 @@ import {
   type Clock,
   HandlerRegistry,
   Inbox,
-  type ModelPrice,
   parseRuntimeConfig,
   type RuntimeConfig,
   RuntimeWorkers,
@@ -38,20 +38,26 @@ import { boundToDb, ensureHandlerRowsTable } from './testHandlers';
 export const TEST_MODEL_ONE = 'test/model-one';
 /** Input 1, output 5 USD per million tokens. */
 export const TEST_MODEL_ONE_PRICE: ModelPrice = {
-  inputUsdPerMTok: 1,
-  outputUsdPerMTok: 5,
-  cacheWriteUsdPerMTok: 1.25,
-  cacheReadUsdPerMTok: 0.125,
+  prices: {
+    inputUsdPerMTok: 1,
+    outputUsdPerMTok: 5,
+    cacheWriteUsdPerMTok: 1.25,
+    cacheReadUsdPerMTok: 0.125,
+  },
+  longContext: null,
 };
 
 /** A test model priced at {@link TEST_MODEL_TWO_PRICE}. */
 export const TEST_MODEL_TWO = 'test/model-two';
 /** Input 3, output 15 USD per million tokens. */
 export const TEST_MODEL_TWO_PRICE: ModelPrice = {
-  inputUsdPerMTok: 3,
-  outputUsdPerMTok: 15,
-  cacheWriteUsdPerMTok: 3.75,
-  cacheReadUsdPerMTok: 0.375,
+  prices: {
+    inputUsdPerMTok: 3,
+    outputUsdPerMTok: 15,
+    cacheWriteUsdPerMTok: 3.75,
+    cacheReadUsdPerMTok: 0.375,
+  },
+  longContext: null,
 };
 
 /** A clock whose `now` the test sets; timers and randomness are the system's. */

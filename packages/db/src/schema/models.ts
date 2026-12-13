@@ -4,6 +4,7 @@ import {
   ModelPurposeSchema,
   ModelReasoningLevelSchema,
   type ModelReasoningLevel,
+  NEW_CHAT_MODEL_FIELDS,
 } from '@overture-os/contracts';
 import { sql } from 'drizzle-orm';
 import {
@@ -56,15 +57,19 @@ export const models = app.table(
       .notNull()
       .default(sql`'{}'::text[]`),
     /** The chat model sees images: image bytes go into its calls (conversation-files KD-4). */
-    vision: boolean('vision').notNull().default(false),
+    vision: boolean('vision').notNull().default(NEW_CHAT_MODEL_FIELDS.vision),
     /** Context window of a chat model in tokens; null — not set (context-window KD-1). */
     contextWindowTokens: integer('context_window_tokens'),
     /** The longest answer of a chat model in tokens; null — not set (model-catalogue KD-7). */
     maxOutputTokens: integer('max_output_tokens'),
     /** The chat model can call tools (model-catalogue KD-5). */
-    toolCalling: boolean('tool_calling').notNull().default(true),
+    toolCalling: boolean('tool_calling')
+      .notNull()
+      .default(NEW_CHAT_MODEL_FIELDS.toolCalling),
     /** The chat model reads PDF files. */
-    pdfInput: boolean('pdf_input').notNull().default(false),
+    pdfInput: boolean('pdf_input')
+      .notNull()
+      .default(NEW_CHAT_MODEL_FIELDS.pdfInput),
     /** The model's description for a user; null — none. */
     description: text('description'),
     /** The model may be called (model-catalogue KD-4). */

@@ -251,6 +251,7 @@ export async function runCompactionStep(
       signal: ctx.signal,
       logger: ctx.logger,
       payerId: agent.caller.payerId,
+      verdict: agent.compaction.verdict,
     }),
   );
   if (result === undefined) return { outcome: 'continue' };

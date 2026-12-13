@@ -74,7 +74,7 @@ export class TrainingOperations {
     @Inject(ToolRegistry)
     private readonly registry: Pick<ToolRegistry, 'declaredMcpTools'>,
     @Inject(AgentsProviders)
-    private readonly providers: Pick<AgentsProviders, 'connection'>,
+    private readonly providers: Pick<AgentsProviders, 'readyConnection'>,
     @Inject(ACCESS_AUDIT) private readonly audit: AccessAudit,
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {

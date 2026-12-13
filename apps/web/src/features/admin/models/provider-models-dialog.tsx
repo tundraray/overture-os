@@ -16,12 +16,14 @@ import {
   XIcon,
 } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import type {
-  ModelDefaults,
-  ModelProviderView,
-  ModelPurpose,
-  ProviderModel,
-  ProviderModelsLoad,
+import {
+  PRICE_FIELDS,
+  type ModelDefaults,
+  type ModelProviderView,
+  type ModelPurpose,
+  type PriceField,
+  type ProviderModel,
+  type ProviderModelsLoad,
 } from '@overture-os/contracts';
 import {
   AdminSelectField,
@@ -63,7 +65,6 @@ import { adminApi } from '@/features/admin/admin-api';
 import { useShellServices } from '@/lib/shell/shell-services';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useResource, type Resource } from '@/hooks/use-resource';
-import type { Formatter } from '@/i18n/formats';
 import { failedText } from '@/i18n/server-text';
 import { describeApiError, isApiRequestError } from '@/lib/api/api-request';
 import { foldForMatch } from '@/lib/fold-for-match';
@@ -79,63 +80,14 @@ import {
   ChatPrices,
   EmbeddingPrice,
   LongContextPrices,
-  NEW_CHAT_FIELDS,
-  NO_PRICES,
-  PRICES,
   createBodyOf,
-  priceText,
+  modelValuesOf,
   setPurpose,
-  tokensText,
 } from './model-fields';
 import { notifyAdded } from './model-dialog';
 import { addRefusalOf, needsInput, reviewErrors } from './provider-models';
 
 const LOG_EVENT = 'admin: provider models';
-
-/** A row of the review step: what the provider reported, with the administrator's edits (KD-3). */
-function reviewValuesOf(
-  format: Formatter,
-  provider: string,
-  model: ProviderModel,
-): ModelValues {
-  const modelName = model.id.slice(provider.length + 1);
-  const price = (usd: number | null): string =>
-    usd === null ? '' : priceText(format, usd);
-  const base = {
-    provider,
-    modelName,
-    name: model.name ?? modelName,
-    longContext: null,
-    dimensions: '',
-  };
-  if (model.purpose === 'embedding')
-    return {
-      ...base,
-      purpose: 'embedding',
-      prices: {
-        ...NO_PRICES,
-        inputUsdPerMTok: price(model.prices.inputUsdPerMTok),
-      },
-      ...NEW_CHAT_FIELDS,
-    };
-  return {
-    ...base,
-    purpose: 'chat',
-    prices: {
-      inputUsdPerMTok: price(model.prices.inputUsdPerMTok),
-      outputUsdPerMTok: price(model.prices.outputUsdPerMTok),
-      cacheWriteUsdPerMTok: price(model.prices.cacheWriteUsdPerMTok),
-      cacheReadUsdPerMTok: price(model.prices.cacheReadUsdPerMTok),
-    },
-    description: model.description ?? '',
-    toolCalling: model.toolCalling,
-    vision: model.vision,
-    pdfInput: model.pdfInput,
-    reasoningLevels: model.reasoningLevels,
-    contextWindowTokens: tokensText(model.contextWindowTokens),
-    maxOutputTokens: tokensText(model.maxOutputTokens),
-  };
-}
 
 /** A field error as a row keeps it: a rule's key is translated when shown; a server refusal arrives as text. */
 type ShownError = { rule: FieldRuleKey } | { text: string };
@@ -249,7 +201,13 @@ function ProviderModelsBody({
       const next = { ...current };
       for (const model of models)
         if (ticked.has(model.id) && next[model.id] === undefined)
-          next[model.id] = reviewValuesOf(format, name, model);
+          next[model.id] = modelValuesOf(
+            format,
+            name,
+            model.purpose === 'chat'
+              ? { ...model, longContext: null }
+              : { ...model, inputUsdPerMTok: null, dimensions: null },
+          );
       return next;
     });
     setStep('review');
@@ -315,7 +273,7 @@ function ProviderModelsBody({
       aboveInputTokens: t('dialog.threshold'),
       description: t('dialog.description'),
       ...Object.fromEntries(
-        PRICES.flatMap((field) => [
+        PRICE_FIELDS.flatMap((field) => [
           [field, t(`dialog.price.${field}`)],
           [`long.${field}`, t(`dialog.price.${field}`)],
         ]),
@@ -842,7 +800,7 @@ function ReviewTable({
               {t('dialog.priceUnit')}
             </span>
             <span className="grid grid-cols-4 gap-2">
-              {PRICES.map((field) => (
+              {PRICE_FIELDS.map((field) => (
                 <span key={field} className={HEAD_TEXT}>
                   {t(`dialog.price.${field}`)}
                 </span>
@@ -980,7 +938,7 @@ function ReviewRow({
               </SelectContent>
             </Select>
             {values.purpose === 'chat' ? (
-              PRICES.map((field) => (
+              PRICE_FIELDS.map((field) => (
                 <CellInput
                   key={field}
                   form={form}
@@ -1071,7 +1029,7 @@ function ReviewRow({
 
 type CellInputProps = {
   form: AdminFormApi<ModelValues>;
-  field: 'name' | 'dimensions' | (typeof PRICES)[number];
+  field: 'name' | 'dimensions' | PriceField;
   /** "{column}: {model}" — the column header names the field (data-table, "Edit row"). */
   label: string;
   inputMode?: 'decimal' | 'numeric';
@@ -1092,7 +1050,7 @@ function CellInput({
       ? form.values[field]
       : form.values.prices[field];
   const required = field !== 'name';
-  const setPrice = (price: (typeof PRICES)[number], text: string): void => {
+  const setPrice = (price: PriceField, text: string): void => {
     form.set('prices', { ...form.values.prices, [price]: text });
     form.clearError(price);
   };

@@ -84,7 +84,8 @@ export class StartOperations {
     /** `resolveStart` asks it for the agent of a start or a restart; a restart reads the restarted version. */
     @Inject(RECORD_LIBRARY) private readonly library: RecordLibrary,
     @Inject(ACCESS_GATE) access: AccessGate,
-    @Inject(AgentsProviders) providers: Pick<AgentsProviders, 'connection'>,
+    @Inject(AgentsProviders)
+    providers: Pick<AgentsProviders, 'readyConnection'>,
     @Inject(ACCESS_AUDIT) audit: AccessAudit,
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {

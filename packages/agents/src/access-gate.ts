@@ -1,10 +1,10 @@
 import type {
   ChatCatalogModel,
   McpAppRefusalReason,
+  ModelPrice,
   ModelReasoningLevel,
 } from '@overture-os/contracts';
 import type { FailReason } from '@overture-os/code-runner';
-import type { ModelPrice } from '@overture-os/runtime';
 
 /** A tool the gate is asked about: its server, its name and its effective class (access-levels KD-4). */
 export interface GateTool {
@@ -51,6 +51,8 @@ export type ModelVerdict =
       readonly pdfInput: boolean;
       /** The longest answer in tokens; `null` — not set (model-catalogue KD-7). */
       readonly maxOutputTokens: number | null;
+      /** The context window in tokens, the step's compaction threshold; `null` — not set. */
+      readonly contextWindowTokens: number | null;
     }
   | {
       readonly kind: 'refused';
@@ -60,15 +62,6 @@ export type ModelVerdict =
       readonly quotaUsd?: number;
       readonly month?: string;
     };
-
-/**
- * The context window and the longest answer of a catalogue model in tokens (context-compaction KD-3): each `null`
- * when not set, both `null` for a model not in the catalogue.
- */
-export interface ContextLimits {
-  readonly contextWindowTokens: number | null;
-  readonly maxOutputTokens: number | null;
-}
 
 /**
  * Whether a call of the default embedding model may run (design-core.md, `AccessGate.embedding`): no right and
@@ -106,11 +99,6 @@ export interface AccessGate {
   ): Promise<ModelVerdict>;
   /** The id of the default chat model, or `null` while none is chosen. */
   defaultChatModel(): Promise<string | null>;
-  /**
-   * The context window and the longest answer of a catalogue model (context-window KD-2, context-compaction
-   * KD-3). No right and no quota is read.
-   */
-  contextLimits(model: string): Promise<ContextLimits>;
   /** `ownerId` `null` — the platform's own call, written to the ledger with no owner. */
   embedding(ownerId: string | null): Promise<EmbeddingVerdict>;
   /** The enabled chat models the user's rights allow now, in catalogue order: the trainer's `list_models`. */

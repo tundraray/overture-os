@@ -1,5 +1,5 @@
 import { modelProvider } from '@overture-os/contracts';
-import { asc, count, eq, sql } from 'drizzle-orm';
+import { asc, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../db';
 import { models } from '../schema';
 
@@ -34,13 +34,14 @@ export class ModelsRepository {
       .orderBy(asc(models.name), asc(models.id));
   }
 
-  /** How many catalogue models the provider has (`MODEL_PROVIDER_HAS_MODELS`). */
-  async countByProvider(provider: string): Promise<number> {
-    const [row] = await this.db.client
-      .select({ models: count() })
+  /** The ids of the catalogue models of the named providers, each with its provider. */
+  idsOfProviders(
+    providers: readonly string[],
+  ): Promise<{ id: string; provider: string }[]> {
+    return this.db.client
+      .select({ id: models.id, provider: models.provider })
       .from(models)
-      .where(eq(models.provider, provider));
-    return row?.models ?? 0;
+      .where(inArray(models.provider, [...providers]));
   }
 
   /** Adds the model with its provider, the first part of its id; `undefined` when the id is taken. */

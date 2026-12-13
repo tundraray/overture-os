@@ -1,6 +1,6 @@
 export { type CancelTimer, type Clock, systemClock } from './clock';
 export { RuntimeError } from './errors';
-export type { CallUsage, ModelPrice } from './ledger/model-cost';
+export type { CallUsage } from './ledger/model-cost';
 export { monthOf } from './ledger/month';
 export { type ModelCallRecord, TokenLedger } from './ledger/token-ledger';
 export { Inbox, type NewMessage } from './messaging/inbox';

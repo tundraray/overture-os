@@ -5,7 +5,7 @@
 // `model_error`, never `not_started`), DC-11 (an answer without input tokens is an estimate, `estimated` in the log).
 // `classifyRejection` and `ModelClient` are real; the seam, the gate, the registry and the ledger are doubles.
 import type { Logger } from '@overture-os/common';
-import type { ModelProviderState } from '@overture-os/contracts';
+import type { ModelPrice, ModelProviderState } from '@overture-os/contracts';
 import {
   type CallUsage,
   type Clock,
@@ -13,7 +13,7 @@ import {
   systemClock,
 } from '@overture-os/runtime';
 
-import type { AuditRecord } from '../access-gate';
+import type { AuditRecord, ModelVerdict } from '../access-gate';
 import { createProviderRegistryDouble } from '../testing';
 import type { AgentTurnModelClient } from './mastra-turn';
 import { ModelClient } from './model-client';
@@ -35,11 +35,25 @@ const NO_INPUT_USAGE: CallUsage = {
   cacheWriteTokens: 0,
 };
 
-const PRICE = {
-  inputUsdPerMTok: 3,
-  outputUsdPerMTok: 15,
-  cacheReadUsdPerMTok: 0.3,
-  cacheWriteUsdPerMTok: 3.75,
+const PRICE: ModelPrice = {
+  prices: {
+    inputUsdPerMTok: 3,
+    outputUsdPerMTok: 15,
+    cacheReadUsdPerMTok: 0.3,
+    cacheWriteUsdPerMTok: 3.75,
+  },
+  longContext: null,
+};
+
+/** The verdict that allows every model of these tests at `PRICE`. */
+const ALLOWED: ModelVerdict = {
+  kind: 'allowed',
+  price: PRICE,
+  reasoningLevels: [],
+  vision: false,
+  pdfInput: false,
+  maxOutputTokens: null,
+  contextWindowTokens: null,
 };
 
 const PROVIDERS: Readonly<Record<string, ModelProviderState>> = {
@@ -366,7 +380,6 @@ describe('a provider rejection is a named reason after one request, with its led
     const calls = { count: 0 };
     const ledgerRows: ModelCallRecord[] = [];
     const audits: AuditRecord[] = [];
-    const verdictAsks: string[] = [];
     const logger = loggerDouble();
     const clock: Clock = {
       now: () => new Date(0),
@@ -384,17 +397,7 @@ describe('a provider rejection is a named reason after one request, with its led
       },
       logger,
       access: {
-        model: async (_ownerId, model) => {
-          verdictAsks.push(model);
-          return {
-            kind: 'allowed',
-            price: PRICE,
-            reasoningLevels: [],
-            vision: false,
-            pdfInput: false,
-            maxOutputTokens: null,
-          };
-        },
+        model: async () => ALLOWED,
         defaultChatModel: async () => row.model,
       },
       providers: createProviderRegistryDouble(PROVIDERS),
@@ -416,6 +419,7 @@ describe('a provider rejection is a named reason after one request, with its led
       streamsText: false,
       reasoning: 'off',
       payerId: 'owner-1',
+      verdict: ALLOWED,
       signal: new AbortController().signal,
       logger,
     });
@@ -425,7 +429,6 @@ describe('a provider rejection is a named reason after one request, with its led
         ? `model_error ${result.reason} ${result.statusCode}`
         : result.kind;
     expect(outcome).toBe(row.outcome);
-    expect(verdictAsks).toEqual([row.model]);
     expect(calls.count).toBe(row.providerCalls);
     expect(ledgerRows).toHaveLength(row.ledgerRows);
     expect(audits).toEqual([]);
@@ -444,14 +447,7 @@ describe('a provider rejection is a named reason after one request, with its led
       ledger: { record: async () => ({ callId: 'model-call-1', costUsd: 0 }) },
       logger: loggerDouble(),
       access: {
-        model: async () => ({
-          kind: 'allowed',
-          price: PRICE,
-          reasoningLevels: [],
-          vision: false,
-          pdfInput: false,
-          maxOutputTokens: null,
-        }),
+        model: async () => ALLOWED,
         defaultChatModel: async () => null,
       },
       providers: createProviderRegistryDouble(PROVIDERS),

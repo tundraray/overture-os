@@ -1,12 +1,10 @@
 import type {
   ModelProviderKind,
   ModelProviderState,
+  ProviderReadiness,
 } from '@overture-os/contracts';
 
 import { PROVIDER_KINDS } from './provider-kinds';
-
-/** A provider's readiness: its state, or `missing` when no provider of that name is registered. */
-export type ProviderReadiness = ModelProviderState | 'missing';
 
 /** What readiness reads of a provider row or connection. */
 export interface ProviderReadinessInput {

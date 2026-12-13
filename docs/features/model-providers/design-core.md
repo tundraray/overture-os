@@ -43,7 +43,7 @@ AI SDK уже приводит три вида к одной форме: пот�
 
 - **Провайдер, вид провайдера, ключ, каталог, модель чата, модель эмбеддингов, размерность** — как в [PRD, Terms](./prd.md#terms).
 - **Подключение провайдера** — то, что нужно для одного запроса: вид, адрес, ключ и имя модели у провайдера. Реестр собирает его из строки провайдера на каждом вызове.
-- **Готовность провайдера** — `ready`, `missing` (не заведён), `disabled` (выключен) или `key_missing` (вид требует ключ, а его нет). `providerReadiness` проверяет условия в этом порядке и отдаёт первое сработавшее, поэтому выключенный провайдер без ключа — `disabled`.
+- **Готовность провайдера** — `ready`, `missing` (не заведён), `disabled` (выключен) или `key_missing` (вид требует ключ, а его нет). `providerReadiness` проверяет условия в этом порядке и отдаёт первое сработавшее, поэтому выключенный провайдер без ключа — `disabled`. Причину отказа вызова — `provider_missing`, `provider_disabled` или `provider_key_missing` — по готовности выводит одна функция `providerRefusalReason` из `@overture-os/contracts`; у готового провайдера она отдаёт `null`.
 - **Адаптер вида** — объект пакета `agents`, который знает всё, чем вид отличается от других; остальной код видит только его методы.
 - **Шов** — интерфейс, который тесты подменяют двойником, а всё над ним работает по-настоящему: `AgentTurnModelClient` для чата и `EmbeddingClient` для эмбеддингов.
 - **Метка кеша** — указание провайдеру «запомни запрос до этого места»; меняет только стоимость.
@@ -294,7 +294,7 @@ flowchart TB
     class e4 r4
 ```
 
-Шаг 2 читает строку провайдера по первой части id модели и решает `providerReadiness`; не готовый провайдер даёт `model_error` с причиной до запроса. Шаг 3 берёт у адаптера вида модель AI SDK и метку кеша и ставит метку на системный блок и последнее сообщение, только если адаптер её дал. Шаг 5 пишет строку журнала по цене из вердикта; ошибку провайдера разбирает `classifyRejection` по таблице [ниже](#как-разбирается-ошибка-провайдера).
+Шаг 2 читает строку провайдера по первой части id модели и решает `providerReadiness`; не готовый провайдер даёт `model_error` с причиной до запроса; причину выводит `providerRefusalReason` из `@overture-os/contracts`. Шаг 3 берёт у адаптера вида модель AI SDK и метку кеша и ставит метку на системный блок и последнее сообщение, только если адаптер её дал. Шаг 5 пишет строку журнала по цене из вердикта; ошибку провайдера разбирает `classifyRejection` по таблице [ниже](#как-разбирается-ошибка-провайдера).
 
 #### C4 · Code flow: эмбеддинги
 
@@ -522,7 +522,6 @@ sequenceDiagram
 
 - **`GET /api/admin/model-providers`** — провайдеры по имени. Returns список `ModelProviderView`.
 - **`POST /api/admin/model-providers`** — тело `CreateModelProviderBody`: `name`, `kind`, необязательные `baseUrl` и `apiKey`; провайдер включён. Returns 201 `ModelProviderView`. Имя занято — 409 `MODEL_PROVIDER_NAME_TAKEN`.
-- **`GET /api/admin/model-providers/:name`** — один провайдер. Returns `ModelProviderView`; нет такого — 404 `MODEL_PROVIDER_NOT_FOUND`.
 - **`PATCH /api/admin/model-providers/:name`** — тело `UpdateModelProviderBody`: любое из `baseUrl` (`null` — адрес вида по умолчанию), `apiKey` (`null` — убрать ключ) и `enabled`; имя и вид не меняются. Returns `ModelProviderView`; 404 как выше.
 - **`DELETE /api/admin/model-providers/:name`** — удаляет провайдера без моделей в каталоге. Returns 204. У провайдера есть модели — 409 `MODEL_PROVIDER_HAS_MODELS` с числом моделей в `count` (AC-01.3); 404 как выше.
 - **`POST /api/admin/model-providers/:name/check`** — один запрос к провайдеру с сохранёнными адресом и ключом, без вызова модели (FR-15). Returns `ModelProviderCheck`; 404 как выше.
@@ -543,12 +542,13 @@ sequenceDiagram
 
 - `name` — имя провайдера и первая часть id его моделей.
 - `kind` — `anthropic`, `gemini` или `openai_compatible`.
-- `baseUrl` — заданный адрес или `null`; `effectiveBaseUrl` — адрес, на который уходят запросы: заданный или адрес вида по умолчанию (`https://api.anthropic.com/v1`, `https://generativelanguage.googleapis.com/v1beta`, `https://api.openai.com/v1`).
+- `baseUrl` — заданный адрес или `null`.
 - `enabled` — включён ли.
 - `apiKeySet` — задан ли ключ; `apiKeyLast4` — последние четыре символа ключа или `null`.
 - `keyRequired` — нужен ли виду ключ: `true` у `anthropic` и `gemini`, `false` у `openai_compatible`. Веб решает, показать ли «Нужен ключ», по `keyRequired` и `apiKeySet` и своей копии правила не держит.
+- `servesEmbeddings` — умеет ли вид модели эмбеддингов: `false` у `anthropic`.
 - `state` — `ready`, `disabled` или `key_missing` по `providerReadiness`; выключенный провайдер без ключа получает `disabled`, поэтому отсутствие ключа у него видно только по `keyRequired` и `apiKeySet`.
-- `catalogModels` — число моделей провайдера в каталоге; контроллер берёт его у `AccessService`.
+- `catalogModels` — число моделей провайдера в каталоге; служба провайдеров читает его из `ModelsRepository.idsOfProviders` одним запросом на все провайдеры списка.
 
 **`ModelProviderCheck`**
 
@@ -567,7 +567,8 @@ sequenceDiagram
 | Модуль | Имя | Изменение |
 |---|---|---|
 | `model-providers.ts`, новый, по образцу `mcp.ts` | `ModelProviderNameSchema`, `MODEL_PROVIDER_NAME_MAX_LENGTH`, `MODEL_PROVIDER_API_KEY_MIN_LENGTH`, `MODEL_PROVIDER_API_KEY_MAX_LENGTH` | имя провайдера и границы ключа 32, 8 и 512 (FR-01) |
-| `model-providers.ts` | `ModelProviderKindSchema`, `ModelProviderViewSchema`, `ModelProviderCheckSchema`, `CreateModelProviderBodySchema`, `UpdateModelProviderBodySchema`, `ModelProviderErrorCode` | формы выше, у `ModelProviderViewSchema` поле `keyRequired`; коды `MODEL_PROVIDER_NOT_FOUND`, `MODEL_PROVIDER_NAME_TAKEN`, `MODEL_PROVIDER_HAS_MODELS` |
+| `model-providers.ts` | `ModelProviderKindSchema`, `ModelProviderViewSchema`, `ModelProviderCheckSchema`, `CreateModelProviderBodySchema`, `UpdateModelProviderBodySchema`, `ModelProviderErrorCode` | формы выше, у `ModelProviderViewSchema` поля `keyRequired` и `servesEmbeddings`; коды `MODEL_PROVIDER_NOT_FOUND`, `MODEL_PROVIDER_NAME_TAKEN`, `MODEL_PROVIDER_HAS_MODELS` |
+| `model-providers.ts` | `ProviderRefusalReasonSchema`, `providerRefusalReason` | три причины `provider_*` и функция, которая выводит причину из готовности провайдера |
 | `access.ts` | `ModelIdSchema`, `modelProvider` | первая часть id — по `ModelProviderNameSchema`, после первой косой черты — непустое имя без пробелов, косая черта в нём допустима (KD-4) |
 | `access.ts` | `CatalogModelSchema`, `CreateCatalogModelBodySchema`, `UpdateCatalogModelBodySchema`, `ModelDefaultsSchema`, `UpdateModelDefaultsBodySchema` | формы и тела выше; назначение при изменении проверяет сервис, не схема |
 | `access.ts` | `AccessErrorCode`, `ModelProviderInvalidReasonSchema`, `ModelDefaultInvalidReasonSchema` | коды `MODEL_PROVIDER_INVALID` и `MODEL_DEFAULT_INVALID` с их причинами |
@@ -593,7 +594,7 @@ sequenceDiagram
 - **`ModelClient.call`** — ответ `model_error` несёт `reason` из причин сбоя агента выше; `not_started` значит отказ `AccessGate`. **`completeText`** берёт модель из `AccessGate.defaultChatModel` и при её отсутствии отклоняется с причиной `model_not_configured`.
 - **`AccessGate.defaultChatModel`** — id модели чата по умолчанию или `null`.
 - **`AccessGate.embedding`** — по `ownerId` или `null` отвечает `allowed` с `model`, ценой ввода и `dimensions` либо `refused` с `owner_disabled` или `model_not_configured`. Права и квоты не читает. **`AccessGate.model`** на модель эмбеддингов отвечает `model_not_connected`.
-- **`AgentsProviders`** — операции реестра для контроллеров `apps/api`: список, чтение, добавление, изменение, удаление со входом `catalogModels` (число моделей в каталоге), проверка подключения, вид провайдера по имени и готовность провайдеров по именам. Пишущая операция возвращает `view`, `before` и `after` без значения ключа, а при смене ключа поле `apiKey` в `before` и `after` равно `changed` ([write-only-secret.md](../../code-system/patterns/write-only-secret.md)).
+- **`AgentsProviders`** — операции реестра для контроллеров `apps/api`: список, добавление, изменение, удаление, проверка подключения, вид провайдера по имени, готовность провайдеров по именам и `readyConnection` — подключение готового провайдера модели или причина отказа `provider_*`. Отказ удалить провайдера, у которого в каталоге есть модели, живёт в службе `apps/api`. Пишущая операция возвращает `view`, `before` и `after` без значения ключа, а при смене ключа поле `apiKey` в `before` и `after` равно `changed` ([write-only-secret.md](../../code-system/patterns/write-only-secret.md)).
 - **`rememberSecret`** в `@overture-os/common` — добавляет значение в память секретов процесса; `maskSecrets` скрывает его с этого момента.
 - Маска `run_code` и логгер `AgentsModule` берут ключи только из памяти секретов (KD-7).
 
@@ -721,3 +722,4 @@ sequenceDiagram
 | 1.4 | 2026-12-04 | Сверка с context-window: общего порога сжатия больше нет, порог считается от окна модели в каталоге |
 | 1.5 | 2026-12-06 | Чистка от устаревших описаний |
 | 1.6 | 2026-12-06 | Сверка с кодом: маска секретов — `maskSecrets` над памятью секретов; без `ModelDefaultInvalidErrorSchema` |
+| 1.7 | 2026-12-13 | Сверка с кодом: нет маршрута одного провайдера и поля `effectiveBaseUrl`; `catalogModels` читает служба провайдеров из `ModelsRepository`; `AgentsProviders.readyConnection`; причина отказа — `providerRefusalReason` из `contracts` |

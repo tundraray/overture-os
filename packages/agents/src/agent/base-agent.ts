@@ -21,7 +21,7 @@ import {
 } from '@overture-os/runtime';
 import { Inject } from '@nestjs/common';
 
-import type { AccessAudit, AccessGate } from '../access-gate';
+import type { AccessAudit, AccessGate, ModelVerdict } from '../access-gate';
 import {
   ACCESS_AUDIT,
   ACCESS_GATE,
@@ -143,11 +143,13 @@ export type AgentTask = Pick<
 >;
 
 /**
- * What a step with no open call chose its work by (context-compaction KD-1 – KD-3): the context window (`null` —
- * the model has none), the threshold taken from it, the room for the answer, the request estimate with that room,
- * and the facts of the history.
+ * What a step with no open call chose its work by (context-compaction KD-1 – KD-3): the gate's verdict on the
+ * session's model, which the step's model call goes with, the context window (`null` — the model has none or is
+ * refused), the threshold taken from it, the room for the answer, the request estimate with that room, and the
+ * facts of the history.
  */
 export interface CompactionInput {
+  readonly verdict: ModelVerdict;
   readonly window: number | null;
   readonly threshold: number;
   readonly outputRoom: number;
@@ -251,9 +253,9 @@ export abstract class BaseAgent {
   /** The sender of the attention events a step commits (live-feed design-server.md KD-4). */
   @Inject(RuntimeTasksRepository)
   readonly signals!: Pick<RuntimeTasksRepository, 'notify'>;
-  /** The catalogue's context window and answer limit of the session's model: the step's compaction threshold (context-window KD-2, context-compaction KD-3). */
+  /** The verdict on the session's model, asked once per step: its window and answer limit set the compaction threshold, and the step's model call goes with it. */
   @Inject(ACCESS_GATE)
-  readonly accessGate!: Pick<AccessGate, 'contextLimits'>;
+  readonly accessGate!: Pick<AccessGate, 'model'>;
   @Inject(AGENTS_CONFIG)
   protected readonly config!: Pick<AgentsConfig, 'maxDepth'>;
 
@@ -546,11 +548,17 @@ export abstract class BaseAgent {
         prelude,
       );
     }
-    // The limits are read after the turn's choice is adopted, so the threshold and the answer room are of the
-    // model the step calls (context-window KD-5, AC-01.5); read on every step, so a change holds from the next one.
-    const limits = await this.accessGate.contextLimits(session.model);
-    const window = limits.contextWindowTokens;
-    const outputRoom = outputLimitOf(limits);
+    // The verdict is asked after the turn's choice is adopted, so the threshold and the answer room are of the
+    // model the step calls (context-window KD-5, AC-01.5); asked on every step, so a change holds from the next one.
+    // A refused model has no limits here: the step's call ends in the refusal.
+    const verdict = await this.accessGate.model(
+      this.caller.ownerId,
+      session.model,
+      this.caller.payerId,
+    );
+    const window =
+      verdict.kind === 'allowed' ? verdict.contextWindowTokens : null;
+    const outputRoom = outputLimitOf(verdict);
     const estimate = requestEstimate({
       lastInputTokens: session.lastInputTokens,
       entries: [
@@ -564,6 +572,7 @@ export abstract class BaseAgent {
       outputRoom,
     });
     const compaction: CompactionInput = {
+      verdict,
       window,
       threshold: compactionThreshold(window),
       outputRoom,

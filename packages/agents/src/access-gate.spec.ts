@@ -19,12 +19,15 @@ import {
   Db,
 } from '@overture-os/db';
 import {
-  type ModelPrice,
   type StepContext,
   type StepResult,
   systemClock,
 } from '@overture-os/runtime';
-import type { AgentVersion, ReasoningLevel } from '@overture-os/contracts';
+import type {
+  AgentVersion,
+  ModelPrice,
+  ReasoningLevel,
+} from '@overture-os/contracts';
 import { z } from 'zod';
 
 import type {
@@ -60,10 +63,13 @@ const AGENT = 'agent-1';
 const MODEL = 'anthropic/claude-haiku-5-5';
 
 const PRICE: ModelPrice = {
-  inputUsdPerMTok: 1,
-  outputUsdPerMTok: 5,
-  cacheWriteUsdPerMTok: 1.25,
-  cacheReadUsdPerMTok: 0.1,
+  prices: {
+    inputUsdPerMTok: 1,
+    outputUsdPerMTok: 5,
+    cacheWriteUsdPerMTok: 1.25,
+    cacheReadUsdPerMTok: 0.1,
+  },
+  longContext: null,
 };
 
 function loggerDouble(): Logger {
@@ -314,13 +320,15 @@ async function agentOver(access: AccessGate, session: Session) {
     tasks: { get: notCalled, listTree: async () => [] },
     inbox: { listPending: async () => [] },
     signals: { notify: async () => undefined },
-    // The step reads the session model's window from the same gate (context-window KD-2).
+    // The step asks the same gate for its verdict on the session's model.
     accessGate: access,
     config: { maxDepth: 3 },
     library: { ...createLibraryDouble(), version: async () => RUN.version },
     logger,
-    // The compaction step reads what `step` chose its work by; the spec calls the step directly.
+    // The model and compaction steps read what `step` chose its work by, the gate's verdict with it; the spec calls
+    // the steps directly.
     stepCompaction: {
+      verdict: await access.model(OWNER, MODEL, OWNER),
       window: null,
       threshold: 1000,
       outputRoom: 100,

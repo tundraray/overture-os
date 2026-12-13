@@ -180,7 +180,8 @@ export class ConversationOperations {
     /** A fork reads the version of the source's session; `resolveStart` asks it for the agent of a start. */
     @Inject(RECORD_LIBRARY) private readonly library: RecordLibrary,
     @Inject(ACCESS_GATE) access: AccessGate,
-    @Inject(AgentsProviders) providers: Pick<AgentsProviders, 'connection'>,
+    @Inject(AgentsProviders)
+    providers: Pick<AgentsProviders, 'readyConnection'>,
     @Inject(ACCESS_AUDIT) audit: AccessAudit,
     @Inject(AGENTS_LOGGER) logger: Logger,
   ) {

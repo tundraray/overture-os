@@ -77,7 +77,8 @@ export class RuntimeTools {
     @Inject(TaskControl) tasks: Pick<TaskControl, 'get' | 'listTree' | 'stop'>,
     @Inject(RECORD_LIBRARY) library: RecordLibrary,
     @Inject(ACCESS_GATE) access: AccessGate,
-    @Inject(AgentsProviders) providers: Pick<AgentsProviders, 'connection'>,
+    @Inject(AgentsProviders)
+    providers: Pick<AgentsProviders, 'readyConnection'>,
     @Inject(ACCESS_AUDIT) audit: AccessAudit,
     @Inject(AGENTS_CONFIG) config: Pick<AgentsConfig, 'maxDepth'>,
     @Inject(ConversationFiles) files: ConversationFiles,

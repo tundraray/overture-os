@@ -24,10 +24,13 @@ const SMALL: EmbeddingVerdict = {
 };
 /** The catalogue's input rate and zeros elsewhere (KD-6). */
 const INPUT_ONLY_PRICE = {
-  inputUsdPerMTok: 0.15,
-  outputUsdPerMTok: 0,
-  cacheReadUsdPerMTok: 0,
-  cacheWriteUsdPerMTok: 0,
+  prices: {
+    inputUsdPerMTok: 0.15,
+    outputUsdPerMTok: 0,
+    cacheReadUsdPerMTok: 0,
+    cacheWriteUsdPerMTok: 0,
+  },
+  longContext: null,
 };
 const NOT_CONFIGURED: EmbeddingVerdict = {
   kind: 'refused',

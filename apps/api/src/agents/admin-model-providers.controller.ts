@@ -49,12 +49,6 @@ export class AdminModelProvidersController {
   }
 
   /** `ModelProviderView`; 404 MODEL_PROVIDER_NOT_FOUND. */
-  @Get(':name')
-  detail(@Param('name') name: string): Promise<ModelProviderView> {
-    return this.providersAdmin.detail(name);
-  }
-
-  /** `ModelProviderView`; 404 MODEL_PROVIDER_NOT_FOUND. */
   @Patch(':name')
   update(
     @Param('name') name: string,

@@ -2,10 +2,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   chainModel,
   type AccessGate,
-  type ContextLimits,
   type EmbeddingVerdict,
   type ModelVerdict,
-  type ProviderReadiness,
   type ToolAccess,
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
@@ -15,7 +13,10 @@ import {
   type ChatCatalogModel,
   type ModelChoice,
   type ModelRefusedReason,
+  type MyModel,
   type MyModels,
+  type ProviderReadiness,
+  providerRefusalReason,
 } from '@overture-os/contracts';
 import {
   AccessGrantsRepository,
@@ -33,7 +34,7 @@ import {
 } from './rules/effective-access';
 import { toGrantRow, type GrantRow } from './rules/grant-rows';
 import { toCatalogModel, toCatalogModelOrUndefined } from './rules/model-rows';
-import { modelChoiceRefusal, unavailableReasonOf } from './rules/model-choice';
+import { modelChoiceRefusal } from './rules/model-choice';
 import {
   embeddingVerdict,
   modelVerdict,
@@ -169,20 +170,6 @@ export class AccessService implements AccessGate {
   }
 
   /**
-   * The context window and the longest answer of a catalogue model, each `null` when not set, both for a model not
-   * in the catalogue (context-window KD-2, context-compaction KD-3); read at each step, no right and no quota is read.
-   */
-  async contextLimits(model: string): Promise<ContextLimits> {
-    const row = await this.models.find(model);
-    const limits: ContextLimits = {
-      contextWindowTokens: row?.contextWindowTokens ?? null,
-      maxOutputTokens: row?.maxOutputTokens ?? null,
-    };
-    this.logger.info('model context limits read', { model, ...limits });
-    return limits;
-  }
-
-  /**
    * Whether a call of the default embedding model may run (KD-6, `embeddingVerdict`); `null` is the platform's call.
    */
   async embedding(ownerId: string | null): Promise<EmbeddingVerdict> {
@@ -238,7 +225,7 @@ export class AccessService implements AccessGate {
     const offered = catalogue.filter(
       (model) => readiness.get(model.provider) !== 'disabled',
     );
-    const models = offered.map((model) => {
+    const models = offered.map((model): MyModel => {
       const modelAccess = access.model(model.id);
       const quotaUsd = modelAccess.allowed ? modelAccess.quotaUsd : null;
       const spentUsd = spend.get(model.id) ?? 0;
@@ -249,7 +236,7 @@ export class AccessService implements AccessGate {
         model: model.id,
         name: model.name,
         unavailableReason: model.enabled
-          ? unavailableReasonOf(providerReadiness)
+          ? providerRefusalReason(providerReadiness)
           : 'model_disabled',
         spentUsd,
         quotaUsd,

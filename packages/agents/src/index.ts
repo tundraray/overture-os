@@ -4,7 +4,6 @@ export {
   type AccessDeniedEntry,
   type AccessGate,
   type AuditRecord,
-  type ContextLimits,
   type EmbeddingVerdict,
   type GateTool,
   ModelNotConfiguredError,
@@ -151,13 +150,11 @@ export {
   AgentsProviders,
   type ModelProviderAuditState,
   type ModelProviderRemoval,
-  type ModelProviderRemove,
   type ModelProviderWrite,
   type ProviderConnection,
   type ProviderRegistryView,
 } from './model/providers/provider-registry';
 export { PROVIDER_KINDS } from './model/providers/provider-kinds';
-export type { ProviderReadiness } from './model/providers/provider-readiness';
 export type {
   RecordHeader,
   RecordLibrary,

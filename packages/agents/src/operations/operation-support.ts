@@ -158,7 +158,7 @@ export interface StartRunDeps {
   readonly library: RecordLibrary;
   readonly access: AccessGate;
   /** `resolveStart` asks it whether the model of a start has a ready provider (model-providers KD-2). */
-  readonly providers: Pick<AgentsProviders, 'connection'>;
+  readonly providers: Pick<AgentsProviders, 'readyConnection'>;
   readonly audit: AccessAudit;
   readonly logger: Logger;
 }

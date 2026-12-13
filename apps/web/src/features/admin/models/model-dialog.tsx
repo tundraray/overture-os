@@ -9,7 +9,6 @@ import {
   type ModelDefaults,
   type ModelProviderView,
   type ModelPurpose,
-  type PriceRates,
   type UpdateCatalogModelBody,
 } from '@overture-os/contracts';
 import {
@@ -22,7 +21,6 @@ import { adminApi } from '@/features/admin/admin-api';
 import { fieldErrorText, modelRules, type ModelValues } from '@/lib/form-rules';
 import { providerKindText } from '@/features/admin/models/provider-kind';
 import { isApiRequestError } from '@/lib/api/api-request';
-import type { Formatter } from '@/i18n/formats';
 import type { ModelsTranslator } from '@/i18n/catalog';
 import { cn } from '@/lib/utils';
 import {
@@ -37,79 +35,18 @@ import {
   ChatModelFields,
   ChatPrices,
   EmbeddingPrice,
-  NEW_CHAT_FIELDS,
-  NO_PRICES,
   chatFieldsOf,
   createBodyOf,
   embeddingPriceOf,
-  priceText,
+  modelValuesOf,
+  newModelValues,
   setPurpose,
-  tokensText,
 } from './model-fields';
 import { MODEL_DEFAULT_FIELD_ID } from './model-defaults-form';
 
-const textsOf = (format: Formatter, prices: PriceRates) => ({
-  inputUsdPerMTok: priceText(format, prices.inputUsdPerMTok),
-  outputUsdPerMTok: priceText(format, prices.outputUsdPerMTok),
-  cacheWriteUsdPerMTok: priceText(format, prices.cacheWriteUsdPerMTok),
-  cacheReadUsdPerMTok: priceText(format, prices.cacheReadUsdPerMTok),
-});
-
 /** A new model: chat, and the only provider chosen at once (MP-06). */
-function newModel(providers: readonly ModelProviderView[]): ModelValues {
-  return {
-    provider: providers.length === 1 ? providers[0].name : null,
-    purpose: 'chat',
-    modelName: '',
-    name: '',
-    prices: NO_PRICES,
-    longContext: null,
-    dimensions: '',
-    ...NEW_CHAT_FIELDS,
-  };
-}
-
-/** A stored model: provider, purpose, the name at the provider and the dimensions are fixed, shown as text. */
-function valuesOf(format: Formatter, model: CatalogModel): ModelValues {
-  const fixed = {
-    provider: model.provider,
-    modelName: model.id.slice(model.provider.length + 1),
-    name: model.name,
-  };
-  if (model.purpose === 'embedding') {
-    return {
-      ...fixed,
-      purpose: 'embedding',
-      prices: {
-        ...NO_PRICES,
-        inputUsdPerMTok: priceText(format, model.inputUsdPerMTok),
-      },
-      longContext: null,
-      dimensions: String(model.dimensions),
-      ...NEW_CHAT_FIELDS,
-    };
-  }
-  return {
-    ...fixed,
-    purpose: 'chat',
-    prices: textsOf(format, model.prices),
-    longContext:
-      model.longContext === null
-        ? null
-        : {
-            aboveInputTokens: String(model.longContext.aboveInputTokens),
-            prices: textsOf(format, model.longContext.prices),
-          },
-    dimensions: '',
-    description: model.description ?? '',
-    toolCalling: model.toolCalling,
-    vision: model.vision,
-    pdfInput: model.pdfInput,
-    reasoningLevels: model.reasoningLevels,
-    contextWindowTokens: tokensText(model.contextWindowTokens),
-    maxOutputTokens: tokensText(model.maxOutputTokens),
-  };
-}
+const newModel = (providers: readonly ModelProviderView[]): ModelValues =>
+  newModelValues(providers.length === 1 ? providers[0].name : null);
 
 /**
  * An edit sends the name and the fields of the model's own purpose that changed; `null` erases a description, a
@@ -401,7 +338,9 @@ export function ModelDialog({
           key={model?.id ?? 'new'}
           variant="dialog"
           initialValues={
-            model === null ? newModel(providers) : valuesOf(format, model)
+            model === null
+              ? newModel(providers)
+              : modelValuesOf(format, model.provider, model)
           }
           validate={modelRules}
           onSubmit={submit}

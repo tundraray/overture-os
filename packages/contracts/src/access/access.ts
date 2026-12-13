@@ -4,6 +4,7 @@ import { AgentFailureReasonSchema } from '../agents/agents';
 import {
   MODEL_PROVIDER_CHECK_MESSAGE_MAX_LENGTH,
   ModelProviderNameSchema,
+  ProviderRefusalReasonSchema,
 } from './model-providers';
 import { ApiErrorSchema } from '../conversations/threads';
 
@@ -110,9 +111,23 @@ export const PriceRatesSchema = z.object({
   cacheReadUsdPerMTok: UsdPerMTokSchema,
 });
 export type PriceRates = z.infer<typeof PriceRatesSchema>;
+export type PriceField = keyof PriceRates;
+
+/** The four price fields in the order of the catalogue's columns. */
+export const PRICE_FIELDS = PriceRatesSchema.keyof().options;
+
+/** A value for each price field, in the order of `PRICE_FIELDS`. */
+export function priceRecord<T>(
+  valueOf: (field: PriceField) => T,
+): Record<PriceField, T> {
+  // `fromEntries` loses the keys; `PRICE_FIELDS` names every field once.
+  return Object.fromEntries(
+    PRICE_FIELDS.map((field) => [field, valueOf(field)]),
+  ) as Record<PriceField, T>;
+}
 
 /** The largest value of an int4 column. */
-const INT4_MAX = 2_147_483_647;
+export const INT4_MAX = 2_147_483_647;
 
 /** Prices that apply when the whole input of a call is above the threshold. */
 export const LongContextSchema = z.object({
@@ -120,6 +135,12 @@ export const LongContextSchema = z.object({
   prices: PriceRatesSchema,
 });
 export type LongContext = z.infer<typeof LongContextSchema>;
+
+/** What the cost of a chat call is computed from: the prices and the long-context tier, `null` — one price. */
+export interface ModelPrice {
+  readonly prices: PriceRates;
+  readonly longContext: LongContext | null;
+}
 
 /** `null` — one price. */
 const LongContextFieldSchema = LongContextSchema.nullable();
@@ -161,11 +182,13 @@ export type ModelReasoningLevel = z.infer<typeof ModelReasoningLevelSchema>;
 const levelRank = (level: ReasoningLevel): number =>
   ReasoningLevelSchema.options.indexOf(level);
 
-/** The model levels, lowest first. */
-function ascending(
-  levels: readonly ModelReasoningLevel[],
+/** The model levels among `values`, lowest first, each once; any other value is dropped. */
+export function ascendingLevels(
+  values: readonly unknown[],
 ): ModelReasoningLevel[] {
-  return [...levels].sort((a, b) => levelRank(a) - levelRank(b));
+  return ModelReasoningLevelSchema.options.filter((level) =>
+    values.includes(level),
+  );
 }
 
 /**
@@ -177,7 +200,7 @@ export function sentReasoningLevel(
   requested: ReasoningLevel,
   levels: readonly ModelReasoningLevel[],
 ): ReasoningLevel {
-  const sorted = ascending(levels);
+  const sorted = ascendingLevels(levels);
   const lowest = sorted[0];
   if (lowest === undefined) return 'off';
   const below = sorted.filter(
@@ -194,7 +217,7 @@ export function recommendedReasoningLevel(
   levels: readonly ModelReasoningLevel[],
 ): ReasoningLevel {
   if (levels.includes('medium')) return 'medium';
-  return ascending(levels)[0] ?? 'off';
+  return ascendingLevels(levels)[0] ?? 'off';
 }
 
 /** The levels a chat model supports, all different; empty — the model does not reason (model-catalogue KD-1). */
@@ -204,8 +227,11 @@ const ReasoningLevelsSchema = z
     message: 'levels must be different',
   });
 
-/** The longest answer of a chat model in tokens; `null` — not set (model-catalogue KD-7). */
-const MaxOutputTokensSchema = z
+/**
+ * A token count of a chat model the catalogue holds: its context window (the agent's compaction threshold is taken
+ * from it) or its longest answer; `null` — not set. An embedding model has no such fields.
+ */
+export const TokenCountSchema = z
   .number()
   .int()
   .positive()
@@ -237,17 +263,6 @@ const EnabledMarkSchema = z.boolean();
  */
 const VisionMarkSchema = z.boolean();
 
-/**
- * Context window of a chat model in tokens; `null` — not set (context-window design-core.md, KD-1). The agent's
- * compaction threshold is taken from it. An embedding model has no such field.
- */
-const ContextWindowTokensSchema = z
-  .number()
-  .int()
-  .positive()
-  .max(INT4_MAX)
-  .nullable();
-
 const embeddingModelFields = {
   id: ModelIdSchema,
   name: ModelNameSchema,
@@ -265,8 +280,8 @@ export const CreateCatalogModelBodySchema = z.discriminatedUnion('purpose', [
     ...chatModelFields,
     reasoningLevels: ReasoningLevelsSchema.optional(),
     vision: VisionMarkSchema.optional(),
-    contextWindowTokens: ContextWindowTokensSchema.optional(),
-    maxOutputTokens: MaxOutputTokensSchema.optional(),
+    contextWindowTokens: TokenCountSchema.optional(),
+    maxOutputTokens: TokenCountSchema.optional(),
     toolCalling: ToolCallingMarkSchema.optional(),
     pdfInput: PdfInputMarkSchema.optional(),
     description: ModelDescriptionSchema.optional(),
@@ -312,8 +327,8 @@ export const CatalogModelSchema = z.discriminatedUnion('purpose', [
     /** Ascending. */
     reasoningLevels: z.array(ModelReasoningLevelSchema),
     vision: VisionMarkSchema,
-    contextWindowTokens: ContextWindowTokensSchema,
-    maxOutputTokens: MaxOutputTokensSchema,
+    contextWindowTokens: TokenCountSchema,
+    maxOutputTokens: TokenCountSchema,
     toolCalling: ToolCallingMarkSchema,
     pdfInput: PdfInputMarkSchema,
     description: ModelDescriptionSchema,
@@ -331,6 +346,28 @@ export type CatalogModel = z.infer<typeof CatalogModelSchema>;
 /** A chat row of the catalogue. */
 export type ChatCatalogModel = Extract<CatalogModel, { purpose: 'chat' }>;
 
+/** The chat fields of a model added without them: it calls tools, and nothing else is set. */
+export const NEW_CHAT_MODEL_FIELDS: Readonly<
+  Pick<
+    ChatCatalogModel,
+    | 'reasoningLevels'
+    | 'vision'
+    | 'contextWindowTokens'
+    | 'maxOutputTokens'
+    | 'toolCalling'
+    | 'pdfInput'
+    | 'description'
+  >
+> = {
+  reasoningLevels: [],
+  vision: false,
+  contextWindowTokens: null,
+  maxOutputTokens: null,
+  toolCalling: true,
+  pdfInput: false,
+  description: null,
+};
+
 /**
  * Body of PATCH /api/admin/models/:id. The id and the purpose never change; a field of the other
  * purpose is rejected by the service, which reads the row's purpose.
@@ -344,9 +381,9 @@ export const UpdateCatalogModelBodySchema = z
     reasoningLevels: ReasoningLevelsSchema.optional(),
     vision: VisionMarkSchema.optional(),
     /** `null` erases the window, absence keeps it. */
-    contextWindowTokens: ContextWindowTokensSchema.optional(),
+    contextWindowTokens: TokenCountSchema.optional(),
     /** `null` erases the limit, absence keeps it. */
-    maxOutputTokens: MaxOutputTokensSchema.optional(),
+    maxOutputTokens: TokenCountSchema.optional(),
     toolCalling: ToolCallingMarkSchema.optional(),
     pdfInput: PdfInputMarkSchema.optional(),
     /** `null` erases the description, absence keeps it. */
@@ -366,30 +403,34 @@ const ReportedPriceSchema = UsdPerMTokSchema.nullable();
 
 /**
  * One model of a provider's list (model-catalogue KD-2): what the provider reported, in the catalogue's fields. A
- * value it did not report is `null`; the marks and levels are then those of a model added by hand.
+ * value it did not report is `null`; the marks and levels of a chat model are then those of a model added by hand
+ * (`NEW_CHAT_MODEL_FIELDS`). An embedding model carries only its id and name.
  */
-export const ProviderModelSchema = z.object({
-  /** `<provider>/<name at the provider>`. */
-  id: ModelIdSchema,
-  purpose: ModelPurposeSchema,
-  name: ModelNameSchema.nullable(),
-  contextWindowTokens: ContextWindowTokensSchema,
-  maxOutputTokens: MaxOutputTokensSchema,
-  /** Ascending; empty when the provider did not report levels. */
-  reasoningLevels: z.array(ModelReasoningLevelSchema),
-  toolCalling: ToolCallingMarkSchema,
-  vision: VisionMarkSchema,
-  pdfInput: PdfInputMarkSchema,
-  description: ModelDescriptionSchema,
-  prices: z.object({
-    inputUsdPerMTok: ReportedPriceSchema,
-    outputUsdPerMTok: ReportedPriceSchema,
-    cacheWriteUsdPerMTok: ReportedPriceSchema,
-    cacheReadUsdPerMTok: ReportedPriceSchema,
+export const ProviderModelSchema = z.discriminatedUnion('purpose', [
+  z.object({
+    /** `<provider>/<name at the provider>`. */
+    id: ModelIdSchema,
+    purpose: z.literal(ModelPurposeSchema.enum.chat),
+    name: ModelNameSchema.nullable(),
+    contextWindowTokens: TokenCountSchema,
+    maxOutputTokens: TokenCountSchema,
+    /** Ascending; empty when the provider did not report levels. */
+    reasoningLevels: z.array(ModelReasoningLevelSchema),
+    toolCalling: ToolCallingMarkSchema,
+    vision: VisionMarkSchema,
+    pdfInput: PdfInputMarkSchema,
+    description: ModelDescriptionSchema,
+    prices: z.record(PriceRatesSchema.keyof(), ReportedPriceSchema),
+    /** A catalogue model has this id. */
+    inCatalogue: z.boolean(),
   }),
-  /** A catalogue model has this id. */
-  inCatalogue: z.boolean(),
-});
+  z.object({
+    id: ModelIdSchema,
+    purpose: z.literal(ModelPurposeSchema.enum.embedding),
+    name: ModelNameSchema.nullable(),
+    inCatalogue: z.boolean(),
+  }),
+]);
 export type ProviderModel = z.infer<typeof ProviderModelSchema>;
 
 /**
@@ -509,9 +550,7 @@ export type UpdateGrantBody = z.infer<typeof UpdateGrantBodySchema>;
  * model is disabled (model-catalogue KD-4).
  */
 export const ModelUnavailableReasonSchema = z.enum([
-  'provider_missing',
-  'provider_disabled',
-  'provider_key_missing',
+  ...ProviderRefusalReasonSchema.options,
   'model_disabled',
 ]);
 export type ModelUnavailableReason = z.infer<
@@ -535,7 +574,7 @@ export const MyModelSchema = z.object({
   reasoningLevels: z.array(ModelReasoningLevelSchema),
   vision: VisionMarkSchema,
   toolCalling: ToolCallingMarkSchema,
-  contextWindowTokens: ContextWindowTokensSchema,
+  contextWindowTokens: TokenCountSchema,
   description: ModelDescriptionSchema,
   main: MainMarkSchema,
 });

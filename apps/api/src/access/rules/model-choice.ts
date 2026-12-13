@@ -1,8 +1,9 @@
-import type { ModelVerdict, ProviderReadiness } from '@overture-os/agents';
-import type {
-  ModelRefusedReason,
-  ModelUnavailableReason,
-  ReasoningLevel,
+import type { ModelVerdict } from '@overture-os/agents';
+import {
+  type ModelRefusedReason,
+  type ProviderReadiness,
+  providerRefusalReason,
+  type ReasoningLevel,
 } from '@overture-os/contracts';
 
 export interface ModelChoiceInput {
@@ -11,13 +12,6 @@ export interface ModelChoiceInput {
   /** The readiness of the chosen model's provider. */
   readonly readiness: ProviderReadiness;
   readonly reasoning: ReasoningLevel;
-}
-
-/** `unavailableReason` of "My access" and of a refused choice: `null` for a ready provider. */
-export function unavailableReasonOf(
-  readiness: ProviderReadiness,
-): ModelUnavailableReason | null {
-  return readiness === 'ready' ? null : `provider_${readiness}`;
 }
 
 /**
@@ -29,7 +23,7 @@ export function modelChoiceRefusal(
   input: ModelChoiceInput,
 ): ModelRefusedReason | null {
   if (input.verdict.kind === 'refused') return input.verdict.reason;
-  const unavailable = unavailableReasonOf(input.readiness);
+  const unavailable = providerRefusalReason(input.readiness);
   if (unavailable !== null) return unavailable;
   const levels = input.verdict.reasoningLevels;
   const levelTaken =

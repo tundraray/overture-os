@@ -4,6 +4,7 @@ import {
   type DeltaKind,
   type FileSummary,
   modelProvider,
+  type ProviderRefusalReason,
   type ReasoningLevel,
   sentReasoningLevel,
 } from '@overture-os/contracts';
@@ -40,7 +41,6 @@ import {
   fileLine,
 } from './file-parts';
 import { providerAdapter } from './providers/adapters';
-import { providerReadiness } from './providers/provider-readiness';
 import {
   AgentsProviders,
   type ProviderConnection,
@@ -94,13 +94,14 @@ const DEFAULT_MAX_OUTPUT_TOKENS = 16_000;
 const UNPARSED_ARGS_LOGGED_CHARS = 500;
 
 /**
- * The output limit of the model by its verdict or its catalogue limits, or the default for a model without one
- * (KD-4); the compaction step's answer room is this limit (context-compaction KD-3).
+ * The output limit of the model by its verdict, or the default for a model without one or a refused one (KD-4);
+ * the compaction step's answer room is this limit (context-compaction KD-3).
  */
-export function outputLimitOf(verdict: {
-  readonly maxOutputTokens: number | null;
-}): number {
-  return verdict.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS;
+export function outputLimitOf(verdict: ModelVerdict): number {
+  return (
+    (verdict.kind === 'allowed' ? verdict.maxOutputTokens : null) ??
+    DEFAULT_MAX_OUTPUT_TOKENS
+  );
 }
 
 /**
@@ -156,6 +157,8 @@ export interface ModelCallRequest {
    * user's rights are checked, his quota is not, and the ledger row has no owner.
    */
   readonly payerId: string | null;
+  /** The gate's verdict on `model` for this call, asked once by the step: a refusal starts no call. */
+  readonly verdict: ModelVerdict;
 }
 
 /** A one-off text of the model outside any task, such as a conversation title. */
@@ -199,9 +202,7 @@ export interface ModelAnswer {
 export type ModelFailureReason = Extract<
   AgentFailureReason,
   | 'model_error'
-  | 'provider_missing'
-  | 'provider_disabled'
-  | 'provider_key_missing'
+  | ProviderRefusalReason
   | 'provider_key_rejected'
   | 'provider_unavailable'
   | 'provider_tools_rejected'
@@ -544,14 +545,14 @@ export class ModelClient {
     @Inject(TokenLedger) private readonly ledger: Pick<TokenLedger, 'record'>,
     @Inject(AGENTS_LOGGER) logger: Logger,
     /**
-     * Asked once before every call: a refused call does not start (KD-4). `completeText`
-     * takes its model from `defaultChatModel`.
+     * Asked by `completeText` for its default chat model (`defaultChatModel`) and its verdict: a refused
+     * call does not start (KD-4). An agent's call comes with its step's verdict.
      */
     @Inject(ACCESS_GATE)
     private readonly access: Pick<AccessGate, 'model' | 'defaultChatModel'>,
     /** The provider's connection, read after the verdict on every call, never kept (KD-2, ADR-0019). */
     @Inject(AgentsProviders)
-    private readonly providers: Pick<AgentsProviders, 'connection'>,
+    private readonly providers: Pick<AgentsProviders, 'readyConnection'>,
     /** Gets the `access_denied` record of a refused title (KD-6); a step's refusal is audited by the step. */
     @Inject(ACCESS_AUDIT) private readonly audit: AccessAudit,
     /** Times the request for the logs. */
@@ -568,18 +569,24 @@ export class ModelClient {
   }
 
   /**
-   * Asks `AccessGate.model` once, before the request: a refusal gives `not_started` with the verdict and
+   * Goes with the step's verdict (`request.verdict`): a refusal gives `not_started` with the verdict and
    * the model is not called. Then reads the provider's connection: a provider that is not ready gives
    * `model_error` with its reason, without a request. An answered request is a ledger row, and so is one
    * cut by a cancel or by a failure after its answer began; a request the provider rejected before any
    * output is not.
    */
   async call(request: ModelCallRequest): Promise<ModelCallResult> {
-    const verdict = await this.verdictOf(
-      request,
-      request.logger.child({ agentId: request.taskId, taskId: request.taskId }),
-    );
-    if (verdict.kind === 'refused') return { kind: 'not_started', verdict };
+    const { verdict } = request;
+    if (verdict.kind === 'refused') {
+      request.logger.warn('access gate refused a model call', {
+        agentId: request.taskId,
+        ownerId: request.ownerId,
+        model: request.model,
+        payerId: request.payerId,
+        ...refusalFields(verdict),
+      });
+      return { kind: 'not_started', verdict };
+    }
     const connected = await this.connectionOf(request.model, request.logger);
     if (connected.kind === 'model_error') return connected;
     // The stored level stays; the call goes on a level of the model (model-catalogue runtime KD-1).
@@ -690,11 +697,16 @@ export class ModelClient {
       });
       throw new ModelNotConfiguredError();
     }
-    const verdict = await this.verdictOf(
-      { ownerId: request.ownerId, model, payerId: request.ownerId },
-      logger,
+    const verdict = await this.access.model(
+      request.ownerId,
+      model,
+      request.ownerId,
     );
     if (verdict.kind === 'refused') {
+      logger.warn('access gate refused a model call', {
+        model,
+        ...refusalFields(verdict),
+      });
       if (verdict.reason === 'owner_disabled')
         throw new OwnerDisabledError(request.ownerId);
       await this.audit(modelDeniedEntry(request.ownerId, model, verdict));
@@ -797,40 +809,13 @@ export class ModelClient {
     model: string,
     logger: Logger,
   ): Promise<Connected | ModelError> {
+    const ready = await this.providers.readyConnection(model);
+    if (ready.kind === 'ready')
+      return { kind: 'connected', connection: ready.connection };
     const provider = modelProvider(model);
-    const connection = await this.providers.connection(provider);
-    const readiness = providerReadiness(connection);
-    if (connection !== null && readiness === 'ready')
-      return { kind: 'connected', connection };
-    const reason: ModelFailureReason =
-      readiness === 'disabled'
-        ? 'provider_disabled'
-        : readiness === 'key_missing'
-          ? 'provider_key_missing'
-          : 'provider_missing';
+    const { reason } = ready;
     logger.warn('model provider not ready', { model, provider, reason });
     return { kind: 'model_error', reason, provider, statusCode: null };
-  }
-
-  /** The gate's verdict for one call, asked once before the request; a refusal is logged. */
-  private async verdictOf(
-    {
-      ownerId,
-      model,
-      payerId,
-    }: Pick<ModelCallRequest, 'ownerId' | 'model' | 'payerId'>,
-    logger: Logger,
-  ): Promise<ModelVerdict> {
-    const verdict = await this.access.model(ownerId, model, payerId);
-    if (verdict.kind === 'refused') {
-      logger.warn('access gate refused a model call', {
-        ownerId,
-        model,
-        payerId,
-        ...refusalFields(verdict),
-      });
-    }
-    return verdict;
   }
 
   /**

@@ -2,7 +2,7 @@ import type {
   ModelProviderCheck,
   ModelProviderKind,
 } from '@overture-os/contracts';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   type EmbeddingInputType,
@@ -10,7 +10,6 @@ import {
   providerAdapter,
 } from './adapters';
 import {
-  type CheckFetch,
   checkProvider,
   loadProviderModels,
   type ProviderConnection,
@@ -93,17 +92,32 @@ const ROWS: readonly KindRow[] = [
   },
 ];
 
+/** The network as the registry calls it: the global `fetch`, stubbed per test. */
+type Fetch = (url: string, init: RequestInit) => Promise<Response>;
+
+const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+
+/** The provider the next requests reach, and the registry's timeout cut to `timeoutMs` when given. */
+function network(fetch: Fetch, timeoutMs?: number): void {
+  vi.stubGlobal('fetch', fetch);
+  if (timeoutMs !== undefined)
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation(() =>
+      realTimeout(timeoutMs),
+    );
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
 interface SentRequest {
   readonly url: string;
   readonly headers: unknown;
 }
 
 /** A provider that answers every request with `status` and `body`, recording what it was sent. */
-function answering(
-  status: number,
-  body: string,
-  sent: SentRequest[],
-): CheckFetch {
+function answering(status: number, body: string, sent: SentRequest[]): Fetch {
   return async (url, init) => {
     sent.push({ url, headers: init.headers });
     return new Response(body, { status });
@@ -111,7 +125,7 @@ function answering(
 }
 
 /** A provider that never answers: the request ends only by its own timeout. */
-const silent: CheckFetch = (_url, init) =>
+const silent: Fetch = (_url, init) =>
   new Promise((_resolve, reject) => {
     init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
   });
@@ -151,23 +165,19 @@ describe('provider adapters', () => {
 
     const sent: SentRequest[] = [];
     const works: ModelProviderCheck = { result: 'works', message: null };
-    await expect(
-      checkProvider(connection, { fetch: answering(200, '{"data":[]}', sent) }),
-    ).resolves.toEqual(works);
+    network(answering(200, '{"data":[]}', sent));
+    await expect(checkProvider(connection)).resolves.toEqual(works);
     expect(sent).toEqual([{ url: row.checkUrl, headers: row.keyHeader }]);
 
     const keyRejected: ModelProviderCheck = {
       result: 'key_rejected',
       message: '401 invalid key',
     };
-    await expect(
-      checkProvider(connection, { fetch: answering(401, 'invalid key', []) }),
-    ).resolves.toEqual(keyRejected);
+    network(answering(401, 'invalid key', []));
+    await expect(checkProvider(connection)).resolves.toEqual(keyRejected);
 
-    const unanswered = await checkProvider(connection, {
-      fetch: silent,
-      timeoutMs: SHORT_TIMEOUT_MS,
-    });
+    network(silent, SHORT_TIMEOUT_MS);
+    const unanswered = await checkProvider(connection);
     expect(unanswered.result).toBe('unreachable');
     expect(unanswered.message).not.toBeNull();
   });
@@ -188,7 +198,7 @@ function connectionOf(kind: ModelProviderKind): ProviderConnection {
 function paged(
   pages: Readonly<Record<string, unknown>>,
   sent: string[],
-): CheckFetch {
+): Fetch {
   return async (url) => {
     sent.push(url);
     const page = pages[url];
@@ -199,7 +209,9 @@ function paged(
 }
 
 /** A model the provider reported nothing about but its id. */
-function unreported(id: string): ProviderModelView {
+function unreported(
+  id: string,
+): Extract<ProviderModelView, { purpose: 'chat' }> {
   return {
     id,
     purpose: 'chat',
@@ -339,10 +351,9 @@ const LIST_ROWS: readonly ListRow[] = [
         description: 'D'.repeat(500),
       },
       {
-        ...unreported('local/text-embedding'),
+        id: 'local/text-embedding',
         purpose: 'embedding',
         name: 'Embedding',
-        toolCalling: false,
       },
     ],
   },
@@ -413,7 +424,7 @@ const LIST_ROWS: readonly ListRow[] = [
 function slowPages(
   pages: Readonly<Record<string, unknown>>,
   delayMs: number,
-): CheckFetch {
+): Fetch {
   return (url, init) =>
     new Promise((resolve, reject) => {
       const timer = setTimeout(
@@ -444,11 +455,11 @@ const ANTHROPIC_PAGES = {
 describe('provider model list load', () => {
   it.each(LIST_ROWS)('$kind reads its page', async (row) => {
     const sent: string[] = [];
-    await expect(
-      loadProviderModels(connectionOf(row.kind), {
-        fetch: paged({ [row.url]: row.page }, sent),
-      }),
-    ).resolves.toEqual({ result: 'works', models: row.models });
+    network(paged({ [row.url]: row.page }, sent));
+    await expect(loadProviderModels(connectionOf(row.kind))).resolves.toEqual({
+      result: 'works',
+      models: row.models,
+    });
     expect(sent).toEqual([row.url]);
   });
 
@@ -474,9 +485,8 @@ describe('provider model list load', () => {
     },
   ])('$kind reads every page', async ({ kind, pages, ids }) => {
     const sent: string[] = [];
-    const load = await loadProviderModels(connectionOf(kind), {
-      fetch: paged(pages, sent),
-    });
+    network(paged(pages, sent));
+    const load = await loadProviderModels(connectionOf(kind));
     expect(sent).toEqual(Object.keys(pages));
     expect(
       load.result === 'works' ? load.models.map((model) => model.id) : load,
@@ -515,10 +525,8 @@ describe('provider model list load', () => {
       result: 'unreachable',
     },
   ])('$name gives $result', async ({ kind, fetch, timeoutMs, result }) => {
-    const load = await loadProviderModels(connectionOf(kind), {
-      fetch,
-      timeoutMs,
-    });
+    network(fetch, timeoutMs);
+    const load = await loadProviderModels(connectionOf(kind));
     expect(load).toEqual({ result, message: expect.stringMatching(/\S/) });
   });
 });

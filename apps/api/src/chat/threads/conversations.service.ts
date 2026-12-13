@@ -1001,14 +1001,14 @@ export class ConversationsService {
       starredSeqs,
       closedReason,
       compactable,
-      limits,
+      nextModel,
     ] = await Promise.all([
       this.selection(threadId, ownerId, focusTools(rootDecisions)),
       this.mentions.unavailable(ownerId, mentionRefsOf(window.entries)),
       this.prompts.starredSeqs(threadId, ownerId, window.entries),
       training === undefined ? null : this.training.closedReason(training),
       this.compactable(threadId, task, training !== undefined),
-      this.access.contextLimits(nextTurn.model),
+      this.access.findModel(nextTurn.model),
     ]);
     return {
       thread,
@@ -1024,7 +1024,9 @@ export class ConversationsService {
         // The root's last call after its last compaction: the compaction clears it (context-compaction KD-7).
         contextTokens: conversation.lastInputTokens,
         // The step's own rule, by the model of the next turn (chat-elements KD-5, Invariant 4).
-        compactionThreshold: compactionThreshold(limits.contextWindowTokens),
+        compactionThreshold: compactionThreshold(
+          nextModel?.purpose === 'chat' ? nextModel.contextWindowTokens : null,
+        ),
         costUsd: Number(costUsd),
       },
       ...toWindowFields(window, query),

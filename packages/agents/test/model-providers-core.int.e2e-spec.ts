@@ -61,10 +61,10 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { TextDelta } from '@overture-os/agents';
-import type { ModelProviderKind } from '@overture-os/contracts';
+import type { ModelPrice, ModelProviderKind } from '@overture-os/contracts';
 import { type Database, runtimeModelCalls } from '@overture-os/db';
 import { FIXTURE_SHARED_TOKEN, fixtureCallsOf } from '@overture-os/mcp-fixture';
-import { type ModelPrice, monthOf } from '@overture-os/runtime';
+import { monthOf } from '@overture-os/runtime';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -144,10 +144,13 @@ const REPLACED_KEY = 'mp-fake-anthropic-key-2';
 
 /** The catalogue price of every model of the test: input 1, cache read 0.125, output 5 USD per million tokens. */
 const MODEL_PRICE: ModelPrice = {
-  inputUsdPerMTok: 1,
-  outputUsdPerMTok: 5,
-  cacheWriteUsdPerMTok: 1.25,
-  cacheReadUsdPerMTok: 0.125,
+  prices: {
+    inputUsdPerMTok: 1,
+    outputUsdPerMTok: 5,
+    cacheWriteUsdPerMTok: 1.25,
+    cacheReadUsdPerMTok: 0.125,
+  },
+  longContext: null,
 };
 
 /** One answered call at {@link MODEL_PRICE}: 2 000 x 1 + 8 000 x 0.125 + 20 x 5 = 3 100 micro-USD (AC-10.1). */
@@ -448,10 +451,7 @@ describe('model-providers / core - agents integration (real Postgres, provider f
         apiKey: row.key,
       });
       cleanups.push(async () => {
-        await harness.agents.providers.remove({
-          name: row.provider,
-          catalogModels: 0,
-        });
+        await harness.agents.providers.remove(row.provider);
       });
     }
     suite = { harness, fakes };

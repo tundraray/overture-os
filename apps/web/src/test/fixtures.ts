@@ -775,7 +775,6 @@ export function modelProviderView(
     name: 'anthropic',
     kind: 'anthropic',
     baseUrl: null,
-    effectiveBaseUrl: 'https://api.anthropic.com',
     enabled: true,
     apiKeySet: true,
     apiKeyLast4: 'x7Qa',

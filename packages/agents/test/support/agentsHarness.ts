@@ -27,6 +27,7 @@ import {
   BuiltinKeySchema,
   CHAT_BUILTIN_KEY,
   type DeepAgentContent,
+  type ModelPrice,
   TaskStatusSchema,
 } from '@overture-os/contracts';
 import {
@@ -64,7 +65,6 @@ import {
 
 export { toolCallRowsOf } from '@overture-os/agents/testing';
 import {
-  type ModelPrice,
   parseRuntimeConfig,
   type RuntimeConfig,
   RuntimeWorkers,
@@ -114,16 +114,22 @@ export const TEST_MODEL_CHOSEN = `${HARNESS_PROVIDER}/test-chosen`;
 /** The model catalogue of every harness: both models, rates exact in binary. */
 const TEST_MODEL_PRICES: Readonly<Record<string, ModelPrice>> = {
   [TEST_MODEL_DEFAULT]: {
-    inputUsdPerMTok: 1,
-    outputUsdPerMTok: 5,
-    cacheWriteUsdPerMTok: 1.25,
-    cacheReadUsdPerMTok: 0.125,
+    prices: {
+      inputUsdPerMTok: 1,
+      outputUsdPerMTok: 5,
+      cacheWriteUsdPerMTok: 1.25,
+      cacheReadUsdPerMTok: 0.125,
+    },
+    longContext: null,
   },
   [TEST_MODEL_CHOSEN]: {
-    inputUsdPerMTok: 3,
-    outputUsdPerMTok: 15,
-    cacheWriteUsdPerMTok: 3.75,
-    cacheReadUsdPerMTok: 0.375,
+    prices: {
+      inputUsdPerMTok: 3,
+      outputUsdPerMTok: 15,
+      cacheWriteUsdPerMTok: 3.75,
+      cacheReadUsdPerMTok: 0.375,
+    },
+    longContext: null,
   },
 };
 

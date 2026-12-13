@@ -45,6 +45,24 @@ export const ModelProviderStateSchema = z.enum([
 ]);
 export type ModelProviderState = z.infer<typeof ModelProviderStateSchema>;
 
+/** A provider's readiness: its state, or `missing` when no provider of that name is registered. */
+export type ProviderReadiness = ModelProviderState | 'missing';
+
+/** Why a provider that is not ready refuses a call: its readiness with the `provider_` prefix. */
+export const ProviderRefusalReasonSchema = z.enum([
+  'provider_missing',
+  'provider_disabled',
+  'provider_key_missing',
+]);
+export type ProviderRefusalReason = z.infer<typeof ProviderRefusalReasonSchema>;
+
+/** The refusal of a provider by its readiness; `null` — the provider is ready. */
+export function providerRefusalReason(
+  readiness: ProviderReadiness,
+): ProviderRefusalReason | null {
+  return readiness === 'ready' ? null : `provider_${readiness}`;
+}
+
 const BaseUrlSchema = z
   .url({ protocol: /^https?$/ })
   .max(MODEL_PROVIDER_BASE_URL_MAX_LENGTH);
@@ -60,8 +78,6 @@ export const ModelProviderViewSchema = z.object({
   kind: ModelProviderKindSchema,
   /** `null` — the kind's default address. */
   baseUrl: BaseUrlSchema.nullable(),
-  /** The address requests go to: the set one or the kind's default. */
-  effectiveBaseUrl: BaseUrlSchema,
   enabled: z.boolean(),
   apiKeySet: z.boolean(),
   apiKeyLast4: z.string().nullable(),
@@ -121,9 +137,7 @@ export const EmbeddingFailureReasonSchema = z.enum([
   /** The default embedding model is disabled (model-catalogue KD-4). */
   'model_disabled',
   'owner_disabled',
-  'provider_missing',
-  'provider_disabled',
-  'provider_key_missing',
+  ...ProviderRefusalReasonSchema.options,
   'provider_key_rejected',
   'provider_unavailable',
   'provider_error',

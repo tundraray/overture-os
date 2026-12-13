@@ -94,7 +94,7 @@ export class Trainer extends BaseAgent {
   >;
   @Inject(ACCESS_GATE) private readonly access!: AccessGate;
   @Inject(AgentsProviders)
-  private readonly providers!: Pick<AgentsProviders, 'connection'>;
+  private readonly providers!: Pick<AgentsProviders, 'readyConnection'>;
 
   /** The start check of its replays and test runs (`resolveStart`). */
   get startDeps(): StartDeps {

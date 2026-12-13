@@ -1,4 +1,8 @@
-import { AccessErrorCode, type PriceRates } from '@overture-os/contracts';
+import {
+  AccessErrorCode,
+  PRICE_FIELDS,
+  type PriceField,
+} from '@overture-os/contracts';
 import { isApiRequestError } from '@/lib/api/api-request';
 import {
   modelRules,
@@ -10,15 +14,6 @@ import {
  * The provider's model list, pure parts (model-catalogue design-web KD-3): which fields of a review row the
  * administrator must fill, and where the server's refusal of "Add" is shown.
  */
-
-type PriceField = keyof PriceRates;
-
-const PRICE_FIELDS: readonly PriceField[] = [
-  'inputUsdPerMTok',
-  'outputUsdPerMTok',
-  'cacheWriteUsdPerMTok',
-  'cacheReadUsdPerMTok',
-];
 
 /**
  * The fields a review row draws, by their path in a `CreateCatalogModelBody`; the value is the row's error key,

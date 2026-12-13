@@ -1,14 +1,14 @@
 import { PROVIDER_KINDS } from '@overture-os/agents';
 import {
-  ModelReasoningLevelSchema,
+  ascendingLevels,
   modelProvider,
+  NEW_CHAT_MODEL_FIELDS,
   type CatalogModel,
   type CreateCatalogModelBody,
   type ModelDefaultInvalidReason,
   type ModelProviderInvalidReason,
   type ModelProviderKind,
   type ModelPurpose,
-  type ModelReasoningLevel,
   type UpdateCatalogModelBody,
 } from '@overture-os/contracts';
 
@@ -37,15 +37,6 @@ const UPDATE_FIELDS: readonly (keyof UpdateCatalogModelBody)[] = [
   ...new Set([...FIELDS_OF.chat, ...FIELDS_OF.embedding]),
 ];
 
-/** The levels in the platform's ascending order (model-catalogue FR-03). */
-function ascending(
-  levels: readonly ModelReasoningLevel[],
-): ModelReasoningLevel[] {
-  return ModelReasoningLevelSchema.options.filter((level) =>
-    levels.includes(level),
-  );
-}
-
 /**
  * A model of POST /api/admin/models as the catalogue keeps it (model-catalogue KD-1, AC-03.4, AC-04.6): enabled and
  * not main; a chat model calls tools, reads no PDF and does not reason unless the body says so, its levels ascending.
@@ -68,13 +59,17 @@ export function newCatalogModel(body: CreateCatalogModelBody): CatalogModel {
     purpose: body.purpose,
     prices: body.prices,
     longContext: body.longContext,
-    reasoningLevels: ascending(body.reasoningLevels ?? []),
-    vision: body.vision ?? false,
-    contextWindowTokens: body.contextWindowTokens ?? null,
-    maxOutputTokens: body.maxOutputTokens ?? null,
-    toolCalling: body.toolCalling ?? true,
-    pdfInput: body.pdfInput ?? false,
-    description: body.description ?? null,
+    reasoningLevels: ascendingLevels(
+      body.reasoningLevels ?? NEW_CHAT_MODEL_FIELDS.reasoningLevels,
+    ),
+    vision: body.vision ?? NEW_CHAT_MODEL_FIELDS.vision,
+    contextWindowTokens:
+      body.contextWindowTokens ?? NEW_CHAT_MODEL_FIELDS.contextWindowTokens,
+    maxOutputTokens:
+      body.maxOutputTokens ?? NEW_CHAT_MODEL_FIELDS.maxOutputTokens,
+    toolCalling: body.toolCalling ?? NEW_CHAT_MODEL_FIELDS.toolCalling,
+    pdfInput: body.pdfInput ?? NEW_CHAT_MODEL_FIELDS.pdfInput,
+    description: body.description ?? NEW_CHAT_MODEL_FIELDS.description,
     main: false,
     enabled: true,
     provider,
@@ -187,7 +182,7 @@ export function modelUpdateRule(
       name: change.name ?? before.name,
       prices: change.prices ?? before.prices,
       longContext: nullableChange(change.longContext, before.longContext),
-      reasoningLevels: ascending(
+      reasoningLevels: ascendingLevels(
         change.reasoningLevels ?? before.reasoningLevels,
       ),
       vision: change.vision ?? before.vision,

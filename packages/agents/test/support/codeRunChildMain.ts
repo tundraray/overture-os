@@ -12,8 +12,8 @@ import {
 } from '@overture-os/agents/testing';
 import { consoleSink, createLogger } from '@overture-os/common';
 import { DATABASE, type Database } from '@overture-os/db';
-import { RUN_CODE_TOOL } from '@overture-os/contracts';
-import { type ModelPrice, parseRuntimeConfig } from '@overture-os/runtime';
+import { type ModelPrice, RUN_CODE_TOOL } from '@overture-os/contracts';
+import { parseRuntimeConfig } from '@overture-os/runtime';
 import { runtimeModules, serveHarness } from '@overture-os/runtime/testing';
 import { Test } from '@nestjs/testing';
 import {
@@ -41,10 +41,13 @@ import { agentsModule } from './runtimeContext';
 /** The catalogue of the child: {@link CHILD_MODEL} priced as in `agentsHarness.ts`, input 1, output 5 USD per million tokens. */
 const CHILD_MODEL_PRICES: Readonly<Record<string, ModelPrice>> = {
   [CHILD_MODEL]: {
-    inputUsdPerMTok: 1,
-    outputUsdPerMTok: 5,
-    cacheWriteUsdPerMTok: 1.25,
-    cacheReadUsdPerMTok: 0.125,
+    prices: {
+      inputUsdPerMTok: 1,
+      outputUsdPerMTok: 5,
+      cacheWriteUsdPerMTok: 1.25,
+      cacheReadUsdPerMTok: 0.125,
+    },
+    longContext: null,
   },
 };
 

@@ -62,7 +62,6 @@ import {
   type HistoryEntry,
   type LibraryChoices,
   type McpServerSummary,
-  type ModelProviderKind,
   type ModelProviderView,
   type ModelUnavailableReason,
   type MyModel,
@@ -206,12 +205,6 @@ async function withBody<Body>(
       );
 }
 
-const DEFAULT_URL: Readonly<Record<ModelProviderKind, string>> = {
-  anthropic: 'https://api.anthropic.com',
-  gemini: 'https://generativelanguage.googleapis.com',
-  openai_compatible: 'https://api.openai.com/v1',
-};
-
 /**
  * The administrator, the «Models» reads and the provider changes as an in-memory store behind MSW: a change answers from
  * the store and every read returns it, so what a row shows after a change can only come from the new read. A key is kept
@@ -241,7 +234,6 @@ function modelsBackend(
           name: body.name,
           kind: body.kind,
           baseUrl: body.baseUrl ?? null,
-          effectiveBaseUrl: body.baseUrl ?? DEFAULT_URL[body.kind],
           apiKeySet: body.apiKey !== undefined,
           apiKeyLast4: body.apiKey?.slice(-4) ?? null,
           keyRequired,
@@ -279,7 +271,6 @@ function modelsBackend(
             ...found,
             ...key,
             baseUrl,
-            effectiveBaseUrl: baseUrl ?? DEFAULT_URL[found.kind],
             enabled: body.enabled ?? found.enabled,
           });
           store.providers[index] = changed;
@@ -521,7 +512,6 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
       modelProviderView({
         name: 'google',
         kind: 'gemini',
-        effectiveBaseUrl: DEFAULT_URL.gemini,
         apiKeyLast4: 'Gm4k',
         catalogModels: 2,
       }),
@@ -529,7 +519,6 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
         name: 'local',
         kind: 'openai_compatible',
         baseUrl: 'http://vllm.corp:8000/v1',
-        effectiveBaseUrl: 'http://vllm.corp:8000/v1',
         apiKeySet: false,
         apiKeyLast4: null,
         keyRequired: false,
@@ -659,7 +648,6 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
       modelProviderView({
         name: 'google',
         kind: 'gemini',
-        effectiveBaseUrl: DEFAULT_URL.gemini,
         apiKeyLast4: 'Gm4k',
       }),
     ];
@@ -1161,7 +1149,6 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
       modelProviderView({
         name: 'google',
         kind: 'gemini',
-        effectiveBaseUrl: DEFAULT_URL.gemini,
         apiKeyLast4: 'Gm4k',
         enabled: false,
         state: 'disabled',
@@ -1170,7 +1157,6 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
         name: 'local',
         kind: 'openai_compatible',
         baseUrl: 'http://vllm.corp:8000/v1',
-        effectiveBaseUrl: 'http://vllm.corp:8000/v1',
         apiKeySet: false,
         apiKeyLast4: null,
         keyRequired: false,

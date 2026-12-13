@@ -1,13 +1,13 @@
 import type { Logger } from '@overture-os/common';
 import {
   type EmbeddingFailureReason,
-  modelProvider,
+  type ModelPrice,
+  priceRecord,
 } from '@overture-os/contracts';
 import {
   type CallUsage,
   CLOCK,
   type Clock,
-  type ModelPrice,
   TokenLedger,
 } from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
@@ -20,7 +20,6 @@ import {
   type EmbeddingInputType,
   providerAdapter,
 } from '../providers/adapters';
-import { providerState } from '../providers/provider-readiness';
 import {
   AgentsProviders,
   type ProviderConnection,
@@ -131,10 +130,8 @@ function unitLength(vector: readonly number[]): number[] {
 /** The input-only price of an embedding model: the catalogue's input rate, zeros elsewhere (KD-6). */
 function inputPrice(inputUsdPerMTok: number): ModelPrice {
   return {
-    inputUsdPerMTok,
-    outputUsdPerMTok: 0,
-    cacheReadUsdPerMTok: 0,
-    cacheWriteUsdPerMTok: 0,
+    prices: { ...priceRecord(() => 0), inputUsdPerMTok },
+    longContext: null,
   };
 }
 
@@ -184,7 +181,7 @@ export class AgentsEmbeddings {
     @Inject(ACCESS_GATE) private readonly access: Pick<AccessGate, 'embedding'>,
     /** The provider's connection, read on every `embed`, never kept (KD-1). */
     @Inject(AgentsProviders)
-    private readonly providers: Pick<AgentsProviders, 'connection'>,
+    private readonly providers: Pick<AgentsProviders, 'readyConnection'>,
     @Inject(TokenLedger) private readonly ledger: Pick<TokenLedger, 'record'>,
     /** Times the calls for the logs. */
     @Inject(CLOCK) private readonly clock: Clock,
@@ -410,21 +407,12 @@ export class AgentsEmbeddings {
     const { model, dimensions } = verdict;
     if (request.texts.length === 0)
       return { kind: 'vectors', vectors: [], model, dimensions };
-    const provider = modelProvider(model);
-    const connection = await this.providers.connection(provider);
-    if (connection === null) {
+    const ready = await this.providers.readyConnection(model);
+    if (ready.kind === 'refused') {
       return unavailable(
-        'provider_missing',
+        ready.reason,
         model,
-        `Provider ${provider} of model ${model} is not registered`,
-      );
-    }
-    const state = providerState(connection);
-    if (state !== 'ready') {
-      return unavailable(
-        `provider_${state}`,
-        model,
-        `Provider ${provider} of model ${model} is ${state}`,
+        `The provider of model ${model} is not ready: ${ready.reason}`,
       );
     }
     return {
@@ -433,7 +421,7 @@ export class AgentsEmbeddings {
       model,
       price: inputPrice(verdict.inputUsdPerMTok),
       dimensions,
-      connection,
+      connection: ready.connection,
     };
   }
 }

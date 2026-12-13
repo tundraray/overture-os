@@ -2,8 +2,8 @@ import type {
   AgentContent,
   ChipRecord,
   DeepAgentContent,
+  ModelPrice,
 } from '@overture-os/contracts';
-import type { ModelPrice } from '@overture-os/runtime';
 
 import { type AuditRecord, OwnerDisabledError } from '../access-gate';
 import {
@@ -45,10 +45,13 @@ const STARTER = '00000000-0000-4000-8000-0000000000b2';
 const DELETED_ID = '00000000-0000-4000-8000-0000000000c3';
 
 const PRICE: ModelPrice = {
-  inputUsdPerMTok: 1,
-  outputUsdPerMTok: 5,
-  cacheWriteUsdPerMTok: 1.25,
-  cacheReadUsdPerMTok: 0.1,
+  prices: {
+    inputUsdPerMTok: 1,
+    outputUsdPerMTok: 5,
+    cacheWriteUsdPerMTok: 1.25,
+    cacheReadUsdPerMTok: 0.1,
+  },
+  longContext: null,
 };
 
 function agentContent(

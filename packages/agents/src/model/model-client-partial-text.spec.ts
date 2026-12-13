@@ -10,6 +10,7 @@ import {
   type Latch,
   userText,
 } from '../testing';
+import type { ModelVerdict } from '../access-gate';
 import type { AgentTurnModelClient } from './mastra-turn';
 import { ModelClient, type ModelCallResult } from './model-client';
 
@@ -29,6 +30,25 @@ const USAGE = {
   outputTokens: 2,
   cacheReadTokens: 0,
   cacheWriteTokens: 0,
+};
+
+/** The verdict every call of these tests goes with. */
+const ALLOWED: ModelVerdict = {
+  kind: 'allowed',
+  price: {
+    prices: {
+      inputUsdPerMTok: 3,
+      outputUsdPerMTok: 15,
+      cacheReadUsdPerMTok: 0.3,
+      cacheWriteUsdPerMTok: 3.75,
+    },
+    longContext: null,
+  },
+  reasoningLevels: [],
+  vision: false,
+  pdfInput: false,
+  maxOutputTokens: null,
+  contextWindowTokens: null,
 };
 
 /** The port: each task's call streams its parts, holds at its latch, then answers or fails as its row says. */
@@ -84,19 +104,7 @@ function modelClientOver(
     { record: async () => ({ callId: 'model-call-1', costUsd: 0 }) },
     logger,
     {
-      model: async () => ({
-        kind: 'allowed',
-        price: {
-          inputUsdPerMTok: 3,
-          outputUsdPerMTok: 15,
-          cacheReadUsdPerMTok: 0.3,
-          cacheWriteUsdPerMTok: 3.75,
-        },
-        reasoningLevels: [],
-        vision: false,
-        pdfInput: false,
-        maxOutputTokens: null,
-      }),
+      model: async () => ALLOWED,
       defaultChatModel: async () => 'anthropic/claude-default',
     },
     createProviderRegistryDouble({ anthropic: 'ready' }),
@@ -124,6 +132,7 @@ function startCall(
     streamsText: options.streamsText,
     reasoning: 'off',
     payerId: 'owner-1',
+    verdict: ALLOWED,
     signal: options.signal,
     logger: loggerDouble(),
   });

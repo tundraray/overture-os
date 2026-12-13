@@ -1,20 +1,27 @@
-import { callCostUsd, type CallUsage, type ModelPrice } from './model-cost';
+import type { ModelPrice } from '@overture-os/contracts';
+
+import { callCostUsd, type CallUsage } from './model-cost';
 
 const FLAT: ModelPrice = {
-  inputUsdPerMTok: 3,
-  outputUsdPerMTok: 15,
-  cacheWriteUsdPerMTok: 3.75,
-  cacheReadUsdPerMTok: 0.3,
+  prices: {
+    inputUsdPerMTok: 3,
+    outputUsdPerMTok: 15,
+    cacheWriteUsdPerMTok: 3.75,
+    cacheReadUsdPerMTok: 0.3,
+  },
+  longContext: null,
 };
 
 const TIERED: ModelPrice = {
   ...FLAT,
-  above: {
-    inputTokens: 200_000,
-    inputUsdPerMTok: 6,
-    outputUsdPerMTok: 22.5,
-    cacheWriteUsdPerMTok: 7.5,
-    cacheReadUsdPerMTok: 0.6,
+  longContext: {
+    aboveInputTokens: 200_000,
+    prices: {
+      inputUsdPerMTok: 6,
+      outputUsdPerMTok: 22.5,
+      cacheWriteUsdPerMTok: 7.5,
+      cacheReadUsdPerMTok: 0.6,
+    },
   },
 };
 

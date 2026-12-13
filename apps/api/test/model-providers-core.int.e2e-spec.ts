@@ -348,22 +348,24 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
     }
   }, TEST_TIMEOUT_MS);
 
-  /** `GET /api/admin/model-providers/:name` as the administrator, 200. */
-  const providerView = (name: string): Promise<ModelProviderView> =>
+  /** `GET /api/admin/model-providers` as the administrator. */
+  const providerList = (): Promise<ModelProviderView[]> =>
     expectBody(
-      apiRequest(harness.app, admin, 'get', `/admin/model-providers/${name}`),
+      apiRequest(harness.app, admin, 'get', '/admin/model-providers'),
       200,
-      ModelProviderViewSchema,
+      z.array(ModelProviderViewSchema),
     );
-  /** `GET /api/admin/model-providers` as the administrator: the names. */
+  /** The provider of the list by its name; a missing one fails the test. */
+  const providerView = async (name: string): Promise<ModelProviderView> => {
+    const view = (await providerList()).find(
+      (provider) => provider.name === name,
+    );
+    if (view === undefined) throw new Error(`provider ${name} is not listed`);
+    return view;
+  };
+  /** The names of the providers. */
   const providerNames = async (): Promise<string[]> =>
-    (
-      await expectBody(
-        apiRequest(harness.app, admin, 'get', '/admin/model-providers'),
-        200,
-        z.array(ModelProviderViewSchema),
-      )
-    ).map((view) => view.name);
+    (await providerList()).map((view) => view.name);
   /** `GET /api/admin/model-defaults` as the administrator. */
   const modelDefaults = (): Promise<ModelDefaults> =>
     expectBody(
@@ -487,7 +489,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         return ProbeLineSchema.parse(JSON.parse(lines[0] ?? ''));
       };
 
-      // Row 1 - When: the administrator adds a Gemini provider with K1 (at the double's address), replaces K1 with K2, reads it back
+      // Row 1 - When: the administrator adds a Gemini provider with K1 (at the double's address), replaces K1 with K2, lists it
       const created = await view(
         call('post', '/admin/model-providers', {
           name: KEYED_PROVIDER,
@@ -501,7 +503,6 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         call('patch', path, { apiKey: INT2_SECOND_KEY }),
         200,
       );
-      const readOne = await view(call('get', path), 200);
       const listed = (
         await expectBody(
           call('get', '/admin/model-providers'),
@@ -510,17 +511,13 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         )
       ).find((provider) => provider.name === KEYED_PROVIDER);
       // Then: only «set» and the last four characters of the current key
-      expect([
-        keyShown(created),
-        keyShown(replaced),
-        keyShown(readOne),
-        keyShown(listed),
-      ]).toEqual([
-        [true, 'A1b2'],
-        [true, 'C3d4'],
-        [true, 'C3d4'],
-        [true, 'C3d4'],
-      ]);
+      expect([keyShown(created), keyShown(replaced), keyShown(listed)]).toEqual(
+        [
+          [true, 'A1b2'],
+          [true, 'C3d4'],
+          [true, 'C3d4'],
+        ],
+      );
       // When: the connection check sends K2 to the double, which echoes it in its 401 body
       const check = await expectBody(
         call('post', `${path}/check`),
@@ -600,10 +597,10 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         `INSERT INTO app.model_providers (name, kind, api_key) VALUES ($1, 'gemini', $2)`,
         [OTHER_INSTANCE_PROVIDER, INT2_OTHER_INSTANCE_KEY],
       );
-      const otherView = await harness.agents.providers.get(
-        OTHER_INSTANCE_PROVIDER,
+      const otherView = (await harness.agents.providers.list()).find(
+        (provider) => provider.name === OTHER_INSTANCE_PROVIDER,
       );
-      expect([otherView.apiKeySet, otherView.apiKeyLast4]).toEqual([
+      expect([otherView?.apiKeySet, otherView?.apiKeyLast4]).toEqual([
         true,
         'E5f6',
       ]);
@@ -633,7 +630,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
   // Behavior: a user with no admin right calls each new admin route -> 403 `ADMIN_REQUIRED`, nothing changed; the administrator's call of
   //   the same request works.
   // Rows (one request each, literal status and `errorCode`; the user's session and the administrator's):
-  //   `GET /api/admin/model-providers`, `POST /api/admin/model-providers`, `GET|PATCH|DELETE /api/admin/model-providers/:name`,
+  //   `GET /api/admin/model-providers`, `POST /api/admin/model-providers`, `PATCH|DELETE /api/admin/model-providers/:name`,
   //   `POST /api/admin/model-providers/:name/check`, `GET /api/admin/models`, `POST /api/admin/models`, `PATCH|DELETE /api/admin/models/:id`,
   //   `GET|PUT /api/admin/model-defaults` -> 403 `ADMIN_REQUIRED`; after the writes a read as the administrator shows the provider, the model and
   //   the defaults unchanged; the connection check made no request to the provider
@@ -682,7 +679,6 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
             apiKey: INT3_USER_KEY,
           },
         },
-        { method: 'get', path: provider },
         {
           method: 'patch',
           path: provider,
@@ -1376,11 +1372,11 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         'delete',
         providerPath,
       );
-      // Then: 204, gone from the list and from reads, and the audit holds its creation and its removal
+      // Then: 204, gone from the list, a second delete is 404, and the audit holds its creation and its removal
       expect(deletedProvider.status).toBe(204);
       expect((await providerNames()).includes(DELETE_PROVIDER)).toBe(false);
       expect(
-        (await expectError(apiRequest(app, admin, 'get', providerPath), 404))
+        (await expectError(apiRequest(app, admin, 'delete', providerPath), 404))
           .errorCode,
       ).toBe('MODEL_PROVIDER_NOT_FOUND');
       expect(await createdOrRemoved()).toEqual([

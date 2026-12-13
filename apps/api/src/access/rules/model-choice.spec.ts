@@ -1,16 +1,21 @@
-import type { ModelVerdict, ProviderReadiness } from '@overture-os/agents';
+import type { ModelVerdict } from '@overture-os/agents';
 import type {
+  ModelPrice,
   ModelRefusedReason,
+  ProviderReadiness,
   ReasoningLevel,
 } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
 import { modelChoiceRefusal } from './model-choice';
 
-const PRICE = {
-  inputUsdPerMTok: 1,
-  outputUsdPerMTok: 5,
-  cacheWriteUsdPerMTok: 1.25,
-  cacheReadUsdPerMTok: 0.1,
+const PRICE: ModelPrice = {
+  prices: {
+    inputUsdPerMTok: 1,
+    outputUsdPerMTok: 5,
+    cacheWriteUsdPerMTok: 1.25,
+    cacheReadUsdPerMTok: 0.1,
+  },
+  longContext: null,
 };
 
 /** An allowed verdict on a model with reasoning levels. */
@@ -21,6 +26,7 @@ const MARKED: ModelVerdict = {
   vision: false,
   pdfInput: false,
   maxOutputTokens: null,
+  contextWindowTokens: null,
 };
 
 /** An allowed verdict on a model with an empty list of reasoning levels. */
@@ -31,6 +37,7 @@ const UNMARKED: ModelVerdict = {
   vision: false,
   pdfInput: false,
   maxOutputTokens: null,
+  contextWindowTokens: null,
 };
 
 const refused = (

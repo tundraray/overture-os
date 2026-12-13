@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { ProviderRefusalReasonSchema } from '../access/model-providers';
+
 /**
  * Value sets of the agents package (design-agents.md, Contract Definitions). They are exported as
  * values: the CHECK domains of the `agent_*` tables in schema `app` are built from them.
@@ -150,9 +152,7 @@ export const ToolRefusalReasonSchema = z.enum([
   /** The catalogue model is disabled, or cannot call tools (model-catalogue KD-4, KD-5). */
   'model_disabled',
   'tools_not_supported',
-  'provider_missing',
-  'provider_disabled',
-  'provider_key_missing',
+  ...ProviderRefusalReasonSchema.options,
   'unknown_agent',
   'invalid_arguments',
   'not_callable_from_code',
@@ -201,9 +201,7 @@ export type ToolPair = z.infer<typeof ToolPairSchema>;
 export const AgentFailureReasonSchema = z.enum([
   'turn_limit',
   'model_error',
-  'provider_missing',
-  'provider_disabled',
-  'provider_key_missing',
+  ...ProviderRefusalReasonSchema.options,
   'provider_key_rejected',
   'provider_unavailable',
   'provider_tools_rejected',

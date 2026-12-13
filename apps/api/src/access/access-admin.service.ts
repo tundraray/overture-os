@@ -112,19 +112,6 @@ export class AccessAdminService {
 
   // ---------- Catalogue ----------
 
-  /** How many catalogue models the provider has; a provider with models is not deleted (AC-01.3). */
-  countModelsOfProvider(name: string): Promise<number> {
-    return this.models.countByProvider(name);
-  }
-
-  /** The ids of the provider's catalogue models: the «already in the catalogue» mark of a loaded list (model-catalogue KD-2). */
-  async modelIdsOfProvider(name: string): Promise<ReadonlySet<string>> {
-    const catalogue = await this.models.list();
-    return new Set(
-      catalogue.filter((row) => row.provider === name).map((row) => row.id),
-    );
-  }
-
   /**
    * Adds the models in one transaction, each with its `admin_change` record; the first refusal rolls all back
    * (model-catalogue KD-3, Flow 2). `providerKinds` — the kind of each provider the ids name, `null` when none is

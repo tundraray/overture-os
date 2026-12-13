@@ -1,7 +1,7 @@
+import type { ProviderReadiness } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
 
 import {
-  type ProviderReadiness,
   type ProviderReadinessInput,
   providerReadiness,
 } from './provider-readiness';

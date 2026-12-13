@@ -6,6 +6,10 @@ import {
   type ModelProviderKind,
   ModelProviderKindSchema,
   type ModelProviderView,
+  modelProvider,
+  type ProviderReadiness,
+  type ProviderRefusalReason,
+  providerRefusalReason,
   type UpdateModelProviderBody,
   ModelProviderErrorCode,
 } from '@overture-os/contracts';
@@ -19,11 +23,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { SECRET_MARK } from '../../access-gate';
 import { AGENTS_LOGGER } from '../../agents.tokens';
 import { PROVIDER_KINDS } from './provider-kinds';
-import {
-  type ProviderReadiness,
-  providerReadiness,
-  providerState,
-} from './provider-readiness';
+import { providerReadiness, providerState } from './provider-readiness';
 import { providerAdapter } from './adapters';
 import {
   type ListedModel,
@@ -33,7 +33,7 @@ import {
 
 export type { ProviderModelView } from './model-list';
 
-/** A provider as the registry shows it; the controller adds `catalogModels` from `AccessService`. */
+/** A provider as the registry shows it; the admin service adds `catalogModels` from the catalogue. */
 export type ProviderRegistryView = Omit<ModelProviderView, 'catalogModels'>;
 
 /** The provider as an audit entry keeps it: no key value, only the mark of a key set, replaced or removed. */
@@ -62,12 +62,6 @@ export type RegistryModelsLoad =
   | { readonly result: 'works'; readonly models: ProviderModelView[] }
   | CheckRefusal;
 
-/** Removal of a provider with the number of its catalogue models, read by the controller (AC-01.3). */
-export interface ModelProviderRemove {
-  readonly name: string;
-  readonly catalogModels: number;
-}
-
 /** What one request to the provider needs, read from its row on every call (KD-1). */
 export interface ProviderConnection {
   readonly name: string;
@@ -76,6 +70,23 @@ export interface ProviderConnection {
   readonly baseUrl: string;
   readonly apiKey: string | null;
   readonly enabled: boolean;
+}
+
+/** The connection of a ready provider, else why it refuses a call (KD-2). */
+export type ReadyConnection =
+  | { readonly kind: 'ready'; readonly connection: ProviderConnection }
+  | { readonly kind: 'refused'; readonly reason: ProviderRefusalReason };
+
+/** The connection as a call takes it: `null` — the provider is not registered. */
+export function readyConnectionOf(
+  connection: ProviderConnection | null,
+): ReadyConnection {
+  if (connection === null)
+    return { kind: 'refused', reason: 'provider_missing' };
+  const reason = providerRefusalReason(providerState(connection));
+  return reason === null
+    ? { kind: 'ready', connection }
+    : { kind: 'refused', reason };
 }
 
 function kindOf(row: ModelProviderRow): ModelProviderKind {
@@ -107,7 +118,6 @@ function viewOf(row: ModelProviderRow): ProviderRegistryView {
     name: row.name,
     kind: connection.kind,
     baseUrl: row.baseUrl,
-    effectiveBaseUrl: connection.baseUrl,
     enabled: row.enabled,
     apiKeySet: row.apiKey !== null,
     apiKeyLast4: row.apiKey === null ? null : row.apiKey.slice(-4),
@@ -152,10 +162,6 @@ export class AgentsProviders {
   async list(): Promise<ProviderRegistryView[]> {
     const rows = await this.providerRows.list();
     return rows.map((row) => viewOf(remembered(row)));
-  }
-
-  async get(name: string): Promise<ProviderRegistryView> {
-    return viewOf(await this.rowOf(name));
   }
 
   /** The provider is created enabled. */
@@ -215,19 +221,14 @@ export class AgentsProviders {
     return write;
   }
 
-  /** Refused with `MODEL_PROVIDER_HAS_MODELS` while the catalogue has models of the provider (Invariant 5). */
-  async remove({
-    name,
-    catalogModels,
-  }: ModelProviderRemove): Promise<ModelProviderRemoval> {
+  /** The caller refuses a provider that still has catalogue models (Invariant 5). */
+  async remove(name: string): Promise<ModelProviderRemoval> {
     const startedAt = Date.now();
-    if (catalogModels > 0) throw providerHasModels(name, catalogModels);
     const row = remembered(await this.providerRows.delete(name));
     if (row === undefined) throw providerNotFound(name);
     const removal = { before: auditStateOf(row, false), after: null };
     this.logger.info('model provider removal done', {
       provider: name,
-      catalogModels,
       kind: removal.before.kind,
       outcome: 'done',
       durationMs: Date.now() - startedAt,
@@ -259,10 +260,10 @@ export class AgentsProviders {
     );
   }
 
-  /** The provider's connection with its key, or `null` when it is not registered. */
-  async connection(name: string): Promise<ProviderConnection | null> {
-    const row = remembered(await this.providerRows.find(name));
-    return row === undefined ? null : connectionOf(row);
+  /** The connection of the model's provider with its key when the provider is ready, else why it refuses the call. */
+  async readyConnection(model: string): Promise<ReadyConnection> {
+    const row = remembered(await this.providerRows.find(modelProvider(model)));
+    return readyConnectionOf(row === undefined ? null : connectionOf(row));
   }
 
   /** One request with the stored address and key; no ledger row, no audit (FR-15). */
@@ -309,13 +310,6 @@ const CHECK_TIMEOUT_MS = 10_000;
 const UNAUTHORIZED = 401;
 const FORBIDDEN = 403;
 
-export type CheckFetch = (url: string, init: RequestInit) => Promise<Response>;
-
-interface ProviderCheckOptions {
-  readonly fetch?: CheckFetch;
-  readonly timeoutMs?: number;
-}
-
 /** A failed check or model list load: what went wrong and the provider's text through the secret mask. */
 export interface CheckRefusal {
   readonly result: 'key_rejected' | 'unreachable';
@@ -357,17 +351,13 @@ function unreachableOf(error: unknown): CheckRefusal {
  */
 export async function checkProvider(
   connection: ProviderConnection,
-  {
-    fetch = globalThis.fetch,
-    timeoutMs = CHECK_TIMEOUT_MS,
-  }: ProviderCheckOptions = {},
 ): Promise<ModelProviderCheck> {
   const request = providerAdapter(connection.kind).checkRequest(connection);
   try {
     const response = await fetch(request.url, {
       method: 'GET',
       headers: request.headers,
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
     });
     return response.ok
       ? { result: 'works', message: null }
@@ -394,13 +384,9 @@ function parsedJson(text: string): unknown {
  */
 export async function loadProviderModels(
   connection: ProviderConnection,
-  {
-    fetch = globalThis.fetch,
-    timeoutMs = CHECK_TIMEOUT_MS,
-  }: ProviderCheckOptions = {},
 ): Promise<RegistryModelsLoad> {
   const adapter = providerAdapter(connection.kind);
-  const signal = AbortSignal.timeout(timeoutMs);
+  const signal = AbortSignal.timeout(CHECK_TIMEOUT_MS);
   const listed: ListedModel[] = [];
   let cursor: string | null = null;
   try {
@@ -431,18 +417,13 @@ export async function loadProviderModels(
   return { result: 'works', models: newestFirst(listed) };
 }
 
-/**
- * An expected refusal of a registry operation (design-core.md, Error handling); the controller maps `code`
- * to its status and passes `count` of `MODEL_PROVIDER_HAS_MODELS` to the body.
- */
+/** An expected refusal of a registry operation (design-core.md, Error handling); the admin service maps `code` to its status. */
 export class ModelProviderError extends Error {
   override readonly name = 'ModelProviderError';
 
   constructor(
     readonly code: ModelProviderErrorCode,
     message: string,
-    /** The provider's models in the catalogue, for `MODEL_PROVIDER_HAS_MODELS`. */
-    readonly count?: number,
   ) {
     super(message);
   }
@@ -459,13 +440,5 @@ function providerNameTaken(name: string): ModelProviderError {
   return new ModelProviderError(
     ModelProviderErrorCode.MODEL_PROVIDER_NAME_TAKEN,
     `Model provider name ${name} is taken`,
-  );
-}
-
-function providerHasModels(name: string, count: number): ModelProviderError {
-  return new ModelProviderError(
-    ModelProviderErrorCode.MODEL_PROVIDER_HAS_MODELS,
-    `Model provider ${name} has ${count} models in the catalogue`,
-    count,
   );
 }

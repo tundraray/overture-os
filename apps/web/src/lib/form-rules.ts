@@ -31,7 +31,8 @@ import {
   type McpServerMode,
   type ModelPurpose,
   type ModelReasoningLevel,
-  type PriceRates,
+  PRICE_FIELDS,
+  type PriceField,
   type UpdateToolResultSettingsBody,
 } from '@overture-os/contracts';
 import type { Formatter } from '@/i18n/formats';
@@ -537,7 +538,6 @@ export function modelProviderRules({
 
 // ---------- Model catalogue (AD-11, MC-30; model-providers MP-06, MC-7) ----------
 
-type PriceField = keyof PriceRates;
 type PriceTexts = Record<PriceField, string>;
 
 export type ModelValues = {
@@ -579,13 +579,6 @@ type ModelField =
   | PriceField
   | 'aboveInputTokens'
   | `long.${PriceField}`;
-
-const PRICE_FIELDS: readonly PriceField[] = [
-  'inputUsdPerMTok',
-  'outputUsdPerMTok',
-  'cacheWriteUsdPerMTok',
-  'cacheReadUsdPerMTok',
-];
 
 const isPrice = (text: string): boolean => {
   const price = parseDecimal(text);

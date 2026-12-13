@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { INT4_MAX } from '../access/access';
+
 /** Model tools of a run with memory (self-learning design-memory.md KD-2). */
 export const MEMORY_TOOLS = ['remember', 'read_memory', 'forget'] as const;
 
@@ -16,11 +18,7 @@ export const MemoryVersionKindSchema = z.enum([
 export type MemoryVersionKind = z.infer<typeof MemoryVersionKindSchema>;
 
 /** A version number of a memory record: from 1 without gaps, within the int4 column. */
-export const MemoryVersionNumberSchema = z
-  .number()
-  .int()
-  .min(1)
-  .max(2_147_483_647);
+export const MemoryVersionNumberSchema = z.number().int().min(1).max(INT4_MAX);
 
 /**
  * A memory record as the memory screens show it. `text` of a deleted record is the text of its last version

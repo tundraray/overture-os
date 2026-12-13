@@ -1,11 +1,14 @@
 import {
+  ascendingLevels,
   MODEL_DESCRIPTION_MAX_LENGTH,
   MODEL_NAME_MAX_LENGTH,
   ModelIdSchema,
-  type ModelPurpose,
   type ModelReasoningLevel,
   ModelReasoningLevelSchema,
+  NEW_CHAT_MODEL_FIELDS,
+  priceRecord,
   type ProviderModel,
+  TokenCountSchema,
 } from '@overture-os/contracts';
 
 /**
@@ -14,8 +17,17 @@ import {
  * and a mark not reported keeps the default of a model added by hand.
  */
 
-/** A model of the list as the registry gives it; the controller adds `inCatalogue`. */
-export type ProviderModelView = Omit<ProviderModel, 'inCatalogue'>;
+type ChatModelView = Omit<
+  Extract<ProviderModel, { purpose: 'chat' }>,
+  'inCatalogue'
+>;
+type EmbeddingModelView = Omit<
+  Extract<ProviderModel, { purpose: 'embedding' }>,
+  'inCatalogue'
+>;
+
+/** A model of the list as the registry gives it; the admin service adds `inCatalogue`. */
+export type ProviderModelView = ChatModelView | EmbeddingModelView;
 
 /** A model of a page and when it appeared at the provider, in ms; `null` — the provider does not say. */
 export interface ListedModel {
@@ -35,9 +47,6 @@ const STANDARD_LEVELS: readonly ModelReasoningLevel[] = [
   'medium',
   'high',
 ];
-
-/** The largest value of an int4 column, the catalogue's bound of a token count. */
-const INT4_MAX = 2_147_483_647;
 
 const PER_MILLION = 1_000_000;
 /** Significant digits a price keeps: drops the float noise of the ×10⁶ (0.0000001 → 0.1, not 0.09999…). */
@@ -67,14 +76,10 @@ function cutText(value: unknown, maxLength: number): string | null {
   return text === '' ? null : text.slice(0, maxLength);
 }
 
-/** A token count the catalogue can hold: a whole number above zero. */
+/** A token count the catalogue can hold; `null` for any other value. */
 function tokens(value: unknown): number | null {
-  return Number.isInteger(value) &&
-    typeof value === 'number' &&
-    value > 0 &&
-    value <= INT4_MAX
-    ? value
-    : null;
+  const count = TokenCountSchema.safeParse(value);
+  return count.success ? count.data : null;
 }
 
 /** Dollars per token (a number or a decimal string) as dollars per million; a negative price is «not set». */
@@ -86,13 +91,6 @@ function pricePerMillion(value: unknown): number | null {
   return Number((perToken * PER_MILLION).toPrecision(PRICE_PRECISION));
 }
 
-/** The reported levels a model may have, ascending; unknown ones are dropped. */
-function knownLevels(values: readonly unknown[]): ModelReasoningLevel[] {
-  return ModelReasoningLevelSchema.options.filter((level) =>
-    values.includes(level),
-  );
-}
-
 /** A model id at the provider the catalogue can take: the whole id passes `ModelIdSchema`. */
 function providerModelName(provider: string, value: unknown): string | null {
   return typeof value === 'string' &&
@@ -101,49 +99,25 @@ function providerModelName(provider: string, value: unknown): string | null {
     : null;
 }
 
-/** The fields a provider may report about a model; the rest keep the defaults. */
-type Reported = Partial<Omit<ProviderModelView, 'id' | 'purpose'>>;
+/** The fields a provider may report about a chat model; the rest keep the defaults. */
+type Reported = Partial<Omit<ChatModelView, 'id' | 'purpose'>>;
 
-const UNREPORTED: Omit<ProviderModelView, 'id' | 'purpose'> = {
+const UNREPORTED: Omit<ChatModelView, 'id' | 'purpose'> = {
   name: null,
-  contextWindowTokens: null,
-  maxOutputTokens: null,
-  reasoningLevels: [],
-  toolCalling: true,
-  vision: false,
-  pdfInput: false,
-  description: null,
-  prices: {
-    inputUsdPerMTok: null,
-    outputUsdPerMTok: null,
-    cacheWriteUsdPerMTok: null,
-    cacheReadUsdPerMTok: null,
-  },
+  ...NEW_CHAT_MODEL_FIELDS,
+  prices: priceRecord(() => null),
 };
 
-/** An embedding model has none of the chat fields: they are as the catalogue rules write them for it. */
-const EMBEDDING_CHAT_FIELDS: Reported = {
-  contextWindowTokens: null,
-  maxOutputTokens: null,
-  reasoningLevels: [],
-  toolCalling: false,
-  vision: false,
-  pdfInput: false,
-  description: null,
-};
-
-function providerModel(
+function chatModel(
   provider: string,
   name: string,
-  purpose: ModelPurpose,
   reported: Reported,
 ): ProviderModelView {
   return {
     id: `${provider}/${name}`,
-    purpose,
+    purpose: 'chat',
     ...UNREPORTED,
     ...reported,
-    ...(purpose === 'embedding' ? EMBEDDING_CHAT_FIELDS : {}),
   };
 }
 
@@ -192,7 +166,7 @@ export function readAnthropicPage(
       const capabilities = field(item, 'capabilities');
       return {
         createdAt: dateMs(field(item, 'created_at')),
-        model: providerModel(provider, name, 'chat', {
+        model: chatModel(provider, name, {
           name: cutText(field(item, 'display_name'), MODEL_NAME_MAX_LENGTH),
           contextWindowTokens: tokens(field(item, 'max_input_tokens')),
           maxOutputTokens: tokens(field(item, 'max_tokens')),
@@ -222,13 +196,21 @@ export function readGeminiPage(
     data,
     (item, name) => {
       const methods = arrayField(item, 'supportedGenerationMethods') ?? [];
-      const purpose = methods.includes(GEMINI_EMBEDDING_METHOD)
-        ? 'embedding'
-        : 'chat';
+      const title = cutText(field(item, 'displayName'), MODEL_NAME_MAX_LENGTH);
+      if (methods.includes(GEMINI_EMBEDDING_METHOD)) {
+        return {
+          createdAt: null,
+          model: {
+            id: `${provider}/${name}`,
+            purpose: 'embedding',
+            name: title,
+          },
+        };
+      }
       return {
         createdAt: null,
-        model: providerModel(provider, name, purpose, {
-          name: cutText(field(item, 'displayName'), MODEL_NAME_MAX_LENGTH),
+        model: chatModel(provider, name, {
+          name: title,
           contextWindowTokens: tokens(field(item, 'inputTokenLimit')),
           maxOutputTokens: tokens(field(item, 'outputTokenLimit')),
           reasoningLevels:
@@ -260,7 +242,7 @@ export function readGeminiPage(
 function openAICompatibleLevels(item: unknown): ModelReasoningLevel[] {
   const reasoning = field(item, 'reasoning');
   const efforts = arrayField(reasoning, 'supported_efforts');
-  if (efforts !== null) return knownLevels(efforts);
+  if (efforts !== null) return ascendingLevels(efforts);
   const parameters = arrayField(item, 'supported_parameters') ?? [];
   return parameters.includes('reasoning') || reasoning === true
     ? [...STANDARD_LEVELS]
@@ -295,7 +277,7 @@ export function readOpenAICompatiblePage(
       const pricing = field(item, 'pricing');
       return {
         createdAt: typeof created === 'number' ? created * 1000 : null,
-        model: providerModel(provider, name, 'chat', {
+        model: chatModel(provider, name, {
           name: cutText(field(item, 'name'), MODEL_NAME_MAX_LENGTH),
           contextWindowTokens:
             tokens(field(item, 'context_length')) ??
