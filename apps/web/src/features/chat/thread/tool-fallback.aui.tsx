@@ -96,8 +96,17 @@ function blockProps({
   argsText,
   result,
   artifact,
+  approval,
 }: ToolCallMessagePartProps): ToolBlockProps {
-  return { callId: toolCallId, toolName, args, argsText, result, artifact };
+  return {
+    callId: toolCallId,
+    toolName,
+    args,
+    argsText,
+    result,
+    artifact,
+    approval,
+  };
 }
 
 /**
@@ -122,6 +131,8 @@ type ToolBlockProps = {
   argsText: string;
   result: unknown;
   artifact: unknown;
+  /** The approval gate of a call that asked the user (`outcomeOf`). */
+  approval: ToolCallMessagePartProps['approval'];
   /** The block's own title (a record tool's, MC-23); the catalogue's or the server's when absent or null. */
   title?: string | null;
   /** The procedure the call runs, given by its record (agent-procedures KD-2). */
@@ -135,6 +146,7 @@ function ToolBlock({
   argsText,
   result,
   artifact,
+  approval,
   title,
   procedure,
 }: ToolBlockProps) {
@@ -160,7 +172,7 @@ function ToolBlock({
 
   const outcome =
     procedure === undefined
-      ? outcomeOf(artifact, toolName)
+      ? outcomeOf({ artifact, toolName, approval })
       : procedure.status === 'completed'
         ? 'success'
         : procedure.status === 'incomplete'

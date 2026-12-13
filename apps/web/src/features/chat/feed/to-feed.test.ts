@@ -959,21 +959,54 @@ describe('toFeed', () => {
     },
   );
 
-  // feed-widgets AC-05.1: a call read before its decision opened keeps its read state in the entry; while the feed's
-  // own agent waits on an open decision for that tool the row reads «awaiting confirmation», as a full read gives it.
-  // Catches a live row that spins as «running» for as long as the card waits.
+  // chat-aui-model FR-10, FR-12: a call that asked the user carries its decision as the library's approval gate — pending
+  // while open, answered, or cancelled — paired by the call's id. Catches a waiting row paired with another call of
+  // the same tool, and a call that ended unanswered still spinning as «running».
   it.each([
     {
-      name: "the feed's agent waits on the tool",
-      agentId: 'root',
-      state: 'awaiting_confirmation',
+      name: 'an open decision of the call',
+      decision: { callId: 'c1', status: 'open', resolution: null },
+      approval: { id: 'i1' },
     },
     {
-      name: "another agent's decision for the same tool",
-      agentId: 'a1',
-      state: 'requested',
+      name: 'an approved decision',
+      decision: {
+        callId: 'c1',
+        status: 'resolved',
+        resolution: { approve: true, args: {} },
+      },
+      approval: { id: 'i1', approved: true },
     },
-  ])('the state of an unfinished call: $name', ({ agentId, state }) => {
+    {
+      name: 'a rejected decision',
+      decision: {
+        callId: 'c1',
+        status: 'resolved',
+        resolution: { approve: false, args: {} },
+      },
+      approval: { id: 'i1', approved: false },
+    },
+    {
+      name: 'a decision cancelled by a stop',
+      decision: { callId: 'c1', status: 'cancelled', resolution: null },
+      approval: { id: 'i1', resolution: 'cancelled' },
+    },
+    {
+      name: 'an open decision of another call of the same tool',
+      decision: { callId: 'c0', status: 'open', resolution: null },
+      approval: undefined,
+    },
+    {
+      name: "an open decision of a subagent's call with the same id",
+      decision: {
+        callId: 'c1',
+        status: 'open',
+        resolution: null,
+        agentId: 'a1',
+      },
+      approval: undefined,
+    },
+  ])('the approval of a call: $name', ({ decision, approval }) => {
     const messages = toFeed(
       feedViewOf(
         conversationView({
@@ -999,13 +1032,15 @@ describe('toFeed', () => {
           decisions: [
             confirmation({
               decisionId: 'i1',
-              agentId,
+              agentId: 'root',
               kind: 'identity.instructions',
               tool: 'set_personal_instructions',
               server: null,
               args: { text: 'Answer briefly.' },
               content: { text: 'Answer briefly.' },
               createdAt: fixtureTime(2.5),
+              resolvedAt: decision.status === 'open' ? null : fixtureTime(2.6),
+              ...decision,
             }),
           ],
         }),
@@ -1019,11 +1054,71 @@ describe('toFeed', () => {
         typeof message.content === 'string' ? [] : message.content,
       )
       .find((part) => part.type === 'tool-call');
-    expect(
-      call?.type === 'tool-call'
-        ? Reflect.get(Object(call.artifact), 'state')
-        : undefined,
-    ).toBe(state);
+    expect(call?.type === 'tool-call' ? call.approval : null).toEqual(approval);
+  });
+
+  // chat-aui-model AC-11.2, AC-12.1: the call's row shows the arguments the call ran with — the user's edit of an
+  // approved request, else the model's. Catches a row that shows the text the user corrected away.
+  it.each([
+    {
+      name: 'an approval with an edit',
+      resolution: { approve: true, args: { text: 'Answer in detail.' } },
+      args: { text: 'Answer in detail.' },
+    },
+    {
+      name: 'a rejection',
+      resolution: { approve: false, args: { text: 'Answer in detail.' } },
+      args: { text: 'Answer briefly.' },
+    },
+  ])('the arguments of an answered call: $name', ({ resolution, args }) => {
+    const messages = toFeed(
+      feedViewOf(
+        conversationView({
+          entries: [
+            task,
+            historyEntry({
+              kind: 'model_answer',
+              seq: 2,
+              content: {
+                text: 'Reply',
+                toolCalls: [
+                  {
+                    callId: 'c1',
+                    tool: 'set_personal_instructions',
+                    server: null,
+                    args: { text: 'Answer briefly.' },
+                    state: 'requested' as const,
+                  },
+                ],
+              },
+            }),
+          ],
+          decisions: [
+            confirmation({
+              decisionId: 'i1',
+              agentId: 'root',
+              kind: 'identity.instructions',
+              tool: 'set_personal_instructions',
+              server: null,
+              args: { text: 'Answer briefly.' },
+              content: { text: 'Answer briefly.' },
+              status: 'resolved',
+              resolution,
+              resolvedAt: fixtureTime(2.6),
+            }),
+          ],
+        }),
+      ),
+      null,
+      [],
+      new Map(),
+    );
+    const call = messages
+      .flatMap((message) =>
+        typeof message.content === 'string' ? [] : message.content,
+      )
+      .find((part) => part.type === 'tool-call');
+    expect(call?.type === 'tool-call' ? call.args : null).toEqual(args);
   });
 
   // feed-widgets AC-05.4, KD-5: an approved record card's call offers "Use in chat" and "Open" by the record it saved,

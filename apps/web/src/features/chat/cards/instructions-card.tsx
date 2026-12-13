@@ -1,5 +1,6 @@
 'use client';
 
+import { ApprovalButton } from '@/components/assistant-ui/elements/approval-card';
 import { useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import {
@@ -8,7 +9,6 @@ import {
   type DecisionRequest,
 } from '@overture-os/contracts';
 import {
-  DecisionButton,
   ErrorLine,
   useCardEdit,
   useDecisionSend,
@@ -114,14 +114,14 @@ export function InstructionsCard({ confirmation, onDecide }: WaitingCardProps) {
       actions={
         editing ? (
           <>
-            <DecisionButton
+            <ApprovalButton
               label={t('saveEdited')}
               variant="default"
               pressed={pressed === 'saveEdited'}
               busy={busy}
               onClick={saveEdited}
             />
-            <DecisionButton
+            <ApprovalButton
               label={t('cancel')}
               variant="outline"
               pressed={false}
@@ -131,14 +131,14 @@ export function InstructionsCard({ confirmation, onDecide }: WaitingCardProps) {
           </>
         ) : (
           <>
-            <DecisionButton
+            <ApprovalButton
               label={t('save')}
               variant="default"
               pressed={pressed === 'save'}
               busy={busy}
               onClick={() => send('save', { approve: true, args: { text } })}
             />
-            <DecisionButton
+            <ApprovalButton
               label={t('edit')}
               variant="outline"
               pressed={false}
@@ -151,7 +151,7 @@ export function InstructionsCard({ confirmation, onDecide }: WaitingCardProps) {
                 editButtonRef.current = element;
               }}
             />
-            <DecisionButton
+            <ApprovalButton
               label={t('reject')}
               variant="ghost"
               pressed={pressed === 'reject'}

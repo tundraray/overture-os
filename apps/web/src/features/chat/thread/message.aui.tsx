@@ -165,8 +165,7 @@ const TurnFile: FC = () => {
 /** The calls of the message that wait for the user: they stand under the chain (TL-03). */
 const waitingCallsOf = (s: AssistantState): string[] =>
   s.message.parts.flatMap((part) =>
-    part.type === 'tool-call' &&
-    outcomeOf(part.artifact, part.toolName) === 'awaiting_confirmation'
+    part.type === 'tool-call' && outcomeOf(part) === 'awaiting_confirmation'
       ? [part.toolCallId]
       : [],
   );

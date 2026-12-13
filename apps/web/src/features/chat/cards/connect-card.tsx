@@ -1,5 +1,6 @@
 'use client';
 
+import { ApprovalButton } from '@/components/assistant-ui/elements/approval-card';
 import {
   createContext,
   useContext,
@@ -16,7 +17,6 @@ import { StatusGlyph } from '@/components/agent-status';
 import { TokenField } from '@/components/secret-field';
 import { buttonVariants } from '@/components/ui/button';
 import {
-  DecisionButton,
   ErrorLine,
   OriginLabel,
   useDecisionSend,
@@ -178,7 +178,7 @@ export function ConnectCard({
       actions={
         <>
           {mode === 'token' ? (
-            <DecisionButton
+            <ApprovalButton
               label={pressed === 'connect' ? t('connecting') : t('connect')}
               variant="default"
               pressed={pressed === 'connect'}
@@ -211,7 +211,7 @@ export function ConnectCard({
               {signingIn ? t('signingIn', { server }) : t('signIn', { server })}
             </a>
           )}
-          <DecisionButton
+          <ApprovalButton
             label={t('notNow')}
             variant="outline"
             pressed={pressed === 'notNow'}

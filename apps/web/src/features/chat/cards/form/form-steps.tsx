@@ -8,7 +8,7 @@ import {
   type Form,
   type FormAnswers,
 } from '@overture-os/contracts';
-import { OptionList } from '@/components/tool-ui/option-list/option-list';
+import { OptionList } from '@/components/assistant-ui/elements/option-list';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';

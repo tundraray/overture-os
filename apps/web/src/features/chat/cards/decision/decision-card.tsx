@@ -1,5 +1,10 @@
 'use client';
 
+import {
+  ApprovalActions,
+  ApprovalButton,
+  ApprovalCardSummary,
+} from '@/components/assistant-ui/elements/approval-card';
 import { useId, useState, type ReactNode } from 'react';
 import { useMessages, useTranslations } from 'next-intl';
 import {
@@ -8,7 +13,6 @@ import {
   type DecisionRequest,
 } from '@overture-os/contracts';
 import {
-  DecisionButton,
   ErrorLine,
   OriginLabel,
   useCardEdit,
@@ -164,14 +168,14 @@ export function DecisionCard({
     );
     actions = (
       <>
-        <DecisionButton
+        <ApprovalButton
           label={tAgents('actionPlan.approve')}
           variant="default"
           pressed={pressed === 'approve'}
           busy={busy}
           onClick={() => void decide('approve', APPROVE)}
         />
-        <DecisionButton
+        <ApprovalButton
           label={tAgents('decision.reject')}
           variant="outline"
           pressed={pressed === 'reject'}
@@ -204,14 +208,14 @@ export function DecisionCard({
     );
     actions = (
       <>
-        <DecisionButton
+        <ApprovalButton
           label={tAgents(primary[record.action])}
           variant={record.action === 'delete' ? 'destructive' : 'default'}
           pressed={pressed === 'approve'}
           busy={busy}
           onClick={() => void decide('approve', APPROVE)}
         />
-        <DecisionButton
+        <ApprovalButton
           label={tAgents('decision.reject')}
           variant="outline"
           pressed={pressed === 'reject'}
@@ -221,63 +225,69 @@ export function DecisionCard({
       </>
     );
   } else if (brief === null) {
+    // decision-card.md, «Действие»: on the library's confirmation card — the action as its title, the technical name
+    // as its subtitle, the arguments as its details.
     body = (
       <>
         <OriginLabel confirmation={confirmation} byChat={byChat} />
-        <div className="flex min-w-0 flex-col">
-          <p className="flex min-w-0 items-baseline gap-1.5">
-            <span className="text-foreground min-w-0 text-ui font-medium break-words">
-              {toolName}
-            </span>
-            {toolTitle === undefined && server !== null && (
-              <span className="text-muted-foreground shrink-0 text-caption font-medium">
-                · {server}
+        <ApprovalCardSummary
+          title={
+            <>
+              <span className="text-foreground min-w-0 text-ui font-medium break-words">
+                {toolName}
               </span>
-            )}
-          </p>
-          {/* A built-in tool's title stands alone, without the technical line (decision-card.md, part 4). */}
-          {toolTitle !== undefined && server !== null && (
-            <p className="text-muted-foreground text-caption font-medium break-words">{`${tool} · ${server}`}</p>
-          )}
-        </div>
-        <ValueRows
-          label={tChat('tool.arguments')}
-          rows={runCode?.rows ?? taskRows ?? valueRows(args, argLabels)}
-          script={runCode?.script}
-          raw={typeof args === 'string' ? args : JSON.stringify(args, null, 2)}
-          disclosure
-          density="ui"
-        />
-        {canCall !== null && <CanCallList items={canCall} />}
+              {toolTitle === undefined && server !== null && (
+                <span className="text-muted-foreground shrink-0 text-caption font-medium">
+                  · {server}
+                </span>
+              )}
+            </>
+          }
+          // A built-in tool's title stands alone, without the technical line (decision-card.md, part 4).
+          subtitle={
+            toolTitle !== undefined && server !== null
+              ? `${tool} · ${server}`
+              : undefined
+          }
+        >
+          <ValueRows
+            label={tChat('tool.arguments')}
+            rows={runCode?.rows ?? taskRows ?? valueRows(args, argLabels)}
+            script={runCode?.script}
+            raw={
+              typeof args === 'string' ? args : JSON.stringify(args, null, 2)
+            }
+            disclosure
+            density="ui"
+          />
+          {canCall !== null && <CanCallList items={canCall} />}
+        </ApprovalCardSummary>
       </>
     );
-    // IM-04: with the third answer "Reject" steps down to `ghost`, "Approve" stays the default.
+    // IM-04: the three answers of the confirmation card — approve, allow in this conversation, reject.
     actions = (
-      <>
-        <DecisionButton
-          label={tAgents('decision.approve')}
-          variant="default"
-          pressed={pressed === 'approve'}
-          busy={busy}
-          onClick={() => void decide('approve', APPROVE)}
-        />
-        {thirdAnswer && (
-          <DecisionButton
-            label={tAgents('decision.allowInConversation')}
-            variant="outline"
-            pressed={pressed === 'allow'}
-            busy={busy}
-            onClick={() => void decide('allow', ALLOW_IN_CONVERSATION)}
-          />
-        )}
-        <DecisionButton
-          label={tAgents('decision.reject')}
-          variant={thirdAnswer ? 'ghost' : 'outline'}
-          pressed={pressed === 'reject'}
-          busy={busy}
-          onClick={() => void decide('reject', REJECT)}
-        />
-      </>
+      <ApprovalActions
+        busy={busy}
+        allowOnce={{
+          label: tAgents('decision.approve'),
+          pressed: pressed === 'approve',
+          onClick: () => void decide('approve', APPROVE),
+        }}
+        alwaysAllow={
+          thirdAnswer
+            ? {
+                label: tAgents('decision.allowInConversation'),
+                pressed: pressed === 'allow',
+                onClick: () => void decide('allow', ALLOW_IN_CONVERSATION),
+              }
+            : undefined
+        }
+        deny={{
+          label: tAgents('decision.reject'),
+          pressed: pressed === 'reject',
+          onClick: () => void decide('reject', REJECT),
+        }}
+      />
     );
   } else if (editing) {
     const values = draft;
@@ -323,14 +333,14 @@ export function DecisionCard({
     );
     actions = (
       <>
-        <DecisionButton
+        <ApprovalButton
           label={tAgents('decision.launchEdited')}
           variant="default"
           pressed={pressed === 'launchEdited'}
           busy={busy}
           onClick={launchEdited}
         />
-        <DecisionButton
+        <ApprovalButton
           label={tAgents('decision.cancelEdit')}
           variant="outline"
           pressed={false}
@@ -359,14 +369,14 @@ export function DecisionCard({
     );
     actions = (
       <>
-        <DecisionButton
+        <ApprovalButton
           label={tAgents('decision.launch')}
           variant="default"
           pressed={pressed === 'launch'}
           busy={busy}
           onClick={() => void decide('launch', launchDecision(brief.text))}
         />
-        <DecisionButton
+        <ApprovalButton
           label={tAgents('decision.edit')}
           variant="outline"
           pressed={false}
@@ -376,7 +386,7 @@ export function DecisionCard({
             editButtonRef.current = element;
           }}
         />
-        <DecisionButton
+        <ApprovalButton
           label={tAgents('decision.reject')}
           variant="ghost"
           pressed={pressed === 'reject'}

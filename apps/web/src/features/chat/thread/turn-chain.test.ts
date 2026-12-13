@@ -33,11 +33,33 @@ describe('turnPathOf', () => {
     ['final answer', { type: 'text' }, false, 'none'],
     ['general call row', call({}), false, 'steps'],
     ['call its record draws as a card', call({}), true, 'chain'],
+    // chat-aui-model FR-10, FR-12: the approval gate decides whether a call waits under the chain or stands in it.
     [
       'waiting call',
-      call({ state: 'awaiting_confirmation', outcome: null }),
+      {
+        ...call({ state: 'requested', outcome: null }),
+        approval: { id: 'd1' },
+      },
       false,
       'none',
+    ],
+    [
+      'answered call the feed has not re-read',
+      {
+        ...call({ state: 'awaiting_confirmation', outcome: null }),
+        approval: { id: 'd1', approved: true },
+      },
+      false,
+      'steps',
+    ],
+    [
+      'call that ended without an answer',
+      {
+        ...call({ state: 'requested', outcome: null }),
+        approval: { id: 'd1', resolution: 'cancelled' },
+      },
+      false,
+      'steps',
     ],
     [
       'launch of its own step',

@@ -1,9 +1,9 @@
 'use client';
 
+import { ApprovalButton } from '@/components/assistant-ui/elements/approval-card';
 import { useTranslations } from 'next-intl';
 import { TrainerOfferCardSchema } from '@overture-os/contracts';
 import {
-  DecisionButton,
   ErrorLine,
   useDecisionSend,
   WaitingCard,
@@ -67,14 +67,14 @@ export function OfferCard({ confirmation, onDecide }: WaitingCardProps) {
       }
       actions={
         <>
-          <DecisionButton
+          <ApprovalButton
             label={t('take')}
             variant="default"
             pressed={pressed === 'take'}
             busy={busy}
             onClick={() => send('take')}
           />
-          <DecisionButton
+          <ApprovalButton
             label={t('create')}
             variant="outline"
             pressed={pressed === 'create'}

@@ -267,6 +267,7 @@
       "recorded": "recorded, not executed",
       "interrupted": "interrupted",
       "connected": "connected",
+      "no_answer": "no answer",
       "unknown": "outcome unknown"
     },
     "trigger": "{tool}: {outcome}, {time}",

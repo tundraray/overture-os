@@ -1,11 +1,11 @@
 'use client';
 
+import { ApprovalButton } from '@/components/assistant-ui/elements/approval-card';
 import { useId, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useStore } from 'zustand';
 import { TrainerPlanCardSchema } from '@overture-os/contracts';
 import {
-  DecisionButton,
   ErrorLine,
   useCardEdit,
   useDecisionSend,
@@ -141,7 +141,7 @@ export function PlanCard({ confirmation, onDecide }: WaitingCardProps) {
       actions={
         editing ? (
           <>
-            <DecisionButton
+            <ApprovalButton
               label={t('sendChange')}
               variant="default"
               pressed={pressed === 'change'}
@@ -149,7 +149,7 @@ export function PlanCard({ confirmation, onDecide }: WaitingCardProps) {
               unavailable={empty}
               onClick={sendChange}
             />
-            <DecisionButton
+            <ApprovalButton
               label={tAgents('decision.cancelEdit')}
               variant="outline"
               pressed={false}
@@ -159,14 +159,14 @@ export function PlanCard({ confirmation, onDecide }: WaitingCardProps) {
           </>
         ) : (
           <>
-            <DecisionButton
+            <ApprovalButton
               label={t('confirm')}
               variant="default"
               pressed={pressed === 'confirm'}
               busy={busy}
               onClick={() => send('confirm')}
             />
-            <DecisionButton
+            <ApprovalButton
               label={t('change')}
               variant="outline"
               pressed={false}

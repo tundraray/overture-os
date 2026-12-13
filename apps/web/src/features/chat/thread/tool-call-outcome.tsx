@@ -3,7 +3,7 @@
 import { type ReactNode } from 'react';
 import { useStore } from 'zustand';
 import { useFormatter } from 'next-intl';
-import { useAuiState } from '@assistant-ui/react';
+import { useAuiState, type ToolCallMessagePart } from '@assistant-ui/react';
 import {
   BanIcon,
   CircleCheckIcon,
@@ -46,11 +46,17 @@ import { logger } from '@/lib/logger';
 
 /**
  * The outcomes of tool-call.md: the finished ones, two of an open call, and the web's `approved` — a successful
- * `propose_steps`, which the server ends `success` (turn-context KD-3) — and `connected`, a successful
- * `connect_server` (personal-token CC-02).
+ * `propose_steps`, which the server ends `success` (turn-context KD-3) — `connected`, a successful
+ * `connect_server` (personal-token CC-02), and `no_answer`, a call that ended while its request waited
+ * (chat-aui-model MC-6).
  */
 export type CallOutcome =
-  ToolOutcome | 'running' | 'awaiting_confirmation' | 'approved' | 'connected';
+  | ToolOutcome
+  | 'running'
+  | 'awaiting_confirmation'
+  | 'approved'
+  | 'connected'
+  | 'no_answer';
 
 type OutcomeLook = { Icon: LucideIcon; tone: string; showsResult: boolean };
 
@@ -109,6 +115,11 @@ export const OUTCOME_LOOK: Record<CallOutcome, OutcomeLook> = {
     showsResult: false,
   },
   interrupted: {
+    Icon: CircleStopIcon,
+    tone: 'text-muted-foreground',
+    showsResult: false,
+  },
+  no_answer: {
     Icon: CircleStopIcon,
     tone: 'text-muted-foreground',
     showsResult: false,
@@ -214,18 +225,34 @@ export function toolCallNaming(
   };
 }
 
+/** What a call's outcome is read from: its part as toFeed builds it. */
+type OutcomeSource = Pick<
+  ToolCallMessagePart,
+  'artifact' | 'toolName' | 'approval'
+>;
+
 /**
- * The outcome of a call from the `artifact` toFeed puts on its part. A value the contract does not hold
- * reads as `unknown` and is warned about once.
+ * The outcome of a call (chat-aui-model FR-10, FR-12): a call that asked the user reads its request from the library's
+ * approval gate — waiting while it is pending, «no answer» once cancelled — and everything else from the `artifact`
+ * toFeed puts on its part. A value the contract does not hold reads as `unknown` and is warned about once.
  */
-export function outcomeOf(artifact: unknown, toolName: string): CallOutcome {
+export function outcomeOf({
+  artifact,
+  toolName,
+  approval,
+}: OutcomeSource): CallOutcome {
+  if (approval?.resolution !== undefined) return 'no_answer';
+  if (approval !== undefined && approval.approved === undefined)
+    return 'awaiting_confirmation';
   const state = ToolCallStateSchema.safeParse(field(artifact, 'state'));
   if (!state.success) {
     warnOnce('state', field(artifact, 'state'));
     return 'unknown';
   }
   if (state.data === 'requested' || state.data === 'sending') return 'running';
-  if (state.data === 'awaiting_confirmation') return 'awaiting_confirmation';
+  // An answered request whose call the feed has not re-read yet runs on.
+  if (state.data === 'awaiting_confirmation')
+    return approval === undefined ? 'awaiting_confirmation' : 'running';
   const outcome = ToolOutcomeSchema.safeParse(field(artifact, 'outcome'));
   if (!outcome.success) {
     warnOnce('outcome', field(artifact, 'outcome'));

@@ -102,6 +102,9 @@ Used in this repository — elements copied from the registry and adapted here; 
 - `apps/web/src/components/assistant-ui/elements/subagent-list.tsx` — from `elements-subagent-list`, with `pct` of `range`.
 - `apps/web/src/components/assistant-ui/elements/artifact-card.tsx` — from `elements-artifact-card`.
 - `apps/web/src/components/assistant-ui/elements/agent-handoff.tsx` — from `elements-agent-handoff`.
+- `apps/web/src/components/assistant-ui/elements/approval-card.tsx` — from `elements-approval-card`.
+- `apps/web/src/components/assistant-ui/elements/option-list.tsx` — `elements-option-list`, adapted from its Tool UI original (below).
+- `apps/web/src/components/assistant-ui/elements/question-flow.tsx` — `elements-question-flow`, adapted from its Tool UI original (below).
 - `apps/web/src/components/assistant-ui/elements/image.tsx` — from `image`.
 - `apps/web/src/components/assistant-ui/elements/file.tsx` — from `file`.
 - `apps/web/src/components/collapsible-root.tsx` — from `elements-collapsible-root`.
@@ -135,8 +138,8 @@ Copyright (c) 2025 AgentbaseAI Inc. MIT License. Source: https://github.com/assi
 
 Used in this repository — components adapted here; each file also keeps the notice in its header:
 
-- `apps/web/src/components/tool-ui/option-list/option-list.tsx` — from `option-list`.
-- `apps/web/src/components/tool-ui/question-flow/question-flow.tsx` — from `question-flow`.
+- `apps/web/src/components/assistant-ui/elements/option-list.tsx` — from `option-list`.
+- `apps/web/src/components/assistant-ui/elements/question-flow.tsx` — from `question-flow`.
 
 MIT License
 

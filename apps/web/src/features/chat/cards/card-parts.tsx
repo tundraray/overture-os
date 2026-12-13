@@ -11,10 +11,8 @@ import {
 } from 'react';
 import { useLocale } from 'next-intl';
 import type { Confirmation, DecisionRequest } from '@overture-os/contracts';
-import { CircleXIcon, LoaderCircleIcon } from 'lucide-react';
-import { StatusGlyph } from '@/components/agent-status';
+import { CircleXIcon } from 'lucide-react';
 import { RecordLabel } from '@/features/library/record-label';
-import { Button } from '@/components/ui/button';
 import { builtinName } from '@/i18n/builtin-name';
 import { recordPath } from '@/lib/shell-route';
 import { cn } from '@/lib/utils';
@@ -152,64 +150,6 @@ export function WaitingCard({
         </div>
       </div>
     </div>
-  );
-}
-
-/**
- * A row button: while sending, the pressed one shows the spinner in place of its label, at the same width.
- * `unavailable` keeps it in the Tab order (`aria-disabled`), its reason in `describedBy`.
- */
-export function DecisionButton({
-  label,
-  variant,
-  pressed,
-  busy,
-  onClick,
-  buttonRef,
-  unavailable,
-  describedBy,
-  keyShortcuts,
-  className,
-}: {
-  label: ReactNode;
-  variant: 'default' | 'destructive' | 'outline' | 'ghost';
-  pressed: boolean;
-  busy: boolean;
-  onClick: () => void;
-  buttonRef?: (element: HTMLButtonElement | null) => void;
-  unavailable?: boolean;
-  describedBy?: string;
-  /** The keys that press it (`aria-keyshortcuts`). */
-  keyShortcuts?: string;
-  /** Its place in the row where the card needs another, such as the main button on top of a column. */
-  className?: string;
-}) {
-  return (
-    <Button
-      ref={buttonRef}
-      type="button"
-      size="sm"
-      variant={variant}
-      disabled={busy}
-      aria-busy={pressed || undefined}
-      aria-disabled={unavailable || undefined}
-      aria-describedby={describedBy}
-      aria-keyshortcuts={keyShortcuts}
-      onClick={onClick}
-      className={cn('relative aria-disabled:opacity-50', className)}
-    >
-      <span className={cn('flex items-center gap-1.5', pressed && 'opacity-0')}>
-        {label}
-      </span>
-      {pressed && (
-        <span
-          aria-hidden
-          className="absolute inset-0 flex items-center justify-center"
-        >
-          <StatusGlyph Icon={LoaderCircleIcon} spinning />
-        </span>
-      )}
-    </Button>
   );
 }
 

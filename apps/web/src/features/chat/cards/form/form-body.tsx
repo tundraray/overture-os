@@ -6,7 +6,7 @@ import type { Form, FormAnswers } from '@overture-os/contracts';
 import {
   QuestionFlow,
   type FlowStep,
-} from '@/components/tool-ui/question-flow/question-flow';
+} from '@/components/assistant-ui/elements/question-flow';
 import { ErrorLine } from '@/features/chat/cards/card-parts';
 import { useHeightFollow } from '@/hooks/use-height-follow';
 import { cn } from '@/lib/utils';

@@ -1,5 +1,6 @@
 'use client';
 
+import { ApprovalButton } from '@/components/assistant-ui/elements/approval-card';
 import {
   useContext,
   useEffect,
@@ -31,7 +32,6 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import {
-  DecisionButton,
   OriginLabel,
   useDecisionSend,
   WaitingCard,
@@ -535,7 +535,7 @@ function FormCard({
           {t('answerUnavailable')}
         </span>
       )}
-      <DecisionButton
+      <ApprovalButton
         label={variant.refuse.label}
         variant={variant.refuse.variant}
         pressed={pressed === 'refuse'}
@@ -544,7 +544,7 @@ function FormCard({
         className="ms-auto"
         onClick={() => send('refuse', variant.refuse.decision)}
       />
-      <DecisionButton
+      <ApprovalButton
         label={
           <>
             {primaryLabel}

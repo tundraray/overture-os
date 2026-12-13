@@ -850,7 +850,7 @@ function toolCallPart(
     savedRecord,
     fileName,
     reports = [],
-    awaiting,
+    decision,
     inherited,
     firstTaskListCall,
     stepSeq,
@@ -860,21 +860,23 @@ function toolCallPart(
   > & {
     /** When the answer that made the call was written. */
     answeredAt: string;
-    awaiting: boolean;
+    /** The decision the call asked the user for; absent for a call that asked nothing. */
+    decision?: Confirmation;
     inherited: boolean;
     firstTaskListCall: boolean;
   },
 ): ToolCallLikePart {
   const outcome = result?.outcome ?? null;
+  // The arguments the call ran with — an approved request's, the user's edit included — else the model's (FR-11,
+  // AC-12.1).
+  const ranArgs =
+    decision?.resolution?.approve === true
+      ? decision.resolution.args
+      : call.args;
   const agentIds = launchedIdsOf(call, inherited);
   const file = result?.file ?? null;
   const artifact: ToolCallArtifact = {
-    state:
-      result !== undefined
-        ? 'done'
-        : awaiting
-          ? 'awaiting_confirmation'
-          : call.state,
+    state: result === undefined ? call.state : 'done',
     outcome,
     server: call.server,
     toolTitle: call.toolTitle,
@@ -902,12 +904,13 @@ function toolCallPart(
     toolCallId: call.callId,
     // A procedure's own name stays in its projection (agent-procedures KD-2).
     toolName: call.procedure === undefined ? call.tool : PROCEDURE_TOOL,
-    args: isJsonObject(call.args) ? call.args : {},
-    argsText: JSON.stringify(call.args ?? null),
+    args: isJsonObject(ranArgs) ? ranArgs : {},
+    argsText: JSON.stringify(ranArgs ?? null),
     result: result?.text ?? undefined,
     isError: outcome !== null && ERROR_OUTCOMES.has(outcome),
     artifact,
     ...mcpAppOf(call, result),
+    ...(decision === undefined ? {} : { approval: approvalOf(decision) }),
     timing: callTimingOf(result, answeredAt),
   };
 }
@@ -956,7 +959,6 @@ export function mcpAppCallOf(
   const part = toolCallPart(call, result, {
     answeredAt: answer.createdAt,
     stepSeq: answer.seq,
-    awaiting: false,
     inherited: false,
     firstTaskListCall: false,
   });
@@ -1284,64 +1286,52 @@ function fileNamesOf(entries: readonly HistoryEntry[]): Map<string, string> {
   return names;
 }
 
-/** A finished call of the feed's own agent, in `seq` order: its id, its tool, its result and when the result was written. */
-type FinishedCall = {
-  callId: string;
-  tool: string;
-  result: ToolResult;
-  at: number;
-};
-
 /**
- * The calls of approved record cards that created or changed their record (feed-widgets KD-5, DA-11). A card names no
- * call, so its call is the first one of the same tool the feed's agent wrote after the decision: the conversation's
- * root runs one call at a time, and the call's result is written only once the user has decided
- * (design-agent-types.md, Flow 1).
+ * The decision of each call of the feed's own agent that asked the user, by the call's id (chat-aui-model FR-10): the
+ * call's request state; the decisions of the agents under it belong to their own calls. A call that asked more than
+ * once (an MCP server's second request) is read by its open decision, else by its last one.
  */
-function savedRecordsOf(
-  view: FeedView,
-  calls: readonly FinishedCall[],
-): Map<string, ChipRecord> {
+function decisionsByCallOf(view: FeedView): Map<string, Confirmation> {
   const ownerId = feedAgentIdOf(view);
-  const saved = new Map<string, ChipRecord>();
-  for (const confirmation of view.decisions) {
-    const card = recordCardOf(confirmation);
+  const byCall = new Map<string, Confirmation>();
+  for (const decision of view.decisions)
     if (
-      card?.next == null ||
-      confirmation.agentId !== ownerId ||
-      confirmation.resolution?.approve !== true
+      decision.agentId === ownerId &&
+      byCall.get(decision.callId)?.status !== 'open'
     )
-      continue;
-    const decidedAt = time(confirmation.resolvedAt ?? confirmation.createdAt);
-    const call = calls.find(
-      (c) => c.tool === confirmation.tool && c.at >= decidedAt,
-    );
-    if (call?.result.outcome === 'success')
-      saved.set(call.callId, {
-        id: card.recordId,
-        kind: card.kind,
-        name: card.next.name,
-      });
-  }
-  return saved;
+      byCall.set(decision.callId, decision);
+  return byCall;
 }
 
-const toolKey = ({ tool, server }: { tool: string; server: string | null }) =>
-  `${server ?? ''}/${tool}`;
+/**
+ * The library's approval gate of a call that asked the user (chat-aui-model FR-10, FR-12): pending while the decision
+ * is open, approved or not once answered, `cancelled` once the call ended without an answer.
+ */
+function approvalOf(decision: Confirmation): ToolCallLikePart['approval'] {
+  const id = decision.decisionId;
+  if (decision.status === 'open') return { id };
+  if (decision.status === 'cancelled') return { id, resolution: 'cancelled' };
+  return { id, approved: decision.resolution?.approve === true };
+}
 
 /**
- * A call that waits for the user (feed-widgets KD-5): the answer entry keeps the state it was read with, and a
- * re-read brings only newer entries, so a call read before its decision opened would stay "running". The open
- * decisions of the feed's own agent name the tools it waits on; the agent runs one call at a time, so an unfinished
- * call of such a tool is the one that waits — the state a full read gives the call.
+ * The record an approved record card's call created or changed (feed-widgets KD-5, DA-11): the card's call, once it
+ * ended successfully; null for any other call.
  */
-function awaitedToolsOf(view: FeedView): Set<string> {
-  const ownerId = feedAgentIdOf(view);
-  return new Set(
-    view.decisions
-      .filter((d) => d.status === 'open' && d.agentId === ownerId)
-      .map(toolKey),
-  );
+function savedRecordOf(
+  decision: Confirmation | undefined,
+  result: ToolResult | undefined,
+): ChipRecord | null {
+  if (
+    decision === undefined ||
+    decision.resolution?.approve !== true ||
+    result?.outcome !== 'success'
+  )
+    return null;
+  const card = recordCardOf(decision);
+  return card?.next == null
+    ? null
+    : { id: card.recordId, kind: card.kind, name: card.next.name };
 }
 
 /** What the window's reports of one subagent give its launch call (chat-aui-model KD-5). */
@@ -1607,10 +1597,8 @@ function turnMessage(
 type CallContext = {
   results: ReadonlyMap<string, ToolResult>;
   cards: readonly LibraryRecordCard[];
-  /** Calls of approved record cards by the record they created or changed (`savedRecordsOf`). */
-  savedRecords: ReadonlyMap<string, ChipRecord>;
-  /** The tools the feed's agent waits on an open decision for (`toolKey`). */
-  awaitedTools: ReadonlySet<string>;
+  /** The decision each call asked the user for, by the call's id (`decisionsByCallOf`). */
+  decisions: ReadonlyMap<string, Confirmation>;
   /** The names of the files the feed's entries carry, by id: what a `read_file` row names. */
   fileNames: ReadonlyMap<string, string>;
   /** Entries up to this `seq` are a fork's copy; 0 — none. */
@@ -1740,17 +1728,17 @@ function addAnswer(
   );
   for (const call of toolCalls) {
     const result = context.results.get(call.callId);
-    const awaiting =
-      result === undefined && context.awaitedTools.has(toolKey(call));
+    const decision = context.decisions.get(call.callId);
+    const awaiting = result === undefined && decision?.status === 'open';
     const part = toolCallPart(call, result, {
       answeredAt: entry.createdAt,
       recordName: recordNameOf(call, context.cards),
-      savedRecord: context.savedRecords.get(call.callId) ?? null,
+      savedRecord: savedRecordOf(decision, result),
       fileName: fileNameOf(call, context.fileNames),
       reports: launchedIdsOf(call, inherited).flatMap(
         (agentId) => context.agentReports.get(agentId)?.last ?? [],
       ),
-      awaiting,
+      decision,
       inherited,
       firstTaskListCall: call === taskListCall,
       stepSeq: entry.seq,
@@ -1975,15 +1963,12 @@ export function toFeed(
 ): ThreadMessageLike[] {
   const entries = [...view.entries].sort((a, b) => a.seq - b.seq);
   const results = new Map<string, ToolResult>();
-  const toolOf = new Map<string, string>();
-  const calls: FinishedCall[] = [];
   const launched = new Set<string>();
   const inheritedThrough =
     view.kind === 'thread' ? (view.thread.forkedFrom?.throughSeq ?? 0) : 0;
   for (const entry of entries) {
     if (entry.kind === 'model_answer') {
       for (const call of entry.content.toolCalls) {
-        toolOf.set(call.callId, call.tool);
         for (const agentId of launchedIdsOf(
           call,
           entry.seq <= inheritedThrough,
@@ -1991,17 +1976,8 @@ export function toFeed(
           launched.add(agentId);
       }
     }
-    if (entry.kind === 'tool_result') {
+    if (entry.kind === 'tool_result')
       results.set(entry.content.callId, entry.content);
-      const tool = toolOf.get(entry.content.callId);
-      if (tool !== undefined)
-        calls.push({
-          callId: entry.content.callId,
-          tool,
-          result: entry.content,
-          at: time(entry.createdAt),
-        });
-    }
   }
   const trainingCards = trainingCardsOf(view, entries, results);
   const context: CallContext = {
@@ -2009,8 +1985,7 @@ export function toFeed(
     cards: view.decisions.flatMap(
       (confirmation) => recordCardOf(confirmation) ?? [],
     ),
-    savedRecords: savedRecordsOf(view, calls),
-    awaitedTools: awaitedToolsOf(view),
+    decisions: decisionsByCallOf(view),
     fileNames: fileNamesOf(entries),
     inheritedThrough,
     testRunCards: testRunCardsOf(view.training?.run ?? null),

@@ -10,6 +10,7 @@ import {
 } from '@assistant-ui/react';
 import { CircleXIcon, LoaderCircleIcon } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
+import { z } from 'zod';
 import {
   endsTurn,
   HistoryEventSchema,
@@ -73,13 +74,21 @@ const launchPath = (stepSeq: unknown): readonly TurnGroupKey[] => [
   `${LAUNCH_PREFIX}${Number(stepSeq)}`,
 ];
 
-/** A call part's outcome (`outcomeOf` its artifact under its tool's name). */
+/** The fields of a call's approval gate its outcome reads (`outcomeOf`). */
+const ApprovalStateSchema = z.object({
+  id: z.string(),
+  approved: z.boolean().optional(),
+  resolution: z.enum(['cancelled', 'expired']).optional(),
+});
+
+/** A call part's outcome (`outcomeOf` its part). */
 function partOutcomeOf(part: TurnPart): CallOutcome {
   const toolName: unknown = Reflect.get(part, 'toolName');
-  return outcomeOf(
-    Reflect.get(part, 'artifact'),
-    typeof toolName === 'string' ? toolName : '',
-  );
+  return outcomeOf({
+    artifact: Reflect.get(part, 'artifact'),
+    toolName: typeof toolName === 'string' ? toolName : '',
+    approval: ApprovalStateSchema.safeParse(Reflect.get(part, 'approval')).data,
+  });
 }
 
 /** A call that waits for the user: it stands under the chain (TL-03). */

@@ -166,7 +166,7 @@ function viewDataOf(
   call: ToolCallOf,
   feedKind: FeedView['kind'] | null,
 ): unknown {
-  return outcomeOf(call.artifact, call.toolName) === 'awaiting_confirmation'
+  return outcomeOf(call) === 'awaiting_confirmation'
     ? null
     : entry.dataOf(call, feedKind);
 }

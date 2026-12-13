@@ -267,6 +267,7 @@
       "recorded": "записано, не выполнено",
       "interrupted": "прервано",
       "connected": "подключено",
+      "no_answer": "без ответа",
       "unknown": "исход неизвестен"
     },
     "trigger": "{tool}: {outcome}, {time}",

@@ -1,5 +1,7 @@
 /*
- * Adapted from the `option-list` component of Tool UI (https://github.com/assistant-ui/tool-ui).
+ * The option list of the assistant-ui catalogue (registry item `elements-option-list`), adapted from its Tool UI original
+ * (`option-list`, https://github.com/assistant-ui/tool-ui) to question-card.md. The form owns the answers, so the element's
+ * self-committing selection and its receipt are not used: the outcome stands on the call's row in the feed.
  *
  * MIT License
  *
